@@ -40,6 +40,16 @@ describe('P02b-Paid', () => {
     expect(screen.getByRole('button', { name: 'Continue to the ID check' })).toBeInTheDocument();
   });
 
+  it('refunded or banned, reopened without the code: a neutral closed note, not "confirming" (#204 review)', async () => {
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: { otpRequired: true, maskedPhone: '******0001', language: 'en', registrationComplete: false, paymentConfirmed: false, registrationClosed: true },
+    });
+    render();
+    expect(await screen.findByText('This registration is closed. If you need anything, call Laboura.')).toBeInTheDocument();
+    expect(screen.queryByText('Paid — confirming.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/ban/i)).not.toBeInTheDocument();
+  });
+
   it('once the bank confirms, shows the time, the end of the 30 days and the receipt', async () => {
     verifiedInThisTab();
     mockApi({

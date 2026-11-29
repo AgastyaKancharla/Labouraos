@@ -25,6 +25,8 @@ export interface RegistrationLocked {
   registrationComplete: boolean;
   /** Bank-confirmed ₹499 (may still be waiting for the ID check). Optional for older servers. */
   paymentConfirmed?: boolean;
+  /** Refunded or banned: the page shows a neutral "closed" note. Optional for older servers. */
+  registrationClosed?: boolean;
 }
 
 export interface RegistrationOpen {

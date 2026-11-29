@@ -23,13 +23,13 @@ describe('Registration status without the code: paymentConfirmed', () => {
 
   it('paid, waiting for the ID check: payment confirmed, not complete', async () => {
     const res = await service(seeker({ paymentReceivedAt: paid, status: 'paid_waiting_id' })).status('js1', false);
-    expect(res).toMatchObject({ otpRequired: true, paymentConfirmed: true, registrationComplete: false });
+    expect(res).toMatchObject({ otpRequired: true, paymentConfirmed: true, registrationComplete: false, registrationClosed: false });
   });
 
   it('refunded ("ID not verified") or banned: never "payment received" (#202 review)', async () => {
     for (const status of ['refunded', 'banned']) {
       const res = await service(seeker({ paymentReceivedAt: paid, status })).status('js1', false);
-      expect(res).toMatchObject({ otpRequired: true, paymentConfirmed: false, registrationComplete: false });
+      expect(res).toMatchObject({ otpRequired: true, paymentConfirmed: false, registrationComplete: false, registrationClosed: true });
     }
   });
 
