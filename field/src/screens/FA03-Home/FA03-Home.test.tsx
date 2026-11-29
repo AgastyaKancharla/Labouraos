@@ -110,7 +110,7 @@ describe('FA03 Today', () => {
     expect(screen.getByTestId('stat-onboarded')).toHaveTextContent(/^1onboarded$/);
     expect(screen.getByTestId('stat-vacanciesConfirmed')).toHaveTextContent(/^2vacancies confirmed$/);
     expect(screen.getByTestId('stat-candidatesShown')).toHaveTextContent(/^6shown$/);
-    expect(screen.getByTestId('stat-interviewsBooked')).toHaveTextContent(/^1interviews0 attended$/);
+    expect(screen.getByTestId('stat-interviewsBooked')).toHaveTextContent(/^1interview0 attended$/);
     expect(screen.getByTestId('targets-bar')).toHaveTextContent(/3 \/ 10/);
     await fireEvent.press(screen.getByTestId('stat-onboarded'));
     expect(router.push).toHaveBeenLastCalledWith('/visits/work?date=2026-11-16&kind=onboarded');
