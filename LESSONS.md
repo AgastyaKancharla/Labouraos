@@ -623,4 +623,4 @@ Format:
 ## Pretend phone system: calls stuck at "Calling…"
 **Symptom:** On the test server a placed call never moved on: no outcome form, no no-answer screen, so follow-ups and hits couldn't be tested.
 **Cause:** The mock telephony provider never sends a call-status report, and faking one needs the webhook secret.
-**Fix:** Call test mode (`src/modules/call/call-test-mode.ts`): only when test codes are on and TELEPHONY_PROVIDER_MODE is mock, `POST /calls/:id/test-mode` lets the caller pretend answered / no answer / ended on their own call, through `applyStatus` like a real report; the call screens show yellow "Pretend …" buttons.
+**Fix:** Call test mode (`src/modules/call/call-test-mode.ts`): only under the test-link rule (LABOURA_SETUP=test, test codes on, no vendor live — not even WhatsApp, or an agent could fake a hit on a real person), `POST /calls/:id/test-mode` lets the caller pretend answered / no answer / ended on their own call, through `applyStatus` like a real report; the call screens show yellow "Pretend …" buttons.
