@@ -63,6 +63,14 @@ describe('On a call (CA05)', () => {
     expect(screen.queryByRole('button', { name: 'Pretend they answered' })).not.toBeInTheDocument();
   });
 
+  it('29 Nov: "He wants to withdraw consent" opens the withdraw screen for him (?jobSeeker=JS-…)', async () => {
+    mockApi({ ...base, 'GET /call-work/calls/c1': call() });
+    signInAs('call_agent');
+    renderScreen(<OnCall />, opts);
+    const link = await screen.findByRole('link', { name: 'He wants to withdraw consent' });
+    expect(link.getAttribute('href')).toBe('/call-agent/consent/withdraw?jobSeeker=JS-00198&call=c1');
+  });
+
   it('"Call me back" needs a date and time and sends them with the outcome', async () => {
     const api = mockApi({ ...base, 'GET /call-work/calls/c1': call(), 'POST /calls/c1/outcome': { callRecordId: 'c1' }, 'GET /call-work/home': { work: { items: [] } } });
     signInAs('call_agent');

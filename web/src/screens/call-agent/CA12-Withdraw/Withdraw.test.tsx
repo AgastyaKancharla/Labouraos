@@ -33,4 +33,12 @@ describe('Withdraw consent (CA12)', () => {
     expect(screen.getByLabelText('Call recording')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Withdraw and send SMS' })).toBeDisabled();
   });
+
+  it('29 Nov: opened from the call screen (?person=JS-…&call=…) it opens his name, not the "type the ID" box', async () => {
+    mockApi({ 'GET /job-seekers/JS-00881': seeker, 'GET /consent/withdrawal-eligibility': { eligible: true, callRecordId: 'call-1' } });
+    signInAs('call_agent');
+    renderScreen(<WithdrawConsent />, { portal: 'call-agent', path: '/call-agent/consent/withdraw?person=JS-00881&call=call-1' });
+    expect(await screen.findByRole('heading', { name: 'Ramesh asked to withdraw consent' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Job seeker ID')).not.toBeInTheDocument();
+  });
 });

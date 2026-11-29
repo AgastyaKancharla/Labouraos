@@ -21,7 +21,8 @@ import '../_registration/registration.css';
  * can always check he asked. Withdrawing call recording, job matching or
  * profile sharing pauses the profile and, once he has paid, ends the ₹499
  * refund (guide, decided 7 Nov). Opened from the call screen with
- * ?jobSeeker=<id or JS- code>.
+ * ?jobSeeker=<id or JS- code>. 29 Nov (browser test): the call screen sent ?person=, so the
+ * screen asked the agent to type the ID mid-call; both names are read now.
  */
 const PURPOSES: { value: string; label: MessageKey; endsRefund: boolean }[] = [
   { value: 'call_recording', label: 'reg.withdraw.call_recording', endsRefund: true },
@@ -45,7 +46,7 @@ export default function WithdrawConsent() {
   const navigate = useNavigate();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
-  const ref = params.get('jobSeeker') ?? '';
+  const ref = params.get('jobSeeker') ?? params.get('person') ?? '';
   const [lookup, setLookup] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
