@@ -20,6 +20,8 @@ export interface JourneyLocked {
   registrationComplete: boolean;
   /** The ₹499 is bank-confirmed (paid, maybe still waiting for the ID check). Same purpose. */
   paymentConfirmed: boolean;
+  /** Refunded or banned: nothing is left to do on this link; the page says so (never why). */
+  registrationClosed: boolean;
 }
 
 /** payPageToken (INF-1): opens his ₹499 pay page while it waits for money; the UPI reference no longer does. */
@@ -55,6 +57,8 @@ export class RegistrationJourneyService {
         // A refund (e.g. "ID not verified") or a ban leaves paymentReceivedAt set but the money is
         // not his payment any more (#202 review): never say "Payment received" then.
         paymentConfirmed: Boolean(seeker.paymentReceivedAt) && !PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
+        // #204 review: without this a refunded or banned person's Paid page polled "confirming" forever.
+        registrationClosed: PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
       };
     }
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([

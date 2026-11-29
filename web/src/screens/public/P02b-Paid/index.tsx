@@ -61,6 +61,11 @@ export default function Paid() {
     );
   }
 
+  // Refunded or banned (#204 review): nothing to wait for. Neutral words only — never why.
+  if (!open && data.otpRequired && data.registrationClosed) {
+    return <Muted>{t('pub.paid.closed')}</Muted>;
+  }
+
   // Reopened without the code (new tab, code ran out) after paying, ID check still to do
   // (29 Nov review): say so and send him to the link's start to type the code.
   if (!open && data.otpRequired && data.paymentConfirmed && !data.registrationComplete) {

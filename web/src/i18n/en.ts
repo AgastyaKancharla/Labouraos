@@ -184,6 +184,7 @@ export const en = {
   "pub.paid.done": "Registration complete · {amount} received",
   "pub.paid.received": "Payment received · {amount}",
   "pub.paid.receivedNoAmount": "Payment received",
+  "pub.paid.closed": "This registration is closed. If you need anything, call Laboura.",
   "pub.paid.idLeft": "Only your ID check is left. Your 30 days start once your ID is verified; until then your registration is paused.",
   "pub.paid.toId": "Continue to the ID check",
   "pub.paid.confirmedBy": "Confirmed by the bank",
