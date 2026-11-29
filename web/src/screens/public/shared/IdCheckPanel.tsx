@@ -54,6 +54,7 @@ export function IdCheckPanel({
   onContinue,
   pending,
   partner = false,
+  paid = false,
 }: {
   busy: boolean;
   /** The last Aadhaar QR answer on this page. */
@@ -71,6 +72,8 @@ export function IdCheckPanel({
   pending?: boolean;
   /** A referral partner's link: the next step after the check is the UPI ID, not the ₹499. */
   partner?: boolean;
+  /** A job seeker who has already paid (rev 211: payment comes first): approval starts his 30 days, nothing to pay. */
+  paid?: boolean;
 }) {
   const t = useT();
   const inputId = useId();
@@ -175,7 +178,7 @@ export function IdCheckPanel({
         <Ok>
           <strong>{t('pub.id.doneTitle')}</strong>
         </Ok>
-        <span className="sub">{t(partner ? 'pub.id.doneBodyPartner' : 'pub.id.doneBody')}</span>
+        <span className="sub">{t(partner ? 'pub.id.doneBodyPartner' : paid ? 'pub.id.doneBodyPaid' : 'pub.id.doneBody')}</span>
         <span className="sub" data-testid="id-check-time">{t('pub.id.checkTime')}</span>
       </div>
     );
@@ -188,7 +191,7 @@ export function IdCheckPanel({
             <strong>{t('pub.id.pendingTitle')}</strong>
           </Ok>
           <strong>{t('pub.id.nextTitle')}</strong>
-          <span className="sub" data-testid="id-pending-next">{t(partner ? 'pub.id.nextBodyPartner' : 'pub.id.nextBody')}</span>
+          <span className="sub" data-testid="id-pending-next">{t(partner ? 'pub.id.nextBodyPartner' : paid ? 'pub.id.nextBodyPaid' : 'pub.id.nextBody')}</span>
           <strong data-testid="id-check-time">{t('pub.id.checkTime')}</strong>
           <button type="button" className="btn bp full" onClick={() => setFinished(true)}>
             {t('pub.id.done')}

@@ -111,6 +111,7 @@ export default function IdCheck() {
         getCaptureNonce={getCaptureNonce}
         onContinue={() => void refresh().then(() => navigate(to('P02b-Paid', { token })))}
         pending={pending}
+        paid={status.steps.payment}
       />
       <ActionError error={error} />
       {status.steps.payment && otherIdFailed && <Muted>{t('pub.id.refundNote')}</Muted>}

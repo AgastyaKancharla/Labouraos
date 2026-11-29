@@ -23,6 +23,9 @@ export const aadhaarQrEn = {
   'pub.id.nextTitle': 'What happens next',
   'pub.id.nextBody':
     "A Laboura Team Lead checks your card against your selfie. When it is approved, open this same link again to pay ₹499 (your Laboura agent can also send you the payment link). Nothing is charged before the check. You can close this page.",
+  // 29 Nov (owner testing): already paid (rev 211 order) — nothing about paying after the check.
+  'pub.id.nextBodyPaid':
+    'A Laboura Team Lead checks your card against your selfie. When it is approved, your 30 days start and we send you a message. You can close this page.',
   'pub.id.nextBodyPartner':
     'A Laboura Team Lead checks your card against your selfie. When it is approved, open this same link again to add your UPI ID for payouts. You can close this page.',
   'pub.id.done': 'Done',
@@ -30,6 +33,7 @@ export const aadhaarQrEn = {
   'pub.id.checkTime': 'Usually checked within 2 hours during working hours.',
   'pub.id.doneBodyPartner': 'Your ID card is with a Team Lead. You can close this page and open this link again after the check to add your UPI ID.',
   'pub.id.doneTitle': 'All done for now.',
+  'pub.id.doneBodyPaid': 'Your ID card is with a Team Lead. When it is approved, your 30 days start and we send you a message. You can close this page.',
   'pub.id.doneBody': 'Your ID card is with a Team Lead. You can close this page and open this link again after the check to pay.',
   'pub.id.pendingOrQr': 'Have your Aadhaar with you? Scan its QR code to continue now.',
   'pub.qr.certMissing': 'This Aadhaar is newer than our check supports. Please use another ID.',
