@@ -16,6 +16,7 @@ import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors, fonts, radius } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { ErrorBanner, formatRupees, Note, QueryView, Script, SHIFT_KEYS, useParam } from '../_selling';
+import { CallTestButtons } from '../_shared/CallTestButtons';
 
 /** Reasons he can give for saying no on the call (stored with the hit). */
 export const DECLINE_REASONS = ['too_far', 'salary_low', 'timing', 'not_interested', 'other'] as const;
@@ -114,6 +115,7 @@ function Calling({ card, vacancyId }: { card: CandidateCard; vacancyId: string }
           </View>
         </View>
       ) : null}
+      <CallTestButtons callId={callId} />
       <Banner tone="warn" title={t('fa15e.beforeTitle')} message={t('fa15e.beforeBody')} testID="ask-owner" />
       <Script testID="script">
         {t('fa15e.script', {

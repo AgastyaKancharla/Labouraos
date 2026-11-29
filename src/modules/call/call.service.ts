@@ -770,7 +770,8 @@ export class CallService {
     if (!(await this.canRead(actor, row))) {
       throw new ForbiddenException('You cannot view this call');
     }
-    return this.toPublic(row);
+    // 29 Nov: the field app shows its "Pretend they answered" buttons only when this is true.
+    return { ...this.toPublic(row), testMode: callTestModeEnabled() };
   }
 
   async list(actor: CallActor, subjectType: string, subjectId: string) {
