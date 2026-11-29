@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, KeyObject, verify, X509Certificate } from 'node:crypto';
+import { constants, createHash, createPublicKey, KeyObject, publicDecrypt, verify, X509Certificate } from 'node:crypto';
 import { unzipSync } from 'node:zlib';
 
 /**
@@ -264,6 +264,62 @@ export function verifySecureQrSignature(parsed: Pick<ParsedSecureQr, 'signedData
     }
   }
   return null;
+}
+
+/**
+ * 29 Nov (owner testing): a real card and a fresh e-Aadhaar both failed the signature
+ * check. When that happens this says why, with no personal data at all: for each
+ * trusted key, whether the key made the signature (RSA-decrypts to a valid PKCS#1
+ * block), which hash UIDAI used, and whether that hash covers the bytes we check.
+ *   key made it + hash matches  → can't happen (verify would have passed)
+ *   key made it + hash differs  → we check the wrong bytes (format change)
+ *   no key made it              → we are missing UIDAI's certificate for this QR
+ */
+export interface SignatureDiagnosis {
+  version: string | null;
+  issuedOn: string | null;
+  dataBytes: number;
+  keys: Array<{ name: string; keyMadeIt: boolean; hash: 'sha256' | 'sha1' | 'other' | null; hashMatches: Record<string, boolean> | null }>;
+}
+
+const DIGEST_INFO_PREFIX: Record<'sha256' | 'sha1', string> = {
+  sha256: '3031300d060960864801650304020105000420',
+  sha1: '3021300906052b0e03021a05000414',
+};
+
+export function diagnoseSecureQrSignature(
+  parsed: Pick<ParsedSecureQr, 'signedData' | 'signature' | 'version' | 'referenceTimestamp'>,
+  keys: TrustedKey[],
+): SignatureDiagnosis {
+  const ts = /^(\d{4})(\d{2})(\d{2})/.exec(parsed.referenceTimestamp ?? '');
+  const data = parsed.signedData;
+  // Candidate byte ranges a format change could sign instead (never logged, only compared).
+  const firstDelimiter = data.indexOf(255);
+  const ranges: Record<string, Buffer> = {
+    before_signature: data,
+    after_version_marker: parsed.version && firstDelimiter >= 0 ? data.subarray(firstDelimiter + 1) : data,
+  };
+  return {
+    version: parsed.version,
+    issuedOn: ts ? `${ts[1]}-${ts[2]}-${ts[3]}` : null,
+    dataBytes: data.length + parsed.signature.length,
+    keys: keys.map((trusted) => {
+      let block: Buffer;
+      try {
+        block = publicDecrypt({ key: trusted.key, padding: constants.RSA_PKCS1_PADDING }, parsed.signature);
+      } catch {
+        return { name: trusted.name, keyMadeIt: false, hash: null, hashMatches: null };
+      }
+      const hex = block.toString('hex');
+      const alg = (Object.keys(DIGEST_INFO_PREFIX) as Array<'sha256' | 'sha1'>).find((a) => hex.startsWith(DIGEST_INFO_PREFIX[a]));
+      if (!alg) return { name: trusted.name, keyMadeIt: true, hash: 'other' as const, hashMatches: null };
+      const signedHash = hex.slice(DIGEST_INFO_PREFIX[alg].length);
+      const hashMatches = Object.fromEntries(
+        Object.entries(ranges).map(([label, bytes]) => [label, createHash(alg).update(bytes).digest('hex') === signedHash]),
+      );
+      return { name: trusted.name, keyMadeIt: true, hash: alg, hashMatches };
+    }),
+  };
 }
 
 // --------------------------------------------------------------- the checks
