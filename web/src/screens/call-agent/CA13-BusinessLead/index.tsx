@@ -363,7 +363,7 @@ export default function RegisterBusiness() {
                   <DateField label={t('reg.biz.neededFrom')} required value={row.startDate} min={todayKey} onChange={(v) => setStaff(i, { startDate: v })} />
                   {trade && (
                     <span className="reg-hint reg-full">
-                      ⓘ {t('reg.salary.marketHint', { trade: trade.name, from: formatINR(trade.salaryMinPaise), to: formatINR(trade.salaryMaxPaise) })}
+                      ⓘ {t((trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? 'reg.salary.marketHintSingle' : 'reg.salary.marketHint', { trade: trade.name, from: formatINR(trade.hintMinPaise ?? trade.salaryMinPaise), to: formatINR(trade.hintMaxPaise ?? trade.salaryMaxPaise) })}
                     </span>
                   )}
                 </div>

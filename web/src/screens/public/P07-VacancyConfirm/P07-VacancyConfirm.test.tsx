@@ -11,6 +11,19 @@ const details = {
 const render = () => renderScreen(<VacancyConfirm />, { portal: 'public', path: '/p/vacancy-confirm/vtok', route: '/p/vacancy-confirm/:token' });
 
 describe('P07-VacancyConfirm', () => {
+  it('29 Nov: a salary below the legal minimum is said on the owner\'s own page, before he confirms', async () => {
+    mockApi({ 'GET /vacancy-confirm/vtok': { ...details, belowLegalMinimum: true, legalMinimumPaise: 2337600 } });
+    render();
+    expect(await screen.findByText(/below the legal minimum wage for this work, about ₹23,376 a month/)).toBeInTheDocument();
+  });
+
+  it('no below-minimum line when the salary is legal', async () => {
+    mockApi({ 'GET /vacancy-confirm/vtok': { ...details, belowLegalMinimum: false, legalMinimumPaise: null } });
+    render();
+    await screen.findByRole('heading', { name: 'Confirm your vacancy · Sri Sai Bakery' });
+    expect(screen.queryByText(/below the legal minimum/)).not.toBeInTheDocument();
+  });
+
   it('17 Nov: a business shift shows its name and times; older free text shows as written', async () => {
     mockApi({ 'GET /vacancy-confirm/vtok': { ...details, shift: 'Morning 07:00–15:00' } });
     render();

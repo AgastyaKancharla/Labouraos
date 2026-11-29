@@ -28,6 +28,18 @@ const form: VacancyForm = {
 };
 
 describe('Add a vacancy (CA09)', () => {
+  it('29 Nov: when usual pay is below the legal minimum, the hint names only the legal minimum', async () => {
+    mockApi({
+      'GET /trades': [{ ...cook, hintMinPaise: 2340000, hintMaxPaise: 2340000 }],
+      'GET /businesses/b1/shifts': [morning],
+    });
+    signInAs('call_agent');
+    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify(form));
+    renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
+    expect(await screen.findByText(/Cook: the legal minimum is ₹23,400 a month/)).toBeInTheDocument();
+    expect(screen.queryByText(/usually earns/)).not.toBeInTheDocument();
+  });
+
   it('needs the legal minimum wage tick, saves, then the owner confirms with the code read out', async () => {
     const user = userEvent.setup();
     const api = mockApi({

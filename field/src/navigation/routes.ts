@@ -124,7 +124,7 @@ export function sellingRoutesFor(base: SellingBase) {
     joining: (placementId: string) => `${base}/placement/${e(placementId)}/joining`, // FA11
     noMore: (vacancyId: string, businessId: string) => `${base}/no-more/${e(vacancyId)}${q({ businessId })}`, // FA15x
     addVacancy: (businessId?: string) => `${base}/vacancy/new${q({ businessId })}`, // FA17
-    confirmVacancy: (vacancyId: string) => `${base}/vacancy/${e(vacancyId)}`, // FA17b
+    confirmVacancy: (vacancyId: string, edit?: '1') => `${base}/vacancy/${e(vacancyId)}${q({ edit })}`, // FA17b (edit=1: the change form open, 29 Nov)
     callOwner: (businessId: string) => `${base}/call-owner${q({ businessId })}`, // FA18
     /** Back to where the flow started: the business page, or the visit's last step. */
     business: (businessId: string) => (base === '/visit' ? `/visit/done${q({ businessId })}` : `/businesses/${e(businessId)}`),

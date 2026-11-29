@@ -611,7 +611,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
                 <DatePicker label={t('fa07.neededFrom')} value={row.startDate || null} onChange={(v) => update({ startDate: v })} now={openedAt} testID={`fa07-staff-${i}-date`} />
                 {trade ? (
                   <Text variant="muted">
-                    {t('fa07.tradeHint', { trade: trade.name, from: (trade.salaryMinPaise / 100).toLocaleString('en-IN'), to: (trade.salaryMaxPaise / 100).toLocaleString('en-IN') })}
+                    {t((trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? 'fa07.tradeHintSingle' : 'fa07.tradeHint', { trade: trade.name, from: ((trade.hintMinPaise ?? trade.salaryMinPaise) / 100).toLocaleString('en-IN'), to: ((trade.hintMaxPaise ?? trade.salaryMaxPaise) / 100).toLocaleString('en-IN') })}
                     {/* 21 Nov: a usual pay below the legal minimum never reads as advice to pay less. */}
                     {trade.legalMinimumPaise > trade.salaryMinPaise
                       ? ` ${t('fa07.tradeHintLegal', { amount: (trade.legalMinimumPaise / 100).toLocaleString('en-IN') })}`

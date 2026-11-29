@@ -385,6 +385,8 @@ export const sellingApi = (api: ApiClient) => ({
   vacancy: (id: string) =>
     api.get<{ id: string; code: string; businessId: string; status: string; confirmedAt: string | null; confirmedByName: string | null }>(`/vacancies/${enc(id)}`),
   createVacancy: (body: Record<string, unknown>) => api.post<CreatedVacancy>('/vacancies', body),
+  /** 29 Nov: edit a vacancy; an open one goes back to waiting for the owner's code. */
+  updateVacancy: (id: string, body: Record<string, unknown>) => api.patch<{ id: string; status: string }>(`/vacancies/${enc(id)}`, body),
   /** 26 Nov: several vacancies of one business saved together; ONE code goes to the owner for all of them. */
   createVacancies: (businessId: string, vacancies: Record<string, unknown>[]) =>
     api.post<CreatedVacancies>('/vacancies/batch', { businessId, vacancies }),

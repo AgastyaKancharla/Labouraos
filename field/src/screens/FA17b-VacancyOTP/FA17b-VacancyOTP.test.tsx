@@ -85,6 +85,41 @@ describe('FA17b a vacancy and its next step', () => {
     await waitFor(() => expect(screen.getByTestId('vacancy-send-error')).toHaveTextContent(/changed just now/));
   });
 
+  it('29 Nov: an open vacancy can be changed; below the legal minimum the tick is asked; then the owner confirms again', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'vac-1' });
+    let status = 'open';
+    const page = () => businessPage({ vacancies: [pageVacancy({ status, nextStep: { kind: 'enter_code', linkSentAt: null, linkExpiresAt: null, sentToLast4: '4321' } as never })] });
+    let patches = 0;
+    const { route, calls } = routeTable({
+      '/vacancies/vac-1': () => ({ status: 200, body: { ...raw('vac-1', status), confirmedAt: status === 'open' ? '2026-11-29T07:10:00Z' : null, confirmedByName: status === 'open' ? 'Manjunath' : null } }),
+      '/field-work/businesses/b-1/page': () => ({ status: 200, body: page() }),
+      'PATCH /vacancies/vac-1': (init: RequestInit) => {
+        patches += 1;
+        const body = JSON.parse(String(init.body));
+        if (!body.ownerToldMinimumWage) {
+          return { status: 400, body: { statusCode: 400, code: 'MINIMUM_WAGE_TICK_REQUIRED', message: 'below', legalMinimumPaise: 2337600 } };
+        }
+        status = 'awaiting_confirmation';
+        return { status: 200, body: { id: 'vac-1', status } };
+      },
+    });
+    await renderWithApp(<VacancyOtpScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('vacancy-edit-open'));
+    await fireEvent.press(screen.getByTestId('vacancy-edit-open'));
+    await fireEvent.press(screen.getByTestId('vacancy-edit-save'));
+    await waitFor(() => screen.getByTestId('vacancy-edit-below'));
+    expect(screen.getByTestId('vacancy-edit-below')).toHaveTextContent(/23,376/);
+    expect(screen.getByTestId('vacancy-edit-save')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('vacancy-edit-told'));
+    await fireEvent.press(screen.getByTestId('vacancy-edit-save'));
+    await waitFor(() => screen.getByTestId('vacancy-edited'));
+    expect(patches).toBe(2);
+    expect(calls.filter((c) => c.method === 'PATCH').at(-1)!.body).toMatchObject({ headcount: 2, salaryMinPaise: 1500000, salaryMaxPaise: 1800000, startDate: '2026-11-20', ownerToldMinimumWage: true });
+    // Back to waiting: the owner's code step shows again, and candidates stay locked.
+    await waitFor(() => screen.getByTestId('vacancy-otp-send'));
+    expect(screen.getByTestId('show-matches')).toBeDisabled();
+  });
+
   it('another agent’s business: view only, no code, no link', async () => {
     (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'vac-1' });
     const { route } = routeTable({ '/vacancies/vac-1': raw('vac-1', 'awaiting_confirmation'), '/field-work/businesses/b-1/page': viewOnlyPage() });

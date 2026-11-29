@@ -308,7 +308,7 @@ export default function CaptureSeekerScreen() {
           {firstTrade ? (
             <Banner
               tone="info"
-              message={t('fa17.marketHint', { trade: firstTrade.name, min: formatRupees(firstTrade.salaryMinPaise), max: formatRupees(firstTrade.salaryMaxPaise).replace('₹', '') })}
+              message={(firstTrade.hintMaxPaise ?? firstTrade.salaryMaxPaise) <= (firstTrade.hintMinPaise ?? firstTrade.salaryMinPaise) ? t('fa17.marketHintLegal', { trade: firstTrade.name, min: formatRupees(firstTrade.hintMinPaise ?? firstTrade.salaryMinPaise) }) : t('fa17.marketHint', { trade: firstTrade.name, min: formatRupees(firstTrade.hintMinPaise ?? firstTrade.salaryMinPaise), max: formatRupees(firstTrade.hintMaxPaise ?? firstTrade.salaryMaxPaise).replace('₹', '') })}
               testID="market-hint"
             />
           ) : null}

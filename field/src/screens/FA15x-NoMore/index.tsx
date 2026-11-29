@@ -21,7 +21,6 @@ export default function NoMoreScreen() {
   const sr = useSellingRoutes();
   const { t } = useI18n();
   const vacancyId = useParam('vacancyId');
-  const businessId = useParam('businessId');
   const { selling } = useEndpoints();
   const why = useQuery({ queryKey: queryKeys.sellingNoMore(vacancyId), queryFn: () => selling.noMore(vacancyId), enabled: !!vacancyId });
   return (
@@ -57,7 +56,7 @@ export default function NoMoreScreen() {
                   label={t('fa15x.change')}
                   variant="secondary"
                   style={styles.flex1}
-                  onPress={() => router.push(sr.addVacancy(businessId || undefined))}
+                  onPress={() => router.push(sr.confirmVacancy(vacancyId, '1'))}
                   testID="change-vacancy"
                 />
                 <Button label={t('fa15x.done')} style={styles.flex1} onPress={() => router.back()} testID="done" />

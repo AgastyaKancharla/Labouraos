@@ -215,7 +215,7 @@ export default function AddVacancy() {
             <TextField label={t('reg.vac.jobTitle')} value={form.roleTitle} onChange={(v) => set('roleTitle', v)} />
             {trade && (
               <span className="reg-hint reg-full">
-                ⓘ {t('reg.salary.marketHint', { trade: trade.name, from: formatINR(trade.salaryMinPaise), to: formatINR(trade.salaryMaxPaise) })}
+                ⓘ {t((trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? 'reg.salary.marketHintSingle' : 'reg.salary.marketHint', { trade: trade.name, from: formatINR(trade.hintMinPaise ?? trade.salaryMinPaise), to: formatINR(trade.hintMaxPaise ?? trade.salaryMaxPaise) })}
               </span>
             )}
             <SelectField label={t('reg.vac.openings')} required value={form.headcount} onChange={(v) => set('headcount', v)} options={HEADCOUNTS.map((n) => ({ value: n, label: n }))} placeholder={null} />

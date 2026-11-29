@@ -85,6 +85,9 @@ export default function VacancyConfirm() {
         {d.shift && <Row label={t('pub.offer.shift')}>{shiftText(d.shift, t)}</Row>}
         {d.startDate && <Row label={t('pub.vac.start')}>{dayLabel(d.startDate, language)}</Row>}
       </div>
+      {d.belowLegalMinimum && d.legalMinimumPaise ? (
+        <Warn emoji="⚠️">{t('pub.vac.belowMinimum', { amount: rupeeRange(d.legalMinimumPaise, null) })}</Warn>
+      ) : null}
       <Muted>{t('pub.vac.wrong')}</Muted>
       <OtpBlock
         maskedPhone={d.maskedPhone}
