@@ -16,6 +16,7 @@ import { AppHeader } from '../_shared/AppHeader';
 import { ErrorBanner, formatRupees, Note, QueryView, useParam, vacancyShiftText } from '../_selling';
 import { OtpStep } from '../_selling/OtpStep';
 import { roleKey } from '../FA18-CallOwner';
+import { VacancyEdit } from './VacancyEdit';
 
 /** While the vacancy waits for the owner, look again this often (he may confirm from the SMS link). */
 export const VACANCY_POLL_MS = 4000;
@@ -84,6 +85,10 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
   const client = useQueryClient();
   const [told, setTold] = useState(false);
   const [sent, setSent] = useState<OtpSent | null>(null);
+  // 29 Nov (owner decision): agents change a vacancy here; the owner confirms the new details again.
+  const editParam = useParam('edit');
+  const [editing, setEditing] = useState(editParam === '1');
+  const [edited, setEdited] = useState(false);
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['selling'] });
     void client.invalidateQueries({ queryKey: ['field-work'] });
@@ -126,6 +131,22 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
     <>
       <HeroCard title={draft ? t('fa17b.draftTitle') : t('fa17b.title')} subtitle={details} emoji={draft ? '📝' : '🔐'} />
       {!page.canAct ? <Banner tone="info" title={t('biz.viewOnly')} message={t('biz.viewOnlyBody')} testID="vacancy-view-only" /> : null}
+      {edited && !confirmed ? <Banner tone="ok" message={t('vacEdit.saved', { name: contact })} testID="vacancy-edited" /> : null}
+      {editing && row && page.canAct ? (
+        <VacancyEdit
+          row={row}
+          onCancel={() => setEditing(false)}
+          onDone={() => {
+            setEditing(false);
+            setEdited(true);
+            setSent(null);
+            refresh();
+          }}
+        />
+      ) : null}
+      {!editing && row && page.canAct && (status === 'open' || isWaiting(status)) ? (
+        <Button label={t('vacEdit.open')} variant="secondary" onPress={() => setEditing(true)} testID="vacancy-edit-open" />
+      ) : null}
       {confirmed ? (
         <Banner tone="ok" title={t('fa17b.confirmed', { name: confirmedByName ?? contact, time: confirmedAt ? formatTimeIst(confirmedAt) : '' })} testID="vacancy-confirmed" />
       ) : !page.canAct ? null : draft ? (

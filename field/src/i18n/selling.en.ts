@@ -211,6 +211,12 @@ export const sellingEn = {
   'fa15x.staysOpen': 'The vacancy stays open. You get an alert as soon as a new {trade} who fits registers.',
   'fa15x.raise': 'Raising the salary to {amount} would add {count} more — ask the owner.',
   'fa15x.change': 'Change the vacancy',
+  'vacEdit.open': 'Edit details',
+  'vacEdit.title': 'Change the vacancy',
+  'vacEdit.body': 'Change it with the owner. After saving, he confirms the new details again with a code or link; no candidates are shown until he does.',
+  'vacEdit.people': 'How many people',
+  'vacEdit.save': 'Save — owner confirms again',
+  'vacEdit.saved': 'Changed. {name} confirms the new details below.',
   'fa15x.done': 'Done',
 
   'fa16.subtitle': 'Interview',
