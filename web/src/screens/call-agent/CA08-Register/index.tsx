@@ -207,7 +207,7 @@ export default function RegisterJobSeeker() {
       <TopBar icon="jobSeekers" iconTone="royal" title={t('screen.CA08-Register')} subtitle={t('reg.js.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
-        serverDraft.forget();
+        serverDraft.forget(EMPTY_FORM);
         setMobile({ mobile: '', requestId: null, verifiedAt: null });
       }} />
       <Card className="reg-form">

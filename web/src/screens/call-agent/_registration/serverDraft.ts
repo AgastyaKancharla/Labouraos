@@ -108,25 +108,24 @@ export function useServerDraftSync(kind: DraftKind, form: object, mobile: Mobile
   const queryClient = useQueryClient();
   const first = useRef(true);
   // 29 Nov (browser test): Discard empties the form, and that change used to be autosaved — an
-  // empty "Unfinished registration" came back on Home. After forget(), nothing is saved until
-  // the agent changes the form again.
-  const forgotten = useRef(false);
-  const skipPayload = useRef<string | null>(null);
+  // empty "Unfinished registration" came back on Home. forget(resetTo) names what the form is
+  // reset to; nothing is saved while the form (and mobile) still equal it. Comparing with the
+  // known reset state, not waiting for "the next change", means a draft that was already blank
+  // cannot swallow the agent's first real edit (review on #209).
   const payload = JSON.stringify(form);
+  const formKey = `${payload}|${mobile.mobile}`;
+  const latestKey = useRef(formKey);
+  latestKey.current = formKey;
+  const skipKey = useRef<string | null>(null);
   useEffect(() => {
     if (!enabled) return;
     if (first.current) {
       first.current = false;
       return;
     }
-    if (forgotten.current) {
-      forgotten.current = false;
-      skipPayload.current = payload;
-      return;
-    }
-    if (skipPayload.current !== null) {
-      if (skipPayload.current === payload) return;
-      skipPayload.current = null;
+    if (skipKey.current !== null) {
+      if (skipKey.current === formKey) return;
+      skipKey.current = null;
     }
     if (mobile.requestId !== draftOtpRequestId(kind)) rememberResumedCheck(kind, staffId, null);
     const id = setTimeout(() => {
@@ -142,12 +141,16 @@ export function useServerDraftSync(kind: DraftKind, form: object, mobile: Mobile
         .catch(() => undefined);
     }, 800);
     return () => clearTimeout(id);
-  }, [enabled, kind, payload, name, mobile.mobile, mobile.requestId, staffId, queryClient]);
+  }, [enabled, kind, payload, formKey, name, mobile.mobile, mobile.requestId, staffId, queryClient]);
 
   return {
-    /** Discard (on the form) or after the registration is saved: the server copy goes too. */
-    forget: () => {
-      forgotten.current = true;
+    /**
+     * Discard (on the form) or after the registration is saved: the server copy goes too.
+     * `resetTo` is the blank form the screen resets to (its mobile is reset to ""); without it the
+     * form as it is now is not saved again.
+     */
+    forget: (resetTo?: object) => {
+      skipKey.current = resetTo ? `${JSON.stringify(resetTo)}|` : latestKey.current;
       rememberResumedCheck(kind, staffId, null);
       if (!enabled) return;
       void draftsApi

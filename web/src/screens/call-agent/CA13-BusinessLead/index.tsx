@@ -162,7 +162,7 @@ export default function RegisterBusiness() {
       <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} subtitle={t('reg.biz.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
-        serverDraft.forget();
+        serverDraft.forget(EMPTY_BUSINESS);
         setMobile({ mobile: '', requestId: null, verifiedAt: null });
         setBranchMobiles([]);
       }} />
