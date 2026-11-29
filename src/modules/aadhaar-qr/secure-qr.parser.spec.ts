@@ -41,9 +41,14 @@ describe('Aadhaar Secure QR parser (guide: an in-house check, no outside company
     it("passes UIDAI's digital signature with the committed UIDAI certificates", () => {
       const keys = loadUidaiCertificates();
       expect(keys.map((k) => k.name)).toEqual([
+        'uidai_12_06_18_cer.pem',
+        'uidai_auth_sign_Prod_2026.pem',
+        'uidai_auth_sign_prod_2023.pem',
         'uidai_offline_publickey_17022026.pem',
         'uidai_offline_publickey_2026.pem',
+        'uidai_offline_publickey_26022019.pem',
         'uidai_offline_publickey_26022021.pem',
+        'uidai_offline_publickey_29032019.pem',
         'uidai_prod_cdup.pem',
       ]);
       expect(verifySecureQrSignature(parsed, keys)?.name).toBe('uidai_prod_cdup.pem');
@@ -51,9 +56,14 @@ describe('Aadhaar Secure QR parser (guide: an in-house check, no outside company
 
     it('trusts exactly the pinned UIDAI certificates (a swapped or extra file fails here)', () => {
       const pinned: Record<string, { sha256: string; validTo: string }> = {
+        'uidai_12_06_18_cer.pem': { sha256: '49:E2:98:53:22:43:CE:28:E2:63:3A:7E:4F:40:3D:9C:A7:8C:BF:DA:8B:3B:BD:E7:03:24:83:72:73:BA:4D:31', validTo: '2021-06-07T13:59:01.000Z' },
+        'uidai_auth_sign_Prod_2026.pem': { sha256: 'BE:77:4A:BF:3D:E0:6E:5C:FB:A6:82:D3:E0:6D:00:0D:95:FF:6C:C3:CE:72:B3:9C:18:A1:9F:E5:7D:C8:17:FD', validTo: '2026-04-28T09:40:46.000Z' },
+        'uidai_auth_sign_prod_2023.pem': { sha256: '7F:72:17:58:2A:4D:7D:71:1C:4C:A4:16:8E:B2:22:57:3B:DF:08:4A:7A:DE:D8:F8:D0:C8:5C:47:A5:45:92:3B', validTo: '2023-05-27T05:03:05.000Z' },
         'uidai_offline_publickey_17022026.pem': { sha256: '00:57:3C:69:2C:F0:4F:BE:E1:13:AE:5F:D5:2F:2A:65:4D:36:1B:F8:EE:4D:06:C4:60:08:90:6B:36:DF:81:69', validTo: '2026-02-16T22:27:40.000Z' },
         'uidai_offline_publickey_2026.pem': { sha256: 'E0:30:4B:9E:61:EE:36:40:EC:DD:AE:2D:B4:B6:17:F2:E2:67:8F:57:DB:C2:82:6C:2F:86:AC:5C:04:F2:77:DF', validTo: '2029-02-03T17:28:36.000Z' },
+        'uidai_offline_publickey_26022019.pem': { sha256: '35:57:5C:63:C7:21:06:E8:03:51:10:04:F9:4B:FD:A5:49:52:B2:CF:21:84:C3:CE:1A:AD:61:F1:96:4C:58:D0', validTo: '2019-04-09T21:19:05.000Z' },
         'uidai_offline_publickey_26022021.pem': { sha256: 'E0:F0:F8:69:D3:2E:FC:7E:80:FA:E2:22:37:17:A5:6D:CF:8B:61:6F:82:0B:54:2A:49:E5:BD:5A:BF:1C:0F:7D', validTo: '2024-02-27T00:27:11.000Z' },
+        'uidai_offline_publickey_29032019.pem': { sha256: 'E0:F5:59:6D:2C:48:E1:9F:9C:C1:84:BC:CD:E7:12:9E:2D:89:87:F9:05:C7:3B:87:D1:85:1C:35:C6:22:D8:52', validTo: '2021-02-28T17:34:36.000Z' },
         'uidai_prod_cdup.pem': { sha256: 'FC:F3:1A:3F:89:21:16:15:EB:D5:D4:49:AC:33:D8:D3:81:F6:54:D2:E2:D1:50:37:D5:CC:8D:4A:EB:72:F8:36', validTo: '2020-06-07T10:46:26.000Z' },
       };
       const files = readdirSync(UIDAI_CERTIFICATE_DIR).filter((f) => f.endsWith('.pem')).sort();
@@ -61,7 +71,8 @@ describe('Aadhaar Secure QR parser (guide: an in-house check, no outside company
       for (const file of files) {
         const cert = new X509Certificate(readFileSync(join(UIDAI_CERTIFICATE_DIR, file)));
         expect({ file, sha256: cert.fingerprint256, validTo: new Date(cert.validTo).toISOString() }).toEqual({ file, ...pinned[file] });
-        expect(cert.subject).toMatch(/CN=DS UNIQUE IDENTIFICATION AUTHORITY OF INDIA/i);
+        // UIDAI's own certificates: "DS UNIQUE IDENTIFICATION AUTHORITY OF INDIA …", "DS UIDAI 01" or CN UIDAI, O UIDAI.
+        expect(cert.subject).toMatch(/O=(UIDAI|UNIQUE IDENTIFICATION AUTHORITY OF INDIA)/i);
       }
       // The newest one sets when a card is "newer than our check supports" (cert_missing, not tampered).
       expect(newestCertificateEnd(loadUidaiCertificates())?.toISOString()).toBe('2029-02-03T17:28:36.000Z');
