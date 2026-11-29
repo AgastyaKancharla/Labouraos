@@ -92,7 +92,7 @@ export default function RequestLeaveScreen() {
             title={
               r.half
                 ? t('fa04f.sentHalfTitle', { date: dateRange(r.fromDate ?? fromDate, r.fromDate ?? fromDate), half: t(r.half === 'first' ? 'fa04f.half.first' : 'fa04f.half.second') })
-                : t('fa04f.sentTitle', { dates: dateRange(r.fromDate ?? fromDate, r.toDate ?? (toDate || fromDate)), days: r.days ?? 0 })
+                : t((r.days ?? 0) === 1 ? 'fa04f.sentTitleOne' : 'fa04f.sentTitle', { dates: dateRange(r.fromDate ?? fromDate, r.toDate ?? (toDate || fromDate)), days: r.days ?? 0 })
             }
             message={t(ROUTED[r.routeReason] ?? 'fa04f.sent.teamLead')}
             testID="fa04f-sent"
@@ -167,6 +167,10 @@ export default function RequestLeaveScreen() {
             message={t('fa04f.plannedTaken', { taken: plannedTaken, limit: TEAM_LEAD_PLANNED_DAYS })}
             testID="fa04f-planned"
           />
+        ) : null}
+        {/* 29 Nov (browser test): with no paid leave left, say plainly that this request is unpaid. */}
+        {(kind === 'casual' || kind === 'emergency') && balance.data && balance.data[kind].left <= 0 ? (
+          <Banner tone="warn" message={t('fa04f.unpaidNow')} testID="fa04f-unpaid" />
         ) : null}
         <Banner tone="warn" message={t('fa04f.goesTo')} testID="fa04f-goes-to" />
         {overlap ? (

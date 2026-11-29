@@ -17,13 +17,15 @@ export const MAX_RESENDS = 3;
  * signal — the owner has to be there. Codes go on WhatsApp first; with Resend,
  * "Send by SMS" asks for the code by SMS instead (rev 211).
  */
-export function OtpStep({ send, verify, intro, sendLabel, verifyLabel, testID = 'otp', initial = null }: {
+export function OtpStep({ send, verify, intro, sendLabel, verifyLabel, codeLabel, testID = 'otp', initial = null }: {
   send: (previousRequestId?: string, channel?: 'sms') => Promise<OtpSent>;
   verify: (requestId: string, code: string) => Promise<unknown>;
   /** Text above the boxes once sent, e.g. "We sent an OTP to Ganesh (owner, ******3310)…". */
   intro: (sent: OtpSent) => string;
   sendLabel: string;
   verifyLabel: string;
+  /** The code box's label; default "Code the owner reads out" (29 Nov: a job seeker's form says so itself). */
+  codeLabel?: string;
   testID?: string;
   /** A code already sent (e.g. by saving the vacancy). */
   initial?: OtpSent | null;
@@ -96,7 +98,7 @@ export function OtpStep({ send, verify, intro, sendLabel, verifyLabel, testID = 
     <View style={styles.box} testID={`${testID}-sent`}>
       <Text>{intro(sent)}</Text>
       {bySms ? <Text variant="muted" testID={`${testID}-by-sms`}>{t('otp.sentBySms')}</Text> : null}
-      <CodeInput value={code} onChange={setCode} label={t('selling.otpCode')} onComplete={(v) => void doVerify(v)} testID={`${testID}-code`} />
+      <CodeInput value={code} onChange={setCode} label={codeLabel ?? t('selling.otpCode')} onComplete={(v) => void doVerify(v)} testID={`${testID}-code`} />
       <Text variant="muted" testID={`${testID}-resend-note`}>
         {waiting
           ? t('selling.resendIn', { time: formatCountdown(RESEND_WAIT_MS - (now - sentAt)) })

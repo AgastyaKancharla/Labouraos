@@ -49,8 +49,18 @@ function monthWords(month: string): string {
   return `${new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' })} ${y}`;
 }
 
-function istDateLabel(date: Date): string {
-  return date.toISOString().slice(0, 10);
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "Fri 4 Dec 2026" in IST (29 Nov browser test: bells showed "2026-12-04"). */
+export function istDateLabel(date: Date): string {
+  const d = new Date(date.getTime() + 330 * 60_000);
+  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** The leave kind as people say it: "planned" for casual. */
+function leaveKindWord(kind: string): string {
+  return kind === 'casual' ? 'planned' : kind;
 }
 
 /**
@@ -323,7 +333,7 @@ export class NotificationSourcesService {
     const decider = dir.get(request.decidedByStaffId);
     const what =
       kind === 'leave'
-        ? `Your ${(request as LeaveRequest).kind} leave from ${istDateLabel((request as LeaveRequest).fromDate)}`
+        ? `Your ${leaveKindWord((request as LeaveRequest).kind)} leave from ${istDateLabel((request as LeaveRequest).fromDate)}`
         : `Your correction for ${istDateLabel((request as AttendanceCorrection).date)}`;
     const overturned = kind === 'leave' && Boolean((request as LeaveRequest).overturnedAt);
     await this.notifications.open(

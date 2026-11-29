@@ -9,6 +9,7 @@ import { queryKeys } from '@/api/queryClient';
 import { isApiError } from '@/api/errors';
 import { errorCode, type BusinessNextStep, type BusinessPage, type HistoryEntry } from '@/api/endpoints';
 import { useOfflineQueue } from '@/device/offline-queue';
+import { businessTypeLabel } from '@/lib/businessTypes';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { pageRoutes, routes } from '@/navigation/routes';
 import { useSellingRoutes } from '@/navigation/useFlow';
@@ -84,7 +85,7 @@ function Page({ b }: { b: BusinessPage }) {
     <>
       <HeroCard
         title={b.name}
-        subtitle={[b.businessType ? t(`btype.${b.businessType}` as 'btype.other') : null, b.locality, b.code].filter(Boolean).join(' · ')}
+        subtitle={[b.businessType ? businessTypeLabel(b.businessType) : null, b.locality, b.code].filter(Boolean).join(' · ')}
         emoji="🏪"
         corner={<StatusChip tone={verified ? 'green' : 'amber'} label={b.status.suspended ? t('biz.suspended') : t(verificationKey(b.status.verificationStatus, b.status.paused))} />}
         testID="fa08-hero"

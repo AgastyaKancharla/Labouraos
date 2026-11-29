@@ -1,4 +1,4 @@
-import { formatCountdown, formatDayIst, formatShiftTime, formatStampIst, formatTimeIst, initials, monthName, withArticle } from './format';
+import { formatCountdown, formatDayIst, formatShiftTime, formatStampIst, formatTimeIst, initials, monthName, shiftLabel12, withArticle } from './format';
 import { formatDateKey } from '@/screens/_visits/format';
 import { formatDateKey as formatFormDate } from '@/components/form';
 
@@ -37,5 +37,16 @@ describe('withArticle (29 Nov)', () => {
     expect(withArticle('office boy')).toBe('an office boy');
     expect(withArticle('cook')).toBe('a cook');
     expect(withArticle('')).toBe('');
+  });
+});
+
+describe('shift labels in a 12-hour clock (29 Nov)', () => {
+  it('turns stored 24-hour times into AM/PM', () => {
+    expect(shiftLabel12('Morning 2 06:30–03:00')).toBe('Morning 2 6:30 AM–3:00 AM');
+    expect(shiftLabel12('Night 22:00–06:00')).toBe('Night 10:00 PM–6:00 AM');
+  });
+  it('leaves labels already in AM/PM alone', () => {
+    expect(shiftLabel12('Night 10:00 PM–6:00 AM')).toBe('Night 10:00 PM–6:00 AM');
+    expect(shiftLabel12('General 12:30 PM–09:30 PM')).toBe('General 12:30 PM–09:30 PM');
   });
 });

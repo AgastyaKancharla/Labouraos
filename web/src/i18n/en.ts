@@ -291,6 +291,7 @@ export const en = {
   "pub.vac.confirming": "Confirming…",
   "pub.vac.confirmed": "Confirmed, thank you",
   "pub.vac.confirmedText": "We'll start finding {count} people for {job}. Your Laboura agent will be in touch.",
+  "pub.vac.confirmedTextOne": "We'll start finding 1 person for {job}. Your Laboura agent will be in touch.",
   "pub.vac.already": "This vacancy is already confirmed. Thank you.",
   "pub.vac.closed": "This vacancy is no longer waiting for your confirmation. If you need anything, call Laboura.",
   "pub.fee.selected": "Thank you — {name} selected",

@@ -18,6 +18,7 @@ import { BusinessHeader, BusinessTypeAhead, ErrorBanner, formatRupees, Note, Que
 import { OtpStep } from '../_selling/OtpStep';
 import { SelectField as SearchSelect } from '../_visits/SelectField';
 import { SHIFT_PRESETS, shiftNameFor, useBusinessShifts } from '../_business/Shifts';
+import { shiftLabel12 } from '@/lib/format';
 import {
   anotherShift, EMPTY_VACANCY, EXPERIENCE_CHOICES, findTrade, HEADCOUNTS, isBelowLegalMinimum, legalMinimumFor, MAX_VACANCIES, NOTE_MAX,
   OTHER_TRADE, QUICK_EXTRAS, tradeNameOf, vacancyErrors, vacancyRow, type QuickVacancy, type VacancyError,
@@ -330,7 +331,7 @@ function ShiftChooser({ form, onChange, shifts, error, id }: {
       <Text variant="small" style={styles.extrasLabel}>{`${t('fa17.shift')} *`}</Text>
       <Text variant="muted">{t('fa17.shiftHint')}</Text>
       <View style={styles.chips}>
-        {shifts.map((s) => chip(s.id, s.label, form.businessShiftId === s.id, () => onChange({ ...form, businessShiftId: s.id, shiftStart: s.startTime, shiftEnd: s.endTime, shiftName: s.name })))}
+        {shifts.map((s) => chip(s.id, shiftLabel12(s.label), form.businessShiftId === s.id, () => onChange({ ...form, businessShiftId: s.id, shiftStart: s.startTime, shiftEnd: s.endTime, shiftName: s.name })))}
         {presets.map((p) =>
           chip(p.key, `${p.name} ${formatClock(p.startTime)}–${formatClock(p.endTime)}`, !form.businessShiftId && form.shiftStart === p.startTime && form.shiftEnd === p.endTime, () =>
             onChange({ ...form, businessShiftId: '', shiftStart: p.startTime, shiftEnd: p.endTime, shiftName: p.name })))}

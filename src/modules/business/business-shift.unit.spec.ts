@@ -31,7 +31,7 @@ describe('business shifts (17 Nov): times, day / night, label', () => {
   });
 
   it('labels a shift and gives matching its day / night (older vacancies keep their word)', () => {
-    expect(shiftLabel({ name: 'Morning', startTime: '07:00', endTime: '15:00' })).toBe('Morning 07:00–15:00');
+    expect(shiftLabel({ name: 'Morning', startTime: '07:00', endTime: '15:00' })).toBe('Morning 7:00 AM–3:00 PM');
     expect(vacancyShiftCategory({ shift: 'Night guard 22:00–06:00', shiftStartTime: '22:00', shiftEndTime: '06:00' })).toBe('night');
     expect(vacancyShiftCategory({ shift: 'Rotational' })).toBe('rotational');
     expect(vacancyShiftCategory({ shift: null })).toBeNull();

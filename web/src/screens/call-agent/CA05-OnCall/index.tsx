@@ -63,7 +63,7 @@ export default function OnCall() {
               {c.answered ? (
                 <div className="ok" role="status">
                   <span className="dot" style={{ background: 'var(--green)' }} />
-                  <span>{t('ca.call.onCall', { time: stopwatch(seconds) })}</span>
+                  <span>{t(c.endedAt ? 'ca.call.overBar' : 'ca.call.onCall', { time: stopwatch(seconds) })}</span>
                   <span style={{ marginLeft: 'auto', fontWeight: 600 }}>{c.endedAt ? t('ca.call.ended') : t('ca.call.confirmed')}</span>
                 </div>
               ) : (
