@@ -458,6 +458,12 @@ export function fieldTarget(n: NotificationRow): FieldTarget | null {
       return { type: n.subjectType === 'attendance_correction' ? 'correction' : 'leave', id: n.subjectId };
     case 'payslip_ready':
       return { type: 'payslip', id: n.subjectId };
+    case 'agent_reminder': {
+      // 29 Nov (browser test): the Team Lead's "reminds you: call JS-…" opened nothing.
+      // subjectId is "<job seeker id or 'note'>:<day>:<time>".
+      const [seekerId] = n.subjectId.split(':');
+      return seekerId && seekerId !== 'note' ? { type: 'job_seeker', id: seekerId } : null;
+    }
     default:
       return null;
   }
