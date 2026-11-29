@@ -29,9 +29,22 @@ function httpLink(value: unknown): string | null {
   return typeof value === 'string' && /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
 }
 
-/** Called by the API client with every successful JSON answer. */
+/**
+ * Called by the API client with every successful JSON answer.
+ *
+ * 29 Nov (browser test): "+ Vacancy" saves with POST /vacancies/batch, whose
+ * answer carries the owner's code one level down (`confirmation.testModeBanner`),
+ * so no code showed and the step could not be finished on the test server.
+ * The fields are read at the top and inside `confirmation`.
+ */
 export function announceTestMode(body: unknown): void {
   if (!body || typeof body !== 'object') return;
+  const nested = (body as { confirmation?: unknown }).confirmation;
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) announceOne(nested);
+  announceOne(body);
+}
+
+function announceOne(body: object): void {
   const answer = body as { testModeBanner?: unknown; testModeLink?: unknown; testModeLinks?: unknown };
   const notice: TestModeNotice = {};
   if (typeof answer.testModeBanner === 'string' && answer.testModeBanner.trim()) notice.code = answer.testModeBanner;
