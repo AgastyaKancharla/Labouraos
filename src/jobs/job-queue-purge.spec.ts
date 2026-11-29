@@ -38,18 +38,16 @@ describe('Finished jobs never pile up in Redis (29 Nov: free Key Value full, no 
     expect(DEFAULT_JOB_OPTIONS).toEqual({ removeOnComplete: true, removeOnFail: 100 });
   });
 
-  it('start-up clean-up deletes every completed job and failed jobs beyond the newest 100, with their keys', async () => {
+  it('start-up clean-up deletes every completed job with its keys, and leaves every failed job (some jobs keep them on purpose)', async () => {
     const { client, keys, sets } = fakeRedis(1_234, 150);
     const deleted = await purgeFinishedJobs(client as unknown as Redis);
 
-    expect(deleted).toBe(1_234 + 50);
+    expect(deleted).toBe(1_234);
     expect(sets[`bull:${LABOURA_JOBS_QUEUE}:completed`]).toHaveLength(0);
-    // The newest 100 failures stay (the oldest 50 went).
-    expect(sets[`bull:${LABOURA_JOBS_QUEUE}:failed`]).toHaveLength(100);
-    expect(sets[`bull:${LABOURA_JOBS_QUEUE}:failed`][0]).toBe(String(1_000_000 + 50));
+    expect(sets[`bull:${LABOURA_JOBS_QUEUE}:failed`]).toHaveLength(150);
     expect(keys.has(`bull:${LABOURA_JOBS_QUEUE}:1`)).toBe(false);
     expect(keys.has(`bull:${LABOURA_JOBS_QUEUE}:1:logs`)).toBe(false);
-    expect(keys.has(`bull:${LABOURA_JOBS_QUEUE}:${1_000_000 + 149}`)).toBe(true);
+    expect(keys.has(`bull:${LABOURA_JOBS_QUEUE}:1000000`)).toBe(true);
   });
 
   it('never uses a Lua script, because Redis refuses scripts while it is over maxmemory', async () => {
@@ -64,7 +62,7 @@ describe('Finished jobs never pile up in Redis (29 Nov: free Key Value full, no 
     await purgeFinishedJobs(big.client as unknown as Redis);
     expect(big.client.del.mock.calls.length).toBe(3); // 500 + 500 + 200
 
-    const empty = fakeRedis(0, 40);
+    const empty = fakeRedis(0, 400);
     expect(await purgeFinishedJobs(empty.client as unknown as Redis)).toBe(0);
     expect(empty.client.del).not.toHaveBeenCalled();
   });

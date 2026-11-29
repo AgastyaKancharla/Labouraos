@@ -47,12 +47,11 @@ const CLOSE_STEP_TIMEOUT_MS = 3000;
 export const DEFAULT_JOB_OPTIONS: JobsOptions = { removeOnComplete: true, removeOnFail: 100 };
 /** How many finished jobs the start-up clean-up deletes per Redis round trip. */
 const PURGE_BATCH = 500;
-/** Failed jobs kept by the start-up clean-up (newest first), like removeOnFail above. */
-const FAILED_JOBS_KEPT = 100;
 
 /**
- * Deletes the finished jobs left in Redis by versions before DEFAULT_JOB_OPTIONS:
- * every completed job, and failed jobs beyond the newest FAILED_JOBS_KEPT.
+ * Deletes the completed jobs left in Redis by versions before DEFAULT_JOB_OPTIONS.
+ * Failed jobs are left alone: some jobs keep their failures on purpose
+ * (removeOnFail: false), and new failures are already capped by DEFAULT_JOB_OPTIONS.
  * Uses only plain ZRANGE / DEL / ZREM, never a Lua script, because Redis refuses
  * scripts (BullMQ's own clean()) while it is over maxmemory, and this has to work
  * exactly then. Returns how many jobs it deleted. Safe to run at every start.
@@ -75,7 +74,6 @@ export async function purgeFinishedJobs(client: Redis, queueName: string = LABOU
     }
   };
   await purgeSet(`${prefix}:completed`, 0);
-  await purgeSet(`${prefix}:failed`, FAILED_JOBS_KEPT);
   return deleted;
 }
 
