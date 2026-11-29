@@ -196,6 +196,15 @@ describe('Phase 21 Task 2: the working day', () => {
     expect(marked.body.loginAt).toBe(pastGrace.toISOString());
   });
 
+  it('29 Nov: nobody is late on the weekly day off (Sunday)', async () => {
+    const sunday = await make('call_agent', 'SUN');
+    // Sun 15 Nov 2026, 11:05 IST: 1 h 35 min after a 9:30 shift start, but Sunday is the day off.
+    at(localCalendarToUtc(2026, 11, 15, 11, 5).toISOString());
+    const res = await login(tokenFor(sunday));
+    expect(res.status).toBe(201);
+    expect(res.body.lateMinutes).toBe(0);
+  });
+
   it('requires a field agent location and does not keep one for office staff', async () => {
     at('2026-11-10T04:00:00.000Z');
     const field = await make('field_agent', 'FLD');
