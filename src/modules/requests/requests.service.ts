@@ -176,6 +176,8 @@ interface AttendanceView {
   unpaidDays?: number;
   casualDaysTakenThisMonth?: number;
   casualDaysPendingThisMonth?: number;
+  leaveLeftDays?: number | null;
+  unpaidIfApproved?: number | null;
   overturned?: { at: string; by: Brief | null; reason: string | null } | null;
   sentBack?: { at: string; by: Brief | null; note: string | null } | null;
   approvedFromDate?: string | null;
@@ -1045,6 +1047,8 @@ export class RequestsService {
         approvedDays: row.approvedDays ?? null,
         casualDaysTakenThisMonth: taken,
         casualDaysPendingThisMonth: pendingOthers,
+        leaveLeftDays: row.leaveLeftDays ?? null,
+        unpaidIfApproved: row.unpaidIfApproved ?? null,
       });
     } else {
       title = 'Attendance correction';

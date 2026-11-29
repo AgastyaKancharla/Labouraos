@@ -145,6 +145,7 @@ export const en = {
   'fa03.loginNeedsLocation': 'Your location is saved at login. Allow location and try again.',
   'fa03.today': 'Today',
   'fa03.shopsVisited': 'shops visited',
+  'fa03.shopVisited': 'shop visited',
   'fa03.onboarded': 'onboarded',
   'fa03.vacancies': 'vacancies',
   'fa03.shown': 'shown',

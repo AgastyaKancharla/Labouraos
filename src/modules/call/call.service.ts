@@ -24,6 +24,7 @@ import { canAdvanceCallStatus, FINAL_CALL_STATUSES } from './call-status';
 import { callStatusSignatureMatches } from './call-signature';
 import { RecordingCopyJob } from './recording-copy.job';
 import { RECORDING_LINK_TTL_SECONDS, RECORDING_STORAGE, RecordingStorage } from './recording-storage';
+import { testRecordingFor } from './test-recordings';
 import { CALL_ANNOUNCEMENT } from './call-announcement';
 import { CallClock } from './call-clock';
 import { isAgentOutcome, isCallPurpose, NO_ANSWER_OUTCOMES, STOP_OUTCOMES } from './call-outcomes';
@@ -227,7 +228,26 @@ export class CallService {
       }
     }
     this.logger.log(`[CALL TEST MODE] ${call.code}: pretend ${outcome}`);
-    return this.applyStatus(event);
+    const applied = await this.applyStatus(event);
+    if (outcome === 'ended') await this.storeTestRecording(call.id, actor.role);
+    return applied;
+  }
+
+  /**
+   * 29 Nov: test calls had nothing to listen to. When a pretend call ends, a
+   * short dummy recording (test-recordings.ts) is stored exactly where a real
+   * one is copied to, so "Listen to calls" plays it. A failure only logs.
+   */
+  private async storeTestRecording(callRecordId: string, role: string): Promise<void> {
+    try {
+      const current = await this.prisma.callRecord.findUnique({ where: { id: callRecordId }, select: { recordingStoragePath: true } });
+      if (!current || current.recordingStoragePath) return;
+      const path = `calls/${callRecordId}.audio`;
+      await this.storage.put(path, testRecordingFor(role), 'audio/mpeg');
+      await this.prisma.callRecord.update({ where: { id: callRecordId }, data: { recordingStoragePath: path } });
+    } catch (err) {
+      this.logger.warn(`[CALL TEST MODE] dummy recording not stored for ${callRecordId}: ${String(err)}`);
+    }
   }
 
   /** The only writer of providerStatus, answered, times and duration. */

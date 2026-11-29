@@ -27,7 +27,9 @@ export const redesignEn = {
   // Today
   'today.title': 'Today',
   'today.vacanciesConfirmed': 'vacancies confirmed',
+  'today.vacancyConfirmed': 'vacancy confirmed',
   'today.interviews': 'interviews',
+  'today.interview': 'interview',
   'today.attended': '{count} attended',
   'today.addReferral': '+ Referral partner',
   'today.needsYou': 'Needs you now',

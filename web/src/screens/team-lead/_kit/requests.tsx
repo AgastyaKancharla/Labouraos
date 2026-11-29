@@ -72,7 +72,7 @@ export function RequestActions({ request, managerName, compact }: { request: Req
         label="Approve"
         variant="success"
         title={`Approve: ${request.title.toLowerCase()} · ${who}`}
-        description={request.summary}
+        description={approveDescription(request)}
         reason={{ label: 'Note (optional)', required: false }}
         confirmLabel="Approve"
         run={({ reason }) => api.post(`/requests/${request.ref}/decide`, { decision: 'approved', reason: reason || undefined })}
@@ -107,6 +107,19 @@ export function RequestActions({ request, managerName, compact }: { request: Req
       )}
     </div>
   );
+}
+
+/** 29 Nov: the approve box says when leave goes beyond the balance and is unpaid. */
+export function approveDescription(request: RequestView): string {
+  if (request.kind !== 'leave') return request.summary;
+  const unpaid = Number(request.details.unpaidIfApproved ?? 0);
+  const left = request.details.leaveLeftDays;
+  if (!unpaid || left === null || left === undefined) return request.summary;
+  const days = Number(request.details.days ?? 0);
+  const kind = request.details.leaveKind === 'emergency' ? 'emergency' : 'planned';
+  const dayWord = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  const split = unpaid >= days ? (days === 1 ? 'This day is unpaid' : `All ${dayWord(days)} are unpaid`) : `${dayWord(unpaid)} of ${dayWord(days)} unpaid`;
+  return `${request.summary} · ${split} — ${dayWord(Number(left))} of ${kind} leave left`;
 }
 
 /** The plain line under "You can decide" / "Waiting 26 h — now also with Priya". */
