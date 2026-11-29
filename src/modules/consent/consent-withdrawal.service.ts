@@ -9,6 +9,7 @@ import { PricingService } from "../pricing/pricing.service";
 import { MessagingService } from "../message/messaging.service";
 import { JOB_SEEKER_CONSENT_PURPOSES } from "./consent.constants";
 import { ConsentClock } from "./consent-clock";
+import { withdrawalCallInWindow, withdrawalCallWindowWhere } from "./withdrawal-call-window";
 import { ConsentService } from "./consent.service";
 
 const PURPOSE_LABELS: Record<string, string> = {
@@ -49,9 +50,10 @@ export class ConsentWithdrawalService {
         subjectType: 'job_seeker',
         subjectId: seeker.id,
         answered: true,
-        endedAt: { lte: now, gte: new Date(now.getTime() - policy.consentWithdrawalCallWindowMinutes * 60_000) },
+        ...withdrawalCallWindowWhere(now, policy.consentWithdrawalCallWindowMinutes),
       },
-      orderBy: { endedAt: 'desc' },
+      // A live call (no end yet) first, then the most recently ended one.
+      orderBy: [{ endedAt: { sort: 'desc', nulls: 'first' } }, { answeredAt: 'desc' }],
       select: { id: true },
     });
     return { eligible: Boolean(call), callRecordId: call?.id ?? null };
@@ -89,12 +91,9 @@ export class ConsentWithdrawalService {
     }
 
     const now = this.clock.now();
-    const callEndedAt = call?.endedAt?.getTime();
     const withinWindow =
-      callEndedAt !== undefined &&
-      callEndedAt <= now.getTime() &&
-      now.getTime() - callEndedAt <=
-        policy.consentWithdrawalCallWindowMinutes * 60_000;
+      call !== null &&
+      withdrawalCallInWindow(call, now, policy.consentWithdrawalCallWindowMinutes);
     if (
       !call ||
       call.answered !== true ||
