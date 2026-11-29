@@ -1,4 +1,4 @@
-import { formatCountdown, formatDayIst, formatShiftTime, formatStampIst, formatTimeIst, initials, monthName, shiftLabel12 } from './format';
+import { formatCountdown, formatDayIst, formatShiftTime, formatStampIst, formatTimeIst, initials, monthName, shiftLabel12, withArticle } from './format';
 import { formatDateKey } from '@/screens/_visits/format';
 import { formatDateKey as formatFormDate } from '@/components/form';
 
@@ -28,6 +28,15 @@ describe('dates are in English (rev 193)', () => {
     expect(formatFormDate('2026-01-04')).toBe('Sun 4 Jan 2026');
     expect(monthName(7)).toBe('Aug');
     expect(formatStampIst('2026-11-11T08:35:00Z')).toBe('11 Nov 2026, 2:05 PM IST');
+  });
+});
+
+describe('withArticle (29 Nov)', () => {
+  it('uses "an" before a vowel letter and "a" otherwise', () => {
+    expect(withArticle('electrician')).toBe('an electrician');
+    expect(withArticle('office boy')).toBe('an office boy');
+    expect(withArticle('cook')).toBe('a cook');
+    expect(withArticle('')).toBe('');
   });
 });
 

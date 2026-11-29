@@ -142,6 +142,11 @@ describe('Calls, missed calls and follow-ups: own and own team only', () => {
       saved = await prisma.callRecord.findUniqueOrThrow({ where: { id: row.id } });
       expect(saved.providerStatus).toBe('completed');
       expect(saved.endedAt).not.toBeNull();
+      // A dummy recording is stored, and the agent's Team Lead can play it.
+      expect(saved.recordingStoragePath).toBe(`calls/${row.id}.audio`);
+      const link = await get(`/calls/${row.id}/recording`, tokens.TLA);
+      expect(link.status).toBe(200);
+      expect(link.body.url).toContain(`calls/${row.id}.audio`);
     } finally {
       if (before === undefined) delete process.env.OTP_TEST_MODE;
       else process.env.OTP_TEST_MODE = before;

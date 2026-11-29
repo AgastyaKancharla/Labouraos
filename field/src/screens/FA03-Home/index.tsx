@@ -31,12 +31,12 @@ export { STATUS_CHOICES } from '../_attendance/DayControls';
  * vacancies confirmed open My businesses (17 Nov: a confirmed vacancy is on
  * its business's history, not a row of Today's work).
  */
-const NUMBERS: { key: keyof TodayView['numbers']; label: MessageKey; accent: Accent; kind?: DayKind }[] = [
-  { key: 'shopsVisited', label: 'fa03.shopsVisited', accent: 'royal', kind: 'visit' },
+const NUMBERS: { key: keyof TodayView['numbers']; label: MessageKey; labelOne?: MessageKey; accent: Accent; kind?: DayKind }[] = [
+  { key: 'shopsVisited', label: 'fa03.shopsVisited', labelOne: 'fa03.shopVisited', accent: 'royal', kind: 'visit' },
   { key: 'onboarded', label: 'fa03.onboarded', accent: 'green', kind: 'onboarded' },
-  { key: 'vacanciesConfirmed', label: 'today.vacanciesConfirmed', accent: 'gold' },
+  { key: 'vacanciesConfirmed', label: 'today.vacanciesConfirmed', labelOne: 'today.vacancyConfirmed', accent: 'gold' },
   { key: 'candidatesShown', label: 'fa03.shown', accent: 'cyan', kind: 'candidates_shown' },
-  { key: 'interviewsBooked', label: 'today.interviews', accent: 'orange', kind: 'interview_booked' },
+  { key: 'interviewsBooked', label: 'today.interviews', labelOne: 'today.interview', accent: 'orange', kind: 'interview_booked' },
 ];
 
 const NEEDS_LOOK: Record<NeedsItem['kind'], { icon: IconName; accent: Accent }> = {
@@ -111,7 +111,8 @@ export default function TodayScreen() {
                 key={n.key}
                 accent={n.accent}
                 value={numbers ? String(numbers[n.key]) : placeholder}
-                label={t(n.label)}
+                // 29 Nov: "1 vacancy confirmed", not "1 vacancies confirmed".
+                label={t(n.labelOne && numbers && numbers[n.key] === 1 ? n.labelOne : n.label)}
                 detail={n.key === 'interviewsBooked' && numbers ? t('today.attended', { count: numbers.interviewsAttended }) : undefined}
                 onPress={() => router.push(n.kind ? pageRoutes.todaysWork(today.data?.date, n.kind) : routes.businesses)}
                 testID={`stat-${n.key}`}

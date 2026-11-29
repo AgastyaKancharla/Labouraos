@@ -76,3 +76,10 @@ export function initials(name: string): string {
   const last = parts.length > 1 ? (parts[parts.length - 1][0] ?? '') : (parts[0][1] ?? '');
   return (first + last).toUpperCase();
 }
+
+/** 29 Nov: "an electrician", "a cook" — the article by the first letter's sound (vowel letters). */
+export function withArticle(word: string): string {
+  const w = word.trim();
+  if (!w) return w;
+  return `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
+}

@@ -11,7 +11,7 @@ import { Banner, Button, Icon, IconTile, Screen, Text } from '@/components';
 import { RadioGroup, SelectField } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
-import { formatCountdown } from '@/lib/format';
+import { formatCountdown, withArticle } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors, fonts, radius } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
@@ -121,7 +121,8 @@ function Calling({ card, vacancyId }: { card: CandidateCard; vacancyId: string }
         {t('fa15e.script', {
           name: card.firstName,
           agent,
-          trade: card.vacancy.trade.toLowerCase(),
+          // 29 Nov: "an electrician job", "a cook job".
+          aTrade: withArticle(card.vacancy.trade.toLowerCase()),
           area: card.vacancy.locality ?? '',
           shift,
           salary,

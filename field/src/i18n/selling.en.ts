@@ -100,7 +100,7 @@ export const sellingEn = {
   'fa15e.ringing': 'Ringing your phone first, then his · recorded · numbers hidden',
   'fa15e.beforeTitle': 'Before calling:',
   'fa15e.beforeBody': 'ask the owner “Are you free to talk to him now?”',
-  'fa15e.script': '“Namaskara {name}, this is {agent} from Laboura. We found a {trade} job for you near {area}: {shift} shift, {salary} a month. The owner liked your profile. Are you interested?”',
+  'fa15e.script': '“Namaskara {name}, this is {agent} from Laboura. We found {aTrade} job for you near {area}: {shift} shift, {salary} a month. The owner liked your profile. Are you interested?”',
   'fa15e.call': 'Call {name}',
   'fa15e.calling': 'Calling…',
   'fa15e.hisAnswer': 'His answer',

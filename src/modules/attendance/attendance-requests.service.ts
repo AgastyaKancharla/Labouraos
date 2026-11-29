@@ -972,6 +972,10 @@ export class AttendanceRequestsService {
       const leave = row as LeaveRequest;
       const month = monthOf(leave.fromDate);
       const casual = await this.leave.casualDaysInMonth(leave.staffId, month, leave.id);
+      // 29 Nov: the approve box shows what approving costs. Before a decision,
+      // days beyond the balance left of this kind would be unpaid.
+      const undecided = !row.decidedAt;
+      const kindLeft = undecided ? (await this.leave.balance(leave.staffId))[leave.kind === 'emergency' ? 'emergency' : 'casual'].left : null;
       return {
         ...base,
         leaveKind: leave.kind,
@@ -982,6 +986,9 @@ export class AttendanceRequestsService {
         days: leave.days,
         paidDays: leave.paidDays,
         unpaidDays: leave.unpaidDays,
+        /** Before a decision: days of this kind left, and how many of these days would be unpaid. */
+        leaveLeftDays: kindLeft,
+        unpaidIfApproved: kindLeft === null ? null : Math.max(0, leave.days - kindLeft),
         approvedFromDate: leave.approvedFromDate ? this.label(leave.approvedFromDate) : null,
         approvedToDate: leave.approvedToDate ? this.label(leave.approvedToDate) : null,
         approvedDays: leave.approvedDays ?? null,
