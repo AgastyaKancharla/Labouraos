@@ -46,6 +46,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Team-Attendance', path: 'attendance', title: 'screen.C-Team-Attendance' },
   { id: 'C-Att-Live', path: 'attendance/live', title: 'screen.C-Att-Live' },
   { id: 'C-Att-Person', path: 'attendance/:staffId', title: 'screen.C-Att-Person' },
+  // Day timeline of one person (owner decision 29 Nov): every status with its times.
+  { id: 'Staff-Timeline', path: 'attendance/:staffId/timeline', title: 'screen.Staff-Timeline' },
   { id: 'C-Team-Targets', path: 'targets', title: 'screen.C-Team-Targets' },
   { id: 'C-Leaderboard', path: 'leaderboard', title: 'screen.C-Leaderboard' },
   { id: 'C-Team', path: 'team', title: 'screen.C-Team' },
@@ -83,6 +85,7 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'MG-Attendance-Live', path: 'attendance/live', title: 'screen.MG-Attendance-Live' },
   // MG-Attendance "One person's report": the CEO's one-person report (C-Att-Person), scoped to the Manager's teams by the API.
   { id: 'C-Att-Person', path: 'attendance/person/:staffId', title: 'screen.C-Att-Person' },
+  { id: 'Staff-Timeline', path: 'attendance/person/:staffId/timeline', title: 'screen.Staff-Timeline' },
   { id: 'MG-Targets', path: 'targets', title: 'screen.MG-Targets' },
   { id: 'MG-Pipeline', path: 'pipeline', title: 'screen.MG-Pipeline' },
   // The CEO's pipeline lists and profiles, reused (src/screens/ceo, useRecordsPortal): the API keeps
@@ -127,6 +130,7 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-Leave', path: 'leave', title: 'screen.T-Leave' },
   { id: 'T-Agents', path: 'agents', title: 'screen.T-Agents' },
   { id: 'T-Agent', path: 'agents/:id', title: 'screen.T-Agent' },
+  { id: 'Staff-Timeline', path: 'agents/:staffId/timeline', title: 'screen.Staff-Timeline' },
   { id: 'T-Attendance', path: 'attendance', title: 'screen.T-Attendance' },
   { id: 'T-Attendance-Live', path: 'attendance/live', title: 'screen.T-Attendance-Live' },
   { id: 'T-Quality', path: 'quality', title: 'screen.T-Quality' },

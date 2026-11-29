@@ -521,6 +521,7 @@ export const en = {
   "screen.C-Team-Attendance": "Attendance",
   "screen.C-Att-Live": "Attendance · live board",
   "screen.C-Att-Person": "Attendance · one person",
+  "screen.Staff-Timeline": "Day timeline",
   "screen.C-Team-Targets": "Targets",
   "screen.C-Leaderboard": "Leaderboard",
   "screen.C-Team": "Team & access",

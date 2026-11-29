@@ -138,6 +138,22 @@ export class AttendanceController {
     return this.days.changeDayType({ id: req.user.sub, role: req.user.role }, dayId, body ?? {});
   }
 
+  /**
+   * Day timeline of one person (owner decision 29 Nov): each status with its
+   * times, day by day (at most 31 days). Their Team Lead, a Manager over them
+   * or the CEO; scope checked by the service (canSee).
+   */
+  @Get('staff/:staffId/timeline')
+  @RequireRoles('ceo', 'manager', 'team_lead')
+  timeline(
+    @Req() req: Authed,
+    @Param('staffId') staffId: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return this.days.timeline({ id: req.user.sub, role: req.user.role }, staffId, from ?? '', to ?? '');
+  }
+
   @Get('days/:dayId/history')
   @RequireRoles(...STAFF_ROLES)
   dayHistory(@Req() req: Authed, @Param('dayId') dayId: string) {

@@ -89,6 +89,33 @@ describe('Service-scoped routes refuse other teams', () => {
     expect((await request(app.getHttpServer()).post(`/attendance/system-problem/${segment.id}/approve`).set(as('TLB'))).status).toBe(201);
   });
 
+  it("another team's Team Lead cannot read a person's day timeline, their own Team Lead can", async () => {
+    const day = await prisma.attendanceDay.create({
+      data: { staffId: ids.CAB, date: new Date('2027-01-05T00:00:00.000Z'), loginAt: new Date('2027-01-05T04:00:00.000Z') },
+    });
+    const first = await prisma.attendanceSegment.create({
+      data: { staffId: ids.CAB, dayId: day.id, status: 'available', startedAt: new Date('2027-01-05T04:05:00.000Z'), endedAt: new Date('2027-01-05T04:20:00.000Z'), source: 'staff' },
+    });
+    const second = await prisma.attendanceSegment.create({
+      data: { staffId: ids.CAB, dayId: day.id, status: 'team_meeting', startedAt: new Date('2027-01-05T04:20:00.000Z'), source: 'staff' },
+    });
+    cleanup.push(() => prisma.attendanceDay.delete({ where: { id: day.id } }));
+    cleanup.push(() => prisma.attendanceSegment.deleteMany({ where: { id: { in: [first.id, second.id] } } }));
+    const path = `/attendance/staff/${ids.CAB}/timeline?from=2027-01-01&to=2027-01-07`;
+    // another team's Team Lead cannot read a person's day timeline
+    expect((await request(app.getHttpServer()).get(path).set(as('TLA'))).status).toBe(403);
+    // an agent cannot read anyone's timeline, even a colleague's
+    expect((await request(app.getHttpServer()).get(path).set(as('FAB'))).status).toBe(403);
+    const own = await request(app.getHttpServer()).get(path).set(as('TLB'));
+    expect(own.status).toBe(200);
+    expect(own.body.days).toHaveLength(1);
+    expect(own.body.days[0].date).toBe('2027-01-05');
+    expect(own.body.days[0].segments.map((s: { status: string }) => s.status)).toEqual(['available', 'team_meeting']);
+    // more than 31 days, or a date that is not one, is refused
+    expect((await request(app.getHttpServer()).get(`/attendance/staff/${ids.CAB}/timeline?from=2027-01-01&to=2027-03-01`).set(as('TLB'))).status).toBe(400);
+    expect((await request(app.getHttpServer()).get(`/attendance/staff/${ids.CAB}/timeline?from=2027-02-30&to=2027-03-01`).set(as('TLB'))).status).toBe(400);
+  });
+
   it("another team's Team Lead cannot forward a leave request", async () => {
     const leave = await prisma.leaveRequest.create({
       data: {

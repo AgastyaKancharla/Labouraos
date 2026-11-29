@@ -6,6 +6,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { ButtonLink } from '../../../components/Button';
 import { api } from '../../../lib/api/client';
 import { addDaysToKey, formatDayMonthIST, istDateKey, istStartOfDay } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
@@ -140,6 +141,7 @@ export default function AttendancePerson() {
         back={{ to: to(isManager ? 'MG-Attendance' : 'C-Team-Attendance'), label: 'Attendance' }}
         title={`Attendance · ${r?.staff.name ?? '…'}`}
         subtitle="Every late login, production day by day and hours lost, for any person and dates."
+        actions={<ButtonLink to={to('Staff-Timeline', { staffId })}>Day timeline</ButtonLink>}
       />
       {isManager ? <ManagerAttendanceTabs /> : <AttendanceTabs personId={staffId} />}
       <div className="panel ceo-filters">

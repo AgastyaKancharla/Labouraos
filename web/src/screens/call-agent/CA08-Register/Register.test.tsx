@@ -15,7 +15,6 @@ const filled: JobSeekerForm = {
   mobile: '9845012345',
   dateOfBirth: '1998-03-14',
   gender: 'female',
-  bestTime: '15-18',
   heardFrom: 'toll_free_missed_call',
   place: { area: 'BTM Layout 2nd Stage', pincode: '560076', latitude: 12.9166, longitude: 77.6101 },
   travelKm: '8',
@@ -24,7 +23,6 @@ const filled: JobSeekerForm = {
     { trade: 'Housekeeping', other: '', years: '3' },
     { trade: '__other__', other: 'Laundry / ironing', years: '2' },
   ],
-  lookingSince: '2026-10-01',
   minSalaryPaise: 1300000,
   maxSalaryPaise: 1600000,
   availableFrom: '2026-11-12',
@@ -62,13 +60,49 @@ async function verifyMobile(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Register a job seeker (CA08)', () => {
-  it('keeps Save locked until the mobile number is checked by OTP', async () => {
-    mockApi(routes());
+  it('29 Nov: Save is never greyed out; without the mobile check it lists what is still needed and sends nothing', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(routes());
     signInAs('call_agent');
+    seedDraft(filled);
     renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
     expect(await screen.findByRole('heading', { name: 'Register a job seeker' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save job seeker' })).toBeDisabled();
-    expect(screen.getByText(/Verify the mobile number first/)).toBeInTheDocument();
+    const save = screen.getByRole('button', { name: 'Save job seeker' });
+    expect(save).toBeEnabled();
+    await user.click(save);
+    expect(await screen.findByText('Still needed: Mobile check by code')).toBeInTheDocument();
+    expect(api.calls('POST /job-seekers')).toHaveLength(0);
+  });
+
+  it('29 Nov: no best time to call, looking for work since or qualification; the code check sits last, before Save', async () => {
+    mockApi(routes());
+    signInAs('call_agent');
+    seedDraft(filled);
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    expect(await screen.findByRole('heading', { name: 'Register a job seeker' })).toBeInTheDocument();
+    for (const gone of ['Best time to call', 'Looking for work since', 'Highest qualification']) expect(screen.queryByLabelText(new RegExp(gone))).toBeNull();
+    const check = screen.getByText('Check the mobile number');
+    const send = screen.getByRole('button', { name: 'Send OTP' });
+    const save = screen.getByRole('button', { name: 'Save job seeker' });
+    // The Send OTP button comes after the section title and before Save.
+    expect(check.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(send.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText(/check this number with a code at the end/)).toBeInTheDocument();
+  });
+
+  it('29 Nov: a code that ran out asks for a new one and keeps the form', async () => {
+    const user = userEvent.setup();
+    const api = mockApi(routes({ 'POST /job-seekers': apiError(400, 'OTP verification failed or expired') }));
+    signInAs('call_agent');
+    seedDraft(filled);
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    await screen.findByRole('heading', { name: 'Register a job seeker' });
+    await verifyMobile(user);
+    await user.click(screen.getByRole('button', { name: 'Save job seeker' }));
+    expect(await screen.findByText(/The code ran out/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send OTP' })).toBeEnabled();
+    expect(screen.getByDisplayValue('Kavya Reddy')).toBeInTheDocument();
+    expect(api.calls('POST /job-seekers')).toHaveLength(1);
   });
 
   it('sends every field the API requires, then the optional extras, and opens the step panel', async () => {
@@ -92,7 +126,7 @@ describe('Register a job seeker (CA08)', () => {
       name: 'Kavya Reddy',
       phone: '9845012345',
       otpRequestId: 'otp-1',
-      bestTimeToCall: '15-18',
+      bestTimeToCall: '09-21',
       dateOfBirth: '1998-03-14',
       gender: 'female',
       heardFrom: 'toll_free_missed_call',
@@ -106,7 +140,6 @@ describe('Register a job seeker (CA08)', () => {
         { trade: 'Laundry / ironing', yearsExperience: 2 },
       ],
       availableFrom: '2026-11-12',
-      lookingSince: '2026-10-01',
       minSalary: 1300000,
       maxSalary: 1600000,
       salaryPeriod: 'monthly',
@@ -148,7 +181,8 @@ describe('Register a job seeker (CA08)', () => {
     expect(await screen.findByText(/registered 9 Nov 2026 by Deepa Nair/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open Kavya’s record' })).toHaveAttribute('href', '/call-agent/register/job-seeker/js-uuid');
     await user.click(screen.getByRole('button', { name: 'Use a different number' }));
-    expect(screen.getByRole('button', { name: 'Send OTP' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Send OTP' })).toBeNull();
+    expect(screen.getByText('Type the mobile number in section 1 first.')).toBeInTheDocument();
   });
 
   it('opens the existing record when the save itself answers 409 with existingJobSeekerCode', async () => {
@@ -197,7 +231,7 @@ describe('Register a job seeker (CA08)', () => {
     renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
     await verifyMobile(user);
     await user.click(screen.getByRole('button', { name: 'Save job seeker' }));
-    expect(await screen.findByText(/fields still need attention/)).toBeInTheDocument();
+    expect(await screen.findByText(/^Still needed: Full name, Date of birth/)).toBeInTheDocument();
     expect(screen.getByText('Type the full name.')).toBeInTheDocument();
     expect(api.calls('POST /job-seekers')).toHaveLength(0);
   });
@@ -206,8 +240,9 @@ describe('Register a job seeker (CA08)', () => {
 describe('job seeker payload', () => {
   it('lists every missing required field', () => {
     expect(validate(EMPTY_FORM)).toEqual(
-      expect.arrayContaining(['name', 'dateOfBirth', 'gender', 'bestTime', 'heardFrom', 'area', 'pincode', 'pin', 'travelKm', 'trade', 'lookingSince', 'minSalary', 'maxSalary', 'availableFrom', 'shift', 'jobType', 'spoken']),
+      expect.arrayContaining(['name', 'dateOfBirth', 'gender', 'heardFrom', 'area', 'pincode', 'pin', 'travelKm', 'trade', 'minSalary', 'maxSalary', 'availableFrom', 'shift', 'jobType', 'spoken']),
     );
+    expect(validate(EMPTY_FORM)).not.toEqual(expect.arrayContaining(['bestTime']));
     expect(validate(filled)).toEqual([]);
     expect(validate({ ...filled, minSalaryPaise: 2000000, maxSalaryPaise: 1000000 })).toContain('salaryOrder');
     expect(validate({ ...filled, trades: [{ trade: 'Housekeeping', other: '', years: '1' }, { trade: 'Housekeeping', other: '', years: '2' }] })).toContain('duplicateTrade');
@@ -220,7 +255,9 @@ describe('job seeker payload', () => {
 
   it('sends current salary instead of last salary when working now', () => {
     expect(profileBody({ ...filled, workingNow: 'yes', lastSalaryPaise: 1200000 })).toMatchObject({ currentlyWorking: true, currentSalaryPaise: 1200000 });
-    expect(profileBody({ ...filled, workingNow: 'no', lastSalaryPaise: 1200000, noQualification: true })).toMatchObject({ lastSalaryPaise: 1200000, educationLevel: 'none' });
+    expect(profileBody({ ...filled, workingNow: 'no', lastSalaryPaise: 1200000 })).toMatchObject({ lastSalaryPaise: 1200000 });
+    // 29 Nov: the qualification is no longer asked, so an old draft's value is not sent.
+    expect(profileBody({ ...filled, qualification: 'graduate' } as JobSeekerForm)).not.toHaveProperty('educationLevel');
   });
 
   it('22 Nov: no "Has" ticks; the driving licence appears only when a chosen trade is Driver', async () => {

@@ -18,10 +18,6 @@ const form: BusinessForm = {
   legalName: 'Annapoorna Foods',
   businessType: 'restaurant_hotel',
   employees: '6-20',
-  running: '3_10',
-  hiring: 'every_few_months',
-  opensAt: '07:00',
-  closesAt: '22:00',
   shopNumber: 'No. 14, 1st floor',
   street: '16th Main Road',
   landmark: 'Opposite BTM water tank',
@@ -58,6 +54,9 @@ describe('Register a new business (CA13)', () => {
     sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify(form));
     renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
     await verify(user);
+    // 29 Nov (owner, as in Laboura Field): no "running for", "how often they hire" or opening hours.
+    expect(screen.getByLabelText(/Number of employees|Employees/i)).toBeInTheDocument();
+    for (const gone of ['Running for', 'How often they hire', 'Opens at', 'Closes at']) expect(screen.queryByLabelText(gone)).toBeNull();
     expect(screen.getByText('Below the legal minimum wage.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save business' }));
     expect(api.calls('POST /businesses')).toHaveLength(0);
@@ -76,10 +75,6 @@ describe('Register a new business (CA13)', () => {
       heardFrom: 'toll_free_missed_call',
       businessType: 'restaurant_hotel',
       employeeCountBand: '6-20',
-      yearsInOperationBand: '3_10',
-      hiringFrequency: 'every_few_months',
-      openingTime: '07:00',
-      closingTime: '22:00',
       shopNumber: 'No. 14, 1st floor',
       street: '16th Main Road',
       landmark: 'Opposite BTM water tank',

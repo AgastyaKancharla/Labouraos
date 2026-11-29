@@ -107,6 +107,7 @@ export function VerifiedMobile({
   onAlreadyRegistered,
   label,
   error,
+  codeOnly,
 }: {
   purpose: OtpPurpose;
   value: MobileState;
@@ -114,6 +115,8 @@ export function VerifiedMobile({
   onAlreadyRegistered?: (record: { type?: string; code?: string }) => void;
   label?: ReactNode;
   error?: ReactNode;
+  /** 29 Nov: the number is typed higher up the form; here only the code is sent and checked (just before Save). */
+  codeOnly?: boolean;
 }) {
   const t = useT();
   const clock = useClock();
@@ -137,6 +140,19 @@ export function VerifiedMobile({
           </button>{' '}
           {t('reg.mobile.changeNote')}
         </span>
+      </div>
+    );
+  }
+  if (codeOnly) {
+    return (
+      <div className="reg-full">
+        <OtpVerification
+          mobile={value.mobile}
+          onSend={otp.send}
+          onVerify={otp.verify}
+          onVerified={(requestId) => onChange({ mobile: value.mobile, requestId, verifiedAt: clock().toISOString() })}
+          onAlreadyRegistered={onAlreadyRegistered}
+        />
       </div>
     );
   }
