@@ -87,7 +87,7 @@ export const reg21NovEn = {
   'stuck.action.payment_link': 'Send payment link',
   'stuck.action.someone_else_pays': 'Someone else pays',
   'stuck.action.agreement_link': 'Send agreement link',
-  'stuck.action.partner_terms_link': 'Send partner terms link',
+  'stuck.action.partner_terms_link': 'Send partner link',
   'stuck.otherPhone': 'Payer’s mobile',
   'stuck.otherRelation': 'Who is paying (optional)',
   'stuck.otherSend': 'Send payment-only link',

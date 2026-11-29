@@ -117,7 +117,7 @@ export default function RegisterReferral() {
       <TopBar icon="referrals" iconTone="orange" title={t('screen.CA15-RegisterReferral')} subtitle={t('reg.ref.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
-        serverDraft.forget();
+        serverDraft.forget(EMPTY_REFERRAL);
         setMobile({ mobile: '', requestId: null, verifiedAt: null });
       }} />
       <Card className="reg-form">
