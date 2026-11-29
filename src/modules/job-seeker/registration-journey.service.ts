@@ -9,6 +9,9 @@ import { buildJourneyStatus, JourneyStatus, maskPublicPhone, publicLanguage, Pub
 import { LegalDocumentService, LegalStatus } from '../legal/legal-document.service';
 import { DEFAULT_NOTICE_VERSION } from '../consent/consent.constants';
 
+/** Statuses in which a recorded ₹499 is no longer held for him (refunded, or banned: requests closed). */
+const PAYMENT_NOT_HELD_STATUSES = ['refunded', 'banned'];
+
 export interface JourneyLocked {
   otpRequired: true;
   maskedPhone: string;
@@ -37,7 +40,7 @@ export class RegistrationJourneyService {
       where: { id: jobSeekerId },
       select: {
         id: true, name: true, code: true, phone: true, messageLanguage: true, photoStoragePath: true,
-        paymentReceivedAt: true, guaranteeStartsAt: true, termsAcceptedAt: true, guaranteeFloorPaise: true, dateOfBirth: true,
+        paymentReceivedAt: true, guaranteeStartsAt: true, status: true, termsAcceptedAt: true, guaranteeFloorPaise: true, dateOfBirth: true,
       },
     });
     if (!seeker) throw new NotFoundException('Job seeker not found');
@@ -49,7 +52,9 @@ export class RegistrationJourneyService {
         // Complete means the 30 days have started: paid and ID verified (rev 211 order puts
         // the ID check after payment, so a payment alone is not complete).
         registrationComplete: Boolean(seeker.guaranteeStartsAt),
-        paymentConfirmed: Boolean(seeker.paymentReceivedAt),
+        // A refund (e.g. "ID not verified") or a ban leaves paymentReceivedAt set but the money is
+        // not his payment any more (#202 review): never say "Payment received" then.
+        paymentConfirmed: Boolean(seeker.paymentReceivedAt) && !PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
       };
     }
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([
