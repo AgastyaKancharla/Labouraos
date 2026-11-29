@@ -154,7 +154,7 @@ describe('FA08 the one business page', () => {
     });
     await renderWithApp(<BusinessScreen />, { signedInAs: kiran, route });
     await waitFor(() => screen.getByTestId('shift-sh-1'));
-    expect(screen.getByTestId('fa08-shifts')).toHaveTextContent(/Shifts.*Morning 07:00–15:00/);
+    expect(screen.getByTestId('fa08-shifts')).toHaveTextContent(/Shifts.*Morning 7:00 AM–3:00 PM/);
     await fireEvent.press(screen.getByTestId('shift-add'));
     // 26 Nov: no name typed — it is named from the start time; times from the clock picker.
     await fireEvent.press(screen.getByTestId('add-shift-start'));
@@ -166,7 +166,7 @@ describe('FA08 the one business page', () => {
     expect(calls).toContainEqual({ method: 'POST', path: '/businesses/b-1/shifts', body: { name: 'Night', startTime: '22:00', endTime: '06:00' } });
     // Remove asks first; Cancel keeps it.
     await fireEvent.press(screen.getByTestId('shift-remove-sh-1'));
-    expect(screen.getByTestId('shift-confirm-sh-1')).toHaveTextContent(/Remove Morning 07:00–15:00\? Vacancies that already use it keep their shift/);
+    expect(screen.getByTestId('shift-confirm-sh-1')).toHaveTextContent(/Remove Morning 7:00 AM–3:00 PM\? Vacancies that already use it keep their shift/);
     expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
     await fireEvent.press(screen.getByTestId('shift-remove-yes-sh-1'));
     await waitFor(() => expect(screen.queryByTestId('shift-sh-1')).toBeNull());
@@ -179,7 +179,7 @@ describe('FA08 the one business page', () => {
     const { route } = routeTable({ '/field-work/businesses/b-1/page': page, '/businesses/b-1/shifts': [] });
     await renderWithApp(<BusinessScreen />, { signedInAs: kiran, route });
     await waitFor(() => screen.getByTestId(`vacancy-${page.vacancies[0].id}`));
-    expect(screen.getByTestId(`vacancy-${page.vacancies[0].id}`)).toHaveTextContent(/Morning 07:00–15:00/);
+    expect(screen.getByTestId(`vacancy-${page.vacancies[0].id}`)).toHaveTextContent(/Morning 7:00 AM–3:00 PM/);
     expect(screen.getByTestId(`vacancy-${page.vacancies[1].id}`)).toHaveTextContent(/Morning 6 to 2/);
   });
 });
