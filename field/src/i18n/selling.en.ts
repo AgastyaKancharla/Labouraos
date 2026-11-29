@@ -18,6 +18,7 @@ export const sellingEn = {
   'selling.signedToday': 'signed today',
   'selling.change': 'Change',
   'selling.otpCode': 'Code the owner reads out',
+  'fa10.otpCodeLabel': 'Code they read out from their phone',
   'selling.otpSentTo': 'We sent an OTP to {name} (******{last4}) with these details. Ask him to read it to you.',
   'selling.resend': 'Resend',
   'selling.resendIn': 'Resend in {time}',

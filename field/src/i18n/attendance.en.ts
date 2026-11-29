@@ -76,6 +76,8 @@ export const attendanceEn = {
   'fa04f.send': 'Send request',
   'fa04f.needsSignal': 'Sending a request needs signal. It is not saved on the phone.',
   'fa04f.sentTitle': 'Leave request sent · {dates} · {days} days',
+  'fa04f.sentTitleOne': 'Leave request sent · {dates} · 1 day',
+  'fa04f.unpaidNow': 'You have no paid leave of this kind left, so this request is unpaid leave (loss of pay) if approved.',
   'fa04f.sent.teamLead': 'It is with your Team Lead now.',
   'fa04f.sent.overLimit': 'More than 3 planned days in a month, so it went to your Manager. Your Team Lead can see it.',
   'fa04f.sent.noLine': 'You have no Team Lead set yet, so it went to the CEO.',

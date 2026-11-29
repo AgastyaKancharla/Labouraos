@@ -71,9 +71,21 @@ export function shiftCategory(startTime: string, endTime: string): 'day' | 'nigh
   return night * 2 >= end - start ? 'night' : 'day';
 }
 
-/** "Morning 07:00–15:00": what the vacancy shows and keeps in its `shift`. */
+/** "07:00" → "7:00 AM", "15:30" → "3:30 PM" (anything else as it is). */
+export function clock12(hhmm: string): string {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return hhmm;
+  const h = Number(m[1]);
+  return `${h % 12 === 0 ? 12 : h % 12}:${m[2]} ${h >= 12 ? 'PM' : 'AM'}`;
+}
+
+/**
+ * "Morning 7:00 AM–3:00 PM": what the vacancy shows and keeps in its `shift`.
+ * 29 Nov (browser test): 24-hour labels read wrongly ("Morning 2 06:30–03:00"); people read a
+ * 12-hour clock. The times themselves stay HH:MM in shiftStartTime / shiftEndTime.
+ */
 export function shiftLabel(shift: ShiftInput): string {
-  return `${shift.name} ${shift.startTime}–${shift.endTime}`;
+  return `${shift.name} ${clock12(shift.startTime)}–${clock12(shift.endTime)}`;
 }
 
 /**

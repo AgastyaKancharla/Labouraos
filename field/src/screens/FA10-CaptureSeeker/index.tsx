@@ -381,6 +381,7 @@ export default function CaptureSeekerScreen() {
               testID="mobile-otp"
               sendLabel={t('fa10.sendOtp')}
               verifyLabel={t('fa10.verify')}
+              codeLabel={t('fa10.otpCodeLabel')}
               intro={() => t('fa10.otpSent', { last4: form.mobile.slice(-4) })}
               send={async (prev, channel) => {
                 const outcome = readOtpSend(await selling.sendOtp(form.mobile, prev, channel));
