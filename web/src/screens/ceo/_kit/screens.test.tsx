@@ -419,6 +419,8 @@ describe('Money in and claims lists', () => {
     expect(screen.getByText('₹4,67,745')).toBeInTheDocument();
     expect(screen.getByText('Matched automatically')).toBeInTheDocument();
     expect(api.calls('GET /ceo/payments/in')[0].query.get('fromDate')).toBe('2026-10-31T18:30:00.000Z');
+    // 29 Nov: the CEO can add a credit from the bank statement here too (not only Finance).
+    expect(screen.getByRole('button', { name: 'Add from statement' })).toBeInTheDocument();
   });
 
   it('payments: a paid no-bypass charge shows as its own line and row type', async () => {

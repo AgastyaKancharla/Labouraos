@@ -33,7 +33,7 @@ const JOB_TYPE: Record<string, MessageKey> = {
 
 export default function Payment() {
   const { t, language } = useI18n();
-  const { token, requestId, status, query, backToStart } = useStepGuard('payment');
+  const { token, requestId, status, query, backToStart } = useStepGuard('payment', { poll: true });
   // Job Seeker Terms v1.1 (rev 176): the "In short" and the full terms he agrees to with the box.
   const legal = useLegalDocument('job_seeker_terms', Boolean(status));
   const navigate = useNavigate();

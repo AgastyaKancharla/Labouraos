@@ -99,7 +99,7 @@ export const callAgentEn = {
   'ca.block.wrong_number': 'Wrong number: retries and messages are stopped until the number is corrected.',
 
   'ca.blocked.outside_calling_hours': 'Calls are placed only between {start} and {end}.',
-  'ca.blocked.not_available': 'Calls start when your status is Available on Attendance.',
+  'ca.blocked.not_available': 'Calls start when your status is Active.',
   'ca.blocked.nothing_to_call': 'No one to call right now.',
   'ca.blocked.call_refused': 'The call could not be placed: {message}',
 

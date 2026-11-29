@@ -59,7 +59,7 @@ export function useRegistrationStatus(token: string, options: { poll?: boolean }
  * the wrong step he goes to the first unfinished one. Returns the open status
  * once he may be here.
  */
-export function useStepGuard(step: RegistrationStep): {
+export function useStepGuard(step: RegistrationStep, options: { poll?: boolean } = {}): {
   token: string;
   requestId: string;
   status: RegistrationOpen | undefined;
@@ -67,7 +67,9 @@ export function useStepGuard(step: RegistrationStep): {
   backToStart: () => void;
 } {
   const token = useRegistrationToken();
-  const query = useRegistrationStatus(token);
+  // poll: the payment page asks again every 10 s, so a payment made by scanning the QR from
+  // another phone (no UPI app tap here) moves him on to the ID check by itself (29 Nov).
+  const query = useRegistrationStatus(token, { poll: options.poll });
   const navigate = useNavigate();
   const to = useScreenPath();
   const data = query.data;

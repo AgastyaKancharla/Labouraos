@@ -64,7 +64,7 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(screen.getByText('Send registration link')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
     await waitFor(() => expect(api.calls('POST /consent/links')[0]?.body).toEqual({ jobSeekerId: 'js-uuid', channel: 'whatsapp' }));
-    expect(await screen.findByText(/Registration link sent by SMS to \*\*\*\*\*\*2345/)).toBeInTheDocument();
+    expect(await screen.findByText(/Registration link sent to \*\*\*\*\*\*2345/)).toBeInTheDocument();
   });
 
   it('shows live ticks, a stuck payment with its reason, and the someone-else-pays link', async () => {

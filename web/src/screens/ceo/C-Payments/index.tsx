@@ -14,7 +14,7 @@ import { FilterPanel, Kv, PagedTable, SearchField, SelectFilter, rangeQuery, use
 import { PAYMENT_TYPE } from '../_kit/labels';
 import { PaymentTabs } from '../_kit/tabs';
 import { ActionButton } from '../_kit/actions';
-import { UndoSetAside } from '../../finance/_kit/statement';
+import { AddFromStatement, UndoSetAside } from '../../finance/_kit/statement';
 import { api } from '../../../lib/api/client';
 
 /** Payments · money in — design C-Payments.dc.html. */
@@ -107,6 +107,9 @@ export default function PaymentsIn() {
         subtitle={`Every rupee in and out, matched to the person or placement it belongs to. Showing ${periodRangeLabel(period)}.`}
         period={period}
         onPeriodChange={setPeriod}
+        // 29 Nov (owner testing): the CEO can type a credit from the bank statement too, as the API allows,
+        // so money is recorded on days Finance is not there.
+        actions={<AddFromStatement />}
       />
       <PaymentTabs />
       <StatGrid>

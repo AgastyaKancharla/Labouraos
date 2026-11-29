@@ -211,6 +211,27 @@ describe('Phase 6.7 Task 7: Placements Leaderboard', () => {
         service.getLeaderboard({ year: 2026, month: 11 }, ceoUser),
       ).resolves.toBeDefined();
     });
+
+    it('29 Nov: a call or field agent sees the whole board — other agents\' numbers are read without their own-numbers-only check', async () => {
+      // The real metrics service refuses an agent reading someone else; mimic it.
+      (fieldAgentMetricsService.getFieldAgentMetrics as jest.Mock).mockImplementation(
+        (staffId: string, _y?: number, _m?: number, actor?: JwtPayload) => {
+          if (actor && (actor.role === 'call_agent' || actor.role === 'field_agent') && actor.sub !== staffId) {
+            return Promise.reject(new ForbiddenException('Access denied: can only access your own targets and metrics'));
+          }
+          return Promise.resolve({
+            staffId,
+            metrics: { placementsClosed: mockMetrics[staffId]?.placementsClosed ?? 0, replacementsSecuredInside15Days: 0, repeatBusinesses: 0 },
+          });
+        },
+      );
+      mockTargets.push({ id: 't-a', staffId: fa1Id, year: 2026, month: 11, placementsClosed: 10 });
+      mockTargets.push({ id: 't-b', staffId: fa2Id, year: 2026, month: 11, placementsClosed: 15 });
+      const forCallAgent = await service.getLeaderboard({ year: 2026, month: 11 }, callAgentUser);
+      const forFieldAgent = await service.getLeaderboard({ year: 2026, month: 11 }, fieldAgentUser);
+      expect(forCallAgent.leaderboard.length).toBeGreaterThan(1);
+      expect(forFieldAgent.leaderboard.length).toBe(forCallAgent.leaderboard.length);
+    });
   });
 
   describe('Eligibility & Exclusion Rules', () => {
