@@ -49,8 +49,16 @@ export function OtpStep({ send, verify, intro, sendLabel, verifyLabel, testID = 
     setBusy(true);
     setError(null);
     try {
-      const result = await queue.live(() => (channel ? send(sent?.otpRequestId, channel) : send(sent?.otpRequestId)));
-      if (sent) setResends((n) => n + 1);
+      let fresh = false;
+      const result = await queue.live(() => (channel ? send(sent?.otpRequestId, channel) : send(sent?.otpRequestId))).catch((e: unknown) => {
+        // 29 Nov (browser test): after 5 minutes (or a server restart) the first code is gone and
+        // "Resend" was refused ("no longer active; request a new code") with no way on. Ask for a new one.
+        if (!sent || !/no longer active/i.test(String((e as { message?: unknown } | null)?.message ?? ''))) throw e;
+        fresh = true;
+        return queue.live(() => (channel ? send(undefined, channel) : send(undefined)));
+      });
+      if (fresh) setResends(0);
+      else if (sent) setResends((n) => n + 1);
       setBySms(channel === 'sms');
       setSent(result);
       setSentAt(Date.now());

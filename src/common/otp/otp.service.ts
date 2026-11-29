@@ -90,7 +90,7 @@ export class OtpService {
     const options: OtpSendOptions = { purpose, requestId, ...(channel ? { channel } : {}) };
     let result: OtpSendResult;
     try {
-      result = await this.provider.sendOtp(phone, options);
+      result = await this.sendResendOrFresh(phone, options);
     } catch (error: unknown) {
       if (actorId) {
         await this.auditService.log({
@@ -145,9 +145,26 @@ export class OtpService {
    * so it only confirms that record in that round. Never reachable from POST /otp/send
    * (OTP_PURPOSES). Audited like any staff send.
    */
+  /**
+   * 29 Nov (browser test): "Resend" names the first request. After its 5 minutes (or a server
+   * restart, which empties the test server's codes) the provider refuses ("no longer active;
+   * request a new code") and the agent was stuck on screens that only offer Resend. A resend of
+   * a request that is gone sends a fresh code instead. Any screen may already ask for a fresh
+   * code, so this opens nothing new; every other refusal (wrong phone, too soon, too many
+   * resends) still stands.
+   */
+  private async sendResendOrFresh(phone: string, options: OtpSendOptions): Promise<OtpSendResult> {
+    try {
+      return await this.provider.sendOtp(phone, options);
+    } catch (error: unknown) {
+      if (!options.requestId || !(error instanceof BadRequestException) || !/no longer active/i.test(error.message)) throw error;
+      return this.provider.sendOtp(phone, { ...options, requestId: undefined });
+    }
+  }
+
   async sendBoundOtp(rawPhone: string, purpose: string, actorId: string, requestId?: string, channel?: 'whatsapp' | 'sms'): Promise<OtpSendResult> {
     const phone = requireIndianMobile(rawPhone);
-    const result = await this.provider.sendOtp(phone, { purpose, requestId, ...(channel ? { channel } : {}) });
+    const result = await this.sendResendOrFresh(phone, { purpose, requestId, ...(channel ? { channel } : {}) });
     await this.auditService.log({
       actorId,
       action: 'otp.send_attempt',

@@ -180,6 +180,19 @@ describe('OTP Provider and Mock Implementation', () => {
       expect(provider.sendOtp).not.toHaveBeenCalled();
     });
 
+    it('29 Nov: a resend of a code that has expired sends a fresh code instead of failing', async () => {
+      let now = 1_000_000;
+      const provider = new MockOtpProvider({ ttlMs: 300_000, timeProvider: () => now });
+      const audit = { log: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
+      const service = new OtpService(provider, audit, {} as PrismaService);
+      const first = await service.sendBoundOtp('9876543210', 'vacancy_batch:test', 'agent-1');
+      now += 6 * 60_000; // the owner took 6 minutes
+      const again = await service.sendBoundOtp('9876543210', 'vacancy_batch:test', 'agent-1', first.requestId);
+      expect(again.requestId).not.toBe(first.requestId);
+      // Other refusals still stand: a resend too soon is refused, not replaced.
+      await expect(service.sendBoundOtp('9876543210', 'vacancy_batch:test', 'agent-1', again.requestId)).rejects.toThrow(/Resend is available/);
+    });
+
     it('audits a rejected send without recording a raw phone or OTP', async () => {
       const provider = { sendOtp: jest.fn().mockRejectedValue(new Error('provider unavailable')) } as unknown as OtpProvider;
       const prisma = {
