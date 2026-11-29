@@ -61,6 +61,20 @@ export default function Paid() {
     );
   }
 
+  // Reopened without the code (new tab, code ran out) after paying, ID check still to do
+  // (29 Nov review): say so and send him to the link's start to type the code.
+  if (!open && data.otpRequired && data.paymentConfirmed && !data.registrationComplete) {
+    return (
+      <>
+        <Ok emoji="✅">{t('pub.paid.receivedNoAmount')}</Ok>
+        <Muted>{t('pub.paid.idLeft')}</Muted>
+        <button type="button" className="btn bp full" onClick={() => navigate(to('P00-Open', { token }))}>
+          {t('pub.paid.toId')}
+        </button>
+      </>
+    );
+  }
+
   if (confirmed) {
     return (
       <>

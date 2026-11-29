@@ -183,6 +183,7 @@ export const en = {
   "pub.confirming.utrSaved": "Thank you. We'll match it when the money reaches our bank.",
   "pub.paid.done": "Registration complete · {amount} received",
   "pub.paid.received": "Payment received · {amount}",
+  "pub.paid.receivedNoAmount": "Payment received",
   "pub.paid.idLeft": "Only your ID check is left. Your 30 days start once your ID is verified; until then your registration is paused.",
   "pub.paid.toId": "Continue to the ID check",
   "pub.paid.confirmedBy": "Confirmed by the bank",
