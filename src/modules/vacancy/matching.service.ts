@@ -683,7 +683,9 @@ export class MatchingService {
   }
 
   private hasLiveOffer(_jobSeekerId: string, seeker: MatchCandidate): boolean {
-    return seeker.placements.some((row) => row.status === 'offered' || row.status === 'confirmed') ||
+    // awaiting_payment: the owner has selected him and the fee is due — he is
+    // taken until the owner pays or the selection lapses.
+    return seeker.placements.some((row) => ['offered', 'awaiting_payment', 'confirmed'].includes(row.status)) ||
       seeker.interviews.some((row) => row.status === 'offered' || row.status === 'confirmed') ||
       seeker.replacementCandidateOffers.some((row) => row.status === 'offered');
   }

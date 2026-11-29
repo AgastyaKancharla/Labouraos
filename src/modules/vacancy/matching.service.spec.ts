@@ -117,11 +117,12 @@ describe('MatchingService', () => {
     candidates = [
       baseCandidate('paused', { status: 'paused' }),
       baseCandidate('offer', { placements: [{ status: 'offered', businessId: 'other', replacementCandidates: [] }] }),
+      baseCandidate('selected-fee-due', { placements: [{ status: 'awaiting_payment', businessId: 'other', replacementCandidates: [] }] }),
       baseCandidate('interview-offer', { interviews: [{ status: 'offered' }] }),
       baseCandidate('replacement-offer', { replacementCandidateOffers: [{ status: 'offered', placement: { businessId: 'other' } }] }),
       baseCandidate('eligible'),
     ];
-    consentRows = ['offer', 'interview-offer', 'replacement-offer', 'eligible'].flatMap((subjectId) => [
+    consentRows = ['offer', 'selected-fee-due', 'interview-offer', 'replacement-offer', 'eligible'].flatMap((subjectId) => [
       { subjectId, purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null },
       { subjectId, purpose: 'profile_sharing', granted: true, grantedAt: now, withdrawnAt: null },
     ]);

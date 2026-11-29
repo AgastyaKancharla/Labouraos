@@ -51,6 +51,10 @@ function Selected({ interview: i }: { interview: InterviewView }) {
   const confirmed = i.result === 'selected' && i.placement;
   const feePercent = i.placement?.feePercent ?? settings.data?.feePercent ?? null;
   const gstPercent = i.placement?.gstPercent ?? settings.data?.gstPercent ?? null;
+  // Matches the server: above 3× the job's top monthly salary is a typo and is refused.
+  const topMonthly = i.vacancy.salaryPeriod === 'daily' ? null : (i.vacancy.salaryMaxPaise ?? i.vacancy.salaryMinPaise);
+  const salaryTooHigh = Boolean(salary && topMonthly && salary > topMonthly * 3);
+  const salaryAboveTop = Boolean(salary && topMonthly && salary > topMonthly);
   const salaryShown = confirmed ? i.placement!.agreedSalaryPaise : salary;
   const fee = confirmed
     ? { fee: i.placement!.feePaise, gst: i.placement!.gstPaise, total: i.placement!.feePaise + i.placement!.gstPaise }
@@ -76,9 +80,17 @@ function Selected({ interview: i }: { interview: InterviewView }) {
           </>
         ) : (
           <View style={styles.gap}>
-            <MoneyField label={t('fa15s.salary')} required valuePaise={salary} onChange={setSalary} testID="salary" />
+            <MoneyField
+              label={t('fa15s.salary')}
+              required
+              valuePaise={salary}
+              onChange={setSalary}
+              error={salaryTooHigh ? t('fa15s.salaryTooHigh', { top: formatRupees(topMonthly!) }) : null}
+              hint={salaryAboveTop && !salaryTooHigh ? t('fa15s.salaryAboveTop', { top: formatRupees(topMonthly!) }) : undefined}
+              testID="salary"
+            />
             <DateField label={t('fa15s.joining')} required value={joining} onChange={setJoining} min={todayKeyIst()} testID="joining" />
-            {salary && joining ? (
+            {salary && joining && !salaryTooHigh ? (
               <OtpStep
                 testID="selected-otp"
                 sendLabel={t('fa15s.sendOtp', { owner })}

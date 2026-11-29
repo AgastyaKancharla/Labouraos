@@ -137,6 +137,8 @@ export function MoneyField({
           keyboardType="number-pad"
           inputMode="numeric"
           value={rupeesText(valuePaise)}
+          // 29 Nov: a pre-filled ₹24,000 plus typing made ₹2.4 crore — a tap selects the figure so typing replaces it.
+          selectTextOnFocus
           onChangeText={(text) => {
             const digits = text.replace(/\D/g, '').slice(0, 9);
             onChange(digits ? Number(digits) * 100 : null);

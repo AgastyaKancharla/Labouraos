@@ -285,6 +285,10 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     const decisionBody = { decision: 'selected', salaryPaise: 1700000, joiningDate };
     await request(server()).post(`/field-selling/interviews/${interviewId}/owner-otp`).set('Authorization', `Bearer ${token}`)
       .send({ ...decisionBody, joiningDate: istDateKey(clock.now(), -1) }).expect(400);
+    // 29 Nov: a typo salary (₹24,00,02,500 against a ₹20,000 top) is refused before any code is sent.
+    const typo = await request(server()).post(`/field-selling/interviews/${interviewId}/owner-otp`).set('Authorization', `Bearer ${token}`)
+      .send({ ...decisionBody, salaryPaise: 2400025000 }).expect(400);
+    expect(typo.body.message).toContain("more than 3 times this job's top salary");
     const otpSent = await request(server()).post(`/field-selling/interviews/${interviewId}/owner-otp`).set('Authorization', `Bearer ${token}`)
       .send(decisionBody).expect(201);
     expect(otpSent.body.sentToLast4).toBe(businessPhone.slice(-4));

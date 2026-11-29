@@ -51,4 +51,23 @@ describe('FA15s Selected on the call', () => {
     await fireEvent.press(screen.getByTestId('owner-paid'));
     expect(router.push).toHaveBeenCalledWith('/businesses/placement/pl-1');
   });
+
+  it('29 Nov: a typo salary (more than 3× the job top) shows an error and no OTP button; above the top only warns', async () => {
+    const { route } = routeTable({
+      '/screens/field-selling/interviews/iv-1': interview(),
+      '/screens/field-selling/settings': settings,
+    });
+    await renderWithApp(<SelectedScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('salary'));
+    const today = todayKeyIst();
+    await fireEvent.press(screen.getByTestId('joining'));
+    await fireEvent.press(screen.getByTestId(`joining-day-${today}`));
+    await fireEvent.changeText(screen.getByTestId('salary'), '2400002500');
+    await waitFor(() => expect(screen.getByTestId('salary-error')).toHaveTextContent('more than 3 times this job’s top salary (₹20,000)'));
+    expect(screen.queryByTestId('selected-otp-send')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('salary'), '25000');
+    await waitFor(() => screen.getByText('Above this job’s top salary of ₹20,000. Check it with the owner.'));
+    expect(screen.queryByTestId('salary-error')).toBeNull();
+    expect(screen.getByTestId('selected-otp-send')).toBeTruthy();
+  });
 });
