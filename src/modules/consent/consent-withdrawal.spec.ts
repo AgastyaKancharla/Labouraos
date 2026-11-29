@@ -209,6 +209,49 @@ describe("Phase 13 Task 1 — agent consent withdrawal", () => {
     expect(stillGranted.granted).toBe(true);
   });
 
+  it("29 Nov: a live answered call (not ended yet) allows the withdrawal; one whose end never came is refused", async () => {
+    const { row: agent, token } = await createStaff("call_agent");
+    const seeker = await createSeeker();
+    await consent.grant({
+      subjectType: "job_seeker",
+      subjectId: seeker.id,
+      purpose: "promotions",
+      noticeVersion: DEFAULT_NOTICE_VERSION,
+      language: "en",
+      method: "sms_link",
+    });
+    const stuck = await createCall(agent.id, seeker.id, {
+      providerStatus: "answered",
+      answeredAt: new Date(clock.current.getTime() - 3 * 60 * 60_000),
+      endedAt: null,
+    });
+    const refused = await request(app.getHttpServer())
+      .post("/consent/withdraw")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ jobSeekerId: seeker.id, purposes: ["promotions"], callRecordId: stuck.id });
+    expect(refused.status).toBe(400);
+
+    const live = await createCall(agent.id, seeker.id, {
+      providerStatus: "answered",
+      answeredAt: new Date(clock.current.getTime() - 60_000),
+      endedAt: null,
+    });
+    const eligible = await request(app.getHttpServer())
+      .get(`/consent/withdrawal-eligibility?jobSeekerId=${seeker.id}`)
+      .set("Authorization", `Bearer ${token}`)
+      .expect(200);
+    expect(eligible.body).toEqual({ eligible: true, callRecordId: live.id });
+    await request(app.getHttpServer())
+      .post("/consent/withdraw")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ jobSeekerId: seeker.id, purposes: ["promotions"], callRecordId: live.id })
+      .expect(201);
+    const latest = await prisma.consent.findFirstOrThrow({
+      where: { subjectId: seeker.id, purpose: "promotions" },
+    });
+    expect(latest).toMatchObject({ granted: false, withdrawnCallRecordId: live.id });
+  });
+
   it("withdraws in an answered recent inbound call, pauses, texts, audits, and re-grant restores active", async () => {
     const { row: agent, token } = await createStaff("call_agent");
     const seeker = await createSeeker();
