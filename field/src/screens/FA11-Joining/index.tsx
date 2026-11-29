@@ -14,6 +14,7 @@ import { AppHeader } from '../_shared/AppHeader';
 import { ErrorBanner, KeyValue, Note, QueryView, StepRow, useParam } from '../_selling';
 import { isPaid } from '../FA15q-Paid';
 import { WorkerLeft } from './WorkerLeft';
+import { CallTestButtons } from '../_shared/CallTestButtons';
 
 type OwnerSays = 'joined' | 'didnt_come' | 'moved';
 
@@ -126,6 +127,7 @@ function Joining({ placement: p }: { placement: PlacementView }) {
           }
         />
       </Card>
+      <CallTestButtons callId={call.data?.callRecordId} onChanged={() => void refresh()} />
       <ErrorBanner error={call.error} />
       {!p.joinedDate && !saved ? (
         <>

@@ -15,6 +15,7 @@ import { pageRoutes, sellingRoutes } from '@/navigation/routes';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { ErrorBanner } from '../_selling';
+import { CallTestButtons } from '../_shared/CallTestButtons';
 
 /** How often the screen asks the phone system whether the call was answered. */
 export const CALL_POLL_MS = 3_000;
@@ -117,6 +118,7 @@ function FollowUp({ task }: { task: FollowUpView }) {
           />
           <ErrorBanner error={place.error} />
           {callId && !answered ? <Banner tone="info" icon="phone" message={t('fu.calling')} testID="fu-calling" /> : null}
+          <CallTestButtons callId={callId} />
           {callId && !answered && call.data && call.data.endedAt ? <Banner tone="warn" message={t('fu.notAnswered')} testID="fu-not-answered" /> : null}
           {answered ? (
             <>

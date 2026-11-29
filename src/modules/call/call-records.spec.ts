@@ -146,6 +146,8 @@ describe('Phase 11 Task 1: call records', () => {
     expect(viewed.status).toBe(200);
     expect(JSON.stringify(viewed.body)).not.toContain(PHONE);
     expect(viewed.body.providerStatus).toBe('completed');
+    // 29 Nov: the field app's test-call buttons read this; the test suite runs in test setup or not.
+    expect(typeof viewed.body.testMode).toBe('boolean');
 
     const lead = await makeStaff('team_lead');
     const agent = await makeStaff('call_agent', lead.id);

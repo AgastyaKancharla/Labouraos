@@ -292,6 +292,8 @@ export interface CallStatus {
   startedAt?: string | null;
   answeredAt?: string | null;
   endedAt?: string | null;
+  /** 29 Nov: true only on the test server — shows the "Pretend they answered" buttons. */
+  testMode?: boolean;
 }
 
 export interface OtpSent {
@@ -344,6 +346,9 @@ export const sellingApi = (api: ApiClient) => ({
     api.post<{ count: number }>(`/vacancies/${enc(vacancyId)}/introductions/in-person`, { jobSeekerIds }),
   callCandidate: (vacancyId: string, jobSeekerId: string) => api.post<{ callRecordId: string }>('/field-selling/calls', { vacancyId, jobSeekerId }),
   call: (id: string) => api.get<CallStatus>(`/calls/${enc(id)}`),
+  /** Test server only: pretend what the phone system would report for this call. */
+  callTestMode: (id: string, outcome: 'answered' | 'no_answer' | 'ended') =>
+    api.post<{ id: string; unchanged?: boolean }>(`/calls/${enc(id)}/test-mode`, { outcome }),
   answer: (callRecordId: string, answer: 'yes' | 'no', reason?: string) =>
     api.post<{ interviewId: string; status: string; hit: boolean }>(`/field-selling/calls/${enc(callRecordId)}/answer`, { answer, reason }),
   handOver: (interviewId: string) => api.post(`/field-selling/interviews/${enc(interviewId)}/hand-over`),

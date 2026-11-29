@@ -11,6 +11,7 @@ import { colors } from '@/theme';
 import { useI18n, type MessageKey } from '@/i18n';
 import { formatCountdown, formatDayIst, formatTimeIst } from '@/lib/format';
 import { ErrorBanner } from '../_selling';
+import { CallTestButtons } from '../_shared/CallTestButtons';
 
 /** Indian date ("2026-11-14") of an instant. */
 function istKey(input: string): string {
@@ -133,6 +134,7 @@ export function WorkerLeft({ placement: p }: { placement: PlacementView }) {
                 <Button label={t('fa11.left.callOwner')} variant="secondary" loading={call.isPending} onPress={() => call.mutate()} testID="left-call-owner" />
                 <Button label={t('fa11.left.refresh')} variant="secondary" onPress={() => void form.refetch()} testID="left-refresh" />
               </View>
+              <CallTestButtons callId={call.data?.callRecordId} testID="left-call-test" onChanged={() => void form.refetch()} />
               <ErrorBanner error={call.error} />
             </>
           )}

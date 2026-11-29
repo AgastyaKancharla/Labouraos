@@ -63,4 +63,34 @@ describe('FA15e Calling the job seeker', () => {
     await fireEvent.press(screen.getByTestId('owner-busy'));
     expect(router.push).toHaveBeenCalledWith('/businesses/book?vacancyId=vac-1&jobSeekerId=js-1');
   });
+
+  it('29 Nov: on the test server, "Pretend they answered" tells the server, then only "Pretend the call ended" is left', async () => {
+    let answered = false;
+    const { route, calls } = routeTable({
+      '/screens/field-selling/candidates/js-1?vacancyId=vac-1': candidate,
+      'POST /field-selling/calls': { callRecordId: 'call-1' },
+      '/calls/call-1': () => ({ status: 200, body: { id: 'call-1', answered, providerStatus: answered ? 'in-progress' : 'ringing', endedAt: null, testMode: true } }),
+      'POST /calls/call-1/test-mode': () => {
+        answered = true;
+        return { status: 201, body: { id: 'call-1', unchanged: false } };
+      },
+    });
+    await renderWithApp(<CallingScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('place-call'));
+    await fireEvent.press(screen.getByTestId('place-call'));
+    await waitFor(() => screen.getByTestId('call-test-answered'));
+    await fireEvent.press(screen.getByTestId('call-test-answered'));
+    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/calls/call-1/test-mode', body: { outcome: 'answered' } }));
+    await waitFor(() => screen.getByTestId('call-test-ended'));
+    expect(screen.queryByTestId('call-test-answered')).toBeNull();
+  });
+
+  it('on the live system (no testMode) the pretend buttons never show', async () => {
+    const { route } = api();
+    await renderWithApp(<CallingScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('place-call'));
+    await fireEvent.press(screen.getByTestId('place-call'));
+    await waitFor(() => screen.getByTestId('on-call'));
+    expect(screen.queryByTestId('call-test')).toBeNull();
+  });
 });
