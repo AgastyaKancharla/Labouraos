@@ -220,10 +220,17 @@ describe('JobQueue: one queue and one Worker for every job, dispatching by job n
       events = new QueueEvents(LABOURA_JOBS_QUEUE, { connection: { host, port } });
       await events.waitUntilReady();
 
-      const first = await queue.add('spec-a', { n: 1 });
-      const second = await queue.add('spec-b', { n: 2 });
-      await expect(first.waitUntilFinished(events, 10_000)).resolves.toEqual({ n: 1 });
-      await expect(second.waitUntilFinished(events, 10_000)).resolves.toEqual({ n: 2 });
+      // Finished jobs delete themselves (removeOnComplete, 29 Nov), so
+      // job.waitUntilFinished() can find the key already gone ("Missing key …
+      // isFinished"). Wait for the handlers to have run instead.
+      const ranAll = async (expected: string[], ms: number) => {
+        const until = Date.now() + ms;
+        while (Date.now() < until && seen.length < expected.length) await new Promise((r) => setTimeout(r, 50));
+        expect(seen).toEqual(expected);
+      };
+      await queue.add('spec-a', { n: 1 });
+      await queue.add('spec-b', { n: 2 });
+      await ranAll(['a:1', 'b:2'], 10_000);
 
       // Redis drops every connection of the app (ECONNRESET, "Connection is
       // closed"): the shared connection and the Worker reconnect by themselves.
@@ -236,9 +243,8 @@ describe('JobQueue: one queue and one Worker for every job, dispatching by job n
       expect(ids.length).toBe(2); // shared + the Worker's blocking connection
       for (const id of ids) await admin.call('CLIENT', 'KILL', 'ID', id);
 
-      const third = await queue.add('spec-a', { n: 3 });
-      await expect(third.waitUntilFinished(events, 20_000)).resolves.toEqual({ n: 3 });
-      expect(seen).toEqual(['a:1', 'b:2', 'a:3']);
+      await queue.add('spec-a', { n: 3 });
+      await ranAll(['a:1', 'b:2', 'a:3'], 20_000);
     }, 40_000);
   });
 });

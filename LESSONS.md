@@ -614,3 +614,8 @@ Format:
 **Symptom:** My attendance skipped Fri 27 Nov entirely (no row, not Absent).
 **Cause:** The nightly forgotten-logout job marked only "yesterday"; that night Redis was out of memory so the job never ran, and nothing caught up.
 **Fix:** The nightly run re-checks the last `ABSENT_CATCH_UP_DAYS` (7) days; `markAbsentDays` skips days that already exist, so it is safe to repeat.
+
+## "Missing key for job bull:laboura-jobs:1. isFinished" in job-queue.spec
+**Symptom:** The real-Redis job queue test failed some runs with `Missing key for job … isFinished`.
+**Cause:** Finished jobs delete themselves (`removeOnComplete: true`, added to stop Redis filling up), so `job.waitUntilFinished()` sometimes looked for a key that was already gone.
+**Fix:** The test waits for the handlers to have run (polls what they recorded) instead of `waitUntilFinished`. Don't use `waitUntilFinished` on the shared queue.
