@@ -532,6 +532,10 @@ export interface VacancyConfirmDetails {
   shift: string;
   /** YYYY-MM-DD, or empty. */
   startDate: string;
+  /** 29 Nov: the salary is below the legal minimum for this work (the agent told him and ticked it). */
+  belowLegalMinimum?: boolean;
+  /** The legal minimum a month, only when belowLegalMinimum. */
+  legalMinimumPaise?: number | null;
 }
 
 export interface VacancyConfirmed {

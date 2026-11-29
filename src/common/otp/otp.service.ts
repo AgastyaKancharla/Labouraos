@@ -151,9 +151,9 @@ export class OtpService {
    * request a new code") and the agent was stuck on screens that only offer Resend. A resend of
    * a request that is gone sends a fresh code instead. Any screen may already ask for a fresh
    * code, so this opens nothing new; every other refusal (wrong phone, too soon, too many
-   * resends) still stands.
+   * resends) still stands. Public pages that send through the provider use it too.
    */
-  private async sendResendOrFresh(phone: string, options: OtpSendOptions): Promise<OtpSendResult> {
+  async sendResendOrFresh(phone: string, options: OtpSendOptions): Promise<OtpSendResult> {
     try {
       return await this.provider.sendOtp(phone, options);
     } catch (error: unknown) {

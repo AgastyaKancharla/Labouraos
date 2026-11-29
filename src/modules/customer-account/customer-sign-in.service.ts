@@ -142,7 +142,8 @@ export class CustomerSignInService {
       // Codes the person asked for are sent at any hour (the real sender exempts customer_* purposes).
       // Rev 211: WhatsApp first; `channel: 'sms'` is "Send by SMS" (docs/customer-app-api.md).
       const channel = body?.channel === 'sms' || body?.channel === 'whatsapp' ? body.channel : undefined;
-      result = await this.otp.getProvider().sendOtp(phone, { purpose, requestId: resendOf, ...(channel ? { channel } : {}) });
+      // 29 Nov: a resend after the first code expired sends a fresh one instead of failing.
+      result = await this.otp.sendResendOrFresh(phone, { purpose, requestId: resendOf, ...(channel ? { channel } : {}) });
     } catch (error) {
       // A send that failed does not use up the person's hourly and daily codes.
       await this.limiter.releaseSend(rowId);

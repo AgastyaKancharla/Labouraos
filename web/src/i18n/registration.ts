@@ -205,6 +205,7 @@ export const registrationEn = {
   "reg.pin.invalid": "Couldn’t read a location — paste a maps link or type it like 12.9166, 77.6101.",
   "reg.pin.use": "Use this pin",
   "reg.salary.marketHint": "{trade} in Bengaluru usually earns {from}–{to} a month. A minimum above {to} shows a warning.",
+  "reg.salary.marketHintSingle": "{trade}: the legal minimum is {from} a month. Usual pay in Bengaluru is below it, so pay at least this.",
   "reg.salary.aboveTitle": "Above the usual range.",
   "reg.salary.aboveBody": "{trade} in Bengaluru usually earn {from}–{to}. Tell them: “Most {trade} jobs pay up to {to}. If we only look for {asked} and above, there may be very few jobs.”",
   "reg.salary.aboveGuarantee": "If they keep {asked}, you can still save. The guarantee will count any offer of {floor} or more as suitable, and the payment page shows this before they pay.",

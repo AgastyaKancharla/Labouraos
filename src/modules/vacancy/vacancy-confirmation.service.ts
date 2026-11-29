@@ -464,6 +464,10 @@ export class VacancyConfirmationService {
       headcountCount: vacancy.headcount,
       salaryMinPaise: vacancy.salaryMinPaise ?? null,
       salaryMaxPaise: vacancy.salaryMaxPaise ?? null,
+      // 29 Nov (owner decision): the owner sees on his own page that the pay is below the legal
+      // minimum (the agent already had to tell him and tick it), before he confirms.
+      belowLegalMinimum: vacancy.belowLegalMinimum === true,
+      legalMinimumPaise: vacancy.belowLegalMinimum === true ? vacancy.legalMinimumPaise ?? null : null,
       ...this.detailsFor(vacancy),
     };
   }
@@ -476,9 +480,8 @@ export class VacancyConfirmationService {
     // AC-3: a code bound to this link (a staff-sent vacancy_confirm code is for the
     // agent's own "code on call" route and never confirms on the owner's page).
     const purpose = publicPageOtpPurpose(token);
-    const result = otpRequestId
-      ? await this.otpService.getProvider().sendOtp(link.phone!, { purpose, requestId: otpRequestId, ...(channel ? { channel } : {}) })
-      : await this.otpService.getProvider().sendOtp(link.phone!, { purpose, ...(channel ? { channel } : {}) });
+    // 29 Nov: a resend after the first code expired sends a fresh one (OtpService.sendResendOrFresh).
+    const result = await this.otpService.sendResendOrFresh(link.phone!, { purpose, ...(otpRequestId ? { requestId: otpRequestId } : {}), ...(channel ? { channel } : {}) });
     return {
       otpRequestId: result.requestId,
       // The phone page's code box reads these two (same answer as the agreement page's send-otp).

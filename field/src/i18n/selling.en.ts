@@ -245,6 +245,7 @@ export const sellingEn = {
   'fa17.newTrade': 'New trade · saved now and sent to the Command Center to add',
   'fa17.howMany': 'How many people',
   'fa17.marketHint': '{trade} in Bengaluru usually earns {min}–{max} a month.',
+  'fa17.marketHintLegal': '{trade}: the legal minimum is {min} a month. Usual pay in Bengaluru is below it, so pay at least this.',
   'fa17.salaryFrom': 'Salary from (per month)',
   'fa17.salaryTo': 'Salary up to',
   'fa17.belowTitle': 'Below the legal minimum wage.',

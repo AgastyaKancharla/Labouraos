@@ -480,6 +480,7 @@ export const en = {
   'fa07.shift': 'Shift *',
   'fa07.neededFrom': 'Needed from *',
   'fa07.tradeHint': 'ⓘ {trade} in Bengaluru usually earns ₹{from}–{to} a month.',
+  'fa07.tradeHintSingle': 'ⓘ {trade}: the legal minimum is ₹{from} a month.',
   'fa07.belowMinimum': '⚠ Below the legal minimum wage',
   'fa07.belowMinimumBody': 'The legal minimum for this work is about ₹{amount} a month. You can still save. Tell the owner, and tick below. The business is the employer and is responsible for wages, PF and ESI.',
   'fa07.ownerTold': 'Owner told about the legal minimum wage',

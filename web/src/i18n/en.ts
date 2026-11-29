@@ -284,6 +284,7 @@ export const en = {
   "pub.vac.salary": "Salary",
   "pub.vac.start": "Start date",
   "pub.vac.wrong": "Something not right? Don't confirm. Call your Laboura agent to change it.",
+  "pub.vac.belowMinimum": "This salary is below the legal minimum wage for this work, about {amount} a month. You are the employer and responsible for wages, PF and ESI. You can still confirm, or call your Laboura agent to raise it.",
   "pub.vac.expires": "This link works until {when}.",
   "pub.vac.sendToConfirm": "Send code to confirm",
   "pub.vac.codeConfirms": "Type the code we send to your phone. That confirms the vacancy.",

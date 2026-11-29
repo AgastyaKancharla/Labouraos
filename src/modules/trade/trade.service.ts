@@ -65,17 +65,25 @@ export class TradeService {
       where: { active: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
-    return trades.map((trade) => ({
-      id: trade.id,
-      name: trade.name,
-      salaryMinPaise: trade.salaryMinPaise,
-      salaryMaxPaise: trade.salaryMaxPaise,
-      minimumWageLevel: trade.minimumWageLevel,
-      zone: forZone,
-      legalMinimumPaise: legalMinimumFor(policy, forZone, trade.minimumWageLevel),
-      legalMinimumPaiseByZone: legalMinimumByZone(policy, trade.minimumWageLevel),
-      effectiveFrom: policy.legalMinimumWageEffectiveFrom,
-    }));
+    return trades.map((trade) => {
+      const legalMinimumPaise = legalMinimumFor(policy, forZone, trade.minimumWageLevel);
+      // 29 Nov (owner decision): the "usually earns ₹… – ₹…" hint never starts below the legal
+      // minimum, so no screen suggests a salary the law does not allow. The stored market figures
+      // stay as they are (marketSalaryMinPaise / marketSalaryMaxPaise).
+      return {
+        id: trade.id,
+        name: trade.name,
+        salaryMinPaise: Math.max(trade.salaryMinPaise, legalMinimumPaise),
+        salaryMaxPaise: Math.max(trade.salaryMaxPaise, legalMinimumPaise),
+        marketSalaryMinPaise: trade.salaryMinPaise,
+        marketSalaryMaxPaise: trade.salaryMaxPaise,
+        minimumWageLevel: trade.minimumWageLevel,
+        zone: forZone,
+        legalMinimumPaise,
+        legalMinimumPaiseByZone: legalMinimumByZone(policy, trade.minimumWageLevel),
+        effectiveFrom: policy.legalMinimumWageEffectiveFrom,
+      };
+    });
   }
 
   listAll() {
