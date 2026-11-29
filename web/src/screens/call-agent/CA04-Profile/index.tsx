@@ -219,7 +219,13 @@ function FollowUpView({ profile }: { profile: SeekerProfile }) {
         </div>
         <div className="row">
           <span>{t('ca.status.guarantee')}</span>
-          <b>{g.guaranteeDay ? t('ca.glance.paidDay', { day: g.guaranteeDay, days: g.guaranteeDays }) : t('ca.glance.notPaid')}</b>
+          <b>
+            {g.guaranteeDay
+              ? t('ca.glance.paidDay', { day: g.guaranteeDay, days: g.guaranteeDays })
+              : g.paid
+                ? t('ca.glance.paidWaitingId')
+                : t('ca.glance.notPaid')}
+          </b>
         </div>
         <div className="row">
           <span>{t('ca.glance.hits')}</span>

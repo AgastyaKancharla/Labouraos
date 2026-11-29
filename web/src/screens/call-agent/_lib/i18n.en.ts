@@ -185,6 +185,7 @@ export const callAgentEn = {
   'ca.glance.consentSome': '{given} of {count} given',
   'ca.glance.fee': '₹499 registration',
   'ca.glance.paidDay': 'Paid · day {day} of {days}',
+  'ca.glance.paidWaitingId': 'Paid · 30 days start after the ID check',
   'ca.glance.notPaid': 'Not paid yet',
   'ca.glance.aadhaar': 'Aadhaar',
   'ca.glance.hits': 'Hits',
