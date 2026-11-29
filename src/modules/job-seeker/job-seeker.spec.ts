@@ -316,11 +316,11 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     expect(response.body).toHaveLength(16);
     expect(response.body[0]).toMatchObject({
       name: 'Housekeeping',
-      // 29 Nov: the hint range never starts below the legal minimum; the stored market range stays.
-      salaryMinPaise: 2337643,
-      salaryMaxPaise: 2337643,
-      marketSalaryMinPaise: 1600000,
-      marketSalaryMaxPaise: 2300000,
+      salaryMinPaise: 1600000,
+      salaryMaxPaise: 2300000,
+      // 29 Nov: only the hint range is raised to the legal minimum.
+      hintMinPaise: 2337643,
+      hintMaxPaise: 2337643,
       minimumWageLevel: 'unskilled',
       legalMinimumPaise: 2337643,
       legalMinimumPaiseByZone: { '1': 2337643, '2': 2125130, '3': 1931936 },

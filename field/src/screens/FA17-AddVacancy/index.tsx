@@ -261,7 +261,7 @@ function VacancyCard({ index, count, form, onChange, onRemove, tradeChoices, tra
         {trade ? (
           <Banner
             tone="info"
-            message={trade.salaryMaxPaise <= trade.salaryMinPaise ? t('fa17.marketHintLegal', { trade: trade.name, min: formatRupees(trade.salaryMinPaise) }) : t('fa17.marketHint', { trade: trade.name, min: formatRupees(trade.salaryMinPaise), max: formatRupees(trade.salaryMaxPaise).replace('₹', '') })}
+            message={(trade.hintMaxPaise ?? trade.salaryMaxPaise) <= (trade.hintMinPaise ?? trade.salaryMinPaise) ? t('fa17.marketHintLegal', { trade: trade.name, min: formatRupees(trade.hintMinPaise ?? trade.salaryMinPaise) }) : t('fa17.marketHint', { trade: trade.name, min: formatRupees(trade.hintMinPaise ?? trade.salaryMinPaise), max: formatRupees(trade.hintMaxPaise ?? trade.salaryMaxPaise).replace('₹', '') })}
             testID={id('market-hint')}
           />
         ) : null}

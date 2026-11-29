@@ -30,7 +30,7 @@ const form: VacancyForm = {
 describe('Add a vacancy (CA09)', () => {
   it('29 Nov: when usual pay is below the legal minimum, the hint names only the legal minimum', async () => {
     mockApi({
-      'GET /trades': [{ ...cook, salaryMinPaise: 2340000, salaryMaxPaise: 2340000 }],
+      'GET /trades': [{ ...cook, hintMinPaise: 2340000, hintMaxPaise: 2340000 }],
       'GET /businesses/b1/shifts': [morning],
     });
     signInAs('call_agent');

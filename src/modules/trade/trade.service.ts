@@ -68,15 +68,16 @@ export class TradeService {
     return trades.map((trade) => {
       const legalMinimumPaise = legalMinimumFor(policy, forZone, trade.minimumWageLevel);
       // 29 Nov (owner decision): the "usually earns ₹… – ₹…" hint never starts below the legal
-      // minimum, so no screen suggests a salary the law does not allow. The stored market figures
-      // stay as they are (marketSalaryMinPaise / marketSalaryMaxPaise).
+      // minimum, so no screen suggests a salary the law does not allow. Only the hint moves
+      // (hintMinPaise / hintMaxPaise): salaryMinPaise / salaryMaxPaise stay the market figures,
+      // because the guarantee floor and the above-market check use them (review on #217).
       return {
         id: trade.id,
         name: trade.name,
-        salaryMinPaise: Math.max(trade.salaryMinPaise, legalMinimumPaise),
-        salaryMaxPaise: Math.max(trade.salaryMaxPaise, legalMinimumPaise),
-        marketSalaryMinPaise: trade.salaryMinPaise,
-        marketSalaryMaxPaise: trade.salaryMaxPaise,
+        salaryMinPaise: trade.salaryMinPaise,
+        salaryMaxPaise: trade.salaryMaxPaise,
+        hintMinPaise: Math.max(trade.salaryMinPaise, legalMinimumPaise),
+        hintMaxPaise: Math.max(trade.salaryMaxPaise, legalMinimumPaise),
         minimumWageLevel: trade.minimumWageLevel,
         zone: forZone,
         legalMinimumPaise,

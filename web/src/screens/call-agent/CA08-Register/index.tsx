@@ -341,10 +341,10 @@ export default function RegisterJobSeeker() {
             {primaryTrade && (
               <span className="reg-hint reg-full">
                 ⓘ{' '}
-                {t(primaryTrade.salaryMaxPaise <= primaryTrade.salaryMinPaise ? 'reg.salary.marketHintSingle' : 'reg.salary.marketHint', {
+                {t((primaryTrade.hintMaxPaise ?? primaryTrade.salaryMaxPaise) <= (primaryTrade.hintMinPaise ?? primaryTrade.salaryMinPaise) ? 'reg.salary.marketHintSingle' : 'reg.salary.marketHint', {
                   trade: primaryTrade.name,
-                  from: formatINR(primaryTrade.salaryMinPaise),
-                  to: formatINR(primaryTrade.salaryMaxPaise),
+                  from: formatINR(primaryTrade.hintMinPaise ?? primaryTrade.salaryMinPaise),
+                  to: formatINR(primaryTrade.hintMaxPaise ?? primaryTrade.salaryMaxPaise),
                 })}
               </span>
             )}

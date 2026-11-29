@@ -15,6 +15,9 @@ export interface Area {
  * the server checks the real zone when the vacancy is sent to the owner).
  */
 export interface Trade {
+  /** 29 Nov: the "usually earns" hint range, never below the legal minimum (salaryMin/Max stay the market figures). */
+  hintMinPaise?: number;
+  hintMaxPaise?: number;
   id: string;
   name: string;
   salaryMinPaise: number;

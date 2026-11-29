@@ -120,8 +120,8 @@ describe('TradeService', () => {
     } as never;
     const service = new TradeService(prisma, {} as AuditService, pricing);
     const [electrician, helper] = await service.listActive(policy, 1);
-    expect(electrician).toMatchObject({ salaryMinPaise: 2828500, salaryMaxPaise: 3200000, marketSalaryMinPaise: 2100000, legalMinimumPaise: 2828500 });
+    expect(electrician).toMatchObject({ hintMinPaise: 2828500, hintMaxPaise: 3200000, salaryMinPaise: 2100000, salaryMaxPaise: 3200000, legalMinimumPaise: 2828500 });
     // A whole market range under the legal minimum shows the legal minimum at both ends.
-    expect(helper).toMatchObject({ salaryMinPaise: 2300000, salaryMaxPaise: 2300000 });
+    expect(helper).toMatchObject({ hintMinPaise: 2300000, hintMaxPaise: 2300000, salaryMinPaise: 1200000, salaryMaxPaise: 1400000 });
   });
 });
