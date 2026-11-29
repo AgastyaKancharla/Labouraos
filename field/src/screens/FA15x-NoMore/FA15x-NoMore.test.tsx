@@ -22,4 +22,18 @@ describe('FA15x No more matches', () => {
     expect(screen.getByTestId('shift')).toHaveTextContent(/3$/);
     expect(screen.getByTestId('stays-open')).toHaveTextContent(/stays open.*Raising the salary to ₹22,000 would add 6 more/);
   });
+
+  it('29 Nov: also says how many are free only after the start date, and left out by other rules', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ vacancyId: 'vac-1', businessId: 'biz-1' });
+    const { route } = routeTable({
+      '/screens/field-selling/vacancies/vac-1/no-more': {
+        vacancyId: 'vac-1', trade: 'Electrician', businessName: 'Reddy mess', headcount: 1, totalShown: 0, vacancyMaxPaise: 3200000,
+        withinDistance: 1, leftOutSalaryAbove: 0, leftOutShift: 0, leftOutAvailableLater: 1, leftOutOther: 0, raiseToPaise: null, startDate: '2026-11-30',
+      },
+    });
+    await renderWithApp(<NoMoreScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('available-later'));
+    expect(screen.getByTestId('available-later')).toHaveTextContent(/free only after the start date.*30 Nov.*1$/);
+    expect(screen.queryByTestId('other-rules')).toBeNull();
+  });
 });

@@ -6,6 +6,7 @@ import { queryKeys } from '@/api/queryClient';
 import { Banner, Button, Card, HeroCard, Screen } from '@/components';
 import { useI18n } from '@/i18n';
 import { useSellingRoutes } from '@/navigation/useFlow';
+import { formatDateKey } from '@/components/form';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { formatRupees, KeyValue, QueryView, useParam } from '../_selling';
@@ -38,7 +39,11 @@ export default function NoMoreScreen() {
               <Card title={t('fa15x.why')} icon="chart" accent="cyan">
                 <KeyValue icon="location" accent="cyan" label={t('fa15x.within', { trade: w.trade })} value={String(w.withinDistance)} strong testID="within" />
                 <KeyValue icon="rupee" accent="gold" label={t('fa15x.salaryAbove', { amount: formatRupees(w.vacancyMaxPaise) })} value={String(w.leftOutSalaryAbove)} strong testID="salary-above" />
-                <KeyValue icon="clock" accent="orange" label={t('fa15x.shift')} value={String(w.leftOutShift)} strong last testID="shift" />
+                <KeyValue icon="clock" accent="orange" label={t('fa15x.shift')} value={String(w.leftOutShift)} strong last={!w.leftOutAvailableLater && !w.leftOutOther} testID="shift" />
+                {w.leftOutAvailableLater ? (
+                  <KeyValue icon="calendar" accent="royal" label={t('fa15x.availableLater', { date: w.startDate ? formatDateKey(w.startDate) : '—' })} value={String(w.leftOutAvailableLater)} strong last={!w.leftOutOther} testID="available-later" />
+                ) : null}
+                {w.leftOutOther ? <KeyValue icon="alert" accent="navy" label={t('fa15x.other')} value={String(w.leftOutOther)} strong last testID="other-rules" /> : null}
               </Card>
               <Banner
                 tone="info"

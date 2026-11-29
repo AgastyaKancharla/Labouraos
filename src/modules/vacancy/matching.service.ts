@@ -319,6 +319,12 @@ export class MatchingService {
     let withinDistance = 0;
     let salaryAbove = 0;
     let shiftOnly = 0;
+    // 29 Nov (browser test): "1 within distance, 0 left out" with nobody shown. Matching also leaves
+    // out anyone available after the start date and anyone failing the other rules (language,
+    // licence, age, gender, a live offer, a business that turned him down); they are counted too.
+    let availableLater = 0;
+    let otherRules = 0;
+    const now = this.clock.now();
     let highestFloor = 0;
     const vacancyMax = vacancy.salaryMinPaise === null
       ? 0
@@ -341,6 +347,14 @@ export class MatchingService {
       if (seeker.shiftPreference !== 'any' && seeker.shiftPreference && vacancyShift &&
         seeker.shiftPreference.toLowerCase() !== vacancyShift) {
         shiftOnly += 1;
+        continue;
+      }
+      if (seeker.availableFrom && vacancy.startDate && seeker.availableFrom.getTime() > vacancy.startDate.getTime()) {
+        availableLater += 1;
+        continue;
+      }
+      if (!this.passesBeforeDistanceRules(seeker, vacancy) || !this.passesAfterDistanceRules(seeker, vacancy, policy.adultMinimumAge, now)) {
+        otherRules += 1;
       }
     }
     // Round the suggestion up to the next ₹1,000 (100,000 paise).
@@ -352,6 +366,8 @@ export class MatchingService {
       withinDistance,
       leftOutSalaryAbove: salaryAbove,
       leftOutShift: shiftOnly,
+      leftOutAvailableLater: availableLater,
+      leftOutOther: otherRules,
       raiseToPaise,
     };
   }
