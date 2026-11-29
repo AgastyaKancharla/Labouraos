@@ -175,6 +175,23 @@ describe('P01d-IDCheck (Aadhaar Secure QR, guide 14 Nov)', () => {
     expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
   });
 
+  it('29 Nov: already paid (rev 211 order), another ID waiting: says the 30 days start on approval — nothing about paying', async () => {
+    verifiedInThisTab();
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: atId({
+        steps: { consent: true, selfie: true, idCheck: false, payment: true },
+        idCheck: { waitingForTeamLead: true, lastResult: 'pending' },
+      }),
+    });
+    render();
+    const next = await screen.findByTestId('id-pending-next');
+    expect(next).toHaveTextContent(/When it is approved, your 30 days start and we send you a message/);
+    expect(screen.getByTestId('id-pending')).not.toHaveTextContent(/pay ₹499|nothing is charged/i);
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.getByTestId('id-pending-done')).toHaveTextContent(/your 30 days start/);
+    expect(screen.getByTestId('id-pending-done')).not.toHaveTextContent(/to pay/);
+  });
+
   it('an Aadhaar newer than our certificate: "please use another ID" (not called fake)', async () => {
     verifiedInThisTab();
     mockApi({

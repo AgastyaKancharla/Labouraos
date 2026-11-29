@@ -323,7 +323,7 @@ export const registrationEn = {
   "reg.status.stuckUnknown": "ask them what happened",
   "reg.status.bankConfirmed": "confirmed by the bank {time}",
   "reg.status.bankConfirmedNoTime": "confirmed by the bank",
-  "reg.status.paidConfirming": "Paid — confirming with the bank. The 30 days start when the bank confirms it.",
+  "reg.status.paidConfirming": "Paid — confirming with the bank. The 30 days start once the bank confirms it and his ID is verified.",
   "reg.status.paymentWaiting": "Waiting for the payment",
   "reg.status.payer": "Payment link sent to {who} ({phone})",
   "reg.status.someoneElse": "someone else",
