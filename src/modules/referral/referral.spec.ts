@@ -402,6 +402,13 @@ describe('Referral Registration (Phase 2 Task 3)', () => {
         heardFrom: 'field_visit', otpRequestId,
       })
       .expect(201);
+    // 29 Nov: before he opens the link nothing is stuck: terms and selfie are both not started.
+    const fresh = await request(app.getHttpServer())
+      .get(`/referrals/${created.body.id}/registration-status`)
+      .set('Authorization', `Bearer ${callAgentToken}`)
+      .expect(200);
+    expect(fresh.body.steps.terms.state).toBe('not_started');
+    expect(fresh.body.steps.selfie.state).toBe('not_started');
     const originalLink = await prisma.publicLink.findFirst({
       where: { purpose: 'referral_registration', subjectId: created.body.id, revokedAt: null },
     });
