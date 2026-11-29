@@ -291,7 +291,9 @@ export class ReferralRegistrationController {
         : identity?.failureReason ?? (identity?.nameMatches !== true ? 'ID name did not match the referral profile' : identity?.isAdult !== true ? 'Adult status could not be confirmed' : null);
     const steps = {
       terms: { state: terms ? 'done' : 'not_started', time: terms?.grantedAt ?? null },
-      selfie: { state: referral.photoStoragePath ? 'done' : terms ? 'not_started' : 'stuck', time: referral.photoTakenAt },
+      // 29 Nov (browser test): a new partner showed "Selfie: Stuck" in the field app before he had opened
+      // the link. Waiting for the terms is not stuck; the selfie simply hasn't started.
+      selfie: { state: referral.photoStoragePath ? 'done' : 'not_started', time: referral.photoTakenAt },
       id: { state: idState, time: identity?.verifiedAt ?? identity?.createdAt ?? null, reason: idState === 'done' ? null : idReason },
       upi: { state: account?.status === 'verified' ? 'done' : account ? 'in_progress' : 'not_started', time: account?.createdAt ?? null, reason: account?.nameMatches === false ? 'UPI or bank account name did not match the verified identity' : null },
     };
