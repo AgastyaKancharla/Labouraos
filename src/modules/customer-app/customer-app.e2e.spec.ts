@@ -524,7 +524,7 @@ describe('Customer app API', () => {
         .expect(201);
       const base = `${API}/me/profiles/${res.body.profileId}/shifts`;
       const added = await auth(http().post(base), session.accessToken).send({ name: 'Morning', startTime: '7:00', endTime: '15:00' }).expect(201);
-      expect(added.body).toEqual(expect.objectContaining({ name: 'Morning', startTime: '07:00', endTime: '15:00', label: 'Morning 07:00–15:00', category: 'day' }));
+      expect(added.body).toEqual(expect.objectContaining({ name: 'Morning', startTime: '07:00', endTime: '15:00', label: 'Morning 7:00 AM–3:00 PM', category: 'day' }));
       const bad = await auth(http().post(base), session.accessToken).send({ name: 'Night', startTime: '22:00', endTime: '22:00' }).expect(400);
       expect(bad.body).toEqual(expect.objectContaining({ code: 'VALIDATION_FAILED', field: 'endTime' }));
       const dup = await auth(http().post(base), session.accessToken).send({ name: 'Morning', startTime: '06:00', endTime: '14:00' }).expect(409);
@@ -532,7 +532,7 @@ describe('Customer app API', () => {
       const night = await auth(http().post(base), session.accessToken).send({ name: 'Night', startTime: '22:00', endTime: '06:00' }).expect(201);
       expect(night.body.category).toBe('night');
       const changed = await auth(http().patch(`${base}/${added.body.id}`), session.accessToken).send({ endTime: '16:00' }).expect(200);
-      expect(changed.body.label).toBe('Morning 07:00–16:00');
+      expect(changed.body.label).toBe('Morning 7:00 AM–4:00 PM');
       const list = await auth(http().get(base), session.accessToken).expect(200);
       expect(list.body.shifts.map((s: { name: string }) => s.name)).toEqual(['Morning', 'Night']);
 
@@ -548,12 +548,12 @@ describe('Customer app API', () => {
       await stepUp(session.accessToken, 'confirm_vacancy');
       const confirmed = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/vacancy-drafts/${draft.body.id}/confirm`), session.accessToken).send({}).expect(201);
       const vacancy = await prisma.vacancy.findUniqueOrThrow({ where: { code: confirmed.body.vacancy.code } });
-      expect(vacancy).toEqual(expect.objectContaining({ shift: 'Night 22:00–06:00', businessShiftId: night.body.id, shiftStartTime: '22:00', shiftEndTime: '06:00' }));
+      expect(vacancy).toEqual(expect.objectContaining({ shift: 'Night 10:00 PM–6:00 AM', businessShiftId: night.body.id, shiftStartTime: '22:00', shiftEndTime: '06:00' }));
 
       // Removing the shift leaves the vacancy's own copy.
       await auth(http().delete(`${base}/${night.body.id}`), session.accessToken).expect(204);
       const after = await prisma.vacancy.findUniqueOrThrow({ where: { id: vacancy.id } });
-      expect(after).toEqual(expect.objectContaining({ shift: 'Night 22:00–06:00', businessShiftId: null, shiftStartTime: '22:00' }));
+      expect(after).toEqual(expect.objectContaining({ shift: 'Night 10:00 PM–6:00 AM', businessShiftId: null, shiftStartTime: '22:00' }));
       await auth(http().delete(`${base}/${night.body.id}`), session.accessToken).expect(404);
     });
 

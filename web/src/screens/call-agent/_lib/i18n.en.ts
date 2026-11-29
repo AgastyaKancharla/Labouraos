@@ -264,6 +264,7 @@ export const callAgentEn = {
   'ca.callTest.ended': 'Pretend the call ended',
   'ca.call.ringing': 'Calling… your phone rings first, then theirs. The form opens when the calling system says they answered.',
   'ca.call.onCall': 'On call · {time} · being recorded',
+  'ca.call.overBar': 'Call over · {time} · recorded',
   'ca.call.confirmed': 'Answered — confirmed by the calling system',
   'ca.call.ended': 'Call ended',
   'ca.call.heard': 'He heard: “This call is recorded for quality and service.”',

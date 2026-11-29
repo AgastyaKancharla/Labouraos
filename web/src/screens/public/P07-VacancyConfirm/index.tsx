@@ -30,7 +30,7 @@ export default function VacancyConfirm() {
     return (
       <>
         <Ok emoji="✅">{t('pub.vac.confirmed')}</Ok>
-        <Muted>{t('pub.vac.confirmedText', { count: d.headcountCount, job: d.roleTitle || d.trade })}</Muted>
+        <Muted>{t(d.headcountCount === 1 ? 'pub.vac.confirmedTextOne' : 'pub.vac.confirmedText', { count: d.headcountCount, job: d.roleTitle || d.trade })}</Muted>
       </>
     );
   }

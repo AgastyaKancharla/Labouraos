@@ -131,6 +131,21 @@ describe('FA04f Request leave', () => {
     expect(screen.getByTestId('fa04f-sent')).toHaveTextContent(/More than 3 planned days in a month, so it went to your Manager/);
   });
 
+  it('29 Nov: with no paid leave of that kind left, it says plainly the request is unpaid', async () => {
+    const { route } = routeTable({
+      '/attendance/leave/balance': { ...balance, casual: { earned: 0, taken: 0, paidTaken: 0, unpaidTaken: 0, left: 0 } },
+      '/attendance/month': month,
+    });
+    await renderWithApp(<RequestLeaveScreen />, { signedInAs: kiran, route });
+    await fireEvent.press(screen.getByTestId('fa04f-kind'));
+    await waitFor(() => screen.getByText('Planned (casual) leave · 0 left'));
+    await fireEvent.press(screen.getByTestId('fa04f-kind-option-casual'));
+    await waitFor(() => expect(screen.getByTestId('fa04f-unpaid')).toHaveTextContent(/unpaid leave/));
+    await fireEvent.press(screen.getByTestId('fa04f-kind'));
+    await fireEvent.press(screen.getByTestId('fa04f-kind-option-emergency'));
+    expect(screen.queryByTestId('fa04f-unpaid')).toBeNull();
+  });
+
   it('asks Full day / Half day — first half / second half; a half day sends one date with the half', async () => {
     const today = todayKeyIst();
     const halfMonth = { ...month, days: [...month.days, day('2026-11-10', { dayType: 'full', leaveKind: 'casual', leaveHalf: 'first' })] };

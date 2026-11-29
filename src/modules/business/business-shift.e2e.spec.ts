@@ -85,7 +85,7 @@ describe('Business shifts (staff)', () => {
     const shop = await business({ accountAgentId: agent.id, leadCreatedByStaffId: agent.id });
     const base = `/businesses/${shop.id}/shifts`;
     const morning = await call(agent, 'post', base, { name: 'Morning', startTime: '07:00', endTime: '15:00' }).expect(201);
-    expect(morning.body).toEqual(expect.objectContaining({ businessId: shop.id, label: 'Morning 07:00–15:00', category: 'day' }));
+    expect(morning.body).toEqual(expect.objectContaining({ businessId: shop.id, label: 'Morning 7:00 AM–3:00 PM', category: 'day' }));
     const bad = await call(agent, 'post', base, { name: 'Broken', startTime: '25:00', endTime: '17:00' }).expect(400);
     expect(bad.body.code ?? bad.body.details?.code).toBe('SHIFT_INVALID');
     const dup = await call(agent, 'post', base, { name: 'Morning', startTime: '06:00', endTime: '14:00' }).expect(409);
@@ -118,7 +118,7 @@ describe('Business shifts (staff)', () => {
       businessId: theirs.id, tradeSkill: 'Cook', headcount: 1, salaryMinPaise: 3000000, salaryPeriod: 'monthly', startDate: '2026-12-01',
       interviewType: 'walk_in', businessShiftId: added.body.id,
     }).expect(201);
-    expect((await prisma.vacancy.findUniqueOrThrow({ where: { id: vacancy.body.id } })).shift).toBe('Day 09:00–18:00');
+    expect((await prisma.vacancy.findUniqueOrThrow({ where: { id: vacancy.body.id } })).shift).toBe('Day 9:00 AM–6:00 PM');
     expect(await prisma.auditLog.count({ where: { actorId: callAgent.id, action: 'business.shift_added', entityCode: theirs.code } })).toBe(1);
     await call(callAgent, 'patch', `/businesses/${theirs.id}/shifts/${added.body.id}`, { name: 'Morning' }).expect(403);
     await call(callAgent, 'delete', `/businesses/${theirs.id}/shifts/${added.body.id}`).expect(403);
@@ -141,11 +141,11 @@ describe('Business shifts (staff)', () => {
     await call(agent, 'post', '/vacancies', { ...body, businessShiftId: foreign.body.id }).expect(400);
     const created = await call(agent, 'post', '/vacancies', { ...body, businessShiftId: night.body.id }).expect(201);
     let row = await prisma.vacancy.findUniqueOrThrow({ where: { id: created.body.id } });
-    expect(row).toEqual(expect.objectContaining({ shift: 'Night 22:00–06:00', businessShiftId: night.body.id, shiftStartTime: '22:00', shiftEndTime: '06:00' }));
+    expect(row).toEqual(expect.objectContaining({ shift: 'Night 10:00 PM–6:00 AM', businessShiftId: night.body.id, shiftStartTime: '22:00', shiftEndTime: '06:00' }));
 
     await call(agent, 'patch', `/vacancies/${row.id}`, { businessShiftId: day.body.id, reason: 'Owner moved it to the day shift' }).expect(200);
     row = await prisma.vacancy.findUniqueOrThrow({ where: { id: row.id } });
-    expect(row).toEqual(expect.objectContaining({ shift: 'Day 09:00–18:00', businessShiftId: day.body.id, shiftStartTime: '09:00', shiftEndTime: '18:00' }));
+    expect(row).toEqual(expect.objectContaining({ shift: 'Day 9:00 AM–6:00 PM', businessShiftId: day.body.id, shiftStartTime: '09:00', shiftEndTime: '18:00' }));
 
     await call(agent, 'patch', `/vacancies/${row.id}`, { shift: 'night', reason: 'Owner said night, no fixed times' }).expect(200);
     row = await prisma.vacancy.findUniqueOrThrow({ where: { id: row.id } });

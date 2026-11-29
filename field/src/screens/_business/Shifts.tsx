@@ -8,6 +8,7 @@ import { errorCode, type BusinessShift } from '@/api/endpoints';
 import { formatClock, TimeField } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { colors, radius, touch } from '@/theme';
+import { shiftLabel12 } from '@/lib/format';
 
 /**
  * A time as typed → "HH:MM" (24-hour), or null: "7", "07:00", "7:30",
@@ -164,7 +165,7 @@ export function ShiftsCard({ businessId, canEdit }: { businessId: string; canEdi
       {list.map((s, i) => (
         <View key={s.id}>
           <ListRow
-            title={s.label}
+            title={shiftLabel12(s.label)}
             leading={<IconTile icon="clock" accent={s.category === 'night' ? 'navy' : 'gold'} size={30} />}
             trailing={canEdit && confirming !== s.id ? <Button label={t('shifts.delete')} variant="secondary" onPress={() => setConfirming(s.id)} testID={`shift-remove-${s.id}`} /> : undefined}
             last={i === list.length - 1 && !canEdit}
@@ -172,7 +173,7 @@ export function ShiftsCard({ businessId, canEdit }: { businessId: string; canEdi
           />
           {confirming === s.id ? (
             <View style={styles.form} testID={`shift-confirm-${s.id}`}>
-              <Text variant="small">{t('shifts.removeConfirm', { shift: s.label })}</Text>
+              <Text variant="small">{t('shifts.removeConfirm', { shift: shiftLabel12(s.label) })}</Text>
               <View style={styles.row}>
                 <Button label={t('shifts.delete')} variant="danger" style={styles.cell} loading={remove.isPending} onPress={() => remove.mutate(s.id)} testID={`shift-remove-yes-${s.id}`} />
                 <Button label={t('common.cancel')} variant="secondary" style={styles.cell} onPress={() => setConfirming(null)} />

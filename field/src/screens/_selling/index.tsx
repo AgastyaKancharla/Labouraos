@@ -10,6 +10,7 @@ import { Banner, Card, EmptyState, ErrorState, IconTile, ListRow, LoadingState, 
 import { isNeedsSignalError } from '@/device/offline-queue';
 import { useI18n, type MessageKey } from '@/i18n';
 import { type Accent, accents, colors, fonts, radius, type Tone, toneAccent } from '@/theme';
+import { shiftLabel12 } from '@/lib/format';
 
 /** "₹17,000" from 1700000 paise (Indian grouping: 1,00,000). */
 export function formatRupees(paise: number | null | undefined): string {
@@ -96,7 +97,7 @@ export const SHIFT_KEYS: Record<string, MessageKey> = {
  */
 export function vacancyShiftText(shift: string | null | undefined, t: (key: MessageKey) => string): string | null {
   if (!shift) return null;
-  return SHIFT_KEYS[shift] ? t(SHIFT_KEYS[shift]) : shift;
+  return SHIFT_KEYS[shift] ? t(SHIFT_KEYS[shift]) : shiftLabel12(shift);
 }
 
 export const REASON_KEYS: Record<string, MessageKey> = {
