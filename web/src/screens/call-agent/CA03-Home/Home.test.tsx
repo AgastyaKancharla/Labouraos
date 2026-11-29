@@ -71,7 +71,7 @@ describe('Call agent Home (CA03)', () => {
     mockApi({ 'GET /call-work/home': homeData({ canCall: false, attendanceStatus: 'short_break' }) });
     signInAs('call_agent');
     renderScreen(<Home />, path);
-    expect(await screen.findByText(/Calls start when your status is Available/)).toBeInTheDocument();
+    expect(await screen.findByText(/Calls start when your status is Active/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '☎ Call next · Ramesh Gowda' })).toBeDisabled();
     expect(screen.getByRole('link', { name: 'Open Attendance' })).toBeInTheDocument();
   });

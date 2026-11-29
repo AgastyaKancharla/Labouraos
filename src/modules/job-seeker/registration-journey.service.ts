@@ -44,7 +44,9 @@ export class RegistrationJourneyService {
         otpRequired: true,
         maskedPhone: maskPublicPhone(seeker.phone),
         language: publicLanguage(seeker.messageLanguage),
-        registrationComplete: Boolean(seeker.paymentReceivedAt),
+        // Complete means the 30 days have started: paid and ID verified (rev 211 order puts
+        // the ID check after payment, so a payment alone is not complete).
+        registrationComplete: Boolean(seeker.guaranteeStartsAt),
       };
     }
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([

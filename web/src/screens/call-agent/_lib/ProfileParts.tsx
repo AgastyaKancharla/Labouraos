@@ -85,7 +85,12 @@ export function Glance({ profile }: { profile: SeekerProfile }) {
       <div className="row">
         <span>{t('ca.glance.fee')}</span>
         <span className={`tag ${g.paid ? (g.priority ? 'tr' : 'tg') : 'tn'}`}>
-          {g.paid && g.guaranteeDay ? t('ca.glance.paidDay', { day: g.guaranteeDay, days: g.guaranteeDays }) : t('ca.glance.notPaid')}
+          {/* 29 Nov: paid but the ID check is left (rev 211) is still paid, not "Not paid yet". */}
+          {g.paid && g.guaranteeDay
+            ? t('ca.glance.paidDay', { day: g.guaranteeDay, days: g.guaranteeDays })
+            : g.paid
+              ? t('ca.glance.paidWaitingId')
+              : t('ca.glance.notPaid')}
         </span>
       </div>
       <div className="row">

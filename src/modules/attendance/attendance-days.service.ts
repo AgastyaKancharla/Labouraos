@@ -490,6 +490,12 @@ export class AttendanceDaysService {
     return { date: label, marked };
   }
 
+  /** The last `count` IST dates before today, oldest first (yesterday last). */
+  recentDays(count: number): Date[] {
+    const yesterday = this.yesterday();
+    return Array.from({ length: count }, (_, i) => new Date(yesterday.getTime() - (count - 1 - i) * 24 * 3600 * 1000));
+  }
+
   private yesterday(): Date {
     const today = this.attendance.istDate(this.clock.now());
     return new Date(today.getTime() - 24 * 3600 * 1000);

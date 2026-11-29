@@ -45,6 +45,8 @@ describe('Add a vacancy (CA09)', () => {
     expect(api.calls('GET /trades').some((c) => c.query.get('businessId') === 'b1')).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Save vacancy' }));
     expect(screen.getByText('Tick this after telling the owner.')).toBeInTheDocument();
+    // 29 Nov: the tick is far above Save, so Save itself says what is missing.
+    expect(screen.getByText('Still needed: Owner told about the legal minimum wage')).toBeInTheDocument();
     expect(api.calls('POST /vacancies')).toHaveLength(0);
     await user.click(screen.getByLabelText('Owner told about the legal minimum wage'));
     await user.click(screen.getByRole('button', { name: 'Save vacancy' }));

@@ -604,3 +604,18 @@ Format:
 **Symptom:** with the AuthClock overridden to a later day, "a login code once a day" never matched the session just opened, and the day-long session cap was worked out from the wrong sign-in time.
 **Cause:** `issueSession` left `createdAt` to the database default `now()` (real time), while every other session time (`lastActivityAt`, `absoluteExpiresAt`) came from the injectable clock.
 **Fix:** write `createdAt: now` from the clock when the session is created; any rule comparing session times must take all of them from the same clock.
+
+## Agents got 403 on My targets once a field agent had a placements target
+**Symptom:** Call console My targets showed "You do not have access to this" and Home "This month so far" stayed on Loading (`GET /call-work/targets` 403).
+**Cause:** `LeaderboardService` called `getFieldAgentMetrics(otherAgentId, …, actor)` with the signed-in call/field agent as actor; that service only lets an agent read their own numbers. The unit test's mock ignored the actor, so it never failed.
+**Fix:** The board passes no actor to the per-agent lookup (its own rule — everyone but Finance — decides access, and it shows only name, code and placements). Mocks of a service with an access check should copy the check.
+
+## A night the job queue was down left a day with no absent mark
+**Symptom:** My attendance skipped Fri 27 Nov entirely (no row, not Absent).
+**Cause:** The nightly forgotten-logout job marked only "yesterday"; that night Redis was out of memory so the job never ran, and nothing caught up.
+**Fix:** The nightly run re-checks the last `ABSENT_CATCH_UP_DAYS` (7) days; `markAbsentDays` skips days that already exist, so it is safe to repeat.
+
+## "Missing key for job bull:laboura-jobs:1. isFinished" in job-queue.spec
+**Symptom:** The real-Redis job queue test failed some runs with `Missing key for job … isFinished`.
+**Cause:** Finished jobs delete themselves (`removeOnComplete: true`, added to stop Redis filling up), so `job.waitUntilFinished()` sometimes looked for a key that was already gone.
+**Fix:** The test waits for the handlers to have run (polls what they recorded) instead of `waitUntilFinished`. Don't use `waitUntilFinished` on the shared queue.

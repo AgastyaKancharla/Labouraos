@@ -37,7 +37,7 @@ describe('My referral partners (call agent console lists, 23 Nov)', () => {
     signInAs('call_agent');
     renderScreen(<MyPartners />, path);
     const row = await screen.findByTestId('partner-row-RF-00301');
-    await userEvent.click(within(row).getByRole('button', { name: 'Send partner terms link' }));
+    await userEvent.click(within(row).getByRole('button', { name: 'Send partner link' }));
     await waitFor(() => expect(api.calls('POST /referrals/rf1/terms-links')).toHaveLength(1));
     expect(await within(row).findByRole('button', { name: 'Sent ✓' })).toBeDisabled();
   });

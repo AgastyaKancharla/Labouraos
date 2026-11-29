@@ -39,8 +39,9 @@ describe('My attendance (CA14e)', () => {
     expect(within(rows[0]!).getByText('in progress')).toBeInTheDocument();
     expect(within(rows[0]!).getByText('Today')).toHaveClass('tb');
     expect(within(rows[2]!).getByText('Fri 6 Nov')).toBeInTheDocument();
-    expect(within(rows[2]!).getByText('9:52')).toBeInTheDocument();
-    expect(within(rows[2]!).getByText('6:31')).toBeInTheDocument();
+    // 29 Nov: AM/PM in the table (an 8:18 PM login read as 8:18).
+    expect(within(rows[2]!).getByText('9:52 AM')).toBeInTheDocument();
+    expect(within(rows[2]!).getByText('6:31 PM')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('Late 22 min · 40m short')).toHaveClass('ta');
     expect(within(rows[3]!).getByText('Casual leave (approved)')).toHaveClass('tc');
     expect(within(rows[4]!).getByText('Half day')).toHaveClass('tr');

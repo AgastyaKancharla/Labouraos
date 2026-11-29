@@ -114,11 +114,16 @@ export class LeaderboardService {
     }[] = [];
 
     for (const tgt of targets) {
+      // No actor here on purpose (29 Nov browser test): the per-agent check only
+      // lets an agent read their own numbers, so passing a call or field agent
+      // made the whole board 403 as soon as any field agent had a target. The
+      // board's own rule above (everyone but Finance) decides access, and it
+      // only shows name, code and placements closed.
       const metrics = await this.fieldAgentMetricsService.getFieldAgentMetrics(
         tgt.staffId,
         targetYear,
         targetMonth,
-        actor,
+        undefined,
         now,
       );
 

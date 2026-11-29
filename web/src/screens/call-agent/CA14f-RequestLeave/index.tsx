@@ -94,7 +94,9 @@ export default function RequestLeave() {
         <div className="lb-att-ok" role="status">
           {r.half
             ? t('att.leave.sentHalf', { date: dateRange(r.fromDate ?? fromDate, r.fromDate ?? fromDate), half: t(r.half === 'first' ? 'att.leave.firstHalf' : 'att.leave.secondHalf') })
-            : t('att.leave.sent', { dates: dateRange(r.fromDate ?? fromDate, r.toDate ?? (toDate || fromDate)), days: r.days ?? 0 })}
+            : (r.days ?? 0) === 1
+              ? t('att.leave.sentOne', { dates: dateRange(r.fromDate ?? fromDate, r.toDate ?? (toDate || fromDate)) })
+              : t('att.leave.sent', { dates: dateRange(r.fromDate ?? fromDate, r.toDate ?? (toDate || fromDate)), days: r.days ?? 0 })}
         </div>
         <p className="lb-att-muted" style={{ margin: 0 }}>
           {t(routedKey(r.routeReason, office))} {t('att.leave.smsNote')}

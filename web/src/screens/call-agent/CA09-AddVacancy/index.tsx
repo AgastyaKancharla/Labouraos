@@ -10,6 +10,7 @@ import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
 import { DateField, MoneyField, OtpInput, SelectField, TextField } from '../../../components/fields';
 import { useT } from '../../../i18n/I18nProvider';
+import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST, istDateKey } from '../../../lib/format/date';
@@ -49,6 +50,24 @@ interface DraftVacancy {
   status: string;
   business?: { id: string; code: string; name: string; locality: string | null; verificationStatus: string | null; inPersonOnboardedAt: string | null };
 }
+
+/** 29 Nov browser test: name what is missing beside Save, like the job seeker form. */
+const VACANCY_FIELD_NAMES: Record<string, MessageKey> = {
+  business: 'reg.vac.business',
+  trade: 'reg.vac.trade',
+  salaryMin: 'reg.vac.salaryFromMonth',
+  salaryOrder: 'reg.vac.salaryTo',
+  ownerTold: 'reg.legal.tick',
+  shift: 'reg.vac.shiftPick',
+  startsAt: 'reg.vac.starts',
+  endsAt: 'reg.vac.ends',
+  weeklyOff: 'reg.vac.weeklyOff',
+  experience: 'reg.vac.experience',
+  startDate: 'reg.vac.startDate',
+  interviewDate: 'reg.vac.interviewDay',
+  slot: 'reg.vac.slotFrom',
+  genderReason: 'reg.vac.genderReason',
+};
 
 export default function AddVacancy() {
   const t = useT();
@@ -304,6 +323,11 @@ export default function AddVacancy() {
         {saveError && (
           <div className="warn" role="alert">
             {saveError}
+          </div>
+        )}
+        {showErrors && errors.length > 0 && (
+          <div className="warn" role="alert">
+            {t('reg.missing.title', { list: errors.map((e) => (VACANCY_FIELD_NAMES[e] ? t(VACANCY_FIELD_NAMES[e]) : e)).join(', ') })}
           </div>
         )}
         <div className="reg-actions">

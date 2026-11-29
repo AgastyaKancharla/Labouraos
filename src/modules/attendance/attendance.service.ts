@@ -315,7 +315,11 @@ export class AttendanceService {
     // Owner accounts are never late (owner decision 14 Nov).
     // Lateness counts from the person's own shift (decided 21 Nov).
     const shift = shiftFor(staff, policy);
-    const lateMinutes = owner ? 0 : this.lateMinutes(now, withShift(policy, shift), existing?.leaveKind ? existing.leaveHalf : null);
+    // Nobody is late on a weekly day off or a holiday: that day is make-up time (29 Nov browser test:
+    // a Sunday login showed "Late 1 h 35 min").
+    const offDay = await this.workingDays.isNonWorking(date);
+    const lateMinutes =
+      owner || offDay ? 0 : this.lateMinutes(now, withShift(policy, shift), existing?.leaveKind ? existing.leaveHalf : null);
     if (existing) {
       // A day marked absent or leave before the person logged in becomes a
       // working day. The leave fields stay so the leave flow can see them.

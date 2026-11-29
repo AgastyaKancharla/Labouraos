@@ -86,7 +86,7 @@ export const consoleListsEn = {
   'cl.ref.status.upi_checking': 'UPI or bank details being checked',
   'cl.ref.status.upi_mismatch': 'UPI name did not match the ID',
   'cl.ref.status.all_set': 'Active · terms, selfie, ID and UPI done',
-  'cl.ref.action.partner_terms_link': 'Send partner terms link',
+  'cl.ref.action.partner_terms_link': 'Send partner link',
   'cl.ref.individual': 'Individual',
   'cl.ref.business': 'Business',
   'cl.ref.referred': '{count} referred',

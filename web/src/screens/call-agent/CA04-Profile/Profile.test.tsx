@@ -32,6 +32,19 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' });
   });
 
+  it('29 Nov: paid but waiting for the ID check says paid, not "Not paid yet"', async () => {
+    const base = seekerProfile();
+    mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile({ glance: { ...base.glance, paid: true, guaranteeDay: null, daysLeft: null, priority: false } }),
+      'GET /call-work/people/JS-00198/jobs': jobs,
+      'GET /call-work/home': homeData(),
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts);
+    expect(await screen.findByText('Paid · 30 days start after the ID check')).toBeInTheDocument();
+    expect(screen.queryByText('Not paid yet')).not.toBeInTheDocument();
+  });
+
   it('locks Call outside his best time and says why', async () => {
     mockApi({
       'GET /call-work/people/JS-00198': seekerProfile({ withinBestTimeNow: false, bestTime: { start: '15:00', end: '18:00' } }),

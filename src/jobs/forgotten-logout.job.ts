@@ -13,6 +13,9 @@ import { runsJobs } from '../common/process/process-role';
 export const FORGOTTEN_LOGOUT_QUEUE = LABOURA_JOBS_QUEUE;
 export const FORGOTTEN_LOGOUT_SWEEP = 'close-forgotten-days';
 
+/** How many past days the nightly run re-checks for missing absent marks (a missed night catches up). */
+export const ABSENT_CATCH_UP_DAYS = 7;
+
 /**
  * Closes any day left open, then marks yesterday absent for anyone with no
  * login and no approved leave (weekly days off are skipped), and writes the
@@ -56,7 +59,12 @@ export class ForgottenLogoutJob implements OnModuleInit, OnModuleDestroy {
 
   async process(): Promise<{ closed: number; absent: number; accrued: number }> {
     const { closed } = await this.attendance.closeForgottenDays();
-    const { marked } = await this.days.markAbsentDays();
+    // Catch up the last week too (29 Nov): a night the job queue was down left
+    // Fri 27 Nov unmarked. markAbsentDays skips days that already exist.
+    let marked = 0;
+    for (const date of this.days.recentDays(ABSENT_CATCH_UP_DAYS)) {
+      marked += (await this.days.markAbsentDays(date)).marked;
+    }
     const { written } = await this.leave.accrueAll();
     return { closed, absent: marked, accrued: written };
   }

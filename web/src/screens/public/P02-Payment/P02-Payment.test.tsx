@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { mockApi, renderScreen } from '../../../test/utils';
 import { openStatus, QR_SVG, TOKEN, verifiedInThisTab } from '../shared/testData';
 import Payment from './index';
@@ -130,5 +130,33 @@ describe('P02-Payment', () => {
     mockApi({ [`GET /registration/${TOKEN}/status`]: openStatus({ currentStep: 'payment', steps, waitingForTrade: true }) });
     render();
     expect(await screen.findByText(/adding your trade to our list/)).toBeInTheDocument();
+  });
+
+  it('29 Nov: moves on to the ID check by itself once the payment arrives (QR paid from another phone, no app tap)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      verifiedInThisTab();
+      let paid = false;
+      mockApi({
+        [`GET /registration/${TOKEN}/status`]: () =>
+          openStatus({
+            currentStep: paid ? 'id_check' : 'payment',
+            steps: { ...steps, idCheck: false, payment: paid },
+            termsAcceptedAt: '2026-11-11T05:00:00Z',
+            payPageToken: 'PPT-1042',
+            payment: { state: paid ? 'confirmed' : 'pending', amountPaise: 49900, upiReference: 'PAY-1042-K7Q2', confirmedAt: paid ? '2026-11-11T05:10:00Z' : null, guaranteeEndsAt: null, paymentId: null },
+          }),
+        [`GET /registration/${TOKEN}/terms`]: { ...terms, termsAcceptedAt: '2026-11-11T05:00:00Z' },
+        'GET /payments/request/PPT-1042/summary': summary,
+      });
+      render();
+      expect(await screen.findByRole('img', { name: 'UPI QR code' })).toBeInTheDocument();
+      // The money reaches the bank; within the next 10-second check the page leaves for the ID check.
+      paid = true;
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
