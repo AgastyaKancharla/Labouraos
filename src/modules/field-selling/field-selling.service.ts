@@ -115,9 +115,6 @@ function istDayText(instant: Date): string {
  * Seeker-first suitability comes from MatchingService; results and placements
  * go through InterviewService and PlacementService.
  */
-/** A selected salary above this many times the job's top salary is refused as a typo. */
-const SALARY_TYPO_FACTOR = 3;
-
 @Injectable()
 export class FieldSellingService {
   constructor(
@@ -387,27 +384,6 @@ export class FieldSellingService {
     return body.decision;
   }
 
-  /**
-   * 29 Nov test: the salary box kept the pre-filled ₹24,000 and an agent's
-   * typing made it ₹2.4 crore — and the fee is 50% of it. A salary above
-   * three times the job's top monthly salary is a typo, not a deal.
-   */
-  private async assertSalaryPlausible(
-    vacancy: { salaryMinPaise: number | null; salaryMaxPaise: number | null; salaryPeriod: string | null },
-    body: { decision?: string; salaryPaise?: number },
-  ) {
-    if (body.decision !== 'selected') return;
-    const top = vacancy.salaryMaxPaise ?? vacancy.salaryMinPaise;
-    if (!top) return;
-    const policy = await this.pricing.current();
-    const topMonthly = vacancy.salaryPeriod?.toLowerCase() === 'daily' ? top * policy.salaryDaysPerMonth : top;
-    if ((body.salaryPaise as number) > topMonthly * SALARY_TYPO_FACTOR) {
-      throw new BadRequestException(
-        `${formatINR(body.salaryPaise as number)} is more than ${SALARY_TYPO_FACTOR} times this job's top salary (${formatINR(topMonthly)}). Check the amount — the fee is worked out from it.`,
-      );
-    }
-  }
-
   private assertAwaitingDecision(interview: { interviewType: string | null; status: string; resultRecordedAt: Date | null }) {
     if (interview.status !== 'confirmed' || interview.resultRecordedAt) {
       throw new BadRequestException('This interview is no longer waiting for the owner\'s decision');
@@ -425,7 +401,6 @@ export class FieldSellingService {
     const interview = await this.interviewFor(actor, interviewId);
     this.assertAwaitingDecision(interview);
     const decision = this.validateDecision(body, this.clock.now());
-    await this.assertSalaryPlausible(interview.vacancy, body);
     const contact = this.contactOf({ branch: interview.vacancy.branch, business: interview.business });
     // Bound to this interview: recordDecision checks the same purpose.
     // "Send by SMS" (rev 211) after 30 seconds; otherwise WhatsApp first.
@@ -480,7 +455,6 @@ export class FieldSellingService {
     const interview = await this.interviewFor(actor, interviewId);
     this.assertAwaitingDecision(interview);
     const decision = this.validateDecision(body, this.clock.now());
-    await this.assertSalaryPlausible(interview.vacancy, body);
     if (!body.otpRequestId || !body.code) throw new BadRequestException('Type the code the owner reads out');
     const contact = this.contactOf({ branch: interview.vacancy.branch, business: interview.business });
     const verified = await this.otp.verifyOtp(body.otpRequestId, body.code, actor.id);

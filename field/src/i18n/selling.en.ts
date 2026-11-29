@@ -145,6 +145,7 @@ export const sellingEn = {
   'fa15s.salary': 'Monthly salary',
   'fa15s.joining': 'Joining date',
   'fa15s.salaryTooHigh': 'That is more than 3 times this job’s top salary ({top}). Check the amount — the fee is worked out from it.',
+  'fa15s.salaryAgreed': 'Yes, the owner agreed {salary} a month',
   'fa15s.salaryAboveTop': 'Above this job’s top salary of {top}. Check it with the owner.',
   'fa15s.confirmedBy': 'Confirmed by {owner}’s OTP',
   'fa15s.sendOtp': 'Send OTP to {owner}',

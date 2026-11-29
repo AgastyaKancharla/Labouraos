@@ -52,7 +52,7 @@ describe('FA15s Selected on the call', () => {
     expect(router.push).toHaveBeenCalledWith('/businesses/placement/pl-1');
   });
 
-  it('29 Nov: a typo salary (more than 3× the job top) shows an error and no OTP button; above the top only warns', async () => {
+  it('29 Nov: far above the job top, the agent must tick that the owner agreed before the OTP; just above only warns', async () => {
     const { route } = routeTable({
       '/screens/field-selling/interviews/iv-1': interview(),
       '/screens/field-selling/settings': settings,
@@ -63,11 +63,14 @@ describe('FA15s Selected on the call', () => {
     await fireEvent.press(screen.getByTestId('joining'));
     await fireEvent.press(screen.getByTestId(`joining-day-${today}`));
     await fireEvent.changeText(screen.getByTestId('salary'), '2400002500');
-    await waitFor(() => expect(screen.getByTestId('salary-error')).toHaveTextContent('more than 3 times this job’s top salary (₹20,000)'));
+    await waitFor(() => expect(screen.getByTestId('salary-error')).toHaveTextContent(/more than 3 times this job’s top salary \(₹20,000\)/));
     expect(screen.queryByTestId('selected-otp-send')).toBeNull();
+    await fireEvent.press(screen.getByTestId('salary-agreed'));
+    await waitFor(() => screen.getByTestId('selected-otp-send'));
     await fireEvent.changeText(screen.getByTestId('salary'), '25000');
     await waitFor(() => screen.getByText('Above this job’s top salary of ₹20,000. Check it with the owner.'));
     expect(screen.queryByTestId('salary-error')).toBeNull();
+    expect(screen.queryByTestId('salary-agreed')).toBeNull();
     expect(screen.getByTestId('selected-otp-send')).toBeTruthy();
   });
 });
