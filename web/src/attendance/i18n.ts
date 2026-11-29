@@ -251,6 +251,7 @@ export const attendanceEn = {
   'att.leave.goesToOffice': 'Goes to the person you report to, to approve or reject with a reason. You get an SMS with the answer.',
   'att.leave.send': 'Send request',
   'att.leave.sent': 'Leave request sent · {dates} · {days} days',
+  'att.leave.sentOne': 'Leave request sent · {dates} · 1 day',
   'att.leave.sent.teamLead': 'It is with your Team Lead now.',
   'att.leave.sent.overLimit': 'More than 3 casual days in a month, so it went to your Manager. Your Team Lead can see it.',
   'att.leave.sent.noLine': 'Nobody is set as the person you report to yet, so it went to the CEO.',

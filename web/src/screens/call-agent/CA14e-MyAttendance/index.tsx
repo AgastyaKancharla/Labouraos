@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAttendance } from '../../../attendance/AttendanceProvider';
 import { useAttendanceMonth, useLeaveBalance, useMyRequests } from '../../../attendance/api';
-import { dayLabel, dayMonth, hm, shortClock, lastDayOf, monthName, shiftMonth } from '../../../attendance/format';
+import { dayLabel, dayMonth, hm, clockTime, lastDayOf, monthName, shiftMonth } from '../../../attendance/format';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
 import { Skeleton, SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
@@ -139,8 +139,8 @@ export default function MyAttendance() {
               {days.map((day) => (
                 <tr key={day.id || day.date}>
                   <td className="nm">{dayLabel(day.date)}</td>
-                  <td>{day.loginAt ? shortClock(day.loginAt) : '—'}</td>
-                  <td>{day.logoutAt ? shortClock(day.logoutAt) : '—'}</td>
+                  <td>{day.loginAt ? clockTime(day.loginAt) : '—'}</td>
+                  <td>{day.logoutAt ? clockTime(day.logoutAt) : '—'}</td>
                   <td>
                     <strong>{day.dayType === 'open' ? t('att.mine.inProgress') : day.loginAt ? hm(day.productionSeconds) : '—'}</strong>
                   </td>

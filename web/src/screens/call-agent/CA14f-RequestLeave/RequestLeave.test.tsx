@@ -33,7 +33,7 @@ describe('Request leave (CA14f)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
     await waitFor(() => expect(api.calls('POST /attendance/leave')).toHaveLength(1));
     expect(api.calls('POST /attendance/leave')[0]!.body).toEqual({ kind: 'emergency', fromDate: '2026-11-13', toDate: '2026-11-13', reason: 'Family function in my village' });
-    expect(await screen.findByText('Leave request sent · Fri 13 Nov · 1 days')).toBeInTheDocument();
+    expect(await screen.findByText('Leave request sent · Fri 13 Nov · 1 day')).toBeInTheDocument();
     expect(screen.getByText(/It is with your Team Lead now\./)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to my attendance' })).toHaveAttribute('href', '/call-agent/attendance/history');
   });
