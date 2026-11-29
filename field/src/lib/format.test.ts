@@ -1,4 +1,4 @@
-import { formatCountdown, formatDayIst, formatShiftTime, formatStampIst, formatTimeIst, initials, monthName } from './format';
+import { formatCountdown, formatDayIst, formatShiftTime, formatStampIst, formatTimeIst, initials, monthName, shiftLabel12 } from './format';
 import { formatDateKey } from '@/screens/_visits/format';
 import { formatDateKey as formatFormDate } from '@/components/form';
 
@@ -28,5 +28,16 @@ describe('dates are in English (rev 193)', () => {
     expect(formatFormDate('2026-01-04')).toBe('Sun 4 Jan 2026');
     expect(monthName(7)).toBe('Aug');
     expect(formatStampIst('2026-11-11T08:35:00Z')).toBe('11 Nov 2026, 2:05 PM IST');
+  });
+});
+
+describe('shift labels in a 12-hour clock (29 Nov)', () => {
+  it('turns stored 24-hour times into AM/PM', () => {
+    expect(shiftLabel12('Morning 2 06:30–03:00')).toBe('Morning 2 6:30 AM–3:00 AM');
+    expect(shiftLabel12('Night 22:00–06:00')).toBe('Night 10:00 PM–6:00 AM');
+  });
+  it('leaves labels already in AM/PM alone', () => {
+    expect(shiftLabel12('Night 10:00 PM–6:00 AM')).toBe('Night 10:00 PM–6:00 AM');
+    expect(shiftLabel12('General 12:30 PM–09:30 PM')).toBe('General 12:30 PM–09:30 PM');
   });
 });

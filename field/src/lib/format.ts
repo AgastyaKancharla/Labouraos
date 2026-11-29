@@ -52,7 +52,8 @@ export function formatStampIst(input: Date | string | number): string {
  * people, every HH:MM in it reads as a 12-hour clock: "Morning 7:00 AM–3:00 PM".
  */
 export function shiftLabel12(label: string): string {
-  return label.replace(/\b([01]\d|2[0-3]):([0-5]\d)\b/g, (_m, h: string, m: string) => clock12(Number(h), Number(m)));
+  // Times already marked AM/PM (labels made after the 12-hour change) are left alone (review on #218).
+  return label.replace(/\b([01]\d|2[0-3]):([0-5]\d)\b(?!\s?[AaPp][Mm])/g, (_m, h: string, m: string) => clock12(Number(h), Number(m)));
 }
 
 export function formatShiftTime(hhmm: string): string {
