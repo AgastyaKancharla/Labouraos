@@ -26,7 +26,8 @@ export function CallTestButtons({ callId, onChanged, testID = 'call-test' }: { c
     queryKey: queryKeys.call(callId ?? ''),
     queryFn: () => selling.call(callId!),
     enabled: !!callId,
-    refetchInterval: (q) => (q.state.data?.endedAt ? false : POLL_MS),
+    // Stop once the call has ended, or at once on the live system (review on #212).
+    refetchInterval: (q) => (q.state.data && (!q.state.data.testMode || q.state.data.endedAt) ? false : POLL_MS),
   });
   const pretend = useMutation({
     mutationFn: (outcome: 'answered' | 'no_answer' | 'ended') => selling.callTestMode(callId!, outcome),
