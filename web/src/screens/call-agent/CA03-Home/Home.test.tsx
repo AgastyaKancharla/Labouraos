@@ -173,7 +173,7 @@ describe('Call agent Home (CA03)', () => {
     await userEvent.click(within(biz!).getByRole('button', { name: 'Send agreement link' }));
     await waitFor(() => expect(api.calls('POST /businesses/b5/agreement-links')).toHaveLength(1));
     expect(api.calls('POST /businesses/b5/agreement-links')[0]!.body).toEqual({ channel: 'whatsapp' });
-    await userEvent.click(within(partner!).getByRole('button', { name: 'Send partner terms link' }));
+    await userEvent.click(within(partner!).getByRole('button', { name: 'Send partner link' }));
     await waitFor(() => expect(api.calls('POST /referrals/rf4/terms-links')).toHaveLength(1));
     const [bizDone, partnerDone] = screen.getAllByTestId('done-row');
     expect(within(bizDone!).getByTestId('row-status')).toHaveTextContent(/^Business registered · /);

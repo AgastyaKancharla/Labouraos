@@ -107,12 +107,26 @@ export function useServerDraftSync(kind: DraftKind, form: object, mobile: Mobile
   const staffId = session?.staff.id;
   const queryClient = useQueryClient();
   const first = useRef(true);
+  // 29 Nov (browser test): Discard empties the form, and that change used to be autosaved — an
+  // empty "Unfinished registration" came back on Home. After forget(), nothing is saved until
+  // the agent changes the form again.
+  const forgotten = useRef(false);
+  const skipPayload = useRef<string | null>(null);
   const payload = JSON.stringify(form);
   useEffect(() => {
     if (!enabled) return;
     if (first.current) {
       first.current = false;
       return;
+    }
+    if (forgotten.current) {
+      forgotten.current = false;
+      skipPayload.current = payload;
+      return;
+    }
+    if (skipPayload.current !== null) {
+      if (skipPayload.current === payload) return;
+      skipPayload.current = null;
     }
     if (mobile.requestId !== draftOtpRequestId(kind)) rememberResumedCheck(kind, staffId, null);
     const id = setTimeout(() => {
@@ -133,6 +147,7 @@ export function useServerDraftSync(kind: DraftKind, form: object, mobile: Mobile
   return {
     /** Discard (on the form) or after the registration is saved: the server copy goes too. */
     forget: () => {
+      forgotten.current = true;
       rememberResumedCheck(kind, staffId, null);
       if (!enabled) return;
       void draftsApi

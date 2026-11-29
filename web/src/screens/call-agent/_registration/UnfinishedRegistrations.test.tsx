@@ -91,6 +91,27 @@ describe('Unfinished registrations in the call agent console (21 Nov)', () => {
     expect(last).toMatchObject({ kind: 'job_seeker', name: 'Ravi', data: { name: 'Ravi' }, otpRequestId: null });
   });
 
+  it('29 Nov: Discard on the form deletes the server draft and does not save the emptied form back', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('laboura.draft.job-seeker.staff-ca', JSON.stringify(draftForm));
+    const api = mockApi({
+      ...base,
+      'GET /registration-drafts': { drafts: [] },
+      'PUT /registration-drafts': serverDraft(),
+      'DELETE /registration-drafts': { deleted: 1 },
+    });
+    signInAs('call_agent');
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    await user.click(await screen.findByRole('button', { name: /Discard draft/ }));
+    await waitFor(() => expect(api.calls('DELETE /registration-drafts')).toHaveLength(1));
+    const savesAfterDiscard = api.calls('PUT /registration-drafts').length;
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(api.calls('PUT /registration-drafts')).toHaveLength(savesAfterDiscard);
+    // Typing again saves again.
+    await user.type(screen.getByLabelText(/^Full name/), 'Ravi');
+    await waitFor(() => expect(api.calls('PUT /registration-drafts').length).toBeGreaterThan(savesAfterDiscard), { timeout: 3000 });
+  });
+
   it('the CEO’s copy of the form (another portal) saves no server draft', async () => {
     const user = userEvent.setup();
     const api = mockApi({ ...base, 'PUT /registration-drafts': serverDraft() });

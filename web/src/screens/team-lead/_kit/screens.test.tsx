@@ -473,7 +473,7 @@ describe('Work list (T-Work), 22 Nov', () => {
     expect(within(rows[0]!).queryByRole('button', { name: /Send|Resend/ })).toBeNull();
     expect(within(rows[1]!).getByRole('button', { name: 'Send payment link' })).toBeInTheDocument();
     expect(rows[2]).toHaveTextContent('agreement not signed');
-    expect(within(rows[3]!).getByRole('button', { name: 'Send partner terms link' })).toBeInTheDocument();
+    expect(within(rows[3]!).getByRole('button', { name: 'Send partner link' })).toBeInTheDocument();
     await userEvent.click(within(rows[2]!).getByRole('button', { name: 'Remind the agent' }));
     await waitFor(() => expect(api.calls('POST /team-lead/remind')).toHaveLength(1));
     expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', text: expect.stringContaining('BZ-00005') });
