@@ -624,3 +624,8 @@ Format:
 **Symptom:** On the test server a placed call never moved on: no outcome form, no no-answer screen, so follow-ups and hits couldn't be tested.
 **Cause:** The mock telephony provider never sends a call-status report, and faking one needs the webhook secret.
 **Fix:** Call test mode (`src/modules/call/call-test-mode.ts`): only under the test-link rule (LABOURA_SETUP=test, test codes on, no vendor live — not even WhatsApp, or an agent could fake a hit on a real person), `POST /calls/:id/test-mode` lets the caller pretend answered / no answer / ended on their own call, through `applyStatus` like a real report; the call screens show yellow "Pretend …" buttons.
+
+## Real Aadhaar cards failed "UIDAI's signature check"
+**Symptom:** A real card and its e-Aadhaar (QR generated Sep 2022) both failed; UIDAI's 2019 sample passed.
+**Cause:** The Secure QR is signed by UIDAI's *Digital Signature* (document-signer) keys. We held only the 2017–2020 one of that family; the later certificates we had were *Offline e-KYC* keys. The diagnosis log showed no held key made the signature.
+**Fix:** Added UIDAI's full official set (uidai_auth_sign_prod_2023 "DS UIDAI 01", uidai_auth_sign_Prod_2026, uidai_12_06_18 "Secure QR Code", and the two 2019 offline keys), each checked against backend.uidai.gov.in (linked from uidai.gov.in/en/data-and-download). When a QR fails, read the "Aadhaar QR signature failed" log line first.
