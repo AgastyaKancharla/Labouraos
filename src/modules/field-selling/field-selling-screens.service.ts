@@ -320,6 +320,7 @@ export class FieldSellingScreensService {
       businessName: vacancy.business.name,
       headcount: vacancy.headcount,
       totalShown: firstPage.total,
+      startDate: vacancy.startDate ? vacancy.startDate.toISOString().slice(0, 10) : null,
     };
   }
 

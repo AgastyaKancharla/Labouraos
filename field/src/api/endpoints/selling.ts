@@ -122,6 +122,12 @@ export interface NoMore {
   withinDistance: number;
   leftOutSalaryAbove: number;
   leftOutShift: number;
+  /** 29 Nov: available only after the vacancy's start date. */
+  leftOutAvailableLater?: number;
+  /** 29 Nov: other rules (language, licence, age, gender, a live offer, turned down by this business). */
+  leftOutOther?: number;
+  /** The vacancy's start date (YYYY-MM-DD). */
+  startDate?: string | null;
   raiseToPaise: number | null;
 }
 

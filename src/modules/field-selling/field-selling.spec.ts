@@ -369,6 +369,10 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     // Why there are no more: counts only.
     const why = await request(server()).get(`/screens/field-selling/vacancies/${vacancy.id}/no-more`).set('Authorization', `Bearer ${token}`).expect(200);
     expect(why.body.withinDistance).toBeGreaterThanOrEqual(5);
+    // 29 Nov: the other reasons are counted too, and the start date comes back for the label.
+    expect(typeof why.body.leftOutAvailableLater).toBe('number');
+    expect(typeof why.body.leftOutOther).toBe('number');
+    expect(why.body).toHaveProperty('startDate');
     expect(why.body).toHaveProperty('leftOutSalaryAbove');
   }, 120000);
 

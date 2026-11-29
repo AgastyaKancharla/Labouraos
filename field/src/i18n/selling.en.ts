@@ -208,6 +208,8 @@ export const sellingEn = {
   'fa15x.within': '{trade} job seekers within their travel distance',
   'fa15x.salaryAbove': 'Left out: salary above {amount}',
   'fa15x.shift': 'Left out: shift doesn’t fit',
+  'fa15x.availableLater': 'Left out: free only after the start date ({date})',
+  'fa15x.other': 'Left out: language, licence, age, gender or already has an offer',
   'fa15x.staysOpen': 'The vacancy stays open. You get an alert as soon as a new {trade} who fits registers.',
   'fa15x.raise': 'Raising the salary to {amount} would add {count} more — ask the owner.',
   'fa15x.change': 'Change the vacancy',
