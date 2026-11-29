@@ -202,7 +202,7 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
               ...(id && !qr
                 ? ([
                   ['ID', METHOD[id.method] ?? id.method],
-                  ['Number he typed ends in', id.idNumberLast4 ? `…${id.idNumberLast4}` : '—'],
+                  ['Number typed ends in', id.idNumberLast4 ? `…${id.idNumberLast4}` : '—'],
                 ] as [string, string][])
                 : []),
               ['Name matches the ID', id?.waitingForTeamLead ? 'You decide' : id?.nameMatches === null || id?.nameMatches === undefined ? '—' : id.nameMatches ? 'Yes' : 'No'],
