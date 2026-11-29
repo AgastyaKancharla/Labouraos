@@ -4,6 +4,7 @@ import { agentViewerFor, businessForViewer } from '../business/business-agent-vi
 import { LIVE_REFUND_STATUSES, isCurrentGuaranteeRefund, latestPaidActivations } from '../../common/money/current-guarantee-refund';
 import { SEEKER_ENDED_STATUSES } from '../refund-priority/refund-priority.rules';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { callTestModeEnabled } from '../call/call-test-mode';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { refundGuaranteeDeadline } from '../../common/money/money';
@@ -1276,6 +1277,8 @@ export class CallWorkService {
       agentOutcome: call.agentOutcome,
       noAnswer,
       next,
+      // Call test mode (call-test-mode.ts): the screen offers "Pretend they answered…".
+      testMode: callTestModeEnabled(),
     };
   }
 

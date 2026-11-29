@@ -1560,6 +1560,26 @@ th[aria-sort='descending'] .lb-sort {
   cursor: pointer;
   color: inherit;
 }
+/* Call test mode (pretend phone system): "Pretend they answered…" on the call screen. */
+.lb-calltest {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff4c2;
+  color: #4a3b00;
+  border: 1px solid #e8c547;
+  font-size: 14px;
+}
+.lb-calltest > span {
+  font-size: 12px;
+}
+.lb-calltest__buttons {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 /* Test-mode link (pretend SMS): "Open link" opens it in a new tab. */
 .lb-testmode .lb-testmode__links {
   display: inline-flex;

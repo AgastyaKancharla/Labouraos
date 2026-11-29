@@ -19,6 +19,7 @@ import { clock12, stopwatch } from '../_lib/format';
 import { BestJobs, Glance, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
 import { useLiveCall } from '../_lib/useLiveCall';
+import { CallTestButtons } from '../_lib/CallTestButtons';
 
 /**
  * On a call — design CA05-OnCall. Whether the call connected comes only from
@@ -70,6 +71,7 @@ export default function OnCall() {
                   {t('ca.call.ringing')}
                 </div>
               )}
+              <CallTestButtons call={c} />
               {c.answered && <p className="sub">{t('ca.call.heard')}</p>}
               {c.answered && p && <OutcomeForm callId={id} purpose={c.purpose} relatedType={c.relatedType} relatedId={c.relatedId} profileCode={p.code} saved={c.agentOutcome} />}
               {!c.answered && <p className="sub">{t('ca.call.noAnswerLink')}</p>}

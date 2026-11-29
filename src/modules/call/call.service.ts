@@ -36,6 +36,7 @@ import { EditPolicyService, EditActor } from '../../common/edit-policy/edit-poli
 import { AttendanceService } from '../attendance/attendance.service';
 import { CallFollowThroughService } from './call-follow-through.service';
 import { parseClock } from './call-window';
+import { CALL_TEST_OUTCOMES, CallTestOutcome, callTestModeEnabled } from './call-test-mode';
 
 /** Security L4: the only keys PATCH /calls/:id takes. */
 const CALL_NOTE_EDIT_KEYS = new Set(['notes', 'agentOutcomeReason', 'reason']);
@@ -194,6 +195,39 @@ export class CallService {
       return { ignored: 'no matching TeleCMI call' };
     }
     return this.applyStatus({ ...report.event, provider: ours.provider, providerCallId: ours.providerCallId });
+  }
+
+  /**
+   * Test mode only (call-test-mode.ts): the agent pretends what the phone system
+   * would report for their own call, through applyStatus like a real report.
+   * Outside test mode, or for someone else's call, the route does not exist (404).
+   */
+  async simulateForTest(actor: { id: string; role: string }, callRecordId: string, outcome: string | undefined) {
+    if (!callTestModeEnabled()) throw new NotFoundException('Not found');
+    const call = await this.prisma.callRecord.findUnique({ where: { id: callRecordId } });
+    if (!call || call.staffId !== actor.id) throw new NotFoundException('Call not found');
+    if (!outcome || !(CALL_TEST_OUTCOMES as readonly string[]).includes(outcome)) {
+      throw new BadRequestException(`outcome must be one of ${CALL_TEST_OUTCOMES.join(', ')}`);
+    }
+    const now = this.clock.now();
+    const base = { provider: call.provider, providerCallId: call.providerCallId, recordingUrl: null, direction: call.direction as CallStatusEvent['direction'] };
+    let event: CallStatusEvent;
+    switch (outcome as CallTestOutcome) {
+      case 'answered':
+        event = { ...base, status: 'answered', answered: true, startedAt: call.startedAt ?? now, answeredAt: now, endedAt: null, durationSec: null };
+        break;
+      case 'no_answer':
+        event = { ...base, status: 'no_answer', answered: false, startedAt: call.startedAt ?? now, answeredAt: null, endedAt: now, durationSec: 0 };
+        break;
+      case 'ended': {
+        if (!call.answered || !call.answeredAt) throw new BadRequestException('Pretend they answered first');
+        const durationSec = Math.max(1, Math.round((now.getTime() - call.answeredAt.getTime()) / 1000));
+        event = { ...base, status: 'completed', answered: true, startedAt: call.startedAt ?? call.answeredAt, answeredAt: call.answeredAt, endedAt: now, durationSec };
+        break;
+      }
+    }
+    this.logger.log(`[CALL TEST MODE] ${call.code}: pretend ${outcome}`);
+    return this.applyStatus(event);
   }
 
   /** The only writer of providerStatus, answered, times and duration. */

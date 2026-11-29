@@ -273,6 +273,8 @@ export interface CallState {
     missedForHit: number;
   };
   next: { name: string; subjectId: string } | null;
+  /** Test server only: offer "Pretend they answered…" (CallTestButtons). */
+  testMode?: boolean;
 }
 
 export interface FollowUpRow {

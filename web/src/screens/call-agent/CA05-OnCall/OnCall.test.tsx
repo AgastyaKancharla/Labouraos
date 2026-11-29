@@ -38,6 +38,29 @@ describe('On a call (CA05)', () => {
     renderScreen(<OnCall />, opts);
     expect(await screen.findByText(/your phone rings first/)).toBeInTheDocument();
     expect(screen.queryByText('What did he say?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pretend they answered')).not.toBeInTheDocument(); // real calling: no test buttons
+  });
+
+  it('29 Nov: on the test server, "Pretend they answered" / "didn\'t answer" tell the server what the phone system would', async () => {
+    const api = mockApi({
+      ...base,
+      'GET /call-work/calls/c1': call({ status: 'ringing', answered: false, answeredAt: null, testMode: true }),
+      'POST /calls/c1/test-mode': { id: 'c1', unchanged: false },
+    });
+    signInAs('call_agent');
+    renderScreen(<OnCall />, opts);
+    await userEvent.click(await screen.findByRole('button', { name: 'Pretend they answered' }));
+    await waitFor(() => expect(api.calls('POST /calls/c1/test-mode')[0]!.body).toEqual({ outcome: 'answered' }));
+    expect(screen.getByRole('button', { name: 'Pretend they didn’t answer' })).toBeInTheDocument();
+  });
+
+  it('29 Nov: once answered in test mode, only "Pretend the call ended" is left', async () => {
+    const api = mockApi({ ...base, 'GET /call-work/calls/c1': call({ testMode: true }), 'POST /calls/c1/test-mode': { id: 'c1', unchanged: false } });
+    signInAs('call_agent');
+    renderScreen(<OnCall />, opts);
+    await userEvent.click(await screen.findByRole('button', { name: 'Pretend the call ended' }));
+    await waitFor(() => expect(api.calls('POST /calls/c1/test-mode')[0]!.body).toEqual({ outcome: 'ended' }));
+    expect(screen.queryByRole('button', { name: 'Pretend they answered' })).not.toBeInTheDocument();
   });
 
   it('"Call me back" needs a date and time and sends them with the outcome', async () => {

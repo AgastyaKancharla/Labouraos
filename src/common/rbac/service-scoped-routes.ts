@@ -284,6 +284,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/call/call-scope.e2e.spec.ts',
     proof: 'post(`/calls/${ids.callB}/outcome`, tokens.TLA',
   },
+  'CallController.simulateForTest': {
+    reason: 'CallAccessGuard, and the service acts only on the caller\'s own call and only in call test mode (else 404).',
+    test: 'modules/call/call-scope.e2e.spec.ts',
+    proof: 'post(`/calls/${ids.callB}/test-mode`, tokens.CAA',
+  },
   'CallController.updateNotes': {
     reason: 'CallAccessGuard, and the edit rule on call records.',
     test: 'modules/call/call-scope.e2e.spec.ts',
