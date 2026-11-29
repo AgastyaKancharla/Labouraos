@@ -257,6 +257,11 @@ export const callAgentEn = {
   'ca.ref.results': 'Results',
   'ca.ref.referred': '{referred} referrals · {joined} joined',
 
+  'ca.callTest.title': 'Test mode: no real call is made',
+  'ca.callTest.note': 'Pretend what the phone system would report.',
+  'ca.callTest.answered': 'Pretend they answered',
+  'ca.callTest.noAnswer': 'Pretend they didn’t answer',
+  'ca.callTest.ended': 'Pretend the call ended',
   'ca.call.ringing': 'Calling… your phone rings first, then theirs. The form opens when the calling system says they answered.',
   'ca.call.onCall': 'On call · {time} · being recorded',
   'ca.call.confirmed': 'Answered — confirmed by the calling system',

@@ -114,7 +114,40 @@ describe('Calls, missed calls and follow-ups: own and own team only', () => {
       .send({ notes: 'x', reason: 'y' });
     expect(patch.status).toBe(403);
     expect((await post(`/calls/${ids.callB}/outcome`, tokens.TLA, { agentOutcome: 'interested' })).status).toBe(403);
+    expect((await post(`/calls/${ids.callB}/test-mode`, tokens.CAA, { outcome: 'answered' })).status).toBe(403);
     expect((await get(`/calls/${ids.callB}/recording`, tokens.TLA)).status).toBe(403);
+  });
+
+  it('29 Nov: call test mode — off unless test codes are on; on, the agent pretends answered then ended on their own call', async () => {
+    const row = await prisma.callRecord.create({
+      data: { code: `CR-CS-T-${tag}`, provider: 'mock_telephony', providerCallId: `cs_t_${tag}`, providerStatus: 'initiated', answered: false, staffId: ids.CAA },
+    });
+    callIds.push(row.id);
+    const before = process.env.OTP_TEST_MODE;
+    const setupBefore = process.env.LABOURA_SETUP;
+    try {
+      delete process.env.OTP_TEST_MODE; // the suite runs with test codes off
+      process.env.LABOURA_SETUP = 'test';
+      expect((await post(`/calls/${row.id}/test-mode`, tokens.CAA, { outcome: 'answered' })).status).toBe(404);
+      process.env.OTP_TEST_MODE = 'on';
+      process.env.LABOURA_SETUP = 'live';
+      expect((await post(`/calls/${row.id}/test-mode`, tokens.CAA, { outcome: 'answered' })).status).toBe(404); // never on the live setup
+      process.env.LABOURA_SETUP = 'test';
+      expect((await post(`/calls/${row.id}/test-mode`, tokens.CAA, { outcome: 'ended' })).status).toBe(400); // answer first
+      expect((await post(`/calls/${row.id}/test-mode`, tokens.CAA, { outcome: 'answered' })).status).toBe(201);
+      let saved = await prisma.callRecord.findUniqueOrThrow({ where: { id: row.id } });
+      expect(saved.answered).toBe(true);
+      expect(saved.providerStatus).toBe('answered');
+      expect((await post(`/calls/${row.id}/test-mode`, tokens.CAA, { outcome: 'ended' })).status).toBe(201);
+      saved = await prisma.callRecord.findUniqueOrThrow({ where: { id: row.id } });
+      expect(saved.providerStatus).toBe('completed');
+      expect(saved.endedAt).not.toBeNull();
+    } finally {
+      if (before === undefined) delete process.env.OTP_TEST_MODE;
+      else process.env.OTP_TEST_MODE = before;
+      if (setupBefore === undefined) delete process.env.LABOURA_SETUP;
+      else process.env.LABOURA_SETUP = setupBefore;
+    }
   });
 
   it('missed calls: another team\'s is refused to a Team Lead; another agent\'s to an agent', async () => {

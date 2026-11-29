@@ -16,6 +16,7 @@ import { useFollowUp, type FollowUpDetail } from '../_lib/api';
 import { stopwatch } from '../_lib/format';
 import { useCallActions } from '../_lib/useCallActions';
 import { useLiveCall } from '../_lib/useLiveCall';
+import { CallTestButtons } from '../_lib/CallTestButtons';
 
 /**
  * Follow-up answer — design CA10b-FollowUpAnswer. The live call is the
@@ -124,6 +125,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
       ) : (
         <div className="warn" role="status" aria-live="polite">{t('ca.call.ringing')}</div>
       )}
+      <CallTestButtons call={c} />
       {c.answered && (
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
           <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
