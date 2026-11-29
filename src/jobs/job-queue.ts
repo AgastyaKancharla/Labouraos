@@ -37,6 +37,48 @@ export const UNKNOWN_JOB_RETRY_MS = 30_000;
 export const UNKNOWN_JOB_MAX_RETRIES = 20;
 const CLOSE_STEP_TIMEOUT_MS = 3000;
 
+/**
+ * Every job leaves Redis when it finishes (29 Nov): nothing reads a finished job back
+ * (each run is recorded in the JobRun table), and keeping them filled the free Key Value
+ * (25 MB, noeviction) with ~1,440 finished runs a day of the every-minute jobs, until
+ * Redis refused every write ("OOM command not allowed") and no job ran for days.
+ * A job's own opts still win (e.g. removeOnFail: false where failures must stay).
+ */
+export const DEFAULT_JOB_OPTIONS: JobsOptions = { removeOnComplete: true, removeOnFail: 100 };
+/** How many finished jobs the start-up clean-up deletes per Redis round trip. */
+const PURGE_BATCH = 500;
+/** Failed jobs kept by the start-up clean-up (newest first), like removeOnFail above. */
+const FAILED_JOBS_KEPT = 100;
+
+/**
+ * Deletes the finished jobs left in Redis by versions before DEFAULT_JOB_OPTIONS:
+ * every completed job, and failed jobs beyond the newest FAILED_JOBS_KEPT.
+ * Uses only plain ZRANGE / DEL / ZREM, never a Lua script, because Redis refuses
+ * scripts (BullMQ's own clean()) while it is over maxmemory, and this has to work
+ * exactly then. Returns how many jobs it deleted. Safe to run at every start.
+ */
+export async function purgeFinishedJobs(client: Redis, queueName: string = LABOURA_JOBS_QUEUE): Promise<number> {
+  const prefix = `bull:${queueName}`;
+  let deleted = 0;
+  const purgeSet = async (setKey: string, keep: number): Promise<void> => {
+    for (;;) {
+      // Oldest first; keep the newest `keep` (scores are finish times).
+      const total = await client.zcard(setKey);
+      if (total <= keep) return;
+      const take = Math.min(PURGE_BATCH, total - keep);
+      const ids = await client.zrange(setKey, '0', String(take - 1));
+      if (ids.length === 0) return;
+      const keys = ids.flatMap((id) => [`${prefix}:${id}`, `${prefix}:${id}:logs`]);
+      await client.del(...keys);
+      await client.zrem(setKey, ...ids);
+      deleted += ids.length;
+    }
+  };
+  await purgeSet(`${prefix}:completed`, 0);
+  await purgeSet(`${prefix}:failed`, FAILED_JOBS_KEPT);
+  return deleted;
+}
+
 export function jobWorkerConcurrency(env: NodeJS.ProcessEnv = process.env): number {
   const raw = Number(env.JOB_WORKER_CONCURRENCY);
   return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : DEFAULT_CONCURRENCY;
@@ -106,7 +148,7 @@ export class JobQueue {
       this.queueInstance = null;
     }
     if (!this.queueInstance) {
-      this.queueInstance = new Queue(LABOURA_JOBS_QUEUE, { connection: client });
+      this.queueInstance = new Queue(LABOURA_JOBS_QUEUE, { connection: client, defaultJobOptions: DEFAULT_JOB_OPTIONS });
       this.queueInstance.on('error', (error) => this.logger.warn(`Job queue error: ${error.message}`));
       this.queueClient = client;
     }
@@ -158,6 +200,12 @@ export class JobQueue {
         lastError = '';
       });
       this.workerInstance = worker;
+      // Once per worker start: clear finished jobs older versions left behind (see purgeFinishedJobs).
+      purgeFinishedJobs(client)
+        .then((count) => {
+          if (count > 0) this.logger.log(`Deleted ${count} finished jobs left in Redis`);
+        })
+        .catch((error: unknown) => this.logger.warn(`Could not clear finished jobs from Redis: ${(error as Error).message}`));
     }
     return this.workerInstance;
   }
