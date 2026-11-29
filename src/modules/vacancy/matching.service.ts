@@ -79,7 +79,7 @@ type MatchCandidate = {
   trades: Array<{ trade: string; yearsExperience: number; isPrimary: boolean }>;
   languages: Array<{ language: string; speaks: boolean }>;
   hits: Array<{ reason: string; reversedAt: Date | null }>;
-  placements: Array<{ businessId: string; status: string; replacementCandidates: Array<{ status: string }> }>;
+  placements: Array<{ businessId: string; status: string; paymentDueAt?: Date | null; replacementCandidates: Array<{ status: string }> }>;
   replacementCandidateOffers: Array<{ status: string; placement: { businessId: string } }>;
   payments: Array<{ type: string; status: string; createdAt: Date }>;
   interviews: Array<{ status: string; businessId: string; result: string | null; offerSentAt: Date | null }>;
@@ -683,7 +683,13 @@ export class MatchingService {
   }
 
   private hasLiveOffer(_jobSeekerId: string, seeker: MatchCandidate): boolean {
-    return seeker.placements.some((row) => row.status === 'offered' || row.status === 'confirmed') ||
+    // awaiting_payment: the owner has selected him and the fee is due — he is
+    // taken while the fee window is open. Once the deadline passes unpaid
+    // (#219 review) he is offered to other businesses again.
+    const now = this.clock.now();
+    const feeWindowOpen = (row: { paymentDueAt?: Date | null }) => !row.paymentDueAt || row.paymentDueAt > now;
+    return seeker.placements.some((row) =>
+      row.status === 'offered' || row.status === 'confirmed' || (row.status === 'awaiting_payment' && feeWindowOpen(row))) ||
       seeker.interviews.some((row) => row.status === 'offered' || row.status === 'confirmed') ||
       seeker.replacementCandidateOffers.some((row) => row.status === 'offered');
   }

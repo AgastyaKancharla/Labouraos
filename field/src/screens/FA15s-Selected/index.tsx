@@ -7,7 +7,7 @@ import { queryKeys } from '@/api/queryClient';
 import type { InterviewView } from '@/api/endpoints';
 import { useAuth } from '@/auth/AuthProvider';
 import { Banner, Button, Card, HeroCard, Screen, StatusChip, Text } from '@/components';
-import { DateField, MoneyField, todayKeyIst } from '@/components/form';
+import { Checkbox, DateField, MoneyField, todayKeyIst } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
@@ -46,11 +46,18 @@ function Selected({ interview: i }: { interview: InterviewView }) {
   const settings = useSellingSettings();
   const [salary, setSalary] = useState<number | null>(i.vacancy.salaryPeriod === 'daily' ? null : i.vacancy.salaryMinPaise);
   const [joining, setJoining] = useState('');
+  const [salaryAgreed, setSalaryAgreed] = useState(false);
   const owner = i.business.contactName ?? t('fa15f.owner');
   const agent = (session?.staff.name ?? '').split(/\s+/)[0] ?? '';
   const confirmed = i.result === 'selected' && i.placement;
   const feePercent = i.placement?.feePercent ?? settings.data?.feePercent ?? null;
   const gstPercent = i.placement?.gstPercent ?? settings.data?.gstPercent ?? null;
+  // 29 Nov: a pre-filled ₹24,000 plus typing made ₹2.4 crore. Far above the job's
+  // top salary, the agent ticks that the owner really agreed it before the OTP
+  // (the owner's code message also shows the salary). No hard cap (#219 review).
+  const topMonthly = i.vacancy.salaryPeriod === 'daily' ? null : (i.vacancy.salaryMaxPaise ?? i.vacancy.salaryMinPaise);
+  const salaryTooHigh = Boolean(salary && topMonthly && salary > topMonthly * 3);
+  const salaryAboveTop = Boolean(salary && topMonthly && salary > topMonthly);
   const salaryShown = confirmed ? i.placement!.agreedSalaryPaise : salary;
   const fee = confirmed
     ? { fee: i.placement!.feePaise, gst: i.placement!.gstPaise, total: i.placement!.feePaise + i.placement!.gstPaise }
@@ -76,9 +83,25 @@ function Selected({ interview: i }: { interview: InterviewView }) {
           </>
         ) : (
           <View style={styles.gap}>
-            <MoneyField label={t('fa15s.salary')} required valuePaise={salary} onChange={setSalary} testID="salary" />
+            <MoneyField
+              label={t('fa15s.salary')}
+              required
+              valuePaise={salary}
+              onChange={(paise) => { setSalary(paise); setSalaryAgreed(false); }}
+              error={salaryTooHigh ? t('fa15s.salaryTooHigh', { top: formatRupees(topMonthly!) }) : null}
+              hint={salaryAboveTop && !salaryTooHigh ? t('fa15s.salaryAboveTop', { top: formatRupees(topMonthly!) }) : undefined}
+              testID="salary"
+            />
+            {salaryTooHigh ? (
+              <Checkbox
+                label={t('fa15s.salaryAgreed', { salary: formatRupees(salary!) })}
+                checked={salaryAgreed}
+                onChange={setSalaryAgreed}
+                testID="salary-agreed"
+              />
+            ) : null}
             <DateField label={t('fa15s.joining')} required value={joining} onChange={setJoining} min={todayKeyIst()} testID="joining" />
-            {salary && joining ? (
+            {salary && joining && (!salaryTooHigh || salaryAgreed) ? (
               <OtpStep
                 testID="selected-otp"
                 sendLabel={t('fa15s.sendOtp', { owner })}
