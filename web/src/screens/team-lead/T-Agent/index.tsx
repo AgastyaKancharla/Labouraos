@@ -124,7 +124,7 @@ export default function TeamLeadAgent() {
         )}
       </Card>
       <div className="two-col">
-        <Card title="Attendance · this month" aside={<Link to={to('T-Attendance')}>Full report</Link>}>
+        <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 12 }}><Link to={to('Staff-Timeline', { staffId: a.staff.id })}>Day timeline</Link><Link to={to('T-Attendance')}>Full report</Link></span>}>
           <div className="scrollx">
             <table>
               <caption className="sr-only">Attendance this month</caption>

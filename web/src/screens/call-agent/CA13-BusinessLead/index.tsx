@@ -33,12 +33,10 @@ import {
   EMPLOYEE_BANDS,
   HEADCOUNTS,
   HEARD_FROM,
-  HIRING_FREQUENCIES,
   LICENCE_KINDS,
   OTHER_TRADE,
   VACANCY_SHIFTS,
   WEEKDAYS,
-  YEARS_RUNNING,
 } from '../_registration/options';
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
 import { businessScript } from '../_registration/scripts';
@@ -222,10 +220,7 @@ export default function RegisterBusiness() {
               otherError={showErrors && errors.includes('businessTypeOther') ? t('reg.btype.otherRequired') : undefined}
             />
             <SelectField label={t('reg.biz.employees')} required value={form.employees} onChange={(v) => set('employees', v)} options={choiceOptions(t, EMPLOYEE_BANDS)} error={err('employees')} />
-            <SelectField label={t('reg.biz.running')} value={form.running} onChange={(v) => set('running', v)} options={choiceOptions(t, YEARS_RUNNING)} />
-            <SelectField label={t('reg.biz.hiring')} value={form.hiring} onChange={(v) => set('hiring', v)} options={choiceOptions(t, HIRING_FREQUENCIES)} />
-            <TextField label={t('reg.biz.opens')} type="time" value={form.opensAt} onChange={(v) => set('opensAt', v)} />
-            <TextField label={t('reg.biz.closes')} type="time" value={form.closesAt} onChange={(v) => set('closesAt', v)} />
+            {/* 29 Nov (owner, as in Laboura Field on 26 Nov): no "running for", "how often you hire" or opening hours — each vacancy has its own shift. */}
           </div>
           <div className="fld">
             <span className="reg-label">{t('reg.biz.workingDays')}</span>

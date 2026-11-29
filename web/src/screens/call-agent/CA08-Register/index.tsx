@@ -6,7 +6,7 @@ import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
-import { DateField, MoneyField, SelectField, TextField } from '../../../components/fields';
+import { DateField, MobileField, MoneyField, SelectField, TextField } from '../../../components/fields';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
@@ -30,13 +30,11 @@ import {
   type MobileState,
 } from '../_registration/kit';
 import {
-  BEST_TIME,
   GENDERS,
   HEARD_FROM,
   JOB_TYPES,
   LICENCES,
   OTHER_TRADE,
-  QUALIFICATIONS,
   SHIFT_PREFERENCES,
   SPOKEN_LANGUAGES,
   TRAVEL_KM,
@@ -51,15 +49,17 @@ import { createBody, EMPTY_FORM, hasDriverTrade, profileBody, tradeName, validat
 
 /**
  * Register a job seeker — designs CA08-Register, CA08v-Verified,
- * CA08w-SalaryWarning and CA08x-Duplicate. One form for everyone; Save
- * unlocks after the mobile is checked by OTP; on save it opens the step
- * panel (CA08b) where the agent sends the one registration link.
+ * CA08w-SalaryWarning and CA08x-Duplicate. One form for everyone; on save it
+ * opens the step panel (CA08b) where the agent sends the one registration link.
+ * 29 Nov (owner, as in Laboura Field on 26 Nov): no best time to call, looking
+ * for work since or qualification; the mobile is checked by code last, just
+ * before Save (a code is good for 5 minutes); Save is never greyed out and
+ * lists what is still needed.
  */
 const ERROR_TEXT: Record<FieldError, MessageKey> = {
   name: 'reg.err.name',
   dateOfBirth: 'reg.err.dateOfBirth',
   gender: 'reg.err.required',
-  bestTime: 'reg.err.required',
   heardFrom: 'reg.err.required',
   area: 'reg.err.area',
   pincode: 'form.pincode.invalid',
@@ -68,7 +68,6 @@ const ERROR_TEXT: Record<FieldError, MessageKey> = {
   trade: 'reg.err.trade',
   years: 'reg.err.years',
   duplicateTrade: 'reg.err.duplicateTrade',
-  lookingSince: 'reg.err.required',
   minSalary: 'reg.err.salary',
   maxSalary: 'reg.err.salary',
   salaryOrder: 'reg.err.salaryOrder',
@@ -77,6 +76,29 @@ const ERROR_TEXT: Record<FieldError, MessageKey> = {
   jobType: 'reg.err.required',
   spoken: 'reg.err.spoken',
   whatsapp: 'form.mobile.invalid',
+};
+
+/** What each missing field is called in the "Still needed" line above Save. */
+const FIELD_NAMES: Record<FieldError, MessageKey> = {
+  name: 'reg.js.fullName',
+  dateOfBirth: 'reg.js.dob',
+  gender: 'reg.js.gender',
+  heardFrom: 'reg.missing.heardFrom',
+  area: 'reg.missing.area',
+  pincode: 'reg.missing.pincode',
+  pin: 'reg.missing.pin',
+  travelKm: 'reg.js.travel',
+  trade: 'reg.trade.label',
+  years: 'reg.js.years',
+  duplicateTrade: 'reg.err.duplicateTrade',
+  minSalary: 'reg.js.minSalary',
+  maxSalary: 'reg.js.maxSalary',
+  salaryOrder: 'reg.err.salaryOrder',
+  availableFrom: 'reg.js.availableFrom',
+  shift: 'reg.js.shift',
+  jobType: 'reg.js.jobType',
+  spoken: 'reg.js.speaks',
+  whatsapp: 'reg.whatsapp.number',
 };
 
 export default function RegisterJobSeeker() {
@@ -97,6 +119,7 @@ export default function RegisterJobSeeker() {
   const [duplicate, setDuplicate] = useState<{ type?: string; code?: string } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [codeRanOut, setCodeRanOut] = useState(false);
   const trades = useTrades();
   const options = useFormOptions();
 
@@ -140,7 +163,12 @@ export default function RegisterJobSeeker() {
         return;
       }
       const message = isApiError(e) ? e.message : t('error.server');
-      if (isApiError(e) && /OTP/i.test(e.message)) setMobile((m) => ({ ...m, requestId: null, verifiedAt: null }));
+      // The checked code is good for 5 minutes: when it ran out, ask for a fresh one (the form stays).
+      if (isApiError(e) && /OTP/i.test(e.message)) {
+        setMobile((m) => ({ ...m, requestId: null, verifiedAt: null }));
+        setCodeRanOut(true);
+        return;
+      }
       setSaveError(message);
     },
   });
@@ -189,18 +217,18 @@ export default function RegisterJobSeeker() {
           <SectionHead n={1} title={t('reg.js.basics')} />
           <div className="fg">
             <TextField label={t('reg.js.fullName')} required value={form.name} onChange={(v) => set('name', v)} error={err('name')} autoComplete="off" />
-            <VerifiedMobile
-              purpose="job_seeker"
-              value={mobile}
-              onChange={(next) => {
-                setMobile(next);
-                set('mobile', next.mobile);
-              }}
-              onAlreadyRegistered={(record) => setDuplicate(record)}
-            />
-            {mobile.requestId && (
-              <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />
-            )}
+            <div className="reg-full">
+              <MobileField
+                value={mobile.mobile}
+                onChange={(next) => {
+                  setMobile({ mobile: next, requestId: null, verifiedAt: null });
+                  set('mobile', next);
+                }}
+                required
+                hint={mobile.requestId ? t('reg.checkMobile.checked') : t('reg.checkMobile.below')}
+              />
+            </div>
+            <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />
             <DateField
               label={t('reg.js.dob')}
               mode="dob"
@@ -211,7 +239,6 @@ export default function RegisterJobSeeker() {
               error={err('dateOfBirth')}
             />
             <SelectField label={t('reg.js.gender')} required value={form.gender} onChange={(v) => set('gender', v)} options={choiceOptions(t, GENDERS)} error={err('gender')} hint={t('reg.js.genderHint')} />
-            <SelectField label={t('reg.js.bestTime')} required value={form.bestTime} onChange={(v) => set('bestTime', v)} options={choiceOptions(t, BEST_TIME)} error={err('bestTime')} />
             <SelectField label={t('reg.heardFrom')} required value={form.referredBy ? 'referral_partner' : form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} disabled={Boolean(form.referredBy)} />
           </div>
         </fieldset>
@@ -305,7 +332,6 @@ export default function RegisterJobSeeker() {
             <TextField label={form.workingNow === 'yes' ? t('reg.js.currentEmployer') : t('reg.js.lastEmployer')} value={form.lastEmployer} onChange={(v) => set('lastEmployer', v)} />
             <SelectField label={form.workingNow === 'yes' ? t('reg.js.currentRole') : t('reg.js.lastRole')} value={form.lastRole} onChange={(v) => set('lastRole', v)} options={tradeOptions.filter((o) => o.value !== OTHER_TRADE)} placeholder={t('reg.trade.choose')} />
             <MoneyField label={form.workingNow === 'yes' ? t('reg.js.currentSalary') : t('reg.js.lastSalary')} value={form.lastSalaryPaise} onChange={(v) => set('lastSalaryPaise', v)} />
-            <DateField label={t('reg.js.lookingSince')} required value={form.lookingSince} max={todayKey} onChange={(v) => set('lookingSince', v)} error={err('lookingSince')} />
           </div>
         </fieldset>
 
@@ -390,12 +416,6 @@ export default function RegisterJobSeeker() {
         <fieldset className="sec">
           <SectionHead n={6} title={t('reg.js.extras')} aside={t('reg.js.extrasOptional')} />
           <div className="fg">
-            <div className="fld">
-              <SelectField label={t('reg.js.qualification')} value={form.noQualification ? '' : form.qualification} onChange={(v) => set('qualification', v)} options={choiceOptions(t, QUALIFICATIONS)} disabled={form.noQualification} />
-              <label className={`reg-check${form.noQualification ? ' on' : ''}`}>
-                <input type="checkbox" checked={form.noQualification} onChange={(e) => set('noQualification', e.target.checked)} /> {t('reg.js.noQualification')}
-              </label>
-            </div>
             {/* 22 Nov: the licence only when a chosen trade is Driver; the "Has" ticks are no longer asked. */}
             {hasDriverTrade(form) ? (
               <SelectField label={t('reg.js.licence')} value={form.licence} onChange={(v) => set('licence', v)} options={choiceOptions(t, LICENCES)} />
@@ -412,23 +432,50 @@ export default function RegisterJobSeeker() {
           note={t('reg.js.explainNote')}
         />
 
+        <fieldset className="sec">
+          <SectionHead n={8} title={t('reg.checkMobile.title')} />
+          <span className="sub">{t('reg.checkMobile.hint')}</span>
+          {codeRanOut && !mobile.requestId && (
+            <div className="warn" role="alert">
+              {t('reg.checkMobile.ranOut')}
+            </div>
+          )}
+          {!/^[6-9]\d{9}$/.test(mobile.mobile) && !mobile.requestId ? (
+            <span className="vno">{t('reg.checkMobile.needNumber')}</span>
+          ) : (
+            <VerifiedMobile
+              purpose="job_seeker"
+              codeOnly
+              value={mobile}
+              onChange={(next) => {
+                setMobile(next);
+                set('mobile', next.mobile);
+                if (next.requestId) setCodeRanOut(false);
+              }}
+              onAlreadyRegistered={(record) => setDuplicate(record)}
+            />
+          )}
+        </fieldset>
+
         {saveError && (
           <div className="warn" role="alert">
             {saveError}
           </div>
         )}
-        {showErrors && errors.length > 0 && (
+        {showErrors && (errors.length > 0 || !mobile.requestId) && (
           <div className="warn" role="alert">
-            {t('reg.err.fixFields', { count: errors.length })}
+            {t('reg.missing.title', {
+              list: [...errors.map((e) => t(FIELD_NAMES[e])), ...(mobile.requestId ? [] : [t('reg.missing.mobileCheck')])].join(', '),
+            })}
           </div>
         )}
         <div className="reg-actions">
-          <Button variant="primary" onClick={onSave} loading={save.isPending} disabled={!mobile.requestId} aria-describedby="reg-save-note">
+          <Button variant="primary" onClick={onSave} loading={save.isPending} aria-describedby="reg-save-note">
             {t('reg.js.save')}
           </Button>
           <span className="sub" id="reg-save-note">
             {!mobile.requestId
-              ? t('reg.js.saveLocked')
+              ? t('reg.checkMobile.saveNote')
               : aboveMarket && !form.keepHighSalary
                 ? t('reg.salary.decideFirst')
                 : t('reg.js.saveNote')}

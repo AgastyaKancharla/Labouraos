@@ -155,6 +155,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/attendance/phase-21-task-3-day-rules.spec.ts',
     proof: "changeDay(leadB, day.id, { dayType: 'full', reason: 'other team' })).status).toBe(403)",
   },
+  'AttendanceController.timeline': {
+    reason: 'Only someone above the person in the reporting line, or the CEO (canSee); call agents, field agents and Finance are refused at the route.',
+    test: 'common/rbac/service-scoped-routes.e2e.spec.ts',
+    proof: "another team's Team Lead cannot read a person's day timeline",
+  },
   'AttendanceController.dayHistory': {
     reason: 'The person themselves or someone above them in the reporting line (canSee).',
     test: 'common/rbac/service-scoped-routes.e2e.spec.ts',

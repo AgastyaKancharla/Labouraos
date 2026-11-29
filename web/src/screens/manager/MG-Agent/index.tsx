@@ -105,7 +105,7 @@ export default function Agent() {
                 </table>
               </div>
             </Card>
-            <Card title="Attendance · this month" aside={<ButtonLink to={to('MG-Attendance')}>Full report</ButtonLink>}>
+            <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 8 }}>{d && <ButtonLink to={to('Staff-Timeline', { staffId: d.staff.id })}>Day timeline</ButtonLink>}<ButtonLink to={to('MG-Attendance')}>Full report</ButtonLink></span>}>
               <div className="scrollx" style={{ maxHeight: 360, overflowY: 'auto' }}>
                 <table>
                   <thead>

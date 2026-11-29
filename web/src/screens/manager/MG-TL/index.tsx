@@ -5,6 +5,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { ButtonLink } from '../../../components/Button';
 import { api } from '../../../lib/api/client';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -57,7 +58,7 @@ export default function TeamLeadScorecard() {
   };
   return (
     <div className="lb-page">
-      <TopBar back={{ to: to('MG-Teams'), label: 'Teams' }} title={d ? `${d.team} · ${d.teamLead.name}` : 'Team'} subtitle="A Team Lead's scorecard: the team's results, how they run it, and your coaching notes." />
+      <TopBar back={{ to: to('MG-Teams'), label: 'Teams' }} title={d ? `${d.team} · ${d.teamLead.name}` : 'Team'} subtitle="A Team Lead's scorecard: the team's results, how they run it, and your coaching notes." actions={d ? <ButtonLink to={to('Staff-Timeline', { staffId: d.teamLead.id })}>Day timeline</ButtonLink> : undefined} />
       {q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (

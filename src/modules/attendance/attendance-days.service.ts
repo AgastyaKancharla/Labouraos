@@ -26,6 +26,49 @@ const CHANGEABLE_TO = ['full', 'half'];
 /** Day types Change day may start from. Leave goes through the leave flow. */
 const CHANGEABLE_FROM = ['full', 'half', 'absent'];
 
+/** Most days one timeline request may cover. */
+export const TIMELINE_MAX_DAYS = 31;
+
+export interface TimelineSegment {
+  status: string;
+  startedAt: string;
+  endedAt: string | null;
+  source: string;
+  approved: boolean | null;
+}
+
+export interface TimelineDay {
+  id: string;
+  date: string;
+  dayType: string;
+  loginAt: string | null;
+  logoutAt: string | null;
+  closedReason: string | null;
+  lateMinutes: number;
+  productionSeconds: number;
+  breakSeconds: number;
+  startOfDaySeconds: number;
+  segments: TimelineSegment[];
+}
+
+export interface StaffTimeline {
+  staff: { id: string; name: string; code: string; role: string };
+  from: string;
+  to: string;
+  days: TimelineDay[];
+}
+
+/** A YYYY-MM-DD date as midnight UTC (how AttendanceDay.date is stored). */
+function parseIsoDate(raw: string, field: string): Date {
+  const value = String(raw ?? '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new BadRequestException(`${field} must look like 2026-11-29`);
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
+    throw new BadRequestException(`${field} is not a real date`);
+  }
+  return date;
+}
+
 export interface DayRow {
   id: string;
   date: string;
@@ -251,6 +294,54 @@ export class AttendanceDaysService {
       changedByStaffId: row.changedByStaffId,
       changedAt: row.changedAt.toISOString(),
     }));
+  }
+
+  /**
+   * Day timeline (owner decision 29 Nov): every status a person was in, with
+   * its start and end, day by day, for their Team Lead, a Manager over them or
+   * the CEO (canSee; finance is refused at the route). Newest day first, at
+   * most TIMELINE_MAX_DAYS days per request.
+   */
+  async timeline(actor: Actor, staffId: string, fromRaw: string, toRaw: string): Promise<StaffTimeline> {
+    const from = parseIsoDate(fromRaw, 'from');
+    const to = parseIsoDate(toRaw, 'to');
+    if (from > to) throw new BadRequestException('from must be on or before to');
+    const spanDays = Math.round((to.getTime() - from.getTime()) / 86_400_000) + 1;
+    if (spanDays > TIMELINE_MAX_DAYS) throw new BadRequestException(`Pick at most ${TIMELINE_MAX_DAYS} days`);
+    if (!(await this.canSee(actor, staffId))) {
+      throw new ForbiddenException('You cannot see this attendance');
+    }
+    const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { id: true, name: true, code: true, role: true } });
+    if (!staff) throw new NotFoundException('Staff member not found');
+    const days = await this.prisma.attendanceDay.findMany({
+      where: { staffId, date: { gte: from, lte: to } },
+      include: { segments: { orderBy: { startedAt: 'asc' } } },
+      orderBy: { date: 'desc' },
+    });
+    return {
+      staff,
+      from: fromRaw,
+      to: toRaw,
+      days: days.map((day) => ({
+        id: day.id,
+        date: day.date.toISOString().slice(0, 10),
+        dayType: day.dayType,
+        loginAt: day.loginAt?.toISOString() ?? null,
+        logoutAt: day.logoutAt?.toISOString() ?? null,
+        closedReason: day.closedReason,
+        lateMinutes: day.lateMinutes,
+        productionSeconds: day.productionSeconds,
+        breakSeconds: day.breakSeconds,
+        startOfDaySeconds: day.startOfDaySeconds,
+        segments: day.segments.map((segment) => ({
+          status: segment.status,
+          startedAt: segment.startedAt.toISOString(),
+          endedAt: segment.endedAt?.toISOString() ?? null,
+          source: segment.source,
+          approved: segment.status === 'system_problem' ? Boolean(segment.approvedAt) : null,
+        })),
+      })),
+    };
   }
 
   async monthSummary(actor: Actor, staffId: string, month: string): Promise<MonthSummary> {
