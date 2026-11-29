@@ -15,6 +15,8 @@ export interface JourneyLocked {
   language: PublicLanguage | null;
   /** Lets a page that waits for the bank stop polling without a fresh OTP. Nothing else is shown. */
   registrationComplete: boolean;
+  /** The ₹499 is bank-confirmed (paid, maybe still waiting for the ID check). Same purpose. */
+  paymentConfirmed: boolean;
 }
 
 /** payPageToken (INF-1): opens his ₹499 pay page while it waits for money; the UPI reference no longer does. */
@@ -47,6 +49,7 @@ export class RegistrationJourneyService {
         // Complete means the 30 days have started: paid and ID verified (rev 211 order puts
         // the ID check after payment, so a payment alone is not complete).
         registrationComplete: Boolean(seeker.guaranteeStartsAt),
+        paymentConfirmed: Boolean(seeker.paymentReceivedAt),
       };
     }
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([

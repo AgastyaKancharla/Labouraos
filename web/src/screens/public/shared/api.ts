@@ -23,6 +23,8 @@ export interface RegistrationLocked {
   maskedPhone: string;
   language: PublicLanguage | null;
   registrationComplete: boolean;
+  /** Bank-confirmed ₹499 (may still be waiting for the ID check). Optional for older servers. */
+  paymentConfirmed?: boolean;
 }
 
 export interface RegistrationOpen {

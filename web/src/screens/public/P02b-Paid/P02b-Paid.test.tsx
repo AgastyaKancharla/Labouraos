@@ -28,6 +28,18 @@ describe('P02b-Paid', () => {
     expect(screen.queryByText(/Registration complete/)).not.toBeInTheDocument();
   });
 
+  it('29 Nov: reopened without the code after paying, ID check left: says payment received, not "confirming"', async () => {
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: { otpRequired: true, maskedPhone: '******0001', language: 'en', registrationComplete: false, paymentConfirmed: true },
+    });
+    render();
+    expect(await screen.findByText('Payment received')).toBeInTheDocument();
+    expect(screen.getByText(/Only your ID check is left/)).toBeInTheDocument();
+    expect(screen.queryByText('Paid — confirming.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Registration complete/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Continue to the ID check' })).toBeInTheDocument();
+  });
+
   it('once the bank confirms, shows the time, the end of the 30 days and the receipt', async () => {
     verifiedInThisTab();
     mockApi({
