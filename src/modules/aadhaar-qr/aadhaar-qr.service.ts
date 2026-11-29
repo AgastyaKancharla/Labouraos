@@ -27,6 +27,7 @@ import {
   SecureQrError,
   TrustedKey,
   verifySecureQrSignature,
+  diagnoseSecureQrSignature,
 } from './secure-qr.parser';
 import { loadUidaiCertificates } from './uidai-certificates';
 import { Under18StopService } from './under18-stop.service';
@@ -212,6 +213,7 @@ export class AadhaarQrService {
         await this.flagCertificateMissing(now);
         return { result: 'cert_missing', verified: false, last4: null, nameOnId: null, failureReason: SECURE_QR_MESSAGES.cert_missing };
       }
+      this.logSignatureDiagnosis(parsed);
       return { result: 'bad_signature', verified: false, last4: null, nameOnId: null, failureReason: SECURE_QR_MESSAGES.bad_signature };
     }
     const policy = await this.pricing.current();
@@ -228,6 +230,15 @@ export class AadhaarQrService {
       nameOnId: verified ? parsed.name : null,
       failureReason: result === 'under_18' ? 'The owner must be 18 or older' : result === 'name_mismatch' ? "The name on the Aadhaar does not match the owner's name" : null,
     };
+  }
+
+  /** Why a signature failed, without personal data (diagnoseSecureQrSignature). Never throws. */
+  private logSignatureDiagnosis(parsed: Parameters<typeof diagnoseSecureQrSignature>[0]): void {
+    try {
+      this.logger.warn(`Aadhaar QR signature failed: ${JSON.stringify(diagnoseSecureQrSignature(parsed, this.keys))}`);
+    } catch {
+      // a diagnosis must never break the answer
+    }
   }
 
   private async check(subject: Subject, consentId: string, qrText: unknown, context: Context): Promise<AadhaarQrOutcome> {
@@ -253,6 +264,7 @@ export class AadhaarQrService {
         return this.failed('cert_missing', SECURE_QR_MESSAGES.cert_missing);
       }
       const recentQr = Boolean(issued && issued.getTime() <= now.getTime() + DAY_MS && now.getTime() - issued.getTime() <= RECENT_QR_DAYS * DAY_MS);
+      this.logSignatureDiagnosis(parsed);
       await this.finishAttempt(attemptId, 'bad_signature', { recentQr });
       await this.flagRepeatedBadSignatures(subject, context, now);
       if (recentQr) await this.flagPossibleKeyRotation(now);
