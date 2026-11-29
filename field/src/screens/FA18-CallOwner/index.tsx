@@ -14,7 +14,8 @@ import { formatCountdown } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors, fonts, radius } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
-import { ErrorBanner, QueryView, useParam } from '../_selling';
+import { ErrorBanner, Note, QueryView, useParam } from '../_selling';
+import { CallTestButtons } from '../_shared/CallTestButtons';
 
 const ROLE_KEYS = { owner: 'fa17b.role.owner', manager: 'fa17b.role.manager', hr: 'fa17b.role.hr', supervisor: 'fa17b.role.supervisor' } as const;
 export function roleKey(role: string | null) {
@@ -77,6 +78,15 @@ function CallOwner({ business }: { business: BusinessDetail }) {
       setStartedAt(Date.now());
     },
   });
+  // 29 Nov (browser test): the owner's answer is saved only on an answered call (the server
+  // refuses otherwise), so the screen waits for "answered" like the other calls.
+  const status = useQuery({
+    queryKey: queryKeys.call(callId ?? ''),
+    queryFn: () => selling.call(callId!),
+    enabled: !!callId,
+    refetchInterval: (q) => (q.state.data?.answered || q.state.data?.endedAt ? false : 3_000),
+  });
+  const answered = status.data?.answered === true;
   const save = useMutation({
     mutationFn: (andAddVacancy: boolean) =>
       queue
@@ -96,7 +106,7 @@ function CallOwner({ business }: { business: BusinessDetail }) {
       if (andAddVacancy) router.replace(sr.addVacancy(business.id));
     },
   });
-  const ready = !!outcome && (outcome !== 'callback' || (!!date && !!time)) && (outcome !== 'complaint' || !!note.trim());
+  const ready = answered && !!outcome && (outcome !== 'callback' || (!!date && !!time)) && (outcome !== 'complaint' || !!note.trim());
   const contact = [business.contactName, business.contactRole ? t(roleKey(business.contactRole)) : null]
     .filter(Boolean)
     .join(' · ');
@@ -106,7 +116,7 @@ function CallOwner({ business }: { business: BusinessDetail }) {
         <View style={styles.live} testID="on-call">
           <IconTile icon="phone" accent="green" size={38} />
           <View style={styles.liveText}>
-            <Text style={styles.liveTitle}>{t('fa18.onCall', { time: formatCountdown(now - startedAt) })}</Text>
+            <Text style={styles.liveTitle}>{t(answered ? 'fa18.onCall' : 'fa18.ringing', { time: formatCountdown(now - startedAt) })}</Text>
             <Text style={styles.liveSub}>{`${business.name}${contact ? ` · ${contact}` : ''}`}</Text>
           </View>
         </View>
@@ -123,6 +133,8 @@ function CallOwner({ business }: { business: BusinessDetail }) {
           <ErrorBanner error={place.error} />
         </>
       )}
+      <CallTestButtons callId={saved ? null : callId} />
+      {callId && !saved && !answered ? <Note testID="wait-answer">{t('fa18.waitAnswer')}</Note> : null}
       {callId && !saved ? (
         <>
           <RadioGroup

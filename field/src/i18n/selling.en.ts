@@ -323,6 +323,8 @@ export const sellingEn = {
   'fa17b.showMatches': 'Show matching candidates',
 
   'fa18.onCall': 'On call with the owner · {time} recorded',
+  'fa18.ringing': 'Calling the owner · {time} · ringing…',
+  'fa18.waitAnswer': 'His answer can be saved once he picks up.',
   'fa18.masked': 'Masked, recorded call to ******{last4}. Your phone rings first.',
   'fa18.call': 'Call {name}',
   'fa18.what': 'What did they say?',
