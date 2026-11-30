@@ -66,11 +66,7 @@ function CallOwner({ business }: { business: BusinessDetail }) {
   const [time, setTime] = useState('');
   const [note, setNote] = useState('');
   const [saved, setSaved] = useState<'sent' | 'queued' | null>(null);
-  useEffect(() => {
-    if (!callId) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [callId]);
+
   const place = useMutation({
     mutationFn: () => queue.live(() => selling.placeCall({ subjectType: 'business', subjectId: business.id, purpose: 'check_in' })),
     onSuccess: (r) => {
@@ -84,9 +80,17 @@ function CallOwner({ business }: { business: BusinessDetail }) {
     queryKey: queryKeys.call(callId ?? ''),
     queryFn: () => selling.call(callId!),
     enabled: !!callId,
-    refetchInterval: (q) => (q.state.data?.answered || q.state.data?.endedAt ? false : 3_000),
+    // 30 Nov: keep checking until the call ends, so the header can say "Call over" (it kept counting).
+    refetchInterval: (q) => (q.state.data?.endedAt ? false : 3_000),
   });
   const answered = status.data?.answered === true;
+  const endedAt = status.data?.endedAt ?? null;
+  const ended = Boolean(endedAt);
+  useEffect(() => {
+    if (!callId || ended) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [callId, ended]);
   const save = useMutation({
     mutationFn: (andAddVacancy: boolean) =>
       queue
@@ -116,7 +120,11 @@ function CallOwner({ business }: { business: BusinessDetail }) {
         <View style={styles.live} testID="on-call">
           <IconTile icon="phone" accent="green" size={38} />
           <View style={styles.liveText}>
-            <Text style={styles.liveTitle}>{t(answered ? 'fa18.onCall' : 'fa18.ringing', { time: formatCountdown(now - startedAt) })}</Text>
+            <Text style={styles.liveTitle} testID="call-title">
+              {endedAt
+                ? t(answered ? 'fa18.over' : 'fa18.notAnswered', { time: formatCountdown(status.data?.durationSec != null ? status.data.durationSec * 1000 : now - startedAt) })
+                : t(answered ? 'fa18.onCall' : 'fa18.ringing', { time: formatCountdown(now - startedAt) })}
+            </Text>
             <Text style={styles.liveSub}>{`${business.name}${contact ? ` · ${contact}` : ''}`}</Text>
           </View>
         </View>
