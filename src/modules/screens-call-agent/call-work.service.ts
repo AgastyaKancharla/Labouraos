@@ -897,6 +897,8 @@ export class CallWorkService {
     if (!ctx.inCallingHours) {
       return { placed: false, blocked: 'outside_calling_hours', callingHours: ctx.callingHours, item: null, callRecordId: null };
     }
+    // 30 Nov: Save & call next comes straight after the notes; After-call work ends here.
+    await this.attendance.endAfterCallNotes(user.sub);
     if (!(await this.attendance.isAvailable(user.sub))) {
       return { placed: false, blocked: 'not_available', callingHours: ctx.callingHours, item: null, callRecordId: null };
     }

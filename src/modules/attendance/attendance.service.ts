@@ -770,6 +770,22 @@ export class AttendanceService {
     return true;
   }
 
+  /**
+   * 30 Nov: the agent saved the call's outcome (or pressed Save & call next),
+   * so the after-call notes are done: After-call work ends now instead of
+   * after its 2 minutes, back to the visit status from before the call, else
+   * Available. Any other status is left alone.
+   */
+  async endAfterCallNotes(staffId: string): Promise<void> {
+    const now = this.clock.now();
+    const day = await this.findOpenDay(staffId, now);
+    if (!day) return;
+    const current = await this.openSegment(day.id);
+    if (current?.status !== 'after_call_notes') return;
+    const before = await this.statusBeforeCall(day.id, current.startedAt);
+    await this.switchStatus(day.id, staffId, before ?? 'available', 'phone_system', now);
+  }
+
   async isAvailable(staffId: string): Promise<boolean> {
     const now = this.clock.now();
     await this.applyAutomatic(staffId, now);
