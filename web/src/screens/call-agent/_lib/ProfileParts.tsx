@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { businessTypeLabel } from '../_registration/businessTypes';
 import { ToneTile } from '../../../components/ToneTile';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link } from 'react-router-dom';
@@ -37,7 +38,8 @@ export function ProfileHeader({ profile }: { profile: Profile }) {
     line.push(t('ca.profile.wants', { salary: salaryRange(profile.salary.minPaise, profile.salary.maxPaise) }));
     status = SEEKER_STATUSES.includes(profile.status) ? t(`ca.seekerStatus.${profile.status}` as MessageKey) : profile.status;
   } else if (profile.type === 'business') {
-    line = [profile.maskedPhone, profile.businessType ?? '', profile.locality ?? ''].filter(Boolean);
+    // 30 Nov: "Tea / coffee stall", not "tea_coffee_stall".
+    line = [profile.maskedPhone, profile.businessType ? businessTypeLabel(profile.businessType) : '', profile.locality ?? ''].filter(Boolean);
     status = profile.verificationStatus ?? '';
   } else {
     line = [profile.maskedPhone, profile.occupation ?? '', profile.locality ?? ''].filter(Boolean);

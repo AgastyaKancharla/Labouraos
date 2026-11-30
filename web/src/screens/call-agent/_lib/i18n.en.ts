@@ -248,6 +248,7 @@ export const callAgentEn = {
   'ca.biz.contact': 'Contact',
   'ca.biz.status': 'Verification',
   'ca.biz.agent': 'Account agent',
+  'ca.biz.agentNone': 'Not yet · the field visit assigns one',
   'ca.biz.vacancies': 'Open vacancies',
   'ca.biz.noVacancies': 'No open vacancies.',
   'ca.biz.headcount': '{count} needed',

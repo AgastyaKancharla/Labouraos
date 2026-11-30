@@ -8,6 +8,24 @@ import Profile from './index';
 const opts = { portal: 'call-agent' as const, path: '/call-agent/people/JS-00198', route: '/call-agent/people/:id', now: NOW };
 
 describe('Profile (CA04 / CA04b)', () => {
+  it('30 Nov: a business reads its type in words, calls its contact person, and says when no account agent is set yet', async () => {
+    const opts2 = { portal: 'call-agent' as const, path: '/call-agent/people/BZ-00013', route: '/call-agent/people/:id', now: NOW };
+    mockApi({
+      'GET /call-work/people/BZ-00013': {
+        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true, inCallingHours: true,
+        callingHours: { start: '09:00', end: '21:00' }, id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall', maskedPhone: '******0002',
+        businessType: 'tea_coffee_stall', locality: 'JP Nagar', contactName: 'Murugan S', contactRole: 'owner', verificationStatus: 'lead',
+        accountAgent: null, openVacancies: [],
+      },
+      'GET /call-work/home': homeData(),
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts2);
+    expect(await screen.findByRole('button', { name: '☎ Call Murugan' })).toBeInTheDocument();
+    expect(screen.queryByText(/tea_coffee_stall/)).toBeNull();
+    expect(screen.getByText('Not yet · the field visit assigns one')).toBeInTheDocument();
+  });
+
   it('shows why he is on the list, details, glance, best jobs and history, and calls through the calling system', async () => {
     const api = mockApi({
       'GET /call-work/people/JS-00198': seekerProfile(),
