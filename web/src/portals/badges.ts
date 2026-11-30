@@ -37,6 +37,15 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
     sessionStore.get()?.staff.role === 'manager'
       ? (await api.get<{ callbacksWaiting: number }>('/manager/nav-counts')).callbacksWaiting
       : (await api.get<{ callbacksWaiting: number }>('/ceo/nav-counts')).callbacksWaiting,
+  // WhatsApp (owner decision 1 Dec): chats waiting for an answer. A call agent counts the
+  // open chats he can see (his own and the unassigned); seniors get their scope's total.
+  'whatsapp-waiting': async () => {
+    if (sessionStore.get()?.staff.role === 'call_agent') {
+      const res = await api.get<{ rows: Array<{ waitingSince: string | null }> }>('/whatsapp/conversations', { query: { status: 'open' } });
+      return res.rows.filter((r) => r.waitingSince).length;
+    }
+    return (await api.get<{ waiting: number }>('/whatsapp/overview')).waiting;
+  },
 };
 
 interface FinanceCounts {

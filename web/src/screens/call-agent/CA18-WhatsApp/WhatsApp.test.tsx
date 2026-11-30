@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -149,6 +149,84 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
     expect(readDraft<Record<string, unknown>>(draftKey('job-seeker', staff.id))).toEqual({
       name: 'Manju Nath', heardFrom: 'referral_partner', prefillRef: 'ref-lead', referredBy: { id: 'rf1', code: 'RF-00007', name: 'Suresh Babu' },
+    });
+  });
+
+  describe('seniors (owner decision 1 Dec)', () => {
+    const overview = {
+      waiting: 3,
+      agents: [
+        { id: 'staff-ca', code: 'CA-0042', name: 'Deepa Nair', onShift: true, open: 4, waiting: 1 },
+        { id: 'staff-off', code: 'CA-0050', name: 'Arun Gowda', onShift: false, open: 0, waiting: 0 },
+        { id: 'staff-on', code: 'CA-0051', name: 'Kavya Rao', onShift: true, open: 2, waiting: 0 },
+      ],
+    };
+
+    it('a Team Lead sees whose chat it is, replies with no Take or Call, opens the profile in his portal, and reassigns to an on-shift agent first', async () => {
+      const api = mockApi({
+        'GET /whatsapp/conversations': { rows: [row(), row({ id: 'w2', name: 'Lakshmi', assignedTo: null, waitingSince: null })] },
+        'GET /whatsapp/conversations/w1': thread({ messages: [
+          ...thread().messages,
+          { id: 'm2', direction: 'out', kind: 'text', text: 'Calling you soon', templateName: null, status: 'sent', at: '2026-11-11T05:05:00Z', by: 'Ravi Shankar' },
+        ] }),
+        'GET /whatsapp/overview': overview,
+        'POST /whatsapp/conversations/w1/reply': { sent: true },
+        'POST /whatsapp/conversations/w1/assign': { assigned: true, staffCode: 'CA-0051' },
+      });
+      signInAs('team_lead');
+      renderScreen(<WhatsAppTab />, { portal: 'team-lead', path: '/team-lead/whatsapp', now: NOW });
+
+      expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument();
+      expect(screen.getByText('With Deepa Nair')).toBeInTheDocument();
+      expect(screen.getByText('Not assigned')).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Partner leads' })).not.toBeInTheDocument();
+      // The sidebar shows how many chats are waiting.
+      const navItem = await screen.findByRole('link', { name: /WhatsApp/ });
+      await waitFor(() => expect(navItem).toHaveTextContent('3'));
+
+      await userEvent.click(screen.getByRole('button', { name: /Ravi Kumar/ }));
+      expect(await screen.findByRole('link', { name: 'Open JS-00012' })).toHaveAttribute('href', '/team-lead/job-seekers/js1');
+      expect(within(screen.getByRole('list', { name: 'Ravi Kumar' })).getByText(/Ravi Shankar/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Take it' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Call now/ })).not.toBeInTheDocument();
+
+      await userEvent.type(screen.getByLabelText('Your reply'), 'Your agent will call you');
+      await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/reply')[0]!.body).toEqual({ text: 'Your agent will call you' }));
+
+      const picker = screen.getByLabelText('Give this chat to');
+      const options = Array.from(picker.querySelectorAll('option')).map((o) => o.textContent).filter((x) => x && !/choose|select/i.test(x));
+      // Deepa already has it; on-shift agents come first, the one with fewer open chats on top.
+      expect(options.filter((o) => /CA-/.test(o!))).toEqual(['Kavya Rao (CA-0051) · on shift · 2 open', 'Arun Gowda (CA-0050) · off shift · 0 open']);
+      await userEvent.selectOptions(picker, 'staff-on');
+      await userEvent.click(screen.getByRole('button', { name: 'Reassign' }));
+      await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/assign')[0]!.body).toEqual({ staffId: 'staff-on' }));
+      expect(await screen.findByText('Given to Kavya Rao')).toBeInTheDocument();
+    });
+
+    it('the CEO opens a business chat\'s profile in the CEO portal', async () => {
+      mockApi({
+        'GET /whatsapp/conversations': { rows: [row({ subjectType: 'business', subjectCode: 'BZ-00003', name: 'Hotel Sagar' }), row({ id: 'w2', name: null, subjectCode: null, isNew: true })] },
+        'GET /whatsapp/conversations/w1': thread({ name: 'Hotel Sagar', person: { type: 'business', id: 'bz3', code: 'BZ-00003', name: 'Hotel Sagar' } }),
+        'GET /whatsapp/overview': overview,
+      });
+      signInAs('ceo');
+      renderScreen(<WhatsAppTab />, { portal: 'ceo', path: '/ceo/whatsapp?c=w1', route: '/ceo/whatsapp', now: NOW });
+      expect(await screen.findByRole('link', { name: 'Open BZ-00003' })).toHaveAttribute('href', '/ceo/businesses/bz3');
+    });
+
+    it('a new contact: a senior links a record or replies, but has no Register or Call buttons', async () => {
+      mockApi({
+        'GET /whatsapp/conversations': { rows: [row({ id: 'w2', name: null, subjectCode: null, isNew: true })] },
+        'GET /whatsapp/conversations/w2': thread({ id: 'w2', person: null, name: null, profileName: 'Manoj', links: { registration: false, agreement: false, referral_terms: false } }),
+        'GET /whatsapp/overview': overview,
+      });
+      signInAs('manager');
+      renderScreen(<WhatsAppTab />, { portal: 'manager', path: '/manager/whatsapp?c=w2', route: '/manager/whatsapp', now: NOW });
+      expect(await screen.findByLabelText('Your reply')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Call now/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Job seeker' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
     });
   });
 });

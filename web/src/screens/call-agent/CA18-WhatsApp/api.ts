@@ -121,6 +121,25 @@ export function useThread(id: string | null) {
   });
 }
 
+/** The agents a senior can hand a chat to (GET /whatsapp/overview: his tree, or everyone for the CEO). */
+export interface OverviewAgent {
+  id: string;
+  code: string;
+  name: string;
+  onShift: boolean;
+  open: number;
+  waiting: number;
+}
+
+export function useWhatsAppOverview(enabled: boolean) {
+  return useQuery({
+    queryKey: ['whatsapp', 'overview'] as const,
+    queryFn: () => api.get<{ waiting: number; agents: OverviewAgent[] }>('/whatsapp/overview'),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
 export function useReferralLeads() {
   return useQuery({
     queryKey: waKeys.leads(),

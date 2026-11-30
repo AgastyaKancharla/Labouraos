@@ -42,6 +42,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Pricing-MinWage', path: 'pricing/minimum-wage', title: 'screen.C-Pricing-MinWage' },
   { id: 'C-Pricing-Data', path: 'pricing/data', title: 'screen.C-Pricing-Data' },
   { id: 'C-CallCenter', path: 'call-center', title: 'screen.C-CallCenter' },
+  // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
+  { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
   { id: 'C-FieldOps', path: 'field-ops', title: 'screen.C-FieldOps' },
   { id: 'C-Team-Attendance', path: 'attendance', title: 'screen.C-Team-Attendance' },
   { id: 'C-Att-Live', path: 'attendance/live', title: 'screen.C-Att-Live' },
@@ -104,6 +106,8 @@ export const managerScreens: readonly ScreenDef[] = [
   // Customer app (proposal 4.4): app sign-ups as counts (no names, no money).
   { id: 'MG-AppSignups', path: 'app-signups', title: 'screen.MG-AppSignups' },
   { id: 'MG-CallCenter', path: 'call-center', title: 'screen.MG-CallCenter' },
+  // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
+  { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
   { id: 'MG-FieldOps', path: 'field-ops', title: 'screen.MG-FieldOps' },
   { id: 'MG-Flags', path: 'flags', title: 'screen.MG-Flags' },
   { id: 'T-Checks', path: 'checks', title: 'screen.T-Checks' },
@@ -143,6 +147,8 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-AppSignups', path: 'app-signups', title: 'screen.T-AppSignups' },
   // 21 Nov fixes: the team's missed calls (and nobody's), with how long each has waited, give to an agent.
   { id: 'T-MissedCalls', path: 'missed-calls', title: 'screen.T-MissedCalls' },
+  // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
+  { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
   // The CEO's pipeline lists and profiles, reused (src/screens/ceo, useRecordsPortal; rev 194): the API keeps
   // them to "My team" or "Not assigned" (unowned in his city), masks phone numbers and leaves out every rupee.
   { id: 'JobSeekers', path: 'job-seekers', title: 'screen.JobSeekers' },

@@ -21,7 +21,8 @@ export type BadgeSource =
   | 'bank-credits-unmatched'
   | 'invoices-unpaid'
   | 'payouts-due'
-  | 'expenses-to-approve';
+  | 'expenses-to-approve'
+  | 'whatsapp-waiting';
 
 export interface NavItemDef {
   /** Design id of the screen the item opens (a ScreenDef id in the same portal). */
