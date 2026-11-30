@@ -284,6 +284,8 @@ export class FieldSellingScreensService {
       pageSize: result.pageSize,
       total: result.total,
       likedCount: liked.size,
+      // 30 Nov: every opening of this vacancy is taken; the screen says so.
+      vacancyFull: 'vacancyFull' in result && result.vacancyFull === true,
       matches: result.matches.map((m) => {
         const seeker = byId.get(m.jobSeekerId);
         return {

@@ -109,6 +109,8 @@ export interface MatchesPage {
   pageSize: number;
   total: number;
   likedCount: number;
+  /** 30 Nov: every opening of the vacancy is taken. */
+  vacancyFull?: boolean;
   matches: MatchCard[];
 }
 

@@ -145,6 +145,13 @@ function Matches({ business, initialView }: { business: BusinessDetail; initialV
           <LoadingState />
         ) : matches.isError ? (
           <ErrorState error={matches.error} onRetry={() => void matches.refetch()} />
+        ) : data && data.vacancyFull ? (
+          // 30 Nov: every opening is taken — no candidates, and no "why there are none".
+          <Card testID="vacancy-full">
+            <Emoji symbol="✅" size={32} />
+            <Text variant="h2">{t('fa15b.fullTitle')}</Text>
+            <Text variant="muted">{t('fa15b.fullBody')}</Text>
+          </Card>
         ) : data && data.total === 0 ? (
           <Card testID="no-matches">
             <Emoji symbol="🔍" size={32} />

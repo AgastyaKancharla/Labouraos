@@ -51,6 +51,8 @@ export const sellingEn = {
   'fa15b.notVerified': 'Candidates are shown once the business is verified, or onboarded in person by you.',
   'fa15b.noOpenVacancy': 'No confirmed vacancy yet. Add one — the owner confirms it by OTP.',
   'fa15b.noneYet': 'No matching candidates right now',
+  'fa15b.fullTitle': 'All openings are filled',
+  'fa15b.fullBody': 'Every opening of this vacancy has a worker selected. Add a vacancy if the owner needs more people.',
   'fa15b.noneYetBody': 'The vacancy stays open. You get an alert when someone who fits registers.',
   'fa15b.whyNone': 'Why there are none',
   'fa15b.count': 'Best matches · {first}–{last} of {total}',

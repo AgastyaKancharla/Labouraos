@@ -31,6 +31,17 @@ describe('FA15b Matches', () => {
     await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/vacancies/vac-1/introductions/in-person', body: { jobSeekerIds: ['js-1', 'js-2', 'js-3'] } }));
   });
 
+  it('30 Nov: a vacancy whose openings are all taken says so, with no candidates and no "why none"', async () => {
+    const { route } = routeTable({
+      '/screens/field-selling/businesses/biz-1': business,
+      '/screens/field-selling/vacancies/vac-1/matches?page=1': { ...matchesPage(1), total: 0, matches: [], vacancyFull: true },
+    });
+    await renderWithApp(<MatchesScreen />, { signedInAs: kiran, route });
+    await waitFor(() => expect(screen.getByTestId('vacancy-full')).toHaveTextContent(/All openings are filled/));
+    expect(screen.queryByTestId('why-none')).toBeNull();
+    expect(screen.queryByTestId('match-js-1')).toBeNull();
+  });
+
   it('calls the owner\'s favourite first, and the heart is saved (queued without signal)', async () => {
     const { route } = api();
     const { queue, sent } = recordingQueue();
