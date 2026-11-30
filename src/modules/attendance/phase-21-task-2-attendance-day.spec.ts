@@ -419,6 +419,29 @@ describe('Phase 21 Task 2: the working day', () => {
       .send({ subjectType: 'job_seeker', subjectId: seeker.id, purpose: 'general' });
     expect(refused.status).toBe(400);
     expect(refused.body.message).toContain('Available');
+
+    // 30 Nov (#222 review): the outcome saved before the end event arrives — no After-call work afterwards.
+    await postStatus(token, 'available').expect(201);
+    const second = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ subjectType: 'job_seeker', subjectId: seeker.id, purpose: 'general' })
+      .expect(201);
+    callIds.push(second.body.callRecordId);
+    const call2 = await prisma.callRecord.findUniqueOrThrow({ where: { id: second.body.callRecordId } });
+    const at2 = new Date(shared.at.getTime() + 20 * 60 * 1000);
+    at(at2.toISOString());
+    expect((await postWebhook({ provider: call2.provider, providerCallId: call2.providerCallId, status: 'answered', answered: true, answeredAt: at2.toISOString(), direction: 'outbound' })).status).toBe(201);
+    await request(app.getHttpServer())
+      .post(`/calls/${call2.id}/outcome`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ agentOutcome: 'interested' })
+      .expect(201);
+    expect((await postWebhook({
+      provider: call2.provider, providerCallId: call2.providerCallId, status: 'completed', answered: true,
+      answeredAt: at2.toISOString(), endedAt: at2.toISOString(), durationSec: 30, direction: 'outbound',
+    })).status).toBe(201);
+    expect((await today(token)).body.status).toBe('available');
   });
 
   it('does not route an inbound callback to an agent who is not Available', async () => {

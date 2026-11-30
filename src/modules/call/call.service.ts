@@ -312,13 +312,15 @@ export class CallService {
    */
   private async reflectOnAttendance(
     before: { staffId: string | null; answeredAt: Date | null; endedAt: Date | null } | null,
-    after: { staffId: string | null; answeredAt: Date | null; endedAt: Date | null },
+    after: { staffId: string | null; answeredAt: Date | null; endedAt: Date | null; agentOutcomeAt?: Date | null },
   ): Promise<void> {
     if (!after.staffId) return;
     const answeredNow = after.answeredAt !== null && before?.answeredAt == null;
     const endedNow = after.endedAt !== null && before?.endedAt == null;
     if (endedNow && after.answeredAt) {
       await this.attendance.onCallEnded(after.staffId);
+      // #222 review: the outcome was saved before the end event arrived, so the notes are already done.
+      if (after.agentOutcomeAt) await this.endNotes(after.staffId);
       return;
     }
     if (answeredNow) {
