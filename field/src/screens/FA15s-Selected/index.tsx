@@ -131,7 +131,13 @@ function Selected({ interview: i }: { interview: InterviewView }) {
         )}
         <Text variant="muted" style={styles.note}>{t('fa15s.howPaid', { agent })}</Text>
       </Card>
-      {confirmed ? (
+      {confirmed && i.placement!.paidAt ? (
+        // 30 Nov: once the bank confirms, the screen says so instead of "pay within 24 hours".
+        <>
+          <Banner tone="ok" message={t('fa15s.paidAt', { time: formatTimeIst(i.placement!.paidAt) })} testID="fee-paid" />
+          <Button label={t('fa15s.openPlacement')} onPress={() => router.push(sr.paid(i.placement!.id))} testID="owner-paid" />
+        </>
+      ) : confirmed ? (
         <>
           <Button label={t('fa15s.ownerPaid')} onPress={() => router.push(sr.paid(i.placement!.id))} testID="owner-paid" />
           <Note>{t('fa15s.notPaid', { name: i.candidate.firstName })}</Note>

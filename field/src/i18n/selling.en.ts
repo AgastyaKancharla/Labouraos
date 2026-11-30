@@ -159,6 +159,8 @@ export const sellingEn = {
   'fa15s.feeAfterSalary': 'The fee shows once the salary is entered.',
   'fa15s.howPaid': 'The owner scans the QR on his phone or pays from the link sent to him. {agent} never collects money.',
   'fa15s.ownerPaid': 'Owner has paid →',
+  'fa15s.paidAt': 'Fee paid · confirmed by the bank {time}',
+  'fa15s.openPlacement': 'Open the placement →',
   'fa15s.notPaid': 'Not paid in 24 hours → reminders, then the Team Lead is told; {name} isn’t given the joining date.',
 
   'fa15q.subtitle': 'Placed',
