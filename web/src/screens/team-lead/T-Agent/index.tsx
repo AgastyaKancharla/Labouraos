@@ -137,7 +137,8 @@ export default function TeamLeadAgent() {
                 </tr>
               </thead>
               <tbody>
-                {a.attendance.filter((d) => d.dayType !== 'off').map((d) => (
+                {/* 30 Nov: a day off he worked shows too (its hours are make-up); idle days off stay hidden. */}
+                {a.attendance.filter((d) => d.dayType !== 'off' || d.loginAt).map((d) => (
                   <tr key={d.id ?? d.date}>
                     <td>{formatDateIST(`${d.date}T06:00:00Z`)}</td>
                     <td>
@@ -146,7 +147,7 @@ export default function TeamLeadAgent() {
                     </td>
                     <td>{d.loginAt ? hm(d.productionSeconds) : '—'}</td>
                     <td>
-                      {DAY_TYPE[d.dayType] ?? d.dayType}
+                      {d.dayType === 'off' && d.loginAt ? 'Day off, worked' : (DAY_TYPE[d.dayType] ?? d.dayType)}
                       {d.changed ? ' · changed' : ''}
                     </td>
                   </tr>
