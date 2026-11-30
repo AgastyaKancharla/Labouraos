@@ -384,6 +384,8 @@ export class MatchingService {
     );
     if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerRef}' not found`);
     const empty = (reason: string) => ({ jobSeekerId: seeker.id, page: options.page, pageSize, total: 0, blockedReason: reason, jobs: [] });
+    // 30 Nov: a placed worker is working; say so instead of "registration not complete".
+    if (seeker.status === 'placed') return empty('placed');
     if (seeker.status !== 'active') return empty('not_active');
     const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
     if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) return empty('consent_missing');
