@@ -113,6 +113,16 @@ function SmallTable({ title, rows, headers, cells, empty }: { title: string; row
   );
 }
 
+
+/** 30 Nov: the interview's own type, in plain words. */
+const INTERVIEW_TYPE_LABEL: Record<string, string> = {
+  in_person: 'In person',
+  walk_in: 'Walk-in',
+  in_shop_call: 'Phone, in the shop',
+  phone: 'Phone',
+  video: 'Video',
+};
+
 export default function Interviews() {
   const { api: base, sections, link, to } = useRecordsPortal();
   const [section, setSection] = useSection();
@@ -187,7 +197,7 @@ export default function Interviews() {
       ),
       csv: (r) => r.business.name,
     },
-    { key: 'type', header: 'Type', cell: (r) => (r.type === 'in_person' ? 'In person' : humanize(r.type)), csv: (r) => r.type, hideOnPhone: true },
+    { key: 'type', header: 'Type', cell: (r) => (INTERVIEW_TYPE_LABEL[r.type] ?? humanize(r.type)), csv: (r) => r.type, hideOnPhone: true },
     { key: 'agent', header: 'Field agent', cell: (r) => r.fieldAgent ?? '—', csv: (r) => r.fieldAgent, hideOnPhone: true },
     { key: 'status', header: 'Status', cell: statusOf, csv: (r) => r.result ?? r.status, filter: 'select', filterValue: (r) => (r.result ? (RESULT[r.result] ?? r.result) : (STATUS[r.status]?.label ?? r.status)) },
     // The vacancy page lists every candidate shown and interviewed for it, with this interview.
