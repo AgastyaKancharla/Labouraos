@@ -7,6 +7,7 @@ import { MatchingService } from './matching.service';
 const now = new Date('2026-11-05T12:00:00.000Z');
 
 describe('MatchingService', () => {
+  let placementRows: Array<{ vacancyId: string; status: string; paymentDueAt: Date | null }> = [];
   let candidates: Array<Record<string, unknown>>;
   let consentRows: Array<Record<string, unknown>>;
   let policy: Record<string, unknown>;
@@ -90,6 +91,7 @@ describe('MatchingService', () => {
       trade: { findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
       jobSeeker: { findMany: jest.fn().mockResolvedValue(list) },
       consent: { findMany: jest.fn().mockResolvedValue(consentRows) },
+      placement: { findMany: jest.fn(async (q: { where: { status: { notIn: string[] } } }) => placementRows.filter((r) => !q.where.status.notIn.includes(r.status))) },
     } as unknown as PrismaService;
     const pricing = { current: jest.fn().mockResolvedValue(policy) } as unknown as PricingService;
     const clock = { now: () => now } as ConsentClock;
@@ -97,6 +99,7 @@ describe('MatchingService', () => {
   };
 
   beforeEach(() => {
+    placementRows = [];
     candidates = [baseCandidate('candidate-1')];
     consentRows = [
       { subjectId: 'candidate-1', purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null },
@@ -132,6 +135,17 @@ describe('MatchingService', () => {
     expect(result.matches.map(({ jobSeekerId }) => jobSeekerId).sort()).toEqual(['eligible', 'fee-lapsed']);
   });
 
+  it('30 Nov: a vacancy whose openings are all taken shows no candidates; a lapsed unpaid selection frees its seat', async () => {
+    placementRows = [{ vacancyId: 'vacancy-id', status: 'confirmed', paymentDueAt: null }];
+    const full = await run();
+    expect(full.matches).toEqual([]);
+    expect(full).toMatchObject({ vacancyFull: true });
+    placementRows = [{ vacancyId: 'vacancy-id', status: 'awaiting_payment', paymentDueAt: new Date(now.getTime() - 60_000) }];
+    expect((await run()).matches.map(({ jobSeekerId }) => jobSeekerId)).toEqual(['candidate-1']);
+    placementRows = [{ vacancyId: 'vacancy-id', status: 'cancelled', paymentDueAt: null }];
+    expect((await run()).matches.map(({ jobSeekerId }) => jobSeekerId)).toEqual(['candidate-1']);
+  });
+
   it('requires both active matching and profile sharing consent', async () => {
     consentRows = [{ subjectId: 'candidate-1', purpose: 'job_matching', granted: true, grantedAt: now, withdrawnAt: null }];
     let result = await run();
@@ -154,6 +168,7 @@ describe('MatchingService', () => {
       trade: { findFirst: jest.fn().mockResolvedValue(null) },
       jobSeeker: { findMany: jest.fn() },
       consent: { findMany: jest.fn() },
+      placement: { findMany: jest.fn(async (q: { where: { status: { notIn: string[] } } }) => placementRows.filter((r) => !q.where.status.notIn.includes(r.status))) },
     } as unknown as PrismaService;
     const pricing = { current: jest.fn().mockResolvedValue(policy) } as unknown as PricingService;
     const result = await new MatchingService(prisma, pricing, { now: () => now } as ConsentClock)
@@ -344,6 +359,7 @@ describe('MatchingService', () => {
       trade: { findFirst: jest.fn().mockResolvedValue({ id: 'trade-electrician' }) },
       jobSeeker: { findMany: jest.fn().mockResolvedValue(candidates) },
       consent: { findMany: jest.fn().mockResolvedValue(consentRows) },
+      placement: { findMany: jest.fn(async (q: { where: { status: { notIn: string[] } } }) => placementRows.filter((r) => !q.where.status.notIn.includes(r.status))) },
     } as unknown as PrismaService;
     const pricing = { current: jest.fn().mockResolvedValue(policy) } as unknown as PricingService;
     const service = new MatchingService(prisma, pricing, { now: () => now } as ConsentClock);

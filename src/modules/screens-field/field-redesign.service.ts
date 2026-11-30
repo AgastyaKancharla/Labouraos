@@ -374,7 +374,8 @@ export class FieldRedesignService {
             id: `vacancies_to_fill:${b.id}`, kind: 'vacancies_to_fill', title: b.name, subtitle: b.locality,
             at: oldest.toISOString(), due: null,
             target: { type: 'business', id: b.id, step: 'fill_vacancies' },
-            toFill: { count: toFill, vacancies: open.length, trades: [...new Set(open.map((v) => v.tradeSkill))] },
+            // 30 Nov: only trades with an opening left ("Electrician" was listed after its one seat was filled).
+            toFill: { count: toFill, vacancies: open.length, trades: [...new Set(open.filter((v) => v.headcount - (seatsTaken.get(v.id) ?? 0) > 0).map((v) => v.tradeSkill))] },
           });
         }
       }
