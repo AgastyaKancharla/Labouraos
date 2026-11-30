@@ -88,4 +88,17 @@ describe('FA15s Selected on the call', () => {
     await fireEvent.press(screen.getByTestId('owner-paid'));
     expect(router.push).toHaveBeenCalledWith('/businesses/placement/pl-1');
   });
+
+  it('#221 review: a free replacement says "no fee", never "confirmed by the bank"', async () => {
+    const { route } = routeTable({
+      '/screens/field-selling/interviews/iv-1': interview({
+        status: 'completed', result: 'selected', resultRecordedAt: '2026-11-11T06:56:00Z',
+        placement: { id: 'pl-1', code: 'PL-1', status: 'confirmed', agreedSalaryPaise: 1700000, feePaise: 0, gstPaise: 0, feePercent: 50, gstPercent: 18, paymentDueAt: null, paidAt: '2026-11-11T06:56:00Z', joiningDate: '2026-11-16T00:00:00.000Z', paymentStatus: null },
+      }),
+      '/screens/field-selling/settings': settings,
+    });
+    await renderWithApp(<SelectedScreen />, { signedInAs: kiran, route });
+    await waitFor(() => expect(screen.getByTestId('no-fee')).toHaveTextContent('No fee to pay · free replacement'));
+    expect(screen.queryByTestId('fee-paid')).toBeNull();
+  });
 });

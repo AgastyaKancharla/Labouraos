@@ -133,8 +133,13 @@ function Selected({ interview: i }: { interview: InterviewView }) {
       </Card>
       {confirmed && i.placement!.paidAt ? (
         // 30 Nov: once the bank confirms, the screen says so instead of "pay within 24 hours".
+        // A free replacement has paidAt set with no payment (#221 review): it says "no fee" instead.
         <>
-          <Banner tone="ok" message={t('fa15s.paidAt', { time: formatTimeIst(i.placement!.paidAt) })} testID="fee-paid" />
+          {i.placement!.feePaise > 0 ? (
+            <Banner tone="ok" message={t('fa15s.paidAt', { time: formatTimeIst(i.placement!.paidAt) })} testID="fee-paid" />
+          ) : (
+            <Banner tone="ok" message={t('fa15s.noFee')} testID="no-fee" />
+          )}
           <Button label={t('fa15s.openPlacement')} onPress={() => router.push(sr.paid(i.placement!.id))} testID="owner-paid" />
         </>
       ) : confirmed ? (
