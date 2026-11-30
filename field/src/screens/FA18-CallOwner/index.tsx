@@ -66,12 +66,7 @@ function CallOwner({ business }: { business: BusinessDetail }) {
   const [time, setTime] = useState('');
   const [note, setNote] = useState('');
   const [saved, setSaved] = useState<'sent' | 'queued' | null>(null);
-  const [ended, setEnded] = useState(false);
-  useEffect(() => {
-    if (!callId || ended) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [callId, ended]);
+
   const place = useMutation({
     mutationFn: () => queue.live(() => selling.placeCall({ subjectType: 'business', subjectId: business.id, purpose: 'check_in' })),
     onSuccess: (r) => {
@@ -90,9 +85,12 @@ function CallOwner({ business }: { business: BusinessDetail }) {
   });
   const answered = status.data?.answered === true;
   const endedAt = status.data?.endedAt ?? null;
+  const ended = Boolean(endedAt);
   useEffect(() => {
-    if (endedAt) setEnded(true);
-  }, [endedAt]);
+    if (!callId || ended) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [callId, ended]);
   const save = useMutation({
     mutationFn: (andAddVacancy: boolean) =>
       queue
