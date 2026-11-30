@@ -120,6 +120,12 @@ describe('A refunded job seeker leaves the pool and can pay again', () => {
     await expect(jobSeekers.approveRefund(seeker.id, {}, ceoId)).rejects.toThrow(/already been issued/);
   });
 
+  it('30 Nov: a placed worker is not matched, and the reason says he is placed', async () => {
+    const seeker = await paidSeeker(10);
+    await prisma.jobSeeker.update({ where: { id: seeker.id }, data: { status: 'placed' } });
+    expect((await matching.jobsForSeeker(seeker.id, { page: 1 })).blockedReason).toBe('placed');
+  });
+
   it('also leaves the pool when Finance approves a pending refund payment', async () => {
     const seeker = await paidSeeker(35);
     const pending = await prisma.payment.create({

@@ -64,6 +64,19 @@ export function ProfileHeader({ profile }: { profile: Profile }) {
   );
 }
 
+/**
+ * The ₹499 line. 30 Nov: a placed worker read "30 days start after the ID check"
+ * though his ID was verified — only someone waiting for the ID check gets that line.
+ */
+export function feeLabel(profile: SeekerProfile, t: ReturnType<typeof useT>): string {
+  const g = profile.glance;
+  if (!g.paid) return t('ca.glance.notPaid');
+  if (g.guaranteeDay) return t('ca.glance.paidDay', { day: g.guaranteeDay, days: g.guaranteeDays });
+  if (profile.status === 'placed') return t('ca.glance.paidPlaced');
+  if (profile.status === 'paid_waiting_id' || profile.status === 'pending_activation') return t('ca.glance.paidWaitingId');
+  return t('ca.glance.paidOnly');
+}
+
 /** "Ramesh at a glance": consent, ₹499, Aadhaar, hits, best time to call. */
 export function Glance({ profile }: { profile: SeekerProfile }) {
   const t = useT();
@@ -88,11 +101,7 @@ export function Glance({ profile }: { profile: SeekerProfile }) {
         <span>{t('ca.glance.fee')}</span>
         <span className={`tag ${g.paid ? (g.priority ? 'tr' : 'tg') : 'tn'}`}>
           {/* 29 Nov: paid but the ID check is left (rev 211) is still paid, not "Not paid yet". */}
-          {g.paid && g.guaranteeDay
-            ? t('ca.glance.paidDay', { day: g.guaranteeDay, days: g.guaranteeDays })
-            : g.paid
-              ? t('ca.glance.paidWaitingId')
-              : t('ca.glance.notPaid')}
+          {feeLabel(profile, t)}
         </span>
       </div>
       <div className="row">

@@ -14,7 +14,7 @@ import { clock12, followUpKindLabel, whyText } from '../_lib/format';
 import { SignupHelpBox } from '../_lib/SignupHelpBox';
 import { StuckBox } from '../../shared/StuckBox';
 import { NoWhatsAppToggle } from '../_lib/NoWhatsApp';
-import { BestJobs, Glance, History, ProfileHeader } from '../_lib/ProfileParts';
+import { BestJobs, feeLabel, Glance, History, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
 import { WorkListAside } from '../_lib/WorkListAside';
 
@@ -222,11 +222,7 @@ function FollowUpView({ profile }: { profile: SeekerProfile }) {
         <div className="row">
           <span>{t('ca.status.guarantee')}</span>
           <b>
-            {g.guaranteeDay
-              ? t('ca.glance.paidDay', { day: g.guaranteeDay, days: g.guaranteeDays })
-              : g.paid
-                ? t('ca.glance.paidWaitingId')
-                : t('ca.glance.notPaid')}
+            {feeLabel(profile, t)}
           </b>
         </div>
         <div className="row">
