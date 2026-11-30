@@ -38,7 +38,8 @@ describe('FA11 Confirm joining', () => {
     await fireEvent.press(screen.getByTestId('owner-says-moved'));
     const tomorrow = addDays(todayKeyIst(), 1);
     await fireEvent.press(screen.getByTestId('new-date'));
-    if (tomorrow.slice(0, 7) !== todayKeyIst().slice(0, 7)) await fireEvent.press(screen.getByLabelText('Next month'));
+    // On the last day of a month the calendar may already open on next month (its first allowed day): turn only if needed.
+    if (!screen.queryByTestId(`new-date-day-${tomorrow}`)) await fireEvent.press(screen.getByLabelText('Next month'));
     await fireEvent.press(screen.getByTestId(`new-date-day-${tomorrow}`));
     await fireEvent.press(screen.getByTestId('save'));
     await waitFor(() => screen.getByTestId('saved'));

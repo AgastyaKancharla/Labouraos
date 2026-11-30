@@ -90,6 +90,7 @@ type VacancyForMatching = {
   id: string;
   code: string;
   status: string;
+  headcount?: number;
   city: string;
   businessId: string;
   tradeSkill: string;
@@ -176,7 +177,8 @@ export class MatchingService {
       where: { active: true, nameKey: tradeKey(vacancy.tradeSkill) },
       select: { id: true },
     });
-    if (!listedTrade) {
+    const full = (await this.fullVacancyIds([vacancy])).has(vacancy.id);
+    if (!listedTrade || full) {
       return {
         vacancyId: vacancy.id,
         page: options.page,
@@ -184,6 +186,7 @@ export class MatchingService {
         total: 0,
         leftOut: { no_location: 0, no_travel_distance: 0, consent_missing: 0 },
         matches: [],
+        ...(full ? { vacancyFull: true } : {}),
       };
     }
 
@@ -276,8 +279,10 @@ export class MatchingService {
     const weights = this.readWeights(policy.matchingWeights);
     const now = this.clock.now();
     const pool = await this.loadCandidatePool(seekerWhere);
+    const full = await this.fullVacancyIds(vacancies);
     for (const vacancy of vacancies) {
       if (
+        full.has(vacancy.id) ||
         isUnconfirmedVacancyStatus(vacancy.status) ||
         isVacancyWaitingForTeamLead(vacancy.status) ||
         !businessCandidateAccess(vacancy.business).allowed ||
@@ -384,6 +389,8 @@ export class MatchingService {
     );
     if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerRef}' not found`);
     const empty = (reason: string) => ({ jobSeekerId: seeker.id, page: options.page, pageSize, total: 0, blockedReason: reason, jobs: [] });
+    // 30 Nov: a placed worker is working; say so instead of "registration not complete".
+    if (seeker.status === 'placed') return empty('placed');
     if (seeker.status !== 'active') return empty('not_active');
     const purposes = new Set(seeker.consents.filter((c) => c.granted && c.grantedAt && !c.withdrawnAt).map((c) => c.purpose));
     if (!purposes.has('job_matching') || !purposes.has('profile_sharing')) return empty('consent_missing');
@@ -410,7 +417,9 @@ export class MatchingService {
       },
     });
     const suitable: Array<{ vacancy: (typeof vacancies)[number]; distanceKm: number; monthlyMax: number }> = [];
+    const full = await this.fullVacancyIds(vacancies);
     for (const row of vacancies) {
+      if (full.has(row.id)) continue;
       const vacancy = row as unknown as VacancyForMatching;
       if (!seekerTrades.includes(tradeKey(vacancy.tradeSkill))) continue;
       if (!businessCandidateAccess(vacancy.business).allowed) continue;
@@ -680,6 +689,29 @@ export class MatchingService {
     const alreadyRefunded = seeker.payments.some((payment) => payment.type === 'refund' && ['succeeded', 'completed'].includes(payment.status));
     const refundForfeitingHit = seeker.hits.some((hit) => !hit.reversedAt && (REFUND_FORFEITING_HIT_REASONS as readonly string[]).includes(hit.reason));
     return hasPaidActivation && !alreadyRefunded && !refundForfeitingHit;
+  }
+
+  /**
+   * 30 Nov: vacancies whose every opening is taken. A seat is taken by a
+   * placement that is not cancelled, dropped out or replaced; one awaiting
+   * the owner's fee holds its seat only while the fee window is open (the
+   * same rule as a live offer). Only replacement vacancies are ever marked
+   * 'filled', so a full vacancy otherwise stays 'open' and kept getting
+   * candidates.
+   */
+  private async fullVacancyIds(vacancies: Array<{ id: string; headcount?: number }>): Promise<Set<string>> {
+    if (vacancies.length === 0) return new Set();
+    const now = this.clock.now();
+    const rows = await this.prisma.placement.findMany({
+      where: { vacancyId: { in: vacancies.map((v) => v.id) }, status: { notIn: ['cancelled', 'dropped_out', 'replaced'] } },
+      select: { vacancyId: true, status: true, paymentDueAt: true },
+    });
+    const taken = new Map<string, number>();
+    for (const row of rows) {
+      if (row.status === 'awaiting_payment' && row.paymentDueAt && row.paymentDueAt <= now) continue;
+      taken.set(row.vacancyId, (taken.get(row.vacancyId) ?? 0) + 1);
+    }
+    return new Set(vacancies.filter((v) => (taken.get(v.id) ?? 0) >= Math.max(1, v.headcount ?? 1)).map((v) => v.id));
   }
 
   private hasLiveOffer(_jobSeekerId: string, seeker: MatchCandidate): boolean {

@@ -51,6 +51,8 @@ export const sellingEn = {
   'fa15b.notVerified': 'Candidates are shown once the business is verified, or onboarded in person by you.',
   'fa15b.noOpenVacancy': 'No confirmed vacancy yet. Add one — the owner confirms it by OTP.',
   'fa15b.noneYet': 'No matching candidates right now',
+  'fa15b.fullTitle': 'All openings are filled',
+  'fa15b.fullBody': 'Every opening of this vacancy has a worker selected. Add a vacancy if the owner needs more people.',
   'fa15b.noneYetBody': 'The vacancy stays open. You get an alert when someone who fits registers.',
   'fa15b.whyNone': 'Why there are none',
   'fa15b.count': 'Best matches · {first}–{last} of {total}',
@@ -159,6 +161,9 @@ export const sellingEn = {
   'fa15s.feeAfterSalary': 'The fee shows once the salary is entered.',
   'fa15s.howPaid': 'The owner scans the QR on his phone or pays from the link sent to him. {agent} never collects money.',
   'fa15s.ownerPaid': 'Owner has paid →',
+  'fa15s.paidAt': 'Fee paid · confirmed by the bank {time}',
+  'fa15s.openPlacement': 'Open the placement →',
+  'fa15s.noFee': 'No fee to pay · free replacement',
   'fa15s.notPaid': 'Not paid in 24 hours → reminders, then the Team Lead is told; {name} isn’t given the joining date.',
 
   'fa15q.subtitle': 'Placed',
