@@ -98,12 +98,15 @@ describe('CEO Interviews: every row opens its vacancy, and tiles show their rows
     mockApi({
       'GET /ceo/interviews': {
         summary: { today: 2, inRange: 2, resultsDueToday: 0, resultsOverdue: 1, mismatches: 0, awaitingReply: 0, noShowsThisWeek: 0 },
-        rows: [row('1'), row('2')], resultsPending: [row('2', { overdue: true })], mismatches: [], awaitingReply: [],
+        rows: [row('1'), row('2', { type: 'in_shop_call' })], resultsPending: [row('2', { overdue: true })], mismatches: [], awaitingReply: [],
       },
     });
     renderScreen(<Interviews />, { portal: 'ceo', path: '/ceo/interviews' });
     const open = await screen.findByRole('link', { name: 'Open VC-1 →' });
     expect(open).toHaveAttribute('href', '/ceo/vacancies/vc-1');
+    // 30 Nov: each interview's own type, in plain words.
+    expect(screen.getAllByText('Walk-in').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Phone, in the shop').length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: /Result overdue/ }));
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Open VC-1 →' })).toBeNull());
     expect(screen.getAllByRole('link', { name: 'Open VC-2 →' }).length).toBeGreaterThan(0);

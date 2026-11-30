@@ -743,7 +743,8 @@ export class CeoBusinessesService {
       vacancy: { id: i.vacancy.id, code: i.vacancy.code },
       business: { id: i.business.id, code: i.business.code, name: i.business.name },
       owner: i.business.ownerName,
-      type: i.agentAttendanceRequired ? 'in_person' : (i.vacancy.interviewType ?? 'walk_in'),
+      // 30 Nov: the interview's own type first (an in-shop call read "Walk in", the vacancy's default).
+      type: i.interviewType ?? (i.agentAttendanceRequired ? 'in_person' : (i.vacancy.interviewType ?? 'walk_in')),
       fieldAgent: i.agentAttendanceRequired ? (names.get(i.proposedByStaffId) ?? null) : null,
       status: i.status,
       result: i.result,
