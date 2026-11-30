@@ -62,6 +62,18 @@ describe('FA18 Call the owner', () => {
     expect(calls).toContainEqual({ method: 'POST', path: '/calls/call-7/test-mode', body: { outcome: 'answered' } });
   });
 
+  it('30 Nov: once the call ends, the header says "Call over" with its length instead of counting on', async () => {
+    const { route } = routeTable({
+      '/screens/field-selling/businesses/biz-1': business,
+      'POST /calls': { callRecordId: 'call-8' },
+      '/calls/call-8': { id: 'call-8', answered: true, providerStatus: 'completed', endedAt: '2026-11-30T07:02:08Z', durationSec: 21 },
+    });
+    await renderWithApp(<CallOwnerScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('call-owner'));
+    await fireEvent.press(screen.getByTestId('call-owner'));
+    await waitFor(() => expect(screen.getByTestId('call-title')).toHaveTextContent('Call over · 0:21 · recorded'));
+  });
+
   it('turns an IST date and time into an instant', () => {
     expect(istIso('2026-11-16', '11:00')).toBe('2026-11-16T05:30:00.000Z');
   });

@@ -298,6 +298,7 @@ export interface CallStatus {
   startedAt?: string | null;
   answeredAt?: string | null;
   endedAt?: string | null;
+  durationSec?: number | null;
   /** 29 Nov: true only on the test server — shows the "Pretend they answered" buttons. */
   testMode?: boolean;
 }
