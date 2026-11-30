@@ -1138,14 +1138,20 @@ export class AttendanceService {
     let breakSeconds = 0;
     let idleSeconds = 0;
     let startOfDaySeconds = 0;
-    // 30 Nov: a status counts only until the next one starts, so overlapping or never-closed
-    // statuses (written by two switches at once) cannot count the same time twice.
-    const ordered = [...segments].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+    // 30 Nov: every moment counts once. A status runs until a later one starts, and time
+    // already counted for an earlier status is not counted again, so overlapping or
+    // never-closed statuses (two switches at once) cannot count the same time twice.
+    // Statuses starting at the same instant: the one that ends first comes first.
+    const endOf = (segment: AttendanceSegment) => (segment.endedAt ?? now).getTime();
+    const ordered = [...segments].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime() || endOf(a) - endOf(b));
+    let countedUntil = Number.NEGATIVE_INFINITY;
     for (const [index, segment] of ordered.entries()) {
-      const next = ordered[index + 1];
-      const ownEnd = (segment.endedAt ?? now).getTime();
-      const end = next ? Math.min(ownEnd, next.startedAt.getTime()) : ownEnd;
-      const seconds = Math.max(0, Math.floor((end - segment.startedAt.getTime()) / 1000));
+      const start = segment.startedAt.getTime();
+      const later = ordered.slice(index + 1).find((other) => other.startedAt.getTime() > start);
+      const end = later ? Math.min(endOf(segment), later.startedAt.getTime()) : endOf(segment);
+      const from = Math.max(start, countedUntil);
+      const seconds = Math.max(0, Math.floor((end - from) / 1000));
+      countedUntil = Math.max(countedUntil, end);
       if (segment.status === IDLE_STATUS) {
         idleSeconds += seconds;
       } else if (segment.status === START_OF_DAY_STATUS) {
