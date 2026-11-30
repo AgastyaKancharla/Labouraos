@@ -574,6 +574,7 @@ export const registrationEn = {
   "reg.vac.codeLabel": "Code they read out",
   "reg.vac.theContact": "the contact person",
   "reg.vac.confirmed": "Confirmed by {name} · matching has started",
+  "reg.vac.confirmedWaitVerify": "Confirmed by {name} · matching starts once the business is verified",
   "reg.vac.confirmedToast": "{code} confirmed",
   "reg.vac.linkSent": "Confirmation link sent to ******{last4} · valid until {until}",
 } as const;

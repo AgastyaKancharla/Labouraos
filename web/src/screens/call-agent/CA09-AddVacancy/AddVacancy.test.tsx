@@ -75,6 +75,8 @@ describe('Add a vacancy (CA09)', () => {
     await user.paste('123456');
     await waitFor(() => expect(api.calls('POST /vacancies/v1/confirm')[0]?.body).toEqual({ otpRequestId: 'otp-v', code: '123456', method: 'code_on_call' }));
     expect(await screen.findByText(/Confirmed by Shankar Rao/)).toBeInTheDocument();
+    // 30 Nov: "matching has started" only for a business that can be shown candidates.
+    expect(screen.getByText(/Confirmed by Shankar Rao · matching has started/)).toBeInTheDocument();
   });
 
   it('can send the owner a confirmation link instead', async () => {
