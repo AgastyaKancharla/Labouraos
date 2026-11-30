@@ -558,6 +558,7 @@ export class CallService {
         after: { agentOutcome },
         changedFields: ['agentOutcome'],
       });
+      await this.endNotes(actor.id);
       return { callRecordId: row.id, agentOutcome };
     }
     const reason = typeof input.reason === 'string' && input.reason.trim() ? input.reason.trim() : null;
@@ -591,6 +592,7 @@ export class CallService {
       // Answered by a network message: treated as no answer (retry rules, 3-try limit).
       const updated = await this.prisma.callRecord.findUniqueOrThrow({ where: { id: row.id } });
       await this.followThrough.onAgentNoAnswer(updated);
+      await this.endNotes(actor.id);
       return { callRecordId: row.id, agentOutcome };
     }
     if (row.subjectType && row.subjectId && STOP_OUTCOMES.includes(agentOutcome)) {
@@ -622,7 +624,17 @@ export class CallService {
         });
       }
     }
+    await this.endNotes(actor.id);
     return { callRecordId: row.id, agentOutcome, ...(callbackAt ? { callbackAt: callbackAt.toISOString() } : {}) };
+  }
+
+  /** Outcome saved = the notes are written: After-call work ends now (a failure only logs). */
+  private async endNotes(staffId: string): Promise<void> {
+    try {
+      await this.attendance.endAfterCallNotes(staffId);
+    } catch (err) {
+      this.logger.warn(`After-call work not ended for ${staffId}: ${String(err)}`);
+    }
   }
 
   /**

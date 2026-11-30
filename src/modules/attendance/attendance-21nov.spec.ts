@@ -285,6 +285,22 @@ describe('Attendance fixes (21 Nov): own shifts, idle, closing and reopening day
       expect(await status(agent)).toBe('available');
     });
 
+    it('30 Nov: saving the outcome ends After-call notes at once (Save & call next is not refused)', async () => {
+      const agent = await agentOf(lead, 'CV5');
+      await post(tokenFor(agent), '/attendance/login').expect(201);
+      at('2026-11-24T05:05:00.000Z');
+      await attendance.onCallAnswered(agent.id);
+      at('2026-11-24T05:06:00.000Z');
+      await attendance.onCallEnded(agent.id);
+      expect(await status(agent)).toBe('after_call_notes');
+      at('2026-11-24T05:06:20.000Z');
+      await attendance.endAfterCallNotes(agent.id);
+      expect(await status(agent)).toBe('available');
+      // Any other status is left alone.
+      await attendance.endAfterCallNotes(agent.id);
+      expect(await status(agent)).toBe('available');
+    });
+
     it('On call never sticks: with no call record keeping it open (mock telephony, a lost end event) it ends after 2 minutes', async () => {
       const agent = await fieldAgentOnDay('CV3');
       await attendance.noteBusinessCheckIn(agent.id);
