@@ -132,6 +132,7 @@ describe('Phase 14 gate end-to-end proof', () => {
         return consents;
       }),
       },
+      placement: { findMany: jest.fn().mockResolvedValue([]) },
       candidateIntroduction: {
         createMany: jest.fn().mockImplementation(async ({ data }: { data: unknown[] }) => {
           introductionRows.push(...data);

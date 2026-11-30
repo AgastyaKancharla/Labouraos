@@ -35,7 +35,7 @@ describe('Profile (CA04 / CA04b)', () => {
   it('29 Nov: paid but waiting for the ID check says paid, not "Not paid yet"', async () => {
     const base = seekerProfile();
     mockApi({
-      'GET /call-work/people/JS-00198': seekerProfile({ glance: { ...base.glance, paid: true, guaranteeDay: null, daysLeft: null, priority: false } }),
+      'GET /call-work/people/JS-00198': seekerProfile({ status: 'paid_waiting_id', glance: { ...base.glance, paid: true, guaranteeDay: null, daysLeft: null, priority: false } }),
       'GET /call-work/people/JS-00198/jobs': jobs,
       'GET /call-work/home': homeData(),
     });

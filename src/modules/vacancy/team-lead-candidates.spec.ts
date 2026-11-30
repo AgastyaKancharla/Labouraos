@@ -37,6 +37,7 @@ describe('Team Lead candidate lists: own team only', () => {
         trade: { findFirst: jest.fn(async () => ({ id: 'trade-1' })) },
         jobSeeker: { findMany: jobSeekerFindMany },
         consent: { findMany: jest.fn(async () => []) },
+        placement: { findMany: jest.fn(async () => []) },
         staff,
       };
       const pricing = { current: jest.fn(async () => ({ matchPageSize: 3, matchingWeights: { clock: 30, distance: 20, experience: 15, salary: 15, reliability: 10, completeness: 5, pastResults: 5 }, salaryDaysPerMonth: 26, maxHits: 3, adultMinimumAge: 18, jobSeekerGuaranteeDays: 30, refundPriorityWindowDays: 7 })) };
