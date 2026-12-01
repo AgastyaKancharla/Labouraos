@@ -19,7 +19,7 @@ import { defaultPushApi, type InboxMessage, type NotificationSettings, type Push
 import { pushText } from './strings';
 
 const SETTINGS_QUERY_KEY = ['push', 'settings'] as const;
-const LOCALE: Record<Language, string> = { en: 'en-IN' };
+const LOCALE: Record<Language, string> = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN', te: 'te-IN', ta: 'ta-IN', ml: 'ml-IN' };
 
 function when(iso: string, language: Language): string {
   return new Intl.DateTimeFormat(LOCALE[language], {

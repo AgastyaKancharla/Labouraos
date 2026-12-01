@@ -4,15 +4,15 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
-import type { RegisterResult } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, Card, ErrorState, LoadingState, Screen, Text, TextField } from '@/components';
 import { Checkbox, DateField, MoneyField, NumberField, PinField, SelectField, TimeField, addDays, todayKeyIst, type Choice } from '@/components/form';
 import { useI18n } from '@/i18n';
+import { goOnAfterRegister } from '../shared/afterRegister';
+import { areaFromLocation } from '@/lib/areaFromLocation';
 import { colors } from '@/theme';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { RegisterOtpStep } from '../shared/RegisterOtpStep';
-import { SavedNextSteps } from '../shared/SavedNextSteps';
 import { businessTypeChoices, contactRoleChoices, experienceChoices, heardFromChoices, shiftChoices } from '../shared/choices';
 import { emptyBusiness, emptyStaffRow, toBusinessForm, validateBusiness, type BusinessErrors } from './form';
 
@@ -31,24 +31,12 @@ export default function RegisterBusiness() {
   const [draft, setDraft, ready] = useDraft('business', emptyBusiness());
   const [errors, setErrors] = useState<BusinessErrors>({});
   const [step, setStep] = useState<'form' | 'otp'>('form');
-  const [saved, setSaved] = useState<RegisterResult | null>(null);
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
   const today = todayKeyIst();
   const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((d) => ({ ...d, [key]: value }));
   const err = (key: string) => (errors[key] ? t(errors[key]!) : null);
   const header = <AppHeader title={t('business.title')} onBack={() => router.back()} />;
 
-  if (saved) {
-    return (
-      <View style={styles.flex}>
-        {header}
-        <Screen>
-          <SavedNextSteps result={saved} purpose="business_agreement" nextSteps={t('business.nextSteps')} testID="biz-saved" />
-          <Banner tone="info" message={t('business.visitNote')} />
-        </Screen>
-      </View>
-    );
-  }
   if (!ready || options.isLoading) {
     return (
       <View style={styles.flex}>
@@ -89,9 +77,8 @@ export default function RegisterBusiness() {
             submit={async (otp) => {
               const result = await api.registerBusiness(toBusinessForm(draft, areas), otp);
               await clearDraft('business');
-              await refreshAccount();
-              setActiveProfileId(result.profile.id);
-              setSaved(result);
+              // 1 Dec (Agastya): straight into the app; Home shows what is left to do (verify, pay, agreement).
+              await goOnAfterRegister(result, 'business_agreement', refreshAccount, setActiveProfileId);
             }}
           />
         </Screen>
@@ -158,7 +145,12 @@ export default function RegisterBusiness() {
               testID="biz-area"
             />
             <TextField label={t('form.pincode')} value={draft.pincode} onChangeText={(v) => set('pincode', v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" error={err('pincode')} testID="biz-pincode" />
-            <PinField label={t('business.shopPin')} value={draft.pin} onChange={(v) => set('pin', v)} testID="biz-pin" />
+            <PinField label={t('business.shopPin')} value={draft.pin} onChange={(v, found) => {
+                if (!v) return set('pin', v);
+                // 1 Dec: Locate me also fills the area and pin code (the person can still change them).
+                const place = areaFromLocation(areas, v, found?.postalCode);
+                setDraft((d) => ({ ...d, pin: v, area: place.area ?? d.area, pincode: place.pincode ?? d.pincode }));
+              }} testID="biz-pin" />
           </View>
         </Card>
 

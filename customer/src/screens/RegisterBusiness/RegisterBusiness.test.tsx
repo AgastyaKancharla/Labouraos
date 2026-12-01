@@ -66,6 +66,7 @@ describe('Register a business', () => {
       sheetLink: async () => ({ url: 'https://app.test/p/agreement/tok' }),
     });
     await renderWithApp(<RegisterBusiness />, { api, account: account() });
+    api.me = jest.fn(async () => account({ profiles: [bizProfile] }));
     await fireEvent.changeText(await screen.findByTestId('biz-contact-name'), 'Shankar');
     await choose('biz-contact-role', 'owner');
     await fireEvent.changeText(screen.getByTestId('biz-board-name'), 'Test Tiffins');
@@ -102,8 +103,7 @@ describe('Register a business', () => {
         visitPreferredAt: null,
       }),
     );
-    expect(await screen.findByTestId('biz-saved')).toHaveTextContent(/Sign the Laboura agreement by OTP/);
-    await fireEvent.press(screen.getByTestId('biz-saved-continue'));
-    expect(router.replace).toHaveBeenCalledWith('/verify/business_agreement?profileId=p-biz');
+    // 1 Dec: saved → straight into the app; Home offers "Sign the agreement".
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/home'));
   });
 });

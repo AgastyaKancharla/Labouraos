@@ -15,7 +15,9 @@
  */
 
 /** English only, everywhere (Master Guide rev 193, 17 Nov). */
+/** The language the server uses for messages, terms and the agreement: English for now (the app's screens have their own, see i18n). */
 export type Language = 'en';
+export const MESSAGE_LANGUAGE: Language = 'en';
 export type ProfileKind = 'job_seeker' | 'business' | 'referral_partner';
 export type StepState = 'done' | 'in_progress' | 'not_started';
 export type SalaryPeriod = 'monthly' | 'daily';

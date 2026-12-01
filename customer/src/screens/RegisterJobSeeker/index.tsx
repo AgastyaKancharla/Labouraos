@@ -5,16 +5,17 @@ import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { errorText } from '@/api/errorText';
 import { queryKeys } from '@/api/queryClient';
-import type { RegisterResult } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, Card, ErrorState, LoadingState, Screen, Text, TextField } from '@/components';
 import { ChipPicker, DateField, MoneyField, NumberField, PinField, RadioGroup, Segmented, SelectField, addDays, todayKeyIst, type Choice } from '@/components/form';
 import { useI18n } from '@/i18n';
+import { goOnAfterRegister } from '../shared/afterRegister';
+import { MESSAGE_LANGUAGE } from '@/api/types';
+import { areaFromLocation } from '@/lib/areaFromLocation';
 import { colors } from '@/theme';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { RegisterOtpStep } from '../shared/RegisterOtpStep';
-import { SavedNextSteps } from '../shared/SavedNextSteps';
 import { heardFromChoices, shiftChoices, spokenLanguageChoices } from '../shared/choices';
 import { MAX_TRADES, OTHER_TRADE, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, validateJobSeeker, type JobSeekerErrors } from './form';
 
@@ -22,19 +23,18 @@ import { MAX_TRADES, OTHER_TRADE, checkAge, emptyJobSeeker, salaryHint, toJobSee
  * Job seeker registration, native (proposal 2.1, steps 3 and 4): date of
  * birth first — under 18 stops here — then the same fields as the agent's
  * form, saved on the phone as they type. After saving, consent, selfie, ID
- * check and the ₹499 payment open in the secure sheet (SavedNextSteps).
+ * check and the ₹499 payment open in the secure sheet; after saving, Home offers them (1 Dec).
  */
 export default function RegisterJobSeeker() {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const api = useCustomerApi();
   const { refreshAccount, setActiveProfileId } = useAuth();
-  const [draft, setDraft, ready] = useDraft('job_seeker', emptyJobSeeker(language));
+  const [draft, setDraft, ready] = useDraft('job_seeker', emptyJobSeeker(MESSAGE_LANGUAGE));
   const [ageProblem, setAgeProblem] = useState<'missing' | 'under18' | null>(null);
   const [errors, setErrors] = useState<JobSeekerErrors>({});
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const [ageError, setAgeError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<RegisterResult | null>(null);
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
   const today = todayKeyIst();
   const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((d) => ({ ...d, [key]: value }));
@@ -42,16 +42,6 @@ export default function RegisterJobSeeker() {
 
   const header = <AppHeader title={t('jobSeeker.title')} onBack={() => router.back()} />;
 
-  if (saved) {
-    return (
-      <View style={styles.flex}>
-        {header}
-        <Screen>
-          <SavedNextSteps result={saved} purpose="registration" nextSteps={t('jobSeeker.nextSteps')} testID="js-saved" />
-        </Screen>
-      </View>
-    );
-  }
 
   if (!ready) {
     return (
@@ -111,7 +101,7 @@ export default function RegisterJobSeeker() {
                   else {
                     setAgeProblem(check);
                     // Nothing about a minor is kept on the phone.
-                    if (check === 'under18') setDraft(emptyJobSeeker(language));
+                    if (check === 'under18') setDraft(emptyJobSeeker(MESSAGE_LANGUAGE));
                   }
                 }}
                 testID="js-age-continue"
@@ -163,9 +153,8 @@ export default function RegisterJobSeeker() {
             submit={async (otp) => {
               const result = await api.registerJobSeeker(toJobSeekerForm(draft, areas), otp);
               await clearDraft('job_seeker');
-              await refreshAccount();
-              setActiveProfileId(result.profile.id);
-              setSaved(result);
+              // 1 Dec (Agastya): straight into the app; Home shows what is left to do (verify, pay, agreement).
+              await goOnAfterRegister(result, 'registration', refreshAccount, setActiveProfileId);
             }}
           />
         </Screen>
@@ -226,7 +215,12 @@ export default function RegisterJobSeeker() {
               error={err('pincode')}
               testID="js-pincode"
             />
-            <PinField label={t('jobSeeker.homePin')} value={draft.pin} onChange={(v) => set('pin', v)} testID="js-pin" />
+            <PinField label={t('jobSeeker.homePin')} value={draft.pin} onChange={(v, found) => {
+                if (!v) return set('pin', v);
+                // 1 Dec: Locate me also fills the area and pin code (the person can still change them).
+                const place = areaFromLocation(areas, v, found?.postalCode);
+                setDraft((d) => ({ ...d, pin: v, area: place.area ?? d.area, pincode: place.pincode ?? d.pincode }));
+              }} testID="js-pin" />
             <SelectField
               label={t('jobSeeker.travel')}
               value={draft.travelKm === null ? '' : String(draft.travelKm)}

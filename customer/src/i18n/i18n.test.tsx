@@ -1,57 +1,77 @@
-import { render, screen } from '@testing-library/react-native';
-import { readdirSync, readFileSync, statSync } from 'fs';
-import { join } from 'path';
-import { Text } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Pressable, Text } from 'react-native';
 import { createMemoryStore } from '@/lib/storage';
-import { en } from './en';
-import { I18nProvider, useI18n } from './I18nProvider';
+import { en, type MessageKey } from './en';
+import { hi } from './hi';
+import { kn } from './kn';
+import { ml } from './ml';
+import { ta } from './ta';
+import { te } from './te';
+import { I18nProvider, LANGUAGE_STORAGE_KEY, useI18n } from './I18nProvider';
 import { LANGUAGES, translate } from './translate';
+import { PUSH_STRINGS } from '@/push/strings';
 
-/** Kannada or Devanagari letters. */
-const INDIC = /\p{Script=Kannada}|\p{Script=Devanagari}/u;
+const slots = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join(',');
+const TRANSLATIONS = { hi, kn, te, ta, ml } as const;
 
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return name === 'test' ? [] : sourceFiles(path);
-    return /\.(ts|tsx)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
-  });
-}
-
-describe('translations — English only (Master Guide rev 193)', () => {
-  it('offers English and nothing else; there are no Kannada or Hindi files', () => {
-    expect(LANGUAGES.map((l) => l.code)).toEqual(['en']);
-    expect(readdirSync(__dirname).filter((f) => /^(kn|hi)\.ts$/.test(f))).toEqual([]);
+describe('the app languages (1 Dec)', () => {
+  it('offers English, Hindi, Kannada, Telugu, Tamil and Malayalam', () => {
+    expect(LANGUAGES.map((l) => l.code)).toEqual(['en', 'hi', 'kn', 'te', 'ta', 'ml']);
   });
 
   it('every English string is filled in', () => {
     for (const [key, value] of Object.entries(en)) expect([key, value.trim().length > 0]).toEqual([key, true]);
   });
 
-  it('no screen of the app carries Kannada or Hindi text', () => {
-    const offenders = sourceFiles(join(__dirname, '..')).filter((file) => INDIC.test(readFileSync(file, 'utf8')));
-    expect(offenders).toEqual([]);
+  it.each(Object.entries(TRANSLATIONS))('%s: only known keys, never empty, and the same {slots} as English', (_code, dict) => {
+    for (const [key, value] of Object.entries(dict)) {
+      expect([key, key in en]).toEqual([key, true]);
+      expect([key, (value ?? '').trim().length > 0]).toEqual([key, true]);
+      expect([key, slots(value ?? '')]).toEqual([key, slots(en[key as MessageKey])]);
+    }
   });
 
-  it('fills {slots}', () => {
+  it.each(['hi', 'kn', 'te', 'ta', 'ml'] as const)('%s inbox words keep the same {slots} as English', (code) => {
+    for (const [key, value] of Object.entries(PUSH_STRINGS[code])) {
+      expect([key, slots(value ?? '')]).toEqual([key, slots(PUSH_STRINGS.en[key as keyof typeof PUSH_STRINGS.en])]);
+    }
+  });
+
+  it('fills {slots} and falls back to English for a missing key', () => {
     expect(translate('en', 'jsHome.dayOf', { day: 12, total: 30 })).toBe('Day 12 of 30');
+    expect(translate('hi', 'settings.mockMode')).toBe(hi['settings.mockMode'] ?? en['settings.mockMode']);
   });
 });
 
 function Probe() {
-  const { t, language } = useI18n();
-  return <Text testID="probe">{`${t('menu.help')} ${language}`}</Text>;
+  const { t, language, chosen, setLanguage } = useI18n();
+  return (
+    <>
+      <Text testID="probe">{`${t('settings.language')} ${language} ${String(chosen)}`}</Text>
+      <Pressable testID="pick-kn" onPress={() => void setLanguage('kn')} />
+    </>
+  );
 }
 
-describe('the app language', () => {
-  it('is English, even on a phone that had Hindi saved before, with no switcher', async () => {
-    const storage = createMemoryStore({ laboura_language: 'hi' });
-    await render(
-      <I18nProvider storage={storage}>
-        <Probe />
-      </I18nProvider>,
-    );
-    expect(screen.getByTestId('probe')).toHaveTextContent('Help en');
-    expect(screen.queryByTestId('language-switcher')).toBeNull();
+describe('the chosen language', () => {
+  it('is not chosen on a new phone; picking one saves it', async () => {
+    const storage = createMemoryStore();
+    await render(<I18nProvider storage={storage}><Probe /></I18nProvider>);
+    expect(await screen.findByText(/false$/)).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByTestId('pick-kn')));
+    expect(await storage.getItem(LANGUAGE_STORAGE_KEY)).toBe('kn');
+    expect(screen.getByTestId('probe')).toHaveTextContent(`${kn['settings.language'] ?? 'Language'} kn true`);
+  });
+
+  it('comes back from the phone on the next start', async () => {
+    const storage = createMemoryStore({ [LANGUAGE_STORAGE_KEY]: 'hi' });
+    await render(<I18nProvider storage={storage}><Probe /></I18nProvider>);
+    expect(await screen.findByText(/ hi true$/)).toBeTruthy();
+  });
+
+  it('ignores an unknown saved value', async () => {
+    const storage = createMemoryStore({ [LANGUAGE_STORAGE_KEY]: 'fr' });
+    await render(<I18nProvider storage={storage}><Probe /></I18nProvider>);
+    expect(await screen.findByText(/ en false$/)).toBeTruthy();
   });
 });

@@ -4,21 +4,25 @@ import { router } from 'expo-router';
 import { apiMode } from '@/api/config';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Button, Card, Screen, Text } from '@/components';
-import { useI18n } from '@/i18n';
+import { LANGUAGES, useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 
 /**
- * Settings: app version, sign out. English only (Master Guide rev 193): no
- * language choice.
+ * Settings: the app language (1 Dec), app version, sign out.
  * Notification switches arrive with the notifications work (Agent C).
  */
 export default function Settings() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const current = LANGUAGES.find((l) => l.code === language);
   const { signOut, status } = useAuth();
   return (
     <View style={styles.flex} testID="settings">
       <AppHeader title={t('settings.title')} onBack={() => router.back()} showAccountActions={status === 'signed_in'} />
       <Screen>
+        <Card title={t('settings.language')} accent="royal" emoji="🌐">
+          <Text testID="settings-language">{current ? `${current.name}${current.code === 'en' ? '' : ` (${current.english})`}` : ''}</Text>
+          <Button label={t('settings.changeLanguage')} variant="secondary" onPress={() => router.push(routes.changeLanguage)} testID="settings-change-language" />
+        </Card>
         <Card title={t('settings.about')} accent="navy" emoji="ℹ️">
           <Text testID="settings-version">{t('settings.version', { version: Constants.expoConfig?.version ?? '—' })}</Text>
           {apiMode() === 'mock' ? <Text variant="muted">{t('settings.mockMode')}</Text> : null}

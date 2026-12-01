@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { todayKeyIst } from '@/components/form';
 import { openSecureSheet } from '@/sheet/openSheet';
@@ -93,6 +93,8 @@ describe('Register a job seeker', () => {
       sheetLink: async () => ({ url: 'https://app.test/p/register/tok' }),
     });
     await renderWithApp(<RegisterJobSeeker />, { api, account: account() });
+    // After saving, the reloaded account has the new profile.
+    api.me = jest.fn(async () => account({ profiles: [jsProfile] }));
     await screen.findByTestId('js-age');
     await pickDob(1995);
     await fireEvent.press(screen.getByTestId('js-age-continue'));
@@ -144,11 +146,8 @@ describe('Register a job seeker', () => {
       }),
     );
     expect(api.registerJobSeeker.mock.calls[0][1]).toEqual({ requestId: 'step-1', code: '123456' });
-    const saved = await screen.findByTestId('js-saved');
-    expect(within(saved).getByText('Your Laboura ID is JS-2001.')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('js-saved-continue'));
-    // The steps open in the app's own screens (the link is asked for there).
-    expect(router.replace).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
+    // 1 Dec: saved → straight into the app; Home offers the remaining steps.
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/home'));
     expect(openSecureSheet).not.toHaveBeenCalled();
   });
 });

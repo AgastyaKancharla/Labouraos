@@ -73,7 +73,7 @@ export default function Home() {
   return (
     <View style={styles.flex} testID="home">
       <AppHeader title={activeProfile.displayName} subtitle={roleLine} showAccountActions flat />
-      <Screen onRefresh={() => void refetch()} refreshing={home.isRefetching}>
+      <Screen onRefresh={() => void refetch()} refreshing={home.isRefetching} hasBottomBar>
         <View style={[styles.tail, showData && styles.tailOverlap]}>
           <Pressable
             accessibilityRole="button"
