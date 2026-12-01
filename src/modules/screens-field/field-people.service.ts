@@ -410,7 +410,8 @@ export class FieldPeopleService {
           yearsExperience: e.yearsExperience,
           locality: e.locality,
           hits: e.hits,
-          guarantee: this.guarantee(e.guaranteeStartsAt, s.status, policy.jobSeekerGuaranteeDays, now),
+          // 1 Dec: once placed his search is over — no "Day 1 of 30 · 0 hits" on the row.
+          guarantee: s.status === 'placed' || fieldRow.status === 'placed' ? null : this.guarantee(e.guaranteeStartsAt, s.status, policy.jobSeekerGuaranteeDays, now),
           nextInterviewAt: e.nextInterviewAt?.toISOString() ?? null,
           row,
         };

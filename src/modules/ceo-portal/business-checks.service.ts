@@ -109,6 +109,7 @@ export class BusinessChecksService {
       include: { business: { select: { id: true, code: true, name: true, locality: true } } },
     });
     const trades = new Map((await this.prisma.trade.findMany({ select: { nameKey: true, salaryMinPaise: true, salaryMaxPaise: true } })).map((t) => [t.nameKey, t]));
+    const sameIds = await this.ownerSameIds(businesses, scope.business);
     const calls = await this.verificationCalls(businesses.filter((b) => b.documentsStatus === 'no_documents').map((b) => b.id), scope.viewerId ?? null);
 
     return {
@@ -125,7 +126,7 @@ export class BusinessChecksService {
         canDecide: decidableIds ? decidableIds.has(b.id) : true,
         visit: b.visitAssignments[0] ?? null,
         verification: verificationView(b),
-        smallBusiness: b.verificationPath === 'small_business' ? smallBusinessView(b) : null,
+        smallBusiness: b.verificationPath === 'small_business' ? { ...smallBusinessView(b), sameIdAs: sameIds.get(b.id) ?? null } : null,
         // 1 Dec: a business without documents is approved only after the decider's answered
         // verification call to the owner (business-verification.service approve()).
         verificationCall: b.documentsStatus === 'no_documents' ? { required: true, answeredAt: calls.get(b.id) ?? null } : { required: false, answeredAt: null },
@@ -148,6 +149,57 @@ export class BusinessChecksService {
         };
       }),
     };
+  }
+
+  /**
+   * 1 Dec (owner): the owner's ID (type and last 4) matches another business owner, job seeker or
+   * referral partner — a warning to compare the cards (the same person, or a reused card). Business
+   * codes only for businesses the viewer may see; everyone else is a count.
+   */
+  private async ownerSameIds(
+    businesses: Array<{ id: string; ownerCheck: { idType: string | null; idLast4: string | null; idResult: string | null } | null }>,
+    visible: Prisma.BusinessWhereInput | null,
+  ): Promise<Map<string, { businesses: string[]; otherBusinesses: number; people: number }>> {
+    const out = new Map<string, { businesses: string[]; otherBusinesses: number; people: number }>();
+    const live = ['verified', 'pending'];
+    const mine = businesses
+      .map((b) => ({ id: b.id, c: b.ownerCheck }))
+      .filter((x): x is { id: string; c: { idType: string; idLast4: string; idResult: string | null } } =>
+        Boolean(x.c?.idType && x.c.idLast4 && x.c.idResult !== 'rejected' && x.c.idResult !== 'failed'));
+    if (!mine.length) return out;
+    const methodOf = (type: string) => (type === 'aadhaar' ? 'aadhaar_qr' : type);
+    const pairs = [...new Map(mine.map((x) => [`${x.c.idType}|${x.c.idLast4}`, { idType: x.c.idType, last4: x.c.idLast4 }])).values()];
+    // One query per table for the whole queue (not three per business).
+    const [owners, seekers, partners] = await Promise.all([
+      this.prisma.businessOwnerCheck.findMany({
+        where: { idResult: { in: live }, business: { anonymisedAt: null }, OR: pairs.map((p) => ({ idType: p.idType, idLast4: p.last4 })) },
+        select: { businessId: true, idType: true, idLast4: true },
+      }),
+      this.prisma.identityVerification.findMany({
+        where: { status: { in: live }, jobSeeker: { anonymisedAt: null }, OR: pairs.map((p) => ({ method: methodOf(p.idType), last4: p.last4 })) },
+        select: { jobSeekerId: true, method: true, last4: true },
+      }),
+      this.prisma.referralIdentityVerification.findMany({
+        where: { status: { in: live }, OR: pairs.map((p) => ({ method: methodOf(p.idType), last4: p.last4 })) },
+        select: { referralId: true, method: true, last4: true },
+      }),
+    ]);
+    const otherIds = [...new Set(owners.map((o) => o.businessId))];
+    const seen = otherIds.length
+      ? new Map((await this.prisma.business.findMany({ where: { AND: [{ id: { in: otherIds } }, ...(visible ? [visible] : [])] }, select: { id: true, code: true } })).map((b) => [b.id, b.code]))
+      : new Map<string, string>();
+    for (const x of mine) {
+      const method = methodOf(x.c.idType);
+      const sameOwners = [...new Set(owners.filter((o) => o.idType === x.c.idType && o.idLast4 === x.c.idLast4 && o.businessId !== x.id).map((o) => o.businessId))];
+      // Distinct people: one person with several verification rows counts once.
+      const people =
+        new Set(seekers.filter((r) => r.method === method && r.last4 === x.c.idLast4).map((r) => r.jobSeekerId)).size +
+        new Set(partners.filter((r) => r.method === method && r.last4 === x.c.idLast4).map((r) => r.referralId)).size;
+      if (!sameOwners.length && !people) continue;
+      const codes = sameOwners.map((id) => seen.get(id)).filter((c): c is string => Boolean(c)).sort();
+      out.set(x.id, { businesses: codes.slice(0, 3), otherBusinesses: sameOwners.length - Math.min(codes.length, 3), people });
+    }
+    return out;
   }
 
   /**

@@ -179,3 +179,10 @@ export function businessTypeLabel(value: string | null | undefined, other?: stri
   }
   return LEGACY_BUSINESS_TYPES.find((t) => t.value === value)?.label ?? value;
 }
+
+/** 1 Dec: a business type for lists ("Tea / coffee stall", "Other"), "—" when none. */
+export function businessTypeWords(value: string | null | undefined, other?: string | null): string {
+  if (!value) return '—';
+  const label = businessTypeLabel(value, other);
+  return label === value ? value.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()) : label;
+}

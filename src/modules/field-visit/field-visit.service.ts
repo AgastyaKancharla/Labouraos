@@ -387,7 +387,11 @@ export class FieldVisitService {
       changedFields: ['outcome', 'outcomeReason', 'revisitOn', 'note', 'spokeTo', 'contactPhone', 'endedAt'],
       reason: visit.outcome ? 'Visit outcome changed' : 'Visit outcome recorded',
     });
-    if (shopTimeEnds && now.getTime() - endedAt.getTime() <= LIVE_WINDOW_MS) {
+    // 1 Dec (owner): onboarding a business whose agreement is not signed yet goes on in the shop
+    // (agreement, documents, vacancies), so he stays On visit until he picks another status or
+    // starts the next visit — no "Travelling" in the middle of the visit.
+    const stillOnboarding = recorded === 'onboarded' && visit.businessId ? await this.agreementPending(visit.businessId) : false;
+    if (shopTimeEnds && !stillOnboarding && now.getTime() - endedAt.getTime() <= LIVE_WINDOW_MS) {
       await this.attendance.noteBusinessCheckOut(staffId).catch((e: unknown) => this.logger.warn(`Travelling not set: ${String(e)}`));
     }
     const policy = await this.pricing.current();
@@ -804,7 +808,8 @@ export class FieldVisitService {
     await this.flagIfFarFromPin(visit, business, { latitude: visit.latitude, longitude: visit.longitude });
     await this.verification.advanceToPendingTlCheckIfReady(businessId, staffId);
     if (visit.durationSeconds === null) {
-      await this.leaveShop(staffId);
+      // 1 Dec (owner): the agreement and documents come next, in the shop — he stays On visit.
+      if (!(await this.agreementPending(businessId))) await this.leaveShop(staffId);
       const { durationSeconds } = shopTime;
       const policy = await this.pricing.current();
       if (isShortVisit(durationSeconds, policy.visitShortMinutes)) {
@@ -827,6 +832,11 @@ export class FieldVisitService {
     const startedAt = visit.startedAt ?? visit.visitedAt;
     const endedAt = at.getTime() < startedAt.getTime() ? startedAt : at;
     return { endedAt, durationSeconds: Math.round((endedAt.getTime() - startedAt.getTime()) / 1000) };
+  }
+
+  /** No signed agreement yet: onboarding goes on in the shop. */
+  private async agreementPending(businessId: string): Promise<boolean> {
+    return (await this.prisma.businessAgreement.count({ where: { businessId } })) === 0;
   }
 
   /** The agent left the shop: Travelling (only while his day is open). */

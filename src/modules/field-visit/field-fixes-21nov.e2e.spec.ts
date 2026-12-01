@@ -375,7 +375,7 @@ describe('Laboura Field fixes of 21 Nov (server)', () => {
 
   // ---------------------------------------------------------- shop time (M6)
 
-  it('shop time: "onboard now" and the selfie keep him On visit; registering the business ends the shop time (no false short-visit flag)', async () => {
+  it('shop time: "onboard now" and the selfie keep him On visit; registering the business ends the shop time (no false short-visit flag), and he stays On visit for the agreement', async () => {
     clock.at = new Date(START.getTime() + 60 * MIN);
     const attendance = app.get(AttendanceService);
     await attendance.setStatus(fa1.id, 'available');
@@ -396,7 +396,8 @@ describe('Laboura Field fixes of 21 Nov (server)', () => {
     await app.get(FieldVisitService).linkRegisteredBusiness(fa1.id, id, biz.id);
     visit = await prisma.businessVisit.findUniqueOrThrow({ where: { id } });
     expect(visit.durationSeconds).toBe(25 * 60);
-    expect(await statusOf(fa1.id)).toBe('travelling');
+    // 1 Dec (owner): the agreement is not signed yet, so the onboarding goes on in the shop: still On visit.
+    expect(await statusOf(fa1.id)).toBe('on_visit');
     expect(await prisma.reviewFlag.count({ where: { kind: 'visit_short', subjectId: id } })).toBe(0);
   });
 

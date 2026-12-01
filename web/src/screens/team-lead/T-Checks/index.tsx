@@ -37,6 +37,16 @@ interface SmallBusiness {
   idPhotoWaiting: boolean;
   addressPhotoWaiting: boolean;
   missing: string[];
+  /** 1 Dec (owner): the same ID (type and last 4) as other business owners, job seekers or partners. */
+  sameIdAs?: { businesses: string[]; otherBusinesses: number; people: number } | null;
+}
+export function sameIdWords(x: { businesses: string[]; otherBusinesses: number; people: number }): string {
+  const parts = [
+    x.businesses.length ? x.businesses.join(', ') : null,
+    x.otherBusinesses ? `${x.otherBusinesses} other business${x.otherBusinesses === 1 ? '' : 'es'}` : null,
+    x.people ? `${x.people} job seeker${x.people === 1 ? '' : 's'} or partner${x.people === 1 ? '' : 's'}` : null,
+  ].filter(Boolean);
+  return `${parts.join(' · ')} · compare the cards before approving`;
 }
 interface BusinessRow {
   id: string;
@@ -105,6 +115,7 @@ function SmallBusinessChecks({ row }: { row: BusinessRow }) {
       <Kv
         rows={[
           ["Owner's ID", idText],
+          ...(s.sameIdAs ? ([['Same ID (type and last 4) as', sameIdWords(s.sameIdAs)]] as [string, string][]) : []),
           ['Business proof', s.businessProof.given ? (s.businessProof.fromProofs && !s.businessProof.kind ? 'From the proofs above' : `${humanize(s.businessProof.kind)} · ${s.businessProofValue ?? ''}`) : 'Not given yet'],
           ['Address proof', s.addressProof.submitted ? `${humanize(s.addressProof.docType)} · ${humanize(s.addressProof.result)}${s.addressMatched ? ` · ${s.addressMatched}` : ''}` : 'Not given yet'],
           ['Video call', s.videoCall.done ? `Done ${formatDateIST(s.videoCall.at!)}${s.videoCallNote ? ` · ${s.videoCallNote}` : ''}` : 'Not done yet'],

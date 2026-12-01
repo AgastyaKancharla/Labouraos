@@ -335,6 +335,13 @@ describe('Business automatic verification (rev 211–212)', () => {
     const row = queue.body.businesses.find((b: { id: string }) => b.id === business.id);
     expect(row.smallBusiness).toMatchObject({ idPhotoWaiting: true, addressPhotoWaiting: true });
     expect(row.smallBusiness.missing).toEqual(expect.arrayContaining(['the video call with the Team Lead']));
+    // 1 Dec (owner): another business owner with the same ID (type + last 4) is a warning on the check.
+    expect(row.smallBusiness.sameIdAs).toBeNull();
+    const twin = await makeBusiness();
+    await prisma.businessOwnerCheck.create({ data: { businessId: twin.id, idMethod: 'other_id', idType: 'pan', idLast4: '234F', idResult: 'verified' } });
+    const twinRow = (await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200)).body.businesses.find((b: { id: string }) => b.id === business.id);
+    expect(twinRow.smallBusiness.sameIdAs.businesses.length + twinRow.smallBusiness.sameIdAs.otherBusinesses).toBe(1);
+    await prisma.businessOwnerCheck.delete({ where: { businessId: twin.id } });
 
     await request(app.getHttpServer()).post(`/businesses/${business.id}/small-business/owner-id`).set(auth(teamLead.token)).send({ decision: 'approve' }).expect(201);
     await request(app.getHttpServer()).post(`/businesses/${business.id}/small-business/address-proof`).set(auth(teamLead.token)).send({ decision: 'approve', addressMatched: '12, 3rd Cross, JP Nagar' }).expect(201);

@@ -93,6 +93,14 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     await waitFor(() => expect(api.calls('POST /calls/call-9/test-mode')[0]?.body).toEqual({ outcome: 'answered' }));
   });
 
+  it('1 Dec (owner): an owner whose ID matches other owners or job seekers shows a same-ID warning', async () => {
+    const twin = { ...small, id: 'b6', code: 'BZ-00016', smallBusiness: { ...small.smallBusiness, sameIdAs: { businesses: ['BZ-00009', 'BZ-00010'], otherBusinesses: 1, people: 3 } } };
+    mockApi({ 'GET /team-lead/business-checks': { businesses: [twin], vacancies: [] }, 'GET /team-lead/businesses/b6/owner-photos': photos });
+    renderScreen(<BusinessChecks />, { portal: 'team-lead', path: '/team-lead/checks' });
+    expect(await screen.findByText('BZ-00009, BZ-00010 · 1 other business · 3 job seekers or partners · compare the cards before approving')).toBeInTheDocument();
+    expect(screen.getByText('Same ID (type and last 4) as')).toBeInTheDocument();
+  });
+
   it('1 Dec (owner): a visit photo taken more than 200 m from the shop\'s pin shows a warning with the distance', async () => {
     const far = {
       ...failed, id: 'b4', code: 'BZ-00014', name: 'Far Tea',

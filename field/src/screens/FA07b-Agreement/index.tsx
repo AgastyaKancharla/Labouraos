@@ -48,6 +48,9 @@ export default function AgreementScreen() {
     queryFn: () => redesign.agreement(businessId),
     enabled: Boolean(businessId),
     refetchInterval: (query) => (query.state.data?.state === 'signed' ? false : AGREEMENT_POLL_MS),
+    // 1 Dec: keep asking while the owner signs on his phone, even if this tab or app is in the background.
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   });
   return (
     <View style={styles.flex} testID="screen-FA07b">
