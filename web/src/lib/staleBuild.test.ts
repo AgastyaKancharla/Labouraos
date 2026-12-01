@@ -21,6 +21,16 @@ describe('reload after a new version went live', () => {
     expect(reloadForNewVersion(new Error('other'), 2_000_000, reload)).toBe(false);
   });
 
+  it('does not reload when the reload cannot be remembered (storage blocked)', () => {
+    const reload = vi.fn();
+    const spy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    expect(reloadForNewVersion(stale, 5_000_000, reload)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
   it('a screen loader passes other errors through', async () => {
     const boom = new Error('render bug');
     await expect(withNewVersionReload(() => Promise.reject(boom))()).rejects.toBe(boom);

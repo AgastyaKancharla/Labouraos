@@ -19,14 +19,11 @@ export function reloadForNewVersion(error: unknown, now: number = Date.now(), re
   let last = 0;
   try {
     last = Number(window.sessionStorage.getItem(KEY) ?? 0) || 0;
-  } catch {
-    /* storage blocked: still reload once */
-  }
-  if (now - last < MIN_GAP_MS) return false;
-  try {
+    if (now - last < MIN_GAP_MS) return false;
     window.sessionStorage.setItem(KEY, String(now));
   } catch {
-    /* storage blocked */
+    // Storage blocked: the reload could not be remembered, so it might repeat forever. Show the error instead.
+    return false;
   }
   reload();
   return true;
