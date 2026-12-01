@@ -97,7 +97,8 @@ export function reasonTag(item: WorkItem, t: Translate, now: Date): { text: stri
       if (d.likedTrade) return { text: t('ca.reason.likedJob', { trade: String(d.likedTrade), business: String(d.likedBusiness ?? '') }), tone: 'ta' };
       return { text: t('ca.reason.retry', { time: whenLabel(item.dueAt, now, t) }), tone: 'tn' };
     case 'offer_reply':
-      return { text: t('ca.reason.offerReply', { time: time12(String(d.replyDueAt)) }), tone: 'ta' };
+      // 1 Dec: a reply due on another day says the day ("Offer reply by 3 Dec 9:54 PM"), not just the time.
+      return { text: t('ca.reason.offerReply', { time: whenShort(String(d.replyDueAt), now, t) }), tone: 'ta' };
     case 'interview_today':
       return { text: t('ca.reason.interviewToday', { time: time12(String(d.slotStartsAt)) }), tone: 'ta' };
     case 'refund_check':
