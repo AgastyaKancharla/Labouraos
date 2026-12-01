@@ -58,7 +58,7 @@ export default function Notifications() {
   const [group, setGroup] = useState('');
   const [search, setSearch] = useState('');
   const list = useQuery({ queryKey: ['notifications', 'list', status], queryFn: () => api.get<ListResponse>('/notifications', { query: { status, limit: '200' } }), refetchInterval: 30_000 });
-  const seen = useMutation({ mutationFn: () => api.post('/notifications/seen', {}), onSuccess: () => void qc.invalidateQueries({ queryKey: ['notifications'] }) });
+  const seen = useMutation({ mutationFn: () => api.post('/notifications/seen', { clear: false }), onSuccess: () => void qc.invalidateQueries({ queryKey: ['notifications'] }) });
   const unseen = list.data?.unseenCount ?? 0;
   useEffect(() => {
     if (unseen > 0 && !seen.isPending) seen.mutate();

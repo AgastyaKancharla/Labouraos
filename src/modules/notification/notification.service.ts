@@ -278,12 +278,21 @@ export class NotificationService {
       this.prisma.notification.count({
         where: { recipientStaffId: staffId, clearedAt: null, seenAt: null },
       }),
-      this.prisma.notification.findMany({
-        where: { recipientStaffId: staffId, clearedAt: null },
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        take: BELL_LATEST_LIMIT * 3,
-        include: { clearedBy: STAFF_BRIEF },
-      }),
+      // 1 Dec: the latest of each tab, so older info items never hide behind many To-dos.
+      Promise.all([
+        this.prisma.notification.findMany({
+          where: { recipientStaffId: staffId, clearedAt: null, kind: { notIn: [...INFORMATIONAL_KINDS] } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: BELL_LATEST_LIMIT * 2,
+          include: { clearedBy: STAFF_BRIEF },
+        }),
+        this.prisma.notification.findMany({
+          where: { recipientStaffId: staffId, clearedAt: null, kind: { in: [...INFORMATIONAL_KINDS] } },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+          take: BELL_LATEST_LIMIT * 2,
+          include: { clearedBy: STAFF_BRIEF },
+        }),
+      ]).then(([todo, info]) => [...todo, ...info].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())),
       this.prisma.notification.findMany({
         where: { recipientStaffId: staffId, clearedAt: { gte: since } },
         orderBy: [{ clearedAt: 'desc' }, { id: 'asc' }],

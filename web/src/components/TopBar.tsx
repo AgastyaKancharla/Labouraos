@@ -96,6 +96,7 @@ export function TopBar({
               count={bell.count}
               onOpen={bell.onOpen}
               onDone={bell.onDone}
+              totals={'totals' in bell ? bell.totals : undefined}
               allPath={notificationsScreen ? `${portal.root}/${notificationsScreen.path}` : undefined}
             />
           )}

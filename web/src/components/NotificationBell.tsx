@@ -37,12 +37,15 @@ export function NotificationBell({
   allPath,
   onOpen,
   onDone,
+  totals,
 }: {
   items: NotificationItem[];
   count: number;
   allPath?: string;
   onOpen?: () => void;
   onDone?: (id: string, reason?: DoneReason) => void;
+  /** The real totals per tab from the server (the list holds only the latest of each). */
+  totals?: { todo: number; info: number };
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -89,7 +92,7 @@ export function NotificationBell({
         onClick={() => {
           if (!open) {
             onOpen?.();
-            setTab(todo.length === 0 && info.length > 0 ? 'info' : 'todo');
+            setTab((totals?.todo ?? todo.length) === 0 && (totals?.info ?? info.length) > 0 ? 'info' : 'todo');
           }
           setOpen((o) => !o);
         }}
@@ -107,10 +110,10 @@ export function NotificationBell({
           </div>
           <div className="lb-bell__tabs" role="tablist" aria-label={t('common.notifications')}>
             <button type="button" role="tab" aria-selected={tab === 'todo'} className={`lb-bell__tab${tab === 'todo' ? ' is-on' : ''}`} onClick={() => setTab('todo')}>
-              {t('bell.tab.todo', { count: todo.length })}
+              {t('bell.tab.todo', { count: totals?.todo ?? todo.length })}
             </button>
             <button type="button" role="tab" aria-selected={tab === 'info'} className={`lb-bell__tab${tab === 'info' ? ' is-on' : ''}`} onClick={() => setTab('info')}>
-              {t('bell.tab.info', { count: info.length })}
+              {t('bell.tab.info', { count: totals?.info ?? info.length })}
             </button>
           </div>
           <div role="tabpanel">

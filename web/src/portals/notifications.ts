@@ -120,6 +120,8 @@ export type DoneReason = 'handled' | 'not_needed' | 'someone_else';
 export function usePortalNotifications(portal: PortalKey): {
   items: NotificationItem[];
   count: number;
+  /** 1 Dec: the real totals per tab (the list holds only the latest of each). */
+  totals?: { todo: number; info: number };
   onOpen?: () => void;
   onDone?: (id: string, reason?: DoneReason) => void;
 } {
@@ -146,6 +148,7 @@ export function usePortalNotifications(portal: PortalKey): {
   return {
     items: toBellItems(bell.data, (name) => (name ? t('common.notificationDoneBy', { name }) : t('common.notificationClearedItself'))),
     count: bell.data?.badgeCount ?? bell.data?.openCount ?? 0,
+    totals: bell.data?.todoCount !== undefined && bell.data?.infoCount !== undefined ? { todo: bell.data.todoCount, info: bell.data.infoCount } : undefined,
     onOpen: enabled ? onOpen : undefined,
     onDone: enabled ? (id: string, reason?: DoneReason) => done.mutate({ id, reason }) : undefined,
   };

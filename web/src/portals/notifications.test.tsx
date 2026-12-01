@@ -199,7 +199,8 @@ describe('Bell redesign (1 Dec, owner)', () => {
     });
     const data: NotificationBellData = {
       ...bell,
-      openCount: 5, todoCount: 4, infoCount: 1, badgeCount: 5,
+      // The tabs show the server's totals (older info items beyond the latest ones still count).
+      openCount: 7, todoCount: 4, infoCount: 3, badgeCount: 5,
       latest: [
         item('f1', 'review_flag', 'todo', 'Login at an odd hour — Kiran', 'Check it'),
         item('f2', 'review_flag', 'todo', 'Login at an odd hour — Asha', 'Check it'),
@@ -225,7 +226,8 @@ describe('Bell redesign (1 Dec, owner)', () => {
     await userEvent.click(within(whatsapp).getByRole('button', { name: 'Someone else did it' }));
     await waitFor(() => expect(api.calls('POST /notifications/w1/done')[0]?.body).toEqual({ reason: 'someone_else' }));
     // For your info: Got it.
-    await userEvent.click(screen.getByRole('tab', { name: 'For your info · 1' }));
+    expect(screen.getByRole('tab', { name: 'To do · 4' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'For your info · 3' }));
     await userEvent.click(within(screen.getByTestId('bell-item-i1')).getByRole('button', { name: 'Got it' }));
     await waitFor(() => expect(api.calls('POST /notifications/i1/done')).toHaveLength(1));
   });
