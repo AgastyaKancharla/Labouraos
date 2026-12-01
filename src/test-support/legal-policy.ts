@@ -20,6 +20,10 @@ export const LEGAL_TEST_POLICY = {
   maxReplacementRejections: 2,
   replacementSearchDays: 15,
   upgradePaymentCancelDays: 7,
+  // 1 Dec 2026: the business's first hire (agreement 1.3).
+  firstHireFeePaise: 49900,
+  firstHireRefundDays: 15,
+  firstHireRefundTurnDowns: 2,
   claimReportDays: 7,
   claimDecisionHours: 48,
   noBypassMonths: 12,

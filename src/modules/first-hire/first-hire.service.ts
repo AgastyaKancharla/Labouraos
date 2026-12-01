@@ -4,6 +4,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
 import { UpiCollectionService, buildUpiQr } from '../payment/upi-collection.service';
 import { PaymentSucceededHooks } from '../payment/payment-succeeded-hooks';
+import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
 import {
   FIRST_HIRE_PAYMENT_TYPE,
@@ -12,6 +13,7 @@ import {
   FirstHirePlan,
   guaranteeUpgradeDue,
   isFirstHirePlan,
+  agreementAsksFirstHirePayment,
 } from './first-hire.rules';
 
 const PAID = ['succeeded', 'completed'];
@@ -32,6 +34,7 @@ export class FirstHireService {
     private readonly pricing: PricingService,
     private readonly upi: UpiCollectionService,
     hooks: PaymentSucceededHooks,
+    private readonly flags: ReviewFlagService,
   ) {
     hooks.on(FIRST_HIRE_PAYMENT_TYPE, (paymentId, at) => this.onFirstHirePaid(paymentId, at));
     hooks.on(GUARANTEE_UPGRADE_PAYMENT_TYPE, (paymentId, at) => this.onUpgradePaid(paymentId, at));
@@ -190,8 +193,12 @@ export class FirstHireService {
   async requestPayment(ref: string, actor: Actor, channel?: 'whatsapp' | 'sms', now: Date = new Date()) {
     const business = await this.business(ref);
     if (business.firstHirePaidAt) throw new ConflictException('The ₹499 first-hire payment is already paid');
-    const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, select: { id: true } });
+    const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { id: true, version: true } });
     if (!agreement) throw new BadRequestException('The owner signs the agreement first, then pays the ₹499');
+    // Only a business that accepted the ₹499 (agreement 1.3 or later) is asked for it.
+    if (!business.firstHireRequired || !agreementAsksFirstHirePayment(agreement.version)) {
+      throw new ConflictException('This business signed an earlier agreement: the ₹499 first hire is not asked. It applies once the owner signs the current agreement.');
+    }
     const policy = await this.pricing.current();
     const request = await this.upi.createRequest({
       type: FIRST_HIRE_PAYMENT_TYPE,
@@ -299,34 +306,59 @@ export class FirstHireService {
   async onUpgradePaid(paymentId: string, confirmedAt: Date): Promise<void> {
     const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, placementId: true, status: true } });
     if (!payment || payment.type !== GUARANTEE_UPGRADE_PAYMENT_TYPE || !payment.placementId || !PAID.includes(payment.status)) return;
-    await this.markUpgraded(payment.placementId, confirmedAt, null);
+    const added = await this.markUpgraded(payment.placementId, confirmedAt, null);
+    if (added === 'not_eligible') {
+      // Paid after the worker left (or after the window): the guarantee is not added and the money
+      // is never swallowed — Finance and the CEO get a payment_mismatch flag to refund it (C1).
+      const open = await this.prisma.reviewFlag.findFirst({ where: { kind: 'payment_mismatch', subjectType: 'payment', subjectId: paymentId, status: 'open' }, select: { id: true } });
+      if (!open) {
+        const row = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { code: true, type: true, amount: true, placement: { select: { code: true } } } });
+        await this.flags.raise({
+          kind: 'payment_mismatch',
+          subjectType: 'payment',
+          subjectId: paymentId,
+          details: { reason: 'guarantee_paid_after_worker_left', paymentCode: row?.code ?? null, paymentType: row?.type ?? null, amountPaise: row?.amount ?? null, placementCode: row?.placement?.code ?? null },
+        });
+      }
+    }
   }
 
-  private async markUpgraded(placementId: string, at: Date, actorId: string | null) {
+  private async markUpgraded(placementId: string, at: Date, actorId: string | null): Promise<'added' | 'already' | 'not_eligible'> {
     const policy = await this.pricing.current();
     const placement = await this.prisma.placement.findUnique({
       where: { id: placementId },
-      select: { id: true, code: true, city: true, businessId: true, firstHirePlan: true, agreedSalary: true, feePercentAtCreation: true, gstPercentAtCreation: true, firstHireCreditPaise: true, status: true },
+      select: { id: true, code: true, city: true, businessId: true, firstHirePlan: true, agreedSalary: true, feePercentAtCreation: true, gstPercentAtCreation: true, firstHireCreditPaise: true, status: true, joinedDate: true },
     });
-    if (!placement || placement.firstHirePlan !== 'starter') return;
+    if (!placement || placement.firstHirePlan !== 'starter') return 'already';
+    // Checked again when the money lands: the worker must still be in the job, inside the window.
+    if (!this.upgradeCheck(placement, policy.replacementWindowDays, at).ok) return 'not_eligible';
     const due = guaranteeUpgradeDue({
       salaryPaise: placement.agreedSalary,
       feePercent: placement.feePercentAtCreation ?? policy.placementFeePercent,
       gstPercent: placement.gstPercentAtCreation ?? policy.gstPercent,
       creditPaise: placement.firstHireCreditPaise,
     });
+    let added = true;
     await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.placement.updateMany({
-        where: { id: placement.id, firstHirePlan: 'starter' },
+        where: { id: placement.id, firstHirePlan: 'starter', status: { in: [...FIRST_HIRE_UPGRADE_STATUSES] } },
         data: { firstHirePlan: 'guarantee', firstHireUpgradedAt: at, placementFee: due.placementFee, gstAmount: due.gstAmount },
       });
-      if (claimed.count !== 1) return;
+      if (claimed.count !== 1) {
+        added = false;
+        return;
+      }
       await tx.business.update({ where: { id: placement.businessId }, data: { firstHirePlan: 'guarantee', firstHirePlanChangedAt: at } });
       await recordStatusChange(tx, {
         subjectType: 'placement', subjectId: placement.id, fromStatus: placement.status, toStatus: placement.status,
         changedByStaffId: actorId, changedAt: at, reason: 'first_hire_guarantee_added',
       });
     });
+    if (!added) {
+      // Another delivery added it a moment earlier: nothing to flag.
+      const now_ = await this.prisma.placement.findUnique({ where: { id: placement.id }, select: { firstHirePlan: true } });
+      return now_?.firstHirePlan === 'guarantee' ? 'already' : 'not_eligible';
+    }
     const auditActor = actorId ?? (await this.systemActorId());
     if (auditActor) {
       await this.audit.log({
@@ -334,6 +366,7 @@ export class FirstHireService {
         before: { firstHirePlan: 'starter' }, after: { firstHirePlan: 'guarantee', placementFee: due.placementFee, gstAmount: due.gstAmount },
       });
     }
+    return 'added';
   }
 
   private async systemActorId(): Promise<string | null> {

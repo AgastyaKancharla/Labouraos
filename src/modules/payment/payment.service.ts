@@ -498,6 +498,11 @@ export class PaymentService {
     });
 
     if ('alreadyProcessed' in transition && transition.alreadyProcessed) {
+      // A repeat delivery runs the after-payment hooks again (each is idempotent), so work a
+      // transient failure left undone the first time (₹499 first hire, guarantee) is recovered.
+      if (transition.payment.status === 'succeeded') {
+        await this.succeededHooks?.succeeded(transition.payment.type, paymentId, transition.payment.confirmedAt ?? confirmedAt);
+      }
       return { received: true, alreadyProcessed: true, paymentId };
     }
     if ('alreadyFailed' in transition && transition.alreadyFailed) {

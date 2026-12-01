@@ -9,6 +9,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AttendanceClock } from '../attendance/attendance-clock';
 import { MessagingService } from '../message/messaging.service';
 import { FieldVisitClock } from '../field-visit/field-visit-clock';
+import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 
 const MIN = 60 * 1000;
 const HOUR = 60 * MIN;
@@ -167,7 +168,7 @@ describe('Laboura Field redesign: Today, Today\'s work, businesses, agreement, j
     });
   }
 
-  function signAgreement(businessId: string, version = '1.2') {
+  function signAgreement(businessId: string, version: string = LEGAL_DOCUMENT_VERSIONS.business_agreement) {
     return prisma.businessAgreement.create({
       data: {
         businessId, version, termsHash: 'h', noBypassMonths: 12, noBypassPenaltyPercent: 50, feePercent: 50, gstPercent: 18,
@@ -537,7 +538,7 @@ describe('Laboura Field redesign: Today, Today\'s work, businesses, agreement, j
     await post(agent, `/businesses/${third.id}/agreement-links`, { language: 'en' }).expect(201);
 
     // Signed (current version): no resend.
-    await signAgreement(shop.id, '1.2');
+    await signAgreement(shop.id);
     expect((await post(agent, `/field-work/businesses/${shop.id}/agreement-link`).expect(409)).body.code).toBe('AGREEMENT_ALREADY_SIGNED');
     expect((await get(agent, `/field-work/businesses/${shop.id}/agreement`).expect(200)).body).toMatchObject({ state: 'signed', canResend: false, resendAvailableAt: null });
     clock.at = NOON;

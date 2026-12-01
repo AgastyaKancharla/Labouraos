@@ -521,7 +521,7 @@ export class ExpenseService {
           type: { in: MONEY_IN_TYPES },
           OR: [{ confirmedAt: { gte: range.from, lte: range.to } }, { confirmedAt: null, paidAt: { gte: range.from, lte: range.to } }],
         },
-        select: { id: true, type: true, amount: true, placement: { select: { placementFee: true, gstAmount: true } } },
+        select: { id: true, type: true, amount: true, placement: { select: { placementFee: true, gstAmount: true, firstHirePlan: true } } },
       }),
       this.refundsPaid(range),
       this.prisma.expense.findMany({ where: { status: { in: COUNTED }, billDate: { gte: range.from, lte: range.to } } }),
@@ -532,11 +532,16 @@ export class ExpenseService {
     ]);
     const received = await withBypassCharges(this.prisma, receivedRows);
     const activation = received.filter((p) => p.type === 'activation' || p.type === 'reactivation');
-    const fees = received.filter((p) => isFeePaymentType(p.type));
+    // 1 Dec 2026: a business's first hire is paid in parts (the ₹499, then any balance at selection
+    // or for the guarantee); each part is counted as received, with no GST (none until registration).
+    const isFirstHireMoney = (p: { type: string; placement?: { firstHirePlan?: string | null } | null }) =>
+      p.type === 'first_hire_fee' || p.type === 'guarantee_upgrade' || (p.type === 'placement_fee' && Boolean(p.placement?.firstHirePlan));
+    const firstHire = received.filter(isFirstHireMoney);
+    const fees = received.filter((p) => isFeePaymentType(p.type) && !isFirstHireMoney(p));
     // Paid no-bypass charges: fee + penalty is revenue, their GST is GST collected (as on FN-Tax).
     const bypass = received.filter((p) => p.type === 'bypass_charge' && p.bypass);
     const activationPaise = sumPaise(activation.map((p) => p.amount));
-    const placementFeePaise = sumPaise(fees.map((p) => p.placement?.placementFee ?? p.amount));
+    const placementFeePaise = sumPaise(fees.map((p) => p.placement?.placementFee ?? p.amount)) + sumPaise(firstHire.map((p) => p.amount));
     const bypassChargePaise = sumPaise(bypass.map((p) => p.bypass?.taxablePaise ?? 0));
     const gstCollectedPaise =
       sumPaise(fees.map((p) => (p.placement ? p.amount - p.placement.placementFee : 0))) + sumPaise(bypass.map((p) => p.bypass?.gstPaise ?? 0));
@@ -547,7 +552,7 @@ export class ExpenseService {
     // counted in the period that holds the month's last day.
     const salariesPaise = payroll.totalPaise;
     const expensesPaise = billsPaise + payoutsPaise + salariesPaise;
-    const placements = fees.length;
+    const placements = fees.length + firstHire.filter((p) => p.type === 'placement_fee').length;
     const pnl = profitAndLoss({ activationPaise, placementFeePaise, bypassChargePaise, refundsPaise, expensesPaise, placements });
     const budgetBy = new Map<string, number>();
     for (const b of budgets) budgetBy.set(b.category, (budgetBy.get(b.category) ?? 0) + b.amountPaise);

@@ -254,6 +254,30 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({ note: 'again' }).expect(409);
   });
 
+  it('a business on the earlier agreement is never asked for the ₹499', async () => {
+    const { business } = await businessOnV13('E', 'starter', null);
+    await prisma.business.update({ where: { id: business.id }, data: { firstHireRequired: false } });
+    await prisma.businessAgreement.updateMany({ where: { businessId: business.id }, data: { version: '1.2' } });
+    await request(app.getHttpServer()).post(`/businesses/${business.id}/first-hire/payment-request`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(409);
+    expect(await prisma.payment.count({ where: { businessId: business.id, type: 'first_hire_fee' } })).toBe(0);
+  });
+
+  it('a guarantee paid after the worker left is not added; Finance gets a flag to refund it', async () => {
+    const { business, vacancy } = await businessOnV13('L', 'starter', new Date());
+    const first = await selected(vacancy.id, business.id, 'L1');
+    const placement = await placements.createAwaitingPaymentFromInterview(first.id, new Date());
+    await prisma.placement.update({ where: { id: placement.id }, data: { status: 'active', joinedDate: new Date() } });
+    await request(app.getHttpServer()).post(`/placements/${placement.id}/guarantee-upgrade`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(201);
+    const upgrade = await prisma.payment.findFirstOrThrow({ where: { placementId: placement.id, type: 'guarantee_upgrade' } });
+    // The worker leaves before the owner pays.
+    await prisma.placement.update({ where: { id: placement.id }, data: { status: 'dropped_out' } });
+    await payments.onPaymentSucceeded(upgrade.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
+    expect((await prisma.placement.findUniqueOrThrow({ where: { id: placement.id } })).firstHirePlan).toBe('starter');
+    const flag = await prisma.reviewFlag.findFirstOrThrow({ where: { kind: 'payment_mismatch', subjectType: 'payment', subjectId: upgrade.id } });
+    expect(flag.details).toMatchObject({ reason: 'guarantee_paid_after_worker_left' });
+    await prisma.reviewFlag.deleteMany({ where: { subjectId: upgrade.id } });
+  });
+
   it('the ₹499 is refunded after 15 days with no one selected, once; not after 2 people were turned down', async () => {
     const paidAt = new Date(Date.now() - 16 * 24 * 60 * 60 * 1000);
     const { business: unfilled } = await businessOnV13('R', 'starter', paidAt);

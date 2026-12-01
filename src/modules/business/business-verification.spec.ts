@@ -368,6 +368,8 @@ describe('Phase 13 Task 5 — verification visits and verified gate', () => {
     expect(await prisma.reviewFlag.count({
       where: { subjectType: 'business', subjectId: businessId, kind: 'no_documents_check', status: 'open' },
     })).toBe(0);
+    // 1 Dec 2026: agreement 1.3 asks the ₹499 first hire before any candidate is shown; it is paid here.
+    await prisma.business.update({ where: { id: businessId }, data: { firstHirePaidAt: new Date() } });
     const shortlist = await request(app.getHttpServer())
       .get(`/vacancies/${vacancyId}/shortlist`)
       .set('Authorization', `Bearer ${nearestAgentToken}`)

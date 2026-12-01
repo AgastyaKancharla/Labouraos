@@ -436,10 +436,14 @@ export class PlacementService {
       const policy = await this.getPolicy();
       // 1 Dec 2026 (owner): a business on agreement v1.3 pays ₹499 for its first hire (no guarantee)
       // or 15% less that ₹499 (with the guarantee); every later hire is the usual fee.
-      const earlierHires = interview.business.firstHireRequired
+      const firstHireBusiness = Boolean(interview.business?.firstHireRequired);
+      // Two selections for the same business at once must not both count as its first hire: the
+      // count and the create below run under a per-business lock (released with the transaction).
+      if (firstHireBusiness) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`first-hire:${interview.businessId}`}))`;
+      const earlierHires = firstHireBusiness
         ? await tx.placement.count({ where: { businessId: interview.businessId, status: { not: 'cancelled' } } })
         : 1;
-      const firstHirePlan: FirstHirePlan | null = earlierHires === 0 ? (isFirstHirePlan(interview.business.firstHirePlan) ? interview.business.firstHirePlan : 'starter') : null;
+      const firstHirePlan: FirstHirePlan | null = earlierHires === 0 ? (isFirstHirePlan(interview.business?.firstHirePlan) ? interview.business.firstHirePlan : 'starter') : null;
       let placementFee: number;
       let gstAmount: number;
       let totalAmount: number;
