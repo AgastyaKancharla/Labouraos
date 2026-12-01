@@ -26,6 +26,23 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(screen.getByText('Not yet · the field visit assigns one')).toBeInTheDocument();
   });
 
+  it('30 Nov: an "Other" business shows the type its owner typed', async () => {
+    const opts2 = { portal: 'call-agent' as const, path: '/call-agent/people/BZ-00014', route: '/call-agent/people/:id', now: NOW };
+    mockApi({
+      'GET /call-work/people/BZ-00014': {
+        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true, inCallingHours: true,
+        callingHours: { start: '09:00', end: '21:00' }, id: 'b14', code: 'BZ-00014', name: 'Lakshmi Flowers', maskedPhone: '******0003',
+        businessType: 'other', businessTypeOther: 'Flower shop', locality: 'JP Nagar', contactName: 'Lakshmi', contactRole: 'owner',
+        verificationStatus: 'lead', accountAgent: null, openVacancies: [],
+      },
+      'GET /call-work/home': homeData(),
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts2);
+    expect(await screen.findByText(/Flower shop/)).toBeInTheDocument();
+    expect(screen.queryByText(/Other \(type it\)/)).toBeNull();
+  });
+
   it('shows why he is on the list, details, glance, best jobs and history, and calls through the calling system', async () => {
     const api = mockApi({
       'GET /call-work/people/JS-00198': seekerProfile(),

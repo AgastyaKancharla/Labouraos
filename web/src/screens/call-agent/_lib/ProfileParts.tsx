@@ -39,7 +39,7 @@ export function ProfileHeader({ profile }: { profile: Profile }) {
     status = SEEKER_STATUSES.includes(profile.status) ? t(`ca.seekerStatus.${profile.status}` as MessageKey) : profile.status;
   } else if (profile.type === 'business') {
     // 30 Nov: "Tea / coffee stall", not "tea_coffee_stall".
-    line = [profile.maskedPhone, profile.businessType ? businessTypeLabel(profile.businessType) : '', profile.locality ?? ''].filter(Boolean);
+    line = [profile.maskedPhone, profile.businessType ? businessTypeLabel(profile.businessType, profile.businessTypeOther) : '', profile.locality ?? ''].filter(Boolean);
     status = profile.verificationStatus ?? '';
   } else {
     line = [profile.maskedPhone, profile.occupation ?? '', profile.locality ?? ''].filter(Boolean);

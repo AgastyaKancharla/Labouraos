@@ -1096,6 +1096,7 @@ export class CallWorkService {
       name: b.name,
       maskedPhone: maskPhoneLast4(b.phone),
       businessType: b.businessType,
+      businessTypeOther: b.businessTypeOther ?? null,
       locality: b.locality,
       contactName: b.additionalContactName ?? b.ownerName,
       contactRole: b.contactRole,
