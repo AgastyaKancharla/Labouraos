@@ -154,6 +154,8 @@ function MobileBellInner({ portal }: { portal: PortalDef }) {
         items={bell.items}
         count={bell.count}
         onOpen={bell.onOpen}
+        onDone={bell.onDone}
+        totals={bell.totals}
         allPath={notificationsScreen ? `${portal.root}/${notificationsScreen.path}` : undefined}
       />
     </div>

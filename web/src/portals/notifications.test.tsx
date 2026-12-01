@@ -89,11 +89,14 @@ describe('TopBar bell', () => {
 
     const button = await screen.findByRole('button', { name: 'Notifications, 2 new' });
     await userEvent.click(button);
-    const link = screen.getByRole('link', { name: /asks for 1 day of casual leave/ });
+    // 1 Dec (owner): To do first; each item has its button and Done.
+    expect(screen.getByRole('tab', { name: 'To do · 2' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText(/asks for 1 day of casual leave/)).toBeInTheDocument();
+    const link = screen.getAllByRole('link', { name: 'Open' })[0];
     expect(link).toHaveAttribute('href', '/team-lead/requests?kind=leave&id=r1');
-    expect(screen.getByText('Cleared by itself when Ravi Shankar did the work')).toBeInTheDocument();
-    expect(screen.getByText('Done today · cleared by themselves')).toBeInTheDocument();
-    await waitFor(() => expect(api.calls('POST /notifications/seen')).toHaveLength(1));
+    expect(screen.getByText('Done today · 1')).toBeInTheDocument();
+    // Opening marks them seen and clears nothing.
+    await waitFor(() => expect(api.calls('POST /notifications/seen')[0]?.body).toEqual({ clear: false }));
   });
 
   it('does not ask for notifications when nobody is signed in', async () => {
@@ -167,7 +170,7 @@ describe('One bell, no home card (decided 16 Nov)', () => {
       expect(buttons[0].closest('.lb-mobilebar')).not.toBeNull();
       await userEvent.click(buttons[0]);
       const panel = await screen.findByRole('dialog', { name: 'Notifications' });
-      expect(within(panel).getByText('Done today · cleared by themselves')).toBeInTheDocument();
+      expect(within(panel).getByText('Done today · 1')).toBeInTheDocument();
       expect(within(panel).getByRole('link', { name: 'See all notifications →' })).toHaveAttribute('href', '/ceo/notifications');
     } finally {
       vi.unstubAllGlobals();
@@ -186,5 +189,46 @@ describe('One bell, no home card (decided 16 Nov)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe('Bell redesign (1 Dec, owner)', () => {
+  it('To do has the action and Done with a reason; For your info has Got it; three of a kind fold into one row', async () => {
+    const item = (id: string, kind: string, category: 'todo' | 'info', title: string, action: string | null = null) => ({
+      ...bell.latest[0], id, kind, category, action, title, link: '/team-lead/flags', seen: false,
+    });
+    const data: NotificationBellData = {
+      ...bell,
+      // The tabs show the server's totals (older info items beyond the latest ones still count).
+      openCount: 7, todoCount: 4, infoCount: 3, badgeCount: 5,
+      latest: [
+        item('f1', 'review_flag', 'todo', 'Login at an odd hour — Kiran', 'Check it'),
+        item('f2', 'review_flag', 'todo', 'Login at an odd hour — Asha', 'Check it'),
+        item('f3', 'review_flag', 'todo', 'Login at an odd hour — Ravi', 'Check it'),
+        item('w1', 'whatsapp_waiting', 'todo', 'WhatsApp unanswered 15 min', 'Reply on WhatsApp'),
+        item('i1', 'weekly_report', 'info', 'Weekly report · 23–29 Nov'),
+      ],
+      doneToday: [],
+    };
+    const api = mockApi({ 'GET /notifications/bell': data, 'POST /notifications/seen': { seen: 5, cleared: 0 }, 'POST /notifications/w1/done': {}, 'POST /notifications/i1/done': {} });
+    signInAs('team_lead');
+    renderScreen(<TopBar title="Home" />, { portal: 'team-lead', path: '/team-lead' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 5 new' }));
+    // Three flags of one kind: one row and "and 2 more like it".
+    expect(screen.getByText('Login at an odd hour — Kiran')).toBeInTheDocument();
+    expect(screen.queryByText('Login at an odd hour — Asha')).toBeNull();
+    await userEvent.click(screen.getByTestId('bell-group-more'));
+    expect(screen.getByText('Login at an odd hour — Asha')).toBeInTheDocument();
+    // Done asks why, then saves it.
+    const whatsapp = screen.getByTestId('bell-item-w1');
+    expect(within(whatsapp).getByRole('link', { name: 'Reply on WhatsApp' })).toBeInTheDocument();
+    await userEvent.click(within(whatsapp).getByRole('button', { name: 'Done' }));
+    await userEvent.click(within(whatsapp).getByRole('button', { name: 'Someone else did it' }));
+    await waitFor(() => expect(api.calls('POST /notifications/w1/done')[0]?.body).toEqual({ reason: 'someone_else' }));
+    // For your info: Got it.
+    expect(screen.getByRole('tab', { name: 'To do · 4' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'For your info · 3' }));
+    await userEvent.click(within(screen.getByTestId('bell-item-i1')).getByRole('button', { name: 'Got it' }));
+    await waitFor(() => expect(api.calls('POST /notifications/i1/done')).toHaveLength(1));
   });
 });

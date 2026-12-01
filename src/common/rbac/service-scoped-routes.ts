@@ -97,6 +97,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'common/rbac/service-scoped-routes.e2e.spec.ts',
     proof: "a Team Lead cannot open another team's audit row",
   },
+  'NotificationController.done': {
+    reason: "Only the recipient's own notification; anyone else's is 404.",
+    test: 'modules/notification/phase-21-task-6-notifications.spec.ts',
+    proof: '/notifications/${info!.id}/done`, {})).status).toBe(404)',
+  },
   'NotificationController.seenOne': {
     reason: "Only the recipient's own notification; anyone else's is 404.",
     test: 'modules/notification/phase-21-task-6-notifications.spec.ts',

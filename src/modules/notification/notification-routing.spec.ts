@@ -92,7 +92,11 @@ describe('staff directory', () => {
 
 describe('who hears about a review flag', () => {
   it("sends an agent's flag to their own Team Lead and Manager, never the other team's", () => {
-    expect(ids(sources.flagRecipients(flag('odd_hour_login', 'ca1'), dir))).toEqual(['mga', 'tla']);
+    expect(ids(sources.flagRecipients(flag('visit_short', 'ca1'), dir))).toEqual(['mga', 'tla']);
+  });
+
+  it('1 Dec (owner): a security alert (login at an odd hour) about an agent goes to the Manager only', () => {
+    expect(ids(sources.flagRecipients(flag('odd_hour_login', 'ca1'), dir))).toEqual(['mga']);
   });
 
   it("sends a Team Lead's flag to their Manager, and a Manager's to the CEO", () => {

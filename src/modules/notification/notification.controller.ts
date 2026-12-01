@@ -37,9 +37,16 @@ export class NotificationController {
   }
 
   /** Marks the given notifications (or every open one) as seen. Seen is not cleared. */
+  /** Marks seen. `clear: false` (the web bell opening) leaves info items for "Got it". */
   @Post('seen')
-  async seen(@Req() req: AuthedRequest, @Body() body: { ids?: string[] }) {
-    return this.notifications.markSeen(req.user.sub, body?.ids);
+  async seen(@Req() req: AuthedRequest, @Body() body: { ids?: string[]; clear?: boolean }) {
+    return this.notifications.markSeen(req.user.sub, body?.ids, undefined, body?.clear !== false);
+  }
+
+  /** 1 Dec: "Done" on a To-do (reason: handled, not_needed, someone_else) or "Got it" on an info item. */
+  @Post(':id/done')
+  async done(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: { reason?: string }) {
+    return this.notifications.done(req.user.sub, id, body);
   }
 
   @Post(':id/seen')
