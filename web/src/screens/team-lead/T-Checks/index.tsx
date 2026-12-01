@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
@@ -130,6 +130,11 @@ function VerificationCall({ row }: { row: BusinessRow }) {
     enabled: Boolean(callId),
     refetchInterval: (q) => (q.state.data?.final || q.state.data?.endedAt ? false : 3000),
   });
+  // Once the owner answers (a real report or the test button), the queue is read again so Approve unlocks.
+  const answered = Boolean(call.data?.answered);
+  useEffect(() => {
+    if (answered) void client.invalidateQueries();
+  }, [answered, client]);
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['calls', callId] });
     void client.invalidateQueries();
@@ -146,9 +151,9 @@ function VerificationCall({ row }: { row: BusinessRow }) {
         title="Verification call to the owner"
         description="Your phone rings first, then the owner. The call is recorded. A business without documents is approved only after you have spoken to the owner on this call."
         confirmLabel="Call now"
-        run={() => api.post<{ id: string }>('/calls', { subjectType: 'business', subjectId: row.id, purpose: 'verification' })}
+        run={() => api.post<{ callRecordId: string }>('/calls', { subjectType: 'business', subjectId: row.id, purpose: 'verification' })}
         success={(r) => {
-          setCallId((r as { id: string }).id);
+          setCallId((r as { callRecordId: string }).callRecordId);
           return 'Calling the owner through the calling system';
         }}
       />

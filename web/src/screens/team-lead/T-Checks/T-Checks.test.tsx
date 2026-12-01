@@ -78,7 +78,7 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     const api = mockApi({
       'GET /team-lead/business-checks': { businesses: [ready], vacancies: [] },
       'GET /team-lead/businesses/b3/owner-photos': photos,
-      'POST /calls': { id: 'call-9', status: 'initiated' },
+      'POST /calls': { callRecordId: 'call-9' },
       'GET /calls/call-9': { id: 'call-9', answered: false, endedAt: null, final: false, status: 'ringing', testMode: true },
       'POST /calls/call-9/test-mode': {},
     });
