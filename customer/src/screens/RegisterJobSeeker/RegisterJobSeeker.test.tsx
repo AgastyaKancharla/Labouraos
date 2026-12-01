@@ -93,6 +93,8 @@ describe('Register a job seeker', () => {
       sheetLink: async () => ({ url: 'https://app.test/p/register/tok' }),
     });
     await renderWithApp(<RegisterJobSeeker />, { api, account: account() });
+    // After saving, the reloaded account has the new profile.
+    api.me = jest.fn(async () => account({ profiles: [jsProfile] }));
     await screen.findByTestId('js-age');
     await pickDob(1995);
     await fireEvent.press(screen.getByTestId('js-age-continue'));

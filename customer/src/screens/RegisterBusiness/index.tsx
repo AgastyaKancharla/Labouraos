@@ -8,7 +8,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, Card, ErrorState, LoadingState, Screen, Text, TextField } from '@/components';
 import { Checkbox, DateField, MoneyField, NumberField, PinField, SelectField, TimeField, addDays, todayKeyIst, type Choice } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { routes } from '@/navigation/routes';
+import { goOnAfterRegister } from '../shared/afterRegister';
 import { areaFromLocation } from '@/lib/areaFromLocation';
 import { colors } from '@/theme';
 import { clearDraft, useDraft } from '@/lib/drafts';
@@ -77,10 +77,8 @@ export default function RegisterBusiness() {
             submit={async (otp) => {
               const result = await api.registerBusiness(toBusinessForm(draft, areas), otp);
               await clearDraft('business');
-              await refreshAccount();
-              setActiveProfileId(result.profile.id);
               // 1 Dec (Agastya): straight into the app; Home shows what is left to do (verify, pay, agreement).
-              router.replace(routes.home);
+              await goOnAfterRegister(result, 'business_agreement', refreshAccount, setActiveProfileId);
             }}
           />
         </Screen>

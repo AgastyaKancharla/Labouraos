@@ -8,8 +8,8 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, Card, ErrorState, LoadingState, Screen, Text, TextField } from '@/components';
 import { Checkbox, MobileField, PinField, RadioGroup, SelectField, type Choice } from '@/components/form';
 import { useI18n } from '@/i18n';
+import { goOnAfterRegister } from '../shared/afterRegister';
 import { MESSAGE_LANGUAGE } from '@/api/types';
-import { routes } from '@/navigation/routes';
 import { areaFromLocation } from '@/lib/areaFromLocation';
 import { colors } from '@/theme';
 import { clearDraft, useDraft } from '@/lib/drafts';
@@ -80,10 +80,8 @@ export default function RegisterReferral() {
             submit={async (otp) => {
               const result = await api.registerReferralPartner(toReferralForm(draft, areas, account?.phone ?? null), otp);
               await clearDraft('referral_partner');
-              await refreshAccount();
-              setActiveProfileId(result.profile.id);
               // 1 Dec (Agastya): straight into the app; Home shows what is left to do (verify, pay, agreement).
-              router.replace(routes.home);
+              await goOnAfterRegister(result, 'referral_registration', refreshAccount, setActiveProfileId);
             }}
           />
         </Screen>

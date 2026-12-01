@@ -66,6 +66,7 @@ describe('Register a business', () => {
       sheetLink: async () => ({ url: 'https://app.test/p/agreement/tok' }),
     });
     await renderWithApp(<RegisterBusiness />, { api, account: account() });
+    api.me = jest.fn(async () => account({ profiles: [bizProfile] }));
     await fireEvent.changeText(await screen.findByTestId('biz-contact-name'), 'Shankar');
     await choose('biz-contact-role', 'owner');
     await fireEvent.changeText(screen.getByTestId('biz-board-name'), 'Test Tiffins');

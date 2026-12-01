@@ -9,8 +9,8 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, Card, ErrorState, LoadingState, Screen, Text, TextField } from '@/components';
 import { ChipPicker, DateField, MoneyField, NumberField, PinField, RadioGroup, Segmented, SelectField, addDays, todayKeyIst, type Choice } from '@/components/form';
 import { useI18n } from '@/i18n';
+import { goOnAfterRegister } from '../shared/afterRegister';
 import { MESSAGE_LANGUAGE } from '@/api/types';
-import { routes } from '@/navigation/routes';
 import { areaFromLocation } from '@/lib/areaFromLocation';
 import { colors } from '@/theme';
 import { clearDraft, useDraft } from '@/lib/drafts';
@@ -153,10 +153,8 @@ export default function RegisterJobSeeker() {
             submit={async (otp) => {
               const result = await api.registerJobSeeker(toJobSeekerForm(draft, areas), otp);
               await clearDraft('job_seeker');
-              await refreshAccount();
-              setActiveProfileId(result.profile.id);
               // 1 Dec (Agastya): straight into the app; Home shows what is left to do (verify, pay, agreement).
-              router.replace(routes.home);
+              await goOnAfterRegister(result, 'registration', refreshAccount, setActiveProfileId);
             }}
           />
         </Screen>
