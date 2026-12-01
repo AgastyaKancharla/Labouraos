@@ -453,10 +453,15 @@ export class CallService {
       select: { callRoutingPhone: true },
     });
     if (!caller?.callRoutingPhone) {
+      // 1 Dec (browser test): only call agents have the Home card; say where each role sets it.
+      const where: Record<string, string> = {
+        field_agent: 'Laboura Field → Me → "Your calling phone" (your Team Lead can also set it)',
+        call_agent: 'Home → "Your calling phone" (your Team Lead, a Manager or the CEO can also set it on Team & Access)',
+        team_lead: 'ask your Manager or the CEO to set it on Team & Access → Access → "Set calling phone"',
+        manager: 'ask the CEO to set it on Team & Access → Access → "Set calling phone"',
+      };
       throw new BadRequestException(
-        actor.role === 'field_agent'
-          ? 'Set the phone the calling system rings before placing a call: Laboura Field → Me → "Your calling phone" (your Team Lead can also set it)'
-          : 'Set the phone the calling system rings before placing a call: Home → "Your calling phone" (a Team Lead, Manager or the CEO can also set it on Team & Access)',
+        `Set the phone the calling system rings before placing a call: ${where[actor.role] ?? 'Team & Access → Access → "Set calling phone" on your own row'}`,
       );
     }
     const agentPhone = normaliseIndianMobile(decryptCallRoutingPhone(caller.callRoutingPhone));
