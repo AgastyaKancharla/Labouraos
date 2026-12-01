@@ -53,7 +53,7 @@ export interface WorkCounts {
   vacancies: number;
   vacanciesClosed: number;
   vacanciesFilled: number;
-  /** Median days from a vacancy being added to the candidate being selected. */
+  /** Median days from a vacancy being added to the candidate's fee being paid (filled, 1 Dec). */
   daysToFill: number | null;
 }
 
@@ -188,7 +188,8 @@ export class ManagerTreeService {
       }),
       this.prisma.vacancy.count({ where: { capturedByStaffId: { in: ids }, createdAt: r } }),
       this.prisma.vacancy.groupBy({ by: ['status'], where: { capturedByStaffId: { in: ids }, status: { in: ['filled', 'cancelled'] }, updatedAt: r }, _count: { _all: true } }),
-      this.prisma.placement.findMany({ where: { AND: [owner, { selectedAt: r }] }, select: { selectedAt: true, vacancy: { select: { createdAt: true } } } }),
+      // 1 Dec (owner): an opening is filled once the fee is paid.
+      this.prisma.placement.findMany({ where: { AND: [owner, { paidAt: r, status: { notIn: ['cancelled'] } }] }, select: { paidAt: true, vacancy: { select: { createdAt: true } } } }),
     ]);
     const leftWithin30 = leavers.filter(
       (p) => p.joinedDate && p.dropoutReportedAt && p.dropoutReportedAt.getTime() - p.joinedDate.getTime() <= 30 * DAY_MS,
@@ -196,8 +197,8 @@ export class ManagerTreeService {
     const filled = closed.find((c) => c.status === 'filled')?._count._all ?? 0;
     const cancelled = closed.find((c) => c.status === 'cancelled')?._count._all ?? 0;
     const fillDays = selected
-      .filter((p) => p.selectedAt)
-      .map((p) => Math.max(0, Math.round(((p.selectedAt as Date).getTime() - p.vacancy.createdAt.getTime()) / DAY_MS)));
+      .filter((p) => p.paidAt)
+      .map((p) => Math.max(0, Math.round(((p.paidAt as Date).getTime() - p.vacancy.createdAt.getTime()) / DAY_MS)));
     return {
       registered,
       paid,
