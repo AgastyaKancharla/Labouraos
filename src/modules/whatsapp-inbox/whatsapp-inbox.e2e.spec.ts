@@ -325,6 +325,65 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
     expect(await prisma.auditLog.count({ where: { actorId: tl.id, action: 'whatsapp.conversation_assigned' } })).toBe(1);
   });
 
+  it('WhatsApp inbox for seniors (1 Dec): the Team Lead, Manager and CEO open and answer an agent\'s chat; it stays with the agent and each reply carries the senior\'s name', async () => {
+    const conv = await conversation(seeker.phone);
+    expect(conv.assignedStaffId).toBe(agentA.id);
+    // The other team's Team Lead neither sees nor answers it.
+    await api().get(`/whatsapp/conversations/${conv.id}`).set('Authorization', bearer(tl2)).expect(404);
+    await api().post(`/whatsapp/conversations/${conv.id}/reply`).set('Authorization', bearer(tl2)).send({ text: 'hi' }).expect(404);
+
+    for (const [senior, text] of [[tl, 'Team Lead here, your agent will call soon.'], [manager, 'Manager here.'], [ceo, 'CEO here.']] as const) {
+      const listed = await api().get('/whatsapp/conversations').set('Authorization', bearer(senior)).expect(200);
+      expect(listed.body.rows.map((r: { id: string }) => r.id)).toContain(conv.id);
+      const thread = await api().get(`/whatsapp/conversations/${conv.id}`).set('Authorization', bearer(senior)).expect(200);
+      expect(thread.body).toMatchObject({ canAct: true, canTake: false, assignedTo: { id: agentA.id } });
+      await api().post(`/whatsapp/conversations/${conv.id}/reply`).set('Authorization', bearer(senior)).send({ text }).expect(200);
+    }
+
+    expect((await conversation(seeker.phone)).assignedStaffId).toBe(agentA.id);
+    const seen = await api().get(`/whatsapp/conversations/${conv.id}`).set('Authorization', bearer(agentA)).expect(200);
+    const replies = seen.body.messages.filter((m: { direction: string; kind: string }) => m.direction === 'out' && m.kind === 'text');
+    // The frozen clock gives the three replies the same time, so their order is not checked.
+    expect(replies.map((m: { text: string; by: string | null }) => [m.text, m.by])).toEqual(expect.arrayContaining([
+      ['Team Lead here, your agent will call soon.', 'WhatsApp team_lead 2'],
+      ['Manager here.', 'WhatsApp manager 1'],
+      ['CEO here.', 'WhatsApp ceo 0'],
+    ]));
+    expect(await prisma.whatsAppMessage.count({ where: { conversationId: conv.id, direction: 'out', sentByStaffId: { in: [tl.id, manager.id, ceo.id] } } })).toBe(3);
+    // Only a call agent takes a chat for himself; a senior hands it over instead.
+    await api().post(`/whatsapp/conversations/${conv.id}/take`).set('Authorization', bearer(tl)).expect(403);
+  });
+
+  it('owner agent accounts (1 Dec): a Manager sees and hands over their chats like the CEO; a Team Lead does not', async () => {
+    const owner = await makeStaff('call_agent', ceo);
+    await prisma.staff.update({ where: { id: owner.id }, data: { teamLeadId: null, isOwnerAccount: true } });
+    const conv = await prisma.whatsAppConversation.create({
+      data: { phone: newPhone(), status: 'open', assignedStaffId: owner.id, assignedAt: clock.now(), assignmentReason: 'manual', lastInboundAt: clock.now() },
+    });
+    try {
+      const managerList = await api().get('/whatsapp/conversations').set('Authorization', bearer(manager)).expect(200);
+      expect(managerList.body.rows.map((r: { id: string }) => r.id)).toContain(conv.id);
+      await api().get(`/whatsapp/conversations/${conv.id}`).set('Authorization', bearer(manager)).expect(200);
+      const overview = await api().get('/whatsapp/overview').set('Authorization', bearer(manager)).expect(200);
+      expect(overview.body.agents.map((a: { id: string }) => a.id)).toContain(owner.id);
+
+      const tlList = await api().get('/whatsapp/conversations').set('Authorization', bearer(tl)).expect(200);
+      expect(tlList.body.rows.map((r: { id: string }) => r.id)).not.toContain(conv.id);
+      await api().get(`/whatsapp/conversations/${conv.id}`).set('Authorization', bearer(tl)).expect(404);
+
+      // The Manager can give the owner's chat to an agent of his tree, and give one back to the owner account.
+      await api().post(`/whatsapp/conversations/${conv.id}/assign`).set('Authorization', bearer(manager)).send({ staffId: agentB.id }).expect(200);
+      await api().post(`/whatsapp/conversations/${conv.id}/assign`).set('Authorization', bearer(manager)).send({ staffId: owner.id }).expect(200);
+      expect((await prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: conv.id } })).assignedStaffId).toBe(owner.id);
+      // A Team Lead cannot hand his team's chat to the owner account.
+      const teamConv = await conversation(unknownPhone);
+      await api().post(`/whatsapp/conversations/${teamConv.id}/assign`).set('Authorization', bearer(tl)).send({ staffId: owner.id }).expect(403);
+    } finally {
+      await prisma.whatsAppConversation.update({ where: { id: conv.id }, data: { status: 'closed', closedAt: clock.now() } });
+      await prisma.staff.update({ where: { id: owner.id }, data: { status: 'inactive' } });
+    }
+  });
+
   it('every lead closes with an outcome; "registered" needs the record; a new message opens it again', async () => {
     const conv = await conversation(unknownPhone);
     const reg = await api().post(`/whatsapp/conversations/${conv.id}/outcome`).set('Authorization', bearer(agentA)).send({ outcome: 'registered' });

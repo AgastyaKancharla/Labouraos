@@ -19,6 +19,7 @@ import {
   useConversations,
   useLeadAction,
   useReferralLeads,
+  useWhatsAppOverview,
   useThread,
   useCallById,
   useRegistrationPrefill,
@@ -49,11 +50,21 @@ function recordToCall(e: unknown): { subjectType: 'job_seeker' | 'business' | 'r
  * call: the agent answers inside the 24-hour window (templates after), uses the
  * quick buttons (call, send a link, register) and closes it with an outcome.
  * The "Partner leads" tab lists leads referral partners sent.
+ *
+ * Seniors (owner decision 1 Dec): the CEO (every chat), Managers and Team Leads
+ * (their tree plus the unassigned) open the same screen. They reply, send links
+ * and templates and close chats; a reply keeps the chat with its agent and shows
+ * the senior's name. They don't take or call (call agent only): they reassign to
+ * one of their call agents instead. Partner leads stay a call agent tab.
  */
+const isSeniorRole = (role: string | undefined) => role === 'ceo' || role === 'manager' || role === 'team_lead';
 export default function WhatsAppTab() {
   const t = useT();
+  const { session } = useAuth();
+  const senior = isSeniorRole(session?.staff.role);
+  const tabs: readonly Tab[] = senior ? ['open', 'closed'] : ['open', 'closed', 'leads'];
   const [params, setParams] = useSearchParams();
-  const tab = (['open', 'closed', 'leads'].includes(params.get('tab') ?? '') ? params.get('tab') : 'open') as Tab;
+  const tab = (tabs.includes((params.get('tab') ?? '') as Tab) ? params.get('tab') : 'open') as Tab;
   const selected = params.get('c');
   const select = (next: { tab?: Tab; c?: string | null }) => {
     const p = new URLSearchParams(params);
@@ -64,20 +75,20 @@ export default function WhatsAppTab() {
   };
   return (
     <div className="lb-page lb-ca">
-      <TopBar icon="callCenter" iconTone="good" title={t('wa.title')} subtitle={t('wa.sub')} />
+      <TopBar icon="callCenter" iconTone="good" title={t('wa.title')} subtitle={t(senior ? 'wa.subSenior' : 'wa.sub')} />
       <div className="wa-tabs" role="tablist" aria-label={t('wa.title')}>
-        {(['open', 'closed', 'leads'] as const).map((key) => (
+        {tabs.map((key) => (
           <button key={key} type="button" role="tab" aria-selected={tab === key} className={`wa-tab${tab === key ? ' on' : ''}`} onClick={() => select({ tab: key, c: null })}>
             {t(`wa.tab.${key}` as MessageKey)}
           </button>
         ))}
       </div>
-      {tab === 'leads' ? <PartnerLeads /> : <Conversations status={tab} selected={selected} onSelect={(c) => select({ c })} />}
+      {tab === 'leads' ? <PartnerLeads /> : <Conversations status={tab} selected={selected} onSelect={(c) => select({ c })} senior={senior} />}
     </div>
   );
 }
 
-function Conversations({ status, selected, onSelect }: { status: 'open' | 'closed'; selected: string | null; onSelect: (id: string | null) => void }) {
+function Conversations({ status, selected, onSelect, senior }: { status: 'open' | 'closed'; selected: string | null; onSelect: (id: string | null) => void; senior: boolean }) {
   const t = useT();
   const list = useConversations(status);
   const rows = list.data?.rows ?? [];
@@ -86,7 +97,7 @@ function Conversations({ status, selected, onSelect }: { status: 'open' | 'close
       <div className="card wa-list" style={{ padding: 0 }}>
         {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
         {!list.data && !list.error && <SkeletonCard height={240} />}
-        {list.data && rows.length === 0 && <EmptyState emoji="💬" title={t(status === 'open' ? 'wa.empty' : 'wa.emptyClosed')} />}
+        {list.data && rows.length === 0 && <EmptyState emoji="💬" title={t(status === 'open' ? (senior ? 'wa.emptySenior' : 'wa.empty') : 'wa.emptyClosed')} />}
         <ul className="wa-rows">
           {rows.map((r) => (
             <li key={r.id}>
@@ -98,6 +109,7 @@ function Conversations({ status, selected, onSelect }: { status: 'open' | 'close
                 <span className="wa-row-tags">
                   {r.subjectCode ? <span className="tag tn">{r.subjectCode}</span> : <span className="tag tc">{t('wa.new')}</span>}
                   <RowStatus row={r} />
+                  {senior && <span className="sub">{r.assignedTo ? t('wa.with', { name: r.assignedTo.name }) : t('wa.unassigned')}</span>}
                 </span>
                 {r.lastMessage && <span className="sub wa-preview">{r.lastMessage.direction === 'out' ? '↩ ' : ''}{r.lastMessage.text}</span>}
               </button>
@@ -106,7 +118,7 @@ function Conversations({ status, selected, onSelect }: { status: 'open' | 'close
         </ul>
       </div>
       <div className="wa-thread-col">
-        {selected ? <ThreadPanel id={selected} onBack={() => onSelect(null)} /> : <div className="card wa-pick"><p className="sub">{t('wa.pick')}</p></div>}
+        {selected ? <ThreadPanel id={selected} onBack={() => onSelect(null)} senior={senior} /> : <div className="card wa-pick"><p className="sub">{t('wa.pick')}</p></div>}
       </div>
     </div>
   );
@@ -126,15 +138,22 @@ function RowStatus({ row }: { row: ConversationRow }) {
   return <span className="tag tg">{t('wa.answered')}</span>;
 }
 
-function ThreadPanel({ id, onBack }: { id: string; onBack: () => void }) {
+function ThreadPanel({ id, onBack, senior }: { id: string; onBack: () => void; senior: boolean }) {
   const t = useT();
   const thread = useThread(id);
   if (thread.error) return <div className="card"><ErrorState error={thread.error} onRetry={() => void thread.refetch()} /></div>;
   if (!thread.data) return <SkeletonCard height={320} />;
-  return <ThreadView key={thread.data.id} thread={thread.data} onBack={onBack} backLabel={t('wa.backToList')} />;
+  return <ThreadView key={thread.data.id} thread={thread.data} onBack={onBack} backLabel={t('wa.backToList')} senior={senior} />;
 }
 
-function ThreadView({ thread: c, onBack, backLabel }: { thread: Thread; onBack: () => void; backLabel: string }) {
+/** The profile page of the linked person: the call agent's CA04, or the senior portals' own profile screens. */
+const SENIOR_PROFILE: Record<'job_seeker' | 'business' | 'referral', string> = {
+  job_seeker: 'C-JobSeeker',
+  business: 'C-Business',
+  referral: 'C-Partner',
+};
+
+function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; onBack: () => void; backLabel: string; senior: boolean }) {
   const t = useT();
   const toast = useToast();
   const to = useScreenPath();
@@ -177,7 +196,11 @@ function ThreadView({ thread: c, onBack, backLabel }: { thread: Thread; onBack: 
         <div>
           <div className="nm">{name}</div>
           <div className="sub">
-            {c.person ? <Link to={to('CA04-Profile', { id: c.person.code })}>{t('wa.openProfile', { code: c.person.code })}</Link> : <span className="tag tc">{t('wa.new')}</span>}
+            {c.person ? (
+              <Link to={senior ? to(SENIOR_PROFILE[c.person.type], { id: c.person.id }) : to('CA04-Profile', { id: c.person.code })}>{t('wa.openProfile', { code: c.person.code })}</Link>
+            ) : (
+              <span className="tag tc">{t('wa.new')}</span>
+            )}
             {' · '}
             {c.phone}
             {' · '}
@@ -190,6 +213,8 @@ function ThreadView({ thread: c, onBack, backLabel }: { thread: Thread; onBack: 
           </Button>
         )}
       </div>
+
+      {senior && c.status === 'open' && <Reassign conversationId={c.id} current={c.assignedTo?.id ?? null} />}
 
       <ol className="wa-messages" aria-label={name}>
         {c.messages.map((m) => (
@@ -235,7 +260,7 @@ function ThreadView({ thread: c, onBack, backLabel }: { thread: Thread; onBack: 
           <div className="wa-section">
             <div className="lbl">{t('wa.quick')}</div>
             <div className="lb-ca-actions">
-              {c.person ? (
+              {senior ? null : c.person ? (
                 <Button className="lb-ca-small" disabled={placing} onClick={() => call({ subjectType: c.person!.type, subjectId: c.person!.id, purpose: 'general' })}>
                   📞 {t('wa.callNow')}
                 </Button>
@@ -270,12 +295,14 @@ function ThreadView({ thread: c, onBack, backLabel }: { thread: Thread; onBack: 
             </div>
             {!c.person && (
               <>
-                <div className="lb-ca-actions" style={{ marginTop: 8 }}>
-                  <span className="sub">{t('wa.register')}</span>
-                  <Button className="lb-ca-small" onClick={() => register('CA08-Register')}>{t('wa.register.seeker')}</Button>
-                  <Button className="lb-ca-small" onClick={() => register('CA13-BusinessLead')}>{t('wa.register.business')}</Button>
-                  <Button className="lb-ca-small" onClick={() => register('CA15-RegisterReferral')}>{t('wa.register.partner')}</Button>
-                </div>
+                {!senior && (
+                  <div className="lb-ca-actions" style={{ marginTop: 8 }}>
+                    <span className="sub">{t('wa.register')}</span>
+                    <Button className="lb-ca-small" onClick={() => register('CA08-Register')}>{t('wa.register.seeker')}</Button>
+                    <Button className="lb-ca-small" onClick={() => register('CA13-BusinessLead')}>{t('wa.register.business')}</Button>
+                    <Button className="lb-ca-small" onClick={() => register('CA15-RegisterReferral')}>{t('wa.register.partner')}</Button>
+                  </div>
+                )}
                 <form
                   className="wa-inline"
                   onSubmit={(e) => {
@@ -304,6 +331,49 @@ function ThreadView({ thread: c, onBack, backLabel }: { thread: Thread; onBack: 
         </>
       )}
     </div>
+  );
+}
+
+/** Seniors hand a chat to one of their call agents (on shift first). The server checks the agent is in their tree. */
+function Reassign({ conversationId, current }: { conversationId: string; current: string | null }) {
+  const t = useT();
+  const toast = useToast();
+  const overview = useWhatsAppOverview(true);
+  const assign = useConversationAction<{ staffId: string }, { assigned: boolean; staffCode: string }>(conversationId, 'assign');
+  const [staffId, setStaffId] = useState('');
+  const agents = [...(overview.data?.agents ?? [])]
+    .filter((a) => a.id !== current)
+    .sort((a, b) => Number(b.onShift) - Number(a.onShift) || a.open - b.open || a.name.localeCompare(b.name));
+  if (overview.data && agents.length === 0) return <p className="sub wa-section">{t('wa.noAgents')}</p>;
+  return (
+    <form
+      className="wa-section wa-inline"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const agent = agents.find((a) => a.id === staffId);
+        assign.mutate(
+          { staffId },
+          {
+            onSuccess: () => {
+              toast.success(t('wa.reassigned', { name: agent?.name ?? '' }));
+              setStaffId('');
+            },
+            onError: (err) => toast.error(isApiError(err) ? err.message : t('error.server')),
+          },
+        );
+      }}
+    >
+      <SelectField
+        label={t('wa.reassignLabel')}
+        value={staffId}
+        onChange={(v) => setStaffId(v)}
+        options={agents.map((a) => ({
+          value: a.id,
+          label: t('wa.agentOption', { name: a.name, code: a.code, state: t(a.onShift ? 'wa.onShift' : 'wa.offShift'), open: a.open }),
+        }))}
+      />
+      <Button type="submit" className="lb-ca-small" disabled={!staffId} loading={assign.isPending}>{t('wa.reassign')}</Button>
+    </form>
   );
 }
 
