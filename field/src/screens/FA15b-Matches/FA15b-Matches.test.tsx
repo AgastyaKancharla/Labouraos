@@ -37,7 +37,7 @@ describe('FA15b Matches', () => {
       '/screens/field-selling/vacancies/vac-1/matches?page=1': { ...matchesPage(1), total: 0, matches: [], vacancyFull: true },
     });
     await renderWithApp(<MatchesScreen />, { signedInAs: kiran, route });
-    await waitFor(() => expect(screen.getByTestId('vacancy-full')).toHaveTextContent(/All openings are filled/));
+    await waitFor(() => expect(screen.getByTestId('vacancy-full')).toHaveTextContent(/No openings left right now/));
     expect(screen.queryByTestId('why-none')).toBeNull();
     expect(screen.queryByTestId('match-js-1')).toBeNull();
   });
