@@ -115,6 +115,9 @@ function istDayText(instant: Date): string {
  * Seeker-first suitability comes from MatchingService; results and placements
  * go through InterviewService and PlacementService.
  */
+/** 1 Dec: how long after an unanswered call the field screen waits for the retry before saying there is none. */
+const MISSED_SETTLE_MS = 20_000;
+
 @Injectable()
 export class FieldSellingService {
   constructor(
@@ -262,6 +265,44 @@ export class FieldSellingService {
    * interview, confirmed). No → a hit, because the job suited him on every
    * count; the interview is recorded as declined.
    */
+  /**
+   * 1 Dec (owner): after an in-shop call about a liked job goes unanswered, what the system did
+   * by itself — the "we tried to call you" WhatsApp / SMS, and the retry on his call agent's list
+   * (call-follow-through) — so the field agent sees it is handled.
+   */
+  async missedCall(actor: SellingActor, callRecordId: string) {
+    const call = await this.prisma.callRecord.findUnique({ where: { id: callRecordId } });
+    if (!call || call.staffId !== actor.id) throw new NotFoundException('Call not found');
+    if (call.purpose !== 'offer' || call.subjectType !== 'job_seeker' || !call.subjectId) throw new BadRequestException('This is not a call about a vacancy');
+    const ended = Boolean(call.endedAt) && !call.answered;
+    if (!ended) return { final: false, messages: [], retry: null };
+    const since = call.startedAt ?? call.createdAt;
+    // Settled once the follow-through has run for THIS call (its retry exists), or a while after the
+    // end (no retry: the 3-try limit, or calls blocked). Until then the screen keeps asking.
+    const ownRetry = await this.prisma.callTask.findFirst({ where: { sourceCallRecordId: call.id, kind: 'retry' }, select: { id: true } });
+    const settled = Boolean(ownRetry) || this.clock.now().getTime() - call.endedAt!.getTime() > MISSED_SETTLE_MS;
+    if (!settled) return { final: false, messages: [], retry: null };
+    const [messages, retry] = await Promise.all([
+      this.prisma.messageLog.findMany({
+        where: { subjectType: 'job_seeker', subjectId: call.subjectId, createdAt: { gte: new Date(since.getTime() - 24 * 60 * 60 * 1000) }, template: 'call_attempt_notice' },
+        select: { channel: true, status: true, createdAt: true },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.callTask.findFirst({
+        where: { subjectType: 'job_seeker', subjectId: call.subjectId, kind: 'retry', status: 'open' },
+        orderBy: { createdAt: 'desc' },
+        select: { dueAt: true, staffId: true },
+      }),
+    ]);
+    const agent = retry ? await this.prisma.staff.findUnique({ where: { id: retry.staffId }, select: { name: true, role: true } }) : null;
+    const channels = [...new Set(messages.filter((m) => m.status !== 'failed').map((m) => m.channel))];
+    return {
+      final: true,
+      messages: channels,
+      retry: retry ? { dueAt: retry.dueAt.toISOString(), byName: agent?.name ?? null, byRole: agent?.role ?? null, byMe: retry.staffId === actor.id } : null,
+    };
+  }
+
   async recordCandidateAnswer(actor: SellingActor, callRecordId: string, body: { answer?: string; reason?: string }) {
     const answer = body?.answer;
     if (answer !== 'yes' && answer !== 'no') throw new BadRequestException('answer must be yes or no');

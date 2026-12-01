@@ -18,6 +18,7 @@ import { MockTelephonyProvider } from '../telephony/mock-telephony.provider';
 import { encryptCallRoutingPhone } from '../staff/call-routing-key';
 import { openAvailableDay } from '../../test-support/available-day';
 import { FieldSellingService, istInstant } from './field-selling.service';
+import { CallService } from '../call/call.service';
 
 const IST = 330 * 60 * 1000;
 
@@ -399,6 +400,68 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     expect((flag?.details as { callRecordId: string }).callRecordId).toBe(call.id);
     expect(await prisma.callRecord.findUniqueOrThrow({ where: { id: call.id } })).toMatchObject({ agentOutcome: 'other' });
   }, 60000);
+
+  it("1 Dec (owner): an unanswered in-shop call about a liked job goes on the job seeker's call agent's list, and the field agent sees it", async () => {
+    const teamLead = await makeStaff('team_lead', 'LMT');
+    const agent = await makeStaff('field_agent', 'LMF', teamLead.id);
+    const callAgent = await makeStaff('call_agent', 'LMC', teamLead.id);
+    await openAvailableDay(app, agent.id);
+    const token = tokenFor(agent);
+    const policy = await app.get(PricingService).current();
+    const businessPhone = `+9155${String(Date.now()).slice(-8)}`;
+    const business = await prisma.business.create({
+      data: {
+        code: `BZ-FM-${suffix}`, name: `Missed Mess ${suffix}`, phone: businessPhone, ownerName: 'Shankar',
+        contactRole: 'owner', city: 'Bengaluru', locality: 'BTM Layout', latitude: 12.9716, longitude: 77.5946,
+        verificationStatus: 'pending_tl_check', inPersonOnboardedAt: clock.now(),
+        accountAgentId: agent.id, accountAgentAssignedAt: clock.now(), leadCreatedByStaffId: agent.id,
+      },
+    });
+    businessIds.push(business.id);
+    await prisma.businessAgreement.create({
+      data: {
+        businessId: business.id, version: 'fs-test', termsHash: randomUUID(), noBypassMonths: policy.noBypassMonths,
+        noBypassPenaltyPercent: policy.noBypassPenaltyPercent, feePercent: policy.placementFeePercent, gstPercent: policy.gstPercent,
+        signedName: 'Shankar', signedPhone: businessPhone, otpRequestId: `fm-${suffix}`, signedAt: clock.now(),
+        documentStoragePath: `fm/${suffix}.html`,
+      },
+    });
+    const vacancy = await prisma.vacancy.create({
+      data: {
+        code: `VC-FM-${suffix}`, city: 'Bengaluru', businessId: business.id, capturedByStaffId: agent.id,
+        tradeSkill: 'Electrician', headcount: 1, status: 'open', salaryMinPaise: 1600000, salaryMaxPaise: 2000000,
+        salaryPeriod: 'monthly', shift: 'day', latitude: 12.9716, longitude: 77.5946, locality: 'BTM Layout', interviewType: 'walk_in',
+      },
+    });
+    const seeker = await makeSeeker('Missed', 57);
+    await prisma.jobSeeker.update({ where: { id: seeker.id }, data: { registeredByStaffId: callAgent.id } });
+
+    const placed = await request(server()).post('/field-selling/calls').set('Authorization', `Bearer ${token}`)
+      .send({ vacancyId: vacancy.id, jobSeekerId: seeker.id }).expect(201);
+    const callRecordId = placed.body.callRecordId as string;
+    // Still ringing: nothing to say yet (and not "settled" until the follow-through has run).
+    expect((await request(server()).get(`/field-selling/calls/${callRecordId}/missed`).set('Authorization', `Bearer ${token}`).expect(200)).body)
+      .toMatchObject({ final: false, retry: null });
+
+    // The phone system reports no answer.
+    const record = await prisma.callRecord.findUniqueOrThrow({ where: { id: callRecordId } });
+    const at = clock.now();
+    await app.get(CallService).applyStatus({
+      provider: record.provider, providerCallId: record.providerCallId, direction: 'outbound', status: 'no_answer',
+      answered: false, startedAt: record.startedAt ?? at, answeredAt: null, endedAt: at, durationSec: 0, recordingUrl: null,
+    });
+
+    // The retry is on the call agent's list, not the field agent's.
+    const retry = await prisma.callTask.findFirstOrThrow({ where: { sourceCallRecordId: callRecordId, kind: 'retry' } });
+    expect(retry.staffId).toBe(callAgent.id);
+    const missed = (await request(server()).get(`/field-selling/calls/${callRecordId}/missed`).set('Authorization', `Bearer ${token}`).expect(200)).body;
+    expect(missed).toMatchObject({ final: true, retry: { byName: callAgent.name, byRole: 'call_agent', byMe: false } });
+    // GET /field-selling/calls/:id/missed: another field agent is refused (404)
+    const other = await makeStaff('field_agent', 'LMO', teamLead.id);
+    await request(server()).get(`/field-selling/calls/${callRecordId}/missed`).set('Authorization', `Bearer ${tokenFor(other)}`).expect(404);
+
+    await prisma.callTask.deleteMany({ where: { sourceCallRecordId: callRecordId } });
+  });
 
   it("another field agent is refused on every selling route for someone else's business", async () => {
     const teamLead = await makeStaff('team_lead', 'TL3');

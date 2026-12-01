@@ -109,6 +109,15 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
           {profile.type === 'business' && (
             <Link className="btn bs lb-btn" to={`${to('CA09-AddVacancy')}?business=${encodeURIComponent(profile.code)}`}>{t('ca.addVacancy')}</Link>
           )}
+          {profile.type === 'job_seeker' && profile.onList?.detail.likedVacancyId && (
+            <Link
+              className="btn bs lb-btn"
+              data-testid="book-liked"
+              to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(profile.code)}&vacancy=${encodeURIComponent(String(profile.onList.detail.likedVacancyId))}`}
+            >
+              {t('ca.profile.bookLiked', { trade: String(profile.onList.detail.likedTrade ?? ''), business: String(profile.onList.detail.likedBusiness ?? '') })}
+            </Link>
+          )}
         </div>
         {blocked && <p className="sub" role="status">{blocked}</p>}
         <p className="sub">{t('ca.profile.callingNote')}</p>

@@ -344,6 +344,7 @@ export class CallWorkService {
     ]);
 
     const signups = await this.signupDetails(tasks);
+    const liked = await this.likedJobs(tasks);
     for (const t of tasks) {
       const signup = t.kind === CALL_TASK_KIND_SIGNUP_HELP ? signups.get(t.id) : undefined;
       if (signup) {
@@ -360,16 +361,19 @@ export class CallWorkService {
         });
         continue;
       }
+      // 1 Dec (owner): a retry of a field agent's unanswered in-shop call about a liked job
+      // tells the call agent which job, and "Call" is about that vacancy.
+      const job = t.kind === 'retry' ? liked.get(t.id) : undefined;
       raw.push({
         kind: t.kind === 'callback' ? 'callback' : 'retry',
         key: `task:${t.id}`,
         type: t.subjectType as SubjectType,
         id: t.subjectId,
         dueAt: t.dueAt,
-        purpose: 'general',
-        relatedType: null,
-        relatedId: null,
-        detail: { taskId: t.id },
+        purpose: job ? 'offer' : 'general',
+        relatedType: job ? 'vacancy' : null,
+        relatedId: job ? job.vacancyId : null,
+        detail: job ? { taskId: t.id, ...job } : { taskId: t.id },
       });
     }
     // Missed calls (21 Nov fixes): repeat calls from one number are one row; an unknown
@@ -579,6 +583,33 @@ export class CallWorkService {
    * records. A job seeker who has not given consent yet is called to explain
    * it (the only call allowed before the call-recording consent).
    */
+  /**
+   * 1 Dec: retries whose missed call was a field agent's in-shop call about a vacancy (the owner
+   * liked him): the job, the business and who called, keyed by task id.
+   */
+  private async likedJobs(tasks: Array<{ id: string; kind: string; sourceCallRecordId: string | null }>) {
+    const out = new Map<string, { likedVacancyId: string; vacancyId: string; likedTrade: string; likedBusiness: string; likedByName: string | null }>();
+    const ids = tasks.filter((t) => t.kind === 'retry' && t.sourceCallRecordId).map((t) => t.sourceCallRecordId!);
+    if (!ids.length) return out;
+    const calls = await this.prisma.callRecord.findMany({
+      where: { id: { in: ids }, purpose: 'offer', relatedType: 'vacancy', relatedId: { not: null } },
+      select: { id: true, relatedId: true, staff: { select: { name: true, role: true } } },
+    });
+    const field = calls.filter((c) => c.staff?.role === 'field_agent');
+    if (!field.length) return out;
+    const vacancies = new Map((await this.prisma.vacancy.findMany({
+      where: { id: { in: field.map((c) => c.relatedId!) } },
+      select: { id: true, tradeSkill: true, roleTitle: true, business: { select: { name: true } } },
+    })).map((v) => [v.id, v]));
+    for (const t of tasks) {
+      const call = field.find((c) => c.id === t.sourceCallRecordId);
+      const v = call ? vacancies.get(call.relatedId!) : undefined;
+      if (!call || !v) continue;
+      out.set(t.id, { likedVacancyId: v.id, vacancyId: v.id, likedTrade: v.roleTitle?.trim() || v.tradeSkill, likedBusiness: v.business.name, likedByName: call.staff?.name ?? null });
+    }
+    return out;
+  }
+
   private async signupDetails(tasks: Array<{ id: string; kind: string; signupTrackerId: string | null }>) {
     const out = new Map<string, { kind: WorkKind; purpose: string; detail: Record<string, string | number | null> }>();
     const wanted = tasks.filter((t) => t.kind === CALL_TASK_KIND_SIGNUP_HELP && t.signupTrackerId);

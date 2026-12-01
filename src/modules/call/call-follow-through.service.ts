@@ -263,10 +263,13 @@ export class CallFollowThroughService {
       personWindowStart: window.start,
       personWindowEnd: window.end,
     });
+    // 1 Dec (owner): a field agent's in-shop call about a liked job that goes unanswered is
+    // retried by the job seeker's own call agent, who tells him about that job.
+    const owner = await this.retryOwner(call);
     try {
       await this.prisma.callTask.create({
         data: {
-          staffId: call.staffId!,
+          staffId: owner,
           subjectType: call.subjectType!,
           subjectId: call.subjectId!,
           kind: 'retry',
@@ -280,7 +283,7 @@ export class CallFollowThroughService {
     // One open retry per person and agent: older ones are replaced by this one.
     await this.prisma.callTask.updateMany({
       where: {
-        staffId: call.staffId!,
+        staffId: owner,
         subjectType: call.subjectType!,
         subjectId: call.subjectId!,
         kind: 'retry',
@@ -289,6 +292,28 @@ export class CallFollowThroughService {
       },
       data: { status: 'cancelled', doneAt: missedAt },
     });
+  }
+
+  /**
+   * Whose list the retry goes on: the caller's, except a field agent's call about a vacancy
+   * (the owner liked the candidate in the shop) — that goes to the job seeker's call agent
+   * (the one a Team Lead assigned, else the one who registered him), when there is one.
+   */
+  private async retryOwner(call: CallRecord): Promise<string> {
+    if (call.subjectType !== 'job_seeker' || call.purpose !== 'offer' || call.relatedType !== 'vacancy' || !call.subjectId) return call.staffId!;
+    const caller = await this.prisma.staff.findUnique({ where: { id: call.staffId! }, select: { role: true } });
+    if (caller?.role !== 'field_agent') return call.staffId!;
+    const seeker = await this.prisma.jobSeeker.findUnique({
+      where: { id: call.subjectId },
+      select: {
+        assignedStaff: { select: { id: true, role: true, status: true } },
+        registeredBy: { select: { id: true, role: true, status: true } },
+      },
+    });
+    for (const agent of [seeker?.assignedStaff, seeker?.registeredBy]) {
+      if (agent && agent.role === 'call_agent' && agent.status === 'active') return agent.id;
+    }
+    return call.staffId!;
   }
 
   /** Follow-up calls that go unanswered are retried the next day; after 3 tries the Team Lead is told. */
