@@ -201,6 +201,8 @@ export interface SeekerProfile extends ProfileBase {
 export interface BusinessProfile extends ProfileBase {
   type: 'business';
   businessType: string | null;
+  /** The owner's own words when the type is "Other". */
+  businessTypeOther?: string | null;
   locality: string | null;
   contactName: string | null;
   contactRole: string | null;

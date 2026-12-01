@@ -65,7 +65,9 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
   const t = useT();
   const to = useScreenPath();
   const { call, placing } = useCallActions();
-  const first = profile.name.split(/\s+/)[0] ?? profile.name;
+  // 30 Nov: a business is called through its contact person ("Call Murugan", not "Call Sri" from "Sri Sai Tea Stall").
+  const callee = profile.type === 'business' && profile.contactName ? profile.contactName : profile.name;
+  const first = callee.split(/\s+/)[0] ?? callee;
   const blocked = callBlockReason(profile, t);
   const purpose =
     profile.onList?.call ??
@@ -254,7 +256,7 @@ function BusinessDetails({ profile }: { profile: BusinessProfile }) {
       </h2>
       <div className="row"><span>{t('ca.biz.contact')}</span><b>{[profile.contactName, profile.contactRole].filter(Boolean).join(' · ') || '—'}</b></div>
       <div className="row"><span>{t('ca.biz.status')}</span><b>{profile.verificationStatus ?? '—'}</b></div>
-      <div className="row"><span>{t('ca.biz.agent')}</span><b>{profile.accountAgent ?? '—'}</b></div>
+      <div className="row"><span>{t('ca.biz.agent')}</span><b>{profile.accountAgent ?? t('ca.biz.agentNone')}</b></div>
       <h3 className="lbl" style={{ marginTop: 12 }}>{t('ca.biz.vacancies')}</h3>
       {profile.openVacancies.length === 0 && <p className="sub">{t('ca.biz.noVacancies')}</p>}
       {profile.openVacancies.map((v) => (

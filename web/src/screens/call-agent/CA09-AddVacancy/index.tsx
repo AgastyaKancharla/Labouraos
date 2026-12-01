@@ -164,7 +164,7 @@ export default function AddVacancy() {
     },
   });
 
-  if (saved) return <ConfirmVacancy vacancy={saved} businessName={form.business?.name ?? ''} />;
+  if (saved) return <ConfirmVacancy vacancy={saved} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} />;
   if (draftId && draftVacancy.isLoading) return <div className="reg"><TopBar icon="vacancies" iconTone="gold" title={t('screen.CA09-AddVacancy')} /><SkeletonCard height={400} /></div>;
   if (draftId && draftVacancy.error) {
     return (
@@ -491,7 +491,7 @@ function BusinessPicker({ value, onChange, error, locked }: { value: BusinessHit
  * contact person and types what they read out (method code_on_call), or
  * sends a 48-hour link instead (vacancy confirmation endpoints).
  */
-function ConfirmVacancy({ vacancy, businessName }: { vacancy: Saved; businessName: string }) {
+function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy: Saved; businessName: string; canShowCandidates: boolean }) {
   const t = useT();
   const to = useScreenPath();
   const toast = useToast();
@@ -551,7 +551,8 @@ function ConfirmVacancy({ vacancy, businessName }: { vacancy: Saved; businessNam
       <Card>
         {confirmed !== null ? (
           <div className="ok" role="status">
-            ✓ {t('reg.vac.confirmed', { name: confirmed || t('reg.vac.theContact') })}
+            {/* 30 Nov: "matching has started" only when candidates can be shown; an unverified lead waits. */}
+            ✓ {t(canShowCandidates ? 'reg.vac.confirmed' : 'reg.vac.confirmedWaitVerify', { name: confirmed || t('reg.vac.theContact') })}
           </div>
         ) : (
           <>
