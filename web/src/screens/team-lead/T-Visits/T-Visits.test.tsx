@@ -101,3 +101,29 @@ describe('Visit proof: closed revisits (22 Nov, rev 208)', () => {
     expect(screen.getByText('Wrong or duplicate shop')).toBeInTheDocument();
   });
 });
+
+describe('Visit proof: photo far from the pin (1 Dec, owner)', () => {
+  it("shows the distance from the shop's pin, also next to another open flag", async () => {
+    const row = (id: string, shop: string, flags: { id: string; code: string; kind: string }[], pinDistanceMeters: number) => ({
+      id, agent: kiran, shop, businessCode: 'BZ-00013', at: '2026-11-23T05:00:00Z', durationSeconds: 120, outcome: 'onboarded',
+      proof: { boardPhoto: true, selfie: true, gpsOk: pinDistanceMeters <= 200, distanceMeters: 0, pinDistanceMeters, pinWarnAboveMeters: 200 },
+      flags, check: null,
+    });
+    mockApi({
+      ...common,
+      'GET /field-assignments/open': { assignments: [], agents: [] },
+      'GET /team-lead/visits': {
+        date: '2026-11-23', summary: { visits: 2, toCheck: 2, signedUp: 1 }, closedRevisits: [],
+        rows: [
+          row('v-1', 'Sri Sai Tea Stall', [{ id: 'f1', code: 'FL-00049', kind: 'visit_short' }], 4037),
+          row('v-2', 'Lakshmi Tiffins', [], 650),
+        ],
+      },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadVisits />, { portal: 'team-lead', path: '/team-lead/visits', now: NOW });
+    expect(await screen.findByText('Very short visit')).toBeInTheDocument();
+    expect(screen.getByText("Photo 4.0 km from the shop's pin")).toBeInTheDocument();
+    expect(screen.getByText("Photo 650 m from the shop's pin")).toBeInTheDocument();
+  });
+});
