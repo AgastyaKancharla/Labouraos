@@ -122,7 +122,7 @@ export class RecordSectionsService {
    */
   async businessChecks(s: SectionScope, teamDecides: boolean) {
     const view = this.viewable(s);
-    return stripMoney(await this.checks.queue({ business: view.business, vacancy: view.vacancy, decidable: teamDecides ? s.team.business : null }));
+    return stripMoney(await this.checks.queue({ business: view.business, vacancy: view.vacancy, decidable: teamDecides ? s.team.business : null, viewerId: s.viewer.id }));
   }
 
   /** 25 Nov (rev 211, B1): the owner's selfie and shop photo, for a business he may open. */

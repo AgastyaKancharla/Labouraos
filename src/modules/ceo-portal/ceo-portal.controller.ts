@@ -183,8 +183,8 @@ export class CeoPortalController {
   /** 25 Nov (rev 211, B3/B4): every business and vacancy waiting for a Team Lead check, with the reasons. */
   @Get('business-checks')
   @RequireRoles('ceo')
-  businessChecks() {
-    return this.checkQueue.queue({ business: null, vacancy: null });
+  businessChecks(@Req() req: AuthedRequest) {
+    return this.checkQueue.queue({ business: null, vacancy: null, viewerId: req.user.sub });
   }
 
   /** 25 Nov (rev 211, B1): the owner's live selfie and shop photo, through short-lived private links (audited). */

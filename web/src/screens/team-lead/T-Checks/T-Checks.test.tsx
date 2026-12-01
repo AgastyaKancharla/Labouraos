@@ -68,4 +68,28 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     await userEvent.click(screen.getByRole('button', { name: 'Approve the vacancy' }));
     await waitFor(() => expect(api.calls('POST /vacancies/v1/tl-check')[0]!.body).toEqual({ decision: 'approve' }));
   });
+
+  it('1 Dec: a business without documents needs the Team Lead\'s answered verification call; the call unlocks Approve', async () => {
+    const ready = {
+      ...small, id: 'b3', code: 'BZ-00013', name: 'Sri Sai Tea Stall',
+      smallBusiness: { ...small.smallBusiness, ownerId: { ...small.smallBusiness.ownerId, result: 'verified' }, addressProof: { ...small.smallBusiness.addressProof, result: 'checked' }, videoCall: { done: true, at: '2026-12-01T08:50:00Z' }, idPhotoWaiting: false, addressPhotoWaiting: false, missing: [] },
+      verificationCall: { required: true, answeredAt: null },
+    };
+    const api = mockApi({
+      'GET /team-lead/business-checks': { businesses: [ready], vacancies: [] },
+      'GET /team-lead/businesses/b3/owner-photos': photos,
+      'POST /calls': { id: 'call-9', status: 'initiated' },
+      'GET /calls/call-9': { id: 'call-9', answered: false, endedAt: null, final: false, status: 'ringing', testMode: true },
+      'POST /calls/call-9/test-mode': {},
+    });
+    renderScreen(<BusinessChecks />, { portal: 'team-lead', path: '/team-lead/checks' });
+    expect(await screen.findByText('Not yet · needed before Approve (no documents)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Call the owner (verification call)' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Call now' }));
+    await waitFor(() => expect(api.calls('POST /calls')[0]?.body).toEqual({ subjectType: 'business', subjectId: 'b3', purpose: 'verification' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Pretend: owner answered' }));
+    await waitFor(() => expect(api.calls('POST /calls/call-9/test-mode')[0]?.body).toEqual({ outcome: 'answered' }));
+  });
 });
