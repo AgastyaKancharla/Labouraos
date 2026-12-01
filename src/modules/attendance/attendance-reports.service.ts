@@ -115,7 +115,7 @@ export class AttendanceReportsService {
       const today = await this.attendance.today(person.id);
       const day = await this.prisma.attendanceDay.findUnique({
         where: { staffId_date: { staffId: person.id, date } },
-        include: { segments: { orderBy: { startedAt: 'asc' } } },
+        include: { segments: { orderBy: [{ startedAt: 'asc' }, { createdAt: 'asc' }] } },
       });
       const open = day?.segments.filter((segment) => !segment.endedAt).pop() ?? null;
       let status = today.status ?? 'not_logged_in';

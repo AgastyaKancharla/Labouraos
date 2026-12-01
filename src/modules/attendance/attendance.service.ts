@@ -476,7 +476,7 @@ export class AttendanceService {
     const policy = await this.pricing.current();
     const day = await this.prisma.attendanceDay.findUnique({
       where: { staffId_date: { staffId, date: this.istDate(now) } },
-      include: { segments: { orderBy: { startedAt: 'asc' } } },
+      include: { segments: { orderBy: [{ startedAt: 'asc' }, { createdAt: 'asc' }] } },
     });
     const person = await this.prisma.staff.findUnique({
       where: { id: staffId },
@@ -733,7 +733,7 @@ export class AttendanceService {
   private async statusBeforeCall(dayId: string, callStartedAt: Date): Promise<'on_visit' | 'travelling' | null> {
     const earlier = await this.prisma.attendanceSegment.findMany({
       where: { dayId, startedAt: { lte: callStartedAt } },
-      orderBy: { startedAt: 'desc' },
+      orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }],
       take: 12,
       select: { status: true, startedAt: true, endedAt: true },
     });
@@ -1054,7 +1054,7 @@ export class AttendanceService {
     const switched = await this.prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`attendance-status:${dayId}`}))`);
-        const open = await tx.attendanceSegment.findMany({ where: { dayId, endedAt: null }, orderBy: { startedAt: 'desc' } });
+        const open = await tx.attendanceSegment.findMany({ where: { dayId, endedAt: null }, orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }] });
         const current = open[0] ?? null;
         if (current?.status === status && open.length === 1) return null;
         // A change dated before the newest open status arrived late (it waited for the
@@ -1247,7 +1247,8 @@ export class AttendanceService {
   private openSegment(dayId: string): Promise<AttendanceSegment | null> {
     return this.prisma.attendanceSegment.findFirst({
       where: { dayId, endedAt: null },
-      orderBy: { startedAt: 'desc' },
+      // Two statuses can start at the same instant (Log in, then Active): the later-made one is current.
+      orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }],
     });
   }
 
