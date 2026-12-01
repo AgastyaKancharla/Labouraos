@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { AppSignupBadge, useAppLabels } from '../../shared/AppSignupBadge';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
@@ -79,7 +80,7 @@ export default function BusinessesList() {
             {r.name}
             <AppSignupBadge label={appLabels.data?.[r.id]} />
           </div>
-          <div className="ceo-cell-sub">{[humanize(r.type), r.area].filter((x) => x && x !== '—').join(' · ')}</div>
+          <div className="ceo-cell-sub">{[businessTypeWords(r.type), r.area].filter((x) => x && x !== '—').join(' · ')}</div>
         </div>
       ),
       csv: (r) => r.name,
@@ -146,7 +147,7 @@ export default function BusinessesList() {
         />
         <SelectFilter label="Account agent" value={agent} onChange={setAgent} options={[{ value: '', label: 'Everyone' }, ...(d?.facets.agents ?? []).map((a) => ({ value: a.id, label: a.name }))]} />
         <SelectFilter label="Area" value={area} onChange={setArea} options={[{ value: '', label: 'All areas' }, ...(d?.facets.areas ?? []).map((a) => ({ value: a, label: a }))]} />
-        <SelectFilter label="Type" value={type} onChange={setType} options={[{ value: '', label: 'All types' }, ...(d?.facets.types ?? []).map((a) => ({ value: a, label: humanize(a) }))]} />
+        <SelectFilter label="Type" value={type} onChange={setType} options={[{ value: '', label: 'All types' }, ...(d?.facets.types ?? []).map((a) => ({ value: a, label: businessTypeWords(a) }))]} />
         <DateFilter label="Registered" value={period} onChange={setPeriod} />
       </FilterPanel>
       <PagedTable list={list} columns={columns} rowKey={(r) => r.id} caption="Businesses" download="businesses" onOpen={(r) => navigate(to('C-Business', { id: r.id }))} />
@@ -154,7 +155,7 @@ export default function BusinessesList() {
         <Card title="By type">
           {(d?.byType ?? []).map((t) => (
             <div className="row" key={t.name} style={{ justifyContent: 'space-between' }}>
-              <span>{humanize(t.name)}</span>
+              <span>{businessTypeWords(t.name)}</span>
               <b>{t.count}</b>
             </div>
           ))}

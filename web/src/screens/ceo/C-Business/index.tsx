@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { businessTypeWords } from '../../call-agent/_registration/businessTypes';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link, useParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
@@ -215,7 +216,7 @@ export default function BusinessDetail() {
           <Kv
             rows={[
               ['Legal name', `${d.legalName ?? d.name}${d.gstNumber ? ` · GSTIN ${d.gstNumber}${d.gstVerified ? ' (checked)' : ''}` : d.noDocuments ? ' · No documents' : ''}`],
-              ['Type', [humanize(d.type), d.employeeCount ? `${d.employeeCount} staff` : d.employeeCountBand].filter((x) => x && x !== '—').join(' · ') || '—'],
+              ['Type', [businessTypeWords(d.type), d.employeeCount ? `${d.employeeCount} staff` : d.employeeCountBand].filter((x) => x && x !== '—').join(' · ') || '—'],
               ['Address', `${d.address ?? '—'}${d.hasPin ? ' · map pin set' : ' · no map pin'}`],
               [
                 'Minimum wage zone',

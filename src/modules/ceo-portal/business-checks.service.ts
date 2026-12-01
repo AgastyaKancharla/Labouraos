@@ -79,6 +79,7 @@ export class BusinessChecksService {
       include: { business: { select: { id: true, code: true, name: true, locality: true } } },
     });
     const trades = new Map((await this.prisma.trade.findMany({ select: { nameKey: true, salaryMinPaise: true, salaryMaxPaise: true } })).map((t) => [t.nameKey, t]));
+    const sameIds = await this.ownerSameIds(businesses, scope.business);
     const calls = await this.verificationCalls(businesses.filter((b) => b.documentsStatus === 'no_documents').map((b) => b.id), scope.viewerId ?? null);
 
     return {
@@ -95,7 +96,7 @@ export class BusinessChecksService {
         canDecide: decidableIds ? decidableIds.has(b.id) : true,
         visit: b.visitAssignments[0] ?? null,
         verification: verificationView(b),
-        smallBusiness: b.verificationPath === 'small_business' ? smallBusinessView(b) : null,
+        smallBusiness: b.verificationPath === 'small_business' ? { ...smallBusinessView(b), sameIdAs: sameIds.get(b.id) ?? null } : null,
         // 1 Dec: a business without documents is approved only after the decider's answered
         // verification call to the owner (business-verification.service approve()).
         verificationCall: b.documentsStatus === 'no_documents' ? { required: true, answeredAt: calls.get(b.id) ?? null } : { required: false, answeredAt: null },
@@ -117,6 +118,40 @@ export class BusinessChecksService {
         };
       }),
     };
+  }
+
+  /**
+   * 1 Dec (owner): the owner's ID (type and last 4) matches another business owner, job seeker or
+   * referral partner — a warning to compare the cards (the same person, or a reused card). Business
+   * codes only for businesses the viewer may see; everyone else is a count.
+   */
+  private async ownerSameIds(
+    businesses: Array<{ id: string; ownerCheck: { idType: string | null; idLast4: string | null; idResult: string | null } | null }>,
+    visible: Prisma.BusinessWhereInput | null,
+  ): Promise<Map<string, { businesses: string[]; otherBusinesses: number; people: number }>> {
+    const out = new Map<string, { businesses: string[]; otherBusinesses: number; people: number }>();
+    const live = ['verified', 'pending'];
+    for (const b of businesses) {
+      const c = b.ownerCheck;
+      if (!c?.idType || !c.idLast4 || c.idResult === 'rejected' || c.idResult === 'failed') continue;
+      const method = c.idType === 'aadhaar' ? 'aadhaar_qr' : c.idType;
+      const [owners, seekers, partners] = await Promise.all([
+        this.prisma.businessOwnerCheck.findMany({
+          where: { idType: c.idType, idLast4: c.idLast4, idResult: { in: live }, businessId: { not: b.id }, business: { anonymisedAt: null } },
+          select: { businessId: true },
+          take: 20,
+        }),
+        this.prisma.identityVerification.count({ where: { method, last4: c.idLast4, status: { in: live }, jobSeeker: { anonymisedAt: null } } }),
+        this.prisma.referralIdentityVerification.count({ where: { method, last4: c.idLast4, status: { in: live } } }),
+      ]);
+      if (!owners.length && !seekers && !partners) continue;
+      const ids = owners.map((o) => o.businessId);
+      const seen = ids.length
+        ? await this.prisma.business.findMany({ where: { AND: [{ id: { in: ids } }, ...(visible ? [visible] : [])] }, select: { code: true }, orderBy: { code: 'asc' } })
+        : [];
+      out.set(b.id, { businesses: seen.map((x) => x.code).slice(0, 3), otherBusinesses: ids.length - Math.min(seen.length, 3), people: seekers + partners });
+    }
+    return out;
   }
 
   /**

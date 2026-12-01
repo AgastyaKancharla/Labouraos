@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAfterSave } from '../../api/refresh';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { CallRow, PlacementView } from '@/api/endpoints';
@@ -58,6 +59,7 @@ function Joining({ placement: p }: { placement: PlacementView }) {
   const [says, setSays] = useState<OwnerSays | null>(null);
   const [newDate, setNewDate] = useState('');
   const [saved, setSaved] = useState<'sent' | 'queued' | null>(null);
+  const afterSave = useAfterSave();
   const refresh = () => client.invalidateQueries({ queryKey: queryKeys.sellingPlacement(p.id) });
   const call = useMutation({
     mutationFn: (who: 'job_seeker' | 'business') =>
@@ -84,6 +86,8 @@ function Joining({ placement: p }: { placement: PlacementView }) {
     onSuccess: (r) => {
       setSaved(r.status);
       void refresh();
+      // 1 Dec: Today's "Confirm … joined" and the lists change too — no stale row behind this screen.
+      afterSave(['selling']);
     },
   });
   const paid = isPaid(p);
