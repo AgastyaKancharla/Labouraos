@@ -121,7 +121,7 @@ function SmallBusinessChecks({ row }: { row: BusinessRow }) {
  * Approve can see the answered call it needs for a business without documents. On the test site
  * the pretend phone system reports nothing, so the call's own test buttons stand in for it.
  */
-function VerificationCall({ row }: { row: BusinessRow }) {
+function VerificationCall({ row, needed }: { row: BusinessRow; needed: boolean }) {
   const client = useQueryClient();
   const [callId, setCallId] = useState<string | null>(null);
   const call = useQuery({
@@ -144,9 +144,12 @@ function VerificationCall({ row }: { row: BusinessRow }) {
     onSettled: refresh,
   });
   const c = call.data;
+  // Once answered, the button goes but the call stays here until it ends (1 Dec: the "call ended"
+  // test button vanished with it and left the Team Lead "On call").
+  if (!needed && (!c || c.endedAt || c.final)) return null;
   return (
     <span className="ceo-actions" style={{ marginTop: 8 }} data-testid="verification-call">
-      <ActionButton
+      {needed && <ActionButton
         label="Call the owner (verification call)"
         title="Verification call to the owner"
         description="Your phone rings first, then the owner. The call is recorded. A business without documents is approved only after you have spoken to the owner on this call."
@@ -156,7 +159,7 @@ function VerificationCall({ row }: { row: BusinessRow }) {
           setCallId((r as { callRecordId: string }).callRecordId);
           return 'Calling the owner through the calling system';
         }}
-      />
+      />}
       {c && (
         <span className="ceo-sub" data-testid="verification-call-status">
           {c.answered ? (c.endedAt ? 'Call answered and ended.' : 'Owner answered · on the call.') : c.final ? 'Not answered. Try again.' : 'Ringing…'}
@@ -208,7 +211,7 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
                 : []),
             ]}
           />
-          {row.canDecide && callNeeded && <VerificationCall row={row} />}
+          {row.canDecide && row.verificationCall?.required && <VerificationCall row={row} needed={callNeeded} />}
           {row.smallBusiness && <SmallBusinessChecks row={row} />}
         </div>
         <OwnerPhotos businessId={row.id} businessName={row.name} />
