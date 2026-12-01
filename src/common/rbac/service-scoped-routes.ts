@@ -376,6 +376,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/field-selling/field-selling.spec.ts',
     proof: '// POST /field-selling/calls/:id/answer: another field agent is refused (403)',
   },
+  'FieldSellingController.missedCall': {
+    reason: 'Only the agent who made the call sees what happened after it went unanswered.',
+    test: 'modules/field-selling/field-selling.spec.ts',
+    proof: '// GET /field-selling/calls/:id/missed: another field agent is refused (404)',
+  },
   'FieldSellingController.handOver': {
     reason: "Only an interview at the field agent's own business (interviewFor).",
     test: 'modules/field-selling/field-selling.spec.ts',

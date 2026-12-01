@@ -184,7 +184,7 @@ function OutcomeForm({
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <Button type="submit" variant="primary" loading={save.isPending}>{t('ca.call.saveNext')}</Button>
         <Button type="button" variant="secondary" onClick={submit(false)} disabled={save.isPending}>{t('ca.call.save')}</Button>
-        <Link className="btn bs lb-btn" to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(profileCode)}&call=${encodeURIComponent(callId)}`}>{t('ca.call.book')}</Link>
+        <Link className="btn bs lb-btn" to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(profileCode)}&call=${encodeURIComponent(callId)}${relatedType === 'vacancy' && relatedId ? `&vacancy=${encodeURIComponent(relatedId)}` : ''}`}>{t('ca.call.book')}</Link>
         <Link className="btn bd lb-btn" to={`${to('CA12-Withdraw')}?jobSeeker=${encodeURIComponent(profileCode)}&call=${encodeURIComponent(callId)}`}>{t('ca.call.withdraw')}</Link>
       </div>
       <p className="sub">{t('ca.call.hoursNote', { start: clock12('09:00'), end: clock12('21:00') })}</p>

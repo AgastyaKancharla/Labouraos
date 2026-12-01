@@ -93,6 +93,8 @@ export function reasonTag(item: WorkItem, t: Translate, now: Date): { text: stri
         : { text: t('ca.reason.missedCall', { time: whenShort(item.dueAt, now, t) }), tone: 'tc' };
     }
     case 'retry':
+      // 1 Dec: the owner liked him in the shop but the field agent couldn't reach him.
+      if (d.likedTrade) return { text: t('ca.reason.likedJob', { trade: String(d.likedTrade), business: String(d.likedBusiness ?? '') }), tone: 'ta' };
       return { text: t('ca.reason.retry', { time: whenLabel(item.dueAt, now, t) }), tone: 'tn' };
     case 'offer_reply':
       return { text: t('ca.reason.offerReply', { time: time12(String(d.replyDueAt)) }), tone: 'ta' };
@@ -164,6 +166,7 @@ export function whyText(item: WorkItem, t: Translate): string {
     case 'missed_call':
       return t('ca.why.missed_call', { time: time12(item.dueAt) });
     case 'retry':
+      if (d.likedTrade) return t('ca.why.likedJob', { business: String(d.likedBusiness ?? ''), trade: String(d.likedTrade), by: String(d.likedByName ?? t('ca.why.theFieldAgent')) });
       return t('ca.why.retry');
     case 'refund_check':
       return t('ca.why.refund_check');

@@ -305,6 +305,13 @@ export interface CallStatus {
   testMode?: boolean;
 }
 
+export interface MissedCall {
+  final: boolean;
+  /** Channels the "we tried to call you" message went on (whatsapp, sms). */
+  messages: string[];
+  retry: { dueAt: string; byName: string | null; byRole: string | null; byMe: boolean } | null;
+}
+
 export interface OtpSent {
   otpRequestId: string;
   sentToLast4: string;
@@ -355,6 +362,8 @@ export const sellingApi = (api: ApiClient) => ({
     api.post<{ count: number }>(`/vacancies/${enc(vacancyId)}/introductions/in-person`, { jobSeekerIds }),
   callCandidate: (vacancyId: string, jobSeekerId: string) => api.post<{ callRecordId: string }>('/field-selling/calls', { vacancyId, jobSeekerId }),
   call: (id: string) => api.get<CallStatus>(`/calls/${enc(id)}`),
+  /** 1 Dec: after an unanswered call about a liked job — the messages sent and who calls him next. */
+  missedCall: (id: string) => api.get<MissedCall>(`/field-selling/calls/${enc(id)}/missed`),
   /** Test server only: pretend what the phone system would report for this call. */
   callTestMode: (id: string, outcome: 'answered' | 'no_answer' | 'ended') =>
     api.post<{ id: string; unchanged?: boolean }>(`/calls/${enc(id)}/test-mode`, { outcome }),

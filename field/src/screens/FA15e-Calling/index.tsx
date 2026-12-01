@@ -6,12 +6,13 @@ import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
 import type { CandidateCard } from '@/api/endpoints';
+import type { MissedCall } from '@/api/endpoints/selling';
 import { useAuth } from '@/auth/AuthProvider';
 import { Banner, Button, Icon, IconTile, Screen, Text } from '@/components';
 import { RadioGroup, SelectField } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
-import { formatCountdown, withArticle } from '@/lib/format';
+import { formatCountdown, formatDayIst, formatTimeIst, withArticle } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors, fonts, radius } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
@@ -75,6 +76,14 @@ function Calling({ card, vacancyId }: { card: CandidateCard; vacancyId: string }
     enabled: !!callId,
     // 1 Dec: keep asking until it is answered or over (an unanswered call ends too).
     refetchInterval: (q) => (q.state.data?.answered || q.state.data?.endedAt ? false : CALL_POLL_MS),
+  });
+
+  // 1 Dec (owner): "No answer" shows what the system did by itself — the message and who calls next.
+  const missedInfo = useQuery({
+    queryKey: ['selling', 'missed-call', callId ?? ''],
+    queryFn: () => selling.missedCall(callId!),
+    enabled: !!callId && answer === 'no_answer',
+    refetchInterval: (q) => (q.state.data?.final ? false : CALL_POLL_MS),
   });
 
   const place = useMutation({
@@ -170,6 +179,8 @@ function Calling({ card, vacancyId }: { card: CandidateCard; vacancyId: string }
           ) : answer === 'no' ? (
             <Button label={t('fa15e.saveNo')} variant="navy" disabled={!reason} loading={save.isPending} onPress={() => save.mutate()} testID="save-no" />
           ) : answer === 'no_answer' ? (
+            <>
+            <MissedSummary data={missedInfo.data} name={card.firstName} />
             <View style={styles.row}>
               <Button label={t('fa15e.nextCandidate')} variant="secondary" style={styles.flex1} onPress={() => router.back()} testID="next-candidate" />
               <Button
@@ -179,6 +190,7 @@ function Calling({ card, vacancyId }: { card: CandidateCard; vacancyId: string }
                 testID="book-later"
               />
             </View>
+            </>
           ) : null}
         </>
       )}
@@ -200,3 +212,20 @@ const styles = StyleSheet.create({
   liveTitle: { fontFamily: fonts.display700, color: colors.greenText, fontSize: 15 },
   liveSub: { color: colors.greenText, fontFamily: fonts.body600, fontSize: 12.5 },
 });
+
+/** 1 Dec: what happened after an unanswered call about a liked job. */
+function MissedSummary({ data, name }: { data: MissedCall | undefined; name: string }) {
+  const { t } = useI18n();
+  if (!data?.final) return <Note>{t('fa15e.missedWaiting')}</Note>;
+  const channels = data.messages.map((c) => (c === 'whatsapp' ? 'WhatsApp' : c.toUpperCase())).join(' and ');
+  const when = data.retry ? `${formatDayIst(data.retry.dueAt)} ${formatTimeIst(data.retry.dueAt)}` : '';
+  const lines = [
+    channels ? t('fa15e.missedSent', { name, channels }) : null,
+    data.retry
+      ? data.retry.byMe || !data.retry.byName
+        ? t('fa15e.missedMine', { when })
+        : t('fa15e.missedAgent', { agent: data.retry.byName, when })
+      : t('fa15e.missedNoRetry'),
+  ].filter(Boolean);
+  return <Banner tone="ok" title={t('fa15e.missedTitle', { name })} message={lines.join(' ')} testID="missed-summary" />;
+}
