@@ -116,6 +116,8 @@ function BusinessButton({ b }: { b: MyBusiness }) {
   switch (row.action) {
     case 'agreement_link':
       return <RowAction name={b.name} label={t('cl.biz.action.agreement_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/agreement-links`, { channel })} />;
+    case 'first_hire_link':
+      return <RowAction name={b.name} label={t('cl.biz.action.first_hire_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/first-hire/payment-request`, { channel })} />;
     case 'confirm_vacancy':
       if (!row.vacancyId) return null;
       return row.status === 'vacancy_to_send' ? (

@@ -130,6 +130,8 @@ export default function PaymentsIn() {
             { value: 'activation', label: '₹499 registration' },
             { value: 'reactivation', label: '₹499 re-registration' },
             { value: 'placement_fee', label: 'Placement fee' },
+            { value: 'first_hire_fee', label: '₹499 first hire (business)' },
+            { value: 'guarantee_upgrade', label: 'Guarantee added (business)' },
             { value: 'bypass_charge', label: 'No-bypass charge' },
           ]}
         />

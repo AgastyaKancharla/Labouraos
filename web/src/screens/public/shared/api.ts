@@ -265,6 +265,9 @@ export interface PaymentSummary {
   /** How long a payment-only link for someone else works (Settings). */
   paymentOnlyLinkMinutes?: number | null;
   type: 'activation' | 'placement_fee';
+  /** 1 Dec 2026: a business's ₹499 first hire, or a ₹499 first hire adding the guarantee (no placement breakdown). */
+  forWhat?: 'first_hire' | 'guarantee_upgrade' | null;
+  businessName?: string | null;
   state: 'pending' | 'confirming' | 'received' | 'closed';
   /** The ID gate closed this ₹499 (under-18 stop, or no verified ID): show only "can't go ahead". */
   stopped?: boolean;
@@ -286,6 +289,8 @@ export interface PaymentSummary {
     placementFeePaise: number;
     gstPercent: number | null;
     gstPaise: number;
+    /** The ₹499 first-hire payment counted toward a 15% first hire. */
+    firstHireCreditPaise?: number;
     paymentDueAt: string | null;
   } | null;
   pay: PaymentPage | null;

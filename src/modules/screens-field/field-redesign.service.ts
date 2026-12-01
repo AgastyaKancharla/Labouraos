@@ -121,6 +121,8 @@ export type BusinessNextStep =
   | { kind: 'vacancy_to_confirm'; vacancyId: string }
   | { kind: 'vacancy_to_send'; vacancyId: string }
   | { kind: 'candidates_hidden'; reason: string }
+  /** Agreement 1.3 signed, the ₹499 first-hire payment not in yet (owner, 1 Dec 2026). */
+  | { kind: 'first_hire_unpaid' }
   | { kind: 'waiting_tl_check' }
   | { kind: 'add_vacancy' }
   | { kind: 'ready_show_candidates'; vacancyId: string }
@@ -884,6 +886,7 @@ export class FieldRedesignService {
     if (draft) return { kind: 'vacancy_to_send', vacancyId: draft.id };
     const hidden = this.candidatesHiddenReason(business, agreement, outsideArea, now);
     if (hidden) {
+      if (hidden === 'first_hire_unpaid') return { kind: 'first_hire_unpaid' };
       if (business.verificationStatus === 'pending_tl_check') return { kind: 'waiting_tl_check' };
       return { kind: 'candidates_hidden', reason: hidden };
     }

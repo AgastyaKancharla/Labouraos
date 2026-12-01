@@ -169,3 +169,26 @@ describe('FA09 My businesses (Laboura Field lists, 22 Nov evening)', () => {
     expect(label(row({ kind: 'none' }, { interviewsToday: 2 }))).toBe('Interviews today');
   });
 });
+
+describe('FA09 first hire (owner, 1 Dec 2026)', () => {
+  it('a signed business with the ₹499 not paid shows "Send ₹499 link" and sends the ₹499 request', async () => {
+    const unpaid: MyBusinessRow = {
+      ...rows[1]!, id: 'b-9', code: 'BZ-00019', name: 'Udupi Corner', verificationStatus: 'verified', nextStep: { kind: 'first_hire_unpaid' },
+      row: state({ status: 'first_hire_unpaid', action: 'first_hire_link', group: 'needs_action' }),
+    };
+    const calls: { method: string; path: string; body?: unknown }[] = [];
+    const route = (url: string, init: RequestInit) => {
+      const u = new URL(url);
+      calls.push({ method: init.method ?? 'GET', path: u.pathname, body: init.body ? JSON.parse(String(init.body)) : undefined });
+      if (u.pathname === '/field-work/businesses') return { status: 200, body: { query: '', results: [unpaid] } };
+      if (u.pathname === '/businesses/b-9/first-hire/payment-request') return { status: 201, body: { sentBy: 'whatsapp', amountPaise: 49900 } };
+      return undefined;
+    };
+    await renderWithApp(<MyBusinessesScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('fa09-business-b-9'));
+    expect(screen.getByTestId('fa09-business-b-9-status')).toHaveTextContent('Signed · ₹499 not paid yet');
+    await fireEvent.press(screen.getByTestId('fa09-action-b-9'));
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/businesses/b-9/first-hire/payment-request')).toBe(true));
+    expect(calls.find((c) => c.path === '/businesses/b-9/first-hire/payment-request')!.body).toEqual({ channel: 'whatsapp' });
+  });
+});

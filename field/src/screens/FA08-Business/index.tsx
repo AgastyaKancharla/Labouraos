@@ -19,6 +19,7 @@ import { istDateKey, minutesOf } from '../_visits/format';
 import { outcomeKey, verificationKey } from '../_visits/labels';
 import { VacancyStep } from '../_business/VacancyStep';
 import { ShiftsCard } from '../_business/Shifts';
+import { FirstHireCard } from '../_business/FirstHire';
 import { BusinessRowEnd, businessStatusText } from '../FA09-MyBusinesses';
 import { roleKey } from '../FA18-CallOwner';
 
@@ -26,6 +27,7 @@ const HIDDEN_KEYS: Record<string, MessageKey> = {
   suspended: 'biz.hidden.suspended',
   paused: 'biz.hidden.paused',
   agreement_not_signed: 'biz.hidden.agreement_not_signed',
+  first_hire_unpaid: 'biz.hidden.first_hire_unpaid',
   visit_outside_area: 'biz.hidden.visit_outside_area',
   not_verified: 'biz.hidden.not_verified',
 };
@@ -132,6 +134,8 @@ function Page({ b }: { b: BusinessPage }) {
       ) : null}
 
       <Checklist b={b} />
+
+      <FirstHireCard businessId={b.id} canAct={b.canAct} />
 
       <Card title={t('biz.vacancies')} icon="briefcase" accent="orange" testID="fa08-vacancies">
         {b.vacancies.length === 0 ? <EmptyState compact emoji="🧑‍🍳" message={t('biz.noVacancies')} /> : null}

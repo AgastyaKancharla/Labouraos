@@ -31,7 +31,8 @@ export class FirstHireController {
 
   @Post('businesses/:id/first-hire/plan')
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
-  @RequirePermission('business', 'write')
+  // Read scope (the owner tells any call agent by phone); the service keeps field agents to their own accounts.
+  @RequirePermission('business', 'read')
   choosePlan(@Param('id') id: string, @Body() body: { plan?: unknown }, @Req() req: Req_) {
     return this.firstHire.choosePlan(id, body?.plan, { id: req.user.sub, role: req.user.role });
   }
@@ -39,7 +40,8 @@ export class FirstHireController {
   /** The ₹499 request to the owner (WhatsApp first, SMS as backup), and its QR for the agent's phone. */
   @Post('businesses/:id/first-hire/payment-request')
   @RequireRoles(...LINK_SENDING_ROLES, 'ceo')
-  @RequirePermission('business', 'write')
+  // Read scope: a call agent sends it for any business by phone; the service keeps field agents to their own accounts.
+  @RequirePermission('business', 'read')
   requestPayment(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
     return this.firstHire.requestPayment(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
   }
@@ -55,7 +57,8 @@ export class FirstHireController {
   /** A ₹499 first hire takes the guarantee (15% + GST less the ₹499) while the worker is still in the job. */
   @Post('placements/:id/guarantee-upgrade')
   @RequireRoles(...LINK_SENDING_ROLES, 'ceo')
-  @RequirePermission('placement', 'write')
+  // Read scope; the service keeps field agents to their own accounts (as the ₹499 request).
+  @RequirePermission('placement', 'read')
   requestUpgrade(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
     return this.firstHire.requestUpgrade(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
   }

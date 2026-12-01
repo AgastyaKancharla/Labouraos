@@ -23,6 +23,7 @@ import { ActionButton } from '../_kit/actions';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
 import { BUSINESS_STATUS, VACANCY_STATUS } from '../_kit/labels';
 import { BypassChargesCard } from './BypassCharges';
+import { FirstHireCard } from '../../shared/FirstHireCard';
 import { useAuth } from '../../../auth/AuthProvider';
 import { BanButton, LegalAcceptanceCard, SuspendButtons, SuspensionBanner } from '../_kit/legal';
 
@@ -277,6 +278,7 @@ export default function BusinessDetail() {
           )}
         </Card>
       </div>
+      <FirstHireCard businessId={d.id} viewer={role === 'ceo' ? 'ceo' : 'view'} showMoney={role !== 'manager'} />
       {d.verification && (
         <Card title="Verification">
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) auto' }} data-testid="verification-card">

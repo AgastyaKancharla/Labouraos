@@ -1,0 +1,72 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { mockApi, renderScreen, signInAs } from '../../test/utils';
+import { FirstHireCard } from './FirstHireCard';
+
+/** A business's first hire (owner, 1 Dec 2026): ₹499 by default, or 15% with the guarantee. */
+const status = (over: Record<string, unknown> = {}) => ({
+  required: true, agreementSigned: true, agreementVersion: '1.3', plan: 'starter', planLocked: false,
+  firstHireFeePaise: 49900, laterHireFeePercent: 15, gstPercent: 0, paid: false, paidAt: null, paidOutside: false,
+  payment: null, refund: { days: 15, turnDowns: 2, after: null }, firstPlacement: null, ...over,
+});
+
+describe('First hire card', () => {
+  it('agent: choose 15%, send the ₹499 link and see its QR', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      'GET /businesses/bz-1/first-hire': status(),
+      'POST /businesses/bz-1/first-hire/plan': status({ plan: 'guarantee' }),
+      'POST /businesses/bz-1/first-hire/payment-request': { sentBy: 'whatsapp', qrSvg: '<svg data-x="qr"></svg>' },
+    });
+    signInAs('call_agent');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
+    expect(await screen.findByTestId('first-hire-card')).toHaveTextContent('no candidate is shown');
+    await user.click(screen.getByRole('button', { name: /15% · with guarantee/ }));
+    await waitFor(() => expect(api.calls('POST /businesses/bz-1/first-hire/plan')[0]!.body).toEqual({ plan: 'guarantee' }));
+    await user.click(screen.getByRole('button', { name: 'Send ₹499 link' }));
+    await waitFor(() => expect(api.calls('POST /businesses/bz-1/first-hire/payment-request')[0]!.body).toEqual({ channel: 'whatsapp' }));
+    expect(await screen.findByTestId('first-hire-qr')).toBeInTheDocument();
+  });
+
+  it('agent: a ₹499 first hire still in the job can add the guarantee (15% less the ₹499)', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      'GET /businesses/bz-1/first-hire': status({
+        paid: true, paidAt: '2026-12-01T06:00:00Z', planLocked: true,
+        firstPlacement: { code: 'PL-00042', status: 'active', plan: 'starter', upgradedAt: null, canUpgrade: true, cannotUpgradeReason: null, upgradeDuePaise: 250100, upgradePayment: null },
+      }),
+      'POST /placements/PL-00042/guarantee-upgrade': status(),
+    });
+    signInAs('field_agent');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
+    await user.click(await screen.findByRole('button', { name: /Add the guarantee · ₹2,501/ }));
+    await waitFor(() => expect(api.calls('POST /placements/PL-00042/guarantee-upgrade')).toHaveLength(1));
+    expect(screen.queryByRole('button', { name: 'Send ₹499 link' })).toBeNull();
+  });
+
+  it('CEO records a ₹499 paid outside for a business on the earlier agreement; agents see nothing there', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      'GET /businesses/bz-2/first-hire': status({ required: false, agreementVersion: '1.2' }),
+      'POST /businesses/bz-2/first-hire/paid-outside': status({ paid: true, paidOutside: true }),
+    });
+    signInAs('ceo');
+    renderScreen(<FirstHireCard businessId="bz-2" viewer="ceo" />, { portal: 'ceo', path: '/ceo/businesses/bz-2' });
+    expect(await screen.findByTestId('first-hire-card')).toHaveTextContent('Earlier agreement (1.2)');
+    expect(screen.queryByRole('button', { name: 'Send ₹499 link' })).toBeNull();
+    await user.type(screen.getByLabelText('How the ₹499 was paid'), 'Cash to Sanket, 26 Nov');
+    await user.click(screen.getByRole('button', { name: 'Record ₹499 paid outside' }));
+    await waitFor(() => expect(api.calls('POST /businesses/bz-2/first-hire/paid-outside')[0]!.body).toEqual({ note: 'Cash to Sanket, 26 Nov' }));
+  });
+
+  it('a Manager sees the plan without rupee amounts and with no buttons', async () => {
+    mockApi({ 'GET /businesses/bz-1/first-hire': status({ firstHireFeePaise: undefined }) });
+    signInAs('manager');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="view" showMoney={false} />, { portal: 'manager', path: '/manager/businesses/bz-1' });
+    const card = await screen.findByTestId('first-hire-card');
+    expect(card).toHaveTextContent('Starter · no replacement');
+    expect(card).not.toHaveTextContent('₹');
+    for (const name of [/Send ₹499 link/, /no replacement/, /with guarantee/, /Record/]) expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+});

@@ -13,6 +13,7 @@ import { useJobs, useProfile, type BusinessProfile, type Profile, type ReferralP
 import { clock12, followUpKindLabel, whyText } from '../_lib/format';
 import { SignupHelpBox } from '../_lib/SignupHelpBox';
 import { StuckBox } from '../../shared/StuckBox';
+import { FirstHireCard } from '../../shared/FirstHireCard';
 import { NoWhatsAppToggle } from '../_lib/NoWhatsApp';
 import { BestJobs, feeLabel, Glance, History, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
@@ -125,6 +126,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
 
       {profile.type === 'job_seeker' && (followUpView ? <FollowUpView profile={profile} /> : <SeekerDetails profile={profile} />)}
       {profile.type === 'business' && <BusinessDetails profile={profile} />}
+      {profile.type === 'business' && <FirstHireCard businessId={profile.id} viewer="agent" />}
       {profile.type === 'referral' && <ReferralDetails profile={profile} />}
       <History rows={profile.history} />
     </>

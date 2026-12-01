@@ -394,7 +394,7 @@ export class UpiCollectionService {
         placement: {
           select: {
             id: true, agreedSalary: true, placementFee: true, gstAmount: true, feePercentAtCreation: true,
-            gstPercentAtCreation: true, paymentDueAt: true, joiningDate: true,
+            gstPercentAtCreation: true, paymentDueAt: true, joiningDate: true, firstHireCreditPaise: true,
             jobSeeker: { select: { name: true } },
             business: { select: { name: true, contactLanguage: true } },
           },
@@ -454,6 +454,8 @@ export class UpiCollectionService {
           placementFeePaise: placement.placementFee,
           gstPercent: placement.gstPercentAtCreation,
           gstPaise: placement.gstAmount,
+          // 1 Dec 2026: a 15% first hire owes the fee (+ GST) less the ₹499 already paid.
+          firstHireCreditPaise: placement.firstHireCreditPaise,
           paymentDueAt: placement.paymentDueAt,
         }
         : null,

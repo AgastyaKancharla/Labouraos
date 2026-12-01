@@ -24,6 +24,7 @@ export const lists22En = {
   'lists.biz.status.agreement_not_sent': 'Agreement not signed · link not sent',
   'lists.biz.status.agreement_waiting': 'Agreement not signed',
   'lists.biz.status.agreement_expired': 'Agreement not signed · link expired',
+  'lists.biz.status.first_hire_unpaid': 'Signed · ₹499 not paid yet',
   'lists.biz.status.vacancy_to_confirm': 'Vacancy waiting for the owner’s OK',
   'lists.biz.status.vacancy_to_send': 'Vacancy not sent to the owner yet',
   'lists.biz.status.waiting_tl': 'Waiting for the Team Lead’s check',
@@ -36,6 +37,7 @@ export const lists22En = {
   'lists.biz.status.all_good': 'All good',
   // Businesses: the one button
   'lists.biz.action.agreement_link': 'Send agreement link',
+  'lists.biz.action.first_hire_link': 'Send ₹499 link',
   'lists.biz.action.confirm_vacancy': 'Confirm vacancy',
   'lists.biz.action.add_shifts': 'Add shifts',
   'lists.biz.action.add_vacancy': 'Add vacancy',

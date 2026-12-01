@@ -52,6 +52,23 @@ export class FirstHireService {
     return business;
   }
 
+  /**
+   * Who may send the ₹499 or the guarantee request: a call agent for any business (like a
+   * vacancy confirmation link, by phone), a field agent only for his own account (or a lead he
+   * created that is still waiting for its visit), the CEO for any.
+   */
+  private async assertMaySend(businessId: string, actor: Actor): Promise<void> {
+    if (actor.role !== 'field_agent') return;
+    const b = await this.prisma.business.findUnique({
+      where: { id: businessId },
+      select: { accountAgentId: true, leadCreatedByStaffId: true, verificationStatus: true },
+    });
+    if (!b) throw new NotFoundException('Business not found');
+    if (b.accountAgentId === actor.id) return;
+    if (b.leadCreatedByStaffId === actor.id && ['lead', 'pending_visit'].includes(b.verificationStatus ?? '')) return;
+    throw new ForbiddenException('Only the account agent sends this request from Laboura Field');
+  }
+
   /** The business's first hire: the first placement that was not cancelled. */
   private firstPlacement(businessId: string) {
     return this.prisma.placement.findFirst({
@@ -175,6 +192,7 @@ export class FirstHireService {
   async choosePlan(ref: string, plan: unknown, actor: Actor, now: Date = new Date()) {
     if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (15%)");
     const business = await this.business(ref);
+    await this.assertMaySend(business.id, actor);
     const first = await this.firstPlacement(business.id);
     if (first) {
       throw new ConflictException('The first person is already selected: a ₹499 first hire can move to 15% with "Add the guarantee"');
@@ -192,6 +210,7 @@ export class FirstHireService {
   /** The ₹499 request, sent to the owner (WhatsApp first, SMS as backup), once the agreement is signed. */
   async requestPayment(ref: string, actor: Actor, channel?: 'whatsapp' | 'sms', now: Date = new Date()) {
     const business = await this.business(ref);
+    await this.assertMaySend(business.id, actor);
     if (business.firstHirePaidAt) throw new ConflictException('The ₹499 first-hire payment is already paid');
     const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { id: true, version: true } });
     if (!agreement) throw new BadRequestException('The owner signs the agreement first, then pays the ₹499');
@@ -232,7 +251,22 @@ export class FirstHireService {
     if (note.length < 3) throw new BadRequestException('Say how and when the ₹499 was paid (for example "cash to Sanket, 26 Nov")');
     const business = await this.business(ref);
     if (business.firstHirePaidAt) throw new ConflictException('The ₹499 first-hire payment is already recorded');
-    await this.prisma.business.update({ where: { id: business.id }, data: { firstHirePaidAt: now, firstHirePaidOutside: true } });
+    // One transaction: the business is marked paid and any ₹499 request still open is closed, so the
+    // owner cannot pay twice (money that still arrives on it is flagged, C1).
+    await this.prisma.$transaction(async (tx) => {
+      await tx.business.update({
+        where: { id: business.id },
+        // A business on the earlier agreement that paid ₹499 outside is on the ₹499 first hire from now on.
+        data: { firstHirePaidAt: now, firstHirePaidOutside: true, firstHireRequired: true },
+      });
+      const open = await tx.payment.findMany({ where: { businessId: business.id, type: FIRST_HIRE_PAYMENT_TYPE, status: 'pending' }, select: { id: true } });
+      if (open.length) {
+        await tx.payment.updateMany({ where: { id: { in: open.map((p) => p.id) }, status: 'pending' }, data: { status: 'failed' } });
+        for (const p of open) {
+          await recordStatusChange(tx, { subjectType: 'payment', subjectId: p.id, fromStatus: 'pending', toStatus: 'failed', changedByStaffId: actor.id, reason: 'first_hire_paid_outside', changedAt: now });
+        }
+      }
+    });
     await this.audit.log({
       action: 'business.first_hire_paid_outside', entityType: 'Business', entityCode: business.code, actorId: actor.id, city: business.city,
       before: { firstHirePaidAt: null }, after: { firstHirePaidAt: now.toISOString(), paidOutside: true, note },
@@ -270,6 +304,7 @@ export class FirstHireService {
       },
     });
     if (!placement) throw new NotFoundException(`Placement '${placementRef}' not found`);
+    await this.assertMaySend(placement.businessId, actor);
     const policy = await this.pricing.current();
     const check = this.upgradeCheck(placement, policy.replacementWindowDays, now);
     if (!check.ok) throw new ConflictException(check.reason);

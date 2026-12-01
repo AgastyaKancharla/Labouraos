@@ -36,6 +36,7 @@ export function businessBadge(row: MyBusinessRow, t: T): { label: string; tone: 
     case 'paused':
       return { label: t('biz.badge.paused'), tone: 'tomato' };
     case 'agreement_waiting':
+    case 'first_hire_unpaid':
       return { label: t('biz.badge.agreement'), tone: 'tomato' };
     case 'waiting_tl_check':
     case 'candidates_hidden':
@@ -64,7 +65,7 @@ export function businessStatusText(row: BusinessRowState, t: T): string {
 
 /** The colour of the status line: stopped or unsigned red, waiting amber, ready and all good green. */
 function statusTone(row: BusinessRowState): 'red' | 'amber' | 'green' | 'ink' {
-  if (['suspended', 'paused', 'agreement_not_sent', 'agreement_waiting', 'agreement_expired'].includes(row.status)) return 'red';
+  if (['suspended', 'paused', 'agreement_not_sent', 'agreement_waiting', 'agreement_expired', 'first_hire_unpaid'].includes(row.status)) return 'red';
   if (row.waiting || row.status === 'vacancy_to_confirm' || row.status === 'not_verified') return 'amber';
   if (row.status === 'ready' || row.done) return 'green';
   return 'ink';
@@ -163,13 +164,18 @@ export function BusinessRowEnd({ b, row, testPrefix = 'fa09' }: { b: { id: strin
   const sr = useSellingRoutes();
   const [shiftsOpen, setShiftsOpen] = useState(false);
   // Rev 211: the row's button sends on WhatsApp first (SMS as backup); "Send by SMS" under it.
-  const send = useMutation({ mutationFn: (channel: SendChannel) => queue.live(() => redesign.resendAgreement(b.id, channel)), onSuccess: () => afterSave() });
+  const send = useMutation({
+    mutationFn: (channel: SendChannel) =>
+      queue.live<unknown>(() => (row.action === 'first_hire_link' ? redesign.requestFirstHirePayment(b.id, channel) : redesign.resendAgreement(b.id, channel))),
+    onSuccess: () => afterSave(),
+  });
   const id = `${testPrefix}-action-${b.id}`;
   if (row.waiting) return <WaitingMark testID={`${testPrefix}-waiting-${b.id}`} />;
   if (!row.action) return row.done ? <DoneMark testID={`${testPrefix}-done-${b.id}`} /> : null;
   const label = t(`lists.biz.action.${row.action}` as MessageKey);
   switch (row.action) {
     case 'agreement_link':
+    case 'first_hire_link':
       return (
         <View style={styles.end}>
           <RowButton label={send.isSuccess ? t('lists.sent') : label} loading={send.isPending} disabled={send.isSuccess} onPress={() => send.mutate('whatsapp')} testID={id} />
