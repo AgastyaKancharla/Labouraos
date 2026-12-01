@@ -225,6 +225,7 @@ export interface LinkSendExtras {
 /** MessageLog.relatedType of a link an agent sent on WhatsApp: relatedId is the agent. */
 export const LINK_SENT_BY_STAFF = 'sent_by_staff';
 
+import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
 @Injectable()
 export class ConsentLinkService {
   private readonly processingTokens = new Set<string>();
@@ -1025,6 +1026,10 @@ export class ConsentLinkService {
           documentStoragePath,
         },
       });
+      // 1 Dec 2026: from agreement v1.3 the ₹499 first-hire payment comes before any candidate.
+      if (agreementAsksFirstHirePayment(record.agreement.version)) {
+        await tx.business.update({ where: { id: business.id }, data: { firstHireRequired: true } });
+      }
       for (const purpose of requiredPurposes) {
         await this.consentService.grant(
           {

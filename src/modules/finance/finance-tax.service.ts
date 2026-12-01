@@ -255,7 +255,7 @@ export class FinanceTaxService {
     const { from, to } = monthBounds(month);
     const [received, bypass, out, expenses, salaries, returns, unmatched, matchedLater, setAside] = await Promise.all([
       this.prisma.payment.findMany({
-        where: { type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
+        where: { type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
         select: { code: true, type: true, amount: true, confirmedAt: true, paidAt: true, bankUtr: true, method: true, jobSeeker: { select: { code: true, name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
       }),
       this.bypassInvoicesIn(month),

@@ -308,6 +308,7 @@ export class FieldRedesignService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, pausedAt: true,
         suspendedAt: true, suspendedUntil: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, accountAgentId: true, leadCreatedByStaffId: true,
+        firstHireRequired: true, firstHirePaidAt: true,
         createdAt: true,
         vacancies: {
           where: { status: { in: ['draft', 'awaiting_confirmation', 'open'] } },
@@ -791,6 +792,7 @@ export class FieldRedesignService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, pausedAt: true, suspendedAt: true,
         suspendedUntil: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, leadChannel: true, accountAgentId: true,
+        firstHireRequired: true, firstHirePaidAt: true,
         vacancies: {
           where: { status: { in: ['draft', 'awaiting_confirmation', 'open'] } },
           orderBy: { createdAt: 'asc' },
@@ -860,6 +862,8 @@ export class FieldRedesignService {
     if (access.allowed) return null;
     if (access.reason === 'suspended' || access.reason === 'paused') return access.reason;
     if (agreement.state !== 'signed') return 'agreement_not_signed';
+    // 1 Dec 2026: signed (v1.3) but the ₹499 first-hire payment is not in yet.
+    if (access.reason === 'first_hire_unpaid') return 'first_hire_unpaid';
     if (outsideArea) return 'visit_outside_area';
     return 'not_verified';
   }

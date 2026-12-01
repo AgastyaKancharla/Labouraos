@@ -18,6 +18,7 @@ import { BusinessModule } from './modules/business/business.module';
 import { VacancyModule } from './modules/vacancy/vacancy.module';
 import { FieldAgentModule } from './modules/field-agent/field-agent.module';
 import { PlacementModule } from './modules/placement/placement.module';
+import { FirstHireModule } from './modules/first-hire/first-hire.module';
 import { PricingModule } from './modules/pricing/pricing.module';
 import { ConsoleModule } from './modules/console/console.module';
 import { TelephonyModule } from './modules/telephony/telephony.module';
@@ -99,6 +100,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     VacancyModule,
     FieldAgentModule,
     PlacementModule,
+    FirstHireModule,
     RefundModule,
     PricingModule,
     ConsoleModule,

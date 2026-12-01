@@ -1,0 +1,62 @@
+import { Body, Controller, Get, Param, Post, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Request } from 'express';
+import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
+import { JwtPayload } from '../../common/auth/jwt-payload.interface';
+import { RbacGuard } from '../../common/rbac/rbac.guard';
+import { RequirePermission } from '../../common/rbac/permissions.decorator';
+import { RequireRoles } from '../../common/rbac/roles.decorator';
+import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
+import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
+import { FirstHireService } from './first-hire.service';
+
+type Req_ = Request & { user: JwtPayload };
+
+/**
+ * A business's first hire (owner, 1 Dec 2026): ₹499 by default, or 15% with the guarantee; every
+ * later hire 15%. The record is the business (or its first placement), scoped by RbacGuard from
+ * the route's id like every other business and placement route.
+ */
+@Controller()
+@UseGuards(JwtAuthGuard, RbacGuard)
+@UseInterceptors(PiiMaskingInterceptor)
+export class FirstHireController {
+  constructor(private readonly firstHire: FirstHireService) {}
+
+  @Get('businesses/:id/first-hire')
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo', 'finance')
+  @RequirePermission('business', 'read')
+  status(@Param('id') id: string) {
+    return this.firstHire.status(id);
+  }
+
+  @Post('businesses/:id/first-hire/plan')
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  @RequirePermission('business', 'write')
+  choosePlan(@Param('id') id: string, @Body() body: { plan?: unknown }, @Req() req: Req_) {
+    return this.firstHire.choosePlan(id, body?.plan, { id: req.user.sub, role: req.user.role });
+  }
+
+  /** The ₹499 request to the owner (WhatsApp first, SMS as backup), and its QR for the agent's phone. */
+  @Post('businesses/:id/first-hire/payment-request')
+  @RequireRoles(...LINK_SENDING_ROLES, 'ceo')
+  @RequirePermission('business', 'write')
+  requestPayment(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
+    return this.firstHire.requestPayment(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
+  }
+
+  /** Finance or the CEO: the ₹499 was paid before the software asked (owner decision, 1 Dec). */
+  @Post('businesses/:id/first-hire/paid-outside')
+  @RequireRoles('finance', 'ceo')
+  @RequirePermission('business', 'read')
+  recordPaidOutside(@Param('id') id: string, @Body() body: { note?: unknown }, @Req() req: Req_) {
+    return this.firstHire.recordPaidOutside(id, body, { id: req.user.sub, role: req.user.role });
+  }
+
+  /** A ₹499 first hire takes the guarantee (15% + GST less the ₹499) while the worker is still in the job. */
+  @Post('placements/:id/guarantee-upgrade')
+  @RequireRoles(...LINK_SENDING_ROLES, 'ceo')
+  @RequirePermission('placement', 'write')
+  requestUpgrade(@Param('id') id: string, @Body() body: { channel?: unknown }, @Req() req: Req_) {
+    return this.firstHire.requestUpgrade(id, { id: req.user.sub, role: req.user.role }, linkChannel(body?.channel));
+  }
+}

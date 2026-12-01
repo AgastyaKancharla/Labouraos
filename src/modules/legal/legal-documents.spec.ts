@@ -41,15 +41,18 @@ const NUMBERS: LegalNumbers = {
   noBypassPenaltyPercent: 50,
   referralPayoutPaise: 20_000,
   payoutDetailsCoolingHours: 48,
+  firstHireFeePaise: 49_900,
+  firstHireRefundDays: 15,
+  firstHireRefundTurnDowns: 2,
 };
 const EMPTY_COMPANY: LegalCompanyDetails = legalCompanyFrom({ companyLegalName: 'Laboura Private Limited', companyGstin: null, companyAddress: null });
 
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
-describe('Legal documents (Master Guide rev 176; job seeker terms v1.2 and business agreement v1.2, rev 211)', () => {
-  it('has the approved versions: job seeker terms 1.2 (rev 211), business agreement 1.2 (rev 211), referral partner terms 1.0, consent notice 1.3 (rev 211)', () => {
-    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.2', business_agreement: '1.2', referral_terms: '1.0' });
-    expect(BUSINESS_AGREEMENT_VERSION).toBe('1.2');
+describe('Legal documents (Master Guide rev 176; job seeker terms v1.3 and business agreement v1.3, 1 Dec 2026)', () => {
+  it('has the approved versions: job seeker terms 1.3 and business agreement 1.3 (1 Dec 2026), referral partner terms 1.0, consent notice 1.3 (rev 211)', () => {
+    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.3', business_agreement: '1.3', referral_terms: '1.0' });
+    expect(BUSINESS_AGREEMENT_VERSION).toBe('1.3');
     expect(REFERRAL_TERMS_VERSION).toBe('1.0');
     expect(DEFAULT_NOTICE_VERSION).toBe('1.3');
   });
@@ -90,12 +93,19 @@ describe('Legal documents (Master Guide rev 176; job seeker terms v1.2 and busin
     expect(js).toContain('A forged or altered ID also means no refund of the ₹499 before your ID check passed');
     expect(js).toContain('3 hits switch off (deactivate) your profile.');
     expect(js).toContain('You have 48 hours to reply.');
-    expect(js).toContain('Laboura pays you ₹200');
+    // v1.3 (1 Dec 2026): no joining reward for job seekers.
+    expect(js).not.toContain('Laboura pays you ₹200');
+    expect(js).toContain('Laboura does not pay a joining reward to job seekers.');
     expect(js).toContain('A screenshot is not proof of payment.');
     expect(js).toContain('Permanent ban.');
     expect(js).toContain('Data Protection Board of India');
     const bz = text(renderLegalDocument('business_agreement', 'en', NUMBERS, EMPTY_COMPANY).html);
-    expect(bz).toContain('fee ₹5,000 + GST ₹900 = ₹5,900');
+    // v1.3 (1 Dec 2026): the first hire ₹499, or the percentage fee with the guarantee (the ₹499 counts toward it).
+    expect(bz).toContain('Your first hire: ₹499, paid right after you sign, before we send profiles.');
+    expect(bz).toContain('no replacement and no refund once the person is given');
+    expect(bz).toContain('salary ₹20,000 → fee ₹11,800. For your first hire, the ₹499 you paid counts toward it: you pay ₹11,301 more.');
+    expect(bz).toContain('7.0A Your first hire with the guarantee.');
+    expect(bz).toContain('10.0 The guarantee covers hires on the 50% fee.');
     expect(bz).toContain('3 × ₹5,900 = ₹17,700');
     expect(bz).toContain('fee ₹7,500 + 50% ₹3,750 = ₹11,250 + GST');
     expect(bz).toContain('you pay ₹1,000 + GST');
@@ -118,7 +128,11 @@ describe('Legal documents (Master Guide rev 176; job seeker terms v1.2 and busin
     expect(doc).toContain('within 45 days of your registration being complete — your ₹599');
     expect(doc).not.toContain('₹499');
     const bz = text(renderLegalDocument('business_agreement', 'en', { ...NUMBERS, placementFeePercent: 40 }, EMPTY_COMPANY).html);
-    expect(bz).toContain('fee ₹4,000 + GST ₹720 = ₹4,720');
+    expect(bz).toContain('salary ₹20,000 → fee ₹9,440');
+    // GST off (Laboura not GST-registered yet): no "plus 0% GST".
+    const noGst = text(renderLegalDocument('business_agreement', 'en', { ...NUMBERS, placementFeePercent: 15, gstPercent: 0 }, EMPTY_COMPANY).html);
+    expect(noGst).toContain("15% of the agreed first month's gross salary.");
+    expect(noGst).toContain('salary ₹20,000 → fee ₹3,000. For your first hire, the ₹499 you paid counts toward it: you pay ₹2,501 more.');
   });
 
   it('company placeholders read "to be added after registration" until the CEO fills them, then show the Grievance Officer', () => {

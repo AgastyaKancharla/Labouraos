@@ -1,0 +1,289 @@
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import * as request from 'supertest';
+import * as bcrypt from 'bcrypt';
+import { AppModule } from '../../app.module';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { IdService } from '../../common/id/id.service';
+import { PlacementService } from '../placement/placement.service';
+import { PaymentService } from '../payment/payment.service';
+import { PricingService } from '../pricing/pricing.service';
+import { enrolledLogin } from '../../test-support/enrolled-login-spec';
+import { FIRST_HIRE_NO_GUARANTEE_MESSAGE } from './first-hire.rules';
+
+/**
+ * A business's first hire (owner, 1 Dec 2026): on agreement 1.3 the business pays ₹499 right after
+ * signing; the first person on the ₹499 plan is confirmed at once with no guarantee (claims refused),
+ * and can take the guarantee while still in the job; the 15% plan owes the fee less the ₹499; every
+ * later hire is the usual fee; the ₹499 is refunded after 15 days with no one selected.
+ */
+describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let ids: IdService;
+  let placements: PlacementService;
+  let payments: PaymentService;
+  let policyFee: number;
+
+  const stamp = Date.now();
+  const password = 'Password123!Secure';
+  const tag = `FH${String(stamp).slice(-6)}`;
+  const staffIds: string[] = [];
+  const businessIds: string[] = [];
+  const seekerIds: string[] = [];
+
+  let fieldId: string;
+  let fieldToken: string;
+  let otherFieldToken: string;
+  let financeToken: string;
+  let ceoId: string;
+
+  const AGREED_SALARY = 2_000_000; // ₹20,000 a month
+  const FEE_PERCENT = 15;
+
+  async function staff(role: string, label: string) {
+    const row = await prisma.staff.create({
+      data: {
+        code: `${label}-${tag}`,
+        name: `${label} ${tag}`,
+        email: `${label.toLowerCase()}_${tag}@laboura.local`,
+        passwordHash: await bcrypt.hash(password, 10),
+        role,
+        city: 'Bengaluru',
+      },
+    });
+    staffIds.push(row.id);
+    return row;
+  }
+
+  async function businessOnV13(label: string, plan: 'starter' | 'guarantee', paidAt: Date | null) {
+    const business = await prisma.business.create({
+      data: {
+        code: `BZ-${tag}-${label}`,
+        name: `First Hire ${label}`,
+        locality: `Area-${tag}`,
+        accountAgentId: fieldId,
+        city: 'Bengaluru',
+        phone: `91${String(stamp).slice(-7)}${businessIds.length}`,
+        phoneVerified: true,
+        verificationStatus: 'verified',
+        firstHireRequired: true,
+        firstHirePlan: plan,
+        firstHirePaidAt: paidAt,
+      },
+    });
+    businessIds.push(business.id);
+    await prisma.businessAgreement.create({
+      data: {
+        businessId: business.id,
+        version: '1.3',
+        termsHash: `terms-${tag}-${label}`,
+        noBypassMonths: 12,
+        noBypassPenaltyPercent: 15,
+        feePercent: FEE_PERCENT,
+        gstPercent: 0,
+        signedName: 'Owner',
+        signedPhone: '******0000',
+        otpRequestId: `otp-${tag}-${label}`,
+        signedAt: new Date(),
+        documentStoragePath: `agreements/${tag}-${label}.html`,
+      },
+    });
+    const vacancy = await prisma.vacancy.create({
+      data: { code: `VC-${tag}-${label}`, businessId: business.id, tradeSkill: 'Electrician', salaryMinPaise: AGREED_SALARY, headcount: 3, status: 'open' },
+    });
+    return { business, vacancy };
+  }
+
+  async function selected(vacancyId: string, businessId: string, label: string, result: 'selected' | 'not_selected' = 'selected', at = new Date()) {
+    const seeker = await prisma.jobSeeker.create({
+      data: {
+        code: `JS-${tag}-${label}`,
+        name: `Candidate ${label}`,
+        phone: `93${String(stamp).slice(-7)}${seekerIds.length}`,
+        trades: { create: { trade: 'Electrician', isPrimary: true } },
+        minSalary: 1_800_000,
+        maxSalary: 2_400_000,
+        preferredCallWindowStart: '09:00',
+        preferredCallWindowEnd: '18:00',
+        status: 'active',
+      },
+    });
+    seekerIds.push(seeker.id);
+    const slot = await prisma.vacancyInterviewSlot.create({
+      data: { vacancyId, startsAt: new Date(at.getTime() - 3 * 60 * 60 * 1000), endsAt: new Date(at.getTime() - 2 * 60 * 60 * 1000), capacity: 5 },
+    });
+    const interview = await prisma.interview.create({
+      data: {
+        code: await ids.generateCode('interview'),
+        vacancyId,
+        businessId,
+        jobSeekerId: seeker.id,
+        vacancyInterviewSlotId: slot.id,
+        slotStartsAt: slot.startsAt,
+        slotEndsAt: slot.endsAt,
+        proposedByStaffId: fieldId,
+        suitabilitySnapshot: { trade: { passed: true } },
+        status: 'completed',
+        offerSentAt: at,
+        replyDueAt: at,
+        resultDueAt: at,
+        result,
+        resultOtpRequestId: `otp-result-${tag}-${label}`,
+        resultRecordedAt: at,
+        selectedSalaryPaise: result === 'selected' ? AGREED_SALARY : null,
+        selectedJoiningDate: result === 'selected' ? new Date(at.getTime() + 24 * 60 * 60 * 1000) : null,
+      },
+    });
+    return interview;
+  }
+
+  beforeAll(async () => {
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    prisma = app.get(PrismaService);
+    ids = app.get(IdService);
+    placements = app.get(PlacementService);
+    payments = app.get(PaymentService);
+    policyFee = (await app.get(PricingService).current()).firstHireFeePaise;
+
+    const field = await staff('field_agent', 'FA');
+    const otherField = await staff('field_agent', 'FB');
+    const finance = await staff('finance', 'FI');
+    const ceo = await staff('ceo', 'CEO');
+    fieldId = field.id;
+    ceoId = ceo.id;
+    const server = app.getHttpServer();
+    const login = async (email: string | null) => (await enrolledLogin(server, { email, password })).body.accessToken as string;
+    fieldToken = await login(field.email);
+    otherFieldToken = await login(otherField.email);
+    financeToken = await login(finance.email);
+  });
+
+  afterAll(async () => {
+    const placementRows = await prisma.placement.findMany({ where: { businessId: { in: businessIds } }, select: { id: true } });
+    const placementIds = placementRows.map((p) => p.id);
+    await prisma.statusHistory.deleteMany({ where: { subjectId: { in: [...placementIds, ...seekerIds] } } });
+    await prisma.payment.deleteMany({ where: { OR: [{ businessId: { in: businessIds } }, { placementId: { in: placementIds } }] } });
+    await prisma.placement.deleteMany({ where: { id: { in: placementIds } } });
+    await prisma.interview.deleteMany({ where: { businessId: { in: businessIds } } });
+    await prisma.vacancyInterviewSlot.deleteMany({ where: { vacancy: { businessId: { in: businessIds } } } });
+    await prisma.vacancy.deleteMany({ where: { businessId: { in: businessIds } } });
+    await prisma.businessAgreement.deleteMany({ where: { businessId: { in: businessIds } } });
+    await prisma.business.deleteMany({ where: { id: { in: businessIds } } });
+    await prisma.jobSeekerTrade.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
+    await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
+    await app.close();
+  });
+
+  it('₹499 plan: pay after signing, first person confirmed at once with no guarantee; guarantee added later; second hire is the usual 15%', async () => {
+    const { business, vacancy } = await businessOnV13('S', 'starter', null);
+    const server = app.getHttpServer();
+
+    const before = await request(server).get(`/businesses/${business.id}/first-hire`).set('Authorization', `Bearer ${fieldToken}`).expect(200);
+    expect(before.body).toMatchObject({ required: true, plan: 'starter', paid: false, planLocked: false, firstHireFeePaise: policyFee });
+
+    // The ₹499 request, with a QR for the agent's phone.
+    const asked = await request(server).post(`/businesses/${business.id}/first-hire/payment-request`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(201);
+    expect(asked.body).toMatchObject({ amountPaise: policyFee });
+    expect(asked.body.qrSvg).toContain('<svg');
+    const firstHirePayment = await prisma.payment.findFirstOrThrow({ where: { businessId: business.id, type: 'first_hire_fee' } });
+    expect(firstHirePayment).toMatchObject({ status: 'pending', expectedAmountPaise: policyFee });
+
+    // The bank confirms it (twice: a repeat is a no-op).
+    await payments.onPaymentSucceeded(firstHirePayment.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
+    await payments.onPaymentSucceeded(firstHirePayment.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).firstHirePaidAt).not.toBeNull();
+    await request(server).post(`/businesses/${business.id}/first-hire/payment-request`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(409);
+
+    // First selection: the ₹499 covers it, confirmed through the usual fee-paid path.
+    const first = await selected(vacancy.id, business.id, 'S1');
+    const placement = await placements.createAwaitingPaymentFromInterview(first.id, new Date());
+    const stored = await prisma.placement.findUniqueOrThrow({ where: { id: placement.id } });
+    expect(stored).toMatchObject({ firstHirePlan: 'starter', placementFee: policyFee, gstAmount: 0, firstHireCreditPaise: policyFee, status: 'confirmed' });
+    expect(stored.paidAt).not.toBeNull();
+    const covered = await prisma.payment.findFirstOrThrow({ where: { placementId: placement.id, type: 'placement_fee' } });
+    expect(covered).toMatchObject({ amount: 0, status: 'succeeded', confirmedBy: 'first_hire_credit' });
+
+    // No replacement on the ₹499 plan.
+    await prisma.placement.update({ where: { id: placement.id }, data: { status: 'active', joinedDate: new Date() } });
+    await expect(placements.reportClaim(placement.id, { workerLeftOn: new Date().toISOString().slice(0, 10), reason: 'resigned', callRecordId: 'none' }, fieldId))
+      .rejects.toThrow(FIRST_HIRE_NO_GUARANTEE_MESSAGE);
+
+    // The plan is fixed once the first person is selected.
+    await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'guarantee' }).expect(409);
+
+    // Adding the guarantee while the worker is still there: 15% of ₹20,000 = ₹3,000, less the ₹499.
+    const status = await request(server).get(`/businesses/${business.id}/first-hire`).set('Authorization', `Bearer ${fieldToken}`).expect(200);
+    expect(status.body.firstPlacement).toMatchObject({ plan: 'starter', canUpgrade: true, upgradeDuePaise: 300_000 - policyFee });
+    await request(server).post(`/placements/${placement.id}/guarantee-upgrade`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(201);
+    const upgrade = await prisma.payment.findFirstOrThrow({ where: { placementId: placement.id, type: 'guarantee_upgrade' } });
+    expect(upgrade).toMatchObject({ status: 'pending', expectedAmountPaise: 300_000 - policyFee });
+    await payments.onPaymentSucceeded(upgrade.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
+    expect(await prisma.placement.findUniqueOrThrow({ where: { id: placement.id } })).toMatchObject({ firstHirePlan: 'guarantee', placementFee: 300_000, gstAmount: 0 });
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).firstHirePlan).toBe('guarantee');
+
+    // Second hire: the usual 15%, waiting for payment.
+    const second = await selected(vacancy.id, business.id, 'S2');
+    const next = await placements.createAwaitingPaymentFromInterview(second.id, new Date());
+    expect(next).toMatchObject({ status: 'awaiting_payment', firstHirePlan: null, placementFee: 300_000, gstAmount: 0, firstHireCreditPaise: 0 });
+    expect(next.payment).toMatchObject({ status: 'pending', amount: 300_000 });
+  });
+
+  it('15% plan for the first hire: the fee less the ₹499 at selection', async () => {
+    const { business, vacancy } = await businessOnV13('G', 'starter', new Date());
+    const server = app.getHttpServer();
+    await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'guarantee' }).expect(201);
+    await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${fieldToken}`).send({ plan: 'free' }).expect(400);
+    const first = await selected(vacancy.id, business.id, 'G1');
+    const placement = await placements.createAwaitingPaymentFromInterview(first.id, new Date());
+    expect(placement).toMatchObject({ status: 'awaiting_payment', firstHirePlan: 'guarantee', placementFee: 300_000, gstAmount: 0, firstHireCreditPaise: policyFee });
+    expect(placement.payment).toMatchObject({ status: 'pending', amount: 300_000 - policyFee });
+  });
+
+  it('only the account agent acts; Finance or the CEO records a ₹499 paid outside the software', async () => {
+    const { business } = await businessOnV13('O', 'starter', null);
+    const server = app.getHttpServer();
+    // Another field agent may not act on a business that is not his (RbacGuard, own account).
+    await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${otherFieldToken}`).send({ plan: 'guarantee' }).expect(403);
+    await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${fieldToken}`).send({ note: 'cash' }).expect(403);
+    await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({}).expect(400);
+    const done = await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({ note: 'Cash to Sanket, 26 Nov' }).expect(201);
+    expect(done.body).toMatchObject({ paid: true, paidOutside: true });
+    await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({ note: 'again' }).expect(409);
+  });
+
+  it('the ₹499 is refunded after 15 days with no one selected, once; not after 2 people were turned down', async () => {
+    const paidAt = new Date(Date.now() - 16 * 24 * 60 * 60 * 1000);
+    const { business: unfilled } = await businessOnV13('R', 'starter', paidAt);
+    const { business: choosy, vacancy: choosyVacancy } = await businessOnV13('T', 'starter', paidAt);
+    for (const b of [unfilled, choosy]) {
+      await prisma.payment.create({
+        data: {
+          code: await ids.generateCode('payment'),
+          city: 'Bengaluru',
+          type: 'first_hire_fee',
+          amount: policyFee,
+          expectedAmountPaise: policyFee,
+          status: 'succeeded',
+          confirmedAt: paidAt,
+          confirmedBy: 'finance_manual',
+          subjectType: 'business',
+          subjectId: b.id,
+          businessId: b.id,
+        },
+      });
+    }
+    const turnedDownAt = new Date(paidAt.getTime() + 24 * 60 * 60 * 1000);
+    await selected(choosyVacancy.id, choosy.id, 'T1', 'not_selected', turnedDownAt);
+    await selected(choosyVacancy.id, choosy.id, 'T2', 'not_selected', turnedDownAt);
+
+    await placements.queueFirstHireRefunds(new Date());
+    await placements.queueFirstHireRefunds(new Date());
+    const refunds = await prisma.payment.findMany({ where: { type: 'refund', refundKind: 'first_hire_unfilled', businessId: { in: [unfilled.id, choosy.id] } } });
+    expect(refunds).toHaveLength(1);
+    expect(refunds[0]).toMatchObject({ businessId: unfilled.id, amount: policyFee, status: 'pending' });
+    expect(ceoId).toBeTruthy();
+  });
+});

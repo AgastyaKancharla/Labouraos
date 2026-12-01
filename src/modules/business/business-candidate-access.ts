@@ -24,17 +24,23 @@ export interface BusinessCandidateAccessInput {
   /** D6 (rev 176): suspended by the CEO until suspendedUntil, or for good when that is empty. */
   suspendedAt?: Date | null;
   suspendedUntil?: Date | null;
+  /** 1 Dec 2026: on agreement v1.3 the ₹499 first-hire payment comes before any candidate. */
+  firstHireRequired?: boolean | null;
+  firstHirePaidAt?: Date | null;
 }
 
 export type BusinessCandidateAccess =
   | { allowed: true; basis: 'verified' | 'in_person_onboarding' | 'field_verified' }
-  | { allowed: false; reason: 'paused' | 'not_verified' | 'suspended' };
+  | { allowed: false; reason: 'paused' | 'not_verified' | 'suspended' | 'first_hire_unpaid' };
 
 export const BUSINESS_PAUSED_MESSAGE =
   'This business is paused by the Team Lead: no candidates or interviews until it is unpaused';
 
 export const BUSINESS_SUSPENDED_MESSAGE =
   'This business is suspended by the CEO: no new vacancies, candidates or interviews while it lasts';
+
+export const FIRST_HIRE_UNPAID_MESSAGE =
+  'The business pays the ₹499 first-hire payment first: no candidates or interviews until it is paid';
 
 /** D6: suspended now (a 30–90 day suspension ends by itself at suspendedUntil). */
 export function isBusinessSuspended(business: Pick<BusinessCandidateAccessInput, 'suspendedAt' | 'suspendedUntil'>, now: Date = new Date()): boolean {
@@ -47,12 +53,14 @@ export function businessAccessMessage(access: BusinessCandidateAccess, notVerifi
   if (access.allowed) return '';
   if (access.reason === 'suspended') return BUSINESS_SUSPENDED_MESSAGE;
   if (access.reason === 'paused') return BUSINESS_PAUSED_MESSAGE;
+  if (access.reason === 'first_hire_unpaid') return FIRST_HIRE_UNPAID_MESSAGE;
   return notVerified;
 }
 
 export function businessCandidateAccess(business: BusinessCandidateAccessInput, now: Date = new Date()): BusinessCandidateAccess {
   if (isBusinessSuspended(business, now)) return { allowed: false, reason: 'suspended' };
   if (business.pausedAt) return { allowed: false, reason: 'paused' };
+  if (business.firstHireRequired && !business.firstHirePaidAt) return { allowed: false, reason: 'first_hire_unpaid' };
   if (business.verificationStatus === 'verified') return { allowed: true, basis: 'verified' };
   if (business.verificationStatus === 'pending_tl_check' && business.inPersonOnboardedAt) {
     return { allowed: true, basis: 'in_person_onboarding' };

@@ -66,9 +66,11 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
     return job.id;
   }
 
-  async process(now = new Date()): Promise<{ queued: number }> {
+  async process(now = new Date()): Promise<{ queued: number; firstHireRefunds: number }> {
     const queued = await this.placementService.queueJoiningRewards(now);
-    return { queued };
+    // 1 Dec 2026: the ₹499 first hire refunded when no one was selected in 15 days (daily, same run).
+    const firstHireRefunds = await this.placementService.queueFirstHireRefunds(now);
+    return { queued, firstHireRefunds };
   }
 
   async onModuleInit(): Promise<void> {

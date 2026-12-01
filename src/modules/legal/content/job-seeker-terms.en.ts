@@ -17,7 +17,6 @@ export const JOB_SEEKER_TERMS_EN: LegalDocumentSource = {
     "**{{maxHits}} \"hits\" switch off your profile.** A hit is: not picking up (a morning call, an evening call and a WhatsApp or SMS on the same day), saying no to a suitable offer, not replying in {{offerReplyHours}} hours, or not going to an interview. You can come back by paying {{fee}} again.",
     "All calls go through Laboura's number and are **recorded**. **Businesses never see your phone number.**",
     "We check your ID using your **Aadhaar Secure QR** or a **PAN, driving licence or voter ID**. We never keep your full Aadhaar number or a picture of your Aadhaar card.",
-    "You get **{{joiningReward}}** after you have worked {{joiningRewardDays}} days in a job you joined through Laboura.",
     "You give six separate permissions (five required, one optional). You can withdraw them, but withdrawing the job permissions after paying ends your refund.",
   ],
   body: `| | |
@@ -28,7 +27,7 @@ export const JOB_SEEKER_TERMS_EN: LegalDocumentSource = {
 | **GSTIN** | {{company.gstin}} |
 | **Grievance Officer** | {{grievance}} |
 | **Document** | Job Seeker Terms, Consent and Privacy Notice |
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Effective date** | {{company.effective}} |
 | **Languages** | Kannada, Hindi and English. You choose the language. If the versions differ, the version in the language you chose is the one you agreed to. |
 
@@ -165,13 +164,9 @@ Each step is saved as soon as you finish it. If you open the link again, or a ne
 
 9.5 **Refund before your ID is verified.** If you have paid but your ID could not be verified — the ID check shows you are under 18, the check fails or the name does not match, or you could not finish it — you can **contact Laboura and ask for the full {{fee}} back**. It is refunded only when you ask, never by itself, and the CEO or Finance approves it as in clause 9.3. If someone else paid for you with a payment-only link (clause 4.4), the refund goes back to that person. **There is no refund if your ID was forged or altered** (clause 15.4).
 
-### 10. {{joiningReward}} joining reward
+### 10. No joining reward
 
-10.1 If you join a job through Laboura and are **still working there {{joiningRewardDays}} days after joining**, Laboura pays you **{{joiningReward}}**.
-
-10.2 We collect your UPI ID when you join. The name on the UPI account must match the name on your ID. The reward is released by the CEO or Finance and paid from Laboura's company account. Rewards are paid daily once they are due.
-
-10.3 You get no reward for a job you did not join through Laboura.
+10.1 From version 1.3 of these terms (1 December 2026), Laboura **does not pay a joining reward** to job seekers. A reward that was already due under an earlier version is still paid.
 
 ### 11. Interviews
 
@@ -313,7 +308,7 @@ This notice stands on its own. You can ask for it at any time in **Kannada, Hind
 | **Work** | Trade(s) and years of experience; available from; how long you have been looking; expected salary; shift preference; job type; languages spoken. Optional: willing to relocate or needs accommodation; last employer, role and salary (or current salary); highest qualification; driving licence and own vehicle; police verification (if you choose to tell us); whether you have a smartphone; for office jobs, CV, key skills and current salary |
 | **Photo and ID** | Live selfie; the ID check result and the items listed in Part A, clause 13 |
 | **Activity** | Call records and call recordings; messages sent to you; interviews, offers, hits and outcomes; consent records; which device completed your registration link; how you heard about Laboura; who referred you |
-| **Money** | Payments, receipts, refunds; the UPI ID for your joining reward (checked against your ID name) |
+| **Money** | Payments, receipts, refunds; the UPI ID for a refund (checked against your ID name) |
 | **App (if you use it)** | Google account ID, email and name (never your Google photo); device and notification settings |
 
 **We never collect** your religion, caste, marital status or health conditions. **We do not collect** an emergency contact.
