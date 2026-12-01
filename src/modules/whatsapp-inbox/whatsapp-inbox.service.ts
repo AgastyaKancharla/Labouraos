@@ -510,10 +510,20 @@ export class WhatsAppInboxService {
 
   // ------------------------------------------------------------------ staff screens
 
-  /** Assigned agents a Team Lead or Manager looks after (themselves and everyone under them). */
+  /**
+   * Assigned agents a Team Lead or Manager looks after (themselves and everyone under them).
+   * A Manager also looks after the founders' owner agent accounts, which report straight to a
+   * CEO and so sit in no Manager's tree: he sees and hands over their chats like the CEO
+   * (owner decision 1 Dec, WhatsApp inbox only).
+   */
   private async teamIds(actor: InboxActor): Promise<string[] | null> {
     if (actor.role === 'ceo') return null;
-    return [actor.id, ...(await this.scope.peopleUnder(actor.id))];
+    const team = [actor.id, ...(await this.scope.peopleUnder(actor.id))];
+    if (actor.role === 'manager') {
+      const owners = await this.prisma.staff.findMany({ where: { isOwnerAccount: true }, select: { id: true } });
+      for (const o of owners) if (!team.includes(o.id)) team.push(o.id);
+    }
+    return team;
   }
 
   private async visibleWhere(actor: InboxActor): Promise<Prisma.WhatsAppConversationWhereInput> {
