@@ -611,9 +611,8 @@ export class AttendanceService {
     let shortBreaks = 0;
     let lunchSeconds = 0;
     let meetingSeconds = 0;
-    for (const segment of segments) {
-      const stop = segment.endedAt ?? end;
-      const seconds = Math.max(0, Math.floor((stop.getTime() - segment.startedAt.getTime()) / 1000));
+    // 30 Nov: the same each-moment-once counting as the totals, so the tiles add up.
+    for (const { segment, seconds } of countedOnce(segments, end)) {
       if (segment.status === 'short_break') {
         shortBreakSeconds += seconds;
         shortBreaks += 1;
@@ -840,8 +839,8 @@ export class AttendanceService {
       where: { id: dayId },
       include: { segments: true },
     });
-    const open = day.segments.find((segment) => !segment.endedAt);
-    if (open) {
+    // Every open status ends with the day (a stray duplicate stayed open and kept counting).
+    for (const open of day.segments.filter((segment) => !segment.endedAt)) {
       await this.endSegment(open, at);
     }
     const segments = await this.prisma.attendanceSegment.findMany({
@@ -1048,12 +1047,32 @@ export class AttendanceService {
     source: string,
     now: Date,
   ): Promise<void> {
-    const current = await this.openSegment(dayId);
-    if (current?.status === status && !current.endedAt) return;
-    if (current) await this.endSegment(current, now);
-    const created = await this.prisma.attendanceSegment.create({
-      data: { staffId, dayId, status, startedAt: now, source },
-    });
+    // 30 Nov: two switches at the same moment (e.g. two requests both ending After-call
+    // work) each read the same open status and each opened a new one; the stray one was
+    // never closed and its time counted until logout (15h of "work" on an 8h day). The
+    // read-close-open now runs under a per-day lock, and every open status is closed.
+    const switched = await this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`attendance-status:${dayId}`}))`);
+        const open = await tx.attendanceSegment.findMany({ where: { dayId, endedAt: null }, orderBy: { startedAt: 'desc' } });
+        const current = open[0] ?? null;
+        if (current?.status === status && open.length === 1) return null;
+        // A change dated before the newest open status arrived late (it waited for the
+        // lock): the newer status already replaced it, so it must not reopen over it.
+        if (current && now.getTime() < current.startedAt.getTime()) return null;
+        for (const segment of open) {
+          const endedAt = now.getTime() < segment.startedAt.getTime() ? segment.startedAt : now;
+          await tx.attendanceSegment.update({ where: { id: segment.id }, data: { endedAt } });
+        }
+        const created = await tx.attendanceSegment.create({ data: { staffId, dayId, status, startedAt: now, source } });
+        return { ended: open, created };
+      },
+      { timeout: 30_000, maxWait: 30_000 },
+    );
+    if (!switched) return;
+    const { created } = switched;
+    // What follows a closed status (break overrun, bells) runs after the switch is saved.
+    for (const segment of switched.ended) await this.afterSegmentEnded(segment, now);
     this.announce(staffId, status, now);
     if (status === 'system_problem') {
       await this.bell('system problem', (bells) => bells.syncSystemProblem(created.id, now));
@@ -1066,6 +1085,12 @@ export class AttendanceService {
       where: { id: segment.id },
       data: { endedAt },
     });
+    await this.afterSegmentEnded(segment, at);
+  }
+
+  /** Break overrun flags and bells for a status that just ended at `at`. */
+  private async afterSegmentEnded(segment: AttendanceSegment, at: Date): Promise<void> {
+    const endedAt = at.getTime() < segment.startedAt.getTime() ? segment.startedAt : at;
     if ((BREAK_STATUSES as readonly string[]).includes(segment.status)) {
       await this.raiseBreakOverrun({ ...segment, endedAt }, endedAt);
       await this.bell('break ended', (bells) => bells.closeBreak(segment.id, segment.staffId, endedAt));
@@ -1115,9 +1140,7 @@ export class AttendanceService {
     let breakSeconds = 0;
     let idleSeconds = 0;
     let startOfDaySeconds = 0;
-    for (const segment of segments) {
-      const end = segment.endedAt ?? now;
-      const seconds = Math.max(0, Math.floor((end.getTime() - segment.startedAt.getTime()) / 1000));
+    for (const { segment, seconds } of countedOnce(segments, now)) {
       if (segment.status === IDLE_STATUS) {
         idleSeconds += seconds;
       } else if (segment.status === START_OF_DAY_STATUS) {
@@ -1277,4 +1300,24 @@ export class AttendanceService {
       longitude <= 180
     );
   }
+}
+
+/**
+ * 30 Nov: every moment counts once. A status runs until a later one starts, and time
+ * already counted for an earlier status is not counted again, so overlapping or
+ * never-closed statuses (two switches at once) cannot count the same time twice.
+ * Statuses starting at the same instant: the one that ends first comes first.
+ */
+function countedOnce(segments: AttendanceSegment[], now: Date): { segment: AttendanceSegment; seconds: number }[] {
+  const endOf = (segment: AttendanceSegment) => (segment.endedAt ?? now).getTime();
+  const ordered = [...segments].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime() || endOf(a) - endOf(b));
+  let countedUntil = Number.NEGATIVE_INFINITY;
+  return ordered.map((segment, index) => {
+    const start = segment.startedAt.getTime();
+    const later = ordered.slice(index + 1).find((other) => other.startedAt.getTime() > start);
+    const end = later ? Math.min(endOf(segment), later.startedAt.getTime()) : endOf(segment);
+    const from = Math.max(start, countedUntil);
+    countedUntil = Math.max(countedUntil, end);
+    return { segment, seconds: Math.max(0, Math.floor((end - from) / 1000)) };
+  });
 }

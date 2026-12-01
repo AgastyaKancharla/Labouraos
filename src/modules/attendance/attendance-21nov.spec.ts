@@ -285,6 +285,62 @@ describe('Attendance fixes (21 Nov): own shifts, idle, closing and reopening day
       expect(await status(agent)).toBe('available');
     });
 
+    it('30 Nov: two status changes at the same moment leave exactly one open status', async () => {
+      const agent = await agentOf(lead, 'RC1');
+      await post(tokenFor(agent), '/attendance/login').expect(201);
+      at('2026-11-24T06:00:00.000Z');
+      await Promise.all([
+        post(tokenFor(agent), '/attendance/status', { status: 'available' }),
+        post(tokenFor(agent), '/attendance/status', { status: 'training' }),
+        post(tokenFor(agent), '/attendance/status', { status: 'available' }),
+      ]);
+      const open = await prisma.attendanceSegment.count({ where: { staffId: agent.id, endedAt: null } });
+      expect(open).toBe(1);
+    });
+
+    it('30 Nov: overlapping statuses never count the same time twice', async () => {
+      const agent = await agentOf(lead, 'RC2');
+      await post(tokenFor(agent), '/attendance/login').expect(201);
+      at('2026-11-24T06:00:00.000Z');
+      await post(tokenFor(agent), '/attendance/status', { status: 'available' }).expect(201);
+      const day = await prisma.attendanceDay.findFirstOrThrow({ where: { staffId: agent.id }, orderBy: { date: 'desc' } });
+      // A stray duplicate from before the fix: an Available that never closed, under later statuses.
+      await prisma.attendanceSegment.create({ data: { staffId: agent.id, dayId: day.id, status: 'available', startedAt: new Date('2026-11-24T06:00:00.100Z'), source: 'agent' } });
+      at('2026-11-24T07:00:00.000Z');
+      await post(tokenFor(agent), '/attendance/status', { status: 'training' }).expect(201);
+      at('2026-11-24T08:00:00.000Z');
+      const body = (await today(tokenFor(agent))).body;
+      // 06:00–08:00 is two hours since the first Available; never more.
+      expect(body.productionSeconds).toBeLessThanOrEqual(2 * 3600);
+      expect(await prisma.attendanceSegment.count({ where: { staffId: agent.id, endedAt: null } })).toBe(1);
+    });
+
+    it('30 Nov: a status change that arrives late cannot replace a newer one', async () => {
+      const agent = await agentOf(lead, 'RC3');
+      await post(tokenFor(agent), '/attendance/login').expect(201);
+      at('2026-11-24T06:00:00.000Z');
+      await post(tokenFor(agent), '/attendance/status', { status: 'training' }).expect(201);
+      const day = await prisma.attendanceDay.findFirstOrThrow({ where: { staffId: agent.id }, orderBy: { date: 'desc' } });
+      // A request stamped 05:59 that only got the lock after the 06:00 change.
+      await (attendance as unknown as { switchStatus: (...args: unknown[]) => Promise<void> }).switchStatus(
+        day.id, agent.id, 'available', 'staff', new Date('2026-11-24T05:59:00.000Z'),
+      );
+      expect(await status(agent)).toBe('training');
+      expect(await prisma.attendanceSegment.count({ where: { staffId: agent.id, endedAt: null } })).toBe(1);
+    });
+
+    it('30 Nov: the break tiles never count overlapping time twice either', async () => {
+      const agent = await agentOf(lead, 'RC4');
+      await post(tokenFor(agent), '/attendance/login').expect(201);
+      at('2026-11-24T06:00:00.000Z');
+      await post(tokenFor(agent), '/attendance/status', { status: 'short_break' }).expect(201);
+      const day = await prisma.attendanceDay.findFirstOrThrow({ where: { staffId: agent.id }, orderBy: { date: 'desc' } });
+      await prisma.attendanceSegment.create({ data: { staffId: agent.id, dayId: day.id, status: 'short_break', startedAt: new Date('2026-11-24T06:00:00.100Z'), source: 'agent' } });
+      at('2026-11-24T06:10:00.000Z');
+      const body = (await today(tokenFor(agent))).body;
+      expect(body.shortBreakSeconds).toBeLessThanOrEqual(10 * 60);
+    });
+
     it('30 Nov: saving the outcome ends After-call notes at once (Save & call next is not refused)', async () => {
       const agent = await agentOf(lead, 'CV5');
       await post(tokenFor(agent), '/attendance/login').expect(201);
