@@ -41,7 +41,7 @@ describe('Day-long sessions, a login code once a day, sign-in bells (21 Nov)', (
   const freshIp = () => `10.77.${Math.floor(ip / 250)}.${(ip++ % 250) + 1}`;
   const plus = (minutes: number, from = start) => new Date(from.getTime() + minutes * 60 * 1000);
   let ceo: { id: string };
-  let manager: { id: string };
+  let manager: { id: string; code: string };
   let lead: { id: string; code: string };
 
   async function person(role: string, extra: Record<string, unknown> = {}) {
@@ -346,11 +346,12 @@ describe('Day-long sessions, a login code once a day, sign-in bells (21 Nov)', (
       const again = await signIn(staff.code, deviceId, undefined, { ip: '10.9.9.1' });
       expect(again.body.accessToken).toEqual(expect.any(String));
       const bells = await prisma.notification.findMany({ where: { kind: 'signed_in_without_code', subjectId: again.body.sessionId } });
-      expect(bells.map((b) => b.recipientStaffId).sort()).toEqual([lead.id, manager.id].sort());
+      // 1 Dec (owner): security alerts go to the Manager only, not the Team Lead.
+      expect(bells.map((b) => b.recipientStaffId)).toEqual([manager.id]);
       expect(bells[0].title).toContain('ended the earlier session');
       expect((await prisma.staffSession.findUniqueOrThrow({ where: { id: first.sessionId } })).endedReason).toBe('replaced');
-      const leadToken = app.get(JwtService).sign({ sub: lead.id, role: 'team_lead', code: lead.code, email: null });
-      const list = await http().get('/login-codes/without-code').set('Authorization', `Bearer ${leadToken}`).expect(200);
+      const managerToken = app.get(JwtService).sign({ sub: manager.id, role: 'manager', code: manager.code, email: null });
+      const list = await http().get('/login-codes/without-code').set('Authorization', `Bearer ${managerToken}`).expect(200);
       expect(list.body.some((row: { title: string }) => row.title.includes(staff.code))).toBe(true);
 
       // Logged out first and the same network: no bell.
@@ -364,7 +365,7 @@ describe('Day-long sessions, a login code once a day, sign-in bells (21 Nov)', (
       now = plus(30);
       const elsewhere = await signIn(staff.code, deviceId, undefined, { ip: '10.9.9.77' });
       const far = await prisma.notification.findMany({ where: { kind: 'signed_in_without_code', subjectId: elsewhere.body.sessionId } });
-      expect(far).toHaveLength(2);
+      expect(far).toHaveLength(1);
       expect(far[0].title).toContain('from a new network');
     });
 

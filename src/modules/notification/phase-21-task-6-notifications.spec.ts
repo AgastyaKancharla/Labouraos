@@ -464,4 +464,36 @@ describe('Phase 21 Task 6: notification bells', () => {
     expect((await get(leadA, '/notifications?status=maybe')).status).toBe(400);
     expect((await request(app.getHttpServer()).get('/notifications/bell')).status).toBe(401);
   });
+
+  it("1 Dec (owner): Done with a reason closes a To-do for good; Got it closes an info item; the web bell opening does not clear info; info expires after 7 days", async () => {
+    const subject = `bell-${Date.now()}`;
+    const now = notifications.now();
+    const todo = await notifications.open({ recipientStaffId: leadA.id, kind: 'shortage_task', title: 'Shortage', subjectType: 'test', subjectId: subject }, now);
+    const info = await notifications.open({ recipientStaffId: leadA.id, kind: 'weekly_report', title: 'Report', subjectType: 'test', subjectId: subject }, now);
+    // The bell says which tab and what the button does.
+    const bell = (await get(leadA, '/notifications/bell')).body as { latest: Array<{ id: string; category: string; action: string | null }> };
+    expect(bell.latest.find((n) => n.id === todo!.id)).toMatchObject({ category: 'todo', action: 'See the shortage' });
+    expect(bell.latest.find((n) => n.id === info!.id)).toMatchObject({ category: 'info', action: null });
+
+    // Opening the web bell marks them seen but leaves the info item for "Got it".
+    expect((await post(leadA, '/notifications/seen', { clear: false })).body).toMatchObject({ cleared: 0 });
+    expect((await openAbout(leadA, subject)).map((n) => n.id).sort()).toEqual([todo!.id, info!.id].sort());
+
+    // Done needs a reason; then it is recorded with who did it, and a sync never brings it back.
+    expect((await post(leadA, `/notifications/${todo!.id}/done`, {})).status).toBe(400);
+    const done = await post(leadA, `/notifications/${todo!.id}/done`, { reason: 'handled' });
+    expect(done.body).toMatchObject({ status: 'cleared', clearedReason: 'done:handled', clearedBy: { id: leadA.id } });
+    expect(await notifications.open({ recipientStaffId: leadA.id, kind: 'shortage_task', title: 'Shortage', subjectType: 'test', subjectId: subject }, now)).toBeNull();
+    // Someone else's is not found.
+    expect((await post(leadB, `/notifications/${info!.id}/done`, {})).status).toBe(404);
+    // Got it on the info item.
+    expect((await post(leadA, `/notifications/${info!.id}/done`, {})).body).toMatchObject({ status: 'cleared', clearedReason: 'got_it' });
+
+    // An info item nobody opened clears by itself after a week.
+    const old = await notifications.open({ recipientStaffId: leadA.id, kind: 'weekly_report', title: 'Old report', subjectType: 'test', subjectId: `${subject}-old` }, new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000));
+    await prisma.notification.update({ where: { id: old!.id }, data: { createdAt: new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000) } });
+    await get(leadA, '/notifications/bell');
+    expect((await prisma.notification.findUniqueOrThrow({ where: { id: old!.id } })).clearedReason).toBe('expired');
+    await prisma.notification.deleteMany({ where: { subjectType: 'test', subjectId: { startsWith: subject } } });
+  });
 });

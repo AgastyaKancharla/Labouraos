@@ -81,6 +81,9 @@ export function leaveAsk(who: string, request: Pick<LeaveRequest, 'days' | 'kind
   return `${who} asks for ${daysLabel(request.days)} day${request.days === 1 ? '' : 's'} of ${request.kind} leave`;
 }
 
+/** 1 Dec (owner): review flags that are security alerts — for the Manager only. */
+const SECURITY_FLAG_KINDS: readonly string[] = ['odd_hour_login'];
+
 @Injectable()
 export class NotificationSourcesService {
   private readonly logger = new Logger(NotificationSourcesService.name);
@@ -429,6 +432,8 @@ export class NotificationSourcesService {
       const managers = dir.active('manager');
       return managers.length > 0 ? managers : ceos;
     }
+    // 1 Dec (owner): security alerts (a login at an odd hour) go to the Manager only, not the Team Lead.
+    if (SECURITY_FLAG_KINDS.includes(flag.kind) && (AGENT_ROLES.includes(person.role) || person.role === 'team_lead')) return orCeo([chain?.manager ?? null]);
     if (AGENT_ROLES.includes(person.role)) return orCeo([chain?.teamLead ?? null, chain?.manager ?? null]);
     if (person.role === 'team_lead') return orCeo([chain?.manager ?? null]);
     if (person.role === 'manager' || person.role === 'finance') return ceos;
@@ -452,8 +457,9 @@ export class NotificationSourcesService {
       this.flagRecipients(flag, dir),
       {
         kind: nkind,
-        title: `${flagTitle(flag.kind)} · ${flag.code}`,
-        body: [ref, person ? `${person.name} (${person.code})` : null].filter(Boolean).join(' · ') || null,
+        // 1 Dec (owner): plain words first — what and who; the flag code goes to the small print.
+        title: person ? `${flagTitle(flag.kind)} — ${person.name}` : flagTitle(flag.kind),
+        body: [ref, person ? person.code : null, flag.code].filter(Boolean).join(' · ') || null,
         subjectType: 'review_flag',
         subjectId: flag.id,
         once: nkind === 'hit_reversed',

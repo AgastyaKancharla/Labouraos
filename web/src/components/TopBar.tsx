@@ -2,7 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useT } from '../i18n/I18nProvider';
 import type { Period } from '../lib/period';
-import { usePortalNotifications, type NotificationItem } from '../portals/notifications';
+import { usePortalNotifications, type DoneReason, type NotificationItem } from '../portals/notifications';
 import { usePortal } from '../portals/PortalContext';
 import { useFamily } from './family';
 import { NotificationBell } from './NotificationBell';
@@ -35,7 +35,7 @@ export interface TopBarProps {
   showSearch?: boolean;
   /** Keep the h1 for screen readers and the tab title, but don't show it (designs with no visible heading, e.g. CA03 Home). */
   titleHidden?: boolean;
-  notifications?: { items: NotificationItem[]; count: number; onOpen?: () => void };
+  notifications?: { items: NotificationItem[]; count: number; onOpen?: () => void; onDone?: (id: string, reason?: DoneReason) => void };
   /** Coloured icon tile before the page title (Command Center colours). */
   icon?: NavIconName;
   iconTone?: TileTone;
@@ -95,6 +95,7 @@ export function TopBar({
               items={bell.items}
               count={bell.count}
               onOpen={bell.onOpen}
+              onDone={bell.onDone}
               allPath={notificationsScreen ? `${portal.root}/${notificationsScreen.path}` : undefined}
             />
           )}

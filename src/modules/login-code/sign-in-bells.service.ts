@@ -87,6 +87,20 @@ export class SignInBellsService implements OnModuleInit {
     return this.sources ? this.sources.drafts(this.recipients(dir, staffId), base) : [];
   }
 
+  /** 1 Dec (owner): who hears a security alert about this person — the Manager above, else the CEO. */
+  securityRecipients(dir: StaffDirectory, staffId: string): DirectoryRow[] {
+    const person = dir.get(staffId);
+    if (!person) return [];
+    const chain = dir.chainOf(staffId);
+    const ceos = chain.ceo ? [chain.ceo] : dir.ceos();
+    if (person.role === 'manager' || person.role === 'finance' || person.role === 'ceo') return ceos;
+    return chain.manager && chain.manager.status === 'active' ? [chain.manager] : ceos;
+  }
+
+  private securityDrafts(dir: StaffDirectory, staffId: string, base: Omit<NotificationDraft, 'recipientStaffId' | 'link'>): NotificationDraft[] {
+    return this.sources ? this.sources.drafts(this.securityRecipients(dir, staffId), base) : [];
+  }
+
   private loginCodeDraft(dir: StaffDirectory, row: { id: string; staffId: string; app: string | null }) {
     const where = row.app === 'field' ? 'Laboura Field' : row.app === 'office' ? 'the office app' : 'sign-in';
     return this.drafts(dir, row.staffId, {
@@ -184,7 +198,8 @@ export class SignInBellsService implements OnModuleInit {
       const reasons = [why.endedEarlierSession ? 'ended the earlier session' : null, why.newNetwork ? 'from a new network' : null]
         .filter(Boolean)
         .join(' and ');
-      const drafts = this.drafts(dir, staffId, {
+      // 1 Dec (owner): security alerts go to the Manager only (else the CEO), not the Team Lead.
+      const drafts = this.securityDrafts(dir, staffId, {
         kind: NO_CODE_BELL,
         title: `${this.who(dir, staffId)} signed in again without a code — ${reasons}`,
         body: 'A login code was given earlier today on the same device. If this was not them, lock the account or end the session.',

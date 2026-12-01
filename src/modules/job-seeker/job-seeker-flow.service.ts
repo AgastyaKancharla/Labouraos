@@ -247,8 +247,8 @@ export class JobSeekerFlowService implements OnModuleInit {
         {
           recipientStaffId: agent.id,
           kind: 'guarantee_started',
-          title: `ID approved for ${seeker.name} (${seeker.code}): his 30 days have started`,
-          body: 'He was told by WhatsApp (or SMS). He can now be matched with jobs.',
+          title: `${seeker.name}'s ID is approved: the 30 days have started`,
+          body: `${seeker.code} · told by WhatsApp (or SMS) · can now be matched with jobs`,
           link: notificationLink(agent.role, 'guarantee_started', { id: seeker.id }),
           subjectType: 'job_seeker',
           subjectId: seeker.id,

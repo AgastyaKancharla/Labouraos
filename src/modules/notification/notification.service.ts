@@ -5,7 +5,11 @@ import { LiveEventsService } from '../../common/live/live-events.service';
 import { getCalendarPartsInTimezone, localCalendarToUtc } from '../../common/time/period-boundary';
 import {
   BELL_LATEST_LIMIT,
+  DONE_REASONS,
+  INFO_EXPIRES_DAYS,
   INFORMATIONAL_KINDS,
+  NOTIFICATION_ACTIONS,
+  notificationCategory,
   NOTIFICATION_KINDS,
   NotificationKind,
 } from './notification.constants';
@@ -101,6 +105,12 @@ export class NotificationService {
     if (existing) {
       return this.refresh(existing, draft);
     }
+    // 1 Dec (owner): a To-do someone closed by hand ("Done") does not come back for the same subject.
+    const dismissed = await this.prisma.notification.findFirst({
+      where: { recipientStaffId: draft.recipientStaffId, kind: draft.kind, subjectType: draft.subjectType, subjectId: draft.subjectId, clearedReason: { startsWith: 'done:' } },
+      select: { id: true },
+    });
+    if (dismissed) return null;
     if (draft.once) {
       const before = await this.prisma.notification.findFirst({
         where: {
@@ -261,6 +271,7 @@ export class NotificationService {
 
   /** The bell: open count, the latest 20 open, and what was done today. */
   async bell(staffId: string, now: Date = this.clock.now()) {
+    await this.expireInfo(staffId, now);
     const since = this.startOfIstDay(now);
     const [openCount, unseenCount, latest, doneToday] = await Promise.all([
       this.prisma.notification.count({ where: { recipientStaffId: staffId, clearedAt: null } }),
@@ -270,7 +281,7 @@ export class NotificationService {
       this.prisma.notification.findMany({
         where: { recipientStaffId: staffId, clearedAt: null },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        take: BELL_LATEST_LIMIT,
+        take: BELL_LATEST_LIMIT * 3,
         include: { clearedBy: STAFF_BRIEF },
       }),
       this.prisma.notification.findMany({
@@ -280,9 +291,19 @@ export class NotificationService {
         include: { clearedBy: STAFF_BRIEF },
       }),
     ]);
+    // 1 Dec: counts per tab; the red badge is To-dos waiting plus info not seen yet.
+    const info = [...INFORMATIONAL_KINDS];
+    const [infoCount, infoUnseen] = await Promise.all([
+      this.prisma.notification.count({ where: { recipientStaffId: staffId, clearedAt: null, kind: { in: info } } }),
+      this.prisma.notification.count({ where: { recipientStaffId: staffId, clearedAt: null, seenAt: null, kind: { in: info } } }),
+    ]);
+    const todoCount = openCount - infoCount;
     return {
       openCount,
       unseenCount,
+      todoCount,
+      infoCount,
+      badgeCount: todoCount + infoUnseen,
       latest: latest.map((row) => this.view(row)),
       doneToday: doneToday.map((row) => this.view(row)),
       asOf: now.toISOString(),
@@ -340,7 +361,7 @@ export class NotificationService {
    * Marks the caller's notifications as seen: the given ids, or every open one.
    * Seen is not cleared — except for informational kinds, where reading is the work.
    */
-  async markSeen(staffId: string, ids: string[] | undefined, now: Date = this.clock.now()) {
+  async markSeen(staffId: string, ids: string[] | undefined, now: Date = this.clock.now(), clearInfo = true) {
     if (ids !== undefined && (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string'))) {
       throw new BadRequestException('ids is a list of notification ids');
     }
@@ -352,11 +373,52 @@ export class NotificationService {
       where: { ...scope, seenAt: null },
       data: { seenAt: now },
     });
+    // 1 Dec: the web bell only marks them seen when it opens; "Got it" clears an info item.
+    if (!clearInfo) return { seen: seen.count, cleared: 0 };
     const cleared = await this.prisma.notification.updateMany({
       where: { ...scope, clearedAt: null, kind: { in: [...INFORMATIONAL_KINDS] } },
       data: this.clearData({ byStaffId: staffId, reason: 'seen' }, now),
     });
     return { seen: seen.count, cleared: cleared.count };
+  }
+
+  /**
+   * 1 Dec (owner): "Done" on a To-do (with a reason: handled, not needed, someone else did it)
+   * or "Got it" on an info item. Recorded with who did it; a To-do closed this way does not
+   * come back for the same subject.
+   */
+  async done(staffId: string, id: string, body: { reason?: string } | undefined, now: Date = this.clock.now()) {
+    const row = await this.prisma.notification.findUnique({ where: { id } });
+    if (!row || row.recipientStaffId !== staffId) throw new NotFoundException('Notification not found');
+    if (row.clearedAt) {
+      return this.view(await this.prisma.notification.findUniqueOrThrow({ where: { id }, include: { clearedBy: STAFF_BRIEF } }));
+    }
+    let reason: string;
+    if (notificationCategory(row.kind) === 'info') {
+      reason = 'got_it';
+    } else {
+      const picked = body?.reason;
+      if (!picked || !(DONE_REASONS as readonly string[]).includes(picked)) {
+        throw new BadRequestException(`Pick why it is done: ${DONE_REASONS.join(', ')}`);
+      }
+      reason = `done:${picked}`;
+    }
+    await this.prisma.notification.updateMany({
+      where: { id, clearedAt: null },
+      data: { ...this.clearData({ byStaffId: staffId, reason }, now), seenAt: row.seenAt ?? now },
+    });
+    this.ping([staffId], row.kind, 'cleared');
+    return this.view(await this.prisma.notification.findUniqueOrThrow({ where: { id }, include: { clearedBy: STAFF_BRIEF } }));
+  }
+
+  /** 1 Dec: info items nobody pressed "Got it" on clear by themselves after a week. */
+  async expireInfo(staffId: string, now: Date = this.clock.now()): Promise<number> {
+    const before = new Date(now.getTime() - INFO_EXPIRES_DAYS * 24 * 60 * 60 * 1000);
+    const done = await this.prisma.notification.updateMany({
+      where: { recipientStaffId: staffId, clearedAt: null, kind: { in: [...INFORMATIONAL_KINDS] }, createdAt: { lt: before } },
+      data: this.clearData({ byStaffId: null, reason: 'expired' }, now),
+    });
+    return done.count;
   }
 
   async markOneSeen(staffId: string, id: string, now: Date = this.clock.now()) {
@@ -383,6 +445,8 @@ export class NotificationService {
       subjectType: row.subjectType,
       subjectId: row.subjectId,
       status: row.clearedAt ? 'cleared' : 'open',
+      category: notificationCategory(row.kind),
+      action: notificationCategory(row.kind) === 'todo' ? (NOTIFICATION_ACTIONS[row.kind as keyof typeof NOTIFICATION_ACTIONS] ?? 'Open') : null,
       seen: Boolean(row.seenAt),
       createdAt: row.createdAt.toISOString(),
       seenAt: row.seenAt?.toISOString() ?? null,

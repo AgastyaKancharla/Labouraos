@@ -95,6 +95,54 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  */
 export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started'];
 
+/**
+ * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
+ * work is done, or by hand with "Done" and a reason); "For your info" just tells (cleared with
+ * "Got it", or by itself after INFO_EXPIRES_DAYS).
+ */
+export type NotificationCategory = 'todo' | 'info';
+export function notificationCategory(kind: string): NotificationCategory {
+  return (INFORMATIONAL_KINDS as readonly string[]).includes(kind) ? 'info' : 'todo';
+}
+export const INFO_EXPIRES_DAYS = 7;
+/** Why a To-do was closed by hand ("Done"). */
+export const DONE_REASONS = ['handled', 'not_needed', 'someone_else'] as const;
+export type DoneReason = (typeof DONE_REASONS)[number];
+
+/** The button on a To-do: what to do, in a few words (default "Open"). */
+export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
+  leave_request: 'Decide the leave',
+  correction_request: 'Decide the correction',
+  break_overrun: 'See the break',
+  system_problem: 'Check the problem',
+  agent_idle: 'See who is idle',
+  whatsapp_waiting: 'Reply on WhatsApp',
+  referral_lead_waiting: 'Call the lead',
+  review_flag: 'Check it',
+  hit_reversal_needs_manager: 'Decide the hit',
+  in_person_onboarding_review: 'Review the onboarding',
+  no_reporting_line: 'Set the reporting line',
+  refund_needs_ceo: 'Decide the refund',
+  refund_ready_to_pay: 'Pay the refund',
+  bank_credit_unmatched: 'Match the credit',
+  payout_failed: 'Retry the payout',
+  expense_needs_ceo: 'Decide the bill',
+  expense_to_pay: 'Pay the bill',
+  refund_priority: 'Call him',
+  first_interview_overdue: 'Find him an interview',
+  shortage_task: 'See the shortage',
+  salaries_to_release: 'Prepare salaries',
+  salaries_need_ceo: 'Approve salaries',
+  month_not_closed: 'Review the month',
+  staff_request: 'Decide the request',
+  behind_pace: 'See the targets',
+  login_code_request: 'Give the code',
+  device_approval_request: 'Approve the device',
+  start_of_day_long: 'See attendance',
+  missed_call_waiting: 'Call back',
+  signup_visit_request: 'Send a field agent',
+};
+
 /** Kinds that carry rupee amounts. They only ever go to the CEO or Finance. */
 export const MONEY_KINDS: readonly NotificationKind[] = [
   'refund_needs_ceo',
