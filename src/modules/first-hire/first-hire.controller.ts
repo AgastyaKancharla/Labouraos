@@ -31,8 +31,9 @@ export class FirstHireController {
 
   @Post('businesses/:id/first-hire/plan')
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
-  // Read scope (the owner tells any call agent by phone); the service keeps field agents to their own accounts.
-  @RequirePermission('business', 'read')
+  // A pricing choice: the business write rule (account agent, his team, management; a call agent only on
+  // his own lead), unlike the ₹499 link which any call agent may send.
+  @RequirePermission('business', 'write')
   choosePlan(@Param('id') id: string, @Body() body: { plan?: unknown }, @Req() req: Req_) {
     return this.firstHire.choosePlan(id, body?.plan, { id: req.user.sub, role: req.user.role });
   }

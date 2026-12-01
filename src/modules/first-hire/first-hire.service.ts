@@ -192,7 +192,6 @@ export class FirstHireService {
   async choosePlan(ref: string, plan: unknown, actor: Actor, now: Date = new Date()) {
     if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (15%)");
     const business = await this.business(ref);
-    await this.assertMaySend(business.id, actor);
     const first = await this.firstPlacement(business.id);
     if (first) {
       throw new ConflictException('The first person is already selected: a ₹499 first hire can move to 15% with "Add the guarantee"');

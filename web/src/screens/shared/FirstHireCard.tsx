@@ -43,11 +43,12 @@ const rupees = (paise: number | undefined | null) => (typeof paise === 'number' 
 /**
  * A business's first hire (owner, 1 Dec 2026): ₹499 by default (no replacement), or 15% with
  * the guarantee; every later hire is the percentage fee. Agents choose the plan, send the ₹499
- * link (with its QR for the owner's phone) and add the guarantee while the worker is still in
+ * link (with its QR for the owner's phone; the plan only where the business write rule lets them —
+ * not a call agent on a verified business) and add the guarantee while the worker is still in
  * the job; Finance or the CEO record a ₹499 paid before the software asked. Shown only for
  * businesses on agreement 1.3 (or that the CEO marked as paid outside).
  */
-export function FirstHireCard({ businessId, viewer, showMoney = true }: { businessId: string; viewer: Viewer; showMoney?: boolean }) {
+export function FirstHireCard({ businessId, viewer, showMoney = true, canChoosePlan = true }: { businessId: string; viewer: Viewer; showMoney?: boolean; canChoosePlan?: boolean }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const key = ['first-hire', businessId];
@@ -133,7 +134,7 @@ export function FirstHireCard({ businessId, viewer, showMoney = true }: { busine
         ) : null}
       </div>
 
-      {agent && s.required && !s.planLocked && s.agreementSigned ? (
+      {agent && canChoosePlan && s.required && !s.planLocked && s.agreementSigned ? (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
           <Button size="compact" variant={s.plan === 'starter' ? 'primary' : 'secondary'} disabled={busy || s.plan === 'starter'} onClick={() => plan.mutate('starter')}>
             {showMoney ? rupees(s.firstHireFeePaise) : 'Starter'} · no replacement

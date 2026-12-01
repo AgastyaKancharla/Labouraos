@@ -126,7 +126,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
 
       {profile.type === 'job_seeker' && (followUpView ? <FollowUpView profile={profile} /> : <SeekerDetails profile={profile} />)}
       {profile.type === 'business' && <BusinessDetails profile={profile} />}
-      {profile.type === 'business' && <FirstHireCard businessId={profile.id} viewer="agent" />}
+      {profile.type === 'business' && <FirstHireCard businessId={profile.id} viewer="agent" canChoosePlan={(profile.verificationStatus ?? 'lead') === 'lead'} />}
       {profile.type === 'referral' && <ReferralDetails profile={profile} />}
       <History rows={profile.history} />
     </>

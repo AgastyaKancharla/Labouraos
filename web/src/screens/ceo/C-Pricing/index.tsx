@@ -62,7 +62,7 @@ export const RULES: Rule[] = [
       { key: 'firstHireRefundDays', label: 'Refund if no one selected in (days)', kind: 'int' },
       { key: 'firstHireRefundTurnDowns', label: 'Unless this many were turned down', kind: 'int' },
     ],
-    show: (p) => `${formatINR(n(p, 'firstHireFeePaise'))} for the first person, no replacement (or the placement fee with the guarantee) · refunded after ${n(p, 'firstHireRefundDays')} days with no one selected, unless ${n(p, 'firstHireRefundTurnDowns')} were turned down`,
+    show: (p) => !Number.isFinite(n(p, 'firstHireFeePaise')) ? 'Not set yet' : `${formatINR(n(p, 'firstHireFeePaise'))} for the first person, no replacement (or the placement fee with the guarantee) · refunded after ${n(p, 'firstHireRefundDays')} days with no one selected, unless ${n(p, 'firstHireRefundTurnDowns')} were turned down`,
   },
   { name: 'Job seeker guarantee', fields: [{ key: 'jobSeekerGuaranteeDays', label: 'Days', kind: 'int' }], show: (p) => `${n(p, 'jobSeekerGuaranteeDays')} days` },
   { name: 'Hits before deactivation', fields: [{ key: 'maxHits', label: 'Hits', kind: 'int' }], show: (p) => String(n(p, 'maxHits')) },
@@ -76,7 +76,7 @@ export const RULES: Rule[] = [
   { name: 'Salary difference payment time', fields: [{ key: 'upgradePaymentCancelDays', label: 'Days (1–30)', kind: 'int' }], show: (p) => `${n(p, 'upgradePaymentCancelDays') || 7} days, then the higher-paid replacement is cancelled` },
   { name: 'No-bypass', fields: [{ key: 'noBypassMonths', label: 'Months', kind: 'int' }, { key: 'noBypassPenaltyPercent', label: 'Penalty % on top of the fee', kind: 'int' }], show: (p) => `${n(p, 'noBypassMonths')} months · full fee + ${n(p, 'noBypassPenaltyPercent')}% + GST` },
   { name: 'Referral payout', fields: [{ key: 'referralPayoutPaise', label: 'Payout', kind: 'paise' }], show: (p) => `${formatINR(n(p, 'referralPayoutPaise'))} when the referred person joins` },
-  { name: 'Joining reward', fields: [{ key: 'joiningRewardPaise', label: 'Reward', kind: 'paise' }, { key: 'joiningRewardAfterDays', label: 'After days in the job', kind: 'int' }], show: (p) => (n(p, 'joiningRewardPaise') > 0 ? `${formatINR(n(p, 'joiningRewardPaise'))} after ${n(p, 'joiningRewardAfterDays')} days in the job` : 'None (job seeker terms 1.3)') },
+  { name: 'Joining reward', fields: [{ key: 'joiningRewardPaise', label: 'Reward', kind: 'paise' }, { key: 'joiningRewardAfterDays', label: 'After days in the job', kind: 'int' }], show: (p) => (!(n(p, 'joiningRewardPaise') === 0) ? `${formatINR(n(p, 'joiningRewardPaise'))} after ${n(p, 'joiningRewardAfterDays')} days in the job` : 'None (job seeker terms 1.3)') },
   { name: 'Calling hours', fields: [{ key: 'callingHoursStart', label: 'From', kind: 'time' }, { key: 'callingHoursEnd', label: 'To', kind: 'time' }], show: (p) => `${t12(p.callingHoursStart)} – ${t12(p.callingHoursEnd)}` },
   {
     name: 'Shift and production',
