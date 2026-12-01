@@ -1,3 +1,4 @@
+import { metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
 import { Prisma } from '@prisma/client';
@@ -25,7 +26,7 @@ import { oneRegistrationCheck } from '../aadhaar-qr/one-registration-check';
 
 const DAY_MS = 24 * 3600 * 1000;
 const HOUR_MS = 3600 * 1000;
-const VISIT_FLAG_KINDS = ['visit_short', 'visits_too_far_apart', 'visit_photo_reused', 'visit_gps_suspect', 'visits_no_onboarding', 'visit_flagged'];
+const VISIT_FLAG_KINDS = ['visit_far_from_pin', 'visit_short', 'visits_too_far_apart', 'visit_photo_reused', 'visit_gps_suspect', 'visits_no_onboarding', 'visit_flagged'];
 /** The system picks this many calls a day for the Team Lead to score (guide, 9 Nov). */
 const CALLS_PICKED_PER_DAY = 3;
 const STUCK_STATUSES: Record<string, string> = {
@@ -589,7 +590,8 @@ export class TeamLeadChecksService {
       where: { staffId: { in: ids }, visitedAt: { gte: start, lt: end } },
       select: {
         id: true, staffId: true, shopName: true, visitedAt: true, startedAt: true, durationSeconds: true, outcome: true, boardPhotoPath: true, selfieUrl: true,
-        proofDistanceMeters: true, gpsSuspect: true, geofenceFlag: true, purpose: true, business: { select: { id: true, name: true, code: true } },
+        latitude: true, longitude: true,
+        proofDistanceMeters: true, gpsSuspect: true, geofenceFlag: true, purpose: true, business: { select: { id: true, name: true, code: true, latitude: true, longitude: true, mapsLatitude: true, mapsLongitude: true } },
       },
       orderBy: { visitedAt: 'asc' },
     });
@@ -600,8 +602,11 @@ export class TeamLeadChecksService {
     const checks = await this.prisma.teamLeadCheck.findMany({ where: { subjectType: 'business_visit', subjectId: { in: visits.map((v) => v.id) } }, orderBy: { createdAt: 'desc' } });
     const flagsFor = (visitId: string) =>
       openFlags.filter((flag) => (flag.subjectType === 'business_visit' && flag.subjectId === visitId) || (flag.details as Record<string, unknown> | null)?.visitId === visitId);
+    const pinWarn = photoPinWarningMeters();
     const rows = visits.map((visit) => {
       const flags = flagsFor(visit.id);
+      // 1 Dec (owner): the shop photo's distance from the business's pin; over 200 m is a warning.
+      const pinDistanceMeters = metresFromPin(visit.business, visit);
       const check = checks.find((row) => row.subjectId === visit.id) ?? null;
       return {
         id: visit.id,
@@ -613,8 +618,10 @@ export class TeamLeadChecksService {
         proof: {
           boardPhoto: Boolean(visit.boardPhotoPath),
           selfie: Boolean(visit.selfieUrl),
-          gpsOk: !visit.gpsSuspect && !visit.geofenceFlag && (visit.proofDistanceMeters === null || visit.proofDistanceMeters <= 150),
+          gpsOk: !visit.gpsSuspect && (pinDistanceMeters === null ? !visit.geofenceFlag : pinDistanceMeters <= pinWarn) && (visit.proofDistanceMeters === null || visit.proofDistanceMeters <= 150),
           distanceMeters: visit.proofDistanceMeters === null ? null : Math.round(visit.proofDistanceMeters),
+          pinDistanceMeters,
+          pinWarnAboveMeters: pinWarn,
         },
         outcome: visit.outcome,
         flags: flags.map((flag) => ({ id: flag.id, code: flag.code, kind: flag.kind })),

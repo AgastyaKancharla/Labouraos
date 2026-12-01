@@ -28,6 +28,8 @@ export const REVIEW_FLAG_KINDS = [
   'follow_up_unanswered',
   // Shop visits (field agent app, decided 9 Nov): checks for the Team Lead.
   /** Inside the shop for less than the "very short visit" setting. */
+  /** 1 Dec (owner): the shop photo was taken more than 200 m from the business's pin. */
+  'visit_far_from_pin',
   'visit_short',
   /** Two shops too far apart for the time between the visits. */
   'visits_too_far_apart',

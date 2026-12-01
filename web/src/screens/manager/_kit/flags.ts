@@ -1,5 +1,6 @@
 /** Plain words for review flag kinds on the Manager screens (mirrors the API's flagTitle for the common ones). */
 const WORDS: Record<string, string> = {
+  visit_far_from_pin: 'Photo far from the pin',
   visit_short: 'Short visit',
   visits_too_far_apart: 'Visits too far apart',
   visit_photo_reused: 'Photo used twice',

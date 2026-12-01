@@ -30,7 +30,7 @@ interface VisitRow {
   shop: string;
   at: string;
   durationSeconds: number | null;
-  proof: { boardPhoto: boolean; selfie: boolean; gpsOk: boolean; distanceMeters: number | null };
+  proof: { boardPhoto: boolean; selfie: boolean; gpsOk: boolean; distanceMeters: number | null; pinDistanceMeters?: number | null; pinWarnAboveMeters?: number };
   outcome: string | null;
   flags: Array<{ id: string; code: string; kind: string }>;
   check: { verdict: string; at: string } | null;
@@ -59,6 +59,7 @@ const CLOSE_REASON: Record<string, string> = {
 };
 
 const FLAG_TEXT: Record<string, string> = {
+  visit_far_from_pin: "Photo far from the shop's pin",
   visit_short: 'Very short visit',
   visits_too_far_apart: 'Two shops too far apart for the time',
   visit_photo_reused: 'Photo used before',
@@ -95,8 +96,10 @@ export default function TeamLeadVisits() {
       cell: (v) =>
         v.flags.length ? (
           <StatusPill tone="danger">{v.flags.map((f) => FLAG_TEXT[f.kind] ?? humanize(f.kind)).join(' · ')}</StatusPill>
-        ) : !v.proof.gpsOk && v.proof.distanceMeters !== null ? (
-          <StatusPill tone="warn">GPS {v.proof.distanceMeters} m away</StatusPill>
+        ) : v.proof.pinDistanceMeters != null && v.proof.pinDistanceMeters > (v.proof.pinWarnAboveMeters ?? 200) ? (
+          <StatusPill tone="warn">Photo {v.proof.pinDistanceMeters < 1000 ? `${v.proof.pinDistanceMeters} m` : `${(v.proof.pinDistanceMeters / 1000).toFixed(1)} km`} from the shop's pin</StatusPill>
+        ) : !v.proof.gpsOk && v.proof.distanceMeters ? (
+          <StatusPill tone="warn">Selfie {v.proof.distanceMeters} m from the shop photo</StatusPill>
         ) : (
           <span>
             {[v.proof.boardPhoto ? 'Photo' : null, v.proof.selfie ? 'selfie' : null, v.proof.gpsOk ? 'GPS ✓' : null].filter(Boolean).join(' · ') || '—'}

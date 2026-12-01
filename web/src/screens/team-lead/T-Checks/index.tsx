@@ -69,6 +69,24 @@ interface BusinessRow {
   smallBusiness: SmallBusiness | null;
   /** 1 Dec: a business without documents needs the decider's answered verification call to the owner. */
   verificationCall?: { required: boolean; answeredAt: string | null };
+  /** 1 Dec (owner): how far the visit and shop photos were taken from the business's pin. */
+  photosFromPin?: PhotosFromPin;
+}
+interface PhotosFromPin {
+  pinSet: boolean;
+  warnAboveMeters: number;
+  farthestMeters: number | null;
+  warn: boolean;
+  photos: { what: 'visit_photo' | 'shop_photo'; at: string; by: string | null; meters: number }[];
+}
+/** "180 m", "4.1 km". */
+export function distanceWords(meters: number): string {
+  return meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`;
+}
+function pinRow(p: PhotosFromPin | undefined): string {
+  if (!p || !p.pinSet) return 'No pin on the business yet';
+  if (p.farthestMeters === null) return 'No photo with a location yet';
+  return p.photos.map((x) => `${x.what === 'visit_photo' ? 'Visit photo' : "Owner's shop photo"} ${distanceWords(x.meters)}${x.by ? ` · ${x.by}` : ''}`).join(' · ');
 }
 interface CallStatus { id: string; answered: boolean; endedAt: string | null; final: boolean; status: string; testMode?: boolean }
 interface VacancyRow {
@@ -206,6 +224,11 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
             {v.runsFromHome && <StatusPill tone="info">Workplace is the owner's home</StatusPill>}{' '}
             {row.candidatesShownMeanwhile && <StatusPill tone="info">Candidates already shown (onboarded in person)</StatusPill>}
           </p>
+          {row.photosFromPin?.warn && row.photosFromPin.farthestMeters !== null && (
+            <p role="alert" data-testid="pin-warning" className="warn" style={{ margin: '0 0 8px', padding: '8px 10px', borderRadius: 8 }}>
+              ⚠ Photo taken {distanceWords(row.photosFromPin.farthestMeters)} from the shop's pin (more than {row.photosFromPin.warnAboveMeters} m). Check the photos and call the owner to confirm the address before approving.
+            </p>
+          )}
           {failed.length > 0 && (
             <ul data-testid="failed-reasons" style={{ margin: '0 0 8px', paddingLeft: 18 }}>
               {failed.map((f) => <li key={f}>{f}</li>)}
@@ -215,6 +238,7 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
             rows={[
               ['Proofs', v.proofs.map((p) => `${p.label}: ${p.valid ? 'valid' : p.given ? `not valid${p.detail ? ` (${p.detail})` : ''}` : 'not given'}`).join(' · ')],
               ['Shop photo to Maps pin', v.autoCheck?.distanceMeters != null ? `${v.autoCheck.distanceMeters} m${v.mapsPlaceName ? ` · ${v.mapsPlaceName}` : ''}` : '—'],
+              ['Photos to the pin', pinRow(row.photosFromPin)],
               ['Waiting since', `${formatDateIST(row.since)}${row.owner ? ` · ${row.owner}` : ''}`],
               ['Visit', row.visit ? `${humanize(row.visit.purpose)} · ${humanize(row.visit.status)}` : 'None'],
               ...(row.verificationCall?.required
