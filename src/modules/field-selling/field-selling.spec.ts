@@ -402,9 +402,9 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
   }, 60000);
 
   it("1 Dec (owner): an unanswered in-shop call about a liked job goes on the job seeker's call agent's list, and the field agent sees it", async () => {
-    const teamLead = await makeStaff('team_lead', 'TM');
-    const agent = await makeStaff('field_agent', 'FM', teamLead.id);
-    const callAgent = await makeStaff('call_agent', 'CM', teamLead.id);
+    const teamLead = await makeStaff('team_lead', 'LMT');
+    const agent = await makeStaff('field_agent', 'LMF', teamLead.id);
+    const callAgent = await makeStaff('call_agent', 'LMC', teamLead.id);
     await openAvailableDay(app, agent.id);
     const token = tokenFor(agent);
     const policy = await app.get(PricingService).current();
@@ -457,7 +457,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     const missed = (await request(server()).get(`/field-selling/calls/${callRecordId}/missed`).set('Authorization', `Bearer ${token}`).expect(200)).body;
     expect(missed).toMatchObject({ final: true, retry: { byName: callAgent.name, byRole: 'call_agent', byMe: false } });
     // GET /field-selling/calls/:id/missed: another field agent is refused (404)
-    const other = await makeStaff('field_agent', 'FO', teamLead.id);
+    const other = await makeStaff('field_agent', 'LMO', teamLead.id);
     await request(server()).get(`/field-selling/calls/${callRecordId}/missed`).set('Authorization', `Bearer ${tokenFor(other)}`).expect(404);
 
     await prisma.callTask.deleteMany({ where: { sourceCallRecordId: callRecordId } });
