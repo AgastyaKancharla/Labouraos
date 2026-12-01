@@ -126,16 +126,30 @@ export function compareWorkItems(a: WorkItem, b: WorkItem): number {
   return a.key.localeCompare(b.key);
 }
 
-/** Sorts and keeps one row per person (the most urgent). */
+/** Facts of a liked job (1 Dec) that must survive when another reason wins the person's row. */
+const LIKED_KEYS = ['likedVacancyId', 'likedTrade', 'likedBusiness', 'likedByName'] as const;
+
+/**
+ * Sorts and keeps one row per person (the most urgent). 1 Dec: when a dropped row carried a liked
+ * job (the owner liked him; the field agent couldn't reach him), the winning row keeps those facts,
+ * so the call agent still sees the job and "Book" it.
+ */
 export function orderWorkItems(items: WorkItem[]): WorkItem[] {
   const sorted = [...items].sort(compareWorkItems);
-  const seen = new Set<string>();
+  const winners = new Map<string, WorkItem>();
   const out: WorkItem[] = [];
   for (const item of sorted) {
     const person = `${item.subjectType}:${item.subjectId}`;
-    if (seen.has(person)) continue;
-    seen.add(person);
-    out.push(item);
+    const winner = winners.get(person);
+    if (winner) {
+      if (item.detail.likedVacancyId && !winner.detail.likedVacancyId) {
+        for (const key of LIKED_KEYS) winner.detail[key] = item.detail[key] ?? null;
+      }
+      continue;
+    }
+    const kept = { ...item, detail: { ...item.detail } };
+    winners.set(person, kept);
+    out.push(kept);
   }
   return out;
 }

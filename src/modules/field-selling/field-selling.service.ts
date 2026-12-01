@@ -115,6 +115,9 @@ function istDayText(instant: Date): string {
  * Seeker-first suitability comes from MatchingService; results and placements
  * go through InterviewService and PlacementService.
  */
+/** 1 Dec: how long after an unanswered call the field screen waits for the retry before saying there is none. */
+const MISSED_SETTLE_MS = 20_000;
+
 @Injectable()
 export class FieldSellingService {
   constructor(
@@ -271,9 +274,14 @@ export class FieldSellingService {
     const call = await this.prisma.callRecord.findUnique({ where: { id: callRecordId } });
     if (!call || call.staffId !== actor.id) throw new NotFoundException('Call not found');
     if (call.purpose !== 'offer' || call.subjectType !== 'job_seeker' || !call.subjectId) throw new BadRequestException('This is not a call about a vacancy');
-    const final = Boolean(call.endedAt) && !call.answered;
-    if (!final) return { final: false, messages: [], retry: null };
+    const ended = Boolean(call.endedAt) && !call.answered;
+    if (!ended) return { final: false, messages: [], retry: null };
     const since = call.startedAt ?? call.createdAt;
+    // Settled once the follow-through has run for THIS call (its retry exists), or a while after the
+    // end (no retry: the 3-try limit, or calls blocked). Until then the screen keeps asking.
+    const ownRetry = await this.prisma.callTask.findFirst({ where: { sourceCallRecordId: call.id, kind: 'retry' }, select: { id: true } });
+    const settled = Boolean(ownRetry) || this.clock.now().getTime() - call.endedAt!.getTime() > MISSED_SETTLE_MS;
+    if (!settled) return { final: false, messages: [], retry: null };
     const [messages, retry] = await Promise.all([
       this.prisma.messageLog.findMany({
         where: { subjectType: 'job_seeker', subjectId: call.subjectId, createdAt: { gte: new Date(since.getTime() - 24 * 60 * 60 * 1000) }, template: 'call_attempt_notice' },

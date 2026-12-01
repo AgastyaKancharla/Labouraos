@@ -93,4 +93,14 @@ describe('call agent work queue order', () => {
     expect(ordered.map((i) => i.key)).toEqual([callback.key, payment.key, offer.key, help.key, stuck.key, winBack.key]);
     expect(countByCategory([payment, help]).app_signups).toBe(2);
   });
+
+  it('1 Dec: when a more urgent reason wins the row, the liked job (owner liked him, not reached) stays on it', () => {
+    const callback = item('callback', { subjectId: 'js-liked' });
+    const retry = item('retry', { subjectId: 'js-liked', detail: { taskId: 't1', likedVacancyId: 'vac-9', likedTrade: 'Electrician', likedBusiness: 'Reddy mess', likedByName: 'fa test' } });
+    const ordered = orderWorkItems([retry, callback]);
+    expect(ordered).toHaveLength(1);
+    expect(ordered[0].key).toBe(callback.key);
+    expect(ordered[0].detail).toMatchObject({ likedVacancyId: 'vac-9', likedTrade: 'Electrician', likedBusiness: 'Reddy mess', likedByName: 'fa test' });
+    expect(callback.detail).toEqual({});
+  });
 });

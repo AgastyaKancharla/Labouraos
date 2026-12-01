@@ -408,7 +408,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     await openAvailableDay(app, agent.id);
     const token = tokenFor(agent);
     const policy = await app.get(PricingService).current();
-    const businessPhone = `+916${String(100000000 + Number.parseInt(suffix.slice(-6), 16)).slice(-9)}`;
+    const businessPhone = `+9155${String(Date.now()).slice(-8)}`;
     const business = await prisma.business.create({
       data: {
         code: `BZ-FM-${suffix}`, name: `Missed Mess ${suffix}`, phone: businessPhone, ownerName: 'Shankar',
@@ -439,7 +439,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     const placed = await request(server()).post('/field-selling/calls').set('Authorization', `Bearer ${token}`)
       .send({ vacancyId: vacancy.id, jobSeekerId: seeker.id }).expect(201);
     const callRecordId = placed.body.callRecordId as string;
-    // Still ringing: nothing to say yet.
+    // Still ringing: nothing to say yet (and not "settled" until the follow-through has run).
     expect((await request(server()).get(`/field-selling/calls/${callRecordId}/missed`).set('Authorization', `Bearer ${token}`).expect(200)).body)
       .toMatchObject({ final: false, retry: null });
 
@@ -456,7 +456,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     expect(retry.staffId).toBe(callAgent.id);
     const missed = (await request(server()).get(`/field-selling/calls/${callRecordId}/missed`).set('Authorization', `Bearer ${token}`).expect(200)).body;
     expect(missed).toMatchObject({ final: true, retry: { byName: callAgent.name, byRole: 'call_agent', byMe: false } });
-    // Someone else's call is refused.
+    // GET /field-selling/calls/:id/missed: another field agent is refused (404)
     const other = await makeStaff('field_agent', 'FO', teamLead.id);
     await request(server()).get(`/field-selling/calls/${callRecordId}/missed`).set('Authorization', `Bearer ${tokenFor(other)}`).expect(404);
 
