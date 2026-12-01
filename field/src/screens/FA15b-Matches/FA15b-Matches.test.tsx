@@ -83,4 +83,19 @@ describe('FA15b Matches', () => {
     await waitFor(() => screen.getByTestId('sign-first'));
     expect(calls.some((c) => c.path.includes('/matches'))).toBe(false);
   });
+
+  it('1 Dec: picking another open vacancy keeps the address in step (Back and reload come to it)', async () => {
+    const twoOpen = { ...business, vacancies: business.vacancies.map((v) => ({ ...v, status: 'open' })) };
+    const { route } = routeTable({
+      '/screens/field-selling/businesses/biz-1': twoOpen,
+      '/screens/field-selling/vacancies/vac-1/matches?page=1': matchesPage(1),
+      '/screens/field-selling/vacancies/vac-2/matches?page=1': matchesPage(1),
+      'POST /vacancies/vac-1/introductions/in-person': { count: 3 },
+      'POST /vacancies/vac-2/introductions/in-person': { count: 3 },
+    });
+    await renderWithApp(<MatchesScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('vacancy-chip-VC-0002'));
+    await fireEvent.press(screen.getByTestId('vacancy-chip-VC-0002'));
+    expect(router.setParams).toHaveBeenCalledWith({ vacancyId: 'vac-2' });
+  });
 });

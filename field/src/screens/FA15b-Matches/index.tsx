@@ -112,6 +112,8 @@ function Matches({ business, initialView }: { business: BusinessDetail; initialV
                 else {
                   setVacancyId(v.id);
                   setPage(1);
+                  // 1 Dec: the address follows the tab, so Back and a reload come to this vacancy.
+                  router.setParams({ vacancyId: v.id });
                 }
               }}
               style={[styles.chip, on && styles.chipOn]}

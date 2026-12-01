@@ -73,7 +73,8 @@ function Calling({ card, vacancyId }: { card: CandidateCard; vacancyId: string }
     queryKey: queryKeys.call(callId ?? ''),
     queryFn: () => selling.call(callId!),
     enabled: !!callId,
-    refetchInterval: (q) => (q.state.data?.answered ? false : CALL_POLL_MS),
+    // 1 Dec: keep asking until it is answered or over (an unanswered call ends too).
+    refetchInterval: (q) => (q.state.data?.answered || q.state.data?.endedAt ? false : CALL_POLL_MS),
   });
 
   const place = useMutation({
@@ -101,17 +102,22 @@ function Calling({ card, vacancyId }: { card: CandidateCard; vacancyId: string }
   const agent = (session?.staff.name ?? '').split(/\s+/)[0] ?? '';
   const shift = card.vacancy.shift ? (SHIFT_KEYS[card.vacancy.shift] ? t(SHIFT_KEYS[card.vacancy.shift]).toLowerCase() : card.vacancy.shift) : '';
   const salary = `${formatRupees(card.vacancy.salaryMinPaise)}–${formatRupees(card.vacancy.salaryMaxPaise ?? card.vacancy.salaryMinPaise).replace('₹', '')}`;
-  const elapsed = startedAt ? formatCountdown(now - startedAt) : '0:00';
   const answered = status.data?.answered === true;
+  // 1 Dec: an ended call stops the clock; an unanswered one says so (not "On call").
+  const endedAt = status.data?.endedAt ? Date.parse(status.data.endedAt) : null;
+  const missed = Boolean(endedAt) && !answered;
+  const elapsed = startedAt ? formatCountdown(Math.max(0, (endedAt ?? now) - startedAt)) : '0:00';
 
   return (
     <>
       {callId ? (
-        <View style={[styles.live, answered && styles.liveOn]} testID="on-call">
+        <View style={[styles.live, answered && styles.liveOn]} testID={missed ? 'call-missed' : 'on-call'}>
           <IconTile icon="phone" accent={answered ? 'green' : 'gold'} size={38} />
           <View style={styles.liveText}>
-            <Text style={styles.liveTitle}>{t('fa15e.onCallWith', { name: card.firstName, time: elapsed })}</Text>
-            <Text style={styles.liveSub}>{answered ? t('fa15e.recorded') : t('fa15e.ringing')}</Text>
+            <Text style={styles.liveTitle}>
+              {t(missed ? 'fa15e.notAnswered' : endedAt ? 'fa15e.callEnded' : 'fa15e.onCallWith', { name: card.firstName, time: elapsed })}
+            </Text>
+            <Text style={styles.liveSub}>{missed ? t('fa15e.notAnsweredSub') : answered ? t('fa15e.recorded') : t('fa15e.ringing')}</Text>
           </View>
         </View>
       ) : null}
