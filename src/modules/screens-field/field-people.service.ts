@@ -19,7 +19,7 @@ type Actor = { sub: string; role: string };
 export type ListGroup = 'needs_action' | 'waiting_tl' | 'active' | 'done';
 
 /** The one next-step button a business row may show. Each opens an existing screen or calls an existing route. */
-export type BusinessRowAction = 'agreement_link' | 'confirm_vacancy' | 'add_shifts' | 'add_vacancy' | 'show_candidates' | 'record_visit';
+export type BusinessRowAction = 'agreement_link' | 'first_hire_link' | 'confirm_vacancy' | 'add_shifts' | 'add_vacancy' | 'show_candidates' | 'record_visit';
 
 /** Where a business stands, in one plain-words line (the app has the words). */
 export type BusinessRowStatus =
@@ -28,6 +28,7 @@ export type BusinessRowStatus =
   | 'agreement_not_sent'
   | 'agreement_waiting'
   | 'agreement_expired'
+  | 'first_hire_unpaid'
   | 'vacancy_to_confirm'
   | 'vacancy_to_send'
   | 'waiting_tl'
@@ -153,6 +154,8 @@ export function businessRowState(step: BusinessNextStep, ctx: { canAct: boolean;
       return act('vacancy_to_send', 'confirm_vacancy', step.vacancyId);
     case 'waiting_tl_check':
       return { ...base, status: 'waiting_tl', action: null, waiting: true, group: 'waiting_tl' };
+    case 'first_hire_unpaid':
+      return act('first_hire_unpaid', 'first_hire_link');
     case 'candidates_hidden':
       return act(step.reason === 'visit_outside_area' ? 'visit_outside_area' : 'not_verified', 'record_visit');
     case 'add_vacancy':
@@ -216,6 +219,9 @@ export function callAgentBusinessRow(row: BusinessRowState, ctx: { canSendAgreem
   switch (row.action) {
     case 'agreement_link':
       return ctx.canSendAgreement ? row : drop();
+    case 'first_hire_link':
+      // The ₹499 link goes to any business by phone (POST /businesses/:id/first-hire/payment-request).
+      return row;
     case 'add_shifts':
       return { ...row, action: 'add_vacancy' };
     case 'confirm_vacancy':

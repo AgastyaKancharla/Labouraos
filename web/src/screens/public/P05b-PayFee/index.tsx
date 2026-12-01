@@ -77,6 +77,8 @@ export default function PayFee() {
       <>
         <PageTitle emoji="💳">{t('pub.pay.title', { amount: rupees(s.amountPaise) })}</PageTitle>
         {s.jobSeeker && <span className="sub">{t('pub.fee.registrationFor', { name: s.jobSeeker.firstName ?? '', code: s.jobSeeker.code })}</span>}
+        {s.forWhat === 'first_hire' && <span className="sub">{t('pub.fee.firstHireFor', { business: s.businessName ?? '' })}</span>}
+        {s.forWhat === 'guarantee_upgrade' && <span className="sub">{t('pub.fee.guaranteeFor', { business: s.businessName ?? '' })}</span>}
         <UpiQr svg={s.pay.qrSvg} payeeName={s.pay.payeeName} reference={s.pay.upiReference} />
         {payButton}
         {(tapped || s.state === 'confirming') && <PaidConfirming onHint={(utr) => paymentApi.utrHint(reference, utr)} />}
@@ -89,7 +91,8 @@ export default function PayFee() {
       <Ok>{t('pub.fee.selected', { name: p.candidateFirstName ?? '' })}</Ok>
       <div className="card">
         <Row label={t('pub.fee.fee', { percent: p.feePercent ?? 50, salary: rupees(p.agreedSalaryPaise) })}>{rupees(p.placementFeePaise)}</Row>
-        <Row label={t('pub.fee.gst', { percent: p.gstPercent ?? 18 })}>{rupees(p.gstPaise)}</Row>
+        {p.gstPaise > 0 && <Row label={t('pub.fee.gst', { percent: p.gstPercent ?? 18 })}>{rupees(p.gstPaise)}</Row>}
+        {(p.firstHireCreditPaise ?? 0) > 0 && <Row label={t('pub.fee.firstHireCredit')}>− {rupees(p.firstHireCreditPaise ?? 0)}</Row>}
         <Row label={t('pub.fee.total')}>
           <strong>{rupees(s.amountPaise)}</strong>
         </Row>

@@ -414,7 +414,7 @@ export const sellingEn = {
   'fa11.guaranteeNote': 'Joining is recorded only when both calls are answered. Nobody can type a joining date. Then the 60-day guarantee starts, and the referral partner’s reward is queued for Finance.',
   'fa11.comingUp': 'Coming up',
   'fa11.day7': 'Day-7 check-in with {name}',
-  'fa11.day30': 'Day-30 check-in and joining reward',
+  'fa11.day30': 'Day-30 check-in',
   'fa11.complete': 'Placement complete',
   'fa11.left.title': 'Worker left?',
   'fa11.left.intro': 'If {name} left within the {days}-day guarantee, the business gets a free replacement. Record it on an answered call with the owner; a Team Lead or Manager decides within {hours} hours.',

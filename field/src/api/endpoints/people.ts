@@ -9,13 +9,14 @@ import type { ApiClient } from '../client';
  */
 export type ListGroup = 'needs_action' | 'waiting_tl' | 'active' | 'done';
 
-export type BusinessRowAction = 'agreement_link' | 'confirm_vacancy' | 'add_shifts' | 'add_vacancy' | 'show_candidates' | 'record_visit';
+export type BusinessRowAction = 'agreement_link' | 'first_hire_link' | 'confirm_vacancy' | 'add_shifts' | 'add_vacancy' | 'show_candidates' | 'record_visit';
 export type BusinessRowStatus =
   | 'suspended'
   | 'paused'
   | 'agreement_not_sent'
   | 'agreement_waiting'
   | 'agreement_expired'
+  | 'first_hire_unpaid'
   | 'vacancy_to_confirm'
   | 'vacancy_to_send'
   | 'waiting_tl'

@@ -69,6 +69,8 @@ export const PAYMENT_TYPE: Record<string, string> = {
   activation: '₹499 registration',
   reactivation: '₹499 re-registration',
   placement_fee: 'Placement fee',
+  first_hire_fee: '₹499 first hire (business)',
+  guarantee_upgrade: 'Guarantee added (business)',
   bypass_charge: 'No-bypass charge',
   refund: 'Refund',
   duplicate_refund: 'Duplicate payment refund',

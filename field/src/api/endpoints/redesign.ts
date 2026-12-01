@@ -235,6 +235,32 @@ export interface ChangeResultBody {
   note?: string;
 }
 
+/** GET /businesses/:id/first-hire (src/modules/first-hire). */
+export interface FirstHireStatus {
+  required: boolean;
+  agreementSigned: boolean;
+  plan: 'starter' | 'guarantee';
+  planLocked: boolean;
+  firstHireFeePaise: number;
+  laterHireFeePercent: number;
+  gstPercent: number;
+  paid: boolean;
+  paidAt: string | null;
+  paidOutside: boolean;
+  payment: { code: string; status: string; amountPaise: number; qrSvg?: string } | null;
+  refund: { days: number; turnDowns: number; after: string | null };
+  firstPlacement: {
+    code: string;
+    status: string;
+    plan: 'starter' | 'guarantee' | null;
+    upgradedAt: string | null;
+    canUpgrade: boolean;
+    cannotUpgradeReason: string | null;
+    upgradeDuePaise: number | null;
+    upgradePayment: { code: string; status: string; amountPaise: number | null } | null;
+  } | null;
+}
+
 export type BusinessNextStepKind =
   | 'suspended'
   | 'paused'
@@ -242,6 +268,7 @@ export type BusinessNextStepKind =
   | 'vacancy_to_confirm'
   | 'vacancy_to_send'
   | 'candidates_hidden'
+  | 'first_hire_unpaid'
   | 'ready_show_candidates'
   | 'waiting_tl_check'
   | 'add_vacancy'
@@ -482,6 +509,13 @@ export const redesignApi = (api: ApiClient) => ({
       `/field-work/businesses/${enc(ref)}/agreement-link`,
       channel ? { channel } : {},
     ),
+  /** A business's first hire (owner, 1 Dec 2026): ₹499 by default, or 15% with the guarantee. */
+  firstHire: (ref: string) => api.get<FirstHireStatus>(`/businesses/${enc(ref)}/first-hire`),
+  chooseFirstHirePlan: (ref: string, plan: 'starter' | 'guarantee') => api.post<FirstHireStatus>(`/businesses/${enc(ref)}/first-hire/plan`, { plan }),
+  /** The ₹499 request (WhatsApp first, SMS as backup) and its QR for the owner to scan in the shop. */
+  requestFirstHirePayment: (ref: string, channel?: 'whatsapp' | 'sms') =>
+    api.post<{ sentBy: 'whatsapp' | 'sms' | null; amountPaise: number; qrSvg?: string; status: FirstHireStatus }>(`/businesses/${enc(ref)}/first-hire/payment-request`, channel ? { channel } : {}),
+  addGuarantee: (placementRef: string, channel?: 'whatsapp' | 'sms') => api.post<FirstHireStatus>(`/placements/${enc(placementRef)}/guarantee-upgrade`, channel ? { channel } : {}),
   submitDraft: (vacancyId: string, ownerToldMinimumWage?: boolean) =>
     api.post<SubmittedVacancy>(`/vacancies/${enc(vacancyId)}/submit-for-confirmation`, ownerToldMinimumWage ? { ownerToldMinimumWage: true } : {}),
   myJobSeekers: (q?: string) => api.get<{ query: string; results: MyJobSeekerRow[] }>('/field-work/job-seekers', { query: { q: q || undefined } }),

@@ -36,6 +36,7 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
   let fieldToken: string;
   let otherFieldToken: string;
   let financeToken: string;
+  let callToken: string;
   let ceoId: string;
 
   const AGREED_SALARY = 2_000_000; // ₹20,000 a month
@@ -152,6 +153,7 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     const otherField = await staff('field_agent', 'FB');
     const finance = await staff('finance', 'FI');
     const ceo = await staff('ceo', 'CEO');
+    const call = await staff('call_agent', 'CA');
     fieldId = field.id;
     ceoId = ceo.id;
     const server = app.getHttpServer();
@@ -159,6 +161,7 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     fieldToken = await login(field.email);
     otherFieldToken = await login(otherField.email);
     financeToken = await login(finance.email);
+    callToken = await login(call.email);
   });
 
   afterAll(async () => {
@@ -247,10 +250,16 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     const server = app.getHttpServer();
     // Another field agent may not act on a business that is not his (RbacGuard, own account).
     await request(server).post(`/businesses/${business.id}/first-hire/plan`).set('Authorization', `Bearer ${otherFieldToken}`).send({ plan: 'guarantee' }).expect(403);
+    await request(server).post(`/businesses/${business.id}/first-hire/payment-request`).set('Authorization', `Bearer ${otherFieldToken}`).send({}).expect(403);
+    // A call agent sends the ₹499 link to any business by phone (like a vacancy confirmation link).
+    await request(server).post(`/businesses/${business.id}/first-hire/payment-request`).set('Authorization', `Bearer ${callToken}`).send({ channel: 'sms' }).expect(201);
+    await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${callToken}`).send({ note: 'cash' }).expect(403);
     await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${fieldToken}`).send({ note: 'cash' }).expect(403);
     await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({}).expect(400);
     const done = await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({ note: 'Cash to Sanket, 26 Nov' }).expect(201);
-    expect(done.body).toMatchObject({ paid: true, paidOutside: true });
+    expect(done.body).toMatchObject({ paid: true, paidOutside: true, required: true });
+    // The ₹499 request the call agent sent is closed, so the owner cannot pay twice.
+    expect(await prisma.payment.findFirstOrThrow({ where: { businessId: business.id, type: 'first_hire_fee' } })).toMatchObject({ status: 'failed' });
     await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({ note: 'again' }).expect(409);
   });
 
