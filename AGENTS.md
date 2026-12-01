@@ -163,6 +163,7 @@ Every number below lives in the `PricingPolicy` table, never as a literal in cod
 - **Account agent:** every business has one — the field agent who onboarded or verified it. Only the account agent, their Team Lead and management edit it. Call agents may add vacancies to any business by phone; the account agent is notified.
 - **A business that calls in** is a lead until a field agent's verification visit. No candidate is shown to an unverified business.
 - **No-documents businesses** (no licence, no GST): live photo, location check, and Team Lead approval before any candidate is shown.
+- **Shifts (owner decision, 1 Dec):** a business shift is at most **16 hours** (a shift past midnight counts on); a longer one is refused as an AM/PM slip (`business-shift.ts`, `MAX_SHIFT_MINUTES`).
 - **Agreement signed by OTP**, including the no-bypass clause: hiring anyone Laboura introduced within **12 months** costs the full fee **plus 50%**.
 - **60-day guarantee** from the first employee's joining date. **Up to 2 free replacements**, on the same clock. If the second replacement also leaves, the guarantee ends with no refund. If the business rejects **2 replacement candidates**, the guarantee ends with no refund.
 - No replacement within **15 days** of an accepted claim → **flat 100% refund**, released by CEO or Finance.
