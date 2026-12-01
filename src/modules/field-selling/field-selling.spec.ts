@@ -433,7 +433,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
         salaryPeriod: 'monthly', shift: 'day', latitude: 12.9716, longitude: 77.5946, locality: 'BTM Layout', interviewType: 'walk_in',
       },
     });
-    const seeker = await makeSeeker('Missed', 41);
+    const seeker = await makeSeeker('Missed', 57);
     await prisma.jobSeeker.update({ where: { id: seeker.id }, data: { registeredByStaffId: callAgent.id } });
 
     const placed = await request(server()).post('/field-selling/calls').set('Authorization', `Bearer ${token}`)
