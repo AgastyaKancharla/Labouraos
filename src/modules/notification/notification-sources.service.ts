@@ -58,6 +58,13 @@ export function istDateLabel(date: Date): string {
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
 }
 
+/** "Sun 29 Nov, 12:30 PM" in IST (1 Dec browser test: the system-problem bell showed "2026-11-29T07:00:12.557Z"). */
+export function istDateTimeLabel(date: Date): string {
+  const d = new Date(date.getTime() + 330 * 60_000);
+  const h = d.getUTCHours();
+  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${((h + 11) % 12) + 1}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
 /** The leave kind as people say it: "planned" for casual. */
 function leaveKindWord(kind: string): string {
   return kind === 'casual' ? 'planned' : kind;
@@ -602,7 +609,7 @@ export class NotificationSourcesService {
       return this.drafts([this.leadOf(segment.staffId, directory)], {
         kind: 'system_problem',
         title: `${person ? `${person.name} (${person.code})` : 'A team member'} reported a system problem`,
-        body: `Since ${segment.startedAt.toISOString()} · approve it so the time counts`,
+        body: `Since ${istDateTimeLabel(segment.startedAt)} · approve it so the time counts`,
         subjectType: 'attendance_segment',
         subjectId: segment.id,
       });
@@ -629,7 +636,7 @@ export class NotificationSourcesService {
         ? this.drafts([this.leadOf(segment.staffId, dir)], {
             kind: 'system_problem',
             title: `${person ? `${person.name} (${person.code})` : 'A team member'} reported a system problem`,
-            body: `Since ${segment.startedAt.toISOString()} · approve it so the time counts`,
+            body: `Since ${istDateTimeLabel(segment.startedAt)} · approve it so the time counts`,
             subjectType: 'attendance_segment',
             subjectId: segment.id,
           })
