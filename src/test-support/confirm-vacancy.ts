@@ -19,5 +19,6 @@ export async function confirmVacancyForTest(
     ?? (await confirmations.sendCode(created.id, actor)).otpRequestId;
   const code = (otp.getProvider() as MockOtpProvider).getCode(requestId);
   if (!code) throw new Error('confirmVacancyForTest needs the mock OTP provider');
-  return confirmations.confirmWithCode(created.id, { otpRequestId: requestId, code, method }, actor);
+  // The owner accepts a below-minimum salary (1 Dec); harmless for any other vacancy.
+  return confirmations.confirmWithCode(created.id, { otpRequestId: requestId, code, method, acceptBelowMinimum: true }, actor);
 }

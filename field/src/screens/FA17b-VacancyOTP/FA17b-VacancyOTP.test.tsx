@@ -51,6 +51,29 @@ describe('FA17b a vacancy and its next step', () => {
     expect(router.replace).toHaveBeenCalledWith('/businesses/candidates/b-1?vacancyId=vac-2');
   });
 
+  it('1 Dec: below the legal minimum, the owner ticks on the phone before his code confirms', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'vac-2', otp: 'otp-3', last4: '4321' });
+    const { route, calls } = routeTable({
+      '/vacancies/vac-2': { ...raw('vac-2', 'awaiting_confirmation') },
+      '/field-work/businesses/b-1/page': () => {
+        const page = businessPage();
+        page.vacancies[1] = { ...page.vacancies[1], belowLegalMinimum: true };
+        return { status: 200, body: page };
+      },
+      'POST /vacancies/vac-2/confirm': {},
+    });
+    await renderWithApp(<VacancyOtpScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('vacancy-owner-accepts'));
+    await fireEvent.changeText(screen.getByTestId('vacancy-otp-code'), '714026');
+    await waitFor(() => expect(screen.getByText(/Hand the phone to the owner/)).toBeTruthy());
+    expect(calls.some((c) => c.path === '/vacancies/vac-2/confirm')).toBe(false);
+    await fireEvent.press(screen.getByTestId('vacancy-owner-accepts'));
+    await fireEvent.press(screen.getByTestId('vacancy-otp-verify'));
+    await waitFor(() =>
+      expect(calls).toContainEqual({ method: 'POST', path: '/vacancies/vac-2/confirm', body: { otpRequestId: 'otp-3', code: '714026', method: 'code_on_visit', acceptBelowMinimum: true } }),
+    );
+  });
+
   it('draft from the business form: "Check and send to owner" moves it on, then the owner’s code is entered here (never "this one is draft")', async () => {
     (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'vac-1' });
     const { route, calls } = routeTable({

@@ -427,6 +427,13 @@ describe('Phase 20 gate end-to-end proof', () => {
 
     const confirmCode = provider().getCode(submitted.body.confirmation.otpRequestId);
     if (!confirmCode) throw new Error('Branch confirmation OTP was not stored');
+    // 1 Dec (owner): below the legal minimum, the owner must also tick that he understands.
+    const notAccepted = await request(server())
+      .post(`/vacancies/${housekeeping.id}/confirm`)
+      .set('Authorization', `Bearer ${fieldAgentToken}`)
+      .send({ otpRequestId: submitted.body.confirmation.otpRequestId, code: confirmCode, method: 'code_on_visit' })
+      .expect(400);
+    expect(notAccepted.body.code).toBe('BELOW_MINIMUM_ACCEPT_REQUIRED');
     const confirmed = await request(server())
       .post(`/vacancies/${housekeeping.id}/confirm`)
       .set('Authorization', `Bearer ${fieldAgentToken}`)
@@ -434,6 +441,7 @@ describe('Phase 20 gate end-to-end proof', () => {
         otpRequestId: submitted.body.confirmation.otpRequestId,
         code: confirmCode,
         method: 'code_on_visit',
+        acceptBelowMinimum: true,
       })
       .expect(201);
     expect(confirmed.body).toMatchObject({

@@ -35,6 +35,8 @@ import '../_registration/registration.css';
 interface Saved {
   id: string;
   code: string;
+  /** 1 Dec: below the legal minimum, the owner must agree before he confirms. */
+  belowLegalMinimum?: boolean;
 }
 
 interface DraftVacancy {
@@ -151,7 +153,7 @@ export default function AddVacancy() {
     },
     onSuccess: (v) => {
       draft.clear();
-      setSaved({ id: v.id, code: v.code });
+      setSaved({ id: v.id, code: v.code, belowLegalMinimum: v.belowLegalMinimum === true });
     },
     onError: (e) => {
       const legal = errorDetail(e, 'legalMinimumPaise');
@@ -501,6 +503,9 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
   const [confirmed, setConfirmed] = useState<string | null>(null);
   const [linkSent, setLinkSent] = useState<{ expiresAt: string; sentToLast4: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 1 Dec (owner): below the legal minimum, the owner agrees on the call before the code confirms.
+  const [acceptBelow, setAcceptBelow] = useState(false);
+  const needsAccept = vacancy.belowLegalMinimum === true;
   const [nowMs, setNowMs] = useState(() => clock().getTime());
   useEffect(() => {
     if (!request) return;
@@ -528,12 +533,15 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
     onError: (e) => setError(isApiError(e) ? e.message : t('error.server')),
   });
   const confirm = useMutation({
-    mutationFn: (value: string) => api.post(`/vacancies/${vacancy.id}/confirm`, { otpRequestId: request!.otpRequestId, code: value, method: 'code_on_call' }),
+    mutationFn: (value: string) => {
+      if (needsAccept && !acceptBelow) return Promise.reject(new Error(t('reg.vac.acceptBelowFirst')));
+      return api.post(`/vacancies/${vacancy.id}/confirm`, { otpRequestId: request!.otpRequestId, code: value, method: 'code_on_call', ...(needsAccept ? { acceptBelowMinimum: true } : {}) });
+    },
     onSuccess: () => {
       setConfirmed(request?.contactName ?? '');
       toast.success(t('reg.vac.confirmedToast', { code: vacancy.code }));
     },
-    onError: (e) => setError(isApiError(e) ? e.message : t('error.server')),
+    onError: (e) => setError(isApiError(e) || e instanceof Error ? e.message : t('error.server')),
   });
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS".
   const sendLink = (channel: SendChannel) => api.post<{ expiresAt: string; sentToLast4: string }>(`/vacancies/${vacancy.id}/confirmation-link`, { channel });
@@ -557,6 +565,14 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
         ) : (
           <>
             <p className="muted">{t('reg.vac.confirmHelp')}</p>
+            {needsAccept && (
+              <div className="warn" role="alert">
+                ⚠ <strong>{t('reg.legal.title')}</strong>
+                <label>
+                  <input type="checkbox" checked={acceptBelow} onChange={(e) => setAcceptBelow(e.target.checked)} /> {t('reg.vac.acceptBelow')}
+                </label>
+              </div>
+            )}
             {!request ? (
               <div className="reg-actions">
                 <Button variant="primary" onClick={() => sendCode.mutate(undefined)} loading={sendCode.isPending}>

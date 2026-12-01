@@ -379,8 +379,9 @@ export const sellingApi = (api: ApiClient) => ({
   // Vacancies (existing endpoints)
   sendVacancyCode: (vacancyId: string, otpRequestId?: string, channel?: 'sms') =>
     api.post<OtpSent>(`/vacancies/${enc(vacancyId)}/confirmation/send-code`, { otpRequestId, ...(channel ? { channel } : {}) }),
-  confirmVacancy: (vacancyId: string, otpRequestId: string, code: string) =>
-    api.post(`/vacancies/${enc(vacancyId)}/confirm`, { otpRequestId, code, method: 'code_on_visit' }),
+  /** 1 Dec: `acceptBelowMinimum` — the owner's own tick (on this phone) for a salary below the legal minimum. */
+  confirmVacancy: (vacancyId: string, otpRequestId: string, code: string, acceptBelowMinimum?: boolean) =>
+    api.post(`/vacancies/${enc(vacancyId)}/confirm`, { otpRequestId, code, method: 'code_on_visit', ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }),
   vacancyLink: (vacancyId: string, channel?: 'whatsapp' | 'sms') =>
     api.post<{ expiresAt: string; sentToLast4: string; sentBy?: 'whatsapp' | 'sms' | null }>(`/vacancies/${enc(vacancyId)}/confirmation-link`, channel ? { channel } : undefined),
   /** With a business, each trade's legal minimum is the one for that business's zone (rev 193); else Zone 1's. */
@@ -395,9 +396,9 @@ export const sellingApi = (api: ApiClient) => ({
     api.post<CreatedVacancies>('/vacancies/batch', { businessId, vacancies }),
   sendVacanciesCode: (businessId: string, vacancyIds: string[], otpRequestId?: string, channel?: 'sms') =>
     api.post<OtpSent>('/vacancies/batch/send-code', { businessId, vacancyIds, otpRequestId, ...(channel ? { channel } : {}) }),
-  confirmVacancies: (businessId: string, vacancyIds: string[], otpRequestId: string, code: string) =>
+  confirmVacancies: (businessId: string, vacancyIds: string[], otpRequestId: string, code: string, acceptBelowMinimum?: boolean) =>
     api.post<{ confirmed: number; vacancies: { id: string; code: string; confirmed: boolean; status: string; error?: string }[] }>(
-      '/vacancies/batch/confirm', { businessId, vacancyIds, otpRequestId, code, method: 'code_on_visit' }),
+      '/vacancies/batch/confirm', { businessId, vacancyIds, otpRequestId, code, method: 'code_on_visit', ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }),
   // Job seeker registration — the same endpoints as the call agent's form (CA08).
   formOptions: () => api.get<{ city: string; areas: Area[] }>('/screens/call-registration/options'),
   sendOtp: (phone: string, previousRequestId?: string, channel?: 'sms') =>
@@ -501,7 +502,7 @@ export interface OtherIdOutcome {
 }
 
 export interface CreatedVacancies {
-  vacancies: { id: string; code: string; status: string; tradeSkill: string; headcount: number }[];
+  vacancies: { id: string; code: string; status: string; tradeSkill: string; headcount: number; belowLegalMinimum?: boolean }[];
   confirmation: OtpSent | { error?: string } | null;
 }
 

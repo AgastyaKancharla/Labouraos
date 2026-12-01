@@ -137,6 +137,23 @@ export class VacancyConfirmationService {
     };
   }
 
+  /**
+   * 1 Dec (owner): a salary below the legal minimum is warned about, and the owner himself ticks
+   * that he understands (on his link page, on the agent's phone at the shop, or tells the agent on
+   * the call) before the vacancy is confirmed. Checked before the code is used up.
+   */
+  private requireOwnerAccepted(rows: Array<{ belowLegalMinimum: boolean | null; legalMinimumPaise: number | null }>, accepted: unknown) {
+    const below = rows.find((row) => row.belowLegalMinimum === true);
+    if (!below || accepted === true) return;
+    throw new BadRequestException({
+      statusCode: 400,
+      error: 'Bad Request',
+      code: 'BELOW_MINIMUM_ACCEPT_REQUIRED',
+      message: 'This salary is below the legal minimum wage. The owner must tick that he understands before confirming.',
+      legalMinimumPaise: below.legalMinimumPaise ?? null,
+    });
+  }
+
   async contactFor(vacancyId: string): Promise<VacancyContact> {
     const vacancy = await this.prisma.vacancy.findUnique({
       where: { id: vacancyId },
@@ -245,7 +262,7 @@ export class VacancyConfirmationService {
   /** The agent types the code the contact person reads out on the call or at the visit. */
   async confirmWithCode(
     vacancyRef: string,
-    body: { otpRequestId?: string; code?: string; method?: string },
+    body: { otpRequestId?: string; code?: string; method?: string; acceptBelowMinimum?: unknown },
     actor: ConfirmationActor,
   ) {
     const method = body.method ?? 'code_on_call';
@@ -257,6 +274,7 @@ export class VacancyConfirmationService {
     if (vacancy.status !== 'awaiting_confirmation') {
       throw new BadRequestException(`This vacancy is not awaiting confirmation (it is ${vacancy.status})`);
     }
+    this.requireOwnerAccepted([vacancy], body.acceptBelowMinimum);
     const contact = this.contactOf(vacancy);
     // M2-R1: the round the code is checked against; the confirm below holds only if it is still current.
     const round = await this.currentRound(vacancy.id);
@@ -265,7 +283,7 @@ export class VacancyConfirmationService {
     if (!(await this.otpService.consumeVerified(body.otpRequestId, contact.phone, await this.codePurpose(vacancy.id, round)))) {
       throw new BadRequestException("This code was not sent to the vacancy's contact person for these details. Send a new code.");
     }
-    return this.markConfirmed(vacancy, contact, method, actor.id, undefined, round);
+    return this.markConfirmed(vacancy, contact, method, actor.id, undefined, round, body.acceptBelowMinimum === true);
   }
 
   /**
@@ -341,7 +359,7 @@ export class VacancyConfirmationService {
   /** The owner read out the one code: every vacancy of the set is confirmed (each in its own round). */
   async confirmBatchWithCode(
     businessId: string,
-    body: { vacancyIds?: unknown; otpRequestId?: string; code?: string; method?: string },
+    body: { vacancyIds?: unknown; otpRequestId?: string; code?: string; method?: string; acceptBelowMinimum?: unknown },
     actor: ConfirmationActor,
   ) {
     const method = body.method ?? 'code_on_visit';
@@ -350,6 +368,7 @@ export class VacancyConfirmationService {
     }
     if (!body.otpRequestId || !body.code) throw new BadRequestException('otpRequestId and code are required');
     const { rows, contact } = await this.loadBatch(businessId, body.vacancyIds);
+    this.requireOwnerAccepted(rows, body.acceptBelowMinimum);
     const { rounds, purpose } = await this.batchRounds(rows);
     const valid = await this.otpService.verifyOtp(body.otpRequestId, body.code, actor.id);
     if (!valid) throw new BadRequestException('Wrong or expired code');
@@ -359,7 +378,7 @@ export class VacancyConfirmationService {
     const vacancies: Array<{ id: string; code: string; confirmed: boolean; status: string; error?: string }> = [];
     for (const row of rows) {
       try {
-        const done = await this.markConfirmed(row, this.contactOf(row), method, actor.id, undefined, rounds.get(row.id)!);
+        const done = await this.markConfirmed(row, this.contactOf(row), method, actor.id, undefined, rounds.get(row.id)!, body.acceptBelowMinimum === true);
         vacancies.push({ id: row.id, code: row.code, confirmed: true, status: done.status });
       } catch (error: unknown) {
         vacancies.push({ id: row.id, code: row.code, confirmed: false, status: row.status, error: error instanceof Error ? error.message : 'Not confirmed' });
@@ -496,7 +515,7 @@ export class VacancyConfirmationService {
 
   async confirmFromLink(
     token: string,
-    body: { otpRequestId?: string; code?: string },
+    body: { otpRequestId?: string; code?: string; acceptBelowMinimum?: unknown },
     context: { userAgent?: string; ipHash?: string } = {},
   ) {
     if (!body.otpRequestId || !body.code) throw new BadRequestException('otpRequestId and code are required');
@@ -505,6 +524,7 @@ export class VacancyConfirmationService {
     if (vacancy.status !== 'awaiting_confirmation') {
       throw new BadRequestException(`This vacancy is not awaiting confirmation (it is ${vacancy.status})`);
     }
+    this.requireOwnerAccepted([vacancy], body.acceptBelowMinimum);
     // M2-R1: the link confirms the round it was sent for; any change since refuses the confirm.
     const round = (link.metadata as { round?: unknown } | null)?.round;
     if (typeof round !== 'string') {
@@ -517,7 +537,7 @@ export class VacancyConfirmationService {
     }
     await this.publicLinks.markUsed(token, new Date(), context);
     const contact = this.contactOf(vacancy);
-    return this.markConfirmed(vacancy, contact, 'sms_link', null, undefined, round);
+    return this.markConfirmed(vacancy, contact, 'sms_link', null, undefined, round, body.acceptBelowMinimum === true);
   }
 
   /**
@@ -547,8 +567,10 @@ export class VacancyConfirmationService {
     recordedByStaffId: string | null,
     auditActorId: string | undefined,
     expectedRound: string,
+    ownerAcceptedBelowMinimum = false,
   ) {
     const now = new Date();
+    const acceptedBelow = vacancy.belowLegalMinimum === true && ownerAcceptedBelowMinimum;
     // 25 Nov (rev 211, B4): an unusual vacancy (salary far above its trade's usual range, or more
     // than 5 openings) waits for the Team Lead before any candidate is shown; replacements never do.
     const policy = await this.pricingService.current();
@@ -595,7 +617,7 @@ export class VacancyConfirmationService {
         fromStatus: 'awaiting_confirmation',
         toStatus: nextStatus,
         changedByStaffId: recordedByStaffId,
-        reason: held ? `confirmed_by_contact:${method}; waits for the Team Lead: ${heldReasons.map((r) => r.code).join(', ')}` : `confirmed_by_contact:${method}`,
+        reason: `${held ? `confirmed_by_contact:${method}; waits for the Team Lead: ${heldReasons.map((r) => r.code).join(', ')}` : `confirmed_by_contact:${method}`}${acceptedBelow ? '; owner accepted pay below the legal minimum' : ''}`,
       });
       return tx.vacancy.findUniqueOrThrow({ where: { id: vacancy.id }, include: { business: true, branch: true } });
     });
@@ -611,6 +633,7 @@ export class VacancyConfirmationService {
         confirmationMethod: method,
         confirmedByRole: contact.role,
         confirmedPhoneLast4: last4(contact.phone),
+        ...(acceptedBelow ? { ownerAcceptedBelowMinimum: true, legalMinimumPaise: vacancy.legalMinimumPaise } : {}),
       },
       changedFields: ['status', 'confirmedAt', 'confirmationMethod'],
       city: vacancy.city,

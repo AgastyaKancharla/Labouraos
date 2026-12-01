@@ -566,6 +566,8 @@ export const registrationEn = {
   "reg.vac.saveNote": "After saving, the owner confirms it by OTP or a link.",
   "reg.vac.confirmTitle": "Owner confirms the vacancy",
   "reg.vac.saved": "Vacancy saved · {code} · {business}",
+  "reg.vac.acceptBelow": "The owner said on this call that he understands the salary is below the legal minimum wage, and still wants to confirm it.",
+  "reg.vac.acceptBelowFirst": "Tick the box first: the owner must agree to a salary below the legal minimum.",
   "reg.vac.confirmHelp": "Matching starts once the contact person confirms the details. Send them a code and type what they read out on this call, or send a link they can confirm later (48 hours).",
   "reg.vac.sendCode": "Send code to the owner",
   "reg.vac.sendLink": "Send a link instead",

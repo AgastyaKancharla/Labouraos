@@ -79,6 +79,31 @@ describe('Add a vacancy (CA09)', () => {
     expect(screen.getByText(/Confirmed by Shankar Rao · matching has started/)).toBeInTheDocument();
   });
 
+  it('1 Dec: below the legal minimum, the owner must agree on the call before the code confirms', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      'GET /trades': [cook],
+      'GET /businesses/b1/shifts': [morning],
+      'POST /vacancies': { id: 'v1', code: 'VC-00071', status: 'awaiting_confirmation', belowLegalMinimum: true },
+      'POST /vacancies/v1/confirmation/send-code': { otpRequestId: 'otp-v', sentToLast4: '4321', contactName: 'Shankar Rao' },
+      'POST /vacancies/v1/confirm': { status: 'open' },
+    });
+    signInAs('call_agent');
+    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify(form));
+    renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
+    await user.click(await screen.findByLabelText('Owner told about the legal minimum wage'));
+    await user.click(screen.getByRole('button', { name: 'Save vacancy' }));
+    await user.click(await screen.findByRole('button', { name: 'Send code to the owner' }));
+    await screen.findByText(/sent to Shankar Rao/);
+    await user.click(screen.getByLabelText('Digit 1 of 6'));
+    await user.paste('123456');
+    expect(await screen.findByText(/Tick the box first: the owner must agree/)).toBeInTheDocument();
+    expect(api.calls('POST /vacancies/v1/confirm')).toHaveLength(0);
+    await user.click(screen.getByLabelText(/The owner said on this call that he understands/));
+    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    await waitFor(() => expect(api.calls('POST /vacancies/v1/confirm')[0]?.body).toEqual({ otpRequestId: 'otp-v', code: '123456', method: 'code_on_call', acceptBelowMinimum: true }));
+  });
+
   it('can send the owner a confirmation link instead', async () => {
     const user = userEvent.setup();
     const api = mockApi({
