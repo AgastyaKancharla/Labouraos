@@ -67,6 +67,10 @@ const FLAG_TEXT: Record<string, string> = {
   visits_no_onboarding: 'Many visits, no onboarding',
   visit_flagged: 'Flagged',
 };
+/** "180 m", "4.0 km". */
+function pinWords(meters: number): string {
+  return meters < 1000 ? `${meters} m` : `${(meters / 1000).toFixed(1)} km`;
+}
 const OUTCOME: Record<string, string> = { onboarded: 'Signed up', interested_later: 'Call back', not_interested: 'Not interested', owner_not_there: 'Owner not there' };
 const PURPOSE: Record<string, string> = { verification: 'Owner asked for a visit (call)', follow_up: 'Follow-up · no vacancy yet', business_signup: 'Signed up in the app · verification visit' };
 
@@ -95,9 +99,18 @@ export default function TeamLeadVisits() {
       header: 'Proof',
       cell: (v) =>
         v.flags.length ? (
-          <StatusPill tone="danger">{v.flags.map((f) => FLAG_TEXT[f.kind] ?? humanize(f.kind)).join(' · ')}</StatusPill>
+          <span>
+            <StatusPill tone="danger">{v.flags.map((f) => FLAG_TEXT[f.kind] ?? humanize(f.kind)).join(' · ')}</StatusPill>
+            {/* 1 Dec: the distance from the shop's pin shows even when another flag is open. */}
+            {v.proof.pinDistanceMeters != null && v.proof.pinDistanceMeters > (v.proof.pinWarnAboveMeters ?? 200) && !v.flags.some((f) => f.kind === 'visit_far_from_pin') && (
+              <>
+                {' '}
+                <StatusPill tone="warn">Photo {pinWords(v.proof.pinDistanceMeters)} from the shop's pin</StatusPill>
+              </>
+            )}
+          </span>
         ) : v.proof.pinDistanceMeters != null && v.proof.pinDistanceMeters > (v.proof.pinWarnAboveMeters ?? 200) ? (
-          <StatusPill tone="warn">Photo {v.proof.pinDistanceMeters < 1000 ? `${v.proof.pinDistanceMeters} m` : `${(v.proof.pinDistanceMeters / 1000).toFixed(1)} km`} from the shop's pin</StatusPill>
+          <StatusPill tone="warn">Photo {pinWords(v.proof.pinDistanceMeters)} from the shop's pin</StatusPill>
         ) : !v.proof.gpsOk && v.proof.distanceMeters ? (
           <StatusPill tone="warn">Selfie {v.proof.distanceMeters} m from the shop photo</StatusPill>
         ) : (
