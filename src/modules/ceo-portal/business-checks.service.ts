@@ -71,7 +71,9 @@ export function photosFromPin(b: PinSource, staff: Map<string, string>) {
       .map((p) => ({ what: 'shop_photo' as const, at: p.takenAt.toISOString(), by: null, meters: metresFromPin(b, p) })),
   ].filter((p): p is typeof p & { meters: number } => p.meters !== null);
   const farthest = photos.length ? Math.max(...photos.map((p) => p.meters)) : null;
-  return { pinSet: businessPin(b) !== null, warnAboveMeters, farthestMeters: farthest, warn: farthest !== null && farthest > warnAboveMeters, photos };
+  // Every photo counts for the warning; the card lists the farthest five (an old far visit is never hidden).
+  const shown = [...photos].sort((x, y) => y.meters - x.meters).slice(0, 5);
+  return { pinSet: businessPin(b) !== null, warnAboveMeters, farthestMeters: farthest, warn: farthest !== null && farthest > warnAboveMeters, photos: shown };
 }
 
 @Injectable()
@@ -89,7 +91,7 @@ export class BusinessChecksService {
         ownerPhotos: { select: { kind: true, takenAt: true, takenVia: true, locationStatus: true, latitude: true, longitude: true } },
         ownerCheck: true,
         // 1 Dec: where the visit photos were taken, for the "far from the pin" warning.
-        visits: { where: { boardPhotoPath: { not: null } }, orderBy: { visitedAt: 'desc' }, take: 5, select: { latitude: true, longitude: true, visitedAt: true, staffId: true } },
+        visits: { where: { boardPhotoPath: { not: null } }, orderBy: { visitedAt: 'desc' }, take: 200, select: { latitude: true, longitude: true, visitedAt: true, staffId: true } },
         agreements: { orderBy: { signedAt: 'desc' }, take: 1, select: { signedAt: true } },
         visitAssignments: { where: { status: { in: ['pending', 'assigned', 'done'] } }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, purpose: true, status: true } },
       },
