@@ -85,6 +85,8 @@ function isFraudFinding(flag: { status: string; details: unknown }): boolean {
   return flag.status === 'resolved' && outcome !== 'genuine';
 }
 
+import { PaymentSucceededHooks } from './payment-succeeded-hooks';
+
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
@@ -105,6 +107,8 @@ export class PaymentService {
     @Optional() private readonly monthLocks?: MonthLockService,
     @Optional() private readonly customerNotifications?: CustomerNotificationHooks,
     @Optional() private readonly flowEvents?: JobSeekerFlowEvents,
+    /** 1 Dec: after-payment work owned by other modules (the first-hire ₹499 and its guarantee upgrade). */
+    @Optional() private readonly succeededHooks?: PaymentSucceededHooks,
   ) {
     this.publicLinks = publicLinkStore ?? new PublicLinkStoreService(prisma);
   }
@@ -494,6 +498,11 @@ export class PaymentService {
     });
 
     if ('alreadyProcessed' in transition && transition.alreadyProcessed) {
+      // A repeat delivery runs the after-payment hooks again (each is idempotent), so work a
+      // transient failure left undone the first time (₹499 first hire, guarantee) is recovered.
+      if (transition.payment.status === 'succeeded') {
+        await this.succeededHooks?.succeeded(transition.payment.type, paymentId, transition.payment.confirmedAt ?? confirmedAt);
+      }
       return { received: true, alreadyProcessed: true, paymentId };
     }
     if ('alreadyFailed' in transition && transition.alreadyFailed) {
@@ -608,6 +617,7 @@ export class PaymentService {
       // Customer app notification (Agent C): extra to the SMS/WhatsApp above; never a contact attempt.
       await this.customerNotifications?.placementFeePaid(paymentId);
     }
+    await this.succeededHooks?.succeeded(transition.payment.type, paymentId, confirmedAt);
     return { received: true, status: 'succeeded', paymentId };
   }
 

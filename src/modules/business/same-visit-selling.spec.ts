@@ -245,6 +245,8 @@ describe('Same-visit selling, Team Lead pause and business edit rights', () => {
       where: { subjectType: 'business', subjectId: businessId, kind: 'in_person_onboarding_review', status: 'open' },
     })).toBe(1);
 
+    // 1 Dec 2026: agreement 1.3 asks the ₹499 first hire before any candidate is shown; it is paid here.
+    await prisma.business.update({ where: { id: businessId }, data: { firstHirePaidAt: new Date() } });
     const shortlist = await request(app.getHttpServer())
       .get(`/vacancies/${vacancyId}/shortlist`)
       .set(auth(tokens.fieldAgent))

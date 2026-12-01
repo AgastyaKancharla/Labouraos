@@ -324,6 +324,37 @@ export class FinanceRefundsService {
     const jobSeekerId = kind === 'js' ? id : (payment?.jobSeekerId ?? null);
     const decided = payment ? { status: payment.status, paidAt: payment.paidAt?.toISOString() ?? null, utr: payment.bankUtr, approvedAt: payment.approvedAt?.toISOString() ?? null } : null;
 
+    // 1 Dec 2026: the ₹499 first hire refunded because no one was selected in time (a business-level refund).
+    if (payment?.refundKind === 'first_hire_unfilled' && payment.businessId && !placementId) {
+      const [business, account, placements] = await Promise.all([
+        this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { id: true, code: true, name: true, firstHirePaidAt: true } }),
+        this.prisma.payoutAccount.findFirst({ where: { ownerType: 'business', ownerId: payment.businessId, status: { not: 'superseded' } }, orderBy: { createdAt: 'desc' }, select: { method: true, maskedValue: true, verifiedName: true, status: true } }),
+        this.prisma.placement.count({ where: { businessId: payment.businessId, status: { not: 'cancelled' } } }),
+      ]);
+      if (!business) throw new NotFoundException('Business not found');
+      const amount = row?.amountPaise ?? payment.amount;
+      const withinLimit = amount <= limit;
+      return {
+        ref,
+        kind: 'business' as const,
+        row,
+        decided,
+        business: { id: business.id, code: business.code, name: business.name },
+        fee: { feePaise: amount, gstPaise: 0, totalPaise: amount },
+        why: `First hire ${this.rupees(amount)}: no one selected within ${policy.firstHireRefundDays} days of the payment`,
+        amountPaise: amount,
+        percent: 100,
+        checks: [
+          { ok: Boolean(business.firstHirePaidAt), text: business.firstHirePaidAt ? `Paid on ${business.firstHirePaidAt.toISOString().slice(0, 10)}` : 'No first-hire payment found' },
+          { ok: placements === 0, text: placements === 0 ? 'No one selected since' : `${placements} person${placements === 1 ? '' : 's'} selected since: not owed` },
+          { ok: withinLimit, text: withinLimit ? `${this.rupees(amount)} is within your ${this.rupees(limit)} limit` : `${this.rupees(amount)} is over your ${this.rupees(limit)} limit · the CEO approves` },
+        ],
+        payTo: account ? { method: account.method, masked: account.maskedValue, verifiedName: account.verifiedName, status: account.status } : null,
+        withinLimit,
+        limitPaise: limit,
+      };
+    }
+
     if (placementId && !jobSeekerId) {
       const placement = await this.prisma.placement.findUnique({
         where: { id: placementId },

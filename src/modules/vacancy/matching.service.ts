@@ -11,7 +11,7 @@ import { jobSeekerHasTrade } from '../job-seeker/job-seeker-legacy-read';
 import { compareMatches, refundPriorityOf } from '../refund-priority/refund-priority.rules';
 import { vacancyShiftCategory } from '../business/business-shift';
 import {
-  BUSINESS_PAUSED_MESSAGE,
+  BUSINESS_PAUSED_MESSAGE, FIRST_HIRE_UNPAID_MESSAGE,
   businessCandidateAccess,
   BusinessCandidateAccessInput,
 } from '../business/business-candidate-access';
@@ -170,7 +170,9 @@ export class MatchingService {
     if (!access.allowed) {
       throw new ForbiddenException(access.reason === 'paused'
         ? BUSINESS_PAUSED_MESSAGE
-        : 'Candidates are hidden until the business is verified');
+        : access.reason === 'first_hire_unpaid'
+          ? FIRST_HIRE_UNPAID_MESSAGE
+          : 'Candidates are hidden until the business is verified');
     }
 
     const listedTrade = await this.prisma.trade.findFirst({

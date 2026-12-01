@@ -129,10 +129,12 @@ export async function seed(prismaClient?: PrismaClient) {
       await prisma.pricingPolicy.create({
         data: {
           activationFeePaise: 49900,
-          placementFeePercent: 50,
-          gstPercent: 18,
+          // 1 Dec 2026 (owner): 15% of the first month's salary, GST off until GST registration,
+          // ₹150 referral reward at joining, no job seeker joining reward, first hire ₹499 (column default).
+          placementFeePercent: 15,
+          gstPercent: 0,
           referralPayoutPaise: 15000,
-          joiningRewardPaise: 20000,
+          joiningRewardPaise: 0,
           joiningRewardAfterDays: 30,
           jobSeekerGuaranteeDays: 30,
           offerReplyHours: 48,

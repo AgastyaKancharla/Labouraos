@@ -70,6 +70,7 @@ import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { MessagingService } from '../message/messaging.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
+import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FirstHirePlan, firstHireFee, firstHireRefundDue, isFirstHirePlan } from '../first-hire/first-hire.rules';
 
 export function calculateDaysElapsed(
   startDate: Date,
@@ -250,18 +251,20 @@ export class PlacementService {
       }
       const feePercent = placement.feePercentAtCreation ?? policy.placementFeePercent;
       const gstPercent = placement.gstPercentAtCreation ?? policy.gstPercent;
-      const placementFee = calculatePlacementFee(agreedSalary, feePercent);
-      const gstAmount = calculateGst(placementFee, gstPercent);
+      // 1 Dec 2026: a ₹499 first hire's fee does not follow the salary; a 15% first hire owes the fee less the ₹499 paid.
+      const placementFee = placement.firstHirePlan === 'starter' ? placement.placementFee : calculatePlacementFee(agreedSalary, feePercent);
+      const gstAmount = placement.firstHirePlan === 'starter' ? placement.gstAmount : calculateGst(placementFee, gstPercent);
+      const owed = Math.max(0, placementFee + gstAmount - placement.firstHireCreditPaise);
       const updated = await tx.placement.update({ where: { id: placementId }, data: { agreedSalary, placementFee, gstAmount } });
       const payment = pending[0] ?? null;
       if (payment) {
-        await tx.payment.update({ where: { id: payment.id }, data: { amount: placementFee + gstAmount, expectedAmountPaise: placementFee + gstAmount } });
+        await tx.payment.update({ where: { id: payment.id }, data: { amount: owed, expectedAmountPaise: owed } });
       }
       return {
         placement: updated,
         paymentId: payment?.id ?? null,
         before: { agreedSalary: placement.agreedSalary, placementFee: placement.placementFee, gstAmount: placement.gstAmount, ...(payment ? { expectedAmountPaise: payment.expectedAmountPaise } : {}) },
-        after: { agreedSalary, placementFee, gstAmount, ...(payment ? { expectedAmountPaise: placementFee + gstAmount } : {}) },
+        after: { agreedSalary, placementFee, gstAmount, ...(payment ? { expectedAmountPaise: owed } : {}) },
       };
     });
   }
@@ -431,9 +434,34 @@ export class PlacementService {
       }
 
       const policy = await this.getPolicy();
-      const placementFee = calculatePlacementFee(interview.selectedSalaryPaise, agreement.feePercent);
-      const gstAmount = calculateGst(placementFee, agreement.gstPercent);
-      const totalAmount = placementFee + gstAmount;
+      // 1 Dec 2026 (owner): a business on agreement v1.3 pays ₹499 for its first hire (no guarantee)
+      // or 15% less that ₹499 (with the guarantee); every later hire is the usual fee.
+      const firstHireBusiness = Boolean(interview.business?.firstHireRequired);
+      // Two selections for the same business at once must not both count as its first hire: the
+      // count and the create below run under a per-business lock (released with the transaction).
+      if (firstHireBusiness) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`first-hire:${interview.businessId}`}))`;
+      const earlierHires = firstHireBusiness
+        ? await tx.placement.count({ where: { businessId: interview.businessId, status: { not: 'cancelled' } } })
+        : 1;
+      const firstHirePlan: FirstHirePlan | null = earlierHires === 0 ? (isFirstHirePlan(interview.business?.firstHirePlan) ? interview.business.firstHirePlan : 'starter') : null;
+      let placementFee: number;
+      let gstAmount: number;
+      let totalAmount: number;
+      let firstHireCreditPaise = 0;
+      if (firstHirePlan) {
+        const credit = interview.business.firstHirePaidAt ? policy.firstHireFeePaise : 0;
+        const fee = firstHirePlan === 'starter'
+          ? { placementFee: policy.firstHireFeePaise, gstAmount: 0, creditPaise: credit, dueNow: policy.firstHireFeePaise - credit }
+          : firstHireFee({ plan: 'guarantee', salaryPaise: interview.selectedSalaryPaise, feePercent: agreement.feePercent, gstPercent: agreement.gstPercent, creditPaise: credit });
+        placementFee = fee.placementFee;
+        gstAmount = fee.gstAmount;
+        totalAmount = fee.dueNow;
+        firstHireCreditPaise = fee.creditPaise;
+      } else {
+        placementFee = calculatePlacementFee(interview.selectedSalaryPaise, agreement.feePercent);
+        gstAmount = calculateGst(placementFee, agreement.gstPercent);
+        totalAmount = placementFee + gstAmount;
+      }
       const id = randomUUID();
       const code = await this.idService.generateCode('placement');
       const paymentDueAt = new Date(now.getTime() + policy.placementPaymentDueHours * 60 * 60 * 1000);
@@ -453,10 +481,12 @@ export class PlacementService {
           rootPlacementId: id,
           replacementNumber: 0,
           feePercentAtCreation: agreement.feePercent,
-          gstPercentAtCreation: agreement.gstPercent,
+          gstPercentAtCreation: firstHirePlan === 'starter' ? 0 : agreement.gstPercent,
           agreedSalary: interview.selectedSalaryPaise,
           placementFee,
           gstAmount,
+          firstHirePlan,
+          firstHireCreditPaise,
           status: 'awaiting_payment',
         },
         include: { business: true, jobSeeker: true, vacancy: true, payments: true },
@@ -530,7 +560,34 @@ export class PlacementService {
     let payment = created.placement.payments?.find((p) => p.type === 'placement_fee') ?? null;
     let paymentLink: string | null = null;
 
-    if (!created.existing) {
+    if (!created.existing && created.totalAmount === 0) {
+      // 1 Dec 2026: a first hire fully covered by the ₹499 paid after signing (the ₹499 plan) is
+      // confirmed straight away, through the usual fee-paid path (worker's details released,
+      // joining confirmed, invoice), with a ₹0 request marked as covered by that payment.
+      payment = await this.prisma.payment.create({
+        data: {
+          code: await this.idService.generateCode('payment'),
+          city: created.placement.city,
+          type: 'placement_fee',
+          amount: 0,
+          expectedAmountPaise: 0,
+          status: 'pending',
+          method: 'upi_direct',
+          subjectType: 'placement',
+          subjectId: created.placement.id,
+          placementId: created.placement.id,
+          businessId: created.placement.businessId,
+          approvalNote: 'Covered by the ₹499 first-hire payment',
+        },
+      });
+      await this.paymentService.onPaymentSucceeded(payment.id, { confirmedAt: now, confirmedBy: 'first_hire_credit' });
+      payment = await this.prisma.payment.findUnique({ where: { id: payment.id } });
+      await this.auditService.log({
+        action: 'placement.first_hire_covered', entityType: 'Placement', entityCode: created.placement.code,
+        actorId: created.actorId, city: created.placement.city,
+        after: { firstHirePlan: created.placement.firstHirePlan, placementFee: created.placement.placementFee, firstHireCreditPaise: created.placement.firstHireCreditPaise, paymentId: payment?.id },
+      });
+    } else if (!created.existing) {
       const branchId = created.placement.vacancy?.branchId;
       const branch = branchId
         ? await this.prisma.businessBranch.findUnique({ where: { id: branchId } })
@@ -911,10 +968,62 @@ export class PlacementService {
     return completedCount;
   }
 
+  /**
+   * 1 Dec 2026 (owner): the ₹499 first-hire payment is refunded in full when no one was selected
+   * within Settings' firstHireRefundDays (15) of the payment, unless the business turned down
+   * firstHireRefundTurnDowns (2) suitable people. Raised once per business as a refund waiting for
+   * Finance or the CEO, who release it by hand like every refund. Daily (joining-reward job).
+   */
+  async queueFirstHireRefunds(now = new Date()): Promise<number> {
+    const policy = await this.pricingService.current();
+    const cutoff = new Date(now.getTime() - policy.firstHireRefundDays * 24 * 60 * 60 * 1000);
+    const paid = await this.prisma.payment.findMany({
+      where: { type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] }, confirmedAt: { lte: cutoff }, businessId: { not: null } },
+      select: { id: true, code: true, amount: true, confirmedAt: true, businessId: true, city: true },
+    });
+    let raised = 0;
+    for (const payment of paid) {
+      const businessId = payment.businessId!;
+      const [selections, turnDowns, existing] = await Promise.all([
+        this.prisma.placement.count({ where: { businessId, status: { not: 'cancelled' } } }),
+        this.prisma.interview.count({ where: { businessId, result: 'not_selected', resultRecordedAt: { gte: payment.confirmedAt ?? undefined } } }),
+        this.prisma.payment.findFirst({ where: { type: 'refund', subjectType: 'business', subjectId: businessId, refundKind: 'first_hire_unfilled' }, select: { id: true } }),
+      ]);
+      if (existing) continue;
+      if (!firstHireRefundDue({ paidAt: payment.confirmedAt, now, refundDays: policy.firstHireRefundDays, turnDownLimit: policy.firstHireRefundTurnDowns, turnDowns, anySelection: selections > 0 })) continue;
+      const refund = await this.prisma.payment.create({
+        data: {
+          code: await this.idService.generateCode('payment'),
+          city: payment.city,
+          type: 'refund',
+          amount: payment.amount,
+          status: 'pending',
+          subjectType: 'business',
+          subjectId: businessId,
+          businessId,
+          refundKind: 'first_hire_unfilled',
+          approvalNote: `₹499 first hire: no one selected within ${policy.firstHireRefundDays} days of ${payment.code}`,
+        },
+      });
+      const business = await this.prisma.business.findUnique({ where: { id: businessId }, select: { code: true } });
+      const actorId = (await this.prisma.staff.findFirst({ where: { role: 'ceo' }, select: { id: true } }))?.id;
+      if (actorId) {
+        await this.auditService.log({
+          action: 'business.first_hire_refund_due', entityType: 'Business', entityCode: business?.code ?? businessId, actorId, city: payment.city,
+          after: { refundCode: refund.code, amountPaise: refund.amount, firstHirePaymentCode: payment.code, turnDowns },
+        });
+      }
+      raised += 1;
+    }
+    return raised;
+  }
+
   async queueJoiningRewards(now = new Date()): Promise<number> {
     const policy = await this.pricingService.current();
     const rewardDays = policy.joiningRewardAfterDays;
     const rewardAmount = policy.joiningRewardPaise;
+    // 1 Dec 2026 (owner): no joining reward for job seekers any more; Settings keeps it at ₹0.
+    if (!Number.isSafeInteger(rewardAmount) || rewardAmount <= 0) return 0;
 
     const placements = await this.prisma.placement.findMany({
       where: {
@@ -1101,6 +1210,11 @@ export class PlacementService {
       throw new BadRequestException(
         'Placement has no recorded joinedDate; cannot evaluate replacement claim',
       );
+    }
+    // 1 Dec 2026 (owner): the ₹499 first hire has no replacement; the business can add the
+    // guarantee (15%) while the worker is still in the job.
+    if (rootPlacement.firstHirePlan === 'starter') {
+      throw new BadRequestException(FIRST_HIRE_NO_GUARANTEE_MESSAGE);
     }
 
     // Indian calendar days: the guarantee counts from the first worker's joining

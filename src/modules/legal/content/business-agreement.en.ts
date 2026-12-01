@@ -5,14 +5,18 @@ import type { LegalDocumentSource } from '../legal-document.types';
  * v1.2 (Master Guide rev 211–212, 25 Nov): clauses 3.2–3.4 rewritten for the automatic verification
  * (owner photos before signing, 2 proofs, Team Lead check when anything is missing), small
  * businesses with little paperwork, households and the check after the first interview.
+ * v1.3 (owner, 1 Dec 2026; draft approved by Agastya until a lawyer reads it): the first hire is
+ * {{firstHireFee}} paid right after signing (no replacement or refund once the person is given), or
+ * the percentage fee with the guarantee; every later hire is the percentage fee (clauses 7, 8, 10).
  */
 export const BUSINESS_AGREEMENT_EN: LegalDocumentSource = {
   title: "Business Hiring Agreement",
   summary: [
     "Laboura introduces verified job seekers to you. **You are the employer**, not Laboura.",
-    "**Fee:** **{{feePercent}}% of the agreed first month's gross salary, plus {{gstPercent}}% GST**, for each person you hire. Example: salary ₹10,000 → fee {{ex10.fee}} + GST {{ex10.gst}} = **{{ex10.total}}**.",
-    "**Pay when you select** a candidate, within **{{paymentDueHours}} hours** of the payment link, by UPI to Laboura's company account. The joining date is confirmed only after your payment reaches our bank.",
-    "**{{windowDays}}-day guarantee** from the first employee's joining date: up to **{{maxReplacements}} free replacements**. If we can't find a replacement within **{{searchDays}} days** of your report, you get **100% of the fee back**.",
+    "**Your first hire: {{firstHireFee}}**, paid right after you sign, before we send profiles. It covers your **first person only**, with **no replacement and no refund** once the person is given. If no one is selected within **{{firstHireRefundDays}} days** of your payment, you get the {{firstHireFee}} back, unless you turned down **{{firstHireTurnDowns}} suitable people**.",
+    "**Every hire after the first, or your first hire with the guarantee: {{feePercent}}% of the agreed first month's gross salary{{gstWords}}.** Example: salary ₹20,000 → fee {{ex20.total}}. For your first hire, the {{firstHireFee}} you paid counts toward it: you pay {{ex20.rest}} more.",
+    "**Pay the {{feePercent}}% when you select** a candidate, within **{{paymentDueHours}} hours** of the payment link, by UPI to Laboura's company account. The joining date is confirmed only after your payment reaches our bank.",
+    "**With the {{feePercent}}% fee, a {{windowDays}}-day guarantee** from the first employee's joining date: up to **{{maxReplacements}} free replacements**. If we can't find a replacement within **{{searchDays}} days** of your report, you get **100% of the fee back**. You can add it to a {{firstHireFee}} first hire while that worker is still with you.",
     "**Report a worker leaving within {{claimDays}} days**, with a reason from the list in clause 11. Some reasons are not covered.",
     "**No bypass:** if you hire anyone Laboura introduced within **{{noBypassMonths}} months** without paying Laboura, you owe the **full fee plus {{penaltyPercent}}%, plus GST**.",
     "Candidates' phone numbers are hidden, and **calls go through Laboura's number and are recorded**.",
@@ -26,7 +30,7 @@ export const BUSINESS_AGREEMENT_EN: LegalDocumentSource = {
 | **GSTIN** | {{company.gstin}} |
 | **Grievance Officer** | {{grievance}} |
 | **Document** | Business Hiring Agreement |
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Effective date** | {{company.effective}} |
 | **Languages** | Kannada, Hindi and English. If the versions differ, the version in the language the signer chose is the one agreed. |
 
@@ -104,7 +108,11 @@ If we don't hear from you, an agent calls you. After {{resultEscalateHours}} hou
 
 ### 7. The placement fee
 
-7.1 **For each person you hire** through Laboura, you pay **{{feePercent}}% of the agreed first month's gross salary, plus {{gstPercent}}% GST**.
+7.0 **Your first hire.** Right after you sign this agreement you pay **{{firstHireFee}}**, before Laboura sends you any profile. It covers **the first person you hire only**. As per company policy this is your first hire's price: a suitable person, with **no replacement and no refund once the person is given**. If **no one is selected within {{firstHireRefundDays}} days** of your payment, Laboura refunds the {{firstHireFee}} in full, unless you turned down (or did not interview) **{{firstHireTurnDowns}} suitable people** Laboura sent you; turning down fewer is fine. A person (Finance or the CEO) approves the refund.
+
+7.0A **Your first hire with the guarantee.** If you want the guarantee in clause 10 for your first hire, choose the **{{feePercent}}% fee** for it instead. The {{firstHireFee}} you paid counts toward it, and you pay the rest when you select the person (clause 8). You can also add the guarantee later, **while that first worker is still with you**: you pay the {{feePercent}}% fee less the {{firstHireFee}}, and the {{windowDays}} days still count from the joining date. If the first worker has already left, the next person is simply your second hire.
+
+7.1 **For each person you hire after the first** (another opening in the same vacancy or any new vacancy), and for a first hire with the guarantee, you pay **{{feePercent}}% of the agreed first month's gross salary{{gstWords}}**.
 
 | Monthly salary | Fee ({{feePercent}}%) | GST ({{gstPercent}}%) | Total |
 | --- | --- | --- | --- |
@@ -115,7 +123,7 @@ Hiring 3 people at ₹10,000 each costs 3 × {{ex10.total}} = {{ex10.total3}}.
 
 7.2 The fee is worked out from **the salary actually agreed** with the employee. If it turns out the salary agreed was higher than the salary you recorded, the fee on the difference (plus GST) is payable.
 
-7.3 There is **no advance and no deposit** per vacancy. You pay only when you select someone.
+7.3 Apart from the {{firstHireFee}} for your first hire (clause 7.0), there is **no advance and no deposit** per vacancy. You pay the {{feePercent}}% fee only when you select someone.
 
 ### 8. Paying the fee
 
@@ -152,6 +160,8 @@ Hiring 3 people at ₹10,000 each costs 3 × {{ex10.total}} = {{ex10.total3}}.
 9.5 **A person hired directly gets no guarantee and no replacement.**
 
 ### 10. The {{windowDays}}-day replacement guarantee
+
+10.0 **The guarantee covers hires on the {{feePercent}}% fee.** A {{firstHireFee}} first hire (clause 7.0) has no replacement and no refund, unless you add the guarantee while that worker is still with you (clause 7.0A).
 
 10.1 **The {{windowDays}} days start on the joining date of the first employee** for that placement. **The clock never restarts**, including when a replacement joins.
 
@@ -277,7 +287,7 @@ You are the employer, and you are responsible for:
 
 The contact person ticks each box, then enters the OTP sent to their verified mobile.
 
-- ☐ **I agree to these terms** on behalf of the business, including the {{feePercent}}% fee plus GST, payment at selection, the {{windowDays}}-day guarantee and its claim reasons, and the no-bypass rule.
+- ☐ **I agree to these terms** on behalf of the business, including the {{firstHireFee}} first hire paid now, the {{feePercent}}% fee{{gstWords}} for every later hire (or a first hire with the guarantee) paid at selection, the {{windowDays}}-day guarantee and its claim reasons, and the no-bypass rule.
 - ☐ **I have authority** to agree on the business's behalf (as owner, manager, HR or an authorised person).
 - ☐ **I agree my calls with Laboura are recorded**, including calls Laboura connects with candidates, for quality, service and resolving disputes.
 

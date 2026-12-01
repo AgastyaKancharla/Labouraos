@@ -42,7 +42,7 @@ export interface MoneyTotals {
  * no-bypass charges the CEO raises (invoiced like a fee). The books, FN-Tax
  * and the money-in figures all count the same kinds.
  */
-export const MONEY_IN_TYPES = ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'bypass_charge'];
+export const MONEY_IN_TYPES = ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'];
 export { isFeePaymentType };
 
 type ReceivedPayment = {

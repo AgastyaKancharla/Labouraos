@@ -529,6 +529,16 @@ model Business {
   /// candidates shown, no bookings; placements, guarantees and payments go on.
   suspendedAt              DateTime?
   suspendedUntil           DateTime?
+  /// 1 Dec 2026 (owner): the first person a business hires is ₹499 by default ("starter":
+  /// no replacement or refund once given) or 15% of the first month's salary with the guarantee
+  /// ("guarantee"). Every later hire is 15%. The ₹499 is paid right after signing agreement v1.3;
+  /// firstHireRequired is set then, and candidates are shown only once it is paid (or recorded
+  /// as paid outside the software).
+  firstHirePlan            String   @default("starter")
+  firstHireRequired        Boolean  @default(false)
+  firstHirePaidAt          DateTime?
+  firstHirePaidOutside     Boolean  @default(false)
+  firstHirePlanChangedAt   DateTime?
   suspendedByStaffId       String?
   suspensionReason         String?
   /// 25 Nov (rev 211, B1): the business runs from the owner's home (a home kitchen, tiffin or
@@ -920,6 +930,12 @@ model Placement {
   replacementNumber          Int         @default(0)
   feePercentAtCreation       Int?
   gstPercentAtCreation       Int?
+  /// 1 Dec 2026: set on a business's first hire — "starter" (₹499, no guarantee) or "guarantee"
+  /// (15% minus the ₹499 already paid). Null for every later hire. A starter can move to
+  /// "guarantee" while the worker is still in the job (firstHireUpgradedAt).
+  firstHirePlan              String?
+  firstHireCreditPaise       Int         @default(0)
+  firstHireUpgradedAt        DateTime?
   guaranteeEndedReason       String?
   createdByStaffId           String?
   createdBy                  Staff?      @relation("PlacementCreatedBy", fields: [createdByStaffId], references: [id], onDelete: SetNull)
@@ -1838,6 +1854,12 @@ model PricingPolicy {
   replacementSearchDays        Int
   /// D3 / M2 (rev 178): days a replacement's unpaid salary-difference request may wait before it is cancelled.
   upgradePaymentCancelDays     Int      @default(7)
+  /// 1 Dec 2026: a business's first hire (₹499), refunded in full when no one is selected within
+  /// firstHireRefundDays of the payment, unless the business turned down firstHireRefundTurnDowns
+  /// suitable people.
+  firstHireFeePaise            Int      @default(49900)
+  firstHireRefundDays          Int      @default(15)
+  firstHireRefundTurnDowns     Int      @default(2)
   maxFreeReplacements          Int
   maxReplacementRejections     Int
   claimReportDays              Int

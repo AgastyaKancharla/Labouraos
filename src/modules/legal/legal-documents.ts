@@ -23,9 +23,11 @@ export type LegalDocumentKey = (typeof LEGAL_DOCUMENT_KEYS)[number];
 
 export const LEGAL_DOCUMENT_VERSIONS: Record<LegalDocumentKey, string> = {
   // 1.2 (rev 211, 25 Nov): Consent → Selfie → Payment → ID check; the 30 days start after the ID check.
-  job_seeker_terms: '1.2',
+  // 1.3 (owner, 1 Dec 2026): no joining reward for job seekers (clause 10).
+  job_seeker_terms: '1.3',
   // 1.2 (rev 211, 25 Nov): clauses 3.2–3.4, automatic verification.
-  business_agreement: '1.2',
+  // 1.3 (owner, 1 Dec 2026): the first hire ₹499 or the percentage fee with the guarantee (clauses 7, 8, 10).
+  business_agreement: '1.3',
   referral_terms: '1.0',
 };
 
@@ -68,6 +70,10 @@ export interface LegalNumbers {
   offerReplyHours: number;
   maxHits: number;
   joiningRewardPaise: number;
+  /** 1 Dec 2026: the business's first hire. */
+  firstHireFeePaise: number;
+  firstHireRefundDays: number;
+  firstHireRefundTurnDowns: number;
   joiningRewardAfterDays: number;
   registrationLinkValidHours: number;
   paymentOnlyLinkMinutes: number;
@@ -139,6 +145,13 @@ function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, 
     payOnlyMinutes: String(numbers.paymentOnlyLinkMinutes),
     feePercent: String(numbers.placementFeePercent),
     gstPercent: String(numbers.gstPercent),
+    // 1 Dec 2026: ", plus 18% GST", or nothing while GST is off (Laboura not GST-registered yet).
+    gstWords: numbers.gstPercent > 0 ? `, plus ${numbers.gstPercent}% GST` : '',
+    firstHireFee: money(numbers.firstHireFeePaise),
+    firstHireRefundDays: String(numbers.firstHireRefundDays),
+    firstHireTurnDowns: String(numbers.firstHireRefundTurnDowns),
+    'ex20.total': money(fee(2_000_000) + calculateGst(fee(2_000_000), numbers.gstPercent)),
+    'ex20.rest': money(Math.max(0, fee(2_000_000) + calculateGst(fee(2_000_000), numbers.gstPercent) - numbers.firstHireFeePaise)),
     paymentDueHours: String(numbers.placementPaymentDueHours),
     resultEscalateHours: String(numbers.interviewResultEscalateHours),
     windowDays: String(numbers.replacementWindowDays),

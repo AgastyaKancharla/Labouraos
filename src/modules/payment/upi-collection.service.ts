@@ -24,7 +24,7 @@ export type PublicPaymentState = 'pending' | 'confirming' | 'received' | 'closed
 
 export interface CreateUpiRequestInput {
   type: string;
-  subjectType: 'job_seeker' | 'placement' | 'bypass_charge';
+  subjectType: 'job_seeker' | 'placement' | 'bypass_charge' | 'business';
   subjectId: string;
   amountPaise: number;
   city?: string;
@@ -101,6 +101,11 @@ export class UpiCollectionService {
       cu: 'INR',
     });
     return { uri: `upi://pay?${params.toString()}`, payeeName };
+  }
+
+  /** 1 Dec: the UPI link of a pending request (the first-hire ₹499 shown as a QR on the agent's phone). */
+  upiUriFor(payment: { code: string; upiReference: string; expectedAmountPaise: number }): string {
+    return this.buildUpiUri(payment).uri;
   }
 
   /** Throws when the company UPI ID is not set, before anything is saved. */
@@ -361,7 +366,7 @@ export class UpiCollectionService {
       : [];
     return {
       type: payment.type,
-      description: payment.type === 'activation' ? 'Job seeker registration' : payment.type === 'bypass_charge' ? 'No-bypass charge (agreement)' : payment.type === 'replacement_upgrade' ? 'Replacement salary difference' : 'Placement fee',
+      description: payment.type === 'activation' ? 'Job seeker registration' : payment.type === 'bypass_charge' ? 'No-bypass charge (agreement)' : payment.type === 'replacement_upgrade' ? 'Replacement salary difference' : payment.type === 'first_hire_fee' ? 'First hire (₹499)' : payment.type === 'guarantee_upgrade' ? 'Replacement guarantee for your first hire' : 'Placement fee',
       amountPaise: payment.expectedAmountPaise,
       amount: amountInRupees(payment.expectedAmountPaise),
       payeeName,
@@ -396,7 +401,7 @@ export class UpiCollectionService {
         },
       },
     });
-    if (!payment || payment.method !== 'upi_direct' || payment.expectedAmountPaise === null || !['activation', 'placement_fee', 'replacement_upgrade'].includes(payment.type)) {
+    if (!payment || payment.method !== 'upi_direct' || payment.expectedAmountPaise === null || !['activation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'].includes(payment.type)) {
       throw new NotFoundException('Payment request not found');
     }
     // INF-1: a paid page closes PAY_PAGE_DAYS_AFTER_PAYMENT days after the bank confirmed it.
@@ -415,16 +420,24 @@ export class UpiCollectionService {
         ? payment.payerUtrHint ? 'confirming' : 'pending'
         : 'closed';
     const firstName = (name: string | undefined) => name?.trim().split(/\s+/)[0] ?? null;
-    const placement = payment.placement;
+    // 1 Dec 2026: the business's ₹499 first hire and a ₹499 first hire taking the guarantee use the
+    // business fee page with their own heading (no fee breakdown: the amount is the whole of it).
+    const forWhat = payment.type === 'first_hire_fee' ? 'first_hire' as const : payment.type === 'guarantee_upgrade' ? 'guarantee_upgrade' as const : null;
+    const placement = forWhat ? null : payment.placement;
+    const forBusiness = forWhat && payment.businessId
+      ? await this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { name: true, contactLanguage: true } })
+      : null;
     return {
+      forWhat,
+      businessName: forBusiness?.name ?? null,
       // A replacement's salary-upgrade difference (D3) uses the business fee page.
-      type: (payment.type === 'replacement_upgrade' ? 'placement_fee' : payment.type) as 'activation' | 'placement_fee',
+      type: (payment.type === 'activation' ? 'activation' : 'placement_fee') as 'activation' | 'placement_fee',
       upgrade: payment.type === 'replacement_upgrade',
       state,
       amountPaise: payment.expectedAmountPaise,
       upiReference: payment.upiReference,
       confirmedAt: state === 'received' ? payment.confirmedAt : null,
-      language: publicLanguageOf(placement?.business.contactLanguage ?? payment.jobSeeker?.messageLanguage),
+      language: publicLanguageOf(placement?.business.contactLanguage ?? forBusiness?.contactLanguage ?? payment.jobSeeker?.messageLanguage),
       jobSeeker: payment.type === 'activation' && payment.jobSeeker
         ? { firstName: firstName(payment.jobSeeker.name), code: payment.jobSeeker.code }
         : null,
@@ -451,7 +464,7 @@ export class UpiCollectionService {
       stopped,
       stoppedMessage: stopped ? PAYMENT_STOPPED_MESSAGE : null,
       // INF-1: no receipt or invoice token on the public page; both go to the payer by SMS / WhatsApp.
-      sentBySms: state === 'received' ? (placement ? 'receipt_and_invoice' : 'receipt') : null,
+      sentBySms: state === 'received' && !forWhat ? (placement ? 'receipt_and_invoice' : 'receipt') : null,
       // How long a payment-only link for someone else works (Settings, 15 minutes by default).
       paymentOnlyLinkMinutes: payment.type === 'activation' ? await this.paymentOnlyLinkMinutes() : null,
     };

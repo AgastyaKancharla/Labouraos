@@ -70,14 +70,14 @@ describe('rev 211 WhatsApp templates (Builder A section)', () => {
   });
 });
 
-describe('consent notice 1.3 and job seeker terms 1.2 (rev 211)', () => {
+describe('consent notice 1.3 and job seeker terms 1.3 (rev 211; 1.3 on 1 Dec 2026)', () => {
   it('the notice line is word for word and comes with the job seeker terms only', async () => {
     expect(GUARANTEE_START_NOTICE).toBe('Your 30 days start only after your government ID is verified. Until then your registration is paused.');
     expect(DEFAULT_NOTICE_VERSION).toBe('1.3');
-    expect(LEGAL_DOCUMENT_VERSIONS.job_seeker_terms).toBe('1.2');
+    expect(LEGAL_DOCUMENT_VERSIONS.job_seeker_terms).toBe('1.3');
     const legal = new LegalDocumentService({} as PrismaService, seededPricingService());
     const terms = await legal.publicDocument('job_seeker_terms', 'en');
-    expect(terms).toMatchObject({ version: '1.2', noticeVersion: '1.3', consentNotice: GUARANTEE_START_NOTICE });
+    expect(terms).toMatchObject({ version: '1.3', noticeVersion: '1.3', consentNotice: GUARANTEE_START_NOTICE });
     const partner = await legal.publicDocument('referral_terms', 'en');
     expect(partner.consentNotice).toBeNull();
   });

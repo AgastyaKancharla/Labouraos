@@ -255,8 +255,8 @@ export class FinanceTaxService {
     const { from, to } = monthBounds(month);
     const [received, bypass, out, expenses, salaries, returns, unmatched, matchedLater, setAside] = await Promise.all([
       this.prisma.payment.findMany({
-        where: { type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
-        select: { code: true, type: true, amount: true, confirmedAt: true, paidAt: true, bankUtr: true, method: true, jobSeeker: { select: { code: true, name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
+        where: { type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
+        select: { code: true, type: true, amount: true, confirmedAt: true, paidAt: true, bankUtr: true, method: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
       }),
       this.bypassInvoicesIn(month),
       this.prisma.payment.findMany({
@@ -280,10 +280,17 @@ export class FinanceTaxService {
     for (const p of received) {
       const at = p.confirmedAt ?? p.paidAt!;
       const isUpgrade = p.type === 'replacement_upgrade';
-      const isFee = p.type === 'placement_fee' || isUpgrade;
-      const gst = isFee && p.placement ? p.placement.gstAmount : 0;
-      const party = isFee ? (p.placement?.business?.name ?? '') : `${p.jobSeeker?.code ?? ''} ${p.jobSeeker?.name ?? ''}`.trim();
-      lines.push({ at, cells: [istDay(at), 'In', isUpgrade ? 'Replacement salary difference' : isFee ? 'Placement fee' : 'Registration fee', party, isFee ? (p.placement?.invoiceCode ?? '') : p.code, rupees(p.amount), rupees(gst), rupees(p.tdsReceivable?.amountPaise ?? 0), p.bankUtr ?? '', p.method === 'gateway_card' ? 'Card' : 'UPI'] });
+      // 1 Dec 2026: the business's ₹499 first hire and a first hire adding the guarantee are business money.
+      const isFirstHire = p.type === 'first_hire_fee';
+      const isGuarantee = p.type === 'guarantee_upgrade';
+      const isFee = p.type === 'placement_fee' || isUpgrade || isGuarantee;
+      const isBusiness = isFee || isFirstHire;
+      // GST is 0 on the ₹499 (no GST until registration); a guarantee payment carries no separate GST line.
+      const gst = (p.type === 'placement_fee' || isUpgrade) && p.placement ? p.placement.gstAmount : 0;
+      const party = isBusiness ? (p.placement?.business?.name ?? p.business?.name ?? '') : `${p.jobSeeker?.code ?? ''} ${p.jobSeeker?.name ?? ''}`.trim();
+      const what = isUpgrade ? 'Replacement salary difference' : isGuarantee ? 'First hire · guarantee added' : isFirstHire ? 'First hire ₹499 (business)' : isFee ? 'Placement fee' : 'Registration fee';
+      const ref = isFee ? (p.placement?.invoiceCode ? (isGuarantee ? `${p.code} (against ${p.placement.invoiceCode})` : p.placement.invoiceCode) : p.code) : p.code;
+      lines.push({ at, cells: [istDay(at), 'In', what, party, ref, rupees(p.amount), rupees(gst), rupees(p.tdsReceivable?.amountPaise ?? 0), p.bankUtr ?? '', p.method === 'gateway_card' ? 'Card' : 'UPI'] });
     }
     for (const b of bypass) {
       lines.push({ at: b.at, cells: [istDay(b.at), 'In', 'No-bypass charge', b.business?.name ?? '', b.invoiceCode, rupees(b.payment.amount), rupees(b.gstPaise), rupees(b.payment.tdsReceivable?.amountPaise ?? 0), b.payment.bankUtr ?? '', b.payment.method === 'gateway_card' ? 'Card' : 'UPI'] });

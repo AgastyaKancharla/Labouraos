@@ -94,7 +94,7 @@ export class ScreensFieldService {
         where: { signedAt: { gte: since }, business: mine },
         orderBy: { signedAt: 'desc' },
         take: 10,
-        include: { business: { select: { id: true, code: true, name: true, verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, pausedAt: true } } },
+        include: { business: { select: { id: true, code: true, name: true, verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, pausedAt: true, firstHireRequired: true, firstHirePaidAt: true } } },
       }),
       this.prisma.interview.findMany({
         where: {

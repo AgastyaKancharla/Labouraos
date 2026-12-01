@@ -92,6 +92,19 @@ export class PricingService {
       if (!Number.isSafeInteger(days) || days < 1 || days > 30) throw new BadRequestException('upgradePaymentCancelDays must be a whole number of days from 1 to 30');
     }
 
+    // 1 Dec 2026: the business's first hire (₹499), its refund days and the turn-downs that end the refund.
+    for (const [field, min, max, words] of [
+      ['firstHireFeePaise', 100, 10_000_000, 'paise (₹1 to ₹1,00,000)'],
+      ['firstHireRefundDays', 1, 90, 'days from 1 to 90'],
+      ['firstHireRefundTurnDowns', 1, 10, 'people from 1 to 10'],
+    ] as const) {
+      const value = (updates as Record<string, unknown>)[field];
+      if (value === undefined || value === null) continue;
+      if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) {
+        throw new BadRequestException(`${field} must be a whole number of ${words}`);
+      }
+    }
+
     // Customer app sign-up tracker settings: whole numbers in a sane range, or null for the default.
     for (const [field, [min, max]] of Object.entries(SIGNUP_SETTING_RANGES)) {
       const value = (updates as Record<string, unknown>)[field];
@@ -119,6 +132,9 @@ export class PricingService {
         replacementWindowDays: updates.replacementWindowDays ?? before.replacementWindowDays,
         replacementSearchDays: updates.replacementSearchDays ?? before.replacementSearchDays,
         upgradePaymentCancelDays: updates.upgradePaymentCancelDays ?? before.upgradePaymentCancelDays,
+        firstHireFeePaise: updates.firstHireFeePaise ?? before.firstHireFeePaise,
+        firstHireRefundDays: updates.firstHireRefundDays ?? before.firstHireRefundDays,
+        firstHireRefundTurnDowns: updates.firstHireRefundTurnDowns ?? before.firstHireRefundTurnDowns,
         maxFreeReplacements: updates.maxFreeReplacements ?? before.maxFreeReplacements,
         maxReplacementRejections: updates.maxReplacementRejections ?? before.maxReplacementRejections,
         claimReportDays: updates.claimReportDays ?? before.claimReportDays,

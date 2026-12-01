@@ -146,7 +146,9 @@ describe('Business automatic verification (rev 211–212)', () => {
     expect(after).toMatchObject({ verificationStatus: 'verified', autoCheckStatus: 'passed', verifiedByStaffId: null, verificationPath: 'standard' });
     expect(after.autoVerifiedAt).not.toBeNull();
     expect(after.autoCheckDistanceMeters).toBeLessThan(200);
-    expect(businessCandidateAccess(after).allowed).toBe(true);
+    // 1 Dec 2026: verified, but agreement 1.3 asks the ₹499 first hire before any candidate is shown.
+    expect(businessCandidateAccess(after)).toEqual({ allowed: false, reason: 'first_hire_unpaid' });
+    expect(businessCandidateAccess({ ...after, firstHirePaidAt: new Date() }).allowed).toBe(true);
     // No field visit is needed: the open request was cancelled and none was made.
     expect(await prisma.visitAssignment.count({ where: { businessId: business.id, status: { in: ['pending', 'assigned'] } } })).toBe(0);
     const history = await prisma.statusHistory.findFirst({ where: { subjectType: 'business', subjectId: business.id, toStatus: 'verified' } });

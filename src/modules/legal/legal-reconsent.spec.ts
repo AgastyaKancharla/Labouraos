@@ -5,10 +5,10 @@ import { renderSignedAgreementDocument } from '../consent/business-agreement.tem
 import { renderLegalDocument } from './legal-documents';
 import { legalCompanyFrom, legalNumbersFrom } from './legal-document.service';
 
-/** The current job seeker terms and consent notice (rev 211: 1.2 and 1.3); OLD_* the versions before. */
-const JS_V = '1.2';
+/** The current job seeker terms and consent notice (1 Dec 2026: 1.3 and 1.3); OLD_* the versions before. */
+const JS_V = '1.3';
 const NOTICE_V = '1.3';
-const OLD_JS_V = '1.1';
+const OLD_JS_V = '1.2';
 const OLD_NOTICE_V = '1.2';
 
 const POLICY = {
@@ -16,6 +16,7 @@ const POLICY = {
   registrationLinkValidHours: 48, paymentOnlyLinkMinutes: 15, placementFeePercent: 50, gstPercent: 18, placementPaymentDueHours: 24,
   interviewResultEscalateHours: 24, replacementWindowDays: 60, maxFreeReplacements: 2, maxReplacementRejections: 2, replacementSearchDays: 15,
   claimReportDays: 7, claimDecisionHours: 48, noBypassMonths: 12, noBypassPenaltyPercent: 50, referralPayoutPaise: 20_000, payoutDetailsCoolingHours: 48,
+  firstHireFeePaise: 49_900, firstHireRefundDays: 15, firstHireRefundTurnDowns: 2,
   companyLegalName: 'Laboura Private Limited', companyGstin: null, companyAddress: null, companyCin: null,
   grievanceOfficerName: null, grievanceOfficerPhone: null, grievanceOfficerEmail: null,
 };
@@ -75,11 +76,12 @@ describe('Re-consent (rev 176): who must accept the current version', () => {
     expect(prisma.legalAcceptance.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ context: { not: 'payment_terms' } }) }));
   });
 
-  it('a business that signed agreement 1.1 must sign 1.2 (rev 211); one that signed 1.2 is up to date; one that never signed is not asked', async () => {
+  it('a business that signed agreement 1.1 or 1.2 must sign 1.3 (1 Dec 2026: first hire ₹499); one that signed 1.3 is up to date; one that never signed is not asked', async () => {
     const signedAt = new Date('2026-11-01T10:00:00Z');
     expect(await legalWith({ agreement: { version: '1.0', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.0', needsReconsent: true });
     expect(await legalWith({ agreement: { version: '1.1', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.1', needsReconsent: true });
-    expect(await legalWith({ agreement: { version: '1.2', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.2', needsReconsent: false });
+    expect(await legalWith({ agreement: { version: '1.2', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.2', needsReconsent: true });
+    expect(await legalWith({ agreement: { version: '1.3', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.3', needsReconsent: false });
     expect((await legalWith({}).service.status('business', 'bz-1')).needsReconsent).toBe(false);
   });
 
