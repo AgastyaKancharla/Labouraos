@@ -15,6 +15,8 @@ export const en = {
   ...verifyEn,
   ...v2En,
   'common.brand': 'Laboura',
+  'settings.language': 'Language',
+  'settings.changeLanguage': 'Change language',
   'common.back': 'Back',
   'common.retry': 'Try again',
   'common.loading': 'Loading…',

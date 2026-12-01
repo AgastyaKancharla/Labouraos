@@ -11,6 +11,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Banner, Button, Card, HeroCard, LoadingState, Text } from '@/components';
 import { Checkbox } from '@/components/form';
 import { useI18n } from '@/i18n';
+import { MESSAGE_LANGUAGE } from '@/api/types';
 import { routes } from '@/navigation/routes';
 import { colors } from '@/theme';
 import { OtpCodeCard } from '../shared/OtpCodeCard';
@@ -25,7 +26,9 @@ export { htmlToText };
  * A running guarantee keeps the terms it was paid under.
  */
 export function UpdatedTerms({ profileId, legal }: { profileId: string; legal: LegalHomeStatus }) {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
+  // The terms are the owner-approved English text (legal): always English, whatever the app language.
+  const language = MESSAGE_LANGUAGE;
   const api = useCustomerApi();
   const { account } = useAuth();
   const queryClient = useQueryClient();

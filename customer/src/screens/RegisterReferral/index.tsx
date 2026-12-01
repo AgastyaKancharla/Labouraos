@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, Card, ErrorState, LoadingState, Screen, Text, TextField } from '@/components';
 import { Checkbox, MobileField, PinField, RadioGroup, SelectField, type Choice } from '@/components/form';
 import { useI18n } from '@/i18n';
+import { MESSAGE_LANGUAGE } from '@/api/types';
 import { routes } from '@/navigation/routes';
 import { areaFromLocation } from '@/lib/areaFromLocation';
 import { colors } from '@/theme';
@@ -27,10 +28,10 @@ import { emptyReferral, toReferralForm, validateReferral, type ReferralErrors } 
  * referring yourself.
  */
 export default function RegisterReferral() {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const api = useCustomerApi();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
-  const [draft, setDraft, ready] = useDraft('referral_partner', emptyReferral(language, account?.name ?? ''));
+  const [draft, setDraft, ready] = useDraft('referral_partner', emptyReferral(MESSAGE_LANGUAGE, account?.name ?? ''));
   const [errors, setErrors] = useState<ReferralErrors>({});
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });

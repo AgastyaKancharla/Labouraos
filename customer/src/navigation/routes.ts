@@ -4,6 +4,9 @@
  */
 export const routes = {
   start: '/',
+  /** The first screen: pick the app's language (1 Dec). */
+  language: '/language',
+  changeLanguage: '/language?change=1',
   welcome: '/welcome',
   signIn: '/sign-in',
   signInPhone: '/sign-in-phone',

@@ -1,8 +1,9 @@
 /**
- * Words of the push and inbox screens, in English (English only, Master
- * Guide rev 193). The notification texts themselves come from the server.
+ * Words of the push and inbox screens: English here, the other app languages
+ * in strings.i18n.ts (1 Dec). The notification texts themselves come from the server.
  */
 import type { Language } from '@/i18n';
+import { PUSH_TRANSLATIONS } from './strings.i18n';
 
 const en = {
   'inbox.title': 'Messages',
@@ -33,10 +34,10 @@ const en = {
 
 export type PushKey = keyof typeof en;
 
-export const PUSH_STRINGS: Record<Language, Record<PushKey, string>> = { en };
+export const PUSH_STRINGS: { en: Record<PushKey, string> } & Record<Exclude<Language, 'en'>, Partial<Record<PushKey, string>>> = { en, ...PUSH_TRANSLATIONS };
 
 export function pushText(language: Language, key: PushKey, params?: Record<string, string | number>): string {
-  const template = PUSH_STRINGS[language]?.[key] ?? en[key];
+  const template = PUSH_STRINGS[language]?.[key] || en[key];
   if (!params) return template;
   return template.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
 }

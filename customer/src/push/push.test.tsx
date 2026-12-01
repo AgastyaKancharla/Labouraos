@@ -84,7 +84,7 @@ describe('push: where a tap goes', () => {
   });
 
   it('has every push and inbox word in English, and only English (rev 193)', () => {
-    expect(Object.keys(PUSH_STRINGS)).toEqual(['en']);
+    expect(Object.keys(PUSH_STRINGS)).toEqual(['en', 'hi', 'kn', 'te', 'ta', 'ml']);
     for (const value of Object.values(PUSH_STRINGS.en)) expect(value.trim()).not.toBe('');
   });
 });

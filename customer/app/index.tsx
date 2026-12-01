@@ -1,16 +1,20 @@
 import { Redirect } from 'expo-router';
 import { useAuth } from '@/auth/AuthProvider';
 import { ErrorState, LoadingState } from '@/components';
+import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 
 /**
- * Where to start: signed out → language and sign-in; signed in without a
+ * Where to start: no language picked yet → the language screen; signed out → sign-in; signed in without a
  * verified phone → "Your mobile number"; no profile yet → the role picker;
  * otherwise Home.
  */
 export default function Start() {
   const { status, account, accountError, refreshAccount } = useAuth();
-  if (status === 'loading') return <LoadingState />;
+  const { chosen } = useI18n();
+  // 1 Dec: the very first screen is the language choice (once; changed later in Settings).
+  if (chosen === null || status === 'loading') return <LoadingState />;
+  if (!chosen) return <Redirect href={routes.language} />;
   if (status === 'signed_out') return <Redirect href={routes.welcome} />;
   if (!account) {
     if (accountError) return <ErrorState error={accountError} onRetry={() => void refreshAccount()} />;

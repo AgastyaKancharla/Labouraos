@@ -9,6 +9,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, Card, ErrorState, LoadingState, Screen, Text, TextField } from '@/components';
 import { ChipPicker, DateField, MoneyField, NumberField, PinField, RadioGroup, Segmented, SelectField, addDays, todayKeyIst, type Choice } from '@/components/form';
 import { useI18n } from '@/i18n';
+import { MESSAGE_LANGUAGE } from '@/api/types';
 import { routes } from '@/navigation/routes';
 import { areaFromLocation } from '@/lib/areaFromLocation';
 import { colors } from '@/theme';
@@ -25,10 +26,10 @@ import { MAX_TRADES, OTHER_TRADE, checkAge, emptyJobSeeker, salaryHint, toJobSee
  * check and the ₹499 payment open in the secure sheet; after saving, Home offers them (1 Dec).
  */
 export default function RegisterJobSeeker() {
-  const { t, language } = useI18n();
+  const { t } = useI18n();
   const api = useCustomerApi();
   const { refreshAccount, setActiveProfileId } = useAuth();
-  const [draft, setDraft, ready] = useDraft('job_seeker', emptyJobSeeker(language));
+  const [draft, setDraft, ready] = useDraft('job_seeker', emptyJobSeeker(MESSAGE_LANGUAGE));
   const [ageProblem, setAgeProblem] = useState<'missing' | 'under18' | null>(null);
   const [errors, setErrors] = useState<JobSeekerErrors>({});
   const [busy, setBusy] = useState(false);
@@ -100,7 +101,7 @@ export default function RegisterJobSeeker() {
                   else {
                     setAgeProblem(check);
                     // Nothing about a minor is kept on the phone.
-                    if (check === 'under18') setDraft(emptyJobSeeker(language));
+                    if (check === 'under18') setDraft(emptyJobSeeker(MESSAGE_LANGUAGE));
                   }
                 }}
                 testID="js-age-continue"

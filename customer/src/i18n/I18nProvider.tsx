@@ -1,11 +1,16 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import type { KeyValueStore } from '@/lib/storage';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { secureStorage, type KeyValueStore } from '@/lib/storage';
 import type { MessageKey } from './en';
-import { DEFAULT_LANGUAGE, translate, translatePlural, type Language, type Params, type PluralKey } from './translate';
+import { DEFAULT_LANGUAGE, isLanguage, translate, translatePlural, type Language, type Params, type PluralKey } from './translate';
+
+/** Where the phone remembers the chosen language. */
+export const LANGUAGE_STORAGE_KEY = 'laboura_app_language';
 
 interface I18nValue {
-  /** Always "en" (English only, rev 193). */
   language: Language;
+  /** null while the saved choice is being read; false until the person has picked a language. */
+  chosen: boolean | null;
+  setLanguage: (language: Language) => Promise<void>;
   t: (key: MessageKey, params?: Params) => string;
   tn: (key: PluralKey, count: number, params?: Params) => string;
 }
@@ -14,20 +19,47 @@ const I18nContext = createContext<I18nValue | null>(null);
 
 interface Props {
   children: ReactNode;
-  /** Kept so existing callers and tests compile; there is no saved language any more. */
   storage?: KeyValueStore;
+  /** Tests: start in this language, already chosen. */
   initialLanguage?: Language;
 }
 
-/** English only (Master Guide rev 193): no language choice, nothing saved. */
-export function I18nProvider({ children }: Props) {
+/** The app language (1 Dec): picked on the first screen, saved on the phone, changeable in Settings. */
+export function I18nProvider({ children, storage = secureStorage, initialLanguage }: Props) {
+  const [language, setLanguageState] = useState<Language>(initialLanguage ?? DEFAULT_LANGUAGE);
+  const [chosen, setChosen] = useState<boolean | null>(initialLanguage ? true : null);
+
+  useEffect(() => {
+    if (initialLanguage) return;
+    let live = true;
+    void storage.getItem(LANGUAGE_STORAGE_KEY).then((saved) => {
+      if (!live) return;
+      if (isLanguage(saved)) setLanguageState(saved);
+      setChosen(isLanguage(saved));
+    });
+    return () => {
+      live = false;
+    };
+  }, [storage, initialLanguage]);
+
+  const setLanguage = useCallback(
+    async (next: Language) => {
+      setLanguageState(next);
+      setChosen(true);
+      await storage.setItem(LANGUAGE_STORAGE_KEY, next);
+    },
+    [storage],
+  );
+
   const value = useMemo<I18nValue>(
     () => ({
-      language: DEFAULT_LANGUAGE,
-      t: (key, params) => translate(DEFAULT_LANGUAGE, key, params),
-      tn: (key, count, params) => translatePlural(DEFAULT_LANGUAGE, key, count, params),
+      language,
+      chosen,
+      setLanguage,
+      t: (key, params) => translate(language, key, params),
+      tn: (key, count, params) => translatePlural(language, key, count, params),
     }),
-    [],
+    [language, chosen, setLanguage],
   );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
