@@ -93,4 +93,18 @@ describe('FA15e Calling the job seeker', () => {
     await waitFor(() => screen.getByTestId('on-call'));
     expect(screen.queryByTestId('call-test')).toBeNull();
   });
+
+  it('1 Dec: a call that ended unanswered says so and stops the clock (never "On call")', async () => {
+    const { route } = routeTable({
+      '/screens/field-selling/candidates/js-1?vacancyId=vac-1': candidate,
+      'POST /field-selling/calls': { callRecordId: 'call-2' },
+      '/calls/call-2': { id: 'call-2', answered: false, providerStatus: 'no-answer', endedAt: new Date().toISOString() },
+    });
+    await renderWithApp(<CallingScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('place-call'));
+    await fireEvent.press(screen.getByTestId('place-call'));
+    await waitFor(() => expect(screen.getByTestId('call-missed')).toHaveTextContent(/Manjunath didn’t answer/));
+    expect(screen.getByTestId('call-missed')).toHaveTextContent(/Pick “No answer” below/);
+    expect(screen.queryByTestId('on-call')).toBeNull();
+  });
 });

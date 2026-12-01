@@ -8,6 +8,7 @@ export const router = {
   dismissAll: jest.fn(),
   canGoBack: jest.fn(() => true),
   canDismiss: jest.fn(() => true),
+  setParams: jest.fn(),
 };
 export function Redirect({ href }: { href: string }) {
   const { Text } = require('react-native');

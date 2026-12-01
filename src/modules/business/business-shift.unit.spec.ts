@@ -1,4 +1,4 @@
-import { normaliseTime, readShiftInput, shiftCategory, shiftLabel, vacancyShiftCategory } from './business-shift';
+import { MAX_SHIFT_MINUTES, normaliseTime, readShiftInput, shiftCategory, shiftLabel, shiftMinutes, vacancyShiftCategory } from './business-shift';
 
 describe('business shifts (17 Nov): times, day / night, label', () => {
   it('reads times as HH:MM (24-hour, IST)', () => {
@@ -35,5 +35,15 @@ describe('business shifts (17 Nov): times, day / night, label', () => {
     expect(vacancyShiftCategory({ shift: 'Night guard 22:00–06:00', shiftStartTime: '22:00', shiftEndTime: '06:00' })).toBe('night');
     expect(vacancyShiftCategory({ shift: 'Rotational' })).toBe('rotational');
     expect(vacancyShiftCategory({ shift: null })).toBeNull();
+  });
+});
+
+describe('1 Dec: shift length (an AM/PM slip like 06:30–03:00 is refused)', () => {
+  it('counts a shift past midnight and caps at 16 hours', () => {
+    expect(shiftMinutes('09:00', '18:00')).toBe(9 * 60);
+    expect(shiftMinutes('23:00', '07:00')).toBe(8 * 60);
+    expect(shiftMinutes('06:30', '03:00')).toBe(20 * 60 + 30);
+    expect(shiftMinutes('06:30', '03:00')).toBeGreaterThan(MAX_SHIFT_MINUTES);
+    expect(shiftMinutes('09:00', '21:00')).toBeLessThanOrEqual(MAX_SHIFT_MINUTES);
   });
 });

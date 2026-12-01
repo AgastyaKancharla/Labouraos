@@ -50,6 +50,15 @@ export function readShiftInput(body: unknown, partial = false): { value: Partial
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
+/** Owner decision (1 Dec, AGENTS.md §6 Businesses): a shift is at most 16 hours; longer is an AM/PM slip (06:30–03:00 is 20½ hours). */
+export const MAX_SHIFT_MINUTES = 16 * 60;
+
+/** Length of a shift in minutes; a shift that ends at or before it starts runs past midnight. */
+export function shiftMinutes(startTime: string, endTime: string): number {
+  const length = minutes(endTime) - minutes(startTime);
+  return length > 0 ? length : length + 24 * 60;
+}
+
 /** Night hours for the day/night reading: 22:00 to 06:00. */
 const NIGHT_START = 22 * 60;
 const NIGHT_END = 6 * 60;
