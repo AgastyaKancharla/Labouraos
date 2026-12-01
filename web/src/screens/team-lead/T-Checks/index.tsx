@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
@@ -56,7 +57,10 @@ interface BusinessRow {
     mapsPlaceName: string | null;
   };
   smallBusiness: SmallBusiness | null;
+  /** 1 Dec: a business without documents needs the decider's answered verification call to the owner. */
+  verificationCall?: { required: boolean; answeredAt: string | null };
 }
+interface CallStatus { id: string; answered: boolean; endedAt: string | null; final: boolean; status: string; testMode?: boolean }
 interface VacancyRow {
   id: string;
   code: string;
@@ -112,10 +116,73 @@ function SmallBusinessChecks({ row }: { row: BusinessRow }) {
   );
 }
 
+/**
+ * 1 Dec (owner): "Call the owner (verification call)" — through the calling system (recorded), so
+ * Approve can see the answered call it needs for a business without documents. On the test site
+ * the pretend phone system reports nothing, so the call's own test buttons stand in for it.
+ */
+function VerificationCall({ row }: { row: BusinessRow }) {
+  const client = useQueryClient();
+  const [callId, setCallId] = useState<string | null>(null);
+  const call = useQuery({
+    queryKey: ['calls', callId],
+    queryFn: () => api.get<CallStatus>(`/calls/${callId}`),
+    enabled: Boolean(callId),
+    refetchInterval: (q) => (q.state.data?.final || q.state.data?.endedAt ? false : 3000),
+  });
+  // Once the owner answers (a real report or the test button), the queue is read again so Approve unlocks.
+  const answered = Boolean(call.data?.answered);
+  useEffect(() => {
+    if (answered) void client.invalidateQueries();
+  }, [answered, client]);
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: ['calls', callId] });
+    void client.invalidateQueries();
+  };
+  const pretend = useMutation({
+    mutationFn: (outcome: 'answered' | 'no_answer' | 'ended') => api.post(`/calls/${callId}/test-mode`, { outcome }),
+    onSettled: refresh,
+  });
+  const c = call.data;
+  return (
+    <span className="ceo-actions" style={{ marginTop: 8 }} data-testid="verification-call">
+      <ActionButton
+        label="Call the owner (verification call)"
+        title="Verification call to the owner"
+        description="Your phone rings first, then the owner. The call is recorded. A business without documents is approved only after you have spoken to the owner on this call."
+        confirmLabel="Call now"
+        run={() => api.post<{ callRecordId: string }>('/calls', { subjectType: 'business', subjectId: row.id, purpose: 'verification' })}
+        success={(r) => {
+          setCallId((r as { callRecordId: string }).callRecordId);
+          return 'Calling the owner through the calling system';
+        }}
+      />
+      {c && (
+        <span className="ceo-sub" data-testid="verification-call-status">
+          {c.answered ? (c.endedAt ? 'Call answered and ended.' : 'Owner answered · on the call.') : c.final ? 'Not answered. Try again.' : 'Ringing…'}
+        </span>
+      )}
+      {c?.testMode && !c.final && (
+        <span className="lb-calltest__buttons" data-testid="verification-call-test">
+          {!c.answered ? (
+            <>
+              <button type="button" className="btn bs" disabled={pretend.isPending} onClick={() => pretend.mutate('answered')}>Pretend: owner answered</button>
+              <button type="button" className="btn bs" disabled={pretend.isPending} onClick={() => pretend.mutate('no_answer')}>Pretend: no answer</button>
+            </>
+          ) : (
+            !c.endedAt && <button type="button" className="btn bs" disabled={pretend.isPending} onClick={() => pretend.mutate('ended')}>Pretend: call ended</button>
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) {
   const v = row.verification;
   const failed = v.autoCheck?.failed ?? [];
-  const blocked = Boolean(row.smallBusiness && row.smallBusiness.missing.length > 0);
+  const callNeeded = Boolean(row.verificationCall?.required && !row.verificationCall.answeredAt);
+  const blocked = Boolean(row.smallBusiness && row.smallBusiness.missing.length > 0) || callNeeded;
   return (
     <Card title={<>{link ? <Link to={link}>{row.name}</Link> : row.name} <span className="ceo-cell-sub">{row.code}{row.area ? ` · ${row.area}` : ''}</span></>}>
       <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'minmax(0, 1fr) auto' }}>
@@ -136,8 +203,12 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
               ['Shop photo to Maps pin', v.autoCheck?.distanceMeters != null ? `${v.autoCheck.distanceMeters} m${v.mapsPlaceName ? ` · ${v.mapsPlaceName}` : ''}` : '—'],
               ['Waiting since', `${formatDateIST(row.since)}${row.owner ? ` · ${row.owner}` : ''}`],
               ['Visit', row.visit ? `${humanize(row.visit.purpose)} · ${humanize(row.visit.status)}` : 'None'],
+              ...(row.verificationCall?.required
+                ? ([['Verification call', row.verificationCall.answeredAt ? `Answered ${formatDateIST(row.verificationCall.answeredAt)}` : 'Not yet · needed before Approve (no documents)']] as [string, string][])
+                : []),
             ]}
           />
+          {row.canDecide && callNeeded && <VerificationCall row={row} />}
           {row.smallBusiness && <SmallBusinessChecks row={row} />}
         </div>
         <OwnerPhotos businessId={row.id} businessName={row.name} />

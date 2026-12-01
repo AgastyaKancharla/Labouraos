@@ -13,6 +13,8 @@ export interface BusinessChecksScope {
   vacancy: Prisma.VacancyWhereInput | null;
   /** Businesses the viewer may decide (a Team Lead: his own team's; unowned ones he assigns first). */
   decidable?: Prisma.BusinessWhereInput | null;
+  /** Who is looking: a business without documents needs THIS person's answered verification call to approve. */
+  viewerId?: string | null;
 }
 
 /**
@@ -77,6 +79,7 @@ export class BusinessChecksService {
       include: { business: { select: { id: true, code: true, name: true, locality: true } } },
     });
     const trades = new Map((await this.prisma.trade.findMany({ select: { nameKey: true, salaryMinPaise: true, salaryMaxPaise: true } })).map((t) => [t.nameKey, t]));
+    const calls = await this.verificationCalls(businesses.filter((b) => b.documentsStatus === 'no_documents').map((b) => b.id), scope.viewerId ?? null);
 
     return {
       businesses: businesses.map((b) => ({
@@ -93,6 +96,9 @@ export class BusinessChecksService {
         visit: b.visitAssignments[0] ?? null,
         verification: verificationView(b),
         smallBusiness: b.verificationPath === 'small_business' ? smallBusinessView(b) : null,
+        // 1 Dec: a business without documents is approved only after the decider's answered
+        // verification call to the owner (business-verification.service approve()).
+        verificationCall: b.documentsStatus === 'no_documents' ? { required: true, answeredAt: calls.get(b.id) ?? null } : { required: false, answeredAt: null },
       })),
       vacancies: vacancies.map((v) => {
         const trade = trades.get(tradeNameKey(v.tradeSkill));
@@ -111,5 +117,33 @@ export class BusinessChecksService {
         };
       }),
     };
+  }
+
+  /**
+   * 1 Dec: the latest answered outbound verification call to each business since it last went to
+   * the Team Lead's check — the viewer's own when known (the approve rule needs the decider's call).
+   */
+  private async verificationCalls(businessIds: string[], viewerId: string | null): Promise<Map<string, string>> {
+    if (!businessIds.length) return new Map();
+    const moves = await this.prisma.statusHistory.findMany({
+      where: { subjectType: 'business', subjectId: { in: businessIds }, toStatus: 'pending_tl_check' },
+      orderBy: { changedAt: 'desc' },
+      select: { subjectId: true, changedAt: true },
+    });
+    const since = new Map<string, Date>();
+    for (const move of moves) if (!since.has(move.subjectId)) since.set(move.subjectId, move.changedAt);
+    const calls = await this.prisma.callRecord.findMany({
+      where: { subjectType: 'business', subjectId: { in: businessIds }, direction: 'outbound', purpose: 'verification', answered: true, ...(viewerId ? { staffId: viewerId } : {}) },
+      orderBy: { startedAt: 'desc' },
+      select: { subjectId: true, startedAt: true, answeredAt: true },
+    });
+    const answered = new Map<string, string>();
+    for (const call of calls) {
+      if (!call.subjectId || answered.has(call.subjectId)) continue;
+      const from = since.get(call.subjectId);
+      if (!from || !call.startedAt || call.startedAt <= from) continue;
+      answered.set(call.subjectId, (call.answeredAt ?? call.startedAt).toISOString());
+    }
+    return answered;
   }
 }

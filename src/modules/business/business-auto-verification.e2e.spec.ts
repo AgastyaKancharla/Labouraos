@@ -113,6 +113,7 @@ describe('Business automatic verification (rev 211–212)', () => {
   afterAll(async () => {
     if (!prisma) return;
     await prisma.reviewFlag.deleteMany({ where: { subjectId: { in: businessIds } } });
+    await prisma.callRecord.deleteMany({ where: { subjectType: 'business', subjectId: { in: businessIds }, provider: 'mock', providerCallId: { startsWith: 'av-' } } });
     await prisma.statusHistory.deleteMany({ where: { subjectType: 'business', subjectId: { in: businessIds } } });
     await app.close();
   });
@@ -341,6 +342,18 @@ describe('Business automatic verification (rev 211–212)', () => {
     expect(photoStorage.has(addressPath)).toBe(false);
     await request(app.getHttpServer()).post(`/businesses/${business.id}/verification/approve`).set(auth(teamLead.token)).send({}).expect(400);
     await request(app.getHttpServer()).post(`/businesses/${business.id}/small-business/video-call`).set(auth(teamLead.token)).send({ note: 'Saw the home kitchen and the owner' }).expect(201);
+    // 1 Dec: with no documents at all, Approve also needs the Team Lead's answered verification call;
+    // the queue says so, and shows it once answered.
+    await prisma.business.update({ where: { id: business.id }, data: { documentsStatus: 'no_documents' } });
+    const needsCall = (await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200)).body.businesses.find((b: { id: string }) => b.id === business.id);
+    expect(needsCall.verificationCall).toEqual({ required: true, answeredAt: null });
+    await request(app.getHttpServer()).post(`/businesses/${business.id}/verification/approve`).set(auth(teamLead.token)).send({}).expect(400);
+    const callAt = new Date(Date.now() + 1000);
+    await prisma.callRecord.create({
+      data: { code: `CALL-AV-${business.id.slice(0, 8)}`, provider: 'mock', providerCallId: `av-${business.id}`, direction: 'outbound', staffId: teamLead.id, subjectType: 'business', subjectId: business.id, purpose: 'verification', providerStatus: 'completed', answered: true, startedAt: callAt, answeredAt: callAt },
+    });
+    const called = (await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200)).body.businesses.find((b: { id: string }) => b.id === business.id);
+    expect(called.verificationCall).toEqual({ required: true, answeredAt: callAt.toISOString() });
     await request(app.getHttpServer()).post(`/businesses/${business.id}/verification/approve`).set(auth(teamLead.token)).send({}).expect(201);
     const done = await prisma.businessOwnerCheck.findUniqueOrThrow({ where: { businessId: business.id } });
     expect(done).toMatchObject({ idResult: 'verified', idPhotoPath: null, addressResult: 'checked', addressPhotoPath: null, addressMatched: '12, 3rd Cross, JP Nagar' });
