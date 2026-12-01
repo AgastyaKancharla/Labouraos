@@ -562,17 +562,18 @@ export class CeoBusinessesService {
         select: { tradeSkill: true, headcount: true, createdAt: true, replacementForPlacementId: true, salaryMaxPaise: true, businessId: true, locality: true },
       }),
       this.prisma.placement.findMany({
-        where: { selectedAt: { gte: istStartOfMonth(now) }, status: { in: LIVE_PLACEMENT }, ...(q.vacancyScope ? { vacancy: q.vacancyScope } : {}) },
-        select: { selectedAt: true, vacancy: { select: { createdAt: true, tradeSkill: true } } },
+        // 1 Dec (owner): filled once the fee is paid, so time to fill runs to the payment.
+        where: { paidAt: { gte: istStartOfMonth(now) }, status: { in: LIVE_PLACEMENT }, ...(q.vacancyScope ? { vacancy: q.vacancyScope } : {}) },
+        select: { paidAt: true, vacancy: { select: { createdAt: true, tradeSkill: true } } },
       }),
       this.prisma.vacancy.count({ where: scoped({ status: 'cancelled', updatedAt: { gte: istStartOfMonth(now) } }) }),
       this.prisma.vacancy.count({ where: scoped({ status: 'open', belowLegalMinimum: true }) }),
     ]);
-    const fillDays = filledInMonth.map((p) => daysSince(p.vacancy.createdAt, p.selectedAt as Date));
+    const fillDays = filledInMonth.map((p) => daysSince(p.vacancy.createdAt, p.paidAt as Date));
     const byTrade = new Map<string, number[]>();
     for (const p of filledInMonth) {
       const list = byTrade.get(p.vacancy.tradeSkill) ?? [];
-      list.push(daysSince(p.vacancy.createdAt, p.selectedAt as Date));
+      list.push(daysSince(p.vacancy.createdAt, p.paidAt as Date));
       byTrade.set(p.vacancy.tradeSkill, list);
     }
     const openTrades = countBy(open, (v) => v.tradeSkill);

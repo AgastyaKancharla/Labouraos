@@ -370,6 +370,22 @@ describe('Team Lead records, assign, pipeline and profile photos', () => {
     }
   });
 
+  it('1 Dec: counts an opening as filled only once its fee is paid', async () => {
+    const before = (await get('tlA', '/team-lead/pipeline')).body.businesses.filled as number;
+    expect(before).toBeGreaterThanOrEqual(1); // A's paid placement
+    const sX = await seeker('X', 13, people.caA.id);
+    const unpaid = await prisma.placement.create({
+      data: { code: `PL-TLR-${tail}-X`, vacancyId: rec.vA, jobSeekerId: sX, businessId: rec.bA, placementFee: 900000, gstAmount: 162000, status: 'awaiting_payment', selectedAt: new Date() },
+    });
+    try {
+      expect((await get('tlA', '/team-lead/pipeline')).body.businesses.filled).toBe(before);
+      await prisma.placement.update({ where: { id: unpaid.id }, data: { status: 'confirmed', paidAt: new Date() } });
+      expect((await get('tlA', '/team-lead/pipeline')).body.businesses.filled).toBe(before + 1);
+    } finally {
+      await prisma.placement.delete({ where: { id: unpaid.id } });
+    }
+  });
+
   it('counts the business numbers for the team only, as counts', async () => {
     const res = await get('tlA', '/team-lead/pipeline');
     expect(res.status).toBe(200);

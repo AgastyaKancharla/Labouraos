@@ -105,7 +105,8 @@ export class TeamLeadRecordsService {
       this.prisma.businessVisit.count({ where: { staffId: { in: staffIds }, visitedAt: r } }),
       this.prisma.businessAgreement.findMany({ where: { signedAt: r, business: w.business }, distinct: ['businessId'], select: { businessId: true } }),
       this.prisma.vacancy.aggregate({ where: { AND: [w.vacancy, { createdAt: r }] }, _count: { _all: true }, _sum: { headcount: true } }),
-      this.prisma.placement.count({ where: { AND: [w.placement, { selectedAt: r, status: { in: LIVE_PLACEMENT } }] } }),
+      // 1 Dec (owner): filled only once the fee is paid.
+      this.prisma.placement.count({ where: { AND: [w.placement, { paidAt: r, status: { in: LIVE_PLACEMENT } }] } }),
       this.prisma.replacementClaim.count({ where: { reportedAt: r, placement: w.placement } }),
       this.prisma.referral.count({ where: { AND: [w.referral, { createdAt: r, anonymisedAt: null }] } }),
       this.prisma.jobSeeker.count({ where: { createdAt: r, referredBy: w.referral } }),
