@@ -170,7 +170,7 @@ Every number below lives in the `PricingPolicy` table, never as a literal in cod
 - **Claims:** reported within **7 days** of the worker leaving, fee paid in full, reason from the fixed list, a recorded exit call to the worker, decision by a Team Lead or Manager within 48 hours.
 
 ### Referral partners
-- **₹200** when the referred candidate **joins** — not when they pay. Released by CEO or Finance.
+- **₹150** (decided 28 Nov; was ₹200) when the referred candidate **joins** — not when they pay. Released by CEO or Finance.
 - Payout UPI or bank details are checked by name; changing them needs an OTP and a 48-hour wait.
 
 ### Money

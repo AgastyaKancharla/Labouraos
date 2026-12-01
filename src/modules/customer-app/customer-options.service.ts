@@ -131,7 +131,8 @@ export class CustomerOptionsService {
         yearsRunningBands: YEARS_RUNNING_BANDS,
         hiringFrequencies: HIRING_FREQUENCIES,
       },
-      referral: { types: ['individual', 'business'], individualRoles: REFERRAL_INDIVIDUAL_ROLES },
+      /** rewardPaise: what a partner earns when someone they referred joins a job (PricingPolicy, CEO; ₹150 from 28 Nov). */
+      referral: { types: ['individual', 'business'], individualRoles: REFERRAL_INDIVIDUAL_ROLES, rewardPaise: policy.referralPayoutPaise },
       vacancy: { extras: VACANCY_EXTRAS, interviewTypes: ['walk_in', 'scheduled'], salaryPeriods: ['monthly', 'daily'] },
       callbackTopics: CALLBACK_TOPICS,
     };

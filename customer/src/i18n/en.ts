@@ -81,7 +81,7 @@ export const en = {
   'role.business': 'I need staff',
   'role.businessBody': 'Tell us who you need. We send checked candidates.',
   'role.referral': 'I refer people and earn',
-  'role.referralBody': 'Earn ₹200 when someone you refer joins a job.',
+  'role.referralBody': 'Earn ₹150 when someone you refer joins a job.',
   'role.alreadyAdded': 'Already added',
 
   'profiles.title': 'My profiles',
@@ -363,7 +363,7 @@ export const en = {
   'jsHome.refundWithFinance': 'Refund of {amount} approved. It is being paid.',
   'jsHome.refundPaid': 'Refund of {amount} paid. UPI reference {ref}.',
   'jsHome.refundNotEligible': 'No refund is due under your guarantee terms.',
-  'jsHome.referFriend': 'Refer friends and earn ₹200',
+  'jsHome.referFriend': 'Refer friends and earn ₹150',
 
   'bizHome.trackerTitle': 'Your business',
   'bizHome.stepPhone': 'Mobile number checked',

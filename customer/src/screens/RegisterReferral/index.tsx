@@ -12,18 +12,18 @@ import { useI18n } from '@/i18n';
 import { colors } from '@/theme';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
+import { REFERRAL_REWARD_PAISE } from '@/api/live';
 import { RegisterOtpStep } from '../shared/RegisterOtpStep';
 import { SavedNextSteps } from '../shared/SavedNextSteps';
 import { businessTypeChoices } from '../shared/choices';
 import { emptyReferral, toReferralForm, validateReferral, type ReferralErrors } from './form';
 
-const REWARD_PAISE = 20_000;
 
 /**
  * Referral partner registration, native (proposal 2.3): individual or
  * business, area. Then terms and call-recording consent, selfie,
  * ID check and UPI (checked against the name on the ID) in the secure sheet.
- * ₹200 is earned when a referred job seeker JOINS a job, never for
+ * The reward (₹150 from 28 Nov; the server's figure) is earned when a referred job seeker JOINS a job, never for
  * referring yourself.
  */
 export default function RegisterReferral() {
@@ -104,7 +104,7 @@ export default function RegisterReferral() {
     <View style={styles.flex} testID="ref-form">
       {header}
       <Screen>
-        <Banner tone="info" message={t('referral.howItWorks', { amount: rupees(REWARD_PAISE) })} />
+        <Banner tone="info" message={t('referral.howItWorks', { amount: rupees(options.data?.referral?.rewardPaise ?? REFERRAL_REWARD_PAISE) })} />
         <Card accent="good">
           <View style={styles.gap}>
             <TextField label={t('referral.name')} value={draft.name} onChangeText={(v) => set('name', v)} error={err('name')} testID="ref-name" />

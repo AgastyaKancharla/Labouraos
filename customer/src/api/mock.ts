@@ -54,6 +54,7 @@ interface State {
 }
 
 const options: FormOptions = {
+  referral: { rewardPaise: 15_000 },
   areas: [
     { name: 'BTM Layout', pincode: '560076', latitude: 12.9166, longitude: 77.6101 },
     { name: 'JP Nagar', pincode: '560078', latitude: 12.9063, longitude: 77.5857 },
@@ -391,7 +392,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
           stuckReason: null,
           shareLink: null,
           referrals: [],
-          money: { rewardPaise: 20_000, duePaise: 0, approvedPaise: 0, paidPaise: 0, yearTotalPaise: 0, payouts: [] },
+          money: { rewardPaise: 15_000, duePaise: 0, approvedPaise: 0, paidPaise: 0, yearTotalPaise: 0, payouts: [] },
           documents: [],
         };
         return { profile: addProfile('referral_partner', form.name, home, code), existing: false };

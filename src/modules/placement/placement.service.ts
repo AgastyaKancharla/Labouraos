@@ -798,7 +798,7 @@ export class PlacementService {
       },
     });
 
-    // Phase 6 Task 1: Trigger referral payout if candidate was referred (flat ₹200 on joining)
+    // Phase 6 Task 1: Trigger referral payout if candidate was referred (PricingPolicy.referralPayoutPaise on joining; ₹150 from 28 Nov)
     if (updated.jobSeeker?.referredById) {
       await this.paymentService.createReferralPayout(updated.id, actor.id);
     }

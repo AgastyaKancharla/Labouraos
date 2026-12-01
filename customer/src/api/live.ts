@@ -37,7 +37,8 @@ import type { BusinessInterview,
  *   copies of a partner's signed papers.
  */
 export const CUSTOMER_API_PATH = '/customer-api/v1';
-export const REFERRAL_REWARD_PAISE = 20_000;
+/** Only used if the server's answer has no rewardPaise (older server). The server's figure is the CEO's setting. */
+export const REFERRAL_REWARD_PAISE = 15_000;
 
 // ------------------------------------------------------------ wire shapes
 
@@ -291,7 +292,7 @@ export function toReferralHome(w: any): ReferralHome {
     shareText: w.share?.whatsappText ?? null,
     referrals: (w.referred ?? []).map((r: any, i: number) => ({ id: r.id ?? `r-${i}`, firstName: r.firstName, stage: r.stage, referredOn: r.since ?? null })),
     money: {
-      rewardPaise: REFERRAL_REWARD_PAISE,
+      rewardPaise: typeof m.rewardPaise === 'number' ? m.rewardPaise : REFERRAL_REWARD_PAISE,
       duePaise: m.duePaise ?? 0,
       approvedPaise: m.approvedPaise ?? 0,
       paidPaise: m.paidPaise ?? 0,

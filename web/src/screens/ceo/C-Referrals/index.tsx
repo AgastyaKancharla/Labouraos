@@ -185,7 +185,7 @@ export default function Referrals() {
         caption="Referral partners"
         download="referral-partners"
         onOpen={(r) => navigate(to('C-Partner', { id: r.id }))}
-        note={ceo ? '₹200 is paid only when a referred person joins a job · business referrals are not paid yet.' : undefined}
+        note={ceo ? '₹150 is paid only when a referred person joins a job · business referrals are not paid yet.' : undefined}
       />
       <div className="two-col">
         <Card title="Best partners">
