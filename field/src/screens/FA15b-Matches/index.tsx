@@ -101,7 +101,13 @@ function Matches({ business, initialView }: { business: BusinessDetail; initialV
       <View style={styles.chips}>
         {business.vacancies.map((v) => {
           const on = v.id === vacancyId;
-          const label = `${v.headcount > 1 ? `${v.trade} × ${v.headcount}` : v.trade}${on && v.salaryMinPaise ? ` · ${formatRangeK(v.salaryMinPaise, v.salaryMaxPaise)}` : ''}`;
+          // 1 Dec: two vacancies of one trade ("Electrician", "Electrician") are told apart by their salary (or code).
+          const sameTrade = business.vacancies.filter((x) => x.trade === v.trade);
+          const twin = sameTrade.length > 1;
+          const range = v.salaryMinPaise ? formatRangeK(v.salaryMinPaise, v.salaryMaxPaise) : null;
+          const rangeUnique = !!range && sameTrade.filter((x) => x.salaryMinPaise && formatRangeK(x.salaryMinPaise, x.salaryMaxPaise) === range).length === 1;
+          const extra = (on || twin) && range && (!twin || rangeUnique) ? ` · ${range}` : twin ? ` · ${v.code}` : '';
+          const label = `${v.headcount > 1 ? `${v.trade} × ${v.headcount}` : v.trade}${extra}`;
           return (
             <Pressable
               key={v.id}
@@ -209,7 +215,7 @@ function Matches({ business, initialView }: { business: BusinessDetail; initialV
               </View>
             ) : null}
             <View style={styles.actions}>
-              <Button label={t('fa15b.showNext')} variant="secondary" style={styles.action} onPress={next} testID="show-next" />
+              <Button label={page >= pageCount ? t('fa15b.noMoreWhy') : t('fa15b.showNext')} variant="secondary" style={styles.action} onPress={next} testID="show-next" />
               {view === 'list' && callTarget ? (
                 <Button
                   label={t('fa15b.call', { name: callTarget.card.firstName })}

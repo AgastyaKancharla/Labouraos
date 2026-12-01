@@ -1,5 +1,6 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { PortalKey } from '../portals';
+import { withNewVersionReload } from '../lib/staleBuild';
 
 /**
  * Finds the screen component for a design id — no central list to edit.
@@ -27,7 +28,8 @@ export function screenComponent(portal: PortalKey, designId: string): LazyExotic
   if (!path) return null;
   let component = cache.get(path);
   if (!component) {
-    component = lazy(modules[path]);
+    // 1 Dec: a screen file gone after a new version went live reloads the page instead of crashing.
+    component = lazy(withNewVersionReload(modules[path]));
     cache.set(path, component);
   }
   return component;

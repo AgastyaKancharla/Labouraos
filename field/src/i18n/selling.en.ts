@@ -65,6 +65,7 @@ export const sellingEn = {
   'fa15b.likeQueued': 'Owner likes {name}',
   'fa15b.pageOf': 'Page {page} of {pages}',
   'fa15b.showNext': 'Show next 3 →',
+  'fa15b.noMoreWhy': "That's everyone · why no more →",
   'fa15b.call': 'Call {name}',
   'fa15b.note': 'Swipe for the next 3. Showing them is recorded as an introduction (12-month no-bypass).',
 

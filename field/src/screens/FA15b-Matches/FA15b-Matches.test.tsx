@@ -64,8 +64,32 @@ describe('FA15b Matches', () => {
     expect(screen.getByTestId('map-candidate-js-1')).toHaveTextContent(/Manjunath · 2 km/);
     await fireEvent.press(screen.getByTestId('show-next'));
     await waitFor(() => screen.getByTestId('map-candidate-js-4'));
+    // 1 Dec: the last page says so instead of "Show next 3".
+    expect(screen.getByTestId('show-next')).toHaveTextContent("That's everyone · why no more →");
     await fireEvent.press(screen.getByTestId('show-next'));
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/businesses/no-more/vac-1?businessId=biz-1'));
+  });
+
+  it('two vacancies of one trade are told apart by salary, or by code when the salary is the same (1 Dec)', async () => {
+    const cook = business.vacancies[0]!;
+    const twins = {
+      ...business,
+      vacancies: [
+        cook,
+        { ...cook, id: 'vac-3', code: 'VC-0003', headcount: 1, salaryMinPaise: 2200000, salaryMaxPaise: 2600000 },
+        { ...cook, id: 'vac-4', code: 'VC-0004', headcount: 1, salaryMinPaise: 2200000, salaryMaxPaise: 2600000 },
+      ],
+    };
+    const { route } = routeTable({
+      '/screens/field-selling/businesses/biz-1': twins,
+      '/screens/field-selling/vacancies/vac-1/matches?page=1': matchesPage(1),
+      'POST /vacancies/vac-1/introductions/in-person': { count: 3 },
+    });
+    await renderWithApp(<MatchesScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('vacancy-chip-VC-0003'));
+    expect(screen.getByTestId('vacancy-chip-VC-0001')).toHaveTextContent('Cook × 2 · ₹16–20k');
+    expect(screen.getByTestId('vacancy-chip-VC-0003')).toHaveTextContent('Cook · VC-0003');
+    expect(screen.getByTestId('vacancy-chip-VC-0004')).toHaveTextContent('Cook · VC-0004');
   });
 
   it('a vacancy still waiting for the owner\'s OTP opens the confirmation', async () => {
