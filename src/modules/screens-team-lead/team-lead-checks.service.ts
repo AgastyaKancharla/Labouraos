@@ -66,6 +66,11 @@ export interface VerifyRow {
    */
   approval: { canDecide: boolean; needsAnotherTeamLead: boolean; fromAnotherTeam: boolean; reason: string | null };
   duplicates: string[];
+  /**
+   * 1 Dec (owner): other people whose ID is the same type with the same last 4 characters. Only
+   * the last 4 are ever stored, so this is a warning to compare the cards, not proof.
+   */
+  sameIdAs: string[];
   signals: string[];
   verdict: string;
 }
@@ -364,7 +369,9 @@ export class TeamLeadChecksService {
         ? await this.prisma.jobSeeker.findMany({ where: { id: { not: seeker.id }, anonymisedAt: null, OR: duplicateWhere }, select: { code: true }, take: 3 })
         : [];
       const idCheck = seeker.identityVerifications[0] ?? null;
+      const sameIdAs = idCheck?.last4 ? await this.sameIdAs(idCheck.method, idCheck.last4, { jobSeekerId: seeker.id }) : [];
       const signals = signalsOf(idCheck);
+      if (sameIdAs.length) signals.unshift('Same ID as another person');
       if (duplicates.length) signals.unshift('Possible duplicate');
       rows.push({
         subjectType: 'job_seeker',
@@ -380,6 +387,7 @@ export class TeamLeadChecksService {
         idCheck: idCheckOf(idCheck),
         approval: approvalOf(seeker.id, seeker.registeredByStaffId, isPending(seeker.identityVerifications)),
         duplicates: duplicates.map((row) => row.code),
+        sameIdAs,
         signals,
         verdict: duplicates.length ? 'Possible duplicate' : signals.filter((s) => s !== 'ID not verified yet').length ? signals[0] : 'Looks normal',
       });
@@ -387,7 +395,9 @@ export class TeamLeadChecksService {
     for (const referral of allReferrals) {
       const idCheck = referral.identityVerifications[0] ?? null;
       if (idCheck?.status !== 'pending') continue;
+      const sameIdAs = idCheck.last4 ? await this.sameIdAs(idCheck.method, idCheck.last4, { referralId: referral.id }) : [];
       const signals = signalsOf(idCheck);
+      if (sameIdAs.length) signals.unshift('Same ID as another person');
       rows.push({
         subjectType: 'referral',
         person: { id: referral.id, code: referral.code, name: referral.name },
@@ -400,6 +410,7 @@ export class TeamLeadChecksService {
         idCheck: idCheckOf(idCheck),
         approval: approvalOf(referral.id, referral.registeredByStaffId, isPending(referral.identityVerifications)),
         duplicates: [],
+        sameIdAs,
         signals,
         verdict: signals[0] ?? 'Looks normal',
       });
@@ -415,7 +426,7 @@ export class TeamLeadChecksService {
         toCheck: rows.length,
         idCardsToCheck: rows.filter((row) => row.idCheck?.waitingForTeamLead && row.approval.canDecide).length,
         needsAnotherTeamLead: rows.filter((row) => row.approval.fromAnotherTeam).length,
-        possibleDuplicates: rows.filter((row) => row.duplicates.length).length,
+        possibleDuplicates: rows.filter((row) => row.duplicates.length || row.sameIdAs.length).length,
         checkedThisMonth,
         fakesThisMonth,
       },
@@ -479,6 +490,29 @@ export class TeamLeadChecksService {
    * pending other ID is approved (verified) or rejected (failed) by this
    * decision; every ID photo of the person is then deleted (audited).
    */
+  /**
+   * 1 Dec (owner): job seekers and partners (other than this one) whose ID is the same type with
+   * the same last 4 characters — verified or waiting for a check. Only the last 4 are kept (never
+   * the full number), so the Team Lead compares the cards; up to 3 codes.
+   */
+  private async sameIdAs(method: string, last4: string, self: { jobSeekerId?: string; referralId?: string }): Promise<string[]> {
+    const live = ['verified', 'pending'];
+    const [seekers, partners] = await Promise.all([
+      this.prisma.identityVerification.findMany({
+        where: { method, last4, status: { in: live }, jobSeeker: { anonymisedAt: null, ...(self.jobSeekerId ? { id: { not: self.jobSeekerId } } : {}) } },
+        select: { jobSeeker: { select: { code: true } } },
+        take: 3,
+      }),
+      this.prisma.referralIdentityVerification.findMany({
+        where: { method, last4, status: { in: live }, ...(self.referralId ? { referralId: { not: self.referralId } } : {}) },
+        select: { referral: { select: { code: true } } },
+        take: 3,
+      }),
+    ]);
+    const codes = [...seekers.map((row) => row.jobSeeker.code), ...partners.map((row) => row.referral.code)];
+    return [...new Set(codes)].slice(0, 3);
+  }
+
   async checkRegistration(actor: Actor, id: string, body: { verdict?: string; note?: string; subjectType?: string }) {
     const verdict = body?.verdict === 'fake' ? 'fake' : body?.verdict === 'ok' ? 'ok' : null;
     if (!verdict) throw new BadRequestException('verdict is ok or fake');

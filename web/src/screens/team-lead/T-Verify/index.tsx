@@ -59,6 +59,8 @@ interface Registration {
    */
   approval?: { canDecide: boolean; needsAnotherTeamLead: boolean; fromAnotherTeam: boolean; reason: string | null };
   duplicates: string[];
+  /** 1 Dec: others with the same ID type and last 4 characters (a warning: compare the cards). */
+  sameIdAs?: string[];
   signals: string[];
   verdict: string;
 }
@@ -142,7 +144,7 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
         ) : id?.waitingForTeamLead ? (
           <StatusPill tone="warn">ID card to check</StatusPill>
         ) : (
-          <StatusPill tone={ok ? 'good' : row.duplicates.length ? 'danger' : 'warn'}>{row.verdict}</StatusPill>
+          <StatusPill tone={ok ? 'good' : row.duplicates.length || row.sameIdAs?.length ? 'danger' : 'warn'}>{row.verdict}</StatusPill>
         )
       }
     >
@@ -209,6 +211,7 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
               ['18 or over', id?.waitingForTeamLead ? 'You decide' : id?.isAdult === null || id?.isAdult === undefined ? '—' : id.isAdult ? 'Yes' : 'No'],
               ...(qr ? ([['Phone linked to this Aadhaar', PHONE_LINK[id?.phoneLinked ?? 'unknown'] ?? '—']] as [string, string][]) : []),
               ['Same phone or name as someone else', row.duplicates.length ? `Yes · ${row.duplicates.join(', ')}` : 'No'],
+              ...(row.sameIdAs?.length ? [['Same ID (type and last 4) as', `${row.sameIdAs.join(', ')} · compare the cards`] as [string, string]] : []),
               ...(partner ? [] : ([['Paid the registration fee', row.paid ? 'Yes' : 'Not yet']] as [string, string][])),
             ]}
           />
