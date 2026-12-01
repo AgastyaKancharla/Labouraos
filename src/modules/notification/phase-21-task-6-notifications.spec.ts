@@ -313,8 +313,9 @@ describe('Phase 21 Task 6: notification bells', () => {
     at(2027, 6, 28, 10);
     const agent = await make('call_agent', 'FLG6', leadA.id);
     const flags = app.get(ReviewFlagService);
+    // (A login at an odd hour is a security alert, for the Manager only since 1 Dec: a name check here.)
     const flag = await flags.raise({
-      kind: 'odd_hour_login',
+      kind: 'name_check',
       subjectType: 'staff',
       subjectId: agent.id,
       raisedForStaffId: agent.id,

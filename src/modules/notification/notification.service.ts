@@ -414,7 +414,7 @@ export class NotificationService {
     }
     await this.prisma.notification.updateMany({
       where: { id, clearedAt: null },
-      data: { ...this.clearData({ byStaffId: staffId, reason }, now), seenAt: row.seenAt ?? now },
+      data: { clearedAt: now, clearedByStaffId: staffId, clearedReason: reason, openKey: null, seenAt: row.seenAt ?? now },
     });
     this.ping([staffId], row.kind, 'cleared');
     return this.view(await this.prisma.notification.findUniqueOrThrow({ where: { id }, include: { clearedBy: STAFF_BRIEF } }));
@@ -425,7 +425,7 @@ export class NotificationService {
     const before = new Date(now.getTime() - INFO_EXPIRES_DAYS * 24 * 60 * 60 * 1000);
     const done = await this.prisma.notification.updateMany({
       where: { recipientStaffId: staffId, clearedAt: null, kind: { in: [...INFORMATIONAL_KINDS] }, createdAt: { lt: before } },
-      data: this.clearData({ byStaffId: null, reason: 'expired' }, now),
+      data: { clearedAt: now, clearedByStaffId: null, clearedReason: 'expired', openKey: null },
     });
     return done.count;
   }
