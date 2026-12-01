@@ -315,7 +315,7 @@ export class AttendanceDaysService {
     if (!staff) throw new NotFoundException('Staff member not found');
     const days = await this.prisma.attendanceDay.findMany({
       where: { staffId, date: { gte: from, lte: to } },
-      include: { segments: { orderBy: { startedAt: 'asc' } } },
+      include: { segments: { orderBy: [{ startedAt: 'asc' }, { createdAt: 'asc' }] } },
       orderBy: { date: 'desc' },
     });
     return {

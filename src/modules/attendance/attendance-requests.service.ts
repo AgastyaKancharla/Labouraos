@@ -826,7 +826,7 @@ export class AttendanceRequestsService {
     const b = correction.endAt.getTime();
     const segments = await this.prisma.attendanceSegment.findMany({
       where: { dayId },
-      orderBy: { startedAt: 'asc' },
+      orderBy: [{ startedAt: 'asc' }, { createdAt: 'asc' }],
     });
     const replaced: Array<Record<string, unknown>> = [];
     for (const segment of segments) {

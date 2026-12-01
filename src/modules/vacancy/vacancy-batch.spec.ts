@@ -82,6 +82,19 @@ describe('Vacancies saved together, confirmed by the owner with one code', () =>
     }
   });
 
+  it('1 Dec: a row below the legal minimum is confirmed only with the owner\'s own tick; the code is not used up without it', async () => {
+    const saved = await post('/vacancies/batch', { businessId, vacancies: [row(), row({ salaryMinPaise: 500000, ownerToldMinimumWage: true })] }).expect(201);
+    expect(saved.body.vacancies.map((v: { belowLegalMinimum: boolean }) => v.belowLegalMinimum)).toEqual([false, true]);
+    const ids = saved.body.vacancies.map((v: { id: string }) => v.id) as string[];
+    const requestId = saved.body.confirmation.otpRequestId as string;
+    const refused = await post('/vacancies/batch/confirm', { businessId, vacancyIds: ids, otpRequestId: requestId, code: code(requestId), method: 'code_on_visit' }).expect(400);
+    expect(refused.body.code).toBe('BELOW_MINIMUM_ACCEPT_REQUIRED');
+    const ok = await post('/vacancies/batch/confirm', { businessId, vacancyIds: ids, otpRequestId: requestId, code: code(requestId), method: 'code_on_visit', acceptBelowMinimum: true }).expect(201);
+    expect(ok.body.confirmed).toBe(2);
+    const audit = await prisma.auditLog.findFirst({ where: { action: 'vacancy.confirmed', entityCode: saved.body.vacancies[1].code } });
+    expect(audit?.after).toMatchObject({ ownerAcceptedBelowMinimum: true });
+  });
+
   it('saves the rows, sends ONE code, and that code confirms all of them (note kept); a wrong code confirms none', async () => {
     const saved = await post('/vacancies/batch', {
       businessId,

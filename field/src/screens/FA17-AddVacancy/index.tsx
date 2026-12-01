@@ -14,7 +14,7 @@ import { routes } from '@/navigation/routes';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors, radius, touch } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
-import { BusinessHeader, BusinessTypeAhead, ErrorBanner, formatRupees, Note, QueryView, useParam } from '../_selling';
+import { BusinessHeader, BusinessTypeAhead, ErrorBanner, formatRupees, Note, QueryView, useParam, UserFacingError } from '../_selling';
 import { OtpStep } from '../_selling/OtpStep';
 import { SelectField as SearchSelect } from '../_visits/SelectField';
 import { SHIFT_PRESETS, shiftNameFor, useBusinessShifts } from '../_business/Shifts';
@@ -359,6 +359,9 @@ function ConfirmAll({ business, saved }: { business: BusinessDetail; saved: Crea
   const client = useQueryClient();
   const ids = saved.vacancies.map((v) => v.id);
   const n = ids.length;
+  // 1 Dec (owner): a salary below the legal minimum: the owner ticks on this phone before the code confirms.
+  const needsAccept = saved.vacancies.some((v) => v.belowLegalMinimum === true);
+  const [ownerAccepts, setOwnerAccepts] = useState(false);
   const sent = saved.confirmation && 'otpRequestId' in saved.confirmation ? (saved.confirmation as OtpSent) : null;
   const [result, setResult] = useState<{ confirmed: number; vacancies: { code: string; confirmed: boolean }[] } | null>(null);
   const links = useMutation({
@@ -389,6 +392,12 @@ function ConfirmAll({ business, saved }: { business: BusinessDetail; saved: Crea
       ) : (
         <Card stripe accent="gold">
           {!sent ? <Banner tone="warn" message={t('fa17.codeNotSent')} testID="code-not-sent" /> : null}
+          {needsAccept ? (
+            <>
+              <Banner tone="warn" title={t('fa17.belowTitle')} testID="vacancies-below" />
+              <Checkbox label={t('fa17.ownerAccepts')} checked={ownerAccepts} onChange={setOwnerAccepts} testID="vacancies-owner-accepts" />
+            </>
+          ) : null}
           <OtpStep
             testID="vacancies-otp"
             initial={sent}
@@ -397,7 +406,8 @@ function ConfirmAll({ business, saved }: { business: BusinessDetail; saved: Crea
             intro={(s) => t('fa17.confirmSent', { name: s.contactName ?? t('fa15f.owner'), last4: s.sentToLast4, n })}
             send={(prev, channel) => selling.sendVacanciesCode(business.id, ids, prev, channel)}
             verify={async (requestId, code) => {
-              const r = await selling.confirmVacancies(business.id, ids, requestId, code);
+              if (needsAccept && !ownerAccepts) throw new UserFacingError(t('fa17.ownerAcceptsFirst'));
+              const r = await selling.confirmVacancies(business.id, ids, requestId, code, needsAccept ? ownerAccepts : undefined);
               setResult(r);
               await client.invalidateQueries({ queryKey: ['selling'] });
               await client.invalidateQueries({ queryKey: ['field-work'] });

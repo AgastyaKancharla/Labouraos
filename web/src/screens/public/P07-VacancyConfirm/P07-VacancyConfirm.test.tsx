@@ -17,6 +17,24 @@ describe('P07-VacancyConfirm', () => {
     expect(await screen.findByText(/below the legal minimum wage for this work, about ₹23,376 a month/)).toBeInTheDocument();
   });
 
+  it('1 Dec: below the legal minimum, the owner must tick that he understands before the code is sent; the tick goes with the confirm', async () => {
+    const api = mockApi({
+      'GET /vacancy-confirm/vtok': { ...details, belowLegalMinimum: true, legalMinimumPaise: 2337600 },
+      'POST /vacancy-confirm/vtok/send-otp': { requestId: 'vreq', otpRequestId: 'vreq', phone: '******4321' },
+      'POST /vacancy-confirm/vtok': { vacancyCode: 'VC-00031', status: 'open', confirmedAt: '2026-11-16T07:10:00Z' },
+    });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Send code to confirm' }));
+    expect(await screen.findByText(/Tick the box above first/)).toBeInTheDocument();
+    expect(api.calls('POST /vacancy-confirm/vtok/send-otp')).toHaveLength(0);
+    await userEvent.click(screen.getByRole('checkbox', { name: /I understand this salary is below the legal minimum wage/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send code to confirm' }));
+    await userEvent.click(screen.getAllByRole('textbox').find((el) => el.getAttribute('inputmode') === 'numeric')!);
+    await userEvent.paste('802291');
+    await screen.findByText('Confirmed, thank you');
+    expect(api.calls('POST /vacancy-confirm/vtok')[0]!.body).toEqual({ otpRequestId: 'vreq', code: '802291', acceptBelowMinimum: true });
+  });
+
   it('no below-minimum line when the salary is legal', async () => {
     mockApi({ 'GET /vacancy-confirm/vtok': { ...details, belowLegalMinimum: false, legalMinimumPaise: null } });
     render();

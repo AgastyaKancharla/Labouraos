@@ -413,10 +413,10 @@ export class VacancyService {
         );
       });
     }
-    const created: Array<{ id: string; code: string; status: string; tradeSkill: string; headcount: number }> = [];
+    const created: Array<{ id: string; code: string; status: string; tradeSkill: string; headcount: number; belowLegalMinimum: boolean }> = [];
     for (let i = 0; i < dtos.length; i += 1) {
       const v = await withVacancyIndex(i, () => this.create(businessId, dtos[i], actorId, { sendCode: false }));
-      created.push({ id: v.id, code: v.code, status: v.status, tradeSkill: v.tradeSkill, headcount: v.headcount });
+      created.push({ id: v.id, code: v.code, status: v.status, tradeSkill: v.tradeSkill, headcount: v.headcount, belowLegalMinimum: v.belowLegalMinimum === true });
     }
     let confirmation: Awaited<ReturnType<VacancyConfirmationService['sendBatchCode']>> | { error: string } | null;
     try {

@@ -268,6 +268,8 @@ export const sellingEn = {
   'fa17.belowTitle': 'Below the legal minimum wage.',
   'fa17.belowBody': 'The legal minimum for this work is about {amount} a month. You can still save. Tell the owner, and tick below. The business is the employer and is responsible for wages, PF and ESI.',
   'fa17.ownerTold': 'Owner told about the legal minimum wage',
+  'fa17.ownerAccepts': 'Owner, please tick: I understand the salary is below the legal minimum wage, and I still confirm it.',
+  'fa17.ownerAcceptsFirst': 'Hand the phone to the owner: he ticks the box above before the code confirms.',
   'fa17.shift': 'Shift',
   'fa17.neededFrom': 'Needed from',
   'fa17.extras': 'Extras',

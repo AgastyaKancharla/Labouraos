@@ -13,7 +13,7 @@ import { formatTimeIst } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
-import { ErrorBanner, formatRupees, Note, QueryView, useParam, vacancyShiftText } from '../_selling';
+import { ErrorBanner, formatRupees, Note, QueryView, useParam, UserFacingError, vacancyShiftText } from '../_selling';
 import { OtpStep } from '../_selling/OtpStep';
 import { roleKey } from '../FA18-CallOwner';
 import { VacancyEdit } from './VacancyEdit';
@@ -84,6 +84,9 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
   const queue = useOfflineQueue();
   const client = useQueryClient();
   const [told, setTold] = useState(false);
+  // 1 Dec (owner): below the legal minimum, the owner himself ticks on this phone before the code confirms.
+  const [ownerAccepts, setOwnerAccepts] = useState(false);
+  const needsAccept = row?.belowLegalMinimum === true;
   const [sent, setSent] = useState<OtpSent | null>(null);
   // 29 Nov (owner decision): agents change a vacancy here; the owner confirms the new details again.
   const editParam = useParam('edit');
@@ -178,6 +181,12 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
         </Card>
       ) : (
         <Card stripe accent="gold">
+          {needsAccept ? (
+            <>
+              <Banner tone="warn" title={t('fa17.belowTitle')} testID="vacancy-below" />
+              <Checkbox label={t('fa17.ownerAccepts')} checked={ownerAccepts} onChange={setOwnerAccepts} testID="vacancy-owner-accepts" />
+            </>
+          ) : null}
           <OtpStep
             key={initial?.otpRequestId ?? 'none'}
             testID="vacancy-otp"
@@ -187,7 +196,8 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
             intro={(s) => t('fa17b.sent', { name: s.contactName ?? contact, role: t(roleKey(role)), last4: s.sentToLast4 })}
             send={(prev, channel) => selling.sendVacancyCode(id, prev, channel)}
             verify={async (requestId, code) => {
-              await selling.confirmVacancy(id, requestId, code);
+              if (needsAccept && !ownerAccepts) throw new UserFacingError(t('fa17.ownerAcceptsFirst'));
+              await selling.confirmVacancy(id, requestId, code, needsAccept ? ownerAccepts : undefined);
               await client.invalidateQueries({ queryKey: ['selling'] });
               await client.invalidateQueries({ queryKey: ['field-work'] });
             }}

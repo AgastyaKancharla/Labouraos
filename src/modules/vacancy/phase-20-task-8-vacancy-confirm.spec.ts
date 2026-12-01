@@ -261,9 +261,14 @@ describe('Phase 20 Task 8: every vacancy confirmed by OTP, and the minimum-wage 
     expect(awaiting).toBe(before);
 
     const requestId = submitted.body.confirmation.otpRequestId as string;
+    // 1 Dec (owner): below the legal minimum, the owner must also accept it; the code is not used up.
+    const notAccepted = await request(server()).post(`/vacancies/${draft.id}/confirm`)
+      .set('Authorization', `Bearer ${callAgentToken}`)
+      .send({ otpRequestId: requestId, code: code(requestId) }).expect(400);
+    expect(notAccepted.body.code).toBe('BELOW_MINIMUM_ACCEPT_REQUIRED');
     await request(server()).post(`/vacancies/${draft.id}/confirm`)
       .set('Authorization', `Bearer ${callAgentToken}`)
-      .send({ otpRequestId: requestId, code: code(requestId) }).expect(201);
+      .send({ otpRequestId: requestId, code: code(requestId), acceptBelowMinimum: true }).expect(201);
     const after = (await metrics.getCallAgentMetrics(callAgentId)).metrics.vacanciesCaptured;
     expect(after).toBe(before + 1);
   });

@@ -547,6 +547,7 @@ export interface VacancyConfirmed {
 export const vacancyConfirmApi = {
   details: (token: string) => api.get<VacancyConfirmDetails>(`/vacancy-confirm/${enc(token)}`, PUBLIC),
   sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/vacancy-confirm/${enc(token)}/send-otp`, channel ? { channel } : {}, PUBLIC),
-  confirm: (token: string, otpRequestId: string, code: string) =>
-    api.post<VacancyConfirmed>(`/vacancy-confirm/${enc(token)}`, { otpRequestId, code }, PUBLIC),
+  /** 1 Dec: `acceptBelowMinimum` — the owner's own tick when the salary is below the legal minimum. */
+  confirm: (token: string, otpRequestId: string, code: string, acceptBelowMinimum?: boolean) =>
+    api.post<VacancyConfirmed>(`/vacancy-confirm/${enc(token)}`, { otpRequestId, code, ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }, PUBLIC),
 };

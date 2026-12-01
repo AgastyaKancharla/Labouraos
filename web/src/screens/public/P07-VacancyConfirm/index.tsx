@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { vacancyConfirmApi } from '../shared/api';
 import { dateTimeLabel, dayLabel, rupeeRange, shiftText } from '../shared/format';
-import { ActionError, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row, Warn } from '../shared/ui';
+import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row, Warn } from '../shared/ui';
 
 /**
  * P07-VacancyConfirm (rev 192 fix S3; no design file, built like P04-Agreement).
@@ -24,6 +24,9 @@ export default function VacancyConfirm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [confirmed, setConfirmed] = useState(false);
+  // 1 Dec (owner): below the legal minimum, the owner ticks that he understands before confirming.
+  const [acceptBelow, setAcceptBelow] = useState(false);
+  const [triedWithoutTick, setTriedWithoutTick] = useState(false);
 
   if (confirmed && details.data) {
     const d = details.data;
@@ -54,7 +57,7 @@ export default function VacancyConfirm() {
     setBusy(true);
     setError(null);
     try {
-      await vacancyConfirmApi.confirm(token, requestId, typed);
+      await vacancyConfirmApi.confirm(token, requestId, typed, d.belowLegalMinimum ? acceptBelow : undefined);
       setConfirmed(true);
     } catch (e) {
       setError(e);
@@ -85,8 +88,11 @@ export default function VacancyConfirm() {
         {d.shift && <Row label={t('pub.offer.shift')}>{shiftText(d.shift, t)}</Row>}
         {d.startDate && <Row label={t('pub.vac.start')}>{dayLabel(d.startDate, language)}</Row>}
       </div>
-      {d.belowLegalMinimum && d.legalMinimumPaise ? (
-        <Warn emoji="⚠️">{t('pub.vac.belowMinimum', { amount: rupeeRange(d.legalMinimumPaise, null) })}</Warn>
+      {d.belowLegalMinimum ? (
+        <>
+          {d.legalMinimumPaise ? <Warn emoji="⚠️">{t('pub.vac.belowMinimum', { amount: rupeeRange(d.legalMinimumPaise, null) })}</Warn> : null}
+          <Choice checked={acceptBelow} onChange={setAcceptBelow} title={t('pub.vac.acceptBelow')} missing={triedWithoutTick} />
+        </>
       ) : null}
       <Muted>{t('pub.vac.wrong')}</Muted>
       <OtpBlock
@@ -98,6 +104,8 @@ export default function VacancyConfirm() {
         onCode={setCode}
         invalid={Boolean(error)}
         sendLabel={t('pub.vac.sendToConfirm')}
+        checkBeforeSend={() => (d.belowLegalMinimum && !acceptBelow ? t('pub.vac.acceptBelowFirst') : null)}
+        onBlocked={() => setTriedWithoutTick(true)}
         hint={t('pub.vac.codeConfirms')}
         onComplete={(typed) => void confirm(typed)}
         submitting={busy}
