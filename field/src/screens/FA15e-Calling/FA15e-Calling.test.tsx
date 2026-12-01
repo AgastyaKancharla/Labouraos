@@ -107,4 +107,21 @@ describe('FA15e Calling the job seeker', () => {
     expect(screen.getByTestId('call-missed')).toHaveTextContent(/Pick “No answer” below/);
     expect(screen.queryByTestId('on-call')).toBeNull();
   });
+
+  it('1 Dec: "No answer" shows the WhatsApp/SMS sent and that his call agent calls him about this job', async () => {
+    const { route } = routeTable({
+      '/screens/field-selling/candidates/js-1?vacancyId=vac-1': candidate,
+      'POST /field-selling/calls': { callRecordId: 'call-3' },
+      '/calls/call-3': { id: 'call-3', answered: false, providerStatus: 'no-answer', endedAt: new Date().toISOString() },
+      '/field-selling/calls/call-3/missed': { final: true, messages: ['whatsapp', 'sms'], retry: { dueAt: '2026-12-02T03:30:00.000Z', byName: 'Priya', byRole: 'call_agent', byMe: false } },
+    });
+    await renderWithApp(<CallingScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('place-call'));
+    await fireEvent.press(screen.getByTestId('place-call'));
+    await waitFor(() => screen.getByTestId('call-missed'));
+    await fireEvent.press(screen.getByText('No answer'));
+    await waitFor(() => expect(screen.getByTestId('missed-summary')).toHaveTextContent(/“We tried to call you” went to Manjunath on WhatsApp and SMS\./));
+    expect(screen.getByTestId('missed-summary')).toHaveTextContent(/Priya \(his call agent\) will call him .* and tell him about this job\./);
+    expect(screen.getByTestId('next-candidate')).toBeTruthy();
+  });
 });

@@ -119,4 +119,23 @@ describe('Profile (CA04 / CA04b)', () => {
     renderScreen(<Profile />, opts);
     expect(await screen.findByRole('button', { name: /try again/i })).toBeInTheDocument();
   });
+
+  it('1 Dec: the owner liked him but the field agent could not reach him: why, and Book that job', async () => {
+    mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile({
+        onList: workItem({
+          kind: 'retry', category: 'callbacks', priority: false,
+          detail: { taskId: 't1', likedVacancyId: 'vac-9', vacancyId: 'vac-9', likedTrade: 'Electrician', likedBusiness: 'Reddy mess', likedByName: 'fa test' },
+        }),
+      }),
+      'GET /call-work/people/JS-00198/jobs': jobs,
+      'GET /call-work/home': homeData(),
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts);
+    expect(await screen.findByText(/the owner of Reddy mess liked him for Electrician, but fa test couldn’t reach him from the shop/)).toBeInTheDocument();
+    const book = screen.getByTestId('book-liked');
+    expect(book).toHaveTextContent('Book: Electrician at Reddy mess');
+    expect(book.getAttribute('href')).toMatch(/\/call-agent\/book\?person=JS-00198&vacancy=vac-9$|vacancy=vac-9/);
+  });
 });

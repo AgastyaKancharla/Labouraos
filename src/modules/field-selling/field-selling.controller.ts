@@ -104,6 +104,12 @@ export class FieldSellingController {
     return this.selling.callCandidate(actorOf(req), body);
   }
 
+  @Get('field-selling/calls/:id/missed')
+  @RequireRoles(...SELLERS)
+  missedCall(@Req() req: Req, @Param('id') id: string) {
+    return this.selling.missedCall(actorOf(req), id);
+  }
+
   @Post('field-selling/calls/:id/answer')
   @RequireRoles(...SELLERS)
   answer(@Req() req: Req, @Param('id') id: string, @Body() body: { answer?: string; reason?: string }) {
