@@ -25,6 +25,26 @@ describe('Book an interview (CA06)', () => {
     await waitFor(() => expect(api.calls('POST /interviews')).toHaveLength(1));
     expect(api.calls('POST /interviews')[0]!.body).toEqual({ vacancyId: 'v1', jobSeekerId: 'js1', slotId: 's1' });
   });
+
+  it('walk-in job with no slot (added in Laboura Field): picks the day and books at the walk-in hours', async () => {
+    const walkInJob = { ...jobs.jobs[0]!, slots: [], interviewType: 'walk_in', walkIn: { start: '10:30', end: '18:00' } };
+    const api = mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile(),
+      'GET /call-work/people/JS-00198/jobs': { ...jobs, jobs: [walkInJob] },
+      'POST /interviews': { id: 'i9', replyDueAt: '2026-11-13T04:45:00Z' },
+    });
+    signInAs('call_agent');
+    // 11:30 AM IST: today's walk-in has started, so the first day offered is tomorrow.
+    renderScreen(<BookInterview />, { portal: 'call-agent', path: '/call-agent/interviews/book?person=JS-00198&vacancy=v1', now: NOW });
+    expect(await screen.findByTestId('walk-in-pick')).toHaveTextContent('Walk-in interview: pick the day (10:30 AM to 6:00 PM)');
+    expect(screen.queryByText('No interview slots are open for this job.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Thu, 12 Nov · walk in 10:30 AM to 6:00 PM/)).toBeChecked();
+    await userEvent.click(screen.getByLabelText(/Fri, 13 Nov/));
+    expect(screen.getByText(/Fri, 13 Nov/, { selector: '.script' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Send the offer' }));
+    await waitFor(() => expect(api.calls('POST /interviews')).toHaveLength(1));
+    expect(api.calls('POST /interviews')[0]!.body).toEqual({ vacancyId: 'v1', jobSeekerId: 'js1', walkInDate: '2026-11-13' });
+  });
 });
 
 describe('Offer sent (CA06b)', () => {

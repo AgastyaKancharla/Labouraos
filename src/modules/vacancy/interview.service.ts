@@ -96,6 +96,9 @@ interface MatchForBooking {
   };
 }
 
+/** 1 Dec: how far ahead a walk-in day can be picked when the vacancy has no slot. */
+const WALK_IN_DAYS_AHEAD = 14;
+
 @Injectable()
 export class InterviewService {
   constructor(
@@ -123,6 +126,37 @@ export class InterviewService {
     if (!this.legal) throw new Error('LegalDocumentService is required for the re-consent guard');
     const status = await this.legal.status('job_seeker', jobSeekerId);
     if (status.needsReconsent) throw new ReconsentRequiredException(status);
+  }
+
+  /**
+   * 1 Dec: a walk-in vacancy with no open slot (a vacancy added in Laboura Field has none) —
+   * the slot for the picked day at the usual walk-in hours from Settings (Master Guide: walk-in
+   * 10:30 AM–6:00 PM by default), made once per day, so the call agent can book it like the field
+   * agent does. Tomorrow at the earliest when today's walk-in has started; at most 14 days ahead.
+   */
+  async walkInSlotFor(vacancyRef: string, walkInDate: string): Promise<string> {
+    const vacancy = await this.prisma.vacancy.findFirst({
+      where: vacancyRef?.startsWith('VC-') ? { code: vacancyRef } : { id: vacancyRef ?? '' },
+      select: { id: true, interviewType: true },
+    });
+    if (!vacancy) throw new NotFoundException(`Vacancy '${vacancyRef}' not found`);
+    if ((vacancy.interviewType ?? 'walk_in') !== 'walk_in') throw new BadRequestException('Pick one of the interview slots for this job');
+    const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(walkInDate ?? '');
+    if (!day) throw new BadRequestException('Pick the walk-in day');
+    const policy = await this.pricingService.current();
+    const at = (clock: string) => {
+      const [h, m] = clock.split(':').map(Number);
+      return localCalendarToUtc(Number(day[1]), Number(day[2]), Number(day[3]), h, m, 0, 0, 'Asia/Kolkata');
+    };
+    const startsAt = at(policy.walkInStart);
+    const endsAt = at(policy.walkInEnd);
+    const now = this.clock.now();
+    if (startsAt.getTime() <= now.getTime()) throw new BadRequestException('Pick a walk-in day in the future');
+    if (startsAt.getTime() > now.getTime() + WALK_IN_DAYS_AHEAD * 24 * 60 * 60 * 1000) throw new BadRequestException(`Pick a walk-in day within ${WALK_IN_DAYS_AHEAD} days`);
+    const existing = await this.prisma.vacancyInterviewSlot.findFirst({ where: { vacancyId: vacancy.id, startsAt, endsAt }, select: { id: true } });
+    if (existing) return existing.id;
+    const slot = await this.prisma.vacancyInterviewSlot.create({ data: { vacancyId: vacancy.id, startsAt, endsAt, capacity: null } });
+    return slot.id;
   }
 
   async book(dto: BookInterviewDto, staffId: string) {
