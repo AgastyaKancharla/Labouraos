@@ -233,6 +233,24 @@ describe('Team Lead portal endpoints', () => {
     expect(after.body.summary.fakesThisMonth).toBeGreaterThanOrEqual(1);
   });
 
+  it('1 Dec: warns when an ID of the same type has the same last 4 characters as someone else\'s', async () => {
+    const last4 = `Q${stamp.slice(-3)}`;
+    const mk = (suffix: string, n: string) => prisma.jobSeeker.create({
+      data: { code: `JS-TLID-${suffix}-${stamp}`, name: `Same Id ${suffix}`, phone: `+9194${n}${stamp.slice(-7)}`, minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'paid_waiting_id', registeredByStaffId: caller.id, paymentReceivedAt: shared.at, createdAt: shared.at },
+    });
+    const first = await mk('A', '1');
+    const second = await mk('B', '2');
+    cleanup.seekers.push(first.id, second.id);
+    await prisma.identityVerification.create({ data: { jobSeekerId: first.id, method: 'pan', vendor: 'team_lead_check', status: 'verified', last4 } });
+    await prisma.identityVerification.create({ data: { jobSeekerId: second.id, method: 'pan', vendor: 'team_lead_check', status: 'pending', last4 } });
+    const list = await get(lead, '/team-lead/registrations');
+    const row = (list.body.rows as Array<{ jobSeeker: { id: string } | null; sameIdAs: string[]; sameIdOutside: number; signals: string[]; verdict: string }>).find((r) => r.jobSeeker?.id === second.id);
+    expect(row?.sameIdAs).toEqual([first.code]);
+    expect(row?.sameIdOutside).toBe(0);
+    expect(row?.signals).toContain('Same ID as another person');
+    expect(row?.verdict).not.toBe('Looks normal');
+  });
+
   it('reminds an agent in the team with a bell', async () => {
     expect((await post(lead, '/team-lead/remind', { staffId: outsider.id, text: 'Call him' })).status).toBe(404);
     const ok = await post(lead, '/team-lead/remind', { staffId: caller.id, text: 'Call JS-00203 first' });

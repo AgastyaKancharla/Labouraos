@@ -307,6 +307,18 @@ describe('Check registrations (T-Verify) and Agents (T-Agents)', () => {
     await waitFor(() => expect(api.calls('POST /team-lead/registrations/r2/check')[0].body).toEqual({ verdict: 'fake', note: 'Same face as JS-00118' }));
   });
 
+  it('1 Dec: warns when the ID has the same type and last 4 characters as someone else', async () => {
+    mockApi({
+      ...common,
+      'GET /team-lead/registrations': { summary: { toCheck: 1, possibleDuplicates: 1, checkedThisMonth: 0, fakesThisMonth: 0 }, rows: [{ jobSeeker: { id: 'r5', code: 'JS-00012', name: 'Manoj Kumar' }, trade: 'Electrician', registeredBy: sneha, paid: true, hasSelfie: false, idCheck: null, duplicates: [], sameIdAs: ['JS-00008'], sameIdOutside: 1, signals: ['Same ID as another person'], verdict: 'Same ID as another person' }] },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
+    expect(await screen.findByText('Same ID (type and last 4) as')).toBeInTheDocument();
+    expect(screen.getByText('JS-00008 · compare the cards · 1 person outside your team · ask your Manager')).toBeInTheDocument();
+    expect(screen.getAllByText('Same ID as another person').length).toBeGreaterThan(0);
+  });
+
   it('shows the live selfie next to the Aadhaar QR photo, the UIDAI badge and the phone flag; approving completes the check', async () => {
     const api = mockApi({
       ...common,
