@@ -242,7 +242,7 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
         return { ...partner };
       }),
     partnerTerms: () =>
-      wait(() => ({ referralPayoutPaise: 20000, version: '1.0', termsHtml: '', summaryHtml: '<p>You earn <strong>₹200</strong> when someone you refer joins a job.</p>', bodyHtml: '<p>Full terms (pretend data).</p>', payoutDetailsCoolingHours: 48, activationFeePaise: 49900 })),
+      wait(() => ({ referralPayoutPaise: 15000, version: '1.0', termsHtml: '', summaryHtml: '<p>You earn <strong>₹150</strong> when someone you refer joins a job.</p>', bodyHtml: '<p>Full terms (pretend data).</p>', payoutDetailsCoolingHours: 48, activationFeePaise: 49900 })),
     acceptPartnerTerms: (token, requestId) =>
       wait(() => {
         needCode(requestId);

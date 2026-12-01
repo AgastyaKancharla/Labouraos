@@ -374,7 +374,7 @@ export class CustomerHomeService {
     const referralId = profile.referralId!;
     const now = this.clock.now();
     const yearStart = new Date(Date.UTC(now.getUTCMonth() >= 3 ? now.getUTCFullYear() : now.getUTCFullYear() - 1, 3, 1) - 330 * 60_000);
-    const [referral, verification, payoutAccount, consent, referred, payouts] = await Promise.all([
+    const [referral, verification, payoutAccount, consent, referred, payouts, policy] = await Promise.all([
       this.prisma.referral.findUniqueOrThrow({
         where: { id: referralId },
         select: { code: true, name: true, pausedAt: true, photoStoragePath: true },
@@ -397,6 +397,7 @@ export class CustomerHomeService {
         orderBy: { createdAt: 'desc' },
         select: { amount: true, status: true, createdAt: true, paidAt: true, bankUtr: true, gatewayReference: true },
       }),
+      this.pricing.current(),
     ]);
     // The partner's personal share link page (rev 202): /p/ref/<random slug>, never the RF code.
     const link = shareLinkUrl(await ensureShareSlug(this.prisma, referralId));
@@ -436,6 +437,8 @@ export class CustomerHomeService {
         return { firstName: firstName(r.name), stage, since: joined ?? interview ?? r.paymentReceivedAt ?? r.createdAt };
       }),
       money: {
+        /** What one referral who joins earns now (PricingPolicy.referralPayoutPaise, set by the CEO; ₹150 from 28 Nov). */
+        rewardPaise: policy.referralPayoutPaise,
         duePaise: sum('due'),
         approvedPaise: sum('approved'),
         paidPaise: sum('paid'),

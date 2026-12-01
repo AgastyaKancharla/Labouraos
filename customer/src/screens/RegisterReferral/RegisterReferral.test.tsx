@@ -24,7 +24,7 @@ describe('Referral partner registration', () => {
   it('sends the details, then terms, selfie, ID and UPI open in the secure sheet', async () => {
     const api = fakeApi({ registerReferralPartner: async () => ({ profile: refProfile, existing: false }) });
     await renderWithApp(<RegisterReferral />, { api, account: account({ name: 'Asha K' }) });
-    expect(await screen.findByText(/You earn ₹200 when someone you refer joins a job/)).toBeTruthy();
+    expect(await screen.findByText(/You earn ₹150 when someone you refer joins a job/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('ref-submit'));
     expect(screen.getByTestId('ref-type-error')).toBeTruthy();
     expect(api.registerReferralPartner).not.toHaveBeenCalled();

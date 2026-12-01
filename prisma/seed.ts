@@ -131,7 +131,7 @@ export async function seed(prismaClient?: PrismaClient) {
           activationFeePaise: 49900,
           placementFeePercent: 50,
           gstPercent: 18,
-          referralPayoutPaise: 20000,
+          referralPayoutPaise: 15000,
           joiningRewardPaise: 20000,
           joiningRewardAfterDays: 30,
           jobSeekerGuaranteeDays: 30,

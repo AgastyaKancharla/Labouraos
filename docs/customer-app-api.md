@@ -405,7 +405,7 @@ Home opens next time (proposal 3.3).
   "legalMinimumWageEffectiveFrom": "2026-05-22", "salaryDaysPerMonth": 26, "adultMinimumAge": 18,
   "jobSeeker": { "bestTimeToCall": ["09-12", "12-15", "15-18", "18-21", "09-21"], "shiftPreferences": ["day", "night", "rotational", "any"], "jobTypes": ["full_time", "part_time", "live_in"], "salaryPeriods": ["monthly", "daily"], "maxTrades": 3 },
   "business": { "businessTypes": ["the grouped list's values (22 Nov), never household"], "businessTypeGroups": [{ "key": "food", "label": "Food & hospitality", "types": [{ "value": "restaurant", "label": "Restaurant" }, "…"] }, "…"], "businessTypeOtherMax": 80, "contactRoles": ["owner", "manager", "hr", "supervisor"], "employeeCountBands": ["…"], "yearsRunningBands": ["…"], "hiringFrequencies": ["…"] },
-  "referral": { "types": ["individual", "business"], "individualRoles": ["auto_driver", "…"] },
+  "referral": { "types": ["individual", "business"], "individualRoles": ["auto_driver", "…"], "rewardPaise": 15000 },
   "vacancy": { "extras": ["…"], "interviewTypes": ["walk_in", "scheduled"], "salaryPeriods": ["monthly", "daily"] },
   "callbackTopics": ["signup", "…"]
 }
@@ -727,14 +727,15 @@ when it is above 0 (§8.2).
   "paused": false,
   "steps": { "terms": true, "selfie": true, "idCheck": true, "upi": true },
   "share": {
-    "link": "https://app.laboura.com/r/RF-00034",
-    "qrText": "https://app.laboura.com/r/RF-00034",
+    "link": "https://app.laboura.com/p/ref/k3v9q2m8xa",
+    "qrText": "https://app.laboura.com/p/ref/k3v9q2m8xa",
     "whatsappText": "…"
   },
   "referred": [ { "firstName": "Ravi", "stage": "joined", "since": "…" } ],
   "money": {
-    "duePaise": 20000, "approvedPaise": 0, "paidPaise": 40000, "yearTotalPaise": 40000,
-    "statement": [ { "amountPaise": 20000, "status": "paid", "date": "…", "upiReference": "…" } ]
+    "rewardPaise": 15000,
+    "duePaise": 15000, "approvedPaise": 0, "paidPaise": 30000, "yearTotalPaise": 30000,
+    "statement": [ { "amountPaise": 15000, "status": "paid", "date": "…", "upiReference": "…" } ]
   },
   "nextAction": "share_link"
 }
@@ -742,8 +743,9 @@ when it is above 0 (§8.2).
 
 - `referred`: **first name and stage only** (`registered`, `paid`, `interview`, `joined`).
   Never a phone number, surname or workplace (decided, question 18).
-- `money`: ₹200 per referred person who **joins**; a payout statement, not an
-  invoice. Business referrals are listed without an amount (not decided).
+- `money`: `rewardPaise` per referred person who **joins** (the CEO's setting,
+  `PricingPolicy.referralPayoutPaise`: ₹150 from 28 Nov, was ₹200; a payout already
+  made keeps its own amount in `statement`); a payout statement, not an invoice. Business referrals are listed without an amount (not decided).
 - `paused`: true when the CEO has paused the partner: new referrals are refused;
   earned money is still paid.
 - `share.link` is the partner's personal share link page, `PUBLIC_APP_URL` + `/p/ref/<slug>`
@@ -762,7 +764,7 @@ Master Guide, 21 Nov: referral partners get a submit-a-lead form in the app.
 A lead is someone who wants a job, or a business that needs staff, who agreed
 to be called by Laboura. **It is not a registration:** the call team calls, and
 if the person registers, "referred by" is this partner (`referralCode`). The
-reward does not change: ₹200 only when a referred candidate joins a job.
+reward does not change: `rewardPaise` (₹150) only when a referred candidate joins a job.
 
 **Switched off until the office software picks leads up** (a call list):
 `CUSTOMER_REFERRAL_LEADS=on` on the server turns it on; `GET /config` says
@@ -1353,7 +1355,7 @@ schema yet (prisma/ belongs to Agent A).
 ## 15. Referral partner: personal share link (21 Nov, Master Guide rev 202) — for the customer-app session
 
 > **For the customer-app session (Builder D, 21 Nov):** nothing here changes the
-> partner's reward (₹200 when the referred person joins) or any other rule.
+> partner's reward (₹150 when the referred person joins, the CEO's setting) or any other rule.
 > "Send a lead" stays your route (§7.3b); the office now picks those leads up.
 
 Every partner has a **personal share link and QR**: `https://app.laboura.com/p/ref/<slug>`

@@ -573,6 +573,9 @@ describe('Customer app API', () => {
       // The personal share link page (rev 202): a random slug, never the RF code.
       expect(home.body.share.link).toMatch(/\/p\/ref\/[a-z0-9]{10}$/);
       expect(home.body.share.whatsappText).toContain(referral.code);
+      // The reward shown is the CEO's current setting (₹150 from 28 Nov), never a number fixed in the app.
+      const policy = await prisma.pricingPolicy.findFirstOrThrow({ where: { effectiveFrom: { lte: new Date() } }, orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }] });
+      expect(home.body.money.rewardPaise).toBe(policy.referralPayoutPaise);
       // Referring yourself is refused — with the same answer as an unknown code (INF-14: no oracle).
       const selfRef = await auth(http().post(`${API}/me/register/job-seeker`), session.accessToken)
         .send({ dateOfBirth: '1995-05-17', referralCode: referral.code, otp: await freshOtp(session.accessToken, 'register') })
@@ -732,6 +735,7 @@ describe('Customer app API', () => {
         areas: expect.any(Array), trades: expect.any(Array), legalMinimumWagePaise: expect.objectContaining({ unskilled: expect.any(Number) }),
       }));
       expect(options.body.business.businessTypes).not.toContain('household');
+      expect(options.body.referral.rewardPaise).toEqual(expect.any(Number));
       const phone = newPhone();
       const partner = await signIn(phone);
       const code = await freshOtp(partner.accessToken, 'register');

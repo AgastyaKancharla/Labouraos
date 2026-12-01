@@ -145,6 +145,8 @@ export function legalMinimumOf(trade: Trade, zone?: MinimumWageZone | null): num
 export interface FormOptions {
   areas: Area[];
   trades: Trade[];
+  /** rewardPaise: what a partner earns per referred person who joins (the CEO's setting). Missing on older servers. */
+  referral?: { rewardPaise?: number };
 }
 
 export interface Pin {

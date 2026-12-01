@@ -42,7 +42,7 @@ export const signupEn = {
   'ca.signup.script.business.visit_booked': 'Confirm a time for the field agent’s visit. Candidates are shown only after the visit.',
   'ca.signup.script.business.visit_done': 'Check the owner will be at the shop for the visit; the agent will ask for the owner’s OTP.',
   'ca.signup.script.business.approval': 'Tell them a Team Lead is checking what the automatic check could not confirm (a household: the visit); vacancies go live after approval.',
-  'ca.signup.script.referral.terms': 'Explain ₹200 when a referred person joins (not when they pay), and the call-recording consent.',
+  'ca.signup.script.referral.terms': 'Explain ₹150 when a referred person joins (not when they pay), and the call-recording consent.',
   'ca.signup.script.referral.selfie': 'Ask them to take the live selfie in the app.',
   'ca.signup.script.referral.id_check': 'Help them scan their Aadhaar QR or use another ID. The UPI name is checked against it.',
   'ca.signup.script.referral.upi': 'Ask for the UPI ID in their own name; the name must match the ID.',

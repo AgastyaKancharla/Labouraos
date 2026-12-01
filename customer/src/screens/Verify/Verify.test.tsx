@@ -229,7 +229,7 @@ describe('Referral partner steps in the app', () => {
     await renderVerify('referral_registration', 'p-ref', steps);
     await openWithCode('rp-code');
     const terms = await screen.findByTestId('rp-terms');
-    expect(terms).toHaveTextContent(/You earn ₹200 when a job seeker you referred joins a job/);
+    expect(terms).toHaveTextContent(/You earn ₹150 when a job seeker you referred joins a job/);
     await fireEvent.press(screen.getByTestId('rp-terms-tick-terms'));
     await fireEvent.press(screen.getByTestId('rp-terms-tick-recording'));
     expect(screen.getByTestId('rp-terms-agree')).toBeDisabled(); // the separate ID-check consent (S2) too
