@@ -35,7 +35,7 @@ export interface TopBarProps {
   showSearch?: boolean;
   /** Keep the h1 for screen readers and the tab title, but don't show it (designs with no visible heading, e.g. CA03 Home). */
   titleHidden?: boolean;
-  notifications?: { items: NotificationItem[]; count: number; onOpen?: () => void; onDone?: (id: string, reason?: DoneReason) => void };
+  notifications?: { items: NotificationItem[]; count: number; onOpen?: () => void; onDone?: (id: string, reason?: DoneReason) => void; totals?: { todo: number; info: number } };
   /** Coloured icon tile before the page title (Command Center colours). */
   icon?: NavIconName;
   iconTone?: TileTone;
@@ -96,7 +96,7 @@ export function TopBar({
               count={bell.count}
               onOpen={bell.onOpen}
               onDone={bell.onDone}
-              totals={'totals' in bell ? bell.totals : undefined}
+              totals={bell.totals}
               allPath={notificationsScreen ? `${portal.root}/${notificationsScreen.path}` : undefined}
             />
           )}
