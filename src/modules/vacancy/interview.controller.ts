@@ -47,10 +47,15 @@ export class InterviewController {
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
   // A Team Lead books only for their own team's job seekers (owner rule, 14 Nov).
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
-  async book(@Body() body: { vacancyId: string; jobSeekerId: string; slotId?: string; walkInDate?: string; interviewType?: string }, @Req() req: AuthenticatedRequest) {
+  book(@Body() body: { vacancyId: string; jobSeekerId: string; slotId?: string; walkInDate?: string; interviewType?: string }, @Req() req: AuthenticatedRequest) {
     // 1 Dec: a walk-in job with no slot is booked for a picked day (walkInDate, YYYY-MM-DD).
-    const slotId = body?.slotId || (typeof body?.walkInDate === 'string' && body.walkInDate ? await this.interviews.walkInSlotFor(body.vacancyId, body.walkInDate) : undefined);
-    return this.interviews.book({ vacancyId: body?.vacancyId, jobSeekerId: body?.jobSeekerId, slotId: slotId as string, interviewType: typeof body?.interviewType === 'string' ? body.interviewType : undefined }, req.user.sub);
+    return this.interviews.book({
+      vacancyId: body?.vacancyId,
+      jobSeekerId: body?.jobSeekerId,
+      slotId: typeof body?.slotId === 'string' && body.slotId ? body.slotId : undefined,
+      walkInDate: typeof body?.walkInDate === 'string' && body.walkInDate ? body.walkInDate : undefined,
+      interviewType: typeof body?.interviewType === 'string' ? body.interviewType : undefined,
+    }, req.user.sub);
   }
 
   @Get('reply/:token')

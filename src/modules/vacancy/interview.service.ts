@@ -64,7 +64,10 @@ export function publicOwnerResult<T extends { placement: unknown }>(result: T) {
 interface BookInterviewDto {
   vacancyId: string;
   jobSeekerId: string;
-  slotId: string;
+  /** One of the vacancy's slots, or — for a walk-in vacancy with no slot — walkInDate. */
+  slotId?: string;
+  /** 1 Dec: YYYY-MM-DD; the walk-in day for a vacancy with no slot (see walkInSlotFor). */
+  walkInDate?: string;
   /**
    * 25 Nov (rev 212, B9f): how the interview happens — at_shop / walk_in (at the workplace),
    * phone, or laboura_office. At a workplace inside the owner's home the first interview must be
@@ -153,14 +156,19 @@ export class InterviewService {
     const now = this.clock.now();
     if (startsAt.getTime() <= now.getTime()) throw new BadRequestException('Pick a walk-in day in the future');
     if (startsAt.getTime() > now.getTime() + WALK_IN_DAYS_AHEAD * 24 * 60 * 60 * 1000) throw new BadRequestException(`Pick a walk-in day within ${WALK_IN_DAYS_AHEAD} days`);
-    const existing = await this.prisma.vacancyInterviewSlot.findFirst({ where: { vacancyId: vacancy.id, startsAt, endsAt }, select: { id: true } });
-    if (existing) return existing.id;
-    const slot = await this.prisma.vacancyInterviewSlot.create({ data: { vacancyId: vacancy.id, startsAt, endsAt, capacity: null } });
-    return slot.id;
+    // One slot per vacancy and day, even when two bookings for it arrive together: the get-or-create
+    // runs under a lock for this vacancy and day.
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`walk-in-slot:${vacancy.id}:${walkInDate}`}))`);
+      const existing = await tx.vacancyInterviewSlot.findFirst({ where: { vacancyId: vacancy.id, startsAt, endsAt }, select: { id: true } });
+      if (existing) return existing.id;
+      const slot = await tx.vacancyInterviewSlot.create({ data: { vacancyId: vacancy.id, startsAt, endsAt, capacity: null } });
+      return slot.id;
+    });
   }
 
   async book(dto: BookInterviewDto, staffId: string) {
-    if (!dto?.vacancyId || !dto?.jobSeekerId || !dto?.slotId) {
+    if (!dto?.vacancyId || !dto?.jobSeekerId || (!dto?.slotId && !dto?.walkInDate)) {
       throw new BadRequestException('vacancyId, jobSeekerId and slotId are required');
     }
 
@@ -207,7 +215,16 @@ export class InterviewService {
     if (!seeker) throw new NotFoundException(`Job seeker '${dto.jobSeekerId}' not found`);
     await this.assertTermsCurrent(seeker.id);
 
-    const slot = await this.prisma.vacancyInterviewSlot.findUnique({ where: { id: dto.slotId } });
+    // 1 Dec: a walk-in day is turned into its slot only after every check above and the matching
+    // rules pass, so a refused booking never leaves a slot behind.
+    let walkInMatch: Awaited<ReturnType<InterviewService['findMatchingCandidate']>> | null = null;
+    let slotId = dto.slotId;
+    if (!slotId) {
+      walkInMatch = await this.findMatchingCandidate(vacancy.id, seeker.id);
+      if (!walkInMatch) throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
+      slotId = await this.walkInSlotFor(vacancy.id, dto.walkInDate as string);
+    }
+    const slot = await this.prisma.vacancyInterviewSlot.findUnique({ where: { id: slotId } });
     if (!slot || slot.vacancyId !== vacancy.id) {
       throw new BadRequestException('The interview slot must belong to the selected vacancy');
     }
@@ -220,7 +237,7 @@ export class InterviewService {
       throw new BadRequestException('The interview slot must end after it starts');
     }
 
-    const match = await this.findMatchingCandidate(vacancy.id, seeker.id);
+    const match = walkInMatch ?? await this.findMatchingCandidate(vacancy.id, seeker.id);
     if (!match) {
       throw new BadRequestException('The job seeker does not pass current matching rules for this vacancy');
     }
