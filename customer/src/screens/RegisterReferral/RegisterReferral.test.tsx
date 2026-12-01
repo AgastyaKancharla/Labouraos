@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import { account, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import { emptyReferral, toReferralForm, validateReferral } from './form';
@@ -46,6 +47,7 @@ describe('Referral partner registration', () => {
         { requestId: 'step-1', code: '123456' },
       ),
     );
-    expect(await screen.findByTestId('ref-saved')).toHaveTextContent(/UPI ID/);
+    // 1 Dec: saved → straight into the app; Home offers the remaining steps.
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/home'));
   });
 });

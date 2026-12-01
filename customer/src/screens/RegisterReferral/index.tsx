@@ -4,17 +4,17 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
-import type { RegisterResult } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Banner, Button, Card, ErrorState, LoadingState, Screen, Text, TextField } from '@/components';
 import { Checkbox, MobileField, PinField, RadioGroup, SelectField, type Choice } from '@/components/form';
 import { useI18n } from '@/i18n';
+import { routes } from '@/navigation/routes';
+import { areaFromLocation } from '@/lib/areaFromLocation';
 import { colors } from '@/theme';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { rupees } from '@/lib/money';
 import { REFERRAL_REWARD_PAISE } from '@/api/live';
 import { RegisterOtpStep } from '../shared/RegisterOtpStep';
-import { SavedNextSteps } from '../shared/SavedNextSteps';
 import { businessTypeChoices } from '../shared/choices';
 import { emptyReferral, toReferralForm, validateReferral, type ReferralErrors } from './form';
 
@@ -33,7 +33,6 @@ export default function RegisterReferral() {
   const [draft, setDraft, ready] = useDraft('referral_partner', emptyReferral(language, account?.name ?? ''));
   const [errors, setErrors] = useState<ReferralErrors>({});
   const [step, setStep] = useState<'form' | 'otp'>('form');
-  const [saved, setSaved] = useState<RegisterResult | null>(null);
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
   // Start the name from the Google / Apple account name, once it is known.
   const accountName = account?.name ?? '';
@@ -44,16 +43,6 @@ export default function RegisterReferral() {
   const err = (key: keyof typeof draft) => (errors[key] ? t(errors[key]!) : null);
   const header = <AppHeader title={t('referral.title')} onBack={() => router.back()} />;
 
-  if (saved) {
-    return (
-      <View style={styles.flex}>
-        {header}
-        <Screen>
-          <SavedNextSteps result={saved} purpose="referral_registration" nextSteps={t('referral.nextSteps')} testID="ref-saved" />
-        </Screen>
-      </View>
-    );
-  }
   if (!ready || options.isLoading) {
     return (
       <View style={styles.flex}>
@@ -92,7 +81,8 @@ export default function RegisterReferral() {
               await clearDraft('referral_partner');
               await refreshAccount();
               setActiveProfileId(result.profile.id);
-              setSaved(result);
+              // 1 Dec (Agastya): straight into the app; Home shows what is left to do (verify, pay, agreement).
+              router.replace(routes.home);
             }}
           />
         </Screen>
@@ -149,7 +139,12 @@ export default function RegisterReferral() {
               testID="ref-area"
             />
             <TextField label={t('form.pincode')} value={draft.pincode} onChangeText={(v) => set('pincode', v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" error={err('pincode')} testID="ref-pincode" />
-            <PinField label={t('referral.pin')} value={draft.pin} onChange={(v) => set('pin', v)} testID="ref-pin" />
+            <PinField label={t('referral.pin')} value={draft.pin} onChange={(v, found) => {
+                if (!v) return set('pin', v);
+                // 1 Dec: Locate me also fills the area and pin code (the person can still change them).
+                const place = areaFromLocation(areas, v, found?.postalCode);
+                setDraft((d) => ({ ...d, pin: v, area: place.area ?? d.area, pincode: place.pincode ?? d.pincode }));
+              }} testID="ref-pin" />
             <Checkbox label={t('referral.whatsappSame')} checked={draft.whatsappSame} onChange={(v) => set('whatsappSame', v)} testID="ref-wa-same" />
             {!draft.whatsappSame ? (
               <MobileField label={t('referral.whatsapp')} value={draft.whatsappPhone} onChange={(v) => set('whatsappPhone', v)} required error={err('whatsappPhone')} testID="ref-wa" />

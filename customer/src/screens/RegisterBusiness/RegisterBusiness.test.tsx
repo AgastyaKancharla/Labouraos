@@ -102,8 +102,7 @@ describe('Register a business', () => {
         visitPreferredAt: null,
       }),
     );
-    expect(await screen.findByTestId('biz-saved')).toHaveTextContent(/Sign the Laboura agreement by OTP/);
-    await fireEvent.press(screen.getByTestId('biz-saved-continue'));
-    expect(router.replace).toHaveBeenCalledWith('/verify/business_agreement?profileId=p-biz');
+    // 1 Dec: saved → straight into the app; Home offers "Sign the agreement".
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/home'));
   });
 });

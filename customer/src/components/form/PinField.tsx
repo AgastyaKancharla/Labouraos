@@ -16,7 +16,7 @@ import { colors, fonts } from '@/theme';
  * a test on a real phone: the first try with react-native-maps made the test
  * APK close itself on opening, so it was taken out (see README).
  */
-export function PinField({ label, value, onChange, testID }: { label: string; value: Pin | null; onChange: (pin: Pin | null) => void; testID?: string }) {
+export function PinField({ label, value, onChange, testID }: { label: string; value: Pin | null; onChange: (pin: Pin | null, found?: { postalCode: string | null }) => void; testID?: string }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'denied' | 'error' | null>(null);
@@ -47,7 +47,7 @@ export function PinField({ label, value, onChange, testID }: { label: string; va
           setProblem(null);
           const result = await readPin();
           setBusy(false);
-          if (result.status === 'ok') onChange(result.pin);
+          if (result.status === 'ok') onChange(result.pin, { postalCode: result.postalCode });
           else setProblem(result.status);
         }}
       />
