@@ -236,6 +236,8 @@ export interface JobMatch {
   weeklyOff: string | null;
   extras: string[];
   interviewType: string | null;
+  /** 1 Dec: the usual walk-in hours ("10:30", "18:00"); a walk-in job with no slot is booked for a picked day. */
+  walkIn?: { start: string; end: string };
   distanceKm: number;
   suitability: { sameTrade: boolean; salaryInRange: boolean; distanceKm: number; travelDistanceKm: number; shift: string | null };
   slots: Array<{ id: string; startsAt: string; endsAt: string; placesLeft: number | null }>;

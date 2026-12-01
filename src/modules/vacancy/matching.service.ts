@@ -447,6 +447,8 @@ export class MatchingService {
       weeklyOff: vacancy.weeklyOff,
       extras: vacancy.extras,
       interviewType: vacancy.interviewType,
+      // 1 Dec: the usual walk-in hours (Settings) — a walk-in job with no slot is booked for a picked day at these.
+      walkIn: { start: policy.walkInStart, end: policy.walkInEnd },
       distanceKm: round(distanceKm),
       suitability: {
         sameTrade: true,

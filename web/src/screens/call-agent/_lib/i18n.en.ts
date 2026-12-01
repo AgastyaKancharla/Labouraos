@@ -327,6 +327,8 @@ export const callAgentEn = {
   'ca.book.slot': '{date} · walk-in {start} – {end}',
   'ca.book.places': '{count} places left',
   'ca.book.noSlots': 'No interview slots are open for this job.',
+  'ca.book.walkInPick': 'Walk-in interview: pick the day ({start} to {end})',
+  'ca.book.walkInDay': '{date} · walk in {start} to {end}',
   'ca.book.send': 'Send the offer',
   'ca.book.receives': 'What {name} receives by SMS and WhatsApp',
   'ca.book.preview':

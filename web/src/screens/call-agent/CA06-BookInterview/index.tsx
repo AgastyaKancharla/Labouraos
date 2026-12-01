@@ -9,6 +9,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDayMonthIST } from '../../../lib/format/date';
+import { useClock } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useJobs, useProfile, type JobMatch, type SeekerProfile } from '../_lib/api';
 import { salaryRange, time12 } from '../_lib/format';
@@ -57,8 +58,13 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
   const to = useScreenPath();
   const qc = useQueryClient();
   const first = profile.name.split(/\s+/)[0] ?? profile.name;
+  const clock = useClock();
   const open = job.slots.filter((s) => s.placesLeft === null || s.placesLeft > 0);
   const [slotId, setSlotId] = useState(open[0]?.id ?? '');
+  // 1 Dec: a walk-in job with no open slot (a vacancy added in Laboura Field) — pick the day; the interview is at the usual walk-in hours.
+  const walkInDays = open.length === 0 && (job.interviewType ?? 'walk_in') === 'walk_in' && job.walkIn ? nextWalkInDays(job.walkIn.start, clock()) : [];
+  const [walkInDate, setWalkInDate] = useState(walkInDays[0]?.key ?? '');
+  const walkInDay = walkInDays.find((d) => d.key === walkInDate);
   const [error, setError] = useState<string | null>(null);
   // 25 Nov (rev 212, B9f): a workplace inside the owner's home — the first interview is at the Laboura office (or by phone).
   const [homeWorkplace, setHomeWorkplace] = useState(false);
@@ -66,7 +72,12 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
   const place = [job.businessType ? t('ca.book.aBusiness', { type: job.businessType.toLowerCase() }) : null, job.locality].filter(Boolean).join(' · ');
   const book = useMutation({
     mutationFn: (interviewType?: 'laboura_office') =>
-      api.post<{ id: string; replyDueAt: string }>('/interviews', interviewType ? { vacancyId: job.vacancyId, jobSeekerId: profile.id, slotId, interviewType } : { vacancyId: job.vacancyId, jobSeekerId: profile.id, slotId }),
+      api.post<{ id: string; replyDueAt: string }>('/interviews', {
+        vacancyId: job.vacancyId,
+        jobSeekerId: profile.id,
+        ...(walkInDay ? { walkInDate: walkInDay.key } : { slotId }),
+        ...(interviewType ? { interviewType } : {}),
+      }),
     onSuccess: (interview) => {
       void qc.invalidateQueries({ queryKey: ['call-work'] });
       navigate(
@@ -109,7 +120,18 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
         </div>
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <legend className="lbl" style={{ marginBottom: 6 }}>{t('ca.book.pick')}</legend>
-          {job.slots.length === 0 && <p className="sub">{t('ca.book.noSlots')}</p>}
+          {job.slots.length === 0 && walkInDays.length === 0 && <p className="sub">{t('ca.book.noSlots')}</p>}
+          {walkInDays.length > 0 && job.walkIn && (
+            <>
+              <p className="sub" data-testid="walk-in-pick">{t('ca.book.walkInPick', { start: clock12(job.walkIn.start), end: clock12(job.walkIn.end) })}</p>
+              {walkInDays.map((d) => (
+                <label key={d.key} className={`opt${walkInDate === d.key ? ' on' : ''}`}>
+                  <input type="radio" name="walk-in-day" value={d.key} checked={walkInDate === d.key} onChange={() => setWalkInDate(d.key)} />
+                  {t('ca.book.walkInDay', { date: d.label, start: clock12(job.walkIn!.start), end: clock12(job.walkIn!.end) })}
+                </label>
+              ))}
+            </>
+          )}
           {job.slots.map((s) => {
             const full = s.placesLeft !== null && s.placesLeft <= 0;
             return (
@@ -128,7 +150,7 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
           </button>
         )}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button variant="primary" disabled={!slotId} loading={book.isPending} onClick={() => book.mutate(undefined)}>{t('ca.book.send')}</Button>
+          <Button variant="primary" disabled={!slotId && !walkInDay} loading={book.isPending} onClick={() => book.mutate(undefined)}>{t('ca.book.send')}</Button>
           <Link className="btn bs lb-btn" to={to('CA04-Profile', { id: profile.code })}>{t('common.cancel')}</Link>
         </div>
       </div>
@@ -140,9 +162,9 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
             place: job.locality ?? '',
             salary: salaryRange(job.salaryMinPaise, job.salaryMaxPaise),
             shift: job.shift ?? '',
-            date: slot ? formatDayMonthIST(slot.startsAt) : '—',
-            start: slot ? time12(slot.startsAt) : '',
-            end: slot ? time12(slot.endsAt) : '',
+            date: slot ? formatDayMonthIST(slot.startsAt) : walkInDay ? walkInDay.label : '—',
+            start: slot ? time12(slot.startsAt) : walkInDay && job.walkIn ? clock12(job.walkIn.start) : '',
+            end: slot ? time12(slot.endsAt) : walkInDay && job.walkIn ? clock12(job.walkIn.end) : '',
           })}
         </div>
         <p className="sub">{t('ca.book.hiddenNote')}</p>
@@ -150,4 +172,26 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
       </div>
     </div>
   );
+}
+
+/** "18:00" → "6:00 PM". */
+function clock12(clock: string): string {
+  const [h, m] = clock.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * The next 7 walk-in days in India time: today only while today's walk-in has not started
+ * (the server refuses a day that has started; at most 14 days ahead).
+ */
+function nextWalkInDays(start: string, now: Date): Array<{ key: string; label: string }> {
+  const ist = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+  const first = clock < start ? 0 : 1;
+  const days: Array<{ key: string; label: string }> = [];
+  for (let i = first; i < first + 7; i++) {
+    const d = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
+    days.push({ key: ist(d), label: new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' }).format(d) });
+  }
+  return days;
 }
