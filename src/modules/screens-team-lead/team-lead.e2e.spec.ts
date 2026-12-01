@@ -244,8 +244,9 @@ describe('Team Lead portal endpoints', () => {
     await prisma.identityVerification.create({ data: { jobSeekerId: first.id, method: 'pan', vendor: 'team_lead_check', status: 'verified', last4 } });
     await prisma.identityVerification.create({ data: { jobSeekerId: second.id, method: 'pan', vendor: 'team_lead_check', status: 'pending', last4 } });
     const list = await get(lead, '/team-lead/registrations');
-    const row = (list.body.rows as Array<{ jobSeeker: { id: string } | null; sameIdAs: string[]; signals: string[]; verdict: string }>).find((r) => r.jobSeeker?.id === second.id);
+    const row = (list.body.rows as Array<{ jobSeeker: { id: string } | null; sameIdAs: string[]; sameIdOutside: number; signals: string[]; verdict: string }>).find((r) => r.jobSeeker?.id === second.id);
     expect(row?.sameIdAs).toEqual([first.code]);
+    expect(row?.sameIdOutside).toBe(0);
     expect(row?.signals).toContain('Same ID as another person');
     expect(row?.verdict).not.toBe('Looks normal');
   });

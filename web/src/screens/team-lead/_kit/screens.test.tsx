@@ -310,12 +310,12 @@ describe('Check registrations (T-Verify) and Agents (T-Agents)', () => {
   it('1 Dec: warns when the ID has the same type and last 4 characters as someone else', async () => {
     mockApi({
       ...common,
-      'GET /team-lead/registrations': { summary: { toCheck: 1, possibleDuplicates: 1, checkedThisMonth: 0, fakesThisMonth: 0 }, rows: [{ jobSeeker: { id: 'r5', code: 'JS-00012', name: 'Manoj Kumar' }, trade: 'Electrician', registeredBy: sneha, paid: true, hasSelfie: false, idCheck: null, duplicates: [], sameIdAs: ['JS-00008'], signals: ['Same ID as another person'], verdict: 'Same ID as another person' }] },
+      'GET /team-lead/registrations': { summary: { toCheck: 1, possibleDuplicates: 1, checkedThisMonth: 0, fakesThisMonth: 0 }, rows: [{ jobSeeker: { id: 'r5', code: 'JS-00012', name: 'Manoj Kumar' }, trade: 'Electrician', registeredBy: sneha, paid: true, hasSelfie: false, idCheck: null, duplicates: [], sameIdAs: ['JS-00008'], sameIdOutside: 1, signals: ['Same ID as another person'], verdict: 'Same ID as another person' }] },
     });
     signInAs('team_lead');
     renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
     expect(await screen.findByText('Same ID (type and last 4) as')).toBeInTheDocument();
-    expect(screen.getByText('JS-00008 · compare the cards')).toBeInTheDocument();
+    expect(screen.getByText('JS-00008 · compare the cards · 1 person outside your team · ask your Manager')).toBeInTheDocument();
     expect(screen.getAllByText('Same ID as another person').length).toBeGreaterThan(0);
   });
 
