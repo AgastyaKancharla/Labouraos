@@ -16,7 +16,7 @@ import { createHash } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { OtpService } from '../../common/otp/otp.service';
-import { calculateHaversineDistanceMeters, DEFAULT_GEOFENCE_RADIUS_METERS } from '../../common/geo/geo.util';
+import { calculateHaversineDistanceMeters, DEFAULT_GEOFENCE_RADIUS_METERS, metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
 import { optionalIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
 import { PricingService } from '../pricing/pricing.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
@@ -242,6 +242,7 @@ export class FieldVisitService {
       await this.attendance.noteBusinessCheckIn(staffId).catch((e: unknown) => this.logger.warn(`On visit not set: ${String(e)}`));
     }
 
+    await this.flagIfFarFromPin(created, business, reading);
     const policy = await this.pricing.current();
     const gps = gpsSuspicions(reading, { stamp: this.stampFrom(fields), sameSpotMeters: policy.visitSameSpotMeters });
     if (gps.length) await this.markGpsSuspect(created, gps);
@@ -800,6 +801,7 @@ export class FieldVisitService {
       reason: 'Business registered from the shop visit',
       city: business.city,
     });
+    await this.flagIfFarFromPin(visit, business, { latitude: visit.latitude, longitude: visit.longitude });
     await this.verification.advanceToPendingTlCheckIfReady(businessId, staffId);
     if (visit.durationSeconds === null) {
       await this.leaveShop(staffId);
@@ -1095,6 +1097,23 @@ export class FieldVisitService {
     if (!business || typeof business.latitude !== 'number' || typeof business.longitude !== 'number') return false;
     const radius = Number(process.env.GEOFENCE_RADIUS_METERS) || DEFAULT_GEOFENCE_RADIUS_METERS;
     return calculateHaversineDistanceMeters(business.latitude, business.longitude, reading.latitude, reading.longitude) > radius;
+  }
+
+  /**
+   * 1 Dec (owner): the name-board photo taken more than 200 m from the business's pin opens a
+   * visit flag for the Team Lead (bell, Visit proof, Businesses to check). Once per visit.
+   */
+  private async flagIfFarFromPin(
+    visit: BusinessVisit,
+    business: { latitude: number | null; longitude: number | null; mapsLatitude?: number | null; mapsLongitude?: number | null } | null,
+    reading: { latitude: number; longitude: number },
+  ) {
+    const meters = metresFromPin(business, reading);
+    const limit = photoPinWarningMeters();
+    if (meters === null || meters <= limit) return;
+    const open = await this.prisma.reviewFlag.findFirst({ where: { kind: 'visit_far_from_pin', subjectType: 'business_visit', subjectId: visit.id, status: 'open' }, select: { id: true } });
+    if (open) return;
+    await this.raise('visit_far_from_pin', visit, { distanceMeters: meters, warnAboveMeters: limit });
   }
 
   private async markGpsSuspect(visit: BusinessVisit, reasons: string[]) {

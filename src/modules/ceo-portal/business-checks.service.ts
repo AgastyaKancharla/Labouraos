@@ -6,6 +6,7 @@ import { smallBusinessMissing } from '../business/business-owner-check.service';
 import { allowedShopKinds } from '../business/business-paths';
 import { validProofCount } from '../business/business-proofs';
 import { tradeNameKey } from '../trade/trade.service';
+import { businessPin, metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
 
 export interface BusinessChecksScope {
   /** Businesses the viewer may see (null: every business — the CEO). */
@@ -48,6 +49,33 @@ function smallBusinessView(b: Prisma.BusinessGetPayload<{ include: { ownerCheck:
   };
 }
 
+type PinSource = {
+  latitude: number | null;
+  longitude: number | null;
+  mapsLatitude: number | null;
+  mapsLongitude: number | null;
+  visits: Array<{ latitude: number; longitude: number; visitedAt: Date; staffId: string | null }>;
+  ownerPhotos: Array<{ kind: string; takenAt: Date; latitude: number | null; longitude: number | null }>;
+};
+
+/**
+ * 1 Dec (owner): how far the visit photos and the owner's shop photo were taken from the
+ * business's pin. Over the warning distance (200 m) the Team Lead sees a warning on the check.
+ */
+export function photosFromPin(b: PinSource, staff: Map<string, string>) {
+  const warnAboveMeters = photoPinWarningMeters();
+  const photos = [
+    ...b.visits.map((v) => ({ what: 'visit_photo' as const, at: v.visitedAt.toISOString(), by: v.staffId ? (staff.get(v.staffId) ?? null) : null, meters: metresFromPin(b, v) })),
+    ...b.ownerPhotos
+      .filter((p) => p.kind !== 'owner_selfie' && typeof p.latitude === 'number')
+      .map((p) => ({ what: 'shop_photo' as const, at: p.takenAt.toISOString(), by: null, meters: metresFromPin(b, p) })),
+  ].filter((p): p is typeof p & { meters: number } => p.meters !== null);
+  const farthest = photos.length ? Math.max(...photos.map((p) => p.meters)) : null;
+  // Every photo counts for the warning; the card lists the farthest five (an old far visit is never hidden).
+  const shown = [...photos].sort((x, y) => y.meters - x.meters).slice(0, 5);
+  return { pinSet: businessPin(b) !== null, warnAboveMeters, farthestMeters: farthest, warn: farthest !== null && farthest > warnAboveMeters, photos: shown };
+}
+
 @Injectable()
 export class BusinessChecksService {
   constructor(private readonly prisma: PrismaService) {}
@@ -60,8 +88,10 @@ export class BusinessChecksService {
       where: businessWhere,
       orderBy: [{ autoCheckedAt: 'asc' }, { createdAt: 'asc' }],
       include: {
-        ownerPhotos: { select: { kind: true, takenAt: true, takenVia: true, locationStatus: true } },
+        ownerPhotos: { select: { kind: true, takenAt: true, takenVia: true, locationStatus: true, latitude: true, longitude: true } },
         ownerCheck: true,
+        // 1 Dec: where the visit photos were taken, for the "far from the pin" warning.
+        visits: { where: { boardPhotoPath: { not: null } }, orderBy: { visitedAt: 'desc' }, take: 200, select: { latitude: true, longitude: true, visitedAt: true, staffId: true } },
         agreements: { orderBy: { signedAt: 'desc' }, take: 1, select: { signedAt: true } },
         visitAssignments: { where: { status: { in: ['pending', 'assigned', 'done'] } }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, purpose: true, status: true } },
       },
@@ -69,7 +99,7 @@ export class BusinessChecksService {
     const decidableIds = scope.decidable
       ? new Set((await this.prisma.business.findMany({ where: { AND: [businessWhere, scope.decidable] }, select: { id: true } })).map((b) => b.id))
       : null;
-    const staffIds = [...new Set(businesses.flatMap((b) => [b.accountAgentId, b.leadCreatedByStaffId]).filter((v): v is string => Boolean(v)))];
+    const staffIds = [...new Set(businesses.flatMap((b) => [b.accountAgentId, b.leadCreatedByStaffId, ...b.visits.map((v) => v.staffId)]).filter((v): v is string => Boolean(v)))];
     const staff = new Map((await this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
 
     const vacancyWhere: Prisma.VacancyWhereInput = { AND: [{ status: 'pending_tl_check' }, ...(scope.vacancy ? [scope.vacancy] : [])] };
@@ -99,6 +129,7 @@ export class BusinessChecksService {
         // 1 Dec: a business without documents is approved only after the decider's answered
         // verification call to the owner (business-verification.service approve()).
         verificationCall: b.documentsStatus === 'no_documents' ? { required: true, answeredAt: calls.get(b.id) ?? null } : { required: false, answeredAt: null },
+        photosFromPin: photosFromPin(b, staff),
       })),
       vacancies: vacancies.map((v) => {
         const trade = trades.get(tradeNameKey(v.tradeSkill));

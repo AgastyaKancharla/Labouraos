@@ -92,4 +92,23 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     await userEvent.click(await screen.findByRole('button', { name: 'Pretend: owner answered' }));
     await waitFor(() => expect(api.calls('POST /calls/call-9/test-mode')[0]?.body).toEqual({ outcome: 'answered' }));
   });
+
+  it('1 Dec (owner): a visit photo taken more than 200 m from the shop\'s pin shows a warning with the distance', async () => {
+    const far = {
+      ...failed, id: 'b4', code: 'BZ-00014', name: 'Far Tea',
+      photosFromPin: { pinSet: true, warnAboveMeters: 200, farthestMeters: 4030, warn: true, photos: [{ what: 'visit_photo', at: '2026-12-01T08:41:00Z', by: 'fa test', meters: 4030 }] },
+    };
+    const near = { ...failed, id: 'b5', code: 'BZ-00015', name: 'Near Tea', photosFromPin: { pinSet: true, warnAboveMeters: 200, farthestMeters: 40, warn: false, photos: [{ what: 'shop_photo', at: '2026-12-01T08:41:00Z', by: null, meters: 40 }] } };
+    mockApi({
+      'GET /team-lead/business-checks': { businesses: [far, near], vacancies: [] },
+      'GET /team-lead/businesses/b4/owner-photos': photos,
+      'GET /team-lead/businesses/b5/owner-photos': photos,
+    });
+    renderScreen(<BusinessChecks />, { portal: 'team-lead', path: '/team-lead/checks' });
+    const warnings = await screen.findAllByTestId('pin-warning');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toHaveTextContent("Photo taken 4.0 km from the shop's pin (more than 200 m)");
+    expect(screen.getByText('Visit photo 4.0 km · fa test')).toBeInTheDocument();
+    expect(screen.getByText("Owner's shop photo 40 m")).toBeInTheDocument();
+  });
 });

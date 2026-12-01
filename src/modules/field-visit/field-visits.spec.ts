@@ -247,6 +247,25 @@ describe('Laboura Field shop visits: proof, outcomes, Team Lead checks, Home/Map
     expect((await prisma.businessVisit.findUnique({ where: { id: back } }))?.shopName).toBe('Lakshmi Tiffins');
   });
 
+  it("1 Dec (owner): a shop photo taken more than 200 m from the business's pin opens a visit flag for the Team Lead", async () => {
+    const business = await prisma.business.create({
+      data: { code: `BZ-FVP${String(stamp).slice(-6)}`, name: 'Pin Tea Stall', phone: `+9177${String(stamp).slice(-8)}`, latitude: SHOP.latitude, longitude: SHOP.longitude, accountAgentId: agent.id },
+    });
+    businessIds.push(business.id);
+    clock.at = new Date(START.getTime() + 5 * 60 * MIN);
+    const far = randomUUID();
+    // About 1.1 km north of the pin.
+    await startVisit(agent, { id: far, businessId: business.id, latitude: SHOP.latitude + 0.01, longitude: SHOP.longitude, takenAt: clock.at.toISOString() }).expect(201);
+    const flag = await prisma.reviewFlag.findFirst({ where: { kind: 'visit_far_from_pin', subjectId: far } });
+    expect(flag).not.toBeNull();
+    expect((flag?.details as { distanceMeters: number }).distanceMeters).toBeGreaterThan(1000);
+    clock.at = new Date(START.getTime() + 5 * 60 * MIN + 40 * MIN);
+    const near = randomUUID();
+    // About 55 m from the pin: no flag.
+    await startVisit(agent, { id: near, businessId: business.id, latitude: SHOP.latitude + 0.0005, longitude: SHOP.longitude, takenAt: clock.at.toISOString() }).expect(201);
+    expect(await prisma.reviewFlag.findFirst({ where: { kind: 'visit_far_from_pin', subjectId: near } })).toBeNull();
+  });
+
   it('flags two shops too far apart for the time between them, and GPS with no accuracy', async () => {
     clock.at = new Date(START.getTime() + 10 * MIN);
     const far = randomUUID();
