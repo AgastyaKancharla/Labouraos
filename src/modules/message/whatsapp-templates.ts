@@ -183,7 +183,8 @@ export const WHATSAPP_TEMPLATES = {
   interview_result_request: {
     name: 'interview_result_request',
     label: 'Record the interview result (to the owner)',
-    text: 'Laboura: please record the result of the interview on {{interviewTime}} here: {{link}} The page asks for a code sent to this phone.',
+    // 2 Dec: no "code sent to this phone" (Meta reads it as Authentication).
+    text: 'Laboura: please record the result of the interview on {{interviewTime}} here: {{link}} The page asks you to confirm your mobile number first.',
     variables: ['interviewTime', 'link'],
     samples: { link: 'https://app.laboura.com/p/interview-result/k7m4q2px' },
   },

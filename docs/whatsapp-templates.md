@@ -375,7 +375,7 @@ Laboura candidate for your interview: {{first_name}} will come on {{interview_ti
 **Body**
 
 ```text
-Laboura: please record the result of the interview on {{interview_time}} here: {{link}} The page asks for a code sent to this phone.
+Laboura: please record the result of the interview on {{interview_time}} here: {{link}} The page asks you to confirm your mobile number first.
 ```
 
 | Variable | Sample value |
