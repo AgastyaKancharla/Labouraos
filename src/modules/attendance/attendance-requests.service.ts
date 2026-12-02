@@ -3,16 +3,13 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { AttendanceCorrection, AttendanceSegment, LeaveRequest, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { localCalendarToUtc } from '../../common/time/period-boundary';
-import { MessagingService } from '../message/messaging.service';
 import { PricingService } from '../pricing/pricing.service';
-import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { AttendanceClock } from './attendance-clock';
 import { AttendanceService } from './attendance.service';
@@ -54,14 +51,11 @@ type AnyRequest = (LeaveRequest | AttendanceCorrection) & {
 
 @Injectable()
 export class AttendanceRequestsService {
-  private readonly logger = new Logger(AttendanceRequestsService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricing: PricingService,
     private readonly scope: ReportingScopeService,
     private readonly audit: AuditService,
-    private readonly messaging: MessagingService,
     private readonly attendance: AttendanceService,
     private readonly days: AttendanceDaysService,
     private readonly leave: LeaveService,
@@ -334,7 +328,6 @@ export class AttendanceRequestsService {
         : { status: decision },
       reason,
     });
-    await this.smsDecision(requestKind, id, part ? 'partly approved' : decision);
     await this.hooks.requestDecided(requestKind, id);
     return this.view(requestKind, await this.load(requestKind, id), actor, now);
   }
@@ -516,7 +509,6 @@ export class AttendanceRequestsService {
       after: { status: next },
       reason,
     });
-    await this.smsDecision('leave', id, next);
     await this.hooks.requestOverturned('leave', id);
     return this.view('leave', await this.load('leave', id), actor, now);
   }
@@ -888,40 +880,6 @@ export class AttendanceRequestsService {
     };
   }
 
-  private async smsDecision(kind: AttendanceRequestKind, id: string, decision: string) {
-    try {
-      const row = await this.load(kind, id);
-      const staff = await this.prisma.staff.findUnique({
-        where: { id: row.staffId },
-        select: { callRoutingPhone: true },
-      });
-      let phone: string | undefined;
-      if (staff?.callRoutingPhone) {
-        try {
-          phone = decryptCallRoutingPhone(staff.callRoutingPhone);
-        } catch {
-          phone = undefined;
-        }
-      }
-      const dates =
-        kind === 'leave'
-          ? `${this.label((row as LeaveRequest).fromDate)} to ${this.label((row as LeaveRequest).toDate)}`
-          : this.label((row as AttendanceCorrection).date);
-      // WhatsApp first, SMS as backup (rev 211).
-      await this.messaging.sendPreferWhatsApp({
-        template: kind === 'leave' ? 'attendance_leave_decision' : 'attendance_correction_decision',
-        subjectType: 'staff',
-        subjectId: row.staffId,
-        relatedType: kind === 'leave' ? 'leave_request' : 'attendance_correction',
-        relatedId: id,
-        variables: { decision, dates },
-        ...(phone ? { recipientPhone: phone } : {}),
-      });
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`Decision SMS not sent: ${message}`);
-    }
-  }
 
   private async view(kind: AttendanceRequestKind, row: AnyRequest, actor: Actor, now: Date) {
     const placement: Placement = placementOf(row, now);

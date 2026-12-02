@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then the SMS backup carries the message.
 
-Templates: 43.
+Templates: 41.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -44,8 +44,6 @@ Templates: 43.
 | `referral_partner_id` | Utility | en | 2 |
 | `consent_withdrawn` | Utility | en | 1 |
 | `phone_number_changed` | Utility | en | 2 |
-| `attendance_leave_decision` | Utility | en | 2 |
-| `attendance_correction_decision` | Utility | en | 2 |
 | `details_saved_pay_next` | Utility | en | 5 |
 | `payment_received_id_left` | Utility | en | 4 |
 | `guarantee_started` | Utility | en | 3 |
@@ -705,42 +703,6 @@ Laboura: the mobile number on your Laboura record {{code}} was changed to one en
 | --- | --- |
 | `{{code}}` | LB-00123 |
 | `{{new_last_four}}` | 3210 |
-
-## attendance_leave_decision
-
-- **Name:** `attendance_leave_decision`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Leave request decided (to the staff member)
-
-**Body**
-
-```text
-Laboura: your leave request for {{dates}} was {{decision}}. See the details on your attendance page.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{dates}}` | 24 Nov 2026 to 26 Nov 2026 |
-| `{{decision}}` | approved |
-
-## attendance_correction_decision
-
-- **Name:** `attendance_correction_decision`
-- **Category:** Utility
-- **Language:** English (`en`)
-- **What it is for:** Attendance correction decided (to the staff member)
-
-**Body**
-
-```text
-Laboura: your attendance correction for {{dates}} was {{decision}}. See the details on your attendance page.
-```
-
-| Variable | Sample value |
-| --- | --- |
-| `{{dates}}` | 24 Nov 2026 |
-| `{{decision}}` | approved |
 
 ## details_saved_pay_next
 

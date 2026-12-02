@@ -256,7 +256,7 @@ Emergency leave never counts towards the 3 planned days. Pending casual requests
 
 **Nothing is blocked:** at approval, the first days up to the paid balance are paid leave and the rest unpaid leave (`AttendanceDay` rows with `dayType` `leave`, `leaveKind`, `leaveUnpaid`). Weekly days off inside the range are not leave days. A day the person already worked is left alone.
 
-The person gets an SMS with each decision (`attendance_leave_decision` / `attendance_correction_decision`, to their routing phone; logged in `MessageLog` with `subjectType` `staff`).
+The person sees each decision on their attendance page in the software; no WhatsApp or SMS is sent to staff (decided 3 Dec 2026).
 
 Bell hook: `AttendanceRequestHooks` (`requestRouted`, `requestForwarded`, `requestDecided`) is called at each step; it only logs until Task 6 adds the bells.
 

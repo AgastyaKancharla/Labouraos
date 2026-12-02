@@ -113,7 +113,7 @@ describe('WhatsApp templates follow Meta\'s rules (rev 211)', () => {
   it('every template name the code sends has an approved text', () => {
     const used = templateNamesUsedInCode();
     // The scan really finds the senders (guards against a scan that silently finds nothing).
-    for (const name of ['interview_offer', 'call_attempt_notice', 'payment_receipt', 'phone_number_changed', 'attendance_leave_decision', 'payment_stuck', 'consent_link']) {
+    for (const name of ['interview_offer', 'call_attempt_notice', 'payment_receipt', 'phone_number_changed', 'payment_stuck', 'consent_link']) {
       expect(used).toContain(name);
     }
     // free_text is a free-form reply inside the 24-hour window (FREE_TEXT_TEMPLATE), not a template.

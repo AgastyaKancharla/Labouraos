@@ -319,19 +319,6 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['code', 'newLastFour'],
   },
   // Staff.
-  attendance_leave_decision: {
-    name: 'attendance_leave_decision',
-    label: 'Leave request decided (to the staff member)',
-    text: 'Laboura: your leave request for {{dates}} was {{decision}}. See the details on your attendance page.',
-    variables: ['dates', 'decision'],
-  },
-  attendance_correction_decision: {
-    name: 'attendance_correction_decision',
-    label: 'Attendance correction decided (to the staff member)',
-    text: 'Laboura: your attendance correction for {{dates}} was {{decision}}. See the details on your attendance page.',
-    variables: ['dates', 'decision'],
-    samples: { dates: '24 Nov 2026' },
-  },
   // ---- end of Builder C's section ----
 
   // ==== Builder A (25 Nov, Master Guide rev 211): job seeker order Consent → Selfie → Payment → ID check ====

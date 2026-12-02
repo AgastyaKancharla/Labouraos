@@ -233,11 +233,9 @@ describe('Phase 21 Task 4: leave and corrections', () => {
     const month = await get(leadA, `/attendance/month?month=2027-05&staffId=${agent.id}`).expect(200);
     expect(month.body.paidLeaveDays).toEqual({ casual: 1, emergency: 1, total: 2 });
     expect(month.body.unpaidLeaveDays).toBe(3);
-    const sms = await prisma.messageLog.findMany({
-      // WhatsApp first, SMS as backup (rev 211): one WhatsApp per decision.
-      where: { subjectType: 'staff', subjectId: agent.id, template: 'attendance_leave_decision', channel: 'whatsapp' },
-    });
-    expect(sms.length).toBe(3);
+    // 3 Dec (owner): staff see decisions in the software; no WhatsApp or SMS is sent to them.
+    const sms = await prisma.messageLog.findMany({ where: { subjectType: 'staff', subjectId: agent.id } });
+    expect(sms.length).toBe(0);
   });
 
   it("sends a Team Lead's own leave to their Manager, and a Manager's or Finance's to the CEO; nobody decides their own", async () => {
