@@ -363,6 +363,61 @@ export const WHATSAPP_TEMPLATES = {
     samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
   },
   // ==== end of Builder A section ====
+  // ---- Submitted to Meta on 3 Dec 2026; the software does not send these yet (pending list items 18, 22, 27) ----
+  interview_reminder: {
+    name: 'interview_reminder',
+    label: 'Interview reminder (to the job seeker) — not sent yet',
+    text: 'Hi {{firstName}}, a reminder from Laboura: your interview at {{businessName}} is on {{interviewTime}}. Please reach on time, and call Laboura if you cannot come.',
+    variables: ['firstName', 'businessName', 'interviewTime'],
+  },
+  interview_reminder_owner: {
+    name: 'interview_reminder_owner',
+    label: 'Interview reminder (to the owner) — not sent yet',
+    text: 'Laboura reminder: {{candidateFirstName}} is coming to {{businessName}} for an interview on {{interviewTime}}. Call Laboura if the time needs to change.',
+    variables: ['candidateFirstName', 'businessName', 'interviewTime'],
+  },
+  refund_approved: {
+    name: 'refund_approved',
+    label: 'Refund approved — not sent yet',
+    text: 'Hi {{firstName}}, your refund of Rs {{amount}} for Laboura record {{code}} is approved. We will message you again when it is paid.',
+    variables: ['firstName', 'amount', 'code'],
+    samples: { amount: '499' },
+  },
+  refund_paid: {
+    name: 'refund_paid',
+    label: 'Refund paid — not sent yet',
+    text: 'Hi {{firstName}}, Laboura has paid your refund of Rs {{amount}} for record {{code}}. Reply to this message if you do not see it in your account.',
+    variables: ['firstName', 'amount', 'code'],
+    samples: { amount: '499' },
+  },
+  referral_payout_paid: {
+    name: 'referral_payout_paid',
+    label: 'Referral payout paid (to the partner) — not sent yet',
+    text: 'Hi {{firstName}}, Laboura has paid your referral payout of Rs {{amount}} for introducing {{leadFirstName}}. Reply to this message if you do not see it in your account.',
+    variables: ['firstName', 'amount', 'leadFirstName'],
+    samples: { amount: '150' },
+  },
+  referral_lead_joined: {
+    name: 'referral_lead_joined',
+    label: 'Referral: the person introduced joined a job — not sent yet',
+    text: 'Hi {{firstName}}, an update on your Laboura referral: {{leadFirstName}}, whom you introduced, has joined a job. Your payout of Rs {{amount}} will be paid as per your referral partner terms.',
+    variables: ['firstName', 'leadFirstName', 'amount'],
+    samples: { amount: '150' },
+  },
+  replacement_difference_due: {
+    name: 'replacement_difference_due',
+    label: 'Replacement salary difference due (to the owner) — not sent yet',
+    text: 'Laboura: your replacement candidate {{candidateFirstName}} for {{businessName}} is selected at a salary of {{newSalary}}, higher than the earlier {{oldSalary}}. As per your agreement, the fee on the difference is Rs {{amount}}. Please pay by {{dueDate}} here: {{link}} If it is not paid by then, this replacement is cancelled.',
+    variables: ['candidateFirstName', 'businessName', 'newSalary', 'oldSalary', 'amount', 'dueDate', 'link'],
+    samples: { candidateFirstName: 'Suresh', newSalary: '₹18,000', oldSalary: '₹15,000', amount: '450', dueDate: '10 Dec 2026', link: 'https://app.laboura.com/p/fee/k7m4q2px' },
+  },
+  replacement_difference_reminder: {
+    name: 'replacement_difference_reminder',
+    label: 'Replacement salary difference reminder (to the owner) — not sent yet',
+    text: 'Laboura: this is an update on your replacement candidate {{candidateFirstName}}. The fee of Rs {{amount}} on the salary difference is still pending. Please pay by {{dueDate}} here: {{link}} After that date, the replacement is cancelled.',
+    variables: ['candidateFirstName', 'amount', 'dueDate', 'link'],
+    samples: { candidateFirstName: 'Suresh', amount: '450', dueDate: '10 Dec 2026', link: 'https://app.laboura.com/p/fee/k7m4q2px' },
+  },
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 
 export type WhatsAppTemplateName = keyof typeof WHATSAPP_TEMPLATES;

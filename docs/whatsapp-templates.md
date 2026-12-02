@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then the SMS backup carries the message.
 
-Templates: 41.
+Templates: 49.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -49,6 +49,14 @@ Templates: 41.
 | `guarantee_started` | Utility | en | 3 |
 | `id_check_failed_refund` | Utility | en | 4 |
 | `id_check_reminder` | Utility | en | 3 |
+| `interview_reminder` | Utility | en | 3 |
+| `interview_reminder_owner` | Utility | en | 3 |
+| `refund_approved` | Utility | en | 3 |
+| `refund_paid` | Utility | en | 3 |
+| `referral_payout_paid` | Utility | en | 3 |
+| `referral_lead_joined` | Utility | en | 3 |
+| `replacement_difference_due` | Utility | en | 7 |
+| `replacement_difference_reminder` | Utility | en | 4 |
 
 ## registration_done
 
@@ -802,3 +810,160 @@ Hi {{first_name}}, this is an update on your Laboura job seeker registration: yo
 | `{{first_name}}` | Ravi |
 | `{{days}}` | 30 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## interview_reminder
+
+- **Name:** `interview_reminder`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Interview reminder (to the job seeker) — not sent yet
+
+**Body**
+
+```text
+Hi {{first_name}}, a reminder from Laboura: your interview at {{business_name}} is on {{interview_time}}. Please reach on time, and call Laboura if you cannot come.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{business_name}}` | Sri Ganesh Hotel |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+
+## interview_reminder_owner
+
+- **Name:** `interview_reminder_owner`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Interview reminder (to the owner) — not sent yet
+
+**Body**
+
+```text
+Laboura reminder: {{candidate_first_name}} is coming to {{business_name}} for an interview on {{interview_time}}. Call Laboura if the time needs to change.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{candidate_first_name}}` | Ravi |
+| `{{business_name}}` | Sri Ganesh Hotel |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
+
+## refund_approved
+
+- **Name:** `refund_approved`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Refund approved — not sent yet
+
+**Body**
+
+```text
+Hi {{first_name}}, your refund of Rs {{amount}} for Laboura record {{code}} is approved. We will message you again when it is paid.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{amount}}` | 499 |
+| `{{code}}` | LB-00123 |
+
+## refund_paid
+
+- **Name:** `refund_paid`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Refund paid — not sent yet
+
+**Body**
+
+```text
+Hi {{first_name}}, Laboura has paid your refund of Rs {{amount}} for record {{code}}. Reply to this message if you do not see it in your account.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{amount}}` | 499 |
+| `{{code}}` | LB-00123 |
+
+## referral_payout_paid
+
+- **Name:** `referral_payout_paid`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Referral payout paid (to the partner) — not sent yet
+
+**Body**
+
+```text
+Hi {{first_name}}, Laboura has paid your referral payout of Rs {{amount}} for introducing {{lead_first_name}}. Reply to this message if you do not see it in your account.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{amount}}` | 150 |
+| `{{lead_first_name}}` | Suresh |
+
+## referral_lead_joined
+
+- **Name:** `referral_lead_joined`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Referral: the person introduced joined a job — not sent yet
+
+**Body**
+
+```text
+Hi {{first_name}}, an update on your Laboura referral: {{lead_first_name}}, whom you introduced, has joined a job. Your payout of Rs {{amount}} will be paid as per your referral partner terms.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{lead_first_name}}` | Suresh |
+| `{{amount}}` | 150 |
+
+## replacement_difference_due
+
+- **Name:** `replacement_difference_due`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Replacement salary difference due (to the owner) — not sent yet
+
+**Body**
+
+```text
+Laboura: your replacement candidate {{candidate_first_name}} for {{business_name}} is selected at a salary of {{new_salary}}, higher than the earlier {{old_salary}}. As per your agreement, the fee on the difference is Rs {{amount}}. Please pay by {{due_date}} here: {{link}} If it is not paid by then, this replacement is cancelled.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{candidate_first_name}}` | Suresh |
+| `{{business_name}}` | Sri Ganesh Hotel |
+| `{{new_salary}}` | ₹18,000 |
+| `{{old_salary}}` | ₹15,000 |
+| `{{amount}}` | 450 |
+| `{{due_date}}` | 10 Dec 2026 |
+| `{{link}}` | https://app.laboura.com/p/fee/k7m4q2px |
+
+## replacement_difference_reminder
+
+- **Name:** `replacement_difference_reminder`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Replacement salary difference reminder (to the owner) — not sent yet
+
+**Body**
+
+```text
+Laboura: this is an update on your replacement candidate {{candidate_first_name}}. The fee of Rs {{amount}} on the salary difference is still pending. Please pay by {{due_date}} here: {{link}} After that date, the replacement is cancelled.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{candidate_first_name}}` | Suresh |
+| `{{amount}}` | 450 |
+| `{{due_date}}` | 10 Dec 2026 |
+| `{{link}}` | https://app.laboura.com/p/fee/k7m4q2px |
