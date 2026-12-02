@@ -104,7 +104,8 @@ export const WHATSAPP_TEMPLATES = {
   referral_terms_link: {
     name: 'referral_terms_link',
     label: 'Referral partner terms link',
-    text: 'Your Laboura referral partner ID is {{referralCode}}. Finish your registration here: {{link}} Reply here if you need help.',
+    // 2 Dec: tied to the partner's own request so Meta keeps it as Utility.
+    text: 'Hi, as discussed with Laboura, your referral partner ID is {{referralCode}}. Please finish your referral partner registration here: {{link}} Reply here if you need help.',
     variables: ['referralCode', 'link'],
     samples: { link: 'https://app.laboura.com/p/partner/k7m4q2px' },
   },

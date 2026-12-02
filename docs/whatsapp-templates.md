@@ -189,7 +189,7 @@ Hi, as discussed with Laboura, here is your business agreement to read and sign:
 **Body**
 
 ```text
-Your Laboura referral partner ID is {{referral_code}}. Finish your registration here: {{link}} Reply here if you need help.
+Hi, as discussed with Laboura, your referral partner ID is {{referral_code}}. Please finish your referral partner registration here: {{link}} Reply here if you need help.
 ```
 
 | Variable | Sample value |
