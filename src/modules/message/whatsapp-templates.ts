@@ -309,7 +309,7 @@ export const WHATSAPP_TEMPLATES = {
   consent_withdrawn: {
     name: 'consent_withdrawn',
     label: 'Consent withdrawn on a call',
-    text: 'Laboura: as you asked on the call, your consent for {{purposes}} is withdrawn. To give consent again, ask your Laboura agent to send a consent link and complete it on your phone by OTP.',
+    text: 'Laboura: as you asked on the call, your consent for {{purposes}} is withdrawn. To give consent again, ask your Laboura agent to send you a consent link and complete it on your phone.',
     variables: ['purposes'],
   },
   phone_number_changed: {

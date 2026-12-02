@@ -681,7 +681,7 @@ Hi {{name}}, your Laboura referral partner ID is {{code}}. Keep it to follow the
 **Body**
 
 ```text
-Laboura: as you asked on the call, your consent for {{purposes}} is withdrawn. To give consent again, ask your Laboura agent to send a consent link and complete it on your phone by OTP.
+Laboura: as you asked on the call, your consent for {{purposes}} is withdrawn. To give consent again, ask your Laboura agent to send you a consent link and complete it on your phone.
 ```
 
 | Variable | Sample value |
