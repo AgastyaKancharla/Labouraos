@@ -6,6 +6,7 @@ import { paymentApi, receiptHref } from '../shared/api';
 import { dateTimeLabel, rupees, shortDate } from '../shared/format';
 import { STEP_SCREEN, useRegistrationStatus, useRegistrationToken } from '../shared/registration';
 import { LinkProblem, Loading, Muted, Ok, PaidConfirming, Row } from '../shared/ui';
+import { SignedCopy } from '../shared/SignedCopy';
 
 /**
  * P02b-Paid. Until the ₹499 reaches Laboura's bank this says "Paid —
@@ -98,6 +99,7 @@ export default function Paid() {
           </div>
         )}
         <Muted>{t('pub.paid.next')}</Muted>
+        <SignedCopy token={token} />
       </>
     );
   }

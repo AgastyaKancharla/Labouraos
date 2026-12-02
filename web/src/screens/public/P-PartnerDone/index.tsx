@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { usePartnerStepGuard } from '../shared/partner';
+import { usePartnerStepGuard, usePartnerToken } from '../shared/partner';
+import { SignedCopy } from '../shared/SignedCopy';
 import { LinkProblem, Loading, Muted, Ok, Row } from '../shared/ui';
 
 /**
@@ -13,6 +14,7 @@ export default function PartnerDonePage() {
   const { t } = useI18n();
   const to = useScreenPath();
   const { status, query } = usePartnerStepGuard('complete');
+  const token = usePartnerToken();
 
   if (query.error) return <LinkProblem error={query.error} onRetry={() => void query.refetch()} />;
   if (!status) return <Loading />;
@@ -35,6 +37,7 @@ export default function PartnerDonePage() {
         )}
       </div>
       <Muted>{t('partner.done.body')}</Muted>
+      <SignedCopy token={token} />
       <Link className="lb-pub-link" to={to('P-ReferralTerms')}>
         {t('partner.done.terms')}
       </Link>

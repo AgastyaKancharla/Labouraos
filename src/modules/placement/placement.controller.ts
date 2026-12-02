@@ -1,3 +1,4 @@
+import { printablePage, PRINTABLE_CSP } from '../../common/printable/printable-page';
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
 import {
   Body,
@@ -57,7 +58,9 @@ export class PlacementInvoiceCopyController {
     res.setHeader('X-Robots-Tag', 'noindex');
     if (wantsHtml(accept)) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
-      return renderInvoicePage(invoice);
+      // 3 Dec (item 13): with a Save-as-PDF button.
+      res.setHeader('Content-Security-Policy', PRINTABLE_CSP);
+      return printablePage(renderInvoicePage(invoice));
     }
     return invoice;
   }

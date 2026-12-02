@@ -97,6 +97,13 @@ export class CustomerAppController {
     return this.registration.registerReferral(me.accountId, body ?? {}, requestContext(req));
   }
 
+  /** 3 Dec 2026 (item 12): the person's own signed copy (terms or agreement), as a short link. */
+  @Post('me/profiles/:profileId/legal/copy-link')
+  @CustomerRoute()
+  signedCopyLink(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.requests.signedCopyLink(me.accountId, profileId);
+  }
+
   @Post('me/profiles/:profileId/links')
   @CustomerRoute()
   issueLink(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Body() body: Body_) {

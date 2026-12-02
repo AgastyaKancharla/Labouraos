@@ -45,4 +45,9 @@ export const fixes3DecEn = {
   'wa.media.openFile': 'Open file',
   'wa.media.photoAlt': 'Photo sent on WhatsApp',
   'wa.media.failed': 'Could not open it. Meta keeps media for 30 days; ask them to send it again.',
+  // Help number on every public page (item 36).
+  'legal.footer.help': 'Need help? Call or WhatsApp Laboura:',
+  // Signed copy at the end of registration (item 12).
+  'pub.copy.get': 'Download your signed copy',
+  'pub.copy.open': 'Open your signed copy (tap Save as PDF to keep it)',
 } as const;

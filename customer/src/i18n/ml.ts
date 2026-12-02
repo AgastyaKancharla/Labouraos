@@ -2,6 +2,11 @@ import type { MessageKey } from './en';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: signed copy (item 12)
+  'privacy.copyTitle': 'ഞാൻ ഒപ്പിട്ട പകർപ്പ്',
+  'privacy.copyBody': 'നിങ്ങൾ അംഗീകരിച്ച നിബന്ധനകൾ (അല്ലെങ്കിൽ ഒപ്പിട്ട കരാർ), തീയതിയോടെ. സൂക്ഷിക്കാൻ Save as PDF അമർത്തുക.',
+  'privacy.copyButton': 'എന്റെ പകർപ്പ് തുറക്കുക',
+  'privacy.copyProblem': 'ഇതുവരെ പകർപ്പില്ല, അല്ലെങ്കിൽ തുറക്കാനായില്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.',
   // 3 Dec: payout details card (item 28)
   'payout.cardTitle': 'നിങ്ങൾക്ക് പണം എവിടേക്ക് അയയ്ക്കണം?',
   'payout.cardBody': 'Laboura നിങ്ങൾക്ക് പണം നൽകാനുണ്ട്. ഞങ്ങൾക്ക് പണം അയയ്ക്കാൻ നിങ്ങളുടെ UPI ID അല്ലെങ്കിൽ ബാങ്ക് അക്കൗണ്ട് ചേർക്കുക.',

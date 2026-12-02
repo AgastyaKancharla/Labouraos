@@ -67,6 +67,8 @@ export interface CustomerApi {
   sheetLink(profileId: string, purpose: SheetPurpose, documentId?: string): Promise<SheetLink>;
   /** 26 Nov: the owner's result link (P05) for one of his interviews, once the result opens. */
   interviewResultLink(profileId: string, interviewId: string): Promise<SheetLink>;
+  /** 3 Dec (item 12): the person's own signed terms or agreement, as a 30-minute link. */
+  signedCopyLink(profileId: string): Promise<SheetLink>;
 
   // Home
   home(profileId: string): Promise<ProfileHome>;

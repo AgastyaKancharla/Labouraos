@@ -43,6 +43,8 @@ export interface LegalCompany {
   gstin: string | null;
   grievanceOfficer: { name: string | null; phone: string | null; email: string | null };
   grievanceContact: string;
+  /** 3 Dec 2026 (item 36): Laboura's help number (call or WhatsApp), when set. */
+  helplinePhone?: string | null;
 }
 
 /** Which version someone accepted, from the server (re-consent). */
@@ -110,6 +112,11 @@ export function LegalFooter() {
   const c = company.data;
   return (
     <footer className="lb-legal-footer" data-testid="legal-footer">
+      {c.helplinePhone && (
+        <span data-testid="legal-helpline">
+          {t('legal.footer.help')} <a href={`tel:${c.helplinePhone.replace(/\s/g, '')}`}>{c.helplinePhone}</a>
+        </span>
+      )}
       <span>{t('legal.footer.grievance', { contact: c.grievanceContact })}</span>
       {c.cin && <span>{t('legal.footer.company', { name: c.legalName, cin: c.cin })}</span>}
     </footer>

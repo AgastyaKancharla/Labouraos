@@ -2,6 +2,11 @@ import type { MessageKey } from './en';
 
 /** App wording in Kannada (1 Dec). Any key missing here shows in English. */
 export const kn: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: signed copy (item 12)
+  'privacy.copyTitle': 'ನನ್ನ ಸಹಿ ಮಾಡಿದ ಪ್ರತಿ',
+  'privacy.copyBody': 'ನೀವು ಒಪ್ಪಿದ ನಿಯಮಗಳು (ಅಥವಾ ಸಹಿ ಮಾಡಿದ ಒಪ್ಪಂದ), ದಿನಾಂಕದೊಂದಿಗೆ. ಇಟ್ಟುಕೊಳ್ಳಲು Save as PDF ಒತ್ತಿ.',
+  'privacy.copyButton': 'ನನ್ನ ಪ್ರತಿ ತೆರೆಯಿರಿ',
+  'privacy.copyProblem': 'ಇನ್ನೂ ಪ್ರತಿ ಇಲ್ಲ, ಅಥವಾ ತೆರೆಯಲಾಗಲಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   // 3 Dec: payout details card (item 28)
   'payout.cardTitle': 'ನಿಮಗೆ ಹಣವನ್ನು ಎಲ್ಲಿಗೆ ಕಳುಹಿಸಬೇಕು?',
   'payout.cardBody': 'Laboura ನಿಮಗೆ ಹಣ ನೀಡಬೇಕಿದೆ. ನಾವು ಹಣ ಕಳುಹಿಸಲು ನಿಮ್ಮ UPI ID ಅಥವಾ ಬ್ಯಾಂಕ್ ಖಾತೆಯನ್ನು ಸೇರಿಸಿ.',

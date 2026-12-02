@@ -86,6 +86,12 @@ export function legalCompanyFrom(policy: Pick<PricingPolicy, 'companyLegalName' 
  * the exact text each time someone accepts, and the check for who must
  * accept a newer version.
  */
+/** 3 Dec 2026: Laboura's help number for people (LABOURA_HELPLINE_PHONE), digits, spaces and + only. */
+export function helplinePhone(): string | null {
+  const raw = (process.env.LABOURA_HELPLINE_PHONE ?? '').replace(/[^\d+ ]/g, '').trim();
+  return raw.replace(/\D/g, '').length >= 10 ? raw : null;
+}
+
 @Injectable()
 export class LegalDocumentService {
   constructor(
@@ -111,6 +117,9 @@ export class LegalDocumentService {
         email: company.grievanceOfficerEmail,
       },
       grievanceContact: grievanceContact(company, language),
+      // 3 Dec 2026 (deep check item 36): the number people can call or WhatsApp for help, shown
+      // on every public page ("call Laboura" in a message then has a number). LABOURA_HELPLINE_PHONE.
+      helplinePhone: helplinePhone(),
       versions: LEGAL_DOCUMENT_VERSIONS,
       noticeVersion: DEFAULT_NOTICE_VERSION,
     };

@@ -9,6 +9,7 @@ import { refundGuaranteeDeadline } from '../../common/money/money';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { publicPageLink } from '../../common/public-pages';
 import { PublicLinkStoreService } from '../../common/public-link-store.service';
+import { LegalCopyService } from '../consent/legal-copy.service';
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { PricingService } from '../pricing/pricing.service';
 import { VacancyService } from '../vacancy/vacancy.service';
@@ -68,6 +69,7 @@ export class CustomerRequestsService {
     private readonly homes: CustomerHomeService,
     private readonly shifts: BusinessShiftService,
     private readonly publicLinks: PublicLinkStoreService,
+    private readonly legalCopies: LegalCopyService,
   ) {}
 
   /** An account being deleted can only look, cancel the deletion or sign out (security review M4). */
@@ -115,6 +117,25 @@ export class CustomerRequestsService {
     }
     if (purpose === 'payout') return this.payoutLink(profile, issuedTo);
     throw validation('purpose must be registration, referral_registration, business_agreement, interview_result or payout', { field: 'purpose' });
+  }
+
+  /**
+   * 3 Dec 2026 (deep check item 12): "My signed copy" in the app — the job seeker's or
+   * partner's accepted terms, or the business owner's signed agreement — as a 30-minute
+   * link the app opens in the secure sheet (with "Save as PDF").
+   */
+  async signedCopyLink(accountId: string, profileId: string) {
+    await this.assertNotDeleting(accountId);
+    const profile = await this.scope.profile(accountId, profileId);
+    if (profile.kind === 'business') this.scope.assertBusinessOwner(profile);
+    const subjectType = profile.kind === 'job_seeker' ? 'job_seeker' : profile.kind === 'business' ? 'business' : 'referral';
+    const subjectId = profile.jobSeekerId ?? profile.businessId ?? profile.referralId!;
+    try {
+      await this.legalCopies.copyFor(subjectType, subjectId);
+    } catch {
+      throw new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'There is no signed copy yet');
+    }
+    return { url: this.legalCopies.linkFor(subjectType, subjectId, this.clock.now()) };
   }
 
   /**

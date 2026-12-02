@@ -1,3 +1,4 @@
+import { printablePage, PRINTABLE_CSP } from '../../common/printable/printable-page';
 import { otpChannel } from '../../common/otp/otp.controller';
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
 import {
@@ -130,10 +131,11 @@ export class ConsentController {
   async signedAgreementCopy(@Param('token') token: string, @Res() res: Response) {
     const copy = await this.consentLinkService.signedAgreementDocumentForLink(token);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="laboura-agreement.html"');
+    // 3 Dec (item 13): opens as a page with a Save-as-PDF button, not an .html download.
+    res.setHeader('Content-Disposition', 'inline; filename="laboura-agreement.html"');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
-    res.send(copy.body);
+    res.setHeader('Content-Security-Policy', PRINTABLE_CSP);
+    res.send(printablePage(copy.body.toString('utf8'), 'Your Laboura agreement'));
   }
 
   /**

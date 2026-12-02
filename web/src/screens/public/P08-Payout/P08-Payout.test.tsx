@@ -48,3 +48,16 @@ describe('P08-Payout (3 Dec, item 28)', () => {
     expect(await screen.findByText(/expired|isn't valid|has already been used/i)).toBeInTheDocument();
   });
 });
+
+describe('public pages: help number (3 Dec, item 36)', () => {
+  it('shows the help number to call or WhatsApp at the foot of the page', async () => {
+    mockApi({
+      'GET /payout-accounts/link/ptok': details,
+      'GET /legal/company': { legalName: 'Laboura', cin: null, registeredOffice: null, gstin: null, grievanceOfficer: { name: null, phone: null, email: null }, grievanceContact: 'to be added after registration', helplinePhone: '+91 74839 19241' },
+    });
+    render();
+    const help = await screen.findByTestId('legal-helpline');
+    expect(help).toHaveTextContent('Need help? Call or WhatsApp Laboura: +91 74839 19241');
+    expect(help.querySelector('a')).toHaveAttribute('href', 'tel:+917483919241');
+  });
+});

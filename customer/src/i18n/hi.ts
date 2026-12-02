@@ -2,6 +2,11 @@ import type { MessageKey } from './en';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: signed copy (item 12)
+  'privacy.copyTitle': 'मेरी हस्ताक्षरित कॉपी',
+  'privacy.copyBody': 'आपने जो शर्तें मानीं (या जो समझौता साइन किया), तारीख के साथ। रखने के लिए Save as PDF दबाएँ।',
+  'privacy.copyButton': 'मेरी कॉपी खोलें',
+  'privacy.copyProblem': 'अभी कोई कॉपी नहीं है, या खुल नहीं सकी। बाद में फिर कोशिश करें।',
   // 3 Dec: payout details card (item 28)
   'payout.cardTitle': 'हम आपको पैसे कहाँ भेजें?',
   'payout.cardBody': 'Laboura को आपको पैसे देने हैं। अपना UPI ID या बैंक खाता जोड़ें ताकि हम पैसे भेज सकें।',

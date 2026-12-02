@@ -2,6 +2,11 @@ import type { MessageKey } from './en';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: signed copy (item 12)
+  'privacy.copyTitle': 'నా సంతకం చేసిన కాపీ',
+  'privacy.copyBody': 'మీరు అంగీకరించిన నిబంధనలు (లేదా సంతకం చేసిన ఒప్పందం), తేదీతో. ఉంచుకోవడానికి Save as PDF నొక్కండి.',
+  'privacy.copyButton': 'నా కాపీ తెరవండి',
+  'privacy.copyProblem': 'ఇంకా కాపీ లేదు, లేదా తెరవలేకపోయాం. తర్వాత మళ్ళీ ప్రయత్నించండి.',
   // 3 Dec: payout details card (item 28)
   'payout.cardTitle': 'మీకు డబ్బు ఎక్కడికి పంపాలి?',
   'payout.cardBody': 'Laboura మీకు డబ్బు చెల్లించాలి. మేము డబ్బు పంపడానికి మీ UPI ID లేదా బ్యాంక్ ఖాతాను జోడించండి.',

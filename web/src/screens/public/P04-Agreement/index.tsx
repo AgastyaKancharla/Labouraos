@@ -52,7 +52,7 @@ export default function Agreement() {
         <div className="card">
           <Row label={t('pub.agree.signedAt')}>{dateTimeLabel(done.signedAt, language)}</Row>
           <Row label={t('pub.agree.copy')}>
-            <a href={agreementApi.copyHref(token)} download>
+            <a href={agreementApi.copyHref(token)} target="_blank" rel="noreferrer">
               {t('pub.agree.download')}
             </a>
           </Row>

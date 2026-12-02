@@ -7,6 +7,8 @@ import { ConsentService } from './consent.service';
 import { ConsentClock } from './consent-clock';
 import { ConsentLinkService } from './consent-link.service';
 import { ConsentController } from './consent.controller';
+import { LegalCopyController } from './legal-copy.controller';
+import { LegalCopyService } from './legal-copy.service';
 import { ConsentWithdrawalService } from './consent-withdrawal.service';
 import { PricingModule } from '../pricing/pricing.module';
 import { AuditModule } from '../../common/audit/audit.module';
@@ -21,12 +23,13 @@ import { LegalModule } from '../legal/legal.module';
 
 @Module({
   imports: [PrismaModule, PublicLinkStoreModule, MessageModule, OtpModule, PricingModule, AuditModule, BusinessVerificationModule, BusinessOwnerCheckModule, LegalModule],
-  controllers: [ConsentController],
+  controllers: [ConsentController, LegalCopyController],
   providers: [
     ConsentService,
     ConsentClock,
     ConsentLinkService,
     ConsentWithdrawalService,
+    LegalCopyService,
     {
       provide: AGREEMENT_DOCUMENT_STORAGE,
       useFactory: () =>
@@ -35,6 +38,6 @@ import { LegalModule } from '../legal/legal.module';
           : sharedMemoryAgreementDocumentStorage,
     },
   ],
-  exports: [ConsentService, ConsentClock, ConsentLinkService, AGREEMENT_DOCUMENT_STORAGE],
+  exports: [ConsentService, ConsentClock, ConsentLinkService, AGREEMENT_DOCUMENT_STORAGE, LegalCopyService],
 })
 export class ConsentModule {}

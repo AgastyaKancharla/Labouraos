@@ -1,3 +1,4 @@
+import { printablePage, PRINTABLE_CSP } from '../../common/printable/printable-page';
 import { linkChannel } from '../message/link-channel';
 import {
   Body,
@@ -80,10 +81,12 @@ export class PaymentController {
     if (wantsHtml(accept)) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'private, no-store');
-      return renderReceiptPage({
+      // 3 Dec (item 13): with a Save-as-PDF button.
+      res.setHeader('Content-Security-Policy', PRINTABLE_CSP);
+      return printablePage(renderReceiptPage({
         paymentCode: payment.code, amountPaise: payment.amount, status: payment.status,
         confirmedAt: payment.confirmedAt, type: payment.type,
-      });
+      }));
     }
     return {
       paymentId: payment.id,
