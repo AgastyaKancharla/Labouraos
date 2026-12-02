@@ -95,7 +95,8 @@ export const WHATSAPP_TEMPLATES = {
   agreement_link: {
     name: 'agreement_link',
     label: 'Business agreement link',
-    text: 'Please read and sign the Laboura business agreement here: {{link}} You sign it with a code sent to this phone.',
+    // 2 Dec: no "code sent to this phone" (Meta reads it as Authentication); tied to the owner's own request.
+    text: 'Hi, as discussed with Laboura, here is your business agreement to read and sign: {{link}} The page asks you to confirm your mobile number before you sign.',
     variables: ['link'],
     samples: { link: 'https://app.laboura.com/p/agreement/k7m4q2px' },
   },

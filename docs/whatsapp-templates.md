@@ -172,7 +172,7 @@ Hi, as discussed on your call with Laboura, here is the link to complete your jo
 **Body**
 
 ```text
-Please read and sign the Laboura business agreement here: {{link}} You sign it with a code sent to this phone.
+Hi, as discussed with Laboura, here is your business agreement to read and sign: {{link}} The page asks you to confirm your mobile number before you sign.
 ```
 
 | Variable | Sample value |
