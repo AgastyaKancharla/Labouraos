@@ -460,6 +460,18 @@ describe('InterviewService booking', () => {
     }));
   });
 
+  it('item 17 (3 Dec 2026): flags the other direction too — the owner selected him but he says no offer — for the job seeker\'s agent', async () => {
+    const selectedRow = { ...confirmedInterview(), status: 'completed', result: 'selected', resultRecordedAt: now, jobSeeker: { registeredByStaffId: 'agent-of-seeker' } };
+    prisma.interview.findUnique
+      .mockResolvedValueOnce({ ...selectedRow, candidateCheckAnswer: 'no_answer' })
+      .mockResolvedValue({ ...selectedRow, candidateCheckAnswer: 'offered_no' });
+    await service.submitCandidateOfferCheck('single-use-token', 'no');
+    expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'interview_result_mismatch', subjectType: 'interview', subjectId: 'interview-id', raisedForStaffId: 'agent-of-seeker',
+      details: expect.objectContaining({ ownerResult: 'selected', candidateAnswer: 'offered_no' }),
+    }));
+  });
+
   it('sends the owner result request, due notice, overdue flag and no-result close once at their deadlines', async () => {
     const interview = confirmedInterview();
     prisma.interview.findMany.mockResolvedValue([interview]);

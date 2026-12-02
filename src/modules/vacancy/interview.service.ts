@@ -1159,9 +1159,19 @@ export class InterviewService {
 
   private async raiseMismatchIfNeeded(interviewId: string, fallbackStaffId: string | null) {
     const interview = await this.prisma.interview.findUnique({
-      where: { id: interviewId }, include: { business: true },
+      where: { id: interviewId }, include: { business: true, jobSeeker: { select: { registeredByStaffId: true } } },
     });
-    if (!interview || !['not_selected', null].includes(interview.result) ||
+    if (!interview) return false;
+    // Item 17 (3 Dec 2026): the other direction too. The owner says "selected" but the job seeker says
+    // he was not offered the job: the job seeker's agent calls him to find out before anything else.
+    if (interview.result === 'selected' && interview.candidateCheckAnswer === 'offered_no') {
+      return this.raiseFlagOnce(
+        'interview_result_mismatch', 'interview', interview.id,
+        interview.jobSeeker?.registeredByStaffId ?? interview.business.accountAgentId ?? interview.business.leadCreatedByStaffId ?? fallbackStaffId,
+        { businessId: interview.businessId, interviewId: interview.id, ownerResult: 'selected', candidateAnswer: 'offered_no', callTheJobSeeker: true },
+      );
+    }
+    if (!['not_selected', null].includes(interview.result) ||
         !['no_result', 'completed'].includes(interview.status) || interview.candidateCheckAnswer !== 'offered_yes') {
       return false;
     }
