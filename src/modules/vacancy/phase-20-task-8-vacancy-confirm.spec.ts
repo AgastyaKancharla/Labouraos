@@ -196,6 +196,28 @@ describe('Phase 20 Task 8: every vacancy confirmed by OTP, and the minimum-wage 
     }
   });
 
+  it('item 19 (3 Dec 2026): "Details are wrong" gives the account agent one bell, and the vacancy stays waiting', async () => {
+    const created = await createVacancy({}).expect(201);
+    const sendSpy = jest.spyOn(messaging, 'send');
+    try {
+      await request(server()).post(`/vacancies/${created.body.id}/confirmation-link`)
+        .set('Authorization', `Bearer ${callAgentToken}`).expect(201);
+      const call = sendSpy.mock.calls.filter(([input]) => input.template === 'vacancy_confirm_link').pop();
+      const token = (call![0].variables!.link as string).split('/vacancy-confirm/')[1];
+      const answer = await request(server()).post(`/vacancy-confirm/${token}/details-wrong`).send({ note: 'Salary is 18,000, call 9876543210' }).expect(201);
+      expect(answer.body).toEqual({ reported: true, agentTold: true });
+      await request(server()).post(`/vacancy-confirm/${token}/details-wrong`).send({}).expect(201);
+      const bells = await prisma.notification.findMany({ where: { kind: 'vacancy_details_wrong', subjectId: created.body.id, recipientStaffId: callAgentId } });
+      expect(bells).toHaveLength(1);
+      expect(bells[0]!.body).toContain('Salary is 18,000');
+      expect(bells[0]!.body).not.toContain('9876543210');
+      expect((await prisma.vacancy.findUniqueOrThrow({ where: { id: created.body.id } })).status).toBe('awaiting_confirmation');
+      await prisma.notification.deleteMany({ where: { kind: 'vacancy_details_wrong', subjectId: created.body.id } });
+    } finally {
+      sendSpy.mockRestore();
+    }
+  });
+
   it('a branch vacancy is confirmed by the branch contact, not the main contact', async () => {
     const created = await createVacancy({ branchId }).expect(201);
     expect(created.body.confirmation.sentToLast4).toBe(branchPhone.slice(-4));

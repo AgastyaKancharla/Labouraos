@@ -27,6 +27,12 @@ export default function VacancyConfirm() {
   // 1 Dec (owner): below the legal minimum, the owner ticks that he understands before confirming.
   const [acceptBelow, setAcceptBelow] = useState(false);
   const [triedWithoutTick, setTriedWithoutTick] = useState(false);
+  // Item 19 (3 Dec 2026): "Details are wrong" → an optional note → the agent is told.
+  const [wrongOpen, setWrongOpen] = useState(false);
+  const [wrongNote, setWrongNote] = useState('');
+  const [wrongSent, setWrongSent] = useState<{ agentTold: boolean } | null>(null);
+  const [wrongBusy, setWrongBusy] = useState(false);
+  const [wrongError, setWrongError] = useState<unknown>(null);
 
   if (confirmed && details.data) {
     const d = details.data;
@@ -95,6 +101,37 @@ export default function VacancyConfirm() {
         </>
       ) : null}
       <Muted>{t('pub.vac.wrong')}</Muted>
+      {wrongSent ? (
+        <Ok emoji="📞">{t(wrongSent.agentTold ? 'pub.vac.wrongSent' : 'pub.vac.wrongNoAgent')}</Ok>
+      ) : wrongOpen ? (
+        <div className="card">
+          <div className="fld">
+            <label htmlFor="vac-wrong-note">{t('pub.vac.wrongNote')}</label>
+            <textarea id="vac-wrong-note" rows={3} maxLength={300} value={wrongNote} onChange={(e) => setWrongNote(e.target.value)} />
+          </div>
+          <button
+            type="button"
+            className="btn bs full"
+            disabled={wrongBusy}
+            onClick={() => {
+              setWrongBusy(true);
+              setWrongError(null);
+              vacancyConfirmApi
+                .detailsWrong(token, wrongNote)
+                .then((r) => setWrongSent({ agentTold: r.agentTold }))
+                .catch((e: unknown) => setWrongError(e))
+                .finally(() => setWrongBusy(false));
+            }}
+          >
+            {t('pub.vac.wrongSend')}
+          </button>
+          <ActionError error={wrongError} />
+        </div>
+      ) : (
+        <button type="button" className="btn bs full" onClick={() => setWrongOpen(true)}>
+          {t('pub.vac.wrongButton')}
+        </button>
+      )}
       <OtpBlock
         maskedPhone={d.maskedPhone}
         send={(channel) => vacancyConfirmApi.sendOtp(token, channel)}
