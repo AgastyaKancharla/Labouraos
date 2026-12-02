@@ -146,7 +146,7 @@ export class ConsentWithdrawalService {
       variables: {
         purposes: withdrawnPurposes.map((purpose) => PURPOSE_LABELS[purpose]).join(", "),
         undoInstructions:
-          "To give consent again, ask your Laboura agent to send a consent link and complete it on your phone by OTP.",
+          "To give consent again, ask your Laboura agent to send you a consent link and complete it on your phone.",
       },
     });
 
