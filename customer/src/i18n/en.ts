@@ -7,11 +7,13 @@
  * Notification wording is Agent C's (customer/src/push/), not here.
  */
 import { fixes17En } from './fixes17.en';
+import { payoutEn } from './payout.en';
 import { v2En } from './v2.en';
 import { verifyEn } from './verify.en';
 
 export const en = {
   ...fixes17En,
+  ...payoutEn,
   ...verifyEn,
   ...v2En,
   'common.brand': 'Laboura',

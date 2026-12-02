@@ -11,6 +11,7 @@ import { routes } from '@/navigation/routes';
 import { colors, fonts, radius } from '@/theme';
 import { BusinessHomeView } from './BusinessHome';
 import { JobSeekerHomeView } from './JobSeekerHome';
+import { PayoutCard } from './PayoutCard';
 import { ReferralHomeView } from './ReferralHome';
 import { UpdatedTerms } from '../UpdatedTerms';
 
@@ -59,6 +60,7 @@ export default function Home() {
   ];
   const belowHero = (
     <>
+      {home.data?.payoutDetailsNeeded ? <PayoutCard profileId={profileId} /> : null}
       <QuickActions actions={quick} testID="home-quick" />
       <AdSlot testID="home-ad" />
     </>

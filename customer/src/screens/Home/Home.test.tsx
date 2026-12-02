@@ -303,3 +303,25 @@ describe('Home and profiles', () => {
     expect(router.push).toHaveBeenCalledWith('/profiles');
   });
 });
+
+describe('3 Dec (item 28): where to pay a refund or reward', () => {
+  it('a job seeker owed money with no UPI on record sees the card, and it opens his own payout page', async () => {
+    const { api } = await renderHome({ ...jsHome(), payoutDetailsNeeded: true });
+    const card = await screen.findByTestId('home-payout-card');
+    expect(card).toHaveTextContent(/Where should we pay you\?/);
+    await fireEvent.press(screen.getByTestId('home-payout-open'));
+    await waitFor(() => expect(openSecureSheet).toHaveBeenCalledWith('https://app.test/p/x'));
+    expect(api.sheetLink).toHaveBeenCalledWith('p-js', 'payout');
+  });
+
+  it('a business owed a refund sees the same card', async () => {
+    await renderHome({ ...bizHome(), payoutDetailsNeeded: true }, [bizProfile]);
+    expect(await screen.findByTestId('home-payout-card')).toBeTruthy();
+  });
+
+  it('no card when nothing is owed or the details are already on record', async () => {
+    await renderHome(jsHome());
+    await screen.findByTestId('js-home-steps');
+    expect(screen.queryByTestId('home-payout-card')).toBeNull();
+  });
+});

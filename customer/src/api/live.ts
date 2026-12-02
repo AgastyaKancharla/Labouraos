@@ -312,7 +312,7 @@ export function toReferralHome(w: any): ReferralHome {
 
 export function toHome(w: any): ProfileHome {
   const base = w.kind === 'business' ? { ...toBusinessHome(w), suspension: w.suspension ?? null } : w.kind === 'referral' || w.kind === 'referral_partner' ? toReferralHome(w) : toJobSeekerHome(w);
-  return { ...base, legal: w.legal ?? null };
+  return { ...base, legal: w.legal ?? null, payoutDetailsNeeded: w.payoutDetailsNeeded === true };
 }
 
 const TOPIC: Record<CallbackTopic, string> = {

@@ -8,6 +8,7 @@ import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-au
 import { refundGuaranteeDeadline } from '../../common/money/money';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { publicPageLink } from '../../common/public-pages';
+import { PublicLinkStoreService } from '../../common/public-link-store.service';
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { PricingService } from '../pricing/pricing.service';
 import { VacancyService } from '../vacancy/vacancy.service';
@@ -49,6 +50,9 @@ function minutes(hhmm: string): number {
  * delete-my-account (docs/customer-app-api.md §6, §8, §10, §11). Every action is
  * on the caller's own profile, found through CustomerScopeService.
  */
+/** 3 Dec (item 28): an in-app payout link lives as long as the WhatsApp one (24 hours). */
+const PAYOUT_APP_LINK_TTL_MS = 24 * 60 * 60 * 1000;
+
 @Injectable()
 export class CustomerRequestsService {
   constructor(
@@ -63,6 +67,7 @@ export class CustomerRequestsService {
     private readonly audit: AuditService,
     private readonly homes: CustomerHomeService,
     private readonly shifts: BusinessShiftService,
+    private readonly publicLinks: PublicLinkStoreService,
   ) {}
 
   /** An account being deleted can only look, cancel the deletion or sign out (security review M4). */
@@ -108,7 +113,38 @@ export class CustomerRequestsService {
       if (profile.kind !== 'business') throw this.kindMismatch('business');
       return this.interviewResultLink(profile, body?.interviewId);
     }
-    throw validation('purpose must be registration, referral_registration, business_agreement or interview_result', { field: 'purpose' });
+    if (purpose === 'payout') return this.payoutLink(profile, issuedTo);
+    throw validation('purpose must be registration, referral_registration, business_agreement, interview_result or payout', { field: 'purpose' });
+  }
+
+  /**
+   * 3 Dec 2026 (deep check item 28): "Where should we pay you?" inside the app.
+   * A job seeker owed the ₹499 refund or the joining reward, or a business owed
+   * a refund, opens the same payout page the WhatsApp link opens (P08-Payout).
+   * The code still goes to the number on the profile. Referral partners give
+   * their UPI in their own verification step, so they are not offered this.
+   */
+  private async payoutLink(profile: ScopedProfile, issuedTo: string) {
+    let ownerType: 'job_seeker' | 'business';
+    let ownerId: string;
+    let ownerName: string;
+    let phone: string;
+    if (profile.kind === 'job_seeker') {
+      const seeker = await this.prisma.jobSeeker.findUniqueOrThrow({ where: { id: profile.jobSeekerId! }, select: { name: true, phone: true } });
+      ownerType = 'job_seeker'; ownerId = profile.jobSeekerId!; ownerName = seeker.name; phone = seeker.phone;
+    } else if (profile.kind === 'business') {
+      this.scope.assertBusinessOwner(profile);
+      const business = await this.prisma.business.findUniqueOrThrow({ where: { id: profile.businessId! }, select: { name: true, ownerName: true, phone: true } });
+      ownerType = 'business'; ownerId = profile.businessId!; ownerName = business.ownerName || business.name; phone = business.phone;
+    } else {
+      throw this.kindMismatch('job_seeker');
+    }
+    const expiresAt = new Date(this.clock.now().getTime() + PAYOUT_APP_LINK_TTL_MS);
+    const { token } = await this.publicLinks.create({
+      purpose: 'payout_details', subjectType: ownerType, subjectId: ownerId,
+      phone, expiresAt, metadata: { ownerName, issuedTo },
+    });
+    return { url: publicPageLink('payout', token), purpose: 'payout' as const, expiresAt };
   }
 
   /**

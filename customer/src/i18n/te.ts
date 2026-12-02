@@ -2,6 +2,11 @@ import type { MessageKey } from './en';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: payout details card (item 28)
+  'payout.cardTitle': 'మీకు డబ్బు ఎక్కడికి పంపాలి?',
+  'payout.cardBody': 'Laboura మీకు డబ్బు చెల్లించాలి. మేము డబ్బు పంపడానికి మీ UPI ID లేదా బ్యాంక్ ఖాతాను జోడించండి.',
+  'payout.cardButton': 'చెల్లింపు వివరాలు జోడించండి',
+  'payout.problem': 'పేజీ తెరుచుకోలేదు. మళ్ళీ ప్రయత్నించండి.',
   // fixes17
   'shifts.title': 'మీ షిఫ్టులు',
   'shifts.intro': 'మీ వ్యాపారంలో ఉండే షిఫ్టులు. ప్రతి ఖాళీకి ఒక షిఫ్ట్ ఎంచుకోండి, ఉదా: ఉదయం 07:00 – 15:00.',

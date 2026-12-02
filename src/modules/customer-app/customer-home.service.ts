@@ -25,6 +25,8 @@ const RECENT_RESULT_MS = 3 * DAY_MS;
 const REFUND_ENDING_HITS = [...REFUND_FORFEITING_HIT_REASONS];
 const PAID_STATUSES = ['succeeded', 'completed'];
 const DONE_REFUND_STATUSES = ['rejected', 'cancelled', 'reversed'];
+/** 3 Dec (item 28): a payout Laboura still has to make. */
+const OWED_PAYOUT_STATUSES = ['pending', 'approved', 'processing'];
 /** Withdrawing any of these after paying ends the refund (decided 7 Nov). */
 const REFUND_ENDING_CONSENTS = REFUND_ENDING_CONSENT_PURPOSES;
 
@@ -52,7 +54,7 @@ export class CustomerHomeService {
     const profile = await this.scope.profile(accountId, profileId);
     const body =
       profile.kind === 'job_seeker' ? await this.jobSeekerHome(profile) : profile.kind === 'business' ? await this.businessHome(profile) : await this.referralHome(profile);
-    return { ...body, legal: await this.legalFor(profile) };
+    return { ...body, payoutDetailsNeeded: await this.payoutDetailsNeeded(profile, 'refund' in body ? (body.refund as { state: string } | null) : null), legal: await this.legalFor(profile) };
   }
 
   /**
@@ -204,6 +206,32 @@ export class CustomerHomeService {
       refund,
       nextAction,
     };
+  }
+
+  /**
+   * 3 Dec 2026 (deep check item 28): Laboura owes this person money (the ₹499
+   * refund, the joining reward, or a business refund) and has nowhere to pay it.
+   * The app then shows "Where should we pay you?", which opens the payout page.
+   */
+  private async payoutDetailsNeeded(profile: ScopedProfile, refund: { state: string } | null): Promise<boolean> {
+    let ownerType: 'job_seeker' | 'business';
+    let ownerId: string;
+    let owed = false;
+    if (profile.kind === 'job_seeker' && profile.jobSeekerId) {
+      ownerType = 'job_seeker';
+      ownerId = profile.jobSeekerId;
+      owed = ['due', 'with_finance'].includes(refund?.state ?? '')
+        || Boolean(await this.prisma.payment.findFirst({ where: { jobSeekerId: ownerId, type: 'joining_reward', status: { in: OWED_PAYOUT_STATUSES } }, select: { id: true } }));
+    } else if (profile.kind === 'business' && profile.businessId && !profile.branchId) {
+      ownerType = 'business';
+      ownerId = profile.businessId;
+      owed = Boolean(await this.prisma.payment.findFirst({ where: { businessId: ownerId, type: { in: ['refund', 'duplicate_refund'] }, status: { in: OWED_PAYOUT_STATUSES } }, select: { id: true } }));
+    } else {
+      return false;
+    }
+    if (!owed) return false;
+    const onRecord = await this.prisma.payoutAccount.findFirst({ where: { ownerType, ownerId, status: { not: 'superseded' } }, select: { id: true } });
+    return !onRecord;
   }
 
   // ─── Business ─────────────────────────────────────────────────────────

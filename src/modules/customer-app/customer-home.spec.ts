@@ -21,6 +21,7 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     jobSeekerHit: { findFirst: jest.fn().mockResolvedValue(null) },
     consent: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     payment: { findFirst: jest.fn().mockResolvedValue(null) },
+    payoutAccount: { findFirst: jest.fn().mockResolvedValue(null) },
     interview: { findFirst: jest.fn() },
   };
   const journey = {

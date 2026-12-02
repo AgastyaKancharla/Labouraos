@@ -260,7 +260,7 @@ export interface RegisterResult {
  * What the sheet opens. The server issues a fresh link for the signed-in
  * person (the same link pages an agent sends by SMS, under /p/...).
  */
-export type SheetPurpose = 'registration' | 'referral_registration' | 'business_agreement' | 'document';
+export type SheetPurpose = 'registration' | 'referral_registration' | 'business_agreement' | 'document' | 'payout';
 
 export interface SheetLink {
   url: string;
@@ -465,7 +465,11 @@ export interface LegalHomeStatus {
   needsReconsent: boolean;
 }
 
-export type ProfileHome = (JobSeekerHome | BusinessHome | ReferralHome) & { legal?: LegalHomeStatus | null };
+export type ProfileHome = (JobSeekerHome | BusinessHome | ReferralHome) & {
+  legal?: LegalHomeStatus | null;
+  /** 3 Dec (item 28): Laboura owes this person money and has no UPI or bank account to pay it to. */
+  payoutDetailsNeeded?: boolean;
+};
 
 /** The current terms for a profile (GET /me/profiles/:id/legal): text from the server, never written in the app. */
 export interface LegalDocumentView {

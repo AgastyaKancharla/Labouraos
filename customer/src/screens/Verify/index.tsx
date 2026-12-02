@@ -15,7 +15,7 @@ import { AgreementSteps } from './AgreementSteps';
 import { JobSeekerSteps } from './JobSeekerSteps';
 import { PartnerSteps } from './PartnerSteps';
 
-export type VerifyPurpose = Exclude<SheetPurpose, 'document'>;
+export type VerifyPurpose = Exclude<SheetPurpose, 'document' | 'payout'>;
 const PURPOSES: VerifyPurpose[] = ['registration', 'referral_registration', 'business_agreement'];
 const TITLE: Record<VerifyPurpose, MessageKey> = { registration: 'reg.title', referral_registration: 'rp.title', business_agreement: 'bizHome.signAgreement' };
 

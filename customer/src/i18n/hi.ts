@@ -2,6 +2,11 @@ import type { MessageKey } from './en';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: payout details card (item 28)
+  'payout.cardTitle': 'हम आपको पैसे कहाँ भेजें?',
+  'payout.cardBody': 'Laboura को आपको पैसे देने हैं। अपना UPI ID या बैंक खाता जोड़ें ताकि हम पैसे भेज सकें।',
+  'payout.cardButton': 'भुगतान की जानकारी जोड़ें',
+  'payout.problem': 'पेज नहीं खुला। फिर से कोशिश करें।',
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
   'shifts.intro': 'आपके business की शिफ्ट। हर वैकेंसी में एक शिफ्ट चुनी जाती है, जैसे सुबह 07:00 – 15:00।',

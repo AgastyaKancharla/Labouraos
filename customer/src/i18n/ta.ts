@@ -2,6 +2,11 @@ import type { MessageKey } from './en';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
 export const ta: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: payout details card (item 28)
+  'payout.cardTitle': 'உங்களுக்கு பணத்தை எங்கே அனுப்ப வேண்டும்?',
+  'payout.cardBody': 'Laboura உங்களுக்கு பணம் தர வேண்டியுள்ளது. நாங்கள் பணம் அனுப்ப உங்கள் UPI ID அல்லது வங்கிக் கணக்கைச் சேர்க்கவும்.',
+  'payout.cardButton': 'பணம் பெறும் விவரங்களைச் சேர்க்கவும்',
+  'payout.problem': 'பக்கம் திறக்கவில்லை. மீண்டும் முயற்சிக்கவும்.',
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',
   'shifts.intro': 'உங்கள் கடையில் நடக்கும் ஷிஃப்ட்கள். ஒவ்வொரு காலியிடத்துக்கும் ஒன்றைத் தேர்ந்தெடுக்கவும். எ.கா. காலை 07:00 – 15:00.',
