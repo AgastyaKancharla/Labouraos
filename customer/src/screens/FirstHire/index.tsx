@@ -37,6 +37,8 @@ export default function FirstHire() {
     queryKey: queryKeys.firstHire(profileId ?? ''),
     queryFn: () => api.firstHire(profileId!),
     enabled: Boolean(profileId),
+    // Always fresh on opening: signing the agreement just before changes what this screen shows.
+    refetchOnMount: 'always',
     // While a payment waits for the bank, look again every 15 seconds.
     refetchInterval: (q) => (q.state.data?.payment?.status === 'pending' || q.state.data?.firstPlacement?.upgradePayment?.status === 'pending' ? 15_000 : false),
   });
