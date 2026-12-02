@@ -1,5 +1,7 @@
 import { CandidatePhotoController } from './candidate-photo.controller';
 import { Module } from '@nestjs/common';
+import { InterviewRemindersService } from './interview-reminders.service';
+import { NotificationModule } from '../notification/notification.module';
 import { LegalModule } from '../legal/legal.module';
 import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
 import { PrismaModule } from '../../common/prisma/prisma.module';
@@ -25,9 +27,9 @@ import { VacancyConfirmationService } from './vacancy-confirmation.service';
 import { VacancyConfirmController } from './vacancy-confirm.controller';
 
 @Module({
-  imports: [PrismaModule, IdModule, AuditModule, ReviewFlagModule, ConsentModule, JobSeekerModule, MessageModule, PricingModule, CallModule, BusinessVerificationModule, PlacementModule, TradeModule, CustomerNotificationModule, LegalModule],
+  imports: [NotificationModule, PrismaModule, IdModule, AuditModule, ReviewFlagModule, ConsentModule, JobSeekerModule, MessageModule, PricingModule, CallModule, BusinessVerificationModule, PlacementModule, TradeModule, CustomerNotificationModule, LegalModule],
   controllers: [VacancyController, CandidateIntroductionController, InterviewController, VacancyConfirmController, CandidatePhotoController],
-  providers: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService],
+  providers: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService, InterviewRemindersService],
   exports: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService],
 })
 export class VacancyModule {}
