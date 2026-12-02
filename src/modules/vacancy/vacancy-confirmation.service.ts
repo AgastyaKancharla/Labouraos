@@ -220,7 +220,11 @@ export class VacancyConfirmationService {
       ? 'not set'
       : `${formatINR(from)}${upTo !== null && upTo !== undefined && upTo !== from ? `–${formatINR(upTo)}` : ''} ${period}`;
     const details = this.detailsFor(vacancy);
-    return { ...details, salary, shift: details.shift || 'any', startDate: details.startDate || 'as soon as possible' };
+    // Item 40 (3 Dec 2026): the WhatsApp text says "10 Dec 2026", not "2026-12-10" (the SMS keeps the raw date).
+    const startDate = vacancy.startDate
+      ? new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(vacancy.startDate)
+      : 'as soon as possible';
+    return { ...details, salary, shift: details.shift || 'any', startDate };
   }
 
 

@@ -494,7 +494,7 @@ export const en = {
 
   'error.phoneInUse': 'This mobile number already has another Laboura account. Please ask for a call back and we will sort it out.',
   'error.phoneNotVerified': 'Please verify your mobile number first.',
-  'error.otpInvalid': 'That code is not right. Check the SMS and try again.',
+  'error.otpInvalid': 'That code is not right. Check the message and try again.',
   'error.otpInvalidLeft': 'That code is not right. {left} tries left.',
   'error.otpExpired': 'This code has expired. Ask for a new one.',
   'error.otpLimit': 'Too many tries. Please wait a while and try again.',

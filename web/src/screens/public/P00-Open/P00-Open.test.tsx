@@ -42,7 +42,7 @@ describe('P00-Open / P02r-Resume', () => {
     mockApi({
       [`GET /registration/${TOKEN}/status`]: { ...locked, language: null },
       'POST /consent/send-otp': { requestId: 'req-1', phone: '******2345' },
-      [`POST /registration/${TOKEN}/verify-otp`]: apiError(400, 'Wrong or expired code. Check the SMS or ask for a new code.'),
+      [`POST /registration/${TOKEN}/verify-otp`]: apiError(400, 'Wrong or expired code. Check the message or ask for a new code.'),
     });
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Send code to ******2345' }));

@@ -111,7 +111,7 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
     this.apiUrl =
       options?.apiUrl ??
       process.env.WHATSAPP_API_URL ??
-      'https://graph.facebook.com/v21.0';
+      'https://graph.facebook.com/v26.0';
     this.accessToken =
       options?.accessToken ?? process.env.WHATSAPP_ACCESS_TOKEN ?? 'test-token';
     this.phoneNumberId =

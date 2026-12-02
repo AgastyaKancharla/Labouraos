@@ -376,7 +376,8 @@ export class InterviewService {
       jobType: vacancy.roleTitle?.trim() || vacancy.tradeSkill,
       // B9f: the candidate is told before the interview that the workplace is a home.
       area: `${vacancy.locality || vacancy.business.locality || ''}${vacancy.business.runsFromHome ? " (the workplace is the owner's home)" : ''}${dto.interviewType === 'laboura_office' ? ', interview at the Laboura office' : dto.interviewType === 'phone' ? ', interview by phone' : ''}`,
-      salaryRange: `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
+      // Item 40 (3 Dec 2026): one figure when the vacancy has one salary, not "₹15,000–₹15,000".
+      salaryRange: salaryMax === salaryMin ? formatINR(salaryMin) : `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
       shift: vacancy.shift ?? '',
       interviewDay,
       interviewTime,

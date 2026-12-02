@@ -40,7 +40,7 @@ describe('P05b-PayFee', () => {
     });
     render();
     expect(await screen.findByText('Payment received · ₹9,440')).toBeInTheDocument();
-    expect(screen.getByText('Sent to you by SMS and WhatsApp, with the receipt.')).toBeInTheDocument();
+    expect(screen.getByText('Sent to you on WhatsApp, with the receipt.')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'View invoice' })).not.toBeInTheDocument();
   });
 

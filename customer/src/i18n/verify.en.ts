@@ -38,7 +38,7 @@ export const verifyEn = {
   'verr.invalid': "This step couldn't be opened. Go back and open your steps again.",
   'verr.offline': 'No internet right now. Check your connection and try again.',
   'verr.server': 'Something went wrong on our side. Please try again in a minute.',
-  'verr.code': 'That code is wrong or has run out. Check the SMS, or ask for a new code.',
+  'verr.code': 'That code is wrong or has run out. Check the message, or ask for a new code.',
   'verr.tooMany': 'Too many tries. Please wait a little and try again.',
   'verr.generic': "That didn't work. Please try again.",
   'verify.reconsent': 'We updated our terms. Accept them on your home screen first, then come back here.',

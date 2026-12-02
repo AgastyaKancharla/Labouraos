@@ -85,7 +85,7 @@ export class ReferralRegistrationController {
     if (!body?.requestId || !body.code || !/^\d{4,8}$/.test(body.code)) throw new BadRequestException('Type the code from the SMS');
     const ok = await this.otp.verifyOtp(body.requestId, body.code);
     if (!ok || !(await this.otp.isVerifiedForPage(body.requestId, link.phone, token))) {
-      throw new BadRequestException('Wrong or expired code. Check the SMS or ask for a new code.');
+      throw new BadRequestException('Wrong or expired code. Check the message or ask for a new code.');
     }
     return this.publicStatus(link);
   }
