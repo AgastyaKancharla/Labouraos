@@ -28,6 +28,7 @@ import { ConsentLinkService, SubmitConsentDto } from './consent-link.service';
 import { ConsentWithdrawalService, AgentConsentWithdrawalDto } from './consent-withdrawal.service';
 import { renderReferralTermsPageHtml } from './consent-page.template';
 import { publicPageLink, wantsHtml } from '../../common/public-pages';
+import { PRINTABLE_PAGE_CSP, withPrintButton } from '../../common/printable-page';
 import { Public } from '../../common/rbac/public.decorator';
 import { withoutLinkToken } from '../../common/public-link-response';
 
@@ -127,13 +128,20 @@ export class ConsentController {
   /** The signed copy, as stored when the owner signed (read-only). */
   @Get(':token/signed/copy')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
-  async signedAgreementCopy(@Param('token') token: string, @Res() res: Response) {
+  async signedAgreementCopy(@Param('token') token: string, @Res() res: Response, @Query('download') download?: string) {
     const copy = await this.consentLinkService.signedAgreementDocumentForLink(token);
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="laboura-agreement.html"');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
-    res.send(copy.body);
+    // Item 13 (3 Dec 2026): opens as a page with "Print or save as PDF" (the phone saves a PDF),
+    // not a web-page file to download. The stored copy itself is unchanged; ?download=1 still saves it as stored.
+    if (download === '1') {
+      res.setHeader('Content-Disposition', 'attachment; filename="laboura-agreement.html"');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+      res.send(copy.body);
+      return;
+    }
+    res.setHeader('Content-Security-Policy', PRINTABLE_PAGE_CSP);
+    res.send(withPrintButton(Buffer.isBuffer(copy.body) ? copy.body.toString('utf8') : String(copy.body)));
   }
 
   /**

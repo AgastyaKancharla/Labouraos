@@ -517,6 +517,11 @@ export class VacancyConfirmationService {
       ? await this.prisma.staff.findMany({ where: { id: { in: recipientIds }, status: 'active' }, select: { id: true, role: true } })
       : [];
     for (const person of staff) {
+      // Pressed again with no note: the open bell (and the owner's earlier note) stays as it is.
+      if (!note) {
+        const open = await this.prisma.notification.findFirst({ where: { recipientStaffId: person.id, kind: 'vacancy_details_wrong', subjectType: 'vacancy', subjectId: vacancy.id, openKey: { not: null } }, select: { id: true } });
+        if (open) continue;
+      }
       await this.notifications?.open({
         recipientStaffId: person.id,
         kind: 'vacancy_details_wrong',

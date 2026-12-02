@@ -276,7 +276,7 @@ export const en = {
   "pub.agree.signed": "Agreement signed, {name}",
   "pub.agree.signedAt": "Signed",
   "pub.agree.copy": "A copy",
-  "pub.agree.download": "Download",
+  "pub.agree.download": "Open (print or save as PDF)",
   "pub.agree.next": "Thank you. Your Laboura agent will take you through the next step to start showing you candidates.",
   "pub.result.title": "How did {name}'s interview go?",
   "pub.result.sub": "Interview {day} at {business} · please answer by {time}",

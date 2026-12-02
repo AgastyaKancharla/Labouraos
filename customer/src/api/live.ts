@@ -550,6 +550,10 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     sheetLink: (profileId, purpose, documentId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose, ...(documentId ? { documentId } : {}) }),
     interviewResultLink: (profileId, interviewId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'interview_result', interviewId }),
     payoutLink: (profileId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'payout_details' }),
+    signedCopies: async (profileId) => {
+      const r = await api.get<{ documents?: Array<{ kind: string; title: string; signedAt: string | null; copyUrl?: string | null }> }>(`${profilePath(profileId)}/documents`);
+      return (r.documents ?? []).map((d) => ({ kind: d.kind, title: d.title, signedAt: d.signedAt, copyUrl: d.copyUrl ?? null }));
+    },
 
     home: async (profileId) => toHome(await api.get<unknown>(`${profilePath(profileId)}/home`)),
     legalDocument: async (profileId, language) => {

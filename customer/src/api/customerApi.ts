@@ -22,7 +22,8 @@ import type {
   StepUpPurpose,
   VacancyDraft,
   VacancySummary,
-  LegalDocumentView, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails } from './types';
+  LegalDocumentView, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy,
+} from './types';
 
 /**
  * Everything the screens can ask the server. Two implementations:
@@ -67,6 +68,8 @@ export interface CustomerApi {
   sheetLink(profileId: string, purpose: SheetPurpose, documentId?: string): Promise<SheetLink>;
   /** 3 Dec 2026: my own payout-details link (job seeker; business owner), opened in the app's Payout screen. */
   payoutLink(profileId: string): Promise<SheetLink>;
+  /** 3 Dec 2026 (item 12): my signed terms or agreement, each with a printable copy link. */
+  signedCopies(profileId: string): Promise<SignedCopy[]>;
   /** 26 Nov: the owner's result link (P05) for one of his interviews, once the result opens. */
   interviewResultLink(profileId: string, interviewId: string): Promise<SheetLink>;
 

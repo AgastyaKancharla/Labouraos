@@ -57,7 +57,8 @@ export default function Agreement() {
         <div className="card">
           <Row label={t('pub.agree.signedAt')}>{dateTimeLabel(done.signedAt, language)}</Row>
           <Row label={t('pub.agree.copy')}>
-            <a href={agreementApi.copyHref(token)} download>
+            {/* Item 13 (3 Dec 2026): opens a page with "Print or save as PDF" instead of downloading a web-page file. */}
+            <a href={agreementApi.copyHref(token)} target="_blank" rel="noopener noreferrer">
               {t('pub.agree.download')}
             </a>
           </Row>

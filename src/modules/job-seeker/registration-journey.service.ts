@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { legalCopyLink } from '../legal/legal-copy-link';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { ConsentClock } from '../consent/consent-clock';
@@ -25,7 +26,7 @@ export interface JourneyLocked {
 }
 
 /** payPageToken (INF-1): opens his ₹499 pay page while it waits for money; the UPI reference no longer does. */
-export type JourneyResponse = JourneyLocked | (JourneyStatus & { receiptToken: string | null; payPageToken: string | null; reconsent: LegalStatus | null });
+export type JourneyResponse = JourneyLocked | (JourneyStatus & { receiptToken: string | null; payPageToken: string | null; reconsent: LegalStatus | null; termsCopyUrl: string | null });
 
 /** Loads what the public registration pages need (see registration-journey.ts). */
 @Injectable()
@@ -104,7 +105,10 @@ export class RegistrationJourneyService {
     });
     // Accepted an older terms / notice version: "We've updated our terms" comes first (rev 176).
     const legalStatus = status.currentStep !== 'consent' && this.legal ? await this.legal.status('job_seeker', seeker.id) : null;
+    // Item 12 (3 Dec 2026): once he has agreed to the terms, his own printable copy (signed link, 7 days).
+    const acceptanceId = this.legal ? await this.legal.latestAcceptanceId('job_seeker', seeker.id, 'job_seeker_terms') : null;
     return {
+      termsCopyUrl: acceptanceId ? legalCopyLink(acceptanceId) : null,
       ...status,
       receiptToken: status.payment.paymentId ? receiptToken(status.payment.paymentId) : null,
       payPageToken: latestPayment && latestPayment.status === 'pending' && status.payment.upiReference

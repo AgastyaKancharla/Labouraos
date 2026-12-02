@@ -459,6 +459,11 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         if (!state.homes[profileId]) throw fail(404, 'PROFILE_NOT_FOUND', 'Not found');
         return { url: MOCK_SHEET_URL };
       }),
+    signedCopies: (profileId) =>
+      wait(() => {
+        if (!state.homes[profileId]) throw fail(404, 'PROFILE_NOT_FOUND', 'Not found');
+        return [];
+      }),
     payoutLink: (profileId) =>
       wait(() => {
         const home = state.homes[profileId];

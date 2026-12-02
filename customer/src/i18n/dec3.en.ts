@@ -20,4 +20,8 @@ export const dec3En = {
   'payout.savedBody': 'We will send money to {value}. New or changed details start working after a short waiting time, for your safety.',
   'payout.mismatch': "The name on this account doesn't match the name we have. Laboura's Finance team will check it, and your agent will call you.",
   'payout.home': 'Back to Home',
+  // Item 12: "My signed documents" on the Privacy screen.
+  'privacy.signedTitle': 'My signed documents',
+  'privacy.signedBody': 'The exact text you agreed to with the code sent to your phone. Open it to read, print or save as PDF.',
+  'privacy.signedOpenOn': '{title} · signed {date}',
 } as const;
