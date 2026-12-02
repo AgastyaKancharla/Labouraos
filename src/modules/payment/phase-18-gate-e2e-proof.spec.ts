@@ -65,7 +65,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
     // The payout details link goes WhatsApp first, SMS as backup (rev 211): read it from either.
     const capturePayoutToken = async (template: string, variables: Record<string, string>) => {
       const link = variables.link;
-      const match = template === 'payout_details_link' ? link?.match(/\/payout-accounts\/link\/([^/?#]+)/) : null;
+      const match = template === 'payout_details_link' ? link?.match(/\/p\/payout\/([^/?#]+)/) : null;
       if (match?.[1]) {
         const owner = await prisma.publicLink.findFirst({
           where: { tokenHash: crypto.createHash('sha256').update(match[1]).digest('hex') },

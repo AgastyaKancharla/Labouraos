@@ -55,7 +55,7 @@ export class InterviewRemindersService implements OnModuleInit {
         const businessName = row.business?.name ?? '';
         if (!(await this.alreadySent(row.id, 'interview_reminder'))) {
           await this.messaging.sendPreferWhatsApp({
-            template: 'interview_reminder', subjectType: 'job_seeker', subjectId: row.jobSeekerId, relatedType: 'interview', relatedId: row.id,
+            template: 'interview_reminder', subjectType: 'job_seeker', subjectId: row.jobSeekerId, relatedType: 'interview', relatedId: row.id, contactAttempt: false,
             variables: { firstName: row.jobSeeker?.name?.trim().split(/\s+/)[0] ?? '', businessName, interviewTime },
           });
           sent += 1;

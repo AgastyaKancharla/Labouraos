@@ -344,7 +344,7 @@ export class VacancyService {
     for (const row of rows) {
       const interviewTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(row.slotStartsAt);
       await this.messaging.sendPreferWhatsApp({
-        template: 'interview_cancelled_by_laboura', subjectType: 'job_seeker', subjectId: row.jobSeekerId, relatedType: 'interview', relatedId: row.id,
+        template: 'interview_cancelled_by_laboura', subjectType: 'job_seeker', subjectId: row.jobSeekerId, relatedType: 'interview', relatedId: row.id, contactAttempt: false,
         // The business is named only once its details were sent to him (no-bypass rule).
         variables: { businessName: row.businessDetailsSentAt ? vacancy?.business?.name ?? 'the business' : 'the business', interviewTime },
       }).catch(() => undefined);

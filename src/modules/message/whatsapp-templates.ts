@@ -321,99 +321,57 @@ export const WHATSAPP_TEMPLATES = {
   // Staff.
   // ---- end of Builder C's section ----
 
-  // ==== Builder A (25 Nov, Master Guide rev 211): job seeker order Consent → Selfie → Payment → ID check ====
-  // Sent by src/modules/job-seeker/job-seeker-flow.service.ts with sendPreferWhatsApp (WhatsApp first, SMS
-  // backup). None starts or ends with a variable. registration_done is no longer sent to job seekers
-  // (replaced by payment_received_id_left and guarantee_started); its entry above stays for old messages.
-  details_saved_pay_next: {
-    name: 'details_saved_pay_next',
-    label: 'Job seeker: details saved, pay next',
-    // 2 Dec: "ID is verified" made Meta's form read it as Authentication; this is the submitted text.
-    text: 'Hi {{firstName}}, your details for Laboura registration {{code}} are saved. The next step is the payment of {{amount}} on your registration page: {{link}} Your {{days}} days of job search begin after your ID check is complete.',
-    variables: ['firstName', 'code', 'amount', 'link', 'days'],
-    samples: { amount: 'Rs 499', days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
-  },
-  payment_received_id_left: {
-    name: 'payment_received_id_left',
-    label: 'Job seeker: payment received, only the ID check is left',
-    text: 'Hi {{firstName}}, payment received for Laboura registration {{code}}. Only your ID check is left: {{link}} Your {{days}} days start once your ID is verified.',
-    variables: ['firstName', 'code', 'link', 'days'],
-    samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
-  },
-  guarantee_started: {
-    name: 'guarantee_started',
-    label: 'Job seeker: your 30 days have started',
-    text: 'Hi {{firstName}}, your ID check is complete and your {{days}} days have started. They end on {{endDate}}. Our team will call you about suitable jobs.',
-    variables: ['firstName', 'days', 'endDate'],
-    samples: { days: '30', endDate: '25 Dec 2026' },
-  },
-  id_check_failed_refund: {
-    name: 'id_check_failed_refund',
-    label: 'Job seeker: ID check did not pass, refund on request',
-    text: 'Hi {{firstName}}, your ID check for Laboura registration {{code}} did not pass: {{reason}}. If the ID check cannot be completed, contact us for a full refund of {{amount}}. Reply to this message or call us.',
-    variables: ['firstName', 'code', 'reason', 'amount'],
-    samples: { reason: 'the name on the ID does not match your registration', amount: 'Rs 499' },
-  },
-  id_check_reminder: {
-    name: 'id_check_reminder',
-    label: 'Job seeker: reminder to finish the ID check',
-    // 2 Dec: worded as an account update (a plain reminder is read as Marketing by Meta).
-    text: 'Hi {{firstName}}, this is an update on your Laboura job seeker registration: your payment is received, but your ID check is still pending, so your {{days}} days have not started yet. You can complete the ID check here: {{link}} Reply to this message if you need help.',
-    variables: ['firstName', 'days', 'link'],
-    samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
-  },
-  // ==== end of Builder A section ====
-  // ---- Submitted to Meta on 3 Dec 2026; the software does not send these yet (pending list items 18, 22, 27) ----
+  // ---- Submitted to Meta on 3 Dec 2026; sent by the software from the 3 Dec fixes (pending list items 18, 22, 27) ----
   interview_reminder: {
     name: 'interview_reminder',
-    label: 'Interview reminder (to the job seeker) — not sent yet',
+    label: 'Interview reminder (to the job seeker)',
     text: 'Hi {{firstName}}, a reminder from Laboura: your interview at {{businessName}} is on {{interviewTime}}. Please reach on time, and call Laboura if you cannot come.',
     variables: ['firstName', 'businessName', 'interviewTime'],
   },
   interview_reminder_owner: {
     name: 'interview_reminder_owner',
-    label: 'Interview reminder (to the owner) — not sent yet',
+    label: 'Interview reminder (to the owner)',
     text: 'Laboura reminder: {{candidateFirstName}} is coming to {{businessName}} for an interview on {{interviewTime}}. Call Laboura if the time needs to change.',
     variables: ['candidateFirstName', 'businessName', 'interviewTime'],
   },
   refund_approved: {
     name: 'refund_approved',
-    label: 'Refund approved — not sent yet',
+    label: 'Refund approved',
     text: 'Hi {{firstName}}, your refund of Rs {{amount}} for Laboura record {{code}} is approved. We will message you again when it is paid.',
     variables: ['firstName', 'amount', 'code'],
     samples: { amount: '499' },
   },
   refund_paid: {
     name: 'refund_paid',
-    label: 'Refund paid — not sent yet',
+    label: 'Refund paid',
     text: 'Hi {{firstName}}, Laboura has paid your refund of Rs {{amount}} for record {{code}}. Reply to this message if you do not see it in your account.',
     variables: ['firstName', 'amount', 'code'],
     samples: { amount: '499' },
   },
   referral_payout_paid: {
     name: 'referral_payout_paid',
-    label: 'Referral payout paid (to the partner) — not sent yet',
+    label: 'Referral payout paid (to the partner)',
     text: 'Hi {{firstName}}, Laboura has paid your referral payout of Rs {{amount}} for introducing {{leadFirstName}}. Reply to this message if you do not see it in your account.',
     variables: ['firstName', 'amount', 'leadFirstName'],
     samples: { amount: '150' },
   },
   referral_lead_joined: {
     name: 'referral_lead_joined',
-    label: 'Referral: the person introduced joined a job — not sent yet',
+    label: 'Referral: the person introduced joined a job',
     text: 'Hi {{firstName}}, an update on your Laboura referral: {{leadFirstName}}, whom you introduced, has joined a job. Your payout of Rs {{amount}} will be paid as per your referral partner terms.',
     variables: ['firstName', 'leadFirstName', 'amount'],
     samples: { amount: '150' },
   },
   replacement_difference_due: {
     name: 'replacement_difference_due',
-    label: 'Replacement salary difference due (to the owner) — not sent yet',
+    label: 'Replacement salary difference due (to the owner)',
     text: 'Laboura: your replacement candidate {{candidateFirstName}} for {{businessName}} is selected at a salary of {{newSalary}}, higher than the earlier {{oldSalary}}. As per your agreement, the fee on the difference is Rs {{amount}}. Please pay by {{dueDate}} here: {{link}} If it is not paid by then, this replacement is cancelled.',
     variables: ['candidateFirstName', 'businessName', 'newSalary', 'oldSalary', 'amount', 'dueDate', 'link'],
     samples: { candidateFirstName: 'Suresh', newSalary: '₹18,000', oldSalary: '₹15,000', amount: '450', dueDate: '10 Dec 2026', link: 'https://app.laboura.com/p/fee/k7m4q2px' },
   },
   replacement_difference_reminder: {
     name: 'replacement_difference_reminder',
-    label: 'Replacement salary difference reminder (to the owner) — not sent yet',
+    label: 'Replacement salary difference reminder (to the owner)',
     text: 'Laboura: this is an update on your replacement candidate {{candidateFirstName}}. The fee of Rs {{amount}} on the salary difference is still pending. Please pay by {{dueDate}} here: {{link}} After that date, the replacement is cancelled.',
     variables: ['candidateFirstName', 'amount', 'dueDate', 'link'],
     samples: { candidateFirstName: 'Suresh', amount: '450', dueDate: '10 Dec 2026', link: 'https://app.laboura.com/p/fee/k7m4q2px' },
@@ -481,6 +439,48 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['candidateFirstName', 'businessName', 'interviewTime'],
     samples: { candidateFirstName: 'Suresh' },
   },
+  // ==== Builder A (25 Nov, Master Guide rev 211): job seeker order Consent → Selfie → Payment → ID check ====
+  // Sent by src/modules/job-seeker/job-seeker-flow.service.ts with sendPreferWhatsApp (WhatsApp first, SMS
+  // backup). None starts or ends with a variable. registration_done is no longer sent to job seekers
+  // (replaced by payment_received_id_left and guarantee_started); its entry above stays for old messages.
+  details_saved_pay_next: {
+    name: 'details_saved_pay_next',
+    label: 'Job seeker: details saved, pay next',
+    // 2 Dec: "ID is verified" made Meta's form read it as Authentication; this is the submitted text.
+    text: 'Hi {{firstName}}, your details for Laboura registration {{code}} are saved. The next step is the payment of {{amount}} on your registration page: {{link}} Your {{days}} days of job search begin after your ID check is complete.',
+    variables: ['firstName', 'code', 'amount', 'link', 'days'],
+    samples: { amount: 'Rs 499', days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
+  },
+  payment_received_id_left: {
+    name: 'payment_received_id_left',
+    label: 'Job seeker: payment received, only the ID check is left',
+    text: 'Hi {{firstName}}, payment received for Laboura registration {{code}}. Only your ID check is left: {{link}} Your {{days}} days start once your ID is verified.',
+    variables: ['firstName', 'code', 'link', 'days'],
+    samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
+  },
+  guarantee_started: {
+    name: 'guarantee_started',
+    label: 'Job seeker: your 30 days have started',
+    text: 'Hi {{firstName}}, your ID check is complete and your {{days}} days have started. They end on {{endDate}}. Our team will call you about suitable jobs.',
+    variables: ['firstName', 'days', 'endDate'],
+    samples: { days: '30', endDate: '25 Dec 2026' },
+  },
+  id_check_failed_refund: {
+    name: 'id_check_failed_refund',
+    label: 'Job seeker: ID check did not pass, refund on request',
+    text: 'Hi {{firstName}}, your ID check for Laboura registration {{code}} did not pass: {{reason}}. If the ID check cannot be completed, contact us for a full refund of {{amount}}. Reply to this message or call us.',
+    variables: ['firstName', 'code', 'reason', 'amount'],
+    samples: { reason: 'the name on the ID does not match your registration', amount: 'Rs 499' },
+  },
+  id_check_reminder: {
+    name: 'id_check_reminder',
+    label: 'Job seeker: reminder to finish the ID check',
+    // 2 Dec: worded as an account update (a plain reminder is read as Marketing by Meta).
+    text: 'Hi {{firstName}}, this is an update on your Laboura job seeker registration: your payment is received, but your ID check is still pending, so your {{days}} days have not started yet. You can complete the ID check here: {{link}} Reply to this message if you need help.',
+    variables: ['firstName', 'days', 'link'],
+    samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
+  },
+  // ==== end of Builder A section ====
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 
 export type WhatsAppTemplateName = keyof typeof WHATSAPP_TEMPLATES;

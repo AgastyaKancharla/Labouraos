@@ -1964,8 +1964,6 @@ export class PlacementService {
   async cancelUnpaidUpgrades(now = new Date()): Promise<number> {
     const policy = await this.getPolicy();
     const cutoff = new Date(now.getTime() - policy.upgradePaymentCancelDays * 24 * 60 * 60 * 1000);
-    // 3 Dec 2026 (gap 22): one reminder two days before the replacement is cancelled.
-    await this.remindUnpaidUpgrades(now, policy.upgradePaymentCancelDays);
     const due = await this.prisma.placement.findMany({
       where: { status: 'awaiting_payment', salaryUpgradeDifferencePaise: { not: null }, rootPlacementId: { not: null }, selectedAt: { lte: cutoff } },
       select: { id: true },
@@ -1980,6 +1978,8 @@ export class PlacementService {
           this.logger.error(`Could not cancel the unpaid replacement ${row.id}: ${(error as Error).message}`);
         }
       }
+      // 3 Dec 2026 (gap 22): one reminder two days before an unpaid replacement is cancelled.
+      await this.remindUnpaidUpgrades(now, policy.upgradePaymentCancelDays);
     } finally {
       // M10: suspensions that ended on their date resume their claims' replacement clocks — always.
       await resumeEndedSuspensions(this.prisma, now);

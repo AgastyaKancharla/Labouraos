@@ -34,7 +34,8 @@ export async function tellPayee(prisma: PrismaService, messaging: MessagingServi
   });
   if (!payment) return;
   const amount = rupeesForMessage(payment.amount);
-  const related = { relatedType: 'payment', relatedId: payment.id };
+  // Informational: never counts as "we tried to reach him" (the no-pickup rule).
+  const related = { relatedType: 'payment', relatedId: payment.id, contactAttempt: false };
 
   if (payment.type === 'refund' && (stage === 'approved' || stage === 'paid')) {
     const template = stage === 'approved' ? 'refund_approved' : 'refund_paid';

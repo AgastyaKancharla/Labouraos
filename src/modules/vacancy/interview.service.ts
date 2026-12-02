@@ -1210,7 +1210,7 @@ export class InterviewService {
     const sent = { jobSeeker: false, owner: false };
     try {
       const toSeeker = await this.messagingService.sendPreferWhatsApp({
-        template: 'interview_cancelled_by_laboura', subjectType: 'job_seeker', subjectId: interview.jobSeekerId, relatedType: 'interview', relatedId: interview.id,
+        template: 'interview_cancelled_by_laboura', subjectType: 'job_seeker', subjectId: interview.jobSeekerId, relatedType: 'interview', relatedId: interview.id, contactAttempt: false,
         variables: { businessName: interview.businessDetailsSentAt ? interview.business.name : 'the business', interviewTime },
       });
       sent.jobSeeker = toSeeker.status !== 'failed';
@@ -1282,7 +1282,7 @@ export class InterviewService {
     const told = { jobSeeker: false, owner: false };
     try {
       const toSeeker = await this.messagingService.sendPreferWhatsApp({
-        template: 'interview_rescheduled', subjectType: 'job_seeker', subjectId: interview.jobSeekerId, relatedType: 'interview', relatedId: interview.id,
+        template: 'interview_rescheduled', subjectType: 'job_seeker', subjectId: interview.jobSeekerId, relatedType: 'interview', relatedId: interview.id, contactAttempt: false,
         variables: { businessName: interview.businessDetailsSentAt ? interview.business.name : 'the business', interviewTime },
       });
       told.jobSeeker = toSeeker.status !== 'failed';

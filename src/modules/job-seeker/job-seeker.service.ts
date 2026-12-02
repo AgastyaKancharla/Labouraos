@@ -992,12 +992,12 @@ export class JobSeekerService {
     try {
       if (recorded.status === 'deactivated') {
         await this.messagingService.sendPreferWhatsApp({
-          template: 'registration_paused', subjectType: 'job_seeker', subjectId: seeker.id,
+          template: 'registration_paused', subjectType: 'job_seeker', subjectId: seeker.id, contactAttempt: false,
           variables: { firstName, code: seeker.code ?? '' },
         });
       } else {
         await this.messagingService.sendPreferWhatsApp({
-          template: 'hit_recorded', subjectType: 'job_seeker', subjectId: seeker.id,
+          template: 'hit_recorded', subjectType: 'job_seeker', subjectId: seeker.id, contactAttempt: false,
           variables: { firstName, code: seeker.code ?? '', reason: HIT_REASON_WORDS[recorded.reason] ?? 'a missed response', hitCount: String(recorded.hitCount) },
         });
       }
