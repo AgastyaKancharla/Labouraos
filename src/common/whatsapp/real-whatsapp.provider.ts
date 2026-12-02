@@ -88,7 +88,7 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
     this.apiUrl =
       options?.apiUrl ??
       process.env.WHATSAPP_API_URL ??
-      'https://graph.facebook.com/v21.0';
+      'https://graph.facebook.com/v25.0'; // 3 Dec 2026: v21.0 is removed by Meta on 21 Jan 2027
     this.accessToken =
       options?.accessToken ?? process.env.WHATSAPP_ACCESS_TOKEN ?? 'test-token';
     this.phoneNumberId =

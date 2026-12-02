@@ -220,7 +220,11 @@ export class VacancyConfirmationService {
       ? 'not set'
       : `${formatINR(from)}${upTo !== null && upTo !== undefined && upTo !== from ? `–${formatINR(upTo)}` : ''} ${period}`;
     const details = this.detailsFor(vacancy);
-    return { ...details, salary, shift: details.shift || 'any', startDate: details.startDate || 'as soon as possible' };
+    // 3 Dec 2026 (item 40): "10 Dec 2026" in the message, not "2026-12-10".
+    const startDate = vacancy.startDate
+      ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }).format(vacancy.startDate)
+      : 'as soon as possible';
+    return { ...details, salary, shift: details.shift || 'any', startDate };
   }
 
 

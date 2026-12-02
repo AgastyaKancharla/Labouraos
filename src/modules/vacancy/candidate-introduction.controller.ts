@@ -34,7 +34,7 @@ export class CandidateIntroductionController {
           <p>${escapeHtml(card.trade)}, ${card.yearsExperience} years</p>
           <p>${card.languages.map(escapeHtml).join(', ')}</p>
           <p>${card.distanceKm} km away</p>
-          <p>Expected salary: ₹${(card.expectedSalary.minPaise / 100).toLocaleString('en-IN')}–₹${(card.expectedSalary.maxPaise / 100).toLocaleString('en-IN')}</p>
+          <p>Expected salary: ${salaryText(card.expectedSalary.minPaise, card.expectedSalary.maxPaise)}</p>
           <ul>${card.matchReasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
         </article>`).join('');
       const body = cards.length
@@ -53,6 +53,12 @@ const PAGE_STYLE = 'body{font-family:system-ui,sans-serif;margin:0;background:#f
 
 function page(title: string, body: string): string {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)} · Laboura</title><style>${PAGE_STYLE}</style></head><body><main><h1>${escapeHtml(title)}</h1>${body}</main></body></html>`;
+}
+
+/** 3 Dec (item 40): one figure for a fixed salary. */
+function salaryText(minPaise: number, maxPaise: number): string {
+  const r = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
+  return maxPaise === minPaise ? r(minPaise) : `${r(minPaise)}–${r(maxPaise)}`;
 }
 
 function escapeHtml(value: string): string {

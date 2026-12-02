@@ -267,11 +267,11 @@ export class RegistrationController {
   /** The code typed on this page: it must have been sent from this link's own page (AC-3). */
   private async verifyCode(body: { requestId?: string; code?: string }, phone: string, token: string) {
     if (!body?.requestId || !body.code || !/^\d{4,8}$/.test(body.code)) {
-      throw new BadRequestException('Type the code from the SMS');
+      throw new BadRequestException('Type the code we sent on WhatsApp (or SMS)');
     }
     const ok = await this.otp.verifyOtp(body.requestId, body.code);
     if (!ok || !(await this.otp.isVerifiedForPage(body.requestId, phone, token))) {
-      throw new BadRequestException('Wrong or expired code. Check the SMS or ask for a new code.');
+      throw new BadRequestException('Wrong or expired code. Check WhatsApp (or SMS) or ask for a new code.');
     }
   }
 

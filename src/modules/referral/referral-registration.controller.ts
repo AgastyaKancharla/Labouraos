@@ -82,10 +82,10 @@ export class ReferralRegistrationController {
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
   async verifyOtp(@Param('token') token: string, @Body() body: { requestId?: string; code?: string }) {
     const link = await this.requireLink(token);
-    if (!body?.requestId || !body.code || !/^\d{4,8}$/.test(body.code)) throw new BadRequestException('Type the code from the SMS');
+    if (!body?.requestId || !body.code || !/^\d{4,8}$/.test(body.code)) throw new BadRequestException('Type the code we sent on WhatsApp (or SMS)');
     const ok = await this.otp.verifyOtp(body.requestId, body.code);
     if (!ok || !(await this.otp.isVerifiedForPage(body.requestId, link.phone, token))) {
-      throw new BadRequestException('Wrong or expired code. Check the SMS or ask for a new code.');
+      throw new BadRequestException('Wrong or expired code. Check WhatsApp (or SMS) or ask for a new code.');
     }
     return this.publicStatus(link);
   }
