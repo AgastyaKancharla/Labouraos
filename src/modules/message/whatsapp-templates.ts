@@ -360,7 +360,8 @@ export const WHATSAPP_TEMPLATES = {
   id_check_reminder: {
     name: 'id_check_reminder',
     label: 'Job seeker: reminder to finish the ID check',
-    text: 'Hi {{firstName}}, your Laboura payment is received, but your ID check is not done yet, so your {{days}} days have not started. Finish it here: {{link}} It takes two minutes.',
+    // 2 Dec: worded as an account update (a plain reminder is read as Marketing by Meta).
+    text: 'Hi {{firstName}}, this is an update on your Laboura job seeker registration: your payment is received, but your ID check is still pending, so your {{days}} days have not started yet. You can complete the ID check here: {{link}} Reply to this message if you need help.',
     variables: ['firstName', 'days', 'link'],
     samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
   },

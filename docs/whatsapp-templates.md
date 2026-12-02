@@ -832,7 +832,7 @@ Hi {{first_name}}, your ID check for Laboura registration {{code}} did not pass:
 **Body**
 
 ```text
-Hi {{first_name}}, your Laboura payment is received, but your ID check is not done yet, so your {{days}} days have not started. Finish it here: {{link}} It takes two minutes.
+Hi {{first_name}}, this is an update on your Laboura job seeker registration: your payment is received, but your ID check is still pending, so your {{days}} days have not started yet. You can complete the ID check here: {{link}} Reply to this message if you need help.
 ```
 
 | Variable | Sample value |
