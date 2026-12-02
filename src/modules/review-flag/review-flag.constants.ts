@@ -41,6 +41,8 @@ export const REVIEW_FLAG_KINDS = [
   'visits_no_onboarding',
   /** Laboura Field (decided 9 Nov): an owner's complaint on a call goes to the Team Lead with the recording. */
   'owner_complaint',
+  /** 3 Dec 2026: the owner tapped "Details are wrong" on his vacancy page; his agent calls him. */
+  'vacancy_details_wrong',
   /** FA11: the owner said on the joining call that the worker didn't come. */
   'joining_no_show',
   /** T-Verify: the Team Lead marked a registration as fake (Manager sees it). */

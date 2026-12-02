@@ -37,6 +37,13 @@ export class VacancyConfirmController {
     return this.confirmationService.sendLinkOtp(token, body?.otpRequestId, otpChannel(body?.channel));
   }
 
+  /** 3 Dec 2026 (item 19): "Details are wrong" — tells the agent, changes nothing. */
+  @Post(':token/wrong')
+  @Public('token page: the job seeker, business or partner proves who they are with the link token')
+  async reportWrong(@Param('token') token: string, @Body() body: { note?: string }) {
+    return this.confirmationService.reportWrongDetails(token, body?.note);
+  }
+
   @Post(':token')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
   async confirm(

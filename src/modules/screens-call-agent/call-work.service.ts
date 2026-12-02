@@ -1191,7 +1191,7 @@ export class CallWorkService {
       type === 'job_seeker'
         ? this.prisma.interview.findMany({
             where: { jobSeekerId: id },
-            select: { id: true, status: true, result: true, offerSentAt: true, slotStartsAt: true, shopCheckAsked: true, shopCheckAnswer: true, business: { select: { name: true } } },
+            select: { id: true, vacancyId: true, status: true, result: true, offerSentAt: true, slotStartsAt: true, shopCheckAsked: true, shopCheckAnswer: true, business: { select: { name: true } } },
           })
         : Promise.resolve([]),
       type === 'job_seeker'
@@ -1233,6 +1233,8 @@ export class CallWorkService {
           kind: 'offer', at: i.offerSentAt.toISOString(), businessName: i.business.name, status: i.status, result: i.result, slotStartsAt: i.slotStartsAt.toISOString(),
           // 25 Nov (rev 211, B6): the agent records "Was the shop real…?" from the call or his WhatsApp.
           interviewId: i.id, shopCheckPending: i.shopCheckAsked && !i.shopCheckAnswer, shopCheckAnswer: i.shopCheckAnswer,
+          // 3 Dec (item 18): what the Move / Cancel buttons need.
+          vacancyId: i.vacancyId, canChange: ['offered', 'confirmed'].includes(i.status) && i.slotStartsAt.getTime() > Date.now(),
         },
       ]),
       ...payments.map((p) => ({ kind: 'payment_confirmed', at: (p.confirmedAt ?? p.createdAt).toISOString(), feePaise: p.amount })),

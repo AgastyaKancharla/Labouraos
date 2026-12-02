@@ -5,9 +5,11 @@ import { LegalDocumentService } from '../legal/legal-document.service';
 import { ReconsentRequiredException, staffReconsentMessage } from '../legal/legal-status';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
   Inject,
@@ -107,6 +109,8 @@ const WALK_IN_DAYS_AHEAD = 14;
 
 @Injectable()
 export class InterviewService {
+  private readonly logger = new Logger(InterviewService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly idService: IdService,
@@ -929,7 +933,8 @@ export class InterviewService {
       changedFields: ['status', 'result', 'resultReason', 'resultOtpRequestId', 'resultRecordedAt', 'selectedSalaryPaise', 'selectedJoiningDate'],
       reason: meta.reason,
     });
-    if (input.result === 'not_selected') {
+    // 3 Dec (item 17): a 'selected' result is checked too (he may already have said he was not offered it).
+    if (input.result === 'not_selected' || input.result === 'selected') {
       await this.raiseMismatchIfNeeded(interview.id, interview.proposedByStaffId);
     }
     if (input.result === 'candidate_no_show') {
@@ -1160,18 +1165,165 @@ export class InterviewService {
     return true;
   }
 
+  // ------------------------------------------------------------------ cancel / move (3 Dec, item 18)
+
+  /** Who may cancel or move an interview: the agent who booked it, the business's account agent, or a lead. */
+  private async assertMayChangeInterview(interview: { proposedByStaffId: string | null; business: { accountAgentId: string | null; leadCreatedByStaffId: string | null } }, actorId: string) {
+    const actor = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { id: true, role: true } });
+    if (!actor) throw new NotFoundException('Staff not found');
+    if (['team_lead', 'manager', 'ceo'].includes(actor.role)) return actor;
+    if ([interview.proposedByStaffId, interview.business.accountAgentId, interview.business.leadCreatedByStaffId].includes(actor.id)) return actor;
+    throw new ForbiddenException('Only the agent who booked this interview, the business\'s agent or a Team Lead can change it');
+  }
+
+  private interviewTimeText(at: Date): string {
+    return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(at);
+  }
+
+  /**
+   * 3 Dec 2026 (deep check item 18): an agent cancels an interview that is offered or fixed
+   * (the business called off the day, the candidate cannot come, a mistake). A reason is
+   * required and audited. The job seeker hears it; the owner too once he had the candidate's
+   * details. No hit is recorded: a cancellation by Laboura is never his missed response.
+   */
+  async cancelByStaff(interviewId: string, actorId: string, body: { reason?: unknown }) {
+    const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length < 3) throw new BadRequestException('Give a reason for cancelling the interview');
+    const interview = await this.prisma.interview.findFirst({
+      where: { OR: [{ id: interviewId }, { code: interviewId }] },
+      include: { business: true, jobSeeker: true },
+    });
+    if (!interview) throw new NotFoundException('Interview not found');
+    const actor = await this.assertMayChangeInterview(interview, actorId);
+    if (!['offered', 'confirmed'].includes(interview.status)) throw new BadRequestException('Only an offered or fixed interview can be cancelled');
+    const now = this.clock.now();
+    await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.interview.updateMany({ where: { id: interview.id, status: interview.status }, data: { status: 'cancelled' } });
+      if (changed.count !== 1) throw new ConflictException('The interview changed just now; open it again');
+      await recordStatusChange(tx, { subjectType: 'interview', subjectId: interview.id, fromStatus: interview.status, toStatus: 'cancelled', changedByStaffId: actor.id, reason, changedAt: now });
+    });
+    await this.auditService.log({
+      actorId: actor.id, action: 'interview.cancelled_by_staff', entityType: 'Interview', entityCode: interview.code, city: interview.business.city,
+      before: { status: interview.status }, after: { status: 'cancelled' }, changedFields: ['status'], reason,
+    });
+    const interviewTime = this.interviewTimeText(interview.slotStartsAt);
+    const sent = { jobSeeker: false, owner: false };
+    try {
+      const toSeeker = await this.messagingService.sendPreferWhatsApp({
+        template: 'interview_cancelled_by_laboura', subjectType: 'job_seeker', subjectId: interview.jobSeekerId, relatedType: 'interview', relatedId: interview.id,
+        variables: { businessName: interview.businessDetailsSentAt ? interview.business.name : 'the business', interviewTime },
+      });
+      sent.jobSeeker = toSeeker.status !== 'failed';
+      if (interview.businessDetailsSentAt) {
+        const branch = await this.branchContactFor(interview.vacancyId);
+        const toOwner = await this.messagingService.sendPreferWhatsApp({
+          template: 'interview_cancelled_owner', subjectType: 'business', subjectId: interview.businessId, relatedType: 'interview', relatedId: interview.id,
+          ...(branch ? { recipientPhone: branch } : {}),
+          variables: { candidateFirstName: interview.jobSeeker.name.trim().split(/\s+/)[0] ?? '', businessName: interview.business.name, interviewTime },
+        });
+        sent.owner = toOwner.status !== 'failed';
+      }
+    } catch (error) {
+      this.logger.warn(`Cancellation messages for ${interview.code} not sent: ${(error as Error).message}`);
+    }
+    return { id: interview.id, code: interview.code, status: 'cancelled' as const, told: sent };
+  }
+
+  /**
+   * 3 Dec 2026 (item 18): an agent moves an interview to another slot of the same vacancy (or
+   * another walk-in day). The slot's capacity is checked, the result deadline follows the new
+   * day, and both sides are told the new time (the owner once he had the candidate's details).
+   * An offer still waiting for a reply keeps its reply deadline and its link.
+   */
+  async rescheduleByStaff(interviewId: string, actorId: string, body: { slotId?: unknown; walkInDate?: unknown; reason?: unknown }) {
+    const reason = typeof body?.reason === 'string' ? body.reason.trim() : '';
+    if (reason.length < 3) throw new BadRequestException('Give a reason for moving the interview');
+    const interview = await this.prisma.interview.findFirst({
+      where: { OR: [{ id: interviewId }, { code: interviewId }] },
+      include: { business: true, jobSeeker: true },
+    });
+    if (!interview) throw new NotFoundException('Interview not found');
+    const actor = await this.assertMayChangeInterview(interview, actorId);
+    if (!['offered', 'confirmed'].includes(interview.status)) throw new BadRequestException('Only an offered or fixed interview can be moved');
+    const slotId = typeof body?.slotId === 'string' && body.slotId
+      ? body.slotId
+      : typeof body?.walkInDate === 'string' && body.walkInDate
+        ? await this.walkInSlotFor(interview.vacancyId, body.walkInDate)
+        : null;
+    if (!slotId) throw new BadRequestException('Pick the new slot or walk-in day');
+    if (slotId === interview.vacancyInterviewSlotId) throw new BadRequestException('That is the interview\'s current slot');
+    const now = this.clock.now();
+    const policy = await this.pricingService.current();
+    const deadline = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(policy.interviewResultDeadline);
+    if (!deadline) throw new Error('PricingPolicy interviewResultDeadline must be HH:mm');
+    const moved = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "VacancyInterviewSlot" WHERE "id" = ${slotId} FOR UPDATE`);
+      const slot = await tx.vacancyInterviewSlot.findUnique({ where: { id: slotId } });
+      if (!slot || slot.vacancyId !== interview.vacancyId) throw new BadRequestException('The new slot must belong to the same vacancy');
+      if (slot.startsAt.getTime() <= now.getTime()) throw new BadRequestException('The new slot must be in the future');
+      const occupied = await tx.interview.count({ where: { vacancyInterviewSlotId: slot.id, status: { in: ['offered', 'confirmed'] }, id: { not: interview.id } } });
+      if (slot.capacity !== null && occupied >= slot.capacity) throw new BadRequestException('The interview slot has no remaining capacity');
+      const day = getCalendarPartsInTimezone(slot.startsAt, 'Asia/Kolkata');
+      const resultDueAt = localCalendarToUtc(day.year, day.month, day.day, Number(deadline[1]), Number(deadline[2]), 0, 0, 'Asia/Kolkata');
+      const changed = await tx.interview.updateMany({
+        where: { id: interview.id, status: interview.status, vacancyInterviewSlotId: interview.vacancyInterviewSlotId },
+        data: { vacancyInterviewSlotId: slot.id, slotStartsAt: slot.startsAt, slotEndsAt: slot.endsAt, resultDueAt },
+      });
+      if (changed.count !== 1) throw new ConflictException('The interview changed just now; open it again');
+      return slot;
+    });
+    await this.auditService.log({
+      actorId: actor.id, action: 'interview.rescheduled_by_staff', entityType: 'Interview', entityCode: interview.code, city: interview.business.city,
+      before: { slotStartsAt: interview.slotStartsAt.toISOString(), slotId: interview.vacancyInterviewSlotId },
+      after: { slotStartsAt: moved.startsAt.toISOString(), slotId: moved.id },
+      changedFields: ['vacancyInterviewSlotId', 'slotStartsAt', 'slotEndsAt', 'resultDueAt'], reason,
+    });
+    const interviewTime = this.interviewTimeText(moved.startsAt);
+    const told = { jobSeeker: false, owner: false };
+    try {
+      const toSeeker = await this.messagingService.sendPreferWhatsApp({
+        template: 'interview_rescheduled', subjectType: 'job_seeker', subjectId: interview.jobSeekerId, relatedType: 'interview', relatedId: interview.id,
+        variables: { businessName: interview.businessDetailsSentAt ? interview.business.name : 'the business', interviewTime },
+      });
+      told.jobSeeker = toSeeker.status !== 'failed';
+      if (interview.businessDetailsSentAt) {
+        const branch = await this.branchContactFor(interview.vacancyId);
+        const toOwner = await this.messagingService.sendPreferWhatsApp({
+          template: 'interview_rescheduled_owner', subjectType: 'business', subjectId: interview.businessId, relatedType: 'interview', relatedId: interview.id,
+          ...(branch ? { recipientPhone: branch } : {}),
+          variables: { candidateFirstName: interview.jobSeeker.name.trim().split(/\s+/)[0] ?? '', businessName: interview.business.name, interviewTime },
+        });
+        told.owner = toOwner.status !== 'failed';
+      }
+    } catch (error) {
+      this.logger.warn(`Reschedule messages for ${interview.code} not sent: ${(error as Error).message}`);
+    }
+    return { id: interview.id, code: interview.code, slotStartsAt: moved.startsAt, slotEndsAt: moved.endsAt, told };
+  }
+
+  private async branchContactFor(vacancyId: string): Promise<string | null> {
+    const vacancy = await this.prisma.vacancy.findUnique({ where: { id: vacancyId }, select: { branchId: true } });
+    if (!vacancy?.branchId) return null;
+    const branch = await this.prisma.businessBranch.findUnique({ where: { id: vacancy.branchId }, select: { contactPersonPhone: true } });
+    return branch?.contactPersonPhone ?? null;
+  }
+
   private async raiseMismatchIfNeeded(interviewId: string, fallbackStaffId: string | null) {
     const interview = await this.prisma.interview.findUnique({
       where: { id: interviewId }, include: { business: true },
     });
-    if (!interview || !['not_selected', null].includes(interview.result) ||
-        !['no_result', 'completed'].includes(interview.status) || interview.candidateCheckAnswer !== 'offered_yes') {
-      return false;
-    }
+    if (!interview) return false;
+    // He says he was offered the job, the owner says not selected (or gave no result) — the
+    // possible bypass. 3 Dec 2026 (deep check item 17): also the other way round, the owner says
+    // selected and he says he was not offered it (a wrong result, or a job he was not told about).
+    const saysOfferedOwnerSaysNo = interview.candidateCheckAnswer === 'offered_yes'
+      && ['not_selected', null].includes(interview.result) && ['no_result', 'completed'].includes(interview.status);
+    const ownerSaysSelectedHeSaysNo = interview.candidateCheckAnswer === 'offered_no' && interview.result === 'selected';
+    if (!saysOfferedOwnerSaysNo && !ownerSaysSelectedHeSaysNo) return false;
     return this.raiseFlagOnce(
       'interview_result_mismatch', 'interview', interview.id,
       interview.business.accountAgentId ?? interview.business.leadCreatedByStaffId ?? fallbackStaffId,
-      { businessId: interview.businessId, interviewId: interview.id, ownerResult: interview.result ?? 'no_result', candidateAnswer: 'offered_yes' },
+      { businessId: interview.businessId, interviewId: interview.id, ownerResult: interview.result ?? 'no_result', candidateAnswer: interview.candidateCheckAnswer },
     );
   }
 

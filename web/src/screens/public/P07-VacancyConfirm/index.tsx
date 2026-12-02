@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useI18n } from '../../../i18n/I18nProvider';
+import { useI18n, useT } from '../../../i18n/I18nProvider';
 import { vacancyConfirmApi } from '../shared/api';
 import { dateTimeLabel, dayLabel, rupeeRange, shiftText } from '../shared/format';
 import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row, Warn } from '../shared/ui';
@@ -95,6 +95,7 @@ export default function VacancyConfirm() {
         </>
       ) : null}
       <Muted>{t('pub.vac.wrong')}</Muted>
+      <WrongDetails token={token} />
       <OtpBlock
         maskedPhone={d.maskedPhone}
         send={(channel) => vacancyConfirmApi.sendOtp(token, channel)}
@@ -114,5 +115,48 @@ export default function VacancyConfirm() {
       <ActionError error={error} />
       <Muted>{t('pub.vac.expires', { when: dateTimeLabel(d.expiresAt, language) })}</Muted>
     </>
+  );
+}
+
+/**
+ * 3 Dec 2026 (deep check item 19): "Details are wrong". The owner says in a line what is wrong
+ * and his agent gets a flag to call him; nothing is confirmed or changed.
+ */
+function WrongDetails({ token }: { token: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  if (sent) return <Ok emoji="📞">{t('pub.vc.wrongSent')}</Ok>;
+  if (!open) {
+    return (
+      <button type="button" className="btn bs" onClick={() => setOpen(true)} data-testid="vacancy-wrong-open">
+        {t('pub.vc.wrong')}
+      </button>
+    );
+  }
+  const send = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await vacancyConfirmApi.reportWrong(token, note.trim());
+      setSent(true);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="fld">
+      <label htmlFor="vacancy-wrong-note">{t('pub.vc.wrongTitle')}</label>
+      <textarea id="vacancy-wrong-note" rows={3} maxLength={500} placeholder={t('pub.vc.wrongPlaceholder')} value={note} onChange={(e) => setNote(e.target.value)} />
+      <button type="button" className="btn bp" disabled={busy || note.trim().length < 3} onClick={() => void send()}>
+        {t('pub.vc.wrongSend')}
+      </button>
+      <ActionError error={error} />
+    </div>
   );
 }

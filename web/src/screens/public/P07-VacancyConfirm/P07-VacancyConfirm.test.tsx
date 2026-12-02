@@ -117,3 +117,19 @@ describe('P07-VacancyConfirm', () => {
     expect(await screen.findByRole('heading', { name: 'Confirm your vacancy · Sri Sai Bakery' })).toBeInTheDocument();
   });
 });
+
+describe('P07-VacancyConfirm: details are wrong (3 Dec, item 19)', () => {
+  it('the owner says what is wrong and his agent is told; nothing is confirmed', async () => {
+    const api = mockApi({
+      'GET /vacancy-confirm/vtok': { ...details, belowLegalMinimum: false, legalMinimumPaise: null },
+      'POST /vacancy-confirm/vtok/wrong': { received: true },
+    });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Details are wrong' }));
+    await userEvent.type(screen.getByLabelText('What is wrong?'), 'Salary is 16000');
+    await userEvent.click(screen.getByRole('button', { name: 'Tell my agent' }));
+    expect(await screen.findByText(/Your agent will call you to correct it/)).toBeInTheDocument();
+    expect(api.calls('POST /vacancy-confirm/vtok/wrong')[0]!.body).toEqual({ note: 'Salary is 16000' });
+    expect(api.calls('POST /vacancy-confirm/vtok')).toHaveLength(0);
+  });
+});

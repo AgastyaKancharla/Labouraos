@@ -1,3 +1,4 @@
+import { MessagingService } from '../message/messaging.service';
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
 import { isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
 import {
@@ -8,6 +9,7 @@ import {
   NotFoundException,
   HttpException,
   HttpStatus,
+  Optional,
 } from '@nestjs/common';
 import { codedError } from '../../common/http/coded-error';
 import { Prisma } from '@prisma/client';
@@ -85,6 +87,8 @@ export class VacancyService {
     private readonly editPolicyService: EditPolicyService,
     private readonly tradeService: TradeService,
     private readonly confirmationService: VacancyConfirmationService,
+    // 3 Dec (item 18): job seekers booked for a closed vacancy are told.
+    @Optional() private readonly messaging?: MessagingService,
   ) {}
 
   /**
@@ -287,6 +291,7 @@ export class VacancyService {
     const { record } = await this.editPolicyService.assertCanEdit({ actor, entityType: 'vacancy', entityId: id });
     const vacancyId = record.id as string;
     const fromStatus = record.status as string;
+    const cancelledInterviews: { id: string; jobSeekerId: string; slotStartsAt: Date; businessDetailsSentAt: Date | null }[] = [];
     const closed = await this.prisma.$transaction(async (tx) => {
       const changed = await tx.vacancy.updateMany({
         where: { id: vacancyId, status: { in: CLOSABLE_VACANCY_STATUSES } },
@@ -301,8 +306,20 @@ export class VacancyService {
         changedByStaffId: actor.id,
         reason,
       });
+      // 3 Dec 2026 (deep check item 18): its offered and fixed interviews end with it.
+      const open = await tx.interview.findMany({
+        where: { vacancyId, status: { in: ['offered', 'confirmed'] } },
+        select: { id: true, status: true, jobSeekerId: true, slotStartsAt: true, businessDetailsSentAt: true },
+      });
+      for (const row of open) {
+        const ended = await tx.interview.updateMany({ where: { id: row.id, status: row.status }, data: { status: 'cancelled' } });
+        if (ended.count !== 1) continue;
+        await recordStatusChange(tx, { subjectType: 'interview', subjectId: row.id, fromStatus: row.status, toStatus: 'cancelled', changedByStaffId: actor.id, reason: 'vacancy_closed' });
+        cancelledInterviews.push(row);
+      }
       return true;
     });
+    if (closed) await this.tellVacancyInterviewsCancelled(vacancyId, cancelledInterviews);
     if (!closed) {
       throw new BadRequestException('Only an open, draft or waiting-for-owner vacancy can be closed');
     }
@@ -318,6 +335,20 @@ export class VacancyService {
       city: (record.city as string | undefined) ?? 'Bengaluru',
     });
     return this.prisma.vacancy.findUniqueOrThrow({ where: { id: vacancyId } });
+  }
+
+  /** Each job seeker booked for the closed vacancy hears his interview is cancelled; never throws. */
+  private async tellVacancyInterviewsCancelled(vacancyId: string, rows: { id: string; jobSeekerId: string; slotStartsAt: Date; businessDetailsSentAt: Date | null }[]) {
+    if (!this.messaging || rows.length === 0) return;
+    const vacancy = await this.prisma.vacancy.findUnique({ where: { id: vacancyId }, select: { business: { select: { name: true } } } }).catch(() => null);
+    for (const row of rows) {
+      const interviewTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(row.slotStartsAt);
+      await this.messaging.sendPreferWhatsApp({
+        template: 'interview_cancelled_by_laboura', subjectType: 'job_seeker', subjectId: row.jobSeekerId, relatedType: 'interview', relatedId: row.id,
+        // The business is named only once its details were sent to him (no-bypass rule).
+        variables: { businessName: row.businessDetailsSentAt ? vacancy?.business?.name ?? 'the business' : 'the business', interviewTime },
+      }).catch(() => undefined);
+    }
   }
 
   /**

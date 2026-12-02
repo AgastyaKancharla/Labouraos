@@ -150,6 +150,22 @@ export class InterviewController {
     return this.interviews.respondFromCall(id, body.callRecordId, body.answer, body.reason, req.user.sub);
   }
 
+  /** 3 Dec 2026 (item 18): cancel an offered or fixed interview, with a reason; both sides are told. */
+  @Post(':id/cancel')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  cancel(@Param('id') id: string, @Body() body: { reason?: string }, @Req() req: AuthenticatedRequest) {
+    return this.interviews.cancelByStaff(id, req.user.sub, body ?? {});
+  }
+
+  /** 3 Dec 2026 (item 18): move an interview to another slot or walk-in day; both sides are told. */
+  @Post(':id/reschedule')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  reschedule(@Param('id') id: string, @Body() body: { slotId?: string; walkInDate?: string; reason?: string }, @Req() req: AuthenticatedRequest) {
+    return this.interviews.rescheduleByStaff(id, req.user.sub, body ?? {});
+  }
+
   /** Links already sent by SMS and WhatsApp open the new phone pages (/p/...). */
   private toPublicPage(res: Response, page: PublicPage, token: string): void {
     res.redirect(302, publicPageLink(page, token));

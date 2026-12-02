@@ -491,6 +491,30 @@ export class VacancyConfirmationService {
     };
   }
 
+  /**
+   * 3 Dec 2026 (deep check item 19): "Details are wrong" on the owner's vacancy page. The owner
+   * says what is wrong in a line; the agent who sent the link (or captured the vacancy) gets a
+   * vacancy_details_wrong flag on his bell and calls him. No code is needed: it changes nothing
+   * but tells the agent. One open flag per vacancy (a second tap adds nothing).
+   */
+  async reportWrongDetails(token: string, noteInput: unknown) {
+    const note = typeof noteInput === 'string' ? noteInput.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
+    if (note.length < 3) throw new BadRequestException('Say in a few words what is wrong');
+    const link = await this.requireLink(token);
+    const vacancy = await this.prisma.vacancy.findUnique({ where: { id: link.subjectId }, select: { id: true, code: true, status: true, businessId: true, capturedByStaffId: true } });
+    if (!vacancy) throw new BadRequestException('A valid vacancy confirmation link is required');
+    if (vacancy.status !== 'awaiting_confirmation') throw new BadRequestException('This vacancy is no longer waiting for your confirmation');
+    const open = await this.prisma.reviewFlag.findFirst({ where: { kind: 'vacancy_details_wrong', subjectType: 'vacancy', subjectId: vacancy.id, status: 'open' }, select: { id: true } });
+    if (!open && this.reviewFlags) {
+      await this.reviewFlags.raise({
+        kind: 'vacancy_details_wrong', subjectType: 'vacancy', subjectId: vacancy.id,
+        raisedForStaffId: link.createdByStaffId ?? vacancy.capturedByStaffId ?? null,
+        details: { vacancyCode: vacancy.code, businessId: vacancy.businessId, ownerNote: note, sentToLast4: last4(link.phone!) },
+      });
+    }
+    return { received: true };
+  }
+
   async sendLinkOtp(token: string, otpRequestId?: string, channel?: 'whatsapp' | 'sms') {
     const link = await this.requireLink(token);
     // Every public "Send code" costs an SMS: limited per link and per phone on the server,

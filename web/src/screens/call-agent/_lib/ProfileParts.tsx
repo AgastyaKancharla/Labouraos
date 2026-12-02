@@ -264,6 +264,90 @@ function ShopCheck({ interviewId }: { interviewId: string }) {
   );
 }
 
+interface SlotRow { id: string; startsAt: string; endsAt: string; remainingCapacity: number | null }
+
+/**
+ * 3 Dec 2026 (deep check item 18): the agent who booked an interview (or the business's agent,
+ * or a Team Lead) cancels it or moves it to another slot or walk-in day. A reason is required;
+ * the job seeker and, once he had the candidate's details, the owner are told on WhatsApp.
+ */
+function InterviewChange({ interviewId, vacancyId }: { interviewId: string; vacancyId: string }) {
+  const t = useT();
+  const [mode, setMode] = useState<'idle' | 'cancel' | 'move'>('idle');
+  const [reason, setReason] = useState('');
+  const [slots, setSlots] = useState<SlotRow[] | null>(null);
+  const [slotId, setSlotId] = useState('');
+  const [walkInDate, setWalkInDate] = useState('');
+  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
+  const [message, setMessage] = useState('');
+
+  const openMove = async () => {
+    setMode('move');
+    try {
+      setSlots(await api.get<SlotRow[]>(`/interviews/vacancies/${encodeURIComponent(vacancyId)}/slots`));
+    } catch {
+      setSlots([]);
+    }
+  };
+  const submit = async () => {
+    setState('busy');
+    try {
+      if (mode === 'cancel') {
+        await api.post(`/interviews/${encodeURIComponent(interviewId)}/cancel`, { reason: reason.trim() });
+        setMessage(t('ca.ivChange.cancelled'));
+      } else {
+        await api.post(`/interviews/${encodeURIComponent(interviewId)}/reschedule`, { reason: reason.trim(), ...(slotId ? { slotId } : { walkInDate }) });
+        setMessage(t('ca.ivChange.moved'));
+      }
+      setState('done');
+    } catch (e) {
+      setState('error');
+      setMessage(e instanceof ApiError ? e.message : t('common.retry'));
+    }
+  };
+
+  if (state === 'done') return <span className="sub" data-testid="iv-change-done" style={{ marginLeft: 8 }}>{message}</span>;
+  if (mode === 'idle') {
+    return (
+      <span style={{ marginLeft: 8 }}>
+        <button type="button" className="btn bs" onClick={() => void openMove()} data-testid="iv-move-open">{t('ca.ivChange.move')}</button>{' '}
+        <button type="button" className="btn bs" onClick={() => setMode('cancel')} data-testid="iv-cancel-open">{t('ca.ivChange.cancel')}</button>
+      </span>
+    );
+  }
+  const freeSlots = (slots ?? []).filter((slot) => slot.remainingCapacity === null || slot.remainingCapacity > 0);
+  const ready = reason.trim().length >= 3 && (mode === 'cancel' || Boolean(slotId) || Boolean(walkInDate));
+  return (
+    <span style={{ marginLeft: 8, display: 'inline-grid', gap: 6 }} data-testid={mode === 'cancel' ? 'iv-cancel' : 'iv-move'}>
+      <strong>{mode === 'cancel' ? t('ca.ivChange.cancelTitle') : t('ca.ivChange.moveTitle')}</strong>
+      {mode === 'move' && slots === null && <span className="sub">{t('common.loading')}</span>}
+      {mode === 'move' && slots !== null && freeSlots.length > 0 && (
+        <select aria-label={t('ca.ivChange.newSlot')} value={slotId} onChange={(e) => setSlotId(e.target.value)}>
+          <option value="">{t('ca.ivChange.pickSlot')}</option>
+          {freeSlots.map((slot) => (
+            <option key={slot.id} value={slot.id}>{formatDayMonthIST(slot.startsAt)} {time12(slot.startsAt)}</option>
+          ))}
+        </select>
+      )}
+      {mode === 'move' && slots !== null && freeSlots.length === 0 && (
+        <label className="sub">
+          {t('ca.ivChange.walkInDay')}{' '}
+          <input type="date" aria-label={t('ca.ivChange.walkInDay')} value={walkInDate} onChange={(e) => setWalkInDate(e.target.value)} />
+        </label>
+      )}
+      <input aria-label={t('ca.ivChange.reason')} placeholder={t('ca.ivChange.reason')} value={reason} onChange={(e) => setReason(e.target.value)} />
+      <span className="sub">{t('ca.ivChange.told')}</span>
+      <span>
+        <button type="button" className={mode === 'cancel' ? 'btn bd' : 'btn bp'} disabled={!ready || state === 'busy'} onClick={() => void submit()} data-testid="iv-change-submit">
+          {mode === 'cancel' ? t('ca.ivChange.confirmCancel') : t('ca.ivChange.confirmMove')}
+        </button>{' '}
+        <button type="button" className="btn bs" onClick={() => { setMode('idle'); setState('idle'); }}>{t('common.back')}</button>
+      </span>
+      {state === 'error' && <span role="alert">{message}</span>}
+    </span>
+  );
+}
+
 export function History({ rows }: { rows: HistoryRow[] }) {
   const t = useT();
   const now = useNow();
@@ -284,6 +368,9 @@ export function History({ rows }: { rows: HistoryRow[] }) {
             </span>
             <span>{historyText(row, t)}</span>
             {row.kind === 'offer' && row.shopCheckPending === true && typeof row.interviewId === 'string' && <ShopCheck interviewId={row.interviewId} />}
+            {row.kind === 'offer' && row.canChange === true && typeof row.interviewId === 'string' && typeof row.vacancyId === 'string' && (
+              <InterviewChange interviewId={row.interviewId} vacancyId={row.vacancyId} />
+            )}
           </div>
         );
       })}

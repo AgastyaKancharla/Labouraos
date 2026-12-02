@@ -314,6 +314,16 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'common/rbac/service-scoped-routes.e2e.spec.ts',
     proof: 'another agent cannot record a reply on someone else\'s offer call (POST /interviews/:id/call-reply, 403)',
   },
+  'InterviewController.cancel': {
+    reason: "3 Dec 2026: only the agent who booked the interview, the business's account agent (or lead creator), or a Team Lead / Manager / CEO cancels it (InterviewService.assertMayChangeInterview).",
+    test: 'modules/vacancy/interview-change.spec.ts',
+    proof: "another agent cannot cancel someone else's interview (403)",
+  },
+  'InterviewController.reschedule': {
+    reason: 'Same rule as cancelling (InterviewService.assertMayChangeInterview).',
+    test: 'modules/vacancy/interview-change.spec.ts',
+    proof: "another agent cannot move someone else's interview (403)",
+  },
   'InterviewController.recordShopCheck': {
     reason: "25 Nov (B6): an agent records the shop answer only on his own answered call to that candidate after the interview, or from his own WhatsApp conversation with him (InterviewService.recordShopCheckByStaff); Team Leads and above may record it.",
     test: 'modules/business/business-auto-verification.e2e.spec.ts',

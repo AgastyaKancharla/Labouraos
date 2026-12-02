@@ -468,6 +468,12 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['candidateFirstName', 'businessName', 'interviewTime'],
     samples: { candidateFirstName: 'Suresh' },
   },
+  interview_cancelled_by_laboura: {
+    name: 'interview_cancelled_by_laboura',
+    label: 'Interview cancelled by the agent (to the job seeker) — submit to Meta',
+    text: 'Laboura: your interview at {{businessName}} on {{interviewTime}} has been cancelled. Your job seeker registration stays active, and our team will call you about other jobs.',
+    variables: ['businessName', 'interviewTime'],
+  },
   interview_cancelled_owner: {
     name: 'interview_cancelled_owner',
     label: 'Interview cancelled (to the owner) — submit to Meta',

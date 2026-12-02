@@ -578,4 +578,6 @@ export const vacancyConfirmApi = {
   /** 1 Dec: `acceptBelowMinimum` — the owner's own tick when the salary is below the legal minimum. */
   confirm: (token: string, otpRequestId: string, code: string, acceptBelowMinimum?: boolean) =>
     api.post<VacancyConfirmed>(`/vacancy-confirm/${enc(token)}`, { otpRequestId, code, ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }, PUBLIC),
+  /** 3 Dec (item 19): "Details are wrong" — tells the agent; changes nothing. */
+  reportWrong: (token: string, note: string) => api.post<{ received: boolean }>(`/vacancy-confirm/${enc(token)}/wrong`, { note }, PUBLIC),
 };
