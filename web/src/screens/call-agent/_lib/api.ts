@@ -275,6 +275,9 @@ export interface CallState {
     nextTryAt: string | null;
     missedToday: number;
     missedForHit: number;
+    /** Which halves of today had a missed call (a hit needs both); missing on older servers. */
+    missedMorning?: boolean;
+    missedEvening?: boolean;
   };
   next: { name: string; subjectId: string } | null;
   /** Test server only: offer "Pretend they answered…" (CallTestButtons). */

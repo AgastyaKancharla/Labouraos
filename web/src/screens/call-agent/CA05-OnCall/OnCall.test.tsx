@@ -138,4 +138,26 @@ describe('No answer (CA05n)', () => {
     expect(screen.getByText('1 of 2 · the 2nd plus WhatsApp counts as one hit')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '☎ Call next · Suresh Patil' })).toBeInTheDocument();
   });
+
+  it('says which halves of the day missed: two evening misses are not a hit (test round 2 Dec)', async () => {
+    mockApi({
+      'GET /call-work/people/js1': seekerProfile(),
+      'GET /call-work/calls/c1': call({
+        status: 'no_answer',
+        answered: false,
+        answeredAt: null,
+        final: true,
+        startedAt: '2026-11-11T11:11:30Z',
+        endedAt: '2026-11-11T11:12:00Z',
+        noAnswer: { endedAt: '2026-11-11T11:12:00Z', whatsapp: null, nextTryAt: null, missedToday: 2, missedMorning: false, missedEvening: true, missedForHit: 2 },
+        next: null,
+      }),
+    });
+    signInAs('call_agent');
+    renderScreen(<NoAnswer />, { ...opts, path: '/call-agent/calls/c1/no-answer', route: '/call-agent/calls/:id/no-answer' });
+    expect(
+      await screen.findByText('Morning not missed yet · evening missed · a missed morning call and a missed evening call plus WhatsApp count as one hit'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/counts as one hit$/)).not.toBeInTheDocument();
+  });
 });

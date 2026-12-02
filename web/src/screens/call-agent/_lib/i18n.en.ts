@@ -304,6 +304,10 @@ export const callAgentEn = {
   'ca.na.nextTry': 'Next try',
   'ca.na.missedToday': 'Missed calls today',
   'ca.na.missedValue': '{count} of {of} · the 2nd plus WhatsApp counts as one hit',
+  'ca.na.missedHalves': 'Morning {morning} · evening {evening} · a missed morning call and a missed evening call plus WhatsApp count as one hit',
+  'ca.na.missedBoth': 'Morning missed · evening missed · with the WhatsApp this is one hit (recorded tonight)',
+  'ca.na.halfMissed': 'missed',
+  'ca.na.halfNot': 'not missed yet',
   'ca.na.back': 'Back to my list',
   'ca.na.note': 'You don’t type anything — the calling company tells Laboura whether a call was answered.',
 

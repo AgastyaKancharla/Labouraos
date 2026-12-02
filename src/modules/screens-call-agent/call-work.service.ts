@@ -1272,17 +1272,21 @@ export class CallWorkService {
           ? this.prisma.followUpTask.findUnique({ where: { id: call.relatedId }, select: { dueAt: true } })
           : Promise.resolve(null),
         call.subjectType === 'job_seeker'
-          ? this.prisma.contactAttempt.count({
+          ? this.prisma.contactAttempt.findMany({
               where: { jobSeekerId: call.subjectId!, channel: 'call', outcome: 'no_pickup', attemptedAt: { gte: ctx.todayStart } },
+              select: { timeOfDay: true },
             })
-          : Promise.resolve(0),
+          : Promise.resolve([] as Array<{ timeOfDay: string | null }>),
       ]);
       noAnswer = {
         endedAt: (call.endedAt ?? call.createdAt).toISOString(),
         whatsapp: whatsapp ? { status: whatsapp.status, at: (whatsapp.sentAt ?? whatsapp.createdAt).toISOString() } : null,
         nextTryAt: retry?.dueAt.toISOString() ?? followUp?.dueAt.toISOString() ?? null,
-        missedToday,
-        // AM and PM calls unanswered plus a WhatsApp, all on one day, is one hit (Master Guide, Hits).
+        // AM and PM calls unanswered plus a WhatsApp, all on one day, is one hit (Master Guide, Hits):
+        // two missed calls in the same half of the day are not, so the screen says which halves missed.
+        missedToday: missedToday.length,
+        missedMorning: missedToday.some((a) => a.timeOfDay === 'am'),
+        missedEvening: missedToday.some((a) => a.timeOfDay === 'pm'),
         missedForHit: 2,
       };
     }
