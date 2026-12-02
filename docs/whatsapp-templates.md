@@ -118,7 +118,7 @@ Hi {{first_name}}, {{business_name}} is now verified on Laboura ({{code}}). Our 
 **Body**
 
 ```text
-Hi {{first_name}}, the Laboura registration you started is saved at the {{step}} step. Continue where you stopped: {{link}} Reply here if you need help.
+Hi {{first_name}}, this is an update on your Laboura job seeker registration: the {{step}} step is still pending, so your registration is not complete yet. You can complete it here: {{link}} Reply to this message if you need help.
 ```
 
 | Variable | Sample value |

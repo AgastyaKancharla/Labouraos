@@ -75,7 +75,7 @@ export const WHATSAPP_TEMPLATES = {
     name: 'registration_stopped',
     label: 'Registration stopped part-way',
     // 2 Dec: "the registration you started" ties it to what the person did (a plain reminder risks Marketing).
-    text: 'Hi {{firstName}}, the Laboura registration you started is saved at the {{step}} step. Continue where you stopped: {{link}} Reply here if you need help.',
+    text: 'Hi {{firstName}}, this is an update on your Laboura job seeker registration: the {{step}} step is still pending, so your registration is not complete yet. You can complete it here: {{link}} Reply to this message if you need help.',
     variables: ['firstName', 'step', 'link'],
   },
   payment_stuck: {

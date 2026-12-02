@@ -120,7 +120,7 @@ describe('WhatsApp templates as config (English, Meta-approved names)', () => {
       expect([...def.variables].sort()).toEqual(used);
     }
     expect(renderTemplate('registration_stopped', { firstName: 'Ravi', step: 'selfie', link: 'https://x/p/register/t' }))
-      .toBe('Hi Ravi, the Laboura registration you started is saved at the selfie step. Continue where you stopped: https://x/p/register/t Reply here if you need help.');
+      .toBe('Hi Ravi, this is an update on your Laboura job seeker registration: the selfie step is still pending, so your registration is not complete yet. You can complete it here: https://x/p/register/t Reply to this message if you need help.');
     expect(renderTemplate('whatsapp_off_shift_reply')).toBe('Thanks for your message! Our team is away right now. An agent will call you when our next shift starts.');
     expect(renderTemplate('no_such_template')).toBe('');
     expect(whatsappTemplate('nope')).toBeNull();
