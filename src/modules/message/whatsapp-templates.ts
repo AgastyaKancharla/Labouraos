@@ -261,8 +261,9 @@ export const WHATSAPP_TEMPLATES = {
   payment_only_link: {
     name: 'payment_only_link',
     label: 'Payment-only link (someone else pays)',
-    text: 'Laboura: you were asked to pay Rs {{amount}} for the registration of {{firstName}} ({{code}}). Pay safely by UPI here: {{link}} The link works for a short time only.',
-    variables: ['amount', 'firstName', 'code', 'link'],
+    // 2 Dec: "short time only" reads as urgency (promotion) to Meta; this is the submitted text.
+    text: 'Laboura: {{firstName}} asked you to pay Rs {{amount}} for their Laboura registration ({{code}}). Pay safely by UPI here: {{link}} For your security, this link expires after a while.',
+    variables: ['firstName', 'amount', 'code', 'link'],
     samples: { link: 'https://app.laboura.com/p/pay-only/k7m4q2px' },
   },
   payment_receipt: {

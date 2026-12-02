@@ -591,13 +591,13 @@ Laboura payment request for your account: Rs {{amount}} to {{payee_name}}. Pay s
 **Body**
 
 ```text
-Laboura: you were asked to pay Rs {{amount}} for the registration of {{first_name}} ({{code}}). Pay safely by UPI here: {{link}} The link works for a short time only.
+Laboura: {{first_name}} asked you to pay Rs {{amount}} for their Laboura registration ({{code}}). Pay safely by UPI here: {{link}} For your security, this link expires after a while.
 ```
 
 | Variable | Sample value |
 | --- | --- |
-| `{{amount}}` | 499.00 |
 | `{{first_name}}` | Ravi |
+| `{{amount}}` | 499.00 |
 | `{{code}}` | LB-00123 |
 | `{{link}}` | https://app.laboura.com/p/pay-only/k7m4q2px |
 
