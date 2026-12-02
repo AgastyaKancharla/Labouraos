@@ -555,7 +555,7 @@ Laboura: please confirm the vacancy at {{business}} ({{headcount}} x {{trade}}, 
 **Body**
 
 ```text
-Laboura has shortlisted candidates for your vacancy. See them here: {{link}} Call us to book the interviews.
+Laboura: as requested for your vacancy, we have shortlisted candidates for you to review. See their profiles here: {{link}} Call us to book the interviews.
 ```
 
 | Variable | Sample value |

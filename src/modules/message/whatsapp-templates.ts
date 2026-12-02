@@ -251,7 +251,8 @@ export const WHATSAPP_TEMPLATES = {
   candidates_shared: {
     name: 'candidates_shared',
     label: 'Candidates shortlisted (to the owner)',
-    text: 'Laboura has shortlisted candidates for your vacancy. See them here: {{link}} Call us to book the interviews.',
+    // 2 Dec: tied to the owner's own vacancy request so Meta keeps it as Utility.
+    text: 'Laboura: as requested for your vacancy, we have shortlisted candidates for you to review. See their profiles here: {{link}} Call us to book the interviews.',
     variables: ['link'],
     samples: { link: 'https://app.laboura.com/candidate-introductions/k7m4q2px' },
   },
