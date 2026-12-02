@@ -572,7 +572,7 @@ Laboura has shortlisted candidates for your vacancy. See them here: {{link}} Cal
 **Body**
 
 ```text
-Laboura payment request: Rs {{amount}} to {{payee_name}}. Pay safely by UPI here: {{link}} Pay only through this link.
+Laboura payment request for your account: Rs {{amount}} to {{payee_name}}. Pay safely by UPI here: {{link}} Pay only through this link, and reply here if you have any question.
 ```
 
 | Variable | Sample value |
@@ -752,7 +752,7 @@ Laboura: your attendance correction for {{dates}} was {{decision}}. See the deta
 **Body**
 
 ```text
-Hi {{first_name}}, your details for Laboura registration {{code}} are saved. Next, pay {{amount}} on your link: {{link}} Your {{days}} days start once your ID is verified.
+Hi {{first_name}}, your details for Laboura registration {{code}} are saved. The next step is the payment of {{amount}} on your registration page: {{link}} Your {{days}} days of job search begin after your ID check is complete.
 ```
 
 | Variable | Sample value |

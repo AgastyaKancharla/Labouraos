@@ -253,7 +253,8 @@ export const WHATSAPP_TEMPLATES = {
   payment_request: {
     name: 'payment_request',
     label: 'Payment link',
-    text: 'Laboura payment request: Rs {{amount}} to {{payeeName}}. Pay safely by UPI here: {{link}} Pay only through this link.',
+    // 2 Dec: tied to the person's own account so Meta keeps it as Utility.
+    text: 'Laboura payment request for your account: Rs {{amount}} to {{payeeName}}. Pay safely by UPI here: {{link}} Pay only through this link, and reply here if you have any question.',
     variables: ['amount', 'payeeName', 'link'],
     samples: { link: 'https://app.laboura.com/p/pay/k7m4q2px' },
   },
@@ -329,7 +330,8 @@ export const WHATSAPP_TEMPLATES = {
   details_saved_pay_next: {
     name: 'details_saved_pay_next',
     label: 'Job seeker: details saved, pay next',
-    text: 'Hi {{firstName}}, your details for Laboura registration {{code}} are saved. Next, pay {{amount}} on your link: {{link}} Your {{days}} days start once your ID is verified.',
+    // 2 Dec: "ID is verified" made Meta's form read it as Authentication; this is the submitted text.
+    text: 'Hi {{firstName}}, your details for Laboura registration {{code}} are saved. The next step is the payment of {{amount}} on your registration page: {{link}} Your {{days}} days of job search begin after your ID check is complete.',
     variables: ['firstName', 'code', 'amount', 'link', 'days'],
     samples: { amount: 'Rs 499', days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
   },
