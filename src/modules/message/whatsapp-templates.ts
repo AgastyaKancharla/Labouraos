@@ -67,7 +67,8 @@ export const WHATSAPP_TEMPLATES = {
   business_registration_done: {
     name: 'business_registration_done',
     label: 'Business verified',
-    text: 'Hi {{firstName}}, {{businessName}} is now verified on Laboura ({{code}}). Our team will share matching candidates for your vacancies.',
+    // 2 Dec: no "verified" next to a code (Meta reads that as Authentication).
+    text: 'Hi {{firstName}}, the registration of {{businessName}} on Laboura is complete (business ID {{code}}). Our team will share matching candidates for your vacancies.',
     variables: ['firstName', 'businessName', 'code'],
     samples: { code: 'BZ-00042' },
   },

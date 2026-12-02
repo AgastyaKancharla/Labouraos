@@ -99,7 +99,7 @@ Hi {{first_name}}, your Laboura referral partner registration ({{code}}) is comp
 **Body**
 
 ```text
-Hi {{first_name}}, {{business_name}} is now verified on Laboura ({{code}}). Our team will share matching candidates for your vacancies.
+Hi {{first_name}}, the registration of {{business_name}} on Laboura is complete (business ID {{code}}). Our team will share matching candidates for your vacancies.
 ```
 
 | Variable | Sample value |
