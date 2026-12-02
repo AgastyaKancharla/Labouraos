@@ -410,7 +410,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
           kind: 'business',
           code,
           name: form.boardName,
-          tracker: { phoneVerified: true, agreement: 'not_signed', visit: 'requested', visitAt: null, visitAgentFirstName: null, approval: 'waiting' },
+          tracker: { phoneVerified: true, agreement: 'not_signed', visit: 'not_booked', visitAt: null, visitAgentFirstName: null, approval: 'waiting' }, // rev 211: an app sign-up gets no visit
           interviews: [],
           vacancies: form.staffNeeded.map((row) => ({
             id: `v-${next()}`,

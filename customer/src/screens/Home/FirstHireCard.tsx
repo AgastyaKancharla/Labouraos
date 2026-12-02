@@ -18,7 +18,7 @@ import { colors, fonts, radius, shadow } from '@/theme';
 export function FirstHireCard({ profileId }: { profileId: string }) {
   const { t } = useI18n();
   const api = useCustomerApi();
-  const query = useQuery({ queryKey: queryKeys.firstHire(profileId), queryFn: () => api.firstHire(profileId), retry: false });
+  const query = useQuery({ queryKey: queryKeys.firstHire(profileId), queryFn: () => api.firstHire(profileId), retry: false, refetchOnMount: 'always' });
   const s = query.data;
   if (!s) return null;
   if (s.agreementSigned && !s.required) return null;
