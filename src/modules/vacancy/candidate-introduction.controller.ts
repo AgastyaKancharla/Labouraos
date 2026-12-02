@@ -13,7 +13,14 @@ export class CandidateIntroductionController {
     @Param('token') token: string,
     @Headers('accept') accept: string | undefined,
     @Res({ passthrough: true }) response: Response,
+    @Headers('user-agent') userAgent?: string,
   ) {
+    // Item 29 (3 Dec 2026): WhatsApp's and other apps' link previews fetch the link before the owner
+    // taps it. They get a plain title only: no profiles, and the 48 hours do not start.
+    if (isLinkPreview(userAgent)) {
+      response.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return '<!doctype html><html><head><meta charset="utf-8"><title>Candidate profiles from Laboura</title><meta property="og:title" content="Candidate profiles from Laboura"><meta name="robots" content="noindex"></head><body></body></html>';
+    }
     const { cards } = await this.introductions.redeemShareLink(token);
     if (accept?.includes('text/html')) {
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -31,6 +38,11 @@ export class CandidateIntroductionController {
     }
     return { cards };
   }
+}
+
+/** Link-preview fetchers (WhatsApp, Facebook, Telegram, Slack, Twitter/X, Skype, Discord, Google's). */
+export function isLinkPreview(userAgent: string | undefined): boolean {
+  return /whatsapp|facebookexternalhit|facebot|telegrambot|slackbot|twitterbot|skypeuripreview|discordbot|linkedinbot|googlebot|bingbot|embedly|preview/i.test(userAgent ?? '');
 }
 
 function escapeHtml(value: string): string {
