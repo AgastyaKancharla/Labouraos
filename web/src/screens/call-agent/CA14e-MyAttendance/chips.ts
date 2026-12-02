@@ -16,7 +16,8 @@ export interface Chip {
 /** "Counts as" for one day: the day type, plus late / short / make-up where they apply. */
 export function dayChips(day: AttendanceDayRow): Chip[] {
   const extras: Chip[] = [];
-  if (day.lateMinutes > 0 && day.dayType !== 'leave' && day.dayType !== 'absent') extras.push({ key: 'att.day.late', vars: { late: formatLateMinutes(day.lateMinutes) }, tone: 'ta' });
+  // A weekly day off or holiday worked is never late (a row saved before that rule still carries minutes).
+  if (day.lateMinutes > 0 && day.dayType !== 'leave' && day.dayType !== 'absent' && day.dayType !== 'off') extras.push({ key: 'att.day.late', vars: { late: formatLateMinutes(day.lateMinutes) }, tone: 'ta' });
   if (day.shortfallSeconds > 0 && day.dayType !== 'open') extras.push({ key: 'att.day.short', vars: { time: span(day.shortfallSeconds) }, tone: 'ta' });
   if (day.makeUpSeconds > 0) extras.push({ key: 'att.day.makeUp', vars: { time: span(day.makeUpSeconds) }, tone: 'tg' });
   if (day.change) extras.push({ key: 'att.day.changed', tone: 'tn' });

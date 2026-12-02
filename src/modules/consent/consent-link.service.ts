@@ -102,6 +102,9 @@ export type ConsentLinkTokenRecord = ConsentLinkTokenBase & (
         /** "In short" and the full text of termsHtml, for P04 (v1.1). */
         summaryHtml?: string;
         bodyHtml?: string;
+        /** 1 Dec 2026: the ₹499 first-hire figures frozen with the text (links sent before have none). */
+        firstHireFeePaise?: number;
+        firstHireRefundDays?: number;
       };
     }
   | {
@@ -158,6 +161,8 @@ export type ConsentLinkDetails =
       /** The numbers frozen when the link was sent, for the summary cards (P04). */
       terms: { feePercent: number; gstPercent: number; noBypassMonths: number; noBypassPenaltyPercent: number };
       guarantee: { replacementWindowDays: number; maxFreeReplacements: number; replacementSearchDays: number };
+      /** 1 Dec 2026: the ₹499 first hire, when this agreement version asks for it (1.3 and later). */
+      firstHire: { feePaise: number; refundDays: number } | null;
       /** 25 Nov (rev 211, B1): the owner's live photos taken so far; signing waits for both. */
       ownerPhotos: OwnerPhotoState;
     }
@@ -435,6 +440,9 @@ export class ConsentLinkService {
         termsHash,
         summaryHtml: rendered.summaryHtml,
         bodyHtml: rendered.bodyHtml,
+        // The first-hire figures the rendered text shows, so the page's cards never differ from it.
+        firstHireFeePaise: policy.firstHireFeePaise,
+        firstHireRefundDays: policy.firstHireRefundDays,
       } },
     });
 
@@ -690,6 +698,12 @@ export class ConsentLinkService {
           maxFreeReplacements: policy.maxFreeReplacements,
           replacementSearchDays: policy.replacementSearchDays,
         },
+        firstHire: agreementAsksFirstHirePayment(record.agreement.version)
+          ? {
+              feePaise: record.agreement.firstHireFeePaise ?? policy.firstHireFeePaise,
+              refundDays: record.agreement.firstHireRefundDays ?? policy.firstHireRefundDays,
+            }
+          : null,
         ownerPhotos: this.ownerPhotos
           ? await this.ownerPhotos.state(business.id)
           : { selfie: true, shop: true, shopKind: business.runsFromHome ? 'fssai_with_owner' : 'shop_board', shopKinds: [], smallBusiness: false, fromFieldVisit: false },
@@ -1028,7 +1042,12 @@ export class ConsentLinkService {
       });
       // 1 Dec 2026: from agreement v1.3 the ₹499 first-hire payment comes before any candidate.
       if (agreementAsksFirstHirePayment(record.agreement.version)) {
-        await tx.business.update({ where: { id: business.id }, data: { firstHireRequired: true } });
+        // The ₹499 is the amount the signed text shows (frozen with the link), not a later setting.
+        const policyNow = record.agreement.firstHireFeePaise === undefined ? await this.pricingService.current() : null;
+        await tx.business.update({
+          where: { id: business.id },
+          data: { firstHireRequired: true, firstHireFeePaise: record.agreement.firstHireFeePaise ?? policyNow!.firstHireFeePaise },
+        });
       }
       for (const purpose of requiredPurposes) {
         await this.consentService.grant(

@@ -23,7 +23,7 @@ export interface RowState<S extends string = string, A extends string = string> 
   group: ListGroup;
 }
 
-export type SeekerRowState = RowState<string, 'registration_link' | 'payment_link' | 'book_interview' | 'scan_aadhaar'>;
+export type SeekerRowState = RowState<string, 'registration_link' | 'payment_link' | 'book_interview' | 'scan_aadhaar' | 'terms_link'>;
 export type BusinessRowState = RowState<string, 'agreement_link' | 'first_hire_link' | 'confirm_vacancy' | 'add_vacancy' | 'add_shifts' | 'show_candidates' | 'record_visit'>;
 export type PartnerRowState = RowState<string, 'partner_terms_link'>;
 

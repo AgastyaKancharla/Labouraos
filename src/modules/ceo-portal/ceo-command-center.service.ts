@@ -225,7 +225,7 @@ export class CeoCommandCenterService {
     const [receivedRows, refunds, joined, poolTrades, openVac, calls, fieldVacancies, activity] = await Promise.all([
       this.prisma.payment.findMany({
         where: { status: { in: RECEIVED_STATUSES }, type: { in: MONEY_IN_TYPES }, OR: [{ confirmedAt: { gte: sixWeeksAgo, lte: range.to } }, { confirmedAt: null, paidAt: { gte: sixWeeksAgo, lte: range.to } }] },
-        select: { id: true, type: true, amount: true, confirmedAt: true, paidAt: true, placement: { select: { placementFee: true, gstAmount: true } } },
+        select: { id: true, type: true, amount: true, confirmedAt: true, paidAt: true, placement: { select: { placementFee: true, gstAmount: true, firstHirePlan: true } } },
       }),
       this.prisma.payment.findMany({ where: { type: 'refund', status: { in: RECEIVED_STATUSES }, paidAt: { gte: sixWeeksAgo, lte: range.to } }, select: { amount: true, paidAt: true } }),
       this.prisma.placement.findMany({ where: { joinedDate: { gte: sixWeeksAgo, lte: range.to } }, select: { joinedDate: true } }),

@@ -48,7 +48,7 @@ export { isFeePaymentType };
 type ReceivedPayment = {
   type: string;
   amount: number;
-  placement: { placementFee: number; gstAmount: number } | null;
+  placement: { placementFee: number; gstAmount: number; firstHirePlan?: string | null } | null;
   /** For a bypass_charge payment: the charge's taxable value (fee + penalty) and GST. */
   bypass?: { taxablePaise: number; gstPaise: number } | null;
 };
@@ -62,15 +62,27 @@ type ReceivedPayment = {
  */
 export function summariseReceived(received: readonly ReceivedPayment[], refundsPaid: readonly { amount: number }[]): MoneyTotals {
   const activation = received.filter((p) => p.type === 'activation' || p.type === 'reactivation');
-  const placement = received.filter((p) => isFeePaymentType(p.type));
+  // 1 Dec 2026: a business's first hire is paid in parts (the ₹499, then any balance at selection or
+  // for the guarantee). Each part counts once, at what was received.
+  const isFirstHireMoney = (p: ReceivedPayment) =>
+    p.type === 'first_hire_fee' || p.type === 'guarantee_upgrade' || (p.type === 'placement_fee' && Boolean(p.placement?.firstHirePlan));
+  const firstHire = received.filter(isFirstHireMoney);
+  const placement = received.filter((p) => isFeePaymentType(p.type) && !isFirstHireMoney(p));
   const bypass = received.filter((p) => p.type === 'bypass_charge');
   const activationPaise = sumPaise(activation.map((p) => p.amount));
-  const placementFeePaise = sumPaise(placement.map((p) => p.placement?.placementFee ?? p.amount - (p.placement?.gstAmount ?? 0)));
+  // The ₹499 carries no GST; a 15% balance or a guarantee carries the placement's whole GST (the ₹499
+  // came off the fee, not the GST), so that part is GST and the rest is fee.
+  const firstHireGst = (p: ReceivedPayment) =>
+    p.type === 'first_hire_fee' || p.placement?.firstHirePlan === 'starter' ? 0 : Math.min(p.amount, p.placement?.gstAmount ?? 0);
+  const placementFeePaise =
+    sumPaise(placement.map((p) => p.placement?.placementFee ?? p.amount - (p.placement?.gstAmount ?? 0))) +
+    sumPaise(firstHire.map((p) => p.amount - firstHireGst(p)));
   // Only a payment whose charge stands (not cancelled, row found) counts; never the gross amount.
   const counted = bypass.filter((p) => p.bypass);
   const bypassChargePaise = sumPaise(counted.map((p) => p.bypass!.taxablePaise));
   const gstPaise =
     sumPaise(placement.map((p) => (p.placement ? p.amount - p.placement.placementFee : 0))) +
+    sumPaise(firstHire.map(firstHireGst)) +
     sumPaise(counted.map((p) => p.bypass!.gstPaise));
   const refundsPaidPaise = sumPaise(refundsPaid.map((p) => p.amount));
   const grossPaise = activationPaise + placementFeePaise + bypassChargePaise;
@@ -78,7 +90,7 @@ export function summariseReceived(received: readonly ReceivedPayment[], refundsP
     activationPaise,
     activationCount: activation.length,
     placementFeePaise,
-    placementCount: placement.length,
+    placementCount: placement.length + firstHire.filter((p) => p.type === 'placement_fee').length,
     gstPaise,
     grossPaise,
     refundsPaidPaise,
@@ -142,7 +154,7 @@ export class CeoMoneyService {
     const [received, refunds] = await Promise.all([
       this.prisma.payment.findMany({
         where: { status: { in: RECEIVED_STATUSES }, type: { in: MONEY_IN_TYPES }, ...this.receivedAtFilter(range) },
-        select: { id: true, type: true, amount: true, placement: { select: { placementFee: true, gstAmount: true } } },
+        select: { id: true, type: true, amount: true, placement: { select: { placementFee: true, gstAmount: true, firstHirePlan: true } } },
       }),
       this.prisma.payment.findMany({
         where: { type: 'refund', status: { in: RECEIVED_STATUSES }, OR: [{ paidAt: { gte: range.from, lte: range.to } }, { paidAt: null, updatedAt: { gte: range.from, lte: range.to } }] },

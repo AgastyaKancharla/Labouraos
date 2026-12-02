@@ -17,6 +17,7 @@ import { FirstHireCard } from '../../shared/FirstHireCard';
 import { NoWhatsAppToggle } from '../_lib/NoWhatsApp';
 import { BestJobs, feeLabel, Glance, History, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
+import { TermsUpdateBox } from '../_lib/TermsUpdateBox';
 import { WorkListAside } from '../_lib/WorkListAside';
 
 /**
@@ -92,6 +93,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
         ))}
         <SignupHelpBox item={profile.onList} />
         <StuckBox kind={profile.type} id={profile.id} />
+        {profile.type === 'job_seeker' && profile.terms?.needsReconsent && <TermsUpdateBox profile={profile} />}
         <NoWhatsAppToggle kind={profile.type} id={profile.id} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <Button variant="primary" onClick={placeCall} loading={placing} disabled={Boolean(blocked)}>

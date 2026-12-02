@@ -193,6 +193,8 @@ export interface SeekerProfile extends ProfileBase {
     maxHits: number;
   };
   registration: { steps: Record<'consent' | 'selfie' | 'idCheck' | 'payment', boolean>; done: number; total: number };
+  /** An older terms version blocks bookings and offers until he accepts the new one (RECONSENT_REQUIRED). */
+  terms?: { currentVersion: string; acceptedVersion: string | null; needsReconsent: boolean } | null;
   liveOffer: { interviewId: string; replyDueAt: string; trade: string } | null;
   followUpDue: { id: string; kind: string; dueAt: string } | null;
   introductions: Introduction[];
@@ -275,6 +277,9 @@ export interface CallState {
     nextTryAt: string | null;
     missedToday: number;
     missedForHit: number;
+    /** Which halves of today had a missed call (a hit needs both); missing on older servers. */
+    missedMorning?: boolean;
+    missedEvening?: boolean;
   };
   next: { name: string; subjectId: string } | null;
   /** Test server only: offer "Pretend they answered…" (CallTestButtons). */
@@ -412,7 +417,8 @@ export function useCallNext() {
 export function useResendRegistration() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (jobSeekerId: string) => api.post('/consent/links', { jobSeekerId }),
+    mutationFn: (input: string | { jobSeekerId: string; channel?: 'whatsapp' | 'sms' }) =>
+      api.post('/consent/links', typeof input === 'string' ? { jobSeekerId: input } : input),
     onSuccess: () => qc.invalidateQueries({ queryKey: callWorkKeys.home }),
   });
 }

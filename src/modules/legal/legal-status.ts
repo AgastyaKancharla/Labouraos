@@ -93,9 +93,14 @@ export const RECONSENT_REQUIRED_MESSAGE = 'Our terms have changed. Please open y
  * paying, ID checks, interview bookings and accepting offers. The body carries
  * code RECONSENT_REQUIRED (the apps show the "We've updated our terms" screen).
  */
+/** The same refusal worded for staff (an agent booking or marking arrival), not for the person himself. */
+export function staffReconsentMessage(status: Pick<LegalStatus, 'currentVersion' | 'acceptedVersion'>): string {
+  return `He accepted terms ${status.acceptedVersion ?? 'an older version'}; version ${status.currentVersion} is new. Send him his terms link from his profile ("Send terms link"). This works as soon as he accepts.`;
+}
+
 export class ReconsentRequiredException extends CustomerApiError {
-  constructor(status: Pick<LegalStatus, 'documentKey' | 'currentVersion' | 'acceptedVersion'>) {
-    super(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.RECONSENT_REQUIRED, RECONSENT_REQUIRED_MESSAGE, {
+  constructor(status: Pick<LegalStatus, 'documentKey' | 'currentVersion' | 'acceptedVersion'>, message: string = RECONSENT_REQUIRED_MESSAGE) {
+    super(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.RECONSENT_REQUIRED, message, {
       documentKey: status.documentKey,
       currentVersion: status.currentVersion,
       acceptedVersion: status.acceptedVersion,

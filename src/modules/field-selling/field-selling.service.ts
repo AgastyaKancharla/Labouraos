@@ -2,7 +2,7 @@ import { otpChannel } from '../../common/otp/otp.controller';
 import { coversPiece } from '../field-visit/field-handover.service';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { BUSINESS_SUSPENDED_MESSAGE, isBusinessSuspended } from '../business/business-candidate-access';
-import { ReconsentRequiredException } from '../legal/legal-status';
+import { ReconsentRequiredException, staffReconsentMessage } from '../legal/legal-status';
 import { assertNoOpenBanReview } from '../conduct/permanent-ban.check';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
 import {
@@ -663,7 +663,7 @@ export class FieldSellingService {
         if (isBusinessSuspended(interview.business, now)) throw new BadRequestException(BUSINESS_SUSPENDED_MESSAGE);
         await assertNoOpenBanReview(this.prisma, 'job_seeker', interview.jobSeekerId);
         const terms = await this.legal.status('job_seeker', interview.jobSeekerId);
-        if (terms.needsReconsent) throw new ReconsentRequiredException(terms);
+        if (terms.needsReconsent) throw new ReconsentRequiredException(terms, staffReconsentMessage(terms));
       }
       return this.fieldVisits.candidateArrived(actor.id, interviewId, {
         latitude: body.latitude, longitude: body.longitude, accuracy: body.accuracyM,

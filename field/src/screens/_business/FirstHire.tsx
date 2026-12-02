@@ -101,7 +101,7 @@ export function FirstHireCard({ businessId, canAct }: { businessId: string; canA
       {fp ? (
         <ListRow
           title={t('fh.firstPerson', { code: fp.code })}
-          subtitle={fp.plan === 'guarantee' ? t('fh.withGuarantee') : fp.cannotUpgradeReason ?? t('fh.noReplacement')}
+          subtitle={fp.plan === 'starter' ? fp.cannotUpgradeReason ?? t('fh.noReplacement') : t('fh.withGuarantee')}
           testID="fa08-first-hire-person"
           last
         />

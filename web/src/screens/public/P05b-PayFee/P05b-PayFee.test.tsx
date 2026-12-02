@@ -57,6 +57,32 @@ describe('P05b-PayFee', () => {
     expect(screen.getByRole('img', { name: 'UPI QR code' })).toBeInTheDocument();
   });
 
+  it('a business\'s ₹499 first hire says "First hire", not "Registration" (1 Dec 2026)', async () => {
+    mockApi({
+      'GET /payments/request/PAY-9-ab/summary': {
+        ...pending, type: 'activation', forWhat: 'first_hire', businessName: 'Sri Sai Tea Stall', amountPaise: 49900, placement: null, jobSeeker: null,
+        pay: { ...pending.pay, amountPaise: 49900 },
+      },
+    });
+    render();
+    expect(await screen.findByRole('heading', { name: 'Pay ₹499 · First hire' })).toBeInTheDocument();
+    expect(screen.getByText(/Sri Sai Tea Stall · first hire with Laboura/)).toBeInTheDocument();
+  });
+
+  it('a 15% first hire shows the ₹499 already paid, and no GST line when GST is 0', async () => {
+    mockApi({
+      'GET /payments/request/PAY-9-ab/summary': {
+        ...pending, amountPaise: 250100,
+        placement: { ...pending.placement, feePercent: 15, placementFeePaise: 300000, gstPercent: 0, gstPaise: 0, agreedSalaryPaise: 2000000, firstHireCreditPaise: 49900 },
+        pay: { ...pending.pay, amountPaise: 250100 },
+      },
+    });
+    render();
+    expect(await screen.findByText('Already paid (first hire)')).toBeInTheDocument();
+    expect(screen.getByText('− ₹499')).toBeInTheDocument();
+    expect(screen.queryByText(/GST/)).toBeNull();
+  });
+
   it('a ₹499 the ID check no longer allows (under 18): only "can\'t go ahead", no UPI link or QR', async () => {
     mockApi({
       'GET /payments/request/PAY-9-ab/summary': {

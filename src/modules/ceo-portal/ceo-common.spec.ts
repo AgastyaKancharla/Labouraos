@@ -197,6 +197,36 @@ describe('CEO portal helpers', () => {
   });
 });
 
+describe('CEO money totals: the first hire (1 Dec 2026)', () => {
+  it('counts the ₹499, a ₹0 covered selection, a balance and a guarantee once each, at what was received, with no GST', () => {
+    const totals = summariseReceived(
+      [
+        { type: 'first_hire_fee', amount: 49900, placement: null },
+        // ₹499 plan: the first selection is confirmed with a ₹0 request (fee 499 on the placement).
+        { type: 'placement_fee', amount: 0, placement: { placementFee: 49900, gstAmount: 0, firstHirePlan: 'starter' } },
+        // Guarantee added later: 15% of ₹20,000 less the ₹499 (the placement now shows the full ₹3,000).
+        { type: 'guarantee_upgrade', amount: 250100, placement: { placementFee: 300000, gstAmount: 0, firstHirePlan: 'guarantee' } },
+        // A second hire: the usual fee.
+        { type: 'placement_fee', amount: 300000, placement: { placementFee: 300000, gstAmount: 0, firstHirePlan: null } },
+      ],
+      [],
+    );
+    expect(totals).toMatchObject({ placementFeePaise: 49900 + 0 + 250100 + 300000, gstPaise: 0, placementCount: 2, receivedInclGstPaise: 600000 });
+  });
+
+  it('with GST on, a 15% balance or a guarantee is split into its GST and the fee; the ₹499 stays without GST', () => {
+    const totals = summariseReceived(
+      [
+        { type: 'first_hire_fee', amount: 49900, placement: null },
+        // ₹3,000 fee + ₹540 GST − ₹499 = ₹3,041.
+        { type: 'guarantee_upgrade', amount: 304100, placement: { placementFee: 300000, gstAmount: 54000, firstHirePlan: 'guarantee' } },
+      ],
+      [],
+    );
+    expect(totals).toMatchObject({ placementFeePaise: 49900 + 250100, gstPaise: 54000, receivedInclGstPaise: 354000 });
+  });
+});
+
 describe('CEO portal routes are for the CEO only', () => {
   it('guards the controller and every route with the CEO role and nothing else', () => {
     expect(Reflect.getMetadata(ROLES_METADATA_KEY, CeoPortalController)).toEqual(['ceo']);

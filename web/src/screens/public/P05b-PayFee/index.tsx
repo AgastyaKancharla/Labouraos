@@ -75,7 +75,9 @@ export default function PayFee() {
   if (!p) {
     return (
       <>
-        <PageTitle emoji="💳">{t('pub.pay.title', { amount: rupees(s.amountPaise) })}</PageTitle>
+        <PageTitle emoji="💳">
+          {t(s.forWhat === 'first_hire' ? 'pub.pay.titleFirstHire' : s.forWhat === 'guarantee_upgrade' ? 'pub.pay.titleGuarantee' : 'pub.pay.title', { amount: rupees(s.amountPaise) })}
+        </PageTitle>
         {s.jobSeeker && <span className="sub">{t('pub.fee.registrationFor', { name: s.jobSeeker.firstName ?? '', code: s.jobSeeker.code })}</span>}
         {s.forWhat === 'first_hire' && <span className="sub">{t('pub.fee.firstHireFor', { business: s.businessName ?? '' })}</span>}
         {s.forWhat === 'guarantee_upgrade' && <span className="sub">{t('pub.fee.guaranteeFor', { business: s.businessName ?? '' })}</span>}
@@ -104,7 +106,7 @@ export default function PayFee() {
       </div>
       {payButton}
       {(tapped || s.state === 'confirming') && <PaidConfirming onHint={(utr) => paymentApi.utrHint(reference, utr)} />}
-      <Muted>{t('pub.fee.note', { name: p.candidateFirstName ?? '' })}</Muted>
+      <Muted>{t(p.gstPaise > 0 ? 'pub.fee.note' : 'pub.fee.noteNoGst', { name: p.candidateFirstName ?? '' })}</Muted>
     </>
   );
 }
