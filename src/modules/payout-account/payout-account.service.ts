@@ -12,7 +12,7 @@ import { MessagingService } from '../message/messaging.service';
 import { OtpService } from '../../common/otp/otp.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
-import { publicLink } from '../../common/public-link';
+import { publicPageLink } from '../../common/public-pages';
 import {
   encryptPayoutValue,
   getPayoutAccountKey,
@@ -108,7 +108,8 @@ export class PayoutAccountService {
       subjectId: dto.ownerId,
       variables: {
         token,
-        link: publicLink(`/payout-accounts/link/${token}`),
+        // The page (P08-Payout), not the API answer (WhatsApp deep check item 28, 3 Dec 2026).
+        link: publicPageLink('payoutDetails', token),
       },
     });
 

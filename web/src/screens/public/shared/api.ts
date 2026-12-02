@@ -551,6 +551,16 @@ export interface VacancyConfirmed {
   confirmedAt: string;
 }
 
+/** P08-Payout (3 Dec 2026): the payout-details link (UPI or bank), confirmed by a code. */
+export interface PayoutLinkDetails { valid: boolean; ownerType: string; ownerName: string; maskedPhone: string }
+export interface PayoutSaved { maskedValue: string; status: string }
+export const payoutApi = {
+  details: (token: string) => api.get<PayoutLinkDetails>(`/payout-accounts/link/${enc(token)}`, PUBLIC),
+  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>('/payout-accounts/send-otp', { token, ...(channel ? { channel } : {}) }, PUBLIC),
+  submit: (token: string, otpRequestId: string, otpCode: string, details: { method: 'upi'; upiId: string } | { method: 'bank'; accountNumber: string; ifsc: string }) =>
+    api.post<PayoutSaved>('/payout-accounts/submit', { token, otpRequestId, otpCode, ...details }, PUBLIC),
+};
+
 export const vacancyConfirmApi = {
   details: (token: string) => api.get<VacancyConfirmDetails>(`/vacancy-confirm/${enc(token)}`, PUBLIC),
   sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/vacancy-confirm/${enc(token)}/send-otp`, channel ? { channel } : {}, PUBLIC),

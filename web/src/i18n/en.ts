@@ -9,6 +9,7 @@ import { staffAccessEn } from './staffAccess';
 import { referralTermsEn } from './referralTerms';
 import { legalEn } from './legal';
 import { referralPartnerEn } from './referralPartner';
+import { payoutEn } from './payout';
 import { staffPhotoEn } from './staffPhoto';
 import { appSignupsEn } from './appSignups';
 
@@ -667,6 +668,7 @@ export const en = {
   ...referralTermsEn,
   ...legalEn,
   ...referralPartnerEn,
+  ...payoutEn,
   ...aadhaarQrEn,
   ...staffPhotoEn,
   ...appSignupsEn,

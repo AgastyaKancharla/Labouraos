@@ -36,7 +36,7 @@ import { assertIdReadyForPayment, PAYMENT_STOPPED_MESSAGE, stopActivationIfIdGat
 import { assertNoOpenBanReview, openBanReview } from '../conduct/permanent-ban.check';
 import { announceUpgradeCancelled, cancelUpgradeInTx, UPGRADE_TO_CANCEL_SELECT, UpgradeToCancel } from '../placement/cancel-upgrade';
 import { MessagingService } from '../message/messaging.service';
-import { publicLink } from '../../common/public-link';
+import { publicPageLink } from '../../common/public-pages';
 import { receiptLink } from './receipt-link';
 import { invoiceLink } from '../placement/invoice-link';
 import { mockPaymentToolsAllowed, paymentProviderMode } from './payment-mode';
@@ -1648,7 +1648,8 @@ export class PaymentService {
       subjectId: ownerId,
       variables: {
         token,
-        link: publicLink(`/payout-accounts/link/${token}`),
+        // The page (P08-Payout), not the API answer (WhatsApp deep check item 28, 3 Dec 2026).
+        link: publicPageLink('payoutDetails', token),
       },
     });
 

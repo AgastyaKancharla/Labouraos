@@ -6,7 +6,7 @@ import { WhatsAppModule } from '../../common/whatsapp/whatsapp.module';
 import { MessageController } from './message.controller';
 import { MessagingService } from './messaging.service';
 import { NoWhatsAppService } from './no-whatsapp.service';
-import { MockSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
+import { MockSmsProvider, OffSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
 
 @Module({
   imports: [PrismaModule, WhatsAppModule],
@@ -25,6 +25,9 @@ import { MockSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
         }
         if (mode === 'real') {
           return new RealSmsProvider();
+        }
+        if (mode === 'off') {
+          return new OffSmsProvider();
         }
         throw new Error(`Unsupported SMS provider: ${mode}`);
       },

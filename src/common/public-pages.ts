@@ -30,6 +30,8 @@ export const PUBLIC_PAGE_PATHS = {
   referralRegistration: 'partner',
   /** P07-VacancyConfirm: the owner (or branch contact) confirms a vacancy by OTP (rev 192 fix S3). */
   vacancyConfirm: 'vacancy-confirm',
+  /** P08-Payout: where Laboura sends refunds and rewards (UPI or bank), confirmed by a code (3 Dec 2026). */
+  payoutDetails: 'payout',
 } as const;
 
 export type PublicPage = keyof typeof PUBLIC_PAGE_PATHS;

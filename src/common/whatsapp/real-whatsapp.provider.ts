@@ -23,6 +23,29 @@ export function isNoWhatsAppError(code: string | number | null | undefined): boo
  * confirmation code) carries the code positionally in the body and again for
  * its copy-code button, as Meta asks.
  */
+/** Words used when a detail is missing: Meta refuses a template with an empty parameter. */
+const MISSING_DETAIL_WORDS: Record<string, string> = {
+  shift: 'any',
+  trade: 'any',
+  jobType: 'any',
+  area: 'to be confirmed',
+  address: 'to be confirmed',
+  contactPerson: 'the owner',
+};
+
+/**
+ * One template detail as Meta accepts it (WhatsApp deep check, 3 Dec 2026): no line breaks or tabs
+ * (an address often has them), never more than 4 spaces in a row, and never empty, since Meta refuses
+ * the whole message otherwise. A missing detail gets a plain word ("any", "to be confirmed").
+ */
+export function metaParameterText(key: string, value: unknown): string {
+  const clean = String(value ?? '')
+    .replace(/\s*[\r\n\t]+\s*/g, ', ')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^[,\s]+|[,\s]+$/g, '');
+  return clean || MISSING_DETAIL_WORDS[key] || 'not given';
+}
+
 export function templatePayload(templateName: string, params: Record<string, string>) {
   const def = whatsappTemplate(templateName);
   if (def?.category === 'authentication') {
@@ -51,7 +74,7 @@ export function templatePayload(templateName: string, params: Record<string, str
         type: 'body',
         parameters: sent.map(([key, value]) => ({
           type: 'text',
-          text: value,
+          text: metaParameterText(key, value),
           parameter_name: metaParameterName(key),
         })),
       },

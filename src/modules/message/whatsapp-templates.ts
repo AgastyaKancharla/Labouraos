@@ -275,7 +275,7 @@ export const WHATSAPP_TEMPLATES = {
     label: 'Add payout details (UPI or bank)',
     text: 'Laboura: please add the UPI or bank details for your payout here: {{link}} The link works for 24 hours.',
     variables: ['link'],
-    samples: { link: 'https://app.laboura.com/payout-accounts/link/k7m4q2px' },
+    samples: { link: 'https://app.laboura.com/p/payout/k7m4q2px' },
   },
   // Records and consent.
   referral_partner_id: {

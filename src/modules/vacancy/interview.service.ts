@@ -383,7 +383,8 @@ export class InterviewService {
       link,
     };
 
-    // An exception to WhatsApp first (rev 211): an offer always goes on both, the hit rule counts both.
+    // An offer is sent on WhatsApp and by SMS (owner, 3 Dec 2026: WhatsApp is enough while SMS is not
+    // set up). It stands when at least one of them went; only when neither went is it cancelled.
     const both = await this.messagingService.sendBoth({
       template: 'interview_offer',
       subjectType: 'job_seeker',
@@ -392,13 +393,14 @@ export class InterviewService {
       relatedId: created.interview.id,
       variables,
     });
-    const messages = [both.sms, both.whatsapp];
-    if (messages.some((message) => message.status === 'failed')) {
+    const messages = [both.whatsapp, both.sms];
+    if (!messages.some((message) => message.status !== 'failed' && message.status !== 'blocked')) {
       await this.cancelFailedOffer(created.interview.id, actor.id, now);
-      throw new ServiceUnavailableException('The interview offer could not be delivered by SMS and WhatsApp');
+      throw new ServiceUnavailableException('The interview offer could not be delivered on WhatsApp or by SMS');
     }
 
-    const messageLogIds = messages.map((message) => message.id);
+    // Every attempt is kept (also a failed SMS): the hit rule below looks at which ones went.
+    const messageLogIds = messages.map((message) => message.id).filter((id): id is string => Boolean(id));
     await this.prisma.$transaction(async (tx) => {
       await tx.interview.update({
         where: { id: created.interview.id },
@@ -655,8 +657,10 @@ export class InterviewService {
         where: { id: { in: interview.offerMessageLogIds }, status: { in: ['sent', 'delivered', 'read'] } },
         select: { channel: true },
       });
-      const bothMessagesSent = ['sms', 'whatsapp'].every((channel) => sentMessages.some((message) => message.channel === channel));
-      const nextStatus = call && bothMessagesSent ? 'no_reply' : 'cancelled';
+      // Owner, 3 Dec 2026: a call plus a WhatsApp message (or an SMS, once SMS exists) is enough for an
+      // unanswered offer to count as a hit; SMS is no longer required.
+      const offerWentOut = sentMessages.some((message) => message.channel === 'whatsapp' || message.channel === 'sms');
+      const nextStatus = call && offerWentOut ? 'no_reply' : 'cancelled';
       const updated = await this.prisma.$transaction(async (tx) => {
         const changed = await tx.interview.updateMany({
           where: { id: interview.id, status: 'offered' },

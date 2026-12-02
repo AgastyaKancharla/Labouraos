@@ -1,4 +1,4 @@
-import { RealWhatsAppProvider } from './real-whatsapp.provider';
+import { metaParameterText, RealWhatsAppProvider, templatePayload } from './real-whatsapp.provider';
 
 /** 21 Nov review S5: the Cloud API payload carries only the template's declared variables, in order. */
 describe('Real WhatsApp provider: template payload shape', () => {
@@ -96,4 +96,18 @@ describe('Real WhatsApp provider: template payload shape', () => {
     const unset = new RealWhatsAppProvider({ apiUrl: 'https://graph.example/v21.0', accessToken: 't', businessAccountId: '', fetchFn: fetchFn as unknown as typeof fetch });
     await expect(unset.templateStatuses()).rejects.toThrow('WHATSAPP_BUSINESS_ACCOUNT_ID is not set');
   });
+
+  // WhatsApp deep check, 3 Dec 2026: Meta refuses a template when a detail is empty or has a line break.
+  it('never sends an empty or multi-line detail', () => {
+    expect(metaParameterText('address', '12, 24th Main Road\nJP Nagar\r\n  Bengaluru')).toBe('12, 24th Main Road, JP Nagar, Bengaluru');
+    expect(metaParameterText('shift', '')).toBe('any');
+    expect(metaParameterText('area', '   ')).toBe('to be confirmed');
+    expect(metaParameterText('contactPerson', null)).toBe('the owner');
+    expect(metaParameterText('somethingElse', undefined)).toBe('not given');
+    expect(metaParameterText('jobType', 'Cook     helper\t')).toBe('Cook helper');
+    const payload = templatePayload('interview_offer', { jobType: 'Cook', area: '', salaryRange: '₹15,000–₹18,000', shift: '', interviewDay: '4 Dec 2026', interviewTime: '11:00 am', link: 'https://x' });
+    const texts = (payload.components[0] as { parameters: Array<{ text: string }> }).parameters.map((p) => p.text);
+    expect(texts.every((t) => t.length > 0 && !/[\r\n\t]/.test(t))).toBe(true);
+  });
 });
+
