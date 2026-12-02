@@ -84,6 +84,9 @@ export class FieldSellingScreensService {
       noBypassMonths: policy.noBypassMonths,
       noBypassPenaltyPercent: policy.noBypassPenaltyPercent,
       jobSeekerGuaranteeDays: policy.jobSeekerGuaranteeDays,
+      // 3 Dec 2026: FA14's pitch quotes the ₹499 first hire (business agreement 1.3).
+      firstHireFeePaise: policy.firstHireFeePaise,
+      firstHireRefundDays: policy.firstHireRefundDays,
       threeWayCalls: Boolean(this.telephony.supportsThreeWayCalls?.()),
       notSelectedReasons: NOT_SELECTED_REASONS,
     };

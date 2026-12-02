@@ -20,6 +20,9 @@ export interface SellingSettings {
   placementPaymentDueHours: number;
   maxFreeReplacements: number;
   replacementWindowDays: number;
+  /** 3 Dec 2026: the ₹499 first hire (Settings). */
+  firstHireFeePaise?: number | null;
+  firstHireRefundDays?: number;
   threeWayCalls: boolean;
   notSelectedReasons: string[];
 }

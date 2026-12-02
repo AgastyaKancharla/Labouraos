@@ -8,7 +8,7 @@ import { LinkProblem, Loading, Muted, Ok, PageTitle, PaidConfirming, Row, UpiQr,
 
 /**
  * P05b-PayFee: a UPI payment for the exact amount, by its reference. For a
- * placement: "Selected" means pay now — 50% of the salary plus 18% GST, due
+ * placement: "Selected" means pay now — the fee percent of the salary plus GST (Settings), due
  * within 24 hours; the joining date and the candidate's details follow only
  * when the money reaches the bank. The same page serves the ₹499 payment
  * link sent to a job seeker. It never says "paid" before the bank does.

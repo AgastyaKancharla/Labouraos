@@ -98,6 +98,10 @@ export class ScreensCallRegistrationService {
         maxFreeReplacements: policy.maxFreeReplacements,
         noBypassMonths: policy.noBypassMonths,
         noBypassPenaltyPercent: policy.noBypassPenaltyPercent,
+        // 3 Dec 2026: the business script quotes the ₹499 first hire (business agreement 1.3, clauses 7.0, 7.0A).
+        firstHireFeePaise: policy.firstHireFeePaise,
+        firstHireRefundDays: policy.firstHireRefundDays,
+        firstHireRefundTurnDowns: policy.firstHireRefundTurnDowns,
       },
     };
   }

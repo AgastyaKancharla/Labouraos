@@ -176,7 +176,7 @@ export default function BusinessSaved() {
       </Card>
       <Modal open={preview} onClose={() => setPreview(false)} title={t('reg.biz.previewAgreement')}>
         <div className="script" style={{ whiteSpace: 'pre-line' }}>
-          {scriptTerms ? businessScript(scriptTerms) : t('common.loading')}
+          {scriptTerms ? businessScript(scriptTerms, { household: b.household === true }) : t('common.loading')}
         </div>
         <p className="muted">{t('reg.biz.previewNote')}</p>
       </Modal>
