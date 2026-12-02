@@ -812,7 +812,7 @@ Hi {{first_name}}, your ID is verified and your {{days}} days have started. They
 **Body**
 
 ```text
-Hi {{first_name}}, your ID check for Laboura registration {{code}} did not pass: {{reason}}. If your ID cannot be verified, contact us for a full refund of {{amount}}. Reply to this message or call us.
+Hi {{first_name}}, your ID check for Laboura registration {{code}} did not pass: {{reason}}. If the ID check cannot be completed, contact us for a full refund of {{amount}}. Reply to this message or call us.
 ```
 
 | Variable | Sample value |

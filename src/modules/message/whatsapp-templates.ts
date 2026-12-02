@@ -353,7 +353,7 @@ export const WHATSAPP_TEMPLATES = {
   id_check_failed_refund: {
     name: 'id_check_failed_refund',
     label: 'Job seeker: ID check did not pass, refund on request',
-    text: 'Hi {{firstName}}, your ID check for Laboura registration {{code}} did not pass: {{reason}}. If your ID cannot be verified, contact us for a full refund of {{amount}}. Reply to this message or call us.',
+    text: 'Hi {{firstName}}, your ID check for Laboura registration {{code}} did not pass: {{reason}}. If the ID check cannot be completed, contact us for a full refund of {{amount}}. Reply to this message or call us.',
     variables: ['firstName', 'code', 'reason', 'amount'],
     samples: { reason: 'the name on the ID does not match your registration', amount: 'Rs 499' },
   },
