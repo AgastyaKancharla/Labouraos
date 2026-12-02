@@ -551,6 +551,27 @@ export interface VacancyConfirmed {
   confirmedAt: string;
 }
 
+// ---- Payout details link (PayoutAccountController; 3 Dec, item 28) ----
+
+export interface PayoutLinkDetails {
+  valid: boolean;
+  ownerType: 'job_seeker' | 'business' | 'referral';
+  ownerName: string;
+  maskedPhone: string;
+}
+
+export type PayoutDetails = { method: 'upi'; upiId: string } | { method: 'bank'; accountNumber: string; ifsc: string };
+
+export const payoutApi = {
+  details: (token: string) => api.get<PayoutLinkDetails>(`/payout-accounts/link/${enc(token)}`, PUBLIC),
+  sendOtp: async (token: string, channel?: 'sms'): Promise<OtpSent> => {
+    const sent = await api.post<{ requestId: string; maskedPhone: string }>('/payout-accounts/send-otp', { token, ...(channel ? { channel } : {}) }, PUBLIC);
+    return { ...sent, phone: sent.maskedPhone };
+  },
+  submit: (token: string, otpRequestId: string, otpCode: string, details: PayoutDetails) =>
+    api.post<{ id: string; maskedValue: string; status: string }>('/payout-accounts/submit', { token, otpRequestId, otpCode, ...details }, PUBLIC),
+};
+
 export const vacancyConfirmApi = {
   details: (token: string) => api.get<VacancyConfirmDetails>(`/vacancy-confirm/${enc(token)}`, PUBLIC),
   sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/vacancy-confirm/${enc(token)}/send-otp`, channel ? { channel } : {}, PUBLIC),

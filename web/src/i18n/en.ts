@@ -18,6 +18,7 @@ import { reg21NovEn } from './reg21nov';
 import { visit22En } from './visit22';
 import { bizAutoEn } from './bizAuto';
 import { whatsappEn } from './whatsapp';
+import { fixes3DecEn } from './fixes3dec';
 import { waFirst25En } from './waFirst25';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 export const en = {
@@ -680,6 +681,7 @@ export const en = {
   ...attendanceEn,
   ...workerLeftEn,
   ...consoleListsEn,
+  ...fixes3DecEn,
 } as const;
 
 export type MessageKey = keyof typeof en;

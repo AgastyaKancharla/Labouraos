@@ -139,7 +139,7 @@ describe('Test-mode links on the routes that send a link by SMS', () => {
         request(server()).post('/payout-accounts/links').set(asCeo()).send({ ownerType: 'referral', ownerId: ids.referral }).expect(201),
       );
       expect(res.body.linkSent).toBe(true);
-      expect(res.body.testModeLink).toMatch(/^https:\/\/.+\/payout-accounts\/link\/[^/]+$/);
+      expect(res.body.testModeLink).toMatch(/^https:\/\/.+\/p\/payout\/[^/]+$/);
     });
   });
 

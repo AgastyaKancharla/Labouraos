@@ -296,7 +296,7 @@ export const WHATSAPP_TEMPLATES = {
     // 2 Dec: never asks for bank details in the message itself (Meta's Business Policy on financial identifiers).
     text: 'Laboura: to receive your payout, choose where we should pay you on this secure page: {{link}} The link works for 24 hours.',
     variables: ['link'],
-    samples: { link: 'https://app.laboura.com/payout-accounts/link/k7m4q2px' },
+    samples: { link: 'https://app.laboura.com/p/payout/k7m4q2px' },
   },
   // Records and consent.
   referral_partner_id: {

@@ -3,15 +3,18 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
   Post,
   Req,
+  Res,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { Request } from 'express';
+import { Request, Response } from 'express';
+import { publicPagePath, wantsHtml } from '../../common/public-pages';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
@@ -49,7 +52,16 @@ export class PayoutAccountController {
 
   @Get('link/:token')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
-  async getLinkDetails(@Param('token') token: string) {
+  async getLinkDetails(
+    @Param('token') token: string,
+    @Headers('accept') accept: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    // 3 Dec (item 28): a link sent before the payout page existed opens the page, not raw data.
+    if (wantsHtml(accept)) {
+      res.redirect(302, publicPagePath('payout', token));
+      return undefined;
+    }
     return this.payoutAccountService.getLinkDetails(token);
   }
 

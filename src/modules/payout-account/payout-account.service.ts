@@ -12,7 +12,6 @@ import { MessagingService } from '../message/messaging.service';
 import { OtpService } from '../../common/otp/otp.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
-import { publicLink } from '../../common/public-link';
 import {
   encryptPayoutValue,
   getPayoutAccountKey,
@@ -23,6 +22,7 @@ import {
 import { CreatePayoutLinkDto } from './dto/create-payout-link.dto';
 import { SubmitPayoutAccountDto } from './dto/submit-payout-account.dto';
 import { testModeFields } from '../../common/otp/otp-test-mode';
+import { publicPageLink } from '../../common/public-pages';
 
 function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
@@ -108,7 +108,8 @@ export class PayoutAccountService {
       subjectId: dto.ownerId,
       variables: {
         token,
-        link: publicLink(`/payout-accounts/link/${token}`),
+        // 3 Dec (item 28): the payout page (P08-Payout), not the raw API answer.
+        link: publicPageLink('payout', token),
       },
     });
 

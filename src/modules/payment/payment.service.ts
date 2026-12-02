@@ -36,7 +36,6 @@ import { assertIdReadyForPayment, PAYMENT_STOPPED_MESSAGE, stopActivationIfIdGat
 import { assertNoOpenBanReview, openBanReview } from '../conduct/permanent-ban.check';
 import { announceUpgradeCancelled, cancelUpgradeInTx, UPGRADE_TO_CANCEL_SELECT, UpgradeToCancel } from '../placement/cancel-upgrade';
 import { MessagingService } from '../message/messaging.service';
-import { publicLink } from '../../common/public-link';
 import { receiptLink } from './receipt-link';
 import { invoiceLink } from '../placement/invoice-link';
 import { mockPaymentToolsAllowed, paymentProviderMode } from './payment-mode';
@@ -86,6 +85,7 @@ function isFraudFinding(flag: { status: string; details: unknown }): boolean {
 }
 
 import { PaymentSucceededHooks } from './payment-succeeded-hooks';
+import { publicPageLink } from '../../common/public-pages';
 
 @Injectable()
 export class PaymentService {
@@ -1648,7 +1648,8 @@ export class PaymentService {
       subjectId: ownerId,
       variables: {
         token,
-        link: publicLink(`/payout-accounts/link/${token}`),
+        // 3 Dec (item 28): the payout page (P08-Payout), not the raw API answer.
+        link: publicPageLink('payout', token),
       },
     });
 

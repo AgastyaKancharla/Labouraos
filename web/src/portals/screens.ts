@@ -257,6 +257,9 @@ export const publicScreens: readonly ScreenDef[] = [
   // No design file: the owner confirms a vacancy from the SMS link (rev 192 fix S3; built like P04).
   // Keep in step with PUBLIC_PAGE_PATHS.vacancyConfirm in src/common/public-pages.ts.
   { id: 'P07-VacancyConfirm', path: 'vacancy-confirm/:token', title: 'screen.P07-VacancyConfirm' },
+  // 3 Dec (item 28): where to pay someone a refund or reward; opened from payout_details_link.
+  // Keep in step with PUBLIC_PAGE_PATHS.payout in src/common/public-pages.ts.
+  { id: 'P08-Payout', path: 'payout/:token', title: 'screen.P08-Payout' },
   // No design file: the referral partner terms, linked from the partner's registration link.
   { id: 'P-ReferralTerms', path: 'referral-terms', title: 'screen.P-ReferralTerms' },
   // No design file: the referral partner's one link that resumes (mirrors P00 → P02b).
