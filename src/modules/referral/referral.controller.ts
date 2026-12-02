@@ -59,17 +59,20 @@ export class ReferralController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     const referral = await this.referralService.create(body, req.user.sub);
-    // Guide, referral partners: on saving, the RF- ID is sent to them by SMS (the SMS provider; mock until DLT is set up).
-    const idSms = await this.messaging
-      // WhatsApp first, SMS as backup (rev 211).
-      .sendPreferWhatsApp({ template: 'referral_partner_id', subjectType: 'referral', subjectId: referral.id, variables: { code: referral.code, name: referral.name } })
-      .then((row) => row.status !== 'failed')
-      .catch(() => false);
+    // 3 Dec 2026 (deep check item 26): the terms link already carries the RF- ID, so the partner
+    // gets one message, not two a second apart. The separate ID message goes only when the
+    // link could not be sent.
     const registration = await this.consentLinkService.createReferralTermsLink(
       referral.id,
       req.user.sub,
       body.language,
     );
+    const idSms = registration.success
+      ? true
+      : await this.messaging
+        .sendPreferWhatsApp({ template: 'referral_partner_id', subjectType: 'referral', subjectId: referral.id, variables: { code: referral.code, name: referral.name } })
+        .then((row) => row.status !== 'failed')
+        .catch(() => false);
     return {
       ...referral,
       idSmsSent: idSms,

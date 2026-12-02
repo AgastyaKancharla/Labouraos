@@ -14,12 +14,13 @@ import { AadhaarQrModule } from '../aadhaar-qr/aadhaar-qr.module';
 import { ReportingScopeModule } from '../staff/reporting-scope.module';
 import { WhatsAppInboxModule } from '../whatsapp-inbox/whatsapp-inbox.module';
 import { ReferralLeadService } from './referral-lead.service';
+import { ReferralIdApprovedListener } from './referral-id-approved.listener';
 import { ReferralLeadCustomerController, ReferralLeadStaffController, ReferralLinkPublicController } from './referral-lead.controller';
 
 @Module({
   imports: [ConsentModule, JobSeekerModule, PayoutAccountModule, ReviewFlagModule, PricingModule, MessageModule, AadhaarQrModule, LegalModule, ReportingScopeModule, WhatsAppInboxModule],
   controllers: [ReferralController, ReferralRegistrationController, ReferralTermsController, ReferralLeadStaffController, ReferralLinkPublicController, ReferralLeadCustomerController],
-  providers: [ReferralService, ReferralLeadService],
+  providers: [ReferralService, ReferralLeadService, ReferralIdApprovedListener],
   exports: [ReferralService, ReferralLeadService],
 })
 export class ReferralModule {}

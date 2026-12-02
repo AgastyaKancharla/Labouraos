@@ -88,6 +88,9 @@ import { PaymentSucceededHooks } from './payment-succeeded-hooks';
 import { tellPayee, type PayeeStage } from './payee-messages';
 import { publicPageLink } from '../../common/public-pages';
 
+/** 3 Dec 2026 (gap 24): business payments that get a payment_receipt message (the 15% fee gets its invoice). */
+const BUSINESS_RECEIPT_TYPES = ['first_hire_fee', 'guarantee_upgrade'];
+
 @Injectable()
 export class PaymentService {
   private readonly logger = new Logger(PaymentService.name);
@@ -617,6 +620,17 @@ export class PaymentService {
       });
       // Customer app notification (Agent C): extra to the SMS/WhatsApp above; never a contact attempt.
       await this.customerNotifications?.placementFeePaid(paymentId);
+    }
+    // 3 Dec 2026 (gap 24): the ₹499 first hire and the replacement-guarantee top-up get a receipt too.
+    if (BUSINESS_RECEIPT_TYPES.includes(transition.payment.type) && transition.payment.businessId) {
+      try {
+        await this.messagingService.sendPreferWhatsApp({
+          template: 'payment_receipt', subjectType: 'business', subjectId: transition.payment.businessId,
+          relatedType: 'payment', relatedId: paymentId, variables: { link: receiptLink(paymentId) },
+        });
+      } catch (error) {
+        this.logger.warn(`Receipt for ${paymentId} not sent: ${(error as Error).message}`);
+      }
     }
     await this.succeededHooks?.succeeded(transition.payment.type, paymentId, confirmedAt);
     return { received: true, status: 'succeeded', paymentId };
