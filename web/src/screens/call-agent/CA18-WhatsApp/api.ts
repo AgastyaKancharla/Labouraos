@@ -28,6 +28,8 @@ export interface ThreadMessage {
   direction: 'in' | 'out';
   kind: 'text' | 'template' | 'auto' | 'other';
   text: string;
+  /** Item 37 (3 Dec 2026): an incoming voice note, photo, video or document the agent can open. */
+  media?: { type: 'audio' | 'image' | 'video' | 'document' | 'sticker' } | null;
   templateName: string | null;
   status: string;
   at: string;

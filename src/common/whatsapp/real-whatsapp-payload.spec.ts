@@ -111,3 +111,25 @@ describe('Real WhatsApp provider: template payload shape', () => {
   });
 });
 
+
+describe('Item 37 (3 Dec 2026): incoming media from Meta', () => {
+  it('fetches the file from Meta\'s host with the token, and refuses other hosts and big files', async () => {
+    const { RealWhatsAppProvider: Provider, isMetaMediaUrl } = await import('./real-whatsapp.provider');
+    const calls: string[] = [];
+    const fetchFn = jest.fn(async (url: string) => {
+      calls.push(url);
+      if (url.endsWith('/media-1')) return { ok: true, json: async () => ({ url: 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1', mime_type: 'audio/ogg', file_size: 1200 }) };
+      if (url.endsWith('/media-2')) return { ok: true, json: async () => ({ url: 'https://evil.example/x', mime_type: 'audio/ogg' }) };
+      if (url.endsWith('/media-3')) return { ok: true, json: async () => ({ url: 'https://lookaside.fbsbx.com/big', mime_type: 'video/mp4', file_size: 50 * 1024 * 1024 }) };
+      return { ok: true, headers: { get: () => 'audio/ogg' }, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+    });
+    const provider = new Provider({ apiUrl: 'https://graph.example/v26.0', accessToken: 't', phoneNumberId: '123', fetchFn: fetchFn as unknown as typeof fetch });
+    await expect(provider.downloadMedia('media-1')).resolves.toEqual({ contentType: 'audio/ogg', data: Buffer.from([1, 2, 3]) });
+    expect(calls).toEqual(['https://graph.example/v26.0/media-1', 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1']);
+    await expect(provider.downloadMedia('media-2')).resolves.toBeNull();
+    await expect(provider.downloadMedia('media-3')).resolves.toBeNull();
+    await expect(provider.downloadMedia('../x')).resolves.toBeNull();
+    expect(isMetaMediaUrl('http://lookaside.fbsbx.com/x')).toBe(false);
+    expect(isMetaMediaUrl('https://fbsbx.com.evil.example/x')).toBe(false);
+  });
+});

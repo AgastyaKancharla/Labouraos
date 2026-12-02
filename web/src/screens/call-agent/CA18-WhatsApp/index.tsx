@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MediaPreview } from './MediaPreview';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
@@ -219,7 +220,10 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
       <ol className="wa-messages" aria-label={name}>
         {c.messages.map((m) => (
           <li key={m.id} className={`wa-msg ${m.direction}${m.kind === 'auto' ? ' auto' : ''}`}>
-            <span className="wa-bubble">{m.text}</span>
+            <span className="wa-bubble">
+              {m.text}
+              {m.media ? <MediaPreview message={m} /> : null}
+            </span>
             <span className="sub">
               {m.kind === 'auto' ? t('wa.auto') : m.by ? t('wa.by', { name: m.by }) : ''} {formatDateTimeIST(m.at)}
               {m.status === 'failed' && <strong className="wa-failed"> · {t('wa.failed')}</strong>}

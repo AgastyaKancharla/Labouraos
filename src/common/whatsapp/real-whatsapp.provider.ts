@@ -272,4 +272,43 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
       return { messageId: '', status: 'failed', phone, templateName: FREE_TEXT_TEMPLATE, error, timestamp };
     }
   }
+
+  /**
+   * Item 37 (3 Dec 2026): an incoming file, by its media id. Meta answers a short-lived download
+   * address on its own servers, fetched with the same token. Only Meta's hosts are fetched, and a
+   * file over MAX_MEDIA_BYTES is refused (WhatsApp voice notes and photos are far smaller).
+   */
+  async downloadMedia(mediaId: string): Promise<{ contentType: string; data: Buffer } | null> {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(mediaId)) return null;
+    try {
+      const meta = await this.fetchFn(`${this.apiUrl}/${encodeURIComponent(mediaId)}`, { headers: { Authorization: `Bearer ${this.accessToken}` } });
+      if (!meta.ok) return null;
+      const info = (await meta.json()) as { url?: unknown; mime_type?: unknown; file_size?: unknown };
+      const url = typeof info.url === 'string' ? info.url : '';
+      if (!isMetaMediaUrl(url)) return null;
+      if (typeof info.file_size === 'number' && info.file_size > MAX_MEDIA_BYTES) return null;
+      const file = await this.fetchFn(url, { headers: { Authorization: `Bearer ${this.accessToken}` } });
+      if (!file.ok) return null;
+      const data = Buffer.from(await file.arrayBuffer());
+      if (data.length > MAX_MEDIA_BYTES) return null;
+      const contentType = typeof info.mime_type === 'string' && info.mime_type ? info.mime_type : file.headers.get('content-type') ?? 'application/octet-stream';
+      return { contentType, data };
+    } catch (err: unknown) {
+      this.logger.warn(`[REAL WHATSAPP] Media download failed: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
+  }
+}
+
+/** Largest incoming file passed through to the inbox (bytes). */
+export const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
+
+/** Only Meta's own file hosts are fetched with the token. */
+export function isMetaMediaUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && (/(^|\.)fbsbx\.com$/.test(u.hostname) || /(^|\.)facebook\.com$/.test(u.hostname) || /(^|\.)whatsapp\.net$/.test(u.hostname));
+  } catch {
+    return false;
+  }
 }

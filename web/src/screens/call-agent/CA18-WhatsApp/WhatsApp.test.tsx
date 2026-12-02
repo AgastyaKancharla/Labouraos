@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { NOW } from '../_lib/fixtures';
 import { draftKey, readDraft } from '../_registration/useDraft';
@@ -81,6 +81,29 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/send-link')[0]!.body).toEqual({ kind: 'registration' }));
     await userEvent.click(screen.getByRole('button', { name: /Call now/ }));
     await waitFor(() => expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' }));
+  });
+
+  it('item 37 (3 Dec 2026): plays a voice note fetched through the API; a file Meta no longer has says so', async () => {
+    const created: string[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => { created.push('blob:1'); return 'blob:1'; }, revokeObjectURL: () => undefined }));
+    const api = mockApi({
+      'GET /whatsapp/conversations': { rows: [row()] },
+      'GET /whatsapp/conversations/w1': thread({ messages: [
+        { id: 'm1', direction: 'in', kind: 'other', text: '[audio]', media: { type: 'audio' }, templateName: null, status: 'received', at: '2026-11-11T05:00:00Z', by: null },
+        { id: 'm2', direction: 'in', kind: 'other', text: '[image]', media: { type: 'image' }, templateName: null, status: 'received', at: '2026-11-11T05:01:00Z', by: null },
+      ] }),
+      'GET /whatsapp/messages/m1/media': 'voice',
+      'GET /whatsapp/messages/m2/media': apiError(410, 'WhatsApp no longer has this file'),
+    });
+    signInAs('call_agent');
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /Ravi Kumar/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Play voice note' }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(api.calls('GET /whatsapp/messages/m1/media')).toHaveLength(1);
+    expect(document.querySelector('audio.wa-media')).not.toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(await screen.findByText('WhatsApp no longer has this file (kept 30 days).')).toBeInTheDocument();
   });
 
   it('after 24 hours offers only templates, and closes with an outcome', async () => {

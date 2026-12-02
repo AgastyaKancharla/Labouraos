@@ -551,7 +551,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     interviewResultLink: (profileId, interviewId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'interview_result', interviewId }),
     payoutLink: (profileId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'payout_details' }),
     signedCopies: async (profileId) => {
-      const r = await api.get<{ documents?: Array<{ kind: string; title: string; signedAt: string | null; copyUrl?: string | null }> }>(`${profilePath(profileId)}/documents`);
+      const r = await api.get<{ documents?: { kind: string; title: string; signedAt: string | null; copyUrl?: string | null }[] }>(`${profilePath(profileId)}/documents`);
       return (r.documents ?? []).map((d) => ({ kind: d.kind, title: d.title, signedAt: d.signedAt, copyUrl: d.copyUrl ?? null }));
     },
 

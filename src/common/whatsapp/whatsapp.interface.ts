@@ -30,6 +30,12 @@ export interface WhatsAppProvider {
    * fit; a provider without it cannot reply in free text.
    */
   sendTextMessage?(phone: string, text: string): Promise<WhatsAppMessageResult>;
+  /**
+   * Item 37 (3 Dec 2026): an incoming voice note, photo, video or document, fetched from Meta by its
+   * media id (Meta keeps media for 30 days). Null when Meta no longer has it. Optional: a provider
+   * without it cannot open media.
+   */
+  downloadMedia?(mediaId: string): Promise<{ contentType: string; data: Buffer } | null>;
 }
 
 /** templateName recorded for a free-form text reply. */

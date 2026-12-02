@@ -3877,6 +3877,10 @@ model WhatsAppMessage {
   providerMessageId String?              @unique
   status            String // received, queued, sent, delivered, read, failed
   sentByStaffId     String?
+  /// Item 37 (3 Dec 2026): Meta's id for an incoming voice note, photo, video or document (the file stays at Meta).
+  mediaId           String?
+  /// audio, image, video, document or sticker
+  mediaType         String?
   createdAt         DateTime             @default(now())
 
   @@index([conversationId, createdAt])
