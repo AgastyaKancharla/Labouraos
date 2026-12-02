@@ -72,6 +72,18 @@ describe('Business invoice copy by signed link', () => {
     expect(html).toContain('SGST 9%');
     expect(html).toContain('₹8,000');
   });
+
+  it('item 24 (3 Dec 2026): a "Tax invoice" with the GSTIN only once the GSTIN is set; before that a plain "Invoice" with no placeholder', () => {
+    const before = renderInvoicePage(invoice);
+    expect(before).toContain('<h1>Invoice</h1>');
+    expect(before).not.toContain('GSTIN_PENDING_REGISTRATION');
+    expect(before).not.toContain('Tax invoice');
+    const noTax = renderInvoicePage({ ...invoice, lineItems: invoice.lineItems.map((l) => ({ ...l, cgstAmountPaise: 0, sgstAmountPaise: 0, cgstRatePercent: 0, sgstRatePercent: 0 })) });
+    expect(noTax).not.toMatch(/CGST|SGST/);
+    const after = renderInvoicePage({ ...invoice, supplier: { ...invoice.supplier, gstin: '29ABCDE1234F1Z5' } });
+    expect(after).toContain('<h1>Tax invoice</h1>');
+    expect(after).toContain('GSTIN 29ABCDE1234F1Z5');
+  });
 });
 
 describe('AC-5: receipt and invoice links expire', () => {

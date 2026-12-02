@@ -5,6 +5,8 @@ import { PricingService } from '../pricing/pricing.service';
 import { UpiCollectionService, buildUpiQr } from '../payment/upi-collection.service';
 import { PaymentSucceededHooks } from '../payment/payment-succeeded-hooks';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
+import { MessagingService } from '../message/messaging.service';
+import { receiptLink } from '../payment/receipt-link';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
 import {
   FIRST_HIRE_PAYMENT_TYPE,
@@ -35,6 +37,7 @@ export class FirstHireService {
     private readonly upi: UpiCollectionService,
     hooks: PaymentSucceededHooks,
     private readonly flags: ReviewFlagService,
+    private readonly messaging: MessagingService,
   ) {
     hooks.on(FIRST_HIRE_PAYMENT_TYPE, (paymentId, at) => this.onFirstHirePaid(paymentId, at));
     hooks.on(GUARANTEE_UPGRADE_PAYMENT_TYPE, (paymentId, at) => this.onUpgradePaid(paymentId, at));
@@ -295,6 +298,25 @@ export class FirstHireService {
           after: { firstHirePaidAt: confirmedAt.toISOString(), paymentCode: payment.code },
         });
       }
+      await this.sendReceipt(payment.businessId, paymentId);
+    }
+  }
+
+  /**
+   * Item 24 (3 Dec 2026): the business gets a receipt for its ₹499 and for the guarantee upgrade,
+   * the same `payment_receipt` message as a job seeker (WhatsApp first, SMS as backup). Sent once:
+   * the callers send it only on the change that marks the payment, so a repeated bank
+   * confirmation sends nothing. A failed send never undoes the payment.
+   */
+  private async sendReceipt(businessId: string, paymentId: string): Promise<void> {
+    try {
+      await this.messaging.sendPreferWhatsApp({
+        template: 'payment_receipt', subjectType: 'business', subjectId: businessId,
+        relatedType: 'payment', relatedId: paymentId, contactAttempt: false,
+        variables: { link: receiptLink(paymentId) },
+      });
+    } catch {
+      // Recorded by the messaging service; Finance can resend the receipt link from the payment.
     }
   }
 
@@ -343,9 +365,10 @@ export class FirstHireService {
 
   /** The upgrade was paid (PaymentService.onPaymentSucceeded). */
   async onUpgradePaid(paymentId: string, confirmedAt: Date): Promise<void> {
-    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, placementId: true, status: true } });
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, placementId: true, businessId: true, status: true } });
     if (!payment || payment.type !== GUARANTEE_UPGRADE_PAYMENT_TYPE || !payment.placementId || !PAID.includes(payment.status)) return;
     const added = await this.markUpgraded(payment.placementId, confirmedAt, null);
+    if (added === 'added' && payment.businessId) await this.sendReceipt(payment.businessId, paymentId);
     if (added === 'not_eligible') {
       // Paid after the worker left (or after the window): the guarantee is not added and the money
       // is never swallowed — Finance and the CEO get a payment_mismatch flag to refund it (C1).

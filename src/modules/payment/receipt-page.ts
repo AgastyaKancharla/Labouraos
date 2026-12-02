@@ -21,7 +21,13 @@ export function renderReceiptPage(receipt: {
   const when = receipt.confirmedAt
     ? new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(receipt.confirmedAt)
     : '';
-  const what = receipt.type === 'activation' ? 'Laboura registration · ₹499 · no GST added' : 'Laboura payment';
+  const what = receipt.type === 'activation'
+    ? 'Laboura registration · ₹499 · no GST added'
+    : receipt.type === 'first_hire_fee'
+      ? 'Laboura first hire'
+      : receipt.type === 'guarantee_upgrade'
+        ? 'Laboura guarantee for your first hire'
+        : 'Laboura payment';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Receipt ${escapeHtml(receipt.paymentCode)}</title><style>body{margin:0;background:#EEF3FC;color:#0B1E4A;font:15px/1.5 system-ui,sans-serif}main{max-width:480px;margin:0 auto;padding:16px}.card{background:#fff;border:1px solid #DCE4F3;border-radius:16px;padding:18px}h1{font:700 19px system-ui,sans-serif;color:#032B73;margin:0 0 10px}.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #DCE4F3}.row:last-child{border:0}.ok{color:#1C9A6C;font-weight:700}.wait{color:#92670A;font-weight:700}</style></head><body><main><div class="card"><h1>Receipt</h1>
 <div class="row"><span>For</span><span>${escapeHtml(what)}</span></div>
 <div class="row"><span>Amount</span><strong>${escapeHtml(formatINR(receipt.amountPaise))}</strong></div>
