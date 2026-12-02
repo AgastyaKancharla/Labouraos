@@ -62,7 +62,7 @@ export const WHATSAPP_TEMPLATES = {
     // 2 Dec: no "share your link with people" (Meta reads that as promotion and bills it as Marketing).
     text: 'Hi {{firstName}}, your Laboura referral partner registration ({{code}}) is complete. This is your personal referral link: {{link}} Keep this message for your records.',
     variables: ['firstName', 'code', 'link'],
-    samples: { code: 'RF-00007', link: 'https://app.laboura.com/r/ravi-k7m4' },
+    samples: { code: 'RF-00007', link: 'https://app.laboura.com/p/ref/ravi-k7m4' },
   },
   business_registration_done: {
     name: 'business_registration_done',

@@ -87,7 +87,7 @@ Hi {{first_name}}, your Laboura referral partner registration ({{code}}) is comp
 | --- | --- |
 | `{{first_name}}` | Ravi |
 | `{{code}}` | RF-00007 |
-| `{{link}}` | https://app.laboura.com/r/ravi-k7m4 |
+| `{{link}}` | https://app.laboura.com/p/ref/ravi-k7m4 |
 
 ## business_registration_done
 
