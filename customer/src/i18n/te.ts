@@ -240,7 +240,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'agree.refund': '{days} రోజుల్లో రీప్లేస్ చేయలేకపోతే',
   'agree.refundText': 'ఫీజు 100% తిరిగి',
   'agree.noBypass': 'బైపాస్ చేయకూడదు',
-  'agree.noBypassText': 'మేము పరిచయం చేసిన ఎవరినైనా {months} నెలల్లో చెల్లించకుండా నియమించుకుంటే: పూర్తి ఫీజు + {penalty}% + GST',
+  'agree.noBypassText': "మేము పరిచయం చేసిన ఎవరినైనా {months} నెలల్లోపు చెల్లించకుండా పనిలో పెట్టుకుంటే: వారి మొదటి నెల జీతంలో {percent}% + GST",
   'agree.employer': 'మీరే యజమాని',
   'agree.employerText': 'మీరు చట్టప్రకారం కనీస వేతనం కంటే తక్కువ ఇవ్వకూడదు, PF, ESI మరియు ఇతర చట్టపరమైన బాధ్యతలు చూసుకోవాలి. Laboura అభ్యర్థులను పరిచయం మాత్రమే చేస్తుంది.',
   'agree.name': 'మీ పూర్తి పేరు',

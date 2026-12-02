@@ -23,7 +23,8 @@ describe('P04-Agreement / P04b-Signed', () => {
     expect(screen.getByText("50% of the first month's salary + 18% GST, paid when you select a candidate")).toBeInTheDocument();
     expect(screen.getByText('If they leave within 60 days: up to 2 free replacements, all within the same 60 days')).toBeInTheDocument();
     expect(screen.getByText("If we can't replace in 15 days")).toBeInTheDocument();
-    expect(screen.getByText(/within 12 months without paying: full fee \+ 50% \+ GST/)).toBeInTheDocument();
+    // 2 Dec 2026: one percent of the salary: 50% fee × (100 + 50) / 100 = 75%.
+    expect(screen.getByText(/within 12 months without paying: 75% of their first month’s salary \+ GST/)).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Your full name/ })).toHaveValue('Shankar Rao');
     const terms = screen.getByRole('checkbox', { name: 'I agree to these terms' });
     const recording = screen.getByRole('checkbox', { name: 'I agree my calls with Laboura are recorded' });

@@ -149,7 +149,8 @@ export async function seed(prismaClient?: PrismaClient) {
           claimReportDays: 7,
           claimDecisionHours: 48,
           noBypassMonths: 12,
-          noBypassPenaltyPercent: 50,
+          // 2 Dec 2026 (owner): the bypass charge is 15% of the first month's salary in total, no penalty on top.
+          noBypassPenaltyPercent: 0,
           payoutDetailsCoolingHours: 48,
           idleLogoutMinutes: 60,
           maxSessionMinutes: 120,

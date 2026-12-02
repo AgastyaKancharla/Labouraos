@@ -27,7 +27,9 @@ export const LEGAL_DOCUMENT_VERSIONS: Record<LegalDocumentKey, string> = {
   job_seeker_terms: '1.3',
   // 1.2 (rev 211, 25 Nov): clauses 3.2–3.4, automatic verification.
   // 1.3 (owner, 1 Dec 2026): the first hire ₹499 or the percentage fee with the guarantee (clauses 7, 8, 10).
-  business_agreement: '1.3',
+  // 1.4 (owner, 2 Dec 2026): the no-bypass charge is 15% of the first month's salary in total
+  // (bypassPercent = fee percent × (100 + penalty) / 100; the penalty is 0 from 2 Dec).
+  business_agreement: '1.4',
   referral_terms: '1.0',
 };
 
@@ -118,6 +120,11 @@ export function grievanceContact(company: LegalCompanyDetails, language: LegalLa
   return parts.length ? parts.join(', ') : NOT_YET[language];
 }
 
+/** 15 → "15", 22.5 → "22.5". */
+function formatPercent(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
 function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, language: LegalLanguage): Record<string, string> {
   const money = (paise: number) => formatINR(paise);
   const fee = (salaryPaise: number) => calculatePlacementFee(salaryPaise, numbers.placementFeePercent);
@@ -162,6 +169,8 @@ function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, 
     decisionHours: String(numbers.claimDecisionHours),
     noBypassMonths: String(numbers.noBypassMonths),
     penaltyPercent: String(numbers.noBypassPenaltyPercent),
+    // 2 Dec 2026: the bypass charge as one percent of the first month's salary (15% with no penalty).
+    bypassPercent: formatPercent((numbers.placementFeePercent * (100 + numbers.noBypassPenaltyPercent)) / 100),
     referralReward: money(numbers.referralPayoutPaise),
     coolingHours: String(numbers.payoutDetailsCoolingHours),
     'ex10.fee': money(fee10),

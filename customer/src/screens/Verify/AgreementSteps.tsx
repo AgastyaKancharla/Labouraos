@@ -63,7 +63,7 @@ export function AgreementSteps({ token, onFinished }: FlowProps) {
     [t('agree.fee'), t('agree.feeText', { fee: d.terms.feePercent, gst: d.terms.gstPercent })],
     [t('agree.replacement'), t('agree.replacementText', { days: d.guarantee.replacementWindowDays, count: d.guarantee.maxFreeReplacements })],
     [t('agree.refund', { days: d.guarantee.replacementSearchDays }), t('agree.refundText')],
-    [t('agree.noBypass'), t('agree.noBypassText', { months: d.terms.noBypassMonths, penalty: d.terms.noBypassPenaltyPercent })],
+    [t('agree.noBypass'), t('agree.noBypassText', { months: d.terms.noBypassMonths, percent: Math.round(d.terms.feePercent * (100 + d.terms.noBypassPenaltyPercent)) / 100 })],
     [t('agree.employer'), t('agree.employerText')],
   ];
 

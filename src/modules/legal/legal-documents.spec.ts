@@ -49,10 +49,10 @@ const EMPTY_COMPANY: LegalCompanyDetails = legalCompanyFrom({ companyLegalName: 
 
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
-describe('Legal documents (Master Guide rev 176; job seeker terms v1.3 and business agreement v1.3, 1 Dec 2026)', () => {
-  it('has the approved versions: job seeker terms 1.3 and business agreement 1.3 (1 Dec 2026), referral partner terms 1.0, consent notice 1.3 (rev 211)', () => {
-    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.3', business_agreement: '1.3', referral_terms: '1.0' });
-    expect(BUSINESS_AGREEMENT_VERSION).toBe('1.3');
+describe('Legal documents (Master Guide rev 176; job seeker terms v1.3, 1 Dec 2026; business agreement v1.4, 2 Dec 2026)', () => {
+  it('has the approved versions: job seeker terms 1.3 (1 Dec 2026), business agreement 1.4 (2 Dec 2026), referral partner terms 1.0, consent notice 1.3 (rev 211)', () => {
+    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.3', business_agreement: '1.4', referral_terms: '1.0' });
+    expect(BUSINESS_AGREEMENT_VERSION).toBe('1.4');
     expect(REFERRAL_TERMS_VERSION).toBe('1.0');
     expect(DEFAULT_NOTICE_VERSION).toBe('1.3');
   });
@@ -198,5 +198,14 @@ describe('Consent ticks (Job Seeker Terms Part B, notice 1.2)', () => {
     expect(REQUIRED_CONSENT_PURPOSES_BY_SUBJECT.referral).toEqual(['agreement_terms', 'call_recording', 'aadhaar_verification']);
     expect(consentTicks('referral_terms', 'en').map((t) => t.purpose)).toEqual(['agreement_terms', 'call_recording', 'aadhaar_verification']);
     expect(consentTicks('business_agreement', 'en').map((t) => t.purpose)).toEqual(['agreement_terms', 'agreement_authority', 'call_recording']);
+  });
+
+  it('2 Dec 2026: the no-bypass charge is one percent of the first month\'s salary (15% with no penalty), never "full fee plus"', () => {
+    const numbers = { ...NUMBERS, placementFeePercent: 15, noBypassPenaltyPercent: 0, gstPercent: 0 };
+    const all = text(renderLegalDocument('business_agreement', 'en', numbers, EMPTY_COMPANY).html);
+    expect(all).toContain("you owe 15% of that person's first month's salary");
+    expect(all).toContain("15% of that person's agreed first month's gross salary");
+    expect(all).toContain('salary ₹15,000 → ₹2,250');
+    expect(all).not.toMatch(/full fee plus|full fee \+/);
   });
 });

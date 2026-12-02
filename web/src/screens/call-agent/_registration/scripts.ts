@@ -40,7 +40,7 @@ export function businessScript(terms: ScriptTerms): string {
   const times = terms.maxFreeReplacements;
   const months = terms.noBypassMonths;
   const penalty = terms.noBypassPenaltyPercent;
-  return `“This call is recorded. Laboura sends you verified candidates. You pay only when you select someone: ${fee}% of their first month’s salary plus ${gst}% GST. If they leave within ${window} days, we replace them free, up to ${times} times. If you hire someone we introduced without going through Laboura within ${months} months, the full fee plus ${penalty}% applies.\n\nYou’ll get a link to read the agreement and agree to it by OTP. A field agent will visit to verify your business before we show you candidates.”`;
+  return `“This call is recorded. Laboura sends you verified candidates. You pay only when you select someone: ${fee}% of their first month’s salary plus ${gst}% GST. If they leave within ${window} days, we replace them free, up to ${times} times. If you hire someone we introduced without going through Laboura within ${months} months, you pay ${Math.round(fee * (100 + penalty)) / 100}% of their first month’s salary.\n\nYou’ll get a link to read the agreement and agree to it by OTP. A field agent will visit to verify your business before we show you candidates.”`;
 }
 
 export function referralScript(terms: ScriptTerms): string {
