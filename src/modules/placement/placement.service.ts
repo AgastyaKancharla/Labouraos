@@ -1,5 +1,6 @@
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
 import { ensurePayPageToken } from '../payment/pay-page-token';
+import { publicPageLink } from '../../common/public-pages';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { queryText } from '../../common/http/plain-query';
 import { isBusinessSuspended } from '../business/business-candidate-access';
@@ -98,6 +99,17 @@ export function calculateDaysElapsed(
  * payment the fee, GST and pending request are worked out again with it.
  */
 export const ALLOWED_PLACEMENT_UPDATE_FIELDS: ReadonlySet<string> = new Set(['agreedSalary']);
+
+/** 3 Dec 2026: a replacement decision in plain words for replacement_request_decided. */
+export function claimDecisionWords(decision: string, rejectionCode: string | null): string {
+  if (decision === 'accepted') return 'approved, our team will send you replacement candidates';
+  switch (rejectionCode) {
+    case 'reported_late': return 'not approved, because it was reported after the time allowed in your agreement';
+    case 'fee_unpaid': return 'not approved, because the placement fee was not paid in full';
+    case 'reason_not_covered': return 'not approved, because this reason is not covered by your agreement';
+    default: return 'not approved, your agent will call you with the reason';
+  }
+}
 
 @Injectable()
 export class PlacementService {
@@ -538,10 +550,10 @@ export class PlacementService {
         city: created.placement.city,
         businessId: created.placement.businessId,
         placementId: created.placement.id,
-        notifySubjectType: 'business',
-        notifySubjectId: created.placement.businessId,
-        notifyRecipientPhone: upgradeBranch?.contactPersonPhone,
+        // 3 Dec 2026 (gap 22): no plain "please pay" here; replacement_difference_due below says why,
+        // how much, and the date after which the replacement is cancelled.
       });
+      await this.tellUpgradeDue(created.placement.id, upgradeRequest.paymentLink, upgradeBranch?.contactPersonPhone ?? undefined, 'replacement_difference_due');
       const upgradePayment = await this.prisma.payment.findUnique({ where: { id: upgradeRequest.paymentId } });
       return {
         ...created.placement,
@@ -1408,6 +1420,10 @@ export class PlacementService {
       },
     });
 
+    // 3 Dec 2026 (deep check item 35): the owner hears the request was recorded, or, when it
+    // was refused straight away (late, fee unpaid, reason not covered), the decision.
+    await this.tellClaim(claim.id);
+
     if (!decision && !dto.exitCallRecordId && this.prisma.followUpTask) {
       const taskCode = await this.idService.generateCode('follow_up_task');
       await this.prisma.followUpTask.create({
@@ -1700,7 +1716,36 @@ export class PlacementService {
       },
     });
 
+    // 3 Dec 2026 (item 35): the owner hears the decision on WhatsApp.
+    await this.tellClaim(updatedClaim.id);
+
     return updatedClaim;
+  }
+
+  /** replacement_request_received (no decision yet) or replacement_request_decided; never throws. */
+  private async tellClaim(claimId: string): Promise<void> {
+    if (!this.messaging) return;
+    try {
+      const claim = await this.prisma.replacementClaim.findUnique({
+        where: { id: claimId },
+        select: {
+          id: true, workerLeftOn: true, decision: true, rejectionCode: true,
+          placement: { select: { businessId: true, business: { select: { name: true } }, jobSeeker: { select: { name: true } } } },
+        },
+      });
+      if (!claim) return;
+      const candidateFirstName = claim.placement.jobSeeker?.name?.trim().split(/\s+/)[0] ?? '';
+      const businessName = claim.placement.business?.name ?? '';
+      const base = { subjectType: 'business' as const, subjectId: claim.placement.businessId, relatedType: 'replacement_claim', relatedId: claim.id };
+      if (!claim.decision) {
+        const leftDate = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }).format(claim.workerLeftOn);
+        await this.messaging.sendPreferWhatsApp({ ...base, template: 'replacement_request_received', variables: { candidateFirstName, businessName, leftDate } });
+        return;
+      }
+      await this.messaging.sendPreferWhatsApp({ ...base, template: 'replacement_request_decided', variables: { candidateFirstName, businessName, decision: claimDecisionWords(claim.decision, claim.rejectionCode) } });
+    } catch (error) {
+      this.logger.warn(`Replacement request message for claim ${claimId} not sent: ${(error as Error).message}`);
+    }
   }
 
   /** A placement's claims. Agents and Team Leads see only placements in their GET /placements scope (404 outside). */
@@ -1919,6 +1964,8 @@ export class PlacementService {
   async cancelUnpaidUpgrades(now = new Date()): Promise<number> {
     const policy = await this.getPolicy();
     const cutoff = new Date(now.getTime() - policy.upgradePaymentCancelDays * 24 * 60 * 60 * 1000);
+    // 3 Dec 2026 (gap 22): one reminder two days before the replacement is cancelled.
+    await this.remindUnpaidUpgrades(now, policy.upgradePaymentCancelDays);
     const due = await this.prisma.placement.findMany({
       where: { status: 'awaiting_payment', salaryUpgradeDifferencePaise: { not: null }, rootPlacementId: { not: null }, selectedAt: { lte: cutoff } },
       select: { id: true },
@@ -1938,6 +1985,75 @@ export class PlacementService {
       await resumeEndedSuspensions(this.prisma, now);
     }
     return cancelled;
+  }
+
+  /**
+   * 3 Dec 2026 (gap 22): replacement_difference_due when the higher salary is selected, and
+   * replacement_difference_reminder once, two days before the unpaid replacement is cancelled.
+   * Both carry the same pay link. Never throws (logged).
+   */
+  private async tellUpgradeDue(placementId: string, link: string | null, recipientPhone: string | undefined, template: 'replacement_difference_due' | 'replacement_difference_reminder'): Promise<boolean> {
+    if (!this.messaging) return false;
+    try {
+      const policy = await this.getPolicy();
+      const placement = await this.prisma.placement.findUnique({
+        where: { id: placementId },
+        select: {
+          id: true, businessId: true, agreedSalary: true, salaryUpgradeDifferencePaise: true, selectedAt: true, createdAt: true,
+          business: { select: { name: true } }, jobSeeker: { select: { name: true } },
+          payments: { where: { type: 'replacement_upgrade' }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, expectedAmountPaise: true, amount: true } },
+        },
+      });
+      if (!placement || placement.salaryUpgradeDifferencePaise == null) return false;
+      const payment = placement.payments[0];
+      const payLink = link ?? (payment ? publicPageLink('payment', await ensurePayPageToken(this.prisma, payment.id)) : null);
+      if (!payLink) return false;
+      const selected = placement.selectedAt ?? placement.createdAt;
+      const dueDate = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })
+        .format(new Date(selected.getTime() + policy.upgradePaymentCancelDays * 24 * 60 * 60 * 1000));
+      const rupees = (paise: number) => (paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+      const amount = rupees(payment?.expectedAmountPaise ?? payment?.amount ?? 0);
+      const candidateFirstName = placement.jobSeeker?.name?.trim().split(/\s+/)[0] ?? '';
+      const variables: Record<string, string> = template === 'replacement_difference_due'
+        ? {
+          candidateFirstName,
+          businessName: placement.business?.name ?? '',
+          newSalary: `₹${rupees(placement.agreedSalary)}`,
+          oldSalary: `₹${rupees(placement.agreedSalary - placement.salaryUpgradeDifferencePaise)}`,
+          amount, dueDate, link: payLink,
+        }
+        : { candidateFirstName, amount, dueDate, link: payLink };
+      const sent = await this.messaging.sendPreferWhatsApp({
+        template, subjectType: 'business', subjectId: placement.businessId,
+        relatedType: 'placement', relatedId: placement.id, variables,
+        ...(recipientPhone ? { recipientPhone } : {}),
+      });
+      return sent.status !== 'failed';
+    } catch (error) {
+      this.logger.warn(`${template} for placement ${placementId} not sent: ${(error as Error).message}`);
+      return false;
+    }
+  }
+
+  private async remindUnpaidUpgrades(now: Date, cancelDays: number): Promise<void> {
+    if (cancelDays <= 2) return;
+    const dayMs = 24 * 60 * 60 * 1000;
+    const remindFrom = new Date(now.getTime() - (cancelDays - 2) * dayMs);
+    const cutoff = new Date(now.getTime() - cancelDays * dayMs);
+    try {
+      const rows = await this.prisma.placement.findMany({
+        where: { status: 'awaiting_payment', salaryUpgradeDifferencePaise: { not: null }, rootPlacementId: { not: null }, selectedAt: { lte: remindFrom, gt: cutoff } },
+        select: { id: true, vacancy: { select: { branchId: true } } },
+      });
+      for (const row of rows) {
+        const already = await this.prisma.messageLog.findFirst({ where: { template: 'replacement_difference_reminder', relatedType: 'placement', relatedId: row.id }, select: { id: true } });
+        if (already) continue;
+        const branch = row.vacancy?.branchId ? await this.prisma.businessBranch.findUnique({ where: { id: row.vacancy.branchId }, select: { contactPersonPhone: true } }) : null;
+        await this.tellUpgradeDue(row.id, null, branch?.contactPersonPhone ?? undefined, 'replacement_difference_reminder');
+      }
+    } catch (error) {
+      this.logger.warn(`Replacement difference reminders skipped: ${(error as Error).message}`);
+    }
   }
 
   /** "Cancel now" (Manager / CEO, audited). */
