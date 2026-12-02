@@ -155,7 +155,9 @@ export class WhatsAppInboxService {
           status: 'received',
           createdAt: message.receivedAt,
           // 3 Dec 2026 (item 37): a voice note or photo the agent can open.
-          ...(message.media ? { mediaId: message.media.id, mediaType: message.media.type, mimeType: message.media.mimeType } : {}),
+          mediaId: message.media?.id ?? null,
+          mediaType: message.media?.type ?? null,
+          mimeType: message.media?.mimeType ?? null,
         },
       });
       const reopening = conversation.status === 'closed';

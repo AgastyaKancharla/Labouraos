@@ -80,7 +80,7 @@ export class WhatsAppHealthService implements OnModuleInit {
       this.prisma.messageLog.count({ where: { channel: 'whatsapp', status: { in: ['sent', 'delivered', 'read'] }, createdAt: { gte: since } } }),
       this.prisma.messageLog.count({ where: { channel: 'whatsapp', status: 'failed', createdAt: { gte: since } } }),
       this.prisma.messageLog.groupBy({ by: ['errorCode'], where: { channel: 'whatsapp', status: 'failed', createdAt: { gte: since } }, _count: { _all: true } }),
-      this.prisma.reviewFlag.findMany({ where: { kind: 'whatsapp_problem', status: 'open' }, select: { id: true, code: true, details: true, createdAt: true }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.reviewFlag.findMany({ where: { kind: 'whatsapp_problem', status: 'open' }, select: { id: true, code: true, details: true, raisedAt: true }, orderBy: { raisedAt: 'desc' } }),
     ]);
 
     let metaTemplates: MetaTemplateStatus[] | null = null;
@@ -114,7 +114,7 @@ export class WhatsAppHealthService implements OnModuleInit {
           .map((row: { errorCode: string | null; _count: { _all: number } }) => ({ code: row.errorCode ?? null, count: row._count._all, meaning: row.errorCode ? WHATSAPP_PROBLEMS[row.errorCode]?.title ?? null : null }))
           .sort((a: { count: number }, b: { count: number }) => b.count - a.count),
       },
-      openProblems: openProblems.map((flag: { id: string; code: string; details: unknown; createdAt: Date }) => ({ id: flag.id, code: flag.code, createdAt: flag.createdAt.toISOString(), ...(flag.details as Record<string, unknown> | null ?? {}) })),
+      openProblems: openProblems.map((flag: { id: string; code: string; details: unknown; raisedAt: Date }) => ({ id: flag.id, code: flag.code, createdAt: flag.raisedAt.toISOString(), ...(flag.details as Record<string, unknown> | null ?? {}) })),
       metaError,
       templates,
       notApproved: templates.filter((row) => row.metaStatus && row.metaStatus !== 'APPROVED').map((row) => row.name),
