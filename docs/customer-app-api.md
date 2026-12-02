@@ -1447,7 +1447,7 @@ What changed on the server (no endpoint was removed or renamed; the app needs no
 
 ## 18. The ₹499 first hire (owner, 1–2 Dec 2026)
 
-A business's own first hire. Only the caller's own business profile (`CustomerScopeService.profile(…, 'business')`); the rules, money and UPI requests are `FirstHireService`'s (`src/modules/first-hire/`), recorded with actor `customer:<accountId>`. Errors: a refusal from the rules is `409 NOT_ALLOWED` (for example an older agreement, already paid), a bad input `400 VALIDATION_FAILED` (for example "sign the agreement first"), with the server's message.
+A business's own first hire. Anyone on the business may look; only its owner (not a manager, HR, supervisor or branch contact, 403 `NOT_ALLOWED`) chooses the plan, pays or adds the guarantee, and not while the account is being deleted (409 `DELETION_PENDING`). Only the caller's own business profile (`CustomerScopeService.profile(…, 'business')`); the rules, money and UPI requests are `FirstHireService`'s (`src/modules/first-hire/`), recorded with actor `customer:<accountId>`. Errors: a refusal from the rules is `409 NOT_ALLOWED` (for example an older agreement, already paid), a bad input `400 VALIDATION_FAILED` (for example "sign the agreement first"), with the server's message.
 
 | Route | Body | Answer |
 | --- | --- | --- |

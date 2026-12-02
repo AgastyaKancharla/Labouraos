@@ -3,6 +3,7 @@ import { CustomerScopeService } from '../../common/customer-auth/customer-scope.
 import { CUSTOMER_ERROR_CODES, CustomerApiError } from '../../common/customer-auth/customer-auth.errors';
 import { FirstHireService } from '../first-hire/first-hire.service';
 import { PricingService } from '../pricing/pricing.service';
+import { PrismaService } from '../../common/prisma/prisma.service';
 
 type Body = Record<string, unknown>;
 type Status = Awaited<ReturnType<FirstHireService['status']>>;
@@ -21,7 +22,28 @@ export class CustomerFirstHireService {
     private readonly scope: CustomerScopeService,
     private readonly firstHire: FirstHireService,
     private readonly pricing: PricingService,
+    private readonly prisma: PrismaService,
   ) {}
+
+  /**
+   * Choosing the plan and paying are the owner's decisions (the person who signs the agreement):
+   * a manager, HR, supervisor or branch contact may look but not change or pay (Codex review, #249).
+   * An account being deleted can only look, cancel the deletion or sign out (security review M4).
+   */
+  private async ownerBusinessId(accountId: string, profileId: string): Promise<string> {
+    const profile = await this.scope.profile(accountId, profileId, 'business');
+    if (!profile.businessId) {
+      throw new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.PROFILE_NOT_FOUND, 'This business profile is not available.');
+    }
+    if (profile.role !== 'owner' || profile.branchId) {
+      throw new CustomerApiError(HttpStatus.FORBIDDEN, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'Only the business owner can choose the first hire or pay for it.');
+    }
+    const account = await this.prisma.customerAccount.findUniqueOrThrow({ where: { id: accountId }, select: { status: true } });
+    if (account.status === 'deletion_requested') {
+      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.DELETION_PENDING, 'This account is being deleted. Cancel the deletion first.');
+    }
+    return profile.businessId;
+  }
 
   private async businessId(accountId: string, profileId: string): Promise<string> {
     const profile = await this.scope.profile(accountId, profileId, 'business');
@@ -79,7 +101,7 @@ export class CustomerFirstHireService {
 
   /** ₹499 ('starter') or 15% with the guarantee ('guarantee'), before the first person is selected. */
   async choosePlan(accountId: string, profileId: string, body: Body) {
-    const businessId = await this.businessId(accountId, profileId);
+    const businessId = await this.ownerBusinessId(accountId, profileId);
     return this.wrap(async () => this.view(await this.firstHire.choosePlan(businessId, body?.plan, this.actor(accountId))));
   }
 
@@ -88,7 +110,7 @@ export class CustomerFirstHireService {
    * again rather than a second one made (pressing "Pay" twice never makes two requests).
    */
   async pay(accountId: string, profileId: string) {
-    const businessId = await this.businessId(accountId, profileId);
+    const businessId = await this.ownerBusinessId(accountId, profileId);
     return this.wrap(async () => {
       const current = await this.firstHire.status(businessId);
       if (current.payment?.status === 'pending' && 'upiUri' in current.payment) return this.view(current);
@@ -99,7 +121,7 @@ export class CustomerFirstHireService {
 
   /** Add the guarantee to a ₹499 first hire (15% less the ₹499), while the worker is still in the job. */
   async addGuarantee(accountId: string, profileId: string) {
-    const businessId = await this.businessId(accountId, profileId);
+    const businessId = await this.ownerBusinessId(accountId, profileId);
     return this.wrap(async () => {
       const current = await this.firstHire.status(businessId);
       const first = current.firstPlacement;

@@ -74,4 +74,5 @@ export const dec2Hi: Partial<Record<MessageKey, string>> = {
   "back.prefilled": "आपकी {kind} प्रोफ़ाइल से भरा गया। जांचें और कुछ भी बदलें।",
   "agree.nextFirstHire": "धन्यवाद। अगला कदम: अपनी पहली भर्ती चुनें और भुगतान करें। फिर हम WhatsApp पर सही प्रोफ़ाइल भेजेंगे।",
   "agree.toFirstHire": "आगे: आपकी पहली भर्ती",
+  "firstHire.ownerOnly": "केवल बिज़नेस मालिक ही पहली भर्ती चुन सकते हैं और भुगतान कर सकते हैं।",
 };

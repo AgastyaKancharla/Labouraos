@@ -31,6 +31,8 @@ export default function FirstHire() {
   const client = useQueryClient();
   const { activeProfile } = useAuth();
   const profileId = activeProfile?.kind === 'business' ? activeProfile.id : null;
+  // Only the owner (who signs the agreement) chooses and pays; a manager or branch contact can look (server: 403).
+  const isOwner = activeProfile?.kind === 'business' && (activeProfile.businessRole ?? 'owner') === 'owner' && !activeProfile.branchName;
   const query = useQuery({
     queryKey: queryKeys.firstHire(profileId ?? ''),
     queryFn: () => api.firstHire(profileId!),
@@ -86,7 +88,7 @@ export default function FirstHire() {
   const exampleTotal = Math.round((EXAMPLE_SALARY_PAISE * fee) / 100);
   const exampleRest = Math.max(0, exampleTotal - s.firstHireFeePaise);
   const choose = (plan: FirstHirePlan) => {
-    if (plan === s.plan || s.planLocked) return;
+    if (plan === s.plan || s.planLocked || !isOwner) return;
     void run(`plan-${plan}`, () => api.chooseFirstHirePlan(profileId, plan));
   };
 
@@ -145,7 +147,7 @@ export default function FirstHire() {
             <Pressable
               key={o.plan}
               onPress={() => choose(o.plan)}
-              disabled={s.planLocked || busy !== null}
+              disabled={s.planLocked || !isOwner || busy !== null}
               accessibilityRole="radio"
               accessibilityState={{ selected, disabled: s.planLocked }}
               accessibilityLabel={`${o.title}, ${o.price}. ${o.points.join(' ')}`}
@@ -186,6 +188,7 @@ export default function FirstHire() {
         </Text>
 
         {problem ? <Banner tone="error" message={problem} testID="first-hire-error" /> : null}
+        {!isOwner && !s.paid ? <Banner tone="info" message={t('firstHire.ownerOnly')} testID="first-hire-owner-only" /> : null}
 
         {/* Paying the ₹499: after the agreement is signed. */}
         {s.paid ? (
@@ -197,7 +200,7 @@ export default function FirstHire() {
               {s.refund.after && !first ? <Text variant="muted">{t('firstHire.refundBy', { day: formatDayIst(s.refund.after), amount, count: s.refund.turnDowns })}</Text> : null}
             </View>
           </Card>
-        ) : !s.agreementSigned ? (
+        ) : !isOwner ? null : !s.agreementSigned ? (
           <Card accent="navy" testID="first-hire-sign-first">
             <View style={styles.gap}>
               <Text variant="bodyStrong">{t('firstHire.signFirst', { amount })}</Text>
@@ -228,7 +231,7 @@ export default function FirstHire() {
         )}
 
         {/* Adding the guarantee to a ₹499 first hire, while the worker is still in the job. */}
-        {first && first.plan === 'starter' ? (
+        {first && first.plan === 'starter' && isOwner ? (
           <Card title={t('firstHire.addTitle')} accent="good" testID="first-hire-add">
             <View style={styles.gap}>
               {first.canUpgrade ? (

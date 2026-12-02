@@ -79,4 +79,11 @@ describe('First hire', () => {
     expect(paid).toHaveTextContent(/send suitable profiles on WhatsApp/);
     expect(paid).toHaveTextContent(/you get the full ₹499 back/);
   });
+
+  it('a manager can look but not choose or pay', async () => {
+    const api = fakeApi({ firstHire: jest.fn(async () => status()) });
+    await renderWithApp(<FirstHire />, { api, account: account({ profiles: [{ ...bizProfile, businessRole: 'manager' }] }), activeProfileId: 'p-biz' });
+    expect(await screen.findByTestId('first-hire-owner-only')).toBeTruthy();
+    expect(screen.queryByTestId('first-hire-pay')).toBeNull();
+  });
 });

@@ -74,4 +74,5 @@ export const dec2Te: Partial<Record<MessageKey, string>> = {
   "back.prefilled": "మీ {kind} ప్రొఫైల్ నుండి నింపాము. సరిచూసి, ఏదైనా మార్చండి.",
   "agree.nextFirstHire": "ధన్యవాదాలు. తర్వాత: మీ మొదటి నియామకం ఎంచుకుని చెల్లించండి. ఆ తర్వాత WhatsApp లో సరైన ప్రొఫైల్‌లు పంపుతాము.",
   "agree.toFirstHire": "తర్వాత: మీ మొదటి నియామకం",
+  "firstHire.ownerOnly": "బిజినెస్ యజమాని మాత్రమే మొదటి నియామకం ఎంచుకుని చెల్లించగలరు.",
 };

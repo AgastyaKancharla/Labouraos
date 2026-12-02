@@ -26,6 +26,7 @@ export const dec2En = {
   'firstHire.laterGst': 'Every hire after the first is {fee}% of the first month’s salary + {gst}% GST, with the guarantee.',
   'firstHire.signFirst': 'Sign the agreement first, then pay {amount}.',
   'firstHire.notAsked': 'Your agreement was signed before the first-hire policy. Our team will call you about your hires.',
+  'firstHire.ownerOnly': 'Only the business owner can choose the first hire and pay for it.',
   'firstHire.payButton': 'Pay {amount}',
   'firstHire.scanToPay': 'Scan to pay {amount}',
   'firstHire.waitingBank': 'Paid already? It shows here once the bank confirms it (a few minutes). A screenshot is not needed.',
