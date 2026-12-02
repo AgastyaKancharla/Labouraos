@@ -1,4 +1,4 @@
-import { Controller, Get, Headers, Param, Res } from '@nestjs/common';
+import { Controller, Get, Headers, HttpException, Param, Res } from '@nestjs/common';
 import { Response } from 'express';
 import { CandidateIntroductionService } from './candidate-introduction.service';
 import { Public } from '../../common/rbac/public.decorator';
@@ -14,8 +14,18 @@ export class CandidateIntroductionController {
     @Headers('accept') accept: string | undefined,
     @Res({ passthrough: true }) response: Response,
   ) {
-    const { cards } = await this.introductions.redeemShareLink(token);
-    if (accept?.includes('text/html')) {
+    const wantsPage = Boolean(accept?.includes('text/html'));
+    let cards: Awaited<ReturnType<CandidateIntroductionService['redeemShareLink']>>['cards'];
+    try {
+      ({ cards } = await this.introductions.redeemShareLink(token));
+    } catch (error) {
+      // 3 Dec (item 29): a phone browser gets a readable page, not raw JSON.
+      if (!wantsPage || !(error instanceof HttpException)) throw error;
+      response.status(error.getStatus());
+      response.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return page('Candidate profiles', `<p class="note">${escapeHtml(error.message)}</p>`);
+    }
+    if (wantsPage) {
       response.setHeader('Content-Type', 'text/html; charset=utf-8');
       const html = cards.map((card) => `
         <article>
@@ -27,10 +37,22 @@ export class CandidateIntroductionController {
           <p>Expected salary: ₹${(card.expectedSalary.minPaise / 100).toLocaleString('en-IN')}–₹${(card.expectedSalary.maxPaise / 100).toLocaleString('en-IN')}</p>
           <ul>${card.matchReasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
         </article>`).join('');
-      return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Candidate profiles</title></head><body><main><h1>Candidate profiles</h1>${html}</main></body></html>`;
+      const body = cards.length
+        ? html + `<p class="next">Want to meet someone? Reply on WhatsApp with their first name, or call your Laboura agent, and we will book the interview. This page keeps working for 48 hours after you first open it.</p>`
+        : `<p class="note">These candidates are no longer available. Your Laboura agent will send you new ones.</p>`;
+      return page('Candidate profiles', body);
     }
     return { cards };
   }
+}
+
+const PAGE_STYLE = 'body{font-family:system-ui,sans-serif;margin:0;background:#f6f7f9;color:#1d2433}main{max-width:560px;margin:0 auto;padding:16px}'
+  + 'h1{font-size:22px}article{background:#fff;border-radius:12px;padding:14px;margin:12px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}'
+  + 'article img{width:96px;height:96px;object-fit:cover;border-radius:50%}h2{font-size:18px;margin:8px 0 4px}p{margin:4px 0}'
+  + '.next,.note{background:#fff7e6;border-radius:12px;padding:12px;margin-top:16px}';
+
+function page(title: string, body: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(title)} · Laboura</title><style>${PAGE_STYLE}</style></head><body><main><h1>${escapeHtml(title)}</h1>${body}</main></body></html>`;
 }
 
 function escapeHtml(value: string): string {

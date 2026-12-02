@@ -25,6 +25,12 @@ type CurrentMatch = {
   };
 };
 
+/** 3 Dec 2026 (item 29): how long the candidates link keeps working. */
+export const SHARE_LINK_REOPEN_MS = 48 * 60 * 60 * 1000;
+export const SHARE_LINK_UNOPENED_MS = 7 * 24 * 60 * 60 * 1000;
+export const SHARE_LINK_INVALID = 'This candidates link is not valid. Ask your Laboura agent to send it again.';
+export const SHARE_LINK_EXPIRED = 'This candidates link has expired. Ask your Laboura agent to send the candidates again.';
+
 @Injectable()
 export class CandidateIntroductionService {
   constructor(
@@ -87,15 +93,24 @@ export class CandidateIntroductionService {
   }
 
   async redeemShareLink(token: string) {
-    if (!token || !/^[a-f0-9]{64}$/.test(token)) throw new UnauthorizedException('Share link is invalid or already used');
+    if (!token || !/^[a-f0-9]{64}$/.test(token)) throw new UnauthorizedException(SHARE_LINK_INVALID);
     const tokenHash = this.hashToken(token);
     const link = await this.prisma.candidateIntroductionLink.findUnique({ where: { tokenHash } });
-    if (!link) throw new UnauthorizedException('Share link is invalid or already used');
-    const redeemed = await this.prisma.candidateIntroductionLink.updateMany({
-      where: { id: link.id, consumedAt: null },
-      data: { consumedAt: this.clock.now() },
-    });
-    if (redeemed.count !== 1) throw new UnauthorizedException('Share link is invalid or already used');
+    if (!link) throw new UnauthorizedException(SHARE_LINK_INVALID);
+    // 3 Dec 2026 (deep check item 29): the owner often opens the link, closes
+    // WhatsApp and comes back to compare or to show his partner. The first open
+    // starts a 48-hour window in which the link keeps working; a link never
+    // opened works for 7 days. consumedAt now means "first opened at".
+    const now = this.clock.now();
+    if (link.consumedAt) {
+      if (now.getTime() - link.consumedAt.getTime() > SHARE_LINK_REOPEN_MS) throw new UnauthorizedException(SHARE_LINK_EXPIRED);
+    } else {
+      if (link.createdAt && now.getTime() - link.createdAt.getTime() > SHARE_LINK_UNOPENED_MS) throw new UnauthorizedException(SHARE_LINK_EXPIRED);
+      await this.prisma.candidateIntroductionLink.updateMany({
+        where: { id: link.id, consumedAt: null },
+        data: { consumedAt: now },
+      });
+    }
 
     const { matches } = await this.currentlyEligible(link.vacancyId, link.jobSeekerIds);
     const byId = new Map(matches.map((match) => [match.jobSeekerId, match]));

@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { CandidateIntroductionController } from './candidate-introduction.controller';
 import { CandidateIntroductionService } from './candidate-introduction.service';
-import { RequestMethod } from '@nestjs/common';
+import { RequestMethod, UnauthorizedException } from '@nestjs/common';
 import { METHOD_METADATA } from '@nestjs/common/constants';
 
 describe('CandidateIntroductionController', () => {
@@ -44,5 +44,15 @@ describe('CandidateIntroductionController', () => {
     expect(html).toContain('Asha, 25');
     expect(html).toContain('Electrician, 4 years');
     expect(html).not.toMatch(/9999999999|Private|2001-01-01|123456789012/);
+  });
+
+  it('3 Dec: an expired link shows a readable page in a phone browser', async () => {
+    const service = { redeemShareLink: jest.fn().mockRejectedValue(new UnauthorizedException('This candidates link has expired. Ask your Laboura agent to send the candidates again.')) };
+    const response = { setHeader: jest.fn(), status: jest.fn() } as unknown as Response;
+    const controller = new CandidateIntroductionController(service as unknown as CandidateIntroductionService);
+    const html = await controller.redeem('token', 'text/html', response) as string;
+    expect(response.status).toHaveBeenCalledWith(401);
+    expect(html).toContain('has expired');
+    await expect(controller.redeem('token', 'application/json', response)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });

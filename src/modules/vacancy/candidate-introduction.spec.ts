@@ -78,7 +78,7 @@ describe('CandidateIntroductionService', () => {
     expect(prisma.candidateIntroduction.createMany).not.toHaveBeenCalled();
   });
 
-  it('redeems a share link once and returns only current candidate cards', async () => {
+  it('the first open records when it was opened and returns only current candidate cards', async () => {
     prisma.candidateIntroductionLink.findUnique.mockResolvedValue({
       id: 'link-1', vacancyId: 'vacancy-1', jobSeekerIds: ['seeker-1'], consumedAt: null,
     });
@@ -95,11 +95,27 @@ describe('CandidateIntroductionService', () => {
     });
   });
 
-  it('rejects an already redeemed share link', async () => {
-    prisma.candidateIntroductionLink.findUnique.mockResolvedValue({ id: 'link-1', consumedAt: shownAt });
-    prisma.candidateIntroductionLink.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.redeemShareLink('a'.repeat(64))).rejects.toBeInstanceOf(UnauthorizedException);
+  it('3 Dec: the link opens again within 48 hours of the first open', async () => {
+    prisma.candidateIntroductionLink.findUnique.mockResolvedValue({
+      id: 'link-1', vacancyId: 'vacancy-1', jobSeekerIds: ['seeker-1'], consumedAt: new Date(shownAt.getTime() - 47 * 3600 * 1000),
+    });
+    matching.match.mockResolvedValue({ page: 1, pageSize: 3, total: 1, matches: [
+      { jobSeekerId: 'seeker-1', card: { firstName: 'Asha', age: 25 }, score: 80, matchReasons: [] },
+    ] });
+    await expect(service.redeemShareLink('a'.repeat(64))).resolves.toEqual({ cards: [{ firstName: 'Asha', age: 25 }] });
+    expect(prisma.candidateIntroductionLink.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('3 Dec: after 48 hours from the first open the link has expired', async () => {
+    prisma.candidateIntroductionLink.findUnique.mockResolvedValue({ id: 'link-1', consumedAt: new Date(shownAt.getTime() - 49 * 3600 * 1000) });
+    await expect(service.redeemShareLink('a'.repeat(64))).rejects.toThrow(/has expired/);
     expect(matching.match).not.toHaveBeenCalled();
+  });
+
+  it('3 Dec: a link never opened expires after 7 days', async () => {
+    prisma.candidateIntroductionLink.findUnique.mockResolvedValue({ id: 'link-1', consumedAt: null, createdAt: new Date(shownAt.getTime() - 8 * 24 * 3600 * 1000) });
+    await expect(service.redeemShareLink('a'.repeat(64))).rejects.toThrow(/has expired/);
+    expect(prisma.candidateIntroductionLink.updateMany).not.toHaveBeenCalled();
   });
 
   it('records one immutable in-person introduction per currently eligible candidate', async () => {
