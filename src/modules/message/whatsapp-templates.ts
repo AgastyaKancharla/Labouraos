@@ -203,7 +203,8 @@ export const WHATSAPP_TEMPLATES = {
   interview_cancelled: {
     name: 'interview_cancelled',
     label: 'Interview cancelled (business suspended)',
-    text: 'Laboura: your interview is cancelled because the business is not taking interviews right now. We will keep looking for other jobs for you.',
+    // 2 Dec: tied to the person's own interview and registration so Meta keeps it as Utility.
+    text: 'Laboura: your scheduled interview has been cancelled because the business is not taking interviews right now. Your job seeker registration stays active, and our team will call you about other jobs.',
     variables: [],
   },
   joining_confirmed: {

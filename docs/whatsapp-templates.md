@@ -428,7 +428,7 @@ Laboura: you are confirming the interview result for {{candidate_first_name}}: {
 **Body**
 
 ```text
-Laboura: your interview is cancelled because the business is not taking interviews right now. We will keep looking for other jobs for you.
+Laboura: your scheduled interview has been cancelled because the business is not taking interviews right now. Your job seeker registration stays active, and our team will call you about other jobs.
 ```
 
 No variables.
