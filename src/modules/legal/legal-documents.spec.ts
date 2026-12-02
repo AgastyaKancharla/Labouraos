@@ -107,7 +107,8 @@ describe('Legal documents (Master Guide rev 176; job seeker terms v1.3, 1 Dec 20
     expect(bz).toContain('7.0A Your first hire with the guarantee.');
     expect(bz).toContain('10.0 The guarantee covers hires on the 50% fee.');
     expect(bz).toContain('3 × ₹5,900 = ₹17,700');
-    expect(bz).toContain('fee ₹7,500 + 50% ₹3,750 = ₹11,250 + GST');
+    // 1.4 (2 Dec 2026): the no-bypass example is one figure, the fee × (100 + penalty)% of the salary.
+    expect(bz).toContain('Example: salary ₹15,000 → ₹11,250, plus 18% GST.');
     expect(bz).toContain('you pay ₹1,000 + GST');
     expect(bz).toContain('medically_unfit_or_relocated');
     expect(bz).toContain('This does not count toward your 2 free replacements.');

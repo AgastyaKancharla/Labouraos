@@ -220,8 +220,8 @@ describe('Phase 13 Task 4 — business agreement owner OTP', () => {
 
     // S1 (rev 176): the stored signed copy holds the FULL v1.1 agreement exactly as shown (its hash
     // frozen on the link), followed by the acceptance record (OTP reference, masked phone, ticks).
-    expect(agreement.version).toBe('1.3');
-    expect(page.body.version).toBe('1.3');
+    expect(agreement.version).toBe('1.4');
+    expect(page.body.version).toBe('1.4');
     expect(page.body.agreementSummaryHtml).toContain('In short');
     expect(createHash('sha256').update(page.body.agreementTermsHtml, 'utf8').digest('hex')).toBe(agreement.termsHash);
     const storedDocument = await storage.get(agreement.documentStoragePath);
@@ -234,7 +234,7 @@ describe('Phase 13 Task 4 — business agreement owner OTP', () => {
     expect(stored).toContain(otp.body.requestId);
     expect(stored).not.toContain(ownerPhone.replace(/\D/g, '').slice(-10));
     const acceptance = await prisma.legalAcceptance.findFirstOrThrow({ where: { subjectType: 'business', subjectId: businessId } });
-    expect(acceptance).toMatchObject({ documentKey: 'business_agreement', version: '1.3', language: 'en', textHash: agreement.termsHash, otpRequestId: otp.body.requestId, context: 'agreement' });
+    expect(acceptance).toMatchObject({ documentKey: 'business_agreement', version: '1.4', language: 'en', textHash: agreement.termsHash, otpRequestId: otp.body.requestId, context: 'agreement' });
     // 1 Dec 2026: signing 1.3 brings in the ₹499 first hire (no candidates until it is paid).
     expect((await prisma.business.findUniqueOrThrow({ where: { id: agreement.businessId } })).firstHireRequired).toBe(true);
     expect(acceptance.purposes).toEqual(['agreement_terms', 'agreement_authority', 'call_recording']);
