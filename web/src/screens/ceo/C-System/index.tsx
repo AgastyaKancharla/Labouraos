@@ -111,6 +111,7 @@ export default function SystemScreen() {
           </div>
         </Card>
       )}
+      <WhatsAppHealthCard />
       <div className="two-col">
         <Card title="Nightly jobs">
           {extras.error ? (
@@ -165,5 +166,68 @@ function Pair({ k, v }: { k: string; v: string }) {
       <span>{k}</span>
       <span>{v}</span>
     </>
+  );
+}
+
+interface WhatsAppHealth {
+  mode: string;
+  checkedAt: string;
+  last24Hours: { sent: number; failed: number; failures: { code: string | null; count: number; meaning: string | null }[] };
+  openProblems: { id: string; code: string; createdAt: string; title?: string; action?: string; template?: string | null }[];
+  metaError: string | null;
+  templates: { name: string; label: string; metaStatus: string | null; metaCategory: string | null; expectedCategory: string }[];
+  notApproved: string[];
+}
+
+const META_TONE: Record<string, 'good' | 'warn' | 'danger'> = { APPROVED: 'good', PENDING: 'warn', IN_APPEAL: 'warn', NOT_SUBMITTED: 'danger', REJECTED: 'danger', PAUSED: 'danger', DISABLED: 'danger' };
+
+/**
+ * 3 Dec 2026 (deep check item 34): WhatsApp's own health. Open problems (token, payment,
+ * template, Meta limits) with what to do, the last 24 hours of sends and failures, and
+ * Meta's review state of every template the software sends.
+ */
+function WhatsAppHealthCard() {
+  const health = useQuery({ queryKey: ['whatsapp-health'], queryFn: () => api.get<WhatsAppHealth>('/whatsapp-health'), refetchInterval: 300_000 });
+  const h = health.data;
+  if (health.error) return <Card title="WhatsApp"><ErrorState error={health.error} onRetry={() => void health.refetch()} compact /></Card>;
+  return (
+    <Card title="WhatsApp">
+      {h && h.openProblems.length > 0 && (
+        <div className="ceo-note" role="alert" data-testid="wa-problems">
+          {h.openProblems.map((p) => (
+            <p key={p.id}>
+              <strong>{p.title ?? 'WhatsApp problem'}</strong>{p.template ? ` (template ${p.template})` : ''}. {p.action ?? ''}
+            </p>
+          ))}
+        </div>
+      )}
+      <div className="kv">
+        <span>Mode</span>
+        <span>{h ? (h.mode === 'mock' ? 'Pretend (nothing is sent)' : 'Real WhatsApp (Meta)') : '—'}</span>
+        <span>Last 24 hours</span>
+        <span>{h ? `${h.last24Hours.sent} sent · ${h.last24Hours.failed} failed` : '—'}</span>
+        {h?.last24Hours.failures.slice(0, 6).map((f) => (
+          <Pair key={f.code ?? 'none'} k={f.code ? `Failed, code ${f.code}` : 'Failed, no code'} v={`${f.count}${f.meaning ? ` · ${f.meaning}` : ''}`} />
+        ))}
+        <span>Templates not approved at Meta</span>
+        <span data-testid="wa-not-approved">{h ? (h.templates.some((t) => t.metaStatus) ? (h.notApproved.length ? `${h.notApproved.length}: ${h.notApproved.join(', ')}` : 'None') : h.metaError ?? 'Not checked (pretend mode)') : '—'}</span>
+      </div>
+      {h && h.templates.some((t) => t.metaStatus) && (
+        <div className="scrollx">
+          <table>
+            <thead><tr><th>Template</th><th>At Meta</th><th>Category</th></tr></thead>
+            <tbody>
+              {h.templates.map((t) => (
+                <tr key={t.name}>
+                  <td title={t.label}>{t.name}</td>
+                  <td><StatusPill tone={META_TONE[t.metaStatus ?? ''] ?? 'warn'}>{humanize(t.metaStatus ?? 'unknown')}</StatusPill></td>
+                  <td>{t.metaCategory ? humanize(t.metaCategory) : '—'}{t.metaCategory && t.metaCategory.toUpperCase() !== t.expectedCategory.toUpperCase() ? ' (expected ' + humanize(t.expectedCategory) + ')' : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
   );
 }

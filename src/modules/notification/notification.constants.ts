@@ -312,6 +312,7 @@ const FLAG_TITLES: Record<string, string> = {
   in_person_onboarding_review: 'In-person onboarding to review',
   interview_result_mismatch: 'Interview results do not match',
   vacancy_details_wrong: 'Owner says the vacancy details are wrong',
+  whatsapp_problem: 'WhatsApp problem: messages are failing',
   interview_result_overdue: 'Interview result overdue',
   interview_no_result: 'Interview has no result',
   interview_result_due: 'Interview result due',

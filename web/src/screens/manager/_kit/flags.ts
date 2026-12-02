@@ -14,6 +14,7 @@ const WORDS: Record<string, string> = {
   follow_up_unanswered: 'Follow-up unanswered 3 times',
   owner_complaint: 'Owner complaint',
   vacancy_details_wrong: 'Owner says vacancy details are wrong',
+  whatsapp_problem: 'WhatsApp problem',
   joining_no_show: "Worker didn't join",
   agent_rejection_pattern: 'Many rejections',
   screenshot_taken: 'Screenshot taken',

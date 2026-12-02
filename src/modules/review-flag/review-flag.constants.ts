@@ -43,6 +43,8 @@ export const REVIEW_FLAG_KINDS = [
   'owner_complaint',
   /** 3 Dec 2026: the owner tapped "Details are wrong" on his vacancy page; his agent calls him. */
   'vacancy_details_wrong',
+  /** 3 Dec 2026: WhatsApp itself is broken (token, payment, template, Meta limits); the CEO acts. */
+  'whatsapp_problem',
   /** FA11: the owner said on the joining call that the worker didn't come. */
   'joining_no_show',
   /** T-Verify: the Team Lead marked a registration as fake (Manager sees it). */
@@ -91,6 +93,7 @@ export type ReviewFlagStatus = (typeof REVIEW_FLAG_STATUSES)[number];
 
 /** Flags about money or a business hiding a hire: the CEO decides them (guide, Quality). */
 export const CEO_OWNED_FLAG_KINDS: readonly string[] = [
+  'whatsapp_problem',
   'payment_overdue',
   'payment_mismatch',
   'payout_name_mismatch',

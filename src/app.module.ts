@@ -1,3 +1,4 @@
+import { WhatsAppHealthModule } from './modules/whatsapp-health/whatsapp-health.module';
 import { Module } from '@nestjs/common';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './common/prisma/prisma.module';
@@ -74,6 +75,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
 
 @Module({
   imports: [
+    WhatsAppHealthModule,
     CeoPortalModule,
     DataRequestModule,
     FinanceModule,
