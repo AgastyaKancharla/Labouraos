@@ -59,6 +59,8 @@ export interface RegistrationOpen {
     paymentId: string | null;
   };
   receiptToken: string | null;
+  /** Item 12 (3 Dec 2026): his signed terms as a printable page (signed link, 7 days), once agreed. */
+  termsCopyUrl?: string | null;
   /** Opens his ₹499 pay page while it waits for money (INF-1); the UPI reference no longer does. */
   payPageToken?: string | null;
 }
@@ -207,6 +209,8 @@ export interface PartnerOpen {
   stopped: 'under_18' | null;
   /** Masked only (part of the UPI ID, or the last 4 digits of the account). */
   payout: { method: 'upi' | 'bank'; maskedValue: string; status: string; nameMatches: boolean | null } | null;
+  /** Item 12 (3 Dec 2026): the signed terms as a printable page (signed link, 7 days), once agreed. */
+  termsCopyUrl?: string | null;
 }
 
 export type PartnerStatus = PartnerLocked | PartnerOpen;

@@ -209,6 +209,8 @@ export const en = {
   "pub.paid.receipt": "Receipt",
   "pub.paid.viewReceipt": "View receipt",
   "pub.paid.receiptSent": "Sent to you on WhatsApp.",
+  "pub.paid.terms": "Your signed terms",
+  "pub.paid.viewTerms": "Open (print or save as PDF)",
   "pub.paid.next": "We'll call and message you with suitable jobs. Keep your phone on between your chosen hours.",
   "pub.paid.backToPay": "Haven't paid yet? Back to payment",
   "pub.other.lockedTitle": "Pay for a Laboura registration",

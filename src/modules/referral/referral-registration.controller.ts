@@ -1,4 +1,5 @@
 import { ID_PHOTO_EXPIRED_REASON } from '../aadhaar-qr/id-check-photo.service';
+import { legalCopyLink } from '../legal/legal-copy-link';
 import { partnerIdCheckConsentId } from '../consent/partner-id-consent';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import {
@@ -344,8 +345,11 @@ export class ReferralRegistrationController {
                 : 'failed';
     // Accepted an older version: "We've updated our terms" before anything else (rev 176).
     const legalStatus = base.currentStep !== 'terms' && this.legal ? await this.legal.status('referral', link.subjectId) : null;
+    // Item 12 (3 Dec 2026): the partner's own printable copy of the terms, once agreed (signed link, 7 days).
+    const acceptanceId = this.legal ? await this.legal.latestAcceptanceId('referral', link.subjectId, 'referral_terms') : null;
     return {
       ...base,
+      termsCopyUrl: acceptanceId ? legalCopyLink(acceptanceId) : null,
       reconsent: legalStatus?.needsReconsent ? legalStatus : null,
       otpRequired: false,
       maskedPhone: this.maskPhone(link.phone ?? ''),
