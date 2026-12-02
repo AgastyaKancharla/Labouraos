@@ -1,4 +1,5 @@
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
+import { candidatePhotoLink, isValidCandidatePhotoToken } from './candidate-photo-link';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { queryText } from '../../common/http/plain-query';
 import { LegalDocumentService } from '../legal/legal-document.service';
@@ -1305,10 +1306,9 @@ export class InterviewService {
         contactPerson,
       },
     });
-    let photoLink = '';
-    if (interview.jobSeeker.photoStoragePath && this.photoStorage) {
-      photoLink = await this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
-    }
+    // Item 30 (3 Dec 2026): a Laboura address that works until the end of the interview day (each open
+    // makes a fresh 5-minute photo link), not a photo link that died 5 minutes after sending.
+    const photoLink = interview.jobSeeker.photoStoragePath && this.photoStorage ? candidatePhotoLink(interview.id, interview.slotStartsAt, now) : '';
     const ownerMessage = await this.messagingService.sendPreferWhatsApp({
       template: 'interview_candidate_for_owner', subjectType: 'business', subjectId: interview.businessId,
       ...(branch ? { recipientPhone: branch.contactPersonPhone } : {}),
@@ -1319,6 +1319,19 @@ export class InterviewService {
       throw new ServiceUnavailableException('Interview confirmation details could not be delivered');
     }
     await this.prisma.interview.update({ where: { id: interview.id }, data: { businessDetailsSentAt: now } });
+  }
+
+  /**
+   * Item 30: the owner opens the candidate's photo from the interview message. The signed address is
+   * for that interview and that day only; a cancelled interview or a missing photo opens nothing.
+   * Answers a fresh 5-minute photo link to go to.
+   */
+  async candidatePhotoUrl(interviewId: string, token: unknown): Promise<string | null> {
+    const now = this.clock.now();
+    if (!isValidCandidatePhotoToken(interviewId, token, now) || !this.photoStorage) return null;
+    const interview = await this.prisma.interview.findUnique({ where: { id: interviewId }, select: { status: true, jobSeeker: { select: { photoStoragePath: true } } } });
+    if (!interview || ['cancelled', 'declined', 'no_reply'].includes(interview.status) || !interview.jobSeeker.photoStoragePath) return null;
+    return this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
   }
 
   private async findMatchingCandidate(vacancyId: string, jobSeekerId: string) {
