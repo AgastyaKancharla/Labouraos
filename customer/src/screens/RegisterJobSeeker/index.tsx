@@ -31,13 +31,16 @@ export default function RegisterJobSeeker() {
   const { refreshAccount, setActiveProfileId } = useAuth();
   const [draft, setDraft, ready] = useDraft('job_seeker', emptyJobSeeker(MESSAGE_LANGUAGE));
   const [ageProblem, setAgeProblem] = useState<'missing' | 'under18' | null>(null);
-  const [errors, setErrors] = useState<JobSeekerErrors>({});
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const [ageError, setAgeError] = useState<string | null>(null);
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
   const today = todayKeyIst();
   const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  // 2 Dec: once Save has been tried, each red message goes away as soon as its field is filled in
+  // (typed, picked or filled by Locate me), and only the ones still wrong stay.
+  const [tried, setTried] = useState(false);
+  const errors: JobSeekerErrors = tried ? validateJobSeeker(draft) : {};
   const err = (key: string) => (errors[key] ? t(errors[key]!) : null);
 
   const header = <AppHeader title={t('jobSeeker.title')} onBack={() => router.back()} />;
@@ -137,8 +140,8 @@ export default function RegisterJobSeeker() {
   const hint = salaryHint(firstTrade, draft);
 
   const review = () => {
+    setTried(true);
     const found = validateJobSeeker(draft);
-    setErrors(found);
     if (Object.keys(found).length === 0) setStep('otp');
   };
 

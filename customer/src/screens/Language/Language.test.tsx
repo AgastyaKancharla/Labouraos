@@ -19,3 +19,30 @@ describe('Language screen (first screen, 1 Dec)', () => {
     expect(router.replace).toHaveBeenCalledWith('/');
   });
 });
+
+describe('changing the language from inside the app (2 Dec)', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('the Home header has a language button that opens the picker', async () => {
+    const { AppHeader } = require('@/components');
+    await renderWithApp(<AppHeader title="Asha" showAccountActions />);
+    await act(async () => fireEvent.press(screen.getByTestId('header-language')));
+    expect(router.push).toHaveBeenCalledWith('/language?change=1');
+  });
+
+  it('the header menu offers Language', async () => {
+    const { AppHeader } = require('@/components');
+    await renderWithApp(<AppHeader title="Asha" showAccountActions />);
+    await act(async () => fireEvent.press(screen.getByTestId('header-menu')));
+    await act(async () => fireEvent.press(screen.getByTestId('menu-language')));
+    expect(router.push).toHaveBeenCalledWith('/language?change=1');
+  });
+
+  it('picking a language while changing goes back to where the person was', async () => {
+    searchParams.current = { change: '1' };
+    (router.canGoBack as jest.Mock).mockReturnValue(true);
+    await renderWithApp(<LanguageScreen />);
+    await act(async () => fireEvent.press(screen.getByTestId('language-te')));
+    expect(router.back).toHaveBeenCalled();
+  });
+});

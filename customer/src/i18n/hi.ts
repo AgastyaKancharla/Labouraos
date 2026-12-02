@@ -69,9 +69,9 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'reg.intro': '4 छोटे स्टेप। हर स्टेप पूरा होते ही सेव हो जाता है, इसलिए आप रुककर बाद में लौट सकते हैं।',
   'reg.step1': '1. आपकी इजाज़त',
   'reg.step2': '2. सेल्फी',
-  'reg.step3': '3. ID की जांच',
-  'reg.step4': '4. {amount} का पेमेंट',
-  'reg.step4Plain': '4. आपकी शर्तें और पेमेंट',
+  'reg.step3': '3. आपकी शर्तें और पेमेंट',
+  'reg.step4': '3. {amount} का पेमेंट',
+  'reg.step4Plain': '4. ID की जांच',
   'reg.alreadyComplete': 'आपका रजिस्ट्रेशन पहले ही पूरा है। जानकारी देखने के लिए कोड डालें।',
   'reg.welcomeBack': 'वापस आने पर स्वागत है, {name}',
   'reg.doneOf': 'आप 4 में से {done} स्टेप पूरे कर चुके हैं। उन्हें दोबारा नहीं पूछा जाएगा।',
@@ -376,6 +376,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'menu.help': 'मदद',
   'menu.privacy': 'प्राइवेसी',
   'menu.settings': 'सेटिंग',
+  'menu.language': 'भाषा',
   'menu.signOut': 'साइन आउट',
 
   'welcome.tagline': 'बेंगलुरु में नौकरी और स्टाफ',
@@ -574,7 +575,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'jobSeeker.nextSteps': '1. इजाज़त (जिन पर सहमत हैं उन पर टिक करें)\n2. लाइव कैमरे से सेल्फी\n3. ID की जांच (आधार QR या दूसरी ID)\n4. आपकी गारंटी की शर्तें और ₹499 का पेमेंट, सबसे आखिर में',
 
   'business.title': 'अपना business रजिस्टर करें',
-  'business.howItWorks': 'रजिस्टर करने के बाद Laboura का एजेंट एक बार आपकी दुकान पर आएगा। उस विज़िट और हमारी मंज़ूरी के बाद उम्मीदवार दिखाए जाते हैं।',
+  'business.howItWorks': "रजिस्टर करने के बाद: एग्रीमेंट साइन करें, पहली भर्ती के लिए ₹499 दें, और हमारी टीम आपके बिज़नेस की जांच करेगी (हम आपको कॉल कर सकते हैं)। फिर हम आपको सही उम्मीदवार भेजेंगे।",
   'business.sectionContact': 'संपर्क करने वाला व्यक्ति',
   'business.contactName': 'आपका नाम',
   'business.contactRole': 'आप हैं',
@@ -793,7 +794,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'help.faq3q': 'मुझे business का नाम क्यों नहीं दिखता?',
   'help.faq3a': 'आपका इंटरव्यू तय होने पर हम business का नाम, पता और समय बताते हैं।',
   'help.faq4q': 'मेरे business को उम्मीदवार कब दिखते हैं?',
-  'help.faq4a': 'जांच की विज़िट और हमारी मंज़ूरी के बाद। फीस देने से पहले आपको उम्मीदवार का नंबर कभी नहीं मिलता।',
+  'help.faq4a': "एग्रीमेंट साइन करने, पहली भर्ती के लिए ₹499 देने और हमारी टीम की मंज़ूरी के बाद। फीस देने से पहले आपको किसी उम्मीदवार का नंबर कभी नहीं मिलता।",
 
   'topic.registration': 'रजिस्ट्रेशन',
   'topic.payment': 'पेमेंट',

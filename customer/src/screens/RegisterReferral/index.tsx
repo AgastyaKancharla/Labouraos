@@ -32,7 +32,6 @@ export default function RegisterReferral() {
   const api = useCustomerApi();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
   const [draft, setDraft, ready] = useDraft('referral_partner', emptyReferral(MESSAGE_LANGUAGE, account?.name ?? ''));
-  const [errors, setErrors] = useState<ReferralErrors>({});
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
   // Start the name from the Google / Apple account name, once it is known.
@@ -41,6 +40,10 @@ export default function RegisterReferral() {
     if (ready && accountName) setDraft((d) => (d.name ? d : { ...d, name: accountName }));
   }, [ready, accountName, setDraft]);
   const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((d) => ({ ...d, [key]: value }));
+  // 2 Dec: once Save has been tried, each red message goes away as soon as its field is filled in
+  // (typed, picked or filled by Locate me), and only the ones still wrong stay.
+  const [tried, setTried] = useState(false);
+  const errors: ReferralErrors = tried ? validateReferral(draft) : {};
   const err = (key: keyof typeof draft) => (errors[key] ? t(errors[key]!) : null);
   const header = <AppHeader title={t('referral.title')} onBack={() => router.back()} />;
 
@@ -64,8 +67,8 @@ export default function RegisterReferral() {
   const areaChoices: Choice[] = areas.map((a) => ({ value: a.name, label: a.name }));
 
   const review = () => {
+    setTried(true);
     const found = validateReferral(draft);
-    setErrors(found);
     if (Object.keys(found).length === 0) setStep('otp');
   };
 

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import type { ProfileKind, ProfileSummary } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Button, Card, EmptyState, ListRow, Screen, StatusChip, Text } from '@/components';
-import { useI18n } from '@/i18n';
+import { LANGUAGES, useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { accents, type Accent, type Tone } from '@/theme';
 
@@ -27,7 +27,8 @@ const ROW_ACCENTS: Accent[] = ['cyan', 'gold', 'good', 'orange', 'royal', 'navy'
  * another". Tapping one makes it the profile Home shows.
  */
 export default function MyProfiles() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const currentLanguage = LANGUAGES.find((l) => l.code === language)?.name ?? 'English';
   const { account, activeProfile, setActiveProfileId } = useAuth();
   const profiles = account?.profiles ?? [];
   return (
@@ -68,6 +69,8 @@ export default function MyProfiles() {
           ))}
         </Card>
         <Button label={t('profiles.addAnother')} variant="secondary" onPress={() => router.push(routes.role)} testID="profiles-add" />
+        {/* 2 Dec: the app language can be changed here too. */}
+        <Button label={`${t('settings.changeLanguage')} · ${currentLanguage}`} variant="secondary" onPress={() => router.push(routes.changeLanguage)} testID="profiles-language" />
       </Screen>
     </View>
   );

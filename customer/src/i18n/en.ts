@@ -33,6 +33,7 @@ export const en = {
   'menu.help': 'Help',
   'menu.privacy': 'Privacy',
   'menu.settings': 'Settings',
+  'menu.language': 'Language',
   'menu.signOut': 'Sign out',
 
   'welcome.tagline': 'Jobs and staff in Bengaluru',
@@ -231,7 +232,7 @@ export const en = {
   'jobSeeker.nextSteps': '1. Consent (tick what you agree to)\n2. Selfie with the live camera\n3. ID check (Aadhaar QR or another ID)\n4. Your guarantee terms and ₹499 payment, last',
 
   'business.title': 'Register your business',
-  'business.howItWorks': 'After you register, a Laboura agent visits your shop once. Candidates are shown after that visit and our approval.',
+  'business.howItWorks': "After you register: sign the agreement, pay ₹499 for your first hire, and our team checks your business (we may call you). Then we send you suitable candidates.",
   'business.sectionContact': 'Contact person',
   'business.contactName': 'Your name',
   'business.contactRole': 'You are the',
@@ -450,7 +451,7 @@ export const en = {
   'help.faq3q': 'Why can’t I see the business name?',
   'help.faq3a': 'We share the business name, address and time once your interview is booked.',
   'help.faq4q': 'When does my business see candidates?',
-  'help.faq4a': 'After the verification visit and our approval. You never get a candidate’s number before paying the fee.',
+  'help.faq4a': "After you sign the agreement, pay ₹499 for your first hire and our team approves your business. You never get a candidate’s number before paying the fee.",
 
   'topic.registration': 'Registration',
   'topic.payment': 'Payment',
