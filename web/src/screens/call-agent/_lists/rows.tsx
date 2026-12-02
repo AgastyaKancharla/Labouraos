@@ -66,6 +66,9 @@ function SeekerButton({ js }: { js: MySeeker }) {
           send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel })}
         />
       );
+    case 'terms_link':
+      // 2 Dec 2026: his link opens on "We've updated our terms"; bookings wait until he accepts.
+      return <RowAction name={js.name} label={t('cl.js.action.terms_link')} send={(channel) => api.post('/consent/links', { jobSeekerId: js.id, channel })} />;
     case 'payment_link':
       return <RowAction name={js.name} label={t('cl.js.action.payment_link')} send={(channel) => api.post(`/job-seekers/${enc(js.id)}/resend-payment`, { channel })} />;
     case 'book_interview':

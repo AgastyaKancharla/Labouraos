@@ -1,3 +1,4 @@
+import { legalStatusOf } from '../legal/legal-status';
 import { Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -53,7 +54,7 @@ export interface BusinessRowState {
 }
 
 /** The one next-step button a job seeker row may show (existing routes and screens). */
-export type SeekerRowAction = 'registration_link' | 'payment_link' | 'scan_aadhaar' | 'book_interview';
+export type SeekerRowAction = 'registration_link' | 'payment_link' | 'scan_aadhaar' | 'book_interview' | 'terms_link';
 
 export type SeekerRowStatus =
   | 'link_not_sent'
@@ -64,6 +65,8 @@ export type SeekerRowStatus =
   | 'stuck_payment'
   | 'trade_waiting'
   | 'active'
+  /** Accepted an older terms version: no booking or offer until he accepts the new one (2 Dec 2026). */
+  | 'terms_update'
   | 'interview_booked'
   | 'placed'
   | 'closed';
@@ -182,6 +185,8 @@ export function seekerRowState(input: {
   placed: boolean;
   nextInterviewAt: Date | null;
   bookableVacancyId: string | null;
+  /** He accepted an older terms version (legalStatusOf → needsReconsent). */
+  termsOutdated?: boolean;
 }): SeekerRowState {
   const base = { action: null, vacancyId: null, waiting: false, done: false } as const;
   if (input.placed) return { ...base, status: 'placed', done: true, group: 'done' };
@@ -189,6 +194,8 @@ export function seekerRowState(input: {
   const s = input.stuck;
   if (!s || s.step === 'complete') {
     if (input.nextInterviewAt) return { ...base, status: 'interview_booked', done: true, group: 'active' };
+    // Bookings and offers wait for the new terms (RECONSENT_REQUIRED): his link opens on "We've updated our terms".
+    if (input.termsOutdated) return { ...base, status: 'terms_update', action: 'terms_link', group: 'needs_action' };
     if (input.bookableVacancyId) return { ...base, status: 'active', action: 'book_interview', vacancyId: input.bookableVacancyId, group: 'needs_action' };
     return { ...base, status: 'active', done: true, group: 'active' };
   }
@@ -400,6 +407,7 @@ export class FieldPeopleService {
         // Rev 211: paid but waiting for the ID check still has a step to finish (the ID check).
         const unpaid = (!s.steps.paidAt || s.status === PAID_WAITING_ID) && !ENDED_SEEKER.includes(s.status) && s.status !== 'active';
         const stuck = unpaid ? await this.stuckOf(s.id).catch(() => null) : null;
+        const termsOutdated = s.status === 'active' ? (await legalStatusOf(this.prisma, 'job_seeker', s.id)).needsReconsent : false;
         const fieldRow = seekerRowState({
           status: s.status,
           stuck,
@@ -407,6 +415,7 @@ export class FieldPeopleService {
           placed: s.steps.placed,
           nextInterviewAt: e.nextInterviewAt,
           bookableVacancyId: e.bookableVacancyId,
+          termsOutdated,
         });
         const row = scope?.viewer === 'call_agent' ? callAgentSeekerRow(fieldRow) : fieldRow;
         return {
@@ -537,6 +546,7 @@ export class FieldPeopleService {
       placed,
       nextInterviewAt: e.nextInterviewAt,
       bookableVacancyId: e.bookableVacancyId,
+      termsOutdated: seeker.status === 'active' ? (await legalStatusOf(this.prisma, 'job_seeker', seeker.id)).needsReconsent : false,
     });
     type Event = { at: string; kind: string; detail: string | null };
     const history: Event[] = [{ at: seeker.createdAt.toISOString(), kind: 'registered', detail: null }];
