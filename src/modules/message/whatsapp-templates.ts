@@ -222,7 +222,8 @@ export const WHATSAPP_TEMPLATES = {
   selection_cancelled: {
     name: 'selection_cancelled',
     label: 'Selection cancelled (to the job seeker)',
-    text: 'Laboura: the job you were selected for was cancelled. We will keep looking for other jobs for you.',
+    // 2 Dec: tied to the person's own selection and registration so Meta keeps it as Utility.
+    text: 'Laboura: the job you were selected for has been cancelled by the business. Your job seeker registration stays active, and our team will call you about other jobs.',
     variables: [],
   },
   replacement_upgrade_cancelled: {

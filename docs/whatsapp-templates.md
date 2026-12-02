@@ -480,7 +480,7 @@ Laboura: the joining date for {{candidate_first_name}} is now {{joining_date}}, 
 **Body**
 
 ```text
-Laboura: the job you were selected for was cancelled. We will keep looking for other jobs for you.
+Laboura: the job you were selected for has been cancelled by the business. Your job seeker registration stays active, and our team will call you about other jobs.
 ```
 
 No variables.
