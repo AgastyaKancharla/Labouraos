@@ -149,7 +149,8 @@ export const WHATSAPP_TEMPLATES = {
   call_attempt_notice: {
     name: 'call_attempt_notice',
     label: 'We tried to call you (job seeker)',
-    text: 'Hi {{candidateName}}, Laboura tried to call you today about {{trade}} jobs and could not reach you. Please call us back, or reply here with a good time to call.',
+    // 2 Dec: tied to the person's own registration ("about jobs" alone reads as promotion to Meta).
+    text: 'Hi {{candidateName}}, Laboura tried to call you today about your job seeker registration for {{trade}} work and could not reach you. Please call us back, or reply here with a good time to call.',
     variables: ['candidateName', 'trade'],
     notes: 'Always sent on WhatsApp and by SMS together (the "we tried to call you" notice counted by the hit rule).',
   },

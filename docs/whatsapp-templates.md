@@ -293,7 +293,7 @@ Thanks {{first_name}}! We received the lead you sent ({{lead_first_name}}). Our 
 **Body**
 
 ```text
-Hi {{candidate_name}}, Laboura tried to call you today about {{trade}} jobs and could not reach you. Please call us back, or reply here with a good time to call.
+Hi {{candidate_name}}, Laboura tried to call you today about your job seeker registration for {{trade}} work and could not reach you. Please call us back, or reply here with a good time to call.
 ```
 
 | Variable | Sample value |
