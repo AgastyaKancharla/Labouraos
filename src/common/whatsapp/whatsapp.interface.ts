@@ -30,7 +30,17 @@ export interface WhatsAppProvider {
    * fit; a provider without it cannot reply in free text.
    */
   sendTextMessage?(phone: string, text: string): Promise<WhatsAppMessageResult>;
+  /**
+   * 3 Dec 2026 (welcome bot): an interactive reply — up to 3 buttons or a list of up to 10
+   * choices — inside the 24-hour window. Optional; without it the bot sends numbered text.
+   */
+  sendInteractive?(phone: string, interactive: WhatsAppInteractive): Promise<WhatsAppMessageResult>;
 }
+
+/** 3 Dec 2026: a button or list message (Meta Cloud API "interactive"). */
+export type WhatsAppInteractive =
+  | { kind: 'buttons'; body: string; buttons: { id: string; title: string }[] }
+  | { kind: 'list'; body: string; button: string; rows: { id: string; title: string }[] };
 
 /** templateName recorded for a free-form text reply. */
 export const FREE_TEXT_TEMPLATE = 'free_text';

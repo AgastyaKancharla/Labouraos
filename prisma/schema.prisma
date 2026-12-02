@@ -3851,6 +3851,16 @@ model WhatsAppConversation {
   managerAlertedAt   DateTime?
   /// The "we will call you by 10 AM" reply sent while nobody was on shift.
   autoReplyAt        DateTime?
+  /// 3 Dec 2026 (welcome bot): language, intent, q1-q4, done or handed (to the agent); null when it never ran.
+  botStep            String?
+  /// kn, hi, ta, te, ml or en
+  botLanguage        String?
+  /// job, staff or refer
+  botIntent          String?
+  /// The person's answers ({ q1: "...", ... }) and their first message.
+  botAnswers         Json?
+  botStartedAt       DateTime?
+  botUpdatedAt       DateTime?
   outcome            String?
   outcomeNote        String?
   closedAt           DateTime?

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
+import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider, WhatsAppInteractive } from './whatsapp.interface';
 
 /** `******3210`: the last 4 digits only. */
 export function maskForLog(phone: string): string {
@@ -50,6 +50,14 @@ export class MockWhatsAppProvider implements WhatsAppProvider {
       timestamp: new Date(),
     };
 
+    this.sentMessages.push(result);
+    return result;
+  }
+
+  async sendInteractive(phone: string, interactive: WhatsAppInteractive): Promise<WhatsAppMessageResult> {
+    const messageId = `wamid_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    this.logger.log(`[MOCK WHATSAPP] Sent ${interactive.kind} (${interactive.kind === 'list' ? interactive.rows.length : interactive.buttons.length} choices) to ${maskForLog(phone)} (ID: ${messageId})`);
+    const result: WhatsAppMessageResult = { messageId, status: 'sent', phone, templateName: FREE_TEXT_TEMPLATE, timestamp: new Date() };
     this.sentMessages.push(result);
     return result;
   }

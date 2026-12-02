@@ -1,3 +1,4 @@
+import { WelcomeBotService } from './welcome-bot.service';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../common/prisma/prisma.module';
 import { AuditModule } from '../../common/audit/audit.module';
@@ -25,7 +26,7 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
 @Module({
   imports: [PrismaModule, AuditModule, WhatsAppModule, MessageModule, NotificationModule, ReportingScopeModule, ConsentModule, TelephonyModule, PricingModule, AttendanceModule],
   controllers: [WhatsAppWebhookController, WhatsAppInboxController],
-  providers: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, LeadCallService],
+  providers: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, LeadCallService, WelcomeBotService],
   exports: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, LeadCallService],
 })
 export class WhatsAppInboxModule {}

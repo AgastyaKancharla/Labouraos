@@ -13,6 +13,7 @@ import { Prisma, WhatsAppConversation } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { codedError } from '../../common/http/coded-error';
+import { WelcomeBotService } from './welcome-bot.service';
 import { FREE_TEXT_TEMPLATE, WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
 import { mobileLookupValues, normaliseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
 import { MessagingService } from '../message/messaging.service';
@@ -99,6 +100,8 @@ export class WhatsAppInboxService {
     private readonly events: WhatsAppEventsService,
     private readonly pricing: PricingService,
     /** Login and confirmation codes on WhatsApp (rev 211): a failed one goes by SMS. */
+    /** 3 Dec 2026 (item 14): the welcome bot for numbers Laboura does not know yet. */
+    @Optional() private readonly bot?: WelcomeBotService,
     @Optional() @Inject(OTP_PROVIDER) private readonly otpProvider?: OtpProvider & { onWhatsAppFailed?(providerMessageId: string, errorCode: string | null): Promise<boolean> },
   ) {}
 
@@ -190,7 +193,9 @@ export class WhatsAppInboxService {
     if (updated.subjectType && updated.subjectId) {
       await this.logHistory(updated, 'whatsapp_inbound', 'received');
     }
-    await this.assign(updated, now, { allowAutoReply: true });
+    // 3 Dec 2026 (item 14): the welcome bot answers a first contact; the agent is assigned as usual.
+    const botAnswered = (await this.bot?.onInbound(updated, message, now)) ?? false;
+    await this.assign(updated, now, { allowAutoReply: !botAnswered });
     return true;
   }
 
@@ -300,6 +305,8 @@ export class WhatsAppInboxService {
    * count working waiting time and ring the Team Lead / Manager bells.
    */
   async sweep(now: Date = this.clock.now()) {
+    // 3 Dec 2026 (item 14): a welcome bot left waiting 10 minutes gives way to the agent.
+    await this.bot?.handOverIdle(now).catch(() => 0);
     const agents = await this.leadAgentsAt(now);
     const anyOnShift = agents.some((a) => a.onShift);
     let matched = 0;
@@ -676,6 +683,8 @@ export class WhatsAppInboxService {
       },
       templates: agentTemplates().map((t) => ({ name: t.name, label: t.label, text: renderTemplate(t.name, { firstName: firstName(subject?.name ?? conversation.profileName) }) })),
       outcomes: CONVERSATION_OUTCOMES,
+      // 3 Dec 2026 (item 14): what the person told the welcome bot (a draft for the agent).
+      bot: WelcomeBotService.draftOf(conversation),
       messages: messages.map((m) => ({
         id: m.id,
         direction: m.direction,
@@ -937,8 +946,10 @@ export class WhatsAppInboxService {
   async registrationPrefill(actor: InboxActor, id: string) {
     const conversation = await this.load(actor, id);
     await this.assertCanAct(actor, conversation);
+    const draft = WelcomeBotService.draftOf(conversation);
     return {
-      name: conversation.profileName ?? '',
+      // 3 Dec 2026 (item 14): the name the person gave the welcome bot, when he gave one.
+      name: (draft?.intent === 'job' ? draft.name : null) ?? conversation.profileName ?? '',
       heardFrom: 'whatsapp',
       maskedPhone: `******${phoneLast4(conversation.phone)}`,
       prefillRef: issueRegistrationPrefill(conversation.phone, actor.id, this.clock.now()),

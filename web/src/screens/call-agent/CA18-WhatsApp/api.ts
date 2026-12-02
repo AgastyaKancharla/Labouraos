@@ -56,6 +56,8 @@ export interface Thread {
   templates: Array<{ name: string; label: string; text: string }>;
   outcomes: string[];
   messages: ThreadMessage[];
+  /** 3 Dec (item 14): what the person told the welcome bot. */
+  bot?: { step: string | null; language: string | null; intent: 'job' | 'staff' | 'refer' | null; firstMessage: string | null; answers: { label: string; value: string }[]; name: string | null } | null;
 }
 
 export interface ReferralLeadRow {

@@ -26,6 +26,8 @@ export interface InboundWhatsAppMessage {
   body: string;
   /** 3 Dec 2026 (item 37): Meta's media id, type and mime type for a voice note, photo, video, sticker or document. */
   media?: { id: string; type: string; mimeType: string | null } | null;
+  /** 3 Dec 2026 (welcome bot): the id of the button or list row the person tapped. */
+  replyId?: string;
 }
 
 export interface WhatsAppStatusUpdate {
@@ -57,6 +59,13 @@ function mediaOf(message: Obj): { id: string; type: string; mimeType: string | n
   const media = message[type] as Obj;
   const id = str(media.id);
   return id ? { id, type, mimeType: str(media.mime_type) || null } : null;
+}
+
+/** 3 Dec 2026: the id of a tapped reply button or list row (the welcome bot's choices). */
+function replyIdOf(message: Obj): string {
+  if (str(message.type) !== 'interactive' || !isObj(message.interactive)) return '';
+  const reply = isObj(message.interactive.button_reply) ? message.interactive.button_reply : isObj(message.interactive.list_reply) ? message.interactive.list_reply : null;
+  return reply ? str(reply.id).slice(0, 64) : '';
 }
 
 /** The text of one message, whatever its type. */
@@ -104,6 +113,7 @@ export function parseWhatsAppWebhook(payload: unknown): ParsedWhatsAppWebhook {
           kind,
           body: body.slice(0, MAX_INBOUND_TEXT),
           ...(mediaOf(m) ? { media: mediaOf(m) } : {}),
+          ...(replyIdOf(m) ? { replyId: replyIdOf(m) } : {}),
         });
       }
       for (const s of arr(value.statuses)) {

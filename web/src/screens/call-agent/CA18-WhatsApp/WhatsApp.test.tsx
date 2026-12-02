@@ -249,3 +249,18 @@ describe('WhatsApp tab: voice notes and photos (3 Dec, item 37)', () => {
     expect(await screen.findByTestId('wa-media-audio')).toHaveAttribute('src', 'blob:voice');
   });
 });
+
+describe('WhatsApp tab: welcome bot draft (3 Dec, item 14)', () => {
+  it('shows what the person told the bot above the chat', async () => {
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row()] },
+      'GET /whatsapp/conversations/w1': thread({ bot: { step: 'done', language: 'kn', intent: 'job', firstMessage: 'Hi', name: 'Ravi', answers: [{ label: 'Name', value: 'Ravi' }, { label: 'Work', value: 'Cook' }] } }),
+    });
+    signInAs('call_agent');
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /Ravi Kumar/ }));
+    const draft = await screen.findByTestId('wa-bot-draft');
+    expect(draft).toHaveTextContent(/Told the welcome bot.*Needs a job · language kn/);
+    expect(draft).toHaveTextContent('Work: Cook');
+  });
+});

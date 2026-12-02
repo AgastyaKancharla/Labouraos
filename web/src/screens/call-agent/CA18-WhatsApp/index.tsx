@@ -217,6 +217,18 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
 
       {senior && c.status === 'open' && <Reassign conversationId={c.id} current={c.assignedTo?.id ?? null} />}
 
+      {c.bot && (c.bot.intent || c.bot.answers.length > 0) && (
+        <div className="card" data-testid="wa-bot-draft" style={{ marginBottom: 8 }}>
+          <strong>{t('wa.bot.title')}</strong>{' '}
+          <span className="sub">{c.bot.intent ? t(`wa.bot.intent.${c.bot.intent}` as MessageKey) : ''}{c.bot.language ? ` · ${t('wa.bot.language', { language: c.bot.language })}` : ''}{c.bot.step && c.bot.step !== 'done' ? ` · ${t('wa.bot.unfinished')}` : ''}</span>
+          {c.bot.answers.length > 0 && (
+            <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+              {c.bot.answers.map((a) => <li key={a.label}><b>{a.label}:</b> {a.value}</li>)}
+            </ul>
+          )}
+        </div>
+      )}
+
       <ol className="wa-messages" aria-label={name}>
         {c.messages.map((m) => (
           <li key={m.id} className={`wa-msg ${m.direction}${m.kind === 'auto' ? ' auto' : ''}`}>

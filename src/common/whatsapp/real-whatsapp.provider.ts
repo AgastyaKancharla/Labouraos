@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
+import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider, WhatsAppInteractive } from './whatsapp.interface';
 import { parseIndianMobile } from '../phone/indian-mobile';
 import { cleanTemplateValue, metaParameterName, NEW_WHATSAPP_TEMPLATE_NAMES, whatsappTemplate } from '../../modules/message/whatsapp-templates';
 
@@ -234,6 +234,35 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
    * A free-form text reply inside the 24-hour window (Cloud API `type: text`).
    * Outside the window Meta refuses it (error 131047); the caller then offers a template.
    */
+  /** 3 Dec 2026 (welcome bot): buttons or a list, inside the 24-hour window. */
+  async sendInteractive(phone: string, interactive: WhatsAppInteractive): Promise<WhatsAppMessageResult> {
+    const timestamp = new Date();
+    const indian = parseIndianMobile(phone);
+    const to = indian ? indian.slice(1) : phone.replace(/\D/g, '');
+    const payload = interactive.kind === 'buttons'
+      ? { type: 'button', body: { text: interactive.body }, action: { buttons: interactive.buttons.slice(0, 3).map((b) => ({ type: 'reply', reply: { id: b.id, title: b.title.slice(0, 20) } })) } }
+      : { type: 'list', body: { text: interactive.body }, action: { button: interactive.button.slice(0, 20), sections: [{ title: interactive.button.slice(0, 24), rows: interactive.rows.slice(0, 10).map((r) => ({ id: r.id, title: r.title.slice(0, 24) })) }] } };
+    try {
+      const response = await this.fetchFn(`${this.apiUrl}/${this.phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'interactive', interactive: payload }),
+      });
+      const data = (await response.json()) as Record<string, unknown>;
+      if (!response.ok) {
+        const error = (data.error as { message?: string })?.message || `WhatsApp API returned status ${response.status}`;
+        this.logger.error(`[REAL WHATSAPP] Interactive reply failed: ${error}`);
+        return { messageId: '', status: 'failed', phone, templateName: FREE_TEXT_TEMPLATE, error, timestamp };
+      }
+      const messageId = ((data.messages as Array<{ id: string }>) || [])[0]?.id || `wamid_${Date.now()}`;
+      return { messageId, status: 'sent', phone, templateName: FREE_TEXT_TEMPLATE, timestamp };
+    } catch (err: unknown) {
+      const error = err instanceof Error ? err.message : String(err);
+      this.logger.error(`[REAL WHATSAPP] Interactive reply request failed: ${error}`);
+      return { messageId: '', status: 'failed', phone, templateName: FREE_TEXT_TEMPLATE, error, timestamp };
+    }
+  }
+
   async sendTextMessage(phone: string, text: string): Promise<WhatsAppMessageResult> {
     const timestamp = new Date();
     const indian = parseIndianMobile(phone);

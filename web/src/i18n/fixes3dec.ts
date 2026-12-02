@@ -50,4 +50,11 @@ export const fixes3DecEn = {
   // Signed copy at the end of registration (item 12).
   'pub.copy.get': 'Download your signed copy',
   'pub.copy.open': 'Open your signed copy (tap Save as PDF to keep it)',
+  // WhatsApp welcome bot draft (item 14).
+  'wa.bot.title': 'Told the welcome bot',
+  'wa.bot.intent.job': 'Needs a job',
+  'wa.bot.intent.staff': 'Needs staff',
+  'wa.bot.intent.refer': 'Wants to refer people',
+  'wa.bot.language': 'language {language}',
+  'wa.bot.unfinished': 'stopped before the end',
 } as const;
