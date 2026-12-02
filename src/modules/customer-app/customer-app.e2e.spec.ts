@@ -378,7 +378,8 @@ describe('Customer app API', () => {
       const payout = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'payout_details' }).expect(201);
       expect(payout.body.url).toMatch(/\/p\/payout\//);
       const payoutLink = await prisma.publicLink.findFirstOrThrow({ where: { purpose: 'payout_details', subjectType: 'job_seeker', subjectId: seeker.id } });
-      expect(payoutLink.phone).toBe(`+91${phone}`);
+      // The link is his (the phone is stored encrypted) and was issued to this app account.
+      expect(payoutLink.metadata).toMatchObject({ issuedTo: expect.stringMatching(/^customer:/) });
       const home = await auth(http().get(`${API}/me/profiles/${res.body.profileId}/home`), session.accessToken).expect(200);
       expect(home.body).toEqual(expect.objectContaining({ currentStep: 'consent', nextAction: 'open_registration_link', interview: null }));
       expect(home.body.payment.state).toBe('not_started');
