@@ -158,6 +158,8 @@ export type ConsentLinkDetails =
       /** The numbers frozen when the link was sent, for the summary cards (P04). */
       terms: { feePercent: number; gstPercent: number; noBypassMonths: number; noBypassPenaltyPercent: number };
       guarantee: { replacementWindowDays: number; maxFreeReplacements: number; replacementSearchDays: number };
+      /** 1 Dec 2026: the ₹499 first hire, when this agreement version asks for it (1.3 and later). */
+      firstHire: { feePaise: number; refundDays: number } | null;
       /** 25 Nov (rev 211, B1): the owner's live photos taken so far; signing waits for both. */
       ownerPhotos: OwnerPhotoState;
     }
@@ -690,6 +692,9 @@ export class ConsentLinkService {
           maxFreeReplacements: policy.maxFreeReplacements,
           replacementSearchDays: policy.replacementSearchDays,
         },
+        firstHire: agreementAsksFirstHirePayment(record.agreement.version)
+          ? { feePaise: policy.firstHireFeePaise, refundDays: policy.firstHireRefundDays }
+          : null,
         ownerPhotos: this.ownerPhotos
           ? await this.ownerPhotos.state(business.id)
           : { selfie: true, shop: true, shopKind: business.runsFromHome ? 'fssai_with_owner' : 'shop_board', shopKinds: [], smallBusiness: false, fromFieldVisit: false },

@@ -1,3 +1,4 @@
+import { legalStatusOf } from '../legal/legal-status';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import { agentViewerFor, businessForViewer } from '../business/business-agent-view';
@@ -1023,7 +1024,7 @@ export class CallWorkService {
       },
     });
     const policy = await this.pricing.current();
-    const [consents, refund, interviews, followUp] = await Promise.all([
+    const [consents, refund, interviews, followUp, terms] = await Promise.all([
       this.consentMap([s.id]),
       this.refundInfo([s as unknown as SeekerSummary], ctx),
       this.prisma.interview.findMany({
@@ -1039,6 +1040,8 @@ export class CallWorkService {
         where: { subjectType: 'job_seeker', subjectId: s.id, status: 'pending' },
         orderBy: { dueAt: 'asc' },
       }),
+      // An older terms version blocks bookings and offers until he accepts the new one (RECONSENT_REQUIRED).
+      legalStatusOf(this.prisma, 'job_seeker', s.id),
     ]);
     const given = consents.get(s.id) ?? new Set<string>();
     const consentCount = REQUIRED_CONSENTS.filter((p) => given.has(p)).length;
@@ -1089,6 +1092,7 @@ export class CallWorkService {
         maxHits: policy.maxHits,
       },
       registration: { steps: regSteps, done: Object.values(regSteps).filter(Boolean).length, total: 4 },
+      terms: { currentVersion: terms.currentVersion, acceptedVersion: terms.acceptedVersion, needsReconsent: terms.needsReconsent },
       liveOffer: liveOffer
         ? { interviewId: liveOffer.id, replyDueAt: liveOffer.replyDueAt.toISOString(), trade: liveOffer.vacancy.tradeSkill }
         : null,

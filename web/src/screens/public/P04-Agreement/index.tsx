@@ -1,3 +1,4 @@
+import { formatINR } from '../../../lib/format/money';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -56,7 +57,11 @@ export default function Agreement() {
             </a>
           </Row>
         </div>
-        <Muted>{t('pub.agree.next')}</Muted>
+        {details.data?.firstHire ? (
+          <Muted>{t('pub.agree.signedPayNext', { amount: formatINR(details.data.firstHire.feePaise) })}</Muted>
+        ) : (
+          <Muted>{t('pub.agree.next')}</Muted>
+        )}
         {/* B9 (rev 212): a business with few documents finishes its checks on this same link. */}
         <SmallBusinessSteps token={token} ownerName={done.signedName} />
       </>
@@ -96,9 +101,18 @@ export default function Agreement() {
     }
   };
 
+  // 1 Dec 2026 (agreement 1.3): the ₹499 first hire comes first; the percentage fee is for later
+  // hires, or the first one with the guarantee, and only that fee brings free replacements.
+  const firstHire = d.firstHire ?? null;
   const items: [string, string][] = [
-    [t('pub.agree.fee'), t('pub.agree.feeText', { fee: d.terms.feePercent, gst: d.terms.gstPercent })],
-    [t('pub.agree.replacement'), t('pub.agree.replacementText', { days: d.guarantee.replacementWindowDays, count: d.guarantee.maxFreeReplacements })],
+    ...(firstHire
+      ? ([[t('pub.agree.firstHire'), t('pub.agree.firstHireText', { amount: formatINR(firstHire.feePaise), days: firstHire.refundDays })]] as [string, string][])
+      : []),
+    [firstHire ? t('pub.agree.feeLater') : t('pub.agree.fee'), t('pub.agree.feeText', { fee: d.terms.feePercent, gst: d.terms.gstPercent })],
+    [
+      firstHire ? t('pub.agree.replacementGuarantee', { fee: d.terms.feePercent }) : t('pub.agree.replacement'),
+      t('pub.agree.replacementText', { days: d.guarantee.replacementWindowDays, count: d.guarantee.maxFreeReplacements }),
+    ],
     [t('pub.agree.refund', { days: d.guarantee.replacementSearchDays }), t('pub.agree.refundText')],
     [t('pub.agree.noBypass'), t('pub.agree.noBypassText', { months: d.terms.noBypassMonths, penalty: d.terms.noBypassPenaltyPercent })],
     [t('pub.agree.employer'), t('pub.agree.employerText')],
