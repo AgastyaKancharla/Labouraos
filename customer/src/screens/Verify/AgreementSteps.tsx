@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { apiBaseUrl } from '@/api/config';
 import { Banner, Button, Card, ErrorState, ListRow, LoadingState, Text, TextField } from '@/components';
 import { Checkbox } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { formatStampIst } from '@/lib/format';
+import { rupees } from '@/lib/money';
+import { routes } from '@/navigation/routes';
 import { stepErrorText } from '@/verify/errors';
 import { LegalBox } from '@/verify/LegalBox';
 import { useStepsApi } from '@/verify/StepsApiProvider';
@@ -48,8 +51,10 @@ export function AgreementSteps({ token, onFinished }: FlowProps) {
           <ListRow title={t('agree.signedAt')} subtitle={formatStampIst(done.signedAt)} />
           <ListRow title={t('agree.download')} onPress={() => void Linking.openURL(agreementCopyUrl(apiBaseUrl(), token))} last testID="agree-copy" />
         </Card>
-        <Text variant="muted">{t('agree.next')}</Text>
-        <Button label={t('verify.backHome')} onPress={onFinished} testID="agree-home" />
+        {/* 1–2 Dec 2026: after signing, the ₹499 first hire is the next step (then profiles on WhatsApp). */}
+        <Text variant="muted">{t('agree.nextFirstHire')}</Text>
+        <Button label={t('agree.toFirstHire')} arrow onPress={() => router.replace(routes.firstHire)} testID="agree-first-hire" />
+        <Button label={t('verify.backHome')} variant="secondary" onPress={onFinished} testID="agree-home" />
       </View>
     );
   }
@@ -59,11 +64,18 @@ export function AgreementSteps({ token, onFinished }: FlowProps) {
   const ownerPhotos = photos ?? d.ownerPhotos ?? null;
   const photosDone = !ownerPhotos || (ownerPhotos.selfie && ownerPhotos.shop);
   const ready = photosDone && name.trim().length >= 2 && agreeTerms && agreeAuthority && agreeRecording;
+  const fee = d.terms.feePercent;
+  const gstOn = d.terms.gstPercent > 0;
+  const bypassPercent = Math.round(fee * (100 + d.terms.noBypassPenaltyPercent)) / 100;
+  // 1 Dec 2026: agreement 1.3+ asks for the ₹499 first hire; GST shows only once Laboura is GST-registered (gstPercent > 0).
   const items: [string, string][] = [
-    [t('agree.fee'), t('agree.feeText', { fee: d.terms.feePercent, gst: d.terms.gstPercent })],
-    [t('agree.replacement'), t('agree.replacementText', { days: d.guarantee.replacementWindowDays, count: d.guarantee.maxFreeReplacements })],
+    ...(d.firstHire
+      ? ([[t('agree.firstHire'), t('agree.firstHireText', { amount: rupees(d.firstHire.feePaise), days: d.firstHire.refundDays, fee })]] as [string, string][])
+      : []),
+    [t('agree.fee'), d.firstHire ? (gstOn ? t('agree.feeTextLater', { fee, gst: d.terms.gstPercent }) : t('agree.feeTextLaterNoGst', { fee })) : gstOn ? t('agree.feeText', { fee, gst: d.terms.gstPercent }) : t('agree.feeTextNoGst', { fee })],
+    [d.firstHire ? t('agree.replacementWith', { fee }) : t('agree.replacement'), t('agree.replacementText', { days: d.guarantee.replacementWindowDays, count: d.guarantee.maxFreeReplacements })],
     [t('agree.refund', { days: d.guarantee.replacementSearchDays }), t('agree.refundText')],
-    [t('agree.noBypass'), t('agree.noBypassText', { months: d.terms.noBypassMonths, percent: Math.round(d.terms.feePercent * (100 + d.terms.noBypassPenaltyPercent)) / 100 })],
+    [t('agree.noBypass'), gstOn ? t('agree.noBypassText', { months: d.terms.noBypassMonths, percent: bypassPercent }) : t('agree.noBypassTextNoGst', { months: d.terms.noBypassMonths, percent: bypassPercent })],
     [t('agree.employer'), t('agree.employerText')],
   ];
 

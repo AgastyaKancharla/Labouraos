@@ -15,6 +15,7 @@ import { clearDraft, useDraft } from '@/lib/drafts';
 import { RegisterOtpStep } from '../shared/RegisterOtpStep';
 import { businessTypeChoices, contactRoleChoices, experienceChoices, heardFromChoices, shiftChoices } from '../shared/choices';
 import { emptyBusiness, emptyStaffRow, toBusinessForm, validateBusiness, type BusinessErrors } from './form';
+import { fill, usePrefill } from '@/lib/prefill';
 
 /**
  * Business registration, native (proposal 2.2): contact person, the
@@ -29,6 +30,14 @@ export default function RegisterBusiness() {
   const api = useCustomerApi();
   const { refreshAccount, setActiveProfileId } = useAuth();
   const [draft, setDraft, ready] = useDraft('business', emptyBusiness());
+  // 2 Dec: "Welcome back" — start from my own details on another profile (?from=…).
+  const fromKind = usePrefill(ready, setDraft, (d, x) => ({
+    ...d,
+    contactName: fill(d.contactName, x.name),
+    area: fill(d.area, x.area),
+    pincode: fill(d.pincode, x.pincode),
+    pin: d.pin ?? (x.latitude !== null && x.longitude !== null ? { latitude: x.latitude, longitude: x.longitude } : null),
+  }));
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
   const today = todayKeyIst();
@@ -93,6 +102,7 @@ export default function RegisterBusiness() {
     <View style={styles.flex} testID="biz-form">
       {header}
       <Screen>
+        {fromKind ? <Banner tone="ok" message={t('back.prefilled', { kind: t(`back.kind.${fromKind}`) })} testID="biz-prefilled" /> : null}
         <Banner tone="info" message={t('business.howItWorks')} />
         <Text variant="muted">{t('form.autosaved')}</Text>
 

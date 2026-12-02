@@ -1444,3 +1444,22 @@ What changed on the server (no endpoint was removed or renamed; the app needs no
 - **Test-mode code:** `testModeCode` is now also returned while WhatsApp is live, as long as the OTP and SMS vendors are still mock (customer OTP test mode rules otherwise unchanged).
 - **Messages to the person** (receipts, invoices, interview booked / offer check, joining confirmed, payout-details link and so on) now go on WhatsApp first with SMS as backup; interview offers and "we tried to call you" still go on both. The in-app inbox and pushes are unchanged.
 - The SMS link pages (`/p/...`) that the app opens or shares accept the same optional `channel: "sms"` on their "Send code" calls (`POST /consent/send-otp`, `/registration/payment/:token/send-otp`, `/interviews/result/:token/otp`, `/vacancy-confirm/:token/send-otp`, `/referral-links/:slug/send-code`, `/payout-accounts/send-otp`).
+
+## 18. The ₹499 first hire (owner, 1–2 Dec 2026)
+
+A business's own first hire. Only the caller's own business profile (`CustomerScopeService.profile(…, 'business')`); the rules, money and UPI requests are `FirstHireService`'s (`src/modules/first-hire/`), recorded with actor `customer:<accountId>`. Errors: a refusal from the rules is `409 NOT_ALLOWED` (for example an older agreement, already paid), a bad input `400 VALIDATION_FAILED` (for example "sign the agreement first"), with the server's message.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `GET /me/profiles/:profileId/first-hire` | — | the status below |
+| `POST /me/profiles/:profileId/first-hire/plan` | `{ plan: 'starter' \| 'guarantee' }` | the status; refused once the first person is selected |
+| `POST /me/profiles/:profileId/first-hire/pay` | — | the status with `payment.upiUri` and `payment.qrSvg`; a request still waiting for the bank is shown again, never a second one |
+| `POST /me/profiles/:profileId/first-hire/add-guarantee` | — | the status with `firstPlacement.upgradePayment` (15% + GST less the ₹499) while the worker is still in the job |
+
+Status: `businessCode`, `required` (agreement 1.3+ signed), `agreementSigned`, `agreementVersion`, `plan`, `planLocked`, `firstHireFeePaise`, `laterHireFeePercent`, `gstPercent`, `paid`, `paidAt`, `paidOutside`, `payment` (`code`, `status`, `amountPaise`, and `upiUri`/`qrSvg` while pending), `refund` (`days`, `turnDowns`, `after`), `guarantee` (`windowDays`, `freeReplacements`, `searchDays`, from Settings), `firstPlacement` (`code`, `status`, `plan`, `upgradedAt`, `canUpgrade`, `cannotUpgradeReason`, `upgradeDuePaise`, `upgradePayment`). No internal business id.
+
+App: Business Home shows "As per company policy, your first hire is ₹499" until paid; the screen `/first-hire` has the two choices (₹499: one suitable person, no replacement, no refund once given, refunded if no one is selected in time; 15%: ID-verified person, 2 free replacements in 60 days, refund if no replacement in 15 days, the ₹499 counts toward the fee), the UPI QR and "Add the guarantee". After signing the agreement the app goes to it. No police check is offered for now.
+
+## 19. "Welcome back: shall we use the same details?" (owner, 2 Dec 2026)
+
+`GET /me/profiles/:profileId/reuse-details` → `{ kind, name, area, pincode, latitude, longitude, businessName }` from one of the caller's own profiles (a business's owner name only to its owner). The app's flow: language → welcome cards (Find a job / Hire staff / Refer and earn) → mobile + OTP → a new number opens that sign-up; a number that already has that kind of profile opens it; a number with another kind sees "Welcome back" and "Yes, use my details" opens the form with `?from=<profileId>`, filling only empty fields. The new profile's own consent or agreement is always asked. Nothing new is stored.

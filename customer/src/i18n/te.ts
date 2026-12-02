@@ -1,7 +1,9 @@
 import type { MessageKey } from './en';
+import { dec2Te } from './dec2.te';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
+  ...dec2Te,
   // fixes17
   'shifts.title': 'మీ షిఫ్టులు',
   'shifts.intro': 'మీ వ్యాపారంలో ఉండే షిఫ్టులు. ప్రతి ఖాళీకి ఒక షిఫ్ట్ ఎంచుకోండి, ఉదా: ఉదయం 07:00 – 15:00.',

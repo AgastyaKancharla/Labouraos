@@ -1,104 +1,126 @@
-import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { Button, Icon, Text, type IconName } from '@/components';
+import type { ProfileKind } from '@/api/types';
+import { signupIntent } from '@/auth/signupIntent';
+import { Icon, Text, type IconName } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
 import { routes } from '@/navigation/routes';
-import { accents, colors, fonts, shadow, space, type Accent } from '@/theme';
+import { accents, colors, fonts, shadow, type Accent } from '@/theme';
 
 const logo = require('../../../assets/logo-mark.png');
+/** The LABOURA wordmark in the logo's own lettering (Agastya, 2 Dec: "keep the exact font"). */
+const wordmark = require('../../../assets/wordmark.png');
+const WORDMARK_RATIO = 1200 / 183;
 
-const POINTS: { key: string; icon: IconName; accent: Accent; title: MessageKey; body: MessageKey }[] = [
-  { key: 'job', icon: 'briefcase', accent: 'royal', title: 'welcome.jobTitle', body: 'welcome.jobBody' },
-  { key: 'staff', icon: 'store', accent: 'cyan', title: 'welcome.staffTitle', body: 'welcome.staffBody' },
-  { key: 'refer', icon: 'users', accent: 'orange', title: 'welcome.referTitle', body: 'welcome.referBody' },
+const CARDS: { kind: ProfileKind; icon: IconName; accent: Accent; title: MessageKey; body: MessageKey; a11y: MessageKey }[] = [
+  { kind: 'job_seeker', icon: 'briefcase', accent: 'royal', title: 'welcome.jobTitle', body: 'welcome.jobBody', a11y: 'welcome.jobTap' },
+  { kind: 'business', icon: 'store', accent: 'cyan', title: 'welcome.staffTitle', body: 'welcome.staffBody', a11y: 'welcome.staffTap' },
+  { kind: 'referral_partner', icon: 'users', accent: 'orange', title: 'welcome.referTitle', body: 'welcome.referBody', a11y: 'welcome.referTap' },
 ];
 
 /**
- * Step 1 for everyone (proposal 2.1): the welcome, then one large button to
- * sign in. English only (Master Guide rev 193): no language choice.
- * Version 2: navy with the gold swoosh arc, the logo on a white tile, and
- * three swipeable cards saying what Laboura does for each kind of person.
+ * The welcome (version 3, Agastya 2 Dec 2026): the logo with the LABOURA wordmark and the
+ * tagline, then three cards — Find a job, Hire staff, Refer and earn. Tapping a card is the
+ * start: sign in with the mobile number, then that sign-up (or "Welcome back" when the number
+ * already has a profile). No "Get started" button; "Already registered? Sign in" for people
+ * who only want to log in.
  */
 export default function Welcome() {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const cardWidth = Math.min(320, width - 70);
-  const [page, setPage] = useState(0);
+  const start = (kind: ProfileKind | null) => {
+    signupIntent.set(kind);
+    router.push(routes.signIn);
+  };
   return (
-    <View style={[styles.page, { paddingTop: insets.top + space.lg, paddingBottom: insets.bottom + space.xl }]} testID="welcome">
+    <View style={styles.page} testID="welcome">
       <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Svg width="100%" height="100%" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
-          <Circle cx={195} cy={230} r={140} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
-          <Circle cx={195} cy={230} r={205} fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth={1.5} />
-          <Path d="M-20 500 Q195 380 410 500" fill="none" stroke={colors.goldRaw} strokeWidth={3} opacity={0.9} />
-          <Path d="M-20 520 Q195 400 410 520" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={2} />
+          <Circle cx={195} cy={150} r={130} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={1.5} />
+          <Circle cx={195} cy={150} r={195} fill="none" stroke="rgba(255,255,255,0.045)" strokeWidth={1.5} />
+          <Path d="M-20 390 Q195 300 410 390" fill="none" stroke={colors.goldRaw} strokeWidth={3} opacity={0.9} />
+          <Path d="M-20 408 Q195 318 410 408" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth={2} />
         </Svg>
       </View>
-      <View style={styles.brand}>
-        <View style={styles.logoTile}>
-          <Image source={logo} style={styles.logo} accessibilityLabel={t('common.brand')} />
-        </View>
-        <Text style={styles.brandName} accessibilityRole="header">
-          {t('common.brand')}
-        </Text>
-        <Text style={styles.tagline}>{t('welcome.tagline')}</Text>
-      </View>
-      <View style={styles.flex} />
-      <Text style={styles.title}>{t('welcome.title')}</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        snapToInterval={cardWidth + 12}
-        decelerationRate="fast"
-        style={styles.scroller}
-        contentContainerStyle={styles.cards}
-        onScroll={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / (cardWidth + 12)))}
-        scrollEventThrottle={32}
-        testID="welcome-points"
-      >
-        {POINTS.map((p) => (
-          <View key={p.key} style={[styles.card, { width: cardWidth }]} testID={`welcome-point-${p.key}`}>
-            <View style={[styles.tile, { backgroundColor: accents[p.accent].bg }]}>
-              <Icon name={p.icon} size={24} color={accents[p.accent].fg} />
-            </View>
-            <Text style={styles.cardTitle}>{t(p.title)}</Text>
-            <Text style={styles.cardBody}>{t(p.body)}</Text>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 20 }]} bounces={false}>
+        <View style={styles.brand} accessible accessibilityRole="header" accessibilityLabel={`${t('common.brand')}. ${t('welcome.brandTagline')}`}>
+          <View style={styles.logoTile}>
+            <Image source={logo} style={styles.logo} />
           </View>
-        ))}
+          <Image source={wordmark} style={styles.wordmark} resizeMode="contain" testID="welcome-wordmark" />
+          <Text style={styles.tagline} testID="welcome-tagline">
+            {t('welcome.brandTagline')}
+          </Text>
+        </View>
+
+        <Text style={styles.title}>{t('welcome.choose')}</Text>
+        <View style={styles.cards}>
+          {CARDS.map((c) => {
+            const a = accents[c.accent];
+            return (
+              <Pressable
+                key={c.kind}
+                onPress={() => start(c.kind)}
+                accessibilityRole="button"
+                accessibilityLabel={`${t(c.a11y)}. ${t(c.body)}`}
+                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+                testID={`welcome-card-${c.kind}`}
+              >
+                <View style={[styles.bar, { backgroundColor: a.raw }]} />
+                <View style={[styles.tile, { backgroundColor: a.bg }]}>
+                  <Icon name={c.icon} size={24} color={a.fg} />
+                </View>
+                <View style={styles.cardText}>
+                  <Text style={styles.cardTitle}>{t(c.title)}</Text>
+                  <Text style={styles.cardBody}>{t(c.body)}</Text>
+                </View>
+                <View style={[styles.go, { backgroundColor: a.raw }]}>
+                  <Icon name="chevron-right" size={18} color={a.on} />
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        <Pressable onPress={() => start(null)} accessibilityRole="link" style={styles.signIn} hitSlop={10} testID="welcome-sign-in">
+          <Text style={styles.signInText}>{t('welcome.signInLink')}</Text>
+        </Pressable>
       </ScrollView>
-      <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {POINTS.map((p, i) => (
-          <View key={p.key} style={[styles.dot, i === page && styles.dotOn]} />
-        ))}
-      </View>
-      <View style={styles.actions}>
-        <Button label={t('welcome.start')} variant="light" arrow onPress={() => router.push(routes.signIn)} testID="welcome-start" />
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.navy },
-  flex: { flex: 1, minHeight: 16 },
-  brand: { alignItems: 'center', gap: 8, paddingTop: 40, paddingHorizontal: space.lg },
-  logoTile: { width: 116, height: 116, borderRadius: 34, backgroundColor: colors.white, padding: 8, ...shadow.light },
-  logo: { width: 100, height: 100, borderRadius: 28 },
-  brandName: { fontFamily: fonts.display800, fontSize: 38, color: colors.white, marginTop: 10, letterSpacing: -0.5 },
-  tagline: { fontFamily: fonts.body500, fontSize: 16, color: colors.navSoft },
-  title: { fontFamily: fonts.display700, fontSize: 19, color: colors.white, paddingHorizontal: 24, marginBottom: 12 },
-  scroller: { flexGrow: 0 },
-  cards: { paddingHorizontal: 24, gap: 12, alignItems: 'flex-start' },
-  card: { backgroundColor: colors.white, borderRadius: 24, padding: 20, gap: 8, ...shadow.light },
-  tile: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
-  cardTitle: { fontFamily: fonts.display800, fontSize: 20, color: colors.navy },
-  cardBody: { fontFamily: fonts.body400, fontSize: 15, lineHeight: 21, color: colors.soft },
-  dots: { flexDirection: 'row', gap: 6, justifyContent: 'center', marginTop: 14, marginBottom: 18 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.35)' },
-  dotOn: { width: 20, backgroundColor: colors.goldRaw },
-  actions: { paddingHorizontal: 20 },
+  content: { flexGrow: 1, paddingHorizontal: 20 },
+  brand: { alignItems: 'center', gap: 12, marginBottom: 34 },
+  logoTile: { width: 104, height: 104, borderRadius: 30, backgroundColor: colors.white, padding: 7, ...shadow.light },
+  logo: { width: 90, height: 90, borderRadius: 24 },
+  wordmark: { width: 236, height: 236 / WORDMARK_RATIO, marginTop: 8 },
+  tagline: { fontFamily: fonts.display600, fontSize: 11.5, letterSpacing: 1.6, color: colors.navSoft, textAlign: 'center' },
+  title: { fontFamily: fonts.display700, fontSize: 19, color: colors.white, marginBottom: 12, marginTop: 'auto' },
+  cards: { gap: 12 },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 16,
+    paddingLeft: 18,
+    paddingRight: 14,
+    borderRadius: 22,
+    backgroundColor: colors.white,
+    overflow: 'hidden',
+    ...shadow.light,
+  },
+  pressed: { transform: [{ scale: 0.98 }], opacity: 0.94 },
+  bar: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 5 },
+  tile: { width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  cardText: { flex: 1, gap: 3 },
+  cardTitle: { fontFamily: fonts.display800, fontSize: 18, color: colors.navy },
+  cardBody: { fontFamily: fonts.body400, fontSize: 14, lineHeight: 19, color: colors.soft },
+  go: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  signIn: { alignSelf: 'center', marginTop: 22, paddingVertical: 6 },
+  signInText: { fontFamily: fonts.body600, fontSize: 15, color: colors.white, textDecorationLine: 'underline' },
 });

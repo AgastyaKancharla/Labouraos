@@ -1,12 +1,14 @@
 import { Redirect } from 'expo-router';
 import { useAuth } from '@/auth/AuthProvider';
+import { signupIntent } from '@/auth/signupIntent';
 import { ErrorState, LoadingState } from '@/components';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 
 /**
- * Where to start: no language picked yet → the language screen; signed out → sign-in; signed in without a
- * verified phone → "Your mobile number"; no profile yet → the role picker;
+ * Where to start: no language picked yet → the language screen; signed out → the welcome cards; signed in without a
+ * verified phone → "Your mobile number"; a welcome card tapped → that sign-up or "Welcome back";
+ * no profile yet → the role picker;
  * otherwise Home.
  */
 export default function Start() {
@@ -21,6 +23,8 @@ export default function Start() {
     return <LoadingState />;
   }
   if (!account.phoneVerified) return <Redirect href={routes.verifyPhone} />;
+  // 2 Dec: a card was tapped on the welcome screen: that sign-up, or "Welcome back" for a known number.
+  if (signupIntent.get()) return <Redirect href={routes.continueSignup} />;
   if (account.profiles.length === 0) return <Redirect href={routes.role} />;
   return <Redirect href={routes.home} />;
 }

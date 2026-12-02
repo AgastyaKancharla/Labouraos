@@ -14,6 +14,7 @@ import type { Accent, Tone } from '@/theme';
 import type { HeroInfo } from './hero';
 import { ShiftsCard } from '../shared/Shifts';
 import { BusinessInterviews } from './BusinessInterviews';
+import { FirstHireCard } from './FirstHireCard';
 
 /** Hero chip tone for a tracker step: done green, waiting amber, booked cyan, not started grey, paused red. */
 const STEP_TONE: Record<StepState, Tone> = { done: 'green', in_progress: 'amber', not_started: 'neutral' };
@@ -93,6 +94,7 @@ export function BusinessHomeView({ profileId, home, hero, belowHero }: { profile
           ))}
         </View>
       </HeroCard>
+      <FirstHireCard profileId={profileId} />
       {belowHero}
 
       <StatGrid>

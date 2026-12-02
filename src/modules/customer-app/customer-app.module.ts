@@ -16,6 +16,9 @@ import { CustomerRequestsService } from './customer-requests.service';
 import { CustomerOptionsService } from './customer-options.service';
 import { CustomerWorkersService } from './customer-workers.service';
 import { CustomerReferralLeadsService } from './customer-referral-leads.service';
+import { CustomerFirstHireService } from './customer-first-hire.service';
+import { CustomerReuseService } from './customer-reuse.service';
+import { FirstHireModule } from '../first-hire/first-hire.module';
 
 /**
  * Customer app: self-registration, link issuing, Home status, vacancy drafts,
@@ -24,8 +27,8 @@ import { CustomerReferralLeadsService } from './customer-referral-leads.service'
  * business, referral, consent and vacancy services. Agent A owns this folder.
  */
 @Module({
-  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule],
+  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule],
   controllers: [CustomerAppController],
-  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, RegistrationJourneyService],
+  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService],
 })
 export class CustomerAppModule {}

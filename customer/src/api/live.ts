@@ -24,7 +24,7 @@ import type { BusinessInterview,
   StepState,
   VacancyStatus,
   VacancySummary,
-  LegalDocumentView, WorkersAnswer, ReferralLeadsAnswer } from './types';
+  LegalDocumentView, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails } from './types';
 
 /**
  * The real API: docs/customer-app-api.md (Agent A, merged in PR #140), under
@@ -608,6 +608,11 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       };
     },
 
+    reuseDetails: (profileId) => api.get<ReusableDetails>(`${profilePath(profileId)}/reuse-details`),
+    firstHire: (profileId) => api.get<FirstHireStatus>(`${profilePath(profileId)}/first-hire`),
+    chooseFirstHirePlan: (profileId, plan) => api.post<FirstHireStatus>(`${profilePath(profileId)}/first-hire/plan`, { plan }),
+    payFirstHire: (profileId) => api.post<FirstHireStatus>(`${profilePath(profileId)}/first-hire/pay`, {}),
+    addFirstHireGuarantee: (profileId) => api.post<FirstHireStatus>(`${profilePath(profileId)}/first-hire/add-guarantee`, {}),
     workers: (profileId) => api.get<WorkersAnswer>(`${profilePath(profileId)}/workers`),
     reportWorkerLeft: (profileId, placementId, input) =>
       api.post<{ reportId: string; status: string }>(`${profilePath(profileId)}/workers/${enc(placementId)}/left`, {

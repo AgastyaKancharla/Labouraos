@@ -264,7 +264,10 @@ describe('Business agreement in the app', () => {
     const steps = spiedSteps();
     await renderVerify('business_agreement', 'p-biz', steps);
     const page = await screen.findByTestId('agree');
-    expect(page).toHaveTextContent(/50% of the first month’s salary \+ 18% GST/);
+    // 1–2 Dec 2026: the ₹499 first hire by company policy, then 15%; no GST until Laboura is GST-registered.
+    expect(page).toHaveTextContent(/As per company policy, your first hire is ₹499/);
+    expect(page).toHaveTextContent(/15% of the first month’s salary/);
+    expect(page).not.toHaveTextContent(/GST/);
     expect(screen.getByTestId('agree-otp-send')).toBeDisabled();
     // Rev 211: both photos before signing — a live selfie, then the shop with its place.
     await fireEvent.press(await screen.findByTestId('owner-selfie-take'));
