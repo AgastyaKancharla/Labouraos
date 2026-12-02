@@ -63,20 +63,26 @@ type ReceivedPayment = {
 export function summariseReceived(received: readonly ReceivedPayment[], refundsPaid: readonly { amount: number }[]): MoneyTotals {
   const activation = received.filter((p) => p.type === 'activation' || p.type === 'reactivation');
   // 1 Dec 2026: a business's first hire is paid in parts (the ₹499, then any balance at selection or
-  // for the guarantee). Each part counts at what was received, with no GST (none until registration).
+  // for the guarantee). Each part counts once, at what was received.
   const isFirstHireMoney = (p: ReceivedPayment) =>
     p.type === 'first_hire_fee' || p.type === 'guarantee_upgrade' || (p.type === 'placement_fee' && Boolean(p.placement?.firstHirePlan));
   const firstHire = received.filter(isFirstHireMoney);
   const placement = received.filter((p) => isFeePaymentType(p.type) && !isFirstHireMoney(p));
   const bypass = received.filter((p) => p.type === 'bypass_charge');
   const activationPaise = sumPaise(activation.map((p) => p.amount));
+  // The ₹499 carries no GST; a 15% balance or a guarantee carries the placement's whole GST (the ₹499
+  // came off the fee, not the GST), so that part is GST and the rest is fee.
+  const firstHireGst = (p: ReceivedPayment) =>
+    p.type === 'first_hire_fee' || p.placement?.firstHirePlan === 'starter' ? 0 : Math.min(p.amount, p.placement?.gstAmount ?? 0);
   const placementFeePaise =
-    sumPaise(placement.map((p) => p.placement?.placementFee ?? p.amount - (p.placement?.gstAmount ?? 0))) + sumPaise(firstHire.map((p) => p.amount));
+    sumPaise(placement.map((p) => p.placement?.placementFee ?? p.amount - (p.placement?.gstAmount ?? 0))) +
+    sumPaise(firstHire.map((p) => p.amount - firstHireGst(p)));
   // Only a payment whose charge stands (not cancelled, row found) counts; never the gross amount.
   const counted = bypass.filter((p) => p.bypass);
   const bypassChargePaise = sumPaise(counted.map((p) => p.bypass!.taxablePaise));
   const gstPaise =
     sumPaise(placement.map((p) => (p.placement ? p.amount - p.placement.placementFee : 0))) +
+    sumPaise(firstHire.map(firstHireGst)) +
     sumPaise(counted.map((p) => p.bypass!.gstPaise));
   const refundsPaidPaise = sumPaise(refundsPaid.map((p) => p.amount));
   const grossPaise = activationPaise + placementFeePaise + bypassChargePaise;

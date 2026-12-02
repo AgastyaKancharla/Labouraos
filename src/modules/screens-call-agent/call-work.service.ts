@@ -1,4 +1,4 @@
-import { legalStatusOf } from '../legal/legal-status';
+import { LegalDocumentService } from '../legal/legal-document.service';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import { agentViewerFor, businessForViewer } from '../business/business-agent-view';
@@ -131,6 +131,7 @@ export class CallWorkService {
     private readonly leaderboard: LeaderboardService,
     private readonly clock: CallWorkClock,
     private readonly signupFacts: SignupFactsService,
+    private readonly legal: LegalDocumentService,
   ) {}
 
   // ---------------------------------------------------------------- context
@@ -1041,7 +1042,7 @@ export class CallWorkService {
         orderBy: { dueAt: 'asc' },
       }),
       // An older terms version blocks bookings and offers until he accepts the new one (RECONSENT_REQUIRED).
-      legalStatusOf(this.prisma, 'job_seeker', s.id),
+      this.legal.status('job_seeker', s.id),
     ]);
     const given = consents.get(s.id) ?? new Set<string>();
     const consentCount = REQUIRED_CONSENTS.filter((p) => given.has(p)).length;

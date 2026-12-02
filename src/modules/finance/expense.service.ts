@@ -541,10 +541,15 @@ export class ExpenseService {
     // Paid no-bypass charges: fee + penalty is revenue, their GST is GST collected (as on FN-Tax).
     const bypass = received.filter((p) => p.type === 'bypass_charge' && p.bypass);
     const activationPaise = sumPaise(activation.map((p) => p.amount));
-    const placementFeePaise = sumPaise(fees.map((p) => p.placement?.placementFee ?? p.amount)) + sumPaise(firstHire.map((p) => p.amount));
+    // The ₹499 carries no GST; a 15% balance or a guarantee carries the placement's whole GST.
+    const firstHireGst = (p: (typeof firstHire)[number]) =>
+      p.type === 'first_hire_fee' || p.placement?.firstHirePlan === 'starter' ? 0 : Math.min(p.amount, p.placement?.gstAmount ?? 0);
+    const placementFeePaise = sumPaise(fees.map((p) => p.placement?.placementFee ?? p.amount)) + sumPaise(firstHire.map((p) => p.amount - firstHireGst(p)));
     const bypassChargePaise = sumPaise(bypass.map((p) => p.bypass?.taxablePaise ?? 0));
     const gstCollectedPaise =
-      sumPaise(fees.map((p) => (p.placement ? p.amount - p.placement.placementFee : 0))) + sumPaise(bypass.map((p) => p.bypass?.gstPaise ?? 0));
+      sumPaise(fees.map((p) => (p.placement ? p.amount - p.placement.placementFee : 0))) +
+      sumPaise(firstHire.map(firstHireGst)) +
+      sumPaise(bypass.map((p) => p.bypass?.gstPaise ?? 0));
     const refundsPaise = sumPaise(refunds.map((r) => r.amount));
     const billsPaise = sumPaise(bills.map((b) => b.amountPaise));
     const payoutsPaise = sumPaise(payouts.map((p) => p.amount));

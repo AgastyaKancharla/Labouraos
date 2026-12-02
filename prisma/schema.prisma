@@ -539,6 +539,8 @@ model Business {
   firstHirePaidAt          DateTime?
   firstHirePaidOutside     Boolean  @default(false)
   firstHirePlanChangedAt   DateTime?
+  /// The ₹499 the business agreed to when it signed 1.3 (frozen with the text; null: today's setting).
+  firstHireFeePaise        Int?
   suspendedByStaffId       String?
   suspensionReason         String?
   /// 25 Nov (rev 211, B1): the business runs from the owner's home (a home kitchen, tiffin or

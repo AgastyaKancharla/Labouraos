@@ -213,6 +213,18 @@ describe('CEO money totals: the first hire (1 Dec 2026)', () => {
     );
     expect(totals).toMatchObject({ placementFeePaise: 49900 + 0 + 250100 + 300000, gstPaise: 0, placementCount: 2, receivedInclGstPaise: 600000 });
   });
+
+  it('with GST on, a 15% balance or a guarantee is split into its GST and the fee; the ₹499 stays without GST', () => {
+    const totals = summariseReceived(
+      [
+        { type: 'first_hire_fee', amount: 49900, placement: null },
+        // ₹3,000 fee + ₹540 GST − ₹499 = ₹3,041.
+        { type: 'guarantee_upgrade', amount: 304100, placement: { placementFee: 300000, gstAmount: 54000, firstHirePlan: 'guarantee' } },
+      ],
+      [],
+    );
+    expect(totals).toMatchObject({ placementFeePaise: 49900 + 250100, gstPaise: 54000, receivedInclGstPaise: 354000 });
+  });
 });
 
 describe('CEO portal routes are for the CEO only', () => {

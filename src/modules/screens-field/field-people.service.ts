@@ -1,4 +1,4 @@
-import { legalStatusOf } from '../legal/legal-status';
+import { LegalDocumentService } from '../legal/legal-document.service';
 import { Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -303,6 +303,7 @@ export class FieldPeopleService {
     private readonly redesign: FieldRedesignService,
     private readonly stuck: ProfileStuckService,
     private readonly pricing: PricingService,
+    private readonly legal: LegalDocumentService,
     @Optional() @Inject(CANDIDATE_PHOTO_STORAGE) private readonly photos?: CandidatePhotoStorage,
   ) {}
 
@@ -407,7 +408,7 @@ export class FieldPeopleService {
         // Rev 211: paid but waiting for the ID check still has a step to finish (the ID check).
         const unpaid = (!s.steps.paidAt || s.status === PAID_WAITING_ID) && !ENDED_SEEKER.includes(s.status) && s.status !== 'active';
         const stuck = unpaid ? await this.stuckOf(s.id).catch(() => null) : null;
-        const termsOutdated = s.status === 'active' ? (await legalStatusOf(this.prisma, 'job_seeker', s.id)).needsReconsent : false;
+        const termsOutdated = s.status === 'active' ? (await this.legal.status('job_seeker', s.id)).needsReconsent : false;
         const fieldRow = seekerRowState({
           status: s.status,
           stuck,
@@ -546,7 +547,7 @@ export class FieldPeopleService {
       placed,
       nextInterviewAt: e.nextInterviewAt,
       bookableVacancyId: e.bookableVacancyId,
-      termsOutdated: seeker.status === 'active' ? (await legalStatusOf(this.prisma, 'job_seeker', seeker.id)).needsReconsent : false,
+      termsOutdated: seeker.status === 'active' ? (await this.legal.status('job_seeker', seeker.id)).needsReconsent : false,
     });
     type Event = { at: string; kind: string; detail: string | null };
     const history: Event[] = [{ at: seeker.createdAt.toISOString(), kind: 'registered', detail: null }];
