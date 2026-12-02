@@ -70,7 +70,7 @@ describe('Security M3: phone changes need a code of the right purpose and the ol
     expect((await patch(path(), { phone: phones[newKey], phoneOtpRequestId: right, reason: 'new number' })).status).toBe(200);
     const notices = noticeTo(phones[oldKey]);
     expect(notices).toHaveLength(1);
-    expect(notices[0].variables).toEqual(expect.objectContaining({ newLast4: phones[newKey].slice(-4) }));
+    expect(notices[0].variables).toEqual(expect.objectContaining({ newLastFour: phones[newKey].slice(-4) }));
     expect(JSON.stringify(notices[0].variables)).not.toContain(phones[newKey].slice(3));
   });
 });

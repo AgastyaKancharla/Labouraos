@@ -51,8 +51,8 @@ describe('Real WhatsApp provider: template payload shape', () => {
     const template = calls[0].body.template as { language: { code: string }; components: Array<{ parameters: Array<{ parameter_name: string; text: string }> }> };
     expect(template.language).toEqual({ code: 'en' });
     expect(template.components[0].parameters.map((p) => p.parameter_name)).toEqual(['candidate_first_name', 'joining_date']);
-    await provider.sendTemplateMessage('+919876543210', 'phone_number_changed', { code: 'LB-1', newLast4: '3210' });
-    expect((calls[1].body.template as typeof template).components[0].parameters.map((p) => p.parameter_name)).toEqual(['code', 'new_last4']);
+    await provider.sendTemplateMessage('+919876543210', 'phone_number_changed', { code: 'LB-1', newLastFour: '3210' });
+    expect((calls[1].body.template as typeof template).components[0].parameters.map((p) => p.parameter_name)).toEqual(['code', 'new_last_four']);
   });
 
   it('rev 211: a code goes with the Authentication template: the code in the body and on the copy-code button', async () => {

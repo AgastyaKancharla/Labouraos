@@ -80,13 +80,13 @@ Hi {{first_name}}, thank you! Your payment for Laboura registration {{code}} has
 **Body**
 
 ```text
-Hi {{first_name}}, you are now a Laboura referral partner ({{code}}). Share your personal link with people looking for a job or staff: {{link}} Thank you for working with Laboura.
+Hi {{first_name}}, your Laboura referral partner registration ({{code}}) is complete. This is your personal referral link: {{link}} Keep this message for your records.
 ```
 
 | Variable | Sample value |
 | --- | --- |
 | `{{first_name}}` | Ravi |
-| `{{code}}` | LB-00123 |
+| `{{code}}` | RF-00007 |
 | `{{link}}` | https://app.laboura.com/r/ravi-k7m4 |
 
 ## business_registration_done
@@ -118,7 +118,7 @@ Hi {{first_name}}, {{business_name}} is now verified on Laboura ({{code}}). Our 
 **Body**
 
 ```text
-Hi {{first_name}}, your Laboura registration is waiting at the {{step}} step. Continue where you stopped: {{link}} Reply here if you need help.
+Hi {{first_name}}, the Laboura registration you started is saved at the {{step}} step. Continue where you stopped: {{link}} Reply here if you need help.
 ```
 
 | Variable | Sample value |
@@ -312,7 +312,7 @@ Hi {{candidate_name}}, Laboura tried to call you today about {{trade}} jobs and 
 **Body**
 
 ```text
-Laboura job offer: an interview for {{job_type}} in {{area}}, salary {{salary_range}}, {{shift}} shift, on {{interview_day}} at {{interview_time}}. Accept or decline here: {{link}} Please reply within 48 hours.
+Laboura interview invitation: an interview for {{job_type}} in {{area}}, salary {{salary_range}}, {{shift}} shift, on {{interview_day}} at {{interview_time}}. Accept or decline here: {{link}} Please reply within 48 hours.
 ```
 
 | Variable | Sample value |
@@ -322,8 +322,8 @@ Laboura job offer: an interview for {{job_type}} in {{area}}, salary {{salary_ra
 | `{{salary_range}}` | ₹15,000–₹18,000 |
 | `{{shift}}` | day |
 | `{{interview_day}}` | 26 Nov 2026 |
-| `{{interview_time}}` | 26 Nov 2026, 11:00 am |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+| `{{interview_time}}` | 11:00 am |
+| `{{link}}` | https://app.laboura.com/p/offer/k7m4q2px |
 
 ## interview_booked
 
@@ -341,7 +341,7 @@ Your Laboura interview is confirmed: {{business_name}}, {{address}}, {{area}}, o
 | Variable | Sample value |
 | --- | --- |
 | `{{business_name}}` | Sri Ganesh Hotel |
-| `{{address}}` | 12, 15th Cross, JP Nagar |
+| `{{address}}` | 12, 15th Cross |
 | `{{area}}` | JP Nagar |
 | `{{interview_time}}` | 26 Nov 2026, 11:00 am |
 | `{{contact_person}}` | Mr Prakash |
@@ -381,7 +381,7 @@ Laboura: please record the result of the interview on {{interview_time}} here: {
 | Variable | Sample value |
 | --- | --- |
 | `{{interview_time}}` | 26 Nov 2026, 11:00 am |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+| `{{link}}` | https://app.laboura.com/p/interview-result/k7m4q2px |
 
 ## candidate_offer_check
 
@@ -398,7 +398,7 @@ Laboura: were you offered the job at your interview today? Tell us here: {{link}
 
 | Variable | Sample value |
 | --- | --- |
-| `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+| `{{link}}` | https://app.laboura.com/p/offer-check/k7m4q2px |
 
 ## interview_result_confirm_details
 
@@ -578,7 +578,7 @@ Laboura payment request: Rs {{amount}} to {{payee_name}}. Pay safely by UPI here
 | Variable | Sample value |
 | --- | --- |
 | `{{amount}}` | 499.00 |
-| `{{payee_name}}` | Laboura Staffing Pvt Ltd |
+| `{{payee_name}}` | Laboura |
 | `{{link}}` | https://app.laboura.com/p/pay/k7m4q2px |
 
 ## payment_only_link
@@ -646,7 +646,7 @@ Thank you! Laboura received your payment. Your invoice {{invoice_code}}: {{link}
 **Body**
 
 ```text
-Laboura: please add the UPI or bank details for your payout here: {{link}} The link works for 24 hours.
+Laboura: to receive your payout, choose where we should pay you on this secure page: {{link}} The link works for 24 hours.
 ```
 
 | Variable | Sample value |
@@ -698,13 +698,13 @@ Laboura: as you asked on the call, your consent for {{purposes}} is withdrawn. T
 **Body**
 
 ```text
-Laboura: the mobile number on your Laboura record {{code}} was changed to one ending {{new_last4}}. Call Laboura if this was not you.
+Laboura: the mobile number on your Laboura record {{code}} was changed to one ending {{new_last_four}}. Call Laboura if this was not you.
 ```
 
 | Variable | Sample value |
 | --- | --- |
 | `{{code}}` | LB-00123 |
-| `{{new_last4}}` | 3210 |
+| `{{new_last_four}}` | 3210 |
 
 ## attendance_leave_decision
 
@@ -759,7 +759,7 @@ Hi {{first_name}}, your details for Laboura registration {{code}} are saved. Nex
 | --- | --- |
 | `{{first_name}}` | Ravi |
 | `{{code}}` | LB-00123 |
-| `{{amount}}` | 499.00 |
+| `{{amount}}` | Rs 499 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
 | `{{days}}` | 30 |
 

@@ -28,7 +28,8 @@ export function templateProblems(def: WhatsAppTemplateDef): string[] {
   }
   for (const key of used) {
     const meta = metaParameterName(key);
-    if (!/^[a-z][a-z0-9_]*$/.test(meta)) problems.push(`variable ${key} is not lowercase_underscore as ${meta}`);
+    // Meta: named parameters are lowercase letters and underscores only (no digits; 2 Dec).
+    if (!/^[a-z][a-z_]*$/.test(meta)) problems.push(`variable ${key} is not lowercase_underscore as ${meta}`);
   }
   const metaNames = used.map(metaParameterName);
   if (new Set(metaNames).size !== metaNames.length) problems.push('a variable is used twice');
@@ -78,7 +79,7 @@ function templateNamesUsedInCode(): Set<string> {
 describe('WhatsApp templates follow Meta\'s rules (rev 211)', () => {
   it('turns camelCase keys into lowercase_underscore parameter names', () => {
     expect(metaParameterName('firstName')).toBe('first_name');
-    expect(metaParameterName('newLast4')).toBe('new_last4');
+    expect(metaParameterName('newLastFour')).toBe('new_last_four');
     expect(metaParameterName('link')).toBe('link');
     expect(metaParameterName('candidateFirstName')).toBe('candidate_first_name');
     expect(metaParameterName('upiURL')).toBe('upi_url');

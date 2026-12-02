@@ -31,7 +31,7 @@ export async function sendPhoneChangedNotice(
       subjectType: input.subjectType,
       subjectId: input.subjectId,
       recipientPhone: input.oldPhone,
-      variables: { code: input.code, newLast4: phoneLast4(input.newPhone) },
+      variables: { code: input.code, newLastFour: phoneLast4(input.newPhone) },
     })
     .catch(() => undefined);
 }

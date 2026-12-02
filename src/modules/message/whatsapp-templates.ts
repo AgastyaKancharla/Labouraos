@@ -59,9 +59,10 @@ export const WHATSAPP_TEMPLATES = {
   partner_registration_done: {
     name: 'partner_registration_done',
     label: 'Referral partner registration done',
-    text: 'Hi {{firstName}}, you are now a Laboura referral partner ({{code}}). Share your personal link with people looking for a job or staff: {{link}} Thank you for working with Laboura.',
+    // 2 Dec: no "share your link with people" (Meta reads that as promotion and bills it as Marketing).
+    text: 'Hi {{firstName}}, your Laboura referral partner registration ({{code}}) is complete. This is your personal referral link: {{link}} Keep this message for your records.',
     variables: ['firstName', 'code', 'link'],
-    samples: { link: 'https://app.laboura.com/r/ravi-k7m4' },
+    samples: { code: 'RF-00007', link: 'https://app.laboura.com/r/ravi-k7m4' },
   },
   business_registration_done: {
     name: 'business_registration_done',
@@ -73,7 +74,8 @@ export const WHATSAPP_TEMPLATES = {
   registration_stopped: {
     name: 'registration_stopped',
     label: 'Registration stopped part-way',
-    text: 'Hi {{firstName}}, your Laboura registration is waiting at the {{step}} step. Continue where you stopped: {{link}} Reply here if you need help.',
+    // 2 Dec: "the registration you started" ties it to what the person did (a plain reminder risks Marketing).
+    text: 'Hi {{firstName}}, the Laboura registration you started is saved at the {{step}} step. Continue where you stopped: {{link}} Reply here if you need help.',
     variables: ['firstName', 'step', 'link'],
   },
   payment_stuck: {
@@ -153,8 +155,10 @@ export const WHATSAPP_TEMPLATES = {
   interview_offer: {
     name: 'interview_offer',
     label: 'Interview offer',
-    text: 'Laboura job offer: an interview for {{jobType}} in {{area}}, salary {{salaryRange}}, {{shift}} shift, on {{interviewDay}} at {{interviewTime}}. Accept or decline here: {{link}} Please reply within 48 hours.',
+    // 2 Dec: "interview invitation", not "job offer" ("offer" reads as promotion to Meta).
+    text: 'Laboura interview invitation: an interview for {{jobType}} in {{area}}, salary {{salaryRange}}, {{shift}} shift, on {{interviewDay}} at {{interviewTime}}. Accept or decline here: {{link}} Please reply within 48 hours.',
     variables: ['jobType', 'area', 'salaryRange', 'shift', 'interviewDay', 'interviewTime', 'link'],
+    samples: { interviewTime: '11:00 am', link: 'https://app.laboura.com/p/offer/k7m4q2px' },
     notes: 'Always sent on WhatsApp and by SMS together (an offer is one of the three ways of reaching him that the hit rule counts).',
   },
   // Interviews and joining.
@@ -163,6 +167,7 @@ export const WHATSAPP_TEMPLATES = {
     label: 'Interview confirmed (to the job seeker)',
     text: 'Your Laboura interview is confirmed: {{businessName}}, {{address}}, {{area}}, on {{interviewTime}}. Ask for {{contactPerson}} when you arrive. Please keep this message.',
     variables: ['businessName', 'address', 'area', 'interviewTime', 'contactPerson'],
+    samples: { address: '12, 15th Cross' },
   },
   interview_candidate_for_owner: {
     name: 'interview_candidate_for_owner',
@@ -176,12 +181,14 @@ export const WHATSAPP_TEMPLATES = {
     label: 'Record the interview result (to the owner)',
     text: 'Laboura: please record the result of the interview on {{interviewTime}} here: {{link}} The page asks for a code sent to this phone.',
     variables: ['interviewTime', 'link'],
+    samples: { link: 'https://app.laboura.com/p/interview-result/k7m4q2px' },
   },
   candidate_offer_check: {
     name: 'candidate_offer_check',
     label: 'Were you offered the job? (to the job seeker)',
     text: 'Laboura: were you offered the job at your interview today? Tell us here: {{link}} It takes one tap.',
     variables: ['link'],
+    samples: { link: 'https://app.laboura.com/p/offer-check/k7m4q2px' },
   },
   interview_result_confirm_details: {
     name: 'interview_result_confirm_details',
@@ -273,7 +280,8 @@ export const WHATSAPP_TEMPLATES = {
   payout_details_link: {
     name: 'payout_details_link',
     label: 'Add payout details (UPI or bank)',
-    text: 'Laboura: please add the UPI or bank details for your payout here: {{link}} The link works for 24 hours.',
+    // 2 Dec: never asks for bank details in the message itself (Meta's Business Policy on financial identifiers).
+    text: 'Laboura: to receive your payout, choose where we should pay you on this secure page: {{link}} The link works for 24 hours.',
     variables: ['link'],
     samples: { link: 'https://app.laboura.com/payout-accounts/link/k7m4q2px' },
   },
@@ -294,8 +302,8 @@ export const WHATSAPP_TEMPLATES = {
   phone_number_changed: {
     name: 'phone_number_changed',
     label: 'Mobile number changed (to the old number)',
-    text: 'Laboura: the mobile number on your Laboura record {{code}} was changed to one ending {{newLast4}}. Call Laboura if this was not you.',
-    variables: ['code', 'newLast4'],
+    text: 'Laboura: the mobile number on your Laboura record {{code}} was changed to one ending {{newLastFour}}. Call Laboura if this was not you.',
+    variables: ['code', 'newLastFour'],
   },
   // Staff.
   attendance_leave_decision: {
@@ -322,7 +330,7 @@ export const WHATSAPP_TEMPLATES = {
     label: 'Job seeker: details saved, pay next',
     text: 'Hi {{firstName}}, your details for Laboura registration {{code}} are saved. Next, pay {{amount}} on your link: {{link}} Your {{days}} days start once your ID is verified.',
     variables: ['firstName', 'code', 'amount', 'link', 'days'],
-    samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
+    samples: { amount: 'Rs 499', days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
   },
   payment_received_id_left: {
     name: 'payment_received_id_left',
@@ -377,7 +385,7 @@ export function renderTemplate(name: string, variables: Record<string, string> =
 
 /**
  * The parameter name Meta knows a variable by: lowercase with underscores
- * (`firstName` → `first_name`, `newLast4` → `new_last4`). Used in the send
+ * (`firstName` → `first_name`, `newLastFour` → `new_last_four`). Used in the send
  * payload and in the submission sheet, so the two always agree.
  */
 export function metaParameterName(key: string): string {
@@ -414,10 +422,10 @@ export const SAMPLE_VALUES: Record<string, string> = {
   headcount: '2',
   startDate: '1 Dec 2026',
   amount: '499.00',
-  payeeName: 'Laboura Staffing Pvt Ltd',
+  payeeName: 'Laboura',
   invoiceCode: 'INV-2026-00045',
   purposes: 'calls about jobs',
-  newLast4: '3210',
+  newLastFour: '3210',
   dates: '24 Nov 2026 to 26 Nov 2026',
   decision: 'approved',
   photoLink: 'https://app.laboura.com/photo/k7m4q2px',
