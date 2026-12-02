@@ -512,7 +512,7 @@ Laboura: the replacement for {{business_name}} was cancelled because the salary 
 **Body**
 
 ```text
-Laboura: please check the vacancy at {{business}}: {{headcount}} x {{trade}}, salary {{salary}}, {{shift}} shift, starting {{start_date}}. Share the code we sent only if these details are right.
+Laboura: please check the vacancy at {{business}}: {{headcount}} x {{trade}}, salary {{salary}}, {{shift}} shift, starting {{start_date}}. Confirm it with your Laboura agent only if all these details are right.
 ```
 
 | Variable | Sample value |

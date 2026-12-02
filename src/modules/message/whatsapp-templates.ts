@@ -238,7 +238,7 @@ export const WHATSAPP_TEMPLATES = {
   vacancy_confirm_details: {
     name: 'vacancy_confirm_details',
     label: 'Vacancy being confirmed by code (to the owner)',
-    text: 'Laboura: please check the vacancy at {{business}}: {{headcount}} x {{trade}}, salary {{salary}}, {{shift}} shift, starting {{startDate}}. Share the code we sent only if these details are right.',
+    text: 'Laboura: please check the vacancy at {{business}}: {{headcount}} x {{trade}}, salary {{salary}}, {{shift}} shift, starting {{startDate}}. Confirm it with your Laboura agent only if all these details are right.',
     variables: ['business', 'headcount', 'trade', 'salary', 'shift', 'startDate'],
   },
   vacancy_confirm_link: {
