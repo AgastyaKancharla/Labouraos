@@ -376,6 +376,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'menu.help': "സഹായം",
   'menu.privacy': "സ്വകാര്യത",
   'menu.settings': "സെറ്റിംഗ്സ്",
+  'menu.language': 'ഭാഷ',
   'menu.signOut': "സൈൻ ഔട്ട്",
 
   'welcome.tagline': "ബെംഗളൂരുവിലെ ജോലിയും ജോലിക്കാരും",

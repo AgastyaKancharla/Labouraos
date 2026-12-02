@@ -33,6 +33,7 @@ export const en = {
   'menu.help': 'Help',
   'menu.privacy': 'Privacy',
   'menu.settings': 'Settings',
+  'menu.language': 'Language',
   'menu.signOut': 'Sign out',
 
   'welcome.tagline': 'Jobs and staff in Bengaluru',

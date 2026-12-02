@@ -376,6 +376,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'menu.help': 'உதவி',
   'menu.privacy': 'தனியுரிமை',
   'menu.settings': 'செட்டிங்ஸ்',
+  'menu.language': 'மொழி',
   'menu.signOut': 'வெளியேறு',
 
   'welcome.tagline': 'பெங்களூருவில் வேலையும் ஆட்களும்',

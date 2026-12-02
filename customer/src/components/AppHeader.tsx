@@ -3,7 +3,7 @@ import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/AuthProvider';
-import { useI18n, type MessageKey } from '@/i18n';
+import { LANGUAGES, useI18n, type MessageKey } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { colors, fonts, radius, touch } from '@/theme';
 import { Icon } from './Icon';
@@ -27,6 +27,7 @@ interface Props {
 }
 
 const MENU: { key: MessageKey; href: string; testID: string }[] = [
+  { key: 'menu.language', href: routes.changeLanguage, testID: 'menu-language' },
   { key: 'menu.profiles', href: routes.profiles, testID: 'menu-profiles' },
   { key: 'menu.help', href: routes.help, testID: 'menu-help' },
   { key: 'menu.privacy', href: routes.privacy, testID: 'menu-privacy' },
@@ -42,8 +43,9 @@ const MENU: { key: MessageKey; href: string; testID: string }[] = [
  */
 export function AppHeader({ title, subtitle, onBack, showAccountActions = false, flat = false }: Props) {
   const insets = useSafeAreaInsets();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const { signOut } = useAuth();
+  const languageLabel = LANGUAGES.find((l) => l.code === language)?.label ?? 'EN';
   const [menuOpen, setMenuOpen] = useState(false);
   return (
     <View>
@@ -70,6 +72,18 @@ export function AppHeader({ title, subtitle, onBack, showAccountActions = false,
         <View style={styles.right}>
           {showAccountActions ? (
             <>
+              {/* 2 Dec: change the app language from inside the app (also in the menu and Settings). */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('settings.changeLanguage')}
+                onPress={() => router.push(routes.changeLanguage)}
+                style={styles.languageChip}
+                hitSlop={6}
+                testID="header-language"
+              >
+                <Icon name="globe" size={18} color={colors.white} />
+                <Text style={styles.languageText}>{languageLabel}</Text>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('menu.inbox')}
@@ -131,6 +145,17 @@ export function AppHeader({ title, subtitle, onBack, showAccountActions = false,
 }
 
 const styles = StyleSheet.create({
+  languageChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    minHeight: 36,
+    paddingHorizontal: 10,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.45)',
+  },
+  languageText: { color: colors.white, fontSize: 14, fontWeight: '600' },
   bar: {
     backgroundColor: colors.navy,
     flexDirection: 'row',

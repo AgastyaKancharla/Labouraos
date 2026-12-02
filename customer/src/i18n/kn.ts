@@ -369,6 +369,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'menu.help': 'ಸಹಾಯ',
   'menu.privacy': 'ಗೌಪ್ಯತೆ',
   'menu.settings': 'ಸೆಟ್ಟಿಂಗ್ಸ್',
+  'menu.language': 'ಭಾಷೆ',
   'menu.signOut': 'ಸೈನ್ ಔಟ್',
 
   'welcome.tagline': 'ಬೆಂಗಳೂರಿನಲ್ಲಿ ಕೆಲಸ ಮತ್ತು ಸಿಬ್ಬಂದಿ',

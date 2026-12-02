@@ -376,6 +376,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'menu.help': 'సహాయం',
   'menu.privacy': 'ప్రైవసీ',
   'menu.settings': 'సెట్టింగ్స్',
+  'menu.language': 'భాష',
   'menu.signOut': 'సైన్ అవుట్',
 
   'welcome.tagline': 'బెంగళూరులో ఉద్యోగాలు మరియు సిబ్బంది',

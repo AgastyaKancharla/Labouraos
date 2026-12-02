@@ -376,6 +376,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'menu.help': 'मदद',
   'menu.privacy': 'प्राइवेसी',
   'menu.settings': 'सेटिंग',
+  'menu.language': 'भाषा',
   'menu.signOut': 'साइन आउट',
 
   'welcome.tagline': 'बेंगलुरु में नौकरी और स्टाफ',
