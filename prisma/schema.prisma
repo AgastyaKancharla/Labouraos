@@ -3879,6 +3879,11 @@ model WhatsAppMessage {
   providerMessageId String?              @unique
   status            String // received, queued, sent, delivered, read, failed
   sentByStaffId     String?
+  /// 3 Dec 2026: Meta's id for an inbound voice note, photo, video, sticker or document (opened through Laboura, never stored).
+  mediaId           String?
+  /// audio, image, video, sticker or document
+  mediaType         String?
+  mimeType          String?
   createdAt         DateTime             @default(now())
 
   @@index([conversationId, createdAt])

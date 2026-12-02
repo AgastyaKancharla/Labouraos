@@ -120,6 +120,21 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
     return rows;
   }
 
+  /**
+   * 3 Dec 2026 (deep check item 37): an inbound voice note, photo, video or document, by Meta's
+   * media id: Meta answers with a short-lived URL (about 5 minutes), which needs the same token.
+   * Nothing is stored; the bytes go straight to the agent who opened it.
+   */
+  async downloadMedia(mediaId: string): Promise<{ body: Buffer; mimeType: string | null }> {
+    const auth = { Authorization: `Bearer ${this.accessToken}` };
+    const meta = await this.fetchFn(`${this.apiUrl}/${encodeURIComponent(mediaId)}`, { headers: auth });
+    const info = (await meta.json()) as { url?: string; mime_type?: string; error?: { message?: string } };
+    if (!meta.ok || !info.url) throw new Error(`Meta media lookup failed (${meta.status}): ${info.error?.message ?? 'no url'}`);
+    const file = await this.fetchFn(info.url, { headers: auth });
+    if (!file.ok) throw new Error(`Meta media download failed (${file.status})`);
+    return { body: Buffer.from(await file.arrayBuffer()), mimeType: info.mime_type ?? file.headers.get('content-type') };
+  }
+
   async sendTemplateMessage(
     phone: string,
     templateName: string,

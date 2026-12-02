@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
-import { Request } from 'express';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Request, Response } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
@@ -40,6 +40,17 @@ export class WhatsAppInboxController {
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   thread(@Req() req: AuthRequest, @Param('id') id: string) {
     return this.inbox.thread(actorOf(req), id);
+  }
+
+  /** 3 Dec 2026 (item 37): play or open a voice note, photo, video or document the person sent. */
+  @Get('conversations/:id/messages/:messageId/media')
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  async media(@Req() req: AuthRequest, @Param('id') id: string, @Param('messageId') messageId: string, @Res() res: Response) {
+    const file = await this.inbox.media(actorOf(req), id, messageId);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Content-Disposition', 'inline');
+    res.send(file.body);
   }
 
   @Post('conversations/:id/reply')

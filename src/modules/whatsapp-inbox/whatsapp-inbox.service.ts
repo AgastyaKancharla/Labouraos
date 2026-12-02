@@ -154,6 +154,8 @@ export class WhatsAppInboxService {
           providerMessageId: message.providerMessageId,
           status: 'received',
           createdAt: message.receivedAt,
+          // 3 Dec 2026 (item 37): a voice note or photo the agent can open.
+          ...(message.media ? { mediaId: message.media.id, mediaType: message.media.type, mimeType: message.media.mimeType } : {}),
         },
       });
       const reopening = conversation.status === 'closed';
@@ -677,12 +679,29 @@ export class WhatsAppInboxService {
         direction: m.direction,
         kind: m.kind,
         text: m.body ?? '',
+        // 3 Dec (item 37): the agent plays or opens it through GET .../messages/:id/media.
+        media: m.mediaId ? { type: m.mediaType ?? 'document', mimeType: m.mimeType ?? null } : null,
         templateName: m.templateName,
         status: m.status,
         at: m.createdAt.toISOString(),
         by: m.sentByStaffId ? staff.find((s) => s.id === m.sentByStaffId)?.name ?? null : m.direction === 'out' ? 'Laboura' : null,
       })),
     };
+  }
+
+  /**
+   * 3 Dec 2026 (deep check item 37): the voice note, photo, video or document a person sent,
+   * for someone who can see the conversation (the same rule as the thread). Fetched from Meta
+   * when opened (Meta keeps it 30 days); Laboura stores no copy.
+   */
+  async media(actor: InboxActor, conversationId: string, messageId: string): Promise<{ body: Buffer; mimeType: string }> {
+    const conversation = await this.load(actor, conversationId);
+    const message = await this.prisma.whatsAppMessage.findFirst({ where: { id: messageId, conversationId: conversation.id, direction: 'in' }, select: { mediaId: true, mimeType: true } });
+    if (!message?.mediaId) throw new NotFoundException('No voice note, photo or file in this message');
+    const reader = this.provider as WhatsAppProvider & { downloadMedia?: (mediaId: string) => Promise<{ body: Buffer; mimeType: string | null }> };
+    if (!reader.downloadMedia) throw codedError(HttpStatus.SERVICE_UNAVAILABLE, 'MEDIA_NOT_SUPPORTED', 'Opening WhatsApp media is not set up here.');
+    const file = await reader.downloadMedia(message.mediaId);
+    return { body: file.body, mimeType: file.mimeType ?? message.mimeType ?? 'application/octet-stream' };
   }
 
   /** A free-text reply, only inside the 24-hour window. */

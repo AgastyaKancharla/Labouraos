@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { NOW } from '../_lib/fixtures';
 import { draftKey, readDraft } from '../_registration/useDraft';
@@ -228,5 +228,24 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       expect(screen.queryByRole('button', { name: 'Job seeker' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
     });
+  });
+});
+
+describe('WhatsApp tab: voice notes and photos (3 Dec, item 37)', () => {
+  it('a voice note plays after the agent taps it (fetched through Laboura)', async () => {
+    const createObjectURL = vi.fn(() => 'blob:voice');
+    Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row()] },
+      'GET /whatsapp/conversations/w1': thread({ messages: [
+        { id: 'm9', direction: 'in', kind: 'other', text: '[Voice note]', media: { type: 'audio', mimeType: 'audio/ogg' }, templateName: null, status: 'received', at: '2026-11-11T05:00:00Z', by: null },
+      ] }),
+      'GET /whatsapp/conversations/w1/messages/m9/media': 'ogg-bytes',
+    });
+    signInAs('call_agent');
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: /Ravi Kumar/ }));
+    await userEvent.click(await screen.findByRole('button', { name: '▶ Play voice note' }));
+    expect(await screen.findByTestId('wa-media-audio')).toHaveAttribute('src', 'blob:voice');
   });
 });

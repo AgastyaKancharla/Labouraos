@@ -39,4 +39,10 @@ export const fixes3DecEn = {
   'pub.vc.wrongPlaceholder': 'For example: salary is ₹16,000, not ₹15,000',
   'pub.vc.wrongSend': 'Tell my agent',
   'pub.vc.wrongSent': 'Thank you. Your agent will call you to correct it. Do not confirm until it is right.',
+  // WhatsApp tab: voice notes and photos (item 37).
+  'wa.media.play': '▶ Play voice note',
+  'wa.media.show': 'Show',
+  'wa.media.openFile': 'Open file',
+  'wa.media.photoAlt': 'Photo sent on WhatsApp',
+  'wa.media.failed': 'Could not open it. Meta keeps media for 30 days; ask them to send it again.',
 } as const;

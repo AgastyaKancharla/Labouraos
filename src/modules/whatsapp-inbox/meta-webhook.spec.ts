@@ -45,7 +45,7 @@ describe('WhatsApp Cloud API webhook format (rev 202)', () => {
         { from: '919876543210', id: 'b3', timestamp: '1', type: 'image', image: { id: 'media1', caption: 'my card' } },
       ],
     }));
-    expect(parsed.messages.map((m) => [m.kind, m.body])).toEqual([['text', 'Call me'], ['text', 'Cook'], ['other', '[image] my card']]);
+    expect(parsed.messages.map((m) => [m.kind, m.body])).toEqual([['text', 'Call me'], ['text', 'Cook'], ['other', '[Photo] my card']]);
   });
 
   it('reads delivery statuses and skips anything else', () => {

@@ -28,6 +28,8 @@ export interface ThreadMessage {
   direction: 'in' | 'out';
   kind: 'text' | 'template' | 'auto' | 'other';
   text: string;
+  /** 3 Dec (item 37): a voice note, photo, video, sticker or document the person sent. */
+  media?: { type: string; mimeType: string | null } | null;
   templateName: string | null;
   status: string;
   at: string;

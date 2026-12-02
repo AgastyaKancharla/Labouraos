@@ -24,6 +24,8 @@ export interface InboundWhatsAppMessage {
   kind: 'text' | 'other';
   /** The text, a button's or list reply's title, or a short note for media ("[image]"). */
   body: string;
+  /** 3 Dec 2026 (item 37): Meta's media id, type and mime type for a voice note, photo, video, sticker or document. */
+  media?: { id: string; type: string; mimeType: string | null } | null;
 }
 
 export interface WhatsAppStatusUpdate {
@@ -46,6 +48,17 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
+/** Inbound media the agent can open (fetched from Meta when opened). */
+export const INBOUND_MEDIA_TYPES = ['audio', 'image', 'video', 'sticker', 'document'] as const;
+
+function mediaOf(message: Obj): { id: string; type: string; mimeType: string | null } | null {
+  const type = str(message.type);
+  if (!(INBOUND_MEDIA_TYPES as readonly string[]).includes(type) || !isObj(message[type])) return null;
+  const media = message[type] as Obj;
+  const id = str(media.id);
+  return id ? { id, type, mimeType: str(media.mime_type) || null } : null;
+}
+
 /** The text of one message, whatever its type. */
 function textOf(message: Obj): { kind: 'text' | 'other'; body: string } {
   const type = str(message.type);
@@ -55,9 +68,11 @@ function textOf(message: Obj): { kind: 'text' | 'other'; body: string } {
     const reply = isObj(message.interactive.button_reply) ? message.interactive.button_reply : isObj(message.interactive.list_reply) ? message.interactive.list_reply : null;
     if (reply) return { kind: 'text', body: str(reply.title) };
   }
-  // Media, location, contacts…: nothing is downloaded; the agent sees that something came.
+  // Media: the id is kept (mediaOf) and the agent opens it through Laboura; location, contacts…:
+  // the agent sees that something came.
   const caption = isObj(message[type]) ? str((message[type] as Obj).caption) : '';
-  return { kind: 'other', body: `[${type || 'message'}]${caption ? ` ${caption}` : ''}` };
+  const words: Record<string, string> = { audio: 'Voice note', image: 'Photo', video: 'Video', sticker: 'Sticker', document: 'Document', location: 'Location', contacts: 'Contact card' };
+  return { kind: 'other', body: `[${words[type] ?? type ?? 'message'}]${caption ? ` ${caption}` : ''}` };
 }
 
 /** Reads a Cloud API webhook body. Anything unexpected is skipped, never thrown. */
@@ -88,6 +103,7 @@ export function parseWhatsAppWebhook(payload: unknown): ParsedWhatsAppWebhook {
           receivedAt: Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : new Date(),
           kind,
           body: body.slice(0, MAX_INBOUND_TEXT),
+          ...(mediaOf(m) ? { media: mediaOf(m) } : {}),
         });
       }
       for (const s of arr(value.statuses)) {

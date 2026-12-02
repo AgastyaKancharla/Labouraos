@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
@@ -10,6 +10,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { isApiError } from '../../../lib/api/errors';
+import { apiBlob } from '../../../lib/api/client';
 import { formatDateTimeIST, formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useCallActions } from '../_lib/useCallActions';
@@ -219,7 +220,10 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
       <ol className="wa-messages" aria-label={name}>
         {c.messages.map((m) => (
           <li key={m.id} className={`wa-msg ${m.direction}${m.kind === 'auto' ? ' auto' : ''}`}>
-            <span className="wa-bubble">{m.text}</span>
+            <span className="wa-bubble">
+              {m.text}
+              {m.media && <InboundMedia conversationId={c.id} messageId={m.id} type={m.media.type} />}
+            </span>
             <span className="sub">
               {m.kind === 'auto' ? t('wa.auto') : m.by ? t('wa.by', { name: m.by }) : ''} {formatDateTimeIST(m.at)}
               {m.status === 'failed' && <strong className="wa-failed"> · {t('wa.failed')}</strong>}
@@ -483,5 +487,41 @@ function LeadRow({ lead }: { lead: ReferralLeadRow }) {
         )}
       </div>
     </li>
+  );
+}
+
+/**
+ * 3 Dec 2026 (deep check item 37): a voice note plays and a photo, sticker, video or document
+ * opens here, fetched through Laboura from Meta when the agent taps (nothing is kept).
+ */
+function InboundMedia({ conversationId, messageId, type }: { conversationId: string; messageId: string; type: string }) {
+  const t = useT();
+  const [url, setUrl] = useState<string | null>(null);
+  const [state, setState] = useState<'idle' | 'busy' | 'error'>('idle');
+  useEffect(() => () => {
+    if (url) URL.revokeObjectURL(url);
+  }, [url]);
+  const open = async () => {
+    setState('busy');
+    try {
+      const blob = await apiBlob(`/whatsapp/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/media`);
+      setUrl(URL.createObjectURL(blob));
+      setState('idle');
+    } catch {
+      setState('error');
+    }
+  };
+  if (url) {
+    if (type === 'audio') return <audio className="wa-media" controls src={url} autoPlay data-testid="wa-media-audio" />;
+    if (type === 'image' || type === 'sticker') return <img className="wa-media" src={url} alt={t('wa.media.photoAlt')} style={{ maxWidth: 260, display: 'block' }} data-testid="wa-media-image" />;
+    if (type === 'video') return <video className="wa-media" controls src={url} style={{ maxWidth: 260, display: 'block' }} />;
+    return <a className="wa-media" href={url} target="_blank" rel="noreferrer">{t('wa.media.openFile')}</a>;
+  }
+  const label = type === 'audio' ? t('wa.media.play') : type === 'document' ? t('wa.media.openFile') : t('wa.media.show');
+  return (
+    <span style={{ display: 'block', marginTop: 4 }}>
+      <button type="button" className="btn bs" disabled={state === 'busy'} onClick={() => void open()} data-testid="wa-media-open">{label}</button>
+      {state === 'error' && <span role="alert" className="sub"> {t('wa.media.failed')}</span>}
+    </span>
   );
 }
