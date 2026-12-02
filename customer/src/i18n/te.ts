@@ -2,6 +2,20 @@ import type { MessageKey } from './en';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: in-app actions (item 38)
+  'act.offerTitle': 'ఇంటర్వ్యూ ఆఫర్',
+  'act.offerBody': '{day}, {time} ఇంటర్వ్యూ ఆఫర్ ఉంది. మీరు వెళ్తారో చెప్పండి.',
+  'act.replyBy': '{day}, {time} లోపు జవాబు ఇవ్వండి.',
+  'act.offerButton': 'ఆఫర్‌కు జవాబు ఇవ్వండి',
+  'act.checkTitle': 'మీరు ఎంపికయ్యారా?',
+  'act.checkBody': '{business} లో మీ ఇంటర్వ్యూ ఎలా జరిగిందో చెప్పండి.',
+  'act.checkButton': 'ఇప్పుడు చెప్పండి',
+  'act.feeTitle': 'చెల్లించాల్సిన ఫీజు',
+  'act.feeBody': 'కార్మికుడి వివరాలు పొందడానికి, చేరికను ఖరారు చేయడానికి {name} ఫీజు చెల్లించండి.',
+  'act.feeBodyUpgrade': 'బదులు కార్మికుడు {name} ఎక్కువ జీతంపై ఫీజు చెల్లించండి.',
+  'act.feeButton': '{amount} చెల్లించండి',
+  'act.theWorker': 'కార్మికుడు',
+  'act.problem': 'తెరవలేకపోయాం. మళ్ళీ ప్రయత్నించండి.',
   // 3 Dec: signed copy (item 12)
   'privacy.copyTitle': 'నా సంతకం చేసిన కాపీ',
   'privacy.copyBody': 'మీరు అంగీకరించిన నిబంధనలు (లేదా సంతకం చేసిన ఒప్పందం), తేదీతో. ఉంచుకోవడానికి Save as PDF నొక్కండి.',

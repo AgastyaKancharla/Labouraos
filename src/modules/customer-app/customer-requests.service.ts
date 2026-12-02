@@ -10,6 +10,7 @@ import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { publicPageLink } from '../../common/public-pages';
 import { PublicLinkStoreService } from '../../common/public-link-store.service';
 import { LegalCopyService } from '../consent/legal-copy.service';
+import { ensurePayPageToken } from '../payment/pay-page-token';
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { PricingService } from '../pricing/pricing.service';
 import { VacancyService } from '../vacancy/vacancy.service';
@@ -116,7 +117,58 @@ export class CustomerRequestsService {
       return this.interviewResultLink(profile, body?.interviewId);
     }
     if (purpose === 'payout') return this.payoutLink(profile, issuedTo);
-    throw validation('purpose must be registration, referral_registration, business_agreement, interview_result or payout', { field: 'purpose' });
+    if (purpose === 'offer_reply' || purpose === 'offer_check') {
+      if (profile.kind !== 'job_seeker') throw this.kindMismatch('job_seeker');
+      return this.candidateInterviewLink(profile, purpose, body?.interviewId);
+    }
+    if (purpose === 'pay_fee') {
+      if (profile.kind !== 'business') throw this.kindMismatch('business');
+      this.scope.assertBusinessOwner(profile);
+      return this.payFeeLink(profile, body?.placementId);
+    }
+    throw validation('purpose must be registration, referral_registration, business_agreement, interview_result, payout, offer_reply, offer_check or pay_fee', { field: 'purpose' });
+  }
+
+  /**
+   * 3 Dec 2026 (deep check item 38): the job seeker replies to an interview offer, or says
+   * whether he was selected, inside the app. The app gets the same page the WhatsApp link
+   * opens (P03 / P06), for his own interview, with the same deadline; the code still goes to
+   * his number and the answer is recorded by the existing endpoints.
+   */
+  private async candidateInterviewLink(profile: ScopedProfile, purpose: 'offer_reply' | 'offer_check', interviewId: unknown) {
+    if (typeof interviewId !== 'string' || !interviewId) throw validation('interviewId is required', { field: 'interviewId' });
+    const interview = await this.prisma.interview.findFirst({
+      where: { id: interviewId, jobSeekerId: profile.jobSeekerId! },
+      select: { id: true, status: true, replyDueAt: true, candidateRespondedAt: true, candidateCheckAnswer: true, slotStartsAt: true, slotEndsAt: true, jobSeeker: { select: { phone: true } } },
+    });
+    if (!interview) throw new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'That interview is not one of yours');
+    const now = this.clock.now();
+    if (purpose === 'offer_reply') {
+      if (interview.status !== 'offered' || interview.candidateRespondedAt || interview.replyDueAt.getTime() <= now.getTime()) {
+        throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This offer is no longer waiting for your reply');
+      }
+      const token = await this.consentLinks.createInterviewActionToken(interview.id, 'candidate_reply', interview.jobSeeker.phone, interview.replyDueAt);
+      return { url: publicPageLink('offerReply', token), purpose, expiresAt: interview.replyDueAt };
+    }
+    const policy = await this.pricing.current();
+    const expiresAt = new Date(interview.slotEndsAt.getTime() + policy.interviewResultCloseHours * 60 * 60 * 1000);
+    if (interview.candidateCheckAnswer !== 'no_answer' || interview.slotStartsAt.getTime() > now.getTime() || expiresAt.getTime() <= now.getTime()) {
+      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This interview is not waiting for your answer');
+    }
+    const token = await this.consentLinks.createInterviewActionToken(interview.id, 'candidate_check', interview.jobSeeker.phone, expiresAt);
+    return { url: publicPageLink('offerCheck', token), purpose, expiresAt };
+  }
+
+  /** 3 Dec 2026 (item 38): the owner pays a fee waiting on one of his placements, from the app (the pay page). */
+  private async payFeeLink(profile: ScopedProfile, placementId: unknown) {
+    if (typeof placementId !== 'string' || !placementId) throw validation('placementId is required', { field: 'placementId' });
+    const payment = await this.prisma.payment.findFirst({
+      where: { placementId, status: 'pending', type: { in: ['placement_fee', 'replacement_upgrade'] }, placement: { businessId: profile.businessId!, status: 'awaiting_payment' } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
+    });
+    if (!payment) throw new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'There is nothing to pay for this worker');
+    return { url: publicPageLink('payment', await ensurePayPageToken(this.prisma, payment.id)), purpose: 'pay_fee' as const };
   }
 
   /**

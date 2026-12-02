@@ -469,7 +469,16 @@ export type ProfileHome = (JobSeekerHome | BusinessHome | ReferralHome) & {
   legal?: LegalHomeStatus | null;
   /** 3 Dec (item 28): Laboura owes this person money and has no UPI or bank account to pay it to. */
   payoutDetailsNeeded?: boolean;
+  /** 3 Dec (item 38): a job seeker's interview offer waiting for his reply (no business name before booking). */
+  offer?: { interviewId: string; startsAt: string; replyDueAt: string | null } | null;
+  /** 3 Dec (item 38): "Were you selected?" still open for this interview. */
+  offerCheck?: { interviewId: string; startsAt: string; businessName: string } | null;
+  /** 3 Dec (item 38): the owner's fees waiting to be paid. */
+  feesDue?: { placementId: string; candidateFirstName: string | null; kind: string; amountPaise: number }[];
 };
+
+/** 3 Dec (item 38): what an in-app action link opens. */
+export type ActionPurpose = 'offer_reply' | 'offer_check' | 'pay_fee';
 
 /** The current terms for a profile (GET /me/profiles/:id/legal): text from the server, never written in the app. */
 export interface LegalDocumentView {

@@ -2,6 +2,20 @@ import type { MessageKey } from './en';
 
 /** App wording in Kannada (1 Dec). Any key missing here shows in English. */
 export const kn: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: in-app actions (item 38)
+  'act.offerTitle': 'ಸಂದರ್ಶನದ ಆಫರ್',
+  'act.offerBody': '{day}, {time} ಕ್ಕೆ ಸಂದರ್ಶನದ ಆಫರ್ ಇದೆ. ನೀವು ಹೋಗುತ್ತೀರಾ ತಿಳಿಸಿ.',
+  'act.replyBy': '{day}, {time} ಒಳಗೆ ಉತ್ತರಿಸಿ.',
+  'act.offerButton': 'ಆಫರ್‌ಗೆ ಉತ್ತರಿಸಿ',
+  'act.checkTitle': 'ನಿಮ್ಮ ಆಯ್ಕೆ ಆಯಿತೇ?',
+  'act.checkBody': '{business} ನಲ್ಲಿ ನಿಮ್ಮ ಸಂದರ್ಶನ ಹೇಗಾಯಿತು ತಿಳಿಸಿ.',
+  'act.checkButton': 'ಈಗ ಉತ್ತರಿಸಿ',
+  'act.feeTitle': 'ಪಾವತಿಸಬೇಕಾದ ಶುಲ್ಕ',
+  'act.feeBody': 'ಕೆಲಸಗಾರನ ವಿವರ ಪಡೆಯಲು ಮತ್ತು ಸೇರ್ಪಡೆ ಖಚಿತಪಡಿಸಲು {name} ಅವರ ಶುಲ್ಕ ಪಾವತಿಸಿ.',
+  'act.feeBodyUpgrade': 'ಬದಲಿ ಕೆಲಸಗಾರ {name} ಅವರ ಹೆಚ್ಚಿನ ಸಂಬಳದ ಶುಲ್ಕ ಪಾವತಿಸಿ.',
+  'act.feeButton': '{amount} ಪಾವತಿಸಿ',
+  'act.theWorker': 'ಕೆಲಸಗಾರ',
+  'act.problem': 'ತೆರೆಯಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   // 3 Dec: signed copy (item 12)
   'privacy.copyTitle': 'ನನ್ನ ಸಹಿ ಮಾಡಿದ ಪ್ರತಿ',
   'privacy.copyBody': 'ನೀವು ಒಪ್ಪಿದ ನಿಯಮಗಳು (ಅಥವಾ ಸಹಿ ಮಾಡಿದ ಒಪ್ಪಂದ), ದಿನಾಂಕದೊಂದಿಗೆ. ಇಟ್ಟುಕೊಳ್ಳಲು Save as PDF ಒತ್ತಿ.',

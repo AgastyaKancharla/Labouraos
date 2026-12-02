@@ -18,6 +18,7 @@ import type {
   ReferralForm,
   RegisterResult,
   SheetLink,
+  ActionPurpose,
   SheetPurpose,
   StepUpPurpose,
   VacancyDraft,
@@ -69,6 +70,8 @@ export interface CustomerApi {
   interviewResultLink(profileId: string, interviewId: string): Promise<SheetLink>;
   /** 3 Dec (item 12): the person's own signed terms or agreement, as a 30-minute link. */
   signedCopyLink(profileId: string): Promise<SheetLink>;
+  /** 3 Dec (item 38): reply to an offer, answer "were you selected?", or pay a fee — the same page as the WhatsApp link. */
+  actionLink(profileId: string, purpose: ActionPurpose, id: string): Promise<SheetLink>;
 
   // Home
   home(profileId: string): Promise<ProfileHome>;

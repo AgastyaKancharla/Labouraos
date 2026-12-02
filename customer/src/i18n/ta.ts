@@ -2,6 +2,20 @@ import type { MessageKey } from './en';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
 export const ta: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: in-app actions (item 38)
+  'act.offerTitle': 'நேர்காணல் வாய்ப்பு',
+  'act.offerBody': '{day}, {time} நேர்காணல் வாய்ப்பு உள்ளது. நீங்கள் வருவீர்களா என்று சொல்லுங்கள்.',
+  'act.replyBy': '{day}, {time}க்குள் பதில் சொல்லுங்கள்.',
+  'act.offerButton': 'வாய்ப்புக்கு பதில் சொல்லுங்கள்',
+  'act.checkTitle': 'நீங்கள் தேர்வானீர்களா?',
+  'act.checkBody': '{business} நேர்காணல் எப்படி இருந்தது என்று சொல்லுங்கள்.',
+  'act.checkButton': 'இப்போது பதில் சொல்லுங்கள்',
+  'act.feeTitle': 'செலுத்த வேண்டிய கட்டணம்',
+  'act.feeBody': 'பணியாளர் விவரம் பெறவும் சேர்வதை உறுதிசெய்யவும் {name} கட்டணத்தைச் செலுத்துங்கள்.',
+  'act.feeBodyUpgrade': 'மாற்று பணியாளர் {name} அதிக சம்பளத்துக்கான கட்டணத்தைச் செலுத்துங்கள்.',
+  'act.feeButton': '{amount} செலுத்துங்கள்',
+  'act.theWorker': 'பணியாளர்',
+  'act.problem': 'திறக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
   // 3 Dec: signed copy (item 12)
   'privacy.copyTitle': 'நான் கையெழுத்திட்ட நகல்',
   'privacy.copyBody': 'நீங்கள் ஏற்ற விதிமுறைகள் (அல்லது கையெழுத்திட்ட ஒப்பந்தம்), தேதியுடன். வைத்துக்கொள்ள Save as PDF அழுத்தவும்.',

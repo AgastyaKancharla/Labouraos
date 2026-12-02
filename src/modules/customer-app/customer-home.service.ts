@@ -116,7 +116,7 @@ export class CustomerHomeService {
         where: { jobSeekerId: id, status: { in: ['offered', 'confirmed'] }, slotEndsAt: { gte: new Date(now.getTime() - DAY_MS) } },
         orderBy: { slotStartsAt: 'asc' },
         select: {
-          status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true,
+          id: true, status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true, candidateRespondedAt: true,
           business: { select: { name: true, address: true, latitude: true, longitude: true } },
           vacancy: { select: { locality: true } },
         },
@@ -143,6 +143,9 @@ export class CustomerHomeService {
     const booked = Boolean(interview?.businessDetailsSentAt);
     const interviewOut = interview
       ? {
+          // 3 Dec 2026 (item 38): the app opens "Reply to this offer" for this interview.
+          id: interview.id,
+          canReply: interview.status === 'offered' && !interview.candidateRespondedAt && interview.replyDueAt.getTime() > now.getTime(),
           state: booked ? 'booked' : 'offered',
           at: interview.slotStartsAt,
           replyBy: interview.status === 'offered' ? interview.replyDueAt : null,
@@ -153,6 +156,14 @@ export class CustomerHomeService {
           longitude: booked ? interview.business.longitude : null,
         }
       : null;
+
+    // 3 Dec 2026 (item 38): "Were you selected?" in the app, while his answer is still open.
+    const checkRow = await this.prisma.interview.findFirst({
+      where: { jobSeekerId: id, candidateCheckAnswer: 'no_answer', slotStartsAt: { lte: now }, slotEndsAt: { gte: new Date(now.getTime() - 3 * DAY_MS) } },
+      orderBy: { slotStartsAt: 'desc' },
+      select: { id: true, slotStartsAt: true, business: { select: { name: true } } },
+    });
+    const offerCheck = checkRow ? { interviewId: checkRow.id, at: checkRow.slotStartsAt, businessName: checkRow.business.name } : null;
 
     const hits = { count: seeker.hitCount, max: 3 };
     let nextAction = 'none';
@@ -204,6 +215,7 @@ export class CustomerHomeService {
       hits,
       interview: interviewOut,
       refund,
+      offerCheck,
       nextAction,
     };
   }
@@ -355,6 +367,22 @@ export class CustomerHomeService {
         : !verified
           ? 'wait_for_approval'
           : vacancyRows.length === 0 ? 'add_vacancy' : 'none';
+    // 3 Dec 2026 (item 38): fees waiting to be paid (the 15% fee or a replacement's salary
+    // difference) — the owner pays from the app ("Pay now" opens the pay page).
+    const feeRows = profile.role === 'owner' && !branchId
+      ? await this.prisma.placement.findMany({
+        where: { businessId, status: 'awaiting_payment' },
+        select: {
+          id: true, jobSeeker: { select: { name: true } },
+          payments: { where: { status: 'pending', type: { in: ['placement_fee', 'replacement_upgrade'] } }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, type: true, amount: true, expectedAmountPaise: true } },
+        },
+        take: 10,
+      }).catch(() => [])
+      : [];
+    type FeeRow = { id: string; jobSeeker: { name: string } | null; payments: Array<{ id: string; type: string; amount: number; expectedAmountPaise: number | null }> };
+    const feesDue = ((feeRows ?? []) as FeeRow[])
+      .filter((row: FeeRow) => row.payments?.length)
+      .map((row: FeeRow) => ({ placementId: row.id, candidateFirstName: firstName(row.jobSeeker?.name), kind: row.payments[0]!.type, amountPaise: row.payments[0]!.expectedAmountPaise ?? row.payments[0]!.amount }));
     // D6 (rev 176): the suspension banner — no new vacancies, candidates or interviews while it lasts.
     const suspended = isBusinessSuspended(business, now);
     return {
@@ -381,6 +409,7 @@ export class CustomerHomeService {
         : visitDone ? { state: 'done', requestedFor: null, agentFirstName: null } : null,
       vacancies: vacancyRows,
       interviews,
+      feesDue,
       drafts: drafts.map((d) => ({
         id: d.id,
         trade: typeof (d.form as Record<string, unknown> | null)?.tradeSkill === 'string' ? (d.form as Record<string, string>).tradeSkill : null,

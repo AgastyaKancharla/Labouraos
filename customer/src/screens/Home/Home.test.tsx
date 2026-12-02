@@ -14,7 +14,7 @@ jest.mock('@/sheet/openSheet', () => ({ openSecureSheet: jest.fn(async () => 're
 beforeEach(() => jest.clearAllMocks());
 
 async function renderHome(home: ProfileHome, profiles = [jsProfile], activeProfileId = profiles[0].id) {
-  const api = fakeApi({ home: async () => home, sheetLink: async () => ({ url: 'https://app.test/p/x' }) });
+  const api = fakeApi({ home: async () => home, sheetLink: async () => ({ url: 'https://app.test/p/x' }), actionLink: async () => ({ url: 'https://app.test/p/x' }) });
   const utils = await renderWithApp(<Home />, { api, account: account({ profiles }), activeProfileId });
   return { ...utils, api };
 }
@@ -323,5 +323,27 @@ describe('3 Dec (item 28): where to pay a refund or reward', () => {
     await renderHome(jsHome());
     await screen.findByTestId('js-home-steps');
     expect(screen.queryByTestId('home-payout-card')).toBeNull();
+  });
+});
+
+describe('3 Dec (item 38): offer reply, "were you selected?" and paying the fee inside the app', () => {
+  it('a job seeker replies to his offer from home', async () => {
+    const { api } = await renderHome({ ...jsHome(), offer: { interviewId: 'iv1', startsAt: '2026-12-05T04:30:00Z', replyDueAt: '2026-12-04T04:30:00Z' } });
+    await fireEvent.press(await screen.findByTestId('home-offer-reply'));
+    await waitFor(() => expect(openSecureSheet).toHaveBeenCalledWith('https://app.test/p/x'));
+    expect(api.actionLink).toHaveBeenCalledWith('p-js', 'offer_reply', 'iv1');
+  });
+
+  it('he answers "were you selected?"', async () => {
+    const { api } = await renderHome({ ...jsHome(), offerCheck: { interviewId: 'iv2', startsAt: '2026-12-02T04:30:00Z', businessName: 'Sri Sai Bakery' } });
+    expect(await screen.findByTestId('home-offer-check')).toHaveTextContent(/Sri Sai Bakery/);
+    await fireEvent.press(screen.getByTestId('home-offer-check-open'));
+    await waitFor(() => expect(api.actionLink).toHaveBeenCalledWith('p-js', 'offer_check', 'iv2'));
+  });
+
+  it('the owner pays a fee from home', async () => {
+    const { api } = await renderHome({ ...bizHome(), feesDue: [{ placementId: 'pl1', candidateFirstName: 'Ravi', kind: 'placement_fee', amountPaise: 270000 }] }, [bizProfile]);
+    await fireEvent.press(await screen.findByTestId('home-fee-pay-pl1'));
+    await waitFor(() => expect(api.actionLink).toHaveBeenCalledWith(bizProfile.id, 'pay_fee', 'pl1'));
   });
 });

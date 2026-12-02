@@ -312,7 +312,14 @@ export function toReferralHome(w: any): ReferralHome {
 
 export function toHome(w: any): ProfileHome {
   const base = w.kind === 'business' ? { ...toBusinessHome(w), suspension: w.suspension ?? null } : w.kind === 'referral' || w.kind === 'referral_partner' ? toReferralHome(w) : toJobSeekerHome(w);
-  return { ...base, legal: w.legal ?? null, payoutDetailsNeeded: w.payoutDetailsNeeded === true };
+  const offer = w.interview && w.interview.state === 'offered' && w.interview.canReply && w.interview.id
+    ? { interviewId: String(w.interview.id), startsAt: w.interview.at, replyDueAt: w.interview.replyBy ?? null }
+    : null;
+  const offerCheck = w.offerCheck?.interviewId ? { interviewId: String(w.offerCheck.interviewId), startsAt: w.offerCheck.at, businessName: w.offerCheck.businessName ?? '' } : null;
+  const feesDue = Array.isArray(w.feesDue)
+    ? w.feesDue.map((f: any) => ({ placementId: String(f.placementId), candidateFirstName: f.candidateFirstName ?? null, kind: String(f.kind ?? ''), amountPaise: Number(f.amountPaise ?? 0) }))
+    : [];
+  return { ...base, legal: w.legal ?? null, payoutDetailsNeeded: w.payoutDetailsNeeded === true, offer, offerCheck, feesDue };
 }
 
 const TOPIC: Record<CallbackTopic, string> = {
@@ -550,6 +557,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     sheetLink: (profileId, purpose, documentId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose, ...(documentId ? { documentId } : {}) }),
     interviewResultLink: (profileId, interviewId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'interview_result', interviewId }),
     signedCopyLink: (profileId) => api.post<SheetLink>(`${profilePath(profileId)}/legal/copy-link`, {}),
+    actionLink: (profileId, purpose, id) =>
+      api.post<SheetLink>(`${profilePath(profileId)}/links`, purpose === 'pay_fee' ? { purpose, placementId: id } : { purpose, interviewId: id }),
 
     home: async (profileId) => toHome(await api.get<unknown>(`${profilePath(profileId)}/home`)),
     legalDocument: async (profileId, language) => {

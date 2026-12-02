@@ -2,6 +2,20 @@ import type { MessageKey } from './en';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
+  // 3 Dec: in-app actions (item 38)
+  'act.offerTitle': 'इंटरव्यू का ऑफर',
+  'act.offerBody': '{day}, {time} के इंटरव्यू का ऑफर है। बताइए आप जाएँगे या नहीं।',
+  'act.replyBy': '{day}, {time} तक जवाब दें।',
+  'act.offerButton': 'ऑफर का जवाब दें',
+  'act.checkTitle': 'क्या आपका चयन हुआ?',
+  'act.checkBody': '{business} में आपका इंटरव्यू कैसा रहा, बताइए।',
+  'act.checkButton': 'अभी बताएँ',
+  'act.feeTitle': 'फीस भरनी है',
+  'act.feeBody': '{name} की फीस भरें, ताकि वर्कर की जानकारी मिले और जॉइनिंग पक्की हो।',
+  'act.feeBodyUpgrade': '{name} (बदले में आए वर्कर) की ज़्यादा सैलरी पर फीस भरें।',
+  'act.feeButton': '{amount} भरें',
+  'act.theWorker': 'वर्कर',
+  'act.problem': 'खुल नहीं सका। फिर कोशिश करें।',
   // 3 Dec: signed copy (item 12)
   'privacy.copyTitle': 'मेरी हस्ताक्षरित कॉपी',
   'privacy.copyBody': 'आपने जो शर्तें मानीं (या जो समझौता साइन किया), तारीख के साथ। रखने के लिए Save as PDF दबाएँ।',
