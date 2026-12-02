@@ -393,7 +393,7 @@ Laboura: please record the result of the interview on {{interview_time}} here: {
 **Body**
 
 ```text
-Laboura: were you offered the job at your interview today? Tell us here: {{link}} It takes one tap.
+Laboura: about your interview today, please tell us if you were selected. Answer here: {{link}} Your answer updates your Laboura job seeker record.
 ```
 
 | Variable | Sample value |

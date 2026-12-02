@@ -188,7 +188,8 @@ export const WHATSAPP_TEMPLATES = {
   candidate_offer_check: {
     name: 'candidate_offer_check',
     label: 'Were you offered the job? (to the job seeker)',
-    text: 'Laboura: were you offered the job at your interview today? Tell us here: {{link}} It takes one tap.',
+    // 2 Dec: longer and tied to their record (the short question risked Marketing; "offered" reads as promotion).
+    text: 'Laboura: about your interview today, please tell us if you were selected. Answer here: {{link}} Your answer updates your Laboura job seeker record.',
     variables: ['link'],
     samples: { link: 'https://app.laboura.com/p/offer-check/k7m4q2px' },
   },
