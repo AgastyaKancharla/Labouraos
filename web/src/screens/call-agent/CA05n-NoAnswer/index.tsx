@@ -70,7 +70,14 @@ export default function NoAnswer() {
             {c.subjectType === 'job_seeker' && na && (
               <div className="row">
                 <span>{t('ca.na.missedToday')}</span>
-                <b>{t('ca.na.missedValue', { count: na.missedToday, of: na.missedForHit })}</b>
+                <b>
+                  {typeof na.missedMorning === 'boolean'
+                    ? t(na.missedMorning && na.missedEvening ? 'ca.na.missedBoth' : 'ca.na.missedHalves', {
+                        morning: t(na.missedMorning ? 'ca.na.halfMissed' : 'ca.na.halfNot'),
+                        evening: t(na.missedEvening ? 'ca.na.halfMissed' : 'ca.na.halfNot'),
+                      })
+                    : t('ca.na.missedValue', { count: na.missedToday, of: na.missedForHit })}
+                </b>
               </div>
             )}
           </div>
