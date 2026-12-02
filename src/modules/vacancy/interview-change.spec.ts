@@ -18,7 +18,6 @@ describe('InterviewService: cancel and move by staff', () => {
     business: { name: 'Sri Sai Bakery', city: 'Bengaluru', accountAgentId: 'agent-a', leadCreatedByStaffId: null },
     jobSeeker: { name: 'Ravi Kumar' },
   };
-  let prisma: Record<string, any>;
   let messaging: { sendPreferWhatsApp: jest.Mock };
   let audit: { log: jest.Mock };
   let service: InterviewService;
@@ -28,7 +27,7 @@ describe('InterviewService: cancel and move by staff', () => {
     lead: { id: 'lead', role: 'team_lead' },
   };
 
-  beforeEach(() => {
+  const makePrisma = () => {
     const tx = {
       interview: { updateMany: jest.fn().mockResolvedValue({ count: 1 }), count: jest.fn().mockResolvedValue(0) },
       statusHistory: { create: jest.fn() },
@@ -36,7 +35,7 @@ describe('InterviewService: cancel and move by staff', () => {
       $queryRaw: jest.fn(),
       vacancyInterviewSlot: { findUnique: jest.fn().mockResolvedValue({ id: 's2', vacancyId: 'v1', startsAt: new Date('2026-12-05T05:30:00Z'), endsAt: new Date('2026-12-05T06:30:00Z'), capacity: 2 }) },
     };
-    prisma = {
+    return {
       interview: { findFirst: jest.fn().mockResolvedValue(interview) },
       staff: { findUnique: jest.fn(({ where }: { where: { id: string } }) => Promise.resolve(staff[where.id] ?? null)) },
       vacancy: { findUnique: jest.fn().mockResolvedValue({ branchId: null }) },
@@ -44,6 +43,11 @@ describe('InterviewService: cancel and move by staff', () => {
       $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
       tx,
     };
+  };
+  let prisma: ReturnType<typeof makePrisma>;
+
+  beforeEach(() => {
+    prisma = makePrisma();
     messaging = { sendPreferWhatsApp: jest.fn().mockResolvedValue({ status: 'sent' }) };
     audit = { log: jest.fn() };
     service = new InterviewService(
