@@ -418,6 +418,63 @@ export const WHATSAPP_TEMPLATES = {
     variables: ['candidateFirstName', 'amount', 'dueDate', 'link'],
     samples: { candidateFirstName: 'Suresh', amount: '450', dueDate: '10 Dec 2026', link: 'https://app.laboura.com/p/fee/k7m4q2px' },
   },
+  // ---- Proposed in the 3 Dec deep check (pending list items 18 and 35). Submit to Meta (Utility,
+  // English, variable type Name); until approved each send falls back to SMS. ----
+  hit_recorded: {
+    name: 'hit_recorded',
+    label: 'Missed response recorded (to the job seeker) — submit to Meta',
+    text: 'Hi {{firstName}}, an update on your Laboura job seeker registration {{code}}: {{reason}} was recorded as missed response {{hitCount}} of 3. After 3, your registration is paused as per your terms. Reply to this message if this is not right.',
+    variables: ['firstName', 'code', 'reason', 'hitCount'],
+    samples: { code: 'JS-01234', reason: 'not replying to an interview offer', hitCount: '1' },
+  },
+  registration_paused: {
+    name: 'registration_paused',
+    label: 'Registration paused after 3 missed responses — submit to Meta',
+    text: 'Hi {{firstName}}, your Laboura job seeker registration {{code}} is paused because 3 missed responses were recorded, as per your terms. Reply to this message or call Laboura if you think this is a mistake or want to start again.',
+    variables: ['firstName', 'code'],
+    samples: { code: 'JS-01234' },
+  },
+  joining_reward_paid: {
+    name: 'joining_reward_paid',
+    label: 'Joining reward paid (to the job seeker) — submit to Meta',
+    text: 'Hi {{firstName}}, Laboura has paid your joining reward of Rs {{amount}} for completing 30 days at your job. Reply to this message if you do not see it in your account.',
+    variables: ['firstName', 'amount'],
+    samples: { amount: '200' },
+  },
+  replacement_request_received: {
+    name: 'replacement_request_received',
+    label: 'Replacement request recorded (to the owner) — submit to Meta',
+    text: 'Laboura: we have recorded that {{candidateFirstName}} left {{businessName}} on {{leftDate}}. Our team will check it as per your agreement and contact you about a replacement.',
+    variables: ['candidateFirstName', 'businessName', 'leftDate'],
+    samples: { candidateFirstName: 'Suresh', leftDate: '2 Dec 2026' },
+  },
+  replacement_request_decided: {
+    name: 'replacement_request_decided',
+    label: 'Replacement request decided (to the owner) — submit to Meta',
+    text: 'Laboura: an update on your replacement request for {{candidateFirstName}} at {{businessName}}: {{decision}}. Call Laboura or reply to this message if you have a question.',
+    variables: ['candidateFirstName', 'businessName', 'decision'],
+    samples: { candidateFirstName: 'Suresh', decision: 'approved, our team will send you new candidates' },
+  },
+  interview_rescheduled: {
+    name: 'interview_rescheduled',
+    label: 'Interview moved (to the job seeker) — submit to Meta',
+    text: 'Laboura: your interview at {{businessName}} has been moved to {{interviewTime}}. Please reach on time, and call Laboura or reply here if you cannot come.',
+    variables: ['businessName', 'interviewTime'],
+  },
+  interview_rescheduled_owner: {
+    name: 'interview_rescheduled_owner',
+    label: 'Interview moved (to the owner) — submit to Meta',
+    text: 'Laboura: the interview with {{candidateFirstName}} at {{businessName}} has been moved to {{interviewTime}}. Call Laboura or reply here if this time does not work.',
+    variables: ['candidateFirstName', 'businessName', 'interviewTime'],
+    samples: { candidateFirstName: 'Suresh' },
+  },
+  interview_cancelled_owner: {
+    name: 'interview_cancelled_owner',
+    label: 'Interview cancelled (to the owner) — submit to Meta',
+    text: 'Laboura: the interview with {{candidateFirstName}} at {{businessName}} on {{interviewTime}} has been cancelled. Our team will contact you about other candidates for your vacancy.',
+    variables: ['candidateFirstName', 'businessName', 'interviewTime'],
+    samples: { candidateFirstName: 'Suresh' },
+  },
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 
 export type WhatsAppTemplateName = keyof typeof WHATSAPP_TEMPLATES;
@@ -459,6 +516,9 @@ export const MISSING_DETAIL_WORDS: Record<string, string> = {
   startDate: 'as soon as possible',
   joiningDate: 'the agreed date',
   reason: 'a reason recorded by our team',
+  businessName: 'the business',
+  leftDate: 'the recorded date',
+  decision: 'decided, your agent will call you',
 };
 
 /**

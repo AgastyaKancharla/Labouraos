@@ -85,6 +85,7 @@ function isFraudFinding(flag: { status: string; details: unknown }): boolean {
 }
 
 import { PaymentSucceededHooks } from './payment-succeeded-hooks';
+import { tellPayee, type PayeeStage } from './payee-messages';
 import { publicPageLink } from '../../common/public-pages';
 
 @Injectable()
@@ -1569,6 +1570,9 @@ export class PaymentService {
       });
     }
 
+    // 3 Dec (item 27): the partner hears that the person they introduced joined.
+    await this.tellPayeeSafely(payment.id, 'created');
+
     // Phase 18 Task 4: Automatically queue payout details link for referral partner if no account
     if (placement.jobSeeker.referredById) {
       const auditStaffId = await this.fallbackActorId(actorId);
@@ -1992,6 +1996,9 @@ export class PaymentService {
       );
     }
 
+    // 3 Dec (item 27): the person hears the refund is approved on WhatsApp too.
+    await this.tellPayeeSafely(payment.id, 'approved');
+
     // Customer app notification (Agent C): status only; the money is still released by a person.
     await this.customerNotifications?.paymentApproved(payment.id);
 
@@ -2389,10 +2396,22 @@ export class PaymentService {
       reason: 'Payout recorded by CEO or Finance with verified name',
     });
 
+    // 3 Dec (items 27, 35): refund, referral payout or joining reward paid, told on WhatsApp.
+    await this.tellPayeeSafely(payment.id, 'paid');
+
     // Customer app notification (Agent C): status only.
     await this.customerNotifications?.paymentPaid(payment.id);
 
     return updated;
+  }
+
+  /** 3 Dec: tell the person about money Laboura pays them; a failed message never undoes the payment. */
+  private async tellPayeeSafely(paymentId: string, stage: PayeeStage): Promise<void> {
+    try {
+      await tellPayee(this.prisma, this.messagingService, paymentId, stage);
+    } catch (error) {
+      this.logger.warn(`Payment message (${stage}) for ${paymentId} not sent: ${(error as Error).message}`);
+    }
   }
 
   async revealPayoutDetails(paymentId: string, actorId: string, now = new Date()) {

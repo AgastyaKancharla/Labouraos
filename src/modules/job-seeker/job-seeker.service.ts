@@ -8,6 +8,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -142,8 +143,19 @@ const NEVER_EDITED_JOB_SEEKER_FIELDS = ['policeVerified', 'cvStoragePath'];
 /** Who pays through a payment-only link (design CA08e "Who is it?"). Never personal data beyond the relation. */
 export const PAYMENT_PAYER_RELATIONS = ['brother', 'sister', 'parent', 'spouse', 'friend', 'other'] as const;
 
+/** 3 Dec 2026: each hit reason in plain words for the hit_recorded message. */
+const HIT_REASON_WORDS: Record<string, string> = {
+  no_pickup: 'not picking up our calls on one day',
+  offer_declined: 'declining a suitable interview offer',
+  offer_rejected: 'declining a suitable interview offer',
+  offer_no_reply: 'not replying to an interview offer',
+  interview_no_show: 'not coming to an interview',
+};
+
 @Injectable()
 export class JobSeekerService {
+  private readonly hitLogger = new Logger('JobSeekerHits');
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly idService: IdService,
@@ -789,7 +801,7 @@ export class JobSeekerService {
       throw new ForbiddenException(refusalMessage);
     }
 
-    return await this.prisma.$transaction(async (tx) => {
+    const recorded = await this.prisma.$transaction(async (tx) => {
       const jobSeeker = await tx.jobSeeker.findUnique({
         where: { id: jobSeekerId },
       });
@@ -968,6 +980,30 @@ export class JobSeekerService {
         jobSeeker: withCurrentJobSeekerFields(updatedJobSeeker),
       };
     });
+    // 3 Dec 2026 (deep check item 35): he hears about the hit, and about the pause after 3.
+    await this.tellHitRecorded(recorded);
+    return recorded;
+  }
+
+  private async tellHitRecorded(recorded: { reason: string; hitCount: number; status: string; jobSeeker: { id: string; code: string | null; name: string } }) {
+    if (!this.messagingService) return;
+    const seeker = recorded.jobSeeker;
+    const firstName = seeker.name?.trim().split(/\s+/)[0] ?? '';
+    try {
+      if (recorded.status === 'deactivated') {
+        await this.messagingService.sendPreferWhatsApp({
+          template: 'registration_paused', subjectType: 'job_seeker', subjectId: seeker.id,
+          variables: { firstName, code: seeker.code ?? '' },
+        });
+      } else {
+        await this.messagingService.sendPreferWhatsApp({
+          template: 'hit_recorded', subjectType: 'job_seeker', subjectId: seeker.id,
+          variables: { firstName, code: seeker.code ?? '', reason: HIT_REASON_WORDS[recorded.reason] ?? 'a missed response', hitCount: String(recorded.hitCount) },
+        });
+      }
+    } catch (error) {
+      this.hitLogger.warn(`Hit message for ${seeker.code ?? seeker.id} not sent: ${(error as Error).message}`);
+    }
   }
 
   /**

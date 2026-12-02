@@ -122,7 +122,8 @@ export type MessageBlockKind = ContactBlockKind;
  */
 export const MESSAGE_BLOCK_EXEMPT_TEMPLATES: Record<MessageBlockKind, readonly string[]> = {
   wrong_number: [],
-  do_not_call: ['payment_receipt', 'refund_notice', 'refund_paid'],
+  // 3 Dec: every message about money Laboura pays the person is a money record too.
+  do_not_call: ['payment_receipt', 'refund_notice', 'refund_approved', 'refund_paid', 'joining_reward_paid', 'referral_payout_paid'],
 };
 
 /** SHA-256 of the 10 national digits (ContactBlock.phoneHash). */
