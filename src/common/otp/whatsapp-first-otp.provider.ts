@@ -8,6 +8,7 @@ import { decryptCallRoutingPhone, encryptCallRoutingPhone } from '../../modules/
 import { isNoWhatsApp, markNoWhatsApp } from '../../modules/message/no-whatsapp';
 import { OtpProvider, OtpSendOptions, OtpSendResult } from './otp.interface';
 import { otpTestModeEnabled } from './otp-test-mode';
+import { storeReviewLogin } from './store-review-login';
 
 /** Request ids of codes this provider made (WhatsApp first); any other id belongs to the SMS sender. */
 export const WHATSAPP_OTP_PREFIX = 'wa_otp_';
@@ -74,6 +75,9 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
 
   async sendOtp(phone: string, options?: OtpSendOptions): Promise<OtpSendResult> {
     const purpose = options?.purpose ?? 'job_seeker';
+    // 3 Dec 2026: the store reviewers' number gets the fixed review code, sent nowhere (store-review-login.ts).
+    const review = storeReviewLogin();
+    if (review && tenDigits(phone) === review.phone10) return this.sendStoreReview(phone, purpose, review.code);
     if (options?.requestId?.startsWith(WHATSAPP_OTP_PREFIX)) {
       return this.resend(options.requestId, phone, purpose, options.channel);
     }
@@ -108,6 +112,30 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
       return this.inner.sendOtp(phone, { purpose });
     }
     return this.result(requestId, now, MAX_RESENDS, code, 'whatsapp');
+  }
+
+  /**
+   * The store review code: a normal code session (5 minutes, 5 wrong tries, single use) whose code is
+   * STORE_REVIEW_CODE, kept only as its HMAC like every other code. Nothing is sent; a resend is a new session.
+   */
+  private async sendStoreReview(phone: string, purpose: string, code: string): Promise<OtpSendResult> {
+    const now = this.now();
+    const requestId = `${WHATSAPP_OTP_PREFIX}${randomBytes(12).toString('hex')}`;
+    await this.prisma.otpSession.create({
+      data: {
+        requestId,
+        phoneHash: phoneHashOf(phone),
+        phoneEncrypted: encryptCallRoutingPhone(tenDigits(phone)),
+        purpose,
+        channel: 'store_review',
+        codeHash: whatsappCodeHash(requestId, code),
+        verified: false,
+        lastSentAt: now,
+        expiresAt: new Date(now.getTime() + TTL_MS),
+      },
+    });
+    this.logger.warn(`Store review code session made (purpose ${purpose}); remove STORE_REVIEW_PHONE and STORE_REVIEW_CODE after the review`);
+    return this.result(requestId, now, MAX_RESENDS, undefined, 'whatsapp');
   }
 
   /** True when WhatsApp took the code; a 131026 refusal marks the number "No WhatsApp". */

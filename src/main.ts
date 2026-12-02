@@ -10,6 +10,7 @@ import { getPublicAppUrl } from './common/public-link';
 import { assertDurableUploadStorage } from './common/storage/durable-storage';
 import { assertNoMockIdCheck } from './common/process/no-mock-id-check';
 import { assertNoPretendSmsOnLive } from './common/process/no-pretend-sms';
+import { assertStoreReviewLoginSafe } from './common/otp/store-review-login';
 import { assertUidaiCertificatesPinned } from './modules/aadhaar-qr/uidai-certificates';
 import { assertKnownProcessRole, startupRoleMessage } from './common/process/process-role';
 import { installShutdownDeadline } from './common/process/shutdown-deadline';
@@ -20,6 +21,7 @@ export async function bootstrap() {
   assertDurableUploadStorage();
   assertNoMockIdCheck();
   assertNoPretendSmsOnLive();
+  assertStoreReviewLoginSafe();
   assertUidaiCertificatesPinned();
   // Case-sensitive routing: /Job-Seekers/… is a 404, not /job-seekers/….
   const app = await NestFactory.create(AppModule, caseSensitiveHttpAdapter(), {

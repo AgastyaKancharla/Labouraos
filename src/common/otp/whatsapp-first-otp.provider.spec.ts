@@ -51,6 +51,31 @@ describe('Codes WhatsApp first, "Send by SMS" after 30 seconds (Master Guide rev
     await prisma.$disconnect();
   });
 
+  it('3 Dec 2026: the store review number gets the fixed review code, sent nowhere; 5 wrong tries and single use still apply', async () => {
+    const reviewPhone = phone();
+    const saved = { p: process.env.STORE_REVIEW_PHONE, c: process.env.STORE_REVIEW_CODE };
+    process.env.STORE_REVIEW_PHONE = reviewPhone;
+    process.env.STORE_REVIEW_CODE = '480317';
+    try {
+      const sent = await otp.sendOtp(reviewPhone, { purpose: 'customer_sign_in' });
+      expect(wa.sent).toHaveLength(0);
+      expect(sent.testModeCode).toBeUndefined();
+      const row = await prisma.otpSession.findUniqueOrThrow({ where: { requestId: sent.requestId } });
+      expect(row.channel).toBe('store_review');
+      expect(row.codeHash).toBe(whatsappCodeHash(sent.requestId, '480317'));
+      expect(await otp.verifyOtp(sent.requestId, '480318')).toBe(false);
+      expect(await otp.verifyOtp(sent.requestId, '480317')).toBe(true);
+      expect(await otp.consumeVerified(sent.requestId, reviewPhone, 'customer_sign_in')).toBe(true);
+      expect(await otp.consumeVerified(sent.requestId, reviewPhone, 'customer_sign_in')).toBe(false);
+      // Any other number still gets a real WhatsApp code.
+      await otp.sendOtp(phone(), { purpose: 'customer_sign_in' });
+      expect(wa.sent).toHaveLength(1);
+    } finally {
+      if (saved.p === undefined) delete process.env.STORE_REVIEW_PHONE; else process.env.STORE_REVIEW_PHONE = saved.p;
+      if (saved.c === undefined) delete process.env.STORE_REVIEW_CODE; else process.env.STORE_REVIEW_CODE = saved.c;
+    }
+  });
+
   it('is used only while WhatsApp is live', () => {
     expect(whatsappIsLive({})).toBe(false);
     expect(whatsappIsLive({ WHATSAPP_PROVIDER_MODE: 'mock' })).toBe(false);
