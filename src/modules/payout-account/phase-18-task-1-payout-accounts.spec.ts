@@ -215,7 +215,7 @@ describe('Phase 18 Task 1: Payout Accounts', () => {
           subjectType: 'job_seeker',
           subjectId: 'js-1',
           variables: expect.objectContaining({
-            link: expect.stringMatching(/https:\/\/app\.laboura\.in\/payout-accounts\/link\/[a-f0-9]{64}/),
+            link: expect.stringMatching(/https:\/\/app\.laboura\.in\/p\/payout\/[a-f0-9]{64}/),
           }),
         }),
       );

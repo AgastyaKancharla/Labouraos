@@ -25,7 +25,7 @@ describe('Real WhatsApp provider: template payload shape', () => {
     expect(JSON.stringify(template.components)).not.toContain('"token"');
   });
 
-  it('keeps the declared order and fills a missing variable with empty text', async () => {
+  it('keeps the declared order and fills a missing variable with plain words (Meta refuses empty text, 3 Dec 2026)', async () => {
     const { provider, calls } = capture();
     await provider.sendTemplateMessage('+919876543210', 'referral_terms_link', { referralCode: 'RF-00007', link: 'https://x/p/partner/t', extra: 'nope' });
     const params = (calls[0].body.template as { components: Array<{ parameters: Array<{ parameter_name: string; text: string }> }> }).components[0].parameters;
@@ -34,8 +34,8 @@ describe('Real WhatsApp provider: template payload shape', () => {
     const second = (calls[1].body.template as { components: Array<{ parameters: Array<{ parameter_name: string; text: string }> }> }).components[0].parameters;
     expect(second).toEqual([
       { type: 'text', text: 'Ravi', parameter_name: 'first_name' },
-      { type: 'text', text: '', parameter_name: 'step' },
-      { type: 'text', text: '', parameter_name: 'link' },
+      { type: 'text', text: 'not given', parameter_name: 'step' },
+      { type: 'text', text: 'not given', parameter_name: 'link' },
     ]);
   });
 
