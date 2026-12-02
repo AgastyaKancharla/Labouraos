@@ -220,13 +220,9 @@ export default function RegisterBusiness() {
           </View>
         </Card>
 
-        <Card title={t('business.sectionVisit')} accent="cyan">
-          <View style={styles.gap}>
-            <Text variant="muted">{t('business.visitWhy')}</Text>
-            <DateField label={t('business.visitDate')} value={draft.visitDate} onChange={(v) => set('visitDate', v)} min={addDays(today, 1)} max={addDays(today, 14)} testID="biz-visit-date" />
-            <TimeField label={t('business.visitTime')} value={draft.visitTime} onChange={(v) => set('visitTime', v)} from="10:00" to="18:00" step={30} error={err('visitTime')} testID="biz-visit-time" />
-          </View>
-        </Card>
+        {/* 2 Dec: no "book a visit" section. Since rev 211 (25 Nov) a shop is checked automatically after
+            signing (or by a Team Lead's call); only households wait for a visit, and households do not
+            register in the app. visitDate/visitTime stay empty, so no visit is requested. */}
 
         {Object.keys(errors).length > 0 ? <Banner tone="error" message={t('form.fixMarked')} testID="biz-errors" /> : null}
         <Button label={t('business.save')} onPress={review} testID="biz-submit" />
