@@ -1,4 +1,6 @@
-import { assertCustomerOtpTestModeSafe, assertHumanCheckSafe, customerOtpTestModeEnabled, customerTestModeFields } from './customer-otp-test-mode';
+import { assertCustomerOtpTestModeSafe, assertHumanCheckSafe, assertMessagingSafe, customerOtpTestModeEnabled, customerTestModeFields } from './customer-otp-test-mode';
+import { OffSmsProvider, SMS_OFF_ERROR } from '../../modules/message/sms.provider';
+import { OffOtpProvider } from '../otp/off-otp.provider';
 
 /** Security review C1: customer OTP codes are shown only with an explicit flag, on the test setup. */
 describe('Customer OTP test mode', () => {
@@ -31,5 +33,20 @@ describe('Customer OTP test mode', () => {
     expect(() => assertHumanCheckSafe({ LABOURA_SETUP: 'live', HUMAN_CHECK_PROVIDER_MODE: 'recaptcha' })).not.toThrow();
     expect(() => assertHumanCheckSafe({ LABOURA_SETUP: 'test', HUMAN_CHECK_PROVIDER_MODE: 'mock' })).not.toThrow();
     expect(() => assertHumanCheckSafe({})).not.toThrow();
+  });
+
+  it('3 Dec (item 33): the live setup refuses pretend SMS and codes; real or off is fine', () => {
+    expect(() => assertMessagingSafe({ LABOURA_SETUP: 'live' })).toThrow(/SMS_PROVIDER_MODE=mock/);
+    expect(() => assertMessagingSafe({ LABOURA_SETUP: 'live', SMS_PROVIDER_MODE: 'off' })).toThrow(/OTP_PROVIDER_MODE=mock/);
+    expect(() => assertMessagingSafe({ LABOURA_SETUP: 'live', SMS_PROVIDER_MODE: 'off', OTP_PROVIDER_MODE: 'off' })).not.toThrow();
+    expect(() => assertMessagingSafe({ LABOURA_SETUP: 'live', SMS_PROVIDER_MODE: 'real', OTP_PROVIDER_MODE: 'real' })).not.toThrow();
+    expect(() => assertMessagingSafe({ LABOURA_SETUP: 'test' })).not.toThrow();
+  });
+
+  it('3 Dec (item 33): with SMS off nothing is recorded as sent, and no SMS code exists', async () => {
+    expect(await new OffSmsProvider().sendTemplate()).toEqual({ messageId: '', status: 'failed', error: SMS_OFF_ERROR });
+    const otp = new OffOtpProvider();
+    await expect(otp.sendOtp()).rejects.toThrow(/SMS codes are not set up/);
+    expect(await otp.verifyOtp()).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
 import { parseIndianMobile } from '../phone/indian-mobile';
-import { metaParameterName, NEW_WHATSAPP_TEMPLATE_NAMES, whatsappTemplate } from '../../modules/message/whatsapp-templates';
+import { cleanTemplateValue, metaParameterName, NEW_WHATSAPP_TEMPLATE_NAMES, whatsappTemplate } from '../../modules/message/whatsapp-templates';
 
 /**
  * Every template with an approved text in src/modules/message/whatsapp-templates.ts
@@ -40,8 +40,8 @@ export function templatePayload(templateName: string, params: Record<string, str
   // wrong parameter count, and nothing else (a raw link token, for one) ever leaves for Meta.
   const declared = def?.variables;
   const sent: Array<[string, string]> = declared
-    ? declared.map((key) => [key, String(params?.[key] ?? '')])
-    : Object.entries(params ?? {});
+    ? declared.map((key) => [key, cleanTemplateValue(key, params?.[key])])
+    : Object.entries(params ?? {}).map(([key, value]) => [key, cleanTemplateValue(key, value)]);
   return {
     name: templateName,
     language: { code: 'en' },

@@ -40,6 +40,19 @@ export class MockSmsProvider implements SmsProvider {
   }
 }
 
+/**
+ * SMS_PROVIDER_MODE=off (3 Dec, item 33): no SMS sender exists yet (DLT not done).
+ * Every SMS is refused as failed, so nothing is ever recorded as "sent by SMS"
+ * when nothing went. Use this on the live site until DLT is set up; the test
+ * site keeps the pretend sender (mock).
+ */
+export const SMS_OFF_ERROR = 'SMS is not set up yet';
+export class OffSmsProvider implements SmsProvider {
+  async sendTemplate(): Promise<SmsSendResult> {
+    return { messageId: '', status: 'failed', error: SMS_OFF_ERROR };
+  }
+}
+
 /** Real provider stub. It does not call a vendor until SMS_API_URL and SMS_API_KEY are set. */
 export class RealSmsProvider implements SmsProvider {
   async sendTemplate(

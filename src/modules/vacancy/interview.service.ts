@@ -377,7 +377,7 @@ export class InterviewService {
       // B9f: the candidate is told before the interview that the workplace is a home.
       area: `${vacancy.locality || vacancy.business.locality || ''}${vacancy.business.runsFromHome ? " (the workplace is the owner's home)" : ''}${dto.interviewType === 'laboura_office' ? ', interview at the Laboura office' : dto.interviewType === 'phone' ? ', interview by phone' : ''}`,
       salaryRange: `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
-      shift: vacancy.shift ?? '',
+      shift: vacancy.shift?.trim() || 'any',
       interviewDay,
       interviewTime,
       link,
@@ -393,9 +393,11 @@ export class InterviewService {
       variables,
     });
     const messages = [both.sms, both.whatsapp];
-    if (messages.some((message) => message.status === 'failed')) {
+    // 3 Dec (item 31): the offer stands when WhatsApp or SMS took it (SMS may not exist yet);
+    // only when neither did is it cancelled.
+    if (messages.every((message) => message.status === 'failed' || message.status === 'blocked')) {
       await this.cancelFailedOffer(created.interview.id, actor.id, now);
-      throw new ServiceUnavailableException('The interview offer could not be delivered by SMS and WhatsApp');
+      throw new ServiceUnavailableException('The interview offer could not be sent on WhatsApp or by SMS');
     }
 
     const messageLogIds = messages.map((message) => message.id);
@@ -655,8 +657,9 @@ export class InterviewService {
         where: { id: { in: interview.offerMessageLogIds }, status: { in: ['sent', 'delivered', 'read'] } },
         select: { channel: true },
       });
-      const bothMessagesSent = ['sms', 'whatsapp'].every((channel) => sentMessages.some((message) => message.channel === channel));
-      const nextStatus = call && bothMessagesSent ? 'no_reply' : 'cancelled';
+      // 3 Dec (item 31, the terms say "WhatsApp/SMS"): an offer call plus the offer on WhatsApp or by SMS.
+      const messageSent = sentMessages.some((message) => message.channel === 'whatsapp' || message.channel === 'sms');
+      const nextStatus = call && messageSent ? 'no_reply' : 'cancelled';
       const updated = await this.prisma.$transaction(async (tx) => {
         const changed = await tx.interview.updateMany({
           where: { id: interview.id, status: 'offered' },
@@ -1284,8 +1287,9 @@ export class InterviewService {
       relatedType: 'interview', relatedId: interview.id,
       variables: {
         businessName: interview.business.name,
-        address: interview.business.address ?? '',
-        area: interview.vacancy.locality ?? interview.business.locality ?? '',
+        // 3 Dec (item 32): never blank (the sender also cleans line breaks).
+        address: interview.business.address?.trim() || interview.business.locality?.trim() || '',
+        area: interview.vacancy.locality?.trim() || interview.business.locality?.trim() || interview.business.city?.trim() || '',
         interviewTime: time,
         contactPerson,
       },

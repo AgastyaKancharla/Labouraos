@@ -148,7 +148,7 @@ export const WHATSAPP_TEMPLATES = {
     notes:
       'Category Authentication, language English. Meta writes this body itself: tick "Add security recommendation", set the code to expire in 5 minutes, and add a "Copy code" button. It goes with the code as its only parameter.',
   },
-  // Exceptions (always both WhatsApp and SMS, guide rev 211): the hit rule needs proof of the call and both messages.
+  // Exceptions (WhatsApp and SMS together, guide rev 211). 3 Dec (item 31): the hit rule needs the call and the message on WhatsApp or SMS.
   call_attempt_notice: {
     name: 'call_attempt_notice',
     label: 'We tried to call you (job seeker)',
@@ -438,6 +438,42 @@ export function renderTemplate(name: string, variables: Record<string, string> =
   const def = whatsappTemplate(name);
   if (!def) return '';
   return def.text.replace(/\{\{(\w+)\}\}/g, (_, key: string) => variables[key] ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Words used when a detail is missing (3 Dec deep check, item 32): Meta refuses a
+ * template whose parameter is empty, so a missing detail never goes out blank.
+ */
+export const MISSING_DETAIL_WORDS: Record<string, string> = {
+  firstName: 'there',
+  candidateName: 'there',
+  candidateFirstName: 'the candidate',
+  leadFirstName: 'the person you introduced',
+  name: 'there',
+  shift: 'any',
+  area: 'Bengaluru',
+  address: 'address shared by your agent',
+  contactPerson: 'the owner',
+  trade: 'suitable',
+  jobType: 'a job',
+  startDate: 'as soon as possible',
+  joiningDate: 'the agreed date',
+  reason: 'a reason recorded by our team',
+};
+
+/**
+ * One parameter value as Meta accepts it (item 32): no line breaks or tabs, no
+ * more than one space in a row, at most 1024 characters, never empty (Meta
+ * refuses all of these). An empty value gets the plain words above, or "-".
+ */
+export function cleanTemplateValue(key: string, value: unknown): string {
+  const text = String(value ?? '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,.;:-]+|[\s,;:-]+$/g, '')
+    .trim()
+    .slice(0, 1024);
+  return text || MISSING_DETAIL_WORDS[key] || '-';
 }
 
 /**

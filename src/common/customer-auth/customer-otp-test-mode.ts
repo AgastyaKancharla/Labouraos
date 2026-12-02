@@ -57,6 +57,23 @@ export function assertHumanCheckSafe(env: NodeJS.ProcessEnv = process.env): void
   }
 }
 
+/**
+ * 3 Dec (item 33): the live setup never pretends to send. SMS_PROVIDER_MODE and
+ * OTP_PROVIDER_MODE must be `real` (DLT done) or `off` (WhatsApp only, the
+ * agent sees a failed message); `mock` (pretend) is refused at start-up.
+ */
+export function assertMessagingSafe(env: NodeJS.ProcessEnv = process.env): void {
+  if (!isLiveSetup(env)) return;
+  for (const key of ['SMS_PROVIDER_MODE', 'OTP_PROVIDER_MODE']) {
+    const mode = env[key]?.trim().toLowerCase() || 'mock';
+    if (mode === 'mock' || mode === 'undefined') {
+      throw new Error(
+        `${key}=mock (pretend) is not allowed on the live setup (LABOURA_SETUP=live): set it to real once SMS DLT is done, or off to send on WhatsApp only.`,
+      );
+    }
+  }
+}
+
 /** What a customer "send OTP" answer adds: the code only in customer OTP test mode. */
 export function customerTestModeFields(code: string | undefined, env: NodeJS.ProcessEnv = process.env) {
   if (!code || !customerOtpTestModeEnabled(env)) return {};

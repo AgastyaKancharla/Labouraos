@@ -315,6 +315,15 @@ describe('InterviewService booking', () => {
     });
   });
 
+  it('3 Dec (item 31): a call plus the offer on WhatsApp alone (no SMS yet) is enough for the no_reply hit', async () => {
+    prisma.interview.findMany.mockResolvedValue([liveInterview()]);
+    prisma.callRecord.findFirst.mockResolvedValue({ id: 'call-record-id' });
+    prisma.messageLog.findMany.mockResolvedValue([{ channel: 'whatsapp' }]);
+    await service.processDueReplies(new Date(now.getTime() + 48 * 60 * 60 * 1000));
+    expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'no_reply', cancelReason: null } }));
+    expect(hits.recordHit).toHaveBeenCalledWith('seeker-id', 'offer_no_reply', expect.any(String), 'system', undefined, expect.any(Object));
+  });
+
   it('cancels an offer that was never followed up with a call without recording a hit', async () => {
     prisma.interview.findMany.mockResolvedValue([liveInterview()]);
     prisma.callRecord.findFirst.mockResolvedValue(null);

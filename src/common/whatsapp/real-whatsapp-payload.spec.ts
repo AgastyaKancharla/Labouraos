@@ -25,7 +25,7 @@ describe('Real WhatsApp provider: template payload shape', () => {
     expect(JSON.stringify(template.components)).not.toContain('"token"');
   });
 
-  it('keeps the declared order and fills a missing variable with empty text', async () => {
+  it('keeps the declared order and never sends a missing variable empty (Meta refuses it)', async () => {
     const { provider, calls } = capture();
     await provider.sendTemplateMessage('+919876543210', 'referral_terms_link', { referralCode: 'RF-00007', link: 'https://x/p/partner/t', extra: 'nope' });
     const params = (calls[0].body.template as { components: Array<{ parameters: Array<{ parameter_name: string; text: string }> }> }).components[0].parameters;
@@ -34,9 +34,19 @@ describe('Real WhatsApp provider: template payload shape', () => {
     const second = (calls[1].body.template as { components: Array<{ parameters: Array<{ parameter_name: string; text: string }> }> }).components[0].parameters;
     expect(second).toEqual([
       { type: 'text', text: 'Ravi', parameter_name: 'first_name' },
-      { type: 'text', text: '', parameter_name: 'step' },
-      { type: 'text', text: '', parameter_name: 'link' },
+      { type: 'text', text: '-', parameter_name: 'step' },
+      { type: 'text', text: '-', parameter_name: 'link' },
     ]);
+  });
+
+  it('3 Dec (item 32): line breaks, tabs and long spaces are cleaned; known empty details get plain words', async () => {
+    const { provider, calls } = capture();
+    await provider.sendTemplateMessage('+919876543210', 'interview_booked', {
+      businessName: 'Sri Ganesh Hotel', address: '12, 15th Cross\n2nd Main,\tJP Nagar    8th Phase\r\n', area: '', interviewTime: '26 Nov 2026, 11:00 am', contactPerson: '  ',
+    });
+    const params = (calls[0].body.template as { components: Array<{ parameters: Array<{ parameter_name: string; text: string }> }> }).components[0].parameters;
+    expect(params.map((p) => p.text)).toEqual(['Sri Ganesh Hotel', '12, 15th Cross 2nd Main, JP Nagar 8th Phase', 'Bengaluru', '26 Nov 2026, 11:00 am', 'the owner']);
+    for (const p of params) expect(p.text).not.toMatch(/[\r\n\t]|\s{2,}/);
   });
 
   it('a template with no variables sends no body component', async () => {

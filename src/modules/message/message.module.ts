@@ -6,7 +6,7 @@ import { WhatsAppModule } from '../../common/whatsapp/whatsapp.module';
 import { MessageController } from './message.controller';
 import { MessagingService } from './messaging.service';
 import { NoWhatsAppService } from './no-whatsapp.service';
-import { MockSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
+import { MockSmsProvider, OffSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
 
 @Module({
   imports: [PrismaModule, WhatsAppModule],
@@ -22,6 +22,10 @@ import { MockSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
         const mode = process.env.SMS_PROVIDER_MODE || 'mock';
         if (mode === 'mock') {
           return new MockSmsProvider();
+        }
+        // 3 Dec (item 33): WhatsApp only, no SMS sender yet (live site until DLT is done).
+        if (mode === 'off') {
+          return new OffSmsProvider();
         }
         if (mode === 'real') {
           return new RealSmsProvider();
