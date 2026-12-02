@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
   UnauthorizedException,
+  Optional,
 } from '@nestjs/common';
 import { MessageLog } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -19,6 +20,9 @@ import { recordTestModeLink } from '../../common/test-mode-link';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { isNoWhatsAppError } from '../../common/whatsapp/real-whatsapp.provider';
 import { addWorkingTime, inWorkingHours, isNoWhatsApp, markNoWhatsApp } from './no-whatsapp';
+import { whatsappProblemOf } from './whatsapp-problem';
+import { NotificationService } from '../notification/notification.service';
+import { notificationLink } from '../notification/notification.constants';
 
 export interface SendMessageInput {
   channel: 'sms' | 'whatsapp';
@@ -139,7 +143,34 @@ export class MessagingService {
     private readonly prisma: PrismaService,
     @Inject(WHATSAPP_PROVIDER) private readonly whatsapp: WhatsAppProvider,
     @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
+    @Optional() private readonly notifications?: NotificationService,
   ) {}
+
+  /**
+   * Item 34 (3 Dec 2026): a WhatsApp refusal that stops messages for everyone (payment, a template
+   * not approved or paused, the token, the account, the sending limit) gives the CEO and Finance one
+   * bell per kind; it comes back only after they mark it done. Never blocks or fails the send.
+   */
+  private async raiseWhatsAppProblem(errorCode: string | null, template: string): Promise<void> {
+    const problem = whatsappProblemOf(errorCode, template);
+    if (!problem || !this.notifications) return;
+    try {
+      const people = await this.prisma.staff.findMany({ where: { role: { in: ['ceo', 'finance'] }, status: 'active' }, select: { id: true, role: true } });
+      for (const person of people) {
+        await this.notifications.open({
+          recipientStaffId: person.id,
+          kind: 'whatsapp_problem',
+          title: problem.title,
+          body: `${problem.body} (Meta error ${errorCode})`,
+          link: notificationLink(person.role, 'whatsapp_problem'),
+          subjectType: 'whatsapp',
+          subjectId: problem.key,
+        });
+      }
+    } catch {
+      // The alert is a help; the message log keeps the error either way.
+    }
+  }
 
   /**
    * The one sending rule (Master Guide rev 211): WhatsApp first, SMS as backup.
@@ -310,6 +341,7 @@ export class MessagingService {
         const result = await this.whatsapp.sendTemplateMessage(phone, input.template, variables);
         if (result.status === 'failed') {
           const errorCode = result.errorCode ?? null;
+          await this.raiseWhatsAppProblem(errorCode, input.template);
           return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt, errorCode), errorCode };
         }
         return { row: await this.mark(row.id, 'sent', result.messageId || null, attempt), errorCode: null };

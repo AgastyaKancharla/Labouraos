@@ -87,6 +87,8 @@ export const NOTIFICATION_KINDS = [
   'field_work_handed_over',
   // Item 19 (3 Dec 2026): the owner pressed "Details are wrong" on the vacancy confirm page (for the agent and the account agent).
   'vacancy_details_wrong',
+  // Item 34 (3 Dec 2026): WhatsApp stopped for everyone (payment, template, token, account, limit): the CEO and Finance.
+  'whatsapp_problem',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -144,6 +146,7 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   missed_call_waiting: 'Call back',
   signup_visit_request: 'Send a field agent',
   vacancy_details_wrong: 'Call the owner',
+  whatsapp_problem: 'Fix WhatsApp',
 };
 
 /** Kinds that carry rupee amounts. They only ever go to the CEO or Finance. */
@@ -265,6 +268,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   field_agreement_signed: { field_agent: '' },
   field_work_handed_over: { field_agent: '' },
   vacancy_details_wrong: { call_agent: '', field_agent: '', team_lead: 'work', manager: 'pipeline', ceo: 'vacancies' },
+  whatsapp_problem: { ceo: '', finance: '' },
 };
 
 /**
