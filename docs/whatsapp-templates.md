@@ -155,7 +155,7 @@ Hi {{first_name}}, only the payment is left to finish your Laboura registration.
 **Body**
 
 ```text
-Your Laboura registration link: {{link}} It continues from the step you stopped at.
+Hi, as discussed on your call with Laboura, here is the link to complete your job seeker registration: {{link}} Your details are saved, so you can continue from the step where you stopped.
 ```
 
 | Variable | Sample value |

@@ -88,7 +88,8 @@ export const WHATSAPP_TEMPLATES = {
   consent_link: {
     name: 'consent_link',
     label: 'Registration link',
-    text: 'Your Laboura registration link: {{link}} It continues from the step you stopped at.',
+    // 2 Dec: Meta's form flagged the short wording as Marketing; this is the submitted text.
+    text: 'Hi, as discussed on your call with Laboura, here is the link to complete your job seeker registration: {{link}} Your details are saved, so you can continue from the step where you stopped.',
     variables: ['link'],
   },
   agreement_link: {
