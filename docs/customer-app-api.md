@@ -618,6 +618,7 @@ itself in a secure browser sheet (proposal 10, question 4).
 | `registration` | job seeker | `/p/register/<token>` | consent → selfie → ID check → terms and ₹499. Does **not** switch off a link an agent sent by SMS: both resume the same steps |
 | `referral_registration` | referral | `/p/partner/<token>` | terms and recording consent → selfie → ID check → UPI |
 | `business_agreement` | business, role `owner` | `/p/agreement/<token>` | agreement signed by OTP. A non-owner: `403 NOT_ALLOWED` |
+| `payout_details` | job seeker; business, role `owner` | `/p/payout/<token>` | where Laboura sends refunds and rewards: UPI ID or bank account, saved by a code to the number on record (3 Dec 2026). A partner: `400` (partners add it in their own steps) |
 
 → `201 { "url": "https://app.laboura.com/p/register/…", "purpose": "registration", "expiresAt": "…" }`.
 No SMS is sent for a link issued to the app (the existing link services are

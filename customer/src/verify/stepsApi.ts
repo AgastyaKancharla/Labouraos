@@ -17,6 +17,7 @@ import type {
   PartnerStatus,
   PartnerTerms,
   PaymentSummary,
+  PayoutLinkDetails,
   PhotoFile,
   RegistrationOpen,
   RegistrationStatus,
@@ -72,6 +73,11 @@ export interface StepsApi {
   interviewResultDetails(token: string): Promise<InterviewResultDetails>;
   sendInterviewResultOtp(token: string): Promise<OtpSent>;
   submitInterviewResult(token: string, otpRequestId: string, otpCode: string, input: InterviewResultInput): Promise<unknown>;
+
+  // Payout details of a job seeker or business (/payout-accounts/… — the P08 page's endpoints; 3 Dec 2026)
+  payoutDetails(token: string): Promise<PayoutLinkDetails>;
+  sendPayoutOtp(token: string): Promise<OtpSent>;
+  submitPayout(token: string, otpRequestId: string, otpCode: string, details: PartnerPayout): Promise<{ maskedValue: string; status: string }>;
 }
 
 const enc = encodeURIComponent;
@@ -141,6 +147,10 @@ export function liveStepsApi(baseUrl: string, fetchImpl?: typeof fetch): StepsAp
     interviewResultDetails: (token) => api.get(`/interviews/result/${enc(token)}`, PUBLIC),
     sendInterviewResultOtp: (token) => api.post(`/interviews/result/${enc(token)}/otp`, {}, PUBLIC),
     submitInterviewResult: (token, otpRequestId, otpCode, input) => api.post(`/interviews/result/${enc(token)}`, { otpRequestId, otpCode, ...input }, PUBLIC),
+
+    payoutDetails: (token) => api.get(`/payout-accounts/link/${enc(token)}`, PUBLIC),
+    sendPayoutOtp: (token) => api.post('/payout-accounts/send-otp', { token }, PUBLIC),
+    submitPayout: (token, otpRequestId, otpCode, details) => api.post('/payout-accounts/submit', { token, otpRequestId, otpCode, ...details }, PUBLIC),
   };
 }
 

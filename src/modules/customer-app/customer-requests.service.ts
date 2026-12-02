@@ -9,6 +9,7 @@ import { refundGuaranteeDeadline } from '../../common/money/money';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { publicPageLink } from '../../common/public-pages';
 import { ConsentLinkService } from '../consent/consent-link.service';
+import { PayoutAccountService } from '../payout-account/payout-account.service';
 import { PricingService } from '../pricing/pricing.service';
 import { VacancyService } from '../vacancy/vacancy.service';
 import { interviewResultOpensAt } from '../vacancy/interview-result-window';
@@ -63,6 +64,7 @@ export class CustomerRequestsService {
     private readonly audit: AuditService,
     private readonly homes: CustomerHomeService,
     private readonly shifts: BusinessShiftService,
+    private readonly payouts: PayoutAccountService,
   ) {}
 
   /** An account being deleted can only look, cancel the deletion or sign out (security review M4). */
@@ -108,7 +110,17 @@ export class CustomerRequestsService {
       if (profile.kind !== 'business') throw this.kindMismatch('business');
       return this.interviewResultLink(profile, body?.interviewId);
     }
-    throw validation('purpose must be registration, referral_registration, business_agreement or interview_result', { field: 'purpose' });
+    if (purpose === 'payout_details') {
+      // 3 Dec 2026 (item 28): where Laboura sends a job seeker's refund or reward, or a business's
+      // refund. Partners add theirs in their own steps; for a business only the owner, not a branch
+      // manager. The page asks for a code to the number on record before it saves anything.
+      if (profile.kind === 'referral') throw validation('Partners add payout details in their own steps', { field: 'purpose' });
+      if (profile.kind === 'business') this.scope.assertBusinessOwner(profile);
+      const ownerType = profile.kind === 'job_seeker' ? 'job_seeker' : 'business';
+      const link = await this.payouts.createPageLinkForCustomer(ownerType, (profile.jobSeekerId ?? profile.businessId)!, issuedTo, this.clock.now());
+      return { url: publicPageLink('payoutDetails', link.token), purpose, expiresAt: link.expiresAt };
+    }
+    throw validation('purpose must be registration, referral_registration, business_agreement, interview_result or payout_details', { field: 'purpose' });
   }
 
   /**

@@ -142,6 +142,46 @@ export class PayoutAccountService {
     return { linkSent: true, sentBy: sent.channel };
   }
 
+  /**
+   * The app's own "Where should we send your money?" (3 Dec 2026, item 28). The signed-in job
+   * seeker or business owner gets a payout-details page link for themselves, with no WhatsApp
+   * sent: the page still sends its code to the number on record, and saving keeps every rule of
+   * the WhatsApp link (name check, waiting time for new or changed details).
+   */
+  async createPageLinkForCustomer(
+    ownerType: 'job_seeker' | 'business',
+    ownerId: string,
+    issuedTo: string,
+    now = new Date(),
+  ): Promise<{ token: string; expiresAt: Date }> {
+    let ownerName = '';
+    let phone = '';
+    if (ownerType === 'job_seeker') {
+      const js = await this.prisma.jobSeeker.findUnique({ where: { id: ownerId }, select: { name: true, phone: true } });
+      if (!js) throw new NotFoundException(`JobSeeker '${ownerId}' not found`);
+      ownerName = js.name;
+      phone = js.phone;
+    } else {
+      const biz = await this.prisma.business.findUnique({ where: { id: ownerId }, select: { name: true, ownerName: true, phone: true } });
+      if (!biz) throw new NotFoundException(`Business '${ownerId}' not found`);
+      ownerName = biz.ownerName || biz.name;
+      phone = biz.phone;
+    }
+    const expiresAt = new Date(now.getTime() + this.ttlMs);
+    const { token, id } = await this.publicLinks.create({
+      purpose: 'payout_details', subjectType: ownerType, subjectId: ownerId,
+      phone, expiresAt, metadata: { ownerName, issuedTo },
+    });
+    await this.auditService.log({
+      action: 'payout_link_created',
+      entityType: 'PayoutAccount',
+      entityCode: id,
+      actorId: issuedTo,
+      after: { ownerType, ownerId, from: 'customer_app' },
+    });
+    return { token, expiresAt };
+  }
+
   hasActiveLink(ownerType: string, ownerId: string, now = new Date()): Promise<boolean> {
     return this.publicLinks.hasActive('payout_details', ownerType, ownerId, now);
   }

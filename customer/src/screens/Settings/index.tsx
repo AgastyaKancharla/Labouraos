@@ -14,7 +14,9 @@ import { routes } from '@/navigation/routes';
 export default function Settings() {
   const { t, language } = useI18n();
   const current = LANGUAGES.find((l) => l.code === language);
-  const { signOut, status } = useAuth();
+  const { signOut, status, activeProfile } = useAuth();
+  // 3 Dec 2026: a job seeker or a business owner adds where Laboura sends their money (partners: in their own steps).
+  const canAddPayout = activeProfile?.kind === 'job_seeker' || (activeProfile?.kind === 'business' && (activeProfile.businessRole ?? 'owner') === 'owner' && !activeProfile.branchName);
   return (
     <View style={styles.flex} testID="settings">
       <AppHeader title={t('settings.title')} onBack={() => router.back()} showAccountActions={status === 'signed_in'} />
@@ -23,6 +25,12 @@ export default function Settings() {
           <Text testID="settings-language">{current ? `${current.name}${current.code === 'en' ? '' : ` (${current.english})`}` : ''}</Text>
           <Button label={t('settings.changeLanguage')} variant="secondary" onPress={() => router.push(routes.changeLanguage)} testID="settings-change-language" />
         </Card>
+        {status === 'signed_in' && canAddPayout ? (
+          <Card title={t('payout.menu')} accent="gold" emoji="💸" testID="settings-payout">
+            <Text variant="muted">{t('payout.menuBody')}</Text>
+            <Button label={t('payout.open')} variant="secondary" onPress={() => router.push(routes.payout)} testID="settings-payout-open" />
+          </Card>
+        ) : null}
         <Card title={t('settings.about')} accent="navy" emoji="ℹ️">
           <Text testID="settings-version">{t('settings.version', { version: Constants.expoConfig?.version ?? '—' })}</Text>
           {apiMode() === 'mock' ? <Text variant="muted">{t('settings.mockMode')}</Text> : null}

@@ -167,6 +167,14 @@ export interface PartnerTerms {
 
 export type PartnerPayout = { method: 'upi'; upiId: string } | { method: 'bank'; accountNumber: string; ifsc: string };
 
+/** 3 Dec 2026 (item 28): the payout-details link of a job seeker or business (/payout-accounts/link/:token). */
+export interface PayoutLinkDetails {
+  valid: boolean;
+  ownerType: string;
+  ownerName: string;
+  maskedPhone: string;
+}
+
 // ---- Business agreement ----
 
 export interface AgreementDetails {
