@@ -199,7 +199,8 @@ export const WHATSAPP_TEMPLATES = {
   interview_result_confirm_details: {
     name: 'interview_result_confirm_details',
     label: 'Interview result being confirmed by code (to the owner)',
-    text: 'Laboura: you are confirming the interview result for {{candidateFirstName}}: {{result}}. Share the code we sent only if this is right.',
+    // 2 Dec: no "share the code" wording (Meta reads it as Authentication).
+    text: 'Laboura: you are recording the interview result for {{candidateFirstName}}: {{result}}. Confirm it with your Laboura agent only if this is right.',
     variables: ['candidateFirstName', 'result'],
     samples: { result: 'selected, salary ₹15,000, joining 1 Dec 2026' },
   },

@@ -410,7 +410,7 @@ Laboura: about your interview today, please tell us if you were selected. Answer
 **Body**
 
 ```text
-Laboura: you are confirming the interview result for {{candidate_first_name}}: {{result}}. Share the code we sent only if this is right.
+Laboura: you are recording the interview result for {{candidate_first_name}}: {{result}}. Confirm it with your Laboura agent only if this is right.
 ```
 
 | Variable | Sample value |
