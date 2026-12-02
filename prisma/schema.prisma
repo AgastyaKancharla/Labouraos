@@ -28,6 +28,8 @@ enum PublicLinkPurpose {
   offer_reply
   payout_details
   vacancy_confirm
+  /// 3 Dec 2026 (item 30): the owner's candidate photo, valid until the end of the interview day.
+  candidate_photo
 }
 
 model PublicLink {

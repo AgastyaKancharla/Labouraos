@@ -1,3 +1,4 @@
+import { CandidatePhotoController } from './candidate-photo.controller';
 import { Module } from '@nestjs/common';
 import { LegalModule } from '../legal/legal.module';
 import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
@@ -25,7 +26,7 @@ import { VacancyConfirmController } from './vacancy-confirm.controller';
 
 @Module({
   imports: [PrismaModule, IdModule, AuditModule, ReviewFlagModule, ConsentModule, JobSeekerModule, MessageModule, PricingModule, CallModule, BusinessVerificationModule, PlacementModule, TradeModule, CustomerNotificationModule, LegalModule],
-  controllers: [VacancyController, CandidateIntroductionController, InterviewController, VacancyConfirmController],
+  controllers: [VacancyController, CandidateIntroductionController, InterviewController, VacancyConfirmController, CandidatePhotoController],
   providers: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService],
   exports: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService],
 })

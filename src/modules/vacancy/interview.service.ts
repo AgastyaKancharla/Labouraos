@@ -28,8 +28,11 @@ import { localCalendarToUtc, getCalendarPartsInTimezone } from '../../common/tim
 import { formatINR } from '../../common/money/money';
 import { MatchingService } from './matching.service';
 import { publicPageLink } from '../../common/public-pages';
+import { publicLink } from '../../common/public-link';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
 import { CallService } from '../call/call.service';
+import { PublicLinkStoreService } from '../../common/public-link-store.service';
+import { endOfInterviewDayIst } from './candidate-photo.controller';
 import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, CandidatePhotoStorage } from '../job-seeker/photo-storage';
 import { BusinessVerificationService } from '../business/business-verification.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
@@ -122,6 +125,8 @@ export class InterviewService {
     @Optional() private readonly customerNotifications?: CustomerNotificationHooks,
     // Required (no @Optional): the re-consent guard never fails open.
     private readonly legal?: LegalDocumentService,
+    // 3 Dec (item 30): the owner's photo link lives until the end of the interview day.
+    @Optional() private readonly publicLinks?: PublicLinkStoreService,
   ) {}
 
   /** Review H3: no booking or accepted offer while he must accept the updated terms (RECONSENT_REQUIRED). */
@@ -1296,7 +1301,17 @@ export class InterviewService {
     });
     let photoLink = '';
     if (interview.jobSeeker.photoStoragePath && this.photoStorage) {
-      photoLink = await this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
+      if (this.publicLinks) {
+        // 3 Dec (item 30): a Laboura link that opens a fresh photo each time, until the
+        // end of the interview day; the old storage link died after 5 minutes.
+        const { token } = await this.publicLinks.create({
+          purpose: 'candidate_photo', subjectType: 'interview', subjectId: interview.id,
+          expiresAt: endOfInterviewDayIst(interview.slotStartsAt),
+        });
+        photoLink = publicLink(`/candidate-photos/${token}`);
+      } else {
+        photoLink = await this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
+      }
     }
     const ownerMessage = await this.messagingService.sendPreferWhatsApp({
       template: 'interview_candidate_for_owner', subjectType: 'business', subjectId: interview.businessId,
