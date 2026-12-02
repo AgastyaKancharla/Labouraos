@@ -1,5 +1,5 @@
 import { withSendingRules } from '../../test-support/messaging-double';
-import { BadRequestException, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { MatchingService } from './matching.service';
