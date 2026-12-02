@@ -141,7 +141,7 @@ describe('InterviewService booking', () => {
 
   it('H3 (rev 176): no booking and no accepted offer while he must accept the updated terms (RECONSENT_REQUIRED); declining still works', async () => {
     legal.status.mockResolvedValue({ documentKey: 'job_seeker_terms', currentVersion: '1.1', acceptedVersion: '1.0', needsReconsent: true });
-    await expect(service.book({ vacancyId: 'vacancy-id', jobSeekerId: 'seeker-id', slotId: 'slot-id' }, 'call-1')).rejects.toThrow('accept the updated terms');
+    await expect(service.book({ vacancyId: 'vacancy-id', jobSeekerId: 'seeker-id', slotId: 'slot-id' }, 'call-1')).rejects.toThrow('Send him his terms link');
     expect(tx.interview.create).not.toHaveBeenCalled();
     prisma.interview.findUnique.mockResolvedValue(liveInterview());
     await expect(service.respondFromLink('single-use-token', 'yes')).rejects.toThrow('accept the updated terms');

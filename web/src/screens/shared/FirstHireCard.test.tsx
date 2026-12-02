@@ -70,3 +70,21 @@ describe('First hire card', () => {
     for (const name of [/Send ₹499 link/, /no replacement/, /with guarantee/, /Record/]) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 });
+
+describe('First hire card · business on the earlier agreement', () => {
+  it('a person hired before the ₹499 plan shows the usual guarantee, not "no replacement"', async () => {
+    mockApi({
+      'GET /businesses/bz-3/first-hire': status({
+        required: false, agreementVersion: '1.2', planLocked: true,
+        firstPlacement: { code: 'PL-00001', status: 'active', plan: null, upgradedAt: null, canUpgrade: false, cannotUpgradeReason: null, upgradeDuePaise: null, upgradePayment: null },
+      }),
+    });
+    signInAs('ceo');
+    renderScreen(<FirstHireCard businessId="bz-3" viewer="ceo" />, { portal: 'ceo', path: '/ceo/businesses/bz-3' });
+    const card = await screen.findByTestId('first-hire-card');
+    expect(card).toHaveTextContent('Earlier agreement: the usual fee with the guarantee');
+    expect(card).toHaveTextContent('PL-00001 · usual fee, with the guarantee');
+    expect(card).not.toHaveTextContent('no replacement');
+    expect(card).not.toHaveTextContent('fixed (first person selected)');
+  });
+});

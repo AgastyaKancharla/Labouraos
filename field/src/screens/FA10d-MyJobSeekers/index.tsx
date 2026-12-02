@@ -127,8 +127,9 @@ export function SeekerRowEnd({ js, row, testPrefix = 'fa10d' }: { js: { id: stri
   const afterSave = useAfterSave();
   // Rev 211: the row's button sends on WhatsApp first (SMS as backup); "Send by SMS" under it.
   const send = useMutation({
-    mutationFn: ({ kind, channel }: { kind: 'registration_link' | 'payment_link'; channel: SendChannel }) =>
-      queue.live<unknown>(() => (kind === 'registration_link' ? selling.sendRegistrationLink(js.id, channel) : people.sendPaymentLink(js.id, channel))),
+    mutationFn: ({ kind, channel }: { kind: 'registration_link' | 'payment_link' | 'terms_link'; channel: SendChannel }) =>
+      // terms_link: the same registration link, which opens on "We've updated our terms" (2 Dec 2026).
+      queue.live<unknown>(() => (kind === 'payment_link' ? people.sendPaymentLink(js.id, channel) : selling.sendRegistrationLink(js.id, channel))),
     onSuccess: () => afterSave(),
   });
   const id = `${testPrefix}-action-${js.id}`;
@@ -136,6 +137,7 @@ export function SeekerRowEnd({ js, row, testPrefix = 'fa10d' }: { js: { id: stri
   if (!row.action) return row.done ? <DoneMark testID={`${testPrefix}-done-${js.id}`} /> : null;
   switch (row.action) {
     case 'registration_link':
+    case 'terms_link':
     case 'payment_link': {
       const action = row.action;
       const label = action === 'registration_link' && row.status === 'link_not_sent' ? t('lists.js.action.sendLink') : t(`lists.js.action.${action}` as MessageKey);

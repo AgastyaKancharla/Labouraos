@@ -449,9 +449,11 @@ export class PlacementService {
       let totalAmount: number;
       let firstHireCreditPaise = 0;
       if (firstHirePlan) {
-        const credit = interview.business.firstHirePaidAt ? policy.firstHireFeePaise : 0;
+        // The ₹499 the business agreed to on signing (today's setting for one signed before it was stored).
+        const agreedFirstHire = interview.business.firstHireFeePaise ?? policy.firstHireFeePaise;
+        const credit = interview.business.firstHirePaidAt ? agreedFirstHire : 0;
         const fee = firstHirePlan === 'starter'
-          ? { placementFee: policy.firstHireFeePaise, gstAmount: 0, creditPaise: credit, dueNow: policy.firstHireFeePaise - credit }
+          ? { placementFee: agreedFirstHire, gstAmount: 0, creditPaise: credit, dueNow: agreedFirstHire - credit }
           : firstHireFee({ plan: 'guarantee', salaryPaise: interview.selectedSalaryPaise, feePercent: agreement.feePercent, gstPercent: agreement.gstPercent, creditPaise: credit });
         placementFee = fee.placementFee;
         gstAmount = fee.gstAmount;

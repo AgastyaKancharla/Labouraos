@@ -2,7 +2,7 @@ import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { queryText } from '../../common/http/plain-query';
 import { LegalDocumentService } from '../legal/legal-document.service';
-import { ReconsentRequiredException } from '../legal/legal-status';
+import { ReconsentRequiredException, staffReconsentMessage } from '../legal/legal-status';
 import {
   BadRequestException,
   ForbiddenException,
@@ -125,10 +125,10 @@ export class InterviewService {
   ) {}
 
   /** Review H3: no booking or accepted offer while he must accept the updated terms (RECONSENT_REQUIRED). */
-  private async assertTermsCurrent(jobSeekerId: string) {
+  private async assertTermsCurrent(jobSeekerId: string, forStaff = false) {
     if (!this.legal) throw new Error('LegalDocumentService is required for the re-consent guard');
     const status = await this.legal.status('job_seeker', jobSeekerId);
-    if (status.needsReconsent) throw new ReconsentRequiredException(status);
+    if (status.needsReconsent) throw new ReconsentRequiredException(status, forStaff ? staffReconsentMessage(status) : undefined);
   }
 
   /**
@@ -213,7 +213,7 @@ export class InterviewService {
         : { id: dto.jobSeekerId },
     });
     if (!seeker) throw new NotFoundException(`Job seeker '${dto.jobSeekerId}' not found`);
-    await this.assertTermsCurrent(seeker.id);
+    await this.assertTermsCurrent(seeker.id, true);
 
     // 1 Dec: a walk-in day is turned into its slot only after every check above and the matching
     // rules pass, so a refused booking never leaves a slot behind.

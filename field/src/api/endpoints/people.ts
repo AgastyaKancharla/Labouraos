@@ -37,7 +37,7 @@ export interface BusinessRowState {
   group: ListGroup;
 }
 
-export type SeekerRowAction = 'registration_link' | 'payment_link' | 'scan_aadhaar' | 'book_interview';
+export type SeekerRowAction = 'registration_link' | 'payment_link' | 'scan_aadhaar' | 'book_interview' | 'terms_link';
 export type SeekerRowStatus =
   | 'link_not_sent'
   | 'link_not_finished'
@@ -47,6 +47,7 @@ export type SeekerRowStatus =
   | 'stuck_payment'
   | 'trade_waiting'
   | 'active'
+  | 'terms_update'
   | 'interview_booked'
   | 'placed'
   | 'closed';

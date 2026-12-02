@@ -45,7 +45,7 @@ export class FirstHireService {
       where: ref.startsWith('BZ-') ? { code: ref } : { id: ref },
       select: {
         id: true, code: true, city: true, name: true, firstHirePlan: true, firstHireRequired: true,
-        firstHirePaidAt: true, firstHirePaidOutside: true, firstHirePlanChangedAt: true,
+        firstHirePaidAt: true, firstHirePaidOutside: true, firstHirePlanChangedAt: true, firstHireFeePaise: true,
       },
     });
     if (!business) throw new NotFoundException(`Business '${ref}' not found`);
@@ -132,7 +132,7 @@ export class FirstHireService {
       agreementVersion: agreement?.version ?? null,
       plan: (first?.firstHirePlan ?? business.firstHirePlan) as FirstHirePlan,
       planLocked: Boolean(first),
-      firstHireFeePaise: policy.firstHireFeePaise,
+      firstHireFeePaise: business.firstHireFeePaise ?? policy.firstHireFeePaise,
       laterHireFeePercent: agreement?.feePercent ?? policy.placementFeePercent,
       gstPercent: agreement?.gstPercent ?? policy.gstPercent,
       paid,
@@ -222,7 +222,7 @@ export class FirstHireService {
       type: FIRST_HIRE_PAYMENT_TYPE,
       subjectType: 'business',
       subjectId: business.id,
-      amountPaise: policy.firstHireFeePaise,
+      amountPaise: business.firstHireFeePaise ?? policy.firstHireFeePaise,
       city: business.city,
       businessId: business.id,
       notifySubjectType: 'business',
@@ -256,7 +256,12 @@ export class FirstHireService {
       await tx.business.update({
         where: { id: business.id },
         // A business on the earlier agreement that paid ₹499 outside is on the ₹499 first hire from now on.
-        data: { firstHirePaidAt: now, firstHirePaidOutside: true, firstHireRequired: true },
+        data: {
+          firstHirePaidAt: now,
+          firstHirePaidOutside: true,
+          firstHireRequired: true,
+          firstHireFeePaise: business.firstHireFeePaise ?? (await this.pricing.current()).firstHireFeePaise,
+        },
       });
       const open = await tx.payment.findMany({ where: { businessId: business.id, type: FIRST_HIRE_PAYMENT_TYPE, status: 'pending' }, select: { id: true } });
       if (open.length) {

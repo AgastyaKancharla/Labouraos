@@ -66,6 +66,15 @@ describe('P04-Agreement / P04b-Signed', () => {
     expect(screen.queryByText(/Team Lead will call you/)).not.toBeInTheDocument();
   });
 
+  it('1 Dec 2026 (agreement 1.3): the ₹499 first hire comes first; replacements only with the percentage fee', async () => {
+    mockApi({ 'GET /consent/atok': { ...details, terms: { ...details.terms, feePercent: 15, gstPercent: 0 }, firstHire: { feePaise: 49900, refundDays: 15 } } });
+    render();
+    expect(await screen.findByText('Your first hire')).toBeInTheDocument();
+    expect(screen.getByText(/₹499, paid right after you sign\. Covers your first person, with no replacement\. Refunded in full if no one is selected within 15 days\./)).toBeInTheDocument();
+    expect(screen.getByText('Every later hire (or your first, with the guarantee)')).toBeInTheDocument();
+    expect(screen.getByText('Free replacement (with the 15% fee)')).toBeInTheDocument();
+  });
+
   it('a wrong code keeps the page; typing the right code then signs', async () => {
     let tries = 0;
     const api = mockApi({
