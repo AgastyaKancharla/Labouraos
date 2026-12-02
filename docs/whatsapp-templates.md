@@ -793,7 +793,7 @@ Hi {{first_name}}, payment received for Laboura registration {{code}}. Only your
 **Body**
 
 ```text
-Hi {{first_name}}, your ID is verified and your {{days}} days have started. They end on {{end_date}}. Our team will call you about suitable jobs.
+Hi {{first_name}}, your ID check is complete and your {{days}} days have started. They end on {{end_date}}. Our team will call you about suitable jobs.
 ```
 
 | Variable | Sample value |

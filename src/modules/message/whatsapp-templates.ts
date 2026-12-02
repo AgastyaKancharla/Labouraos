@@ -346,7 +346,7 @@ export const WHATSAPP_TEMPLATES = {
   guarantee_started: {
     name: 'guarantee_started',
     label: 'Job seeker: your 30 days have started',
-    text: 'Hi {{firstName}}, your ID is verified and your {{days}} days have started. They end on {{endDate}}. Our team will call you about suitable jobs.',
+    text: 'Hi {{firstName}}, your ID check is complete and your {{days}} days have started. They end on {{endDate}}. Our team will call you about suitable jobs.',
     variables: ['firstName', 'days', 'endDate'],
     samples: { days: '30', endDate: '25 Dec 2026' },
   },
