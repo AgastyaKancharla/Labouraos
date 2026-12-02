@@ -470,7 +470,7 @@ describe('Referral Registration (Phase 2 Task 3)', () => {
     expect(registrationStatus.body.steps.upi.state).toBe('in_progress');
   });
 
-  it('sends the RF- ID by SMS on saving, and takes a bank account instead of UPI on the registration link (encrypted, masked)', async () => {
+  it('sends the RF- ID on saving (once, inside the registration link message), and takes a bank account instead of UPI on the registration link (encrypted, masked)', async () => {
     const phone = `79${timestamp.toString().slice(-8)}`;
     const otpRequestId = await getVerifiedOtp(phone);
     const created = await request(app.getHttpServer())
@@ -484,9 +484,10 @@ describe('Referral Registration (Phase 2 Task 3)', () => {
       .expect(201);
     expect(created.body.code).toMatch(/^RF-/);
     expect(created.body.idSmsSent).toBe(true);
-    // WhatsApp first, SMS as backup (rev 211).
-    const sms = await prisma.messageLog.findFirst({ where: { channel: 'whatsapp', template: 'referral_partner_id', subjectType: 'referral', subjectId: created.body.id } });
-    expect(sms?.status).toBe('sent');
+    // WhatsApp first, SMS as backup (rev 211). Item 26 (3 Dec 2026): the link message carries the RF- ID; no second message.
+    const link = await prisma.messageLog.findFirst({ where: { channel: 'whatsapp', template: 'referral_terms_link', subjectType: 'referral', subjectId: created.body.id } });
+    expect(link?.status).toBe('sent');
+    expect(await prisma.messageLog.count({ where: { template: 'referral_partner_id', subjectType: 'referral', subjectId: created.body.id } })).toBe(0);
 
     const { token: linkResponseToken } = await withIssuedLinkToken(app, () => request(app.getHttpServer())
       .post(`/referrals/${created.body.id}/terms-links`)
