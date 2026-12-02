@@ -19,6 +19,11 @@ import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTit
  * owner ticks. After signing (or on opening the used link again) it shows
  * when it was signed and gives the signed copy.
  */
+/** 2 Dec 2026: the bypass charge as one percent of the first month's salary (fee × (100 + penalty) / 100). */
+function bypassPercent(feePercent: number, penaltyPercent: number): number {
+  return Math.round(feePercent * (100 + penaltyPercent)) / 100;
+}
+
 export default function Agreement() {
   const { t, language } = useI18n();
   const token = useParams<{ token: string }>().token ?? '';
@@ -114,7 +119,7 @@ export default function Agreement() {
       t('pub.agree.replacementText', { days: d.guarantee.replacementWindowDays, count: d.guarantee.maxFreeReplacements }),
     ],
     [t('pub.agree.refund', { days: d.guarantee.replacementSearchDays }), t('pub.agree.refundText')],
-    [t('pub.agree.noBypass'), t('pub.agree.noBypassText', { months: d.terms.noBypassMonths, penalty: d.terms.noBypassPenaltyPercent })],
+    [t('pub.agree.noBypass'), t('pub.agree.noBypassText', { months: d.terms.noBypassMonths, percent: bypassPercent(d.terms.feePercent, d.terms.noBypassPenaltyPercent) })],
     [t('pub.agree.employer'), t('pub.agree.employerText')],
   ];
 

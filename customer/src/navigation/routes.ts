@@ -12,6 +12,8 @@ export const routes = {
   signInPhone: '/sign-in-phone',
   verifyPhone: '/verify-phone',
   role: '/role',
+  /** After sign-in from a welcome card: the sign-up, or "Welcome back" when the number has another profile (2 Dec). */
+  continueSignup: '/continue',
   profiles: '/profiles',
   registerJobSeeker: '/register/job-seeker',
   registerBusiness: '/register/business',
@@ -20,6 +22,8 @@ export const routes = {
   addVacancy: '/vacancy/new',
   /** Confirm an existing draft vacancy by OTP. */
   confirmVacancy: (vacancyId: string) => `/vacancy/new?vacancyId=${encodeURIComponent(vacancyId)}`,
+  /** The business's ₹499 first hire: the choice, the payment, adding the guarantee (1–2 Dec). */
+  firstHire: '/first-hire',
   /** "A worker left" (contract 8.2). */
   workers: '/workers',
   /** Referral partner: send a lead (contract 7.3b). */

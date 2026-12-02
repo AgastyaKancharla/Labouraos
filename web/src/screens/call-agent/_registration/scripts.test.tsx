@@ -45,8 +45,9 @@ describe('call scripts read their figures from Settings', () => {
     expect(businessScript(GUIDE)).toContain('50% of their first month’s salary plus 18% GST');
     const changed = businessScript(CHANGED);
     expect(changed).toContain('40% of their first month’s salary plus 12% GST. If they leave within 90 days, we replace them free, up to 3 times.');
-    expect(changed).toContain('within 18 months, the full fee plus 25% applies');
-    expect(changed).not.toMatch(/50%|18%/);
+    // 2 Dec 2026: the bypass charge is one percent of the salary: 40% fee × (100 + 25) / 100 = 50%.
+    expect(changed).toContain('within 18 months, you pay 50% of their first month’s salary');
+    expect(changed).not.toMatch(/18%|full fee/);
   });
 
   it('referral script: the reward amount', () => {
@@ -79,6 +80,6 @@ describe('call scripts read their figures from Settings', () => {
 
     await render(CHANGED);
     expect(await screen.findByText(/40% of their first month’s salary plus 12% GST/)).toBeInTheDocument();
-    expect(screen.queryByText(/50% of their first month’s salary/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/50% of their first month’s salary plus/)).not.toBeInTheDocument();
   });
 });

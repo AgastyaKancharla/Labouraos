@@ -18,7 +18,7 @@ export const BUSINESS_AGREEMENT_EN: LegalDocumentSource = {
     "**Pay the {{feePercent}}% when you select** a candidate, within **{{paymentDueHours}} hours** of the payment link, by UPI to Laboura's company account. The joining date is confirmed only after your payment reaches our bank.",
     "**With the {{feePercent}}% fee, a {{windowDays}}-day guarantee** from the first employee's joining date: up to **{{maxReplacements}} free replacements**. If we can't find a replacement within **{{searchDays}} days** of your report, you get **100% of the fee back**. You can add it to a {{firstHireFee}} first hire while that worker is still with you.",
     "**Report a worker leaving within {{claimDays}} days**, with a reason from the list in clause 11. Some reasons are not covered.",
-    "**No bypass:** if you hire anyone Laboura introduced within **{{noBypassMonths}} months** without paying Laboura, you owe the **full fee plus {{penaltyPercent}}%, plus GST**.",
+    "**No bypass:** if you hire anyone Laboura introduced within **{{noBypassMonths}} months** without paying Laboura, you owe **{{bypassPercent}}% of that person's first month's salary{{gstWords}}**.",
     "Candidates' phone numbers are hidden, and **calls go through Laboura's number and are recorded**.",
     "Keep candidates' details private and use them only to hire for your vacancy.",
   ],
@@ -30,7 +30,7 @@ export const BUSINESS_AGREEMENT_EN: LegalDocumentSource = {
 | **GSTIN** | {{company.gstin}} |
 | **Grievance Officer** | {{grievance}} |
 | **Document** | Business Hiring Agreement |
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **Effective date** | {{company.effective}} |
 | **Languages** | Kannada, Hindi and English. If the versions differ, the version in the language the signer chose is the one agreed. |
 
@@ -149,9 +149,9 @@ Hiring 3 people at ₹10,000 each costs 3 × {{ex10.total}} = {{ex10.total3}}.
 
 9.2 If you hire, engage or employ **anyone Laboura introduced**, **within {{noBypassMonths}} months** of the introduction, **directly or through anyone else** (another branch, a related business, a relative, a contractor or an agency), without paying Laboura's fee, you must pay:
 
-**the full fee + {{penaltyPercent}}% of the fee, plus GST.**
+**{{bypassPercent}}% of that person's agreed first month's gross salary{{gstWords}}.**
 
-**Example:** salary ₹15,000 → fee {{ex15.fee}} + {{penaltyPercent}}% {{ex15.penalty}} = **{{ex15.bypass}} + GST**.
+**Example:** salary ₹15,000 → **{{ex15.bypass}}**{{gstWords}}.
 
 9.3 This applies even if you recorded the candidate as "not selected". Your OTP-confirmed "not selected" result is a signed record.
 

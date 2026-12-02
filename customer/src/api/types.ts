@@ -536,3 +536,57 @@ export interface DeletionInfo {
 export interface DeletionResult {
   status: 'requested';
 }
+
+/** The business's ₹499 first hire (owner, 1–2 Dec 2026): 'starter' = ₹499, company policy; 'guarantee' = 15% with the guarantee. */
+export type FirstHirePlan = 'starter' | 'guarantee';
+
+/** A UPI request for the first hire or for adding the guarantee; upiUri/qrSvg only while it waits for the bank. */
+export interface FirstHirePayment {
+  code: string;
+  status: string;
+  amountPaise: number | null;
+  upiUri?: string;
+  qrSvg?: string;
+}
+
+/** GET /me/profiles/:id/first-hire — every number comes from the server (Settings, frozen at signing). */
+export interface FirstHireStatus {
+  businessCode: string;
+  /** True once the business signed an agreement that asks for the ₹499 (1.3 or later). */
+  required: boolean;
+  agreementSigned: boolean;
+  agreementVersion: string | null;
+  plan: FirstHirePlan;
+  /** The first person is selected: the plan can no longer be switched (only "Add the guarantee"). */
+  planLocked: boolean;
+  firstHireFeePaise: number;
+  laterHireFeePercent: number;
+  gstPercent: number;
+  paid: boolean;
+  paidAt: string | null;
+  paidOutside: boolean;
+  payment: FirstHirePayment | null;
+  refund: { days: number; turnDowns: number; after: string | null };
+  guarantee: { windowDays: number; freeReplacements: number; searchDays: number };
+  firstPlacement: {
+    code: string;
+    status: string;
+    plan: FirstHirePlan | null;
+    upgradedAt: string | null;
+    canUpgrade: boolean;
+    cannotUpgradeReason: string | null;
+    upgradeDuePaise: number | null;
+    upgradePayment: FirstHirePayment | null;
+  } | null;
+}
+
+/** GET /me/profiles/:id/reuse-details — my own details on another profile, to start a new one (2 Dec 2026). */
+export interface ReusableDetails {
+  kind: ProfileKind;
+  name: string | null;
+  area: string | null;
+  pincode: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  businessName: string | null;
+}

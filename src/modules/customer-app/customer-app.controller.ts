@@ -10,6 +10,8 @@ import { CustomerRequestsService } from './customer-requests.service';
 import { CustomerOptionsService } from './customer-options.service';
 import { CustomerWorkersService } from './customer-workers.service';
 import { CustomerReferralLeadsService } from './customer-referral-leads.service';
+import { CustomerFirstHireService } from './customer-first-hire.service';
+import { CustomerReuseService } from './customer-reuse.service';
 
 type Body_ = Record<string, unknown>;
 
@@ -27,7 +29,47 @@ export class CustomerAppController {
     private readonly options: CustomerOptionsService,
     private readonly workerReports: CustomerWorkersService,
     private readonly leads: CustomerReferralLeadsService,
+    private readonly firstHire: CustomerFirstHireService,
+    private readonly reuse: CustomerReuseService,
   ) {}
+
+  /** "Welcome back: shall we use the same details?" — name and place from one of my own profiles (2 Dec 2026). */
+  @Get('me/profiles/:profileId/reuse-details')
+  @CustomerRoute()
+  reuseDetails(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.reuse.details(me.accountId, profileId);
+  }
+
+  /** The business's own ₹499 first hire: plan, payment, refund window, the guarantee (owner, 1–2 Dec 2026). */
+  @Get('me/profiles/:profileId/first-hire')
+  @CustomerRoute()
+  firstHireStatus(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.firstHire.status(me.accountId, profileId);
+  }
+
+  /** ₹499 ('starter', company policy) or 15% with the guarantee ('guarantee'), before the first person is selected. */
+  @Post('me/profiles/:profileId/first-hire/plan')
+  @CustomerRoute()
+  @HttpCode(200)
+  firstHirePlan(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Body() body: Body_) {
+    return this.firstHire.choosePlan(me.accountId, profileId, body ?? {});
+  }
+
+  /** Pay the ₹499 in the app: the UPI link and QR (a request still waiting is shown again, never doubled). */
+  @Post('me/profiles/:profileId/first-hire/pay')
+  @CustomerRoute()
+  @HttpCode(200)
+  firstHirePay(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.firstHire.pay(me.accountId, profileId);
+  }
+
+  /** Add the guarantee to a ₹499 first hire (15% less the ₹499), while the worker is still in the job. */
+  @Post('me/profiles/:profileId/first-hire/add-guarantee')
+  @CustomerRoute()
+  @HttpCode(200)
+  firstHireAddGuarantee(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.firstHire.addGuarantee(me.accountId, profileId);
+  }
 
   @Get('me/form-options')
   @CustomerRoute()

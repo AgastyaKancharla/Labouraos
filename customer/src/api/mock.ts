@@ -16,7 +16,7 @@ import type {
   ProfileKind,
   ProfileSummary,
   ReferralHome,
-  VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead } from './types';
+  VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
 
 /**
@@ -47,6 +47,10 @@ interface State {
   workerReports: Record<string, WorkerLeftReport[]>;
   /** Partner profile id → leads sent (contract 7.3b). */
   leads: Record<string, (ReferralLead & { phone: string })[]>;
+  /** Mobile → the account signed in with it, so signing out and in again (or reinstalling) finds its profiles, as on the real server (2 Dec). */
+  accountsByPhone?: Record<string, CustomerAccount>;
+  /** Business profile id → its ₹499 first hire (1–2 Dec). */
+  firstHire?: Record<string, { plan: 'starter' | 'guarantee'; paymentAt: number | null; paidAt: number | null }>;
   /** Business profile id → the contact's name from sign-up (the pretend agreement fills it in). */
   ownerNames?: Record<string, string>;
   /** Draft id → owner told about the legal minimum. */
@@ -120,6 +124,49 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
   const account = (): CustomerAccount => {
     if (!state.account) throw fail(401, 'CUSTOMER_SESSION_ENDED', 'Signed out');
     return state.account;
+  };
+  // The ₹499 first hire (1–2 Dec): the pretend payment counts as paid by the bank 20 seconds after "Pay".
+  const firstHireRow = (profileId: string) => {
+    const home = state.homes[profileId];
+    if (!home || home.kind !== 'business') throw fail(400, 'PROFILE_KIND_MISMATCH', 'Not a business');
+    state.firstHire ??= {};
+    return (state.firstHire[profileId] ??= { plan: 'starter', paymentAt: null, paidAt: null });
+  };
+  const firstHireView = (profileId: string): FirstHireStatus => {
+    const row = firstHireRow(profileId);
+    const home = state.homes[profileId] as BusinessHome;
+    if (row.paymentAt && !row.paidAt && Date.now() - row.paymentAt > 20_000) row.paidAt = row.paymentAt + 20_000;
+    const signed = home.tracker.agreement === 'signed';
+    return {
+      businessCode: home.code ?? 'BZ-00000',
+      required: signed,
+      agreementSigned: signed,
+      agreementVersion: signed ? '1.4' : null,
+      plan: row.plan,
+      planLocked: false,
+      firstHireFeePaise: 49_900,
+      laterHireFeePercent: 15,
+      gstPercent: 0,
+      paid: Boolean(row.paidAt),
+      paidAt: row.paidAt ? new Date(row.paidAt).toISOString() : null,
+      paidOutside: false,
+      payment: row.paymentAt
+        ? {
+            code: 'PAY-FH-1',
+            status: row.paidAt ? 'succeeded' : 'pending',
+            amountPaise: 49_900,
+            ...(row.paidAt
+              ? {}
+              : {
+                  upiUri: 'upi://pay?pa=laboura@bank&pn=Laboura&am=499.00&tr=FH49900',
+                  qrSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="#eee"/></svg>',
+                }),
+          }
+        : null,
+      refund: { days: 15, turnDowns: 2, after: row.paidAt ? new Date(row.paidAt + 15 * 86_400_000).toISOString() : null },
+      guarantee: { windowDays: 60, freeReplacements: 2, searchDays: 15 },
+      firstPlacement: null,
+    };
   };
   const snapshot = (): CustomerAccount => JSON.parse(JSON.stringify(account())) as CustomerAccount;
   const addProfile = (kind: ProfileKind, displayName: string, home: ProfileHome, code: string | null): ProfileSummary => {
@@ -283,7 +330,10 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
     verifySignInOtp: ({ phone, code, contactConsent }) =>
       wait(() => {
         checkOtp({ code });
-        const result = signedIn(newAccount({ phoneVerified: true, phoneLast4: phone.slice(-4), signInMethods: ['phone'], contactMe: contactConsent }));
+        state.accountsByPhone ??= {};
+        const known = state.accountsByPhone[phone];
+        const result = signedIn(known ?? newAccount({ phoneVerified: true, phoneLast4: phone.slice(-4), signInMethods: ['phone'], contactMe: contactConsent }));
+        state.accountsByPhone[phone] = account();
         const linked = linkAgentRecord(phone);
         return { ...result, account: snapshot(), linkedExisting: linked };
       }),
@@ -291,6 +341,11 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
     signInWithApple: ({ name }) => wait(() => signedIn(newAccount({ name, signInMethods: ['apple'] }))),
     signOut: () =>
       wait(() => {
+        // Keep the latest copy for the next sign-in with the same mobile.
+        const current = state.account;
+        if (current && state.accountsByPhone) {
+          for (const [phone, acc] of Object.entries(state.accountsByPhone)) if (acc.id === current.id) state.accountsByPhone[phone] = current;
+        }
         state.account = null;
       }),
 
@@ -421,6 +476,36 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         return JSON.parse(JSON.stringify(home)) as ProfileHome;
       }),
 
+    reuseDetails: (profileId) =>
+      wait((): ReusableDetails => {
+        const profile = account().profiles.find((p) => p.id === profileId);
+        if (!profile) throw fail(404, 'PROFILE_NOT_FOUND', 'Profile not found');
+        const home = state.homes[profileId];
+        const business = home?.kind === 'business';
+        const name = business ? (state.ownerNames?.[profileId] ?? null) : profile.displayName;
+        return { kind: profile.kind, name, area: 'JP Nagar', pincode: '560078', latitude: 12.9063, longitude: 77.5857, businessName: business ? home.name : null };
+      }),
+    firstHire: (profileId) => wait(() => firstHireView(profileId)),
+    chooseFirstHirePlan: (profileId, plan) =>
+      wait(() => {
+        if (plan !== 'starter' && plan !== 'guarantee') throw fail(400, 'VALIDATION_FAILED', "plan must be 'starter' (₹499) or 'guarantee' (15%)");
+        firstHireRow(profileId).plan = plan;
+        return firstHireView(profileId);
+      }),
+    payFirstHire: (profileId) =>
+      wait(() => {
+        const view = firstHireView(profileId);
+        if (!view.agreementSigned) throw fail(400, 'VALIDATION_FAILED', 'Sign the agreement first, then pay the ₹499');
+        if (view.paid) throw fail(409, 'NOT_ALLOWED', 'The ₹499 first-hire payment is already paid');
+        const row = firstHireRow(profileId);
+        row.paymentAt ??= Date.now();
+        return firstHireView(profileId);
+      }),
+    addFirstHireGuarantee: (profileId) =>
+      wait(() => {
+        firstHireView(profileId);
+        throw fail(409, 'NOT_ALLOWED', 'No one has been selected yet: choose 15% before the first person is selected.');
+      }),
     workers: (profileId) =>
       wait(() => {
         const home = state.homes[profileId];

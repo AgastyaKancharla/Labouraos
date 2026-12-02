@@ -9,11 +9,13 @@
 import { fixes17En } from './fixes17.en';
 import { v2En } from './v2.en';
 import { verifyEn } from './verify.en';
+import { dec2En } from './dec2.en';
 
 export const en = {
   ...fixes17En,
   ...verifyEn,
   ...v2En,
+  ...dec2En,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
   'settings.changeLanguage': 'Change language',

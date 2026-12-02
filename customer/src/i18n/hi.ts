@@ -1,7 +1,9 @@
 import type { MessageKey } from './en';
+import { dec2Hi } from './dec2.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
+  ...dec2Hi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
   'shifts.intro': 'आपके business की शिफ्ट। हर वैकेंसी में एक शिफ्ट चुनी जाती है, जैसे सुबह 07:00 – 15:00।',
@@ -240,7 +242,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'agree.refund': 'अगर हम {days} दिन में रिप्लेस न कर पाएं',
   'agree.refundText': 'पूरी फीस वापस',
   'agree.noBypass': 'बायपास नहीं',
-  'agree.noBypassText': 'अगर आप हमारे मिलवाए किसी व्यक्ति को {months} महीने के अंदर बिना फीस दिए रख लेते हैं: पूरी फीस + {penalty}% + GST',
+  'agree.noBypassText': "अगर आप {months} महीनों के अंदर हमारे बताए किसी व्यक्ति को बिना भुगतान के रखते हैं: उसकी पहले महीने की सैलरी का {percent}% + GST",
   'agree.employer': 'आप employer हैं',
   'agree.employerText': 'आप कम से कम कानूनी न्यूनतम मज़दूरी देते हैं और PF, ESI व बाकी कानूनी ज़िम्मेदारियां संभालते हैं। Laboura सिर्फ उम्मीदवारों से मिलवाता है।',
   'agree.name': 'आपका पूरा नाम',

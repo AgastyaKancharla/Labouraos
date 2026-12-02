@@ -1,7 +1,9 @@
 import type { MessageKey } from './en';
+import { dec2Ta } from './dec2.ta';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
 export const ta: Partial<Record<MessageKey, string>> = {
+  ...dec2Ta,
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',
   'shifts.intro': 'உங்கள் கடையில் நடக்கும் ஷிஃப்ட்கள். ஒவ்வொரு காலியிடத்துக்கும் ஒன்றைத் தேர்ந்தெடுக்கவும். எ.கா. காலை 07:00 – 15:00.',
@@ -240,7 +242,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'agree.refund': '{days} நாட்களில் மாற்ற முடியாவிட்டால்',
   'agree.refundText': 'கட்டணம் 100% திரும்பக் கிடைக்கும்',
   'agree.noBypass': 'தவிர்க்கக் கூடாது',
-  'agree.noBypassText': 'நாங்கள் அறிமுகப்படுத்திய யாரையும் {months} மாதங்களுக்குள் பணம் செலுத்தாமல் வேலைக்கு எடுத்தால்: முழு கட்டணம் + {penalty}% + GST',
+  'agree.noBypassText': "நாங்கள் அறிமுகப்படுத்திய யாரையும் {months} மாதங்களுக்குள் கட்டணம் செலுத்தாமல் வேலைக்கு எடுத்தால்: அவரது முதல் மாத சம்பளத்தில் {percent}% + GST",
   'agree.employer': 'நீங்கள் முதலாளி',
   'agree.employerText': 'நீங்கள் குறைந்தபட்சம் சட்டப்படியான குறைந்தபட்ச ஊதியம் தர வேண்டும், PF, ESI மற்றும் மற்ற சட்டக் கடமைகளைப் பார்த்துக்கொள்ள வேண்டும். Laboura நபர்களை அறிமுகம் மட்டுமே செய்கிறது.',
   'agree.name': 'உங்கள் முழுப் பெயர்',

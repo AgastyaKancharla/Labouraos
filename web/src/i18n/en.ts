@@ -257,7 +257,7 @@ export const en = {
   "pub.agree.refund": "If we can't replace in {days} days",
   "pub.agree.refundText": "100% of the fee back",
   "pub.agree.noBypass": "No-bypass",
-  "pub.agree.noBypassText": "If you hire anyone we introduced within {months} months without paying: full fee + {penalty}% + GST",
+  "pub.agree.noBypassText": "If you hire anyone we introduced within {months} months without paying: {percent}% of their first month’s salary + GST",
   "pub.agree.employer": "You are the employer",
   "pub.agree.employerText": "You pay at least the legal minimum wage and handle PF, ESI and other legal duties. Laboura only introduces candidates.",
   "pub.agree.readFull": "Read the full agreement",

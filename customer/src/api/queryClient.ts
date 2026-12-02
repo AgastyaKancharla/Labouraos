@@ -31,6 +31,8 @@ export const queryKeys = {
   /** "A worker left": the business's workers and reports (contract 8.2). */
   workers: (profileId: string) => ['workers', profileId] as const,
   config: ['config'] as const,
+  /** The business's ₹499 first hire (1–2 Dec). */
+  firstHire: (profileId: string) => ['first-hire', profileId] as const,
   /** A partner's leads (contract 7.3b). */
   referralLeads: (profileId: string) => ['referral-leads', profileId] as const,
 };

@@ -18,6 +18,7 @@ import { REFERRAL_REWARD_PAISE } from '@/api/live';
 import { RegisterOtpStep } from '../shared/RegisterOtpStep';
 import { businessTypeChoices } from '../shared/choices';
 import { emptyReferral, toReferralForm, validateReferral, type ReferralErrors } from './form';
+import { fill, usePrefill } from '@/lib/prefill';
 
 
 /**
@@ -32,6 +33,15 @@ export default function RegisterReferral() {
   const api = useCustomerApi();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
   const [draft, setDraft, ready] = useDraft('referral_partner', emptyReferral(MESSAGE_LANGUAGE, account?.name ?? ''));
+  // 2 Dec: "Welcome back" — start from my own details on another profile (?from=…).
+  const fromKind = usePrefill(ready, setDraft, (d, x) => ({
+    ...d,
+    name: fill(d.name, x.name),
+    businessName: fill(d.businessName, x.businessName),
+    area: fill(d.area, x.area),
+    pincode: fill(d.pincode, x.pincode),
+    pin: d.pin ?? (x.latitude !== null && x.longitude !== null ? { latitude: x.latitude, longitude: x.longitude } : null),
+  }));
   const [step, setStep] = useState<'form' | 'otp'>('form');
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
   // Start the name from the Google / Apple account name, once it is known.
@@ -96,6 +106,7 @@ export default function RegisterReferral() {
     <View style={styles.flex} testID="ref-form">
       {header}
       <Screen>
+        {fromKind ? <Banner tone="ok" message={t('back.prefilled', { kind: t(`back.kind.${fromKind}`) })} testID="ref-prefilled" /> : null}
         <Banner tone="info" message={t('referral.howItWorks', { amount: rupees(options.data?.referral?.rewardPaise ?? REFERRAL_REWARD_PAISE) })} />
         <Card accent="good">
           <View style={styles.gap}>

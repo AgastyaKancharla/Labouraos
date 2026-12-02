@@ -1,7 +1,9 @@
 import type { MessageKey } from './en';
+import { dec2Ml } from './dec2.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
+  ...dec2Ml,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
   'shifts.intro': "നിങ്ങളുടെ സ്ഥാപനത്തിലെ ഷിഫ്റ്റുകൾ. ഓരോ ഒഴിവിനും ഒന്ന് തിരഞ്ഞെടുക്കും, ഉദാ: രാവിലെ 07:00 – 15:00.",
@@ -240,7 +242,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'agree.refund': "{days} ദിവസത്തിനുള്ളിൽ പകരക്കാരനെ നൽകാൻ കഴിഞ്ഞില്ലെങ്കിൽ",
   'agree.refundText': "ഫീസിന്റെ 100% തിരികെ",
   'agree.noBypass': "ഒഴിവാക്കരുത്",
-  'agree.noBypassText': "ഞങ്ങൾ പരിചയപ്പെടുത്തിയ ആരെയെങ്കിലും {months} മാസത്തിനുള്ളിൽ പണം അടയ്ക്കാതെ നിയമിച്ചാൽ: മുഴുവൻ ഫീസ് + {penalty}% + GST",
+  'agree.noBypassText': "ഞങ്ങൾ പരിചയപ്പെടുത്തിയ ആരെയെങ്കിലും {months} മാസത്തിനുള്ളിൽ പണം നൽകാതെ ജോലിക്കെടുത്താൽ: അവരുടെ ആദ്യ മാസ ശമ്പളത്തിന്റെ {percent}% + GST",
   'agree.employer': "നിങ്ങളാണ് തൊഴിലുടമ",
   'agree.employerText': "നിങ്ങൾ കുറഞ്ഞത് നിയമപ്രകാരമുള്ള മിനിമം വേതനം നൽകണം, PF, ESI, മറ്റ് നിയമപരമായ കാര്യങ്ങൾ എന്നിവ നിങ്ങൾ നോക്കണം. Laboura ഉദ്യോഗാർത്ഥികളെ പരിചയപ്പെടുത്തുക മാത്രമേ ചെയ്യൂ.",
   'agree.name': "നിങ്ങളുടെ മുഴുവൻ പേര്",

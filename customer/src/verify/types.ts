@@ -179,6 +179,8 @@ export interface AgreementDetails {
   ownerName: string | null;
   terms: { feePercent: number; gstPercent: number; noBypassMonths: number; noBypassPenaltyPercent: number };
   guarantee: { replacementWindowDays: number; maxFreeReplacements: number; replacementSearchDays: number };
+  /** 1 Dec 2026: the ₹499 first hire, when this agreement version asks for it (1.3 and later). */
+  firstHire?: { feePaise: number; refundDays: number } | null;
   /** 25 Nov (rev 211–212): the owner's live photos taken so far; signing waits for both. */
   ownerPhotos?: OwnerPhotoState | null;
 }

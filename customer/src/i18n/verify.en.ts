@@ -237,7 +237,7 @@ export const verifyEn = {
   'agree.refund': 'If we can’t replace in {days} days',
   'agree.refundText': '100% of the fee back',
   'agree.noBypass': 'No-bypass',
-  'agree.noBypassText': 'If you hire anyone we introduced within {months} months without paying: full fee + {penalty}% + GST',
+  'agree.noBypassText': "If you hire anyone we introduced within {months} months without paying: {percent}% of their first month’s salary + GST",
   'agree.employer': 'You are the employer',
   'agree.employerText': 'You pay at least the legal minimum wage and handle PF, ESI and other legal duties. Laboura only introduces candidates.',
   'agree.name': 'Your full name',

@@ -18,6 +18,7 @@ import { rupees } from '@/lib/money';
 import { RegisterOtpStep } from '../shared/RegisterOtpStep';
 import { heardFromChoices, shiftChoices, spokenLanguageChoices } from '../shared/choices';
 import { MAX_TRADES, OTHER_TRADE, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, validateJobSeeker, type JobSeekerErrors } from './form';
+import { fill, usePrefill } from '@/lib/prefill';
 
 /**
  * Job seeker registration, native (proposal 2.1, steps 3 and 4): date of
@@ -30,6 +31,14 @@ export default function RegisterJobSeeker() {
   const api = useCustomerApi();
   const { refreshAccount, setActiveProfileId } = useAuth();
   const [draft, setDraft, ready] = useDraft('job_seeker', emptyJobSeeker(MESSAGE_LANGUAGE));
+  // 2 Dec: "Welcome back" — start from my own details on another profile (?from=…).
+  const fromKind = usePrefill(ready, setDraft, (d, x) => ({
+    ...d,
+    fullName: fill(d.fullName, x.name),
+    area: fill(d.area, x.area),
+    pincode: fill(d.pincode, x.pincode),
+    pin: d.pin ?? (x.latitude !== null && x.longitude !== null ? { latitude: x.latitude, longitude: x.longitude } : null),
+  }));
   const [ageProblem, setAgeProblem] = useState<'missing' | 'under18' | null>(null);
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState<'form' | 'otp'>('form');
@@ -169,6 +178,7 @@ export default function RegisterJobSeeker() {
     <View style={styles.flex} testID="js-form">
       {header}
       <Screen>
+        {fromKind ? <Banner tone="ok" message={t('back.prefilled', { kind: t(`back.kind.${fromKind}`) })} testID="js-prefilled" /> : null}
         <Text variant="muted">{t('form.autosaved')}</Text>
 
         <Card title={t('jobSeeker.sectionYou')} accent="royal">

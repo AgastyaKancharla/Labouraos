@@ -22,7 +22,7 @@ import type {
   StepUpPurpose,
   VacancyDraft,
   VacancySummary,
-  LegalDocumentView, WorkersAnswer, LeadKind, ReferralLeadsAnswer } from './types';
+  LegalDocumentView, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails } from './types';
 
 /**
  * Everything the screens can ask the server. Two implementations:
@@ -84,6 +84,17 @@ export interface CustomerApi {
   createVacancy(profileId: string, draft: VacancyDraft): Promise<VacancySummary>;
   /** `otp` null = retry after the minimum-wage tick with the OTP already checked. */
   confirmVacancy(profileId: string, draftId: string, input: { otp: OtpProof | null; ownerToldMinimumWage: boolean }): Promise<VacancySummary>;
+
+  /** "Welcome back": name and place from one of my own profiles, to start a new kind of profile (2 Dec). */
+  reuseDetails(profileId: string): Promise<ReusableDetails>;
+
+  // The ₹499 first hire (owner, 1–2 Dec 2026): the business's own plan, payment and guarantee
+  firstHire(profileId: string): Promise<FirstHireStatus>;
+  chooseFirstHirePlan(profileId: string, plan: FirstHirePlan): Promise<FirstHireStatus>;
+  /** The UPI link and QR for the ₹499; a request still waiting is shown again, never doubled. */
+  payFirstHire(profileId: string): Promise<FirstHireStatus>;
+  /** Add the guarantee to a ₹499 first hire while the worker is still in the job (15% less the ₹499). */
+  addFirstHireGuarantee(profileId: string): Promise<FirstHireStatus>;
 
   // "A worker left" (contract 8.2): the business tells us; the call team calls and files the claim
   workers(profileId: string): Promise<WorkersAnswer>;

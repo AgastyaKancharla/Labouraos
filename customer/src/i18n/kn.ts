@@ -1,7 +1,9 @@
 import type { MessageKey } from './en';
+import { dec2Kn } from './dec2.kn';
 
 /** App wording in Kannada (1 Dec). Any key missing here shows in English. */
 export const kn: Partial<Record<MessageKey, string>> = {
+  ...dec2Kn,
   'shifts.title': 'ನಿಮ್ಮ ಶಿಫ್ಟ್‌ಗಳು',
   'shifts.intro': 'ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳು. ಪ್ರತಿ ಖಾಲಿ ಹುದ್ದೆಗೆ ಒಂದು ಶಿಫ್ಟ್ ಆರಿಸಿ, ಉದಾ: ಬೆಳಗ್ಗೆ 07:00 – 15:00.',
   'shifts.none': 'ಇನ್ನೂ ಶಿಫ್ಟ್ ಇಲ್ಲ. ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳನ್ನು ಸೇರಿಸಿ.',
@@ -237,7 +239,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'agree.refund': '{days} ದಿನಗಳಲ್ಲಿ ಬದಲಿ ಕೊಡಲು ಆಗದಿದ್ದರೆ',
   'agree.refundText': 'ಶುಲ್ಕ 100% ವಾಪಸ್',
   'agree.noBypass': 'ನಮ್ಮನ್ನು ಬಿಟ್ಟು ನೇಮಿಸಬಾರದು',
-  'agree.noBypassText': 'ನಾವು ಪರಿಚಯಿಸಿದ ಯಾರನ್ನಾದರೂ {months} ತಿಂಗಳ ಒಳಗೆ ಶುಲ್ಕ ಕೊಡದೆ ನೇಮಿಸಿಕೊಂಡರೆ: ಪೂರ್ಣ ಶುಲ್ಕ + {penalty}% + GST',
+  'agree.noBypassText': "ನಾವು ಪರಿಚಯಿಸಿದ ಯಾರನ್ನಾದರೂ {months} ತಿಂಗಳೊಳಗೆ ಪಾವತಿಸದೆ ನೇಮಿಸಿಕೊಂಡರೆ: ಅವರ ಮೊದಲ ತಿಂಗಳ ಸಂಬಳದ {percent}% + GST",
   'agree.employer': 'ನೀವೇ ಕೆಲಸ ಕೊಡುವವರು',
   'agree.employerText': 'ನೀವು ಕಾನೂನಿನ ಪ್ರಕಾರದ ಕನಿಷ್ಠ ವೇತನವನ್ನಾದರೂ ಕೊಡಬೇಕು, ಮತ್ತು PF, ESI ಹಾಗೂ ಇತರ ಕಾನೂನು ಜವಾಬ್ದಾರಿಗಳನ್ನು ನೀವೇ ನೋಡಿಕೊಳ್ಳಬೇಕು. Laboura ಕ್ಯಾಂಡಿಡೇಟ್‌ಗಳನ್ನು ಪರಿಚಯಿಸುವುದು ಮಾತ್ರ.',
   'agree.name': 'ನಿಮ್ಮ ಪೂರ್ತಿ ಹೆಸರು',
