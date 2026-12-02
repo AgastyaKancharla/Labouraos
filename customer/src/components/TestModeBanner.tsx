@@ -10,10 +10,20 @@ import { Text } from './Text';
  * "Send OTP" while the server is in OTP test mode (pretend vendors). Tap ×
  * to close. Never appears on a live system: the server does not send it.
  */
+/** How long the test-mode code strip stays before closing itself. */
+export const TEST_BANNER_SECONDS = 45;
+
 export function TestModeBanner() {
   const [banner, setBanner] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   useEffect(() => onTestModeBanner(setBanner), []);
+  // 2 Dec (click-through test): the strip covered the header's language, bell and menu buttons until
+  // closed. It now closes itself after TEST_BANNER_SECONDS, long enough to read the code.
+  useEffect(() => {
+    if (!banner) return;
+    const timer = setTimeout(() => setBanner(null), TEST_BANNER_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [banner]);
   if (!banner) return null;
   return (
     <View style={[styles.wrap, { top: insets.top + 8 }]} pointerEvents="box-none">
