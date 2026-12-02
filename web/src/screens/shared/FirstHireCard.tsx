@@ -102,8 +102,14 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
       <div className="kv" data-testid="first-hire-card">
         <span>Plan</span>
         <span>
-          <b>{s.plan === 'guarantee' ? `${s.laterHireFeePercent ?? 15}% with the guarantee` : `${showMoney ? rupees(s.firstHireFeePaise) : 'Starter'} · no replacement`}</b>
-          {s.planLocked ? ' · fixed (first person selected)' : ''}
+          <b>
+            {!s.required && !s.paid
+              ? `Earlier agreement: the usual fee with the guarantee`
+              : s.plan === 'guarantee'
+                ? `${s.laterHireFeePercent ?? 15}% with the guarantee`
+                : `${showMoney ? rupees(s.firstHireFeePaise) : 'Starter'} · no replacement`}
+          </b>
+          {s.planLocked && (s.required || s.paid) ? ' · fixed (first person selected)' : ''}
         </span>
         <span>Payment</span>
         <span>
@@ -127,7 +133,8 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
           <>
             <span>First person</span>
             <span>
-              {fp.code} · {fp.plan === 'guarantee' ? (fp.upgradedAt ? `guarantee added ${formatDateIST(fp.upgradedAt)}` : 'with the guarantee') : 'no replacement'}
+              {/* A first person hired before the ₹499 plan (no first-hire plan on the placement) has the usual guarantee. */}
+              {fp.code} · {fp.plan === 'starter' ? 'no replacement' : fp.upgradedAt ? `guarantee added ${formatDateIST(fp.upgradedAt)}` : fp.plan === 'guarantee' ? 'with the guarantee' : 'usual fee, with the guarantee'}
               {fp.plan === 'starter' && fp.cannotUpgradeReason ? <span className="sub" style={{ display: 'block' }}>{fp.cannotUpgradeReason}</span> : null}
             </span>
           </>
