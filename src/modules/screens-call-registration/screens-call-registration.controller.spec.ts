@@ -12,9 +12,11 @@ describe('ScreensCallRegistrationController access', () => {
   // own-team check on the id routes passes and only the role list decides.
   const own = { id: 'x', registeredByStaffId: 'staff-1', accountAgentId: 'staff-1', leadCreatedByStaffId: null, verificationStatus: 'verified' };
   const prisma = {
-    jobSeeker: { findFirst: jest.fn(async () => own) },
-    referral: { findFirst: jest.fn(async () => own) },
-    business: { findFirst: jest.fn(async () => own) },
+    // count and staff.findMany: a Manager's read is checked against his tree's records (managerRecordWheres); this one is his.
+    jobSeeker: { findFirst: jest.fn(async () => own), count: jest.fn(async () => 1) },
+    referral: { findFirst: jest.fn(async () => own), count: jest.fn(async () => 1) },
+    business: { findFirst: jest.fn(async () => own), count: jest.fn(async () => 1) },
+    staff: { findMany: jest.fn(async () => []) },
   };
   const guard = new RbacGuard(reflector, prisma as unknown as PrismaService);
   const handlers = [

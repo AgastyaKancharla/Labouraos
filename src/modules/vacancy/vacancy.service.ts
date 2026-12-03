@@ -1,4 +1,5 @@
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
+import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
 import {
   BadRequestException,
@@ -659,6 +660,9 @@ export class VacancyService {
     }
     if (staff.role === 'team_lead') {
       where.business = businessesOwnedBy(await new OwnTeam(this.prisma).memberIds(staff.id));
+    } else if (staff.role === 'manager') {
+      // His reporting tree's vacancies and those with no owner yet (AGENTS.md §7, rev 182).
+      where.AND = [(await managerRecordWheres(this.prisma, staff.id)).vacancy];
     }
 
     return this.prisma.vacancy.findMany({

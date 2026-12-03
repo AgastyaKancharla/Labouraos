@@ -329,7 +329,7 @@ describe('Phase 4 Task 2: Vacancy Capture', () => {
     expect(notice).toBeDefined();
   });
 
-  it('field agents read all vacancies, while call agents see all', async () => {
+  it('field agents read all vacancies, while call agents see all; a Manager his own teams\' vacancies', async () => {
     // 1. Create a vacancy in Indiranagar by Indiranagar agent
     const indiVacRes = await request(app.getHttpServer())
       .post(`/businesses/${indiranagarBusinessId}/vacancies`)
@@ -363,12 +363,21 @@ describe('Phase 4 Task 2: Vacancy Capture', () => {
     expect(caReadRes.status).toBe(200);
     expect(caReadRes.body.tradeSkill).toBe('Sales Associate');
 
-    // 5. Manager can list all vacancies
-    const mgrListRes = await request(app.getHttpServer())
-      .get('/vacancies')
-      .set('Authorization', `Bearer ${managerToken}`);
-    expect(mgrListRes.status).toBe(200);
-    const mgrHasIndi = mgrListRes.body.some((v: { id: string }) => v.id === indiranagarVacancyId);
-    expect(mgrHasIndi).toBe(true);
+    // 5. A Manager lists only his own teams' vacancies and unowned ones (AGENTS.md §7, rev 182):
+    //    not while the agent is outside his tree, yes once the agent reports to him.
+    const mgrHasIndi = async () => {
+      const mgrListRes = await request(app.getHttpServer())
+        .get('/vacancies')
+        .set('Authorization', `Bearer ${managerToken}`);
+      expect(mgrListRes.status).toBe(200);
+      return mgrListRes.body.some((v: { id: string }) => v.id === indiranagarVacancyId);
+    };
+    expect(await mgrHasIndi()).toBe(false);
+    await prisma.staff.update({ where: { id: faIndiranagarId }, data: { reportsToId: managerId } });
+    try {
+      expect(await mgrHasIndi()).toBe(true);
+    } finally {
+      await prisma.staff.update({ where: { id: faIndiranagarId }, data: { reportsToId: null } });
+    }
   });
 });

@@ -44,6 +44,12 @@ describe('Phase 14 Task 2 — candidate cards and photos', () => {
       where: { id: staffIds.field_agent },
       data: { teamLeadId: staffIds.team_lead },
     });
+    // The Team Lead reports to the Manager, so the business is in the Manager's own teams
+    // (a Manager reads only his tree's records and unowned ones, AGENTS.md §7, rev 182).
+    await prisma.staff.update({
+      where: { id: staffIds.team_lead },
+      data: { reportsToId: staffIds.manager },
+    });
 
     const business = await prisma.business.create({
       data: {

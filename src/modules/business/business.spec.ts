@@ -464,7 +464,7 @@ describe('Phase 4 Task 1: Business Onboarding', () => {
     expect(res.body.leadCreatedByStaffId).toBe(faKoramangalaId);
   });
 
-  it('field agents can read any business regardless of locality, as can call agents and managers', async () => {
+  it('field agents can read any business regardless of locality, as can call agents; a Manager his own teams\' businesses', async () => {
     // 1. Create a business in Indiranagar by Indiranagar field agent
     const phoneIndi = `94${timestamp.toString().slice(-8)}`;
     const otpIndi = await getVerifiedOtp(phoneIndi);
@@ -506,12 +506,22 @@ describe('Phase 4 Task 1: Business Onboarding', () => {
     expect(caReadRes.status).toBe(200);
     expect(caReadRes.body.name).toBe('Indiranagar Tech Labs');
 
-    // 5. Manager can read any business
-    const mgrReadRes = await request(app.getHttpServer())
+    // 5. A Manager reads only his own teams' businesses and unowned ones (AGENTS.md §7, rev 182):
+    //    404 while the field agent is outside his tree, 200 once the agent reports to him.
+    await request(app.getHttpServer())
       .get(`/businesses/${indiranagarBusinessId}`)
-      .set('Authorization', `Bearer ${managerToken}`);
-    expect(mgrReadRes.status).toBe(200);
-    expect(mgrReadRes.body.name).toBe('Indiranagar Tech Labs');
+      .set('Authorization', `Bearer ${managerToken}`)
+      .expect(404);
+    await prisma.staff.update({ where: { id: faIndiranagarId }, data: { reportsToId: managerId } });
+    try {
+      const mgrReadRes = await request(app.getHttpServer())
+        .get(`/businesses/${indiranagarBusinessId}`)
+        .set('Authorization', `Bearer ${managerToken}`);
+      expect(mgrReadRes.status).toBe(200);
+      expect(mgrReadRes.body.name).toBe('Indiranagar Tech Labs');
+    } finally {
+      await prisma.staff.update({ where: { id: faIndiranagarId }, data: { reportsToId: null } });
+    }
   });
 
   it('call agent can create a business in any area', async () => {

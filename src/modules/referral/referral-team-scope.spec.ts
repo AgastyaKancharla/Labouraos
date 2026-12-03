@@ -11,7 +11,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 /**
  * A Team Lead reads only referral partners registered by their team. The registering
  * agent is kept on the partner; partners registered before that (none kept) are seen
- * by the CEO and Managers only.
+ * by the CEO and Managers only. A Manager sees his own teams' partners and those (rev 182).
  */
 describe('Referral partners: Team Lead reads only their team\'s', () => {
   let app: INestApplication;
@@ -84,10 +84,25 @@ describe('Referral partners: Team Lead reads only their team\'s', () => {
     await expect(referrals.findById(byName.old, as('TL'))).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('leaves the CEO and Managers every partner, old ones included', async () => {
-    for (const who of ['CEO', 'MGR']) {
-      expect(await listed(who)).toEqual(['byLead', 'mine', 'old', 'theirs']);
-      await expect(referrals.findById(byName.old, as(who))).resolves.toMatchObject({ id: byName.old });
+  it('leaves the CEO every partner, old ones included', async () => {
+    expect(await listed('CEO')).toEqual(['byLead', 'mine', 'old', 'theirs']);
+    await expect(referrals.findById(byName.old, as('CEO'))).resolves.toMatchObject({ id: byName.old });
+  });
+
+  it("gives a Manager his own teams' partners and those with no owner yet (AGENTS.md §7, rev 182)", async () => {
+    // No Team Lead reports to him yet: only the unattributed partner.
+    expect(await listed('MGR')).toEqual(['old']);
+    await expect(referrals.findById(byName.old, as('MGR'))).resolves.toMatchObject({ id: byName.old });
+    await expect(referrals.findById(byName.mine, as('MGR'))).rejects.toBeInstanceOf(NotFoundException);
+    await prisma.staff.update({ where: { id: staff.TL.id }, data: { reportsToId: staff.MGR.id } });
+    try {
+      expect(await listed('MGR')).toEqual(['byLead', 'mine', 'old']);
+      await expect(referrals.findById(byName.theirs, as('MGR'))).rejects.toBeInstanceOf(NotFoundException);
+      const res = await search.search({ sub: staff.MGR.id, role: 'manager', code: 'MGR', email: null } as JwtPayload, 'quokka', 'referral');
+      const found = Object.entries(byName).filter(([, id]) => res.results.some((r) => r.id === id)).map(([name]) => name).sort();
+      expect(found).toEqual(['byLead', 'mine', 'old']);
+    } finally {
+      await prisma.staff.update({ where: { id: staff.TL.id }, data: { reportsToId: null } });
     }
   });
 

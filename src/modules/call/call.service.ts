@@ -1,5 +1,6 @@
 import { coversPieceAt } from '../field-visit/field-handover.service';
 import { OwnTeam } from '../../common/rbac/own-team';
+import { managerCallWhere, managerTreeIds } from '../../common/rbac/manager-scope';
 import {
   BadRequestException,
   ForbiddenException,
@@ -817,11 +818,14 @@ export class CallService {
     const subject = await this.loadSubject(subjectType, subjectId);
     const resolvedSubjectId = subject ? subject.id : subjectId;
     const staffIds = await this.visibleStaffIds(actor);
+    // A Manager: calls by his reporting tree and calls nobody made yet (AGENTS.md §7, rev 182).
+    const managerWhere = actor.role === 'manager' ? managerCallWhere(await managerTreeIds(this.prisma, actor.id)) : null;
     const rows = await this.prisma.callRecord.findMany({
       where: {
         subjectType,
         subjectId: resolvedSubjectId,
         ...(staffIds ? { staffId: { in: staffIds } } : {}),
+        ...(managerWhere ? { AND: [managerWhere] } : {}),
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -895,8 +899,11 @@ export class CallService {
   }
 
   private async canRead(actor: CallActor, row: CallRecord): Promise<boolean> {
-    if (actor.role === 'ceo' || actor.role === 'manager') {
+    if (actor.role === 'ceo') {
       return true;
+    }
+    if (actor.role === 'manager') {
+      return this.managerOwnsCall(actor, row);
     }
     if (!row.staffId) {
       return false;
@@ -908,8 +915,11 @@ export class CallService {
   }
 
   private async canListen(actor: CallActor, row: CallRecord): Promise<boolean> {
-    if (actor.role === 'ceo' || actor.role === 'manager') {
+    if (actor.role === 'ceo') {
       return true;
+    }
+    if (actor.role === 'manager') {
+      return this.managerOwnsCall(actor, row);
     }
     if (actor.role !== 'team_lead' || !row.staffId) {
       return false;
@@ -917,6 +927,12 @@ export class CallService {
     // A Team Lead listens to their team's calls (OwnTeam), not their own.
     if (row.staffId === actor.id) return false;
     return this.team.includes(actor.id, row.staffId);
+  }
+
+  /** A Manager opens and listens to calls by his reporting tree, and calls nobody made (AGENTS.md §7, rev 182). */
+  private async managerOwnsCall(actor: CallActor, row: CallRecord): Promise<boolean> {
+    if (!row.staffId) return true;
+    return (await managerTreeIds(this.prisma, actor.id)).includes(row.staffId);
   }
 
   private async loadSubject(subjectType: string, subjectId: string) {

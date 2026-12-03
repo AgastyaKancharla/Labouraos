@@ -22,6 +22,7 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
+import { withoutPaymentAmounts } from '../../common/rbac/money-visibility';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { CreateJobSeekerDto } from './dto/create-job-seeker.dto';
 import { RecordHitDto } from './dto/record-hit.dto';
@@ -80,8 +81,9 @@ export class JobSeekerController {
   @Get(':id')
   @RequireRoles('call_agent', 'manager', 'ceo', 'finance', 'field_agent', 'team_lead')
   @RequirePermission('job_seeker', 'read')
-  async findById(@Param('id') id: string) {
-    return this.jobSeekerService.findById(id);
+  async findById(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
+    // Payments column (AGENTS.md §7): only the CEO and Finance read payment amounts.
+    return withoutPaymentAmounts(await this.jobSeekerService.findById(id), req.user.role);
   }
 
   @Post(':id/activation-payment')

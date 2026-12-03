@@ -17,6 +17,7 @@ import { ConsentLinkService } from '../consent/consent-link.service';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequirePermission } from '../../common/rbac/permissions.decorator';
+import { withoutPaymentAmounts } from '../../common/rbac/money-visibility';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -93,7 +94,8 @@ export class ReferralController {
   @RequireRoles('call_agent', 'manager', 'ceo', 'finance', 'field_agent', 'team_lead')
   @RequirePermission('referral', 'read')
   async findById(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }) {
-    return this.referralService.findById(id, { id: req.user.sub, role: req.user.role });
+    // Payments column (AGENTS.md §7): only the CEO and Finance read payout amounts.
+    return withoutPaymentAmounts(await this.referralService.findById(id, { id: req.user.sub, role: req.user.role }), req.user.role);
   }
 
   @Patch(':id')

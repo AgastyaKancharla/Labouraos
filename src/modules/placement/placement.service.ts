@@ -1,4 +1,5 @@
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
+import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { ensurePayPageToken } from '../payment/pay-page-token';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { queryText } from '../../common/http/plain-query';
@@ -1886,6 +1887,9 @@ export class PlacementService {
       staffIds = [actor.id];
     } else if (actor.role === 'team_lead') {
       staffIds = await new OwnTeam(this.prisma).memberIds(actor.id);
+    } else if (actor.role === 'manager') {
+      // His reporting tree's placements and those with no owner yet (AGENTS.md §7, rev 182).
+      return (await managerRecordWheres(this.prisma, actor.id)).placement;
     } else {
       return {};
     }
@@ -2658,6 +2662,10 @@ export class PlacementService {
     }
 
     const where: Prisma.PlacementWhereInput = {};
+    if (actor.role === 'manager') {
+      // A Manager exports only his own teams' placements and unowned ones (AGENTS.md §7, rev 182).
+      where.AND = [(await managerRecordWheres(this.prisma, actor.id)).placement];
+    }
 
     if (query.status) {
       where.status = queryText(query.status, 'status');

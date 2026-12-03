@@ -513,14 +513,34 @@ describe('Phase 6.7 Task 1: Agent Attribution and own_captured scope resolution'
       expect(res200.body.id).toBe(indiVacancyId);
     });
 
-    it('Manager can list all vacancies city-wide', async () => {
-      const res = await request(app.getHttpServer())
-        .get('/vacancies')
-        .set('Authorization', `Bearer ${managerToken}`);
-      expect(res.status).toBe(200);
-      const ids = res.body.map((v: { id: string }) => v.id);
-      expect(ids).toContain(koraVacancyId);
-      expect(ids).toContain(indiVacancyId);
+    it('Manager lists the vacancies of the agents in his tree, not city-wide (AGENTS.md §7, rev 182)', async () => {
+      const listed = async () => {
+        const res = await request(app.getHttpServer())
+          .get('/vacancies')
+          .set('Authorization', `Bearer ${managerToken}`);
+        expect(res.status).toBe(200);
+        return res.body.map((v: { id: string }) => v.id) as string[];
+      };
+      const manager = await prisma.staff.findUniqueOrThrow({ where: { code: `MGR-T1-${timestamp}` }, select: { id: true } });
+      const agentCodes = [`FA-T1K-${timestamp}`, `FA-T1I-${timestamp}`];
+      // Neither agent reports to him yet: neither vacancy is his teams'.
+      let ids = await listed();
+      expect(ids).not.toContain(koraVacancyId);
+      expect(ids).not.toContain(indiVacancyId);
+      // Only the Koramangala agent reports to him: that vacancy only.
+      await prisma.staff.updateMany({ where: { code: agentCodes[0] }, data: { reportsToId: manager.id } });
+      try {
+        ids = await listed();
+        expect(ids).toContain(koraVacancyId);
+        expect(ids).not.toContain(indiVacancyId);
+        // Both report to him: both.
+        await prisma.staff.updateMany({ where: { code: agentCodes[1] }, data: { reportsToId: manager.id } });
+        ids = await listed();
+        expect(ids).toContain(koraVacancyId);
+        expect(ids).toContain(indiVacancyId);
+      } finally {
+        await prisma.staff.updateMany({ where: { code: { in: agentCodes } }, data: { reportsToId: null } });
+      }
     });
 
     it('does not expose the retired placement creation route to field agents', async () => {
