@@ -41,7 +41,7 @@ describe('the old outside Aadhaar route is gone (guide, 14 Nov)', () => {
         if (NAME.test(text) || LOCAL.test(text)) found.push(relative(ROOT, file));
       }
     }
-    for (const file of ['AGENTS.md', 'DEPLOY.md', 'LESSONS.md', 'render.yaml', 'render.free.yaml', 'package.json']) {
+    for (const file of ['AGENTS.md', 'DEPLOY.md', 'LESSONS.md', 'render.yaml', 'render.free.yaml', 'render.production.yaml', 'package.json']) {
       try {
         const text = readFileSync(join(ROOT, file), 'utf8');
         if (NAME.test(text) || LOCAL.test(text)) found.push(file);

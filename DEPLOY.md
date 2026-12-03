@@ -4,6 +4,9 @@ This guide is for someone who has never used a terminal. **No command line or te
 
 Read each step to the end before you start clicking. Keep a password manager (or a private note) open: you will copy several long values from one website and paste them into another.
 
+> [!NOTE]
+> **The live system (production, app.laboura.in)** has its own guide: [`docs/PRODUCTION_SETUP.md`](docs/PRODUCTION_SETUP.md), with its own Blueprint `render.production.yaml` (separate services, deployed by hand only). This file stays the general guide and the test setup's guide.
+
 ---
 
 ## What you are building
