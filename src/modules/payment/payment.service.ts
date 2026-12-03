@@ -39,6 +39,7 @@ import { MessagingService } from '../message/messaging.service';
 import { publicPageLink } from '../../common/public-pages';
 import { receiptLink } from './receipt-link';
 import { invoiceLink } from '../placement/invoice-link';
+import { placementInvoiceAmounts } from '../placement/placement-invoice';
 import { mockPaymentToolsAllowed, paymentProviderMode } from './payment-mode';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { istDay } from '../finance/finance-rules';
@@ -446,7 +447,8 @@ export class PaymentService {
 
       let placementTransition: {
         placement: Prisma.PlacementGetPayload<{ include: { jobSeeker: true } }>;
-        invoiceCode: string;
+        /** Null for a ₹499 first hire: its ₹499 payment carries the invoice (owner, 4 Dec 2026). */
+        invoiceCode: string | null;
       } | null = null;
       // The money arrived but the placement is no longer waiting for it (cancelled, or already paid).
       let placementNotWaiting: string | null = null;
@@ -462,17 +464,23 @@ export class PaymentService {
         });
         if (paid.count === 1) {
           let invoiceCode = placement.invoiceCode;
-          if (!invoiceCode) {
+          // The invoice's amounts are frozen now (a first hire's net of the ₹499 invoiced on its own
+          // payment); a ₹499 first hire gets none here (placement-invoice.ts).
+          const firstHireFee = placement.firstHirePlan
+            ? (await tx.business.findUnique({ where: { id: placement.businessId }, select: { firstHireFeePaise: true } }))?.firstHireFeePaise ?? null
+            : null;
+          const invoiced = placementInvoiceAmounts(placement, firstHireFee);
+          if (!invoiceCode && invoiced) {
             invoiceCode = await this.idService.generateCode('invoice');
             if (tx.placement.update) {
               await tx.placement.update({
                 where: { id: placement.id },
-                data: { invoiceCode },
+                data: { invoiceCode, invoiceFeePaise: invoiced.feePaise, invoiceGstPaise: invoiced.gstPaise },
               });
             } else {
               await tx.placement.updateMany({
                 where: { id: placement.id },
-                data: { invoiceCode },
+                data: { invoiceCode, invoiceFeePaise: invoiced.feePaise, invoiceGstPaise: invoiced.gstPaise },
               });
             }
           }
@@ -608,12 +616,14 @@ export class PaymentService {
           variables: { candidateName: placement.jobSeeker.name, businessName: business?.name ?? 'the business', joiningDate },
         });
       }
-      const placementInvoiceLink = invoiceLink(placement.id);
-      await this.messagingService.sendPreferWhatsApp({
-        template: 'placement_invoice', subjectType: 'business',
-        subjectId: placement.businessId, relatedType: 'placement', relatedId: placement.id,
-        variables: { link: placementInvoiceLink, invoiceCode },
-      });
+      if (invoiceCode) {
+        const placementInvoiceLink = invoiceLink(placement.id);
+        await this.messagingService.sendPreferWhatsApp({
+          template: 'placement_invoice', subjectType: 'business',
+          subjectId: placement.businessId, relatedType: 'placement', relatedId: placement.id,
+          variables: { link: placementInvoiceLink, invoiceCode },
+        });
+      }
       // Customer app notification (Agent C): extra to the SMS/WhatsApp above; never a contact attempt.
       await this.customerNotifications?.placementFeePaid(paymentId);
     }

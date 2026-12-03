@@ -4,6 +4,24 @@ import { refundBasis } from '../placement/chain-refund';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { RECEIVED_STATUSES, sumPaise } from '../ceo-portal/ceo-common';
+import { receivedGstPaise } from '../ceo-portal/ceo-money.service';
+import { invoicedOnPlacement } from '../placement/placement-invoice';
+
+/** How a payment came in, for the books' "Paid by" column (a ₹499 recorded outside the app says how). */
+export function paidByLabel(method: string | null | undefined): string {
+  switch (method) {
+    case 'gateway_card':
+      return 'Card';
+    case 'cash':
+      return 'Cash';
+    case 'bank_transfer':
+      return 'Bank transfer';
+    case 'other':
+      return 'Outside the app';
+    default:
+      return 'UPI';
+  }
+}
 import { financialYear, istDay } from './finance-rules';
 import { CsvValue, rupees, toCsv } from './finance-csv';
 import { invoiceGstSplit } from '../placement/invoice-gst-split';
@@ -45,11 +63,40 @@ export class FinanceTaxService {
 
   private async invoicesIn(month: string) {
     const { from, to } = monthBounds(month);
-    return this.prisma.placement.findMany({
+    const rows = await this.prisma.placement.findMany({
       where: { paidAt: { gte: from, lte: to }, invoiceCode: { not: null } },
-      select: { id: true, code: true, invoiceCode: true, paidAt: true, placementFee: true, gstAmount: true, gstPercentAtCreation: true, business: { select: { code: true, name: true, legalName: true, gstNumber: true, gstLegalName: true } } },
+      select: { id: true, code: true, invoiceCode: true, paidAt: true, placementFee: true, gstAmount: true, invoiceFeePaise: true, invoiceGstPaise: true, gstPercentAtCreation: true, business: { select: { code: true, name: true, legalName: true, gstNumber: true, gstLegalName: true } } },
       orderBy: { paidAt: 'asc' },
     });
+    // What each invoice printed when it was issued: adding the guarantee never rewrites it (owner, 4 Dec 2026).
+    return rows.map((r) => {
+      const invoiced = invoicedOnPlacement(r);
+      return { ...r, placementFee: invoiced.feePaise, gstAmount: invoiced.gstPaise };
+    });
+  }
+
+  /**
+   * Invoices issued on a payment (owner, 4 Dec 2026): the business ₹499 first hire and a ₹499 first
+   * hire adding the guarantee, each dated in the month paid, GST per the GST setting.
+   */
+  private async paymentInvoicesIn(month: string) {
+    const { from, to } = monthBounds(month);
+    const rows = await this.prisma.payment.findMany({
+      where: { invoiceCode: { not: null }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
+      select: {
+        id: true, code: true, type: true, amount: true, invoiceCode: true, invoiceFeePaise: true, invoiceGstPaise: true, confirmedAt: true, paidAt: true,
+        business: { select: { code: true, name: true, legalName: true, gstNumber: true, gstLegalName: true } },
+        placement: { select: { code: true, gstPercentAtCreation: true } },
+      },
+    });
+    return rows
+      .map((r) => ({
+        ...r,
+        at: r.confirmedAt ?? r.paidAt!,
+        feePaise: r.invoiceFeePaise ?? r.amount - (r.invoiceGstPaise ?? 0),
+        gstPaise: r.invoiceGstPaise ?? 0,
+      }))
+      .sort((a, b) => a.at.getTime() - b.at.getTime());
   }
 
   /**
@@ -103,7 +150,7 @@ export class FinanceTaxService {
     const month = this.month(monthValue);
     const { from, to } = monthBounds(month);
     const policy = await this.pricing.current();
-    const [invoices, bypass, refunds, receipts, tds, fyPayouts, openPayouts] = await Promise.all([
+    const [invoices, bypass, refunds, receipts, tds, fyPayouts, openPayouts, firstHire] = await Promise.all([
       this.invoicesIn(month),
       this.bypassInvoicesIn(month),
       this.invoiceRefundsIn(month),
@@ -118,16 +165,20 @@ export class FinanceTaxService {
         return this.prisma.payment.groupBy({ by: ['referralId'], where: { type: 'referral_payout', status: { in: RECEIVED_STATUSES }, referralId: { not: null }, paidAt: { gte: fy.from, lte: to } }, _sum: { amount: true }, _count: { _all: true } });
       })(),
       this.prisma.payment.groupBy({ by: ['referralId'], where: { type: 'referral_payout', status: { in: ['pending', 'approved', 'processing'] }, referralId: { not: null } }, _sum: { amount: true } }),
+      this.paymentInvoicesIn(month),
     ]);
     const fy = financialYear(to);
     const bypassFee = sumPaise(bypass.map((b) => b.taxablePaise));
     const bypassGst = sumPaise(bypass.map((b) => b.gstPaise));
     const placementFee = sumPaise(invoices.map((i) => i.placementFee));
     const placementGst = sumPaise(invoices.map((i) => i.gstAmount));
-    // Every GST invoice of the month: placement fees and paid no-bypass charges.
-    const invoiceFee = placementFee + bypassFee;
-    const invoiceGst = placementGst + bypassGst;
-    const invoiceCount = invoices.length + bypass.length;
+    const firstHireFee = sumPaise(firstHire.map((i) => i.feePaise));
+    const firstHireGst = sumPaise(firstHire.map((i) => i.gstPaise));
+    // Every GST invoice of the month: placement fees, paid no-bypass charges and the first-hire
+    // invoices issued on their payments (the business ₹499, a guarantee added later).
+    const invoiceFee = placementFee + bypassFee + firstHireFee;
+    const invoiceGst = placementGst + bypassGst + firstHireGst;
+    const invoiceCount = invoices.length + bypass.length + firstHire.length;
     const refundFee = sumPaise(refunds.map((r) => refundedFee(r.amount, r.refundParts, r.placement)));
     const partnerIds = [...new Set([...fyPayouts, ...openPayouts].map((g) => g.referralId).filter((x): x is string => Boolean(x)))];
     const partners = partnerIds.length ? await this.prisma.referral.findMany({ where: { id: { in: partnerIds } }, select: { id: true, code: true, name: true } }) : [];
@@ -153,6 +204,7 @@ export class FinanceTaxService {
         invoices: { count: invoiceCount, feePaise: invoiceFee, gstPaise: invoiceGst },
         placementFees: { count: invoices.length, feePaise: placementFee, gstPaise: placementGst },
         bypassCharges: { count: bypass.length, feePaise: bypassFee, gstPaise: bypassGst },
+        firstHire: { count: firstHire.length, feePaise: firstHireFee, gstPaise: firstHireGst },
         // Business refunds this month: fee only; their GST is still owed (no credit note until the CA answers).
         creditNotes: { count: refunds.length, feePaise: refundFee, gstPaise: 0 },
         receipts: { count: receipts },
@@ -170,7 +222,7 @@ export class FinanceTaxService {
       tdsReceivableTotalPaise: sumPaise(tds.map((t) => t.amountPaise)),
       referralTds: { financialYear: fy.label, limitPaise: limit, nextPayoutPaise: nextPayout, rows: referralRows },
       notes: {
-        gst: 'Placement fees and no-bypass charges carry GST · ₹499 registration fees carry no GST · monthly filing assumed — the CA may choose quarterly · a business refund returns the fee only — its GST stays owed until the CA answers (no credit note yet)',
+        gst: 'Placement fees, no-bypass charges and the business first hire (₹499, and a guarantee added later, each its own invoice) carry GST at the GST setting · ₹499 registration fees carry no GST · monthly filing assumed — the CA may choose quarterly · a business refund returns the fee only — its GST stays owed until the CA answers (no credit note yet)',
         referral: `Referral payouts are commission: Finance is warned before a partner crosses ${rupees(limit)} in a financial year · deducting TDS waits for the CA`,
       },
     };
@@ -183,7 +235,7 @@ export class FinanceTaxService {
    */
   async gstr1Csv(monthValue: unknown): Promise<{ filename: string; csv: string }> {
     const month = this.month(monthValue);
-    const [invoices, bypass, policy] = await Promise.all([this.invoicesIn(month), this.bypassInvoicesIn(month), this.pricing.current()]);
+    const [invoices, bypass, firstHire, policy] = await Promise.all([this.invoicesIn(month), this.bypassInvoicesIn(month), this.paymentInvoicesIn(month), this.pricing.current()]);
     const header = ['Section', 'GSTIN of recipient', 'Receiver name', 'Invoice number', 'Date', 'Value (Rs)', 'Place of supply', 'Reverse charge', 'Rate %', 'Taxable value (Rs)', 'IGST (Rs)', 'CGST (Rs)', 'SGST (Rs)', 'SAC (CA to confirm)', 'Placement'];
     type Line = { at: Date; cells: CsvValue[] };
     const lines: Line[] = invoices.map((i) => {
@@ -195,6 +247,12 @@ export class FinanceTaxService {
       const gstin = b.business?.gstNumber ?? null;
       const t = invoiceGstSplit(b.gstPaise, b.gstPercent);
       lines.push({ at: b.at, cells: [gstin ? 'B2B' : 'B2C', gstin ?? '', b.business?.gstLegalName ?? b.business?.legalName ?? b.business?.name ?? '', b.invoiceCode, istDay(b.at), rupees(b.totalPaise), '29-Karnataka', 'N', b.gstPercent, rupees(b.taxablePaise), rupees(t.igstAmountPaise), rupees(t.cgstAmountPaise), rupees(t.sgstAmountPaise), '998512', `No-bypass charge ${b.code}`] });
+    }
+    for (const f of firstHire) {
+      const gstin = f.business?.gstNumber ?? null;
+      const rate = f.feePaise > 0 ? Math.round((f.gstPaise * 100) / f.feePaise) : 0;
+      const t = invoiceGstSplit(f.gstPaise, f.placement?.gstPercentAtCreation ?? rate);
+      lines.push({ at: f.at, cells: [gstin ? 'B2B' : 'B2C', gstin ?? '', f.business?.gstLegalName ?? f.business?.legalName ?? f.business?.name ?? '', f.invoiceCode ?? '', istDay(f.at), rupees(f.feePaise + f.gstPaise), '29-Karnataka', 'N', f.placement?.gstPercentAtCreation ?? rate, rupees(f.feePaise), rupees(t.igstAmountPaise), rupees(t.cgstAmountPaise), rupees(t.sgstAmountPaise), '998512', f.type === 'guarantee_upgrade' ? `First hire guarantee ${f.placement?.code ?? f.code}` : `First hire ${f.code}`] });
     }
     lines.sort((a, b) => a.at.getTime() - b.at.getTime());
     return { filename: `gstr1-data-${month}.csv`, csv: toCsv(header, lines.map((l) => l.cells)) };
@@ -209,7 +267,7 @@ export class FinanceTaxService {
     const [taken, payouts] = await Promise.all([
       this.prisma.tdsReceivable.findMany({
         where: { recordedAt: { gte: fy.from, lte: to } },
-        select: { amountPaise: true, sectionNote: true, status: true, recordedAt: true, payment: { select: { amount: true, bankUtr: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, business: { select: { name: true, gstNumber: true } } } } },
+        select: { amountPaise: true, sectionNote: true, status: true, recordedAt: true, payment: { select: { amount: true, bankUtr: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, invoiceFeePaise: true, invoiceGstPaise: true, business: { select: { name: true, gstNumber: true } } } } },
         orderBy: { recordedAt: 'asc' },
       }),
       this.prisma.payment.findMany({
@@ -221,7 +279,7 @@ export class FinanceTaxService {
     const header = ['Register', 'Date', 'Party', 'GSTIN', 'Invoice / payout', 'Amount (Rs)', 'TDS (Rs)', 'Section / note', 'Status', 'Running total this year (Rs)', 'UTR'];
     const rows: CsvValue[][] = taken.map((t) => [
       'TDS taken by businesses from our fees', istDay(t.recordedAt), t.placement?.business?.name ?? '', t.placement?.business?.gstNumber ?? '', t.placement?.invoiceCode ?? t.placement?.code ?? '',
-      rupees((t.placement?.placementFee ?? 0) + (t.placement?.gstAmount ?? 0)), rupees(t.amountPaise), t.sectionNote, t.status === 'certificate_received' ? 'Certificate received' : 'Certificate due', '', t.payment?.bankUtr ?? '',
+      rupees(t.placement ? invoicedOnPlacement(t.placement).totalPaise : 0), rupees(t.amountPaise), t.sectionNote, t.status === 'certificate_received' ? 'Certificate received' : 'Certificate due', '', t.payment?.bankUtr ?? '',
     ]);
     const running = new Map<string, number>();
     for (const p of payouts) {
@@ -239,6 +297,7 @@ export class FinanceTaxService {
     const rows: CsvValue[][] = [
       ['GST', 'Placement invoices', view.gst.placementFees.count, rupees(view.gst.placementFees.feePaise), rupees(view.gst.placementFees.gstPaise)],
       ['GST', 'No-bypass charge invoices', view.gst.bypassCharges.count, rupees(view.gst.bypassCharges.feePaise), rupees(view.gst.bypassCharges.gstPaise)],
+      ['GST', 'First hire invoices (₹499 and guarantees added)', view.gst.firstHire.count, rupees(view.gst.firstHire.feePaise), rupees(view.gst.firstHire.gstPaise)],
       ['GST', 'Business refunds (fee only — GST stays owed until the CA answers)', view.gst.creditNotes.count, rupees(-view.gst.creditNotes.feePaise), '0.00'],
       ['GST', 'GST to pay', '', '', rupees(view.gst.payablePaise)],
       ['GST', '₹499 registration receipts (no GST)', view.gst.receipts.count, '', '0.00'],
@@ -256,7 +315,7 @@ export class FinanceTaxService {
     const [received, bypass, out, expenses, salaries, returns, unmatched, matchedLater, setAside] = await Promise.all([
       this.prisma.payment.findMany({
         where: { type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
-        select: { code: true, type: true, amount: true, confirmedAt: true, paidAt: true, bankUtr: true, method: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
+        select: { code: true, type: true, amount: true, confirmedAt: true, paidAt: true, bankUtr: true, method: true, invoiceCode: true, invoiceGstPaise: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, firstHirePlan: true, invoiceGstPaise: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
       }),
       this.bypassInvoicesIn(month),
       this.prisma.payment.findMany({
@@ -285,15 +344,18 @@ export class FinanceTaxService {
       const isGuarantee = p.type === 'guarantee_upgrade';
       const isFee = p.type === 'placement_fee' || isUpgrade || isGuarantee;
       const isBusiness = isFee || isFirstHire;
-      // GST is 0 on the ₹499 (no GST until registration); a guarantee payment carries no separate GST line.
-      const gst = (p.type === 'placement_fee' || isUpgrade) && p.placement ? p.placement.gstAmount : 0;
+      // The same GST rule as the money totals and the P&L (receivedGstPaise, audit 4 Dec 2026): none on
+      // either ₹499; a first-hire balance or guarantee carries the placement's GST; a ₹499 first hire
+      // carries none even after it later took the guarantee (its upgrade payment carries it).
+      const gst = receivedGstPaise(p);
       const party = isBusiness ? (p.placement?.business?.name ?? p.business?.name ?? '') : `${p.jobSeeker?.code ?? ''} ${p.jobSeeker?.name ?? ''}`.trim();
       const what = isUpgrade ? 'Replacement salary difference' : isGuarantee ? 'First hire · guarantee added' : isFirstHire ? 'First hire ₹499 (business)' : isFee ? 'Placement fee' : 'Registration fee';
-      const ref = isFee ? (p.placement?.invoiceCode ? (isGuarantee ? `${p.code} (against ${p.placement.invoiceCode})` : p.placement.invoiceCode) : p.code) : p.code;
-      lines.push({ at, cells: [istDay(at), 'In', what, party, ref, rupees(p.amount), rupees(gst), rupees(p.tdsReceivable?.amountPaise ?? 0), p.bankUtr ?? '', p.method === 'gateway_card' ? 'Card' : 'UPI'] });
+      // An invoice issued on the payment itself (the business ₹499, a guarantee added later) first.
+      const ref = p.invoiceCode ?? (isFee ? (p.placement?.invoiceCode ?? p.code) : p.code);
+      lines.push({ at, cells: [istDay(at), 'In', what, party, ref, rupees(p.amount), rupees(gst), rupees(p.tdsReceivable?.amountPaise ?? 0), p.bankUtr ?? '', paidByLabel(p.method)] });
     }
     for (const b of bypass) {
-      lines.push({ at: b.at, cells: [istDay(b.at), 'In', 'No-bypass charge', b.business?.name ?? '', b.invoiceCode, rupees(b.payment.amount), rupees(b.gstPaise), rupees(b.payment.tdsReceivable?.amountPaise ?? 0), b.payment.bankUtr ?? '', b.payment.method === 'gateway_card' ? 'Card' : 'UPI'] });
+      lines.push({ at: b.at, cells: [istDay(b.at), 'In', 'No-bypass charge', b.business?.name ?? '', b.invoiceCode, rupees(b.payment.amount), rupees(b.gstPaise), rupees(b.payment.tdsReceivable?.amountPaise ?? 0), b.payment.bankUtr ?? '', paidByLabel(b.payment.method)] });
     }
     for (const p of out) {
       const what = p.type === 'referral_payout' ? 'Referral payout' : p.type === 'joining_reward' ? 'Joining reward' : p.placement ? 'Business refund' : 'Registration refund';

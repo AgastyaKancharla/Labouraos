@@ -51,7 +51,7 @@ export class FirstHireController {
   @Post('businesses/:id/first-hire/paid-outside')
   @RequireRoles('finance', 'ceo')
   @RequirePermission('business', 'read')
-  recordPaidOutside(@Param('id') id: string, @Body() body: { note?: unknown }, @Req() req: Req_) {
+  recordPaidOutside(@Param('id') id: string, @Body() body: { note?: unknown; method?: unknown }, @Req() req: Req_) {
     return this.firstHire.recordPaidOutside(id, body, { id: req.user.sub, role: req.user.role });
   }
 

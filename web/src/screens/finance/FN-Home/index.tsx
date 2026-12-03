@@ -31,6 +31,8 @@ export interface HomeResponse {
   stats: {
     receivedThisMonthPaise: number;
     paidOutThisMonthPaise: number;
+    /** Owner, 4 Dec 2026: what the paid-out figure is made of, so it reconciles. */
+    paidOut?: { salariesPaise: number; refundsPaise: number; payoutsPaise: number; expensesPaise: number; totalPaise: number };
     booksBalancePaise: number;
     refundsToPayPaise: number;
     refundsToPayCount: number;
@@ -129,7 +131,18 @@ export default function MoneyToday() {
         <>
           <StatGrid>
             <StatTile label={`Received in ${formatMonthIST(now).split(' ')[0]}`} value={d ? formatINR(d.stats.receivedThisMonthPaise) : '—'} tone="good" loading={loading} to={to('FN-MoneyIn')} />
-            <StatTile label={`Paid out in ${formatMonthIST(now).split(' ')[0]}`} value={d ? formatINR(d.stats.paidOutThisMonthPaise) : '—'} tone="orange" loading={loading} to={to('FN-Payouts')} />
+            <StatTile
+              label={`Paid out in ${formatMonthIST(now).split(' ')[0]}`}
+              value={d ? formatINR(d.stats.paidOutThisMonthPaise) : '—'}
+              tone="orange"
+              loading={loading}
+              to={to('FN-Payouts')}
+              detail={
+                d?.stats.paidOut
+                  ? `Salaries ${formatINR(d.stats.paidOut.salariesPaise)} · Refunds ${formatINR(d.stats.paidOut.refundsPaise)} · Payouts ${formatINR(d.stats.paidOut.payoutsPaise)} · Expenses ${formatINR(d.stats.paidOut.expensesPaise)}`
+                  : undefined
+              }
+            />
             <StatTile label="In the bank (our books)" value={d ? formatINR(d.stats.booksBalancePaise) : '—'} tone="royal" loading={loading} to={to('FN-Bank')} />
             <StatTile label="Refunds to pay" value={d ? formatINR(d.stats.refundsToPayPaise) : '—'} tone="red" loading={loading} to={to('FN-Payouts') + '?who=refunds'} />
             <StatTile label={d ? `GST to pay for ${formatMonthIST(d.stats.gstMonth).split(' ')[0]}` : 'GST to pay'} value={d ? formatINR(d.stats.gstLastMonthPaise) : '—'} tone="gold" loading={loading} />

@@ -4,6 +4,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { DateRange, RECEIVED_STATUSES, contains, daysSince, sumPaise } from '../ceo-portal/ceo-common';
 import { invoicePath } from '../placement/invoice-link';
+import { invoicedOnPlacement, owedOnPlacement, placementInvoiceAmounts } from '../placement/placement-invoice';
 import { receiptToken } from '../payment/receipt-link';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { MonthLockService } from '../month-lock/month-lock.service';
@@ -586,7 +587,7 @@ export class FinanceBooksService {
 
   async invoices(range: DateRange, filters: { status?: string; type?: string; search?: string }, now = new Date()) {
     const s = filters.search;
-    const [paid, waiting, receipts, flags] = await Promise.all([
+    const [paid, waiting, receipts, flags, paymentInvoices] = await Promise.all([
       filters.type === 'activation'
         ? Promise.resolve([])
         : this.prisma.placement.findMany({
@@ -605,7 +606,7 @@ export class FinanceBooksService {
             where: { status: 'awaiting_payment', ...(s ? { OR: [{ code: contains(s) }, { business: { name: contains(s) } }] } : {}) },
             orderBy: { selectedAt: 'asc' },
             take: 2000,
-            include: { business: { select: { id: true, code: true, name: true } }, payments: { where: { type: { in: ['placement_fee', 'replacement_upgrade'] } }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, amount: true, status: true } } },
+            include: { business: { select: { id: true, code: true, name: true, firstHireFeePaise: true } }, payments: { where: { type: { in: ['placement_fee', 'replacement_upgrade'] } }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, amount: true, status: true } } },
           }),
       filters.type === 'placement_fee'
         ? Promise.resolve([])
@@ -621,6 +622,21 @@ export class FinanceBooksService {
             include: { jobSeeker: { select: { id: true, code: true, name: true } } },
           }),
       this.prisma.reviewFlag.findMany({ where: { kind: 'payment_mismatch', status: 'open', subjectType: 'payment' }, select: { subjectId: true, details: true } }),
+      // Owner, 4 Dec 2026: the business ₹499 first hire and a guarantee added later are invoices of
+      // their own, on the payment, dated in the month paid (GST per the GST setting).
+      filters.type === 'activation'
+        ? Promise.resolve([])
+        : this.prisma.payment.findMany({
+            where: {
+              invoiceCode: { not: null },
+              status: { in: RECEIVED_STATUSES },
+              OR: [{ confirmedAt: { gte: range.from, lte: range.to } }, { confirmedAt: null, paidAt: { gte: range.from, lte: range.to } }],
+              ...(s ? { AND: [{ OR: [{ code: contains(s) }, { invoiceCode: contains(s) }, { business: { name: contains(s) } }] }] } : {}),
+            },
+            orderBy: { confirmedAt: 'desc' },
+            take: 2000,
+            select: { id: true, code: true, type: true, amount: true, method: true, invoiceCode: true, invoiceFeePaise: true, invoiceGstPaise: true, confirmedAt: true, paidAt: true, createdAt: true, business: { select: { code: true, name: true } }, placement: { select: { id: true, code: true } } },
+          }),
     ]);
     const flagByPayment = new Map(flags.map((f) => [f.subjectId, (f.details ?? {}) as Record<string, unknown>]));
     // No-bypass charges (raised by the CEO) are GST invoices too: raised in the period, or still waiting.
@@ -681,9 +697,8 @@ export class FinanceBooksService {
           number: p.invoiceCode,
           to: { code: p.business.code, name: p.business.name },
           forWhat: { type: 'placement_fee', placementCode: p.code, placementId: p.id },
-          feePaise: p.placementFee,
-          gstPaise: p.gstAmount,
-          totalPaise: p.placementFee + p.gstAmount,
+          // What the invoice printed when issued (adding the guarantee never rewrites it).
+          ...invoicedOnPlacement(p),
           date: p.paidAt!.toISOString(),
           status: tds ? (tds.status === 'certificate_received' ? 'tds_received' : 'tds_due') : 'paid',
           waitingDays: null as number | null,
@@ -697,15 +712,18 @@ export class FinanceBooksService {
         const pay = p.payments[0] ?? null;
         const flag = pay ? flagByPayment.get(pay.id) : undefined;
         const since = p.selectedAt ?? p.createdAt;
+        // What is still owed: a first hire's ₹499 already paid comes off (it has its own invoice).
+        const owedTotal = owedOnPlacement(p);
+        const owed = placementInvoiceAmounts(p, p.business.firstHireFeePaise) ?? { feePaise: owedTotal, gstPaise: 0 };
         return {
           id: p.id,
           kind: 'invoice' as const,
           number: null,
           to: { code: p.business.code, name: p.business.name },
           forWhat: { type: 'placement_fee', placementCode: p.code, placementId: p.id },
-          feePaise: p.placementFee,
-          gstPaise: p.gstAmount,
-          totalPaise: p.placementFee + p.gstAmount,
+          feePaise: owed.feePaise,
+          gstPaise: owed.gstPaise,
+          totalPaise: owed.feePaise + owed.gstPaise,
           date: since.toISOString(),
           status: flag ? 'less' : p.paymentDueAt && p.paymentDueAt < now ? 'overdue' : 'waiting',
           waitingDays: daysSince(since, now),
@@ -713,6 +731,27 @@ export class FinanceBooksService {
           shortByPaise: flag && typeof flag.shortByPaise === 'number' ? flag.shortByPaise : flag && typeof flag.expectedAmountPaise === 'number' && typeof flag.receivedAmountPaise === 'number' ? flag.expectedAmountPaise - flag.receivedAmountPaise : null,
           paymentId: pay?.id ?? null,
           downloadPath: null,
+        };
+      }),
+      ...paymentInvoices.map((p) => {
+        const gstPaise = p.invoiceGstPaise ?? 0;
+        const feePaise = p.invoiceFeePaise ?? p.amount - gstPaise;
+        return {
+          id: p.id,
+          kind: 'invoice' as const,
+          number: p.invoiceCode,
+          to: p.business ? { code: p.business.code, name: p.business.name } : null,
+          forWhat: { type: p.type, placementCode: p.placement?.code ?? null, placementId: p.placement?.id ?? null },
+          feePaise,
+          gstPaise,
+          totalPaise: feePaise + gstPaise,
+          date: (p.confirmedAt ?? p.paidAt ?? p.createdAt).toISOString(),
+          status: 'paid',
+          waitingDays: null as number | null,
+          tds: null,
+          shortByPaise: null as number | null,
+          paymentId: p.id,
+          downloadPath: receiptPath(p.id),
         };
       }),
       ...receipts.map((p) => ({

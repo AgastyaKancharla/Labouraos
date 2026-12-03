@@ -945,6 +945,12 @@ model Placement {
   placementFee               Int         // paise
   gstAmount                  Int         // paise
   invoiceCode                String?     @unique
+  /// 4 Dec 2026 (owner): what this placement's invoice says, frozen when it is issued. A first
+  /// hire's invoice is net of the ₹499 (invoiced on its own payment); a ₹499 first hire has no
+  /// placement invoice, and adding the guarantee later is its own invoice on that payment — so
+  /// placementFee/gstAmount (the guarantee and refund basis) may change without rewriting it.
+  invoiceFeePaise            Int?
+  invoiceGstPaise            Int?
   joinedDate                 DateTime?
   dropoutReportedAt          DateTime?
   dropoutDateCallerSupplied  Boolean     @default(false)
@@ -1220,7 +1226,7 @@ model Payment {
   amount            Int         // paise
   status            String      @default("pending") // pending, approved, processing, succeeded, completed, failed, reversed, refunded, rejected (refund the CEO turned down)
   gatewayReference  String?     @unique
-  method            String      @default("upi_direct") // upi_direct, gateway_card
+  method            String      @default("upi_direct") // upi_direct, gateway_card; a ₹499 recorded outside the app: cash, upi_direct, bank_transfer, other
   upiReference      String?     @unique
   /// Security INF-1: SHA-256 of the pay page's token (/p/pay/<token>). The token is
   /// 256 bits, worked out from the payment id with a server key (pay-page-token.ts),
@@ -1273,6 +1279,12 @@ model Payment {
   // Phase 22 Part B: money that arrived for a closed month is booked in the
   // current open month; this says so (the bank's own date and why).
   bookingNote       String?
+  /// 4 Dec 2026 (owner): an invoice issued on the payment itself (INV series, shared with
+  /// placements and no-bypass charges): the business ₹499 first hire and a ₹499 first hire
+  /// adding the guarantee, dated in the month paid. Fee and GST as printed (GST per Settings).
+  invoiceCode       String?     @unique
+  invoiceFeePaise   Int?
+  invoiceGstPaise   Int?
   // A job seeker's ₹499 refund: the registration payment it gives back. With the
   // partial unique indexes in migration 20261119200000 (SQL only, Prisma cannot
   // express them) a double tap or a retry can never create two live refunds for

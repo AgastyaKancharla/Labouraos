@@ -56,8 +56,11 @@ describe('First hire card', () => {
     expect(await screen.findByTestId('first-hire-card')).toHaveTextContent('Earlier agreement (1.2)');
     expect(screen.queryByRole('button', { name: 'Send ₹499 link' })).toBeNull();
     await user.type(screen.getByLabelText('How the ₹499 was paid'), 'Cash to Sanket, 26 Nov');
+    // Owner, 4 Dec 2026: it is recorded as a payment, so how it was paid is asked first.
+    expect(screen.getByRole('button', { name: 'Record ₹499 paid outside' })).toBeDisabled();
+    await user.selectOptions(screen.getByLabelText('Paid by'), 'cash');
     await user.click(screen.getByRole('button', { name: 'Record ₹499 paid outside' }));
-    await waitFor(() => expect(api.calls('POST /businesses/bz-2/first-hire/paid-outside')[0]!.body).toEqual({ note: 'Cash to Sanket, 26 Nov' }));
+    await waitFor(() => expect(api.calls('POST /businesses/bz-2/first-hire/paid-outside')[0]!.body).toEqual({ note: 'Cash to Sanket, 26 Nov', method: 'cash' }));
   });
 
   it('a Manager sees the plan without rupee amounts and with no buttons', async () => {

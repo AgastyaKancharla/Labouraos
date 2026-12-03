@@ -10,6 +10,7 @@ import { calendarDaysIn, isMonthKey, monthBounds, monthDays, monthEnded, monthLa
 
 const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout', 'joining_reward'];
 const OPEN_OUT_STATUSES = ['pending', 'approved', 'processing', 'failed'];
+const EXPENSE_PAID = 'Expense paid';
 
 export interface ChecklistItem {
   key: 'bank_days_closed' | 'credits_matched' | 'payouts_done' | 'salaries_released' | 'expenses_with_bills';
@@ -34,6 +35,16 @@ export interface ReviewAction {
   amountPaise: number;
   proof: string | null;
   mark: { mark: string; note: string | null; by: string | null } | null;
+}
+
+/**
+ * Money that left the company in the month (audit 4 Dec 2026): refunds and payouts paid,
+ * expenses paid, salaries paid and unclaimed money returned. An expense only approved in the
+ * month (paid later, and counted then) and a credit set aside (still in the bank, just not
+ * Laboura's) are actions to review but no money out.
+ */
+export function monthMoneyOutPaise(actions: readonly Pick<ReviewAction, 'type' | 'what' | 'amountPaise'>[]): number {
+  return sumPaise(actions.filter((a) => a.type !== 'set_aside' && !(a.type === 'expense' && a.what !== EXPENSE_PAID)).map((a) => a.amountPaise));
 }
 
 interface Actor {
@@ -198,7 +209,7 @@ export class MonthEndService {
         doneBy: person(paidIn ? e.paidByStaffId : e.approvedByStaffId),
         approvedByCeo: isCeo(e.approvedByStaffId),
         type: 'expense',
-        what: paidIn ? 'Expense paid' : 'Expense approved',
+        what: paidIn ? EXPENSE_PAID : 'Expense approved',
         record: `${e.code} · ${e.supplier}`,
         amountPaise: e.amountPaise,
         proof: [e.billPath ? 'Bill' : 'No bill', e.paymentReference ? `Ref ${e.paymentReference}` : ''].filter(Boolean).join(' · '),
@@ -285,7 +296,7 @@ export class MonthEndService {
         byFinanceWithinLimits: actions.filter((a) => a.doneBy.role === 'finance' && !a.approvedByCeo).length,
         approvedByCeo: actions.filter((a) => a.approvedByCeo || a.doneBy.role === 'ceo').length,
         flagged: actions.filter((a) => a.mark?.mark === 'flagged').length,
-        moneyOutPaise: sumPaise(actions.map((a) => a.amountPaise)),
+        moneyOutPaise: monthMoneyOutPaise(actions),
       },
       actions,
       nextMonth: nextMonth(month),

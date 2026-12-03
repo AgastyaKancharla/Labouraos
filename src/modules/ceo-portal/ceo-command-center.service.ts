@@ -4,7 +4,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { RefundService } from '../refund/refund.service';
 import { MoneyAtRiskService } from '../target/money-at-risk.service';
-import { CeoMoneyService, MONEY_IN_TYPES, summariseReceived, withBypassCharges } from './ceo-money.service';
+import { CeoMoneyService, MONEY_IN_TYPES, RECEIVED_PAYMENT_SELECT, summariseReceived, withBypassCharges } from './ceo-money.service';
 import { CeoJobSeekersService, ENDED_STATUSES, NOT_PAID_STATUSES, OFFER_STATUSES } from './ceo-job-seekers.service';
 import { CeoBusinessesService } from './ceo-businesses.service';
 import {
@@ -160,7 +160,7 @@ export class CeoCommandCenterService {
       this.money.totals(range),
       this.prisma.payment.count({ where: { status: 'processing' } }),
       this.prisma.payment.count({ where: { status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: range.from, lte: range.to } }, { paidAt: { gte: range.from, lte: range.to } }] } }),
-      this.prisma.payment.findMany({ where: { type: 'refund', status: 'pending', ceoApprovalReason: { not: null } }, select: { amount: true, placementId: true, sentToCeoAt: true, createdAt: true } }),
+      this.prisma.payment.findMany({ where: { type: 'refund', status: 'pending', ceoApprovalReason: { not: null } }, select: { amount: true, placementId: true, businessId: true, jobSeekerId: true, sentToCeoAt: true, createdAt: true } }),
       this.prisma.callRecord.findMany({ where: { createdAt: today }, select: { answered: true } }),
       this.prisma.callbackTask.count({ where: { status: { in: ['pending', 'assigned'] } } }),
       this.prisma.businessVisit.count({ where: { visitedAt: today } }),
@@ -172,7 +172,9 @@ export class CeoCommandCenterService {
     ]);
     // Everyone who signs in with an authenticator: CEO, Manager, Finance and Team Lead (rev 174–175).
     const management = staff.filter((s) => AUTHENTICATOR_ROLES.includes(s.role) && s.status === 'active');
-    const business = withCeo.filter((w) => w.placementId);
+    // A business refund is one on a placement, or a business's own (the ₹499 first hire) — never a job seeker's.
+    const isBusinessRefund = (w: { placementId: string | null; businessId?: string | null; jobSeekerId?: string | null }) => Boolean(w.placementId) || (Boolean(w.businessId) && !w.jobSeekerId);
+    const business = withCeo.filter(isBusinessRefund);
     return {
       jobSeekers: { activeInPool: seekerSummary.activeInPool, nearRefund: seekerSummary.withinFiveDaysOfRefund, atTwoHits: seekerSummary.atTwoOfThreeHits, waitingOnKyc: seekerSummary.waitingOnKyc },
       referrals: {
@@ -199,7 +201,7 @@ export class CeoCommandCenterService {
         businessCount: business.length,
         businessPaise: sumPaise(business.map((w) => w.amount)),
         jobSeekerCount: withCeo.length - business.length,
-        jobSeekerPaise: sumPaise(withCeo.filter((w) => !w.placementId).map((w) => w.amount)),
+        jobSeekerPaise: sumPaise(withCeo.filter((w) => !isBusinessRefund(w)).map((w) => w.amount)),
         oldestDays: withCeo.length ? Math.max(...withCeo.map((w) => daysSince(w.sentToCeoAt ?? w.createdAt, now))) : null,
       },
       callCenter: {
@@ -225,7 +227,7 @@ export class CeoCommandCenterService {
     const [receivedRows, refunds, joined, poolTrades, openVac, calls, fieldVacancies, activity] = await Promise.all([
       this.prisma.payment.findMany({
         where: { status: { in: RECEIVED_STATUSES }, type: { in: MONEY_IN_TYPES }, OR: [{ confirmedAt: { gte: sixWeeksAgo, lte: range.to } }, { confirmedAt: null, paidAt: { gte: sixWeeksAgo, lte: range.to } }] },
-        select: { id: true, type: true, amount: true, confirmedAt: true, paidAt: true, placement: { select: { placementFee: true, gstAmount: true, firstHirePlan: true } } },
+        select: { ...RECEIVED_PAYMENT_SELECT, confirmedAt: true, paidAt: true },
       }),
       this.prisma.payment.findMany({ where: { type: 'refund', status: { in: RECEIVED_STATUSES }, paidAt: { gte: sixWeeksAgo, lte: range.to } }, select: { amount: true, paidAt: true } }),
       this.prisma.placement.findMany({ where: { joinedDate: { gte: sixWeeksAgo, lte: range.to } }, select: { joinedDate: true } }),
