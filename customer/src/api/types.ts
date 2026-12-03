@@ -434,6 +434,14 @@ export interface PayoutLine {
   upiRef: string | null;
 }
 
+/** Item 12 (3 Dec 2026): a document the person signed, with a signed link (7 days) to a printable copy. */
+export interface SignedCopy {
+  kind: 'job_seeker_terms' | 'referral_terms' | 'business_agreement' | string;
+  title: string;
+  signedAt: string | null;
+  copyUrl: string | null;
+}
+
 export interface SignedDocument {
   id: string;
   kind: 'terms' | 'consent';

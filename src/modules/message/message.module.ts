@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationModule } from '../notification/notification.module';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { TestModeLinkInterceptor } from '../../common/test-mode-link';
 import { PrismaModule } from '../../common/prisma/prisma.module';
@@ -6,10 +7,10 @@ import { WhatsAppModule } from '../../common/whatsapp/whatsapp.module';
 import { MessageController } from './message.controller';
 import { MessagingService } from './messaging.service';
 import { NoWhatsAppService } from './no-whatsapp.service';
-import { MockSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
+import { MockSmsProvider, OffSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
 
 @Module({
-  imports: [PrismaModule, WhatsAppModule],
+  imports: [PrismaModule, WhatsAppModule, NotificationModule],
   controllers: [MessageController],
   providers: [
     MessagingService,
@@ -25,6 +26,9 @@ import { MockSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
         }
         if (mode === 'real') {
           return new RealSmsProvider();
+        }
+        if (mode === 'off') {
+          return new OffSmsProvider();
         }
         throw new Error(`Unsupported SMS provider: ${mode}`);
       },

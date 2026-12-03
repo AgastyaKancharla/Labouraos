@@ -315,6 +315,28 @@ describe('InterviewService booking', () => {
     });
   });
 
+  it('keeps an offer that went on WhatsApp when the SMS could not go (SMS off, 3 Dec 2026)', async () => {
+    messaging.send.mockImplementation(({ channel }: { channel: string }) =>
+      Promise.resolve(channel === 'sms' ? { id: 'msg-sms', status: 'failed' } : { id: 'msg-whatsapp', status: 'sent' }));
+    await expect(service.book({ vacancyId: 'vacancy-id', jobSeekerId: 'seeker-id', slotId: 'slot-id' }, 'call-1')).resolves.toBeTruthy();
+    expect(tx.interview.update).not.toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: 'cancelled' }) }));
+  });
+
+  it('cancels the offer only when neither WhatsApp nor SMS went', async () => {
+    messaging.send.mockImplementation(({ channel }: { channel: string }) => Promise.resolve({ id: `msg-${channel}`, status: 'failed' }));
+    await expect(service.book({ vacancyId: 'vacancy-id', jobSeekerId: 'seeker-id', slotId: 'slot-id' }, 'call-1'))
+      .rejects.toThrow('The interview offer could not be delivered on WhatsApp or by SMS');
+  });
+
+  it('counts the no-reply hit after a call and a WhatsApp message alone (no SMS needed)', async () => {
+    prisma.interview.findMany.mockResolvedValue([liveInterview()]);
+    prisma.callRecord.findFirst.mockResolvedValue({ id: 'call-record-id' });
+    prisma.messageLog.findMany.mockResolvedValue([{ channel: 'whatsapp' }]);
+    await service.processDueReplies(new Date(now.getTime() + 48 * 60 * 60 * 1000));
+    expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { status: 'no_reply', cancelReason: null } }));
+    expect(hits.recordHit).toHaveBeenCalledWith('seeker-id', 'offer_no_reply', expect.any(String), 'system', undefined, expect.any(Object));
+  });
+
   it('cancels an offer that was never followed up with a call without recording a hit', async () => {
     prisma.interview.findMany.mockResolvedValue([liveInterview()]);
     prisma.callRecord.findFirst.mockResolvedValue(null);
@@ -435,6 +457,18 @@ describe('InterviewService booking', () => {
     await service.submitCandidateOfferCheck('single-use-token', 'yes');
     expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({
       kind: 'interview_result_mismatch', subjectType: 'interview', subjectId: 'interview-id',
+    }));
+  });
+
+  it('item 17 (3 Dec 2026): flags the other direction too — the owner selected him but he says no offer — for the job seeker\'s agent', async () => {
+    const selectedRow = { ...confirmedInterview(), status: 'completed', result: 'selected', resultRecordedAt: now, jobSeeker: { registeredByStaffId: 'agent-of-seeker' } };
+    prisma.interview.findUnique
+      .mockResolvedValueOnce({ ...selectedRow, candidateCheckAnswer: 'no_answer' })
+      .mockResolvedValue({ ...selectedRow, candidateCheckAnswer: 'offered_no' });
+    await service.submitCandidateOfferCheck('single-use-token', 'no');
+    expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({
+      kind: 'interview_result_mismatch', subjectType: 'interview', subjectId: 'interview-id', raisedForStaffId: 'agent-of-seeker',
+      details: expect.objectContaining({ ownerResult: 'selected', candidateAnswer: 'offered_no' }),
     }));
   });
 

@@ -20,6 +20,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
     proof: "// WhatsApp thread: another agent's conversation is 404",
   },
+  'WhatsAppInboxController.media': {
+    reason: "Opening a voice note, photo or file loads its conversation with the same visibility as the thread (WhatsAppInboxService.media -> load); another agent's or another team's is 404 before anything is downloaded.",
+    test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
+    proof: '// WhatsApp media: another agent cannot open a voice note or photo in this conversation (404)',
+  },
   'WhatsAppInboxController.reply': {
     reason: 'Same visibility as the thread, and only the agent it is assigned to (or a Team Lead / Manager over him) writes in it.',
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',

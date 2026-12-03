@@ -1,4 +1,5 @@
 import { LegalModule } from '../legal/legal.module';
+import { ReferralIdApprovedFollowUp } from './referral-id-approved.service';
 import { MessageModule } from '../message/message.module';
 import { Module } from '@nestjs/common';
 import { ReferralController } from './referral.controller';
@@ -19,7 +20,7 @@ import { ReferralLeadCustomerController, ReferralLeadStaffController, ReferralLi
 @Module({
   imports: [ConsentModule, JobSeekerModule, PayoutAccountModule, ReviewFlagModule, PricingModule, MessageModule, AadhaarQrModule, LegalModule, ReportingScopeModule, WhatsAppInboxModule],
   controllers: [ReferralController, ReferralRegistrationController, ReferralTermsController, ReferralLeadStaffController, ReferralLinkPublicController, ReferralLeadCustomerController],
-  providers: [ReferralService, ReferralLeadService],
+  providers: [ReferralService, ReferralLeadService, ReferralIdApprovedFollowUp],
   exports: [ReferralService, ReferralLeadService],
 })
 export class ReferralModule {}

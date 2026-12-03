@@ -332,6 +332,14 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
         };
       }),
     sendInterviewResultOtp: () => wait(() => ({ requestId: `otp-${Math.random().toString(36).slice(2, 8)}`, phone: '******4321' })),
+    payoutDetails: () => wait(() => ({ valid: true, ownerType: 'job_seeker', ownerName: 'You', maskedPhone: '******4321' })),
+    sendPayoutOtp: () => wait(() => ({ requestId: `otp-${Math.random().toString(36).slice(2, 8)}`, phone: '******4321' })),
+    submitPayout: (_token, _r, code, details) =>
+      wait(() => {
+        if (!/^\d{6}$/.test(code)) throw new ApiError({ status: 400, messages: ['The code is not right'] });
+        const maskedValue = details.method === 'upi' ? `${details.upiId.slice(0, 2)}•••@${details.upiId.split('@')[1] ?? ''}` : `•••• ${details.accountNumber.slice(-4)}`;
+        return { maskedValue, status: 'cooling' };
+      }),
     submitInterviewResult: (token, _r, code, input) =>
       wait(() => {
         if (!/^\d{6}$/.test(code)) throw new ApiError({ status: 400, messages: ['The code is not right'] });

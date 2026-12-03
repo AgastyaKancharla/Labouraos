@@ -78,7 +78,7 @@ describe('CandidateIntroductionService', () => {
     expect(prisma.candidateIntroduction.createMany).not.toHaveBeenCalled();
   });
 
-  it('redeems a share link once and returns only current candidate cards', async () => {
+  it('opens a share link and returns only current candidate cards; the first open starts the 48 hours', async () => {
     prisma.candidateIntroductionLink.findUnique.mockResolvedValue({
       id: 'link-1', vacancyId: 'vacancy-1', jobSeekerIds: ['seeker-1'], consumedAt: null,
     });
@@ -95,11 +95,16 @@ describe('CandidateIntroductionService', () => {
     });
   });
 
-  it('rejects an already redeemed share link', async () => {
-    prisma.candidateIntroductionLink.findUnique.mockResolvedValue({ id: 'link-1', consumedAt: shownAt });
-    prisma.candidateIntroductionLink.updateMany.mockResolvedValue({ count: 0 });
+  it('item 29 (3 Dec 2026): opens again within 48 hours of the first open, and runs out after', async () => {
+    matching.match.mockResolvedValue({ page: 1, pageSize: 3, total: 1, matches: [
+      { jobSeekerId: 'seeker-1', card: { firstName: 'Asha', age: 25 }, score: 80, matchReasons: [] },
+    ] });
+    const hour = 60 * 60 * 1000;
+    prisma.candidateIntroductionLink.findUnique.mockResolvedValue({ id: 'link-1', vacancyId: 'vacancy-1', jobSeekerIds: ['seeker-1'], consumedAt: new Date(shownAt.getTime() - 47 * hour) });
+    await expect(service.redeemShareLink('a'.repeat(64))).resolves.toEqual({ cards: [{ firstName: 'Asha', age: 25 }] });
+    expect(prisma.candidateIntroductionLink.updateMany).not.toHaveBeenCalled();
+    prisma.candidateIntroductionLink.findUnique.mockResolvedValue({ id: 'link-1', vacancyId: 'vacancy-1', jobSeekerIds: ['seeker-1'], consumedAt: new Date(shownAt.getTime() - 49 * hour) });
     await expect(service.redeemShareLink('a'.repeat(64))).rejects.toBeInstanceOf(UnauthorizedException);
-    expect(matching.match).not.toHaveBeenCalled();
   });
 
   it('records one immutable in-person introduction per currently eligible candidate', async () => {

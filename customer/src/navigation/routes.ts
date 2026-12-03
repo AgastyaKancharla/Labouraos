@@ -24,6 +24,8 @@ export const routes = {
   confirmVacancy: (vacancyId: string) => `/vacancy/new?vacancyId=${encodeURIComponent(vacancyId)}`,
   /** The business's ₹499 first hire: the choice, the payment, adding the guarantee (1–2 Dec). */
   firstHire: '/first-hire',
+  /** 3 Dec 2026: where Laboura sends my refund or reward (UPI ID or bank account), for the active profile. */
+  payout: '/payout',
   /** "A worker left" (contract 8.2). */
   workers: '/workers',
   /** Referral partner: send a lead (contract 7.3b). */

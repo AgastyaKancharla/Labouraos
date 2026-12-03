@@ -40,6 +40,17 @@ export class MockSmsProvider implements SmsProvider {
   }
 }
 
+/**
+ * SMS switched off (SMS_PROVIDER_MODE=off): the setting for the live site while SMS DLT is not set up
+ * (owner, 3 Dec 2026: WhatsApp only). Every SMS is recorded as failed, never as sent, so staff
+ * screens show the truth and nothing counts on a message that did not go.
+ */
+export class OffSmsProvider implements SmsProvider {
+  async sendTemplate(): Promise<SmsSendResult> {
+    return { messageId: '', status: 'failed', error: 'SMS is not set up (WhatsApp only)' };
+  }
+}
+
 /** Real provider stub. It does not call a vendor until SMS_API_URL and SMS_API_KEY are set. */
 export class RealSmsProvider implements SmsProvider {
   async sendTemplate(

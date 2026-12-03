@@ -35,7 +35,7 @@ describe('P-PartnerOpen (referral partner link, mirrors P00 / P02r)', () => {
     mockApi({
       [`GET /referral-registration/${TOKEN}/status`]: { ...locked, language: null },
       'POST /consent/send-otp': { requestId: 'req-1', phone: '******3210' },
-      [`POST /referral-registration/${TOKEN}/verify-otp`]: apiError(400, 'Wrong or expired code. Check the SMS or ask for a new code.'),
+      [`POST /referral-registration/${TOKEN}/verify-otp`]: apiError(400, 'Wrong or expired code. Check the message or ask for a new code.'),
     });
     render();
     await userEvent.click(await screen.findByRole('button', { name: 'Send code to ******3210' }));

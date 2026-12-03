@@ -33,6 +33,13 @@ export default function PartnerDonePage() {
             </span>
           </Row>
         )}
+        {status.termsCopyUrl ? (
+          <Row label={t('pub.paid.terms')}>
+            <a href={status.termsCopyUrl} target="_blank" rel="noreferrer">
+              {t('pub.paid.viewTerms')}
+            </a>
+          </Row>
+        ) : null}
       </div>
       <Muted>{t('partner.done.body')}</Muted>
       <Link className="lb-pub-link" to={to('P-ReferralTerms')}>

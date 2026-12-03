@@ -59,6 +59,8 @@ export interface RegistrationOpen {
     paymentId: string | null;
   };
   receiptToken: string | null;
+  /** Item 12 (3 Dec 2026): his signed terms as a printable page (signed link, 7 days), once agreed. */
+  termsCopyUrl?: string | null;
   /** Opens his ₹499 pay page while it waits for money (INF-1); the UPI reference no longer does. */
   payPageToken?: string | null;
 }
@@ -207,6 +209,8 @@ export interface PartnerOpen {
   stopped: 'under_18' | null;
   /** Masked only (part of the UPI ID, or the last 4 digits of the account). */
   payout: { method: 'upi' | 'bank'; maskedValue: string; status: string; nameMatches: boolean | null } | null;
+  /** Item 12 (3 Dec 2026): the signed terms as a printable page (signed link, 7 days), once agreed. */
+  termsCopyUrl?: string | null;
 }
 
 export type PartnerStatus = PartnerLocked | PartnerOpen;
@@ -551,10 +555,23 @@ export interface VacancyConfirmed {
   confirmedAt: string;
 }
 
+/** P08-Payout (3 Dec 2026): the payout-details link (UPI or bank), confirmed by a code. */
+export interface PayoutLinkDetails { valid: boolean; ownerType: string; ownerName: string; maskedPhone: string }
+export interface PayoutSaved { maskedValue: string; status: string }
+export const payoutApi = {
+  details: (token: string) => api.get<PayoutLinkDetails>(`/payout-accounts/link/${enc(token)}`, PUBLIC),
+  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>('/payout-accounts/send-otp', { token, ...(channel ? { channel } : {}) }, PUBLIC),
+  submit: (token: string, otpRequestId: string, otpCode: string, details: { method: 'upi'; upiId: string } | { method: 'bank'; accountNumber: string; ifsc: string }) =>
+    api.post<PayoutSaved>('/payout-accounts/submit', { token, otpRequestId, otpCode, ...details }, PUBLIC),
+};
+
 export const vacancyConfirmApi = {
   details: (token: string) => api.get<VacancyConfirmDetails>(`/vacancy-confirm/${enc(token)}`, PUBLIC),
   sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/vacancy-confirm/${enc(token)}/send-otp`, channel ? { channel } : {}, PUBLIC),
   /** 1 Dec: `acceptBelowMinimum` — the owner's own tick when the salary is below the legal minimum. */
   confirm: (token: string, otpRequestId: string, code: string, acceptBelowMinimum?: boolean) =>
     api.post<VacancyConfirmed>(`/vacancy-confirm/${enc(token)}`, { otpRequestId, code, ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }, PUBLIC),
+  /** Item 19 (3 Dec 2026): "Details are wrong" tells the agent to call; nothing on the vacancy changes. */
+  detailsWrong: (token: string, note: string) =>
+    api.post<{ reported: boolean; agentTold: boolean }>(`/vacancy-confirm/${enc(token)}/details-wrong`, note.trim() ? { note: note.trim() } : {}, PUBLIC),
 };

@@ -32,7 +32,7 @@ export default function PitchScreen() {
         <Card title={t('fa14.explain')} icon="chat" accent="cyan">
           {s ? (
             <View style={styles.lines} testID="pitch">
-              {pitchLines(s.feePercent, s.gstPercent, s.maxFreeReplacements, s.replacementWindowDays).map((line, i) => (
+              {pitchLines(s.feePercent, s.gstPercent, s.maxFreeReplacements, s.replacementWindowDays, { feePaise: s.firstHireFeePaise, refundDays: s.firstHireRefundDays }).map((line, i) => (
                 <View key={i} style={styles.lineRow}>
                   <View style={[styles.lineBar, { backgroundColor: accents[LINE_ACCENTS[i % LINE_ACCENTS.length]].raw }]} />
                   <Text style={styles.line}>{`${i + 1}. ${line}`}</Text>

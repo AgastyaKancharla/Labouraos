@@ -35,6 +35,20 @@ describe('P07-VacancyConfirm', () => {
     expect(api.calls('POST /vacancy-confirm/vtok')[0]!.body).toEqual({ otpRequestId: 'vreq', code: '802291', acceptBelowMinimum: true });
   });
 
+  it('item 19 (3 Dec 2026): "Details are wrong" sends the owner\'s note to the agent, without confirming', async () => {
+    const api = mockApi({
+      'GET /vacancy-confirm/vtok': { ...details, belowLegalMinimum: false, legalMinimumPaise: null },
+      'POST /vacancy-confirm/vtok/details-wrong': { reported: true, agentTold: true },
+    });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Details are wrong' }));
+    await userEvent.type(screen.getByLabelText('What is wrong? (optional)'), 'Salary should be 18,000');
+    await userEvent.click(screen.getByRole('button', { name: 'Tell my agent' }));
+    expect(await screen.findByText(/Your Laboura agent will call you to correct it/)).toBeInTheDocument();
+    expect(api.calls('POST /vacancy-confirm/vtok/details-wrong')[0]!.body).toEqual({ note: 'Salary should be 18,000' });
+    expect(api.calls('POST /vacancy-confirm/vtok')).toHaveLength(0);
+  });
+
   it('no below-minimum line when the salary is legal', async () => {
     mockApi({ 'GET /vacancy-confirm/vtok': { ...details, belowLegalMinimum: false, legalMinimumPaise: null } });
     render();

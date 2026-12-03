@@ -271,7 +271,7 @@ export class RegistrationController {
     }
     const ok = await this.otp.verifyOtp(body.requestId, body.code);
     if (!ok || !(await this.otp.isVerifiedForPage(body.requestId, phone, token))) {
-      throw new BadRequestException('Wrong or expired code. Check the SMS or ask for a new code.');
+      throw new BadRequestException('Wrong or expired code. Check the message or ask for a new code.');
     }
   }
 

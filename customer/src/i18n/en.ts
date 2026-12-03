@@ -10,12 +10,14 @@ import { fixes17En } from './fixes17.en';
 import { v2En } from './v2.en';
 import { verifyEn } from './verify.en';
 import { dec2En } from './dec2.en';
+import { dec3En } from './dec3.en';
 
 export const en = {
   ...fixes17En,
   ...verifyEn,
   ...v2En,
   ...dec2En,
+  ...dec3En,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
   'settings.changeLanguage': 'Change language',
@@ -492,7 +494,7 @@ export const en = {
 
   'error.phoneInUse': 'This mobile number already has another Laboura account. Please ask for a call back and we will sort it out.',
   'error.phoneNotVerified': 'Please verify your mobile number first.',
-  'error.otpInvalid': 'That code is not right. Check the SMS and try again.',
+  'error.otpInvalid': 'That code is not right. Check the message and try again.',
   'error.otpInvalidLeft': 'That code is not right. {left} tries left.',
   'error.otpExpired': 'This code has expired. Ask for a new one.',
   'error.otpLimit': 'Too many tries. Please wait a while and try again.',

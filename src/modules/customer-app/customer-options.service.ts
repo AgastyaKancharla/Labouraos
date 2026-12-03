@@ -18,6 +18,7 @@ import {
 } from '../business/business.constants';
 import { VACANCY_EXTRAS } from '../vacancy/vacancy.constants';
 import { ConsentLinkService } from '../consent/consent-link.service';
+import { legalCopyLink } from '../legal/legal-copy-link';
 
 /** Languages people commonly speak in Bengaluru: suggestions; the form also takes others. */
 const SPOKEN_LANGUAGE_SUGGESTIONS = ['Kannada', 'Hindi', 'English', 'Tamil', 'Telugu', 'Malayalam', 'Marathi', 'Bengali', 'Odia', 'Urdu'];
@@ -149,14 +150,24 @@ export class CustomerOptionsService {
       orderBy: { grantedAt: 'asc' },
       select: { purpose: true, noticeVersion: true, language: true, method: true, grantedAt: true, withdrawnAt: true },
     });
-    const documents: Array<{ kind: string; title: string; signedAt: Date | null; download: string | null }> = [];
+    // Item 12 (3 Dec 2026): each signed document has `copyUrl`, a signed link (7 days) to a printable
+    // page of the exact text accepted ("Print or save as PDF"), for the app's browser sheet.
+    const documents: Array<{ kind: string; title: string; signedAt: Date | null; download: string | null; copyUrl: string | null }> = [];
+    const copyOf = async (subject: 'job_seeker' | 'referral' | 'business', id: string, key: string) => {
+      const acceptanceId = await this.legal.latestAcceptanceId(subject, id, key);
+      return acceptanceId ? legalCopyLink(acceptanceId) : null;
+    };
+    if (profile.kind === 'job_seeker') {
+      const accepted = await this.prisma.legalAcceptance.findFirst({ where: { subjectType: 'job_seeker', subjectId: profile.jobSeekerId!, documentKey: 'job_seeker_terms' }, orderBy: { acceptedAt: 'desc' }, select: { id: true, acceptedAt: true } });
+      if (accepted) documents.push({ kind: 'job_seeker_terms', title: 'Job seeker terms', signedAt: accepted.acceptedAt, download: `documents/job_seeker_terms`, copyUrl: legalCopyLink(accepted.id) });
+    }
     if (profile.kind === 'referral') {
       const terms = await this.signedReferralTerms(profile.referralId!);
-      if (terms) documents.push({ kind: 'referral_terms', title: 'Referral partner terms', signedAt: terms.signedAt, download: `documents/referral_terms` });
+      if (terms) documents.push({ kind: 'referral_terms', title: 'Referral partner terms', signedAt: terms.signedAt, download: `documents/referral_terms`, copyUrl: await copyOf('referral', profile.referralId!, 'referral_terms') });
     }
     if (profile.kind === 'business' && profile.role === 'owner' && !profile.branchId) {
       const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: profile.businessId! }, orderBy: { signedAt: 'desc' }, select: { signedAt: true } });
-      if (agreement) documents.push({ kind: 'business_agreement', title: 'Business agreement', signedAt: agreement.signedAt, download: `documents/business_agreement` });
+      if (agreement) documents.push({ kind: 'business_agreement', title: 'Business agreement', signedAt: agreement.signedAt, download: `documents/business_agreement`, copyUrl: await copyOf('business', profile.businessId!, 'business_agreement') });
     }
     return { consents, documents };
   }
@@ -189,6 +200,10 @@ export class CustomerOptionsService {
   /** GET /me/profiles/:profileId/documents/:kind: the signed document itself (HTML). */
   async document(accountId: string, profileId: string, kind: string): Promise<string> {
     const profile = await this.scope.profile(accountId, profileId);
+    if (kind === 'job_seeker_terms' && profile.kind === 'job_seeker') {
+      const accepted = await this.prisma.legalAcceptance.findFirst({ where: { subjectType: 'job_seeker', subjectId: profile.jobSeekerId!, documentKey: 'job_seeker_terms' }, orderBy: { acceptedAt: 'desc' }, select: { text: { select: { html: true } } } });
+      if (accepted) return accepted.text.html;
+    }
     if (kind === 'referral_terms' && profile.kind === 'referral') {
       const terms = await this.signedReferralTerms(profile.referralId!);
       if (terms) return terms.html;

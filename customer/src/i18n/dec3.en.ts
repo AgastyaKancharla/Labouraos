@@ -1,0 +1,27 @@
+/** 3 Dec 2026 (launch list item 28): where Laboura sends a job seeker's or business's money. */
+export const dec3En = {
+  'payout.title': 'Where should we send your money?',
+  'payout.menu': 'Refund and payment details',
+  'payout.menuBody': 'Add or change the UPI ID or bank account where Laboura sends your refunds and rewards.',
+  'payout.open': 'Add or change details',
+  'payout.intro': 'Laboura sends your refunds and rewards here. It must be in your own name: it is checked against your name before any money is sent.',
+  'payout.loading': 'Opening…',
+  'payout.failed': "We couldn't open this. Check your internet and try again.",
+  'payout.retry': 'Try again',
+  'payout.partner': 'Partners add their payout details in their own steps.',
+  'payout.ownerOnly': 'Only the business owner can add refund details.',
+  'payout.pickFirst': 'Enter your UPI ID or bank account first.',
+  'payout.confirmTitle': 'Confirm with a code',
+  'payout.codeIntro': 'We send a code to {phone}. Typing it saves your details.',
+  'payout.codeSent': 'Code sent to {phone}.',
+  'payout.send': 'Send code to save',
+  'payout.submit': 'Save details',
+  'payout.savedTitle': 'Details saved',
+  'payout.savedBody': 'We will send money to {value}. New or changed details start working after a short waiting time, for your safety.',
+  'payout.mismatch': "The name on this account doesn't match the name we have. Laboura's Finance team will check it, and your agent will call you.",
+  'payout.home': 'Back to Home',
+  // Item 12: "My signed documents" on the Privacy screen.
+  'privacy.signedTitle': 'My signed documents',
+  'privacy.signedBody': 'The exact text you agreed to with the code sent to your phone. Open it to read, print or save as PDF.',
+  'privacy.signedOpenOn': '{title} · signed {date}',
+} as const;

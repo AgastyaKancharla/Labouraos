@@ -386,7 +386,7 @@ export default function RegisterBusiness() {
           </Button>
         </fieldset>
 
-        <ExplainScript n={household ? 5 : 6} title={t('reg.biz.explain')} script={scriptTerms ? businessScript(scriptTerms) : null} note={t('reg.biz.explainNote')} />
+        <ExplainScript n={household ? 5 : 6} title={t('reg.biz.explain')} script={scriptTerms ? businessScript(scriptTerms, { household }) : null} note={t('reg.biz.explainNote')} />
 
         {saveError && (
           <div className="warn" role="alert">

@@ -1,5 +1,5 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
-import { Request } from 'express';
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Request, Response } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
@@ -40,6 +40,24 @@ export class WhatsAppInboxController {
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   thread(@Req() req: AuthRequest, @Param('id') id: string) {
     return this.inbox.thread(actorOf(req), id);
+  }
+
+  /**
+   * Item 37 (3 Dec 2026): play or view an incoming voice note, photo, video or document. Same people
+   * as opening the conversation. Audio, pictures, video and PDF open in place; anything else downloads.
+   */
+  @Get('messages/:id/media')
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  async media(@Req() req: AuthRequest, @Param('id') id: string, @Res() res: Response) {
+    const file = await this.inbox.media(actorOf(req), id);
+    const type = file.contentType.split(';')[0]!.trim().toLowerCase();
+    const inline = /^(audio|image|video)\/[a-z0-9.+-]+$/.test(type) && type !== 'image/svg+xml' || type === 'application/pdf';
+    res.setHeader('Content-Type', inline ? type : 'application/octet-stream');
+    res.setHeader('Content-Disposition', inline ? 'inline' : 'attachment; filename="whatsapp-file"');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(file.data);
   }
 
   @Post('conversations/:id/reply')

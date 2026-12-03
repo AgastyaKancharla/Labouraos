@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { LegalModule } from '../legal/legal.module';
 import { CustomerNotificationModule } from '../customer-notification/customer-notification.module';
+import { NotificationModule } from '../notification/notification.module';
 import { PrismaModule } from '../../common/prisma/prisma.module';
 import { IdModule } from '../../common/id/id.module';
 import { AuditModule } from '../../common/audit/audit.module';
@@ -24,7 +25,7 @@ import { VacancyConfirmationService } from './vacancy-confirmation.service';
 import { VacancyConfirmController } from './vacancy-confirm.controller';
 
 @Module({
-  imports: [PrismaModule, IdModule, AuditModule, ReviewFlagModule, ConsentModule, JobSeekerModule, MessageModule, PricingModule, CallModule, BusinessVerificationModule, PlacementModule, TradeModule, CustomerNotificationModule, LegalModule],
+  imports: [PrismaModule, IdModule, AuditModule, ReviewFlagModule, ConsentModule, JobSeekerModule, MessageModule, PricingModule, CallModule, BusinessVerificationModule, PlacementModule, TradeModule, CustomerNotificationModule, LegalModule, NotificationModule],
   controllers: [VacancyController, CandidateIntroductionController, InterviewController, VacancyConfirmController],
   providers: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService],
   exports: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService],

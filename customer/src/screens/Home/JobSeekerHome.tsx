@@ -157,15 +157,21 @@ export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profil
 
       {home.refund ? (
         <Card title={t('jsHome.refundTitle')} accent="royal" emoji="💸" testID={`js-home-refund-${home.refund.status}`}>
-          <Text>
-            {home.refund.status === 'due'
-              ? t('jsHome.refundDue', { amount: rupees(home.refund.amountPaise), date: home.refund.dueOn ? formatDateKey(home.refund.dueOn) : '—' })
-              : home.refund.status === 'with_finance'
-                ? t('jsHome.refundWithFinance', { amount: rupees(home.refund.amountPaise) })
-                : home.refund.status === 'paid'
-                  ? t('jsHome.refundPaid', { amount: rupees(home.refund.amountPaise), ref: home.refund.upiRef ?? '—' })
-                  : t('jsHome.refundNotEligible')}
-          </Text>
+          <View style={styles.gap}>
+            <Text>
+              {home.refund.status === 'due'
+                ? t('jsHome.refundDue', { amount: rupees(home.refund.amountPaise), date: home.refund.dueOn ? formatDateKey(home.refund.dueOn) : '—' })
+                : home.refund.status === 'with_finance'
+                  ? t('jsHome.refundWithFinance', { amount: rupees(home.refund.amountPaise) })
+                  : home.refund.status === 'paid'
+                    ? t('jsHome.refundPaid', { amount: rupees(home.refund.amountPaise), ref: home.refund.upiRef ?? '—' })
+                    : t('jsHome.refundNotEligible')}
+            </Text>
+            {/* 3 Dec 2026: where the refund goes (UPI ID or bank account). */}
+            {home.refund.status === 'due' || home.refund.status === 'with_finance' ? (
+              <Button label={t('payout.open')} variant="secondary" onPress={() => router.push(routes.payout)} testID="js-home-payout" />
+            ) : null}
+          </View>
         </Card>
       ) : null}
 

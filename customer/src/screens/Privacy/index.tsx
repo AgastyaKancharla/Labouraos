@@ -4,9 +4,10 @@ import { useAuth } from '@/auth/AuthProvider';
 import { AppHeader, Button, Card, Screen, Text } from '@/components';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
+import { SignedCopies } from './SignedCopies';
 
 /** The public privacy policy page (proposal 8.3: on laboura.com). Overridable per build. */
-export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL || 'https://laboura.com/privacy';
+export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL || 'https://www.laboura.in/privacy';
 
 /**
  * Privacy (proposal 7.1, 7.4): what the app collects and why, the grievance
@@ -15,7 +16,7 @@ export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL || 'https://labou
  */
 export default function Privacy() {
   const { t } = useI18n();
-  const { account } = useAuth();
+  const { account, activeProfile } = useAuth();
   return (
     <View style={styles.flex} testID="privacy">
       <AppHeader title={t('privacy.title')} onBack={() => router.back()} showAccountActions />
@@ -27,6 +28,7 @@ export default function Privacy() {
             <Text>{t('privacy.consents')}</Text>
           </View>
         </Card>
+        {activeProfile ? <SignedCopies profileId={activeProfile.id} /> : null}
         <Card title={t('privacy.grievanceTitle')} accent="gold" emoji="📮">
           <Text testID="privacy-grievance">{account?.grievanceContact || t('privacy.grievanceFallback')}</Text>
         </Card>

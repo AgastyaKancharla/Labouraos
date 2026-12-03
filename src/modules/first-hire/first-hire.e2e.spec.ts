@@ -198,6 +198,8 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     await payments.onPaymentSucceeded(firstHirePayment.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
     await payments.onPaymentSucceeded(firstHirePayment.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
     expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).firstHirePaidAt).not.toBeNull();
+    // Item 24 (3 Dec 2026): one receipt for the ₹499, even though the bank confirmed it twice.
+    expect(await prisma.messageLog.count({ where: { template: 'payment_receipt', subjectType: 'business', subjectId: business.id, relatedId: firstHirePayment.id } })).toBe(1);
     await request(server).post(`/businesses/${business.id}/first-hire/payment-request`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(409);
 
     // First selection: the ₹499 covers it, confirmed through the usual fee-paid path.

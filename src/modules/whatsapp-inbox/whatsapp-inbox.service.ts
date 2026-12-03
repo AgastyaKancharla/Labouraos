@@ -151,6 +151,8 @@ export class WhatsAppInboxService {
           direction: 'in',
           kind: message.kind,
           body: message.body,
+          mediaId: message.media?.id ?? null,
+          mediaType: message.media?.type ?? null,
           providerMessageId: message.providerMessageId,
           status: 'received',
           createdAt: message.receivedAt,
@@ -677,12 +679,29 @@ export class WhatsAppInboxService {
         direction: m.direction,
         kind: m.kind,
         text: m.body ?? '',
+        // Item 37 (3 Dec 2026): a voice note, photo, video or document the agent can open (GET messages/:id/media).
+        media: m.mediaId && m.mediaType ? { type: m.mediaType } : null,
         templateName: m.templateName,
         status: m.status,
         at: m.createdAt.toISOString(),
         by: m.sentByStaffId ? staff.find((s) => s.id === m.sentByStaffId)?.name ?? null : m.direction === 'out' ? 'Laboura' : null,
       })),
     };
+  }
+
+  /**
+   * Item 37 (3 Dec 2026): play or view an incoming voice note, photo, video or document. Only for
+   * someone who may see the conversation (the same rule as opening it); the file is fetched from Meta
+   * at that moment and passed through, never stored by Laboura.
+   */
+  async media(actor: InboxActor, messageId: string): Promise<{ contentType: string; data: Buffer }> {
+    const message = await this.prisma.whatsAppMessage.findUnique({ where: { id: messageId }, select: { conversationId: true, mediaId: true, direction: true } });
+    if (!message || !message.mediaId || message.direction !== 'in') throw new NotFoundException('No media on this message');
+    await this.load(actor, message.conversationId);
+    if (!this.provider.downloadMedia) throw codedError(HttpStatus.SERVICE_UNAVAILABLE, 'MEDIA_NOT_SUPPORTED', 'Opening WhatsApp media is not set up on this server.');
+    const file = await this.provider.downloadMedia(message.mediaId);
+    if (!file) throw codedError(HttpStatus.GONE, 'MEDIA_GONE', 'WhatsApp no longer has this file (Meta keeps media for 30 days).');
+    return file;
   }
 
   /** A free-text reply, only inside the 24-hour window. */

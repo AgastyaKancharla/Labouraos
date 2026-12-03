@@ -1,4 +1,4 @@
-import { RealWhatsAppProvider } from './real-whatsapp.provider';
+import { metaParameterText, RealWhatsAppProvider, templatePayload } from './real-whatsapp.provider';
 
 /** 21 Nov review S5: the Cloud API payload carries only the template's declared variables, in order. */
 describe('Real WhatsApp provider: template payload shape', () => {
@@ -25,7 +25,7 @@ describe('Real WhatsApp provider: template payload shape', () => {
     expect(JSON.stringify(template.components)).not.toContain('"token"');
   });
 
-  it('keeps the declared order and fills a missing variable with empty text', async () => {
+  it('keeps the declared order and fills a missing variable with plain words (Meta refuses empty text, 3 Dec 2026)', async () => {
     const { provider, calls } = capture();
     await provider.sendTemplateMessage('+919876543210', 'referral_terms_link', { referralCode: 'RF-00007', link: 'https://x/p/partner/t', extra: 'nope' });
     const params = (calls[0].body.template as { components: Array<{ parameters: Array<{ parameter_name: string; text: string }> }> }).components[0].parameters;
@@ -34,8 +34,8 @@ describe('Real WhatsApp provider: template payload shape', () => {
     const second = (calls[1].body.template as { components: Array<{ parameters: Array<{ parameter_name: string; text: string }> }> }).components[0].parameters;
     expect(second).toEqual([
       { type: 'text', text: 'Ravi', parameter_name: 'first_name' },
-      { type: 'text', text: '', parameter_name: 'step' },
-      { type: 'text', text: '', parameter_name: 'link' },
+      { type: 'text', text: 'not given', parameter_name: 'step' },
+      { type: 'text', text: 'not given', parameter_name: 'link' },
     ]);
   });
 
@@ -95,5 +95,41 @@ describe('Real WhatsApp provider: template payload shape', () => {
     expect(urls).toEqual(['https://graph.example/v21.0/waba-9/message_templates?fields=name,status,category&limit=200', 'https://graph.example/v21.0/next-page']);
     const unset = new RealWhatsAppProvider({ apiUrl: 'https://graph.example/v21.0', accessToken: 't', businessAccountId: '', fetchFn: fetchFn as unknown as typeof fetch });
     await expect(unset.templateStatuses()).rejects.toThrow('WHATSAPP_BUSINESS_ACCOUNT_ID is not set');
+  });
+
+  // WhatsApp deep check, 3 Dec 2026: Meta refuses a template when a detail is empty or has a line break.
+  it('never sends an empty or multi-line detail', () => {
+    expect(metaParameterText('address', '12, 24th Main Road\nJP Nagar\r\n  Bengaluru')).toBe('12, 24th Main Road, JP Nagar, Bengaluru');
+    expect(metaParameterText('shift', '')).toBe('any');
+    expect(metaParameterText('area', '   ')).toBe('to be confirmed');
+    expect(metaParameterText('contactPerson', null)).toBe('the owner');
+    expect(metaParameterText('somethingElse', undefined)).toBe('not given');
+    expect(metaParameterText('jobType', 'Cook     helper\t')).toBe('Cook helper');
+    const payload = templatePayload('interview_offer', { jobType: 'Cook', area: '', salaryRange: '₹15,000–₹18,000', shift: '', interviewDay: '4 Dec 2026', interviewTime: '11:00 am', link: 'https://x' });
+    const texts = (payload.components[0] as { parameters: Array<{ text: string }> }).parameters.map((p) => p.text);
+    expect(texts.every((t) => t.length > 0 && !/[\r\n\t]/.test(t))).toBe(true);
+  });
+});
+
+
+describe('Item 37 (3 Dec 2026): incoming media from Meta', () => {
+  it('fetches the file from Meta\'s host with the token, and refuses other hosts and big files', async () => {
+    const { RealWhatsAppProvider: Provider, isMetaMediaUrl } = await import('./real-whatsapp.provider');
+    const calls: string[] = [];
+    const fetchFn = jest.fn(async (url: string) => {
+      calls.push(url);
+      if (url.endsWith('/media-1')) return { ok: true, json: async () => ({ url: 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1', mime_type: 'audio/ogg', file_size: 1200 }) };
+      if (url.endsWith('/media-2')) return { ok: true, json: async () => ({ url: 'https://evil.example/x', mime_type: 'audio/ogg' }) };
+      if (url.endsWith('/media-3')) return { ok: true, json: async () => ({ url: 'https://lookaside.fbsbx.com/big', mime_type: 'video/mp4', file_size: 50 * 1024 * 1024 }) };
+      return { ok: true, headers: { get: () => 'audio/ogg' }, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+    });
+    const provider = new Provider({ apiUrl: 'https://graph.example/v26.0', accessToken: 't', phoneNumberId: '123', fetchFn: fetchFn as unknown as typeof fetch });
+    await expect(provider.downloadMedia('media-1')).resolves.toEqual({ contentType: 'audio/ogg', data: Buffer.from([1, 2, 3]) });
+    expect(calls).toEqual(['https://graph.example/v26.0/media-1', 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1']);
+    await expect(provider.downloadMedia('media-2')).resolves.toBeNull();
+    await expect(provider.downloadMedia('media-3')).resolves.toBeNull();
+    await expect(provider.downloadMedia('../x')).resolves.toBeNull();
+    expect(isMetaMediaUrl('http://lookaside.fbsbx.com/x')).toBe(false);
+    expect(isMetaMediaUrl('https://fbsbx.com.evil.example/x')).toBe(false);
   });
 });

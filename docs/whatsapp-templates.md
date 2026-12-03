@@ -651,7 +651,7 @@ Laboura: please add the UPI or bank details for your payout here: {{link}} The l
 
 | Variable | Sample value |
 | --- | --- |
-| `{{link}}` | https://app.laboura.com/payout-accounts/link/k7m4q2px |
+| `{{link}}` | https://app.laboura.com/p/payout/k7m4q2px |
 
 ## referral_partner_id
 

@@ -32,7 +32,7 @@ describe('WhatsApp Cloud API webhook format (rev 202)', () => {
       messages: [{ from: '919876543210', id: 'wamid.A1', timestamp: '1795000000', type: 'text', text: { body: 'Hi, I need a job' } }],
     }));
     expect(parsed.messages).toEqual([
-      { providerMessageId: 'wamid.A1', waId: '919876543210', phone: '+919876543210', profileName: 'Ravi Kumar', receivedAt: new Date(1795000000 * 1000), kind: 'text', body: 'Hi, I need a job' },
+      { providerMessageId: 'wamid.A1', waId: '919876543210', phone: '+919876543210', profileName: 'Ravi Kumar', receivedAt: new Date(1795000000 * 1000), kind: 'text', body: 'Hi, I need a job', media: null },
     ]);
     expect(parsed.statuses).toEqual([]);
   });
@@ -46,6 +46,18 @@ describe('WhatsApp Cloud API webhook format (rev 202)', () => {
       ],
     }));
     expect(parsed.messages.map((m) => [m.kind, m.body])).toEqual([['text', 'Call me'], ['text', 'Cook'], ['other', '[image] my card']]);
+    // Item 37 (3 Dec 2026): the media id and type are kept so the agent can open it (the file stays at Meta).
+    expect(parsed.messages.map((m) => m.media)).toEqual([null, null, { id: 'media1', type: 'image' }]);
+  });
+
+  it('item 37: keeps a voice note\'s media id; an odd id is not kept', () => {
+    const parsed = parseWhatsAppWebhook(envelope({
+      messages: [
+        { from: '919876543210', id: 'v1', timestamp: '1', type: 'audio', audio: { id: '1234567890', mime_type: 'audio/ogg; codecs=opus', voice: true } },
+        { from: '919876543210', id: 'v2', timestamp: '1', type: 'audio', audio: { id: '../../etc' } },
+      ],
+    }));
+    expect(parsed.messages.map((m) => [m.body, m.media])).toEqual([['[audio]', { id: '1234567890', type: 'audio' }], ['[audio]', null]]);
   });
 
   it('reads delivery statuses and skips anything else', () => {

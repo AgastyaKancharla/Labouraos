@@ -25,6 +25,13 @@ type CurrentMatch = {
   };
 };
 
+/**
+ * Item 29 (3 Dec 2026, decided by Agastya): the candidates link opens again for 48 hours after it
+ * was first opened (it used to work once, so an owner who looked again, or a link preview that
+ * fetched it first, saw "already used"). After that, the agent sends a new one.
+ */
+export const SHARE_LINK_REOPEN_HOURS = 48;
+
 @Injectable()
 export class CandidateIntroductionService {
   constructor(
@@ -91,11 +98,13 @@ export class CandidateIntroductionService {
     const tokenHash = this.hashToken(token);
     const link = await this.prisma.candidateIntroductionLink.findUnique({ where: { tokenHash } });
     if (!link) throw new UnauthorizedException('Share link is invalid or already used');
-    const redeemed = await this.prisma.candidateIntroductionLink.updateMany({
-      where: { id: link.id, consumedAt: null },
-      data: { consumedAt: this.clock.now() },
-    });
-    if (redeemed.count !== 1) throw new UnauthorizedException('Share link is invalid or already used');
+    const now = this.clock.now();
+    // The first open starts the 48 hours (consumedAt is the first open); later opens inside them still work.
+    if (!link.consumedAt) {
+      await this.prisma.candidateIntroductionLink.updateMany({ where: { id: link.id, consumedAt: null }, data: { consumedAt: now } });
+    } else if (now.getTime() - link.consumedAt.getTime() > SHARE_LINK_REOPEN_HOURS * 60 * 60 * 1000) {
+      throw new UnauthorizedException('This link has run out. Ask your Laboura agent to send the profiles again.');
+    }
 
     const { matches } = await this.currentlyEligible(link.vacancyId, link.jobSeekerIds);
     const byId = new Map(matches.map((match) => [match.jobSeekerId, match]));

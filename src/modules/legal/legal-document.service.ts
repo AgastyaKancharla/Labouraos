@@ -195,6 +195,19 @@ export class LegalDocumentService {
     });
   }
 
+  /** Item 12 (3 Dec 2026): what the signed-copy page shows: the exact text, which document, and when. */
+  async acceptanceForCopy(id: string): Promise<{ html: string; documentKey: string; version: string; acceptedAt: Date } | null> {
+    const row = await this.prisma.legalAcceptance.findUnique({ where: { id }, select: { documentKey: true, version: true, acceptedAt: true, text: { select: { html: true } } } });
+    return row ? { html: row.text.html, documentKey: row.documentKey, version: row.version, acceptedAt: row.acceptedAt } : null;
+  }
+
+  /** The latest acceptance of one document by one person (the copy the app and pages link to). */
+  latestAcceptanceId(subjectType: LegalSubjectType, subjectId: string, documentKey: string): Promise<string | null> {
+    return this.prisma.legalAcceptance
+      .findFirst({ where: { subjectType, subjectId, documentKey }, orderBy: { acceptedAt: 'desc' }, select: { id: true } })
+      .then((row) => row?.id ?? null);
+  }
+
   async acceptanceText(id: string): Promise<string | null> {
     const row = await this.prisma.legalAcceptance.findUnique({ where: { id }, select: { text: { select: { html: true } } } });
     return row?.text.html ?? null;

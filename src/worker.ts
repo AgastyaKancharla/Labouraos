@@ -4,6 +4,8 @@ import { StructuredLogger } from './common/observability/structured-logger.servi
 import { getPublicAppUrl } from './common/public-link';
 import { assertDurableUploadStorage } from './common/storage/durable-storage';
 import { assertNoMockIdCheck } from './common/process/no-mock-id-check';
+import { assertNoPretendSmsOnLive } from './common/process/no-pretend-sms';
+import { assertStoreReviewLoginSafe } from './common/otp/store-review-login';
 import { assertUidaiCertificatesPinned } from './modules/aadhaar-qr/uidai-certificates';
 import { installShutdownDeadline } from './common/process/shutdown-deadline';
 
@@ -11,6 +13,8 @@ export async function bootstrapWorker() {
   getPublicAppUrl();
   assertDurableUploadStorage();
   assertNoMockIdCheck();
+  assertNoPretendSmsOnLive();
+  assertStoreReviewLoginSafe();
   assertUidaiCertificatesPinned();
   process.env.PROCESS_ROLE = 'worker';
 

@@ -106,6 +106,19 @@ export class InterviewController {
     return this.interviews.submitOwnerResult(token, body).then(publicOwnerResult);
   }
 
+  /** Item 30 (3 Dec 2026): the candidate's photo from the owner's interview message (signed, that day only). */
+  @Get(':id/candidate-photo')
+  @Public('token page: the job seeker, business or partner proves who they are with the link token')
+  async candidatePhoto(@Param('id') id: string, @Query('token') token: string | undefined, @Res() res: Response) {
+    const url = await this.interviews.candidatePhotoUrl(id, token);
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (!url) {
+      res.status(410).type('html').send('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Photo not available</title></head><body style="font:16px system-ui,sans-serif;padding:24px;color:#0B1E4A"><h1 style="font-size:20px">This photo is no longer available</h1><p>The link works until the end of the interview day. Ask your Laboura agent if you need it again.</p></body></html>');
+      return;
+    }
+    res.redirect(302, url);
+  }
+
   @Get('check/:token')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
   async checkPage(

@@ -459,6 +459,18 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         if (!state.homes[profileId]) throw fail(404, 'PROFILE_NOT_FOUND', 'Not found');
         return { url: MOCK_SHEET_URL };
       }),
+    signedCopies: (profileId) =>
+      wait(() => {
+        if (!state.homes[profileId]) throw fail(404, 'PROFILE_NOT_FOUND', 'Not found');
+        return [];
+      }),
+    payoutLink: (profileId) =>
+      wait(() => {
+        const home = state.homes[profileId];
+        if (!home) throw fail(404, 'PROFILE_NOT_FOUND', 'Not found');
+        if (home.kind === 'referral_partner') throw fail(400, 'VALIDATION_FAILED', 'Partners add payout details in their own steps');
+        return { url: `https://app.laboura.com/p/payout/mockpayout${profileId.replace(/[^A-Za-z0-9]/g, '').padEnd(12, '0')}` };
+      }),
     interviewResultLink: (profileId, interviewId) =>
       wait(() => {
         const home = state.homes[profileId];

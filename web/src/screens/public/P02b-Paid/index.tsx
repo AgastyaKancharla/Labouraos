@@ -95,6 +95,13 @@ export default function Paid() {
                 </a>
               </Row>
             )}
+            {open.termsCopyUrl ? (
+              <Row label={t('pub.paid.terms')}>
+                <a href={open.termsCopyUrl} target="_blank" rel="noreferrer">
+                  {t('pub.paid.viewTerms')}
+                </a>
+              </Row>
+            ) : null}
           </div>
         )}
         <Muted>{t('pub.paid.next')}</Muted>

@@ -1,4 +1,7 @@
-import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Query, Res, UseGuards } from '@nestjs/common';
+import type { Response } from 'express';
+import { PRINTABLE_PAGE_CSP, printableCopyPage } from '../../common/printable-page';
+import { isValidLegalCopyToken } from './legal-copy-link';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { Public } from '../../common/rbac/public.decorator';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
@@ -46,6 +49,29 @@ export class LegalController {
     const [status, acceptances] = await Promise.all([this.legal.status(type, subjectId), this.legal.acceptances(type, subjectId)]);
     // A job seeker's repeated acceptance of the same text (two links, a retried payment step) is listed once (17 Nov).
     return { status, acceptances: type === 'job_seeker' ? latestAcceptances(acceptances) : acceptances };
+  }
+
+  /**
+   * Item 12–13 (3 Dec 2026): the person's own signed copy, from a signed link (7 days) the app or
+   * their page made. A printable page around the exact text they accepted; "Print or save as PDF".
+   */
+  @Get('copy/:id')
+  @Public('token page: the job seeker, business or partner opens their own signed copy with the signed link')
+  async copy(@Param('id') id: string, @Query('token') token: string | undefined, @Res() res: Response) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const found = isValidLegalCopyToken(id, token) ? await this.legal.acceptanceForCopy(id) : null;
+    if (!found) {
+      res.status(410).type('html').send('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Link ended</title></head><body style="font:16px system-ui,sans-serif;padding:24px;color:#0B1E4A"><h1 style="font-size:20px">This link has ended</h1><p>Open your signed copy again from the Laboura app, or ask Laboura for a new link.</p></body></html>');
+      return;
+    }
+    const when = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(found.acceptedAt);
+    res.setHeader('Content-Security-Policy', PRINTABLE_PAGE_CSP);
+    res.type('html').send(printableCopyPage({
+      title: 'Your signed copy · Laboura',
+      acceptedLine: `Your signed copy · version ${found.version} · agreed on ${when} (India time) with a code sent to your phone`,
+      innerHtml: found.html,
+    }));
   }
 
   /** The exact text someone accepted (the signed copy): "View signed copy" on the staff screens. */

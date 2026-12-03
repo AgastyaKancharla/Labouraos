@@ -374,6 +374,12 @@ describe('Customer app API', () => {
       // The registration link opens in the app without an SMS.
       const link = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'registration' }).expect(201);
       expect(link.body.url).toMatch(/\/p\/register\//);
+      // 3 Dec 2026 (item 28): his own payout page (refunds, rewards), with no WhatsApp sent.
+      const payout = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'payout_details' }).expect(201);
+      expect(payout.body.url).toMatch(/\/p\/payout\//);
+      const payoutLink = await prisma.publicLink.findFirstOrThrow({ where: { purpose: 'payout_details', subjectType: 'job_seeker', subjectId: seeker.id } });
+      // The link is his (the phone is stored encrypted) and was issued to this app account.
+      expect(payoutLink.metadata).toMatchObject({ issuedTo: expect.stringMatching(/^customer:/) });
       const home = await auth(http().get(`${API}/me/profiles/${res.body.profileId}/home`), session.accessToken).expect(200);
       expect(home.body).toEqual(expect.objectContaining({ currentStep: 'consent', nextAction: 'open_registration_link', interview: null }));
       expect(home.body.payment.state).toBe('not_started');
@@ -431,6 +437,8 @@ describe('Customer app API', () => {
       expect(JSON.stringify(home.body).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')).not.toMatch(/\+91|\d{10}/);
       const agreement = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'business_agreement' }).expect(201);
       expect(agreement.body.url).toMatch(/\/p\/agreement\//);
+      const payout = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/links`), session.accessToken).send({ purpose: 'payout_details' }).expect(201);
+      expect(payout.body.url).toMatch(/\/p\/payout\//);
 
       const draft = await auth(http().post(`${API}/me/profiles/${res.body.profileId}/vacancy-drafts`), session.accessToken)
         .send({ form: { tradeSkill: 'Helper', headcount: 1, salaryMinPaise: 1000000, salaryMaxPaise: 1200000, salaryPeriod: 'monthly', shift: 'day' } })

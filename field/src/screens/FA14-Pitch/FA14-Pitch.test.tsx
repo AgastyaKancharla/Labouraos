@@ -28,6 +28,15 @@ describe('FA14 Pitch and fee calculator', () => {
     expect(screen.queryByTestId('pitch-language')).toBeNull();
   });
 
+  it('3 Dec 2026: says the ₹499 first hire and the later percentage; no GST words while GST is 0', async () => {
+    const { route } = routeTable({ '/screens/field-selling/settings': { ...settings, feePercent: 15, gstPercent: 0, firstHireFeePaise: 49900, firstHireRefundDays: 15 } });
+    await renderWithApp(<PitchScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('pitch'));
+    expect(screen.getByTestId('pitch')).toHaveTextContent(/Your first hire is ₹499, for one person, with no replacement/);
+    expect(screen.getByTestId('pitch')).toHaveTextContent(/Every hire after the first is 15%, with the guarantee/);
+    expect(screen.getByTestId('pitch')).not.toHaveTextContent(/GST/);
+  });
+
   it('opened during a visit, it goes back to the visit instead of starting a second one', async () => {
     segments.current = ['(app)', '(tabs)', '(visits)', 'visit', 'pitch'];
     const { route } = routeTable({ '/screens/field-selling/settings': settings });

@@ -21,6 +21,10 @@ export interface ScriptTerms {
   maxFreeReplacements: number;
   noBypassMonths: number;
   noBypassPenaltyPercent: number;
+  /** 3 Dec 2026: the ₹499 first hire (business agreement 1.3). A Manager gets no rupee figure: named in words. */
+  firstHireFeePaise?: number | null;
+  firstHireRefundDays?: number;
+  firstHireRefundTurnDowns?: number;
 }
 
 function rupees(paise: number | null | undefined): string | null {
@@ -33,14 +37,25 @@ export function jobSeekerConsentScript(terms: ScriptTerms): string {
   return `“This call is recorded. Laboura uses your details only to find you a job. Businesses see your first name, photo, age and experience — never your phone number. We check your ID and keep only the result, never your Aadhaar number. We send job updates by SMS and WhatsApp.\n\nYou’ll get one link. On it you tick these permissions yourself, take a selfie, pay ${fee ?? 'the registration fee'} and then check your ID. Your ${days} days start only after your government ID is verified. If we don’t offer you a suitable job within those ${days} days, you get ${fee ? `your ${fee}` : 'the fee'} back. If you turn down a suitable offer or stop answering, the guarantee ends.”`;
 }
 
-export function businessScript(terms: ScriptTerms): string {
+/**
+ * 3 Dec 2026 (owner, business agreement 1.3–1.4): the ₹499 first hire, or 15% with the guarantee for
+ * the first hire; every later hire 15%. A shop is checked from the owner's selfie and shop photo in
+ * the link (no visit, rev 211 B5); a household still gets a field agent's visit.
+ */
+export function businessScript(terms: ScriptTerms, options: { household?: boolean } = {}): string {
   const fee = terms.placementFeePercent;
-  const gst = terms.gstPercent;
+  const gst = terms.gstPercent > 0 ? ` plus ${terms.gstPercent}% GST` : '';
   const window = terms.replacementWindowDays;
   const times = terms.maxFreeReplacements;
   const months = terms.noBypassMonths;
-  const penalty = terms.noBypassPenaltyPercent;
-  return `“This call is recorded. Laboura sends you verified candidates. You pay only when you select someone: ${fee}% of their first month’s salary plus ${gst}% GST. If they leave within ${window} days, we replace them free, up to ${times} times. If you hire someone we introduced without going through Laboura within ${months} months, you pay ${Math.round(fee * (100 + penalty)) / 100}% of their first month’s salary.\n\nYou’ll get a link to read the agreement and agree to it by OTP. A field agent will visit to verify your business before we show you candidates.”`;
+  const bypass = Math.round(fee * (100 + terms.noBypassPenaltyPercent)) / 100;
+  const firstHire = rupees(terms.firstHireFeePaise) ?? 'the first-hire fee';
+  const days = terms.firstHireRefundDays ?? 15;
+  const turnDowns = terms.firstHireRefundTurnDowns ?? 2;
+  const check = options.household
+    ? 'A field agent will visit your home before we send candidates.'
+    : 'We check your business from those photos, so no visit is needed.';
+  return `“This call is recorded. Laboura sends you verified, ID-checked candidates. As per company policy, your first hire is ${firstHire}, paid after you sign the agreement. It covers one person, with no replacement. If nobody is selected within ${days} days, you get the ${firstHire} back, unless you turn down ${turnDowns} suitable people. Or you can choose the guarantee for your first hire: ${fee}% of their first month’s salary${gst}. If they leave within ${window} days, we replace them free, up to ${times} times. Every hire after the first is ${fee}%${gst}, with the guarantee. If you hire someone we introduced without going through Laboura within ${months} months, you pay ${bypass}% of their first month’s salary.\n\nYou’ll get one link: ${options.household ? 'read the agreement' : 'take a selfie and a photo of your shop, read the agreement'} and agree to it by OTP, then pay ${firstHire}. ${check}”`;
 }
 
 export function referralScript(terms: ScriptTerms): string {

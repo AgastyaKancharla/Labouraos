@@ -1,0 +1,184 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
+import { useCustomerApi } from '@/api/ApiProvider';
+import { useAuth } from '@/auth/AuthProvider';
+import { AppHeader, Banner, Button, Card, HeroCard, ListRow, LoadingState, Screen, Text, TextField } from '@/components';
+import { RadioGroup } from '@/components/form';
+import { useI18n } from '@/i18n';
+import { routes } from '@/navigation/routes';
+import { stepErrorText } from '@/verify/errors';
+import { useStepsApi } from '@/verify/StepsApiProvider';
+import { tokenFromLink } from '@/verify/stepsApi';
+import type { PartnerPayout } from '@/verify/types';
+import { OtpCodeCard } from '../shared/OtpCodeCard';
+import { ACCOUNT_PATTERN, IFSC_PATTERN, UPI_PATTERN } from '../Verify/PartnerSteps';
+
+/**
+ * 3 Dec 2026 (launch list item 28): a job seeker (refunds, rewards) or a business owner (refunds)
+ * adds where Laboura sends money: a UPI ID (preferred) or a bank account in their own name. The app
+ * gets its own payout-details link (no WhatsApp sent) and uses the same endpoints as the P08 page,
+ * so the code to the number on record, the name check and the waiting time all stay the server's.
+ * The full value is never kept on the phone after saving: only the masked copy is shown.
+ */
+export default function PayoutScreen() {
+  const { t } = useI18n();
+  const api = useCustomerApi();
+  const steps = useStepsApi();
+  const { activeProfile } = useAuth();
+  const isPartner = activeProfile?.kind === 'referral_partner';
+  const isBranchOrStaff = activeProfile?.kind === 'business' && ((activeProfile.businessRole ?? 'owner') !== 'owner' || Boolean(activeProfile.branchName));
+  const profileId = activeProfile && !isPartner && !isBranchOrStaff ? activeProfile.id : null;
+
+  const link = useQuery({
+    queryKey: ['payout', 'link', profileId],
+    queryFn: () => api.payoutLink(profileId!),
+    enabled: Boolean(profileId),
+    staleTime: Infinity,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const token = link.data ? tokenFromLink(link.data.url) : null;
+  const details = useQuery({
+    queryKey: ['payout', 'details', token],
+    queryFn: () => steps.payoutDetails(token!),
+    enabled: Boolean(token),
+    retry: false,
+  });
+
+  const [method, setMethod] = useState<'upi' | 'bank'>('upi');
+  const [upiId, setUpiId] = useState('');
+  const [account, setAccount] = useState('');
+  const [ifsc, setIfsc] = useState('');
+  const [saved, setSaved] = useState<{
+    maskedValue: string;
+    status: string;
+  } | null>(null);
+
+  const cleanUpi = upiId.trim();
+  const cleanIfsc = ifsc.trim().toUpperCase();
+  const valid = method === 'upi' ? UPI_PATTERN.test(cleanUpi) : ACCOUNT_PATTERN.test(account) && IFSC_PATTERN.test(cleanIfsc);
+  const payout: PartnerPayout = method === 'upi' ? { method: 'upi', upiId: cleanUpi } : { method: 'bank', accountNumber: account, ifsc: cleanIfsc };
+
+  let body;
+  if (isPartner) body = <Banner tone="info" message={t('payout.partner')} testID="payout-partner" />;
+  else if (isBranchOrStaff) body = <Banner tone="info" message={t('payout.ownerOnly')} testID="payout-owner-only" />;
+  else if (!profileId || link.isLoading || details.isLoading) body = <LoadingState label={t('payout.loading')} />;
+  else if (link.isError || details.isError || !token || !details.data) {
+    body = (
+      <View style={styles.gap}>
+        <Banner tone="error" message={t('payout.failed')} testID="payout-failed" />
+        <Button label={t('payout.retry')} onPress={() => void link.refetch()} testID="payout-retry" />
+      </View>
+    );
+  } else if (saved) {
+    body = (
+      <View style={styles.gap} testID="payout-done">
+        <HeroCard eyebrow={t('payout.title')} title={t('payout.savedTitle')} />
+        {saved.status === 'flagged' ? (
+          <Banner tone="warn" message={t('payout.mismatch')} testID="payout-mismatch" />
+        ) : (
+          <Text variant="muted">{t('payout.savedBody', { value: saved.maskedValue })}</Text>
+        )}
+        <Card>
+          <ListRow title={t('payout.title')} subtitle={saved.maskedValue} last />
+        </Card>
+        <Button variant="secondary" label={t('payout.home')} onPress={() => router.replace(routes.home)} testID="payout-home" />
+      </View>
+    );
+  } else {
+    const phone = details.data.maskedPhone;
+    body = (
+      <View style={styles.gap} testID="payout-form">
+        <Text variant="muted">{t('payout.intro')}</Text>
+        <Card>
+          <View style={styles.gap}>
+            <RadioGroup
+              label={t('rp.method')}
+              value={method}
+              onChange={setMethod}
+              options={[
+                { value: 'upi', label: t('rp.methodUpi') },
+                { value: 'bank', label: t('rp.methodBank') },
+              ]}
+              testID="payout-method"
+            />
+            {method === 'upi' ? (
+              <TextField
+                label={t('rp.upiId')}
+                value={upiId}
+                onChangeText={setUpiId}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="off"
+                keyboardType="email-address"
+                maxLength={320}
+                testID="payout-upi-id"
+              />
+            ) : (
+              <>
+                <TextField
+                  label={t('rp.account')}
+                  value={account}
+                  onChangeText={(v) => setAccount(v.replace(/\D/g, '').slice(0, 18))}
+                  keyboardType="number-pad"
+                  autoComplete="off"
+                  maxLength={18}
+                  testID="payout-account"
+                />
+                <TextField
+                  label={t('rp.ifsc')}
+                  value={ifsc}
+                  onChangeText={(v) =>
+                    setIfsc(
+                      v
+                        .toUpperCase()
+                        .replace(/[^A-Z0-9]/g, '')
+                        .slice(0, 11),
+                    )
+                  }
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  autoComplete="off"
+                  maxLength={11}
+                  testID="payout-ifsc"
+                />
+              </>
+            )}
+          </View>
+        </Card>
+        <Card title={t('payout.confirmTitle')} accent="royal">
+          <OtpCodeCard
+            testID="payout-otp"
+            send={() => steps.sendPayoutOtp(token)}
+            beforeSend={() => (valid ? null : t('payout.pickFirst'))}
+            submit={async (proof) => {
+              if (!valid) throw new Error(t('payout.pickFirst'));
+              const result = await steps.submitPayout(token, proof.requestId, proof.code, payout);
+              setUpiId('');
+              setAccount('');
+              setSaved(result);
+            }}
+            sendLabel={t('payout.send')}
+            submitLabel={t('payout.submit')}
+            sentText={t('payout.codeSent', { phone })}
+            describeError={(err) => stepErrorText(t, err)}
+          >
+            <Text variant="muted">{t('payout.codeIntro', { phone })}</Text>
+          </OtpCodeCard>
+        </Card>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.flex} testID="payout">
+      <AppHeader title={t('payout.title')} onBack={() => router.back()} />
+      <Screen>{body}</Screen>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ flex: { flex: 1 }, gap: { gap: 14 } });

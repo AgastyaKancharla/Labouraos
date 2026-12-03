@@ -18,6 +18,9 @@ const GUIDE: ScriptTerms = {
   maxFreeReplacements: 2,
   noBypassMonths: 12,
   noBypassPenaltyPercent: 50,
+  firstHireFeePaise: 49900,
+  firstHireRefundDays: 15,
+  firstHireRefundTurnDowns: 2,
 };
 const CHANGED: ScriptTerms = {
   activationFeePaise: 59900,
@@ -29,6 +32,9 @@ const CHANGED: ScriptTerms = {
   maxFreeReplacements: 3,
   noBypassMonths: 18,
   noBypassPenaltyPercent: 25,
+  firstHireFeePaise: 59900,
+  firstHireRefundDays: 20,
+  firstHireRefundTurnDowns: 3,
 };
 
 describe('call scripts read their figures from Settings', () => {
@@ -48,6 +54,23 @@ describe('call scripts read their figures from Settings', () => {
     // 2 Dec 2026: the bypass charge is one percent of the salary: 40% fee × (100 + 25) / 100 = 50%.
     expect(changed).toContain('within 18 months, you pay 50% of their first month’s salary');
     expect(changed).not.toMatch(/18%|full fee/);
+  });
+
+  it('3 Dec 2026: the ₹499 first hire or the guarantee; a shop is checked from its photos, a household gets a visit', () => {
+    const shop = businessScript(CHANGED);
+    expect(shop).toContain('your first hire is ₹599, paid after you sign the agreement. It covers one person, with no replacement.');
+    expect(shop).toContain('If nobody is selected within 20 days, you get the ₹599 back, unless you turn down 3 suitable people.');
+    expect(shop).toContain('Every hire after the first is 40% plus 12% GST, with the guarantee.');
+    expect(shop).toContain('take a selfie and a photo of your shop');
+    expect(shop).toContain('no visit is needed');
+    expect(shop).not.toContain('field agent will visit');
+    const home = businessScript(CHANGED, { household: true });
+    expect(home).toContain('A field agent will visit your home');
+    expect(home).not.toContain('photo of your shop');
+    // GST off (0%): not said at all.
+    expect(businessScript({ ...CHANGED, gstPercent: 0 })).not.toMatch(/GST/);
+    // A Manager gets no rupee figures.
+    expect(businessScript({ ...CHANGED, firstHireFeePaise: undefined })).not.toContain('₹');
   });
 
   it('referral script: the reward amount', () => {

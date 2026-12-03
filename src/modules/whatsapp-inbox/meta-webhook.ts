@@ -24,6 +24,8 @@ export interface InboundWhatsAppMessage {
   kind: 'text' | 'other';
   /** The text, a button's or list reply's title, or a short note for media ("[image]"). */
   body: string;
+  /** Item 37 (3 Dec 2026): a voice note, photo, video, document or sticker: Meta's media id and its type. */
+  media?: { id: string; type: 'audio' | 'image' | 'video' | 'document' | 'sticker' } | null;
 }
 
 export interface WhatsAppStatusUpdate {
@@ -45,6 +47,17 @@ type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+const MEDIA_TYPES = ['audio', 'image', 'video', 'document', 'sticker'] as const;
+type MediaType = (typeof MEDIA_TYPES)[number];
+
+/** Meta's media id for a voice note, photo, video, document or sticker (ids are digits). */
+function mediaOf(message: Obj): { id: string; type: MediaType } | null {
+  const type = str(message.type) as MediaType;
+  if (!(MEDIA_TYPES as readonly string[]).includes(type) || !isObj(message[type])) return null;
+  const id = str((message[type] as Obj).id);
+  return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? { id, type } : null;
+}
 
 /** The text of one message, whatever its type. */
 function textOf(message: Obj): { kind: 'text' | 'other'; body: string } {
@@ -88,6 +101,7 @@ export function parseWhatsAppWebhook(payload: unknown): ParsedWhatsAppWebhook {
           receivedAt: Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : new Date(),
           kind,
           body: body.slice(0, MAX_INBOUND_TEXT),
+          media: mediaOf(m),
         });
       }
       for (const s of arr(value.statuses)) {

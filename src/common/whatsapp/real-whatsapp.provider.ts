@@ -23,6 +23,29 @@ export function isNoWhatsAppError(code: string | number | null | undefined): boo
  * confirmation code) carries the code positionally in the body and again for
  * its copy-code button, as Meta asks.
  */
+/** Words used when a detail is missing: Meta refuses a template with an empty parameter. */
+const MISSING_DETAIL_WORDS: Record<string, string> = {
+  shift: 'any',
+  trade: 'any',
+  jobType: 'any',
+  area: 'to be confirmed',
+  address: 'to be confirmed',
+  contactPerson: 'the owner',
+};
+
+/**
+ * One template detail as Meta accepts it (WhatsApp deep check, 3 Dec 2026): no line breaks or tabs
+ * (an address often has them), never more than 4 spaces in a row, and never empty, since Meta refuses
+ * the whole message otherwise. A missing detail gets a plain word ("any", "to be confirmed").
+ */
+export function metaParameterText(key: string, value: unknown): string {
+  const clean = String(value ?? '')
+    .replace(/\s*[\r\n\t]+\s*/g, ', ')
+    .replace(/ {2,}/g, ' ')
+    .replace(/^[,\s]+|[,\s]+$/g, '');
+  return clean || MISSING_DETAIL_WORDS[key] || 'not given';
+}
+
 export function templatePayload(templateName: string, params: Record<string, string>) {
   const def = whatsappTemplate(templateName);
   if (def?.category === 'authentication') {
@@ -51,7 +74,7 @@ export function templatePayload(templateName: string, params: Record<string, str
         type: 'body',
         parameters: sent.map(([key, value]) => ({
           type: 'text',
-          text: value,
+          text: metaParameterText(key, value),
           parameter_name: metaParameterName(key),
         })),
       },
@@ -88,7 +111,7 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
     this.apiUrl =
       options?.apiUrl ??
       process.env.WHATSAPP_API_URL ??
-      'https://graph.facebook.com/v21.0';
+      'https://graph.facebook.com/v26.0';
     this.accessToken =
       options?.accessToken ?? process.env.WHATSAPP_ACCESS_TOKEN ?? 'test-token';
     this.phoneNumberId =
@@ -248,5 +271,44 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
       this.logger.error(`[REAL WHATSAPP] Text reply request failed: ${error}`);
       return { messageId: '', status: 'failed', phone, templateName: FREE_TEXT_TEMPLATE, error, timestamp };
     }
+  }
+
+  /**
+   * Item 37 (3 Dec 2026): an incoming file, by its media id. Meta answers a short-lived download
+   * address on its own servers, fetched with the same token. Only Meta's hosts are fetched, and a
+   * file over MAX_MEDIA_BYTES is refused (WhatsApp voice notes and photos are far smaller).
+   */
+  async downloadMedia(mediaId: string): Promise<{ contentType: string; data: Buffer } | null> {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(mediaId)) return null;
+    try {
+      const meta = await this.fetchFn(`${this.apiUrl}/${encodeURIComponent(mediaId)}`, { headers: { Authorization: `Bearer ${this.accessToken}` } });
+      if (!meta.ok) return null;
+      const info = (await meta.json()) as { url?: unknown; mime_type?: unknown; file_size?: unknown };
+      const url = typeof info.url === 'string' ? info.url : '';
+      if (!isMetaMediaUrl(url)) return null;
+      if (typeof info.file_size === 'number' && info.file_size > MAX_MEDIA_BYTES) return null;
+      const file = await this.fetchFn(url, { headers: { Authorization: `Bearer ${this.accessToken}` } });
+      if (!file.ok) return null;
+      const data = Buffer.from(await file.arrayBuffer());
+      if (data.length > MAX_MEDIA_BYTES) return null;
+      const contentType = typeof info.mime_type === 'string' && info.mime_type ? info.mime_type : file.headers.get('content-type') ?? 'application/octet-stream';
+      return { contentType, data };
+    } catch (err: unknown) {
+      this.logger.warn(`[REAL WHATSAPP] Media download failed: ${err instanceof Error ? err.message : String(err)}`);
+      return null;
+    }
+  }
+}
+
+/** Largest incoming file passed through to the inbox (bytes). */
+export const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
+
+/** Only Meta's own file hosts are fetched with the token. */
+export function isMetaMediaUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' && (/(^|\.)fbsbx\.com$/.test(u.hostname) || /(^|\.)facebook\.com$/.test(u.hostname) || /(^|\.)whatsapp\.net$/.test(u.hostname));
+  } catch {
+    return false;
   }
 }

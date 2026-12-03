@@ -1,4 +1,5 @@
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
+import { candidatePhotoLink, isValidCandidatePhotoToken } from './candidate-photo-link';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { queryText } from '../../common/http/plain-query';
 import { LegalDocumentService } from '../legal/legal-document.service';
@@ -376,14 +377,16 @@ export class InterviewService {
       jobType: vacancy.roleTitle?.trim() || vacancy.tradeSkill,
       // B9f: the candidate is told before the interview that the workplace is a home.
       area: `${vacancy.locality || vacancy.business.locality || ''}${vacancy.business.runsFromHome ? " (the workplace is the owner's home)" : ''}${dto.interviewType === 'laboura_office' ? ', interview at the Laboura office' : dto.interviewType === 'phone' ? ', interview by phone' : ''}`,
-      salaryRange: `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
+      // Item 40 (3 Dec 2026): one figure when the vacancy has one salary, not "₹15,000–₹15,000".
+      salaryRange: salaryMax === salaryMin ? formatINR(salaryMin) : `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
       shift: vacancy.shift ?? '',
       interviewDay,
       interviewTime,
       link,
     };
 
-    // An exception to WhatsApp first (rev 211): an offer always goes on both, the hit rule counts both.
+    // An offer is sent on WhatsApp and by SMS (owner, 3 Dec 2026: WhatsApp is enough while SMS is not
+    // set up). It stands when at least one of them went; only when neither went is it cancelled.
     const both = await this.messagingService.sendBoth({
       template: 'interview_offer',
       subjectType: 'job_seeker',
@@ -392,13 +395,14 @@ export class InterviewService {
       relatedId: created.interview.id,
       variables,
     });
-    const messages = [both.sms, both.whatsapp];
-    if (messages.some((message) => message.status === 'failed')) {
+    const messages = [both.whatsapp, both.sms];
+    if (!messages.some((message) => message.status !== 'failed' && message.status !== 'blocked')) {
       await this.cancelFailedOffer(created.interview.id, actor.id, now);
-      throw new ServiceUnavailableException('The interview offer could not be delivered by SMS and WhatsApp');
+      throw new ServiceUnavailableException('The interview offer could not be delivered on WhatsApp or by SMS');
     }
 
-    const messageLogIds = messages.map((message) => message.id);
+    // Every attempt is kept (also a failed SMS): the hit rule below looks at which ones went.
+    const messageLogIds = messages.map((message) => message.id).filter((id): id is string => Boolean(id));
     await this.prisma.$transaction(async (tx) => {
       await tx.interview.update({
         where: { id: created.interview.id },
@@ -655,8 +659,10 @@ export class InterviewService {
         where: { id: { in: interview.offerMessageLogIds }, status: { in: ['sent', 'delivered', 'read'] } },
         select: { channel: true },
       });
-      const bothMessagesSent = ['sms', 'whatsapp'].every((channel) => sentMessages.some((message) => message.channel === channel));
-      const nextStatus = call && bothMessagesSent ? 'no_reply' : 'cancelled';
+      // Owner, 3 Dec 2026: a call plus a WhatsApp message (or an SMS, once SMS exists) is enough for an
+      // unanswered offer to count as a hit; SMS is no longer required.
+      const offerWentOut = sentMessages.some((message) => message.channel === 'whatsapp' || message.channel === 'sms');
+      const nextStatus = call && offerWentOut ? 'no_reply' : 'cancelled';
       const updated = await this.prisma.$transaction(async (tx) => {
         const changed = await tx.interview.updateMany({
           where: { id: interview.id, status: 'offered' },
@@ -1154,9 +1160,19 @@ export class InterviewService {
 
   private async raiseMismatchIfNeeded(interviewId: string, fallbackStaffId: string | null) {
     const interview = await this.prisma.interview.findUnique({
-      where: { id: interviewId }, include: { business: true },
+      where: { id: interviewId }, include: { business: true, jobSeeker: { select: { registeredByStaffId: true } } },
     });
-    if (!interview || !['not_selected', null].includes(interview.result) ||
+    if (!interview) return false;
+    // Item 17 (3 Dec 2026): the other direction too. The owner says "selected" but the job seeker says
+    // he was not offered the job: the job seeker's agent calls him to find out before anything else.
+    if (interview.result === 'selected' && interview.candidateCheckAnswer === 'offered_no') {
+      return this.raiseFlagOnce(
+        'interview_result_mismatch', 'interview', interview.id,
+        interview.jobSeeker?.registeredByStaffId ?? interview.business.accountAgentId ?? interview.business.leadCreatedByStaffId ?? fallbackStaffId,
+        { businessId: interview.businessId, interviewId: interview.id, ownerResult: 'selected', candidateAnswer: 'offered_no', callTheJobSeeker: true },
+      );
+    }
+    if (!['not_selected', null].includes(interview.result) ||
         !['no_result', 'completed'].includes(interview.status) || interview.candidateCheckAnswer !== 'offered_yes') {
       return false;
     }
@@ -1290,10 +1306,9 @@ export class InterviewService {
         contactPerson,
       },
     });
-    let photoLink = '';
-    if (interview.jobSeeker.photoStoragePath && this.photoStorage) {
-      photoLink = await this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
-    }
+    // Item 30 (3 Dec 2026): a Laboura address that works until the end of the interview day (each open
+    // makes a fresh 5-minute photo link), not a photo link that died 5 minutes after sending.
+    const photoLink = interview.jobSeeker.photoStoragePath && this.photoStorage ? candidatePhotoLink(interview.id, interview.slotStartsAt, now) : '';
     const ownerMessage = await this.messagingService.sendPreferWhatsApp({
       template: 'interview_candidate_for_owner', subjectType: 'business', subjectId: interview.businessId,
       ...(branch ? { recipientPhone: branch.contactPersonPhone } : {}),
@@ -1304,6 +1319,19 @@ export class InterviewService {
       throw new ServiceUnavailableException('Interview confirmation details could not be delivered');
     }
     await this.prisma.interview.update({ where: { id: interview.id }, data: { businessDetailsSentAt: now } });
+  }
+
+  /**
+   * Item 30: the owner opens the candidate's photo from the interview message. The signed address is
+   * for that interview and that day only; a cancelled interview or a missing photo opens nothing.
+   * Answers a fresh 5-minute photo link to go to.
+   */
+  async candidatePhotoUrl(interviewId: string, token: unknown): Promise<string | null> {
+    const now = this.clock.now();
+    if (!isValidCandidatePhotoToken(interviewId, token, now) || !this.photoStorage) return null;
+    const interview = await this.prisma.interview.findUnique({ where: { id: interviewId }, select: { status: true, jobSeeker: { select: { photoStoragePath: true } } } });
+    if (!interview || ['cancelled', 'declined', 'no_reply'].includes(interview.status) || !interview.jobSeeker.photoStoragePath) return null;
+    return this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
   }
 
   private async findMatchingCandidate(vacancyId: string, jobSeekerId: string) {

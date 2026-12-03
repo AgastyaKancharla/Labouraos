@@ -45,4 +45,15 @@ describe('CandidateIntroductionController', () => {
     expect(html).toContain('Electrician, 4 years');
     expect(html).not.toMatch(/9999999999|Private|2001-01-01|123456789012/);
   });
+
+  it('item 29 (3 Dec 2026): a link preview gets a title only and does not open the link', async () => {
+    const service = { redeemShareLink: jest.fn() };
+    const response = { setHeader: jest.fn() } as unknown as Response;
+    const controller = new CandidateIntroductionController(service as unknown as CandidateIntroductionService);
+    const html = await controller.redeem('token', 'text/html', response, 'WhatsApp/2.24.1 A') as string;
+    expect(html).toContain('Candidate profiles from Laboura');
+    expect(service.redeemShareLink).not.toHaveBeenCalled();
+    await controller.redeem('token', 'text/html', response, 'facebookexternalhit/1.1');
+    expect(service.redeemShareLink).not.toHaveBeenCalled();
+  });
 });

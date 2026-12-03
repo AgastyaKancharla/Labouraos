@@ -20,6 +20,8 @@ import { DEFAULT_MINIMUM_WAGE_ZONE, isMinimumWageZone, legalMinimumFor, MinimumW
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { formatINR } from '../../common/money/money';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
+import { NotificationService } from '../notification/notification.service';
+import { notificationLink } from '../notification/notification.constants';
 import { VACANCY_PENDING_TL_CHECK, vacancyCheckReasons } from './vacancy-tl-check';
 
 /** A vacancy may only be matched, introduced or interviewed for once it is `open`. */
@@ -87,6 +89,7 @@ export class VacancyConfirmationService {
     private readonly otpLimiter: PublicOtpLimiter,
     @Optional() private readonly customerNotifications?: CustomerNotificationHooks,
     @Optional() private readonly reviewFlags?: ReviewFlagService,
+    @Optional() private readonly notifications?: NotificationService,
   ) {}
 
   /**
@@ -220,7 +223,11 @@ export class VacancyConfirmationService {
       ? 'not set'
       : `${formatINR(from)}${upTo !== null && upTo !== undefined && upTo !== from ? `–${formatINR(upTo)}` : ''} ${period}`;
     const details = this.detailsFor(vacancy);
-    return { ...details, salary, shift: details.shift || 'any', startDate: details.startDate || 'as soon as possible' };
+    // Item 40 (3 Dec 2026): the WhatsApp text says "10 Dec 2026", not "2026-12-10" (the SMS keeps the raw date).
+    const startDate = vacancy.startDate
+      ? new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(vacancy.startDate)
+      : 'as soon as possible';
+    return { ...details, salary, shift: details.shift || 'any', startDate };
   }
 
 
@@ -489,6 +496,43 @@ export class VacancyConfirmationService {
       legalMinimumPaise: vacancy.belowLegalMinimum === true ? vacancy.legalMinimumPaise ?? null : null,
       ...this.detailsFor(vacancy),
     };
+  }
+
+  /**
+   * Item 19 (3 Dec 2026): "Details are wrong" on the confirm page. The vacancy does not change; the
+   * agent who captured it and the business's account agent get a bell to call the owner and fix it
+   * (an edit sends a new confirmation link). One open bell per person and vacancy, so pressing it
+   * again adds nothing. No code is needed: it only asks for a call.
+   */
+  async reportDetailsWrong(token: string, rawNote?: unknown) {
+    const link = await this.requireLink(token);
+    const vacancy = await this.loadForConfirmation(link.subjectId);
+    if (vacancy.status !== 'awaiting_confirmation') {
+      throw new BadRequestException(`This vacancy is not awaiting confirmation (it is ${vacancy.status})`);
+    }
+    // A short note in the owner's words; long digit runs (phone or ID numbers) are not kept.
+    const note = typeof rawNote === 'string' ? rawNote.replace(/\s+/g, ' ').trim().slice(0, 300).replace(/\d{9,}/g, '…') : '';
+    const recipientIds = [...new Set([vacancy.capturedByStaffId, vacancy.business.accountAgentId, vacancy.business.leadCreatedByStaffId].filter((id): id is string => Boolean(id)))];
+    const staff = recipientIds.length
+      ? await this.prisma.staff.findMany({ where: { id: { in: recipientIds }, status: 'active' }, select: { id: true, role: true } })
+      : [];
+    for (const person of staff) {
+      // Pressed again with no note: the open bell (and the owner's earlier note) stays as it is.
+      if (!note) {
+        const open = await this.prisma.notification.findFirst({ where: { recipientStaffId: person.id, kind: 'vacancy_details_wrong', subjectType: 'vacancy', subjectId: vacancy.id, openKey: { not: null } }, select: { id: true } });
+        if (open) continue;
+      }
+      await this.notifications?.open({
+        recipientStaffId: person.id,
+        kind: 'vacancy_details_wrong',
+        title: `${vacancy.code}: the owner says the vacancy details are wrong`,
+        body: note ? `"${note}" Call ${vacancy.business.name} and correct the vacancy.` : `Call ${vacancy.business.name} and correct the vacancy.`,
+        link: notificationLink(person.role, 'vacancy_details_wrong'),
+        subjectType: 'vacancy',
+        subjectId: vacancy.id,
+      });
+    }
+    return { reported: true, agentTold: staff.length > 0 };
   }
 
   async sendLinkOtp(token: string, otpRequestId?: string, channel?: 'whatsapp' | 'sms') {

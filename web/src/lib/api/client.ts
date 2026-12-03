@@ -95,6 +95,25 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
   return parsed as T;
 }
 
+/**
+ * Item 37 (3 Dec 2026): a file from the API (a WhatsApp voice note or photo for the inbox), with the
+ * staff JWT like every other request. A 401 renews the session once, as apiRequest does.
+ */
+export async function apiBlob(path: string, retried = false): Promise<Blob> {
+  const token = sessionStore.token();
+  const response = await fetch(buildUrl(path), { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: 'same-origin' });
+  if (response.ok) return response.blob();
+  const text = await response.text();
+  let parsed: unknown = text;
+  try {
+    parsed = text ? JSON.parse(text) : undefined;
+  } catch {
+    // keep the text
+  }
+  if (response.status === 401 && token && !retried && (await refreshSession()) === 'renewed') return apiBlob(path, true);
+  throw apiErrorFromBody(response.status, parsed);
+}
+
 export const api = {
   get: <T>(path: string, options?: Omit<RequestOptions, 'method' | 'body'>) =>
     apiRequest<T>(path, { ...options, method: 'GET' }),
