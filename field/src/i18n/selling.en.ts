@@ -472,6 +472,7 @@ export const sellingEn = {
   'fa10.s6': 'Qualification and extras · optional',
   'fa10.s7': 'Explain consent — read this to them',
   'fa10.name': 'Full name',
+  'fa10.nameHint': 'Exactly as on his Aadhaar (or other ID): the ID check matches it. A different name goes to the Team Lead.',
   'fa10.mobile': 'Mobile number',
   'fa10.sendOtp': 'Send OTP',
   'fa10.verify': 'Verify',

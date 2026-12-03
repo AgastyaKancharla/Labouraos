@@ -550,6 +550,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'jobSeeker.under18': 'Laboura 18 ఏళ్లు మరియు అంతకంటే ఎక్కువ వయసు వారినే రిజిస్టర్ చేయగలదు. ఏదీ సేవ్ కాలేదు.',
   'jobSeeker.sectionYou': 'మీ గురించి',
   'jobSeeker.fullName': 'పూర్తి పేరు',
+  'jobSeeker.fullNameHint': 'మీ ఆధార్ కార్డులో ఉన్నట్లే, అప్పుడు మీ ఐడీ తనిఖీ పాస్ అవుతుంది.',
   'jobSeeker.gender': 'లింగం',
   'jobSeeker.genderWhy': 'నిజంగా అవసరమైన ఉద్యోగాలకు సరిపోల్చడానికి మాత్రమే వాడతాం. వ్యాపారులకు ఎప్పుడూ చూపించం.',
   'jobSeeker.bestTime': 'మీకు కాల్ చేయడానికి మంచి సమయం',

@@ -550,6 +550,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'jobSeeker.under18': 'Laboura सिर्फ 18 साल और उससे ऊपर के लोगों को रजिस्टर कर सकता है। कुछ भी सेव नहीं हुआ है।',
   'jobSeeker.sectionYou': 'आपके बारे में',
   'jobSeeker.fullName': 'पूरा नाम',
+  'jobSeeker.fullNameHint': 'ठीक वैसा ही जैसा आपके आधार कार्ड पर है, ताकि आपकी आईडी जाँच पास हो।',
   'jobSeeker.gender': 'जेंडर',
   'jobSeeker.genderWhy': 'सिर्फ उन नौकरियों से मिलाने के लिए जिनमें सच में ज़रूरत हो। business को कभी नहीं दिखता।',
   'jobSeeker.bestTime': 'आपको कॉल करने का सही समय',
