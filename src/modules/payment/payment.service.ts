@@ -1601,7 +1601,7 @@ export class PaymentService {
       return { linkSent: false, reason: 'account_exists' };
     }
 
-    if (await this.publicLinks.hasActive('payout_details', ownerType, ownerId, now)) {
+    if (await this.publicLinks.hasActive('payout_details', ownerType, ownerId, now, { ignoreAppLinks: true })) {
       return { linkSent: false, reason: 'link_already_active' };
     }
 

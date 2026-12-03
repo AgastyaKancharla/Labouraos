@@ -109,11 +109,18 @@ export class PublicLinkStoreService {
     if (changed.count !== 1) throw new BadRequestException('Public link is no longer valid');
   }
 
-  async hasActive(purpose: PublicLinkPurpose, subjectType: string, subjectId: string, now = new Date()) {
-    return Boolean(await this.prisma.publicLink.findFirst({
-      where: { purpose, subjectType, subjectId, usedAt: null, revokedAt: null, expiresAt: { gt: now } },
-      select: { id: true },
-    }));
+  async hasActive(purpose: PublicLinkPurpose, subjectType: string, subjectId: string, now = new Date(), options: { ignoreAppLinks?: boolean } = {}) {
+    const where = { purpose, subjectType, subjectId, usedAt: null, revokedAt: null, expiresAt: { gt: now } };
+    if (!options.ignoreAppLinks) {
+      return Boolean(await this.prisma.publicLink.findFirst({ where, select: { id: true } }));
+    }
+    // A link the person opened from inside the customer app (issuedTo "customer:<account>") was never
+    // sent to them, so it must not stop the WhatsApp link from going out (3 Dec review).
+    const links = await this.prisma.publicLink.findMany({ where, select: { metadata: true } });
+    return links.some((link) => {
+      const issuedTo = (link.metadata as { issuedTo?: unknown } | null)?.issuedTo;
+      return !(typeof issuedTo === 'string' && issuedTo.startsWith('customer:'));
+    });
   }
 
   async revoke(token: string, now = new Date()): Promise<void> {

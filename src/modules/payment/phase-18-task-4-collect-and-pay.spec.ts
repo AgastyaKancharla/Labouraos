@@ -282,6 +282,13 @@ describe('Phase 18 Task 4: Collecting Payout Details and Paying', () => {
 
       sendSpy.mockRestore();
     });
+
+    it('a payout page the person opened in the customer app does not stop the WhatsApp payout link (3 Dec review)', async () => {
+      const candidate = await createTestJobSeeker('App Link Worker');
+      await payoutAccountService.createPageLinkForCustomer('job_seeker', candidate.id, 'customer:acct-app-link');
+      const result = await paymentService.sendPayoutDetailsLinkIfNoAccount('job_seeker', candidate.id, staffIds.call_agent, 'call_agent');
+      expect(result.linkSent).toBe(true);
+    });
   });
 
   describe('Trigger 2: Referral Payout Queued', () => {

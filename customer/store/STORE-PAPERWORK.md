@@ -23,7 +23,7 @@ Both pages go live when the website PR (AgastyaKancharla/Laboura-websute #1) is 
 
 The app signs in only by mobile number and a code, and reviewers can't receive our WhatsApp codes. The server has a store review sign-in that is **off by default**:
 
-1. Keep one spare SIM number only for this (not a customer's, not staff's, not 83284 44057 or 89515 53531, which are used for real testing).
+1. Keep one spare SIM number only for this (not a customer's, not staff's, not one of the numbers used for real testing).
 2. On the live server (Render → Environment) set:
    - `STORE_REVIEW_PHONE` = that number
    - `STORE_REVIEW_CODE` = 6 digits you choose, not an easy pattern (the server refuses 123456, 111111 and the like)
