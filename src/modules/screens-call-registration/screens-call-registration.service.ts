@@ -214,6 +214,9 @@ export class ScreensCallRegistrationService {
         : null,
       paymentConfirmedAt: payment?.confirmedAt ?? null,
       paymentReceivedAt: seeker.paymentReceivedAt,
+      // 3 Dec 2026: the same rule as the call agent profile's editLocked: money is involved (he has
+      // paid), so agents can't edit and a Team Lead corrects. The panel shows text, not "Edit details".
+      editLocked: paid,
       // Rev 211: the 30 days run from guaranteeStartsAt (paid and ID passed).
       guaranteeStartsAt: seeker.guaranteeStartsAt,
       guaranteeEndsAt: seeker.guaranteeStartsAt

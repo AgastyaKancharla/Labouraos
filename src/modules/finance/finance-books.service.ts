@@ -8,7 +8,7 @@ import { receiptToken } from '../payment/receipt-link';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { assertUtrUnused, isUniqueViolation, utrUsed } from '../../common/money/utr-registry';
-import { MONEY_IN_NEEDS_YOU, MoneyInStatus, bankDay, istDay, istDayBounds, matchHints, moneyInStatus, parsePaise } from './finance-rules';
+import { MONEY_IN_NEEDS_YOU, MoneyInStatus, bankDay, istDay, istDayBounds, matchHints, matchedByReference, moneyInStatus, parsePaise } from './finance-rules';
 
 const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout', 'joining_reward'];
 const MAX_BANK_DAYS = 62;
@@ -169,6 +169,17 @@ export class FinanceBooksService {
         expectedPaise: c.matchedPayment?.type === 'duplicate_refund' ? null : expectedPaise,
         receivedPaise: c.amountPaise,
         status,
+        // 3 Dec: added from the statement and matched by the reference in its note (still Finance's confirmation).
+        matchedByReference:
+          status === 'matched_finance' &&
+          matchedByReference({
+            source: c.source,
+            confirmedBy: c.matchedPayment?.confirmedBy ?? null,
+            remark: c.remark,
+            reference: c.matchedPayment?.upiReference ?? null,
+            receivedPaise: c.amountPaise,
+            expectedPaise,
+          }),
         flagReason: flag?.reason ?? null,
         shortByPaise: expectedPaise !== null && expectedPaise > c.amountPaise ? expectedPaise - c.amountPaise : null,
         tds: c.tdsReceivable ? { id: c.tdsReceivable.id, amountPaise: c.tdsReceivable.amountPaise, status: c.tdsReceivable.status } : null,
@@ -190,6 +201,7 @@ export class FinanceBooksService {
       expectedPaise: p.expectedAmountPaise ?? p.amount,
       receivedPaise: p.amount,
       status: 'matched_auto' as MoneyInStatus,
+      matchedByReference: false,
       flagReason: null,
       shortByPaise: null,
       tds: null,

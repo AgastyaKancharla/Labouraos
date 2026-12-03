@@ -191,7 +191,12 @@ describe('Detail pages', () => {
         hitList: [{ id: 'h1', reason: 'no_pickup', at: '2026-10-20T06:00:00Z', reversed: false, superseded: false }],
         activity: [{ at: '2026-10-20T06:00:00Z', business: null, businessId: null, what: 'no_pickup', status: 'hit', hit: true }],
         placements: [],
-        history: [{ at: '2026-10-01T05:00:00Z', kind: 'registered', text: 'registered', by: 'Deepa Nair' }],
+        history: [
+          { at: '2026-10-01T05:00:00Z', kind: 'registered', text: 'registered', by: 'Deepa Nair' },
+          // 3 Dec: an older row (stored before the link went WhatsApp first) and a new one read the same.
+          { at: '2026-10-01T05:12:00Z', kind: 'status', text: 'consented', by: null, detail: 'all_required_consents_granted_via_sms_link' },
+          { at: '2026-10-02T05:12:00Z', kind: 'status', text: 'consented', by: null, detail: 'all_required_consents_granted_via_registration_link' },
+        ],
       },
       'POST /job-seeker-hits/h1/reverse': { id: 'h1' },
       'GET /identity/job-seekers/js1/aadhaar-check': {
@@ -209,6 +214,8 @@ describe('Detail pages', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ramesh Gowda · JS-00203' })).toBeInTheDocument();
     expect(screen.getByText('Day 28 of 30')).toBeInTheDocument();
     expect(screen.getByText(/Aadhaar QR · last 4: 6612 · 18\+/)).toBeInTheDocument();
+    expect(screen.getAllByText('Status → Consent given · All required consents granted via the registration link')).toHaveLength(2);
+    expect(screen.queryByText(/via sms link/i)).toBeNull();
     // The Aadhaar check card: loaded on request, the selfie next to the QR photo.
     await userEvent.click(screen.getByRole('button', { name: 'Show the ID check' }));
     expect(await screen.findByText('Aadhaar verified by UIDAI')).toBeInTheDocument();

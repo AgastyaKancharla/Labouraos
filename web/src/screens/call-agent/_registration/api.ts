@@ -64,6 +64,8 @@ export interface JobSeekerStatus {
   paymentOnlyLink: { payerPhone: string | null; relation: string | null; sentAt: string; expiresAt: string; live: boolean; used: boolean } | null;
   paymentConfirmedAt: string | null;
   paymentReceivedAt: string | null;
+  /** 3 Dec: he has paid, so agents can't edit (same rule as the profile's editLocked); a Team Lead corrects. */
+  editLocked?: boolean;
   /** Rev 211: when the 30 days started (paid and ID passed). */
   guaranteeStartsAt?: string | null;
   guaranteeEndsAt: string | null;

@@ -37,6 +37,9 @@ describe('OTP test mode banner (Laboura Field)', () => {
       await api.post('/vacancies/VC-00001/confirmation/send', {});
     });
     expect(screen.getByText('Test mode code: 123456')).toBeTruthy();
+    // 3 Dec: messages go on WhatsApp first, so the note must not say "SMS".
+    expect(screen.getByText('Test mode: nothing is sent, so the code is shown here.')).toBeTruthy();
+    expect(screen.queryByText(/SMS/)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Close'));
     expect(screen.queryByTestId('test-mode-banner')).toBeNull();
   });
@@ -61,6 +64,8 @@ describe('Test mode link banner (Laboura Field, pretend SMS)', () => {
       await api.post('/vacancies/VC-00001/confirmation/link', {});
     });
     expect(screen.getByText('Test mode link')).toBeTruthy();
+    expect(screen.getByText('Test mode: nothing is sent, so the link is shown here.')).toBeTruthy();
+    expect(screen.queryByText(/SMS/)).toBeNull();
     await fireEvent.press(screen.getByText('Open link'));
     expect(open).toHaveBeenCalledWith(link);
     open.mockRestore();

@@ -30,7 +30,7 @@ export function TestModeBanner() {
       <View style={styles.box} testID="test-mode-banner" accessibilityRole="alert">
         <View style={styles.text}>
           <Text variant="bodyStrong">{banner}</Text>
-          <Text variant="small">Test mode: no SMS is sent.</Text>
+          <Text variant="small">Test mode: nothing is sent, so the code is shown here.</Text>
         </View>
         <Pressable onPress={() => setBanner(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
           <Text variant="bodyStrong">×</Text>

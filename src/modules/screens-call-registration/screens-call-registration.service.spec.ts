@@ -129,6 +129,8 @@ describe('ScreensCallRegistrationService', () => {
         nextStep: 'consent',
         phoneVerifiedAt: seekerRow.createdAt,
         guaranteeEndsAt: null,
+        // Not paid: the agent can still edit his details.
+        editLocked: false,
       });
       expect(result.trades).toEqual([
         { trade: 'Housekeeping', yearsExperience: 3, isPrimary: true, listed: true },
@@ -217,6 +219,8 @@ describe('ScreensCallRegistrationService', () => {
       expect(result.nextStep).toBe('complete');
       expect(result.consent).toEqual({ requiredGiven: 5, requiredTotal: 5, promotions: false });
       expect(result.guaranteeEndsAt).toEqual(new Date('2026-12-09T05:50:00.000Z'));
+      // 3 Dec: paid, so editing is locked (same rule as the call agent profile); a Team Lead corrects.
+      expect(result.editLocked).toBe(true);
     });
   });
 

@@ -174,6 +174,29 @@ export function moneyInStatus(input: {
   return 'not_matched';
 }
 
+/**
+ * 3 Dec 2026: a credit Finance added from the statement whose note carried the
+ * payment's reference was matched by that reference the moment it was added
+ * (the same matching as the bank's feed). The payment still records Finance
+ * as confirming it (confirmedBy finance_manual, with who typed it in), so its
+ * row stays "matched_finance"; this only lets Money in say "Matched by
+ * reference (added by Finance)" instead of "Matched by Finance". It is the
+ * same test as the matching itself: the note holds the reference and the
+ * amount is exactly what was owed.
+ */
+export function matchedByReference(input: {
+  source: string;
+  confirmedBy: string | null;
+  remark: string | null;
+  reference: string | null;
+  receivedPaise: number;
+  expectedPaise: number | null;
+}): boolean {
+  if (input.source !== 'finance_manual' || input.confirmedBy !== 'finance_manual') return false;
+  if (!input.reference || !input.remark) return false;
+  return input.remark.toUpperCase().includes(input.reference.toUpperCase()) && input.expectedPaise === input.receivedPaise;
+}
+
 /** Statuses that need Finance ("Need you" on Money in). */
 export const MONEY_IN_NEEDS_YOU: readonly MoneyInStatus[] = ['less', 'wrong_amount', 'not_matched'];
 
