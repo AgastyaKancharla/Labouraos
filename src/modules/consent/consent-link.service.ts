@@ -72,6 +72,19 @@ interface ConsentLinkTokenBase {
   issuedTo?: string | null;
 }
 
+/**
+ * The status history reason when the registration link gives the last required
+ * consent. 3 Dec 2026: the link goes on WhatsApp first (SMS as backup) or opens
+ * in the app, so the reason names the link, not SMS. Older rows keep
+ * "..._via_sms_link"; the job seeker history shows both the same way. The
+ * consent method recorded on the consent (sms_link / in_app) is unchanged.
+ */
+export function consentStatusReason(nextStatus: 'consented' | 'active'): string {
+  return nextStatus === 'active'
+    ? 'all_required_consents_restored_via_registration_link'
+    : 'all_required_consents_granted_via_registration_link';
+}
+
 /** Consent given on a link opened inside the Laboura app is recorded as in_app, not sms_link. */
 export function consentMethodFor(record: { issuedTo?: string | null }): 'in_app' | 'sms_link' {
   return typeof record.issuedTo === 'string' && record.issuedTo.startsWith('customer:') ? 'in_app' : 'sms_link';
@@ -949,9 +962,7 @@ export class ConsentLinkService {
           fromStatus: seeker.status,
           toStatus: nextStatus,
           changedByStaffId: null,
-          reason: nextStatus === 'active'
-            ? 'all_required_consents_restored_via_sms_link'
-            : 'all_required_consents_granted_via_sms_link',
+          reason: consentStatusReason(nextStatus),
         });
         finalStatus = updated.status;
       });

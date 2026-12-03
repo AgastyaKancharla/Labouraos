@@ -19,6 +19,9 @@ describe('OTP test mode banner', () => {
     expect(screen.queryByTestId('test-mode-banner')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
     await waitFor(() => expect(screen.getByTestId('test-mode-banner')).toHaveTextContent('Test mode code: 123456'));
+    // 3 Dec: messages go on WhatsApp first, so the note must not say "SMS".
+    expect(screen.getByTestId('test-mode-banner')).toHaveTextContent('Test mode: nothing is sent, so the code is shown here.');
+    expect(screen.getByTestId('test-mode-banner').textContent).not.toMatch(/SMS/);
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByTestId('test-mode-banner')).toBeNull();
   });
@@ -39,6 +42,8 @@ describe('Test mode link banner (pretend SMS)', () => {
     renderScreen(<SendButton path="/consent/links" />);
     await userEvent.click(screen.getByRole('button', { name: 'Send OTP' }));
     await waitFor(() => expect(screen.getByTestId('test-mode-banner')).toHaveTextContent('Test mode link'));
+    expect(screen.getByTestId('test-mode-banner')).toHaveTextContent('Test mode: nothing is sent, so the link is shown here.');
+    expect(screen.getByTestId('test-mode-banner').textContent).not.toMatch(/SMS/);
     const open = screen.getByRole('link', { name: 'Open link' });
     expect(open).toHaveAttribute('href', link);
     expect(open).toHaveAttribute('target', '_blank');

@@ -271,6 +271,25 @@ describe('Money in (FN-MoneyIn) and Match a payment (FN-Match)', () => {
     await waitFor(() => expect(api.calls('POST /finance/bank-credits/c2/return')[0].body).toEqual({ utr: '9988' }));
   });
 
+  it('3 Dec: says a credit added from the statement matched by its reference, and what the automatic tile counts', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/money-in': {
+        rows: [
+          credit({ id: 'c5', remark: 'LB-PL98', receivedPaise: 885000, status: 'matched_finance', shortByPaise: null, matchedByReference: true }),
+          credit({ id: 'c6', remark: null, receivedPaise: 885000, status: 'matched_finance', shortByPaise: null, matchedByReference: false }),
+        ],
+        summary: { receivedPaise: 1770000, receivedCount: 2, matchedAutoCount: 0, needYouCount: 0, tdsThisMonthPaise: 0 },
+      },
+    });
+    signInAs('finance');
+    renderScreen(<MoneyIn />, { portal: 'finance', path: '/finance/money-in', now: NOW });
+    const table = await screen.findByRole('table', { name: 'Money in' });
+    expect(await within(table).findByText('Matched by reference (added by Finance)')).toBeInTheDocument();
+    expect(within(table).getByText('Matched by Finance')).toBeInTheDocument();
+    expect(screen.getByText("Bank feed and card only; credits added from the statement count as Finance's")).toBeInTheDocument();
+  });
+
   it('offers the possible matches and matches one', async () => {
     const api = mockApi({
       ...common,

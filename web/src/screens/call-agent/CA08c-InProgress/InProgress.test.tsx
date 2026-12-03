@@ -67,6 +67,33 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(await screen.findByText(/Registration link sent to \*\*\*\*\*\*2345/)).toBeInTheDocument();
   });
 
+  it('3 Dec: says the link goes on WhatsApp with SMS as backup, and offers "Edit details" while he has not paid', async () => {
+    mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': { ...base, editLocked: false } });
+    signInAs('call_agent');
+    render();
+    expect(await screen.findByText(/One link on WhatsApp, with SMS as backup, valid 48 hours\./)).toBeInTheDocument();
+    expect(screen.queryByText(/One SMS/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Edit details' })).toHaveAttribute('href', '/call-agent/people/js-uuid');
+    expect(screen.queryByTestId('edit-locked')).not.toBeInTheDocument();
+  });
+
+  it('3 Dec: once he has paid, editing is locked: plain text instead of the "Edit details" link', async () => {
+    mockApi({
+      'GET /screens/call-registration/job-seekers/js-uuid': {
+        ...base,
+        status: 'paid_waiting_id',
+        stage: 'paid_waiting_id',
+        nextStep: 'id_check',
+        paymentReceivedAt: '2026-11-11T05:20:00Z',
+        editLocked: true,
+      },
+    });
+    signInAs('call_agent');
+    render();
+    expect(await screen.findByTestId('edit-locked')).toHaveTextContent('Editing locked: ask your Team Lead');
+    expect(screen.queryByRole('link', { name: 'Edit details' })).not.toBeInTheDocument();
+  });
+
   it('shows live ticks, a stuck payment with its reason, and the someone-else-pays link', async () => {
     mockApi({
       'GET /screens/call-registration/job-seekers/js-uuid': {

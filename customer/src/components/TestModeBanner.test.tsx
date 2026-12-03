@@ -12,6 +12,9 @@ describe('test-mode code strip (2 Dec)', () => {
     await render(<TestModeBanner />);
     await act(async () => announceTestMode({ testModeBanner: 'Test mode code: 123456' }));
     expect(screen.getByTestId('test-mode-banner')).toHaveTextContent(/123456/);
+    // 3 Dec: messages go on WhatsApp first, so the note must not say "SMS".
+    expect(screen.getByText('Test mode: nothing is sent, so the code is shown here.')).toBeTruthy();
+    expect(screen.queryByText(/SMS/)).toBeNull();
     await act(async () => jest.advanceTimersByTime((TEST_BANNER_SECONDS - 1) * 1000));
     expect(screen.queryByTestId('test-mode-banner')).toBeTruthy();
     await act(async () => jest.advanceTimersByTime(2000));

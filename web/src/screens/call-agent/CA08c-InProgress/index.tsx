@@ -163,7 +163,14 @@ export default function RegistrationProgress() {
           </span>
           <span className="sub">{summary}</span>
         </span>
-        <ButtonLink to={to('CA04-Profile', { id: s.id })}>{t('reg.status.edit')}</ButtonLink>
+        {/* 3 Dec: a paid job seeker's profile is locked (ask the Team Lead), so no link that leads nowhere. */}
+        {s.editLocked ? (
+          <span className="sub" data-testid="edit-locked">
+            {t('reg.status.editLocked')}
+          </span>
+        ) : (
+          <ButtonLink to={to('CA04-Profile', { id: s.id })}>{t('reg.status.edit')}</ButtonLink>
+        )}
       </Card>
 
       <Card as="section" aria-label={t('reg.status.panel', { name: s.name, code: s.code })}>

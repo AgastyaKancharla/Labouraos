@@ -41,6 +41,8 @@ export interface MoneyInRow {
   expectedPaise: number | null;
   receivedPaise: number;
   status: 'matched_auto' | 'matched_finance' | 'tds_recorded' | 'less' | 'wrong_amount' | 'not_matched' | 'duplicate' | 'returned' | 'ignored';
+  /** 3 Dec: added from the statement and matched by the reference in its note (still confirmed by Finance). */
+  matchedByReference?: boolean;
   shortByPaise: number | null;
   tds: { id: string; amountPaise: number; status: string } | null;
   returnedUtr: string | null;
@@ -59,7 +61,9 @@ function statusText(r: MoneyInRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 
     case 'matched_auto':
       return { tone: 'good', text: 'Matched automatically' };
     case 'matched_finance':
-      return { tone: 'good', text: 'Matched by Finance' };
+      // 3 Dec: a credit added from the statement that matched by its reference is still Finance's
+      // confirmation (it is not counted as automatic), but it was not matched by hand either.
+      return { tone: 'good', text: r.matchedByReference ? 'Matched by reference (added by Finance)' : 'Matched by Finance' };
     case 'tds_recorded':
       return { tone: 'good', text: `TDS ${r.tds ? formatINR(r.tds.amountPaise) : ''} recorded` };
     case 'less':
@@ -196,7 +200,7 @@ export default function MoneyIn() {
       />
       <StatGrid>
         <StatTile label="Received" value={s ? formatINR(s.receivedPaise) : '—'} tone="good" loading={loading} detail={s ? `${s.receivedCount} payments` : undefined} />
-        <StatTile label="Matched automatically" value={s?.matchedAutoCount ?? '—'} tone="royal" loading={loading} />
+        <StatTile label="Matched automatically" value={s?.matchedAutoCount ?? '—'} tone="royal" loading={loading} detail="Bank feed and card only; credits added from the statement count as Finance's" />
         <StatTile label="Need you" value={s?.needYouCount ?? '—'} tone="red" loading={loading} />
         <StatTile label="TDS taken by businesses (this month)" value={s ? formatINR(s.tdsThisMonthPaise) : '—'} tone="gold" loading={loading} to={`${to('FN-Invoices')}?status=tds_due`} />
       </StatGrid>

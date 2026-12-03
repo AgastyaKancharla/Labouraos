@@ -28,4 +28,16 @@ describe('FA10c Following the registration', () => {
     await fireEvent.press(screen.getByTestId('send-payment-link-whatsapp'));
     await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/job-seekers/js-uuid/payment-only-link', body: { phone: '9900011122', channel: 'whatsapp' } }));
   });
+
+  it('3 Dec: before sending, says the link goes on WhatsApp with SMS as backup', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'js-uuid' });
+    const { route } = routeTable({
+      '/screens/call-registration/job-seekers/js-uuid': status({ stage: 'registered', nextStep: 'consent', registrationLinkExpiresAt: null }),
+    });
+    await renderWithApp(<SeekerProgress />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByText(/One link on WhatsApp, with SMS as backup, valid 48 hours\./));
+    await fireEvent.press(screen.getByTestId('preview'));
+    expect(screen.getByTestId('preview-card')).toHaveTextContent(/^One link, on WhatsApp with SMS as backup\./);
+    expect(screen.queryByText(/One SMS/)).toBeNull();
+  });
 });

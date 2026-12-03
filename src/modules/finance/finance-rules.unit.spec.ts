@@ -7,6 +7,7 @@ import {
   istDay,
   istDayBounds,
   matchHints,
+  matchedByReference,
   moneyInStatus,
   monthsInRange,
   parsePaise,
@@ -121,6 +122,18 @@ describe('Finance rules (Phase 22 Part A)', () => {
       expect(moneyInStatus({ ...base, confirmedBy: 'finance_manual' })).toBe('matched_finance');
       expect(moneyInStatus({ ...base, hasTds: true, matchedType: 'placement_fee' })).toBe('tds_recorded');
       expect(moneyInStatus({ ...base, matchedType: 'duplicate_refund' })).toBe('duplicate');
+    });
+    it('3 Dec: tells a statement credit matched by its reference from one Finance matched by hand', () => {
+      const added = { source: 'finance_manual', confirmedBy: 'finance_manual', remark: 'UPI/LAB-PAY-7Q2X/fee', reference: 'lab-pay-7q2x', receivedPaise: 49900, expectedPaise: 49900 };
+      expect(matchedByReference(added)).toBe(true);
+      // Still Finance's confirmation: the row's status does not change.
+      expect(moneyInStatus({ ...base, source: 'finance_manual', confirmedBy: 'finance_manual' })).toBe('matched_finance');
+      expect(matchedByReference({ ...added, remark: 'no reference here' })).toBe(false);
+      expect(matchedByReference({ ...added, remark: null })).toBe(false);
+      expect(matchedByReference({ ...added, reference: null })).toBe(false);
+      expect(matchedByReference({ ...added, receivedPaise: 40000 })).toBe(false);
+      expect(matchedByReference({ ...added, source: 'bank_feed' })).toBe(false);
+      expect(matchedByReference({ ...added, confirmedBy: 'bank_feed' })).toBe(false);
     });
     it('says what still needs Finance', () => {
       const u = { ...base, creditStatus: 'unmatched', matchedType: null, confirmedBy: null };

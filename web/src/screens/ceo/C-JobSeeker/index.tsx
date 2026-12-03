@@ -107,6 +107,18 @@ const ACTIVITY: Record<string, string> = {
   reversed: 'Hit reversed',
 };
 
+/**
+ * 3 Dec 2026: the registration link goes on WhatsApp first (SMS as backup), so
+ * a consent given on it reads "via the registration link". Older rows were
+ * stored as "..._via_sms_link"; they read the same way.
+ */
+const STATUS_REASON: Record<string, string> = {
+  all_required_consents_granted_via_registration_link: 'All required consents granted via the registration link',
+  all_required_consents_granted_via_sms_link: 'All required consents granted via the registration link',
+  all_required_consents_restored_via_registration_link: 'All required consents given again via the registration link',
+  all_required_consents_restored_via_sms_link: 'All required consents given again via the registration link',
+};
+
 function historyText(e: Detail['history'][number]): string {
   const by = e.by ? ` · ${e.by}` : '';
   switch (e.kind) {
@@ -123,7 +135,7 @@ function historyText(e: Detail['history'][number]): string {
     case 'offer':
       return `Offer · ${e.detail ?? ''} · ${ACTIVITY[e.text] ?? humanize(e.text)}`;
     case 'status':
-      return `Status → ${SEEKER_STATUS[e.text]?.label ?? humanize(e.text)}${by}${e.detail ? ` · ${humanize(e.detail)}` : ''}`;
+      return `Status → ${SEEKER_STATUS[e.text]?.label ?? humanize(e.text)}${by}${e.detail ? ` · ${STATUS_REASON[e.detail] ?? humanize(e.detail)}` : ''}`;
     default:
       if (e.kind.startsWith('payment_')) return `${humanize(e.kind.slice(8))} payment ${humanize(e.text).toLowerCase()} · ${e.detail ?? ''}`;
       if (e.kind.startsWith('message_')) return `${e.kind.slice(8).toUpperCase()} · ${humanize(e.text)} · ${e.detail ?? ''}`;
