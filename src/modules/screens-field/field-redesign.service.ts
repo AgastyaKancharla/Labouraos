@@ -1076,8 +1076,10 @@ export class FieldRedesignService {
               sentToLast4: phoneLast4(business.phone),
               canResend: !this.signedCurrentVersion(agreement) && resend.allowedNow,
               resendAvailableAt: this.signedCurrentVersion(agreement) || resend.allowedNow ? null : resend.retryAt?.toISOString() ?? null,
+              // 3 Dec (bug 12 of 2 Dec): signed, but an older version than today's agreement.
+              newerVersion: agreement.state === 'signed' && !this.signedCurrentVersion(agreement),
             }
-          : { state: agreement.state, signedAt: agreement.signedAt?.toISOString() ?? null },
+          : { state: agreement.state, signedAt: agreement.signedAt?.toISOString() ?? null, newerVersion: agreement.state === 'signed' && !this.signedCurrentVersion(agreement) },
         teamLeadCheck,
       },
       vacancies,
@@ -1141,6 +1143,7 @@ export class FieldRedesignService {
       sentToLast4: phoneLast4(business.phone),
       canResend: !signedCurrent && resend.allowedNow,
       resendAvailableAt: signedCurrent || resend.allowedNow ? null : resend.retryAt?.toISOString() ?? null,
+      newerVersion: agreement.state === 'signed' && !signedCurrent,
       canShowCandidates: businessCandidateAccess(business, now).allowed,
       candidatesHiddenReason: this.candidatesHiddenReason(business, agreement, outside.has(business.id), now),
       ownerPhotos: await this.ownerPhotoState(business.id),

@@ -4,7 +4,7 @@ import { isBusinessSuspended } from '../business/business-candidate-access';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { refundGuaranteeDeadline } from '../../common/money/money';
+import { guaranteeDayOf, refundGuaranteeDeadline } from '../../common/money/money';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
 import { ConsentClock } from '../consent/consent-clock';
 import { PricingService } from '../pricing/pricing.service';
@@ -361,7 +361,7 @@ export class FieldSellingScreensService {
     // Rev 211: the guarantee day counts from guaranteeStartsAt (paid and ID passed).
     const deadline = seeker.guaranteeStartsAt ? refundGuaranteeDeadline(seeker.guaranteeStartsAt, days) : null;
     const guaranteeDay = deadline
-      ? Math.min(days, Math.max(1, days - Math.ceil((deadline.getTime() - now.getTime()) / DAY_MS))) : null;
+      ? guaranteeDayOf(seeker.guaranteeStartsAt!, days, now) : null;
     const liked = await this.prisma.ownerFavourite.findUnique({
       where: { vacancyId_jobSeekerId: { vacancyId: vacancy.id, jobSeekerId: seeker.id } }, select: { id: true },
     });

@@ -26,6 +26,19 @@ describe('Book an interview (CA06)', () => {
     expect(api.calls('POST /interviews')[0]!.body).toEqual({ vacancyId: 'v1', jobSeekerId: 'js1', slotId: 's1' });
   });
 
+  // 3 Dec (bug 9 of 2 Dec): a slot that has already started is not offered.
+  it('never offers a slot that has already started', async () => {
+    const started = { id: 's0', startsAt: '2026-11-11T05:00:00Z', endsAt: '2026-11-11T12:30:00Z', placesLeft: 3 };
+    mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile(),
+      'GET /call-work/people/JS-00198/jobs': { ...jobs, jobs: [{ ...jobs.jobs[0]!, slots: [started, ...jobs.jobs[0]!.slots] }] },
+    });
+    signInAs('call_agent');
+    renderScreen(<BookInterview />, { portal: 'call-agent', path: '/call-agent/interviews/book?person=JS-00198&vacancy=v1', now: NOW });
+    expect(await screen.findByLabelText(/12 Nov · walk-in 10:30 AM – 6 PM · 4 places left/)).toBeChecked();
+    expect(screen.queryByLabelText(/11 Nov/)).not.toBeInTheDocument();
+  });
+
   it('walk-in job with no slot (added in Laboura Field): picks the day and books at the walk-in hours', async () => {
     const walkInJob = { ...jobs.jobs[0]!, slots: [], interviewType: 'walk_in', walkIn: { start: '10:30', end: '18:00' } };
     const api = mockApi({

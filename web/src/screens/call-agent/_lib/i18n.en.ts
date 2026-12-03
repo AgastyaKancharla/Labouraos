@@ -306,6 +306,7 @@ export const callAgentEn = {
   'ca.na.missedValue': '{count} of {of} · the 2nd plus WhatsApp counts as one hit',
   'ca.na.missedHalves': 'Morning {morning} · evening {evening} · a missed morning call and a missed evening call plus WhatsApp count as one hit',
   'ca.na.missedBoth': 'Morning missed · evening missed · with the WhatsApp this is one hit (recorded tonight)',
+  'ca.na.missedBothPending': 'Morning missed · evening missed · the hit is pending: it counts only when the WhatsApp notice has gone and he is Active',
   'ca.na.halfMissed': 'missed',
   'ca.na.halfNot': 'not missed yet',
   'ca.na.back': 'Back to my list',

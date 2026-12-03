@@ -37,4 +37,20 @@ describe('Registration status without the code: paymentConfirmed', () => {
     const res = await service(seeker({})).status('js1', false);
     expect(res).toMatchObject({ paymentConfirmed: false, registrationComplete: false });
   });
+
+  // 3 Dec (bug 5 of 2 Dec): a link sent for new terms said only "already complete" before the code.
+  it('agreed to older terms: termsUpdateDue, so the page says the terms changed before the code', async () => {
+    const legal = (needsReconsent: boolean) => ({ status: jest.fn().mockResolvedValue({ needsReconsent }) });
+    const row = seeker({ paymentReceivedAt: paid, guaranteeStartsAt: paid, status: 'active', termsAcceptedAt: paid });
+    const make = (needs: boolean) =>
+      new RegistrationJourneyService(
+        { jobSeeker: { findUnique: jest.fn().mockResolvedValue(row) } } as unknown as PrismaService,
+        {} as PricingService,
+        {} as ConsentClock,
+        legal(needs) as never,
+      );
+    expect(await make(true).status('js1', false)).toMatchObject({ registrationComplete: true, termsUpdateDue: true });
+    expect(await make(false).status('js1', false)).toMatchObject({ termsUpdateDue: false });
+    expect(await service(seeker({})).status('js1', false)).toMatchObject({ termsUpdateDue: false });
+  });
 });

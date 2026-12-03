@@ -71,7 +71,11 @@ export default function RegistrationOpen() {
     <>
       <PageTitle emoji="👋">{t('pub.open.title')}</PageTitle>
       <Muted>{t('pub.open.intro')}</Muted>
-      {data.otpRequired && data.registrationComplete && <Warn>{t('pub.open.alreadyComplete')}</Warn>}
+      {data.otpRequired && data.termsUpdateDue ? (
+        <Warn>{t('pub.open.termsUpdated')}</Warn>
+      ) : (
+        data.otpRequired && data.registrationComplete && <Warn>{t('pub.open.alreadyComplete')}</Warn>
+      )}
       <div className="card lb-pub-steps">
         {steps.map(([label, time]) => (
           <Row key={label} label={label}>

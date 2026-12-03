@@ -7,7 +7,7 @@ import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
 import type { BookingContext } from '@/api/endpoints';
 import { Button, Card, HeroCard, Screen, Banner } from '@/components';
-import { Checkbox, DateField, formatClock, SelectField, TimeField, todayKeyIst } from '@/components/form';
+import { Checkbox, DateField, formatClock, nowClockIst, SelectField, TimeField, todayKeyIst } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
 import { useSellingRoutes } from '@/navigation/useFlow';
@@ -55,6 +55,12 @@ function Book({ ctx, jobSeekerId }: { ctx: BookingContext; jobSeekerId: string }
   const settings = useSellingSettings();
   const [date, setDate] = useState('');
   const [time, setTime] = useState('');
+  // 3 Dec (bug 9 of 2 Dec): for today, offer only times that have not passed.
+  const after = date && date === todayKeyIst() ? nowClockIst() : undefined;
+  const pickDate = (d: string) => {
+    setDate(d);
+    if (d === todayKeyIst() && time && time <= nowClockIst()) setTime('');
+  };
   // 25 Nov (rev 212, B9f): a home workplace's first interview never takes the candidate to the home.
   const homeFirst = Boolean(ctx.workplaceIsHome && ctx.firstInterviewHere);
   const [type, setType] = useState<InterviewType>(homeFirst ? 'laboura_office' : 'at_shop');
@@ -78,7 +84,7 @@ function Book({ ctx, jobSeekerId }: { ctx: BookingContext; jobSeekerId: string }
       {ctx.workplaceIsHome ? <Banner tone="info" message={t('fa15g.homeWorkplace')} testID="fa15g-home-workplace" /> : null}
       <Card stripe accent="cyan">
         <View style={styles.gap}>
-          <DateField label={t('fa15g.date')} required value={date} onChange={setDate} min={todayKeyIst()} testID="date" />
+          <DateField label={t('fa15g.date')} required value={date} onChange={pickDate} min={todayKeyIst()} testID="date" />
           {type !== 'walk_in' ? (
             <TimeField
               label={t('fa15g.time')}
@@ -87,6 +93,7 @@ function Book({ ctx, jobSeekerId }: { ctx: BookingContext; jobSeekerId: string }
               onChange={setTime}
               from={hours?.callingHoursStart ?? '09:00'}
               to={hours?.callingHoursEnd ?? '21:00'}
+              after={after}
               testID="time"
             />
           ) : null}

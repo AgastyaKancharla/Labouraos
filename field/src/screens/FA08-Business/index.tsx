@@ -297,7 +297,13 @@ function Checklist({ b }: { b: BusinessPage }) {
       />
       <ListRow
         title={t('biz.check.agreement')}
-        subtitle={a.state !== 'signed' && a.linkSentAt ? t('fa07b.linkSent', { last4: a.sentToLast4 ?? '—', time: formatTimeIst(a.linkSentAt) }) : undefined}
+        subtitle={
+          a.state === 'signed' && a.newerVersion
+            ? t('biz.check.agreementNewer')
+            : a.state !== 'signed' && a.linkSentAt
+              ? t('fa07b.linkSent', { last4: a.sentToLast4 ?? '—', time: formatTimeIst(a.linkSentAt) })
+              : undefined
+        }
         leading={<IconTile icon={a.state === 'signed' ? 'check' : 'document'} accent={a.state === 'signed' ? 'green' : 'orange'} size={30} />}
         trailing={<StatusChip tone={agreementChip.tone} label={agreementChip.label} />}
         testID="fa08-check-agreement"

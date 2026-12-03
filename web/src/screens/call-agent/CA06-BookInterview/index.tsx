@@ -59,7 +59,9 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
   const qc = useQueryClient();
   const first = profile.name.split(/\s+/)[0] ?? profile.name;
   const clock = useClock();
-  const open = job.slots.filter((s) => s.placesLeft === null || s.placesLeft > 0);
+  // 3 Dec (bug 9 of 2 Dec): a slot that has started since the list loaded is not offered.
+  const future = job.slots.filter((s) => new Date(s.startsAt).getTime() > clock().getTime());
+  const open = future.filter((s) => s.placesLeft === null || s.placesLeft > 0);
   const [slotId, setSlotId] = useState(open[0]?.id ?? '');
   // 1 Dec: a walk-in job with no open slot (a vacancy added in Laboura Field) — pick the day; the interview is at the usual walk-in hours.
   const walkInDays = open.length === 0 && (job.interviewType ?? 'walk_in') === 'walk_in' && job.walkIn ? nextWalkInDays(job.walkIn.start, clock()) : [];
@@ -120,7 +122,7 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
         </div>
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <legend className="lbl" style={{ marginBottom: 6 }}>{t('ca.book.pick')}</legend>
-          {job.slots.length === 0 && walkInDays.length === 0 && <p className="sub">{t('ca.book.noSlots')}</p>}
+          {future.length === 0 && walkInDays.length === 0 && <p className="sub">{t('ca.book.noSlots')}</p>}
           {walkInDays.length > 0 && job.walkIn && (
             <>
               <p className="sub" data-testid="walk-in-pick">{t('ca.book.walkInPick', { start: clock12(job.walkIn.start), end: clock12(job.walkIn.end) })}</p>
@@ -132,7 +134,7 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
               ))}
             </>
           )}
-          {job.slots.map((s) => {
+          {future.map((s) => {
             const full = s.placesLeft !== null && s.placesLeft <= 0;
             return (
               <label key={s.id} className={`opt${slotId === s.id ? ' on' : ''}${full ? ' dis' : ''}`}>

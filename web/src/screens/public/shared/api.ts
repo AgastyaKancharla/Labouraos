@@ -27,6 +27,8 @@ export interface RegistrationLocked {
   paymentConfirmed?: boolean;
   /** Refunded or banned: the page shows a neutral "closed" note. Optional for older servers. */
   registrationClosed?: boolean;
+  /** 3 Dec: he agreed to older terms; "updated terms" shows before the code. Optional for older servers. */
+  termsUpdateDue?: boolean;
 }
 
 export interface RegistrationOpen {

@@ -14,7 +14,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { useProfile, type SeekerProfile } from '../_lib/api';
+import { callWorkKeys, useProfile, type SeekerProfile } from '../_lib/api';
 import { clock12, stopwatch } from '../_lib/format';
 import { BestJobs, Glance, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
@@ -134,7 +134,11 @@ function OutcomeForm({
         callbackAt: outcome === 'callback_requested' ? new Date(`${date}T${time}:00+05:30`).toISOString() : undefined,
       });
     },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['call-work'] }),
+    onSuccess: () => {
+      // 3 Dec (bug 10 of 2 Dec): Home showed the old work list for a few seconds; drop it so it loads fresh.
+      qc.removeQueries({ queryKey: callWorkKeys.home });
+      void qc.invalidateQueries({ queryKey: ['call-work'] });
+    },
   });
 
   const submit = (andNext: boolean) => (e?: FormEvent) => {

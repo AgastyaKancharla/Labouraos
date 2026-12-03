@@ -37,6 +37,9 @@ export default function NoAnswer() {
     onSuccess: () => toast.success(t('ca.na.labelSaved')),
     onError: (err) => toast.error(err instanceof ApiError ? err.message : String(err)),
   });
+  // 3 Dec (Codex on #248): "one hit tonight" only when the notice went out and he is Active; otherwise the hit is pending.
+  const noticeOut = Boolean(na?.whatsapp && na.whatsapp.status !== 'failed');
+  const seekerActive = profile.data?.type === 'job_seeker' && profile.data.status === 'active';
   const rangSeconds = c?.startedAt && c.endedAt ? Math.round((new Date(c.endedAt).getTime() - new Date(c.startedAt).getTime()) / 1000) : null;
 
   return (
@@ -72,7 +75,7 @@ export default function NoAnswer() {
                 <span>{t('ca.na.missedToday')}</span>
                 <b>
                   {typeof na.missedMorning === 'boolean'
-                    ? t(na.missedMorning && na.missedEvening ? 'ca.na.missedBoth' : 'ca.na.missedHalves', {
+                    ? t(na.missedMorning && na.missedEvening ? (noticeOut && seekerActive ? 'ca.na.missedBoth' : 'ca.na.missedBothPending') : 'ca.na.missedHalves', {
                         morning: t(na.missedMorning ? 'ca.na.halfMissed' : 'ca.na.halfNot'),
                         evening: t(na.missedEvening ? 'ca.na.halfMissed' : 'ca.na.halfNot'),
                       })

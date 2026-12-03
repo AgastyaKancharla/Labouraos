@@ -8,7 +8,7 @@ import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/commo
 import { callTestModeEnabled } from '../call/call-test-mode';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
-import { refundGuaranteeDeadline } from '../../common/money/money';
+import { guaranteeDayOf, refundGuaranteeDeadline } from '../../common/money/money';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PricingService } from '../pricing/pricing.service';
 import { AttendanceService } from '../attendance/attendance.service';
@@ -261,7 +261,7 @@ export class CallWorkService {
       const deadline = refundGuaranteeDeadline(s.guaranteeStartsAt!, ctx.guaranteeDays);
       const msLeft = deadline.getTime() - ctx.now.getTime();
       const daysLeft = Math.ceil(msLeft / DAY_MS);
-      const day = Math.min(ctx.guaranteeDays, Math.max(1, ctx.guaranteeDays - daysLeft + 1));
+      const day = guaranteeDayOf(s.guaranteeStartsAt!, ctx.guaranteeDays, ctx.now);
       const offered = interviews.some((i) => i.jobSeekerId === s.id && i.createdAt >= s.paymentReceivedAt!);
       const priority = msLeft > 0 && daysLeft <= ctx.windowDays && !ended.has(s.id) && !offered;
       map.set(s.id, { daysLeft, day, priority });
