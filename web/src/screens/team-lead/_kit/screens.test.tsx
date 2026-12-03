@@ -348,6 +348,40 @@ describe('Check registrations (T-Verify) and Agents (T-Agents)', () => {
     await waitFor(() => expect(api.calls('POST /team-lead/registrations/r3/check')[0].body).toEqual({ verdict: 'ok' }));
   });
 
+  // 3 Dec 2026 (Agastya): a genuine Aadhaar whose name differs waits for the Team Lead to approve or reject.
+  it('Aadhaar genuine but the name differs: shows it to decide; approve after the photos; reject asks why', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /team-lead/registrations': {
+        summary: { toCheck: 1, idCardsToCheck: 1, possibleDuplicates: 0, checkedThisMonth: 0, fakesThisMonth: 0 },
+        rows: [
+          {
+            subjectType: 'job_seeker', person: { id: 'r5', code: 'JS-00014', name: 'TEST Hire Agastya' }, jobSeeker: { id: 'r5', code: 'JS-00014', name: 'TEST Hire Agastya' },
+            trade: 'Housekeeping', registeredBy: sneha, paid: true, hasSelfie: true,
+            idCheck: { method: 'aadhaar_qr', status: 'pending', nameMatches: false, isAdult: true, verifiedByUidai: true, waitingForTeamLead: true, nameReview: true, maskedReference: 'XXXX-XXXX-3594', idNumberLast4: null, phoneLinked: 'not_linked', idPhotoKept: true, qrPhotoKept: true },
+            duplicates: [], signals: ['Aadhaar genuine, name differs: compare and decide'], verdict: 'Aadhaar genuine, name differs: compare and decide',
+          },
+        ],
+      },
+      'GET /identity/job-seekers/r5/aadhaar-check': { check: null, idPhotoUrl: 'https://signed/qr.jpg', qrPhotoUrl: 'https://signed/qr.jpg', selfieUrl: 'https://signed/selfie.jpg' },
+      'POST /team-lead/registrations/r5/check': { verdict: 'ok', otherIdDecided: 'verified', idPhotoDeleted: true },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
+    expect(await screen.findByText('JS-00014 · TEST Hire Agastya')).toBeInTheDocument();
+    expect(screen.getByText('Aadhaar name to check')).toBeInTheDocument();
+    expect(screen.getByText('No · you decide')).toBeInTheDocument();
+    expect(screen.getByText(/Open the photos first: "Looks right" needs you to have compared the QR photo/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Not him · reject' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show photos' }));
+    expect(await screen.findByRole('img', { name: 'Photo from the Aadhaar QR of TEST Hire Agastya' })).toHaveAttribute('src', 'https://signed/qr.jpg');
+    await userEvent.click(screen.getByRole('button', { name: 'Looks right' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Approves his Aadhaar/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: /looks right/i }));
+    await waitFor(() => expect(api.calls('POST /team-lead/registrations/r5/check')[0].body).toEqual({ verdict: 'ok' }));
+  });
+
   it('another ID (rev 154): the live card photo next to the selfie, the type and last 4; "Looks right" approves it; partner rows too', async () => {
     const api = mockApi({
       ...common,

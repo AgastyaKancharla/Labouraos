@@ -49,6 +49,8 @@ interface Registration {
     qrPhotoKept?: boolean;
     /** Another ID waiting for this check. */
     waitingForTeamLead?: boolean;
+    /** 3 Dec: a genuine Aadhaar whose name differs, waiting for this check. */
+    nameReview?: boolean;
     idNumberLast4?: string | null;
     idPhotoKept?: boolean;
   } | null;
@@ -143,6 +145,8 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
       aside={
         approval.needsAnotherTeamLead ? (
           <StatusPill tone={approval.canDecide ? 'warn' : 'muted'}>{approval.canDecide ? 'Needs another Team Lead · you can check it' : 'Needs another Team Lead'}</StatusPill>
+        ) : id?.nameReview ? (
+          <StatusPill tone="warn">Aadhaar name to check</StatusPill>
         ) : id?.waitingForTeamLead ? (
           <StatusPill tone="warn">ID card to check</StatusPill>
         ) : (
@@ -198,7 +202,11 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
           {id?.waitingForTeamLead && approval.canDecide ? (
             <p style={{ margin: '0 0 8px' }}>
               <StatusPill tone="warn">Waiting for your check</StatusPill>{' '}
-              <span className="tl-sub">Compare the card with the selfie: the face, the name and the date of birth (18 or over).</span>
+              <span className="tl-sub">
+                {id.nameReview
+                  ? 'The Aadhaar is genuine, but its name differs from the registered name. Compare the QR photo with the selfie, and check the names are the same person (initials, spelling, surname order).'
+                  : 'Compare the card with the selfie: the face, the name and the date of birth (18 or over).'}
+              </span>
             </p>
           ) : null}
           <Kv
@@ -209,8 +217,8 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
                   ['Number typed ends in', id.idNumberLast4 ? `…${id.idNumberLast4}` : '—'],
                 ] as [string, string][])
                 : []),
-              ['Name matches the ID', id?.waitingForTeamLead ? 'You decide' : id?.nameMatches === null || id?.nameMatches === undefined ? '—' : id.nameMatches ? 'Yes' : 'No'],
-              ['18 or over', id?.waitingForTeamLead ? 'You decide' : id?.isAdult === null || id?.isAdult === undefined ? '—' : id.isAdult ? 'Yes' : 'No'],
+              ['Name matches the ID', id?.nameReview ? 'No · you decide' : id?.waitingForTeamLead ? 'You decide' : id?.nameMatches === null || id?.nameMatches === undefined ? '—' : id.nameMatches ? 'Yes' : 'No'],
+              ['18 or over', id?.waitingForTeamLead && !id.nameReview ? 'You decide' : id?.isAdult === null || id?.isAdult === undefined ? '—' : id.isAdult ? 'Yes' : 'No'],
               ...(qr ? ([['Phone linked to this Aadhaar', PHONE_LINK[id?.phoneLinked ?? 'unknown'] ?? '—']] as [string, string][]) : []),
               ['Same phone or name as someone else', row.duplicates.length ? `Yes · ${row.duplicates.join(', ')}` : 'No'],
               ...(row.sameIdAs?.length || row.sameIdOutside
@@ -230,7 +238,11 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
             </div>
           ) : null}
           {approval.canDecide && id?.waitingForTeamLead && !photos ? (
-            <p className="tl-sub" style={{ marginTop: 8 }}>Open the photos first: "Looks right" needs you to have compared the card with the selfie.</p>
+            <p className="tl-sub" style={{ marginTop: 8 }}>
+              {id.nameReview
+                ? 'Open the photos first: "Looks right" needs you to have compared the QR photo with the selfie.'
+                : 'Open the photos first: "Looks right" needs you to have compared the card with the selfie.'}
+            </p>
           ) : null}
           {approval.canDecide ? (
           <div className="tl-actions" style={{ marginTop: 12 }}>
@@ -239,7 +251,9 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
               variant="success"
               title={`${person.code} looks right`}
               description={
-                id?.waitingForTeamLead
+                id?.nameReview
+                  ? 'Approves his Aadhaar: the QR photo is him and the name on it is his (initials, spelling or order differ). His 30 days start, and the photo from the QR is deleted.'
+                  : id?.waitingForTeamLead
                   ? `Approves the ${METHOD[id.method] ?? 'ID'} (the face, name and 18+ match) so registration can go on, and deletes the photo of the card.`
                   : qr
                     ? 'Approves the check and deletes the photo from the Aadhaar QR.'
@@ -249,11 +263,15 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
               success="Marked as checked"
             />
             <ActionButton
-              label="Fake · flag it"
+              label={id?.nameReview ? 'Not him · reject' : 'Fake · flag it'}
               variant="danger"
-              title={`Flag ${person.code} as fake`}
-              description={`This opens a flag that ${managerName} sees.${id?.waitingForTeamLead ? ' The ID is rejected and the photo of the card deleted.' : qr ? ' The photo from the Aadhaar QR is deleted.' : ''}`}
-              reason={{ label: 'What looks fake', required: true }}
+              title={id?.nameReview ? `Reject the Aadhaar of ${person.code}` : `Flag ${person.code} as fake`}
+              description={
+                id?.nameReview
+                  ? `The Aadhaar is rejected (he is asked for another ID or told how a refund works), the photo from the QR is deleted, and ${managerName} sees a flag.`
+                  : `This opens a flag that ${managerName} sees.${id?.waitingForTeamLead ? ' The ID is rejected and the photo of the card deleted.' : qr ? ' The photo from the Aadhaar QR is deleted.' : ''}`
+              }
+              reason={{ label: id?.nameReview ? 'Why it is not him' : 'What looks fake', required: true }}
               run={({ reason }) => api.post(`/team-lead/registrations/${person.id}/check`, checkBody({ verdict: 'fake', note: reason }))}
               success={`Flagged · ${managerName} will see it`}
             />

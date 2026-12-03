@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
+import { WAITING_FOR_TEAM_LEAD } from './team-lead-review';
 
 export type OtherIdSubjectType = 'job_seeker' | 'referral';
 
@@ -171,7 +172,7 @@ export class OtherIdApprovalService {
     const me = await this.myCity(actor);
     if (!me) return [];
     const cityWhere = actor.role === 'ceo' ? {} : { city: me.city };
-    const pendingWhere = { status: 'pending', vendor: 'team_lead_check' };
+    const pendingWhere = WAITING_FOR_TEAM_LEAD;
     const notMine = { OR: [{ registeredByStaffId: null }, { NOT: { registeredByStaffId: actor.id } }] };
     const select = {
       id: true, city: true, registeredByStaffId: true,

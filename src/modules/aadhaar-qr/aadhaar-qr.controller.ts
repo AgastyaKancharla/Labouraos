@@ -17,6 +17,7 @@ import { OtherIdApprovalService } from './other-id-approval.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { StopSubjectType, Under18StopService } from './under18-stop.service';
 import { oneRegistrationCheck } from './one-registration-check';
+import { WAITING_FOR_TEAM_LEAD } from './team-lead-review';
 
 type Authed = Request & { user: JwtPayload };
 
@@ -178,7 +179,7 @@ export class AadhaarQrController {
   @RequireRoles('team_lead', 'manager', 'ceo')
   async decideOtherId(@Req() req: Authed, @Param('subjects') subjects: string, @Param('id') id: string, @Body() body: { verdict?: unknown; note?: unknown }) {
     const subjectType = subjectTypeOf(subjects);
-    const pendingWhere = { status: 'pending', vendor: 'team_lead_check' };
+    const pendingWhere = WAITING_FOR_TEAM_LEAD;
     const pending =
       subjectType === 'job_seeker'
         ? await this.prisma.identityVerification.findFirst({ where: { jobSeekerId: id, ...pendingWhere }, select: { id: true } })
@@ -260,7 +261,8 @@ export class AadhaarQrController {
     // Rev 169: whoever may check this registration (another Team Lead of the city, or a Manager / the
     // CEO where there is none) may open it too — but only while something waits for it (an other ID
     // pending, or no registration check yet; M-B). Otherwise only the usual team scope.
-    const pendingOtherId = check?.status === 'pending' && check.method !== 'aadhaar_qr';
+    // 3 Dec 2026: a genuine Aadhaar whose name differs waits for the same decision as another ID.
+    const pendingOtherId = check?.status === 'pending';
     const waiting = pendingOtherId || !(await this.prisma.teamLeadCheck.findFirst({ where: { subjectType, subjectId: subject.id }, select: { id: true } }));
     const anyRight = waiting ? await this.approvals.rightFor(actor, { ...subject, subjectType }) : null;
     const right = pendingOtherId ? anyRight : null;

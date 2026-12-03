@@ -3,6 +3,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, CandidatePhotoStorage } from '../job-seeker/photo-storage';
 import { maskedAadhaarReference } from './secure-qr.parser';
+import { WAITING_FOR_TEAM_LEAD } from './team-lead-review';
 
 /** An ID photo is kept until the Team Lead's decision, and never longer than this (guide, 14 Nov). */
 export const ID_PHOTO_MAX_DAYS = 30;
@@ -141,8 +142,8 @@ export class IdCheckPhotoService {
     }
     // Pending other IDs whose card photo is already gone (nothing to compare): closed too.
     for (const [subjectType, pending] of [
-      ['job_seeker', await this.prisma.identityVerification.findMany({ where: { status: 'pending', vendor: 'team_lead_check' }, select: { id: true }, take: 500 })],
-      ['referral', await this.prisma.referralIdentityVerification.findMany({ where: { status: 'pending', vendor: 'team_lead_check' }, select: { id: true }, take: 500 })],
+      ['job_seeker', await this.prisma.identityVerification.findMany({ where: WAITING_FOR_TEAM_LEAD, select: { id: true }, take: 500 })],
+      ['referral', await this.prisma.referralIdentityVerification.findMany({ where: WAITING_FOR_TEAM_LEAD, select: { id: true }, take: 500 })],
     ] as const) {
       if (!pending.length) continue;
       const withPhoto = new Set(
@@ -154,13 +155,16 @@ export class IdCheckPhotoService {
   }
 
   private async closeExpiredCheck(subjectType: string, verificationId: string, now: Date): Promise<void> {
-    const where = { id: verificationId, status: 'pending', vendor: 'team_lead_check' };
-    const data = { status: 'failed', failureReason: ID_PHOTO_EXPIRED_REASON, last4: null };
+    const where = { id: verificationId, ...WAITING_FOR_TEAM_LEAD };
+    // A genuine Aadhaar whose name differed keeps only its results too, like any check that didn't pass.
+    const data = { status: 'failed', failureReason: ID_PHOTO_EXPIRED_REASON, last4: null, vendorReference: null, qrIssuedAt: null };
     const changed =
       subjectType === 'referral'
         ? await this.prisma.referralIdentityVerification.updateMany({ where, data })
         : await this.prisma.identityVerification.updateMany({ where, data });
     if (changed.count !== 1) return;
+    // A genuine Aadhaar whose name differed keeps only its results now (its photo goes in the caller).
+    await this.prisma.idCheckDetail.deleteMany({ where: { verificationId, kind: 'aadhaar_qr', photoPath: null } });
     await this.audit.log({
       actorId: 'system',
       action: 'identity.other_id_expired',

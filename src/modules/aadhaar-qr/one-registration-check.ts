@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { lockSubject } from '../../common/money/one-per-subject';
 import type { PrismaService } from '../../common/prisma/prisma.service';
+import { WAITING_FOR_TEAM_LEAD } from './team-lead-review';
 
 export const REGISTRATION_ALREADY_CHECKED = 'This registration is already checked. Nothing new was recorded.';
 
@@ -26,7 +27,7 @@ export async function oneRegistrationCheck<T>(
       await lockSubject(tx, `registration-check:${subjectType}:${subjectId}`);
       const checked = await prisma.teamLeadCheck.findFirst({ where: { subjectType, subjectId }, select: { id: true } });
       if (checked) {
-        const where = { status: 'pending', vendor: 'team_lead_check' };
+        const where = WAITING_FOR_TEAM_LEAD;
         const waiting =
           subjectType === 'job_seeker'
             ? await prisma.identityVerification.findFirst({ where: { jobSeekerId: subjectId, ...where }, select: { id: true } })

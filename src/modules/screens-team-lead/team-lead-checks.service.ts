@@ -18,6 +18,7 @@ import { QUALITY_CHECKLIST, scoreOf } from './quality';
 import { IdCheckPhotoService, verifiedByUidai } from '../aadhaar-qr/id-check-photo.service';
 import { OtherIdService } from '../aadhaar-qr/other-id.service';
 import { OtherIdApprovalService, SELF_APPROVAL_REFUSED } from '../aadhaar-qr/other-id-approval.service';
+import { isAadhaarNameReview, isWaitingForTeamLead, WAITING_FOR_TEAM_LEAD } from '../aadhaar-qr/team-lead-review';
 
 /** Nobody checks a registration they made themselves (rev 169). */
 export const SELF_CHECK_REFUSED = "You registered this person, so you can't check this registration yourself.";
@@ -270,13 +271,13 @@ export class TeamLeadChecksService {
         take: 100,
       }),
       this.prisma.jobSeeker.findMany({
-        where: { ...this.registeredOrAssigned(people, appAgents), anonymisedAt: null, identityVerifications: { some: { status: 'pending', vendor: 'team_lead_check' } } },
+        where: { ...this.registeredOrAssigned(people, appAgents), anonymisedAt: null, identityVerifications: { some: WAITING_FOR_TEAM_LEAD } },
         select: seekerSelect,
         orderBy: { createdAt: 'desc' },
         take: 50,
       }),
       this.prisma.referral.findMany({
-        where: { registeredByStaffId: { in: people }, anonymisedAt: null, identityVerifications: { some: { status: 'pending', vendor: 'team_lead_check' } } },
+        where: { registeredByStaffId: { in: people }, anonymisedAt: null, identityVerifications: { some: WAITING_FOR_TEAM_LEAD } },
         select: {
           id: true, code: true, name: true, photoStoragePath: true, registeredByStaffId: true, createdAt: true,
           identityVerifications: { orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, method: true, vendor: true, status: true, nameMatches: true, isAdult: true, phoneLinked: true, last4: true } },
@@ -313,7 +314,7 @@ export class TeamLeadChecksService {
       select: { id: true, code: true, name: true, role: true },
     });
     const registrarOf = (id: string | null) => team.find((row) => row.id === id) ?? outsiders.find((row) => row.id === id) ?? null;
-    const isPending = (rows: { status: string; vendor: string | null }[]) => rows[0]?.status === 'pending' && rows[0]?.vendor === 'team_lead_check';
+    const isPending = (rows: { status: string; vendor: string | null }[]) => isWaitingForTeamLead(rows[0]);
     const approvalOf = (personId: string, registeredByStaffId: string | null, pending: boolean): VerifyRow['approval'] => {
       if (fromAnotherTeam.has(personId)) return { canDecide: true, needsAnotherTeamLead: true, fromAnotherTeam: true, reason: null };
       if (registeredByStaffId === actor.id) {
@@ -347,7 +348,9 @@ export class TeamLeadChecksService {
         isAdult: idCheck.isAdult,
         verifiedByUidai: uidai,
         /** Another ID waiting for this Team Lead's check (photo of the card + typed number). */
-        waitingForTeamLead: idCheck.status === 'pending' && idCheck.vendor === 'team_lead_check',
+        waitingForTeamLead: isWaitingForTeamLead(idCheck),
+        /** 3 Dec: a genuine Aadhaar whose name differs, waiting for this Team Lead's decision. */
+        nameReview: isAadhaarNameReview(idCheck),
         maskedReference: uidai ? maskedAadhaarReference(idCheck.last4) : null,
         idNumberLast4: idCheck.method !== 'aadhaar_qr' ? idCheck.last4 : null,
         phoneLinked: uidai ? idCheck.phoneLinked : null,
@@ -358,7 +361,8 @@ export class TeamLeadChecksService {
     };
     const signalsOf = (idCheck: IdRow | null) => {
       const signals: string[] = [];
-      if (idCheck?.status === 'pending' && idCheck.vendor === 'team_lead_check') signals.push('ID card photo to check');
+      if (isAadhaarNameReview(idCheck)) signals.push('Aadhaar genuine, name differs: compare and decide');
+      else if (isWaitingForTeamLead(idCheck)) signals.push('ID card photo to check');
       if (idCheck?.status === 'failed') signals.push('ID check failed');
       if (idCheck && idCheck.nameMatches === false) signals.push('Name does not match the ID');
       if (idCheck && verifiedByUidai(idCheck) && idCheck.phoneLinked === 'not_linked') signals.push('Phone not linked to the Aadhaar');
@@ -462,7 +466,7 @@ export class TeamLeadChecksService {
     const owner = subjectType === 'job_seeker' ? await this.registrationOwner(subject.id, subject.registeredByStaffId) : subject.registeredByStaffId;
     const inTeam = own || (owner !== null && team.some((row) => row.id === owner));
     const routed = { ...subject, subjectType };
-    const pendingWhere = { status: 'pending', vendor: 'team_lead_check' };
+    const pendingWhere = WAITING_FOR_TEAM_LEAD;
     const pending = this.approvals
       ? subjectType === 'job_seeker'
         ? await this.prisma.identityVerification.findFirst({ where: { jobSeekerId: subject.id, ...pendingWhere }, select: { id: true } })
