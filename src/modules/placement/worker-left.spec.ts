@@ -85,6 +85,7 @@ describe('Report worker left: form and finder', () => {
       placement: { findFirst: jest.fn().mockResolvedValue({ business }), findUnique: jest.fn().mockResolvedValue({ business }), count: jest.fn().mockResolvedValue(1) },
       business: { findFirst: jest.fn().mockResolvedValue(business), findUnique: jest.fn().mockResolvedValue(business) },
       staff: { findFirst: jest.fn().mockResolvedValue({ id: 'x' }), findMany: jest.fn().mockResolvedValue([]) },
+      signupTracker: { findMany: jest.fn().mockResolvedValue([]) },
       visitAssignment: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const guard = () => new RbacGuard(new Reflector(), guardPrisma as unknown as PrismaService);

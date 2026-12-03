@@ -17,6 +17,7 @@ describe('ScreensCallRegistrationController access', () => {
     referral: { findFirst: jest.fn(async () => own), count: jest.fn(async () => 1) },
     business: { findFirst: jest.fn(async () => own), count: jest.fn(async () => 1) },
     staff: { findMany: jest.fn(async () => []) },
+    signupTracker: { findMany: jest.fn(async () => []) },
   };
   const guard = new RbacGuard(reflector, prisma as unknown as PrismaService);
   const handlers = [

@@ -18,9 +18,43 @@ export async function managerTreeIds(prisma: PrismaService, managerId: string): 
   return [managerId, ...under.filter((id) => id !== managerId)];
 }
 
-/** One filter per kind of record: what a Manager may read (his tree's records and unowned ones). */
+/**
+ * One filter per kind of record: what a Manager may read and act on (his
+ * tree's records and unowned ones). A customer-app sign-up has no registering
+ * agent; once its SignupTracker is given to an agent it is that agent's, as on
+ * /manager/* (record-section-scope.ts loadOwnership): his tree's when the agent
+ * is in it, and no longer "unowned" when the agent is in another tree.
+ */
 export async function managerRecordWheres(prisma: PrismaService, managerId: string): Promise<RecordWheres> {
-  return scopeWheres({ staffIds: await managerTreeIds(prisma, managerId) });
+  const staffIds = await managerTreeIds(prisma, managerId);
+  const trackers = await prisma.signupTracker.findMany({
+    where: { subjectType: { in: ['job_seeker', 'referral'] }, subjectId: { not: null }, assignedStaffId: { not: null } },
+    select: { subjectType: true, subjectId: true, assignedStaffId: true },
+  });
+  const given = (type: string, mine: boolean) => [
+    ...new Set(trackers.filter((t) => t.subjectType === type && staffIds.includes(t.assignedStaffId!) === mine).map((t) => t.subjectId!)),
+  ];
+  const person = (type: string) => {
+    const mine = given(type, true);
+    const elsewhere = given(type, false);
+    return {
+      OR: [
+        { registeredByStaffId: { in: staffIds } },
+        { assignedStaffId: { in: staffIds } },
+        ...(mine.length ? [{ id: { in: mine } }] : []),
+        { registeredByStaffId: null, assignedStaffId: null, ...(elsewhere.length ? { id: { notIn: elsewhere } } : {}) },
+      ],
+    };
+  };
+  const base = scopeWheres({ staffIds });
+  const seeker = person('job_seeker') as Prisma.JobSeekerWhereInput;
+  return {
+    ...base,
+    seeker,
+    referral: person('referral') as Prisma.ReferralWhereInput,
+    interview: { OR: [{ business: base.business }, { jobSeeker: seeker }] },
+    placement: { OR: [{ business: base.business }, { jobSeeker: seeker }] },
+  };
 }
 
 export type ManagerRecordKind = 'job_seeker' | 'job_seeker_hit' | 'referral' | 'business' | 'vacancy' | 'placement';

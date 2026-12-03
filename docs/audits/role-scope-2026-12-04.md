@@ -175,6 +175,7 @@ Added after the decisions (§7):
 10. New audited `GET /manager/job-seekers/:id/export` and `GET /ceo/job-seekers/:id/export`. `web/src/screens/ceo/C-JobSeeker` hides "Export record" for Team Leads and downloads from these routes.
 11. Leavers' records stay in "My team" (`ManagerRecordsService.sectionScope`, `SectionScope.leftStaffIds`, `RecordSectionsService.markLeft`). The web marks them in `_kit/assign.tsx` `AgentLeftCell` and the JobSeekers, C-Businesses and C-Referrals lists.
 12. `team-lead-checks.service.ts` `remind`: the job seeker must be in the Team Lead's team.
+13. Codex review on #262: `managerRecordWheres` now treats a customer-app sign-up (no registering agent) whose `SignupTracker` was given to an agent as that agent's record. It belongs to the Manager's tree when the agent is in it, and is not "unowned" when the agent is in another tree, the same rule as `/manager/*` (`record-section-scope.ts` `loadOwnership`). Tested in `role-scope-audit.e2e.spec.ts`.
 
 ## 7. Decisions (4 Dec 2026, least privilege, decided by the coordinator for Agastya)
 

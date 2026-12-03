@@ -94,6 +94,11 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
     rec.sB = (await seeker('B', 2, people.caB.id)).id;
     rec.sNone = (await seeker('N', 3, null)).id;
     rec.sLeft = (await seeker('L', 8, people.caLeft.id)).id;
+    // Customer-app sign-ups (no registering agent) whose sign-up tracker was given to an agent.
+    rec.sAppB = (await seeker('PB', 9, null)).id;
+    rec.sAppA = (await seeker('PA', 0, null)).id;
+    await prisma.signupTracker.create({ data: { profileKind: 'job_seeker', subjectType: 'job_seeker', subjectId: rec.sAppB, assignedStaffId: people.caB.id } });
+    await prisma.signupTracker.create({ data: { profileKind: 'job_seeker', subjectType: 'job_seeker', subjectId: rec.sAppA, assignedStaffId: people.caA.id } });
     await prisma.payment.create({ data: { code: `PAY-RSA-${tail}-1`, type: 'activation', amount: 49900, status: 'confirmed', subjectType: 'job_seeker', subjectId: rec.sA, jobSeekerId: rec.sA, confirmedAt: new Date() } });
 
     const business = (key: string, n: number, owner: string) =>
@@ -153,7 +158,8 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
     await prisma.business.deleteMany({ where: { id: { in: [rec.bA, rec.bB].filter(Boolean) } } });
     await prisma.referral.deleteMany({ where: { id: { in: [rec.rA, rec.rB].filter(Boolean) } } });
     await prisma.notification.deleteMany({ where: { recipientStaffId: { in: staffIds } } });
-    await prisma.jobSeeker.deleteMany({ where: { id: { in: [rec.sA, rec.sB, rec.sNone, rec.sLeft].filter(Boolean) } } });
+    await prisma.signupTracker.deleteMany({ where: { subjectId: { in: [rec.sAppA, rec.sAppB].filter(Boolean) } } });
+    await prisma.jobSeeker.deleteMany({ where: { id: { in: [rec.sA, rec.sB, rec.sNone, rec.sLeft, rec.sAppA, rec.sAppB].filter(Boolean) } } });
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
     await prisma.staffSession.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staff.updateMany({ where: { id: { in: staffIds } }, data: { teamLeadId: null, reportsToId: null } });
@@ -333,5 +339,17 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
   it('a Team Lead reminds his agent only about a job seeker of his own team (another team\'s is 404)', async () => {
     expect((await post('tlA', '/team-lead/remind', { staffId: people.caA.id, jobSeekerId: rec.sB })).status).toBe(404);
     expect((await post('tlA', '/team-lead/remind', { staffId: people.caA.id, jobSeekerId: rec.sA })).status).toBe(200);
+  });
+
+  it("treats an app sign-up given to another tree's agent as that tree's, not as unowned (Codex review on #262)", async () => {
+    expect((await get('mgrA', `/job-seekers/${rec.sAppB}`)).status).toBe(404);
+    expect((await get('mgrA', `/job-seekers/${rec.sAppA}`)).status).toBe(200);
+    const listed = ids((await get('mgrA', '/job-seekers?limit=500').expect(200)).body);
+    expect(listed).toContain(rec.sAppA);
+    expect(listed).not.toContain(rec.sAppB);
+    const found = ((await get('mgrA', `/search?q=${encodeURIComponent('RoleScope Seeker P')}`).expect(200)).body.results as Array<{ id: string }>).map((r) => r.id);
+    expect(found).toContain(rec.sAppA);
+    expect(found).not.toContain(rec.sAppB);
+    expect((await get('mgrB', `/job-seekers/${rec.sAppB}`)).status).toBe(200);
   });
 });
