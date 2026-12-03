@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { CreateJobSeekerDto } from './dto/create-job-seeker.dto';
 import { isIndianMobile, requireIndianMobile } from '../../common/phone/indian-mobile';
+import { candidateAge } from '../vacancy/interview-result-window';
 
 /**
  * A mobile number field may hold 91 and the 10 digits (919876543210), which is
@@ -239,13 +240,9 @@ export function validateSalaryRange(minSalary: unknown, maxSalary: unknown): voi
   }
 }
 
+/** Age in whole years on the IST day of `referenceDate` (18 from 00:00 IST on the 18th birthday). */
 export function calculateAge(dob: Date, referenceDate: Date = new Date()): number {
-  let age = referenceDate.getFullYear() - dob.getFullYear();
-  const m = referenceDate.getMonth() - dob.getMonth();
-  if (m < 0 || (m === 0 && referenceDate.getDate() < dob.getDate())) {
-    age--;
-  }
-  return age;
+  return candidateAge(dob, referenceDate);
 }
 
 export function validateJobSeekerAge(

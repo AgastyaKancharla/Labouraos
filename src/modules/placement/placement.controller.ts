@@ -27,7 +27,7 @@ import { RecordJoinedDto } from './dto/record-joined.dto';
 import { ReportClaimDto } from './dto/report-claim.dto';
 import { DecideClaimDto } from './dto/decide-claim.dto';
 import { ApprovePlacementRefundDto } from './dto/approve-refund.dto';
-import { ExportPlacementsQueryDto, formatPlacementsCsv } from './dto/export-placements.dto';
+import { ExportPlacementsQueryDto, formatPlacementsCsv, placementsExportFileName } from './dto/export-placements.dto';
 import { Public } from '../../common/rbac/public.decorator';
 import { wantsHtml } from '../../common/public-pages';
 import { isValidInvoiceToken } from './invoice-link';
@@ -208,12 +208,8 @@ export class PlacementController {
     // A Manager may export lists but never sees money: the salary and fee
     // columns are left out of the file (JSON answers are stripped globally).
     const csvData = formatPlacementsCsv(rows, { includeMoney: seesMoney(req.user.role), viewerRole: req.user.role });
-    const dateStr = new Date().toISOString().split('T')[0];
     res.setHeader('Content-Type', 'text/csv');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="placements-export-${dateStr}.csv"`,
-    );
+    res.setHeader('Content-Disposition', `attachment; filename="${placementsExportFileName(new Date())}"`);
     return csvData;
   }
 

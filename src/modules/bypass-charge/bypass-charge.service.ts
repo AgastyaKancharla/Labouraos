@@ -10,6 +10,7 @@ import { MonthLockService } from '../month-lock/month-lock.service';
 import { UpiCollectionService } from '../payment/upi-collection.service';
 import { invoiceGstSplit } from '../placement/invoice-gst-split';
 import { bypassChargeAmounts } from './bypass-charge.money';
+import { bypassHiredOn, hiredBeforeIntroduction } from './bypass-charge.dates';
 
 const PAID = ['succeeded', 'completed'];
 
@@ -161,10 +162,8 @@ export class BypassChargeService {
     if (!business) throw new NotFoundException('Business not found');
     const seeker = jobSeekerId ? await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId }, select: { id: true, code: true } }) : null;
     if (!seeker) throw new BadRequestException('Pick the job seeker the business hired');
-    const hiredText = typeof body.hiredOn === 'string' && body.hiredOn ? body.hiredOn : now.toISOString().slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(hiredText)) throw new BadRequestException('hiredOn is a date (yyyy-mm-dd)');
-    const hiredOn = new Date(`${hiredText}T00:00:00.000Z`);
-    if (hiredOn.getTime() > now.getTime() + 24 * 3600 * 1000) throw new BadRequestException('hiredOn cannot be in the future');
+    // The day in India: today by default, never after today (bypass-charge.dates.ts).
+    const { text: hiredText, date: hiredOn } = bypassHiredOn(body.hiredOn, now);
 
     // Nothing is saved if UPI collection is not set up (B5).
     this.upi.assertConfigured();
@@ -172,7 +171,7 @@ export class BypassChargeService {
     const intro = await this.introductions(business.id, seeker.id);
     if (!intro) throw new BadRequestException('Laboura never introduced this person to this business: no bypass charge');
     const introducedAt = intro.last;
-    if (hiredText < intro.first.toISOString().slice(0, 10)) {
+    if (hiredBeforeIntroduction(hiredText, intro.first)) {
       throw new BadRequestException('hiredOn is before Laboura first introduced this person to this business');
     }
     const agreement = await this.agreementAt(business.id, introducedAt);

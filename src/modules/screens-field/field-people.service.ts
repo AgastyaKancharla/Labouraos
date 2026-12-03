@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { peopleOwnedBy } from '../../common/rbac/own-team';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
+import { candidateAge } from '../vacancy/interview-result-window';
 import { guaranteeDayOf, refundGuaranteeDeadline } from '../../common/money/money';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { agentViewerFor, fieldAgentCanAct } from '../business/business-agent-view';
@@ -689,9 +690,7 @@ export class FieldPeopleService {
   }
 }
 
+/** Age on the IST day of `now`. */
 function ageOn(dob: Date, now: Date): number {
-  let age = now.getUTCFullYear() - dob.getUTCFullYear();
-  const m = now.getUTCMonth() - dob.getUTCMonth();
-  if (m < 0 || (m === 0 && now.getUTCDate() < dob.getUTCDate())) age -= 1;
-  return age;
+  return candidateAge(dob, now);
 }

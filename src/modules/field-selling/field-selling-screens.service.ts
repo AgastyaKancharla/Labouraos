@@ -5,6 +5,7 @@ import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundEx
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { guaranteeDayOf, refundGuaranteeDeadline } from '../../common/money/money';
+import { candidateAge } from '../vacancy/interview-result-window';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
 import { ConsentClock } from '../consent/consent-clock';
 import { PricingService } from '../pricing/pricing.service';
@@ -30,11 +31,9 @@ function istDateKey(instant: Date): string {
   return new Date(instant.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** Age on the IST day of `now`. */
 function ageOn(dateOfBirth: Date, now: Date): number {
-  let age = now.getUTCFullYear() - dateOfBirth.getUTCFullYear();
-  if (now.getUTCMonth() < dateOfBirth.getUTCMonth() ||
-    (now.getUTCMonth() === dateOfBirth.getUTCMonth() && now.getUTCDate() < dateOfBirth.getUTCDate())) age -= 1;
-  return age;
+  return candidateAge(dateOfBirth, now);
 }
 
 /** Rough area only (about 1 km), never a home: the same rounding as the office map. */

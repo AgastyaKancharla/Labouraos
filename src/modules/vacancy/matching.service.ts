@@ -3,6 +3,7 @@ import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-g
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { refundGuaranteeDeadline } from '../../common/money/money';
+import { candidateAge } from './interview-result-window';
 import { ConsentClock } from '../consent/consent-clock';
 import { PricingPolicy, PricingService } from '../pricing/pricing.service';
 import { isUnconfirmedVacancyStatus, isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from './vacancy-confirmation.service';
@@ -767,12 +768,9 @@ function distanceInKm(lat1: number, lon1: number, lat2: number, lon2: number): n
   return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+/** Age on the IST day of `now`. */
 function ageOn(dateOfBirth: Date, now: Date): number {
-  let age = now.getUTCFullYear() - dateOfBirth.getUTCFullYear();
-  const beforeBirthday = now.getUTCMonth() < dateOfBirth.getUTCMonth() ||
-    (now.getUTCMonth() === dateOfBirth.getUTCMonth() && now.getUTCDate() < dateOfBirth.getUTCDate());
-  if (beforeBirthday) age -= 1;
-  return age;
+  return candidateAge(dateOfBirth, now);
 }
 
 function completeness(seeker: MatchCandidate): number {
