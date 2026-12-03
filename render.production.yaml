@@ -1,0 +1,397 @@
+# Laboura PRODUCTION (the live setup) on Render: https://app.laboura.in
+# docs/PRODUCTION_SETUP.md explains every click, in order.
+#
+# Why a separate file (render.yaml cannot simply be reused):
+#   - The test server stays as it is. These services have their own names
+#     (laboura-prod-*), so they never clash with the test services
+#     (laboura-test*, laboura-api, laboura-worker, laboura-redis).
+#   - Production is deployed BY HAND only: auto-deploy is off on both app
+#     services. Every change goes to the test server first (main auto-deploys
+#     there), is tested, and then the SAME commit is deployed here with
+#     "Manual Deploy" (docs/PRODUCTION_SETUP.md, "Releasing a change").
+#     Also set the Blueprint's Auto Sync to "No" (a Blueprint sync redeploys).
+#   - LABOURA_SETUP=live. The live start-up checks then refuse a pretend SMS
+#     sender and the mock human check, so render.yaml's `mock` values would
+#     stop the web service AND the worker (src/common/process/no-pretend-sms.ts,
+#     src/common/customer-auth/customer-otp-test-mode.ts). This file sets
+#     values that pass: WhatsApp only (SMS off), real WhatsApp through Meta.
+#   - Cloudflare Access is on from the first start (real data only here).
+#
+# Values written here (value: ...) are put back on every Blueprint sync.
+# Values marked `sync: false` are typed ONCE by Agastya in the Render dashboard
+# when the Blueprint is created, then changed only in the dashboard.
+# No secret value is ever written in this file.
+
+services:
+  - type: web
+    name: laboura-prod-api
+    runtime: node
+    plan: starter            # paid: never sleeps
+    region: singapore
+    branch: main
+    # Manual deploys only (autoDeployTrigger replaces the older autoDeploy; both say "off").
+    autoDeploy: false
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build
+    # Creates and updates the database tables (migrations only; never the test data seed).
+    preDeployCommand: npm run migrate:deploy
+    startCommand: npm run start:prod
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PROCESS_ROLE
+        value: web
+      # The live setup: customer OTP codes can never show on screen; SMS must not
+      # be pretend; the human check must not be the mock; UIDAI certificates must be pinned.
+      - key: LABOURA_SETUP
+        value: live
+      # Cloudflare (proxy) + Render's own proxy in front of the app. Checked with
+      # /health/proxy-check before go-live (docs/PRODUCTION_SETUP.md, Part H).
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+      # /health/ready answers 503 naming `worker` when the worker stops.
+      - key: WORKER_HEARTBEAT_CHECK
+        value: "true"
+
+      # --- Addresses ---
+      # Every link sent by WhatsApp (/p/..., receipts, invoices) starts with this.
+      - key: PUBLIC_APP_URL
+        value: https://app.laboura.in
+      # Laboura Field at the root of its own address.
+      - key: FIELD_HOST
+        value: field.laboura.in
+
+      # --- Database (Supabase project laboura-production) ---
+      # Transaction pooler, port 6543:
+      #   ...pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=5&sslmode=require
+      - key: DATABASE_URL
+        sync: false
+      # Session pooler, port 5432 (used only to run migrations):
+      #   ...pooler.supabase.com:5432/postgres?sslmode=require
+      - key: DIRECT_URL
+        sync: false
+
+      # --- Job queue (Render Key Value, private network: no TLS, no password) ---
+      - key: REDIS_HOST
+        fromService:
+          type: keyvalue
+          name: laboura-prod-redis
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          type: keyvalue
+          name: laboura-prod-redis
+          property: port
+      - key: REDIS_TLS
+        value: "false"
+
+      # --- Secrets Render generates (nobody types or sees these) ---
+      - key: JWT_SECRET
+        generateValue: true
+      - key: LOGIN_CODE_SECRET
+        generateValue: true
+      - key: STAFF_BOOTSTRAP_SECRET
+        generateValue: true
+      - key: CALL_ROUTING_KEY
+        generateValue: true
+      - key: PAYOUT_ACCOUNT_KEY
+        generateValue: true
+      # Keys the phone and ID hashes of permanent bans (D11). Never change it later.
+      - key: PERMANENT_BAN_HASH_KEY
+        generateValue: true
+      # Customer app sign-in (separate realm from staff).
+      - key: CUSTOMER_JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: "15m"
+
+      # --- Customer app safety ---
+      - key: CUSTOMER_OTP_TEST_MODE
+        value: "off"
+      - key: CUSTOMER_OTP_DAILY_LIMIT
+        value: "3000"
+      # `mock` is refused on the live setup. No real provider is chosen yet, so
+      # `none`: every human check is refused (fails closed). Only customers who ask
+      # for many codes meet it. Choose a real CAPTCHA / Play Integrity provider
+      # before the customer app opens to the public (open question).
+      - key: HUMAN_CHECK_PROVIDER_MODE
+        value: none
+
+      # --- Aadhaar QR check: SHA-256 fingerprints of the UIDAI certificates in the code ---
+      # The live server refuses to start until this matches (docs/PRODUCTION_SETUP.md, Part C).
+      - key: UIDAI_CERT_FINGERPRINTS
+        sync: false
+
+      # --- Uploaded files (Supabase Storage). Production refuses to start otherwise. ---
+      - key: CANDIDATE_PHOTO_STORAGE_MODE
+        value: supabase
+      - key: BUSINESS_PHOTO_STORAGE_MODE
+        value: supabase
+      - key: AGREEMENT_STORAGE_MODE
+        value: supabase
+      - key: RECORDING_STORAGE_MODE
+        value: supabase
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+
+      # --- Company details (printed on invoices and payment pages) ---
+      - key: COMPANY_LEGAL_NAME
+        sync: false
+      - key: COMPANY_GSTIN
+        sync: false
+      - key: COMPANY_ADDRESS
+        sync: false
+      - key: COMPANY_UPI_VPA
+        sync: false
+      - key: COMPANY_UPI_PAYEE_NAME
+        sync: false
+
+      # --- Access and alerts ---
+      # On from the first start: the staff pages need Cloudflare's identity check.
+      # With "true" the server refuses to start unless both values below are set.
+      - key: CLOUDFLARE_ACCESS_ENFORCED
+        value: "true"
+      - key: CLOUDFLARE_ACCESS_TEAM_DOMAIN
+        sync: false
+      - key: CLOUDFLARE_ACCESS_AUD
+        sync: false
+      - key: ALERT_WEBHOOK_URL
+        sync: false
+
+      # --- Vendors ---
+      # WhatsApp only (owner, 3 Dec): SMS off until SMS DLT is ready. `mock` is refused on live.
+      - key: SMS_PROVIDER_MODE
+        value: "off"
+      # Codes go on WhatsApp first. No SMS gateway yet, so the code sender behind
+      # WhatsApp stays the built-in one (it never shows or logs a code on live).
+      - key: OTP_PROVIDER_MODE
+        value: mock
+      # Real WhatsApp through the Meta WhatsApp Cloud API.
+      - key: WHATSAPP_PROVIDER_MODE
+        value: meta
+      # UPI goes straight to the bank account and needs no gateway. No card gateway yet.
+      - key: PAYMENT_PROVIDER_MODE
+        value: mock
+      # TeleCMI. Until its keys are typed below, a call fails with a clear message
+      # (never a pretend call).
+      - key: TELEPHONY_PROVIDER_MODE
+        value: telecmi
+      # Customer app pushes: mock writes them to the log. `real` before customers start.
+      - key: CUSTOMER_PUSH_PROVIDER_MODE
+        value: mock
+
+      # WhatsApp (Meta). Webhook in the Meta app: https://app.laboura.in/whatsapp/webhook
+      - key: WHATSAPP_ACCESS_TOKEN
+        sync: false
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        sync: false
+      - key: WHATSAPP_BUSINESS_ACCOUNT_ID
+        sync: false
+      - key: WHATSAPP_APP_SECRET
+        sync: false
+      - key: WHATSAPP_VERIFY_TOKEN
+        sync: false
+
+      # TeleCMI (empty until the TeleCMI account is ready)
+      - key: TELECMI_APP_ID
+        sync: false
+      - key: TELECMI_SECRET
+        sync: false
+      - key: TELECMI_AGENTS
+        sync: false
+      - key: TELECMI_WEBHOOK_KEY
+        sync: false
+      - key: TOLL_FREE_NUMBER
+        sync: false
+
+      # Optional
+      - key: GOOGLE_PLACES_API_KEY
+        sync: false
+      - key: EXPO_ACCESS_TOKEN
+        sync: false
+
+  - type: worker
+    name: laboura-prod-worker
+    runtime: node
+    plan: starter
+    region: singapore
+    branch: main
+    autoDeploy: false
+    autoDeployTrigger: "off"
+    # Same API build as the web service, so dist/worker.js matches the API's code.
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build:api
+    startCommand: npm run start:worker
+    # The worker runs the same start-up checks as the web service, so it gets
+    # the same live values. Secrets are copied from laboura-prod-api (typed once).
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PROCESS_ROLE
+        value: worker
+      - key: LABOURA_SETUP
+        value: live
+      - key: UIDAI_CERT_FINGERPRINTS
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: UIDAI_CERT_FINGERPRINTS
+      - key: PUBLIC_APP_URL
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: PUBLIC_APP_URL
+      - key: FIELD_HOST
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: FIELD_HOST
+      - key: DATABASE_URL
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: DATABASE_URL
+      - key: DIRECT_URL
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: DIRECT_URL
+      - key: REDIS_HOST
+        fromService:
+          type: keyvalue
+          name: laboura-prod-redis
+          property: host
+      - key: REDIS_PORT
+        fromService:
+          type: keyvalue
+          name: laboura-prod-redis
+          property: port
+      - key: REDIS_TLS
+        value: "false"
+      - key: JWT_SECRET
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: JWT_SECRET
+      - key: LOGIN_CODE_SECRET
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: LOGIN_CODE_SECRET
+      - key: CALL_ROUTING_KEY
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: CALL_ROUTING_KEY
+      - key: PAYOUT_ACCOUNT_KEY
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: PAYOUT_ACCOUNT_KEY
+      - key: PERMANENT_BAN_HASH_KEY
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: PERMANENT_BAN_HASH_KEY
+      - key: CUSTOMER_JWT_SECRET
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: CUSTOMER_JWT_SECRET
+      - key: CUSTOMER_OTP_TEST_MODE
+        value: "off"
+      - key: HUMAN_CHECK_PROVIDER_MODE
+        value: none
+      - key: CANDIDATE_PHOTO_STORAGE_MODE
+        value: supabase
+      - key: BUSINESS_PHOTO_STORAGE_MODE
+        value: supabase
+      - key: AGREEMENT_STORAGE_MODE
+        value: supabase
+      - key: RECORDING_STORAGE_MODE
+        value: supabase
+      - key: SUPABASE_URL
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: SUPABASE_URL
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: SUPABASE_SERVICE_ROLE_KEY
+      - key: COMPANY_UPI_VPA
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: COMPANY_UPI_VPA
+      - key: COMPANY_UPI_PAYEE_NAME
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: COMPANY_UPI_PAYEE_NAME
+      - key: ALERT_WEBHOOK_URL
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: ALERT_WEBHOOK_URL
+      # Vendors: the same values as the web service (the worker sends WhatsApp).
+      - key: SMS_PROVIDER_MODE
+        value: "off"
+      - key: OTP_PROVIDER_MODE
+        value: mock
+      - key: WHATSAPP_PROVIDER_MODE
+        value: meta
+      - key: PAYMENT_PROVIDER_MODE
+        value: mock
+      - key: TELEPHONY_PROVIDER_MODE
+        value: telecmi
+      - key: CUSTOMER_PUSH_PROVIDER_MODE
+        value: mock
+      - key: WHATSAPP_ACCESS_TOKEN
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: WHATSAPP_ACCESS_TOKEN
+      - key: WHATSAPP_PHONE_NUMBER_ID
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: WHATSAPP_PHONE_NUMBER_ID
+      - key: WHATSAPP_BUSINESS_ACCOUNT_ID
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: WHATSAPP_BUSINESS_ACCOUNT_ID
+      - key: TELECMI_APP_ID
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: TELECMI_APP_ID
+      - key: TELECMI_SECRET
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: TELECMI_SECRET
+      - key: TELECMI_AGENTS
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: TELECMI_AGENTS
+      - key: EXPO_ACCESS_TOKEN
+        fromService:
+          type: web
+          name: laboura-prod-api
+          envVarKey: EXPO_ACCESS_TOKEN
+
+  # Job queue. Paid plan (keeps its data on disk). noeviction is required by
+  # BullMQ. An empty ipAllowList means only Laboura's own Render services can
+  # connect, over the private network.
+  - type: keyvalue
+    name: laboura-prod-redis
+    plan: starter
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []

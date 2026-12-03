@@ -44,15 +44,18 @@ interface Service {
   envVars?: EnvVar[];
 }
 
-function renderServices(): Service[] {
-  const blueprint = yaml.load(fs.readFileSync(path.join(rootDir, 'render.yaml'), 'utf8')) as {
+/** The paid test-style blueprint and the live (production) blueprint use the same names. */
+const BLUEPRINTS = ['render.yaml', 'render.production.yaml'] as const;
+
+function renderServices(file: string = 'render.yaml'): Service[] {
+  const blueprint = yaml.load(fs.readFileSync(path.join(rootDir, file), 'utf8')) as {
     services: Service[];
   };
   return blueprint.services;
 }
 
-function renderKeys(): string[] {
-  return renderServices().flatMap((s) => (s.envVars ?? []).map((v) => v.key ?? '')).filter(Boolean);
+function renderKeys(file: string = 'render.yaml'): string[] {
+  return renderServices(file).flatMap((s) => (s.envVars ?? []).map((v) => v.key ?? '')).filter(Boolean);
 }
 
 function envExampleKeys(): string[] {
@@ -86,8 +89,8 @@ const RETIRED_NAMES = [
 describe('Each setting has one name across code, .env.example and render.yaml', () => {
   const read = namesReadByCode();
 
-  it('every render.yaml setting is read by the code', () => {
-    const unread = [...new Set(renderKeys())].filter((key) => !read.has(key));
+  it.each(BLUEPRINTS)('every %s setting is read by the code', (file) => {
+    const unread = [...new Set(renderKeys(file))].filter((key) => !read.has(key));
     expect(unread).toEqual([]);
   });
 
@@ -96,14 +99,14 @@ describe('Each setting has one name across code, .env.example and render.yaml', 
     expect(unread).toEqual([]);
   });
 
-  it('.env.example lists every setting render.yaml sets', () => {
+  it.each(BLUEPRINTS)('.env.example lists every setting %s sets', (file) => {
     const documented = new Set(envExampleKeys());
-    const missing = [...new Set(renderKeys())].filter((key) => !documented.has(key));
+    const missing = [...new Set(renderKeys(file))].filter((key) => !documented.has(key));
     expect(missing).toEqual([]);
   });
 
   it.each(RETIRED_NAMES)('the retired name %s is gone from config and code', (name) => {
-    expect(renderKeys()).not.toContain(name);
+    for (const file of BLUEPRINTS) expect(renderKeys(file)).not.toContain(name);
     expect(envExampleKeys()).not.toContain(name);
     for (const file of sourceFiles(path.join(rootDir, 'src'))) {
       expect(`${path.relative(rootDir, file)}: ${fs.readFileSync(file, 'utf8')}`).not.toMatch(

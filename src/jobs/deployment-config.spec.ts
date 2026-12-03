@@ -525,3 +525,199 @@ describe('B1: render.free.yaml — the free-tier setup for testing', () => {
     expect(deploy).toContain('npm ci --include=dev && npx prisma generate && npm run build && npm run migrate:deploy');
   });
 });
+
+describe('render.production.yaml — the live setup (app.laboura.in), deployed by hand', () => {
+  /* eslint-disable @typescript-eslint/no-require-imports */
+  const { assertNoPretendSmsOnLive } = require('../common/process/no-pretend-sms') as typeof import('../common/process/no-pretend-sms');
+  const { assertCustomerOtpTestModeSafe, assertHumanCheckSafe } =
+    require('../common/customer-auth/customer-otp-test-mode') as typeof import('../common/customer-auth/customer-otp-test-mode');
+  const { assertDurableUploadStorage } = require('../common/storage/durable-storage') as typeof import('../common/storage/durable-storage');
+  const { assertKnownProcessRole } = require('../common/process/process-role') as typeof import('../common/process/process-role');
+  const { assertNoMockIdCheck } = require('../common/process/no-mock-id-check') as typeof import('../common/process/no-mock-id-check');
+  const { assertStoreReviewLoginSafe } = require('../common/otp/store-review-login') as typeof import('../common/otp/store-review-login');
+  const { assertUidaiCertificatesPinned, loadUidaiCertificates } =
+    require('../modules/aadhaar-qr/uidai-certificates') as typeof import('../modules/aadhaar-qr/uidai-certificates');
+  const { resolveTrustProxyHops } = require('../common/http/trust-proxy') as typeof import('../common/http/trust-proxy');
+  const { CloudflareAccessVerifier } = require('../common/auth/cloudflare-access.verifier') as typeof import('../common/auth/cloudflare-access.verifier');
+  /* eslint-enable @typescript-eslint/no-require-imports */
+
+  const rootDir = path.resolve(__dirname, '../../');
+  const load = (file: string) => yaml.load(fs.readFileSync(path.join(rootDir, file), 'utf8')) as RenderBlueprint & {
+    services: Array<RenderService & { autoDeploy?: boolean; autoDeployTrigger?: string; branch?: string }>;
+  };
+  const prod = load('render.production.yaml');
+  const runbookPath = path.join(rootDir, 'docs/PRODUCTION_SETUP.md');
+  const web = () => prod.services.find((s) => s.type === 'web') as RenderService & { autoDeploy?: boolean; autoDeployTrigger?: string };
+  const worker = () => prod.services.find((s) => s.type === 'worker') as RenderService & { autoDeploy?: boolean; autoDeployTrigger?: string };
+  const kv = () => prod.services.find((s) => s.type === 'keyvalue') as RenderService;
+  const envOf = (service: RenderService, key: string) => service.envVars?.find((v) => v.key === key);
+
+  /** What a process would see: fixed values as written, fromService copied, typed and generated secrets as stand-ins. */
+  function simulatedEnv(service: RenderService): NodeJS.ProcessEnv {
+    const env: NodeJS.ProcessEnv = {};
+    const fingerprints = loadUidaiCertificates().map((k) => k.fingerprint256).join(',');
+    const standIn = (key: string) =>
+      key === 'UIDAI_CERT_FINGERPRINTS' ? fingerprints : key === 'SUPABASE_URL' ? 'https://example.supabase.co' : `stand-in-${key.toLowerCase()}-0123456789abcdef0123456789`;
+    for (const v of service.envVars ?? []) {
+      if (v.value !== undefined) env[v.key] = String(v.value);
+      else if (v.fromService?.type === 'keyvalue') env[v.key] = v.fromService.property === 'port' ? '6379' : 'red-standin';
+      else if (v.fromService) {
+        const source = envOf(web(), v.fromService.envVarKey ?? '');
+        env[v.key] = source?.value !== undefined ? String(source.value) : standIn(v.key);
+      } else env[v.key] = standIn(v.key);
+    }
+    return env;
+  }
+
+  it('is a web service, a worker and a paid Key Value in Singapore, named apart from the test services', () => {
+    expect(prod.services.map((s) => s.type).sort()).toEqual(['keyvalue', 'web', 'worker']);
+    const otherNames = new Set([...load('render.yaml').services, ...load('render.free.yaml').services].map((s) => s.name));
+    for (const service of prod.services) {
+      expect(otherNames.has(service.name)).toBe(false);
+      expect(service.name.startsWith('laboura-prod-')).toBe(true);
+      expect(service.region).toBe('singapore');
+      expect(service.plan).toBeDefined();
+      expect(service.plan).not.toBe('free');
+    }
+    expect(kv().maxmemoryPolicy).toBe('noeviction');
+    expect(kv().ipAllowList).toEqual([]);
+  });
+
+  it('never deploys by itself: auto-deploy is off on the web service and the worker', () => {
+    for (const service of [web(), worker()]) {
+      expect(service.autoDeploy).toBe(false);
+      expect(service.autoDeployTrigger).toBe('off');
+    }
+  });
+
+  it('builds, migrates and starts like render.yaml (migrations on the web service only, no seed)', () => {
+    const paid = load('render.yaml');
+    const paidWeb = paid.services.find((s) => s.type === 'web') as RenderService;
+    const paidWorker = paid.services.find((s) => s.type === 'worker') as RenderService;
+    expect(web().buildCommand).toBe(paidWeb.buildCommand);
+    expect(web().preDeployCommand).toBe('npm run migrate:deploy');
+    expect(web().startCommand).toBe('npm run start:prod');
+    expect(web().healthCheckPath).toBe('/health');
+    expect(worker().buildCommand).toBe(paidWorker.buildCommand);
+    expect(worker().preDeployCommand).toBeUndefined();
+    expect(worker().startCommand).toBe('npm run start:worker');
+    // The test data seed never runs on production: no build, pre-deploy or start command calls it.
+    for (const service of [web(), worker()]) {
+      for (const command of [service.buildCommand, service.preDeployCommand, service.startCommand]) expect(command ?? '').not.toMatch(/seed/);
+    }
+  });
+
+  it('is the live setup on both app services, with the addresses app.laboura.in and field.laboura.in', () => {
+    for (const service of [web(), worker()]) {
+      expect(envOf(service, 'LABOURA_SETUP')?.value).toBe('live');
+      expect(envOf(service, 'NODE_ENV')?.value).toBe('production');
+      expect(envOf(service, 'CUSTOMER_OTP_TEST_MODE')?.value).toBe('off');
+    }
+    expect(envOf(web(), 'PROCESS_ROLE')?.value).toBe('web');
+    expect(envOf(worker(), 'PROCESS_ROLE')?.value).toBe('worker');
+    expect(envOf(web(), 'PUBLIC_APP_URL')?.value).toBe('https://app.laboura.in');
+    expect(envOf(web(), 'FIELD_HOST')?.value).toBe('field.laboura.in');
+    expect(envOf(worker(), 'PUBLIC_APP_URL')?.fromService).toEqual({ type: 'web', name: 'laboura-prod-api', envVarKey: 'PUBLIC_APP_URL' });
+    expect(envOf(web(), 'WORKER_HEARTBEAT_CHECK')?.value).toBe('true');
+    expect(resolveTrustProxyHops(envOf(web(), 'TRUST_PROXY_HOPS')?.value)).toBe(2);
+  });
+
+  it('is WhatsApp only through Meta: SMS off, no pretend SMS, on both app services', () => {
+    for (const service of [web(), worker()]) {
+      expect(envOf(service, 'SMS_PROVIDER_MODE')?.value).toBe('off');
+      expect(envOf(service, 'WHATSAPP_PROVIDER_MODE')?.value).toBe('meta');
+      // Values the provider factories accept (an unknown value stops the start).
+      expect(['mock', 'real', 'msg91', 'dlt']).toContain(envOf(service, 'OTP_PROVIDER_MODE')?.value);
+      expect(['mock', 'real', 'razorpay']).toContain(envOf(service, 'PAYMENT_PROVIDER_MODE')?.value);
+      expect(['mock', 'telecmi', 'real', 'exotel', 'twilio']).toContain(envOf(service, 'TELEPHONY_PROVIDER_MODE')?.value);
+      expect(['mock', 'real', 'expo']).toContain(envOf(service, 'CUSTOMER_PUSH_PROVIDER_MODE')?.value);
+    }
+    // The worker sends WhatsApp messages too: it gets the sending keys from the web service.
+    for (const key of ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_BUSINESS_ACCOUNT_ID']) {
+      expect(envOf(web(), key)).toMatchObject({ sync: false });
+      expect(envOf(worker(), key)?.fromService).toEqual({ type: 'web', name: 'laboura-prod-api', envVarKey: key });
+    }
+    for (const key of ['WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN']) expect(envOf(web(), key)).toMatchObject({ sync: false });
+  });
+
+  it('turns Cloudflare Access on from the first start and asks for its two values', () => {
+    expect(envOf(web(), 'CLOUDFLARE_ACCESS_ENFORCED')?.value).toBe('true');
+    expect(envOf(web(), 'CLOUDFLARE_ACCESS_TEAM_DOMAIN')).toMatchObject({ sync: false });
+    expect(envOf(web(), 'CLOUDFLARE_ACCESS_AUD')).toMatchObject({ sync: false });
+  });
+
+  it('passes every start-up check of the live setup, on the web service and on the worker', () => {
+    for (const service of [web(), worker()]) {
+      const env = simulatedEnv(service);
+      expect(() => assertKnownProcessRole(env)).not.toThrow();
+      expect(() => assertDurableUploadStorage(env)).not.toThrow();
+      expect(() => assertNoMockIdCheck(env)).not.toThrow();
+      expect(() => assertNoPretendSmsOnLive(env)).not.toThrow();
+      expect(() => assertStoreReviewLoginSafe(env)).not.toThrow();
+      expect(() => assertUidaiCertificatesPinned(env)).not.toThrow();
+      expect(() => assertCustomerOtpTestModeSafe(env)).not.toThrow();
+      expect(() => assertHumanCheckSafe(env)).not.toThrow();
+      expect(resolveTrustProxyHops(env.TRUST_PROXY_HOPS)).toBeGreaterThanOrEqual(0);
+      for (const key of ['JWT_SECRET', 'LOGIN_CODE_SECRET', 'CALL_ROUTING_KEY', 'PAYOUT_ACCOUNT_KEY', 'PERMANENT_BAN_HASH_KEY', 'DATABASE_URL', 'PUBLIC_APP_URL']) {
+        expect({ service: service.name, key, set: Boolean(env[key]) }).toEqual({ service: service.name, key, set: true });
+      }
+    }
+    // The UIDAI check really runs on live: without the fingerprints it refuses.
+    expect(() => assertUidaiCertificatesPinned({ ...simulatedEnv(worker()), UIDAI_CERT_FINGERPRINTS: '' })).toThrow(/UIDAI_CERT_FINGERPRINTS/);
+    // Cloudflare Access on: the web service starts only with its team domain and AUD.
+    const saved = { ...process.env };
+    try {
+      Object.assign(process.env, simulatedEnv(web()));
+      expect(() => new CloudflareAccessVerifier().onModuleInit()).not.toThrow();
+    } finally {
+      for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
+      Object.assign(process.env, saved);
+    }
+  });
+
+  it('commits no secret: secrets are generated, typed in the dashboard or copied from the web service', () => {
+    const fixedAllowed = new Set([
+      'NODE_ENV', 'PROCESS_ROLE', 'LABOURA_SETUP', 'TRUST_PROXY_HOPS', 'WORKER_HEARTBEAT_CHECK', 'PUBLIC_APP_URL', 'FIELD_HOST',
+      'REDIS_TLS', 'JWT_EXPIRES_IN', 'CUSTOMER_OTP_TEST_MODE', 'CUSTOMER_OTP_DAILY_LIMIT', 'HUMAN_CHECK_PROVIDER_MODE',
+      'CANDIDATE_PHOTO_STORAGE_MODE', 'BUSINESS_PHOTO_STORAGE_MODE', 'AGREEMENT_STORAGE_MODE', 'RECORDING_STORAGE_MODE',
+      'CLOUDFLARE_ACCESS_ENFORCED', 'SMS_PROVIDER_MODE', 'OTP_PROVIDER_MODE', 'WHATSAPP_PROVIDER_MODE', 'PAYMENT_PROVIDER_MODE',
+      'TELEPHONY_PROVIDER_MODE', 'CUSTOMER_PUSH_PROVIDER_MODE',
+    ]);
+    for (const service of [web(), worker()]) {
+      for (const v of service.envVars ?? []) {
+        if (v.value !== undefined) {
+          expect({ service: service.name, key: v.key, fixedAllowed: fixedAllowed.has(v.key) }).toEqual({ service: service.name, key: v.key, fixedAllowed: true });
+          expect(String(v.value)).not.toMatch(/postgres(ql)?:\/\/|redis:\/\/|password|secret/i);
+        } else {
+          expect(v.sync === false || v.generateValue === true || v.fromService !== undefined).toBe(true);
+        }
+      }
+    }
+    for (const key of ['JWT_SECRET', 'LOGIN_CODE_SECRET', 'STAFF_BOOTSTRAP_SECRET', 'CALL_ROUTING_KEY', 'PAYOUT_ACCOUNT_KEY', 'PERMANENT_BAN_HASH_KEY', 'CUSTOMER_JWT_SECRET']) {
+      expect(envOf(web(), key)?.generateValue).toBe(true);
+    }
+  });
+
+  it('copies to the worker only settings the production web service declares, and wires Redis from its own Key Value', () => {
+    for (const v of worker().envVars ?? []) {
+      if (v.fromService?.type === 'web') {
+        expect(v.fromService.name).toBe('laboura-prod-api');
+        expect({ key: v.key, declaredOnWeb: Boolean(envOf(web(), v.fromService.envVarKey ?? '')) }).toEqual({ key: v.key, declaredOnWeb: true });
+      }
+    }
+    for (const service of [web(), worker()]) {
+      expect(envOf(service, 'REDIS_HOST')?.fromService).toEqual({ type: 'keyvalue', name: 'laboura-prod-redis', property: 'host' });
+      expect(envOf(service, 'REDIS_PORT')?.fromService).toEqual({ type: 'keyvalue', name: 'laboura-prod-redis', property: 'port' });
+      expect(envOf(service, 'REDIS_PASSWORD')).toBeUndefined();
+    }
+  });
+
+  it('docs/PRODUCTION_SETUP.md covers every setting the web service declares, the manual release and the go-live checklist', () => {
+    expect(fs.existsSync(runbookPath)).toBe(true);
+    const runbook = fs.readFileSync(runbookPath, 'utf8');
+    for (const v of web().envVars ?? []) expect({ key: v.key, documented: runbook.includes(v.key) }).toEqual({ key: v.key, documented: true });
+    for (const text of ['render.production.yaml', 'Auto Sync', 'Manual Deploy', 'app.laboura.in', 'field.laboura.in', 'laboura-production', 'Go-live checklist', 'EXPO_PUBLIC_API_URL']) {
+      expect(runbook).toContain(text);
+    }
+  });
+});
