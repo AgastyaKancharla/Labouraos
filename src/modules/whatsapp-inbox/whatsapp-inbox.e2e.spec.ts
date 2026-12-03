@@ -499,6 +499,11 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
     await asB('link', { code: seeker.code }).expect(404);
     // WhatsApp take: a conversation already with another agent is 404
     await asB('take').expect(404);
+    // WhatsApp media: another agent cannot open a voice note or photo in this conversation (404)
+    const voiceNote = await prisma.whatsAppMessage.create({ data: { conversationId: conv.id, direction: 'in', kind: 'audio', status: 'received', mediaId: 'media-scope-check' } });
+    await api().get(`/whatsapp/messages/${voiceNote.id}/media`).set('Authorization', bearer(agentB)).expect(404);
+    await api().get(`/whatsapp/messages/${voiceNote.id}/media`).set('Authorization', bearer(tl2)).expect(404);
+    await prisma.whatsAppMessage.delete({ where: { id: voiceNote.id } });
     // WhatsApp assign: another team's Team Lead cannot see it (404)
     await api().post(`/whatsapp/conversations/${conv.id}/assign`).set('Authorization', bearer(tl2)).send({ staffId: agentC.id }).expect(404);
     // WhatsApp assign body:staffId: a Team Lead cannot hand it to another team's agent (403)
