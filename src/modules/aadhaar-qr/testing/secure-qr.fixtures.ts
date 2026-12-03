@@ -14,8 +14,16 @@ export const SYNTHETIC_JP2_PHOTO = Buffer.from(
   'base64',
 );
 
+/**
+ * The same picture as a bare JPEG 2000 codestream (SOC FF 4F, SIZ FF 51 …): how UIDAI's own sample
+ * carries its photo, and the open-source decoders say real cards do too. It starts with a 0xFF byte
+ * right after the last text field's 0xFF delimiter.
+ */
+export const SYNTHETIC_J2K_PHOTO = Buffer.from(SYNTHETIC_JP2_PHOTO.subarray(SYNTHETIC_JP2_PHOTO.indexOf(Buffer.from([0xff, 0x4f, 0xff, 0x51]))));
+
 export interface SyntheticQr {
-  version?: 'V2' | 'V3' | null;
+  /** "V2", "V3", "V4", "V5"…: the newer layout (version marker first, mobile last 4 after the address). */
+  version?: `V${number}` | null;
   indicator?: 0 | 1 | 2 | 3;
   /** Last 4 digits of the (made-up) Aadhaar number; its last digit sets the mobile hash rounds. */
   last4?: string;

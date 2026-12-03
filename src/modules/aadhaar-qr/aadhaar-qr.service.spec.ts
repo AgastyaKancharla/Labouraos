@@ -12,7 +12,7 @@ import { ID_PHOTO_EXPIRED_REASON } from './id-check-photo.service';
 import { UNDER_18_SELF_LIFT_REFUSED, Under18StopService } from './under18-stop.service';
 import { oneRegistrationCheck, REGISTRATION_ALREADY_CHECKED } from './one-registration-check';
 import { MemoryCandidatePhotoStorage } from '../job-seeker/photo-storage';
-import { buildSecureQr, testSigner } from './testing/secure-qr.fixtures';
+import { buildSecureQr, SYNTHETIC_J2K_PHOTO, testSigner } from './testing/secure-qr.fixtures';
 import { fakePrisma, FakePrisma } from './testing/fake-prisma';
 import { aadhaarFingerprint, BANNED_MESSAGE, otherIdFingerprint } from '../conduct/permanent-ban.check';
 
@@ -595,6 +595,45 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
       expect(out.result).toBe('verified');
       expect(prisma.idCheckDetail.rows[0]).toMatchObject({ photoPath: null });
     });
+
+    it('3 Dec 2026: says in the log that the Team Lead already checked (not a decoder fault), with no personal data', async () => {
+      const { service, prisma } = setup();
+      prisma.teamLeadCheck.rows.push({ id: 'tlc-1', subjectType: 'job_seeker', subjectId: 'js-1', verdict: 'ok', createdAt: NOW });
+      const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+      const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      try {
+        await service.checkJobSeeker('js-1', qr({ version: 'V3' }), { channel: 'link', now: NOW });
+        const lines = log.mock.calls.map((c) => String(c[0]));
+        expect(lines.some((l) => /photo not kept .*Team Lead already checked/.test(l))).toBe(true);
+        expect(warn.mock.calls.some((c) => /could not be converted/.test(String(c[0])))).toBe(false);
+        expect(lines.join('\n')).not.toMatch(/Kavya|Ramesh|0001|560076/);
+      } finally {
+        log.mockRestore();
+        warn.mockRestore();
+      }
+    });
+
+    // 3 Dec 2026 (test round: no Aadhaar QR photo ever kept). Newer cards with the photo as a bare
+    // codestream, like real ones: the photo is kept as a JPEG for a passed check and for a check
+    // waiting for the Team Lead; a failed check keeps none.
+    for (const version of ['V2', 'V3', 'V4', 'V5'] as const) {
+      it(`${version}: a passed check and a name-differs check both keep the QR photo as a JPEG; under 18 keeps none`, async () => {
+        const passed = setup();
+        expect((await passed.service.checkJobSeeker('js-1', qr({ version, photo: SYNTHETIC_J2K_PHOTO }), { channel: 'link', now: NOW })).result).toBe('verified');
+        const kept = passed.prisma.idCheckDetail.rows[0]!.photoPath as string;
+        expect(kept).toMatch(/^aadhaar-qr\/job_seeker\/js-1\/.+\.jpg$/);
+        expect(passed.storage.has(kept)).toBe(true);
+
+        const waiting = setup();
+        expect((await waiting.service.checkJobSeeker('js-1', qr({ version, name: 'Kaavya Ramesh', photo: SYNTHETIC_J2K_PHOTO }), { channel: 'link', now: NOW })).result).toBe('name_mismatch');
+        expect(waiting.prisma.identityVerification.rows[0]).toMatchObject({ status: 'pending' });
+        expect(waiting.storage.has(waiting.prisma.idCheckDetail.rows[0]!.photoPath as string)).toBe(true);
+
+        const minor = setup();
+        expect((await minor.service.checkJobSeeker('js-1', qr({ version, dob: '15-11-2010', photo: SYNTHETIC_J2K_PHOTO }), { channel: 'link', now: NOW })).result).toBe('under_18');
+        expect(minor.prisma.idCheckDetail.rows).toHaveLength(0);
+      });
+    }
 
     it('a delete that fails after the decision keeps the row for the daily run (expiry = now), which retries it first', async () => {
       const { service, prisma, photos, storage } = setup();
