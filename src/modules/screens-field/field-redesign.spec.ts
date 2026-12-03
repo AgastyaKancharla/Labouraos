@@ -469,7 +469,7 @@ describe('Laboura Field redesign: Today, Today\'s work, businesses, agreement, j
       canAct: false, isMine: false, contact: null, nextStep: { kind: 'none' },
       actions: { recordVisit: false, callOwner: false, addVacancy: false, resendAgreement: false, showCandidates: false },
     });
-    expect(viewOnly.checklist.agreement).toEqual({ state: 'signed', signedAt: expect.any(String) });
+    expect(viewOnly.checklist.agreement).toEqual({ state: 'signed', signedAt: expect.any(String), newerVersion: false });
     expect(viewOnly.vacancies.every((v: { nextStep: { kind: string }; contactPhoneLast4: unknown }) => v.nextStep.kind === 'none' && v.contactPhoneLast4 === null)).toBe(true);
     await get(agent, '/field-work/businesses/BZ-NOPE0/page').expect(404);
   });

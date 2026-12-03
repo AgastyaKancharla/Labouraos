@@ -96,6 +96,7 @@ export const en = {
   "pub.open.title": "Complete your registration",
   "pub.open.intro": "4 short steps. Each one is saved as soon as you finish it, so you can stop and come back to this link within 48 hours.",
   "pub.open.alreadyComplete": "Your registration is already complete. Type the code to see the details.",
+  "pub.open.termsUpdated": "We have updated our terms. Type the code to read and accept them; your registration stays as it is.",
   "pub.open.step1": "1. Your permission",
   "pub.open.step2": "2. A selfie",
   "pub.open.step3": "3. Pay ₹499",

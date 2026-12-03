@@ -121,6 +121,15 @@ export function refundGuaranteeDeadline(paymentReceivedAt: Date, guaranteeDays: 
 }
 
 /**
+ * 3 Dec (bug 6 of 2 Dec): "Day X of 30", the same on every screen. Day 1 is the first 24 hours
+ * after the 30 days start; never below 1 or above the number of days.
+ */
+export function guaranteeDayOf(startsAt: Date, guaranteeDays: number, now: Date): number {
+  const elapsed = Math.floor((now.getTime() - startsAt.getTime()) / (24 * 60 * 60 * 1000));
+  return Math.min(guaranteeDays, Math.max(1, elapsed + 1));
+}
+
+/**
  * Checks whether the given 'now' date is within the refund guarantee window.
  * Returns true if now <= refundGuaranteeDeadline(paymentReceivedAt, guaranteeDays).
  * Uses injectable time (now), never inline new Date() per AGENTS.md §9.

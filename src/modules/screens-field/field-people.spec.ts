@@ -266,7 +266,7 @@ describe('Laboura Field lists (22 Nov): GET /field-work/businesses, /field-work/
     expect(by(waiting.id).row).toMatchObject({ status: 'waiting_tl', action: null, waiting: true, group: 'waiting_tl' });
     // The selfie is a short-lived signed link (memory storage in tests).
     expect(by(waiting.id).photoUrl).toEqual(expect.stringContaining(`job-seekers/${waiting.id}/selfie.jpg`));
-    expect(by(paid.id)).toMatchObject({ hits: 2, guarantee: { day: 4, days: expect.any(Number) }, row: { status: 'active', done: true, group: 'active' } });
+    expect(by(paid.id)).toMatchObject({ hits: 2, guarantee: { day: 5, days: expect.any(Number) }, row: { status: 'active', done: true, group: 'active' } });
     // Needs action first.
     const groups = res.filter((s) => [fresh.id, linked.id, waiting.id, paid.id].includes(s.id)).map((s) => s.row.group);
     expect(groups).toEqual(['needs_action', 'needs_action', 'waiting_tl', 'active']);

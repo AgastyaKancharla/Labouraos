@@ -4,14 +4,14 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { peopleOwnedBy } from '../../common/rbac/own-team';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
-import { refundGuaranteeDeadline } from '../../common/money/money';
+import { guaranteeDayOf, refundGuaranteeDeadline } from '../../common/money/money';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { agentViewerFor, fieldAgentCanAct } from '../business/business-agent-view';
 import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, CandidatePhotoStorage } from '../job-seeker/photo-storage';
 import { PricingService } from '../pricing/pricing.service';
 import { ProfileStuckService, StuckView } from '../profile-stuck/profile-stuck.service';
 import { REVISIT_OUTCOMES } from '../field-visit/field-visit.constants';
-import { DAY_MS, FieldVisitClock, istDateKey, keyFromDate } from '../field-visit/field-visit-clock';
+import { FieldVisitClock, istDateKey, keyFromDate } from '../field-visit/field-visit-clock';
 import { BusinessNextStep, FieldRedesignService } from './field-redesign.service';
 
 type Actor = { sub: string; role: string };
@@ -626,7 +626,7 @@ export class FieldPeopleService {
   private guarantee(startsAt: Date | null, status: string, days: number, now: Date): { day: number; days: number; endsAt: string } | null {
     if (!startsAt || ENDED_SEEKER.includes(status)) return null;
     const deadline = refundGuaranteeDeadline(startsAt, days);
-    const day = Math.min(days, Math.max(1, days - Math.ceil((deadline.getTime() - now.getTime()) / DAY_MS)));
+    const day = guaranteeDayOf(startsAt, days, now);
     return { day, days, endsAt: deadline.toISOString() };
   }
 

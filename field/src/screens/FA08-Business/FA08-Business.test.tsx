@@ -118,6 +118,15 @@ describe('FA08 the one business page', () => {
     expect(screen.getByTestId('fa08-hidden')).toHaveTextContent(/no visit with a selfie was inside the shop’s area/);
   });
 
+  // 3 Dec (bug 12 of 2 Dec): "Signed" did not say a newer agreement exists.
+  it('signed an older agreement: the checklist says a newer one is out', async () => {
+    const page = businessPage({ checklist: { ...businessPage().checklist, agreement: { state: 'signed', signedAt: '2026-11-15T10:40:00.000Z', newerVersion: true } } });
+    const { route } = routeTable({ '/field-work/businesses/b-1/page': page });
+    await renderWithApp(<BusinessScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('fa08-check-agreement'));
+    expect(screen.getByTestId('fa08-check-agreement')).toHaveTextContent(/Signed an older version/);
+  });
+
   it('rev 189: a later visit to the onboarded business shows "Already onboarded" in the visit history', async () => {
     const page = businessPage();
     page.visits = [{ ...page.visits[0], id: 'v-5', outcome: 'already_onboarded' }, ...page.visits];

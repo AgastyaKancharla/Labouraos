@@ -346,6 +346,11 @@ export function todayKeyIst(now: number = Date.now()): string {
   return new Date(now + 330 * 60_000).toISOString().slice(0, 10);
 }
 
+/** The time now in India as HH:MM (3 Dec: today's time list starts after it). */
+export function nowClockIst(now: number = Date.now()): string {
+  return new Date(now + 330 * 60_000).toISOString().slice(11, 16);
+}
+
 export function addDays(key: string, days: number): string {
   const d = new Date(`${key}T00:00:00.000Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -553,12 +558,14 @@ export function formatClock(hhmm: string): string {
 }
 
 /** A clock picker in 15-minute steps by default (never typed). */
-export function TimeField({ label, value, onChange, from = '09:00', to = '21:00', step = 15, required, error, testID }: {
+export function TimeField({ label, value, onChange, from = '09:00', to = '21:00', step = 15, after, required, error, testID }: {
   label: string;
   value: string;
   onChange: (hhmm: string) => void;
   from?: string;
   to?: string;
+  /** 3 Dec: only times later than this (HH:MM), e.g. the time now when the date is today. */
+  after?: string;
   /** Minutes between choices (corrections use 5). */
   step?: number;
   required?: boolean;
@@ -571,10 +578,11 @@ export function TimeField({ label, value, onChange, from = '09:00', to = '21:00'
     const [th, tm] = to.split(':').map(Number);
     for (let min = fh * 60 + fm; min <= th * 60 + tm; min += step) {
       const key = `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+      if (after && key <= after) continue;
       out.push({ value: key, label: formatClock(key) });
     }
     return out;
-  }, [from, to, step]);
+  }, [from, to, step, after]);
   return <SelectField label={label} value={value} choices={choices} onChange={onChange} required={required} error={error} testID={testID} />;
 }
 

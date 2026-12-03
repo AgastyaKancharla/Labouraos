@@ -23,6 +23,8 @@ export interface JourneyLocked {
   paymentConfirmed: boolean;
   /** Refunded or banned: nothing is left to do on this link; the page says so (never why). */
   registrationClosed: boolean;
+  /** 3 Dec (bug 5 of 2 Dec): he agreed to older terms; the page says "updated terms" before the code. */
+  termsUpdateDue: boolean;
 }
 
 /** payPageToken (INF-1): opens his ₹499 pay page while it waits for money; the UPI reference no longer does. */
@@ -60,6 +62,7 @@ export class RegistrationJourneyService {
         paymentConfirmed: Boolean(seeker.paymentReceivedAt) && !PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
         // #204 review: without this a refunded or banned person's Paid page polled "confirming" forever.
         registrationClosed: PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
+        termsUpdateDue: Boolean(seeker.termsAcceptedAt) && this.legal ? Boolean((await this.legal.status('job_seeker', seeker.id)).needsReconsent) : false,
       };
     }
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([

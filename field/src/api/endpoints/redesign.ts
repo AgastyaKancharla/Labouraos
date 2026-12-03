@@ -341,6 +341,8 @@ export interface AgreementChecklist {
   sentToLast4?: string | null;
   canResend?: boolean;
   resendAvailableAt?: string | null;
+  /** 3 Dec: signed, but not today's version; the owner can sign the newer one. */
+  newerVersion?: boolean;
 }
 
 export type CandidatesHiddenReason = 'suspended' | 'paused' | 'agreement_not_signed' | 'visit_outside_area' | 'not_verified' | null;

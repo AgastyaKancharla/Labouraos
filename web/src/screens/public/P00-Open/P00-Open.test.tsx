@@ -38,6 +38,14 @@ describe('P00-Open / P02r-Resume', () => {
     expect(sessionStorage.getItem(`laboura_reg_otp:${TOKEN}`)).toBe('req-1');
   });
 
+  // 3 Dec (bug 5 of 2 Dec): a terms link said only "already complete" before the code.
+  it('a person on older terms is told the terms changed, before the code', async () => {
+    mockApi({ [`GET /registration/${TOKEN}/status`]: { ...locked, registrationComplete: true, termsUpdateDue: true } });
+    render();
+    expect(await screen.findByText(/We have updated our terms/)).toBeInTheDocument();
+    expect(screen.queryByText(/already complete/)).not.toBeInTheDocument();
+  });
+
   it('a wrong code says so and keeps him on the page', async () => {
     mockApi({
       [`GET /registration/${TOKEN}/status`]: { ...locked, language: null },

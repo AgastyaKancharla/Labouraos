@@ -160,4 +160,39 @@ describe('No answer (CA05n)', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/counts as one hit$/)).not.toBeInTheDocument();
   });
+
+  // 3 Dec (Codex on #248): "one hit (recorded tonight)" only when the notice went out and he is Active.
+  it('both halves missed: one hit only with the notice sent and an Active profile, otherwise pending', async () => {
+    const noAnswer = (whatsapp: { status: string; at: string } | null) =>
+      call({
+        status: 'no_answer',
+        answered: false,
+        answeredAt: null,
+        final: true,
+        startedAt: '2026-11-11T11:11:30Z',
+        endedAt: '2026-11-11T11:12:00Z',
+        noAnswer: { endedAt: '2026-11-11T11:12:00Z', whatsapp, nextTryAt: null, missedToday: 2, missedMorning: true, missedEvening: true, missedForHit: 2 },
+        next: null,
+      });
+    mockApi({ 'GET /call-work/people/js1': seekerProfile({ status: 'active' }), 'GET /call-work/calls/c1': noAnswer({ status: 'sent', at: '2026-11-11T11:12:05Z' }) });
+    signInAs('call_agent');
+    const first = renderScreen(<NoAnswer />, { ...opts, path: '/call-agent/calls/c1/no-answer', route: '/call-agent/calls/:id/no-answer' });
+    expect(await screen.findByText('Morning missed · evening missed · with the WhatsApp this is one hit (recorded tonight)')).toBeInTheDocument();
+    first.unmount();
+
+    mockApi({ 'GET /call-work/people/js1': seekerProfile({ status: 'active' }), 'GET /call-work/calls/c1': noAnswer({ status: 'failed', at: '2026-11-11T11:12:05Z' }) });
+    const second = renderScreen(<NoAnswer />, { ...opts, path: '/call-agent/calls/c1/no-answer', route: '/call-agent/calls/:id/no-answer' });
+    expect(await screen.findByText(/the hit is pending/)).toBeInTheDocument();
+    expect(screen.queryByText(/recorded tonight/)).not.toBeInTheDocument();
+    second.unmount();
+
+    mockApi({ 'GET /call-work/people/js1': seekerProfile({ status: 'active' }), 'GET /call-work/calls/c1': noAnswer({ status: 'queued', at: '2026-11-11T11:12:05Z' }) });
+    const third = renderScreen(<NoAnswer />, { ...opts, path: '/call-agent/calls/c1/no-answer', route: '/call-agent/calls/:id/no-answer' });
+    expect(await screen.findByText(/the hit is pending/)).toBeInTheDocument();
+    third.unmount();
+
+    mockApi({ 'GET /call-work/people/js1': seekerProfile({ status: 'paid_waiting_id' }), 'GET /call-work/calls/c1': noAnswer({ status: 'sent', at: '2026-11-11T11:12:05Z' }) });
+    renderScreen(<NoAnswer />, { ...opts, path: '/call-agent/calls/c1/no-answer', route: '/call-agent/calls/:id/no-answer' });
+    expect(await screen.findByText(/the hit is pending/)).toBeInTheDocument();
+  });
 });

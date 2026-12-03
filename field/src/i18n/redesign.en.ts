@@ -139,6 +139,7 @@ export const redesignEn = {
   'fa07b.state.link_expired': 'Expired',
   'fa07b.state.not_sent': 'Not sent',
   'fa07b.signed': 'Agreement signed',
+  'biz.check.agreementNewer': 'Signed an older version. A newer agreement is out; send the link if the owner should sign it.',
   'fa07b.signedBy': 'Signed by {name}',
   'fa07b.signedAt': 'on {time}',
   'fa07b.resend': 'Resend agreement link',

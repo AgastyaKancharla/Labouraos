@@ -260,7 +260,7 @@ describe('Call agent console lists (23 Nov): GET /call-work/my/job-seekers | bus
     expect(by(fresh.id)).toMatchObject({ name: 'CL Fresh Ravi', trade: 'Cook', yearsExperience: 2, locality: 'Bommanahalli', photoUrl: null, guarantee: null, row: { status: 'link_not_sent', action: 'registration_link', group: 'needs_action' } });
     expect(by(fresh.id).phoneLast4).toMatch(/^\d{4}$/);
     expect(by(linked.id).row).toMatchObject({ status: 'link_not_finished', action: 'registration_link' });
-    expect(by(paid.id)).toMatchObject({ hits: 1, guarantee: { day: 4 }, row: { status: 'active', done: true, group: 'active' } });
+    expect(by(paid.id)).toMatchObject({ hits: 1, guarantee: { day: 5 }, row: { status: 'active', done: true, group: 'active' } });
     // Needs action first.
     const groups = body.results.map((s: { row: { group: string } }) => s.row.group);
     expect(groups.indexOf('active')).toBeGreaterThan(groups.lastIndexOf('needs_action'));
