@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../common/prisma/prisma.service';
+import type { AuditService } from '../../common/audit/audit.service';
 
 /**
  * ID checks that wait for a Team Lead's decision.
@@ -29,7 +30,7 @@ export function isAadhaarNameReview(row: { status: string; vendor: string | null
  */
 export async function replacedChecksDone(
   prisma: PrismaService,
-  audit: { log(entry: Record<string, unknown>): Promise<unknown> },
+  audit: Pick<AuditService, 'log'>,
   subject: { type: 'job_seeker' | 'referral' },
   verificationIds: string[],
   reason: string,
