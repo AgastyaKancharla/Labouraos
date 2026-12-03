@@ -75,4 +75,29 @@ describe('C-JobSeeker consent and registration (17 Nov)', () => {
     await userEvent.click(within(d).getByRole('button', { name: 'Refund requested by the job seeker (ID not verified)' }));
     await waitFor(() => expect(api.calls('POST /job-seekers/js3/refund')[0]?.body).toEqual({ idNotVerified: true }));
   });
+
+  // 3 Dec 2026 (test round): "Editing is locked, ask your Team Lead" had no Team Lead screen behind it.
+  it('a Team Lead can correct the name of a paid job seeker, with a reason', async () => {
+    const api = mockApi({
+      'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [],
+      'GET /team-lead/job-seekers/js3': { ...detail, status: 'paid_waiting_id' },
+      'GET /permanent-bans/job_seeker/js3': { banned: false },
+      'GET /legal/acceptances/job_seeker/js3': { status: { documentKey: 'job_seeker_terms', currentVersion: '1.3', acceptedVersion: '1.3', needsReconsent: false, noticeVersion: '1.3', currentNoticeVersion: '1.3' }, acceptances: [] },
+      'PATCH /job-seekers/js3': { id: 'js3', name: 'Kavya Ramesh' },
+    });
+    signInAs('team_lead');
+    renderScreen(<JobSeekerDetail />, { portal: 'team-lead', path: '/team-lead/job-seekers/js3', route: '/team-lead/job-seekers/:id', now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Correct the name' }));
+    const dialog = await screen.findByRole('dialog');
+    const save = within(dialog).getByRole('button', { name: 'Save the name' });
+    expect(save).toBeDisabled();
+    const name = within(dialog).getByLabelText(/Full name/);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Kavya  Ramesh');
+    expect(save).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Name as on his Aadhaar');
+    await userEvent.click(save);
+    await waitFor(() => expect(api.calls('PATCH /job-seekers/js3')[0]!.body).toEqual({ name: 'Kavya Ramesh', reason: 'Name as on his Aadhaar' }));
+  });
 });
+

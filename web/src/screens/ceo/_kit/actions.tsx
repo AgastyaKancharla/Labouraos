@@ -6,6 +6,7 @@ import { Modal } from '../../../components/Modal';
 import { TextField, SelectField, type SelectOption } from '../../../components/fields';
 import { useToast } from '../../../components/Toast';
 import { ApiError } from '../../../lib/api/errors';
+import { api } from '../../../lib/api/client';
 
 /**
  * A button that opens a confirm step (optionally asking for a reason and a
@@ -83,3 +84,55 @@ export function ActionButton({
     </>
   );
 }
+
+/**
+ * 3 Dec 2026 (test round): correct a job seeker's name once money is involved. The call agent's page
+ * says "Editing is locked because he has paid. To correct something, ask your Team Lead", so the
+ * Team Lead (and the Manager or CEO) does it here, with a reason kept in the audit log. Typical use:
+ * the registered name differs from the name on his ID (a newer Aadhaar check then matches).
+ */
+export function CorrectNameButton({ jobSeekerId, currentName }: { jobSeekerId: string; currentName: string }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(currentName);
+  const [reason, setReason] = useState('');
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const trimmed = name.trim().replace(/\s+/g, ' ');
+  const mutation = useMutation({
+    mutationFn: () => api.patch(`/job-seekers/${encodeURIComponent(jobSeekerId)}`, { name: trimmed, reason: reason.trim() }),
+    onSuccess: () => {
+      toast.success('Name corrected');
+      setOpen(false);
+      setReason('');
+      void queryClient.invalidateQueries();
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.'),
+  });
+  const ready = trimmed.length >= 2 && trimmed !== currentName && reason.trim().length > 0;
+  return (
+    <>
+      <Button onClick={() => { setName(currentName); setOpen(true); }}>Correct the name</Button>
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Correct the name"
+        dismissible={!mutation.isPending}
+        footer={
+          <>
+            <Button onClick={() => setOpen(false)} disabled={mutation.isPending}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!ready}>
+              Save the name
+            </Button>
+          </>
+        }
+      >
+        <p style={{ marginTop: 0 }}>Type the name exactly as it is on his ID. The change and your reason are kept in the audit log.</p>
+        <TextField label="Full name" value={name} onChange={setName} required />
+        <TextField label="Reason" value={reason} onChange={setReason} required />
+      </Modal>
+    </>
+  );
+}
+
