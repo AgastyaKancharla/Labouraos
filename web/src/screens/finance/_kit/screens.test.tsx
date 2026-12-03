@@ -55,6 +55,15 @@ describe('Money today (FN-Home)', () => {
     expect(screen.getByText(/4 refunds are with the CEO/)).toBeInTheDocument();
   });
 
+  it('"Paid out" shows the parts it adds up from: salaries, refunds, payouts and expenses (owner, 4 Dec 2026)', async () => {
+    const paidOut = { salariesPaise: 41260000, refundsPaise: 1043800, payoutsPaise: 45000, expensesPaise: 408400, totalPaise: 42757200 };
+    mockApi({ ...common, 'GET /finance/home': { ...home, stats: { ...home.stats, paidOut } } });
+    signInAs('finance');
+    renderScreen(<MoneyToday />, { portal: 'finance', path: '/finance', now: NOW });
+    expect(await screen.findByText('₹4,27,572')).toBeInTheDocument();
+    expect(screen.getByText('Salaries ₹4,12,600 · Refunds ₹10,438 · Payouts ₹450 · Expenses ₹4,084')).toBeInTheDocument();
+  });
+
   it('shows the error with a retry', async () => {
     mockApi({ ...common, 'GET /finance/home': apiError(500, 'Internal server error', 'req-fin') });
     signInAs('finance');

@@ -112,12 +112,14 @@ export class IdService implements OnModuleInit {
       }
     }
 
-    // Invoice numbers are one series across placement fees and no-bypass charges.
+    // Invoice numbers are one series across placement fees, no-bypass charges and the invoices
+    // issued on a payment (the business ₹499 first hire, a guarantee added later).
     try {
       await this.ensureSequenceExists('INV');
       await this.syncSequenceUp('INV', [
         { table: 'Placement', column: 'invoiceCode' },
         { table: 'BypassCharge', column: 'invoiceCode' },
+        { table: 'Payment', column: 'invoiceCode' },
       ]);
     } catch {
       // Ignore if table or column does not exist yet

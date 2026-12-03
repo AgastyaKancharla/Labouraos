@@ -33,4 +33,20 @@ describe('C-Payments-GST (money totals audit, 4 Dec 2026)', () => {
     expect(screen.queryByText(/To pay after/)).toBeNull();
     expect(screen.queryByText('GST 18%')).toBeNull();
   });
+
+  it('counts the first-hire invoices (the business ₹499, a guarantee added later) in the GST to pay (owner, 4 Dec 2026)', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/payments/gst': {
+        rows: [],
+        total: 0,
+        page: 1,
+        pageSize: 25,
+        summary: { collectedPaise: 0, bypassGstPaise: 0, bypassInvoices: 0, firstHireGstPaise: 54000, firstHireInvoices: 2, toPayPaise: 54000, creditNotes: 0, refundedFeePaise: 0, invoices: 0, due: { gstr1: '2026-12-11', gstr3b: '2026-12-20' } },
+      },
+    });
+    signInAs('ceo');
+    renderScreen(<PaymentsGst />, { portal: 'ceo', path: '/ceo/payments/gst', now: NOW });
+    expect(await screen.findByText('incl. ₹540 on 2 first-hire invoices')).toBeInTheDocument();
+  });
 });

@@ -10,7 +10,7 @@ import { PayrollService } from './payroll.service';
 import { assertUtrUnused } from '../../common/money/utr-registry';
 import { HEARD_FROM_VALUES } from '../job-seeker/job-seeker.validator';
 import { DateRange, RECEIVED_STATUSES, PAYOUT_TYPES, contains, sumPaise } from '../ceo-portal/ceo-common';
-import { MONEY_IN_TYPES, summariseReceived, withBypassCharges } from '../ceo-portal/ceo-money.service';
+import { MONEY_IN_TYPES, RECEIVED_PAYMENT_SELECT, summariseReceived, withBypassCharges } from '../ceo-portal/ceo-money.service';
 import {
   AUTO_EXPENSE_CATEGORIES,
   EXPENSE_CATEGORIES,
@@ -521,7 +521,7 @@ export class ExpenseService {
           type: { in: MONEY_IN_TYPES },
           OR: [{ confirmedAt: { gte: range.from, lte: range.to } }, { confirmedAt: null, paidAt: { gte: range.from, lte: range.to } }],
         },
-        select: { id: true, type: true, amount: true, placement: { select: { placementFee: true, gstAmount: true, firstHirePlan: true } } },
+        select: RECEIVED_PAYMENT_SELECT,
       }),
       this.refundsPaid(range),
       this.prisma.expense.findMany({ where: { status: { in: COUNTED }, billDate: { gte: range.from, lte: range.to } } }),

@@ -55,6 +55,8 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
   const q = useQuery({ queryKey: key, queryFn: () => api.get<FirstHireStatus>(`/businesses/${encodeURIComponent(businessId)}/first-hire`) });
   const [qr, setQr] = useState<string | null>(null);
   const [note, setNote] = useState('');
+  // How a ₹499 paid outside the app was paid (owner, 4 Dec 2026): it is recorded as a payment with it.
+  const [method, setMethod] = useState('');
   const done = (message: string) => {
     toast.success(message);
     void queryClient.invalidateQueries({ queryKey: key });
@@ -74,10 +76,11 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
     onError: fail,
   });
   const outside = useMutation({
-    mutationFn: () => api.post<FirstHireStatus>(`/businesses/${encodeURIComponent(businessId)}/first-hire/paid-outside`, { note }),
+    mutationFn: () => api.post<FirstHireStatus>(`/businesses/${encodeURIComponent(businessId)}/first-hire/paid-outside`, { note, method }),
     onSuccess: () => {
       setNote('');
-      done('Recorded: ₹499 paid outside the software');
+      setMethod('');
+      done('Recorded: ₹499 paid outside the software · counted in the money totals and the books');
     },
     onError: fail,
   });
@@ -188,7 +191,14 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
             onChange={(e) => setNote(e.target.value)}
             aria-label="How the ₹499 was paid"
           />
-          <Button size="compact" disabled={busy || note.trim().length < 3} loading={outside.isPending} onClick={() => outside.mutate()}>
+          <select className="input" style={{ flex: '0 1 200px' }} value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Paid by">
+            <option value="">Paid by…</option>
+            <option value="cash">Cash</option>
+            <option value="upi_direct">UPI to the company account</option>
+            <option value="bank_transfer">Bank transfer</option>
+            <option value="other">Other</option>
+          </select>
+          <Button size="compact" disabled={busy || note.trim().length < 3 || !method} loading={outside.isPending} onClick={() => outside.mutate()}>
             Record ₹499 paid outside
           </Button>
         </div>

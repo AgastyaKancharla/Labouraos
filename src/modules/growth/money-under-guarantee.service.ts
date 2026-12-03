@@ -16,6 +16,7 @@ import {
   ExposureResult,
 } from './guarantee-exposure';
 import { loadStandingWithdrawals } from '../consent/consent-withdrawal-state';
+import { firstHireRefundDue } from '../first-hire/first-hire.rules';
 
 export interface GuaranteeBucket {
   receivedPaise: number;
@@ -34,11 +35,13 @@ export interface GuaranteeTotals {
   activation: GuaranteeBucket;
   /** Placement fees as received, GST included (60-day guarantee and replacement windows). */
   placementFee: GuaranteeBucket;
+  /** The business ₹499 first hire: could go back while its 15-day first-hire window is open (owner, 4 Dec 2026). */
+  firstHire: GuaranteeBucket;
 }
 
 export interface GuaranteeRow {
   paymentCode: string;
-  type: 'activation' | 'placement_fee';
+  type: 'activation' | 'placement_fee' | 'first_hire';
   subjectCode: string | null;
   amountPaise: number;
   receivedAt: string;
@@ -85,10 +88,10 @@ function addTo(bucket: GuaranteeBucket, amount: number, state: GuaranteeState) {
 }
 
 function totalsOf(items: ClassifiedPayment[]): GuaranteeTotals {
-  const totals: GuaranteeTotals = { total: emptyBucket(), activation: emptyBucket(), placementFee: emptyBucket() };
+  const totals: GuaranteeTotals = { total: emptyBucket(), activation: emptyBucket(), placementFee: emptyBucket(), firstHire: emptyBucket() };
   for (const { row } of items) {
     addTo(totals.total, row.amountPaise, row.state);
-    addTo(row.type === 'activation' ? totals.activation : totals.placementFee, row.amountPaise, row.state);
+    addTo(row.type === 'activation' ? totals.activation : row.type === 'first_hire' ? totals.firstHire : totals.placementFee, row.amountPaise, row.state);
   }
   return totals;
 }
@@ -131,7 +134,7 @@ export class MoneyUnderGuaranteeService {
       range = { from: options.from, to: options.to, start, end };
     }
 
-    const items = [...(await this.activationItems(now)), ...(await this.placementFeeItems(now))];
+    const items = [...(await this.activationItems(now)), ...(await this.placementFeeItems(now)), ...(await this.firstHireItems(now))];
     items.sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime() || a.row.paymentCode.localeCompare(b.row.paymentCode));
     const inRange = range
       ? items.filter((item) => item.receivedAt >= range!.start && item.receivedAt < range!.end)
@@ -256,6 +259,61 @@ export class MoneyUnderGuaranteeService {
       });
     }
     return items;
+  }
+
+  /**
+   * The business ₹499 first hire (owner, 4 Dec 2026): it could go back while its first-hire window
+   * is open (no one selected within firstHireRefundDays of the payment → refunded in full, unless
+   * the business turned down firstHireRefundTurnDowns people). Refunded once a refund is raised;
+   * refund due once the window ended with none selected; otherwise safely earned. A ₹499 recorded
+   * as paid outside the app has no refund rule (FirstHireService), so it is safely earned.
+   */
+  private async firstHireItems(now: Date): Promise<ClassifiedPayment[]> {
+    const policy = await this.pricingService.current();
+    const payments = await this.prisma.payment.findMany({
+      where: { type: 'first_hire_fee', status: { in: [...RECEIVED_PAYMENT_STATUSES] }, businessId: { not: null } },
+      select: { code: true, amount: true, confirmedAt: true, paidAt: true, createdAt: true, businessId: true, confirmedBy: true, business: { select: { code: true } } },
+    });
+    if (payments.length === 0) return [];
+    const businessIds = [...new Set(payments.map((p) => p.businessId!))];
+    const [selections, refunds, turnDowns] = await Promise.all([
+      this.prisma.placement.groupBy({ by: ['businessId'], where: { businessId: { in: businessIds }, status: { not: 'cancelled' } }, _count: { _all: true } }),
+      this.prisma.payment.findMany({
+        where: { type: 'refund', refundKind: 'first_hire_unfilled', businessId: { in: businessIds }, status: { in: [...LIVE_REFUND_STATUSES] } },
+        select: { businessId: true },
+      }),
+      this.prisma.interview.findMany({ where: { businessId: { in: businessIds }, result: 'not_selected' }, select: { businessId: true, resultRecordedAt: true } }),
+    ]);
+    const selected = new Set(selections.filter((g) => g._count._all > 0).map((g) => g.businessId));
+    const refunded = new Set(refunds.map((r) => r.businessId));
+    const dayMs = 24 * 60 * 60 * 1000;
+    return payments.map((payment) => {
+      const receivedAt = this.receivedAt(payment);
+      const businessId = payment.businessId!;
+      const windowEnds = new Date(receivedAt.getTime() + policy.firstHireRefundDays * dayMs);
+      let state: GuaranteeState;
+      if (refunded.has(businessId)) state = 'refunded';
+      else if (payment.confirmedBy === 'recorded_outside' || selected.has(businessId)) state = 'safely_earned';
+      else if (now.getTime() < windowEnds.getTime()) state = 'under_guarantee';
+      else {
+        const turned = turnDowns.filter((t) => t.businessId === businessId && t.resultRecordedAt && t.resultRecordedAt >= receivedAt).length;
+        state = firstHireRefundDue({ paidAt: receivedAt, now, refundDays: policy.firstHireRefundDays, turnDownLimit: policy.firstHireRefundTurnDowns, turnDowns: turned, anySelection: false })
+          ? 'refund_due'
+          : 'safely_earned';
+      }
+      return {
+        receivedAt,
+        row: {
+          paymentCode: payment.code,
+          type: 'first_hire' as const,
+          subjectCode: payment.business?.code ?? null,
+          amountPaise: payment.amount,
+          receivedAt: receivedAt.toISOString(),
+          state,
+          guaranteeEndsAt: payment.confirmedBy === 'recorded_outside' ? null : windowEnds.toISOString(),
+        },
+      };
+    });
   }
 
   private async placementFeeItems(now: Date): Promise<ClassifiedPayment[]> {

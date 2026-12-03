@@ -27,13 +27,24 @@ export const FIRST_HIRE_UPGRADE_STATUSES = ['confirmed', 'active'] as const;
 
 /** Payment types this feature adds: the ₹499 itself, and a starter moving to the guarantee. */
 export const FIRST_HIRE_PAYMENT_TYPE = 'first_hire_fee';
+
+/** A ₹499 recorded by Finance or the CEO as paid outside the app (Payment.confirmedBy). */
+export const FIRST_HIRE_OUTSIDE_CONFIRMED_BY = 'recorded_outside';
+/** How a ₹499 paid outside the app was paid (Payment.method); "other" when not said. */
+export const OUTSIDE_PAYMENT_METHODS = ['cash', 'upi_direct', 'bank_transfer', 'other'] as const;
+export type OutsidePaymentMethod = (typeof OUTSIDE_PAYMENT_METHODS)[number];
+export function isOutsidePaymentMethod(value: unknown): value is OutsidePaymentMethod {
+  return typeof value === 'string' && (OUTSIDE_PAYMENT_METHODS as readonly string[]).includes(value);
+}
 export const GUARANTEE_UPGRADE_PAYMENT_TYPE = 'guarantee_upgrade';
 
 /**
  * What the first selection costs. Money in integer paise.
- * - starter: the fee is the ₹499 already paid, no GST (Laboura is not GST-registered; the CEO
- *   switches GST on later), nothing more to pay.
- * - guarantee: the full fee + GST on the agreed salary, less the ₹499 already paid.
+ * - starter: the fee is the ₹499 (GST per the agreement's GST setting, 0 until Laboura is
+ *   GST-registered — owner, 4 Dec 2026), already paid, so nothing more to pay.
+ * - guarantee: the full fee + GST on the agreed salary, less what was paid for the ₹499.
+ * `creditPaise` is what the business paid for the ₹499 (fee + its GST); `firstHireFeePaise`
+ * the ₹499 fee itself (defaults to the credit, as before GST applied to it).
  */
 export function firstHireFee(input: {
   plan: FirstHirePlan;
@@ -41,14 +52,44 @@ export function firstHireFee(input: {
   feePercent: number;
   gstPercent: number;
   creditPaise: number;
+  firstHireFeePaise?: number;
 }): { placementFee: number; gstAmount: number; creditPaise: number; dueNow: number } {
-  if (input.plan === 'starter') {
-    return { placementFee: input.creditPaise, gstAmount: 0, creditPaise: input.creditPaise, dueNow: 0 };
-  }
-  const placementFee = calculatePlacementFee(input.salaryPaise, input.feePercent);
+  const placementFee = input.plan === 'starter' ? (input.firstHireFeePaise ?? input.creditPaise) : calculatePlacementFee(input.salaryPaise, input.feePercent);
   const gstAmount = calculateGst(placementFee, input.gstPercent);
   const credit = Math.min(input.creditPaise, placementFee + gstAmount);
   return { placementFee, gstAmount, creditPaise: credit, dueNow: placementFee + gstAmount - credit };
+}
+
+/** The ₹499 request: the agreed ₹499 plus GST at the agreement's rate (0 until GST-registered). */
+export function firstHireRequestAmount(firstHireFeePaise: number, gstPercent: number): { feePaise: number; gstPaise: number; amountPaise: number } {
+  const gstPaise = calculateGst(firstHireFeePaise, gstPercent);
+  return { feePaise: firstHireFeePaise, gstPaise, amountPaise: firstHireFeePaise + gstPaise };
+}
+
+/**
+ * The fee and GST inside what was paid for the ₹499 (the credit a first hire carries): the
+ * ₹499 fee first, the rest its GST.
+ */
+export function splitFirstHireCredit(creditPaise: number, firstHireFeePaise: number | null | undefined): { feePaise: number; gstPaise: number } {
+  const feePaise = Math.min(creditPaise, firstHireFeePaise ?? creditPaise);
+  return { feePaise, gstPaise: creditPaise - feePaise };
+}
+
+/**
+ * What a first hire's later invoice says (owner, 4 Dec 2026): the ₹499 is invoiced on its own
+ * payment, so the 15% balance at selection, or the guarantee added later, invoices the rest —
+ * the fee and GST less the ₹499's fee and GST, adding up to `amountPaise` (what is paid).
+ */
+export function firstHireBalanceInvoice(input: {
+  placementFee: number;
+  gstAmount: number;
+  creditPaise: number;
+  firstHireFeePaise: number | null | undefined;
+  amountPaise: number;
+}): { feePaise: number; gstPaise: number } {
+  const credit = splitFirstHireCredit(input.creditPaise, input.firstHireFeePaise);
+  const gstPaise = Math.max(0, Math.min(input.amountPaise, input.gstAmount - credit.gstPaise));
+  return { feePaise: input.amountPaise - gstPaise, gstPaise };
 }
 
 /** What a starter pays to move to the guarantee: the 15% fee + GST, less the ₹499 it already paid. */

@@ -1,7 +1,9 @@
 import { CeoMoneyService, receivedGstPaise, summariseReceived } from '../ceo-portal/ceo-money.service';
 import { MoneyUnderGuaranteeService } from '../growth/money-under-guarantee.service';
 import { ExpenseService } from './expense.service';
-import { FinanceTaxService } from './finance-tax.service';
+import { FinanceTaxService, paidByLabel } from './finance-tax.service';
+import { FinanceBooksService } from './finance-books.service';
+import { paidOutThisPeriod } from './finance-home.service';
 import { refundWhy } from './finance-refunds.service';
 import { monthMoneyOutPaise } from './month-end.service';
 
@@ -220,5 +222,202 @@ describe('money totals audit: why a refund is owed (FN-Refunds)', () => {
     expect(refundWhy({ type: 'refund', refundKind: null, outsideRules: false }, false, policy)).toBe('30-day guarantee ran out');
     expect(refundWhy({ type: 'duplicate_refund', refundKind: null, outsideRules: false }, false, policy)).toBe('paid ₹499 twice');
     expect(refundWhy({ type: 'refund', refundKind: null, outsideRules: true }, true, policy)).toBe('outside the rules (goodwill)');
+  });
+});
+
+/** Owner decisions, 4 Dec 2026: the readers count the first-hire invoices once, at what they printed. */
+describe('money totals audit (owner decisions 4 Dec): first-hire invoices in the totals', () => {
+  // GST on (18%): ₹499 + ₹89.82 paid, then the 15% balance at selection (₹3,000 fee + ₹540 GST, less the ₹499's).
+  const firstHireWithGst = [
+    { type: 'first_hire_fee', amount: 58_882, invoiceGstPaise: 8_982, placement: null },
+    { type: 'placement_fee', amount: 295_118, placement: { placementFee: 300_000, gstAmount: 54_000, firstHirePlan: 'guarantee', invoiceGstPaise: 45_018 } },
+  ];
+
+  it('the ₹499\'s GST and the balance\'s GST add up to the placement\'s GST, never counted twice', () => {
+    expect(firstHireWithGst.map((p) => receivedGstPaise(p))).toEqual([8_982, 45_018]);
+    const totals = summariseReceived(firstHireWithGst, []);
+    expect(totals.gstPaise).toBe(54_000);
+    expect(totals.placementFeePaise).toBe(300_000);
+    expect(totals.receivedInclGstPaise).toBe(58_882 + 295_118);
+  });
+
+  it('a ₹499 recorded as paid outside the app is one payment like any other: counted once in the totals', () => {
+    const outside = { type: 'first_hire_fee', amount: 49_900, invoiceGstPaise: 0, placement: null };
+    const totals = summariseReceived([outside], []);
+    expect(totals).toMatchObject({ placementFeePaise: 49_900, gstPaise: 0, receivedInclGstPaise: 49_900, activationPaise: 0 });
+  });
+
+  it('FN-Tax: an invoice keeps what it printed after the guarantee is added, and the ₹499 and guarantee invoices are listed in the month paid', async () => {
+    const prisma = {
+      placement: {
+        findMany: jest.fn().mockResolvedValue([
+          // Issued as the ₹499 (before 4 Dec) and frozen; the guarantee later set placementFee to ₹3,000.
+          { id: 'pl1', code: 'PL-1', invoiceCode: 'INV-1', paidAt: new Date('2026-11-05T06:00:00Z'), placementFee: 300_000, gstAmount: 0, invoiceFeePaise: 49_900, invoiceGstPaise: 0, gstPercentAtCreation: 0, business: null },
+        ]),
+      },
+      payment: {
+        findMany: jest.fn((args: { where: Record<string, unknown> }) => {
+          if (args.where.invoiceCode) {
+            return Promise.resolve([
+              { id: 'p1', code: 'PAY-1', type: 'first_hire_fee', amount: 49_900, invoiceCode: 'INV-7', invoiceFeePaise: 49_900, invoiceGstPaise: 0, confirmedAt: new Date('2026-11-10T06:00:00Z'), paidAt: null, business: null, placement: null },
+              { id: 'p2', code: 'PAY-2', type: 'guarantee_upgrade', amount: 250_100, invoiceCode: 'INV-8', invoiceFeePaise: 250_100, invoiceGstPaise: 0, confirmedAt: new Date('2026-11-20T06:00:00Z'), paidAt: null, business: null, placement: { code: 'PL-1', gstPercentAtCreation: 0 } },
+            ]);
+          }
+          return Promise.resolve([]);
+        }),
+        count: jest.fn().mockResolvedValue(0),
+        groupBy: jest.fn().mockResolvedValue([]),
+      },
+      tdsReceivable: { findMany: jest.fn().mockResolvedValue([]) },
+      referral: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const pricing = { current: jest.fn().mockResolvedValue({ gstPercent: 0, referralTdsYearlyLimitPaise: 2_000_000, referralPayoutPaise: 15_000, companyGstin: null }) };
+    const service = new FinanceTaxService(prisma as never, pricing as never);
+    const tax = await service.tax('2026-11', new Date('2026-12-04T06:00:00Z'));
+    expect(tax.gst.placementFees).toEqual({ count: 1, feePaise: 49_900, gstPaise: 0 });
+    expect(tax.gst.firstHire).toEqual({ count: 2, feePaise: 49_900 + 250_100, gstPaise: 0 });
+    expect(tax.gst.invoices).toEqual({ count: 3, feePaise: 49_900 + 49_900 + 250_100, gstPaise: 0 });
+    const gstr1 = await service.gstr1Csv('2026-11');
+    expect(gstr1.csv).toContain('INV-7');
+    expect(gstr1.csv).toContain('INV-8');
+    expect(gstr1.csv.match(/INV-1,/g)).toHaveLength(1);
+  });
+
+  it('C-Payments-GST adds the first-hire invoices\' GST to what is owed, as FN-Tax does', async () => {
+    const prisma = {
+      placement: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
+      payment: {
+        findMany: jest.fn((args: { where: Record<string, unknown> }) => Promise.resolve(args.where.invoiceCode ? [{ invoiceGstPaise: 8_982 }, { invoiceGstPaise: 45_018 }] : [])),
+      },
+      bypassCharge: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const out = await new CeoMoneyService(prisma as never, { current: jest.fn() } as never).gst(NOV, { page: 1, pageSize: 25, skip: 0 });
+    expect(out.summary).toMatchObject({ firstHireGstPaise: 54_000, firstHireInvoices: 2, toPayPaise: 54_000 });
+  });
+
+  it('books.csv: a ₹499 recorded outside the app shows its invoice and how it was paid', async () => {
+    const outside = { id: 'po', code: 'PAY-9', type: 'first_hire_fee', amount: 49_900, method: 'cash', invoiceCode: 'INV-9', invoiceGstPaise: 0, confirmedAt: new Date('2026-11-12T06:00:00Z'), paidAt: new Date('2026-11-12T06:00:00Z'), bankUtr: null, jobSeeker: null, business: { name: 'Shop' }, placement: null, tdsReceivable: null };
+    const prisma = {
+      payment: { findMany: jest.fn((args: { where: { type: string | { in: string[] } } }) => Promise.resolve(typeof args.where.type === 'object' && args.where.type.in.includes('first_hire_fee') ? [outside] : [])) },
+      expense: { findMany: jest.fn().mockResolvedValue([]) },
+      payrollLine: { findMany: jest.fn().mockResolvedValue([]) },
+      bankCredit: { findMany: jest.fn().mockResolvedValue([]) },
+      bypassCharge: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const { csv } = await new FinanceTaxService(prisma as never, { current: jest.fn() } as never).booksCsv('2026-11');
+    const line = csv.trim().split('\n')[1].split(',');
+    expect(line[2]).toBe('First hire ₹499 (business)');
+    expect(line[4]).toBe('INV-9');
+    expect(line[5]).toBe('499.00');
+    expect(line[9]).toBe('Cash');
+    expect(paidByLabel('bank_transfer')).toBe('Bank transfer');
+    expect(paidByLabel('upi_direct')).toBe('UPI');
+    expect(paidByLabel('other')).toBe('Outside the app');
+  });
+
+  it('FN-Invoices lists the ₹499 and guarantee invoices as their own rows, and a first hire waiting for its balance owes it net of the ₹499', async () => {
+    const prisma = {
+      placement: {
+        findMany: jest.fn((args: { where: Record<string, unknown> }) =>
+          Promise.resolve(
+            args.where.status === 'awaiting_payment'
+              ? [{ id: 'pl2', code: 'PL-2', placementFee: 300_000, gstAmount: 0, firstHirePlan: 'guarantee', firstHireCreditPaise: 49_900, selectedAt: new Date('2026-11-25T06:00:00Z'), createdAt: new Date('2026-11-25T06:00:00Z'), paymentDueAt: new Date('2026-11-26T06:00:00Z'), business: { id: 'b1', code: 'BZ-1', name: 'Shop', firstHireFeePaise: 49_900 }, payments: [] }]
+              : [],
+          ),
+        ),
+      },
+      payment: {
+        findMany: jest.fn((args: { where: Record<string, unknown> }) =>
+          Promise.resolve(
+            args.where.invoiceCode
+              ? [{ id: 'p1', code: 'PAY-1', type: 'first_hire_fee', amount: 49_900, method: 'upi_direct', invoiceCode: 'INV-7', invoiceFeePaise: 49_900, invoiceGstPaise: 0, confirmedAt: new Date('2026-11-10T06:00:00Z'), paidAt: null, createdAt: new Date('2026-11-10T06:00:00Z'), business: { code: 'BZ-1', name: 'Shop' }, placement: null }]
+              : [],
+          ),
+        ),
+      },
+      reviewFlag: { findMany: jest.fn().mockResolvedValue([]) },
+      bypassCharge: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new FinanceBooksService(prisma as never, {} as never);
+    const out = await service.invoices(NOV, {}, new Date('2026-12-04T06:00:00Z'));
+    const own = out.rows.find((r) => r.number === 'INV-7')!;
+    expect(own).toMatchObject({ kind: 'invoice', forWhat: { type: 'first_hire_fee' }, feePaise: 49_900, gstPaise: 0, totalPaise: 49_900, status: 'paid' });
+    expect(own.downloadPath).toMatch(/^\/payments\/p1\/receipt\?token=/);
+    const waiting = out.rows.find((r) => r.id === 'pl2')!;
+    expect(waiting).toMatchObject({ totalPaise: 250_100, status: 'overdue' });
+    expect(out.summary).toMatchObject({ invoiceCount: 1, invoicedPaise: 49_900, unpaidPaise: 250_100 });
+  });
+});
+
+describe('money totals audit (owner decisions 4 Dec): FN-Home "Paid out"', () => {
+  it('is everything that left the company: salaries, refunds, payouts and paid expenses (bank and cash), with the parts that add up', () => {
+    const out = paidOutThisPeriod({
+      out: [
+        { type: 'refund', amount: 49_900 },
+        { type: 'duplicate_refund', amount: 49_900 },
+        { type: 'referral_payout', amount: 15_000 },
+        { type: 'joining_reward', amount: 20_000 },
+      ],
+      expenses: [{ amountPaise: 100_000 }, { amountPaise: 5_000 }],
+      salaries: [{ netPaise: 2_600_000 }, { netPaise: 1_800_000 }],
+    });
+    expect(out).toEqual({ salariesPaise: 4_400_000, refundsPaise: 99_800, payoutsPaise: 35_000, expensesPaise: 105_000, totalPaise: 4_400_000 + 99_800 + 35_000 + 105_000 });
+  });
+});
+
+describe('money totals audit (owner decisions 4 Dec): the business ₹499 under guarantee', () => {
+  const policy = { replacementWindowDays: 60, replacementSearchDays: 15, jobSeekerGuaranteeDays: 30, firstHireRefundDays: 15, firstHireRefundTurnDowns: 2 };
+  const build = (opts: { selections?: number; refunded?: boolean; confirmedBy?: string }) => {
+    const paid = new Date('2026-11-20T06:00:00Z');
+    const prisma = {
+      payment: {
+        findMany: jest.fn((args: { where: { type: string | { in: string[] } } }) => {
+          if (args.where.type === 'first_hire_fee') return Promise.resolve([{ code: 'PAY-1', amount: 49_900, confirmedAt: paid, paidAt: null, createdAt: paid, businessId: 'b1', confirmedBy: opts.confirmedBy ?? 'bank_feed', business: { code: 'BZ-1' } }]);
+          if (args.where.type === 'refund') return Promise.resolve(opts.refunded ? [{ businessId: 'b1' }] : []);
+          return Promise.resolve([]);
+        }),
+      },
+      placement: { groupBy: jest.fn().mockResolvedValue(opts.selections ? [{ businessId: 'b1', _count: { _all: opts.selections } }] : []), findMany: jest.fn().mockResolvedValue([]) },
+      interview: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    return new MoneyUnderGuaranteeService(prisma as never, { current: jest.fn().mockResolvedValue(policy) } as never);
+  };
+  const stateAt = async (service: MoneyUnderGuaranteeService, now: string) => (await service.report({ includeRows: true }, new Date(now))).rows![0].state;
+
+  it('could still go back while the 15-day first-hire window is open; refund due after it with no one selected', async () => {
+    const service = build({});
+    expect(await stateAt(service, '2026-12-01T06:00:00Z')).toBe('under_guarantee');
+    const report = await service.report({}, new Date('2026-12-01T06:00:00Z'));
+    expect(report.asOfNow.firstHire.couldGoBackPaise).toBe(49_900);
+    expect(report.asOfNow.total.receivedPaise).toBe(49_900);
+    expect(await stateAt(service, '2026-12-06T06:00:00Z')).toBe('refund_due');
+  });
+
+  it('safely earned once someone is selected, or when recorded as paid outside (no refund rule); refunded once refunded', async () => {
+    expect(await stateAt(build({ selections: 1 }), '2026-12-01T06:00:00Z')).toBe('safely_earned');
+    expect(await stateAt(build({ confirmedBy: 'recorded_outside' }), '2026-12-01T06:00:00Z')).toBe('safely_earned');
+    expect(await stateAt(build({ refunded: true }), '2026-12-06T06:00:00Z')).toBe('refunded');
+  });
+});
+
+describe('money totals audit (owner decisions 4 Dec): a business ₹499 refund with the CEO is a business refund', () => {
+  it('C-Refunds lists it as a business refund with the first-hire check', async () => {
+    const prisma = {
+      payment: {
+        findMany: jest.fn((args: { where: { status: unknown } }) =>
+          Promise.resolve(
+            args.where.status === 'pending'
+              ? [{ id: 'r1', code: 'PAY-5', amount: 49_900, ceoApprovalReason: 'sent_by_finance', outsideRules: false, approvalNote: null, sentToCeoAt: new Date('2026-12-03T06:00:00Z'), createdAt: new Date('2026-12-03T06:00:00Z'), sentToCeoByStaffId: null, jobSeekerId: null, placement: null, jobSeeker: null, business: { id: 'b1', code: 'BZ-1', name: 'Shop', firstHirePaidAt: new Date('2026-11-10T06:00:00Z') } }]
+              : [],
+          ),
+        ),
+      },
+      placement: { groupBy: jest.fn().mockResolvedValue([]) },
+      staff: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const pricing = { current: jest.fn().mockResolvedValue({ replacementSearchDays: 15, firstHireRefundDays: 15, maxHits: 3, jobSeekerGuaranteeDays: 30, financeBusinessRefundLimitPaise: 1_500_000 }) };
+    const out = await new CeoMoneyService(prisma as never, pricing as never).refundsWithCeo(new Date('2026-12-04T06:00:00Z'));
+    expect(out.items[0]).toMatchObject({ kind: 'business', subject: { code: 'BZ-1', name: 'Shop', businessId: 'b1' }, check: { eligible: true } });
+    expect(out.summary).toMatchObject({ businessCount: 1, businessPaise: 49_900, jobSeekerCount: 0, jobSeekerPaise: 0 });
   });
 });

@@ -70,6 +70,7 @@ import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { MessagingService } from '../message/messaging.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
+import { placementInvoiceAmounts } from './placement-invoice';
 import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FirstHirePlan, firstHireFee, firstHireRefundDue, isFirstHirePlan } from '../first-hire/first-hire.rules';
 
 export function calculateDaysElapsed(
@@ -451,10 +452,21 @@ export class PlacementService {
       if (firstHirePlan) {
         // The ₹499 the business agreed to on signing (today's setting for one signed before it was stored).
         const agreedFirstHire = interview.business.firstHireFeePaise ?? policy.firstHireFeePaise;
-        const credit = interview.business.firstHirePaidAt ? agreedFirstHire : 0;
-        const fee = firstHirePlan === 'starter'
-          ? { placementFee: agreedFirstHire, gstAmount: 0, creditPaise: credit, dueNow: agreedFirstHire - credit }
-          : firstHireFee({ plan: 'guarantee', salaryPaise: interview.selectedSalaryPaise, feePercent: agreement.feePercent, gstPercent: agreement.gstPercent, creditPaise: credit });
+        // What the business paid for its ₹499 (fee + GST when GST is on; owner, 4 Dec 2026). A ₹499
+        // marked paid outside before such payments were recorded has no row: the agreed ₹499.
+        const paidFirstHire = interview.business.firstHirePaidAt
+          ? await tx.payment.findFirst({
+            where: { businessId: interview.businessId, type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } },
+            orderBy: { confirmedAt: 'desc' },
+            select: { amount: true },
+          })
+          : null;
+        const credit = interview.business.firstHirePaidAt ? (paidFirstHire?.amount ?? agreedFirstHire) : 0;
+        // The ₹499 follows the GST setting like every fee (no forced 0%, owner 4 Dec 2026).
+        const fee = firstHireFee({
+          plan: firstHirePlan, salaryPaise: interview.selectedSalaryPaise, feePercent: agreement.feePercent,
+          gstPercent: agreement.gstPercent, creditPaise: credit, firstHireFeePaise: agreedFirstHire,
+        });
         placementFee = fee.placementFee;
         gstAmount = fee.gstAmount;
         totalAmount = fee.dueNow;
@@ -483,7 +495,7 @@ export class PlacementService {
           rootPlacementId: id,
           replacementNumber: 0,
           feePercentAtCreation: agreement.feePercent,
-          gstPercentAtCreation: firstHirePlan === 'starter' ? 0 : agreement.gstPercent,
+          gstPercentAtCreation: agreement.gstPercent,
           agreedSalary: interview.selectedSalaryPaise,
           placementFee,
           gstAmount,
@@ -980,7 +992,9 @@ export class PlacementService {
     const policy = await this.pricingService.current();
     const cutoff = new Date(now.getTime() - policy.firstHireRefundDays * 24 * 60 * 60 * 1000);
     const paid = await this.prisma.payment.findMany({
-      where: { type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] }, confirmedAt: { lte: cutoff }, businessId: { not: null } },
+      // A ₹499 recorded as paid outside the app keeps the rule it had before it was recorded as a
+      // payment (no automatic refund; FirstHireService.status shows no refund date for it).
+      where: { type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] }, confirmedAt: { lte: cutoff }, businessId: { not: null }, OR: [{ confirmedBy: null }, { confirmedBy: { not: 'recorded_outside' } }] },
       select: { id: true, code: true, amount: true, confirmedAt: true, businessId: true, city: true },
     });
     let raised = 0;
@@ -2537,14 +2551,21 @@ export class PlacementService {
       );
     }
 
-    // Determine sequential invoice number
-    let invoiceNumber = placement.invoiceCode;
-    if (!invoiceNumber) {
+    // Determine sequential invoice number. A ₹499 first hire has no placement invoice: the ₹499 and
+    // a guarantee added later are invoiced on their own payments (owner, 4 Dec 2026).
+    const toInvoice = placement.invoiceCode ? null : placementInvoiceAmounts(placement, placement.business.firstHireFeePaise);
+    if (!placement.invoiceCode && !toInvoice) {
+      throw new BadRequestException('This first hire is invoiced on its ₹499 payment (and on its guarantee payment if one was added): see Invoices');
+    }
+    let invoiceNumber: string = placement.invoiceCode ?? '';
+    if (!placement.invoiceCode && toInvoice) {
       invoiceNumber = await this.idService.generateCode('invoice');
       await this.prisma.placement.update({
         where: { id: placement.id },
-        data: { invoiceCode: invoiceNumber },
+        data: { invoiceCode: invoiceNumber, invoiceFeePaise: toInvoice.feePaise, invoiceGstPaise: toInvoice.gstPaise },
       });
+      placement.invoiceFeePaise = toInvoice.feePaise;
+      placement.invoiceGstPaise = toInvoice.gstPaise;
 
       await this.auditService.log({
         action: 'placement.invoice_generated',
@@ -2563,8 +2584,9 @@ export class PlacementService {
     const policy = await this.getPolicy();
     const gstPercent = placement.gstPercentAtCreation ?? policy.gstPercent;
     const feePercent = placement.feePercentAtCreation ?? policy.placementFeePercent;
-    const baseAmountPaise = placement.placementFee || calculatePlacementFee(placement.agreedSalary, feePercent);
-    const totalTaxPaise = placement.gstAmount || calculateGst(baseAmountPaise, gstPercent);
+    // What the invoice printed when it was issued (frozen: adding the guarantee never rewrites it).
+    const baseAmountPaise = placement.invoiceFeePaise ?? (placement.placementFee || calculatePlacementFee(placement.agreedSalary, feePercent));
+    const totalTaxPaise = placement.invoiceGstPaise ?? (placement.gstAmount || calculateGst(baseAmountPaise, gstPercent));
     const totalAmountPaise = baseAmountPaise + totalTaxPaise;
 
     const { cgstRatePercent, sgstRatePercent, cgstAmountPaise, sgstAmountPaise } = invoiceGstSplit(totalTaxPaise, gstPercent);
@@ -2623,7 +2645,9 @@ export class PlacementService {
           // D3: a replacement hired at a higher salary is invoiced for the fee on the difference only.
           description: placement.salaryUpgradeDifferencePaise
             ? `Replacement salary difference for trade: ${placement.vacancy.tradeSkill} (${feePercent}% of ${formatINR(placement.salaryUpgradeDifferencePaise)} a month more than ${formatINR(placement.replacedSalaryPaise ?? 0)})`
-            : `Placement fee for trade: ${placement.vacancy.tradeSkill} (${feePercent}% of monthly salary)`,
+            : placement.firstHirePlan && placement.firstHireCreditPaise > 0
+              ? `Placement fee for trade: ${placement.vacancy.tradeSkill} (${feePercent}% of monthly salary, less the first-hire ${formatINR(placement.firstHireCreditPaise)} already invoiced)`
+              : `Placement fee for trade: ${placement.vacancy.tradeSkill} (${feePercent}% of monthly salary)`,
           sacCode: '9985',
           baseAmountPaise,
           taxRatePercent: gstPercent,

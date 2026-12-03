@@ -8,8 +8,15 @@ import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { MessagingService } from '../message/messaging.service';
 import { receiptLink } from '../payment/receipt-link';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
+import { IdService } from '../../common/id/id.service';
 import {
   FIRST_HIRE_PAYMENT_TYPE,
+  FIRST_HIRE_OUTSIDE_CONFIRMED_BY,
+  OUTSIDE_PAYMENT_METHODS,
+  firstHireBalanceInvoice,
+  firstHireRequestAmount,
+  isOutsidePaymentMethod,
+  splitFirstHireCredit,
   FIRST_HIRE_UPGRADE_STATUSES,
   GUARANTEE_UPGRADE_PAYMENT_TYPE,
   FirstHirePlan,
@@ -38,6 +45,7 @@ export class FirstHireService {
     hooks: PaymentSucceededHooks,
     private readonly flags: ReviewFlagService,
     private readonly messaging: MessagingService,
+    private readonly ids: IdService,
   ) {
     hooks.on(FIRST_HIRE_PAYMENT_TYPE, (paymentId, at) => this.onFirstHirePaid(paymentId, at));
     hooks.on(GUARANTEE_UPGRADE_PAYMENT_TYPE, (paymentId, at) => this.onUpgradePaid(paymentId, at));
@@ -214,7 +222,7 @@ export class FirstHireService {
     const business = await this.business(ref);
     await this.assertMaySend(business.id, actor);
     if (business.firstHirePaidAt) throw new ConflictException('The ₹499 first-hire payment is already paid');
-    const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { id: true, version: true } });
+    const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { id: true, version: true, gstPercent: true } });
     if (!agreement) throw new BadRequestException('The owner signs the agreement first, then pays the ₹499');
     // Only a business that accepted the ₹499 (agreement 1.3 or later) is asked for it.
     if (!business.firstHireRequired || !agreementAsksFirstHirePayment(agreement.version)) {
@@ -225,7 +233,8 @@ export class FirstHireService {
       type: FIRST_HIRE_PAYMENT_TYPE,
       subjectType: 'business',
       subjectId: business.id,
-      amountPaise: business.firstHireFeePaise ?? policy.firstHireFeePaise,
+      // The ₹499 plus GST at the agreement's rate: 0 until Laboura is GST-registered (owner, 4 Dec 2026).
+      amountPaise: firstHireRequestAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement.gstPercent ?? policy.gstPercent).amountPaise,
       city: business.city,
       businessId: business.id,
       notifySubjectType: 'business',
@@ -246,26 +255,38 @@ export class FirstHireService {
     };
   }
 
-  /** Finance or the CEO: the ₹499 was paid before the software asked (owner decision: JP Nagar shops). */
-  async recordPaidOutside(ref: string, body: { note?: unknown }, actor: Actor, now: Date = new Date()) {
+  /**
+   * Finance or the CEO: the ₹499 was paid outside the app (cash, a direct UPI or bank transfer —
+   * owner decision: JP Nagar shops). Owner, 4 Dec 2026: it is recorded as a payment like an in-app
+   * one (with how it was paid), so it reaches revenue, the P&L, the books and the CEO totals, with
+   * its own invoice. Counted once: refused when a ₹499 is already paid or recorded, and any ₹499
+   * request still open is closed in the same transaction (money that still arrives on it is
+   * flagged for a refund, C1, never counted).
+   */
+  async recordPaidOutside(ref: string, body: { note?: unknown; method?: unknown }, actor: Actor, now: Date = new Date()) {
     if (!['finance', 'ceo'].includes(actor.role)) throw new ForbiddenException('Only Finance or the CEO records a payment made outside the software');
     const note = typeof body?.note === 'string' ? body.note.trim() : '';
     if (note.length < 3) throw new BadRequestException('Say how and when the ₹499 was paid (for example "cash to Sanket, 26 Nov")');
+    if (body?.method !== undefined && body.method !== null && body.method !== '' && !isOutsidePaymentMethod(body.method)) {
+      throw new BadRequestException(`method is one of ${OUTSIDE_PAYMENT_METHODS.join(', ')}`);
+    }
+    const method = isOutsidePaymentMethod(body?.method) ? body.method : 'other';
     const business = await this.business(ref);
     if (business.firstHirePaidAt) throw new ConflictException('The ₹499 first-hire payment is already recorded');
-    // One transaction: the business is marked paid and any ₹499 request still open is closed, so the
-    // owner cannot pay twice (money that still arrives on it is flagged, C1).
-    await this.prisma.$transaction(async (tx) => {
-      await tx.business.update({
-        where: { id: business.id },
+    const policy = await this.pricing.current();
+    const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
+    const feePaise = business.firstHireFeePaise ?? policy.firstHireFeePaise;
+    const amount = firstHireRequestAmount(feePaise, agreement?.gstPercent ?? policy.gstPercent);
+    const [paymentCode, invoiceCode] = [await this.ids.generateCode('payment'), await this.ids.generateCode('invoice')];
+    // One transaction: the business is marked paid, the payment is recorded and any ₹499 request
+    // still open is closed, so the owner cannot pay twice.
+    const recorded = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.business.updateMany({
+        where: { id: business.id, firstHirePaidAt: null },
         // A business on the earlier agreement that paid ₹499 outside is on the ₹499 first hire from now on.
-        data: {
-          firstHirePaidAt: now,
-          firstHirePaidOutside: true,
-          firstHireRequired: true,
-          firstHireFeePaise: business.firstHireFeePaise ?? (await this.pricing.current()).firstHireFeePaise,
-        },
+        data: { firstHirePaidAt: now, firstHirePaidOutside: true, firstHireRequired: true, firstHireFeePaise: feePaise },
       });
+      if (claimed.count !== 1) throw new ConflictException('The ₹499 first-hire payment is already recorded');
       const open = await tx.payment.findMany({ where: { businessId: business.id, type: FIRST_HIRE_PAYMENT_TYPE, status: 'pending' }, select: { id: true } });
       if (open.length) {
         await tx.payment.updateMany({ where: { id: { in: open.map((p) => p.id) }, status: 'pending' }, data: { status: 'failed' } });
@@ -273,18 +294,60 @@ export class FirstHireService {
           await recordStatusChange(tx, { subjectType: 'payment', subjectId: p.id, fromStatus: 'pending', toStatus: 'failed', changedByStaffId: actor.id, reason: 'first_hire_paid_outside', changedAt: now });
         }
       }
+      const payment = await tx.payment.create({
+        data: {
+          code: paymentCode,
+          city: business.city,
+          type: FIRST_HIRE_PAYMENT_TYPE,
+          amount: amount.amountPaise,
+          expectedAmountPaise: amount.amountPaise,
+          status: 'succeeded',
+          method,
+          subjectType: 'business',
+          subjectId: business.id,
+          businessId: business.id,
+          confirmedBy: FIRST_HIRE_OUTSIDE_CONFIRMED_BY,
+          confirmedByStaffId: actor.id,
+          confirmedAt: now,
+          paidAt: now,
+          approvalNote: note,
+          invoiceCode,
+          invoiceFeePaise: amount.feePaise,
+          invoiceGstPaise: amount.gstPaise,
+        },
+      });
+      await recordStatusChange(tx, { subjectType: 'payment', subjectId: payment.id, fromStatus: null, toStatus: 'succeeded', changedByStaffId: actor.id, reason: 'first_hire_paid_outside', changedAt: now });
+      return payment;
     });
     await this.audit.log({
       action: 'business.first_hire_paid_outside', entityType: 'Business', entityCode: business.code, actorId: actor.id, city: business.city,
-      before: { firstHirePaidAt: null }, after: { firstHirePaidAt: now.toISOString(), paidOutside: true, note },
+      before: { firstHirePaidAt: null },
+      after: { firstHirePaidAt: now.toISOString(), paidOutside: true, paymentCode: recorded.code, invoiceCode, amountPaise: recorded.amount, method, note },
     });
     return this.status(business.id, now);
   }
 
+  /**
+   * The invoice issued on a first-hire payment (owner, 4 Dec 2026): the ₹499, or a guarantee added
+   * later, dated in the month paid. Once only (a repeated confirmation finds it issued).
+   */
+  private async issuePaymentInvoice(paymentId: string, invoice: { feePaise: number; gstPaise: number }): Promise<void> {
+    const current = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { invoiceCode: true } });
+    if (!current || current.invoiceCode) return;
+    const invoiceCode = await this.ids.generateCode('invoice');
+    await this.prisma.payment.updateMany({
+      where: { id: paymentId, invoiceCode: null },
+      data: { invoiceCode, invoiceFeePaise: invoice.feePaise, invoiceGstPaise: invoice.gstPaise },
+    });
+  }
+
   /** The ₹499 request reached the bank (PaymentService.onPaymentSucceeded). */
   async onFirstHirePaid(paymentId: string, confirmedAt: Date): Promise<void> {
-    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, businessId: true, status: true, code: true } });
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, businessId: true, status: true, code: true, amount: true } });
     if (!payment || payment.type !== FIRST_HIRE_PAYMENT_TYPE || !payment.businessId || !PAID.includes(payment.status)) return;
+    // Its own invoice in the month paid: the ₹499 fee and the GST on it (owner, 4 Dec 2026).
+    const agreed = await this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { firstHireFeePaise: true } });
+    await this.issuePaymentInvoice(paymentId, splitFirstHireCredit(payment.amount, agreed?.firstHireFeePaise));
     const updated = await this.prisma.business.updateMany({
       where: { id: payment.businessId, firstHirePaidAt: null },
       data: { firstHirePaidAt: confirmedAt },
@@ -365,9 +428,23 @@ export class FirstHireService {
 
   /** The upgrade was paid (PaymentService.onPaymentSucceeded). */
   async onUpgradePaid(paymentId: string, confirmedAt: Date): Promise<void> {
-    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, placementId: true, businessId: true, status: true } });
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, placementId: true, businessId: true, status: true, amount: true, invoiceCode: true } });
     if (!payment || payment.type !== GUARANTEE_UPGRADE_PAYMENT_TYPE || !payment.placementId || !PAID.includes(payment.status)) return;
     const added = await this.markUpgraded(payment.placementId, confirmedAt, null);
+    if (added === 'added' || (added === 'already' && !payment.invoiceCode && !(await this.otherUpgradeInvoiced(payment.placementId, paymentId)))) {
+      // Owner, 4 Dec 2026: the guarantee is its own invoice, dated in the month paid; the first
+      // placement's invoice (or the ₹499's) is never rewritten.
+      const placement = await this.prisma.placement.findUnique({
+        where: { id: payment.placementId },
+        select: { placementFee: true, gstAmount: true, firstHireCreditPaise: true, firstHirePlan: true, business: { select: { firstHireFeePaise: true } } },
+      });
+      if (placement?.firstHirePlan === 'guarantee') {
+        await this.issuePaymentInvoice(paymentId, firstHireBalanceInvoice({
+          placementFee: placement.placementFee, gstAmount: placement.gstAmount, creditPaise: placement.firstHireCreditPaise,
+          firstHireFeePaise: placement.business.firstHireFeePaise, amountPaise: payment.amount,
+        }));
+      }
+    }
     if (added === 'added' && payment.businessId) await this.sendReceipt(payment.businessId, paymentId);
     if (added === 'not_eligible') {
       // Paid after the worker left (or after the window): the guarantee is not added and the money
@@ -429,6 +506,12 @@ export class FirstHireService {
       });
     }
     return 'added';
+  }
+
+  /** Whether another guarantee payment on this placement already carries the guarantee's invoice. */
+  private async otherUpgradeInvoiced(placementId: string, paymentId: string): Promise<boolean> {
+    const other = await this.prisma.payment.findFirst({ where: { placementId, type: GUARANTEE_UPGRADE_PAYMENT_TYPE, id: { not: paymentId }, invoiceCode: { not: null } }, select: { id: true } });
+    return Boolean(other);
   }
 
   private async systemActorId(): Promise<string | null> {

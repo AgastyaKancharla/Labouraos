@@ -198,6 +198,8 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     await payments.onPaymentSucceeded(firstHirePayment.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
     await payments.onPaymentSucceeded(firstHirePayment.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
     expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).firstHirePaidAt).not.toBeNull();
+    // Owner, 4 Dec 2026: the ₹499 is its own invoice in the month paid (one, though confirmed twice).
+    expect((await prisma.payment.findUniqueOrThrow({ where: { id: firstHirePayment.id } })).invoiceCode).toMatch(/^INV-/);
     // Item 24 (3 Dec 2026): one receipt for the ₹499, even though the bank confirmed it twice.
     expect(await prisma.messageLog.count({ where: { template: 'payment_receipt', subjectType: 'business', subjectId: business.id, relatedId: firstHirePayment.id } })).toBe(1);
     await request(server).post(`/businesses/${business.id}/first-hire/payment-request`).set('Authorization', `Bearer ${fieldToken}`).send({}).expect(409);
@@ -210,6 +212,8 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     expect(stored.paidAt).not.toBeNull();
     const covered = await prisma.payment.findFirstOrThrow({ where: { placementId: placement.id, type: 'placement_fee' } });
     expect(covered).toMatchObject({ amount: 0, status: 'succeeded', confirmedBy: 'first_hire_credit' });
+    // The ₹499 invoice covers it: no second invoice for the same ₹499 on the placement.
+    expect((await prisma.placement.findUniqueOrThrow({ where: { id: placement.id } })).invoiceCode).toBeNull();
 
     // No replacement on the ₹499 plan.
     await prisma.placement.update({ where: { id: placement.id }, data: { status: 'active', joinedDate: new Date() } });
@@ -227,6 +231,9 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     expect(upgrade).toMatchObject({ status: 'pending', expectedAmountPaise: 300_000 - policyFee });
     await payments.onPaymentSucceeded(upgrade.id, { confirmedAt: new Date(), confirmedBy: 'finance_manual' });
     expect(await prisma.placement.findUniqueOrThrow({ where: { id: placement.id } })).toMatchObject({ firstHirePlan: 'guarantee', placementFee: 300_000, gstAmount: 0 });
+    // The guarantee is its own invoice, dated in the month paid; no placement invoice is rewritten.
+    expect(await prisma.payment.findUniqueOrThrow({ where: { id: upgrade.id } })).toMatchObject({ invoiceFeePaise: 300_000 - policyFee, invoiceGstPaise: 0, invoiceCode: expect.stringMatching(/^INV-/) });
+    expect((await prisma.placement.findUniqueOrThrow({ where: { id: placement.id } })).invoiceCode).toBeNull();
     expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).firstHirePlan).toBe('guarantee');
 
     // Second hire: the usual 15%, waiting for payment.
@@ -258,11 +265,18 @@ describe('First hire: ₹499 or 15% (owner, 1 Dec 2026)', () => {
     await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${callToken}`).send({ note: 'cash' }).expect(403);
     await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${fieldToken}`).send({ note: 'cash' }).expect(403);
     await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({}).expect(400);
-    const done = await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({ note: 'Cash to Sanket, 26 Nov' }).expect(201);
+    await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({ note: 'Cash at the shop', method: 'card' }).expect(400);
+    const done = await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({ note: 'Cash to Sanket, 26 Nov', method: 'cash' }).expect(201);
     expect(done.body).toMatchObject({ paid: true, paidOutside: true, required: true });
     // The ₹499 request the call agent sent is closed, so the owner cannot pay twice.
-    expect(await prisma.payment.findFirstOrThrow({ where: { businessId: business.id, type: 'first_hire_fee' } })).toMatchObject({ status: 'failed' });
+    expect(await prisma.payment.findFirstOrThrow({ where: { businessId: business.id, type: 'first_hire_fee', confirmedBy: null } })).toMatchObject({ status: 'failed' });
+    // Owner, 4 Dec 2026: recorded as a payment (how it was paid, its own invoice), so it reaches the totals once.
+    const recorded = await prisma.payment.findMany({ where: { businessId: business.id, type: 'first_hire_fee', status: 'succeeded' } });
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({ amount: policyFee, method: 'cash', confirmedBy: 'recorded_outside', invoiceFeePaise: policyFee, invoiceGstPaise: 0 });
+    expect(recorded[0].invoiceCode).toMatch(/^INV-/);
     await request(server).post(`/businesses/${business.id}/first-hire/paid-outside`).set('Authorization', `Bearer ${financeToken}`).send({ note: 'again' }).expect(409);
+    expect(await prisma.payment.count({ where: { businessId: business.id, type: 'first_hire_fee', status: 'succeeded' } })).toBe(1);
   });
 
   it('a business on the earlier agreement is never asked for the ₹499', async () => {
