@@ -30,8 +30,11 @@ interface Row {
 }
 interface Summary {
   collectedPaise: number;
+  bypassGstPaise?: number;
+  bypassInvoices?: number;
   toPayPaise: number;
   creditNotes: number;
+  refundedFeePaise?: number;
   invoices: number;
   due: { gstr1: string; gstr3b: string };
 }
@@ -55,7 +58,7 @@ export default function PaymentsGst() {
     { key: 'biz', header: 'Business', cell: (r) => r.business.name, csv: (r) => r.business.name },
     { key: 'gstin', header: 'GSTIN', cell: (r) => (r.gstin ? `${r.gstin.slice(0, 7)}…` : '—'), csv: (r) => r.gstin, hideOnPhone: true },
     { key: 'fee', header: 'Fee', cell: (r) => formatINR(r.feePaise), csv: (r) => r.feePaise / 100, align: 'right' },
-    { key: 'gst', header: 'GST 18%', cell: (r) => formatINR(r.gstPaise), csv: (r) => r.gstPaise / 100, align: 'right' },
+    { key: 'gst', header: 'GST', cell: (r) => formatINR(r.gstPaise), csv: (r) => r.gstPaise / 100, align: 'right' },
     { key: 'total', header: 'Total', cell: (r) => formatINR(r.totalPaise), csv: (r) => r.totalPaise / 100, align: 'right', hideOnPhone: true },
     { key: 'date', header: 'Date', cell: (r) => (r.paidAt ? formatDateIST(r.paidAt) : '—'), csv: (r) => r.paidAt },
     { key: 'status', header: 'Status', cell: (r) => (r.status === 'paid' ? <StatusPill tone="good">Paid</StatusPill> : <StatusPill tone="warn">Refunded · credit note</StatusPill>), csv: (r) => r.status },
@@ -69,7 +72,7 @@ export default function PaymentsGst() {
         `Laboura invoices ${periodRangeLabel(period)}`,
         `<h1>Placement fee invoices · ${periodRangeLabel(period)}</h1>` +
           htmlTable(
-            ['Invoice', 'Business', 'GSTIN', 'Fee', 'GST 18%', 'Total', 'Date'],
+            ['Invoice', 'Business', 'GSTIN', 'Fee', 'GST', 'Total', 'Date'],
             all.rows.map((r) => [r.invoiceCode, r.business.name, r.gstin, formatINR(r.feePaise), formatINR(r.gstPaise), formatINR(r.totalPaise), r.paidAt ? formatDateIST(r.paidAt) : '']),
           ),
       );
@@ -93,8 +96,23 @@ export default function PaymentsGst() {
       />
       <PaymentTabs />
       <StatGrid>
-        <StatTile label="GST collected" value={s ? formatINR(s.collectedPaise) : '—'} tone="gold" loading={loading} />
-        <StatTile label={`To pay after ${s?.creditNotes ?? 0} credit note${s?.creditNotes === 1 ? '' : 's'}`} value={s ? formatINR(s.toPayPaise) : '—'} tone="orange" loading={loading} />
+        <StatTile label="GST on these invoices" value={s ? formatINR(s.collectedPaise) : '—'} tone="gold" loading={loading} />
+        <StatTile
+          label="GST to pay"
+          value={s ? formatINR(s.toPayPaise) : '—'}
+          tone="orange"
+          loading={loading}
+          detail={
+            s
+              ? [
+                  (s.bypassInvoices ?? 0) > 0 ? `incl. ${formatINR(s.bypassGstPaise ?? 0)} on ${s.bypassInvoices} no-bypass charge${s.bypassInvoices === 1 ? '' : 's'}` : '',
+                  s.creditNotes > 0 ? `${s.creditNotes} business refund${s.creditNotes === 1 ? '' : 's'}: fee only, GST still owed` : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || undefined
+              : undefined
+          }
+        />
         <StatTile label="Invoices" value={s?.invoices ?? '—'} tone="royal" loading={loading} />
         <StatTile
           label={s ? `GSTR-1 due · GSTR-3B ${formatDayMonthIST(istStartOfDay(s.due.gstr3b))}` : 'GSTR-1 due'}
@@ -114,7 +132,7 @@ export default function PaymentsGst() {
         download="gst-ledger"
         onOpen={(r) => navigate(to('C-Placement', { id: r.id }))}
         emptyTitle="No invoices in this period."
-        note="Invoices are created automatically when a placement fee is paid and emailed to the business's billing email. ₹499 activation fees carry no GST (decided). Filing dates to be confirmed with the CA."
+        note="Invoices are created automatically when a placement fee is paid and emailed to the business's billing email. ₹499 activation fees carry no GST (decided). A business refund returns the fee only: its GST stays owed until the CA answers, as on Finance's Tax page. Filing dates to be confirmed with the CA."
       />
       <div className="ceo-actions">
         <Button onClick={() => void allInvoices()} loading={printing}>

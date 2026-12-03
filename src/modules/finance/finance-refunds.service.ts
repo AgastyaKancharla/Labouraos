@@ -20,6 +20,26 @@ const CEO_REASON_TEXT: Record<string, string> = {
   sent_by_finance: 'Needs the CEO · sent by you',
 };
 
+const FIRST_HIRE_UNFILLED_REFUND_KIND = 'first_hire_unfilled';
+
+/**
+ * Why a raised refund is owed, for the FN-Refunds list. The ₹499 first hire refunded because
+ * no one was selected in time is a business refund with no placement: it must not read as a
+ * failed replacement search (audit 4 Dec 2026).
+ */
+export function refundWhy(
+  p: { type: string; refundKind: string | null; outsideRules: boolean },
+  business: boolean,
+  policy: { replacementSearchDays: number; jobSeekerGuaranteeDays: number; firstHireRefundDays: number },
+): string {
+  if (p.type === 'duplicate_refund') return 'paid ₹499 twice';
+  if (p.refundKind === ID_NOT_VERIFIED_REFUND_KIND) return ID_NOT_VERIFIED_REFUND_LABEL.toLowerCase();
+  if (p.outsideRules) return 'outside the rules (goodwill)';
+  if (p.refundKind === FIRST_HIRE_UNFILLED_REFUND_KIND) return `first hire: no one selected within ${policy.firstHireRefundDays} days`;
+  return business ? `no replacement in ${policy.replacementSearchDays} days` : `${policy.jobSeekerGuaranteeDays}-day guarantee ran out`;
+}
+
+
 export interface RefundRow {
   ref: string;
   kind: 'job_seeker' | 'business';
@@ -270,7 +290,7 @@ export class FinanceRefundsService {
         subject: business ? { id: biz?.id ?? null, code: biz?.code ?? null, name: biz?.name ?? null } : { id: p.jobSeeker?.id ?? null, code: p.jobSeeker?.code ?? null, name: p.jobSeeker?.name ?? null },
         placement: p.placement ? { id: p.placement.id, code: p.placement.code } : null,
         amountPaise: p.amount,
-        why: p.type === 'duplicate_refund' ? 'paid ₹499 twice' : p.refundKind === ID_NOT_VERIFIED_REFUND_KIND ? ID_NOT_VERIFIED_REFUND_LABEL.toLowerCase() : p.outsideRules ? 'outside the rules (goodwill)' : business ? `no replacement in ${policy.replacementSearchDays} days` : `${policy.jobSeekerGuaranteeDays}-day guarantee ran out`,
+        why: refundWhy(p, business, policy),
         check: p.outsideRules ? { eligible: false, text: 'Outside the rules' } : { eligible: true, text: p.status === 'approved' ? 'Approved · ready to pay' : 'Eligible · checked by the system' },
         approval: withCeo ? 'with_ceo' : 'within_limit',
         approvalText: withCeo ? (CEO_REASON_TEXT[ceoReason ?? 'goodwill'] ?? 'Needs the CEO') : p.status === 'approved' && p.approvedByStaffId ? 'Approved' : 'Within your limit',
@@ -325,7 +345,7 @@ export class FinanceRefundsService {
     const decided = payment ? { status: payment.status, paidAt: payment.paidAt?.toISOString() ?? null, utr: payment.bankUtr, approvedAt: payment.approvedAt?.toISOString() ?? null } : null;
 
     // 1 Dec 2026: the ₹499 first hire refunded because no one was selected in time (a business-level refund).
-    if (payment?.refundKind === 'first_hire_unfilled' && payment.businessId && !placementId) {
+    if (payment?.refundKind === FIRST_HIRE_UNFILLED_REFUND_KIND && payment.businessId && !placementId) {
       const [business, account, placements] = await Promise.all([
         this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { id: true, code: true, name: true, firstHirePaidAt: true } }),
         this.prisma.payoutAccount.findFirst({ where: { ownerType: 'business', ownerId: payment.businessId, status: { not: 'superseded' } }, orderBy: { createdAt: 'desc' }, select: { method: true, maskedValue: true, verifiedName: true, status: true } }),

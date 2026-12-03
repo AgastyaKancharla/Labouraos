@@ -262,7 +262,9 @@ export class MoneyUnderGuaranteeService {
     const policy = await this.pricingService.current();
     const payments = await this.prisma.payment.findMany({
       // M4 (rev 178): a paid salary difference (D3) is refunded with the fee, so it is exposed with its chain too.
-      where: { type: { in: ['placement_fee', 'replacement_upgrade'] }, status: { in: [...RECEIVED_PAYMENT_STATUSES] }, placementId: { not: null } },
+      // A ₹499 first hire that added the guarantee (1 Dec 2026) pays the rest of the fee on its first placement,
+      // which a 100% refund returns: it is under the same 60-day guarantee (audit 4 Dec 2026).
+      where: { type: { in: ['placement_fee', 'replacement_upgrade', 'guarantee_upgrade'] }, status: { in: [...RECEIVED_PAYMENT_STATUSES] }, placementId: { not: null } },
       select: {
         code: true, amount: true, confirmedAt: true, paidAt: true, createdAt: true, placementId: true,
         placement: { select: { id: true, code: true, rootPlacementId: true } },

@@ -53,6 +53,34 @@ type ReceivedPayment = {
   bypass?: { taxablePaise: number; gstPaise: number } | null;
 };
 
+type PaymentWithPlacement = Pick<ReceivedPayment, 'type' | 'amount'> & {
+  placement: { placementFee: number; gstAmount: number; firstHirePlan?: string | null } | null;
+};
+
+/**
+ * 1 Dec 2026: a business's first hire is paid in parts (the ₹499, then any balance at selection or
+ * for the guarantee). Each part counts once, at what was received.
+ */
+export function isFirstHireMoney(p: { type: string; placement?: { firstHirePlan?: string | null } | null }): boolean {
+  return p.type === 'first_hire_fee' || p.type === 'guarantee_upgrade' || (p.type === 'placement_fee' && Boolean(p.placement?.firstHirePlan));
+}
+
+/**
+ * The GST inside one received payment (not a no-bypass charge: its GST is on the charge).
+ * The ₹499s (job seeker and business) carry none. A 15% first-hire balance or a guarantee
+ * upgrade carries the placement's whole GST (the ₹499 came off the fee, not the GST); a ₹499
+ * first hire ("starter") carries none, even after the placement later took the guarantee (the
+ * upgrade payment carries it). Any other fee: what was received above the placement's fee.
+ * One rule for the money totals, the P&L and the books download (audit 4 Dec 2026).
+ */
+export function receivedGstPaise(p: PaymentWithPlacement): number {
+  if (isFirstHireMoney(p)) {
+    return p.type === 'first_hire_fee' || p.placement?.firstHirePlan === 'starter' ? 0 : Math.min(p.amount, p.placement?.gstAmount ?? 0);
+  }
+  if (isFeePaymentType(p.type)) return p.placement ? p.amount - p.placement.placementFee : 0;
+  return 0;
+}
+
 /**
  * Money in for a period, in integer paise. Placement fees count without GST
  * (the fee and its GST come from the placement); ₹499 activation fees carry
@@ -62,27 +90,19 @@ type ReceivedPayment = {
  */
 export function summariseReceived(received: readonly ReceivedPayment[], refundsPaid: readonly { amount: number }[]): MoneyTotals {
   const activation = received.filter((p) => p.type === 'activation' || p.type === 'reactivation');
-  // 1 Dec 2026: a business's first hire is paid in parts (the ₹499, then any balance at selection or
-  // for the guarantee). Each part counts once, at what was received.
-  const isFirstHireMoney = (p: ReceivedPayment) =>
-    p.type === 'first_hire_fee' || p.type === 'guarantee_upgrade' || (p.type === 'placement_fee' && Boolean(p.placement?.firstHirePlan));
   const firstHire = received.filter(isFirstHireMoney);
   const placement = received.filter((p) => isFeePaymentType(p.type) && !isFirstHireMoney(p));
   const bypass = received.filter((p) => p.type === 'bypass_charge');
   const activationPaise = sumPaise(activation.map((p) => p.amount));
-  // The ₹499 carries no GST; a 15% balance or a guarantee carries the placement's whole GST (the ₹499
-  // came off the fee, not the GST), so that part is GST and the rest is fee.
-  const firstHireGst = (p: ReceivedPayment) =>
-    p.type === 'first_hire_fee' || p.placement?.firstHirePlan === 'starter' ? 0 : Math.min(p.amount, p.placement?.gstAmount ?? 0);
   const placementFeePaise =
     sumPaise(placement.map((p) => p.placement?.placementFee ?? p.amount - (p.placement?.gstAmount ?? 0))) +
-    sumPaise(firstHire.map((p) => p.amount - firstHireGst(p)));
+    sumPaise(firstHire.map((p) => p.amount - receivedGstPaise(p)));
   // Only a payment whose charge stands (not cancelled, row found) counts; never the gross amount.
   const counted = bypass.filter((p) => p.bypass);
   const bypassChargePaise = sumPaise(counted.map((p) => p.bypass!.taxablePaise));
   const gstPaise =
-    sumPaise(placement.map((p) => (p.placement ? p.amount - p.placement.placementFee : 0))) +
-    sumPaise(firstHire.map(firstHireGst)) +
+    sumPaise(placement.map(receivedGstPaise)) +
+    sumPaise(firstHire.map(receivedGstPaise)) +
     sumPaise(counted.map((p) => p.bypass!.gstPaise));
   const refundsPaidPaise = sumPaise(refundsPaid.map((p) => p.amount));
   const grossPaise = activationPaise + placementFeePaise + bypassChargePaise;
@@ -338,7 +358,7 @@ export class CeoMoneyService {
         ...(search ? [{ OR: [{ invoiceCode: contains(search) }, { business: { name: contains(search) } }, { business: { gstNumber: contains(search) } }] }] : []),
       ],
     };
-    const [total, placements, all, refunded] = await Promise.all([
+    const [total, placements, all, refunded, bypassPaid] = await Promise.all([
       this.prisma.placement.count({ where }),
       this.prisma.placement.findMany({
         where,
@@ -348,20 +368,29 @@ export class CeoMoneyService {
         include: { business: { select: { id: true, code: true, name: true, gstNumber: true, billingEmail: true } }, payments: { where: { type: 'refund' }, select: { status: true } } },
       }),
       this.prisma.placement.findMany({ where: { paidAt: { gte: range.from, lte: range.to }, invoiceCode: { not: null } }, select: { gstAmount: true } }),
-      // Every refund of a GST invoice gets a credit note (guide, tax handling): the GST on
-      // placement fees refunded in the period comes off what is paid.
+      // Business refunds paid in the period. Owner decision 11 Nov (specs/phase-22.md): a business
+      // refund returns the fee only and its GST stays owed until the CA answers, so no credit note
+      // reduces the GST to pay — the same as FN-Tax, Money today and the GSTR-1 data (audit 4 Dec).
       this.prisma.payment.findMany({
         where: { type: 'refund', placementId: { not: null }, status: { in: RECEIVED_STATUSES }, OR: [{ paidAt: { gte: range.from, lte: range.to } }, { paidAt: null, updatedAt: { gte: range.from, lte: range.to } }] },
         select: { amount: true, refundParts: true, placement: { select: { placementFee: true, gstAmount: true } } },
       }),
+      // N4: paid no-bypass charges are GST invoices too (FN-Tax, Money today), so their GST is owed.
+      this.prisma.payment.findMany({
+        where: { type: 'bypass_charge', status: { in: RECEIVED_STATUSES }, ...this.receivedAtFilter(range) },
+        select: { id: true },
+      }),
     ]);
     const collected = sumPaise(all.map((p) => p.gstAmount));
-    // GST reversed in proportion to the share of the fee refunded (a full refund reverses all of it).
-    const creditNoteGst = sumPaise(
-      // Measured against the refund's parts (first fee + paid salary differences, review M1).
+    const charges = bypassPaid.length
+      ? await this.prisma.bypassCharge.findMany({ where: { paymentId: { in: bypassPaid.map((p) => p.id) }, status: { not: 'cancelled' } }, select: { gstPaise: true } })
+      : [];
+    const bypassGst = sumPaise(charges.map((c) => c.gstPaise));
+    // The fee part of each business refund (shown beside the GST, never taken off it).
+    const refundedFee = sumPaise(
       refunded.map((r) => {
         const basis = refundBasis(r.refundParts, r.placement);
-        return basis.feePaise > 0 ? Math.round((basis.gstPaise * Math.min(r.amount, basis.feePaise)) / basis.feePaise) : 0;
+        return basis.feePaise > 0 ? Math.min(r.amount, basis.feePaise) : 0;
       }),
     );
     return {
@@ -381,9 +410,16 @@ export class CeoMoneyService {
       page: page.page,
       pageSize: page.pageSize,
       summary: {
+        /** GST on the placement invoices listed (the sum of the rows' GST). */
         collectedPaise: collected,
-        toPayPaise: collected - creditNoteGst,
+        /** GST on paid no-bypass charges in the period (FN-Tax lists them as invoices). */
+        bypassGstPaise: bypassGst,
+        bypassInvoices: charges.length,
+        /** GST to pay for the period: every invoice's GST; business refunds do not reduce it (11 Nov). */
+        toPayPaise: collected + bypassGst,
+        /** Business refunds paid in the period: fee only, no credit note yet (waits for the CA). */
         creditNotes: refunded.length,
+        refundedFeePaise: refundedFee,
         invoices: all.length,
         due: gstDueDates(range.to),
       },

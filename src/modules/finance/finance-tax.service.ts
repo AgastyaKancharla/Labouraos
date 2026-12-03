@@ -4,6 +4,7 @@ import { refundBasis } from '../placement/chain-refund';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { RECEIVED_STATUSES, sumPaise } from '../ceo-portal/ceo-common';
+import { receivedGstPaise } from '../ceo-portal/ceo-money.service';
 import { financialYear, istDay } from './finance-rules';
 import { CsvValue, rupees, toCsv } from './finance-csv';
 import { invoiceGstSplit } from '../placement/invoice-gst-split';
@@ -256,7 +257,7 @@ export class FinanceTaxService {
     const [received, bypass, out, expenses, salaries, returns, unmatched, matchedLater, setAside] = await Promise.all([
       this.prisma.payment.findMany({
         where: { type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
-        select: { code: true, type: true, amount: true, confirmedAt: true, paidAt: true, bankUtr: true, method: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
+        select: { code: true, type: true, amount: true, confirmedAt: true, paidAt: true, bankUtr: true, method: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, firstHirePlan: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
       }),
       this.bypassInvoicesIn(month),
       this.prisma.payment.findMany({
@@ -285,8 +286,10 @@ export class FinanceTaxService {
       const isGuarantee = p.type === 'guarantee_upgrade';
       const isFee = p.type === 'placement_fee' || isUpgrade || isGuarantee;
       const isBusiness = isFee || isFirstHire;
-      // GST is 0 on the ₹499 (no GST until registration); a guarantee payment carries no separate GST line.
-      const gst = (p.type === 'placement_fee' || isUpgrade) && p.placement ? p.placement.gstAmount : 0;
+      // The same GST rule as the money totals and the P&L (receivedGstPaise, audit 4 Dec 2026): none on
+      // either ₹499; a first-hire balance or guarantee carries the placement's GST; a ₹499 first hire
+      // carries none even after it later took the guarantee (its upgrade payment carries it).
+      const gst = receivedGstPaise(p);
       const party = isBusiness ? (p.placement?.business?.name ?? p.business?.name ?? '') : `${p.jobSeeker?.code ?? ''} ${p.jobSeeker?.name ?? ''}`.trim();
       const what = isUpgrade ? 'Replacement salary difference' : isGuarantee ? 'First hire · guarantee added' : isFirstHire ? 'First hire ₹499 (business)' : isFee ? 'Placement fee' : 'Registration fee';
       const ref = isFee ? (p.placement?.invoiceCode ? (isGuarantee ? `${p.code} (against ${p.placement.invoiceCode})` : p.placement.invoiceCode) : p.code) : p.code;
