@@ -543,6 +543,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'jobSeeker.under18': 'Laboura 18 ವರ್ಷ ಮತ್ತು ಮೇಲ್ಪಟ್ಟವರನ್ನು ಮಾತ್ರ ನೋಂದಣಿ ಮಾಡಬಹುದು. ಏನನ್ನೂ ಉಳಿಸಿಲ್ಲ.',
   'jobSeeker.sectionYou': 'ನಿಮ್ಮ ಬಗ್ಗೆ',
   'jobSeeker.fullName': 'ಪೂರ್ತಿ ಹೆಸರು',
+  'jobSeeker.fullNameHint': 'ನಿಮ್ಮ ಆಧಾರ್ ಕಾರ್ಡ್\u200cನಲ್ಲಿ ಇರುವಂತೆಯೇ, ಆಗ ನಿಮ್ಮ ಐಡಿ ಪರಿಶೀಲನೆ ಪಾಸ್ ಆಗುತ್ತದೆ.',
   'jobSeeker.gender': 'ಲಿಂಗ',
   'jobSeeker.genderWhy': 'ನಿಜವಾಗಿ ಬೇಕಾದ ಕೆಲಸಗಳಿಗೆ ಹೊಂದಿಸಲು ಮಾತ್ರ ಬಳಸುತ್ತೇವೆ. ಬಿಸಿನೆಸ್‌ಗಳಿಗೆ ಎಂದಿಗೂ ತೋರಿಸುವುದಿಲ್ಲ.',
   'jobSeeker.bestTime': 'ನಿಮಗೆ ಕರೆ ಮಾಡಲು ಉತ್ತಮ ಸಮಯ',

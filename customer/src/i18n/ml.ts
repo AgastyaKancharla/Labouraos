@@ -550,6 +550,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'jobSeeker.under18': "18 വയസ്സും അതിന് മുകളിലും ഉള്ളവരെ മാത്രമേ Laboura-യ്ക്ക് രജിസ്റ്റർ ചെയ്യാൻ കഴിയൂ. ഒന്നും സേവ് ചെയ്തിട്ടില്ല.",
   'jobSeeker.sectionYou': "നിങ്ങളെക്കുറിച്ച്",
   'jobSeeker.fullName': "മുഴുവൻ പേര്",
+  'jobSeeker.fullNameHint': 'നിങ്ങളുടെ ആധാർ കാർഡിൽ ഉള്ളതുപോലെ തന്നെ, അപ്പോൾ നിങ്ങളുടെ ഐഡി പരിശോധന വിജയിക്കും.',
   'jobSeeker.gender': "ലിംഗം",
   'jobSeeker.genderWhy': "ഇത് ആവശ്യമുള്ള ജോലികൾ ചേർക്കാൻ മാത്രം ഉപയോഗിക്കും. ബിസിനസുകാർക്ക് ഒരിക്കലും കാണിക്കില്ല.",
   'jobSeeker.bestTime': "നിങ്ങളെ വിളിക്കാൻ പറ്റിയ സമയം",

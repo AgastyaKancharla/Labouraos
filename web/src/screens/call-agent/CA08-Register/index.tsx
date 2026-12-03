@@ -216,7 +216,7 @@ export default function RegisterJobSeeker() {
         <fieldset className="sec">
           <SectionHead n={1} title={t('reg.js.basics')} />
           <div className="fg">
-            <TextField label={t('reg.js.fullName')} required value={form.name} onChange={(v) => set('name', v)} error={err('name')} autoComplete="off" />
+            <TextField label={t('reg.js.fullName')} hint={t('reg.js.fullNameHint')} required value={form.name} onChange={(v) => set('name', v)} error={err('name')} autoComplete="off" />
             <div className="reg-full">
               <MobileField
                 value={mobile.mobile}

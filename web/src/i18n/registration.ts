@@ -220,6 +220,8 @@ export const registrationEn = {
   "reg.js.subtitle": "One form for everyone in Laboura. Fill it on the call, read the consent part aloud, save — then send one link and watch each step turn green, all on the next screen.",
   "reg.js.basics": "Basics",
   "reg.js.fullName": "Full name",
+  "reg.js.fullNameHint": "Exactly as on his Aadhaar (or other ID): the ID check matches it. A different name goes to the Team Lead.",
+  "reg.rf.fullNameHint": "Exactly as on his Aadhaar (or other ID): the ID check matches it. A different name fails the Aadhaar check, and he has to use another ID.",
   "reg.js.dob": "Date of birth",
   "reg.js.dobHint": "Calendar opens on the year; under-18 dates are blocked",
   "reg.js.dobHintAge": "{age} years · under-18 dates are blocked",

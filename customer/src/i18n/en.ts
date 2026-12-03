@@ -209,6 +209,7 @@ export const en = {
   'jobSeeker.under18': 'Laboura can register only people aged 18 and above. Nothing has been saved.',
   'jobSeeker.sectionYou': 'About you',
   'jobSeeker.fullName': 'Full name',
+  'jobSeeker.fullNameHint': 'Exactly as on your Aadhaar card, so your ID check passes.',
   'jobSeeker.gender': 'Gender',
   'jobSeeker.genderWhy': 'Used only to match jobs that really need it. Never shown to businesses.',
   'jobSeeker.bestTime': 'Best time to call you',

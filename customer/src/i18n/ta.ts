@@ -550,6 +550,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'jobSeeker.under18': 'Laboura 18 வயது மற்றும் அதற்கு மேல் உள்ளவர்களை மட்டுமே பதிவு செய்ய முடியும். எதுவும் சேமிக்கப்படவில்லை.',
   'jobSeeker.sectionYou': 'உங்களைப் பற்றி',
   'jobSeeker.fullName': 'முழுப் பெயர்',
+  'jobSeeker.fullNameHint': 'உங்கள் ஆதார் அட்டையில் உள்ளபடியே, அப்போது உங்கள் அடையாளச் சரிபார்ப்பு வெற்றியடையும்.',
   'jobSeeker.gender': 'பாலினம்',
   'jobSeeker.genderWhy': 'உண்மையிலேயே தேவைப்படும் வேலைகளுக்குப் பொருத்த மட்டுமே பயன்படும். நிறுவனங்களுக்குக் காட்டப்படாது.',
   'jobSeeker.bestTime': 'உங்களை அழைக்க நல்ல நேரம்',

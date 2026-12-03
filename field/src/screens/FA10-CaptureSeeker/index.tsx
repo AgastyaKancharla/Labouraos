@@ -174,7 +174,7 @@ export default function CaptureSeekerScreen() {
         </View>
 
         <Section n={1} title={t('fa10.s1')}>
-          <TextField label={`${t('fa10.name')} *`} value={form.name} onChangeText={(v) => set('name', v)} error={err('name')} testID="name" />
+          <TextField label={`${t('fa10.name')} *`} hint={t('fa10.nameHint')} value={form.name} onChangeText={(v) => set('name', v)} error={err('name')} testID="name" />
           <MobileField
             label={t('fa10.mobile')}
             required
