@@ -301,7 +301,7 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
   });
 
   it('name mismatch: other-ID offer and a name check for the Team Lead, marked when it looks like spelling', async () => {
-    const { service, flagCalls, prisma } = setup();
+    const { service, flagCalls, prisma, auditCalls } = setup();
     const out = await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: NOW });
     expect(out).toMatchObject({ status: 'failed', result: 'name_mismatch', nameMatches: false, verifiedByUidai: true, offerOtherId: true, person: null, maskedReference: null });
     // 3 Dec 2026 (Agastya): a genuine Aadhaar of an adult job seeker waits for the Team Lead's decision,
@@ -312,7 +312,11 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
     await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: new Date(NOW.getTime() + 60_000) });
     const rows = prisma.identityVerification.rows;
     expect(rows.filter((r) => r.status === 'pending')).toHaveLength(1);
-    expect(rows.find((r) => r.status === 'failed')).toMatchObject({ failureReason: 'Replaced by a newer Aadhaar scan', last4: null, vendorReference: null, qrIssuedAt: null });
+    const replaced = rows.find((r) => r.status === 'failed')!;
+    expect(replaced).toMatchObject({ failureReason: 'Replaced by a newer Aadhaar scan', last4: null, vendorReference: null, qrIssuedAt: null });
+    // Codex on #254: the replaced check's QR details go too, and the replacement is audited.
+    expect(prisma.idCheckDetail.rows.filter((d) => d.verificationId === replaced.id)).toHaveLength(0);
+    expect(auditCalls).toContainEqual(expect.objectContaining({ action: 'identity.check_replaced', entityCode: replaced.id, after: expect.objectContaining({ status: 'failed' }) }));
     expect(flagCalls.slice(0, 1)).toEqual([
       expect.objectContaining({ kind: 'name_check', subjectType: 'job_seeker', subjectId: 'js-1', raisedForStaffId: 'agent-1', details: expect.objectContaining({ likelySpelling: true, method: 'aadhaar_qr' }) }),
     ]);
@@ -695,6 +699,15 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
           expect(prisma.idCheckDetail.rows).toHaveLength(0);
         }
       }
+    });
+
+    it('Aadhaar name review replaced by another ID: the Aadhaar keeps only its results (Codex on #254)', async () => {
+      const { service, otherIds, prisma, card } = setup();
+      await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: NOW });
+      const aadhaar = prisma.identityVerification.rows[0]!;
+      await otherIds.submitForJobSeeker('js-1', await card(), { channel: 'link', now: NOW });
+      expect(prisma.identityVerification.rows.find((r) => r.id === aadhaar.id)).toMatchObject({ status: 'failed', last4: null, vendorReference: null, qrIssuedAt: null });
+      expect(prisma.idCheckDetail.rows.filter((d) => d.verificationId === aadhaar.id)).toHaveLength(0);
     });
 
     it('Aadhaar name review: someone already verified is never put back to waiting (L-5)', async () => {

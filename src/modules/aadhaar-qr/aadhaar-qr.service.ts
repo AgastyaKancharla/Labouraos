@@ -32,6 +32,7 @@ import {
 import { loadUidaiCertificates } from './uidai-certificates';
 import { Under18StopService } from './under18-stop.service';
 import { JobSeekerFlowEvents } from '../job-seeker/job-seeker-flow-events';
+import { replacedChecksDone } from './team-lead-review';
 
 /** Lets the tests trust a throw-away key instead of UIDAI's certificates. Refused in production. */
 export const AADHAAR_QR_TRUSTED_KEYS = 'AADHAAR_QR_TRUSTED_KEYS';
@@ -57,6 +58,9 @@ const DAY_MS = 24 * HOUR_MS;
 
 export type QrSubjectType = 'job_seeker' | 'referral';
 export type QrChannel = 'link' | 'field';
+/** A genuine Aadhaar waiting for the Team Lead, replaced by a newer scan (3 Dec 2026). */
+export const AADHAAR_REPLACED_REASON = 'Replaced by a newer Aadhaar scan';
+
 export type QrResult = 'verified' | 'name_mismatch' | 'under_18' | 'bad_signature' | 'cert_missing' | 'old_qr' | 'unreadable';
 
 /**
@@ -325,13 +329,17 @@ export class AadhaarQrService {
     const { area, pincode } = areaAndPincode(parsed.address);
     const gender = genderFromQr(parsed.gender);
     const detailId = randomUUID();
+    let replacedIds: string[] = [];
     await this.prisma.$transaction(async (tx) => {
       if (subject.type === 'job_seeker') {
         // A newer scan replaces an Aadhaar still waiting for the Team Lead (it keeps only its results).
-        await tx.identityVerification.updateMany({
-          where: { jobSeekerId: subject.id, status: 'pending', vendor: 'uidai_secure_qr' },
-          data: { status: 'failed', failureReason: 'Replaced by a newer Aadhaar scan', last4: null, vendorReference: null, qrIssuedAt: null },
-        });
+        replacedIds = (await tx.identityVerification.findMany({ where: { jobSeekerId: subject.id, status: 'pending', vendor: 'uidai_secure_qr' }, select: { id: true } })).map((r) => r.id);
+        if (replacedIds.length) {
+          await tx.identityVerification.updateMany({
+            where: { id: { in: replacedIds } },
+            data: { status: 'failed', failureReason: AADHAAR_REPLACED_REASON, last4: null, vendorReference: null, qrIssuedAt: null },
+          });
+        }
         await tx.identityVerification.create({ data: { ...row, jobSeekerId: subject.id } });
       } else await tx.referralIdentityVerification.create({ data: { ...row, referralId: subject.id } });
       if (kept) {
@@ -358,6 +366,11 @@ export class AadhaarQrService {
         }
         if (photoKept) await this.idPhotos.deletePhotos(subject.type, subject.id, 'replaced', context.staffId ?? 'system', now, verificationId);
       }
+    }
+    if (replacedIds.length) {
+      // The replaced check's photo goes even when this scan kept none; then its QR details, audited.
+      await this.idPhotos.deletePhotos(subject.type, subject.id, 'replaced', context.staffId ?? 'system', now, verificationId);
+      await replacedChecksDone(this.prisma, this.audit, subject, replacedIds, AADHAAR_REPLACED_REASON, context.staffId ?? 'system');
     }
 
     await this.audit.log({

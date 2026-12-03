@@ -15,7 +15,7 @@ import { OtherIdApprovalService, OtherIdSubjectType } from './other-id-approval.
 import { OtherIdDecisionHooks, OtherIdFollowUp } from './other-id-decision-hooks';
 import { JobSeekerFlowEvents } from '../job-seeker/job-seeker-flow-events';
 import { UNDER_18_STOP_MESSAGE, Under18StopService } from './under18-stop.service';
-import { WAITING_FOR_TEAM_LEAD } from './team-lead-review';
+import { replacedChecksDone, WAITING_FOR_TEAM_LEAD } from './team-lead-review';
 
 /** What a typed number must look like (spaces ignored, capitals). */
 export const OTHER_ID_PATTERNS: Record<OtherIdMethod, RegExp> = {
@@ -233,15 +233,19 @@ export class OtherIdService {
     const last4 = number.replace(/[^A-Z0-9]/g, '').slice(-4);
     const row = { id: verificationId, method, vendor: 'team_lead_check', vendorReference: null, status: 'pending', last4, consentId, nameMatches: null, isAdult: null, verifiedAt: null, failureReason: null };
     // One submission at a time per person; a newer photo closes any older pending one.
+    let replacedIds: string[] = [];
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`other-id:${subject.type}:${subject.id}`}))`);
-      // A failed check keeps only its result (owner rule): no last 4.
-      const replaced = { status: 'failed', failureReason: ID_REPLACED_REASON, last4: null };
+      // A failed check keeps only its result (owner rule): no last 4, no QR reference or time stamp
+      // (a genuine Aadhaar whose name differed may be the one waiting, Codex on #254).
+      const replaced = { status: 'failed', failureReason: ID_REPLACED_REASON, last4: null, vendorReference: null, qrIssuedAt: null };
       if (subject.type === 'job_seeker') {
-        await tx.identityVerification.updateMany({ where: { jobSeekerId: subject.id, ...WAITING_FOR_TEAM_LEAD }, data: replaced });
+        replacedIds = (await tx.identityVerification.findMany({ where: { jobSeekerId: subject.id, ...WAITING_FOR_TEAM_LEAD }, select: { id: true } })).map((r) => r.id);
+        await tx.identityVerification.updateMany({ where: { id: { in: replacedIds } }, data: replaced });
         await tx.identityVerification.create({ data: { ...row, jobSeekerId: subject.id } });
       } else {
-        await tx.referralIdentityVerification.updateMany({ where: { referralId: subject.id, ...WAITING_FOR_TEAM_LEAD }, data: replaced });
+        replacedIds = (await tx.referralIdentityVerification.findMany({ where: { referralId: subject.id, ...WAITING_FOR_TEAM_LEAD }, select: { id: true } })).map((r) => r.id);
+        await tx.referralIdentityVerification.updateMany({ where: { id: { in: replacedIds } }, data: replaced });
         await tx.referralIdentityVerification.create({ data: { ...row, referralId: subject.id } });
       }
       await tx.idCheckDetail.create({ data: { id: detailId, subjectType: subject.type, subjectId: subject.id, verificationId, kind: 'id_card_photo' } });
@@ -260,6 +264,7 @@ export class OtherIdService {
       throw new BadRequestException('The photo could not be saved. Try again.');
     }
     await this.idPhotos.deletePhotos(subject.type, subject.id, 'replaced', context.staffId ?? 'system', now, verificationId);
+    await replacedChecksDone(this.prisma, this.audit, subject, replacedIds, ID_REPLACED_REASON, context.staffId ?? 'system');
     await this.audit.log({
       actorId: context.staffId ?? 'system',
       action: 'identity.other_id_submitted',
