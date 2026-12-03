@@ -167,6 +167,36 @@ describe('Aadhaar Secure QR parser (guide: an in-house check, no outside company
       expect(verifySecureQrSignature(parsed, [signer.trusted])).not.toBeNull();
     });
 
+    it('4 Dec: finds the photo by its JPEG 2000 markers when field counting cuts out nothing', () => {
+      // A layout with fewer text fields than expected: the photo sits inside what was counted as fields,
+      // so the part after the 16th delimiter is empty (what a real e-Aadhaar gave on the test site).
+      const fieldsBefore = ['0', '12342026010110153012', 'Kavya Ramesh', '15-08-1998', 'F'];
+      const parts: Buffer[] = [];
+      for (const f of fieldsBefore) parts.push(Buffer.from(f, 'utf8'), Buffer.from([255]));
+      parts.push(SYNTHETIC_JP2_PHOTO);
+      // Pad with delimiters so there are at least 16 and the last byte is one (photo part = 0 bytes).
+      let signed = Buffer.concat(parts);
+      let count = signed.filter((b) => b === 255).length;
+      const pad: Buffer[] = [signed];
+      while (count < 16) { pad.push(Buffer.from([255])); count += 1; }
+      signed = Buffer.concat(pad);
+      const parsed = parseSecureQr(secureQrText(signed, signer));
+      expect(parsed.layout.photoFrom).toBe('markers');
+      expect(parsed.photo.length).toBeGreaterThan(0);
+      expect(jpeg2000ToJpeg(parsed.photo)?.subarray(0, 2).toString('hex')).toBe('ffd8');
+      expect(verifySecureQrSignature(parsed, [signer.trusted])).not.toBeNull();
+    });
+
+    it('records the layout (offsets and counts only) and says when no photo is found', () => {
+      const normal = parseSecureQr(buildSecureQr(signer, { indicator: 3 }));
+      expect(normal.layout).toMatchObject({ photoFrom: 'fields', textFields: 16, indicator: 3, pincodeLooksRight: true, firstField: { kind: 'digits' } });
+      const v2 = parseSecureQr(buildSecureQr(signer, { version: 'V2', mobile: '9876500001' }));
+      expect(v2.layout).toMatchObject({ photoFrom: 'fields', textFields: 18, firstField: { kind: 'version', bytes: 2 } });
+      const noPhoto = parseSecureQr(buildSecureQr(signer, { indicator: 0, photo: Buffer.from('no photo here') }));
+      expect(noPhoto.layout.photoFrom).toBe('none');
+      expect(JSON.stringify(normal.layout)).not.toMatch(/Kavya|Ramesh/);
+    });
+
     it('accepts a zlib stream as well as gzip', () => {
       const signed = secureQrSignedBytes();
       const signature = sign('sha256', signed, signer.privateKey);

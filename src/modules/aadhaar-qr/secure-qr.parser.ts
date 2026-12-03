@@ -1,5 +1,6 @@
 import { constants, createHash, createPublicKey, KeyObject, publicDecrypt, verify, X509Certificate } from 'node:crypto';
 import { unzipSync } from 'node:zlib';
+import { locateJpeg2000 } from './qr-photo';
 
 /**
  * Reads UIDAI's Aadhaar Secure QR code, entirely in this process (Master
@@ -95,6 +96,27 @@ export interface ParsedSecureQr {
   photo: Buffer;
   signedData: Buffer;
   signature: Buffer;
+  /**
+   * Where the photo was taken from and the shape of the signed bytes — offsets and counts only,
+   * no personal data — for the log when the photo can't be turned into a JPEG.
+   */
+  layout: SecureQrLayout;
+}
+
+export interface SecureQrLayout {
+  signedBytes: number;
+  delimiters: number;
+  textFields: number;
+  /** Byte length of the first field, and whether it is all digits (the older cards' indicator) or "V…". */
+  firstField: { bytes: number; kind: 'digits' | 'version' | 'other' };
+  indicator: number;
+  /** Whether the field read as the pincode is 6 digits: a quick sign the field count lined up. */
+  pincodeLooksRight: boolean;
+  photoStart: number;
+  photoEnd: number;
+  /** fields: cut out between the last text field and the hashes / signature (the normal case);
+   *  markers: found by its JPEG 2000 markers because the cut-out part held none; none: no photo found. */
+  photoFrom: 'fields' | 'markers' | 'none';
 }
 
 /** The QR text → the inflated bytes. Refuses old XML codes and anything that isn't a Secure QR. */
@@ -179,6 +201,32 @@ export function parseSecureQr(text: unknown): ParsedSecureQr {
   }
 
   const mobileLast4 = version && mobileLast4Text && /^\d{4}$/.test(mobileLast4Text) ? mobileLast4Text : null;
+
+  // The photo between the last text field and the hashes / signature. If that part holds no JPEG 2000
+  // marker (4 Dec test round: a real e-Aadhaar gave 0 bytes here), look for the photo by its markers
+  // anywhere after the name; the signature already covers every byte, so nothing unsigned is used.
+  let photo = Buffer.from(signedData.subarray(photoStart, photoEnd));
+  let photoFrom: SecureQrLayout['photoFrom'] = 'fields';
+  if (!locateJpeg2000(photo)) {
+    const afterName = delimiters[version ? 3 : 2] ?? 0;
+    const found = locateJpeg2000(signedData, afterName);
+    if (found) {
+      photo = Buffer.from(signedData.subarray(found.start, found.end));
+      photoFrom = 'markers';
+    } else photoFrom = 'none';
+  }
+  const firstText = version ? first : (fields[0] ? fields[0].toString('latin1') : '');
+  const layout: SecureQrLayout = {
+    signedBytes: signedData.length,
+    delimiters: delimiters.length,
+    textFields,
+    firstField: { bytes: firstEnd > 0 ? firstEnd : 0, kind: version ? 'version' : /^\d+$/.test(firstText) ? 'digits' : 'other' },
+    indicator,
+    pincodeLooksRight: /^\d{6}$/.test(pincode ?? ''),
+    photoStart,
+    photoEnd,
+    photoFrom,
+  };
   return {
     version,
     emailMobileIndicator: indicator,
@@ -204,9 +252,10 @@ export function parseSecureQr(text: unknown): ParsedSecureQr {
     mobileLast4,
     mobileHash,
     emailHash,
-    photo: Buffer.from(signedData.subarray(photoStart, photoEnd)),
+    photo,
     signedData,
     signature,
+    layout,
   };
 }
 

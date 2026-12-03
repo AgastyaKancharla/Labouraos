@@ -365,7 +365,11 @@ export class AadhaarQrService {
         // (see jpeg2000Diagnosis). mobileField says whether the field count lined up on a newer card
         // (its 18th field is the mobile's last 4 digits, right before the photo).
         const mobileField = parsed.version ? (parsed.mobileLast4 ? 'four_digits' : 'not_four_digits') : 'none';
-        this.logger.warn(`Aadhaar QR photo could not be converted for ${verificationId}: ${JSON.stringify({ qrVersion: parsed.version, mobileField, ...jpeg2000Diagnosis(parsed.photo) })}`);
+        this.logger.warn(`Aadhaar QR photo could not be converted for ${verificationId}: ${JSON.stringify({ qrVersion: parsed.version, mobileField, layout: parsed.layout, ...jpeg2000Diagnosis(parsed.photo) })}`);
+      }
+      if (jpeg && parsed.layout.photoFrom === 'markers') {
+        // Kept, but found by its markers rather than by counting fields: the layout says why (no personal data).
+        this.logger.log(`Aadhaar QR photo found by its markers for ${verificationId}: ${JSON.stringify({ qrVersion: parsed.version, layout: parsed.layout })}`);
       }
       if (jpeg) {
         try {
