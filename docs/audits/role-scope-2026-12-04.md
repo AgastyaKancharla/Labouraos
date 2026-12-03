@@ -45,7 +45,7 @@ All are in `TeamLeadController` (`src/modules/screens-team-lead/team-lead.contro
 | POST `agents/:id/notes` | `requireMember` (`team-lead-checks.service.ts:801-802`). No written warning (asks the Manager). | — | PASS |
 | PUT `targets`, POST `targets/reset`, `targets/transfer` | `memberIds(actor)` / `OwnTeam.includes` (`team-lead-targets.service.ts:150-175`) | — | PASS |
 | GET `work` | `members()` (`team-lead-checks.service.ts:139-140`) | — | PASS |
-| POST `remind` | The agent must be a member (`requireMember`, line 198). `jobSeekerId` is **not** checked against the team (lines 201-203). | The reminder goes to the TL's own agent with the seeker's code and first name. Agents read job seekers city-wide anyway. | RISK (low): it is an existence oracle on a job seeker id. Not changed. |
+| POST `remind` | The agent must be a member (`requireMember`, line 198). `jobSeekerId` is **not** checked against the team (lines 201-203). | The reminder goes to the TL's own agent with the seeker's code and first name. Agents read job seekers city-wide anyway. | **Fixed (4 Dec):** a job seeker outside the team is 404, like an unknown id (`team-lead-checks.service.ts` `remind`, `OwnTeam.includesAny` + `personOwners`). |
 | POST `businesses/:id/move` | The account agent and the target must both be in the team (`team-lead-checks.service.ts:232-238`) | — | PASS |
 | GET `registrations`, `registrations/:id/selfie`, POST `registrations/:id/check` | `requireTeamSubject` (`team-lead-checks.service.ts:457-488`). Refuses checking one's own registration (line 483). | Selfie as a short-lived link, audited | PASS |
 | GET `visits`, `visits/:id/photos`, POST `visits/:id/check` | `requireTeamVisit` (`team-lead-checks.service.ts:703-706`) | Signed links, audited | PASS |
@@ -69,7 +69,7 @@ All are in `TeamLeadController` (`src/modules/screens-team-lead/team-lead.contro
 | GET `flags`, POST `flags/:id/resolve`, `flags/:id/escalate` | Money and bypass flags refused (`manager-ops.service.ts:481-488`) | PASS |
 | GET lists and profiles `job-seekers`, `businesses`, `vacancies`, `interviews`, `placements`, `referrals`, photos, `business-checks`, POST `assign` | `ManagerRecordsService.sectionScope` + `RecordSectionsService`. Payments, refunds, payouts, fee and GST sections dropped (`manager-records.service.ts:110-172`), then `stripMoney`. | PASS |
 
-**RISK (visibility, not a leak):** `ManagerTreeService.build` leaves deactivated staff out (`manager-tree.service.ts:93`). A leaver's records therefore drop out of the Manager's "My team" on `/manager/*`, but they are not unowned either, so they show in neither section. The shared routes fixed below count deactivated people as part of the tree.
+**Was a visibility gap, fixed (Q5, 4 Dec):** `ManagerTreeService.build` leaves deactivated staff out (`manager-tree.service.ts:93`), so a leaver's records dropped out of both sections. `ManagerRecordsService.sectionScope` now takes the whole reporting tree, deactivated people included (`managerTreeIds`); only active people can receive an assignment. `RecordSectionsService` marks such rows `ownerLeft: true` in the job seeker, business and partner lists and on the profile's `assignment`. The web shows "Agent has left" with **Reassign** until someone who is still there takes the record.
 
 ## 4. Shared routes the portals call
 
@@ -128,10 +128,10 @@ Test: `role-scope-audit.e2e.spec.ts` test 6.
 | `/close-to-refund` (T-Work, MG-Pipeline) | `scopeFor` has `money: false` for both (`refund-priority.service.ts:257-269`). Only the CEO's bell carries "₹ at stake" (line 428). | PASS |
 | `/notifications`, `/notifications/bell` | Per recipient. For a Manager, any ₹ text is hidden by `stripMoney` (strings too). Money bells in `notification-sources.service.ts:779-937` go to the CEO and Finance. | PASS |
 | `/audit-logs` | `auditRowForViewer` (AC-4) and tree / team rows (`manager-access.spec.ts`) | PASS |
-| `/legal/acceptances/:type/:id`, `/legal/acceptance-text/:id` | Manager and CEO. **No record scope**: any person's version list or signed copy opens by id (`legal.controller.ts:43, 78`). Rupees hidden for a Manager by the interceptor; percentages stay. | RISK (see Q3) |
-| `/businesses/:id/first-hire` | Gives `firstHireFeePaise` (₹499) to Team Leads and agents (`first-hire.controller.ts:25-30`) *(probe)*. It is the price the agent quotes, and `/screens/call-registration/options` `scriptTerms` gives the same figures. | Q2 |
-| `/screens/call-registration/referral-partners`, `/businesses` (pickers) | Team Lead scoped. **Manager unscoped** (`screens-call-registration.service.ts:350, 364`), because a Manager registering by phone works like a call agent. | Q1 |
-| Manager **writes** on another tree's record (pause, close vacancy, hit, account agent …) | The guard fix covers reads only (the written rule is "reads only…"). Writes keep `scope: 'all'`. | Q1 |
+| `/legal/acceptances/:type/:id`, `/legal/acceptance-text/:id` | **Fixed (Q3):** a Manager gets 404 for a person outside his tree (`legal.controller.ts` `assertManagerSees`, through `managerSeesRecord`). In the signed copy he sees rupees as "₹ (hidden)" and percentages as "(hidden) %" (`hidePercentInHtml`, text between tags only). The CEO sees the text as signed. | PASS |
+| `/businesses/:id/first-hire` | Gives `firstHireFeePaise` (₹499) to Team Leads and agents (`first-hire.controller.ts:25-30`) *(probe)*. It is the price the agent quotes, and `/screens/call-registration/options` `scriptTerms` gives the same figures. | PASS (Q2: decided, the public price; no change) |
+| `/screens/call-registration/referral-partners`, `/businesses`, `/records/:code` (pickers) | **Fixed (Q1):** for a Manager they list or open only his tree's records and unowned ones (`screens-call-registration.service.ts` `findReferralPartner`, `searchBusinesses`, `assertCanRead`) | PASS |
+| Manager **writes** on another tree's record (pause, close vacancy, hit, add vacancy by phone, account agent …) | **Fixed (Q1):** `RbacGuard.checkManagerRecords` applies to every action, so writes as well as reads are 404 outside his tree (`rbac.guard.ts:114`) | PASS |
 | GET `/search` as a Team Lead | Job seekers and partners are matched on `registeredByStaffId` only, so a person *assigned* to the team (rev 194) is not found (`search.service.ts:166, 275`). Not a leak; it shows too little. | RISK |
 
 ## 5. Web screens (`web/src`)
@@ -140,7 +140,7 @@ Test: `role-scope-audit.e2e.spec.ts` test 6.
 | --- | --- | --- |
 | Shared record screens, Manager/TL (`useRecordsPortal`: `ceo` false for both, `screens/ceo/_kit/records.ts:21-29`) | Every company-money render is behind `ceo`: C-JobSeeker activation and refunds (`C-JobSeeker/index.tsx:257, 337`), C-Business "Fees paid", bypass charges and subtitle (`C-Business/index.tsx:161, 212, 405`), C-Placement fee, refund, payouts and joining reward (`C-Placement/index.tsx:105, 137-160, 179-192`), C-Placements fee column and refundable sum (`C-Placements/index.tsx:84, 158-163`), C-Partner earned, due and payouts (`C-Partner/index.tsx:79-197`), C-Referrals earned and payouts due (`C-Referrals/index.tsx:105-131`). Only job salaries (vacancy, seeker, placement salary, guarantee floor) show, as allowed. | PASS |
 | List downloads | `canExportLists` (CEO, Manager, Finance; `lib/csv.ts:12`) in `DataTable` and `kit.tsx`. The rows come from the stripped server answer. | PASS |
-| C-JobSeeker "Export record" (JSON of the profile) | Shown to **Team Leads** too (`C-JobSeeker/index.tsx:189-203`, no role check). It exports only what the scoped, masked, stripped profile already shows. | Q4 |
+| C-JobSeeker "Export record" (JSON of the profile) | **Fixed (Q4):** Manager and above only. The file comes from the audited `GET /manager/job-seekers/:id/export` or `GET /ceo/job-seekers/:id/export` (`job_seeker.record_exported`). The Team Lead portal has no export route (404) and the button is hidden for Team Leads. | PASS |
 | T-Checks salary column | Vacancy salary and the trade's usual salary only (`T-Checks/index.tsx:273, 311`) | PASS |
 
 ## 6. Fixes in this branch
@@ -167,10 +167,24 @@ Test: `role-scope-audit.e2e.spec.ts` test 6.
 
 No business rule changed. Every fix applies the written §7 rule to a route that skipped it.
 
-## 7. Questions for Agastya
+Added after the decisions (§7):
 
-- **Q1:** Should a **Manager's writes** on another tree's records be refused too? Examples: pausing a business, closing a vacancy, recording or reversing a hit, changing an account agent, adding a vacancy by phone. The same question applies to the call-agent pickers when a Manager registers by phone. §7 says "reads only their own teams' records"; agents may add vacancies to any business. This branch scopes reads only.
-- **Q2:** Is the ₹499 first-hire price (and the ₹499 / partner reward in the call script) acceptable on Team Lead screens? Agents quote it to customers.
-- **Q3:** Signed copies (`/legal/acceptance-text/:id`, `/businesses/:id/agreement`) show a Manager the fee **percentages** and other policy text; rupees are now hidden. Is that "pricing or policy" a Manager must not see? Should the Manager's `/legal/acceptances` be limited to his tree as well?
-- **Q4:** "Export record" (JSON) on C-JobSeeker is offered to Team Leads. "Nobody below Manager can download or export lists": does a single record count?
-- **Q5:** Should records of a **deactivated** agent stay in the Manager's "My team" on `/manager/*`? Today they disappear from both sections (§3 RISK).
+7. `rbac.guard.ts`: the Manager tree check covers writes too. `managerSeesRecord` and `hidePercentInHtml` are in `manager-scope.ts`.
+8. Call-registration pickers and record lookup are scoped for a Manager.
+9. `legal.controller.ts` checks the tree and hides percentages; `business.controller.ts` hides percentages in the signed agreement.
+10. New audited `GET /manager/job-seekers/:id/export` and `GET /ceo/job-seekers/:id/export`. `web/src/screens/ceo/C-JobSeeker` hides "Export record" for Team Leads and downloads from these routes.
+11. Leavers' records stay in "My team" (`ManagerRecordsService.sectionScope`, `SectionScope.leftStaffIds`, `RecordSectionsService.markLeft`). The web marks them in `_kit/assign.tsx` `AgentLeftCell` and the JobSeekers, C-Businesses and C-Referrals lists.
+12. `team-lead-checks.service.ts` `remind`: the job seeker must be in the Team Lead's team.
+
+## 7. Decisions (4 Dec 2026, least privilege, decided by the coordinator for Agastya)
+
+All are implemented on this branch, each with a test in `role-scope-audit.e2e.spec.ts` (and web tests in `manager-records.test.tsx`).
+
+- **Q1, Manager writes:** a Manager's writes on records outside his tree (his own teams plus records with no owner yet) are refused the same way as reads (404). That covers pausing a business, closing a vacancy, recording a hit and adding a vacancy by phone. The call-agent pickers he uses when registering by phone list only his tree and unowned records. Code: `RbacGuard` for every action; `screens-call-registration.service.ts` pickers and `records/:code`.
+- **Q2, ₹499 on Team Lead screens:** acceptable. It is the public price agents quote. No change.
+- **Q3, signed copies:** a Manager sees fee percentages hidden too ("(hidden) %"), as with rupees, on `/legal/acceptance-text/:id` and `/businesses/:id/agreement`. `/legal/acceptances` and `/legal/acceptance-text/:id` are limited to his tree (404 otherwise).
+- **Q4, "Export record":** Manager and above only. The server has the audited export routes for the Manager and the CEO and none for the Team Lead; the web hides the button for Team Leads.
+- **Q5, leavers:** a deactivated agent's records stay in the Manager's (and Team Lead's) "My team", marked "Agent has left", with Reassign, until reassigned.
+- **Open risk fixed:** `POST /team-lead/remind` refuses (404) a job seeker outside the Team Lead's team.
+
+Two items remain open, neither a leak: Team Lead search finds only people the team registered, not people assigned to it (§4.4), and Team Lead lists show an empty extra column where no row has an agent who left.

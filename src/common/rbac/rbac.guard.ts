@@ -25,7 +25,7 @@ import {
   TargetSource,
 } from './permissions.decorator';
 import { OwnTeam, personOwners } from './own-team';
-import { managerRecordWheres } from './manager-scope';
+import { managerRecordWheres, managerSeesRecord } from './manager-scope';
 import type { RecordWheres } from '../../modules/ceo-portal/record-scope';
 import { ROLES_METADATA_KEY } from './roles.decorator';
 
@@ -107,11 +107,12 @@ export class RbacGuard implements CanActivate {
       );
     }
 
-    // A Manager reads only his own teams' records and records with no owner
-    // yet (AGENTS.md §7, rev 182): a record the route names (by id or code)
-    // outside his reporting tree is 404, as on /manager/* profiles. Lists are
+    // A Manager reads and acts only on his own teams' records and records with
+    // no owner yet (AGENTS.md §7, rev 182; writes decided 4 Dec 2026, least
+    // privilege): a record the route names (by id or code) outside his
+    // reporting tree is 404, as on /manager/* profiles. Lists and pickers are
     // scoped by their services (managerRecordWheres).
-    if (user.role === 'manager' && action === 'read' && ENTITY_RESOURCES.includes(requiredPermission.resource)) {
+    if (user.role === 'manager' && ENTITY_RESOURCES.includes(requiredPermission.resource)) {
       await this.checkManagerRecords(user, requiredPermission, request);
     }
 
@@ -212,7 +213,7 @@ export class RbacGuard implements CanActivate {
   }
 
   /**
-   * A Manager's read of a named record: the record must be in his tree's
+   * A Manager's read or write of a named record: the record must be in his tree's
    * records or have no owner (managerRecordWheres, the same filters as his
    * /manager/* pipeline). Routes that name no record (lists, 'none') or whose
    * service applies the scope ('service') are left to the service.
@@ -225,32 +226,10 @@ export class RbacGuard implements CanActivate {
       const { values } = readSource(request, target.from);
       for (const ref of values) {
         wheres ??= await managerRecordWheres(this.prisma, user.sub);
-        if (!(await this.managerSees(wheres, target.kind, ref))) {
+        if (!(await managerSeesRecord(this.prisma, wheres, target.kind, ref))) {
           throw new NotFoundException(`${MANAGER_KIND_LABEL[target.kind]} '${ref}' not found`);
         }
       }
-    }
-  }
-
-  private async managerSees(w: RecordWheres, kind: TargetKind, ref: string): Promise<boolean> {
-    const named = { OR: [{ id: ref }, { code: ref }] };
-    switch (kind) {
-      case 'job_seeker':
-        return (await this.prisma.jobSeeker.count({ where: { AND: [named, w.seeker] } })) > 0;
-      case 'job_seeker_hit': {
-        const hit = await this.prisma.jobSeekerHit.findUnique({ where: { id: ref }, select: { jobSeekerId: true } });
-        return Boolean(hit) && (await this.prisma.jobSeeker.count({ where: { AND: [{ id: hit!.jobSeekerId }, w.seeker] } })) > 0;
-      }
-      case 'referral':
-        return (await this.prisma.referral.count({ where: { AND: [named, w.referral] } })) > 0;
-      case 'business':
-        return (await this.prisma.business.count({ where: { AND: [named, w.business] } })) > 0;
-      case 'vacancy':
-        return (await this.prisma.vacancy.count({ where: { AND: [named, w.vacancy] } })) > 0;
-      case 'placement':
-        return (await this.prisma.placement.count({ where: { AND: [named, w.placement] } })) > 0;
-      default:
-        return false;
     }
   }
 

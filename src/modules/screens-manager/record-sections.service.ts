@@ -56,7 +56,7 @@ export class RecordSectionsService {
   // Lists and profiles ------------------------------------------------------
 
   async jobSeekers(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return stripMoney(await this.records.jobSeekersIn(this.pick(s, section).seeker, q));
+    return this.markLeft(s, 'job_seeker', stripMoney(await this.records.jobSeekersIn(this.pick(s, section).seeker, q)));
   }
 
   async jobSeeker(s: SectionScope, id: string) {
@@ -64,8 +64,19 @@ export class RecordSectionsService {
     return { ...detail, assignment: await this.assignmentOf(s, 'job_seeker', id) };
   }
 
+  /**
+   * "Export record" (C-JobSeeker): the same profile as jobSeeker(), audited
+   * (job_seeker.record_exported). Manager and above only (owner decision 4 Dec
+   * 2026); the Team Lead portal has no export route.
+   */
+  async exportJobSeeker(s: SectionScope, id: string) {
+    const detail = await this.jobSeeker(s, id);
+    await this.audit.log({ actorId: s.viewer.id, action: 'job_seeker.record_exported', entityType: 'job_seeker', entityCode: detail.code, changedFields: [] });
+    return detail;
+  }
+
   async businessList(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return stripMoney(await this.records.businessListIn(this.pick(s, section).business, q));
+    return this.markLeft(s, 'business', stripMoney(await this.records.businessListIn(this.pick(s, section).business, q)));
   }
 
   async business(s: SectionScope, id: string) {
@@ -94,7 +105,45 @@ export class RecordSectionsService {
   }
 
   async referrals(s: SectionScope, section: RecordSection, q: ManagerListQuery) {
-    return stripMoney(await this.records.referralsIn(this.pick(s, section).referral, q));
+    return this.markLeft(s, 'referral', stripMoney(await this.records.referralsIn(this.pick(s, section).referral, q)));
+  }
+
+  /**
+   * Owner decision 4 Dec 2026: a record whose only owners in the team or tree
+   * have left (deactivated) stays in "My team", marked ownerLeft: true, until
+   * someone assigns it to a person who is still here.
+   */
+  private async markLeft<T>(s: SectionScope, kind: AssignKind, answer: T): Promise<T> {
+    const rows = (answer as { rows?: Array<{ id?: unknown; ownerLeft?: boolean }> })?.rows;
+    if (!Array.isArray(rows) || rows.length === 0 || s.leftStaffIds.length === 0) return answer;
+    const ids = rows.map((r) => r.id).filter((id): id is string => typeof id === 'string');
+    const left = await this.ownersLeft(s, kind, ids);
+    for (const row of rows) row.ownerLeft = typeof row.id === 'string' && left.has(row.id);
+    return answer;
+  }
+
+  /** The ids, of those given, whose owners inside the team or tree are all people who have left. */
+  private async ownersLeft(s: SectionScope, kind: AssignKind, ids: string[]): Promise<Set<string>> {
+    const leftOnly = (owners: string[]) => {
+      const mine = owners.filter((id) => s.staffIds.includes(id));
+      return mine.length > 0 && mine.every((id) => s.leftStaffIds.includes(id));
+    };
+    const found = new Set<string>();
+    if (kind === 'business') {
+      const rows = await this.prisma.business.findMany({ where: { id: { in: ids } }, select: { id: true, accountAgentId: true, leadCreatedByStaffId: true } });
+      for (const row of rows) if (leftOnly(businessOwners(row))) found.add(row.id);
+      return found;
+    }
+    const select = { id: true, registeredByStaffId: true, assignedStaffId: true } as const;
+    const rows = kind === 'job_seeker'
+      ? await this.prisma.jobSeeker.findMany({ where: { id: { in: ids } }, select })
+      : await this.prisma.referral.findMany({ where: { id: { in: ids } }, select });
+    // An agent a record was assigned to after the registering agent left owns it now.
+    for (const row of rows) {
+      const current = row.assignedStaffId ? [row.assignedStaffId] : personOwners(row);
+      if (leftOnly(current)) found.add(row.id);
+    }
+    return found;
   }
 
   async partner(s: SectionScope, id: string) {
@@ -158,7 +207,8 @@ export class RecordSectionsService {
     const inTeam = record.owners.some((id) => s.staffIds.includes(id));
     const holderId = kind === 'business' ? record.accountAgentId : record.assignedStaffId;
     const holder = holderId ? await this.prisma.staff.findUnique({ where: { id: holderId }, select: { id: true, name: true } }) : null;
-    return { section: inTeam ? 'team' : 'unassigned', assignedTo: holder, canAssign: true };
+    const ownerLeft = inTeam && (await this.ownersLeft(s, kind, [record.id])).has(record.id);
+    return { section: inTeam ? 'team' : 'unassigned', assignedTo: holder, ownerLeft, canAssign: true };
   }
 
   /** The people an assignment can go to, for the picker (active, the viewer first). */

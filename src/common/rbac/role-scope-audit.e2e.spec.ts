@@ -58,6 +58,7 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
   }
 
   const get = (who: string, path: string) => request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${people[who].token}`);
+  const post = (who: string, path: string, body: object = {}) => request(app.getHttpServer()).post(path).set('Authorization', `Bearer ${people[who].token}`).send(body);
   const phone = (n: number) => `+919${tail}${n}${n}${n}`.slice(0, 13);
   const ids = (body: unknown): string[] => {
     const rows = Array.isArray(body) ? body : ((body as { rows?: unknown[] })?.rows ?? []);
@@ -79,6 +80,8 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
     await mk('caA', 'call_agent', { teamLeadId: tlA.id, reportsToId: tlA.id });
     await mk('caB', 'call_agent', { teamLeadId: tlB.id, reportsToId: tlB.id });
     await mk('faB', 'field_agent', { teamLeadId: tlB.id, reportsToId: tlB.id });
+    // An agent of team A who has left (deactivated) but still owns a job seeker.
+    await mk('caLeft', 'call_agent', { teamLeadId: tlA.id, reportsToId: tlA.id, status: 'deactivated' });
 
     const seeker = (key: string, n: number, owner: string | null) =>
       prisma.jobSeeker.create({
@@ -90,6 +93,7 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
     rec.sA = (await seeker('A', 1, people.caA.id)).id;
     rec.sB = (await seeker('B', 2, people.caB.id)).id;
     rec.sNone = (await seeker('N', 3, null)).id;
+    rec.sLeft = (await seeker('L', 8, people.caLeft.id)).id;
     await prisma.payment.create({ data: { code: `PAY-RSA-${tail}-1`, type: 'activation', amount: 49900, status: 'confirmed', subjectType: 'job_seeker', subjectId: rec.sA, jobSeekerId: rec.sA, confirmedAt: new Date() } });
 
     const business = (key: string, n: number, owner: string) =>
@@ -119,6 +123,13 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
       });
     rec.cA = (await call('A', people.caA.id, rec.sA)).id;
     rec.cB = (await call('B', people.caB.id, rec.sB)).id;
+    // A signed copy each for A's and B's job seekers, with the fee in rupees and in percent.
+    const textHash = `rsa-${tail}-${'h'.repeat(40)}`;
+    await prisma.legalDocumentText.create({ data: { hash: textHash, documentKey: 'job_seeker_terms', version: '1.3', language: 'en', html: '<html><head><style>p{width:100%}</style></head><body><p>Pay ₹499. The business pays 15% of the salary.</p></body></html>' } });
+    const acceptance = (subjectId: string) =>
+      prisma.legalAcceptance.create({ data: { subjectType: 'job_seeker', subjectId, documentKey: 'job_seeker_terms', version: '1.3', language: 'en', textHash, context: 'registration', method: 'sms_link', acceptedAt: new Date() } });
+    rec.accA = (await acceptance(rec.sA)).id;
+    rec.accB = (await acceptance(rec.sB)).id;
     const path = `business-agreements/${rec.bA}/rsa-${tail}.html`;
     await app.get<AgreementDocumentStorage>(AGREEMENT_DOCUMENT_STORAGE).put(path, Buffer.from('<html><body><p>The first hire costs ₹499 and later hires 15% of the salary.</p><p>Verified mobile ******1234</p></body></html>', 'utf8'), 'text/html');
     await prisma.businessAgreement.create({
@@ -130,6 +141,8 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
   });
 
   afterAll(async () => {
+    await prisma.legalAcceptance.deleteMany({ where: { id: { in: [rec.accA, rec.accB].filter(Boolean) } } });
+    await prisma.legalDocumentText.deleteMany({ where: { hash: { startsWith: `rsa-${tail}-` } } });
     await prisma.callRecord.deleteMany({ where: { code: { startsWith: `CALL-RSA-${tail}` } } });
     await prisma.interview.deleteMany({ where: { code: `INT-RSA-${tail}-B` } });
     await prisma.vacancyInterviewSlot.deleteMany({ where: { vacancyId: rec.vB } });
@@ -139,7 +152,8 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
     await prisma.businessAgreement.deleteMany({ where: { businessId: { in: [rec.bA, rec.bB].filter(Boolean) } } });
     await prisma.business.deleteMany({ where: { id: { in: [rec.bA, rec.bB].filter(Boolean) } } });
     await prisma.referral.deleteMany({ where: { id: { in: [rec.rA, rec.rB].filter(Boolean) } } });
-    await prisma.jobSeeker.deleteMany({ where: { id: { in: [rec.sA, rec.sB, rec.sNone].filter(Boolean) } } });
+    await prisma.notification.deleteMany({ where: { recipientStaffId: { in: staffIds } } });
+    await prisma.jobSeeker.deleteMany({ where: { id: { in: [rec.sA, rec.sB, rec.sNone, rec.sLeft].filter(Boolean) } } });
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
     await prisma.staffSession.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staff.updateMany({ where: { id: { in: staffIds } }, data: { teamLeadId: null, reportsToId: null } });
@@ -246,5 +260,78 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
     expect((await get('ceo', `/businesses/${rec.bA}/agreement`).expect(200)).text).toContain('₹499');
     expect((await get('tlA', `/businesses/${rec.bA}/agreement`).expect(200)).text).toContain('₹499');
     expect((await get('mgrA', `/businesses/${rec.bB}/agreement`)).status).toBe(404);
+  });
+
+  // ---------------------------------------------------------------- owner decisions, 4 Dec 2026
+
+  it("Q1: refuses a Manager's writes on another tree's records (404), not on his own", async () => {
+    const theirs: Array<[string, object]> = [
+      [`/businesses/${rec.bB}/pause`, { reason: 'RSA audit' }],
+      [`/vacancies/${rec.vB}/close`, { reason: 'RSA audit' }],
+      [`/job-seekers/${rec.sB}/hits`, { reason: 'no_pickup' }],
+      ['/vacancies', { businessId: rec.bB, tradeSkill: 'Cook', salaryMinPaise: 1500000, headcount: 1 }],
+    ];
+    for (const [path, body] of theirs) expect([path, (await post('mgrA', path, body)).status]).toEqual([path, 404]);
+    // His own tree's business is not refused by the scope (the service decides the rest).
+    expect((await post('mgrA', `/businesses/${rec.bA}/pause`, { reason: 'RSA audit' })).status).not.toBe(404);
+    // The other tree's Manager is not refused by the scope.
+    expect((await post('mgrB', `/vacancies/${rec.vB}/close`, { reason: 'RSA audit' })).status).not.toBe(404);
+  });
+
+  it('Q1: the registration pickers list only his tree and unowned records', async () => {
+    const shops = ((await get('mgrA', `/screens/call-registration/businesses?q=${encodeURIComponent('RoleScope Shop')}`).expect(200)).body as Array<{ id: string }>).map((b) => b.id);
+    expect(shops).toContain(rec.bA);
+    expect(shops).not.toContain(rec.bB);
+    expect((await get('mgrA', `/screens/call-registration/referral-partners?q=RF-RSA-${tail}-B`).expect(200)).body.partner).toBeNull();
+    expect((await get('mgrA', `/screens/call-registration/referral-partners?q=RF-RSA-${tail}-A`).expect(200)).body.partner.id).toBe(rec.rA);
+    expect((await get('mgrA', `/screens/call-registration/records/JS-RSA-${tail}-B`)).status).toBe(404);
+    expect((await get('mgrA', `/screens/call-registration/records/JS-RSA-${tail}-A`)).status).toBe(200);
+  });
+
+  it("Q3: a Manager opens only his tree's acceptances and signed copies, with rupees and percentages hidden", async () => {
+    expect((await get('mgrA', `/legal/acceptances/job_seeker/${rec.sB}`)).status).toBe(404);
+    expect((await get('mgrA', `/legal/acceptance-text/${rec.accB}`)).status).toBe(404);
+    expect((await get('mgrA', `/legal/acceptances/job_seeker/${rec.sA}`)).status).toBe(200);
+    const copy = await get('mgrA', `/legal/acceptance-text/${rec.accA}`).expect(200);
+    expect(copy.text).not.toContain('₹499');
+    expect(copy.text).not.toContain('15%');
+    expect(copy.text).toContain('(hidden) %');
+    expect(copy.text).toContain('width:100%'); // markup is left alone
+    const ceo = await get('ceo', `/legal/acceptance-text/${rec.accB}`).expect(200);
+    expect(ceo.text).toContain('₹499');
+    expect(ceo.text).toContain('15%');
+    // The business agreement copy hides the percentage too.
+    const agreement = await get('mgrA', `/businesses/${rec.bA}/agreement`).expect(200);
+    expect(agreement.text).not.toContain('15%');
+    expect((await get('ceo', `/businesses/${rec.bA}/agreement`).expect(200)).text).toContain('15%');
+  });
+
+  it('Q4: "Export record" is Manager and above: audited for the Manager and the CEO, no route for a Team Lead', async () => {
+    const mine = await get('mgrA', `/manager/job-seekers/${rec.sA}/export`).expect(200);
+    expect(mine.body.code).toBe(`JS-RSA-${tail}-A`);
+    expect(moneyKeys(mine.body)).toEqual([]);
+    expect((await get('mgrA', `/manager/job-seekers/${rec.sB}/export`)).status).toBe(404);
+    expect((await get('ceo', `/ceo/job-seekers/${rec.sB}/export`)).status).toBe(200);
+    expect(await prisma.auditLog.count({ where: { action: 'job_seeker.record_exported', actorId: { in: [people.mgrA.id, people.ceo.id] } } })).toBe(2);
+    expect((await get('tlA', `/team-lead/job-seekers/${rec.sA}/export`)).status).toBe(404);
+    expect((await get('tlA', `/manager/job-seekers/${rec.sA}/export`)).status).toBe(403);
+    expect((await get('tlA', `/ceo/job-seekers/${rec.sA}/export`)).status).toBe(403);
+  });
+
+  it('Q5: a leaver\'s job seeker stays in "My team", marked ownerLeft, for the Manager and the Team Lead', async () => {
+    for (const [who, base] of [['mgrA', '/manager'], ['tlA', '/team-lead']]) {
+      const team = (await get(who, `${base}/job-seekers?pageSize=100`).expect(200)).body.rows as Array<{ id: string; ownerLeft?: boolean }>;
+      expect([who, team.find((r) => r.id === rec.sLeft)?.ownerLeft]).toEqual([who, true]);
+      expect([who, team.find((r) => r.id === rec.sA)?.ownerLeft]).toEqual([who, false]);
+      const unassigned = (await get(who, `${base}/job-seekers?section=unassigned&pageSize=100`).expect(200)).body.rows as Array<{ id: string }>;
+      expect(unassigned.map((r) => r.id)).not.toContain(rec.sLeft);
+      const profile = await get(who, `${base}/job-seekers/${rec.sLeft}`).expect(200);
+      expect(profile.body.assignment).toMatchObject({ section: 'team', ownerLeft: true });
+    }
+  });
+
+  it('a Team Lead reminds his agent only about a job seeker of his own team (another team\'s is 404)', async () => {
+    expect((await post('tlA', '/team-lead/remind', { staffId: people.caA.id, jobSeekerId: rec.sB })).status).toBe(404);
+    expect((await post('tlA', '/team-lead/remind', { staffId: people.caA.id, jobSeekerId: rec.sA })).status).toBe(200);
   });
 });

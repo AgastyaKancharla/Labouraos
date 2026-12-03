@@ -113,6 +113,9 @@ describe('Same-visit selling, Team Lead pause and business edit rights', () => {
     const manager = await createStaff('manager', 'MGR');
     const fieldAgent = await createStaff('field_agent', 'FA', teamLead.id);
     const callAgent = await createStaff('call_agent', 'CA', teamLead.id);
+    // The Team Lead reports to the Manager: the team's businesses are the Manager's own teams'
+    // (a Manager acts only on his tree's records and unowned ones, AGENTS.md §7, 4 Dec 2026).
+    await prisma.staff.update({ where: { id: teamLead.id }, data: { reportsToId: manager.id } });
     teamLeadId = teamLead.id;
     fieldAgentId = fieldAgent.id;
     callAgentId = callAgent.id;

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
+import { StatusPill } from '../../../components/Badge';
 import { Button } from '../../../components/Button';
 import { ErrorState } from '../../../components/ErrorState';
 import { Modal } from '../../../components/Modal';
@@ -23,7 +24,23 @@ export type AssignKind = 'job_seeker' | 'referral' | 'business';
 export interface Assignment {
   section: RecordSection;
   assignedTo: { id: string; name: string } | null;
+  /** The only owner in the team or tree has left (owner decision 4 Dec 2026): it stays here until reassigned. */
+  ownerLeft?: boolean;
   canAssign: boolean;
+}
+
+/**
+ * A "My team" row whose agent has left (ownerLeft, 4 Dec 2026): it stays in
+ * the list, marked, with "Reassign" until someone who is still here takes it.
+ */
+export function AgentLeftCell({ left, kind, id, name }: { left?: boolean; kind: AssignKind; id: string; name: string }) {
+  if (!left) return null;
+  return (
+    <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <StatusPill tone="warn">Agent has left</StatusPill>
+      <AssignButton kind={kind} id={id} name={name} label="Reassign" />
+    </span>
+  );
 }
 
 interface Assignee {
@@ -167,6 +184,7 @@ export function AssignmentLine({ assignment, kind, id, name }: { assignment?: As
       <span className="ceo-sub">
         {assignment.section === 'unassigned' ? 'Not assigned yet' : assignment.assignedTo ? `${holder}: ${assignment.assignedTo.name}` : 'Your team’s'}
       </span>
+      {assignment.ownerLeft && <StatusPill tone="warn">Agent has left — reassign</StatusPill>}
       {assignment.canAssign && <AssignButton kind={kind} id={id} name={name} variant={assignment.section === 'unassigned' ? 'primary' : 'secondary'} label={assignment.section === 'unassigned' ? 'Assign' : 'Move to…'} />}
     </div>
   );

@@ -31,6 +31,11 @@ export interface SectionScope {
   /** The viewer's cities, normalised (trimmed, lower case). */
   cities: string[];
   assignees: string[];
+  /**
+   * Deactivated people among staffIds (owner decision 4 Dec 2026): their
+   * records stay in "My team", marked ownerLeft, until someone reassigns them.
+   */
+  leftStaffIds: string[];
   ownership: Ownership;
   team: RecordWheres;
   unassigned: RecordWheres;
@@ -74,6 +79,18 @@ export async function loadOwnership(prisma: PrismaService, staffIds: string[], c
 }
 
 export async function sectionScope(prisma: PrismaService, viewer: Viewer, staffIds: string[], cities: string[], assignees: string[]): Promise<SectionScope> {
-  const ownership = await loadOwnership(prisma, staffIds, cities);
-  return { viewer, staffIds, cities: cities.map(normaliseCity), assignees, ownership, team: teamWheres(ownership), unassigned: unassignedWheres(ownership) };
+  const [ownership, left] = await Promise.all([
+    loadOwnership(prisma, staffIds, cities),
+    prisma.staff.findMany({ where: { id: { in: staffIds }, status: 'deactivated' }, select: { id: true } }),
+  ]);
+  return {
+    viewer,
+    staffIds,
+    cities: cities.map(normaliseCity),
+    assignees,
+    leftStaffIds: left.map((row) => row.id),
+    ownership,
+    team: teamWheres(ownership),
+    unassigned: unassignedWheres(ownership),
+  };
 }

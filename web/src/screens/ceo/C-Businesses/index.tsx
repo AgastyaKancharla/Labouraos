@@ -9,13 +9,15 @@ import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
-import { AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
+import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, humanize, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 import { BUSINESS_STATUS } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
 
 /** CEO Businesses list — design C-Businesses.dc.html. */
 interface Row {
+  /** "My team" only: the agent who owned it has left (4 Dec 2026). */
+  ownerLeft?: boolean;
   id: string;
   code: string;
   name: string;
@@ -69,7 +71,11 @@ export default function BusinessesList() {
   const appLabels = useAppLabels('business', (list.query.data?.rows ?? []).map((r) => r.id));
   const columns: Column<Row>[] = [
     // Not assigned: Assign comes first, so it is in reach on a phone without scrolling the table.
-    ...(sections && section === 'unassigned' ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="business" id={r.id} name={r.name} /> } satisfies Column<Row>] : []),
+    ...(sections && section === 'unassigned'
+      ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="business" id={r.id} name={r.name} /> } satisfies Column<Row>]
+      : sections
+        ? [{ key: 'left', header: '', cell: (r: Row) => <AgentLeftCell left={r.ownerLeft} kind="business" id={r.id} name={r.name} /> } satisfies Column<Row>]
+        : []),
     { key: 'code', header: 'Code', cell: (r) => <span className="code">{r.code}</span>, csv: (r) => r.code },
     {
       key: 'name',

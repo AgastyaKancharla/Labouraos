@@ -1,3 +1,4 @@
+import { AuditService } from '../../common/audit/audit.service';
 import { StaffPhotoService } from '../staff/staff-photo.service';
 import { Body, Controller, Get, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Request } from 'express';
@@ -47,6 +48,7 @@ export class CeoPortalController {
     private readonly breaches: CeoBreachService,
     private readonly recordPhotos: RecordPhotosService,
     private readonly checkQueue: BusinessChecksService,
+    private readonly auditLog: AuditService,
   ) {}
 
   // Command Center and reports ------------------------------------------
@@ -125,6 +127,15 @@ export class CeoPortalController {
   @RequireRoles('ceo')
   jobSeeker(@Param('id') id: string) {
     return this.seekers.detail(id);
+  }
+
+  /** C-JobSeeker "Export record": the profile as a file, audited. Manager and above only (4 Dec 2026). */
+  @Get('job-seekers/:id/export')
+  @RequireRoles('ceo')
+  async jobSeekerExport(@Req() req: AuthedRequest, @Param('id') id: string) {
+    const detail = await this.seekers.detail(id);
+    await this.auditLog.log({ actorId: req.user.sub, action: 'job_seeker.record_exported', entityType: 'job_seeker', entityCode: detail.code, changedFields: [] });
+    return detail;
   }
 
   /** C-JobSeeker: the live selfie through a short-lived private link (audited), or kept: false. */

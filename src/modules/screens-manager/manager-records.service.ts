@@ -9,6 +9,7 @@ import { CeoPlacementsService } from '../ceo-portal/ceo-placements.service';
 import { RecordScope } from '../ceo-portal/record-scope';
 import { SectionScope, sectionScope } from './record-section-scope';
 import { ManagerTreeService } from './manager-tree.service';
+import { managerTreeIds } from '../../common/rbac/manager-scope';
 
 type Obj = Record<string, unknown>;
 
@@ -81,7 +82,9 @@ export class ManagerRecordsService {
    * in the tree, himself included (RecordSectionsService.assign).
    */
   async sectionScope(manager: { id: string; role: string }): Promise<SectionScope> {
-    const { staffIds } = await this.scope(manager.id);
+    // Everyone under him by the reporting line, deactivated people included (owner decision 4 Dec
+    // 2026): a leaver's records stay in "My team", marked ownerLeft, until reassigned.
+    const staffIds = await managerTreeIds(this.prisma, manager.id);
     const people = await this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, city: true, status: true } });
     const cities = [...new Set(people.map((p) => p.city))];
     const assignees = people.filter((p) => p.status === 'active').map((p) => p.id);
