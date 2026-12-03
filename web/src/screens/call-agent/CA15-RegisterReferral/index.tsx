@@ -125,7 +125,7 @@ export default function RegisterReferral() {
         <fieldset className="sec">
           <SectionHead n={1} title={t('reg.ref.partner')} />
           <div className="fg">
-            <TextField label={t('reg.js.fullName')} hint={t('reg.js.fullNameHint')} required value={form.name} onChange={(v) => set('name', v)} error={err('name')} />
+            <TextField label={t('reg.js.fullName')} hint={t('reg.rf.fullNameHint')} required value={form.name} onChange={(v) => set('name', v)} error={err('name')} />
             <VerifiedMobile
               purpose="referral"
               value={mobile}
