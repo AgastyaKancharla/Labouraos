@@ -2,6 +2,7 @@ import { sign, X509Certificate } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { deflateSync, gzipSync } from 'node:zlib';
+import { decode as decodeJpeg } from 'jpeg-js';
 import {
   areaAndPincode,
   isAdultOn,
@@ -18,11 +19,25 @@ import {
 import { checkIdName } from './id-name-check';
 import { jpeg2000Diagnosis, jpeg2000ToJpeg } from './qr-photo';
 import { loadUidaiCertificates, UIDAI_CERTIFICATE_DIR } from './uidai-certificates';
-import { buildSecureQr, bytesToDecimal, secureQrSignedBytes, secureQrText, SYNTHETIC_JP2_PHOTO, testSigner } from './testing/secure-qr.fixtures';
+import { buildSecureQr, bytesToDecimal, secureQrSignedBytes, secureQrText, SYNTHETIC_J2K_PHOTO, SYNTHETIC_JP2_PHOTO, testSigner } from './testing/secure-qr.fixtures';
 import { UIDAI_SAMPLE_SECURE_QR } from './testing/uidai-sample-qr';
 
 const signer = testSigner();
 const other = testSigner('other');
+
+/** A copy of a single-tile codestream with its tile-part length (Psot) set to 0. */
+function withPsotZero(codestream: Buffer): Buffer {
+  const copy = Buffer.from(codestream);
+  const sot = copy.indexOf(Buffer.from([0xff, 0x90]));
+  copy.writeUInt32BE(0, sot + 6);
+  return copy;
+}
+
+/** A copy of a codestream with one more main-header marker segment just before the first tile-part (SOT). */
+function withMainHeaderSegment(codestream: Buffer, segment: Buffer): Buffer {
+  const sot = codestream.indexOf(Buffer.from([0xff, 0x90]));
+  return Buffer.concat([codestream.subarray(0, sot), segment, codestream.subarray(sot)]);
+}
 
 function failure(fn: () => unknown): string {
   try {
@@ -172,7 +187,7 @@ describe('Aadhaar Secure QR parser (guide: an in-house check, no outside company
       { label: 'V2 (2022 onwards), mobile last 4', input: { version: 'V2', indicator: 2, mobile: '9876500001' } },
       { label: 'V2 with no mobile on the Aadhaar', input: { version: 'V2', indicator: 0 } },
       { label: 'V3 (newer e-Aadhaar)', input: { version: 'V3', indicator: 3, mobile: '9876500001' } },
-      { label: 'a later V-number', input: { version: 'V5' as 'V3', indicator: 2, mobile: '9876500001' } },
+      { label: 'a later V-number', input: { version: 'V5', indicator: 2, mobile: '9876500001' } },
     ];
     for (const { label, input } of formats) {
       it(`${label}: name, date of birth, gender, reference and photo in the right places; any other key or an edit is refused`, () => {
@@ -219,6 +234,69 @@ describe('Aadhaar Secure QR parser (guide: an in-house check, no outside company
       const parsed = parseSecureQr(buildSecureQr(signer, { version: 'V2', mobile: '9876500001', photo }));
       expect(parsed.name).toBe('Kavya Ramesh');
       expect(jpeg2000ToJpeg(parsed.photo)?.subarray(0, 2).toString('hex')).toBe('ffd8');
+    });
+
+    // 3 Dec 2026 (test round: no Aadhaar QR photo ever kept). The newer layout, as pyaadhaar and
+    // aadhaar-offline read it: version marker, the 16 fields, the mobile's last 4, then the photo
+    // up to the signature (no hashes). Real photos are bare codestreams starting with 0xFF.
+    describe('newer cards (V2 and later): the photo is read whole and becomes a JPEG', () => {
+      const cases = ['V2', 'V3', 'V4', 'V5'].flatMap((version) =>
+        ([0, 2, 3] as const).map((indicator) => ({ version: version as `V${number}`, indicator })),
+      );
+      for (const { version, indicator } of cases) {
+        for (const [kind, photo] of [['bare codestream', SYNTHETIC_J2K_PHOTO], ['JP2 file', SYNTHETIC_JP2_PHOTO]] as const) {
+          it(`${version}, indicator ${indicator}, ${kind}`, () => {
+            const mobile = indicator === 0 ? undefined : '9876500001';
+            const parsed = parseSecureQr(buildSecureQr(signer, { version, indicator, mobile, photo }));
+            expect(parsed.version).toBe(version);
+            expect(parsed.mobileLast4).toBe(mobile ? '0001' : null);
+            expect(parsed.photo.equals(photo)).toBe(true);
+            expect(verifySecureQrSignature(parsed, [signer.trusted])).not.toBeNull();
+            const jpeg = jpeg2000ToJpeg(parsed.photo);
+            expect(jpeg?.subarray(0, 3).toString('hex')).toBe('ffd8ff');
+            expect(decodeJpeg(jpeg!)).toMatchObject({ width: 60, height: 72 });
+          });
+        }
+      }
+
+      it('a codestream whose last tile-part length is 0 ("runs to the end", JPEG 2000 A.4.2) converts instead of freezing the decoder', () => {
+        const photo = withPsotZero(SYNTHETIC_J2K_PHOTO);
+        const parsed = parseSecureQr(buildSecureQr(signer, { version: 'V2', mobile: '9876500001', photo }));
+        expect(parsed.photo.equals(photo)).toBe(true);
+        expect(decodeJpeg(jpeg2000ToJpeg(parsed.photo)!)).toMatchObject({ width: 60, height: 72 });
+        expect(jpeg2000Diagnosis(parsed.photo)).toMatchObject({ stage: 'parsed', header: { psotZero: true, tileParts: 1 } });
+        // The photo as signed is never changed (the fix works on a copy).
+        expect(parsed.photo.equals(photo)).toBe(true);
+      });
+    });
+
+    describe('the photo diagnosis names the cause, with no personal data', () => {
+      it('a good codestream: its header (marker codes, size, coding options), no strict-mode error', () => {
+        const d = jpeg2000Diagnosis(SYNTHETIC_J2K_PHOTO);
+        expect(d).toMatchObject({
+          stage: 'parsed', j2kAt: 0, jp2At: -1, jpegAt: -1, endsWithEoc: true,
+          header: { markers: expect.arrayContaining(['ff51', 'ff52', 'ff5c']), siz: { width: 60, height: 72, components: 3, subsampled: false }, cod: { codeBlockStyle: 0 }, tileParts: 1, psotZero: false },
+        });
+        expect(d.strictError).toBeUndefined();
+      });
+
+      it('a marker the decoder does not know (a region of interest, RGN) is named by the strict parse', () => {
+        const d = jpeg2000Diagnosis(withMainHeaderSegment(SYNTHETIC_J2K_PHOTO, Buffer.from('ff5e0005000100', 'hex')));
+        expect(d.header).toMatchObject({ markers: expect.arrayContaining(['ff5e']) });
+        expect(String(d.strictError)).toContain('ff5e');
+        expect(jpeg2000ToJpeg(withMainHeaderSegment(SYNTHETIC_J2K_PHOTO, Buffer.from('ff5e0005000100', 'hex')))).toBeNull();
+      });
+
+      it('a plain JPEG instead of JPEG 2000 shows as jpegAt, not as a decoder fault', () => {
+        const jpeg = jpeg2000ToJpeg(SYNTHETIC_J2K_PHOTO)!;
+        expect(jpeg2000Diagnosis(jpeg)).toMatchObject({ stage: 'no_jpeg2000_marker', jpegAt: 0, jp2At: -1, j2kAt: -1 });
+      });
+
+      it('holds numbers and marker codes only', () => {
+        const parsed = parseSecureQr(buildSecureQr(signer, { version: 'V3', mobile: '9876500001', photo: SYNTHETIC_J2K_PHOTO }));
+        const text = JSON.stringify(jpeg2000Diagnosis(parsed.photo));
+        for (const personal of [parsed.name, parsed.dateOfBirth, parsed.referenceLast4, '0001', '560076']) expect(text).not.toContain(personal);
+      });
     });
 
     it("a different person's genuine-looking QR is read as that person, and the name check (not the parser) refuses it", () => {

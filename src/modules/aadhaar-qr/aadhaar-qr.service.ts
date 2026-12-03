@@ -357,9 +357,15 @@ export class AadhaarQrService {
       // A check waiting for the Team Lead always keeps its photo: the decision needs it.
       const decided = teamLeadReview ? null : await this.prisma.teamLeadCheck.findFirst({ where: { subjectType: 'job_seeker', subjectId: subject.id }, select: { id: true } });
       const jpeg = decided ? null : jpeg2000ToJpeg(parsed.photo);
-      if (!decided && !jpeg) {
-        // No personal data: only sizes, marker offsets and the decoder's error (see jpeg2000Diagnosis).
-        this.logger.warn(`Aadhaar QR photo could not be converted for ${verificationId}: ${JSON.stringify({ qrVersion: parsed.version, ...jpeg2000Diagnosis(parsed.photo) })}`);
+      if (decided) {
+        // Said, so a missing photo on a passed check is not mistaken for a decoder fault.
+        this.logger.log(`Aadhaar QR photo not kept for ${verificationId}: the Team Lead already checked this registration`);
+      } else if (!jpeg) {
+        // No personal data: only sizes, marker offsets, the codestream header and the decoder's error
+        // (see jpeg2000Diagnosis). mobileField says whether the field count lined up on a newer card
+        // (its 18th field is the mobile's last 4 digits, right before the photo).
+        const mobileField = parsed.version ? (parsed.mobileLast4 ? 'four_digits' : 'not_four_digits') : 'none';
+        this.logger.warn(`Aadhaar QR photo could not be converted for ${verificationId}: ${JSON.stringify({ qrVersion: parsed.version, mobileField, ...jpeg2000Diagnosis(parsed.photo) })}`);
       }
       if (jpeg) {
         try {
