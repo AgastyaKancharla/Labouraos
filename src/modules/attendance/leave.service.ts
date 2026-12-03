@@ -169,13 +169,14 @@ export class LeaveService {
   /**
    * 3 Dec (Agastya: "take a corporate approach"): leave approved before the month's balance
    * arrived was marked unpaid. Once that month's leave is credited, approved leave dated in
-   * that month or later is worked out again, so it is paid while the balance lasts; leave in
-   * earlier months keeps its split (that pay is settled).
+   * that month or later (or running into it) is worked out again, so it is paid while the
+   * balance lasts.
    */
   private async payFromNewBalance(staffId: string, firstNewMonth: string): Promise<void> {
     const from = new Date(`${firstNewMonth}-01T00:00:00.000Z`);
     const requests = await this.prisma.leaveRequest.findMany({
-      where: { staffId, status: 'approved', unpaidDays: { gt: 0 }, fromDate: { gte: from } },
+      // A request that runs into the credited month counts too (Codex on #253).
+      where: { staffId, status: 'approved', unpaidDays: { gt: 0 }, toDate: { gte: from } },
       orderBy: { fromDate: 'asc' },
       select: { id: true },
     });
