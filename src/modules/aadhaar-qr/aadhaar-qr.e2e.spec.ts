@@ -229,6 +229,10 @@ describe('Aadhaar Secure QR — link, Laboura Field, Team Lead check', () => {
     const mismatch = await request(app.getHttpServer()).post(`/registration/${linkToken}/aadhaar-qr`).send({ requestId, qrText: UIDAI_SAMPLE_SECURE_QR }).expect(201);
     expect(mismatch.body).toMatchObject({ status: 'failed', result: 'name_mismatch', nameMatches: false, offerOtherId: true });
     expect(await prisma.reviewFlag.count({ where: { kind: 'name_check', subjectId: s.id } })).toBe(1);
+    // 3 Dec 2026: the genuine Aadhaar waits for the Team Lead (approve or reject), with its QR photo kept for him.
+    const waiting = await prisma.identityVerification.findFirstOrThrow({ where: { jobSeekerId: s.id, vendor: 'uidai_secure_qr' }, orderBy: { createdAt: 'desc' } });
+    expect(waiting).toMatchObject({ status: 'pending', nameMatches: false, isAdult: true });
+    expect(await prisma.idCheckDetail.count({ where: { verificationId: waiting.id, photoPath: { not: null } } })).toBe(1);
   });
 
   it('another ID: a live photo of the card and the number; pending (no terms, no payment) until the Team Lead approves', async () => {

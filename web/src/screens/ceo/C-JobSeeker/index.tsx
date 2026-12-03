@@ -17,7 +17,7 @@ import { useRecordsPortal } from '../_kit/records';
 import { AssignmentLine, type Assignment } from '../_kit/assign';
 import { StuckBox } from '../../shared/StuckBox';
 import { ProfileHero } from '../_kit/photos';
-import { ActionButton } from '../_kit/actions';
+import { ActionButton, CorrectNameButton } from '../_kit/actions';
 import { useAuth } from '../../../auth/AuthProvider';
 import { BanButton, LegalAcceptanceCard } from '../_kit/legal';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
@@ -222,6 +222,7 @@ export default function JobSeekerDetail() {
                 success="Refund approved — Finance pays it to whoever paid"
               />
             )}
+            {(role === 'ceo' || role === 'manager' || role === 'team_lead') && <CorrectNameButton jobSeekerId={d.id} currentName={d.name} />}
             {(role === 'ceo' || role === 'manager') && <BanButton subjectType="job_seeker" subjectId={d.id} name={d.name} />}
           </div>
         }

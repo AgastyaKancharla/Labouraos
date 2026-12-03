@@ -15,6 +15,7 @@ import { OtherIdApprovalService, OtherIdSubjectType } from './other-id-approval.
 import { OtherIdDecisionHooks, OtherIdFollowUp } from './other-id-decision-hooks';
 import { JobSeekerFlowEvents } from '../job-seeker/job-seeker-flow-events';
 import { UNDER_18_STOP_MESSAGE, Under18StopService } from './under18-stop.service';
+import { replacedChecksDone, WAITING_FOR_TEAM_LEAD } from './team-lead-review';
 
 /** What a typed number must look like (spaces ignored, capitals). */
 export const OTHER_ID_PATTERNS: Record<OtherIdMethod, RegExp> = {
@@ -118,11 +119,12 @@ export class OtherIdService {
     // Rev 211: a rejected other ID of a job seeker who has paid tells him what went wrong and how a refund works.
     if (otherIdDecided === 'failed' && subjectType === 'job_seeker' && this.flowEvents) {
       const rejected = await this.prisma.identityVerification.findFirst({
-        where: { jobSeekerId: subjectId, vendor: 'team_lead_check', status: 'failed' },
+        where: { jobSeekerId: subjectId, vendor: { in: ['team_lead_check', 'uidai_secure_qr'] }, status: 'failed' },
         orderBy: { updatedAt: 'desc' },
-        select: { id: true },
+        select: { id: true, vendor: true },
       });
-      if (rejected) await this.flowEvents.idFailed({ jobSeekerId: subjectId, verificationId: rejected.id, result: 'rejected', now });
+      // A rejected Aadhaar (its name differed) says so; a rejected card says the photo could not be accepted.
+      if (rejected) await this.flowEvents.idFailed({ jobSeekerId: subjectId, verificationId: rejected.id, result: rejected.vendor === 'uidai_secure_qr' ? 'name_mismatch' : 'rejected', now });
     }
     if (otherIdDecided !== 'verified' || !this.decisionHooks) return { status: 'none', reason: null };
     return this.decisionHooks.approved({ subjectType, subjectId, actor, now });
@@ -231,15 +233,19 @@ export class OtherIdService {
     const last4 = number.replace(/[^A-Z0-9]/g, '').slice(-4);
     const row = { id: verificationId, method, vendor: 'team_lead_check', vendorReference: null, status: 'pending', last4, consentId, nameMatches: null, isAdult: null, verifiedAt: null, failureReason: null };
     // One submission at a time per person; a newer photo closes any older pending one.
+    let replacedIds: string[] = [];
     await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`other-id:${subject.type}:${subject.id}`}))`);
-      // A failed check keeps only its result (owner rule): no last 4.
-      const replaced = { status: 'failed', failureReason: ID_REPLACED_REASON, last4: null };
+      // A failed check keeps only its result (owner rule): no last 4, no QR reference or time stamp
+      // (a genuine Aadhaar whose name differed may be the one waiting, Codex on #254).
+      const replaced = { status: 'failed', failureReason: ID_REPLACED_REASON, last4: null, vendorReference: null, qrIssuedAt: null };
       if (subject.type === 'job_seeker') {
-        await tx.identityVerification.updateMany({ where: { jobSeekerId: subject.id, status: 'pending', vendor: 'team_lead_check' }, data: replaced });
+        replacedIds = (await tx.identityVerification.findMany({ where: { jobSeekerId: subject.id, ...WAITING_FOR_TEAM_LEAD }, select: { id: true } })).map((r) => r.id);
+        await tx.identityVerification.updateMany({ where: { id: { in: replacedIds } }, data: replaced });
         await tx.identityVerification.create({ data: { ...row, jobSeekerId: subject.id } });
       } else {
-        await tx.referralIdentityVerification.updateMany({ where: { referralId: subject.id, status: 'pending', vendor: 'team_lead_check' }, data: replaced });
+        replacedIds = (await tx.referralIdentityVerification.findMany({ where: { referralId: subject.id, ...WAITING_FOR_TEAM_LEAD }, select: { id: true } })).map((r) => r.id);
+        await tx.referralIdentityVerification.updateMany({ where: { id: { in: replacedIds } }, data: replaced });
         await tx.referralIdentityVerification.create({ data: { ...row, referralId: subject.id } });
       }
       await tx.idCheckDetail.create({ data: { id: detailId, subjectType: subject.type, subjectId: subject.id, verificationId, kind: 'id_card_photo' } });
@@ -258,6 +264,7 @@ export class OtherIdService {
       throw new BadRequestException('The photo could not be saved. Try again.');
     }
     await this.idPhotos.deletePhotos(subject.type, subject.id, 'replaced', context.staffId ?? 'system', now, verificationId);
+    await replacedChecksDone(this.prisma, this.audit, subject, replacedIds, ID_REPLACED_REASON, context.staffId ?? 'system');
     await this.audit.log({
       actorId: context.staffId ?? 'system',
       action: 'identity.other_id_submitted',
@@ -333,14 +340,17 @@ export class OtherIdService {
     if (verdict === 'ok' && (await this.stops.isStopped(subjectType, subjectId))) throw new BadRequestException(UNDER_18_STOP_MESSAGE);
     const pending =
       subjectType === 'job_seeker'
-        ? await this.prisma.identityVerification.findFirst({ where: { jobSeekerId: subjectId, status: 'pending', vendor: 'team_lead_check' }, orderBy: { createdAt: 'desc' }, select: { id: true, method: true, last4: true, createdAt: true } })
-        : await this.prisma.referralIdentityVerification.findFirst({ where: { referralId: subjectId, status: 'pending', vendor: 'team_lead_check' }, orderBy: { createdAt: 'desc' }, select: { id: true, method: true, last4: true, createdAt: true } });
+        ? await this.prisma.identityVerification.findFirst({ where: { jobSeekerId: subjectId, ...WAITING_FOR_TEAM_LEAD }, orderBy: { createdAt: 'desc' }, select: { id: true, method: true, vendor: true, last4: true, createdAt: true } })
+        : await this.prisma.referralIdentityVerification.findFirst({ where: { referralId: subjectId, ...WAITING_FOR_TEAM_LEAD }, orderBy: { createdAt: 'desc' }, select: { id: true, method: true, vendor: true, last4: true, createdAt: true } });
     let otherIdDecided: 'verified' | 'failed' | null = null;
+    let wipeDetailOf: string | null = null;
     if (pending) {
       const right = await this.approvals.rightFor(actor, { ...subject, subjectType: subject.type });
       if (!right.allowed) throw new ForbiddenException(right.reason);
+      const aadhaarReview = pending.vendor === 'uidai_secure_qr';
       if (verdict === 'ok') {
-        await this.assertNoBanMatchOnApproval(subject, pending);
+        // A genuine Aadhaar was already checked against the ban list when it was scanned.
+        if (!aadhaarReview) await this.assertNoBanMatchOnApproval(subject, pending);
         const detail = await this.prisma.idCheckDetail.findUnique({ where: { verificationId: pending.id }, select: { photoPath: true } });
         if (!detail?.photoPath) {
           // Nothing left to compare: the check closes (the person is asked for a new photo) instead of
@@ -359,9 +369,16 @@ export class OtherIdService {
         }
         if (!(await this.idPhotos.hasViewedPhoto(actor.id, subjectType, subject.code, pending.id, pending.createdAt))) throw new BadRequestException(OPEN_PHOTO_FIRST_MESSAGE);
       }
-      const data = verdict === 'ok'
-        ? { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: now, failureReason: null }
-        : { status: 'failed', nameMatches: null, isAdult: null, verifiedAt: null, failureReason: 'Rejected by the Team Lead', last4: null };
+      // 3 Dec 2026: approved, a genuine Aadhaar whose name differed counts as matching (the Team Lead
+      // confirmed the name is his, as for another ID; the audit says it was his approval). Rejected,
+      // it keeps only its results like any check that didn't pass.
+      const data = aadhaarReview
+        ? verdict === 'ok'
+          ? { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: now, failureReason: null }
+          : { status: 'failed', verifiedAt: null, failureReason: 'Rejected by the Team Lead (name on the Aadhaar)', last4: null, vendorReference: null, qrIssuedAt: null }
+        : verdict === 'ok'
+          ? { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: now, failureReason: null }
+          : { status: 'failed', nameMatches: null, isAdult: null, verifiedAt: null, failureReason: 'Rejected by the Team Lead', last4: null };
       // Only a row still pending changes: two decisions at once can't both win.
       const where = { id: pending.id, status: 'pending' };
       const changed =
@@ -370,14 +387,17 @@ export class OtherIdService {
           : await this.prisma.referralIdentityVerification.updateMany({ where, data });
       if (changed.count !== 1) throw new ConflictException(ALREADY_DECIDED_MESSAGE);
       otherIdDecided = verdict === 'ok' ? 'verified' : 'failed';
+      if (aadhaarReview && verdict === 'fake') wipeDetailOf = pending.id;
       await this.audit.log({
         actorId: actor.id,
-        action: verdict === 'ok' ? 'identity.other_id_approved' : 'identity.other_id_rejected',
+        action: aadhaarReview
+          ? verdict === 'ok' ? 'identity.aadhaar_name_approved' : 'identity.aadhaar_name_rejected'
+          : verdict === 'ok' ? 'identity.other_id_approved' : 'identity.other_id_rejected',
         entityType: subjectType === 'referral' ? 'referral_identity_verification' : 'identity_verification',
         entityCode: pending.id,
         before: { status: 'pending' },
         // A rejected ID keeps only its result: its last 4 isn't written here either.
-        after: { status: otherIdDecided, method: pending.method, ...(verdict === 'ok' ? { idNumberLast4: pending.last4 } : {}), approverRole: actor.role, approvalMode: right.mode },
+        after: { status: otherIdDecided, method: pending.method, ...(verdict === 'ok' && !aadhaarReview ? { idNumberLast4: pending.last4 } : {}), approverRole: actor.role, approvalMode: right.mode },
         changedFields: ['status'],
       });
       // The "waiting for a Manager" flag is done with; it comes off the bells too.
@@ -388,6 +408,8 @@ export class OtherIdService {
       }
     }
     const photosDeleted = await this.idPhotos.deletePhotos(subjectType, subjectId, verdict === 'ok' ? 'team_lead_approved' : 'team_lead_rejected', actor.id, now);
+    // A rejected Aadhaar keeps only its results: the name, date of birth and area read from the QR go (after its photo).
+    if (wipeDetailOf) await this.prisma.idCheckDetail.deleteMany({ where: { verificationId: wipeDetailOf } });
     return { otherIdDecided, photosDeleted };
   }
 }

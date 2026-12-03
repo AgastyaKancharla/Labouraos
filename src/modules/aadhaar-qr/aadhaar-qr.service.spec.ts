@@ -301,14 +301,23 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
   });
 
   it('name mismatch: other-ID offer and a name check for the Team Lead, marked when it looks like spelling', async () => {
-    const { service, flagCalls, prisma } = setup();
+    const { service, flagCalls, prisma, auditCalls } = setup();
     const out = await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: NOW });
     expect(out).toMatchObject({ status: 'failed', result: 'name_mismatch', nameMatches: false, verifiedByUidai: true, offerOtherId: true, person: null, maskedReference: null });
-    // M-4: a failed check keeps only results: no last 4, no QR reference, no QR time stamp.
-    expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'failed', nameMatches: false, last4: null, vendorReference: null, qrIssuedAt: null });
-    // Only the result: no name, date of birth, gender, area, pincode or photo.
-    expect(prisma.idCheckDetail.rows).toHaveLength(0);
-    expect(flagCalls).toEqual([
+    // 3 Dec 2026 (Agastya): a genuine Aadhaar of an adult job seeker waits for the Team Lead's decision,
+    // kept like a passed check until then (a rejection keeps only results).
+    expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'pending', vendor: 'uidai_secure_qr', nameMatches: false, isAdult: true, last4: expect.any(String), verifiedAt: null });
+    expect(prisma.idCheckDetail.rows).toHaveLength(1);
+    // A second scan replaces the first: only one waits.
+    await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: new Date(NOW.getTime() + 60_000) });
+    const rows = prisma.identityVerification.rows;
+    expect(rows.filter((r) => r.status === 'pending')).toHaveLength(1);
+    const replaced = rows.find((r) => r.status === 'failed')!;
+    expect(replaced).toMatchObject({ failureReason: 'Replaced by a newer Aadhaar scan', last4: null, vendorReference: null, qrIssuedAt: null });
+    // Codex on #254: the replaced check's QR details go too, and the replacement is audited.
+    expect(prisma.idCheckDetail.rows.filter((d) => d.verificationId === replaced.id)).toHaveLength(0);
+    expect(auditCalls).toContainEqual(expect.objectContaining({ action: 'identity.check_replaced', entityCode: replaced.id, after: expect.objectContaining({ status: 'failed' }) }));
+    expect(flagCalls.slice(0, 1)).toEqual([
       expect.objectContaining({ kind: 'name_check', subjectType: 'job_seeker', subjectId: 'js-1', raisedForStaffId: 'agent-1', details: expect.objectContaining({ likelySpelling: true, method: 'aadhaar_qr' }) }),
     ]);
   });
@@ -670,6 +679,42 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
         expect(storage.has(path)).toBe(false);
         expect(prisma.idCheckDetail.rows[0]).toMatchObject({ photoPath: null, photoDeletedReason: verdict === 'ok' ? 'team_lead_approved' : 'team_lead_rejected' });
       }
+    });
+
+    // 3 Dec 2026 (Agastya): a genuine Aadhaar whose name differs — the Team Lead approves or rejects it.
+    it('Aadhaar name review: "Looks right" verifies it (the Team Lead confirmed the name); "Not him" fails it and keeps only results', async () => {
+      for (const verdict of ['ok', 'fake'] as const) {
+        const { service, otherIds, prisma, viewPhoto } = setup();
+        await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: NOW });
+        expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'pending', vendor: 'uidai_secure_qr' });
+        // Not before the Team Lead has opened the QR photo.
+        if (verdict === 'ok') await expect(otherIds.recordDecision('job_seeker', 'js-1', 'ok', { id: 'tl-1', role: 'team_lead' }, NOW)).rejects.toThrow(/Open the photos first/);
+        await viewPhoto('tl-1');
+        const decided = await otherIds.recordDecision('job_seeker', 'js-1', verdict, { id: 'tl-1', role: 'team_lead' }, NOW);
+        expect(decided.otherIdDecided).toBe(verdict === 'ok' ? 'verified' : 'failed');
+        if (verdict === 'ok') {
+          expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'verified', nameMatches: true, isAdult: true, verifiedAt: NOW, last4: expect.any(String) });
+        } else {
+          expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'failed', last4: null, vendorReference: null, qrIssuedAt: null, verifiedAt: null });
+          expect(prisma.idCheckDetail.rows).toHaveLength(0);
+        }
+      }
+    });
+
+    it('Aadhaar name review replaced by another ID: the Aadhaar keeps only its results (Codex on #254)', async () => {
+      const { service, otherIds, prisma, card } = setup();
+      await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: NOW });
+      const aadhaar = prisma.identityVerification.rows[0]!;
+      await otherIds.submitForJobSeeker('js-1', await card(), { channel: 'link', now: NOW });
+      expect(prisma.identityVerification.rows.find((r) => r.id === aadhaar.id)).toMatchObject({ status: 'failed', last4: null, vendorReference: null, qrIssuedAt: null });
+      expect(prisma.idCheckDetail.rows.filter((d) => d.verificationId === aadhaar.id)).toHaveLength(0);
+    });
+
+    it('Aadhaar name review: someone already verified is never put back to waiting (L-5)', async () => {
+      const { service, prisma } = setup();
+      await service.checkJobSeeker('js-1', qr(), { channel: 'link', now: NOW });
+      await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: new Date(NOW.getTime() + 60_000) });
+      expect(prisma.identityVerification.rows.map((r) => r.status)).toEqual(['verified', 'failed']);
     });
 
     it('Laboura Field and referral partners use the same check', async () => {
