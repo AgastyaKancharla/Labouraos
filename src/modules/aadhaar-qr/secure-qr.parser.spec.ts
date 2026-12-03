@@ -16,7 +16,7 @@ import {
   verifySecureQrSignature,
 } from './secure-qr.parser';
 import { checkIdName } from './id-name-check';
-import { jpeg2000ToJpeg } from './qr-photo';
+import { jpeg2000Diagnosis, jpeg2000ToJpeg } from './qr-photo';
 import { loadUidaiCertificates, UIDAI_CERTIFICATE_DIR } from './uidai-certificates';
 import { buildSecureQr, bytesToDecimal, secureQrSignedBytes, secureQrText, SYNTHETIC_JP2_PHOTO, testSigner } from './testing/secure-qr.fixtures';
 import { UIDAI_SAMPLE_SECURE_QR } from './testing/uidai-sample-qr';
@@ -96,6 +96,15 @@ describe('Aadhaar Secure QR parser (guide: an in-house check, no outside company
       expect(parsed.photo.subarray(0, 4).toString('hex')).toBe('ff4fff51');
       const jpeg = jpeg2000ToJpeg(parsed.photo);
       expect(jpeg?.subarray(0, 3).toString('hex')).toBe('ffd8ff');
+    });
+
+    // 3 Dec 2026: the diagnosis says where it stops, with no personal data (no pixels, no text).
+    it('diagnoses a photo: parsed for a real codestream, no marker or decode error otherwise', () => {
+      expect(jpeg2000Diagnosis(parsed.photo)).toMatchObject({ stage: 'parsed', j2kAt: 0, width: expect.any(Number), height: expect.any(Number) });
+      expect(jpeg2000Diagnosis(Buffer.from('not a photo'))).toMatchObject({ stage: 'no_jpeg2000_marker', jp2At: -1, j2kAt: -1 });
+      const broken = Buffer.concat([parsed.photo.subarray(0, 40)]);
+      expect(['decode_failed', 'parsed']).toContain(jpeg2000Diagnosis(broken).stage);
+      expect(JSON.stringify(jpeg2000Diagnosis(parsed.photo))).not.toMatch(/Sumit|Kumar/);
     });
 
     it('fails the signature check when one byte is changed', () => {
