@@ -423,6 +423,7 @@ Rules:
 | replacementNumber | **new** — 0 original, 1 first replacement, 2 second |
 | feePercentAtCreation, gstPercentAtCreation | **new** — policy snapshot |
 | guaranteeEndedReason | **new** — two_rejections, second_replacement_left, refunded |
+| invoiceFeePaise, invoiceGstPaise | **new** (4 Dec 2026) — what the placement's invoice printed, frozen when the invoice is issued. A later change to `placementFee`/`gstAmount` (the guarantee and refund basis, e.g. a ₹499 first hire adding the guarantee) never rewrites an invoice. A 15% first hire's invoice is net of the ₹499 invoiced on its own payment; a ₹499 first hire has no placement invoice |
 | clockPaused, clockPausedAt, replacementRejectionCount | **deprecated** — replaced by the rules below |
 
 Rules:
@@ -475,6 +476,8 @@ A late report or an unpaid fee is rejected automatically, with the reason record
 | confirmedByStaffId, confirmedAt | **new** — who matched it, for manual confirmation |
 | approvedByStaffId, approvedAt | **new** — every refund, payout and reward is released by a person |
 | payoutAccountId | **new** — for money going out |
+| invoiceCode, invoiceFeePaise, invoiceGstPaise | **new** (4 Dec 2026) — an invoice issued on the payment itself (same INV series as placements and no-bypass charges): the business ₹499 first hire and a ₹499 first hire adding the guarantee, each dated in the month paid, GST at the agreement's rate (0% until Laboura is GST-registered). `invoiceCode` unique |
+| method (outside the app) | 4 Dec 2026 — a ₹499 Finance or the CEO records as paid outside the app is a succeeded `first_hire_fee` payment with `method` `cash`, `upi_direct`, `bank_transfer` or `other` and `confirmedBy` `recorded_outside` |
 
 Rules:
 - A payment is `succeeded` only when the money is seen in the company bank account — by the bank's automatic notification if the bank offers one, otherwise by Finance matching the UTR against the bank statement. **A screenshot is never accepted.** The payer may type their UTR in to speed up matching; it is only a hint until Finance or the bank feed confirms it.

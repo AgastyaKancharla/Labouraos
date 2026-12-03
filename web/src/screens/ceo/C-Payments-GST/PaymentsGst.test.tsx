@@ -12,7 +12,7 @@ describe('C-Payments-GST (money totals audit, 4 Dec 2026)', () => {
       ...common,
       'GET /ceo/payments/gst': {
         rows: [
-          { id: 'pl1', code: 'PL-1', invoiceCode: 'INV-00001', business: { id: 'b1', code: 'BZ-1', name: 'Green Leaf Café' }, gstin: null, feePaise: 300000, gstPaise: 54000, totalPaise: 354000, paidAt: '2026-11-05T06:00:00Z', status: 'credit_note' },
+          { id: 'pl1', code: 'PL-1', invoiceCode: 'INV-00001', business: { id: 'b1', code: 'BZ-1', name: 'Green Leaf Café' }, gstin: null, feePaise: 300000, gstPaise: 54000, totalPaise: 354000, paidAt: '2026-11-05T06:00:00Z', status: 'refunded' },
           { id: 'pl2', code: 'PL-2', invoiceCode: 'INV-00002', business: { id: 'b1', code: 'BZ-1', name: 'Green Leaf Café' }, gstin: null, feePaise: 200000, gstPaise: 36000, totalPaise: 236000, paidAt: '2026-11-06T06:00:00Z', status: 'paid' },
         ],
         total: 2,
@@ -32,6 +32,9 @@ describe('C-Payments-GST (money totals audit, 4 Dec 2026)', () => {
     // No "after credit notes" figure any more, and the column does not claim a fixed 18%.
     expect(screen.queryByText(/To pay after/)).toBeNull();
     expect(screen.queryByText('GST 18%')).toBeNull();
+    // A refunded fee has no credit note yet: the row says so (Codex review on PR #260).
+    expect(screen.getByText('Refunded · GST still owed')).toBeInTheDocument();
+    expect(screen.queryByText(/credit note/i)).toBeNull();
   });
 
   it('counts the first-hire invoices (the business ₹499, a guarantee added later) in the GST to pay (owner, 4 Dec 2026)', async () => {

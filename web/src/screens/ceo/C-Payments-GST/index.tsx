@@ -26,7 +26,8 @@ interface Row {
   gstPaise: number;
   totalPaise: number;
   paidAt: string | null;
-  status: 'paid' | 'credit_note';
+  /** 'refunded': the fee was refunded; no credit note exists yet, so the GST is still owed. */
+  status: 'paid' | 'refunded';
 }
 interface Summary {
   collectedPaise: number;
@@ -63,7 +64,7 @@ export default function PaymentsGst() {
     { key: 'gst', header: 'GST', cell: (r) => formatINR(r.gstPaise), csv: (r) => r.gstPaise / 100, align: 'right' },
     { key: 'total', header: 'Total', cell: (r) => formatINR(r.totalPaise), csv: (r) => r.totalPaise / 100, align: 'right', hideOnPhone: true },
     { key: 'date', header: 'Date', cell: (r) => (r.paidAt ? formatDateIST(r.paidAt) : '—'), csv: (r) => r.paidAt },
-    { key: 'status', header: 'Status', cell: (r) => (r.status === 'paid' ? <StatusPill tone="good">Paid</StatusPill> : <StatusPill tone="warn">Refunded · credit note</StatusPill>), csv: (r) => r.status },
+    { key: 'status', header: 'Status', cell: (r) => (r.status === 'paid' ? <StatusPill tone="good">Paid</StatusPill> : <StatusPill tone="warn">Refunded · GST still owed</StatusPill>), csv: (r) => r.status },
   ];
 
   const allInvoices = async () => {

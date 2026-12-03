@@ -158,7 +158,9 @@ Tests:
 
 Still open:
 - **R1.** A ₹499 recorded outside the app and also paid into the bank has no link to its statement credit, which stays unmatched until set aside or returned.
-- **R2.** Businesses marked "paid outside" before this change have no payment row. They need a one-off back-fill (payment + invoice) if any exist in production.
+- **R2.** Closed. Businesses marked "paid outside" before this change have no payment row, but no back-fill is needed: production starts on a new server with no data (Agastya, 4 Dec).
+- AGENTS.md §6 (₹499 GST rule, invoices) and `specs/data-design.md` (the new invoice columns) were updated with Agastya's approval (4 Dec).
+- Codex review: refunded invoice rows on C-Payments-GST read "Refunded · GST still owed" (status `refunded`), not "credit note", because no credit note is issued until the CA answers.
 - **R3.** The payment invoices (₹499, guarantee) download as the payment receipt. A full tax-invoice document with the GST split is needed before GST is switched on.
 - **Q2** (placement counts and categories) and **Q8** stay as written below. Q8 is answered by decision 3.
 

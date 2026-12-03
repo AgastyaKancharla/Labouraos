@@ -115,6 +115,8 @@ describe('money totals audit: C-Payments-GST says what FN-Tax says', () => {
     // The rows' GST is the collected figure.
     expect(out.summary.collectedPaise).toBe(out.rows.reduce((sum, r) => sum + r.gstPaise, 0));
     expect(out.summary.collectedPaise).toBe(90000);
+    // The refunded invoice is "refunded" (GST still owed), never "credit_note": no credit note is issued yet.
+    expect(out.rows.map((r) => r.status)).toEqual(['refunded', 'paid']);
     expect(out.summary.bypassGstPaise).toBe(20250);
     expect(out.summary.bypassInvoices).toBe(1);
     // FN-Tax payablePaise = placement GST + bypass GST, never less the refunded fee's GST.

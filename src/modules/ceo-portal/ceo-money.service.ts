@@ -428,7 +428,9 @@ export class CeoMoneyService {
         gstin: p.business.gstNumber,
         ...invoicedOnPlacement(p),
         paidAt: p.paidAt?.toISOString() ?? null,
-        status: p.payments.some((x) => RECEIVED_STATUSES.includes(x.status)) ? 'credit_note' : 'paid',
+        // A refunded fee: no credit note exists yet (none is issued until the CA answers, owner 11 Nov),
+        // so the row says refunded with the GST still owed — never "credit note".
+        status: p.payments.some((x) => RECEIVED_STATUSES.includes(x.status)) ? ('refunded' as const) : ('paid' as const),
       })),
       total,
       page: page.page,
