@@ -186,6 +186,11 @@ describe('No answer (CA05n)', () => {
     expect(screen.queryByText(/recorded tonight/)).not.toBeInTheDocument();
     second.unmount();
 
+    mockApi({ 'GET /call-work/people/js1': seekerProfile({ status: 'active' }), 'GET /call-work/calls/c1': noAnswer({ status: 'queued', at: '2026-11-11T11:12:05Z' }) });
+    const third = renderScreen(<NoAnswer />, { ...opts, path: '/call-agent/calls/c1/no-answer', route: '/call-agent/calls/:id/no-answer' });
+    expect(await screen.findByText(/the hit is pending/)).toBeInTheDocument();
+    third.unmount();
+
     mockApi({ 'GET /call-work/people/js1': seekerProfile({ status: 'paid_waiting_id' }), 'GET /call-work/calls/c1': noAnswer({ status: 'sent', at: '2026-11-11T11:12:05Z' }) });
     renderScreen(<NoAnswer />, { ...opts, path: '/call-agent/calls/c1/no-answer', route: '/call-agent/calls/:id/no-answer' });
     expect(await screen.findByText(/the hit is pending/)).toBeInTheDocument();

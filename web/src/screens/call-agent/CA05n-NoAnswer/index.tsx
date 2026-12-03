@@ -38,7 +38,8 @@ export default function NoAnswer() {
     onError: (err) => toast.error(err instanceof ApiError ? err.message : String(err)),
   });
   // 3 Dec (Codex on #248): "one hit tonight" only when the notice went out and he is Active; otherwise the hit is pending.
-  const noticeOut = Boolean(na?.whatsapp && na.whatsapp.status !== 'failed');
+  // Codex on #252: queued or blocked is not proof; only a notice that went out counts.
+  const noticeOut = Boolean(na?.whatsapp && ['sent', 'delivered', 'read'].includes(na.whatsapp.status));
   const seekerActive = profile.data?.type === 'job_seeker' && profile.data.status === 'active';
   const rangSeconds = c?.startedAt && c.endedAt ? Math.round((new Date(c.endedAt).getTime() - new Date(c.startedAt).getTime()) / 1000) : null;
 
