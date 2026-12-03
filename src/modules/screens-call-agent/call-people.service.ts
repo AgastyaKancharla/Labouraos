@@ -15,7 +15,12 @@ export interface ListQuery {
   filter?: string;
   offset?: string;
   limit?: string;
+  /** 3 Dec: needs_action (default, needs action first), newest, oldest or name (A–Z). */
+  sort?: string;
 }
+
+const SORTS = ['needs_action', 'newest', 'oldest', 'name'] as const;
+type ListSort = (typeof SORTS)[number];
 
 /**
  * The call agent console lists (Master Guide rev 210, "Call agent console lists, decided 23 Nov"):
@@ -51,9 +56,12 @@ export class CallPeopleService {
 }
 
 /** One page of rows under a filter chip, with every chip's count. */
-export function page<T extends { row: { group: ListGroup } }>(list: { query: string; results: T[] }, query: ListQuery) {
+export function page<T extends { row: { group: ListGroup }; name?: string; registeredAt?: string }>(list: { query: string; results: T[] }, query: ListQuery) {
   const filter = (query.filter ?? 'all') as ListFilter;
   if (!FILTERS.includes(filter)) throw new BadRequestException('filter must be all, needs_action, waiting_tl, active or done');
+  const sort = (query.sort || 'needs_action') as ListSort;
+  if (!SORTS.includes(sort)) throw new BadRequestException('sort must be needs_action, newest, oldest or name');
+  list = { ...list, results: sorted(list.results, sort) };
   const offset = whole(query.offset, 0, 'offset');
   const limit = Math.min(PAGE_MAX, Math.max(1, whole(query.limit, PAGE_DEFAULT, 'limit')));
   const counts: Record<ListFilter, number> = { all: list.results.length, needs_action: 0, waiting_tl: 0, active: 0, done: 0 };
@@ -68,6 +76,15 @@ export function page<T extends { row: { group: ListGroup } }>(list: { query: str
     results,
     nextOffset: offset + limit < under.length ? offset + limit : null,
   };
+}
+
+/** 3 Dec (handover question 9): Newest, Oldest and A–Z on top of the needs-action-first order. */
+function sorted<T extends { name?: string; registeredAt?: string }>(rows: T[], sort: ListSort): T[] {
+  if (sort === 'needs_action') return rows;
+  const copy = [...rows];
+  if (sort === 'name') return copy.sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'en', { sensitivity: 'base' }));
+  const time = (row: T) => (row.registeredAt ? Date.parse(row.registeredAt) : 0);
+  return copy.sort((a, b) => (sort === 'newest' ? time(b) - time(a) : time(a) - time(b)));
 }
 
 function whole(value: string | undefined, fallback: number, name: string): number {

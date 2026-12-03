@@ -244,6 +244,29 @@ describe('Attendance start (22 Nov): the day opens at sign-in in Start of day', 
     expect(report.totals.startOfDaySeconds).toBe(20 * 60);
   });
 
+  // 3 Dec 2026 (Agastya): signing in early counts from the sign-in, but the shift starts at its
+  // time, so Start of day before the shift start is not held against him (2 Dec: a 12:46 AM sign-in
+  // showed 15 hours of Start of day).
+  it('Start of day counts only from the shift start when he signs in early', async () => {
+    const early = await agentOf(lead, 'SUE');
+    at('2026-11-24T03:00:00.000Z'); // 8:30 AM IST, an hour before the 9:30 shift
+    await signIn(early);
+    at('2026-11-24T04:20:00.000Z'); // 9:50 AM: picks a status
+    await post(early, '/attendance/status', { status: 'available' }).expect(201);
+    at('2026-11-24T04:30:00.000Z');
+    const policy = await app.get(PricingService).current();
+    const shiftStartMinutes = Number(policy.shiftStart.slice(0, 2)) * 60 + Number(policy.shiftStart.slice(3, 5));
+    const signInMinutes = 8 * 60 + 30;
+    const pickMinutes = 9 * 60 + 50;
+    const expected = Math.max(0, pickMinutes - Math.max(signInMinutes, shiftStartMinutes)) * 60;
+    const view = (await today(early).expect(200)).body;
+    expect(view.startOfDaySeconds).toBe(expected);
+    expect(view.loginAt).toBe('2026-11-24T03:00:00.000Z');
+    at('2026-11-24T13:30:00.000Z');
+    await post(early, '/attendance/logout').expect(201);
+    expect(await dayOf(early)).toMatchObject({ startOfDaySeconds: expected });
+  });
+
   it('more than 15 minutes in Start of day rings the Team Lead (the Manager for a Team Lead), once a day, cleared when they pick a status', async () => {
     const agent = await agentOf(lead, 'SBA');
     const tl = await make('team_lead', 'SBT', { reportsToId: manager.id });

@@ -162,7 +162,24 @@ export class LeaveService {
       data: missing.map((m) => ({ staffId, month: m, casual: policy.casualLeavePerMonth, emergency: policy.emergencyLeavePerMonth })),
       skipDuplicates: true,
     });
+    if (count > 0) await this.payFromNewBalance(staffId, missing[0]);
     return count;
+  }
+
+  /**
+   * 3 Dec (Agastya: "take a corporate approach"): leave approved before the month's balance
+   * arrived was marked unpaid. Once that month's leave is credited, approved leave dated in
+   * that month or later is worked out again, so it is paid while the balance lasts; leave in
+   * earlier months keeps its split (that pay is settled).
+   */
+  private async payFromNewBalance(staffId: string, firstNewMonth: string): Promise<void> {
+    const from = new Date(`${firstNewMonth}-01T00:00:00.000Z`);
+    const requests = await this.prisma.leaveRequest.findMany({
+      where: { staffId, status: 'approved', unpaidDays: { gt: 0 }, fromDate: { gte: from } },
+      orderBy: { fromDate: 'asc' },
+      select: { id: true },
+    });
+    for (const request of requests) await this.reallocate(request.id);
   }
 
   /** Nightly: accrues for everyone who marks attendance. */

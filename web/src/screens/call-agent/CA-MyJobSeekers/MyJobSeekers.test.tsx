@@ -134,4 +134,17 @@ describe('My job seekers at phone width', () => {
     // Rows carry no inline widths: the CSS lets the button drop below the text.
     for (const row of screen.getAllByTestId(/^seeker-row-/)) expect(row.getAttribute('style')).toBeNull();
   });
+
+  // 3 Dec (handover question 9, Agastya: yes): Newest, Oldest and A–Z.
+  it('sorts: needs action first by default; Newest, Oldest and Name A–Z ask the server', async () => {
+    const api = mockApi({ 'GET /call-work/my/job-seekers': listPage(rows()) });
+    signInAs('call_agent');
+    renderScreen(<MyJobSeekers />, path);
+    await screen.findByTestId('seeker-row-JS-00101');
+    expect(api.calls('GET /call-work/my/job-seekers')[0]!.query.get('sort')).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('Sort'), 'Newest first');
+    await waitFor(() => expect(api.calls('GET /call-work/my/job-seekers').at(-1)!.query.get('sort')).toBe('newest'));
+    await userEvent.selectOptions(screen.getByLabelText('Sort'), 'Name A–Z');
+    await waitFor(() => expect(api.calls('GET /call-work/my/job-seekers').at(-1)!.query.get('sort')).toBe('name'));
+  });
 });

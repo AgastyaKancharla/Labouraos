@@ -72,6 +72,22 @@ describe('Call agent console lists (23 Nov): the row state for the call agent', 
     expect(() => page({ query: '', results: rows }, { filter: 'everything' })).toThrow();
     expect(() => page({ query: '', results: rows }, { offset: '-1' })).toThrow();
   });
+
+  // 3 Dec (handover question 9, Agastya: yes): Newest, Oldest and A–Z on My job seekers.
+  it('sorts: needs action first by default, or newest, oldest, A–Z', () => {
+    const rows = [
+      { id: 'a', name: 'ravi', registeredAt: '2026-12-02T05:00:00.000Z', row: { group: 'needs_action' as const } },
+      { id: 'b', name: 'Arun', registeredAt: '2026-11-20T05:00:00.000Z', row: { group: 'needs_action' as const } },
+      { id: 'c', name: 'Kiran', registeredAt: '2026-12-03T05:00:00.000Z', row: { group: 'done' as const } },
+    ];
+    const ids = (sort?: string) => page({ query: '', results: rows }, { sort }).results.map((r) => r.id);
+    expect(ids()).toEqual(['a', 'b', 'c']);
+    expect(ids('newest')).toEqual(['c', 'a', 'b']);
+    expect(ids('oldest')).toEqual(['b', 'a', 'c']);
+    expect(ids('name')).toEqual(['b', 'c', 'a']);
+    expect(page({ query: '', results: rows }, { sort: 'name', filter: 'needs_action' }).results.map((r) => r.id)).toEqual(['b', 'a']);
+    expect(() => page({ query: '', results: rows }, { sort: 'salary' })).toThrow();
+  });
 });
 
 describe('Call agent console lists (23 Nov): GET /call-work/my/job-seekers | businesses | referrals', () => {

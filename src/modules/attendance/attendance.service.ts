@@ -491,7 +491,7 @@ export class AttendanceService {
       return { ...empty, dayType: day?.dayType ?? 'open', leaveHalf, ownerAccount: owner, startsAtSignIn, ...(owner ? { shortfallSeconds: 0 } : {}) };
     }
     const end = day.logoutAt ?? now;
-    const totals = this.totals(day.segments, now);
+    const totals = this.totals(day.segments, now, shiftStartOn(day.date, shift.start));
     if (!day.logoutAt) {
       await this.prisma.attendanceDay.update({
         where: { id: day.id },
@@ -846,8 +846,8 @@ export class AttendanceService {
     const segments = await this.prisma.attendanceSegment.findMany({
       where: { dayId },
     });
-    const totals = this.totals(segments, at);
     const policy = await this.pricing.current();
+    const totals = this.totals(segments, at, await this.shiftStartsAtFor(day.staffId, day.date, policy));
     const owner = isOwnerAccount(await this.prisma.staff.findUnique({ where: { id: day.staffId }, select: { isOwnerAccount: true } }));
     // An owner account's day is never a half day, short or flagged: it has no attendance (owner decision 14 Nov).
     const result = owner
@@ -882,7 +882,7 @@ export class AttendanceService {
       include: { segments: true },
     });
     const end = day.logoutAt ?? this.clock.now();
-    const totals = this.totals(day.segments, end);
+    const totals = this.totals(day.segments, end, await this.shiftStartsAtFor(day.staffId, day.date, await this.pricing.current()));
     if (!day.logoutAt) {
       await this.prisma.attendanceDay.update({ where: { id: dayId }, data: totals });
       return;
@@ -1130,7 +1130,7 @@ export class AttendanceService {
     );
   }
 
-  private totals(segments: AttendanceSegment[], now: Date): {
+  private totals(segments: AttendanceSegment[], now: Date, shiftStartsAt: Date | null = null): {
     productionSeconds: number;
     breakSeconds: number;
     idleSeconds: number;
@@ -1140,12 +1140,15 @@ export class AttendanceService {
     let breakSeconds = 0;
     let idleSeconds = 0;
     let startOfDaySeconds = 0;
-    for (const { segment, seconds } of countedOnce(segments, now)) {
+    for (const { segment, seconds, from } of countedOnce(segments, now)) {
       if (segment.status === IDLE_STATUS) {
         idleSeconds += seconds;
       } else if (segment.status === START_OF_DAY_STATUS) {
         // Unproductive (22 Nov): neither production nor a break.
-        startOfDaySeconds += seconds;
+        // 3 Dec (Agastya): signing in before the shift is not held against him; the shift
+        // starts at its time, so only start-of-day time after the shift start counts.
+        const notBefore = shiftStartsAt ? Math.max(0, Math.floor((shiftStartsAt.getTime() - from) / 1000)) : 0;
+        startOfDaySeconds += Math.max(0, seconds - notBefore);
       } else if ((BREAK_STATUSES as readonly string[]).includes(segment.status)) {
         breakSeconds += seconds;
       } else if ((PRODUCTION_STATUSES as readonly string[]).includes(segment.status)) {
@@ -1154,6 +1157,12 @@ export class AttendanceService {
       }
     }
     return { productionSeconds, breakSeconds, idleSeconds, startOfDaySeconds };
+  }
+
+  /** When the person's shift starts on this day (their own shift, else the company's). */
+  private async shiftStartsAtFor(staffId: string, date: Date, policy: PricingPolicy): Promise<Date | null> {
+    const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { shiftStart: true, shiftEnd: true } });
+    return shiftStartOn(date, shiftFor(staff, policy).start);
   }
 
   private lastActivity(day: AttendanceDay & { segments: AttendanceSegment[] }): Date {
@@ -1309,7 +1318,14 @@ export class AttendanceService {
  * never-closed statuses (two switches at once) cannot count the same time twice.
  * Statuses starting at the same instant: the one that ends first comes first.
  */
-function countedOnce(segments: AttendanceSegment[], now: Date): { segment: AttendanceSegment; seconds: number }[] {
+/** The shift start ("09:30", IST) on an attendance date (the IST day stored at UTC midnight), or null. */
+export function shiftStartOn(date: Date, start: string): Date | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(start ?? '');
+  if (!match) return null;
+  return new Date(date.getTime() + (Number(match[1]) * 60 + Number(match[2]) - 330) * 60_000);
+}
+
+function countedOnce(segments: AttendanceSegment[], now: Date): { segment: AttendanceSegment; seconds: number; from: number }[] {
   const endOf = (segment: AttendanceSegment) => (segment.endedAt ?? now).getTime();
   const ordered = [...segments].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime() || endOf(a) - endOf(b));
   let countedUntil = Number.NEGATIVE_INFINITY;
@@ -1319,6 +1335,6 @@ function countedOnce(segments: AttendanceSegment[], now: Date): { segment: Atten
     const end = later ? Math.min(endOf(segment), later.startedAt.getTime()) : endOf(segment);
     const from = Math.max(start, countedUntil);
     countedUntil = Math.max(countedUntil, end);
-    return { segment, seconds: Math.max(0, Math.floor((end - from) / 1000)) };
+    return { segment, seconds: Math.max(0, Math.floor((end - from) / 1000)), from };
   });
 }

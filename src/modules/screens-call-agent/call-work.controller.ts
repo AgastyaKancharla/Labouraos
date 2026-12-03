@@ -41,8 +41,8 @@ export class CallWorkController {
    */
   @Get('my/job-seekers')
   @RequireRoles('call_agent')
-  myJobSeekers(@Req() req: AuthedRequest, @Query('q') q?: unknown, @Query('filter') filter?: unknown, @Query('offset') offset?: unknown, @Query('limit') limit?: unknown) {
-    return this.people.jobSeekers(req.user, listQuery(q, filter, offset, limit));
+  myJobSeekers(@Req() req: AuthedRequest, @Query('q') q?: unknown, @Query('filter') filter?: unknown, @Query('offset') offset?: unknown, @Query('limit') limit?: unknown, @Query('sort') sort?: unknown) {
+    return this.people.jobSeekers(req.user, { ...listQuery(q, filter, offset, limit), sort: queryText(sort, 'sort') });
   }
 
   @Get('my/businesses')
