@@ -58,3 +58,31 @@ function jpeg2000Start(bytes: Buffer): number {
   if (jp2 >= 0 && (j2k < 0 || jp2 < j2k)) return jp2;
   return j2k;
 }
+
+/**
+ * 3 Dec 2026 (test round): why a QR photo could not be turned into a JPEG — no personal data, only
+ * sizes, where the JPEG 2000 markers sit and the decoder's error. On the test site no Aadhaar photo
+ * had ever been kept, so the Team Lead never got the QR photo to compare with the selfie.
+ */
+export function jpeg2000Diagnosis(photo: Buffer): Record<string, unknown> {
+  const jp2At = photo.indexOf(Buffer.from([0x00, 0x00, 0x00, 0x0c, 0x6a, 0x50, 0x20, 0x20]));
+  const j2kAt = photo.indexOf(Buffer.from([0xff, 0x4f, 0xff, 0x51]));
+  const start = jpeg2000Start(photo);
+  const out: Record<string, unknown> = { bytes: photo.length, jp2At, j2kAt };
+  if (start < 0) return { ...out, stage: 'no_jpeg2000_marker' };
+  try {
+    const image = new JpxImage();
+    image.parse(photo.subarray(start) as unknown as Uint8Array);
+    return {
+      ...out,
+      stage: 'parsed',
+      width: image.width ?? null,
+      height: image.height ?? null,
+      components: image.componentsCount ?? null,
+      tiles: image.tiles?.length ?? 0,
+    };
+  } catch (error) {
+    return { ...out, stage: 'decode_failed', error: (error instanceof Error ? error.message : String(error)).slice(0, 200) };
+  }
+}
+

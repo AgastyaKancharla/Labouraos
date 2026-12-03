@@ -10,7 +10,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { IdCheckPhotoService } from './id-check-photo.service';
 import { checkIdName } from './id-name-check';
-import { jpeg2000ToJpeg } from './qr-photo';
+import { jpeg2000Diagnosis, jpeg2000ToJpeg } from './qr-photo';
 import {
   areaAndPincode,
   genderFromQr,
@@ -357,6 +357,10 @@ export class AadhaarQrService {
       // A check waiting for the Team Lead always keeps its photo: the decision needs it.
       const decided = teamLeadReview ? null : await this.prisma.teamLeadCheck.findFirst({ where: { subjectType: 'job_seeker', subjectId: subject.id }, select: { id: true } });
       const jpeg = decided ? null : jpeg2000ToJpeg(parsed.photo);
+      if (!decided && !jpeg) {
+        // No personal data: only sizes, marker offsets and the decoder's error (see jpeg2000Diagnosis).
+        this.logger.warn(`Aadhaar QR photo could not be converted for ${verificationId}: ${JSON.stringify({ qrVersion: parsed.version, ...jpeg2000Diagnosis(parsed.photo) })}`);
+      }
       if (jpeg) {
         try {
           photoKept = await this.idPhotos.attachPhoto(detailId, IdCheckPhotoService.photoPath('aadhaar_qr', subject.type, subject.id, verificationId), jpeg, 'image/jpeg', now);
