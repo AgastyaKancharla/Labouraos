@@ -85,11 +85,16 @@ export function myListKey(kind: ListKind) {
   return ['call-work', 'my', kind] as const;
 }
 
-export function useMyList<T>(kind: ListKind, q: string, filter: ListFilter) {
+/** 3 Dec: the order of My job seekers (needs action first is the server's default). */
+export type ListSort = 'needs_action' | 'newest' | 'oldest' | 'name';
+
+export function useMyList<T>(kind: ListKind, q: string, filter: ListFilter, sort: ListSort = 'needs_action') {
   return useInfiniteQuery({
-    queryKey: [...myListKey(kind), q, filter],
+    queryKey: [...myListKey(kind), q, filter, sort],
     queryFn: ({ pageParam }) =>
-      api.get<ListPage<T>>(`/call-work/my/${kind}`, { query: { q: q || undefined, filter, offset: pageParam, limit: PAGE_SIZE } }),
+      api.get<ListPage<T>>(`/call-work/my/${kind}`, {
+        query: { q: q || undefined, filter, offset: pageParam, limit: PAGE_SIZE, sort: sort === 'needs_action' ? undefined : sort },
+      }),
     initialPageParam: 0,
     getNextPageParam: (last) => last.nextOffset ?? undefined,
     placeholderData: (previous) => previous,

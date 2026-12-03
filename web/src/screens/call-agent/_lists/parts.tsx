@@ -9,7 +9,7 @@ import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { isApiError } from '../../../lib/api/errors';
-import { LIST_CAP, LIST_FILTERS, useMyList, type ListFilter, type ListGroup, type ListKind } from './api';
+import { LIST_CAP, LIST_FILTERS, useMyList, type ListFilter, type ListGroup, type ListKind, type ListSort } from './api';
 
 /**
  * The pieces the console lists share (rev 210, 23 Nov), built after Laboura Field's
@@ -236,19 +236,24 @@ export function ListScreen<T extends { id: string }>({
   placeholder,
   emptyKey,
   renderRow,
+  sortable = false,
 }: {
   kind: ListKind;
   title: string;
   placeholder: string;
   emptyKey: MessageKey;
   renderRow: (row: T) => ReactNode;
+  /** 3 Dec: Needs action first / Newest / Oldest / A–Z (My job seekers). */
+  sortable?: boolean;
 }) {
   const t = useT();
   const searchId = useId();
+  const sortId = useId();
   const [text, setText] = useState('');
   const [filter, setFilter] = useState<ListFilter>('all');
+  const [sort, setSort] = useState<ListSort>('needs_action');
   const q = useDebounced(text.trim().slice(0, 64));
-  const list = useMyList<T>(kind, q, filter);
+  const list = useMyList<T>(kind, q, filter, sort);
   const pages = list.data?.pages ?? [];
   const first = pages[0];
   const rows = pages.flatMap((p) => p.results);
@@ -270,6 +275,19 @@ export function ListScreen<T extends { id: string }>({
           onChange={(e) => setText(e.target.value)}
         />
       </div>
+      {sortable && (
+        <div className="lb-cl-search">
+          <label className="lbl" htmlFor={sortId}>
+            {t('cl.sort')}
+          </label>
+          <select id={sortId} className="lb-cl-input" value={sort} onChange={(e) => setSort(e.target.value as ListSort)}>
+            <option value="needs_action">{t('cl.sort.needs_action')}</option>
+            <option value="newest">{t('cl.sort.newest')}</option>
+            <option value="oldest">{t('cl.sort.oldest')}</option>
+            <option value="name">{t('cl.sort.name')}</option>
+          </select>
+        </div>
+      )}
       <FilterChips value={filter} onChange={setFilter} counts={first?.counts} />
       {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {!list.data && !list.error && <SkeletonCard height={260} />}

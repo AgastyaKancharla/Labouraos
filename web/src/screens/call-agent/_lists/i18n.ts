@@ -9,6 +9,11 @@ export const consoleListsEn = {
   'screen.CA-MyPartners': 'My referral partners',
 
   'cl.search': 'Search my list',
+  'cl.sort': 'Sort',
+  'cl.sort.needs_action': 'Needs action first',
+  'cl.sort.newest': 'Newest first',
+  'cl.sort.oldest': 'Oldest first',
+  'cl.sort.name': 'Name A–Z',
   'cl.search.seekers': 'Name, JS- code or last 4 digits',
   'cl.search.businesses': 'Name, BZ- code or area',
   'cl.search.partners': 'Name, RF- code, area or last 4 digits',

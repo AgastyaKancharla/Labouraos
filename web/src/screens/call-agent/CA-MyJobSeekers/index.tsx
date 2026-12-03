@@ -21,6 +21,7 @@ export default function MyJobSeekers() {
       placeholder={t('cl.search.seekers')}
       emptyKey="cl.none.seekers"
       renderRow={(js) => <SeekerRow js={js} />}
+      sortable
     />
   );
 }
