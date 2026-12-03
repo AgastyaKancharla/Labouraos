@@ -61,6 +61,23 @@ export function jpeg2000ToJpeg(photo: Buffer, quality = 90): Buffer | null {
   }
 }
 
+/**
+ * 4 Dec 2026 (test round): a real e-Aadhaar passed UIDAI's signature but the photo cut out by
+ * field counting was empty (0 bytes). Where the JPEG 2000 photo actually sits in the signed bytes,
+ * found by its markers instead of by counting fields: from the JP2 signature box (or the SOC + SIZ
+ * markers of a bare codestream) to the codestream's EOC marker (FF D9 can't occur inside JPEG 2000
+ * coded data), or to `end` when there is no EOC. Null when there is no JPEG 2000 marker at all.
+ */
+export function locateJpeg2000(bytes: Buffer, from = 0, end = bytes.length): { start: number; end: number } | null {
+  const region = bytes.subarray(from, end);
+  const at = jpeg2000Start(region);
+  if (at < 0) return null;
+  const start = from + at;
+  const soc = bytes.indexOf(J2K_START, start);
+  const eoc = soc >= 0 && soc < end ? bytes.indexOf(Buffer.from([0xff, 0xd9]), soc + 4) : -1;
+  return { start, end: eoc >= 0 && eoc + 2 <= end ? eoc + 2 : end };
+}
+
 /** Where the JP2 file (signature box) or the raw codestream (SOC + SIZ markers) starts. */
 function jpeg2000Start(bytes: Buffer): number {
   const jp2 = bytes.indexOf(JP2_SIGNATURE);
