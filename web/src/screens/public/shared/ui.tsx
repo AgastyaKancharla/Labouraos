@@ -3,6 +3,7 @@ import { OtpInput } from '../../../components/fields/OtpInput';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { isApiError } from '../../../lib/api/errors';
+import { WhenSmsCodes } from '../../../lib/api/serverFeatures';
 import type { OtpSent } from './api';
 import './public.css';
 
@@ -340,10 +341,13 @@ export function OtpBlock({
           {wait > 0 ? t('pub.otp.resendIn', { seconds: wait }) : t('pub.otp.resend')}
         </button>
       )}
+      {/* Only while SMS is on (production 4 Dec: WhatsApp only, SMS_PROVIDER_MODE=off). */}
       {resends < MAX_RESENDS && wait <= 0 && (
-        <button type="button" className="lb-pub-link" disabled={sending || submitting} onClick={() => void doSend(true, 'sms')}>
-          {t('otp.sendBySms')}
-        </button>
+        <WhenSmsCodes>
+          <button type="button" className="lb-pub-link" disabled={sending || submitting} onClick={() => void doSend(true, 'sms')}>
+            {t('otp.sendBySms')}
+          </button>
+        </WhenSmsCodes>
       )}
       <SendError error={error} />
     </div>

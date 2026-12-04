@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/I18nProvider';
 import { api } from '../../lib/api/client';
 import { isApiError } from '../../lib/api/errors';
+import { WhenSmsCodes } from '../../lib/api/serverFeatures';
 import { isValidMobile, maskMobile } from '../../lib/format/phone';
 import { useClock } from '../../lib/useNow';
 import { Button } from '../Button';
@@ -178,9 +179,12 @@ export function OtpVerification({ mobile, onSend, onVerify, onVerified, onAlread
                 <Button onClick={() => void send()} loading={busy === 'send'}>
                   {t('form.otp.resend')}
                 </Button>
-                <button type="button" className="lb-send__sms" onClick={() => void send('sms')} disabled={busy === 'send'}>
-                  {t('otp.sendBySms')}
-                </button>
+                {/* Only while SMS is on (production 4 Dec: WhatsApp only, SMS_PROVIDER_MODE=off). */}
+                <WhenSmsCodes>
+                  <button type="button" className="lb-send__sms" onClick={() => void send('sms')} disabled={busy === 'send'}>
+                    {t('otp.sendBySms')}
+                  </button>
+                </WhenSmsCodes>
                 <span className="sub">{t('form.otp.resendsLeft', { count: state.resendsLeft })}</span>
               </>
             )}

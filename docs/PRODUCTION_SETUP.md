@@ -159,7 +159,7 @@ From now on, laboura.in's DNS records are changed **in Cloudflare**, not at Host
 5. Open the application again and copy its **Application Audience (AUD) Tag** (a long string of letters and numbers). Save it as **CLOUDFLARE_ACCESS_AUD**.
 
 > [!NOTE]
-> Staff open **app.laboura.in/login**. The bare address `app.laboura.in` (with nothing after it) answers "Cloudflare Access identity verification required", because the server protects it but it is not in the Access list above. Bookmark `/login` for everyone (a small code change can send `/` to `/login`; see [Small code changes](#small-code-changes-before-staff-start-for-claude)).
+> Staff open **app.laboura.in/login**. The bare address `app.laboura.in` (with nothing after it) is not in the Access list above, so the server sends a browser that opens it to `/login`, where Cloudflare Access asks who they are (4 Dec; see [Small code changes](#small-code-changes-before-staff-start-for-claude)). Bookmark `/login` for everyone anyway.
 
 ---
 
@@ -503,7 +503,7 @@ Every setting production uses, grouped. `render.production.yaml` holds the fixed
 | Setting | What it is | Where from | Secret | Refuses to start without it? |
 | --- | --- | --- | --- | --- |
 | `SMS_PROVIDER_MODE` | `off`: WhatsApp only; an SMS is recorded as failed, never as sent | fixed | no | **Yes**, if `mock` or unset on the live setup (`no-pretend-sms.ts`), or an unknown value |
-| `OTP_PROVIDER_MODE` | `mock`: the built-in code maker behind WhatsApp (no SMS gateway). On live it never shows or logs a code. "Send by SMS" on a code screen sends nothing ([Small code changes](#small-code-changes-before-staff-start-for-claude)) | fixed | no | Yes, if an unknown value |
+| `OTP_PROVIDER_MODE` | `mock`: the built-in code maker behind WhatsApp (no SMS gateway). On live it never shows or logs a code. With SMS off the code screens show no "Send by SMS", and a code asked for by SMS anyway answers "SMS is not available" (409) | fixed | no | Yes, if an unknown value |
 | `WHATSAPP_PROVIDER_MODE` | `meta`: real WhatsApp through Meta | fixed | no | Yes, if an unknown value |
 | `WHATSAPP_ACCESS_TOKEN` | Meta permanent system user token (G1) | typed | **yes** | No (every WhatsApp fails until set) |
 | `WHATSAPP_PHONE_NUMBER_ID` | The production number's id in Meta | typed | no | No (same) |
@@ -516,11 +516,12 @@ Every setting production uses, grouped. `render.production.yaml` holds the fixed
 | `TELECMI_WEBHOOK_KEY` | At least 32 characters; part of the call-report address given to TeleCMI | typed | **yes** | No (call reports refused until set) |
 | `TOLL_FREE_NUMBER` | Laboura's TeleCMI number | typed | no | No |
 | `PAYMENT_PROVIDER_MODE` | `mock`: no card gateway. UPI goes straight to the bank account and needs none (open question 8) | fixed | no | Yes, if an unknown value |
+| `CARD_PAYMENTS_ENABLED` | `false`: UPI first, no "Pay by card" on the pay page; the card start answers "Card payments are not available" (409). When Razorpay is set up (open question 8): `PAYMENT_PROVIDER_MODE=razorpay`, the Razorpay keys and webhook secret (at least 32 characters), then Claude sets this to `true`. Even `true` offers no card on the live setup while the gateway is the pretend one | fixed | no | No |
 | `CUSTOMER_PUSH_PROVIDER_MODE` | `mock`: app notifications are written to the log. `real` before customers start (open question 10) | fixed | no | Yes, if an unknown value |
 | `EXPO_ACCESS_TOKEN` | Only if "enhanced push security" is on in Expo | typed | **yes** | No |
 | `GOOGLE_PLACES_API_KEY` | Optional: typed address search through Google Places | typed | **yes** | No |
 
-**Count:** 57 settings on `laboura-prod-api`: 23 fixed, 2 from the Key Value, 7 generated, 25 typed (of which 7 must be filled before the first start: the two database addresses, the two Supabase storage values, the two Cloudflare values and the UIDAI fingerprints). The worker has 41: 16 fixed, 2 from the Key Value and 23 copied from `laboura-prod-api` (nothing is typed twice).
+**Count:** 58 settings on `laboura-prod-api`: 24 fixed, 2 from the Key Value, 7 generated, 25 typed (of which 7 must be filled before the first start: the two database addresses, the two Supabase storage values, the two Cloudflare values and the UIDAI fingerprints). The worker has 41: 16 fixed, 2 from the Key Value and 23 copied from `laboura-prod-api` (nothing is typed twice).
 
 ### Not set on production (and when that changes)
 
@@ -584,12 +585,12 @@ The same steps, faster. There is no shortcut that skips the test server.
 **Which build profile:** `production` in `customer/eas.json` (the Play Store app bundle; channel `production`).
 **Which setting:** `EXPO_PUBLIC_API_URL`, the server address the app talks to (`customer/app.config.js`, `customer/src/api/config.ts`). It is put into the app when it is built or updated, not read at run time.
 
-**Today**, `eas.json`'s `base` profile sets `EXPO_PUBLIC_API_URL` to `https://app.laboura.com`, and `production` copies `base`. So **a production build made today talks to the test server.** The `preview` and `development` profiles should keep talking to the test server.
+**Since 4 Dec**, `eas.json`'s `production` profile has its own `EXPO_PUBLIC_API_URL`: `https://app.laboura.in`. So **a production build made now talks to production** (which must be live first); `base`, `preview` and `development` stay on the test server (`https://app.laboura.com`). A build for testing before production is live: use `preview`. (`customer/src/api/buildProfiles.test.ts` checks this.)
 
 Before customers start (after Play approval), in this order:
 
 1. Production is live and tested (this guide), and the [go-live checklist](#go-live-checklist) is ticked, including its customer app part.
-2. Claude changes `customer/eas.json`: the `production` profile gets its own `"EXPO_PUBLIC_API_URL": "https://app.laboura.in"` (the `base` and `preview` profiles stay on app.laboura.com). The link pages address (`EXPO_PUBLIC_LINK_PAGES_URL`) follows the API address by itself.
+2. ~~Claude changes `customer/eas.json`~~ Done (4 Dec): the `production` profile has its own `"EXPO_PUBLIC_API_URL": "https://app.laboura.in"` (the `base`, `preview` and `development` profiles stay on app.laboura.com). The link pages address (`EXPO_PUBLIC_LINK_PAGES_URL`) follows the API address by itself.
 3. On **expo.dev**, project `laboura`, **Environment variables**, environment **production**: add `EXPO_PUBLIC_API_URL` = `https://app.laboura.in` (not secret). Over-the-air updates (`eas update --channel production --environment production`) read the server address from here, so it must match step 2.
 4. Then either:
    - **a new store build**: `eas build -p android --profile production`, submit it to Play (a new review); or
@@ -644,7 +645,7 @@ Up to here production may hold **no** real record. Tick every line before the fi
 - [ ] `LABOURA_SETUP` is `live` and `HUMAN_CHECK_PROVIDER_MODE` names a **real** CAPTCHA or device attestation provider (open question 7). The live setup already refuses to start with the mock human check and with `CUSTOMER_OTP_TEST_MODE=on`.
 - [ ] `CUSTOMER_PUSH_PROVIDER_MODE` is `real` and a push arrived on a real phone (open question 10).
 - [ ] The customer app's production build or update talks to `https://app.laboura.in` ([The customer app on production](#the-customer-app-on-production)).
-- [ ] Card payments: either Razorpay is set up, or the card button is hidden on production (open question 8).
+- [ ] Card payments: the card button is hidden on production (`CARD_PAYMENTS_ENABLED=false`, done 4 Dec) until Razorpay is set up (open question 8); `https://app.laboura.in/health` says `"cardPayments": false`.
 
 ---
 
@@ -673,13 +674,16 @@ More causes and fixes: DEPLOY.md, "Troubleshooting".
 
 ## Small code changes before staff start (for Claude)
 
-Found while writing this guide. None needs a decision from Agastya, but each should be done (and released through the test server) before the staff start:
+Found while writing this guide. None needed a decision from Agastya. All five are done (4 Dec, PR "Production small fixes"); each still has to be released through the test server before the staff start:
 
-1. **Laboura Field tells office staff to "sign in at app.laboura.com"** (the test server): `src/common/auth/staff-app.ts` `FIELD_APP_ONLY_MESSAGE` and `field/src/i18n/en.ts` `fa01.notForThisApp` (also `field/src/api/endpoints/auth.ts`). On production it must say app.laboura.in. Best: build the message from `PUBLIC_APP_URL` on the server.
-2. **The bare address `app.laboura.in/` answers "Cloudflare Access identity verification required"** while Cloudflare Access is on (the root is a protected staff page but is not in the Access list). Redirect `/` to `/login` for a browser that has no Cloudflare token.
-3. **"Send by SMS" does nothing on production.** With `SMS_PROVIDER_MODE=off` and `OTP_PROVIDER_MODE=mock`, a staff member or customer who taps "Send by SMS" gets no code and no error. Hide "Send by SMS" while SMS is off, or answer it with a clear "SMS is not available".
-4. **The "card" button on the pay page** leads nowhere on production while `PAYMENT_PROVIDER_MODE=mock` (it gives a pretend gateway link). Hide it while no card gateway is set up, unless Razorpay comes first (open question 8).
-5. **DEPLOY.md** still says a temporary password lasts 24 hours; the code says 72 (`temporary-password.ts`).
+- [x] 1. **Laboura Field told office staff to "sign in at app.laboura.com"** (the test server). Now the server builds the sentence from its own `PUBLIC_APP_URL` (`src/common/auth/staff-app.ts` `fieldAppOnlyMessage`): production says "Please sign in at app.laboura.in/login.", the test server app.laboura.com/login. Laboura Field shows the address the server names (`field/src/i18n/en.ts` `fa01.notForThisApp` with `{address}`, read by `officeAddressFromRefusal` in `field/src/api/endpoints/auth.ts`); no host is written in the app. The break-glass command names the same address.
+- [x] 2. **The bare address `app.laboura.in/` answered "Cloudflare Access identity verification required".** A browser opening `/` without a valid Cloudflare Access token is now sent to `/login` (302, `SiteRoutingMiddleware`), where Cloudflare Access asks who the person is. Access stays enforced: `/login` and every staff page still answer 403 without a token, and `/` itself is never served without one.
+- [x] 3. **"Send by SMS" did nothing on production.** While `SMS_PROVIDER_MODE=off`, `GET /health` (and the customer app's `GET /config`) says `"smsCodes": false`, and every code screen hides "Send by SMS": the office web app (`OtpVerification`, CA09's vacancy code), the public pages (`OtpBlock`, also opened inside the customer app) and Laboura Field (`SendBySms` on FA06, FA07, FA23 and the owner's code step). The customer app has no "Send by SMS". A code asked for by SMS anyway answers `409 SMS_NOT_AVAILABLE` ("SMS is not available…"). Links sent by SMS (not codes) keep their button: the SMS is recorded as failed and the screen says so. The test server (SMS mock) is unchanged.
+- [x] 4. **The "card" button on the pay page.** New setting `CARD_PAYMENTS_ENABLED`: `false` on production (render.production.yaml), `true` on the test setups (render.yaml, render.free.yaml). While off, the pay page shows no "Pay by card" (and drops a card option a bank API might offer), the card start answers `409 CARD_PAYMENTS_OFF`, and `GET /health` says `"cardPayments": false`. The live setup never offers the pretend gateway even if the setting is `true`: it needs `PAYMENT_PROVIDER_MODE=razorpay` (or `real`), the Razorpay keys and a webhook secret of at least 32 characters (`src/modules/payment/card-payments.ts`, DEPLOY.md).
+- [x] 5. **DEPLOY.md said a temporary password lasts 24 hours**; it now says 72, like the code (`temporary-password.ts`).
+- [x] 6. **The customer app's store build** (`customer/eas.json` `production`) now talks to `https://app.laboura.in`; `preview` and `development` stay on app.laboura.com ([The customer app on production](#the-customer-app-on-production)). Laboura Field has no EAS build profiles (its web build talks to the address that served it).
+
+Still to do, found on the way (not in this list before): the "Share on WhatsApp" text for a new staff member's temporary password (`web/src/i18n/staffAccess.ts` `access.temp.message`) still names app.laboura.com and field.laboura.com.
 
 ---
 

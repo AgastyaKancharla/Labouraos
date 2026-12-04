@@ -144,7 +144,7 @@ export function SeekerRowEnd({ js, row, testPrefix = 'fa10d' }: { js: { id: stri
       return (
         <View style={styles.end}>
           <RowButton label={send.isSuccess ? t('lists.sent') : label} loading={send.isPending} disabled={send.isSuccess} onPress={() => send.mutate({ kind: action, channel: 'whatsapp' })} testID={id} />
-          {!send.isSuccess ? <SendBySms sentAt={0} disabled={send.isPending} onPress={() => send.mutate({ kind: action, channel: 'sms' })} testID={`${id}-sms`} /> : null}
+          {!send.isSuccess ? <SendBySms kind="link" sentAt={0} disabled={send.isPending} onPress={() => send.mutate({ kind: action, channel: 'sms' })} testID={`${id}-sms`} /> : null}
           {send.isError ? (
             <Text variant="tiny" color={colors.tomato} style={styles.endError} testID={`${id}-error`}>
               {t('lists.sendFailed')}

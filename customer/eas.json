@@ -41,6 +41,9 @@
     },
     "production": {
       "extends": "base",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://app.laboura.in"
+      },
       "android": {
         "buildType": "app-bundle"
       },

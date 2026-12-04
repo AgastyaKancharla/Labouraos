@@ -111,6 +111,7 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `APPLE_TOKEN_INVALID` | 401 | Apple sign-in token not valid for Laboura |
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
 | `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), or too many links in an hour (10 per profile) |
+| `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
 
 Plain `429` without a code: more than 300 requests a minute from one internet
 address (the server's general limit for routes outside the staff login).
@@ -138,7 +139,8 @@ Response:
   "otpMaxResends": 3,
   "sessionDays": 90,
   "referralLeads": false,
-  "workerLeftReports": false
+  "workerLeftReports": false,
+  "smsCodes": true
 }
 ```
 
@@ -150,6 +152,8 @@ the server: the app hides "Continue with Google"; `appleSignIn` likewise for
 anywhere else). The staff OTP test mode never turns it on. `referralLeads`:
 the partners' "Send a lead" form (§7.3b) is switched on (`CUSTOMER_REFERRAL_LEADS=on`);
 `workerLeftReports`: the businesses' "a worker left" report (§8.2, `CUSTOMER_WORKER_LEFT_REPORTS=on`).
+`smsCodes`: a code may be asked for by SMS (`channel: "sms"`); false while SMS is off on the
+server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 SMS_NOT_AVAILABLE`.
 
 ---
 

@@ -3,6 +3,9 @@ import { router } from 'expo-router';
 import LoginCodeScreen from '../FA02-LoginCode';
 import { fakeToken, kiran, renderWithApp, type FetchRoute } from '@/test/render';
 import LoginScreen from '.';
+import { ApiError } from '@/api/errors';
+import { FIELD_APP_ONLY_MESSAGE, officeAddressFromRefusal } from '@/api/endpoints/auth';
+import { codeErrorKey, loginErrorKey, refusalParams } from './messages';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
@@ -58,11 +61,15 @@ describe('FA01 field agent sign in', () => {
     await waitFor(() => expect(screen.getByTestId('login-error')).toHaveTextContent('Staff code or password is wrong.'));
   });
 
+  // The office address is the server's own (PUBLIC_APP_URL): production app.laboura.in, the test server app.laboura.com.
   it.each([
-    ['en', 'This app is for field agents. Please sign in at app.laboura.com.'],
-  ] as const)('refuses anyone who is not a field agent (%s)', async (_language, text) => {
+    ['production', 'This app is for field agents. Please sign in at app.laboura.in/login.', 'This app is for field agents. Please sign in at app.laboura.in/login.'],
+    ['the test server', 'This app is for field agents. Please sign in at app.laboura.com/login.', 'This app is for field agents. Please sign in at app.laboura.com/login.'],
+    ['an older server', 'This app is for field agents. Please sign in at app.laboura.com.', 'This app is for field agents. Please sign in at app.laboura.com.'],
+    ['a server with no address', 'This app is for field agents. Please sign in at the office web app.', 'This app is for field agents. Please sign in at the office web app.'],
+  ] as const)('refuses anyone who is not a field agent, naming the address the server gives (%s)', async (_server, message, text) => {
     const { store } = await renderWithApp(<LoginScreen />, {
-      route: () => ({ status: 401, body: { message: 'This app is for field agents. Please sign in at app.laboura.com.' } }),
+      route: () => ({ status: 401, body: { message } }),
     });
     await fireEvent.changeText(screen.getByTestId('staff-code'), 'CEO-1');
     await fireEvent.changeText(screen.getByTestId('password'), 'x');
@@ -91,7 +98,8 @@ describe('FA01 field agent sign in', () => {
     await fireEvent.changeText(screen.getByTestId('staff-code'), 'CEO-1');
     await fireEvent.changeText(screen.getByTestId('password'), 'x');
     await fireEvent.press(screen.getByTestId('sign-in'));
-    await waitFor(() => expect(screen.getByTestId('login-error')).toHaveTextContent(/This app is for field agents\./));
+    await waitFor(() => expect(screen.getByTestId('login-error')).toHaveTextContent('This app is for field agents. Please sign in at the office web app.'));
+    expect(screen.getByTestId('login-error')).not.toHaveTextContent(/laboura\.com/);
     expect(store.get()).toBeNull();
     expect(router.replace).not.toHaveBeenCalled();
   });
@@ -181,5 +189,19 @@ describe('FA02 login code', () => {
     await waitFor(() => screen.getByTestId('code-expired'));
     await fireEvent.press(screen.getByTestId('start-again'));
     expect(router.replace).toHaveBeenCalledWith('/login');
+  });
+});
+
+describe('the office address in the "field agents only" refusal', () => {
+  it('is read from the server sentence, never a fixed host', () => {
+    expect(officeAddressFromRefusal('This app is for field agents. Please sign in at app.laboura.in/login.')).toBe('app.laboura.in/login');
+    expect(officeAddressFromRefusal('This app is for field agents. Please sign in at localhost:3000/login.')).toBe('localhost:3000/login');
+    expect(officeAddressFromRefusal('This app is for field agents. Please sign in at app.laboura.com.')).toBe('app.laboura.com');
+    expect(officeAddressFromRefusal('This app is for field agents. Please sign in at the office web app.')).toBeNull();
+    const refusal = new ApiError({ status: 401, messages: ['This app is for field agents. Please sign in at app.laboura.in/login.'] });
+    expect(loginErrorKey(refusal)).toBe('fa01.notForThisApp');
+    expect(codeErrorKey(refusal)).toBe('fa01.notForThisApp');
+    expect(refusalParams(refusal)).toEqual({ address: 'app.laboura.in/login' });
+    expect(loginErrorKey(new ApiError({ status: 401, messages: [FIELD_APP_ONLY_MESSAGE] }))).toBe('fa01.notForThisAppNoAddress');
   });
 });

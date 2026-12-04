@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { renderScreen } from '../../../test/utils';
+import { mockApi, renderScreen } from '../../../test/utils';
 import { OtpBlock } from './ui';
 
 function Harness({ send }: { send: (channel?: 'sms') => Promise<{ requestId: string; phone?: string }> }) {
@@ -28,6 +28,49 @@ describe('the public code box', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Send by SMS' }));
       await waitFor(() => expect(send).toHaveBeenLastCalledWith('sms'));
       expect(await screen.findByText(/A new code was sent by SMS/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('never offers "Send by SMS" while SMS is off on the server (production: WhatsApp only); Resend stays', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const api = mockApi({ 'GET /health': { status: 'ok', smsCodes: false, cardPayments: false } });
+      const send = vi.fn(async () => ({ requestId: 'wa_otp_1', phone: '******3210' }));
+      renderScreen(<Harness send={send} />, { portal: 'public', path: '/p/test' });
+      fireEvent.click(screen.getByRole('button', { name: 'Send code to ******3210' }));
+      await screen.findByText('Code sent to ******3210');
+      for (let i = 0; i < 31; i += 1) {
+        await act(async () => {
+          vi.advanceTimersByTime(1000);
+        });
+      }
+      await screen.findByRole('button', { name: 'Send the code again' });
+      await waitFor(() => expect(api.calls('GET /health')).toHaveLength(1));
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.queryByRole('button', { name: 'Send by SMS' })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('offers "Send by SMS" when the server says SMS is on (the test server)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mockApi({ 'GET /health': { status: 'ok', smsCodes: true, cardPayments: true } });
+      const send = vi.fn(async () => ({ requestId: 'wa_otp_1', phone: '******3210' }));
+      renderScreen(<Harness send={send} />, { portal: 'public', path: '/p/test' });
+      fireEvent.click(screen.getByRole('button', { name: 'Send code to ******3210' }));
+      await screen.findByText('Code sent to ******3210');
+      for (let i = 0; i < 31; i += 1) {
+        await act(async () => {
+          vi.advanceTimersByTime(1000);
+        });
+      }
+      expect(await screen.findByRole('button', { name: 'Send by SMS' })).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
     }
