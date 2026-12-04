@@ -25,6 +25,8 @@ import {
   TargetSource,
 } from './permissions.decorator';
 import { OwnTeam, personOwners } from './own-team';
+import { managerRecordWheres, managerSeesRecord } from './manager-scope';
+import type { RecordWheres } from '../../modules/ceo-portal/record-scope';
 import { ROLES_METADATA_KEY } from './roles.decorator';
 
 @Injectable()
@@ -103,6 +105,15 @@ export class RbacGuard implements CanActivate {
       throw new ForbiddenException(
         `Role '${user.role}' is not permitted to perform '${action}' on '${requiredPermission.resource}'`,
       );
+    }
+
+    // A Manager reads and acts only on his own teams' records and records with
+    // no owner yet (AGENTS.md §7, rev 182; writes decided 4 Dec 2026, least
+    // privilege): a record the route names (by id or code) outside his
+    // reporting tree is 404, as on /manager/* profiles. Lists and pickers are
+    // scoped by their services (managerRecordWheres).
+    if (user.role === 'manager' && ENTITY_RESOURCES.includes(requiredPermission.resource)) {
+      await this.checkManagerRecords(user, requiredPermission, request);
     }
 
     // Enforce Scope
@@ -199,6 +210,27 @@ export class RbacGuard implements CanActivate {
     }
 
     return true;
+  }
+
+  /**
+   * A Manager's read or write of a named record: the record must be in his tree's
+   * records or have no owner (managerRecordWheres, the same filters as his
+   * /manager/* pipeline). Routes that name no record (lists, 'none') or whose
+   * service applies the scope ('service') are left to the service.
+   */
+  private async checkManagerRecords(user: JwtPayload, permission: RequiredPermission, request: Request): Promise<void> {
+    const spec = targetFor(permission, declaredPath(request));
+    if (spec === null || spec === 'none' || spec === 'service') return;
+    let wheres: RecordWheres | null = null;
+    for (const target of Array.isArray(spec) ? spec : [spec]) {
+      const { values } = readSource(request, target.from);
+      for (const ref of values) {
+        wheres ??= await managerRecordWheres(this.prisma, user.sub);
+        if (!(await managerSeesRecord(this.prisma, wheres, target.kind, ref))) {
+          throw new NotFoundException(`${MANAGER_KIND_LABEL[target.kind]} '${ref}' not found`);
+        }
+      }
+    }
   }
 
   /** Applies an own-team, own-account or own-lead rule to the record(s) the route acts on. */
@@ -398,6 +430,15 @@ export class RbacGuard implements CanActivate {
 }
 
 const ENTITY_RESOURCES: readonly string[] = ['job_seeker', 'referral', 'business', 'vacancy', 'placement'];
+
+const MANAGER_KIND_LABEL: Record<TargetKind, string> = {
+  job_seeker: 'Job seeker',
+  job_seeker_hit: 'Job seeker hit',
+  referral: 'Referral partner',
+  business: 'Business',
+  vacancy: 'Vacancy',
+  placement: 'Placement',
+};
 
 /** Kinds checked by their own resource's rule when they appear on another resource's route. */
 const KIND_RESOURCE: Partial<Record<TargetKind, Resource>> = {

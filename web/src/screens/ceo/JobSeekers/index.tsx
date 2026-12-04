@@ -10,7 +10,7 @@ import { formatINR } from '../../../lib/format/money';
 import { formatMobile } from '../../../lib/format/phone';
 import { SEEKER_STATUS, guaranteePill } from '../_kit/labels';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
-import { AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
+import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import {
   DateFilter,
   FilterPanel,
@@ -31,6 +31,8 @@ import {
  * Also the Manager's list (useRecordsPortal): their tree only, no money.
  */
 export interface JobSeekerRow {
+  /** "My team" only: the agent who owned it has left (4 Dec 2026). */
+  ownerLeft?: boolean;
   id: string;
   code: string;
   name: string;
@@ -97,7 +99,9 @@ export default function JobSeekersList() {
     // Not assigned: Assign comes first, so it is in reach on a phone without scrolling the table.
     ...(sections && section === 'unassigned'
       ? [{ key: 'assign', header: '', cell: (r: JobSeekerRow) => <AssignButton kind="job_seeker" id={r.id} name={r.name} /> } satisfies Column<JobSeekerRow>]
-      : []),
+      : sections
+        ? [{ key: 'left', header: '', cell: (r: JobSeekerRow) => <AgentLeftCell left={r.ownerLeft} kind="job_seeker" id={r.id} name={r.name} /> } satisfies Column<JobSeekerRow>]
+        : []),
     { key: 'code', header: 'Code', cell: (r) => <span className="code">{r.code}</span>, csv: (r) => r.code },
     {
       key: 'name',

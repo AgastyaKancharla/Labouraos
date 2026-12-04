@@ -242,7 +242,7 @@ describe('Team Lead records, assign, pipeline and profile photos', () => {
       expect([path, (await get('tlA', path)).status]).toEqual([path, 404]);
     }
     const profile = await get('tlA', `/team-lead/job-seekers/${rec.sNone}`);
-    expect(profile.body.assignment).toEqual({ section: 'unassigned', assignedTo: null, canAssign: true });
+    expect(profile.body.assignment).toEqual({ section: 'unassigned', assignedTo: null, ownerLeft: false, canAssign: true });
     // One line per route (SERVICE_SCOPED_ROUTES proofs): another team's record is 404.
     expect((await get('tlA', `/team-lead/job-seekers/${rec.sB}`)).status).toBe(404); // TL records: job seeker profile
     expect((await get('tlA', `/team-lead/job-seekers/${rec.sB}/selfie`)).status).toBe(404); // TL records: job seeker selfie
@@ -293,7 +293,7 @@ describe('Team Lead records, assign, pipeline and profile photos', () => {
     expect((await get('mgr', `/manager/job-seekers/${rec.sNone}`)).status).toBe(200);
     // The assigned agent's own "My job seekers" (Laboura Field) lists him too.
     const profile = await get('tlA', `/team-lead/job-seekers/${rec.sNone}`);
-    expect(profile.body.assignment).toEqual({ section: 'team', assignedTo: { id: people.caA.id, name: 'TlRec caA' }, canAssign: true });
+    expect(profile.body.assignment).toEqual({ section: 'team', assignedTo: { id: people.caA.id, name: 'TlRec caA' }, ownerLeft: false, canAssign: true });
 
     const bell = await prisma.notification.findFirst({ where: { recipientStaffId: people.caA.id, kind: 'job_seeker_assigned' }, orderBy: { createdAt: 'desc' } });
     expect(bell).toMatchObject({ title: 'New job seeker assigned to you', link: `/call-agent/people/${rec.sNone}` });

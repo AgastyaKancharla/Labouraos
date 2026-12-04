@@ -1,6 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import JobSeekersList from '../JobSeekers';
 import JobSeekerDetail from '../C-JobSeeker';
@@ -15,6 +15,11 @@ import Interviews from '../C-Interviews';
 const seekerRow = {
   id: 'js1', code: 'JS-00011', name: 'Ravi Kumar', phone: '******3210', trade: 'Cook', salaryMinPaise: 1500000, salaryMaxPaise: 2000000, salaryPeriod: 'monthly',
   status: 'lead', hits: 0, maxHits: 3, kyc: 'none', paidAt: null, guaranteeDaysLeft: null, registeredAt: '2026-11-15T05:00:00.000Z', registeredBy: 'Asha',
+};
+
+const LEGAL = {
+  status: { documentKey: 'job_seeker_terms', currentVersion: '1.3', currentNoticeVersion: null, acceptedVersion: null, needsReconsent: false },
+  acceptances: [],
 };
 
 describe('Manager portal: pipeline lists and profiles', () => {
@@ -36,6 +41,22 @@ describe('Manager portal: pipeline lists and profiles', () => {
     await userEvent.click(screen.getByRole('button', { name: /Registered, not paid/ }));
     await waitFor(() => expect(api.calls('GET /manager/job-seekers').at(-1)!.query.get('status')).toBe('not_paid'));
     expect(screen.getByRole('link', { name: 'Open →' })).toHaveAttribute('href', '/manager/job-seekers/js1');
+  });
+
+  it('keeps a leaver\'s job seeker in "My team", marked "Agent has left", with Reassign (4 Dec 2026)', async () => {
+    signInAs('manager');
+    mockApi({
+      'GET /manager/job-seekers': {
+        rows: [{ ...seekerRow, ownerLeft: true }, { ...seekerRow, id: 'js2', code: 'JS-00012', name: 'Meena S', ownerLeft: false }], total: 2, page: 1, pageSize: 25, trades: ['Cook'],
+        summary: { activeInPool: 0, registeredNotPaid: 2, waitingOnKyc: 0, withinFiveDaysOfRefund: 0, atTwoOfThreeHits: 0, deactivatedThisMonth: 0 },
+      },
+      'POST /app-signups/labels': {},
+    });
+    renderScreen(<JobSeekersList />, { portal: 'manager', path: '/manager/job-seekers' });
+    expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument();
+    expect(screen.getAllByText('Agent has left')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Assign Ravi Kumar' })).toHaveTextContent('Reassign');
+    expect(screen.queryByRole('button', { name: 'Assign Meena S' })).toBeNull();
   });
 
   it('a job seeker profile shows no payment, refund or rupee figure for a Manager', async () => {
@@ -63,6 +84,62 @@ describe('Manager portal: pipeline lists and profiles', () => {
     // Only job salaries (allowed for a Manager) carry a rupee sign.
     const rupees = (document.body.textContent ?? '').match(/₹[\d,]+/g) ?? [];
     expect(rupees.every((r) => ['₹15,000', '₹20,000'].includes(r))).toBe(true);
+  });
+
+  it('"Export record" is for Managers and above: a Manager downloads from the audited export route, a Team Lead has no button (4 Dec 2026)', async () => {
+    const detail = {
+      id: 'js1', code: 'JS-00011', name: 'Ravi Kumar', phone: '******3210', status: 'active', createdAt: '2026-11-01T05:00:00.000Z',
+      guarantee: { days: 30, paidAt: null, daysLeft: null },
+      hits: { count: 0, max: 3 }, offersMade: 0, interviews: 0,
+      profile: { trades: [{ trade: 'Cook', years: 2, primary: true }], locality: 'Jayanagar', pincode: '560041', travelDistanceKm: 5, salaryMinPaise: 1500000, salaryMaxPaise: 2000000, salaryPeriod: 'monthly', shiftPreference: 'day', jobType: 'full_time', languages: [], qualification: null, referredBy: null, registeredBy: null, heardFrom: null, dateOfBirth: null, bestTime: null },
+      registration: { phoneVerified: true, consentsGranted: 0, consentsAsked: 0, consentAt: null, selfieAt: null, idCheck: null, paymentAt: null },
+      consents: [], hitList: [], activity: [], placements: [], history: [],
+      assignment: { section: 'team', assignedTo: null, canAssign: true },
+    };
+    const created = vi.fn(() => 'blob:record');
+    const saved: string[] = [];
+    const urls = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+    URL.createObjectURL = created;
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      saved.push(this.download);
+    });
+    signInAs('manager');
+    const api = mockApi({
+      'GET /manager/job-seekers/js1': detail,
+      'GET /manager/job-seekers/js1/export': detail,
+      'GET /legal/acceptances/job_seeker/js1': LEGAL,
+      'GET /identity/job-seekers/js1/aadhaar-check': { status: 'none' },
+      'POST /app-signups/labels': {},
+    });
+    renderScreen(<JobSeekerDetail />, { portal: 'manager', path: '/manager/job-seekers/js1', route: '/manager/job-seekers/:id' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Export record' }));
+    await waitFor(() => expect(saved).toEqual(['JS-00011.json']));
+    expect(api.calls('GET /manager/job-seekers/js1/export')).toHaveLength(1);
+    click.mockRestore();
+    URL.createObjectURL = urls.create;
+    URL.revokeObjectURL = urls.revoke;
+  });
+
+  it('a Team Lead sees no "Export record" on a job seeker profile', async () => {
+    signInAs('team_lead');
+    mockApi({
+      'GET /team-lead/job-seekers/js1': {
+        id: 'js1', code: 'JS-00011', name: 'Ravi Kumar', phone: '******3210', status: 'active', createdAt: '2026-11-01T05:00:00.000Z',
+        guarantee: { days: 30, paidAt: null, daysLeft: null },
+        hits: { count: 0, max: 3 }, offersMade: 0, interviews: 0,
+        profile: { trades: [{ trade: 'Cook', years: 2, primary: true }], locality: 'Jayanagar', pincode: '560041', travelDistanceKm: 5, salaryMinPaise: 1500000, salaryMaxPaise: 2000000, salaryPeriod: 'monthly', shiftPreference: 'day', jobType: 'full_time', languages: [], qualification: null, referredBy: null, registeredBy: null, heardFrom: null, dateOfBirth: null, bestTime: null },
+        registration: { phoneVerified: true, consentsGranted: 0, consentsAsked: 0, consentAt: null, selfieAt: null, idCheck: null, paymentAt: null },
+        consents: [], hitList: [], activity: [], placements: [], history: [],
+        assignment: { section: 'team', assignedTo: null, canAssign: true },
+      },
+      'GET /legal/acceptances/job_seeker/js1': LEGAL,
+      'GET /identity/job-seekers/js1/aadhaar-check': { status: 'none' },
+      'POST /app-signups/labels': {},
+    });
+    renderScreen(<JobSeekerDetail />, { portal: 'team-lead', path: '/team-lead/job-seekers/js1', route: '/team-lead/job-seekers/:id' });
+    expect(await screen.findByText('Ravi Kumar · JS-00011')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Export record' })).toBeNull();
   });
 
   it('Placements has no fee column, refund line or fee note for a Manager, and tiles set the stage', async () => {

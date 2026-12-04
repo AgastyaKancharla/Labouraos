@@ -159,6 +159,20 @@ export function seesMoney(role: string | undefined | null): boolean {
 }
 
 /**
+ * Roles that read payments (AGENTS.md §7, "Payments" column): the CEO and
+ * Finance. Team Leads, call agents and field agents have "none", so a record
+ * they may read (a job seeker, a referral partner) reaches them with its
+ * payment amounts removed (job salaries stay), like a placement does
+ * (PLACEMENT_MONEY_ROLES). Managers are stripped by the interceptor anyway.
+ */
+export const PAYMENT_READ_ROLES: ReadonlySet<string> = new Set(['ceo', 'finance']);
+
+/** The record as a viewer without payment access may read it: money fields removed. */
+export function withoutPaymentAmounts<T>(data: T, role: string | undefined | null): T {
+  return role && PAYMENT_READ_ROLES.has(role) ? data : stripMoney(data);
+}
+
+/**
  * Security AC-4: audit rows record before/after values, which can hold money
  * (fees, payouts, refunds). Only the CEO and Finance see money in them; for
  * every other viewer (Managers, Team Leads) the money fields are removed from

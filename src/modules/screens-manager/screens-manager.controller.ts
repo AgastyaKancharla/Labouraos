@@ -291,6 +291,13 @@ export class ScreensManagerController {
     return this.sections.jobSeeker(await this.scope(req), id);
   }
 
+  /** C-JobSeeker "Export record": the profile as a file, audited. Manager and above only (4 Dec 2026). */
+  @Get('job-seekers/:id/export')
+  @RequireRoles('manager')
+  async jobSeekerExport(@Req() req: AuthedRequest, @Param('id') id: string) {
+    return this.sections.exportJobSeeker(await this.scope(req), id);
+  }
+
   /** C-JobSeeker: the live selfie of a job seeker he may open, through a short-lived private link. */
   @Get('job-seekers/:id/selfie')
   @RequireRoles('manager')

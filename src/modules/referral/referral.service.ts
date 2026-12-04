@@ -1,5 +1,6 @@
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { OwnTeam, peopleOwnedBy } from '../../common/rbac/own-team';
+import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { assertNotBanned } from '../conduct/permanent-ban.check';
 import {
   BadRequestException,
@@ -342,6 +343,8 @@ export class ReferralService {
    * registering agent and are left to the CEO and Managers. Others as before.
    */
   private async readScope(viewer?: { id: string; role: string }): Promise<Prisma.ReferralWhereInput> {
+    // A Manager: his reporting tree's partners and those with no owner yet (AGENTS.md §7, rev 182).
+    if (viewer?.role === 'manager') return (await managerRecordWheres(this.prisma, viewer.id)).referral;
     if (viewer?.role !== 'team_lead') return {};
     // The same team every Team Lead check uses (OwnTeam).
     // Registered by the team or assigned to it by the Team Lead (peopleOwnedBy, rev 194).

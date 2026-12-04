@@ -1,6 +1,7 @@
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { candidatePhotoLink, isValidCandidatePhotoToken } from './candidate-photo-link';
 import { OwnTeam } from '../../common/rbac/own-team';
+import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { queryText } from '../../common/http/plain-query';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { ReconsentRequiredException, staffReconsentMessage } from '../legal/legal-status';
@@ -470,6 +471,10 @@ export class InterviewService {
       const teamIds = await new OwnTeam(this.prisma).memberIds(actor.id);
       if (filters.agentId && !teamIds.includes(filters.agentId)) throw new ForbiddenException('You can only view interviews proposed by your team');
       where.proposedByStaffId = filters.agentId ?? { in: teamIds };
+    } else if (actor.role === 'manager') {
+      // His reporting tree's interviews and those with no owner yet (AGENTS.md §7, rev 182).
+      where.AND = [(await managerRecordWheres(this.prisma, actor.id)).interview];
+      if (filters.agentId) where.proposedByStaffId = queryText(filters.agentId, 'agentId');
     } else if (filters.agentId) {
       where.proposedByStaffId = queryText(filters.agentId, 'agentId');
     }

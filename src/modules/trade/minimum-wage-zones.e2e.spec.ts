@@ -64,8 +64,11 @@ describe('legal minimum wage by zone and skill level (rev 193)', () => {
     prisma = app.get(PrismaService);
     policyIdsBefore = (await prisma.pricingPolicy.findMany({ select: { id: true } })).map((p) => p.id);
     ceoToken = (await staff('ceo')).token;
-    managerToken = (await staff('manager')).token;
-    const tl = await staff('team_lead');
+    const manager = await staff('manager');
+    managerToken = manager.token;
+    // The Team Lead reports to the Manager: the team's businesses are the Manager's own teams'
+    // (a Manager edits only his tree's records and unowned ones, AGENTS.md §7, 4 Dec 2026).
+    const tl = await staff('team_lead', { reportsToId: manager.row.id });
     teamLeadToken = tl.token;
     otherTeamLeadToken = (await staff('team_lead')).token;
     const ca = await staff('call_agent', { teamLeadId: tl.row.id });

@@ -1,5 +1,6 @@
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
 import { OwnTeam, peopleOwnedBy } from '../../common/rbac/own-team';
+import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { assertNoOpenBanReview, assertNotBanned, BANNED_MESSAGE } from '../conduct/permanent-ban.check';
 import { Prisma } from '@prisma/client';
 import {
@@ -438,6 +439,9 @@ export class JobSeekerService {
       // The same team every Team Lead check uses (OwnTeam).
       // Registered by the team or assigned to it by the Team Lead (peopleOwnedBy, rev 194).
       Object.assign(where, peopleOwnedBy(await new OwnTeam(this.prisma).memberIds(actor.id)));
+    } else if (actor?.role === 'manager') {
+      // His reporting tree's job seekers and those with no owner yet (AGENTS.md §7, rev 182).
+      Object.assign(where, (await managerRecordWheres(this.prisma, actor.id)).seeker);
     }
     const take = page.limit !== undefined ? Math.min(Math.max(Math.trunc(page.limit), 1), 500) : undefined;
     const skip = page.offset !== undefined ? Math.max(Math.trunc(page.offset), 0) : undefined;

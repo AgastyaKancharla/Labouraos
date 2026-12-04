@@ -2,6 +2,7 @@ import { codedError } from '../../common/http/coded-error';
 import { BUSINESS_TYPE_OTHER_MAX, OTHER_BUSINESS_TYPE } from './business-types';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
+import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { ZONE_ADDRESS_FIELDS, zoneForBusiness } from '../trade/minimum-wage';
 import { assertNotBanned, businessIdFingerprint } from '../conduct/permanent-ban.check';
 import {
@@ -1047,6 +1048,9 @@ export class BusinessService {
     const where: Prisma.BusinessWhereInput = {};
     if (staff.role === 'team_lead') {
       Object.assign(where, businessesOwnedBy(await new OwnTeam(this.prisma).memberIds(staff.id)));
+    } else if (staff.role === 'manager') {
+      // His reporting tree's businesses and those with no owner yet (AGENTS.md §7, rev 182).
+      Object.assign(where, (await managerRecordWheres(this.prisma, staff.id)).business);
     }
 
     const rows = await this.prisma.business.findMany({

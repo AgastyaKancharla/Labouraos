@@ -1,5 +1,9 @@
-import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Query, Res, UseGuards } from '@nestjs/common';
-import type { Response } from 'express';
+import { BadRequestException, Controller, Get, Header, NotFoundException, Param, Query, Req, Res, UseGuards } from '@nestjs/common';
+import type { Request, Response } from 'express';
+import { JwtPayload } from '../../common/auth/jwt-payload.interface';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { hidePercentInHtml, managerRecordWheres, managerSeesRecord } from '../../common/rbac/manager-scope';
+import { stripMoney } from '../../common/rbac/money-visibility';
 import { PRINTABLE_PAGE_CSP, printableCopyPage } from '../../common/printable-page';
 import { isValidLegalCopyToken } from './legal-copy-link';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
@@ -24,7 +28,21 @@ const SUBJECTS: readonly LegalSubjectType[] = ['job_seeker', 'business', 'referr
  */
 @Controller('legal')
 export class LegalController {
-  constructor(private readonly legal: LegalDocumentService) {}
+  constructor(
+    private readonly legal: LegalDocumentService,
+    private readonly prisma: PrismaService,
+  ) {}
+
+  /**
+   * A Manager opens the versions and signed copies only of his own teams' people and of people with
+   * no owner yet (owner decision 4 Dec 2026, as AGENTS.md §7 rev 182); anyone else's is 404.
+   */
+  private async assertManagerSees(user: JwtPayload | undefined, subjectType: string, subjectId: string): Promise<void> {
+    if (user?.role !== 'manager') return;
+    if (!(SUBJECTS as readonly string[]).includes(subjectType)) throw new NotFoundException('No such acceptance');
+    const sees = await managerSeesRecord(this.prisma, await managerRecordWheres(this.prisma, user.sub), subjectType as LegalSubjectType, subjectId);
+    if (!sees) throw new NotFoundException('No such acceptance');
+  }
 
   @Get('company')
   @Public('public company details and Grievance Officer for every public page footer; no personal data')
@@ -43,8 +61,9 @@ export class LegalController {
   @Get('acceptances/:subjectType/:subjectId')
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequireRoles('manager', 'ceo', 'finance')
-  async acceptances(@Param('subjectType') subjectType: string, @Param('subjectId') subjectId: string) {
+  async acceptances(@Param('subjectType') subjectType: string, @Param('subjectId') subjectId: string, @Req() req: Request & { user?: JwtPayload }) {
     if (!(SUBJECTS as readonly string[]).includes(subjectType)) throw new BadRequestException('subjectType must be job_seeker, business or referral');
+    await this.assertManagerSees(req.user, subjectType, subjectId);
     const type = subjectType as LegalSubjectType;
     const [status, acceptances] = await Promise.all([this.legal.status(type, subjectId), this.legal.acceptances(type, subjectId)]);
     // A job seeker's repeated acceptance of the same text (two links, a retried payment step) is listed once (17 Nov).
@@ -80,9 +99,15 @@ export class LegalController {
   @RequireRoles('manager', 'ceo')
   @Header('Content-Type', 'text/html; charset=utf-8')
   @Header('Cache-Control', 'private, no-store')
-  async text(@Param('id') id: string) {
+  async text(@Param('id') id: string, @Req() req: Request & { user?: JwtPayload }) {
+    if (req.user?.role === 'manager') {
+      const acceptance = await this.prisma.legalAcceptance.findUnique({ where: { id }, select: { subjectType: true, subjectId: true } });
+      if (!acceptance) throw new NotFoundException('No such acceptance');
+      await this.assertManagerSees(req.user, acceptance.subjectType, acceptance.subjectId);
+    }
     const html = await this.legal.acceptanceText(id);
     if (!html) throw new NotFoundException('No such acceptance');
-    return html;
+    // A Manager sees no pricing: rupee amounts and percentages read "(hidden)" (owner decision 4 Dec 2026).
+    return req.user?.role === 'manager' ? hidePercentInHtml(stripMoney(html)) : html;
   }
 }

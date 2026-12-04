@@ -379,12 +379,22 @@ describe('Phase 11 Task 6: Calling screens', () => {
         .expect(200);
       expect(leadRes.body.url).toBeDefined();
 
-      // Manager can listen
-      const mgrRes = await request(app.getHttpServer())
+      // A Manager listens to calls of his own teams only (AGENTS.md §7, rev 182): refused while the
+      // Team Lead is outside his tree, allowed once the Team Lead reports to him.
+      await request(app.getHttpServer())
         .get(`/calls/${call.id}/recording`)
         .set('Authorization', `Bearer ${mgrToken}`)
-        .expect(200);
-      expect(mgrRes.body.url).toBeDefined();
+        .expect(403);
+      await prisma.staff.update({ where: { id: staffIds[0] }, data: { reportsToId: staffIds[3] } });
+      try {
+        const mgrRes = await request(app.getHttpServer())
+          .get(`/calls/${call.id}/recording`)
+          .set('Authorization', `Bearer ${mgrToken}`)
+          .expect(200);
+        expect(mgrRes.body.url).toBeDefined();
+      } finally {
+        await prisma.staff.update({ where: { id: staffIds[0] }, data: { reportsToId: null } });
+      }
 
       // CEO can listen
       const ceoRes = await request(app.getHttpServer())

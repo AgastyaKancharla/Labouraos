@@ -9,6 +9,8 @@ import { ALL_STAFF_ROLES } from '../../common/rbac/rbac.types';
 import { parseIndianMobile } from '../../common/phone/indian-mobile';
 import { AuditService } from '../../common/audit/audit.service';
 import { recordFullNumberSearch } from '../../common/phone/full-number-search';
+import { managerRecordWheres } from '../../common/rbac/manager-scope';
+import type { RecordWheres } from '../ceo-portal/record-scope';
 
 export type SearchType = 'job_seeker' | 'business' | 'referral' | 'vacancy' | 'placement';
 export const SEARCH_TYPES: readonly SearchType[] = ['job_seeker', 'business', 'referral', 'vacancy', 'placement'];
@@ -82,7 +84,8 @@ const ONE_TYPE_LIMIT = 50;
 /**
  * One search across job seekers, businesses, referral partners, vacancies
  * and placements, scoped to what the role may see (AGENTS.md §7): a Team Lead
- * sees their own team's records, everyone else city-wide. Phone numbers are
+ * sees their own team's records, a Manager his reporting tree's records and
+ * those with no owner yet (rev 182), everyone else city-wide. Phone numbers are
  * always returned as the last 4 digits. No money fields.
  */
 @Injectable()
@@ -112,6 +115,7 @@ export class SearchService {
       await recordFullNumberSearch(this.prisma, this.audit, { id: user.sub, role: user.role }, 'search', parsed.digits!);
     }
     const team = await this.teamIds(user);
+    const mgr = user.role === 'manager' ? await managerRecordWheres(this.prisma, user.sub) : null;
     const viewer = await agentViewerFor(this.prisma, user.sub, user.role);
     const types = (onlyType ? [onlyType] : SEARCH_TYPES) as SearchType[];
     const wanted = types.filter((t) => parsed.kind !== 'id' || parsed.idType === t);
@@ -121,7 +125,7 @@ export class SearchService {
     const counts = zeroCounts();
     await Promise.all(
       wanted.map(async (type) => {
-        const { rows, total } = await this.searchType(type, parsed, team, limit, viewer);
+        const { rows, total } = await this.searchType(type, parsed, team, limit, viewer, mgr);
         counts[type] = total;
         results.push(...rows);
       }),
@@ -132,18 +136,18 @@ export class SearchService {
     return { query: raw, kind: parsed.kind, counts, results };
   }
 
-  private async searchType(type: SearchType, q: ParsedQuery, team: string[] | null, limit: number, viewer: AgentViewer) {
+  private async searchType(type: SearchType, q: ParsedQuery, team: string[] | null, limit: number, viewer: AgentViewer, mgr: RecordWheres | null = null) {
     switch (type) {
       case 'job_seeker':
-        return this.jobSeekers(q, team, limit);
+        return this.jobSeekers(q, team, limit, mgr);
       case 'business':
-        return this.businesses(q, team, limit, viewer);
+        return this.businesses(q, team, limit, viewer, mgr);
       case 'referral':
-        return this.referrals(q, team, limit);
+        return this.referrals(q, team, limit, mgr);
       case 'vacancy':
-        return this.vacancies(q, team, limit);
+        return this.vacancies(q, team, limit, mgr);
       default:
-        return this.placements(q, team, limit);
+        return this.placements(q, team, limit, mgr);
     }
   }
 
@@ -151,7 +155,7 @@ export class SearchService {
     return q.code!.endsWith('-') ? { startsWith: q.code! } : { equals: q.code! };
   }
 
-  private async jobSeekers(q: ParsedQuery, team: string[] | null, limit: number) {
+  private async jobSeekers(q: ParsedQuery, team: string[] | null, limit: number, mgr: RecordWheres | null) {
     const match: Prisma.JobSeekerWhereInput =
       q.kind === 'id'
         ? { code: this.codeWhere(q) }
@@ -159,7 +163,7 @@ export class SearchService {
           ? { phone: { endsWith: q.digits! } }
           : { name: { contains: q.name!, mode: 'insensitive' } };
     const where: Prisma.JobSeekerWhereInput = {
-      AND: [match, { anonymisedAt: null }, ...(team ? [{ registeredByStaffId: { in: team } }] : [])],
+      AND: [match, { anonymisedAt: null }, ...(team ? [{ registeredByStaffId: { in: team } }] : []), ...(mgr ? [mgr.seeker] : [])],
     };
     const [rows, total] = await Promise.all([
       this.prisma.jobSeeker.findMany({
@@ -198,7 +202,7 @@ export class SearchService {
     };
   }
 
-  private async businesses(q: ParsedQuery, team: string[] | null, limit: number, viewer: AgentViewer) {
+  private async businesses(q: ParsedQuery, team: string[] | null, limit: number, viewer: AgentViewer, mgr: RecordWheres | null) {
     // M2: the owner's name matches only on businesses an agent holds, so a search can't reveal it.
     const held = heldByAgent(viewer) as Prisma.BusinessWhereInput | null;
     const ownerNameMatch: Prisma.BusinessWhereInput = { ownerName: { contains: q.name ?? '', mode: 'insensitive' } };
@@ -218,6 +222,7 @@ export class SearchService {
         match,
         { anonymisedAt: null },
         ...(team ? [businessesOwnedBy(team)] : []),
+        ...(mgr ? [mgr.business] : []),
       ],
     };
     const [rows, total] = await Promise.all([
@@ -257,7 +262,7 @@ export class SearchService {
     };
   }
 
-  private async referrals(q: ParsedQuery, team: string[] | null, limit: number) {
+  private async referrals(q: ParsedQuery, team: string[] | null, limit: number, mgr: RecordWheres | null) {
     const match: Prisma.ReferralWhereInput =
       q.kind === 'id'
         ? { code: this.codeWhere(q) }
@@ -267,7 +272,7 @@ export class SearchService {
     // A Team Lead's referral partners: those the team registered (registeredByStaffId),
     // as on GET /referrals. Older partners with no registering agent are not shown.
     const where: Prisma.ReferralWhereInput = {
-      AND: [match, { anonymisedAt: null }, ...(team ? [{ registeredByStaffId: { in: team } }] : [])],
+      AND: [match, { anonymisedAt: null }, ...(team ? [{ registeredByStaffId: { in: team } }] : []), ...(mgr ? [mgr.referral] : [])],
     };
     const [rows, total] = await Promise.all([
       this.prisma.referral.findMany({
@@ -307,7 +312,7 @@ export class SearchService {
     };
   }
 
-  private async vacancies(q: ParsedQuery, team: string[] | null, limit: number) {
+  private async vacancies(q: ParsedQuery, team: string[] | null, limit: number, mgr: RecordWheres | null) {
     if (q.kind === 'phone') return { total: 0, rows: [] as SearchRow[] };
     const match: Prisma.VacancyWhereInput =
       q.kind === 'id'
@@ -323,6 +328,7 @@ export class SearchService {
       AND: [
         match,
         ...(team ? [{ OR: [{ capturedByStaffId: { in: team } }, { business: { accountAgentId: { in: team } } }] }] : []),
+        ...(mgr ? [mgr.vacancy] : []),
       ],
     };
     const [rows, total] = await Promise.all([
@@ -362,7 +368,7 @@ export class SearchService {
     };
   }
 
-  private async placements(q: ParsedQuery, team: string[] | null, limit: number) {
+  private async placements(q: ParsedQuery, team: string[] | null, limit: number, mgr: RecordWheres | null) {
     if (q.kind === 'phone') return { total: 0, rows: [] as SearchRow[] };
     const match: Prisma.PlacementWhereInput =
       q.kind === 'id'
@@ -374,7 +380,7 @@ export class SearchService {
             ],
           };
     const where: Prisma.PlacementWhereInput = {
-      AND: [match, ...(team ? [{ createdByStaffId: { in: team } }] : [])],
+      AND: [match, ...(team ? [{ createdByStaffId: { in: team } }] : []), ...(mgr ? [mgr.placement] : [])],
     };
     const [rows, total] = await Promise.all([
       this.prisma.placement.findMany({

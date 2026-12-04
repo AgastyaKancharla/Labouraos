@@ -25,6 +25,8 @@ import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
+import { seesMoney, stripMoney } from '../../common/rbac/money-visibility';
+import { hidePercentInHtml } from '../../common/rbac/manager-scope';
 
 import { VacancyService } from '../vacancy/vacancy.service';
 import { CreateVacancyDto } from '../vacancy/dto/create-vacancy.dto';
@@ -110,11 +112,15 @@ export class BusinessController {
   @Get(':id/agreement')
   @RequireRoles('team_lead', 'manager', 'ceo')
   @RequirePermission('business', 'read')
-  async getSignedAgreement(@Param('id') id: string, @Res() res: Response) {
+  async getSignedAgreement(@Param('id') id: string, @Req() req: Request & { user: JwtPayload }, @Res() res: Response) {
     const document = await this.consentLinkService.getSignedAgreementDocument(id);
     res.type('html').setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
     res.setHeader('X-Content-SHA256', document.termsHash);
-    return res.send(document.body);
+    // @Res() skips the PII interceptor, so its Manager rule is applied here (AGENTS.md §7: no rupee
+    // figure and no pricing for a Manager): rupee amounts read "₹ (hidden)" and percentages
+    // "(hidden) %" (owner decision 4 Dec 2026), as on GET /legal/acceptance-text/:id. The stored
+    // copy and its hash are unchanged.
+    return res.send(seesMoney(req.user?.role) ? document.body : hidePercentInHtml(stripMoney(document.body.toString('utf8'))));
   }
 
   @Post(':id/agreement-links')

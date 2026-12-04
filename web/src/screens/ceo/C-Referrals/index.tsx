@@ -8,11 +8,13 @@ import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
-import { AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
+import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import { DateFilter, FilterPanel, HBar, Kv, OpenLink, PagedTable, SearchField, SelectFilter, humanize, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
 
 /** Referral partners — design C-Referrals.dc.html. */
 interface Row {
+  /** "My team" only: the agent who owned it has left (4 Dec 2026). */
+  ownerLeft?: boolean;
   id: string;
   code: string;
   name: string;
@@ -81,7 +83,11 @@ export default function Referrals() {
   const appLabels = useAppLabels('referral', (list.query.data?.rows ?? []).map((r) => r.id));
   const columns: Column<Row>[] = [
     // Not assigned: Assign comes first, so it is in reach on a phone without scrolling the table.
-    ...(sections && section === 'unassigned' ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="referral" id={r.id} name={r.name} /> } satisfies Column<Row>] : []),
+    ...(sections && section === 'unassigned'
+      ? [{ key: 'assign', header: '', cell: (r: Row) => <AssignButton kind="referral" id={r.id} name={r.name} /> } satisfies Column<Row>]
+      : sections
+        ? [{ key: 'left', header: '', cell: (r: Row) => <AgentLeftCell left={r.ownerLeft} kind="referral" id={r.id} name={r.name} /> } satisfies Column<Row>]
+        : []),
     { key: 'code', header: 'Code', cell: (r) => <span className="code">{r.code}</span>, csv: (r) => r.code },
     {
       key: 'partner',

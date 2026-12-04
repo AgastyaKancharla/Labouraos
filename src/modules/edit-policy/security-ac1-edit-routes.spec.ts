@@ -38,6 +38,7 @@ describe('Security AC-1: edit routes write only their allowlisted columns', () =
     prisma = app.get(PrismaService);
     const jwt = app.get(JwtService);
 
+    let managerId = '';
     const lead = await prisma.staff.create({
       data: { code: `AC1TL-${suffix}`, name: 'AC1 Lead', email: `ac1tl_${suffix}@laboura.local`, passwordHash: 'hash', role: 'team_lead', city: 'Bengaluru' },
     });
@@ -54,8 +55,12 @@ describe('Security AC-1: edit routes write only their allowlisted columns', () =
       });
       ids.staff.push(s.id);
       if (key === 'callAgent') callAgentId = s.id;
+      if (key === 'manager') managerId = s.id;
       tokens[key] = await jwt.signAsync({ sub: s.id, role, email: s.email, code: s.code, ...(teamLeadId ? { teamLeadId } : {}) });
     }
+    // The Team Lead reports to the Manager, so the records here are in the Manager's own teams
+    // (a Manager reads and edits only his tree's records and unowned ones, AGENTS.md §7, 4 Dec 2026).
+    await prisma.staff.update({ where: { id: lead.id }, data: { reportsToId: managerId } });
 
     const referral = await prisma.referral.create({
       data: { code: `RF-AC1-${suffix}`, name: 'AC1 Partner', phone: `+9196${digits}001`, phoneVerified: true, city: 'Bengaluru' },

@@ -8,6 +8,7 @@ import { SkeletonCard } from '../../../components/Skeleton';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
+import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { downloadTextFile } from '../../../lib/csv';
 import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
@@ -149,6 +150,7 @@ export default function JobSeekerDetail() {
   const query = useQuery({ queryKey: [base, 'job-seeker', id], queryFn: () => api.get<Detail>(`${base}/job-seekers/${id}`) });
   const d = query.data;
   const role = useAuth().session?.staff.role;
+  const toast = useToast();
   const back = { to: to('JobSeekers'), label: 'Job Seekers' };
 
   if (query.isPending) {
@@ -186,8 +188,15 @@ export default function JobSeekerDetail() {
   const refundsActive = (d.refunds ?? []).filter((r) => !['failed', 'rejected', 'reversed'].includes(r.status));
   const activation = d.activation ?? null;
 
-  const exportRecord = () => {
-    downloadTextFile(`${d.code}.json`, JSON.stringify(d, null, 2), 'application/json');
+  // "Export record" is for Managers and above (owner decision 4 Dec 2026): the Team Lead portal has no
+  // export route, and the file comes from the server's audited export (GET <portal>/job-seekers/:id/export).
+  const exportRecord = async () => {
+    try {
+      const record = await api.get<Detail>(`${base}/job-seekers/${d.id}/export`);
+      downloadTextFile(`${d.code}.json`, JSON.stringify(record, null, 2), 'application/json');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not export the record');
+    }
   };
 
   return (
@@ -200,7 +209,7 @@ export default function JobSeekerDetail() {
         actions={
           <div className="ceo-actions">
             <AssignmentLine assignment={d.assignment} kind="job_seeker" id={d.id} name={d.name} />
-            <Button onClick={exportRecord}>Export record</Button>
+            {!teamLead && <Button onClick={() => void exportRecord()}>Export record</Button>}
             {!teamLead && <ActionButton
               label="Reverse a hit"
               title="Reverse a hit"

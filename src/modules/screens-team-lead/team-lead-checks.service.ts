@@ -3,6 +3,7 @@ import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundEx
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { OwnTeam, personOwners } from '../../common/rbac/own-team';
 import { AuditService } from '../../common/audit/audit.service';
 import { AttendanceClock } from '../attendance/attendance-clock';
 import { BUSINESS_PHOTO_LINK_TTL_SECONDS, BUSINESS_PHOTO_STORAGE, BusinessPhotoStorage } from '../business/storefront-photo.storage';
@@ -199,8 +200,13 @@ export class TeamLeadChecksService {
     const text = String(body?.text ?? '').trim().slice(0, 200);
     let seeker: { id: string; code: string; name: string } | null = null;
     if (body?.jobSeekerId) {
-      seeker = await this.prisma.jobSeeker.findUnique({ where: { id: body.jobSeekerId }, select: { id: true, code: true, name: true } });
-      if (!seeker) throw new NotFoundException('Job seeker not found');
+      const found = await this.prisma.jobSeeker.findUnique({
+        where: { id: String(body.jobSeekerId) },
+        select: { id: true, code: true, name: true, registeredByStaffId: true, assignedStaffId: true },
+      });
+      // Only a job seeker of his own team (personOwners, as every Team Lead check); another team's is 404 like an unknown one.
+      if (!found || !(await new OwnTeam(this.prisma).includesAny(actor.id, personOwners(found)))) throw new NotFoundException('Job seeker not found');
+      seeker = { id: found.id, code: found.code, name: found.name };
     }
     if (!seeker && !text) throw new BadRequestException('Say what the reminder is about');
     const now = this.clock.now();

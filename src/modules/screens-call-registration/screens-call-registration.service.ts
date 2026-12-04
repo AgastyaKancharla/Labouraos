@@ -6,6 +6,7 @@ import { refundGuaranteeDeadline } from '../../common/money/money';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { RBAC_MATRIX, Role } from '../../common/rbac/rbac.types';
 import { OwnTeam, businessOwners, businessesOwnedBy } from '../../common/rbac/own-team';
+import { managerRecordWheres, managerTreeIds } from '../../common/rbac/manager-scope';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
 import { PricingService } from '../pricing/pricing.service';
 import { ConsentClock } from '../consent/consent-clock';
@@ -321,8 +322,15 @@ export class ScreensCallRegistrationService {
   private async assertCanRead(resource: 'job_seeker' | 'business' | 'referral', owners: Array<string | null>, actor: ScreenActor) {
     const rule = RBAC_MATRIX[actor.role as Role]?.[resource]?.read;
     if (!rule?.allowed) throw new ForbiddenException('You cannot open this record');
-    if (rule.scope === 'all') return;
     const ownerIds = owners.filter((owner): owner is string => Boolean(owner));
+    if (actor.role === 'manager') {
+      // A Manager: his reporting tree's records and those with no owner yet (AGENTS.md §7, rev 182).
+      if (ownerIds.length === 0) return;
+      const tree = await managerTreeIds(this.prisma, actor.id);
+      if (ownerIds.some((id) => tree.includes(id))) return;
+      throw new NotFoundException('Record not found');
+    }
+    if (rule.scope === 'all') return;
     if (ownerIds.includes(actor.id)) return;
     if (rule.scope === 'own_team' && actor.role === 'team_lead' && (await this.team.includesAny(actor.id, ownerIds))) {
       return;
@@ -349,7 +357,9 @@ export class ScreensCallRegistrationService {
     if (phoneTerm?.kind === 'exact') await this.auditFullNumberSearch(actor, 'find_referral_partner', q);
     const scope = actor?.role === 'team_lead'
       ? { registeredByStaffId: { in: await this.team.memberIds(actor.id) } }
-      : {};
+      : actor?.role === 'manager'
+        ? (await managerRecordWheres(this.prisma, actor.id)).referral
+        : {};
     const partner = await this.prisma.referral.findFirst({ where: { ...where, ...scope }, select: { id: true, code: true, name: true, phone: true } });
     return partner ?? null;
   }
@@ -361,9 +371,12 @@ export class ScreensCallRegistrationService {
     const phoneTerm = phoneSearchTerm(q);
     if (phoneTerm?.kind === 'exact') await this.auditFullNumberSearch(actor, 'search_businesses', q);
     // A Team Lead reads only their own team's businesses (People and roles).
+    // A Manager: his reporting tree's businesses and those with no owner yet (AGENTS.md §7, rev 182).
     const teamScope = actor?.role === 'team_lead'
       ? await this.teamScope(actor.id)
-      : null;
+      : actor?.role === 'manager'
+        ? (await managerRecordWheres(this.prisma, actor.id)).business
+        : null;
     const rows = await this.prisma.business.findMany({
       where: {
         ...(teamScope ? { AND: [teamScope] } : {}),
