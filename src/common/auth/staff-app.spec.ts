@@ -1,4 +1,4 @@
-import { FIELD_APP_ONLY_PREFIX, fieldAppOnlyMessage, officeSignInAddress, wrongAppMessage } from './staff-app';
+import { FIELD_APP_ONLY_PREFIX, fieldAppOnlyMessage, fieldSignInAddress, officeSignInAddress, staffSignInAddresses, wrongAppMessage } from './staff-app';
 
 /**
  * Production (4 Dec 2026) runs on its own address (app.laboura.in) while the
@@ -29,5 +29,27 @@ describe('Laboura Field refusal names this server\'s office address', () => {
     expect(wrongAppMessage('field', env('https://app.laboura.in'))).toBe(fieldAppOnlyMessage(env('https://app.laboura.in')));
     expect(fieldAppOnlyMessage(env('https://app.laboura.in')).startsWith(FIELD_APP_ONLY_PREFIX)).toBe(true);
     expect(wrongAppMessage('office', { FIELD_HOST: 'field.laboura.in' })).toBe('Field agents use Laboura Field: https://field.laboura.in/');
+  });
+});
+
+/**
+ * The text that goes with a new staff member's temporary password (Copy / Share on
+ * WhatsApp) names this server's own addresses: production app.laboura.in and
+ * field.laboura.in, the test server app.laboura.com and field.laboura.com.
+ */
+describe('where a new staff member signs in', () => {
+  it('production and the test server each name their own office and field addresses', () => {
+    expect(staffSignInAddresses({ PUBLIC_APP_URL: 'https://app.laboura.in', FIELD_HOST: 'field.laboura.in' })).toEqual({ office: 'app.laboura.in/login', field: 'field.laboura.in' });
+    expect(staffSignInAddresses({ PUBLIC_APP_URL: 'https://app.laboura.com', FIELD_HOST: 'https://Field.Laboura.com/, field2.example' })).toEqual({ office: 'app.laboura.com/login', field: 'field.laboura.com' });
+  });
+
+  it('without FIELD_HOST, Laboura Field is /field on the office address (as the server serves it)', () => {
+    expect(fieldSignInAddress({ PUBLIC_APP_URL: 'https://laboura-test.onrender.com/' })).toBe('laboura-test.onrender.com/field');
+    expect(fieldSignInAddress({ PUBLIC_APP_URL: 'https://example.test/office' })).toBe('example.test/office/field');
+  });
+
+  it('names no host it was not given', () => {
+    expect(staffSignInAddresses({})).toEqual({ office: null, field: null });
+    expect(staffSignInAddresses({ FIELD_HOST: 'field.laboura.in' })).toEqual({ office: null, field: 'field.laboura.in' });
   });
 });

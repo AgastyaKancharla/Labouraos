@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { fieldAppAddress, isFieldHost } from '../../modules/web-app/site-hosts';
+import { fieldAppAddress, fieldHosts, isFieldHost } from '../../modules/web-app/site-hosts';
 
 /**
  * Each app accepts only its own roles (owner decision 14 Nov).
@@ -59,6 +59,12 @@ export const FIELD_APP_ONLY_PREFIX = 'This app is for field agents.';
  * "app.laboura.com/login"). Null when PUBLIC_APP_URL is unset or not an http(s) address.
  */
 export function officeSignInAddress(env: NodeJS.ProcessEnv = process.env): string | null {
+  const base = officeBaseAddress(env);
+  return base ? `${base}/login` : null;
+}
+
+/** "https://app.laboura.in/" → "app.laboura.in" (host, port and any path prefix; no scheme). Null when unusable. */
+function officeBaseAddress(env: NodeJS.ProcessEnv): string | null {
   const raw = env.PUBLIC_APP_URL?.trim();
   if (!raw) return null;
   let url: URL;
@@ -68,8 +74,33 @@ export function officeSignInAddress(env: NodeJS.ProcessEnv = process.env): strin
     return null;
   }
   if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) return null;
-  const prefix = url.pathname.replace(/\/+$/, '');
-  return `${url.host}${prefix}/login`;
+  return `${url.host}${url.pathname.replace(/\/+$/, '')}`;
+}
+
+/**
+ * Laboura Field's address as people are told it: the first FIELD_HOST ("field.laboura.in"
+ * on production, "field.laboura.com" on the test server), else /field on the office address
+ * (as the server serves it there). Null when neither is configured.
+ */
+export function fieldSignInAddress(env: NodeJS.ProcessEnv = process.env): string | null {
+  const host = fieldHosts(env)[0];
+  if (host) return host;
+  const base = officeBaseAddress(env);
+  return base ? `${base}/field` : null;
+}
+
+/**
+ * Where a new staff member signs in, for the text that goes with a temporary password
+ * (Copy / Share on WhatsApp): this server's own addresses, never a fixed host
+ * (production says app.laboura.in and field.laboura.in, the test server app.laboura.com).
+ */
+export interface StaffSignInAddresses {
+  office: string | null;
+  field: string | null;
+}
+
+export function staffSignInAddresses(env: NodeJS.ProcessEnv = process.env): StaffSignInAddresses {
+  return { office: officeSignInAddress(env), field: fieldSignInAddress(env) };
 }
 
 /**

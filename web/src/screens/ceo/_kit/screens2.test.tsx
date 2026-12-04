@@ -62,6 +62,8 @@ const tempResult = (code: string, name: string) => ({
   staff: { id: `id-${code}`, code, name, role: 'call_agent' },
   tempPassword: 'K7M4-Q2PX',
   tempPasswordExpiresAt: '2026-11-12T06:30:00Z',
+  // The server's own addresses (production): never the test server's.
+  signIn: { office: 'app.laboura.in/login', field: 'field.laboura.in' },
 });
 
 describe('Team & access', () => {
@@ -95,8 +97,9 @@ describe('Team & access', () => {
     expect(within(box).getByText(/Valid until .* \(72 hours\)/)).toBeInTheDocument();
     const share = screen.getByTestId('temp-password-whatsapp');
     expect(decodeURIComponent(share.getAttribute('href') ?? '')).toContain(
-      'Your Laboura staff code is CA-0020 and temporary password is K7M4-Q2PX. Open app.laboura.com/login (field agents: field.laboura.com) within 72 hours to set your password.',
+      'Your Laboura staff code is CA-0020 and temporary password is K7M4-Q2PX. Open app.laboura.in/login (field agents: field.laboura.in) within 72 hours to set your password.',
     );
+    expect(share.getAttribute('href')).not.toContain('laboura.com');
   });
 
   it('shows a co-founder title on a CEO-level account and lets the CEO change it', async () => {

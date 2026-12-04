@@ -683,7 +683,7 @@ Found while writing this guide. None needed a decision from Agastya. All five ar
 - [x] 5. **DEPLOY.md said a temporary password lasts 24 hours**; it now says 72, like the code (`temporary-password.ts`).
 - [x] 6. **The customer app's store build** (`customer/eas.json` `production`) now talks to `https://app.laboura.in`; `preview` and `development` stay on app.laboura.com ([The customer app on production](#the-customer-app-on-production)). Laboura Field has no EAS build profiles (its web build talks to the address that served it).
 
-Still to do, found on the way (not in this list before): the "Share on WhatsApp" text for a new staff member's temporary password (`web/src/i18n/staffAccess.ts` `access.temp.message`) still names app.laboura.com and field.laboura.com.
+- [x] 7. **The "Share on WhatsApp" / Copy text for a new staff member's temporary password** named app.laboura.com and field.laboura.com. Every answer with a temporary password now carries `signIn: { office, field }`, from this server's `PUBLIC_APP_URL` and `FIELD_HOST` (`staffSignInAddresses` in `src/common/auth/staff-app.ts`; Laboura Field is `/field` on the office address when `FIELD_HOST` is empty), and the text (`web/src/i18n/staffAccess.ts` `access.temp.message`) names those: production says app.laboura.in/login and field.laboura.in.
 
 ---
 

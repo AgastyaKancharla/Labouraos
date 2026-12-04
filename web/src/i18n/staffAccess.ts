@@ -60,7 +60,8 @@ export const staffAccessEn = {
   'access.temp.whatsapp': 'Share on WhatsApp',
   'access.temp.readOut': 'Read it to them on a call. For the CEO, Managers, Finance and Team Leads never send it in a message.',
   'access.temp.done': 'Done',
-  'access.temp.message': 'Your Laboura staff code is {code} and temporary password is {password}. Open app.laboura.com/login (field agents: field.laboura.com) within 72 hours to set your password.',
+  // {office} and {field} are this server's own addresses (PUBLIC_APP_URL / FIELD_HOST): app.laboura.in on production.
+  'access.temp.message': 'Your Laboura staff code is {code} and temporary password is {password}. Open {office} (field agents: {field}) within 72 hours to set your password.',
   'access.action.newTemp': 'New temporary password',
   'access.action.callPhone': "Set calling phone",
   'access.action.callPhoneTitle': "Calling phone · {name}",
