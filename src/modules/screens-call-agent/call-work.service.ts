@@ -337,7 +337,7 @@ export class CallWorkService {
       }),
       this.prisma.interview.findMany({
         where: { proposedByStaffId: staffId, status: 'offered', replyDueAt: { gt: ctx.now } },
-        select: { id: true, jobSeekerId: true, offerSentAt: true, replyDueAt: true, vacancy: { select: { tradeSkill: true } } },
+        select: { id: true, jobSeekerId: true, offerSentAt: true, replyDueAt: true, slotStartsAt: true, vacancy: { select: { tradeSkill: true } } },
       }),
       this.prisma.interview.findMany({
         where: { proposedByStaffId: staffId, status: 'confirmed', slotStartsAt: { gte: ctx.now, lt: ctx.endOfToday } },
@@ -474,7 +474,8 @@ export class CallWorkService {
         purpose: 'offer',
         relatedType: 'interview',
         relatedId: o.id,
-        detail: { interviewId: o.id, replyDueAt: o.replyDueAt.toISOString(), jobTrade: o.vacancy.tradeSkill },
+        // 4 Dec: with the interview time, so the console asks for a reply before an interview that comes first.
+        detail: { interviewId: o.id, replyDueAt: o.replyDueAt.toISOString(), slotStartsAt: o.slotStartsAt.toISOString(), jobTrade: o.vacancy.tradeSkill },
       });
     }
     for (const i of todays) {

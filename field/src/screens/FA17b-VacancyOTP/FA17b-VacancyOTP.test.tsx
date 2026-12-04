@@ -143,6 +143,81 @@ describe('FA17b a vacancy and its next step', () => {
     expect(screen.getByTestId('show-matches')).toBeDisabled();
   });
 
+  it('4 Dec: after "Save — owner confirms again" the waiting step and the new details show at once, even while the reload is slow', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'vac-1' });
+    let saved = false;
+    const row = () =>
+      pageVacancy(
+        saved
+          ? { status: 'awaiting_confirmation', salaryMinPaise: 1700000, startDate: '2026-12-05', nextStep: { kind: 'enter_code', linkSentAt: null, linkExpiresAt: null, sentToLast4: '4321' } }
+          : { status: 'open', startDate: '2026-12-03', confirmedAt: '2026-12-03T05:00:00Z', nextStep: { kind: 'show_candidates', shown: 0 } },
+      );
+    const { route, calls } = routeTable({
+      '/vacancies/vac-1': () => ({ status: 200, body: { ...raw('vac-1', saved ? 'awaiting_confirmation' : 'open'), confirmedAt: saved ? null : '2026-12-03T05:00:00Z', confirmedByName: saved ? null : 'Manjunath' } }),
+      '/field-work/businesses/b-1/page': () => ({ status: 200, body: businessPage({ vacancies: [row()] }) }),
+      'PATCH /vacancies/vac-1': () => {
+        saved = true;
+        // The server's answer: the saved row, back to waiting for the owner.
+        return { status: 200, body: { id: 'vac-1', status: 'awaiting_confirmation', headcount: 2, salaryMinPaise: 1700000, salaryMaxPaise: 1800000, startDate: '2026-12-05T00:00:00.000Z', confirmedAt: null, confirmedByName: null, ownerMustConfirmAgain: true } };
+      },
+    });
+    const { fetchImpl, queryClient } = await renderWithApp(<VacancyOtpScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('vacancy-confirmed'));
+    expect(screen.getByText(/from Thu 3 Dec/)).toBeTruthy();
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    await fireEvent.press(screen.getByTestId('vacancy-edit-open'));
+    await fireEvent.changeText(screen.getByTestId('vacancy-edit-salary-min'), '17000');
+    // Weak signal: the reload after the save does not come back yet.
+    const answer = fetchImpl.getMockImplementation()!;
+    fetchImpl.mockImplementation((input, init = {}) => (String(input).endsWith('/vacancies/vac-1') && init.method === 'PATCH' ? answer(input, init) : new Promise<Response>(() => undefined)));
+    await fireEvent.press(screen.getByTestId('vacancy-edit-save'));
+    await waitFor(() => screen.getByTestId('vacancy-edited'));
+    expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1);
+    expect(screen.queryByTestId('vacancy-confirmed')).toBeNull();
+    expect(screen.getByTestId('vacancy-otp-send')).toBeTruthy();
+    expect(screen.getByTestId('vacancy-watching')).toBeTruthy();
+    expect(screen.getByTestId('show-matches')).toBeDisabled();
+    expect(screen.getByText(/from Sat 5 Dec/)).toBeTruthy();
+    expect(screen.queryByText(/from Thu 3 Dec/)).toBeNull();
+    expect(screen.getByText(/17,000/)).toBeTruthy();
+    // …and this screen, the business page, Today and Needs you now are read again.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['selling'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['field-work'] });
+  });
+
+  it('4 Dec: a save whose answer never came (no signal, timed out) reads the vacancy again, so a change that did reach the server shows', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'vac-1' });
+    let saved = false;
+    const { route } = routeTable({
+      '/vacancies/vac-1': () => ({ status: 200, body: { ...raw('vac-1', saved ? 'awaiting_confirmation' : 'open'), confirmedAt: saved ? null : '2026-12-03T05:00:00Z', confirmedByName: saved ? null : 'Manjunath' } }),
+      '/field-work/businesses/b-1/page': () => ({
+        status: 200,
+        body: businessPage({
+          vacancies: [
+            pageVacancy(saved
+              ? { status: 'awaiting_confirmation', startDate: '2026-12-05', nextStep: { kind: 'enter_code', linkSentAt: null, linkExpiresAt: null, sentToLast4: '4321' } }
+              : { status: 'open', startDate: '2026-12-03', nextStep: { kind: 'show_candidates', shown: 0 } }),
+          ],
+        }),
+      }),
+    });
+    const { fetchImpl } = await renderWithApp(<VacancyOtpScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('vacancy-confirmed'));
+    await fireEvent.press(screen.getByTestId('vacancy-edit-open'));
+    const answer = fetchImpl.getMockImplementation()!;
+    fetchImpl.mockImplementation((input, init = {}) => {
+      if (init.method === 'PATCH') {
+        saved = true; // the server saved it, but the answer is lost on the way back
+        return Promise.reject(new TypeError('Network request failed'));
+      }
+      return answer(input, init);
+    });
+    await fireEvent.press(screen.getByTestId('vacancy-edit-save'));
+    await waitFor(() => expect(screen.queryByTestId('vacancy-confirmed')).toBeNull());
+    await waitFor(() => screen.getByText(/from Sat 5 Dec/));
+    expect(screen.getByTestId('show-matches')).toBeDisabled();
+  });
+
   it('another agent’s business: view only, no code, no link', async () => {
     (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'vac-1' });
     const { route } = routeTable({ '/vacancies/vac-1': raw('vac-1', 'awaiting_confirmation'), '/field-work/businesses/b-1/page': viewOnlyPage() });

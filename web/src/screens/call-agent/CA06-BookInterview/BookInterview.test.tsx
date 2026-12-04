@@ -68,4 +68,17 @@ describe('Offer sent (CA06b)', () => {
     expect(await screen.findByText(/Offer sent to Ramesh by SMS and WhatsApp · reply due 13 Nov, 10:15 AM/)).toBeInTheDocument();
     expect(screen.getByText('Owner records the result by OTP')).toBeInTheDocument();
   });
+
+  // 4 Dec (live test): an interview that day said "reply by" a date two days later.
+  it('an interview before the reply deadline: he must reply before the interview', async () => {
+    mockApi({ 'GET /call-work/people/JS-00198': seekerProfile() });
+    signInAs('call_agent');
+    renderScreen(<OfferSent />, {
+      portal: 'call-agent',
+      path: '/call-agent/interviews/sent?person=JS-00198&due=2026-11-13T04:45:00Z&slot=2026-11-11T06:30:00Z',
+      now: NOW,
+    });
+    expect(await screen.findByText(/Offer sent to Ramesh by SMS and WhatsApp · he must reply before the interview \(11 Nov, 12 PM\)/)).toBeInTheDocument();
+    expect(screen.queryByText(/reply due 13 Nov/)).not.toBeInTheDocument();
+  });
 });

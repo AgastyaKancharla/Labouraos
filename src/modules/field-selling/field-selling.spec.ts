@@ -331,6 +331,12 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     const tomorrow = istDateKey(clock.now(), 1);
     await request(server()).post('/field-selling/interviews').set('Authorization', `Bearer ${token}`)
       .send({ vacancyId: vacancy.id, jobSeekerId: booked.id, date: istDateKey(clock.now(), -1), time: '11:00', type: 'at_shop' }).expect(400);
+    // 4 Dec: in person only inside the walk-in hours (10:30–18:00; the hour ends by 18:00), never 9 PM.
+    for (const [time, type] of [['21:00', 'at_shop'], ['17:30', 'at_shop'], ['09:00', 'laboura_office']]) {
+      const late = await request(server()).post('/field-selling/interviews').set('Authorization', `Bearer ${token}`)
+        .send({ vacancyId: vacancy.id, jobSeekerId: booked.id, date: tomorrow, time, type }).expect(400);
+      expect(late.body.message).toMatch(/In-person interviews start between 10:30 and 17:00/);
+    }
     const bookedRes = await request(server()).post('/field-selling/interviews').set('Authorization', `Bearer ${token}`)
       .send({ vacancyId: vacancy.id, jobSeekerId: booked.id, date: tomorrow, time: '11:00', type: 'at_shop', agentWillAttend: true }).expect(201);
     expect(bookedRes.body).toMatchObject({ type: 'at_shop', agentWillAttend: true });

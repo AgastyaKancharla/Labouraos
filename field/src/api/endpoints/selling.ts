@@ -23,6 +23,8 @@ export interface SellingSettings {
   /** 3 Dec 2026: the ₹499 first hire (Settings). */
   firstHireFeePaise?: number | null;
   firstHireRefundDays?: number;
+  /** 4 Dec: hours the job seeker has to reply to an offer (PricingPolicy.offerReplyHours). */
+  offerReplyHours?: number;
   threeWayCalls: boolean;
   notSelectedReasons: string[];
 }
@@ -290,6 +292,8 @@ export interface BookingContext {
   attendanceRequired: boolean;
   walkInStart: string;
   walkInEnd: string;
+  /** 4 Dec: first and last start time of an in-person interview (inside the walk-in hours); null when Settings are unusable. */
+  inPersonTimes?: { from: string; to: string } | null;
   threeWayCalls: boolean;
   /** 25 Nov (rev 212): the workplace is the owner's home; the first interview there is by phone or at the Laboura office. */
   workplaceIsHome?: boolean;
@@ -402,7 +406,7 @@ export const sellingApi = (api: ApiClient) => ({
     api.get<{ id: string; code: string; businessId: string; status: string; confirmedAt: string | null; confirmedByName: string | null }>(`/vacancies/${enc(id)}`),
   createVacancy: (body: Record<string, unknown>) => api.post<CreatedVacancy>('/vacancies', body),
   /** 29 Nov: edit a vacancy; an open one goes back to waiting for the owner's code. */
-  updateVacancy: (id: string, body: Record<string, unknown>) => api.patch<{ id: string; status: string }>(`/vacancies/${enc(id)}`, body),
+  updateVacancy: (id: string, body: Record<string, unknown>) => api.patch<SavedVacancy>(`/vacancies/${enc(id)}`, body),
   /** 26 Nov: several vacancies of one business saved together; ONE code goes to the owner for all of them. */
   createVacancies: (businessId: string, vacancies: Record<string, unknown>[]) =>
     api.post<CreatedVacancies>('/vacancies/batch', { businessId, vacancies }),
@@ -516,6 +520,19 @@ export interface OtherIdOutcome {
 export interface CreatedVacancies {
   vacancies: { id: string; code: string; status: string; tradeSkill: string; headcount: number; belowLegalMinimum?: boolean }[];
   confirmation: OtpSent | { error?: string } | null;
+}
+
+/** PATCH /vacancies/:id: the saved row (an open vacancy is back to awaiting_confirmation). */
+export interface SavedVacancy {
+  id: string;
+  status: string;
+  headcount?: number;
+  salaryMinPaise?: number | null;
+  salaryMaxPaise?: number | null;
+  startDate?: string | null;
+  confirmedAt?: string | null;
+  confirmedByName?: string | null;
+  ownerMustConfirmAgain?: boolean;
 }
 
 export interface CreatedVacancy {

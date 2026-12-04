@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import { useEndpoints } from '@/api/ApiProvider';
-import { errorCode, type PageVacancy } from '@/api/endpoints';
+import { errorCode, type PageVacancy, type SavedVacancy } from '@/api/endpoints';
 import { isApiError } from '@/api/errors';
 import { Banner, Button, Card, Text } from '@/components';
 import { Checkbox, DateField, MoneyField, SelectField, todayKeyIst } from '@/components/form';
@@ -18,7 +18,14 @@ import { HEADCOUNTS } from '../FA17-AddVacancy/payload';
  * goes back to waiting for the owner: only a new code or link confirms the
  * new details. Sent live, never queued.
  */
-export function VacancyEdit({ row, onDone, onCancel }: { row: PageVacancy; onDone: () => void; onCancel: () => void }) {
+export function VacancyEdit({ row, onDone, onCancel, onFailed }: {
+  row: PageVacancy;
+  /** Saved: the server's answer (an open vacancy is back to awaiting_confirmation). */
+  onDone: (saved: SavedVacancy) => void;
+  onCancel: () => void;
+  /** Not saved, or not known (no signal, timed out, changed meanwhile): the screen reads the vacancy again. */
+  onFailed?: () => void;
+}) {
   const { t } = useI18n();
   const { selling } = useEndpoints();
   const queue = useOfflineQueue();
@@ -40,11 +47,15 @@ export function VacancyEdit({ row, onDone, onCancel }: { row: PageVacancy; onDon
           reason: 'Changed by the field agent with the owner',
         }),
       ),
-    onSuccess: () => onDone(),
+    onSuccess: (saved) => onDone(saved),
     onError: (e) => {
       if (errorCode(e) === 'MINIMUM_WAGE_TICK_REQUIRED') {
         setNeedsTick(legalMinimumFrom(e));
+        return;
       }
+      // 4 Dec: the save may still have reached the server (a slow answer, a 409 because it
+      // changed meanwhile): never keep showing details the server no longer has.
+      onFailed?.();
     },
   });
   const salaryWrong = salaryMin !== null && salaryMax !== null && salaryMin > salaryMax;

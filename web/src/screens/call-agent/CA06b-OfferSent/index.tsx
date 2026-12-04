@@ -5,7 +5,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useProfile } from '../_lib/api';
-import { time12 } from '../_lib/format';
+import { interviewComesFirst, time12 } from '../_lib/format';
 
 /**
  * Offer sent — design CA06b-OfferSent. Everything after this is automatic:
@@ -17,6 +17,9 @@ export default function OfferSent() {
   const [params] = useSearchParams();
   const person = params.get('person') ?? '';
   const due = params.get('due');
+  // 4 Dec: an interview before the reply deadline needs his reply before it.
+  const slot = params.get('slot');
+  const beforeInterview = Boolean(slot && due && interviewComesFirst({ slotStartsAt: slot, replyDueAt: due }));
   const profile = useProfile(person);
   const name = profile.data?.name.split(/\s+/)[0] ?? '';
   const steps: Array<[string, string]> = [
@@ -30,7 +33,9 @@ export default function OfferSent() {
     <div className="lb-page lb-ca">
       <TopBar title={t('screen.CA06b-OfferSent')} titleHidden />
       <div className="ok" role="status">
-        ✓ {t('ca.sent.banner', { name, time: due ? `${formatDayMonthIST(due)}, ${time12(due)}` : '—' })}
+        ✓ {beforeInterview && slot
+          ? t('ca.sent.bannerBeforeInterview', { name, time: `${formatDayMonthIST(slot)}, ${time12(slot)}` })
+          : t('ca.sent.banner', { name, time: due ? `${formatDayMonthIST(due)}, ${time12(due)}` : '—' })}
       </div>
       <div className="card" style={{ maxWidth: 760 }}>
         <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
