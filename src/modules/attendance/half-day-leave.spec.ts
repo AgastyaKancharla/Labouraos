@@ -550,7 +550,8 @@ describe('Half-day leave', () => {
     at(2032, 6, 17, 14, 0);
     const refused = await post(agent, '/attendance/login');
     expect(refused.status).toBe(409);
-    expect(refused.body.details).toMatchObject({ code: 'ON_APPROVED_LEAVE' });
+    // The coded error's code (top level here; under `details` behind the app's exception filter).
+    expect((refused.body.details ?? refused.body).code).toBe('ON_APPROVED_LEAVE');
     // Confirmed, it cancels the leave, as on a full-day leave: a normal working day (lateness, shortfall).
     const ids = await prisma.leaveRequest.findMany({ where: { staffId: agent.id }, select: { id: true, status: true, paidDays: true } });
     await straightDay(agent, [2032, 6, 17], '14:00', '19:00', { cancelTodaysLeave: true });
@@ -698,6 +699,11 @@ describe('Half-day leave', () => {
   });
 
   it('counts people on the Team Lead board: both halves of today is off, not two half days', async () => {
+    // Its own joined day on 17 June, not logged in: the joined people of the earlier test (HJW,
+    // HJU) now start work that day, which cancels their leave (3 Dec test round), so they are not off.
+    at(2032, 6, 1, 10);
+    const joinedOff = await make('call_agent', 'HJB', lead.id, MARCH_10);
+    await joined(joinedOff, '2032-06-17');
     at(2032, 6, 17, 8);
     const board = await get(lead, '/team-lead/leave').expect(200);
     type Row = { status: string; fromDate: string; toDate: string; half: string | null; staff: { id: string } };
@@ -708,8 +714,9 @@ describe('Half-day leave', () => {
     }
     expect(board.body.summary.offToday).toBe([...halves.values()].filter((h) => h >= 2).length);
     expect(board.body.summary.halfDayToday).toBe([...halves.values()].filter((h) => h === 1).length);
-    // The joined people of 17 June (HJW, HJU) are off, not on a half day.
-    expect(board.body.summary.offToday).toBeGreaterThanOrEqual(2);
+    // A joined day (both halves of 17 June) is off, not a half day.
+    expect(halves.get(joinedOff.id)).toBe(2);
+    expect(board.body.summary.offToday).toBeGreaterThanOrEqual(1);
   });
 
   it('hands follow-ups over only for a full leave day: a half day keeps them, two joined halves move them', async () => {
