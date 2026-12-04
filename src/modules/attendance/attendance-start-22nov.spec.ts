@@ -302,4 +302,29 @@ describe('Attendance start (22 Nov): the day opens at sign-in in Start of day', 
     await bells.syncStartOfDay(new Date('2026-11-24T05:30:00.000Z'));
     expect(await bellsFor(agentDay!.id)).toHaveLength(1);
   });
+
+  // 4 Dec: the same 3 Dec rule for the bell. An early sign-in does not ring the Team Lead
+  // 15 minutes later (a 12:46 AM sign-in rang at 1:01 AM); the 15 minutes run from the shift
+  // start. The bell body shows an India time, not "2026-11-24T03:00:00.000Z".
+  it('an early sign-in rings the Team Lead only 15 minutes after the shift start, with an India time', async () => {
+    const early = await agentOf(lead, 'SBE');
+    const policy = await app.get(PricingService).current();
+    const shiftStartMinutes = Number(policy.shiftStart.slice(0, 2)) * 60 + Number(policy.shiftStart.slice(3, 5));
+    const shiftStartUtc = Date.UTC(2026, 10, 24, 0, shiftStartMinutes - 330);
+    const signInUtc = shiftStartUtc - 60 * 60_000; // an hour before the shift
+    at(new Date(signInUtc).toISOString());
+    await signIn(early);
+    const day = await dayOf(early);
+    const bellsFor = () => prisma.notification.findMany({ where: { kind: 'start_of_day_long', subjectId: day!.id } });
+
+    await bells.syncStartOfDay(new Date(signInUtc + 20 * 60_000));
+    expect(await bellsFor()).toHaveLength(0);
+    await bells.syncStartOfDay(new Date(shiftStartUtc + 14 * 60_000));
+    expect(await bellsFor()).toHaveLength(0);
+    await bells.syncStartOfDay(new Date(shiftStartUtc + 16 * 60_000));
+    const rung = await bellsFor();
+    expect(rung).toHaveLength(1);
+    expect(rung[0].body).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+    expect(rung[0].body).toContain('Tue 24 Nov');
+  });
 });
