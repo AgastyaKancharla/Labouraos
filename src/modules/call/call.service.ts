@@ -42,6 +42,9 @@ import { CallFollowThroughService } from './call-follow-through.service';
 import { parseClock } from './call-window';
 import { CALL_TEST_OUTCOMES, CallTestOutcome, callTestModeEnabled } from './call-test-mode';
 
+/** A TeleCMI outgoing call still waiting for its report. */
+const TELECMI_OPEN_STATUSES = ['initiated', 'ringing', 'answered'];
+
 /** Security L4: the only keys PATCH /calls/:id takes. */
 const CALL_NOTE_EDIT_KEYS = new Set(['notes', 'agentOutcomeReason', 'reason']);
 
@@ -238,31 +241,60 @@ export class CallService {
    * An outgoing TeleCMI report with no id we know: the agent's own TeleCMI call
    * still open (initiated / ringing / answered), placed in the 2 hours before
    * the report (10 minutes after, for clock drift), to the number in `to`.
+   *
+   * 5 Dec (PR 271 review): the match must be unique, so a repeated report stays a no-op.
+   * - A report already applied (the same agent's call to that number already closed with this
+   *   report's exact time, which applyStatus saved as startedAt) returns that call: applyStatus
+   *   then changes nothing, and the repeat can never close another open call.
+   * - Two or more open calls by the same agent to the same number in the window: the report is
+   *   refused (logged, no values), never given to the newest.
    */
   private async findTeleCmiOutbound(report: Extract<TeleCmiReport, { kind: 'status' }>) {
     const digits = report.otherPhone ? tenDigits(report.otherPhone) : '';
     if (digits.length !== 10) return null;
     const staffId = await this.staffForTeleCmiAgent(report.agentId);
     if (!staffId) return null;
-    const at = (report.event.startedAt ?? this.clock.now()).getTime();
-    const candidates = await this.prisma.callRecord.findMany({
+    const reportedAt = report.event.startedAt ?? this.clock.now();
+    const at = reportedAt.getTime();
+    const select = { provider: true, providerCallId: true, subjectType: true, subjectId: true } as const;
+    const toThisNumber = async (rows: { provider: string; providerCallId: string; subjectType: string | null; subjectId: string | null }[]) => {
+      const out: { provider: string; providerCallId: string }[] = [];
+      for (const row of rows) {
+        if (!row.subjectType || !row.subjectId) continue;
+        const subject = await this.loadSubject(row.subjectType, row.subjectId);
+        if (subject?.phone && tenDigits(subject.phone) === digits) out.push({ provider: row.provider, providerCallId: row.providerCallId });
+      }
+      return out;
+    };
+    const applied = await toThisNumber(await this.prisma.callRecord.findMany({
       where: {
         provider: TELECMI_VENDOR,
         direction: 'outbound',
         staffId,
-        providerStatus: { in: ['initiated', 'ringing', 'answered'] },
+        providerStatus: { notIn: TELECMI_OPEN_STATUSES },
+        startedAt: reportedAt,
+      },
+      take: 5,
+      select,
+    }));
+    if (applied.length) return applied[0];
+    const candidates = await toThisNumber(await this.prisma.callRecord.findMany({
+      where: {
+        provider: TELECMI_VENDOR,
+        direction: 'outbound',
+        staffId,
+        providerStatus: { in: TELECMI_OPEN_STATUSES },
         createdAt: { gte: new Date(at - 2 * 60 * 60_000), lte: new Date(at + 10 * 60_000) },
       },
       orderBy: { createdAt: 'desc' },
-      take: 5,
-      select: { provider: true, providerCallId: true, subjectType: true, subjectId: true },
-    });
-    for (const row of candidates) {
-      if (!row.subjectType || !row.subjectId) continue;
-      const subject = await this.loadSubject(row.subjectType, row.subjectId);
-      if (subject?.phone && tenDigits(subject.phone) === digits) return { provider: row.provider, providerCallId: row.providerCallId };
+      take: 20,
+      select,
+    }));
+    if (candidates.length > 1) {
+      this.logger.warn(`TeleCMI report ignored: ${candidates.length} open calls by the same agent to the same number (ambiguous)`);
+      return null;
     }
-    return null;
+    return candidates[0] ?? null;
   }
 
   /**

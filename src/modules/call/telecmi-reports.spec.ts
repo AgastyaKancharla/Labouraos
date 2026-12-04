@@ -69,6 +69,16 @@ describe('TeleCMI call reports reaching our calls', () => {
     return { service, prisma, copyJob, router, telephony };
   }
 
+  type Row = { provider: string; providerCallId: string; subjectType: string | null; subjectId: string | null };
+  /** findMany answers: open calls for the "still open" query, closed ones for the "already applied" query. */
+  function calls(prisma: ReturnType<typeof build>['prisma'], open: Row[], closed: Row[] = []) {
+    prisma.callRecord.findMany.mockImplementation(async ({ where }: { where: { providerStatus: { in?: string[]; notIn?: string[] } } }) =>
+      where.providerStatus.in ? open : closed,
+    );
+  }
+  const openQuery = (prisma: ReturnType<typeof build>['prisma']) =>
+    prisma.callRecord.findMany.mock.calls.map((c: unknown[]) => (c[0] as { where: Record<string, unknown> }).where).find((w: { providerStatus?: { in?: unknown } }) => w.providerStatus?.in);
+
   // TeleCMI's documented outgoing answered report shape: no custom, no request_id.
   const outbound = {
     type: 'cdr',
@@ -87,7 +97,7 @@ describe('TeleCMI call reports reaching our calls', () => {
 
   it('matches an outgoing report by the agent, the number called and the time, then updates that call', async () => {
     const { service, prisma } = build();
-    prisma.callRecord.findMany.mockResolvedValue([
+    calls(prisma, [
       { provider: 'telecmi', providerCallId: 'req-other', subjectType: 'job_seeker', subjectId: 'js-other' },
       { provider: 'telecmi', providerCallId: 'req-1', subjectType: 'job_seeker', subjectId: 'js-1' },
     ]);
@@ -99,7 +109,7 @@ describe('TeleCMI call reports reaching our calls', () => {
     await service.applyTeleCmiReport(KEY, outbound);
 
     // The agent 103_1111113 is the calling phone 9812300001: the active staff member with it, not the old one.
-    const where = prisma.callRecord.findMany.mock.calls[0][0].where;
+    const where = openQuery(prisma) as { createdAt: { gte: Date; lte: Date } };
     expect(where).toMatchObject({ provider: 'telecmi', direction: 'outbound', staffId: 'staff-1', providerStatus: { in: ['initiated', 'ringing', 'answered'] } });
     expect(where.createdAt.gte).toEqual(new Date(T - 2 * 60 * 60_000));
     expect(where.createdAt.lte).toEqual(new Date(T + 10 * 60_000));
@@ -111,7 +121,7 @@ describe('TeleCMI call reports reaching our calls', () => {
   it('ignores an outgoing report when the number, the agent or the open call does not match', async () => {
     const { service, prisma } = build();
     const applyStatus = jest.spyOn(service, 'applyStatus');
-    prisma.callRecord.findMany.mockResolvedValue([{ provider: 'telecmi', providerCallId: 'req-1', subjectType: 'job_seeker', subjectId: 'js-1' }]);
+    calls(prisma, [{ provider: 'telecmi', providerCallId: 'req-1', subjectType: 'job_seeker', subjectId: 'js-1' }]);
     prisma.jobSeeker.findUnique.mockResolvedValue({ id: 'js-1', phone: '+919999999999' });
     expect(await service.applyTeleCmiReport(KEY, outbound)).toEqual({ ignored: 'no matching TeleCMI call' });
     // An agent id that is not in TELECMI_AGENTS: no lookup at all.
@@ -132,9 +142,74 @@ describe('TeleCMI call reports reaching our calls', () => {
     expect(prisma.callRecord.findMany).not.toHaveBeenCalled();
   });
 
+  it('PR 271 review: refuses a report when the same agent has two open calls to the same number', async () => {
+    const { service, prisma } = build();
+    const applyStatus = jest.spyOn(service, 'applyStatus');
+    calls(prisma, [
+      { provider: 'telecmi', providerCallId: 'req-2', subjectType: 'job_seeker', subjectId: 'js-1' },
+      { provider: 'telecmi', providerCallId: 'req-1', subjectType: 'job_seeker', subjectId: 'js-1' },
+    ]);
+    expect(await service.applyTeleCmiReport(KEY, outbound)).toEqual({ ignored: 'no matching TeleCMI call' });
+    expect(applyStatus).not.toHaveBeenCalled();
+  });
+
+  it('PR 271 review: a repeated report goes back to the call it already closed, never to another open call', async () => {
+    const { service, prisma } = build();
+    const applyStatus = jest.spyOn(service, 'applyStatus').mockResolvedValue({ id: 'cr-1', code: 'CL-1', unchanged: true });
+    // req-1 was closed by the first delivery (startedAt = the report time); req-2 is a later open call to the same number.
+    calls(prisma,
+      [{ provider: 'telecmi', providerCallId: 'req-2', subjectType: 'job_seeker', subjectId: 'js-1' }],
+      [{ provider: 'telecmi', providerCallId: 'req-1', subjectType: 'job_seeker', subjectId: 'js-1' }]);
+    await service.applyTeleCmiReport(KEY, outbound);
+    expect(applyStatus).toHaveBeenCalledTimes(1);
+    expect(applyStatus).toHaveBeenCalledWith(expect.objectContaining({ providerCallId: 'req-1' }));
+    const applied = prisma.callRecord.findMany.mock.calls[0][0].where;
+    expect(applied).toMatchObject({ provider: 'telecmi', direction: 'outbound', staffId: 'staff-1', providerStatus: { notIn: ['initiated', 'ringing', 'answered'] }, startedAt: new Date(T) });
+  });
+
+  it('PR 271 review: a closed call with this time but to another number is not a repeat', async () => {
+    const { service, prisma } = build();
+    const applyStatus = jest.spyOn(service, 'applyStatus').mockResolvedValue({ id: 'cr-2', code: 'CL-2', unchanged: false });
+    prisma.jobSeeker.findUnique.mockImplementation(async ({ where }: { where: { id?: string } }) =>
+      where.id === 'js-other' ? { id: 'js-other', phone: '+919999999999' } : where.id === 'js-1' ? { id: 'js-1', phone: '+919100000000' } : null,
+    );
+    calls(prisma,
+      [{ provider: 'telecmi', providerCallId: 'req-2', subjectType: 'job_seeker', subjectId: 'js-1' }],
+      [{ provider: 'telecmi', providerCallId: 'req-x', subjectType: 'job_seeker', subjectId: 'js-other' }]);
+    await service.applyTeleCmiReport(KEY, outbound);
+    expect(applyStatus).toHaveBeenCalledWith(expect.objectContaining({ providerCallId: 'req-2' }));
+  });
+
+  it('PR 271 review: through applyStatus, the same report twice closes one call and leaves the other open', async () => {
+    const { service, prisma } = build();
+    const rows: Record<string, { id: string; code: string; provider: string; providerCallId: string; providerStatus: string; staffId: string | null; answeredAt: Date | null; endedAt: Date | null; startedAt: Date | null; durationSec: number | null; direction: string; subjectType: string; subjectId: string }> = {
+      'req-1': { id: 'cr-1', code: 'CL-1', provider: 'telecmi', providerCallId: 'req-1', providerStatus: 'initiated', staffId: null, answeredAt: null, endedAt: null, startedAt: null, durationSec: null, direction: 'outbound', subjectType: 'job_seeker', subjectId: 'js-1' },
+    };
+    prisma.callRecord.findUnique.mockImplementation(async ({ where }: { where: { provider_providerCallId?: { providerCallId: string } } }) =>
+      (where.provider_providerCallId && rows[where.provider_providerCallId.providerCallId]) ?? null,
+    );
+    prisma.callRecord.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+      Object.assign(rows['req-1'], data);
+      return rows['req-1'];
+    });
+    prisma.callRecord.findMany.mockImplementation(async ({ where }: { where: { providerStatus: { in?: string[]; notIn?: string[] }; startedAt?: Date } }) =>
+      Object.values(rows).filter((r) => (where.providerStatus.in
+        ? where.providerStatus.in.includes(r.providerStatus)
+        : !where.providerStatus.notIn!.includes(r.providerStatus) && r.startedAt?.getTime() === where.startedAt?.getTime())),
+    );
+    await service.applyTeleCmiReport(KEY, outbound);
+    expect(rows['req-1'].providerStatus).toBe('completed');
+    // A second open call to the same number is placed, then TeleCMI repeats the first report.
+    rows['req-2'] = { ...rows['req-1'], id: 'cr-2', code: 'CL-2', providerCallId: 'req-2', providerStatus: 'initiated', answeredAt: null, endedAt: null, startedAt: null, durationSec: null };
+    prisma.callRecord.update.mockClear();
+    await service.applyTeleCmiReport(KEY, outbound);
+    expect(prisma.callRecord.update).not.toHaveBeenCalled();
+    expect(rows['req-2'].providerStatus).toBe('initiated');
+  });
+
   it('copies the recording of a matched answered outgoing call through the file reference', async () => {
     const { service, prisma, copyJob } = build();
-    prisma.callRecord.findMany.mockResolvedValue([{ provider: 'telecmi', providerCallId: 'req-1', subjectType: 'job_seeker', subjectId: 'js-1' }]);
+    calls(prisma, [{ provider: 'telecmi', providerCallId: 'req-1', subjectType: 'job_seeker', subjectId: 'js-1' }]);
     const existing = { id: 'cr-1', code: 'CL-1', provider: 'telecmi', providerCallId: 'req-1', providerStatus: 'initiated', staffId: null, answeredAt: null, endedAt: null, startedAt: null, durationSec: null, direction: 'outbound' };
     prisma.callRecord.findUnique.mockImplementation(async ({ where }: { where: { provider_providerCallId?: { providerCallId: string } } }) =>
       where.provider_providerCallId?.providerCallId === 'req-1' ? existing : null,
