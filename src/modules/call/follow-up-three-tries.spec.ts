@@ -24,7 +24,7 @@ describe('follow-up calls: retried next day, stopped and Team Lead told after 3 
       jobSeeker: { findUnique: jest.fn().mockResolvedValue({ preferredCallWindowStart: '10:00', preferredCallWindowEnd: '18:00' }) },
       callTask: { create: jest.fn(), updateMany: jest.fn(), findFirst: jest.fn().mockResolvedValue(null) },
     };
-    const pricing = { current: jest.fn().mockResolvedValue({ callingHoursStart: '09:00', callingHoursEnd: '21:00' }) };
+    const pricing = { current: jest.fn().mockResolvedValue({ shiftStart: '09:30', shiftEnd: '18:30' }) };
     const messaging = { send: jest.fn() };
     const reviewFlags = { raise: jest.fn().mockResolvedValue({}) };
     const live = { publish: jest.fn() };
@@ -48,13 +48,14 @@ describe('follow-up calls: retried next day, stopped and Team Lead told after 3 
       createdAt: new Date('2026-11-12T05:59:00Z'),
     }) as unknown as CallRecord;
 
-  it('moves the follow-up to the next day inside the person\'s window, without a Team Lead flag on tries 1 and 2', async () => {
+  it('moves the follow-up to the next day at the start of the office day, without a Team Lead flag on tries 1 and 2', async () => {
     for (const tries of [1, 2]) {
       const { service, prisma, reviewFlags } = setup(tries);
       await service.onStatusChanged({ answered: false }, missed());
       const dueAt: Date = prisma.followUpTask.update.mock.calls[0][0].data.dueAt;
-      // 12 Nov 11:30 IST missed → 13 Nov 10:00 IST (her window starts at 10:00).
-      expect(dueAt.toISOString()).toBe('2026-11-13T04:30:00.000Z');
+      // 12 Nov 11:30 IST missed → 13 Nov 09:30 IST, the office day's start (no calling window:
+      // owner, 5 Dec 2026; her best time 10:00–18:00 is information for the agent only).
+      expect(dueAt.toISOString()).toBe('2026-11-13T04:00:00.000Z');
       expect(reviewFlags.raise).not.toHaveBeenCalled();
       expect(prisma.callTask.create).not.toHaveBeenCalled();
     }

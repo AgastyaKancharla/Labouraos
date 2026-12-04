@@ -188,8 +188,9 @@ export class CustomerRequestsService {
     const from = body.preferredFrom ?? null;
     const to = body.preferredTo ?? null;
     for (const [field, value] of [['preferredFrom', from], ['preferredTo', to]] as const) {
-      if (value !== null && (typeof value !== 'string' || !HHMM.test(value) || minutes(value) < 9 * 60 || minutes(value) > 21 * 60)) {
-        throw validation(`${field} must be a time between 09:00 and 21:00`, { field });
+      // Any time of day (owner decision, 5 Dec 2026: no calling window).
+      if (value !== null && (typeof value !== 'string' || !HHMM.test(value))) {
+        throw validation(`${field} must be a time (HH:MM)`, { field });
       }
     }
     if (typeof from === 'string' && typeof to === 'string' && minutes(from) >= minutes(to)) {

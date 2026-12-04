@@ -35,7 +35,7 @@ import { SignupTrackerService } from '../signup-tracker/signup-tracker.service';
  * and no-show handover of all open call work.
  */
 
-/** 11:30 IST on Wednesday 11 Nov 2026: inside calling hours, 2 hours after the 09:30 shift start. */
+/** 11:30 IST on Wednesday 11 Nov 2026: inside the shift, 2 hours after the 09:30 shift start. */
 const NOW = new Date('2026-11-11T06:00:00.000Z');
 const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
@@ -303,13 +303,13 @@ describe('21 Nov fixes: call work and leads', () => {
     expect(await openBells([lead1.id, manager.id])).toEqual([]);
   });
 
-  it('a missed call nobody holds rings every Team Lead; nothing is handed out or rung outside the calling hours', async () => {
+  it('a missed call nobody holds rings every Team Lead; at night nothing is handed out while nobody is on shift, and no bell rings outside the working day', async () => {
     await onlyOurMissedCalls();
     const assigner = app.get(MissedCallAssigner);
     const night = new Date('2026-11-11T17:00:00.000Z'); // 22:30 IST
     const task = await missedCall(`+91${digits(91)}`, 30);
     expect(await assigner.sweep(night)).toEqual({ assigned: 0, waiting: 0, bells: 0 });
-    // Inside the hours, with nobody on shift to take it.
+    // During the working day, with nobody on shift to take it.
     await prisma.attendanceDay.updateMany({ where: { staffId: { in: [agentA.id, agentB.id, agentD.id] } }, data: { logoutAt: NOW } });
     try {
       await assigner.sweep(NOW);

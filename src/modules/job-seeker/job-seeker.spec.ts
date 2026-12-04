@@ -391,11 +391,10 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     expect(res.body.message).toContain('OTP');
   });
 
-  it('rejects registration with preferredCallWindow outside 09:00–21:00 IST (400)', async () => {
+  it('rejects registration with an unknown bestTimeToCall (400)', async () => {
     const phone = `95${timestamp.toString().slice(-8)}`;
     const otpRequestId = await getVerifiedOtp(phone);
 
-    // Too early: 08:30
     const resEarly = await request(app.getHttpServer())
       .post('/job-seekers')
       .set('Authorization', `Bearer ${callAgentToken}`)
@@ -411,7 +410,6 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     expect(resEarly.status).toBe(400);
     expect(resEarly.body.message).toContain('bestTimeToCall');
 
-    // Too late: 21:30
     const resLate = await request(app.getHttpServer())
       .post('/job-seekers')
       .set('Authorization', `Bearer ${callAgentToken}`)
@@ -421,7 +419,7 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
         tradeSkill: 'Electrician',
         minSalary: 2000000,
         maxSalary: 2500000,
-        bestTimeToCall: 'invalid',
+        bestTimeToCall: '21-24',
       }));
 
     expect(resLate.status).toBe(400);

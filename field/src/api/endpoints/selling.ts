@@ -14,8 +14,12 @@ export interface SellingSettings {
   gstPercent: number;
   walkInStart: string;
   walkInEnd: string;
-  callingHoursStart: string;
-  callingHoursEnd: string;
+  /** Phone interview hours (09:00–21:00), their own rule since 5 Dec 2026. Older servers leave them out. */
+  phoneInterviewStart?: string;
+  phoneInterviewEnd?: string;
+  /** Older name for the phone interview hours (staff calls have no time window since 5 Dec 2026). */
+  callingHoursStart?: string;
+  callingHoursEnd?: string;
   interviewResultDeadline: string;
   placementPaymentDueHours: number;
   maxFreeReplacements: number;

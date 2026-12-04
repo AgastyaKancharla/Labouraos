@@ -116,7 +116,7 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
     key,
     version: '1.1',
     title: 'Laboura terms',
-    summary: ['<strong>₹499</strong> to register; a full refund if there is no job offer in 30 days.', 'We call you only between 9 AM and 9 PM.'],
+    summary: ['<strong>₹499</strong> to register; a full refund if there is no job offer in 30 days.', 'We call you about your registration and job offers.'],
     summaryHtml: '',
     bodyHtml: '<section><h3>1. What Laboura does</h3><p>Full terms (pretend data).</p></section>',
     hash: 'mock-hash',

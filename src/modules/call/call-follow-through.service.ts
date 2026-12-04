@@ -200,15 +200,6 @@ export class CallFollowThroughService {
     });
   }
 
-  private async personWindow(call: CallRecord): Promise<{ start: string | null; end: string | null }> {
-    if (call.subjectType !== 'job_seeker') return { start: null, end: null };
-    const seeker = await this.prisma.jobSeeker.findUnique({
-      where: { id: call.subjectId! },
-      select: { preferredCallWindowStart: true, preferredCallWindowEnd: true },
-    });
-    return { start: seeker?.preferredCallWindowStart ?? null, end: seeker?.preferredCallWindowEnd ?? null };
-  }
-
   /**
    * Unanswered tries in a row for this person (any agent), newest first, up to
    * the last time he was reached. "Busy" and "switched off" count as no answer.
@@ -255,14 +246,8 @@ export class CallFollowThroughService {
       await this.stopRetries(call, missedAt, tries);
       return;
     }
-    const policy = await this.pricing.current();
-    const window = await this.personWindow(call);
-    const dueAt = nextRetryAt(missedAt, {
-      callingHoursStart: policy.callingHoursStart,
-      callingHoursEnd: policy.callingHoursEnd,
-      personWindowStart: window.start,
-      personWindowEnd: window.end,
-    });
+    // A few hours later, at any time of day (owner decision, 5 Dec 2026: no calling window).
+    const dueAt = nextRetryAt(missedAt);
     // 1 Dec (owner): a field agent's in-shop call about a liked job that goes unanswered is
     // retried by the job seeker's own call agent, who tells him about that job.
     const owner = await this.retryOwner(call);
@@ -329,13 +314,7 @@ export class CallFollowThroughService {
       },
     });
     const policy = await this.pricing.current();
-    const window = await this.personWindow(call);
-    const dueAt = nextDayRetryAt(missedAt, {
-      callingHoursStart: policy.callingHoursStart,
-      callingHoursEnd: policy.callingHoursEnd,
-      personWindowStart: window.start,
-      personWindowEnd: window.end,
-    });
+    const dueAt = nextDayRetryAt(missedAt, policy.shiftStart);
     // 21 Nov fixes: retries stop after 3 tries — the follow-up is closed as missed
     // (as the follow-up sweep does after the grace days) and the Team Lead is told.
     if (unanswered >= FOLLOW_UP_UNANSWERED_LIMIT) {

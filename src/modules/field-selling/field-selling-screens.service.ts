@@ -1,5 +1,5 @@
 import { coversPiece } from '../field-visit/field-handover.service';
-import { inPersonStartWindow } from './in-person-window';
+import { PHONE_INTERVIEW_END, PHONE_INTERVIEW_START, inPersonStartWindow } from './in-person-window';
 import { agentViewerFor, businessForViewer, heldByAgent } from '../business/business-agent-view';
 import { isBusinessSuspended } from '../business/business-candidate-access';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
@@ -74,8 +74,12 @@ export class FieldSellingScreensService {
       gstPercent: policy.gstPercent,
       walkInStart: policy.walkInStart,
       walkInEnd: policy.walkInEnd,
-      callingHoursStart: policy.callingHoursStart,
-      callingHoursEnd: policy.callingHoursEnd,
+      // Phone interview hours (09:00–21:00, their own rule since 5 Dec 2026). The old
+      // callingHours* names stay for Laboura Field builds already installed.
+      phoneInterviewStart: PHONE_INTERVIEW_START,
+      phoneInterviewEnd: PHONE_INTERVIEW_END,
+      callingHoursStart: PHONE_INTERVIEW_START,
+      callingHoursEnd: PHONE_INTERVIEW_END,
       interviewResultDeadline: policy.interviewResultDeadline,
       placementPaymentDueHours: policy.placementPaymentDueHours,
       maxFreeReplacements: policy.maxFreeReplacements,

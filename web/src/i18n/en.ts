@@ -75,7 +75,6 @@ export const en = {
   "subtitle.teamLead": "Team Lead",
   "subtitle.finance": "Finance",
   "subtitle.callAgent": "Call Agent Console",
-  "subtitle.callingHours": "calling hours 9 AM – 9 PM",
   "subtitle.public": "Registration",
   "pub.step": "Step {n} of 4 · {label}",
   "pub.error.title": "This link can't be used",

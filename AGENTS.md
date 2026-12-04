@@ -153,7 +153,7 @@ Every number below lives in the `PricingPolicy` table, never as a literal in cod
 - **3 hits** → deactivated, no refund. Paying ₹499 again resets the hits and the 30-day clock.
 - A Team Lead can reverse a wrong hit, with a reason; the CEO and Manager are notified.
 - **Refunds are released by a person** (CEO or Finance), never automatically, after a check that the candidate isn't working at a business Laboura introduced.
-- Mobile verified by OTP. Calls only between **09:00 and 21:00** and inside the candidate's preferred window.
+- Mobile verified by OTP. **Calls at any time of day (owner decision, 5 Dec 2026):** there is no calling window — staff may place calls whenever they want (was 09:00–21:00 and inside the candidate's preferred window). The candidate's own best time to call is shown to the agent as information only and never locks a call. A call retried after no answer is due a few hours later (`RETRY_AFTER_MINUTES`, `src/modules/call/call-retry-time.ts`; a morning miss is retried after noon the same day so the no-pickup hit's morning + evening rule still works, morning/evening by the IST time of each call). Automatic WhatsApp/SMS/app messages keep their daytime send windows (quiet hours), walk-in interviews keep their window (`walkInStart`–`walkInEnd`) and booked phone interviews keep 09:00–21:00 (`PHONE_INTERVIEW_START/END`).
 - **Never collect** religion, caste, marital status or health conditions.
 - **Joining reward:** none (owner decision, 1 Dec 2026; job seeker terms 1.3 clause 10). `PricingPolicy.joiningRewardPaise` is 0 and the daily job queues nothing while it is 0; a reward already due under an earlier version is still paid. (Was: ₹200 after 30 days in the job.)
 

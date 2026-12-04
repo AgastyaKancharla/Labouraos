@@ -97,8 +97,6 @@ export interface MonthTargets {
 
 export interface HomeData {
   now: string;
-  callingHours: { start: string; end: string };
-  inCallingHours: boolean;
   attendanceStatus: string | null;
   canCall: boolean;
   /** The phone the calling system rings is set (Home → "Your calling phone"). Older answers leave it out. */
@@ -125,9 +123,9 @@ export interface HomeData {
 
 export interface CallNextResult {
   placed: boolean;
-  blocked: null | 'outside_calling_hours' | 'not_available' | 'nothing_to_call' | 'call_refused';
+  /** No time-of-day block: calls at any time (owner decision, 5 Dec 2026). */
+  blocked: null | 'not_available' | 'nothing_to_call' | 'call_refused';
   message?: string;
-  callingHours: { start: string; end: string };
   item: WorkItem | null;
   callRecordId: string | null;
 }
@@ -157,8 +155,6 @@ interface ProfileBase {
   contactBlocks?: Array<'wrong_number' | 'do_not_call'>;
   canCallNow: boolean;
   attendanceAvailable: boolean;
-  inCallingHours: boolean;
-  callingHours: { start: string; end: string };
   id: string;
   code: string;
   name: string;
@@ -175,6 +171,7 @@ export interface SeekerProfile extends ProfileBase {
   travelDistanceKm: number | null;
   shiftPreference: string | null;
   availableFrom: string | null;
+  /** His own best time to call: information only, never locks the Call button (owner, 5 Dec 2026). */
   bestTime: { start: string; end: string };
   withinBestTimeNow: boolean;
   registeredBy: string | null;

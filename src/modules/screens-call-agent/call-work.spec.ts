@@ -216,7 +216,7 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
     expect(call).toMatchObject({ staffId: agent.id, subjectId: nearRefund.id, direction: 'outbound' });
   });
 
-  it('Call next refuses when the agent is not Available, and outside calling hours', async () => {
+  it('Call next refuses when the agent is not Available (and never for the time of day)', async () => {
     const notAvailable = await request(app.getHttpServer())
       .post('/call-work/call-next')
       .set('Authorization', `Bearer ${tokenFor(idleAgent)}`)
@@ -224,16 +224,20 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
       .expect(201);
     expect(notAvailable.body).toMatchObject({ placed: false, blocked: 'not_available' });
 
-    clock.at = new Date('2026-11-11T16:00:00.000Z'); // 21:30 IST
-    try {
-      const late = await request(app.getHttpServer())
-        .post('/call-work/call-next')
-        .set('Authorization', `Bearer ${tokenFor(agent)}`)
-        .send({})
-        .expect(201);
-      expect(late.body).toMatchObject({ placed: false, blocked: 'outside_calling_hours' });
-    } finally {
-      clock.at = NOON_ISH;
+    // Owner decision (5 Dec 2026): no calling window. At 23:30 and 06:00 IST nothing on the
+    // list is locked for the time of day and the Call buttons stay on.
+    for (const at of ['2026-11-11T18:00:00.000Z' /* 23:30 IST */, '2026-11-11T00:30:00.000Z' /* 06:00 IST */]) {
+      clock.at = new Date(at);
+      try {
+        const home = await request(app.getHttpServer()).get('/call-work/home').set('Authorization', `Bearer ${tokenFor(agent)}`).expect(200);
+        expect(home.body.canCall).toBe(true);
+        expect(home.body).not.toHaveProperty('inCallingHours');
+        const reasons = home.body.work.items.map((i: { lockedReason: string | null }) => i.lockedReason);
+        expect(reasons).not.toContain('outside_calling_hours');
+        expect(reasons).not.toContain('outside_his_window');
+      } finally {
+        clock.at = NOON_ISH;
+      }
     }
   });
 
@@ -429,8 +433,8 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
     }
     const retries = await prisma.callTask.findMany({ where: { sourceCallRecordId: call.id, kind: 'retry' } });
     expect(retries).toHaveLength(1);
-    // Missed at 11:30 IST: tried again this afternoon, at noon IST.
-    expect(retries[0]!.dueAt.toISOString()).toBe('2026-11-11T06:30:00.000Z');
+    // Missed at 11:30:30 IST: tried again 3 hours later, this afternoon (owner, 5 Dec 2026).
+    expect(retries[0]!.dueAt.toISOString()).toBe('2026-11-11T09:00:30.000Z');
     const messages = await prisma.messageLog.findMany({ where: { subjectId: nearRefund.id, template: 'call_attempt_notice' } });
     // "We tried to call you" goes on WhatsApp and SMS together, once (rev 211).
     expect(messages.map((m) => m.channel).sort()).toEqual(['sms', 'whatsapp']);
@@ -439,12 +443,12 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
       .get(`/call-work/calls/${call.id}`)
       .set('Authorization', `Bearer ${tokenFor(agent)}`)
       .expect(200);
-    expect(screen.body).toMatchObject({ final: true, answered: false, noAnswer: { nextTryAt: '2026-11-11T06:30:00.000Z', missedForHit: 2 } });
+    expect(screen.body).toMatchObject({ final: true, answered: false, noAnswer: { nextTryAt: '2026-11-11T09:00:30.000Z', missedForHit: 2 } });
     expect(screen.body.noAnswer.whatsapp).not.toBeNull();
     await request(app.getHttpServer()).get(`/call-work/calls/${call.id}`).set('Authorization', `Bearer ${tokenFor(idleAgent)}`).expect(403);
   });
 
-  it('"Call me back" needs a future time inside calling hours and puts him back on the list then', async () => {
+  it('"Call me back" needs a future time (any time of day) and puts him back on the list then', async () => {
     const answered = await prisma.callRecord.create({
       data: {
         code: `CR-CW-${stamp}`,
@@ -467,11 +471,6 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
       .post(url)
       .set(auth)
       .send({ agentOutcome: 'callback_requested', callbackAt: '2026-11-11T05:00:00.000Z' })
-      .expect(400);
-    await request(app.getHttpServer())
-      .post(url)
-      .set(auth)
-      .send({ agentOutcome: 'callback_requested', callbackAt: '2026-11-11T16:30:00.000Z' })
       .expect(400);
     await request(app.getHttpServer()).post(url).set(auth).send({ agentOutcome: 'rejected_offer' }).expect(400);
     const ok = await request(app.getHttpServer())

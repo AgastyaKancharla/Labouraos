@@ -27,13 +27,14 @@ const toMinutes = (hhmm: string) => {
 const toClock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 /**
- * 4 Dec (live test): the time list offered in-person interviews up to 9 PM (the calling hours).
+ * 4 Dec (live test): the time list offered in-person interviews up to 9 PM (the phone interview hours).
  * Interviews are walk-in, 10:30 AM–6:00 PM by default (§6): an in-person interview starts
  * inside the walk-in hours and its hour ends by their end (the server refuses anything else).
- * Phone interviews keep the calling hours.
+ * Phone interviews keep their own hours, 9 AM–9 PM (staff calls have no time window since
+ * 5 Dec 2026, but a phone interview is an appointment with the owner and the candidate).
  */
-export function timeRange(type: InterviewType, ctx: BookingContext, calling: { start: string; end: string }): { from: string; to: string } {
-  if (type === 'phone') return { from: calling.start, to: calling.end };
+export function timeRange(type: InterviewType, ctx: BookingContext, phone: { start: string; end: string }): { from: string; to: string } {
+  if (type === 'phone') return { from: phone.start, to: phone.end };
   if (ctx.inPersonTimes) return ctx.inPersonTimes;
   const start = toMinutes(ctx.walkInStart);
   const end = toMinutes(ctx.walkInEnd);
@@ -94,11 +95,15 @@ function Book({ ctx, jobSeekerId }: { ctx: BookingContext; jobSeekerId: string }
   const homeFirst = Boolean(ctx.workplaceIsHome && ctx.firstInterviewHere);
   const [type, setTypeOnly] = useState<InterviewType>(homeFirst ? 'laboura_office' : 'at_shop');
   const hours = settings.data;
-  const range = timeRange(type, ctx, { start: hours?.callingHoursStart ?? '09:00', end: hours?.callingHoursEnd ?? '21:00' });
+  const phoneHours = {
+    start: hours?.phoneInterviewStart ?? hours?.callingHoursStart ?? '09:00',
+    end: hours?.phoneInterviewEnd ?? hours?.callingHoursEnd ?? '21:00',
+  };
+  const range = timeRange(type, ctx, phoneHours);
   // A time picked for a phone interview may be outside the walk-in hours: pick it again.
   const setType = (next: InterviewType) => {
     setTypeOnly(next);
-    const r = timeRange(next, ctx, { start: hours?.callingHoursStart ?? '09:00', end: hours?.callingHoursEnd ?? '21:00' });
+    const r = timeRange(next, ctx, phoneHours);
     if (time && (time < r.from || time > r.to)) setTime('');
   };
   const [attend, setAttend] = useState(ctx.attendanceRequired);

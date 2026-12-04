@@ -75,8 +75,6 @@ export const callAgentEn = {
   'ca.stuck.payment': 'stuck at payment',
   'ca.stuck.payment_failed': 'UPI failed {count}×',
 
-  'ca.locked.outside_calling_hours': 'calls only {start} – {end}',
-  'ca.locked.outside_his_window': 'his time {start} – {end}',
   'ca.locked.no_call_consent': 'no call-recording consent',
   'ca.locked.no_matching_consent': 'no job-matching consent',
   'ca.locked.due_later': 'due {time}',
@@ -100,7 +98,6 @@ export const callAgentEn = {
   'ca.block.do_not_call': 'Do not call: he asked not to be called. Calls and messages are blocked until a Team Lead lifts it.',
   'ca.block.wrong_number': 'Wrong number: retries and messages are stopped until the number is corrected.',
 
-  'ca.blocked.outside_calling_hours': 'Calls are placed only between {start} and {end}.',
   'ca.blocked.not_available': 'Calls start when your status is Active.',
   'ca.blocked.nothing_to_call': 'No one to call right now.',
   'ca.blocked.call_refused': 'The call could not be placed: {message}',
@@ -160,7 +157,7 @@ export const callAgentEn = {
   'ca.profile.registration': 'Registration: {done} of {total} steps done',
   'ca.profile.registrationDone': 'Registration: all 4 steps done',
   'ca.profile.callingNote':
-    'Calling rings your phone first, then theirs. Both of you see only Laboura’s number, and the call is recorded. The Call button locks outside 9 AM – 9 PM and outside their best time, and says why.',
+    'Calling rings your phone first, then theirs. Both of you see only Laboura’s number, and the call is recorded. You can call at any time of day; their best time to call is shown as a guide. If the Call button is locked, it says why.',
   'ca.profile.details': 'Details',
   'ca.profile.trades': 'Trades',
   'ca.profile.travels': 'Travels up to',
@@ -290,7 +287,7 @@ export const callAgentEn = {
   'ca.call.book': 'Book an interview now',
   'ca.call.withdraw': 'He wants to withdraw consent',
   'ca.call.noAnswerLink': 'If he doesn’t pick up, this form doesn’t appear: the calling system records it, a WhatsApp goes out and a retry is scheduled.',
-  'ca.call.hoursNote': 'No answer, busy and missed calls are recorded by the calling system on their own — you never type them. Calls are placed only {start} – {end}.',
+  'ca.call.hoursNote': 'No answer, busy and missed calls are recorded by the calling system on their own — you never type them.',
   'ca.call.pickOne': 'Pick what he said.',
   'ca.call.needTime': '“Call me back” needs a date and a time.',
   'ca.call.needReason': 'Write the reason he turned it down.',

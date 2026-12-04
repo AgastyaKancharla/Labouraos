@@ -8,8 +8,6 @@ import { businessStage, noRecordStage, referralStage, seekerStage } from './sign
 const ist = (s: string) => new Date(`${s}:00+05:30`);
 
 const policy = {
-  callingHoursStart: '09:00',
-  callingHoursEnd: '21:00',
   shiftStart: '09:30',
   shiftEnd: '18:30',
   weeklyOffDays: [0],
@@ -28,8 +26,6 @@ describe('Sign-up settings (CEO-editable, defaults until the Settings columns ex
       paymentStopWorkingMinutes: 120,
       maxCallTries: 3,
       callTryDays: 3,
-      callingHoursStart: '09:00',
-      callingHoursEnd: '21:00',
       workdayStart: '09:30',
     });
     expect(missingSettingColumns(policy)).toEqual(Object.keys(SIGNUP_SETTING_DEFAULTS));
@@ -44,12 +40,18 @@ describe('Sign-up settings (CEO-editable, defaults until the Settings columns ex
   });
 });
 
-describe('Working time: calling hours, working days, holidays', () => {
-  it('the call window is the shift inside the calling hours, narrowed to the person’s window', () => {
+describe('Working time: the office working day, working days, holidays', () => {
+  it('the call window is the shift, narrowed to the person’s window (no calling window: owner, 5 Dec 2026)', () => {
     expect(window).toEqual({ start: 9 * 60 + 30, end: 18 * 60 + 30 });
     expect(callWindow(settings, { start: '18:00', end: '21:00' })).toEqual({ start: 18 * 60, end: 18 * 60 + 30 });
-    // No overlap with the shift: the shift inside the calling hours is used.
+    // No overlap with the shift: the shift is used.
     expect(callWindow(settings, { start: '19:00', end: '21:00' })).toEqual(window);
+    // "Any time" (00:00–23:59) is the shift.
+    expect(callWindow(settings, { start: '00:00', end: '23:59' })).toEqual(window);
+    // A shift outside the old 9 AM – 9 PM hours is no longer cut to them.
+    expect(callWindow({ ...settings, workdayStart: '07:00', workdayEnd: '22:30' })).toEqual({ start: 7 * 60, end: 22 * 60 + 30 });
+    // Unreadable office hours: the whole day.
+    expect(callWindow({ ...settings, workdayStart: 'x', workdayEnd: 'y' })).toEqual({ start: 0, end: 24 * 60 });
   });
 
   it('"next working morning" skips the weekly day off and public holidays', () => {
@@ -74,7 +76,7 @@ describe('Working time: calling hours, working days, holidays', () => {
     expect(addWorkingMinutes(ist('2026-11-14T22:00'), 120, plain, window)).toEqual(ist('2026-11-16T11:30'));
   });
 
-  it('never makes a call due outside calling hours, on a day off or on a holiday', () => {
+  it('never makes a sign-up call due outside the working day, on a day off or on a holiday', () => {
     expect(nextCallableAt(ist('2026-11-13T20:00'), plain, window)).toEqual(ist('2026-11-14T09:30'));
     expect(nextCallableAt(ist('2026-11-15T11:00'), plain, window)).toEqual(ist('2026-11-16T09:30'));
     expect(nextCallableAt(ist('2026-11-16T11:00'), withHoliday, window)).toEqual(ist('2026-11-17T09:30'));
@@ -82,10 +84,10 @@ describe('Working time: calling hours, working days, holidays', () => {
     expect(istDateKey(ist('2026-11-16T00:10').getTime())).toBe('2026-11-16');
   });
 
-  it('reminders wait out quiet hours (9 PM to 9 AM), any day of the week', () => {
-    expect(reminderAt(ist('2026-11-13T14:00'), 30, settings)).toEqual(ist('2026-11-13T14:30'));
-    expect(reminderAt(ist('2026-11-13T20:45'), 30, settings)).toEqual(ist('2026-11-14T09:00'));
-    expect(reminderAt(ist('2026-11-15T07:00'), 30, settings)).toEqual(ist('2026-11-15T09:00'));
+  it('reminders (automatic messages, not calls) still wait out quiet hours (9 PM to 9 AM), any day of the week', () => {
+    expect(reminderAt(ist('2026-11-13T14:00'), 30)).toEqual(ist('2026-11-13T14:30'));
+    expect(reminderAt(ist('2026-11-13T20:45'), 30)).toEqual(ist('2026-11-14T09:00'));
+    expect(reminderAt(ist('2026-11-15T07:00'), 30)).toEqual(ist('2026-11-15T09:00'));
   });
 });
 

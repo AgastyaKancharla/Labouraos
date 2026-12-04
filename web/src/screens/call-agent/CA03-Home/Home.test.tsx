@@ -58,7 +58,7 @@ describe('Call agent Home (CA03)', () => {
   it('Call next asks the server for the next person and opens the call', async () => {
     const api = mockApi({
       'GET /call-work/home': homeData(),
-      'POST /call-work/call-next': { placed: true, blocked: null, callingHours: { start: '09:00', end: '21:00' }, item: homeData().work.items[0], callRecordId: 'c1' },
+      'POST /call-work/call-next': { placed: true, blocked: null, item: homeData().work.items[0], callRecordId: 'c1' },
     });
     signInAs('call_agent');
     renderScreen(<Home />, path);
