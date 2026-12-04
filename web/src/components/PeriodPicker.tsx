@@ -1,12 +1,15 @@
 import { useId } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import { customPeriod, periodFor, periodRangeLabel, type Period, type PeriodPreset } from '../lib/period';
-import { useNow } from '../lib/useNow';
+import { useClock } from '../lib/useNow';
+import { useRollingPeriod } from '../lib/useRollingPeriod';
 
 /**
  * Today / This week / This month / Custom with a from–to range, as on every
  * portal screen (C-Payments, MG-Home…). Dates are IST calendar days; turn the
- * value into API parameters with periodToUtcRange().
+ * value into API parameters with periodToUtcRange(). A preset is worked out
+ * from the clock when it is picked, and moves on to the new IST day by itself
+ * when the page stays open past midnight in India.
  */
 const PRESETS: Exclude<PeriodPreset, 'custom'>[] = ['today', 'week', 'month'];
 
@@ -16,8 +19,9 @@ export function PeriodPicker({ value, onChange, showLabel = true }: {
   showLabel?: boolean;
 }) {
   const t = useT();
-  const now = useNow();
+  const clock = useClock();
   const id = useId();
+  useRollingPeriod(value, onChange);
   const labelKey = { today: 'period.today', week: 'period.week', month: 'period.month', custom: 'period.custom' } as const;
 
   return (
@@ -29,7 +33,7 @@ export function PeriodPicker({ value, onChange, showLabel = true }: {
             type="button"
             className={value.preset === p ? 'tab on' : 'tab'}
             aria-pressed={value.preset === p}
-            onClick={() => onChange(periodFor(p, now))}
+            onClick={() => onChange(periodFor(p, clock()))}
           >
             {t(labelKey[p])}
           </button>

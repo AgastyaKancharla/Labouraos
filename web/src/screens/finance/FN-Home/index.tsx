@@ -11,7 +11,7 @@ import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { canExportLists, downloadTextFile, toCsv } from '../../../lib/csv';
-import { formatMonthIST, formatTimeIST, istPartOfDay } from '../../../lib/format/date';
+import { formatMonthIST, formatTimeIST, istDateKey, istPartOfDay } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -99,7 +99,7 @@ export default function MoneyToday() {
   const downloadToday = () => {
     if (!d) return;
     downloadTextFile(
-      `money-today-${now.toISOString().slice(0, 10)}.csv`,
+      `money-today-${istDateKey(now)}.csv`,
       toCsv(d.today, [
         { header: 'Time (IST)', value: (l) => formatTimeIST(l.at) },
         { header: 'In / out', value: (l) => (l.direction === 'credit' ? 'In' : 'Out') },

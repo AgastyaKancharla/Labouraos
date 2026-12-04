@@ -21,6 +21,7 @@ import { bizAutoEn } from './bizAuto';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
+import { statementEn } from './statement';
 export const en = {
   "app.name": "Laboura",
   "common.loading": "Loading…",
@@ -690,9 +691,10 @@ export const en = {
   ...attendanceEn,
   ...workerLeftEn,
   ...consoleListsEn,
+  ...statementEn,
 } as const;
 
 export type MessageKey = keyof typeof en;
 /** Keys added on 17 Nov (fixes17.ts): English only, so Kannada and Hindi have no copy (English shows). */
-export type EnglishOnlyKey = keyof typeof fixes17En | keyof typeof reg21NovEn | keyof typeof visit22En;
+export type EnglishOnlyKey = keyof typeof fixes17En | keyof typeof reg21NovEn | keyof typeof visit22En | keyof typeof statementEn;
 export type Messages = Record<Exclude<MessageKey, EnglishOnlyKey>, string> & Partial<Record<EnglishOnlyKey, string>>;

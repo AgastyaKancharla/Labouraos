@@ -94,8 +94,8 @@ export interface RenderOptions {
   path?: string;
   /** Route pattern for useParams, e.g. '/ceo/businesses/:id'. Defaults to path. */
   route?: string;
-  /** Fixed "now" for the screen (useNow / useClock). */
-  now?: Date;
+  /** Fixed "now" for the screen (useNow / useClock), or a clock a test can move on. */
+  now?: Date | (() => Date);
 }
 
 /** Renders one screen with every provider, a router and (optionally) its portal shell. */
@@ -103,7 +103,7 @@ export function renderScreen(ui: ReactElement, options: RenderOptions = {}) {
   const { portal, path = '/', route, now } = options;
   const queryClient = createQueryClient();
   queryClient.setDefaultOptions({ queries: { retry: false, staleTime: 0 } });
-  const clock = now ? () => now : () => new Date();
+  const clock = typeof now === 'function' ? now : now ? () => now : () => new Date();
   const wrap = (node: ReactElement) => {
     const wrapped: ReactNode = portal ? <AppShell portal={portalByKey(portal)}>{node}</AppShell> : node;
     return (

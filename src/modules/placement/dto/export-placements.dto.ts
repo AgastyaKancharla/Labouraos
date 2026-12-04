@@ -1,4 +1,5 @@
 import { maskCsvPhoneColumns } from '../../../common/csv/csv-phone-mask';
+import { istDayOf } from '../claim-dates';
 
 export interface ExportPlacementsQueryDto {
   from?: string;
@@ -71,4 +72,9 @@ export function formatPlacementsCsv(
     lines.push(cells.join(','));
   }
   return lines.join('\n');
+}
+
+/** The CSV's file name, dated with the day in India (at 00:10 IST on 4 Dec: 2026-12-04, not the UTC 3 Dec). */
+export function placementsExportFileName(now: Date): string {
+  return `placements-export-${istDayOf(now)}.csv`;
 }

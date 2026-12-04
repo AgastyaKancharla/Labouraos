@@ -93,3 +93,58 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     expect(home.guarantee.active).toBe(false);
   });
 });
+
+/**
+ * The partner's "paid this year" counts from 1 April, 00:00 IST. At 00:10 IST on
+ * 1 April 2027 UTC is still 31 March (18:40), so the old UTC-month rule kept the
+ * year that had just ended and counted last year's payouts.
+ */
+describe('Referral partner Home: the financial year starts at midnight IST on 1 April', () => {
+  const originalUrl = process.env.PUBLIC_APP_URL;
+  beforeAll(() => {
+    process.env.PUBLIC_APP_URL = 'https://app.example.test';
+  });
+  afterAll(() => {
+    if (originalUrl === undefined) delete process.env.PUBLIC_APP_URL;
+    else process.env.PUBLIC_APP_URL = originalUrl;
+  });
+
+  const homeAt = async (now: Date) => {
+    const prisma = {
+      referral: {
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ code: 'RF-00001', name: 'Test Partner', pausedAt: null, photoStoragePath: null }),
+        findUnique: jest.fn().mockResolvedValue({ shareSlug: 'slug-1' }),
+      },
+      referralIdentityVerification: { findFirst: jest.fn().mockResolvedValue(null) },
+      payoutAccount: { findFirst: jest.fn().mockResolvedValue(null) },
+      consent: { findFirst: jest.fn().mockResolvedValue(null) },
+      jobSeeker: { findMany: jest.fn().mockResolvedValue([]) },
+      payment: {
+        findMany: jest.fn().mockResolvedValue([
+          // paid at 10:00 IST on 15 March 2027: last financial year
+          { amount: 15000, status: 'succeeded', createdAt: new Date('2027-03-15T04:30:00Z'), paidAt: new Date('2027-03-15T04:30:00Z'), bankUtr: 'U1', gatewayReference: null },
+        ]),
+      },
+    };
+    const service = new CustomerHomeService(
+      prisma as never,
+      { now: () => now } as never,
+      {} as never,
+      { current: jest.fn().mockResolvedValue(SEEDED_PRICING_POLICY) } as never,
+      {} as never,
+    );
+    const profile = { id: 'p2', accountId: 'a2', kind: 'referral' as const, role: 'self', jobSeekerId: null, businessId: null, branchId: null, referralId: 'rf1' };
+    return service.referralHome(profile);
+  };
+
+  it('at 00:10 IST on 1 April the new year has begun: March payouts are not this year', async () => {
+    const home = await homeAt(new Date('2027-03-31T18:40:00Z'));
+    expect(home.money.paidPaise).toBe(15000);
+    expect(home.money.yearTotalPaise).toBe(0);
+  });
+
+  it('at 23:55 IST on 31 March they still count', async () => {
+    const home = await homeAt(new Date('2027-03-31T18:25:00Z'));
+    expect(home.money.yearTotalPaise).toBe(15000);
+  });
+});

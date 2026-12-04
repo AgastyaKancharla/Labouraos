@@ -16,6 +16,7 @@ import { firstName } from '../customer-account/customer-account.service';
 import { loadStandingWithdrawals, REFUND_ENDING_CONSENT_PURPOSES } from '../consent/consent-withdrawal-state';
 import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, type CandidatePhotoStorage } from '../job-seeker/photo-storage';
 import { candidateAge, interviewResultOpensAt } from '../vacancy/interview-result-window';
+import { financialYear } from '../finance/finance-rules';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A recorded interview result stays on the business Home card for 3 days. */
@@ -373,7 +374,8 @@ export class CustomerHomeService {
   async referralHome(profile: ScopedProfile) {
     const referralId = profile.referralId!;
     const now = this.clock.now();
-    const yearStart = new Date(Date.UTC(now.getUTCMonth() >= 3 ? now.getUTCFullYear() : now.getUTCFullYear() - 1, 3, 1) - 330 * 60_000);
+    // The Indian financial year (1 April, 00:00 IST): at 00:10 IST on 1 April the new year has begun.
+    const yearStart = financialYear(now).from;
     const [referral, verification, payoutAccount, consent, referred, payouts, policy] = await Promise.all([
       this.prisma.referral.findUniqueOrThrow({
         where: { id: referralId },

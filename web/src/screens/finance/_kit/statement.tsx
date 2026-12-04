@@ -7,8 +7,9 @@ import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatINR } from '../../../lib/format/money';
-import { istDateKey } from '../../../lib/format/date';
+import { formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
+import { useT } from '../../../i18n/I18nProvider';
 import { FormAction } from './kit';
 
 /**
@@ -19,8 +20,11 @@ import { FormAction } from './kit';
  * is then matched (FN-Match), returned, or set aside like any other.
  */
 export function AddFromStatement({ variant = 'primary' }: { variant?: 'primary' | 'secondary' }) {
+  const t = useT();
   const now = useNow(60_000);
+  // Both in India time: at 00:10 IST on 4 Dec, today is 4 Dec and the time is 00:10.
   const today = istDateKey(now);
+  const clockNow = formatTimeIST(now);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(today);
   const [time, setTime] = useState('');
@@ -45,8 +49,9 @@ export function AddFromStatement({ variant = 'primary' }: { variant?: 'primary' 
       api.post<{ match?: { status: string; paymentId: string | null }; closedDay?: string | null }>('/payments/bank-credits', {
         bankUtr: utr.trim(),
         amountPaise,
-        // The statement's date and time are Indian time; with no time, midday that day.
-        receivedAt: `${date}T${time || '12:00'}:00+05:30`,
+        // The statement's date and time are Indian time. With no time, the date alone:
+        // the server books it at midday that day, or now if today's midday hasn't come.
+        receivedAt: time ? `${date}T${time}:00+05:30` : date,
         payerName: payerName.trim() || undefined,
         remark: remark.trim() || undefined,
       }),
@@ -59,13 +64,29 @@ export function AddFromStatement({ variant = 'primary' }: { variant?: 'primary' 
       reset();
       void queryClient.invalidateQueries();
     },
-    onError: (e) => setError(e instanceof ApiError ? (e.status === 409 ? `UTR ${utr.replace(/\s+/g, '').toUpperCase()} is already in the books. Each statement line is added once.` : e.message) : 'Something went wrong. Try again.'),
+    onError: (e) =>
+      setError(
+        e instanceof ApiError
+          ? e.status === 409
+            ? `UTR ${utr.replace(/\s+/g, '').toUpperCase()} is already in the books. Each statement line is added once.`
+            : /receivedAt cannot be in the future/.test(e.message)
+              ? t('statement.laterThanNow')
+              : e.message
+          : 'Something went wrong. Try again.',
+      ),
   });
   const future = date > today;
-  const missing = !date || !utr.trim() || !amountPaise || amountPaise <= 0 || future;
+  // A time later than now on today's date (both IST).
+  const laterThanNow = !future && date === today && time !== '' && time > clockNow;
+  const missing = !date || !utr.trim() || !amountPaise || amountPaise <= 0 || future || laterThanNow;
+  const openForm = () => {
+    // A page left open since yesterday starts the form on today (IST), unless something was typed.
+    if (!utr.trim() && !amountPaise && !time) setDate(today);
+    setOpen(true);
+  };
   return (
     <>
-      <Button variant={variant} onClick={() => setOpen(true)}>
+      <Button variant={variant} onClick={openForm}>
         Add from statement
       </Button>
       <Modal
@@ -90,7 +111,7 @@ export function AddFromStatement({ variant = 'primary' }: { variant?: 'primary' 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div className="fin-form">
             <DateField label="Date on the statement" value={date} onChange={setDate} max={today} required error={future ? 'The date cannot be in the future' : undefined} />
-            <FieldShell label="Time (if shown)" hint="Leave empty if the statement shows no time">
+            <FieldShell label="Time (if shown)" hint="Leave empty if the statement shows no time" error={laterThanNow ? t('statement.laterThanNow') : undefined}>
               {({ inputId, describedBy }) => <input id={inputId} type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-describedby={describedBy} />}
             </FieldShell>
           </div>

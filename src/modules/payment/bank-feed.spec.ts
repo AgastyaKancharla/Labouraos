@@ -824,6 +824,35 @@ describe('Phase 16 Task 3: Bank Feed & Finance Confirmation', () => {
       expect(res.match.status).toBe('unmatched');
     });
 
+    describe('just after midnight in India (00:10 IST on 4 Dec = 18:40 UTC on 3 Dec)', () => {
+      const afterMidnight = new Date('2026-12-03T18:40:00Z');
+
+      it("accepts a line dated today in India with no time, at any hour, and books it on today's IST day", async () => {
+        await service.recordManualBankCredit({ bankUtr: 'U-IST-1', amountPaise: 49900, receivedAt: '2026-12-04' }, 'fin-staff-1', afterMidnight);
+        const data = prisma.bankCredit.create.mock.calls.at(-1)![0].data as { receivedAt: Date };
+        // Midday on 4 Dec has not come yet, so it is booked at the moment it is typed in: still 4 Dec in India.
+        expect(data.receivedAt.toISOString()).toBe('2026-12-03T18:40:00.000Z');
+        expect(new Date(data.receivedAt.getTime() + 330 * 60_000).toISOString().slice(0, 10)).toBe('2026-12-04');
+      });
+
+      it('books an earlier day with no time at midday IST, as before', async () => {
+        await service.recordManualBankCredit({ bankUtr: 'U-IST-2', amountPaise: 49900, receivedAt: '2026-12-03' }, 'fin-staff-1', afterMidnight);
+        const data = prisma.bankCredit.create.mock.calls.at(-1)![0].data as { receivedAt: Date };
+        expect(data.receivedAt.toISOString()).toBe('2026-12-03T06:30:00.000Z');
+      });
+
+      it('still refuses tomorrow in India, a time later than now today, and a date that does not exist', async () => {
+        const base = { bankUtr: 'U-IST-3', amountPaise: 49900 };
+        await expect(service.recordManualBankCredit({ ...base, receivedAt: '2026-12-05' }, 'fin-staff-1', afterMidnight)).rejects.toThrow(/future/);
+        await expect(service.recordManualBankCredit({ ...base, receivedAt: '2026-12-04T00:20:00+05:30' }, 'fin-staff-1', afterMidnight)).rejects.toThrow(/future/);
+        await expect(service.recordManualBankCredit({ ...base, receivedAt: '2026-02-30' }, 'fin-staff-1', afterMidnight)).rejects.toThrow(/valid date/);
+        expect(prisma.bankCredit.create).not.toHaveBeenCalled();
+        // a time that has passed today is fine
+        await service.recordManualBankCredit({ ...base, receivedAt: '2026-12-04T00:05:00+05:30' }, 'fin-staff-1', afterMidnight);
+        expect(prisma.bankCredit.create).toHaveBeenCalledTimes(1);
+      });
+    });
+
     it('says when the credit lands on a bank day already closed', async () => {
       prisma.bankDayClose.findUnique.mockResolvedValueOnce({ day: '2026-11-13' });
       const res = await service.recordManualBankCredit({ bankUtr: 'U3', amountPaise: 100, receivedAt: '2026-11-13T09:00:00+05:30' }, 'fin-staff-1', now);

@@ -9,7 +9,8 @@ import { api, type QueryValue } from '../../../lib/api/client';
 import { canExportLists, downloadTextFile, toCsv } from '../../../lib/csv';
 import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { customPeriod, periodFor, periodToUtcRange, type Period } from '../../../lib/period';
-import { useNow } from '../../../lib/useNow';
+import { useClock } from '../../../lib/useNow';
+import { useRollingPeriod } from '../../../lib/useRollingPeriod';
 import './ceo.css';
 
 /** Shared building blocks for the CEO portal screens (part 1). */
@@ -31,7 +32,9 @@ export function rangeQuery(period: ListPeriod): Record<string, string> {
 
 /** "Any date / Today / This week / This month / Custom" with from–to for Custom. */
 export function DateFilter({ value, onChange, label = 'Date' }: { value: ListPeriod; onChange: (p: ListPeriod) => void; label?: string }) {
-  const now = useNow();
+  const clock = useClock();
+  // Today / This week / This month follow the IST day when the page stays open past midnight.
+  useRollingPeriod(value, onChange);
   const preset = value?.preset ?? 'any';
   return (
     <label className="field">
@@ -42,6 +45,7 @@ export function DateFilter({ value, onChange, label = 'Date' }: { value: ListPer
           value={preset}
           onChange={(e) => {
             const v = e.target.value;
+            const now = clock();
             if (v === 'any') onChange(null);
             else if (v === 'custom') onChange(customPeriod(value?.from ?? periodFor('month', now).from, value?.to ?? periodFor('today', now).to));
             else onChange(periodFor(v as 'today' | 'week' | 'month', now));

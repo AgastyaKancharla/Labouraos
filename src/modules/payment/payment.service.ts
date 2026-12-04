@@ -42,7 +42,7 @@ import { invoiceLink } from '../placement/invoice-link';
 import { placementInvoiceAmounts } from '../placement/placement-invoice';
 import { mockPaymentToolsAllowed, paymentProviderMode } from './payment-mode';
 import { MonthLockService } from '../month-lock/month-lock.service';
-import { istDay } from '../finance/finance-rules';
+import { istDay, istDayBounds } from '../finance/finance-rules';
 import { assertUtrUnused, isUniqueViolation, normaliseUtr, utrUsed } from '../../common/money/utr-registry';
 import { alreadyExists, isDuplicatePayout, lockSubject } from '../../common/money/one-per-subject';
 import { isRuleBasedRefund, recordRefundRejection, refundLockKey } from '../refund/refund-rejection';
@@ -74,6 +74,38 @@ const PAYMENT_FLAG_KINDS = ['payment_mismatch', ...PAYOUT_FLAG_KINDS];
  */
 const MAX_MANUAL_CREDIT_PAISE = 1_00_00_000_00;
 const MANUAL_CREDIT_EARLIEST = new Date('2000-01-01T00:00:00+05:30');
+
+/**
+ * When a credit typed in from the statement landed. A date and time is taken as
+ * it is and refused if later than now. A date alone (the statement shows no time)
+ * is an Indian calendar day: any day up to today in India is accepted, at any
+ * hour, and is booked at midday that day, or at the moment it is typed in when
+ * today's midday has not come yet (so 4 Dec typed at 00:10 IST is 4 Dec, never
+ * "in the future" and never 3 Dec).
+ */
+export function manualCreditReceivedAt(value: Date | string, now: Date): Date {
+  const text = typeof value === 'string' ? value.trim() : null;
+  if (text !== null && /^\d{4}-\d{2}-\d{2}$/.test(text)) {
+    let bounds: { from: Date; to: Date };
+    try {
+      bounds = istDayBounds(text);
+    } catch {
+      throw new BadRequestException('receivedAt must be a valid date');
+    }
+    if (istDay(bounds.from) !== text) throw new BadRequestException('receivedAt must be a valid date');
+    if (text > istDay(now)) throw new BadRequestException('receivedAt cannot be in the future');
+    const midday = new Date(bounds.from.getTime() + 12 * 3600 * 1000);
+    return midday.getTime() > now.getTime() ? now : midday;
+  }
+  const receivedAt = new Date(value);
+  if (isNaN(receivedAt.getTime())) {
+    throw new BadRequestException('receivedAt must be a valid date');
+  }
+  if (receivedAt.getTime() > now.getTime()) {
+    throw new BadRequestException('receivedAt cannot be in the future');
+  }
+  return receivedAt;
+}
 
 /**
  * A payout flag closed as fraud: outcome 'fraud' recorded on it, or (closed
@@ -915,13 +947,7 @@ export class PaymentService {
     if (typeof amountPaise !== 'number' || !Number.isSafeInteger(amountPaise) || amountPaise <= 0 || amountPaise > MAX_MANUAL_CREDIT_PAISE) {
       throw new BadRequestException('amountPaise must be a positive whole number of paise, at most ₹1,00,00,000');
     }
-    const receivedAt = new Date(dto.receivedAt);
-    if (isNaN(receivedAt.getTime())) {
-      throw new BadRequestException('receivedAt must be a valid date');
-    }
-    if (receivedAt.getTime() > now.getTime()) {
-      throw new BadRequestException('receivedAt cannot be in the future');
-    }
+    const receivedAt = manualCreditReceivedAt(dto.receivedAt, now);
     if (receivedAt.getTime() < MANUAL_CREDIT_EARLIEST.getTime()) {
       throw new BadRequestException('receivedAt is before the year 2000; check the year on the statement');
     }
