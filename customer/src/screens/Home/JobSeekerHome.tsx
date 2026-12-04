@@ -11,6 +11,7 @@ import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { colors } from '@/theme';
 import type { HeroInfo } from './hero';
+import { AskTimeChange } from './AskTimeChange';
 
 /** Google Maps directions to the interview (opens the maps app or browser). */
 export function directionsUrl(i: NonNullable<JobSeekerHome['interview']>): string {
@@ -158,8 +159,23 @@ export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profil
               <Text variant="muted">{t('jsHome.replyBy', { day: formatDayIst(home.interview.replyDueAt), time: formatTimeIst(home.interview.replyDueAt) })}</Text>
             ) : null}
             <Button label={t('jsHome.directions')} variant="secondary" onPress={() => void Linking.openURL(directionsUrl(home.interview!))} testID="js-home-directions" />
+            {/* 4 Dec 2026: a request to his agent; the time changes only when the agent changes it. */}
+            <AskTimeChange
+              profileId={profileId}
+              interviewId={home.interview.id}
+              canAsk={home.interview.canAskTimeChange}
+              requested={home.interview.timeChangeRequested}
+              testID="js-home-ask-time"
+            />
             <Text variant="muted">{t('jsHome.interviewCall')}</Text>
           </View>
+        </Card>
+      ) : null}
+
+      {/* 4 Dec 2026: he said yes after the interview time had passed; nothing was confirmed. */}
+      {!home.interview && home.interviewTimePassed ? (
+        <Card title={t('ivChange.timePassedTitle')} accent="orange" emoji="🕒" testID="js-home-time-passed">
+          <Banner tone="info" message={t('ivChange.timePassed')} />
         </Card>
       ) : null}
 

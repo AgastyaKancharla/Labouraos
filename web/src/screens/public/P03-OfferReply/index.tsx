@@ -22,6 +22,7 @@ export default function OfferReply() {
   const [confirmNo, setConfirmNo] = useState(false);
   const [booked, setBooked] = useState<BookedDetails | null>(null);
   const [declined, setDeclined] = useState(false);
+  const [timePassed, setTimePassed] = useState(false);
 
   if (offer.isLoading) return <Loading />;
   if (offer.error || !offer.data) return <LinkProblem error={offer.error} onRetry={() => void offer.refetch()} />;
@@ -45,6 +46,17 @@ export default function OfferReply() {
       </>
     );
   }
+  // 4 Dec 2026 (owner): a yes after the interview time has passed confirms nothing; his agent calls with a new time.
+  if (timePassed || o.needsNewTime) {
+    return (
+      <>
+        <PageTitle emoji="🕒">{t('pub.offer.timePassedTitle')}</PageTitle>
+        <Warn>
+          <span data-testid="time-passed">{t('pub.offer.timePassed')}</span>
+        </Warn>
+      </>
+    );
+  }
   if (declined) {
     return (
       <>
@@ -60,6 +72,7 @@ export default function OfferReply() {
     try {
       const result = await interviewApi.reply(token, answer);
       if (answer === 'yes' && result.booked) setBooked(result.booked);
+      else if (answer === 'yes' && result.timePassed) setTimePassed(true);
       else setDeclined(true);
     } catch (e) {
       setError(e);

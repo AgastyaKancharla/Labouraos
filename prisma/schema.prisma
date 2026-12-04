@@ -848,7 +848,7 @@ model Interview {
   proposedBy               Staff                 @relation("InterviewProposedBy", fields: [proposedByStaffId], references: [id], onDelete: Restrict)
   proposedAt               DateTime              @default(now())
   suitabilitySnapshot      Json
-  status                   String                @default("offered") // offered, confirmed, declined, no_reply, completed, no_show, cancelled, no_result
+  status                   String                @default("offered") // offered, confirmed, declined, no_reply, completed, no_show, cancelled, no_result, rescheduled
   offerMessageLogIds       String[]              @default([])
   offerSentAt              DateTime
   replyDueAt               DateTime
@@ -901,6 +901,25 @@ model Interview {
   phoneInterviewCallRecordId String?
   placement                Placement?
   replacementCandidates    ReplacementCandidate[]
+  /// 4 Dec 2026 (owner): "Change time". The interview this one replaced (same vacancy and job
+  /// seeker); the replaced one has status rescheduled. Never a hit, never a no-show.
+  rescheduledFromId        String?               @unique
+  rescheduledFrom          Interview?            @relation("InterviewReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo            Interview?            @relation("InterviewReschedule")
+  /// How many times this interview's chain has been given a new time (0 for a first booking).
+  rescheduleCount          Int                   @default(0)
+  /// On the replaced interview: who asked for the new time (business_owner, job_seeker, laboura), why, who changed it and when.
+  rescheduleAskedBy        String?
+  rescheduleReason         String?
+  rescheduledAt            DateTime?
+  rescheduledByStaffId     String?
+  /// "Cancel interview" by staff: who and when (the reason is cancelReason, the words cancelNote).
+  cancelledAt              DateTime?
+  cancelledByStaffId       String?
+  cancelNote               String?
+  /// 4 Dec 2026 (owner): he said yes after the slot had ended. His reply is recorded (no no-reply
+  /// hit), nothing is confirmed, and his agent gives a new time.
+  needsNewTimeAt           DateTime?
   createdAt                DateTime              @default(now())
   updatedAt                DateTime              @updatedAt
 

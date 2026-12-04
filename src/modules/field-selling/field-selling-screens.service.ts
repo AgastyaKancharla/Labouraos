@@ -1,4 +1,5 @@
 import { coversPiece } from '../field-visit/field-handover.service';
+import { canChange } from '../vacancy/interview-change';
 import { inPersonStartWindow } from './in-person-window';
 import { agentViewerFor, businessForViewer, heldByAgent } from '../business/business-agent-view';
 import { isBusinessSuspended } from '../business/business-candidate-access';
@@ -408,6 +409,7 @@ export class FieldSellingScreensService {
         vacancy: { include: { branch: { select: { contactPersonName: true, contactPersonRole: true, contactPersonPhone: true } } } },
         placement: { include: { payments: { where: { type: 'placement_fee' }, orderBy: { createdAt: 'desc' }, take: 1 } } },
         callRecord: { select: { id: true, answered: true, providerStatus: true, startedAt: true, answeredAt: true } },
+        rescheduledTo: { select: { id: true, slotStartsAt: true } },
       },
     });
     if (!interview) throw new NotFoundException('Interview not found');
@@ -417,7 +419,8 @@ export class FieldSellingScreensService {
     ) {
       throw new ForbiddenException('This interview is for another agent\'s business');
     }
-    const attendanceVisits = await this.prisma.interview.count({ where: { businessId: interview.businessId, id: { not: interview.id } } });
+    // An earlier time of this same interview (rescheduled) is not an earlier interview with the business.
+    const attendanceVisits = await this.prisma.interview.count({ where: { businessId: interview.businessId, id: { not: interview.id }, status: { not: 'rescheduled' } } });
     const payment = interview.placement?.payments[0] ?? null;
     return {
       id: interview.id,
@@ -446,6 +449,12 @@ export class FieldSellingScreensService {
       selectedSalaryPaise: interview.selectedSalaryPaise,
       selectedJoiningDate: interview.selectedJoiningDate,
       call: interview.callRecord,
+      // 4 Dec 2026: "Change time" / "Cancel" (the server checks who and when again on the write).
+      canChange: canChange(interview, this.clock.now()) && interview.business.accountAgentId === actor.id,
+      rescheduleCount: interview.rescheduleCount,
+      rescheduledTo: interview.rescheduledTo ? { id: interview.rescheduledTo.id, slotStartsAt: interview.rescheduledTo.slotStartsAt } : null,
+      cancelReason: interview.cancelReason,
+      needsNewTime: Boolean(interview.needsNewTimeAt),
       candidate: { id: interview.jobSeeker.id, code: interview.jobSeeker.code, firstName: firstName(interview.jobSeeker.name) },
       business: {
         id: interview.business.id,
@@ -586,7 +595,7 @@ export class FieldSellingScreensService {
       threeWayCalls: settings.threeWayCalls,
       // 25 Nov (rev 212, B9f): a home workplace's first interview is by phone or at the Laboura office.
       workplaceIsHome: vacancy.business.runsFromHome,
-      firstInterviewHere: (await this.prisma.interview.count({ where: { businessId: vacancy.businessId, status: { notIn: ['cancelled', 'declined'] } } })) === 0,
+      firstInterviewHere: (await this.prisma.interview.count({ where: { businessId: vacancy.businessId, status: { notIn: ['cancelled', 'declined', 'rescheduled'] } } })) === 0,
     };
   }
 }

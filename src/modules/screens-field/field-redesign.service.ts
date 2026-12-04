@@ -244,7 +244,8 @@ export class FieldRedesignService {
         firstOnboardingsBy(this.prisma, staffId, window),
         this.prisma.vacancy.count({ where: { capturedByStaffId: staffId, confirmedAt: window } }),
         this.prisma.candidateIntroduction.count({ where: { shownByStaffId: staffId, shownAt: window } }),
-        this.prisma.interview.count({ where: { proposedByStaffId: staffId, createdAt: window } }),
+        // 4 Dec 2026: a new time for an interview is not another booking.
+        this.prisma.interview.count({ where: { proposedByStaffId: staffId, createdAt: window, rescheduledFromId: null } }),
         this.attendedInterviews(staffId, window),
       ]);
     return {
@@ -597,7 +598,7 @@ export class FieldRedesignService {
         select: { vacancyId: true, shownAt: true, business: { select: { id: true, name: true } }, vacancy: { select: { tradeSkill: true } } },
       }),
       this.prisma.interview.findMany({
-        where: { proposedByStaffId: staffId, createdAt: window },
+        where: { proposedByStaffId: staffId, createdAt: window, rescheduledFromId: null },
         select: { id: true, code: true, status: true, createdAt: true, business: { select: { id: true, name: true } }, jobSeeker: { select: { name: true } } },
       }),
       this.attendedInterviews(staffId, window),
@@ -930,7 +931,8 @@ export class FieldRedesignService {
       this.prisma.candidateIntroduction.count({ where: { businessId: business.id } }),
       this.prisma.candidateIntroduction.count({ where: { businessId: business.id, shownByStaffId: actor.sub } }),
       this.shownByVacancy(vacancyIds),
-      this.prisma.interview.count({ where: { businessId: business.id } }),
+      // A moved interview is one interview (its old time is not counted again).
+      this.prisma.interview.count({ where: { businessId: business.id, status: { not: 'rescheduled' } } }),
       this.prisma.interview.count({ where: { businessId: business.id, slotStartsAt: { gte: dayStart, lt: dayEnd }, status: { in: ['offered', 'confirmed'] } } }),
       this.prisma.interview.count({ where: { businessId: business.id, slotStartsAt: { gte: dayEnd }, status: { in: ['offered', 'confirmed'] } } }),
       this.prisma.interview.findMany({

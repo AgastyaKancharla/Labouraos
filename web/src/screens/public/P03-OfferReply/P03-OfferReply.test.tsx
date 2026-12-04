@@ -43,6 +43,22 @@ describe('P03-OfferReply / P03b-OfferYes', () => {
     expect(screen.getByText(/Did they offer you the job\?/)).toBeInTheDocument();
   });
 
+  it('4 Dec 2026: a Yes after the interview time has passed confirms nothing and says we will call with a new time', async () => {
+    const api = mockApi({ 'GET /interviews/reply/otok': offer, 'POST /interviews/reply/otok': { id: 'iv', status: 'offered', timePassed: true } });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: "Yes, I'll go" }));
+    expect(api.calls('POST /interviews/reply/otok')[0]!.body).toEqual({ answer: 'yes' });
+    expect(await screen.findByTestId('time-passed')).toHaveTextContent("This interview time has passed. We'll call you with a new time.");
+    expect(screen.queryByText(/You're booked/)).not.toBeInTheDocument();
+  });
+
+  it('4 Dec 2026: opening the link again after such a Yes shows the same words', async () => {
+    mockApi({ 'GET /interviews/reply/otok': { ...offer, awaitingReply: false, needsNewTime: true } });
+    render();
+    expect(await screen.findByTestId('time-passed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: "Yes, I'll go" })).not.toBeInTheDocument();
+  });
+
   it('asks before a No that ends the guarantee', async () => {
     const api = mockApi({ 'GET /interviews/reply/otok': { ...offer, language: null }, 'POST /interviews/reply/otok': { status: 'declined' } });
     render();

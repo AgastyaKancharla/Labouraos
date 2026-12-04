@@ -5,7 +5,7 @@ import { calculateHaversineDistanceMeters } from '../../common/geo/geo.util';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { isVerificationVisitPurpose, VERIFICATION_VISIT_PURPOSES } from '../business/business.constants';
-import { REPEAT_BUSINESS_ANSWERS, FOLLOW_UP_ANSWERS, isRepeatBusinessKind } from '../follow-up/follow-up.constants';
+import { REPEAT_BUSINESS_ANSWERS, FOLLOW_UP_ANSWERS, TIME_CHANGE_ANSWERS, isRepeatBusinessKind } from '../follow-up/follow-up.constants';
 import { NotificationService } from '../notification/notification.service';
 import { PricingService } from '../pricing/pricing.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
@@ -38,6 +38,7 @@ export const FOLLOW_UP_KIND_LABELS: Record<string, string> = {
   repeat_business_day_30: 'Repeat business — day 30',
   repeat_business_day_61: 'Repeat business — day 61',
   refund_priority_call: 'Priority call (close to a refund)',
+  interview_time_change: 'Change the interview time',
 };
 
 /** One open verification visit as a job card (21 Nov): where, who, and how to reach the owner. */
@@ -252,7 +253,12 @@ export class FieldWorkExtrasService {
       answer: task.answer,
       completedAt: task.completedAt?.toISOString() ?? null,
       /** Answers the server accepts for this task (POST /follow-up-tasks/:id/complete). */
-      answers: repeat ? [...REPEAT_BUSINESS_ANSWERS].filter((a) => a !== 'no_answer') : [...FOLLOW_UP_ANSWERS].filter((a) => a !== 'no_answer'),
+      // 4 Dec 2026: a time-change request is closed by Change time / Cancel on the interview; by hand only "nothing to change".
+      answers: task.kind === 'interview_time_change'
+        ? [...TIME_CHANGE_ANSWERS]
+        : repeat ? [...REPEAT_BUSINESS_ANSWERS].filter((a) => a !== 'no_answer') : [...FOLLOW_UP_ANSWERS].filter((a) => a !== 'no_answer'),
+      /** 4 Dec 2026: the request's words (time-change tasks only). */
+      note: task.kind === 'interview_time_change' ? task.notes : null,
       callPurpose: 'follow_up',
       business: business
         ? {
