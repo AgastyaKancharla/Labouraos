@@ -85,9 +85,12 @@ export function WhatsAppOverview() {
                       <td>
                         <div className="lb-ca-actions">
                           <select aria-label={`Hand ${w.name} to`} value={pick[w.id] ?? ''} onChange={(e) => setPick((p) => ({ ...p, [w.id]: e.target.value }))}>
-                            <option value="">Choose agent</option>
-                            {d.agents.filter((a) => a.id !== w.assignedTo?.id).map((a) => (
-                              <option key={a.id} value={a.id}>{a.name}{a.onShift ? '' : ' (off shift)'} · {a.open} open</option>
+                            <option value="">{d.agents.length ? 'Choose agent' : 'No call agents in your team'}</option>
+                            {/* Every team call agent is listed (B6, 5 Dec); the one who has the chat now can't be picked again. */}
+                            {d.agents.map((a) => (
+                              <option key={a.id} value={a.id} disabled={a.id === w.assignedTo?.id}>
+                                {a.name}{a.id === w.assignedTo?.id ? ' (has it now)' : a.onShift ? '' : ' (off shift)'} · {a.open} open
+                              </option>
                             ))}
                           </select>
                           <Button size="compact" disabled={!pick[w.id]} loading={assign.isPending} onClick={() => assign.mutate({ id: w.id, staffId: pick[w.id] })}>Assign</Button>

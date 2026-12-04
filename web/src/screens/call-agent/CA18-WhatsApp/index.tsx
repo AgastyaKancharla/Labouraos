@@ -348,7 +348,11 @@ function Reassign({ conversationId, current }: { conversationId: string; current
   const agents = [...(overview.data?.agents ?? [])]
     .filter((a) => a.id !== current)
     .sort((a, b) => Number(b.onShift) - Number(a.onShift) || a.open - b.open || a.name.localeCompare(b.name));
-  if (overview.data && agents.length === 0) return <p className="sub wa-section">{t('wa.noAgents')}</p>;
+  // B6 (5 Dec): with one call agent in the team who already has the chat, say so (not "no call agents").
+  const holder = overview.data?.agents.find((a) => a.id === current);
+  if (overview.data && agents.length === 0) {
+    return <p className="sub wa-section">{holder ? t('wa.onlyAgentHasIt', { name: holder.name }) : t('wa.noAgents')}</p>;
+  }
   return (
     <form
       className="wa-section wa-inline"

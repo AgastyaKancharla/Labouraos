@@ -227,6 +227,18 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       expect(await screen.findByText('Given to Kavya Rao')).toBeInTheDocument();
     });
 
+    it('says the only call agent already has the chat, not "no call agents" (B6, 5 Dec)', async () => {
+      mockApi({
+        'GET /whatsapp/conversations': { rows: [row()] },
+        'GET /whatsapp/conversations/w1': thread(),
+        'GET /whatsapp/overview': { waiting: 1, agents: [overview.agents[0]] },
+      });
+      signInAs('team_lead');
+      renderScreen(<WhatsAppTab />, { portal: 'team-lead', path: '/team-lead/whatsapp?c=w1', route: '/team-lead/whatsapp', now: NOW });
+      expect(await screen.findByText('Deepa Nair already has this chat and is the only call agent who can take it.')).toBeInTheDocument();
+      expect(screen.queryByText('No call agents to give it to.')).not.toBeInTheDocument();
+    });
+
     it('the CEO opens a business chat\'s profile in the CEO portal', async () => {
       mockApi({
         'GET /whatsapp/conversations': { rows: [row({ subjectType: 'business', subjectCode: 'BZ-00003', name: 'Hotel Sagar' }), row({ id: 'w2', name: null, subjectCode: null, isNew: true })] },

@@ -31,6 +31,7 @@ export const whatsappEn = {
   'wa.onShift': 'on shift',
   'wa.offShift': 'off shift',
   'wa.noAgents': 'No call agents to give it to.',
+  'wa.onlyAgentHasIt': '{name} already has this chat and is the only call agent who can take it.',
   'wa.take': 'Take it',
   'wa.taken': 'It is yours now',
   'wa.reply': 'Reply',
