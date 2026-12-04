@@ -30,6 +30,8 @@ export interface NavItemDef {
   label: MessageKey;
   icon: NavIconName;
   badge?: { tone: BadgeTone; source: BadgeSource };
+  /** Shown only while the server is in test mode (GET /ceo/test-messages/status). */
+  testOnly?: boolean;
 }
 
 export interface NavSectionDef {

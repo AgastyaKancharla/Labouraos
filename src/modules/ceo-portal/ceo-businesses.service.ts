@@ -751,6 +751,8 @@ export class CeoBusinessesService {
       result: i.result,
       resultDueAt: i.resultDueAt.toISOString(),
       overdue: !i.result && i.resultDueAt < now,
+      resultRequestSentAt: i.resultRequestSentAt?.toISOString() ?? null,
+      resultRecordedAt: i.resultRecordedAt?.toISOString() ?? null,
       offerSentAt: i.offerSentAt.toISOString(),
       replyDueAt: i.replyDueAt.toISOString(),
       candidateCheckAnswer: i.candidateCheckAnswer,

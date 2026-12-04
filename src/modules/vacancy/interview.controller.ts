@@ -152,6 +152,17 @@ export class InterviewController {
     return this.interviews.recordShopCheckByStaff(id, { id: req.user.sub, role: req.user.role }, body ?? {});
   }
 
+  /**
+   * 4 Dec 2026: "Resend the result link to the owner" (FA16, the call agent's profile history,
+   * C-Interviews). Scope is checked in InterviewService.resendOwnerResultLink.
+   */
+  @Post(':id/resend-result-link')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  resendResultLink(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
+    return this.interviews.resendOwnerResultLink(id, { id: req.user.sub, role: req.user.role });
+  }
+
   @Post(':id/call-reply')
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')

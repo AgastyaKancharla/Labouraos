@@ -101,6 +101,10 @@ interface MatchForBooking {
   };
 }
 
+/** 4 Dec 2026: "Resend the result link to the owner" — at most once in this many minutes per interview. */
+export const RESULT_LINK_RESEND_MINUTES = 30;
+export const RESULT_LINK_RESENT_ACTION = 'interview.result_link_resent';
+
 /** 1 Dec: how far ahead a walk-in day can be picked when the vacancy has no slot. */
 const WALK_IN_DAYS_AHEAD = 14;
 
@@ -1086,6 +1090,96 @@ export class InterviewService {
     await this.businessVerification.requestCandidateReportVisit(business.id, interviewId);
   }
 
+  /**
+   * "Resend the result link to the owner" (4 Dec 2026): once the slot has ended and the owner's
+   * result request went (resultRequestSentAt) with no result yet, a staff member sends the owner a
+   * fresh owner-result link — a new owner_result token with the same expiry as the automatic one
+   * (slot end + interviewResultCloseHours), the same template (interview_result_request), WhatsApp
+   * first. At most once per RESULT_LINK_RESEND_MINUTES per interview, audited. Who: the field agent
+   * whose business it is (account agent) or who booked it, call agents, a Team Lead for his own
+   * team, a Manager inside his tree, the CEO. In test mode the answer carries the link
+   * (TestModeLinkInterceptor), so the yellow test banner shows it.
+   */
+  async resendOwnerResultLink(interviewId: string, actor: { id: string; role: string }, now: Date = this.clock.now()) {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      include: { business: true, jobSeeker: true, vacancy: true },
+    });
+    if (!interview) throw new NotFoundException('Interview not found');
+    await this.assertCanResendResultLink(interview, actor);
+    if (interview.status !== 'confirmed' || interview.resultRecordedAt || interview.result) {
+      throw codedError(HttpStatus.CONFLICT, 'RESULT_NOT_AWAITED', 'This interview is no longer waiting for the owner\'s result');
+    }
+    if (!interview.resultRequestSentAt) {
+      throw codedError(HttpStatus.CONFLICT, 'RESULT_REQUEST_NOT_SENT', 'The result link goes to the owner when the interview time is over');
+    }
+    const policy = await this.pricingService.current();
+    const linkExpiresAt = new Date(interview.slotEndsAt.getTime() + policy.interviewResultCloseHours * 60 * 60 * 1000);
+    if (linkExpiresAt.getTime() <= now.getTime()) {
+      throw codedError(HttpStatus.CONFLICT, 'RESULT_WINDOW_CLOSED', 'The owner\'s result window has closed; record the result with the owner instead');
+    }
+    const windowMs = RESULT_LINK_RESEND_MINUTES * 60 * 1000;
+    const prepared = await this.auditService.prepare();
+    // One resend per window per interview: the check and the audit row share one advisory lock.
+    const last = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`interview-result-resend:${interview.id}`}))`);
+      const previous = await tx.auditLog.findFirst({
+        where: { action: RESULT_LINK_RESENT_ACTION, entityType: 'Interview', entityCode: interview.code, createdAt: { gt: new Date(Date.now() - windowMs) } },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+      if (previous) return previous.createdAt;
+      await this.auditService.log({
+        actorId: actor.id, action: RESULT_LINK_RESENT_ACTION, entityType: 'Interview', entityCode: interview.code,
+        city: interview.business.city,
+        after: { template: 'interview_result_request', linkExpiresAt: linkExpiresAt.toISOString() },
+        reason: 'Owner result link sent again by staff',
+      }, tx, prepared);
+      return null;
+    });
+    if (last) {
+      const nextAllowedAt = new Date(last.getTime() + windowMs);
+      throw codedError(HttpStatus.TOO_MANY_REQUESTS, 'RESEND_TOO_SOON', `The result link was sent less than ${RESULT_LINK_RESEND_MINUTES} minutes ago`, { nextAllowedAt: nextAllowedAt.toISOString() });
+    }
+    const ownerMessage = await this.sendOwnerResultLink(interview, linkExpiresAt);
+    if (ownerMessage.status === 'failed') {
+      throw new ServiceUnavailableException('The owner result link could not be delivered');
+    }
+    return {
+      interviewId: interview.id,
+      sent: ownerMessage.status === 'sent',
+      channel: ownerMessage.channel,
+      linkExpiresAt: linkExpiresAt.toISOString(),
+      nextAllowedAt: new Date(now.getTime() + windowMs).toISOString(),
+    };
+  }
+
+  private async assertCanResendResultLink(
+    interview: { id: string; proposedByStaffId: string; business: { accountAgentId: string | null; leadCreatedByStaffId: string | null } },
+    actor: { id: string; role: string },
+  ) {
+    switch (actor.role) {
+      case 'ceo':
+      case 'call_agent':
+        return;
+      case 'field_agent':
+        if (interview.business.accountAgentId === actor.id || interview.proposedByStaffId === actor.id) return;
+        throw new ForbiddenException('This interview is for another agent\'s business');
+      case 'team_lead':
+        if (await new OwnTeam(this.prisma).includesAny(actor.id, [interview.proposedByStaffId, interview.business.accountAgentId])) return;
+        throw new ForbiddenException('This interview is not your team\'s');
+      case 'manager': {
+        const inTree = await this.prisma.interview.count({
+          where: { AND: [{ id: interview.id }, (await managerRecordWheres(this.prisma, actor.id)).interview] },
+        });
+        if (inTree > 0) return;
+        throw new NotFoundException('Interview not found');
+      }
+      default:
+        throw new ForbiddenException('This staff role cannot send result links');
+    }
+  }
+
   private async sendOwnerResultRequest(
     interview: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
     now: Date,
@@ -1097,6 +1191,20 @@ export class InterviewService {
     });
     if (claimed.count !== 1) return;
     const linkExpiresAt = new Date(interview.slotEndsAt.getTime() + closeHours * 60 * 60 * 1000);
+    const [ownerMessage] = await Promise.all([
+      this.sendOwnerResultLink(interview, linkExpiresAt),
+      this.sendCandidateOfferCheck(interview),
+    ]);
+    if (ownerMessage.status === 'failed') {
+      throw new ServiceUnavailableException('The owner result request could not be delivered');
+    }
+  }
+
+  /** A fresh owner_result link to the result's number (branch contact or business phone), WhatsApp first. */
+  private async sendOwnerResultLink(
+    interview: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
+    linkExpiresAt: Date,
+  ) {
     const branch = interview.vacancy.branchId
       ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId } })
       : null;
@@ -1109,17 +1217,11 @@ export class InterviewService {
       timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
     }).format(interview.slotStartsAt);
     // WhatsApp first, SMS as backup (rev 211).
-    const [ownerMessage] = await Promise.all([
-      this.messagingService.sendPreferWhatsApp({
-        template: 'interview_result_request', subjectType: 'business', subjectId: interview.businessId,
-        recipientPhone: contactPhone,
-        relatedType: 'interview', relatedId: interview.id, variables: { link, interviewTime },
-      }),
-      this.sendCandidateOfferCheck(interview),
-    ]);
-    if (ownerMessage.status === 'failed') {
-      throw new ServiceUnavailableException('The owner result request could not be delivered');
-    }
+    return this.messagingService.sendPreferWhatsApp({
+      template: 'interview_result_request', subjectType: 'business', subjectId: interview.businessId,
+      recipientPhone: contactPhone,
+      relatedType: 'interview', relatedId: interview.id, variables: { link, interviewTime },
+    });
   }
 
   private async sendCandidateOfferCheck(

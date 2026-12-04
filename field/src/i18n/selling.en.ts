@@ -259,6 +259,8 @@ export const sellingEn = {
   'fa16.noShowSaved': '{name} didn’t come. Show the owner the next matches.',
   'fa16.after': 'After the interview',
   'fa16.ownerResult': 'Owner records the result by {time} (OTP)',
+  'fa16.resendResult': 'Resend the result link to the owner',
+  'fa16.resendResultSent': 'Result link sent to the owner again. It can be sent again after {time}.',
   'fa16.candidateAsked': '{name} is asked “did they offer you the job?”',
   'fa16.waiting': 'Waiting',
   'fa16.done': 'Done',

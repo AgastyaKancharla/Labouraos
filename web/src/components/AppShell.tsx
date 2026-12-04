@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api } from '../lib/api/client';
 import { LegalFooter } from '../screens/public/shared/legal';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
@@ -66,10 +68,27 @@ function SkipLink() {
   );
 }
 
+/**
+ * 4 Dec 2026: items marked `testOnly` (CEO › Test messages) show only while the server is in
+ * test mode. Only asked when the sidebar has such an item and the CEO is signed in.
+ */
+function useTestModeNav(portal: PortalDef, role: string | undefined): boolean {
+  const wanted = role === 'ceo' && Boolean(portal.sidebar?.sections.some((s) => s.items.some((i) => i.testOnly)));
+  const status = useQuery({
+    queryKey: ['ceo', 'test-messages', 'status'],
+    queryFn: () => api.get<{ enabled: boolean }>('/ceo/test-messages/status'),
+    enabled: wanted,
+    staleTime: 10 * 60_000,
+    retry: false,
+  });
+  return wanted && status.data?.enabled === true;
+}
+
 function Sidebar({ portal, onNavigate }: { portal: PortalDef; onNavigate?: () => void }) {
   const t = useT();
   const { session, signOut } = useAuth();
   const counts = useNavBadgeCounts(portal.sidebar);
+  const testMode = useTestModeNav(portal, session?.staff.role);
   if (!portal.sidebar) return null;
   const staff = session?.staff;
   const management = staff ? MANAGEMENT_ROLES.includes(staff.role) : false;
@@ -90,7 +109,7 @@ function Sidebar({ portal, onNavigate }: { portal: PortalDef; onNavigate?: () =>
             <div className="nav-label" id={`nav-${section.label}`}>
               {t(section.label)}
             </div>
-            {section.items.map((item) => {
+            {section.items.filter((item) => !item.testOnly || testMode).map((item) => {
               const to = screenPath(portal, item.screen);
               const count = item.badge ? counts[item.badge.source] : undefined;
               return (

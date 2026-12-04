@@ -383,6 +383,9 @@ export const sellingApi = (api: ApiClient) => ({
     api.post<{ interviewId: string; decision: string; placement: { id: string } | null }>(`/field-selling/interviews/${enc(interviewId)}/decision`, body),
   meet: (interviewId: string, body: BookBody) => api.post<BookResult>(`/field-selling/interviews/${enc(interviewId)}/meet`, body),
   book: (body: BookBody & { vacancyId: string; jobSeekerId: string }) => api.post<BookResult>('/field-selling/interviews', body),
+  /** 4 Dec 2026: a fresh result link to the owner (slot over, no result yet; once in 30 minutes). */
+  resendResultLink: (interviewId: string) =>
+    api.post<{ interviewId: string; sent: boolean; nextAllowedAt: string; linkExpiresAt: string }>(`/interviews/${enc(interviewId)}/resend-result-link`),
   arrival: (interviewId: string, body: { arrived: boolean; latitude: number; longitude: number; accuracyM?: number }) =>
     api.post<{ interviewId: string; candidateArrivedAt?: string | null; noShow?: boolean; distanceMeters?: number | null; distanceM?: number | null }>(`/field-selling/interviews/${enc(interviewId)}/arrival`, body),
   placeCall: (body: { subjectType: 'business' | 'job_seeker'; subjectId: string; purpose: string; relatedType?: string; relatedId?: string }) =>
