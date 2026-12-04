@@ -1118,13 +1118,17 @@ export class InterviewService {
     if (linkExpiresAt.getTime() <= now.getTime()) {
       throw codedError(HttpStatus.CONFLICT, 'RESULT_WINDOW_CLOSED', 'The owner\'s result window has closed; record the result with the owner instead');
     }
+    // A "do not call" or "wrong number" block on the business: nothing would go out, so say so.
+    if (await this.messagingService.messagingBlocked('business', interview.businessId, 'interview_result_request')) {
+      throw codedError(HttpStatus.CONFLICT, 'OWNER_MESSAGES_BLOCKED', 'The owner\'s number has a do-not-call or wrong-number block: no message was sent');
+    }
     const windowMs = RESULT_LINK_RESEND_MINUTES * 60 * 1000;
     const prepared = await this.auditService.prepare();
     // One resend per window per interview: the check and the audit row share one advisory lock.
     const last = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`interview-result-resend:${interview.id}`}))`);
       const previous = await tx.auditLog.findFirst({
-        where: { action: RESULT_LINK_RESENT_ACTION, entityType: 'Interview', entityCode: interview.code, createdAt: { gt: new Date(Date.now() - windowMs) } },
+        where: { action: RESULT_LINK_RESENT_ACTION, entityType: 'Interview', entityCode: interview.code, createdAt: { gt: new Date(now.getTime() - windowMs) } },
         orderBy: { createdAt: 'desc' },
         select: { createdAt: true },
       });
@@ -1145,9 +1149,12 @@ export class InterviewService {
     if (ownerMessage.status === 'failed') {
       throw new ServiceUnavailableException('The owner result link could not be delivered');
     }
+    if (ownerMessage.status === 'blocked') {
+      throw codedError(HttpStatus.CONFLICT, 'OWNER_MESSAGES_BLOCKED', 'The owner\'s number has a do-not-call or wrong-number block: no message was sent');
+    }
     return {
       interviewId: interview.id,
-      sent: ownerMessage.status === 'sent',
+      sent: true,
       channel: ownerMessage.channel,
       linkExpiresAt: linkExpiresAt.toISOString(),
       nextAllowedAt: new Date(now.getTime() + windowMs).toISOString(),

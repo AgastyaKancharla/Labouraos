@@ -23,7 +23,7 @@ describe('Resend the result link to the owner', () => {
   };
   let audit: { log: jest.Mock; prepare: jest.Mock };
   let links: { createInterviewActionToken: jest.Mock };
-  let messaging: { sendPreferWhatsApp: jest.Mock };
+  let messaging: { sendPreferWhatsApp: jest.Mock; messagingBlocked: jest.Mock };
   let recentResend: { createdAt: Date } | null;
   let service: InterviewService;
   const previousPublicAppUrl = process.env.PUBLIC_APP_URL;
@@ -57,7 +57,7 @@ describe('Resend the result link to the owner', () => {
     };
     audit = { log: jest.fn().mockResolvedValue(undefined), prepare: jest.fn().mockResolvedValue({ code: 'AU-1', device: {} }) };
     links = { createInterviewActionToken: jest.fn().mockResolvedValue('fresh-token') };
-    messaging = { sendPreferWhatsApp: jest.fn().mockResolvedValue({ status: 'sent', channel: 'whatsapp', id: 'm1' }) };
+    messaging = { sendPreferWhatsApp: jest.fn().mockResolvedValue({ status: 'sent', channel: 'whatsapp', id: 'm1' }), messagingBlocked: jest.fn().mockResolvedValue(false) };
     service = new InterviewService(
       prisma as never,
       {} as never,
@@ -93,12 +93,29 @@ describe('Resend the result link to the owner', () => {
   });
 
   it('at most once in 30 minutes per interview (429 with the next time)', async () => {
-    recentResend = { createdAt: new Date(Date.now() - 10 * 60 * 1000) };
+    recentResend = { createdAt: new Date(now.getTime() - 10 * 60 * 1000) };
     const error = await errorOf(service.resendOwnerResultLink('iv-1', { id: 'ca-1', role: 'call_agent' }));
     expect(error.getStatus()).toBe(429);
     expect(error.getResponse()).toEqual(expect.objectContaining({ code: 'RESEND_TOO_SOON', nextAllowedAt: expect.any(String) }));
     expect(messaging.sendPreferWhatsApp).not.toHaveBeenCalled();
     expect(audit.log).not.toHaveBeenCalled();
+  });
+
+  it('the cooldown is counted from the service clock', async () => {
+    await service.resendOwnerResultLink('iv-1', { id: 'ceo-1', role: 'ceo' });
+    const where = (prisma.tx as { auditLog: { findFirst: jest.Mock } }).auditLog.findFirst.mock.calls[0][0].where;
+    expect(where.createdAt).toEqual({ gt: new Date(now.getTime() - 30 * 60 * 1000) });
+  });
+
+  it('a do-not-call / wrong-number block on the owner is refused, never reported as sent', async () => {
+    messaging.messagingBlocked.mockResolvedValueOnce(true);
+    const before = await errorOf(service.resendOwnerResultLink('iv-1', { id: 'ceo-1', role: 'ceo' }));
+    expect(before.getStatus()).toBe(409);
+    expect(before.getResponse()).toEqual(expect.objectContaining({ code: 'OWNER_MESSAGES_BLOCKED' }));
+    expect(audit.log).not.toHaveBeenCalled();
+    messaging.sendPreferWhatsApp.mockResolvedValueOnce({ status: 'blocked', channel: null, id: 'm2' });
+    const during = await errorOf(service.resendOwnerResultLink('iv-1', { id: 'ceo-1', role: 'ceo' }));
+    expect(during.getResponse()).toEqual(expect.objectContaining({ code: 'OWNER_MESSAGES_BLOCKED' }));
   });
 
   it('only while the result is awaited: no request yet, a result recorded, or the window closed are refused', async () => {

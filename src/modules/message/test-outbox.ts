@@ -111,11 +111,13 @@ export class TestOutboxService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** C-TestMessages: newest first, at most 200 rows. 404 when not in test mode. */
-  async list(q: TestOutboxQuery, env: NodeJS.ProcessEnv = process.env) {
+  async list(q: TestOutboxQuery, env: NodeJS.ProcessEnv = process.env, now: Date = new Date()) {
     if (!testOutboxEnabled(env)) throw new NotFoundException('Not found');
     const template = typeof q.template === 'string' ? q.template.trim() : '';
     const code = typeof q.code === 'string' ? q.code.trim() : '';
+    // Only the last 7 days, even when no new message has run the clean-up for a while.
     const where: Prisma.TestOutboxMessageWhereInput = {
+      createdAt: { gte: new Date(now.getTime() - TEST_OUTBOX_KEEP_MS) },
       ...(template ? { template } : {}),
       ...(code
         ? {

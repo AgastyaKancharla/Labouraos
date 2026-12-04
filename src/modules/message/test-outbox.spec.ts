@@ -106,7 +106,7 @@ describe('Test outbox', () => {
     await expect(recordTestOutbox(prisma as never, ownerMessage, null, now, TEST_ENV)).resolves.toBeUndefined();
   });
 
-  it('the list is 404 when not in test mode, newest first with filters and the links of each row', async () => {
+  it('the list is 404 when not in test mode, only the last 7 days, newest first with filters and the links of each row', async () => {
     const prisma = fakePrisma();
     const service = new TestOutboxService(prisma as never);
     await expect(service.list({}, { LABOURA_SETUP: 'live' } as NodeJS.ProcessEnv)).rejects.toBeInstanceOf(NotFoundException);
@@ -118,10 +118,12 @@ describe('Test outbox', () => {
         variables: { link: 'https://app.laboura.example/p/result/tok', interviewTime: '5:30 pm' },
       }])
       .mockResolvedValueOnce([{ template: 'interview_result_request' }]);
-    const answer = await service.list({ template: 'interview_result_request', code: 'IV-00003' }, TEST_ENV);
+    const listedAt = new Date('2026-12-04T12:00:00.000Z');
+    const answer = await service.list({ template: 'interview_result_request', code: 'IV-00003' }, TEST_ENV, listedAt);
     expect(prisma.testOutboxMessage.findMany.mock.calls[0][0]).toEqual(expect.objectContaining({
       orderBy: { createdAt: 'desc' },
       where: {
+        createdAt: { gte: new Date(listedAt.getTime() - TEST_OUTBOX_KEEP_MS) },
         template: 'interview_result_request',
         OR: [{ subjectCode: { contains: 'IV-00003', mode: 'insensitive' } }, { relatedCode: { contains: 'IV-00003', mode: 'insensitive' } }],
       },
