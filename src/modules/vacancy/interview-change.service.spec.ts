@@ -137,14 +137,16 @@ describe('InterviewChangeService: Change time and Cancel interview (4 Dec 2026)'
       }));
       expect(tx.statusHistory.create).toHaveBeenCalledTimes(2);
 
-      // He had accepted the old time: "the time changed, please confirm", on both channels.
+      // Only approved templates: the new time is a fresh offer (interview_offer) on both channels,
+      // even though he had accepted the old time.
+      expect(messaging.sendBoth).toHaveBeenCalledTimes(1);
       expect(messaging.sendBoth).toHaveBeenCalledWith(expect.objectContaining({
-        template: 'interview_time_changed', subjectId: 'js-1', relatedId: 'iv-2',
-        variables: { jobType: 'Cook', interviewDay: expect.any(String), interviewTime: expect.any(String), link: expect.stringContaining('reply-token') },
+        template: 'interview_offer', subjectId: 'js-1', relatedId: 'iv-2',
+        variables: expect.objectContaining({ jobType: 'Cook', interviewDay: expect.any(String), interviewTime: expect.any(String), link: expect.stringContaining('reply-token') }),
       }));
       expect(prisma.interview.update).toHaveBeenCalledWith({ where: { id: 'iv-2' }, data: { offerMessageLogIds: ['m-wa', 'm-sms'] } });
-      // The owner, already told who comes, hears the new time.
-      expect(messaging.sendPreferWhatsApp).toHaveBeenCalledWith(expect.objectContaining({ template: 'interview_time_changed_owner', subjectType: 'business' }));
+      // No approved owner template: the owner, already told who comes, is called by the agent.
+      expect(messaging.sendPreferWhatsApp).not.toHaveBeenCalled();
       expect(hooks.interviewOffered).toHaveBeenCalledWith('iv-2');
       expect(interviews.declineForJobSeekerByStaff).not.toHaveBeenCalled();
 
@@ -153,14 +155,15 @@ describe('InterviewChangeService: Change time and Cancel interview (4 Dec 2026)'
         before: expect.objectContaining({ status: 'confirmed', slotStartsAt: '2026-11-10T04:30:00.000Z' }),
         after: expect.objectContaining({ status: 'rescheduled', newInterviewCode: 'INT-00002', slotStartsAt: '2026-11-11T05:30:00.000Z', askedBy: 'business_owner', hit: false }),
       }));
-      expect(result).toEqual(expect.objectContaining({ hit: false, messageSent: true, ownerTold: true, rescheduledFrom: { id: 'iv-1', code: 'INT-00001', status: 'rescheduled' } }));
+      expect(result).toEqual(expect.objectContaining({ hit: false, messageSent: true, callOwner: true, rescheduledFrom: { id: 'iv-1', code: 'INT-00001', status: 'rescheduled' } }));
     });
 
     it('an offer he had not answered yet goes out again as a normal offer; the owner was never told, so no owner message', async () => {
       setup(interview({ status: 'offered', businessDetailsSentAt: null, candidateRespondedAt: null }));
-      await service.reschedule(callAgent, 'iv-1', body);
+      const result = await service.reschedule(callAgent, 'iv-1', body);
       expect(messaging.sendBoth).toHaveBeenCalledWith(expect.objectContaining({ template: 'interview_offer' }));
       expect(messaging.sendPreferWhatsApp).not.toHaveBeenCalled();
+      expect(result.callOwner).toBe(false);
     });
 
     it('a field agent changes interviews only at his own businesses', async () => {
@@ -244,20 +247,39 @@ describe('InterviewChangeService: Change time and Cancel interview (4 Dec 2026)'
         data: { status: 'cancelled', cancelReason: 'business_filled_elsewhere', cancelNote: 'Owner hired a relative', cancelledAt: now, cancelledByStaffId: 'call-1' },
       });
       expect(hooks.interviewCancelled).toHaveBeenCalledWith({ id: 'iv-1', jobSeekerId: 'js-1', businessId: 'biz-1' });
+      // The approved interview_cancelled (the business side is the reason); no owner template exists.
+      expect(messaging.sendPreferWhatsApp).toHaveBeenCalledTimes(1);
       expect(messaging.sendPreferWhatsApp).toHaveBeenCalledWith(expect.objectContaining({ template: 'interview_cancelled', subjectId: 'js-1' }));
-      expect(messaging.sendPreferWhatsApp).toHaveBeenCalledWith(expect.objectContaining({ template: 'interview_cancelled_owner', subjectId: 'biz-1' }));
       expect(interviews.declineForJobSeekerByStaff).not.toHaveBeenCalled();
       expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
         action: 'interview.cancelled', before: { status: 'confirmed' }, after: { status: 'cancelled', cancelReason: 'business_filled_elsewhere', hit: false },
       }));
-      expect(result).toEqual(expect.objectContaining({ status: 'cancelled', hit: false }));
+      expect(result).toEqual(expect.objectContaining({ status: 'cancelled', hit: false, callJobSeeker: false, callOwner: true }));
+    });
+
+    it('"Booked by mistake": no message whose words would be untrue; the agent calls both sides', async () => {
+      const result = await service.cancel(callAgent, 'iv-1', { reason: 'booked_by_mistake' });
+      expect(messaging.sendPreferWhatsApp).not.toHaveBeenCalled();
+      expect(hooks.interviewCancelled).toHaveBeenCalled();
+      expect(result).toEqual(expect.objectContaining({ status: 'cancelled', hit: false, callJobSeeker: true, callOwner: true }));
+    });
+
+    it('only approved WhatsApp templates are ever used', async () => {
+      const { WHATSAPP_TEMPLATES } = await import('../message/whatsapp-templates');
+      await service.reschedule(callAgent, 'iv-1', body);
+      setup(interview());
+      await service.cancel(callAgent, 'iv-1', { reason: 'vacancy_changed' });
+      const used = [...messaging.sendBoth.mock.calls, ...messaging.sendPreferWhatsApp.mock.calls].map(([input]) => input.template);
+      expect(used.length).toBeGreaterThan(0);
+      for (const name of used) expect(Object.keys(WHATSAPP_TEMPLATES)).toContain(name);
     });
 
     it('"The job seeker doesn\'t want it" is not a cancel: it goes to the declined path (a hit)', async () => {
       const result = await service.cancel(callAgent, 'iv-1', { reason: 'job_seeker_does_not_want', note: 'Found the place too far' });
       expect(interviews.declineForJobSeekerByStaff).toHaveBeenCalledWith('iv-1', 'call-1', 'Found the place too far');
       expect(tx.interview.updateMany).not.toHaveBeenCalled();
-      expect(result).toEqual(expect.objectContaining({ status: 'declined', hit: true }));
+      expect(result).toEqual(expect.objectContaining({ status: 'declined', hit: true, callOwner: true }));
+      expect(messaging.sendPreferWhatsApp).not.toHaveBeenCalled();
     });
 
     it('refuses an unknown reason, a finished interview and another team', async () => {
@@ -285,7 +307,10 @@ describe('the new time follows the booking rules (rescheduleSlot)', () => {
       startsAt: new Date('2026-11-07T05:00:00.000Z'), endsAt: new Date('2026-11-07T12:30:00.000Z'),
     });
     expect(rescheduleSlot({ date: '2026-11-07', time: '14:15', type: 'walk_in' }, POLICY, now).startsAt).toEqual(new Date('2026-11-07T08:45:00.000Z'));
-    expect(() => rescheduleSlot({ date: '2026-11-07', time: '18:00', type: 'walk_in' }, POLICY, now)).toThrow('Walk-in interviews are between');
+    // A picked walk-in time is an in-person start: 10:30 AM–5:00 PM (an hour before the walk-in end).
+    expect(rescheduleSlot({ date: '2026-11-07', time: '17:00', type: 'walk_in' }, POLICY, now).startsAt).toEqual(new Date('2026-11-07T11:30:00.000Z'));
+    expect(() => rescheduleSlot({ date: '2026-11-07', time: '17:15', type: 'walk_in' }, POLICY, now)).toThrow('In-person interviews start between 10:30 and 17:00');
+    expect(() => rescheduleSlot({ date: '2026-11-07', time: '10:15', type: 'walk_in' }, POLICY, now)).toThrow('In-person interviews start between');
   });
   it('phone: inside the calling hours; in person: the hour ends inside the walk-in hours; 15-minute steps; 14 days at most', () => {
     expect(() => rescheduleSlot({ date: '2026-11-07', time: '20:45', type: 'phone' }, POLICY, now)).toThrow('Phone interviews are between');

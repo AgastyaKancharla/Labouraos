@@ -156,7 +156,7 @@ describe('Profile (CA04 / CA04b)', () => {
         cancelReasons: ['business_filled_elsewhere', 'business_closed_or_unavailable', 'vacancy_changed', 'booked_by_mistake', 'job_seeker_does_not_want'],
         walkInStart: '10:30', walkInEnd: '18:00', currentType: 'at_shop', slotStartsAt: '2026-11-12T05:00:00Z', needsNewTime: false,
       },
-      'POST /interviews/i3/reschedule': { interview: { id: 'i4', code: 'INT-00004', slotStartsAt: '2026-11-13T05:30:00Z' }, messageSent: true, hit: false },
+      'POST /interviews/i3/reschedule': { interview: { id: 'i4', code: 'INT-00004', slotStartsAt: '2026-11-13T05:30:00Z' }, messageSent: true, callOwner: true, hit: false },
       'POST /interviews/i3/cancel': { status: 'declined', hit: true },
     });
     signInAs('call_agent');
@@ -174,7 +174,8 @@ describe('Profile (CA04 / CA04b)', () => {
     await userEvent.click(save);
     await waitFor(() => expect(api.calls('POST /interviews/i3/reschedule')).toHaveLength(1));
     expect(api.calls('POST /interviews/i3/reschedule')[0]!.body).toEqual({ date: '2026-11-13', time: '11:00', type: 'at_shop', askedBy: 'business_owner', reason: 'Owner away' });
-    expect(await screen.findByText('New time sent. He has to accept it.')).toBeInTheDocument();
+    // The owner had been told who comes: no approved template for a moved time, so the agent calls him.
+    expect(await screen.findByText('New time sent. He has to accept it. Call the owner and tell him.')).toBeInTheDocument();
 
     // "He doesn't want it" is not a cancel: the screen says it is a hit before it is confirmed.
     await userEvent.click(screen.getByTestId('iv-cancel-i3'));

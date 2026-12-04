@@ -25,6 +25,7 @@ import {
   changeBlockedReason,
   INTERVIEW_CHANGE_ROLES,
   JOB_SEEKER_DECLINES,
+  BUSINESS_SIDE_CANCEL_REASONS,
   RESCHEDULE_ASKED_BY,
   RESCHEDULE_LIMIT_MESSAGE,
   RESCHEDULE_REASON_MAX,
@@ -39,13 +40,6 @@ type Actor = { id: string; role: string };
 type LoadedInterview = Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: { include: { business: true } } } }>;
 
 const CLOSED_VACANCY = ['closed', 'filled', 'cancelled'];
-
-function istText(at: Date): string {
-  return new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(at);
-}
-function firstNameOf(name: string): string {
-  return name.trim().split(/\s+/)[0] ?? name.trim();
-}
 
 /**
  * "Change time" and "Cancel interview" (owner request, 4 Dec 2026). Who may: the field agent on
@@ -241,42 +235,27 @@ export class InterviewChangeService {
     });
 
     // The job seeker accepts the new time through the usual offer link (48 hours, the usual hit rules).
+    // Only approved templates are used (owner, 4 Dec 2026): the new time is a fresh offer
+    // (interview_offer), whether or not he had accepted the old one.
     const token = await this.consentLinks.createInterviewActionToken(created.next.id, 'candidate_reply', interview.jobSeeker.phone, replyDueAt);
     const link = publicPageLink('offerReply', token);
-    const offer = interviewOfferVariables(interview.vacancy, type, startsAt, link);
-    const accepted = created.previousStatus === 'confirmed';
     const both = await this.messaging.sendBoth({
-      template: accepted ? 'interview_time_changed' : 'interview_offer',
+      template: 'interview_offer',
       subjectType: 'job_seeker',
       subjectId: interview.jobSeekerId,
       relatedType: 'interview',
       relatedId: created.next.id,
-      variables: accepted
-        ? { jobType: offer.jobType, interviewDay: offer.interviewDay, interviewTime: offer.interviewTime, link }
-        : offer,
+      variables: interviewOfferVariables(interview.vacancy, type, startsAt, link),
     });
     const messages = [both.whatsapp, both.sms];
     const messageLogIds = messages.map((m) => m.id).filter((id): id is string => Boolean(id));
     await this.prisma.interview.update({ where: { id: created.next.id }, data: { offerMessageLogIds: messageLogIds } });
     const messageSent = messages.some((m) => m.status !== 'failed' && m.status !== 'blocked');
 
-    // The owner already told who comes and when hears the new time now (and again when he accepts it).
-    let ownerTold = false;
-    if (interview.businessDetailsSentAt) {
-      const branch = interview.vacancy.branchId
-        ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId }, select: { contactPersonPhone: true } })
-        : null;
-      const sent = await this.messaging.sendPreferWhatsApp({
-        template: 'interview_time_changed_owner',
-        subjectType: 'business',
-        subjectId: interview.businessId,
-        ...(branch ? { recipientPhone: branch.contactPersonPhone } : {}),
-        relatedType: 'interview',
-        relatedId: created.next.id,
-        variables: { firstName: firstNameOf(interview.jobSeeker.name), oldTime: istText(interview.slotStartsAt), interviewTime: istText(startsAt) },
-      }).catch(() => null);
-      ownerTold = Boolean(sent && sent.status !== 'failed');
-    }
+    // There is no approved template for "the time changed" to the owner: an owner already told who
+    // comes and when (businessDetailsSentAt) is called by the agent, and gets the usual
+    // interview_candidate_for_owner with the new time once the job seeker accepts it.
+    const callOwner = Boolean(interview.businessDetailsSentAt);
 
     await this.audit.log({
       actorId: actor.id,
@@ -311,7 +290,7 @@ export class InterviewChangeService {
       },
       rescheduledFrom: { id: interview.id, code: interview.code, status: 'rescheduled' },
       messageSent,
-      ownerTold,
+      callOwner,
       hit: false,
     };
   }
@@ -330,8 +309,10 @@ export class InterviewChangeService {
     if (reason === JOB_SEEKER_DECLINES) {
       // Not a cancel: his "no" to the offer (a hit under §6), as the screen said before confirming.
       const declined = await this.interviews.declineForJobSeekerByStaff(interview.id, actor.id, note);
-      const ownerTold = await this.tellOwnerCancelled(interview);
-      return { id: interview.id, code: interview.code, status: 'declined', cancelReason: null, hit: declined.hit, ownerTold };
+      return {
+        id: interview.id, code: interview.code, status: 'declined', cancelReason: null, hit: declined.hit,
+        callJobSeeker: false, callOwner: Boolean(interview.businessDetailsSentAt),
+      };
     }
 
     const changed = await this.prisma.$transaction(async (tx) => {
@@ -357,13 +338,21 @@ export class InterviewChangeService {
       return current.status;
     });
 
-    // Both sides are told (interview_cancelled); no hit, and the job seeker is free for other matches.
+    // No hit, and the job seeker is free for other matches. Both sides get the app notification.
+    // WhatsApp / SMS use only approved templates (owner, 4 Dec 2026): interview_cancelled says "the
+    // business is not taking interviews right now", so it goes only when the business side is the
+    // reason; after "booked by mistake" the agent calls him. There is no approved owner template:
+    // an owner already told who comes is called by the agent.
     await this.customerNotifications?.interviewCancelled({ id: interview.id, jobSeekerId: interview.jobSeekerId, businessId: interview.businessId });
-    await this.messaging.sendPreferWhatsApp({
-      template: 'interview_cancelled', subjectType: 'job_seeker', subjectId: interview.jobSeekerId,
-      relatedType: 'interview', relatedId: interview.id, variables: {},
-    }).catch(() => null);
-    const ownerTold = await this.tellOwnerCancelled(interview);
+    let jobSeekerTold = false;
+    if ((BUSINESS_SIDE_CANCEL_REASONS as readonly string[]).includes(reason)) {
+      const sent = await this.messaging.sendPreferWhatsApp({
+        template: 'interview_cancelled', subjectType: 'job_seeker', subjectId: interview.jobSeekerId,
+        relatedType: 'interview', relatedId: interview.id, variables: {},
+      }).catch(() => null);
+      jobSeekerTold = Boolean(sent && sent.status !== 'failed' && sent.status !== 'blocked');
+    }
+    const callOwner = Boolean(interview.businessDetailsSentAt);
     await this.audit.log({
       actorId: actor.id,
       action: 'interview.cancelled',
@@ -375,24 +364,6 @@ export class InterviewChangeService {
       changedFields: ['status', 'cancelReason'],
       reason: note ? `${reason}: ${note}` : reason,
     });
-    return { id: interview.id, code: interview.code, status: 'cancelled', cancelReason: reason, hit: false, ownerTold };
-  }
-
-  /** An owner already told who comes and when hears that it is off. */
-  private async tellOwnerCancelled(interview: LoadedInterview): Promise<boolean> {
-    if (!interview.businessDetailsSentAt) return false;
-    const branch = interview.vacancy.branchId
-      ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId }, select: { contactPersonPhone: true } })
-      : null;
-    const sent = await this.messaging.sendPreferWhatsApp({
-      template: 'interview_cancelled_owner',
-      subjectType: 'business',
-      subjectId: interview.businessId,
-      ...(branch ? { recipientPhone: branch.contactPersonPhone } : {}),
-      relatedType: 'interview',
-      relatedId: interview.id,
-      variables: { firstName: firstNameOf(interview.jobSeeker.name), interviewTime: istText(interview.slotStartsAt) },
-    }).catch(() => null);
-    return Boolean(sent && sent.status !== 'failed');
+    return { id: interview.id, code: interview.code, status: 'cancelled', cancelReason: reason, hit: false, callJobSeeker: !jobSeekerTold, callOwner };
   }
 }

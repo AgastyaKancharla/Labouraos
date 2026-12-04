@@ -161,6 +161,67 @@ describe('Job seeker Home', () => {
   });
 });
 
+describe('4 Dec 2026: "Ask to change the time"', () => {
+  const booked = {
+    status: 'booked' as const, id: 'iv-9', canAskTimeChange: true, timeChangeRequested: false,
+    startsAt: '2026-11-16T05:30:00Z', trade: 'Cook', businessName: 'Test Tiffins', address: '1st Main, JP Nagar', latitude: 12.9, longitude: 77.58, replyDueAt: null,
+  };
+
+  it('job seeker: asks his agent for another time from the interview card (optional words); then says the team will call', async () => {
+    const home = runningJsHome({ interview: booked });
+    const api = fakeApi({
+      home: async () => home,
+      askInterviewTimeChange: jest.fn(async (_p: string, interviewId: string) => ({ interviewId, requested: true as const, alreadyAsked: false })),
+    });
+    await renderWithApp(<Home />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    const card = await screen.findByTestId('js-home-interview');
+    await fireEvent.press(within(card).getByTestId('js-home-ask-time'));
+    await fireEvent.changeText(screen.getByTestId('js-home-ask-time-text'), 'Any day after 2 PM');
+    await fireEvent.press(screen.getByTestId('js-home-ask-time-send'));
+    await waitFor(() => expect(api.askInterviewTimeChange).toHaveBeenCalledWith(jsProfile.id, 'iv-9', 'Any day after 2 PM'));
+    expect(await screen.findByTestId('js-home-ask-time-asked')).toHaveTextContent(/You asked to change the time\. Our team will call you\./);
+  });
+
+  it('job seeker: an open request says so (no second button); an interview that can no longer change has no button', async () => {
+    await renderHome(runningJsHome({ interview: { ...booked, timeChangeRequested: true } }));
+    expect(await screen.findByTestId('js-home-ask-time-asked')).toBeTruthy();
+    expect(screen.queryByTestId('js-home-ask-time')).toBeNull();
+  });
+
+  it('job seeker: no button when the server says it cannot change', async () => {
+    await renderHome(runningJsHome({ interview: { ...booked, canAskTimeChange: false } }));
+    await screen.findByTestId('js-home-interview');
+    expect(screen.queryByTestId('js-home-ask-time')).toBeNull();
+  });
+
+  it('job seeker: a yes after the interview time says "We\'ll call you with a new time" (no business named)', async () => {
+    await renderHome(runningJsHome({ interview: null, interviewTimePassed: true }));
+    expect(await screen.findByTestId('js-home-time-passed')).toHaveTextContent(/This interview time has passed\. We'll call you with a new time\./);
+    expect(screen.queryByTestId('js-home-interview')).toBeNull();
+  });
+
+  it('business: each upcoming interview card can ask the account agent; a result-due card cannot', async () => {
+    const candidate = { firstName: 'Ravi', age: 24, trade: 'Cook', yearsExperience: 3, languages: [], photoUrl: null };
+    const base = { vacancyCode: 'V-1', trade: 'Cook', endsAt: '2026-11-26T07:30:00Z', result: null, resultReason: null, candidate };
+    const home = bizHome({
+      interviews: [
+        { ...base, id: 'iv-1', startsAt: '2026-11-27T05:30:00Z', resultOpensAt: '2026-11-27T06:30:00Z', state: 'upcoming', canAskTimeChange: true, timeChangeRequested: false },
+        { ...base, id: 'iv-2', startsAt: '2026-11-26T06:30:00Z', resultOpensAt: '2026-11-26T07:30:00Z', state: 'result_due', canAskTimeChange: false },
+      ],
+    });
+    const api = fakeApi({
+      home: async () => home,
+      askInterviewTimeChange: jest.fn(async (_p: string, interviewId: string) => ({ interviewId, requested: true as const, alreadyAsked: false })),
+    });
+    await renderWithApp(<Home />, { api, account: account({ profiles: [bizProfile] }), activeProfileId: 'p-biz' });
+    await fireEvent.press(await screen.findByTestId('biz-interview-iv-1-ask-time'));
+    await fireEvent.press(screen.getByTestId('biz-interview-iv-1-ask-time-send'));
+    await waitFor(() => expect(api.askInterviewTimeChange).toHaveBeenCalledWith('p-biz', 'iv-1', ''));
+    expect(await screen.findByTestId('biz-interview-iv-1-ask-time-asked')).toBeTruthy();
+    expect(screen.queryByTestId('biz-interview-iv-2-ask-time')).toBeNull();
+  });
+});
+
 describe('Business Home', () => {
   it('tracker, agreement button, "candidates after the visit", vacancies with states', async () => {
     await renderHome(bizHome(), [bizProfile]);

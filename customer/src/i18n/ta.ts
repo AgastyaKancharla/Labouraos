@@ -1,11 +1,13 @@
 import type { MessageKey } from './en';
 import { dec2Ta } from './dec2.ta';
 import { dec4Ta } from './dec4.ta';
+import { dec4IvTa } from './dec4iv.ta';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
 export const ta: Partial<Record<MessageKey, string>> = {
   ...dec2Ta,
   ...dec4Ta,
+  ...dec4IvTa,
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',
   'shifts.intro': 'உங்கள் கடையில் நடக்கும் ஷிஃப்ட்கள். ஒவ்வொரு காலியிடத்துக்கும் ஒன்றைத் தேர்ந்தெடுக்கவும். எ.கா. காலை 07:00 – 15:00.',

@@ -17,12 +17,14 @@ import '../../ceo/_kit/ceo.css';
 import { firstName, useTeam, type Brief } from '../_kit/api';
 import { ErrorState } from '../../../components/ErrorState';
 import { StuckList, useStuckList } from '../../shared/StuckList';
+import { InterviewChangeButtons } from '../../../interviews/InterviewChange';
 
 /** Work list — design T-Work.dc.html, plus N2 (paid, no interview 10+ days) and N3 shortage tasks. */
 interface Work {
   summary: { stuck: number; followUpsOverdue: number; interviewsToday: number; resultsOverdue: number };
   stuck: Array<{ jobSeeker: { id: string; code: string; firstName: string }; agent: Brief | null; where: string; hours: number }>;
-  interviews: Array<{ id: string; at: string; jobSeeker: { code: string; firstName: string }; trade: string | null; business: string; fieldAgent: Brief | null; status: string }>;
+  /** 4 Dec 2026: canChange — Change time / Cancel interview (the server checks his team again). */
+  interviews: Array<{ id: string; at: string; jobSeeker: { code: string; firstName: string }; trade: string | null; business: string; fieldAgent: Brief | null; status: string; canChange?: boolean }>;
   businesses: Array<{ id: string; code: string; name: string; locality: string | null; accountAgent: Brief | null }>;
   fieldAgents: Brief[];
 }
@@ -71,6 +73,7 @@ export default function TeamLeadWork() {
     { key: 'biz', header: 'Business', cell: (r) => r.business },
     { key: 'fa', header: 'Field agent', cell: (r) => r.fieldAgent?.name ?? '—' },
     { key: 'status', header: 'Status', cell: (r) => <StatusPill tone={r.status === 'Owner result overdue' ? 'danger' : r.status === 'Arrived' ? 'good' : 'info'}>{r.status}</StatusPill> },
+    { key: 'change', header: '', cell: (r) => (r.canChange ? <InterviewChangeButtons interviewId={r.id} onDone={() => void work.refetch()} /> : null) },
   ];
 
   return (

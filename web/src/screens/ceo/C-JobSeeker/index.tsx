@@ -91,6 +91,15 @@ const ID_METHOD: Record<string, string> = {
   voter_id: 'Voter ID',
 };
 
+/** 4 Dec 2026: why staff cancelled an interview (never a hit). */
+const CANCEL_REASON: Record<string, string> = {
+  business_filled_elsewhere: 'business filled it elsewhere',
+  business_closed_or_unavailable: 'business closed or not available',
+  vacancy_changed: 'vacancy changed',
+  booked_by_mistake: 'booked by mistake',
+  business_suspended: 'business suspended',
+  offer_not_followed_up: 'offer not followed up',
+};
 const ACTIVITY: Record<string, string> = {
   offered: 'Offer sent · waiting for reply',
   confirmed: 'Interview booked',
@@ -406,6 +415,7 @@ export default function JobSeekerDetail() {
                       {a.what && a.businessId ? `${a.what} · ` : ''}
                       {ACTIVITY[a.status] ?? ACTIVITY[a.what] ?? humanize(a.status)}
                       {a.status === 'rescheduled' && a.rescheduledTo ? ` to ${formatDateTimeIST(a.rescheduledTo)}` : ''}
+                      {a.status === 'cancelled' && a.cancelReason ? ` · ${CANCEL_REASON[a.cancelReason] ?? humanize(a.cancelReason)}` : ''}
                     </td>
                     <td>{a.hit ? <StatusPill tone="crit">Hit</StatusPill> : a.status === 'reversed' ? <StatusPill tone="muted">Reversed</StatusPill> : <StatusPill tone="muted">Not a hit</StatusPill>}</td>
                   </tr>

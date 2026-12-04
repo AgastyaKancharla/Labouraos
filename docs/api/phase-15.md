@@ -29,8 +29,8 @@ below). Anything else answers `409 INTERVIEW_NOT_CHANGEABLE` with a plain messag
 - Input: new date, time, type (`walk_in`, `at_shop`, `phone`, `laboura_office`), who asked
   (`business_owner`, `job_seeker`, `laboura`) and a reason (required, at most 300 characters).
 - The new time follows the booking's rules: in the future, at most 14 days ahead, 15-minute steps;
-  walk-in at that day's walk-in hours (`PricingPolicy.walkInStart`–`walkInEnd`; a picked time must
-  lie inside them, without one the slot starts at `walkInStart`); at the shop or the Laboura office
+  walk-in at that day's walk-in hours (`PricingPolicy.walkInStart`–`walkInEnd`; a picked time is an
+  in-person start time, 10:30 AM–5:00 PM by default, without one the slot starts at `walkInStart`); at the shop or the Laboura office
   at a time whose hour ends inside the walk-in hours (as booking does since #266); by phone inside
   the calling hours, and only once 3-way calls are switched on. The same time and type as now is
   refused ("Pick a different time").
@@ -49,13 +49,13 @@ below). Anything else answers `409 INTERVIEW_NOT_CHANGEABLE` with a plain messag
   accepts); open "change the time" follow-up tasks of the old interview close (`answer:
   rescheduled`).
 - The job seeker must accept the new time through the usual offer link (48 hours, the usual offer
-  rules apply to the new offer). If he had **not** answered the old offer he gets the normal offer
-  message (`interview_offer`); if he **had accepted** the old time he gets
-  `interview_time_changed` ("the time of your interview … has changed … please confirm the new
-  time"). Both go on WhatsApp and SMS together, like an offer.
-- The business owner, if he had already been told who comes (`businessDetailsSentAt`), gets
-  `interview_time_changed_owner` at once, and the usual `interview_candidate_for_owner` with the
-  new time once the job seeker accepts it.
+  rules apply to the new offer). Only approved WhatsApp templates are used (owner, 4 Dec 2026), so
+  he gets the normal offer message (`interview_offer`, WhatsApp and SMS together) whether or not he
+  had accepted the old time.
+- There is no approved template for "the time changed" to the owner. If the owner had already been
+  told who comes (`businessDetailsSentAt`) the answer says `callOwner: true` and the screens tell
+  the agent to call him; he gets the usual `interview_candidate_for_owner` with the new time once
+  the job seeker accepts it.
 - **No hit for anyone** from a reschedule; `rescheduled` is never a no-show, a decline or a hit.
   The 30-day guarantee clock (`guaranteeStartsAt`) is not touched.
 - **Limit:** call and field agents may change one interview chain at most **2** times
@@ -73,13 +73,16 @@ below). Anything else answers `409 INTERVIEW_NOT_CHANGEABLE` with a plain messag
 - **`job_seeker_does_not_want` is not a cancel**: it is his "no" to the offer and goes to the
   existing declined path — status `declined`, a hit `offer_declined` under §6 (not when the offer
   was below his guaranteed salary floor, as on the link). The screens say so before it is
-  confirmed. An owner already told who comes hears `interview_cancelled_owner`.
+  confirmed. An owner already told who comes is called by the agent (`callOwner: true`).
 - Every other reason: in one transaction with the interview locked, status `cancelled` with
   `cancelReason`, `cancelNote`, `cancelledAt`, `cancelledByStaffId`; no hit; the job seeker is free
   for other matches (only offered and confirmed interviews hold him); the attendance visit and open
-  time-change tasks close. Both sides are told: the job seeker `interview_cancelled` (WhatsApp
-  first, SMS backup) and the app notification `interview_cancelled` to the job seeker and the
-  business; an owner already told who comes also `interview_cancelled_owner`. Audited
+  time-change tasks close. Both sides get the app notification `interview_cancelled`. The job
+  seeker gets the approved `interview_cancelled` (WhatsApp first, SMS backup) only when the business
+  side is the reason (`business_filled_elsewhere`, `business_closed_or_unavailable`,
+  `vacancy_changed`), because its approved words say "the business is not taking interviews right
+  now"; after `booked_by_mistake` nothing is sent and the answer says `callJobSeeker: true`. There
+  is no approved owner template: an owner already told who comes is called (`callOwner: true`). Audited
   `interview.cancelled` (before / after status, reason, `hit: false`).
 
 ### A "yes" after the interview slot has ended (owner policy, 4 Dec 2026)
@@ -144,7 +147,7 @@ Body `{ "date": "2026-12-08", "time": "11:00", "type": "at_shop", "askedBy": "jo
 {
   "interview": { "id": "uuid", "code": "INT-00013", "status": "offered", "slotStartsAt": "…", "slotEndsAt": "…", "interviewType": "at_shop", "replyDueAt": "…", "rescheduleCount": 1 },
   "rescheduledFrom": { "id": "uuid", "code": "INT-00012", "status": "rescheduled" },
-  "messageSent": true, "ownerTold": true, "hit": false
+  "messageSent": true, "callOwner": true, "hit": false
 }
 ```
 
@@ -156,8 +159,8 @@ Errors: `400` (input, time rules, suspended business, closed vacancy), `403` (sc
 ### `POST /interviews/:id/cancel`
 
 Body `{ "reason": "booked_by_mistake", "note": "…" }`. `201`:
-`{ "id", "code", "status": "cancelled", "cancelReason", "hit": false, "ownerTold" }`, or for
-`job_seeker_does_not_want` `{ "status": "declined", "cancelReason": null, "hit": true|false, … }`.
+`{ "id", "code", "status": "cancelled", "cancelReason", "hit": false, "callJobSeeker", "callOwner" }`,
+or for `job_seeker_does_not_want` `{ "status": "declined", "cancelReason": null, "hit": true|false, "callOwner", … }`.
 
 ### Changed answers
 
@@ -179,19 +182,14 @@ Body `{ "reason": "booked_by_mistake", "note": "…" }`. `201`:
 
 ## Messages
 
-New WhatsApp / SMS templates (docs/whatsapp-templates.md; WhatsApp is in mock mode on test, so they
-need Meta approval before the real provider can send them):
+No new WhatsApp / SMS template and no changed text (owner, 4 Dec 2026: approved template texts
+must not change; only templates that exist are used): a new time goes out as `interview_offer`, a
+cancel for a business-side reason as `interview_cancelled`; everything else is a call by the agent
+(the screens say who to call). The app notification `interview_cancelled` (not a WhatsApp
+template) now reads "This interview is cancelled. Open Laboura for details." because staff cancels
+use it too.
 
-- `interview_time_changed` (job seeker, he had accepted the old time; WhatsApp and SMS together)
-- `interview_time_changed_owner` (owner already told who comes)
-- `interview_cancelled_owner` (owner already told who comes)
-
-Changed text: `interview_cancelled` (job seeker) no longer names the suspension as the reason —
-"Laboura: your interview is cancelled. This does not count against you. We will keep looking for
-other jobs for you." — because staff cancels use it too; the app notification
-`interview_cancelled` reads "This interview is cancelled. Open Laboura for details."
-
-## Data (migration `20261218000000_interview_reschedule`, nullable or defaulted columns only)
+## Data (migration `20261219000000_interview_reschedule`, nullable or defaulted columns only)
 
 `Interview.rescheduledFromId` (unique, self relation `rescheduledFrom` / `rescheduledTo`),
 `rescheduleCount` (default 0), `rescheduleAskedBy`, `rescheduleReason`, `rescheduledAt`,

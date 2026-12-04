@@ -39,6 +39,12 @@ export const CANCEL_REASONS = [
 ] as const;
 export type CancelReason = (typeof CANCEL_REASONS)[number];
 export const JOB_SEEKER_DECLINES: CancelReason = 'job_seeker_does_not_want';
+/**
+ * Cancels where the business side is the reason: the approved interview_cancelled text ("the
+ * business is not taking interviews right now") is true for these, so it goes to the job seeker.
+ * After "booked by mistake" nothing is sent and the agent calls him.
+ */
+export const BUSINESS_SIDE_CANCEL_REASONS = ['business_filled_elsewhere', 'business_closed_or_unavailable', 'vacancy_changed'] as const;
 
 /** Staff who may change or cancel an interview (each with its own scope, checked by the service). */
 export const INTERVIEW_CHANGE_ROLES = ['call_agent', 'field_agent', 'team_lead', 'manager', 'ceo'] as const;
@@ -123,9 +129,15 @@ export function rescheduleSlot(
     const open = parseClock(policy.walkInStart);
     const close = parseClock(policy.walkInEnd);
     if (open === null || close === null || close <= open) throw new BadRequestException('The walk-in hours in Settings are not usable: ask the CEO to check them');
-    if (time !== null) {
-      const minute = parseClock(time) as number;
-      if (minute < open || minute >= close) throw new BadRequestException(`Walk-in interviews are between ${policy.walkInStart} and ${policy.walkInEnd}`);
+    // A picked walk-in time is an in-person start time: from walkInStart to an hour before walkInEnd
+    // (10:30 AM–5:00 PM by default, owner 4 Dec 2026), like a booked interview at the shop.
+    if (time !== null && !insideInPersonWindow(time, policy)) {
+      const window = inPersonStartWindow(policy);
+      throw new BadRequestException(
+        window
+          ? `In-person interviews start between ${window.from} and ${window.to} (walk-in hours ${policy.walkInStart}–${policy.walkInEnd})`
+          : 'The walk-in hours in Settings are not usable: ask the CEO to check them',
+      );
     }
     startsAt = istAt(date, time ?? policy.walkInStart);
     endsAt = istAt(date, policy.walkInEnd);

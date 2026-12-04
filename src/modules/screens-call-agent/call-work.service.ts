@@ -1444,6 +1444,9 @@ export class CallWorkService {
       businessName: task.relatedId ? names.get(task.relatedId) ?? null : null,
       call: { purpose: FOLLOW_UP_PURPOSE[task.kind] ?? 'follow_up', relatedType: 'follow_up_task', relatedId: task.id },
       introducedBusinesses: introduced,
+      // 4 Dec 2026: a time-change request — the interview to change (Change time / Cancel close the task) and the request's words.
+      interviewId: task.kind === 'interview_time_change' && task.relatedType === 'interview' ? task.relatedId : null,
+      note: task.kind === 'interview_time_change' ? task.notes : null,
     };
   }
 

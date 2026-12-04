@@ -34,7 +34,18 @@ export interface ChangeOptions {
 export interface RescheduleAnswer {
   interview: { id: string; code: string; slotStartsAt: string };
   messageSent: boolean;
+  /** The owner had been told who comes: no approved template for a moved time, so call him. */
+  callOwner?: boolean;
   hit: false;
+}
+
+export interface CancelAnswer {
+  status: string;
+  hit: boolean;
+  /** Nothing went to the job seeker (e.g. "booked by mistake"): call him. */
+  callJobSeeker?: boolean;
+  /** The owner had been told who comes: call him. */
+  callOwner?: boolean;
 }
 
 export const DECLINE_REASON = 'job_seeker_does_not_want';
@@ -44,7 +55,7 @@ export const interviewChangeApi = {
   reschedule: (id: string, body: { date: string; time?: string; type: string; askedBy: string; reason: string }) =>
     api.post<RescheduleAnswer>(`/interviews/${encodeURIComponent(id)}/reschedule`, body),
   cancel: (id: string, body: { reason: string; note?: string }) =>
-    api.post<{ status: string; hit: boolean }>(`/interviews/${encodeURIComponent(id)}/cancel`, body),
+    api.post<CancelAnswer>(`/interviews/${encodeURIComponent(id)}/cancel`, body),
 };
 
 function messageOf(error: unknown, fallback: string): string {
@@ -101,7 +112,9 @@ export function ChangeTimeDialog({ interviewId, onClose, onDone }: { interviewId
     mutationFn: () => interviewChangeApi.reschedule(interviewId, { date, ...(time ? { time } : {}), type: chosenType, askedBy, reason: reason.trim() }),
     onSuccess: (answer) => {
       void queryClient.invalidateQueries();
-      onDone(answer.messageSent ? t('iv.change.done') : t('iv.change.notSent'));
+      const parts = [answer.messageSent ? t('iv.change.done') : t('iv.change.notSent')];
+      if (answer.callOwner) parts.push(t('iv.callOwner'));
+      onDone(parts.join(' '));
     },
   });
   const ready = Boolean(o?.canChange && !o.needsSenior && date && chosenType && askedBy && reason.trim() && (chosenType === 'walk_in' || time));
@@ -175,7 +188,10 @@ export function CancelDialog({ interviewId, onClose, onDone }: { interviewId: st
     mutationFn: () => interviewChangeApi.cancel(interviewId, { reason, ...(note.trim() ? { note: note.trim() } : {}) }),
     onSuccess: (answer) => {
       void queryClient.invalidateQueries();
-      onDone(answer.status === 'declined' ? t('iv.cancel.declinedDone') : t('iv.cancel.done'));
+      const parts = [answer.status === 'declined' ? t('iv.cancel.declinedDone') : t('iv.cancel.done')];
+      if (answer.callJobSeeker) parts.push(t('iv.callJobSeeker'));
+      if (answer.callOwner) parts.push(t('iv.callOwner'));
+      onDone(parts.join(' '));
     },
   });
   return (
@@ -210,7 +226,10 @@ export function CancelDialog({ interviewId, onClose, onDone }: { interviewId: st
           {declines ? (
             <p className="warn" role="alert" data-testid="iv-decline-warning">{t('iv.cancel.declineWarning')}</p>
           ) : reason ? (
-            <p className="sub">{t('iv.cancel.noHit')}</p>
+            <p className="sub">
+              {t('iv.cancel.noHit')}
+              {reason === 'booked_by_mistake' ? ` ${t('iv.cancel.mistakeNote')}` : ''}
+            </p>
           ) : null}
           <label>
             {t('iv.cancel.note')}

@@ -160,8 +160,10 @@ describe('Interview change time and cancel (API and database)', () => {
     const auditRow = await prisma.auditLog.findFirst({ where: { action: 'interview.rescheduled', entityCode: iv.code } });
     expect(auditRow?.actorId).toBe(people.caA.id);
     expect(auditRow?.after).toEqual(expect.objectContaining({ newInterviewCode: old.rescheduledTo!.code, askedBy: 'job_seeker', hit: false }));
-    // He had accepted the old time: the new one asks him to confirm again.
-    expect(await prisma.messageLog.count({ where: { relatedType: 'interview', relatedId: old.rescheduledTo!.id, template: 'interview_time_changed' } })).toBeGreaterThan(0);
+    // He had accepted the old time: the new one is a fresh offer he accepts again (approved template only).
+    expect(await prisma.messageLog.count({ where: { relatedType: 'interview', relatedId: old.rescheduledTo!.id, template: 'interview_offer' } })).toBeGreaterThan(0);
+    // The owner had been told who comes: no approved template for a moved time, so the agent calls him.
+    expect(res.body.callOwner).toBe(true);
     // The interview lists show "Rescheduled to" and leave the old time out of today's count.
     const list = await app.get(CeoBusinessesService).interviews({ from: new Date(Date.now() - DAY), to: new Date(Date.now() + 5 * DAY) }, new Date());
     const row = list.rows.find((r) => r.id === iv.id);
@@ -189,6 +191,12 @@ describe('Interview change time and cancel (API and database)', () => {
     expect(await prisma.jobSeekerHit.count({ where: { jobSeekerId: seekerId, interviewId: iv.id } })).toBe(0);
     expect(await prisma.auditLog.count({ where: { action: 'interview.cancelled', entityCode: iv.code } })).toBe(1);
     expect(await prisma.messageLog.count({ where: { relatedType: 'interview', relatedId: iv.id, template: 'interview_cancelled' } })).toBeGreaterThan(0);
+    expect(res.body).toEqual(expect.objectContaining({ status: 'cancelled', hit: false, callJobSeeker: false }));
+    // "Booked by mistake": the approved text names the business as the reason, so nothing is sent and the agent calls him.
+    const mistake = await interviewAt('MISTAKE', 'offered', 3 * DAY);
+    const byMistake = await post('caA', `/interviews/${mistake.id}/cancel`, { reason: 'booked_by_mistake' });
+    expect(byMistake.body).toEqual(expect.objectContaining({ status: 'cancelled', hit: false, callJobSeeker: true }));
+    expect(await prisma.messageLog.count({ where: { relatedType: 'interview', relatedId: mistake.id } })).toBe(0);
 
     const declined = await interviewAt('DECLINE', 'offered', 3 * DAY);
     const answer = await post('caA', `/interviews/${declined.id}/cancel`, { reason: 'job_seeker_does_not_want', note: 'Too far' });

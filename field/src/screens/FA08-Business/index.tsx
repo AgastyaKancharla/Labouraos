@@ -171,13 +171,19 @@ function Page({ b }: { b: BusinessPage }) {
         />
         {b.candidates.recentInterviews.map((iv, i, all) => {
           const isToday = istDateKey(iv.startsAt) === today;
+          // 4 Dec 2026: an interview moved to a new time, or cancelled, says so on its chip.
           return (
             <ListRow
               key={iv.id}
               title={`${iv.candidateName} · ${isToday ? `${t('date.today')} ${formatTimeIst(iv.startsAt)}` : formatDayIst(iv.startsAt)}`}
               subtitle={iv.code}
               leading={<IconTile icon="calendar" accent={isToday ? 'royal' : 'navy'} size={30} />}
-              trailing={<StatusChip tone={iv.result === 'selected' ? 'green' : iv.result ? 'neutral' : 'blue'} label={iv.result ? t(`result.${iv.result}` as MessageKey) : t('biz.interviewOpen')} />}
+              trailing={
+                <StatusChip
+                  tone={iv.result === 'selected' ? 'green' : iv.result || iv.status === 'rescheduled' || iv.status === 'cancelled' ? 'neutral' : 'blue'}
+                  label={iv.result ? t(`result.${iv.result}` as MessageKey) : iv.status === 'rescheduled' ? t('ivc.status.rescheduled') : iv.status === 'cancelled' ? t('ivc.status.cancelled') : t('biz.interviewOpen')}
+                />
+              }
               onPress={b.canAct ? () => router.push(isToday ? sr.interviewDay(iv.id) : sr.booked(iv.id)) : undefined}
               last={i === all.length - 1}
               testID={`fa08-interview-${iv.id}`}

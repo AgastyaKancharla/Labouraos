@@ -1493,4 +1493,9 @@ only **asks**.
   manager only his branch's); `409 NOT_ALLOWED` when it can no longer be changed; `400` for a
   partner profile or a longer text; `409 DELETION_PENDING` while the account is being deleted.
 - A moved interview reaches the job seeker as a new offer (`interview_booked` push, reply as
-  usual); a cancelled one as `interview_cancelled`, whose text no longer names a reason.
+  usual); a cancelled one as the app notification `interview_cancelled`, whose text no longer
+  names a reason (the approved WhatsApp texts are unchanged).
+- The app (4 Dec 2026): "Ask to change the time" on the job seeker's booked interview card and on
+  the business's upcoming interview cards (with optional words); an open request shows "You asked
+  to change the time. Our team will call you."; `needs_new_time` shows "This interview time has
+  passed. We'll call you with a new time." without naming the business.

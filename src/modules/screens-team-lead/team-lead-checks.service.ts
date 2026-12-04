@@ -1,3 +1,4 @@
+import { canChange } from '../vacancy/interview-change';
 import { metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
@@ -167,11 +168,11 @@ export class TeamLeadChecksService {
       this.prisma.followUpTask.count({ where: { assignedStaffId: { in: people }, status: 'pending', dueAt: { lt: now } } }),
       this.prisma.interview.findMany({
         where: { slotStartsAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined', 'rescheduled'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
-        select: { id: true, code: true, slotStartsAt: true, status: true, candidateArrivedAt: true, result: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true, accountAgentId: true } }, vacancy: { select: { tradeSkill: true, roleTitle: true } } },
+        select: { id: true, code: true, slotStartsAt: true, slotEndsAt: true, status: true, candidateArrivedAt: true, result: true, resultRecordedAt: true, needsNewTimeAt: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true, accountAgentId: true } }, vacancy: { select: { tradeSkill: true, roleTitle: true } } },
         orderBy: { slotStartsAt: 'asc' },
       }),
       this.prisma.interview.findMany({
-        where: { resultDueAt: { lt: now }, result: null, slotStartsAt: { lt: dayStart }, status: { in: ['confirmed', 'offered', 'no_result'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
+        where: { resultDueAt: { lt: now }, result: null, slotStartsAt: { lt: dayStart }, status: { in: ['confirmed', 'offered', 'no_result'] }, needsNewTimeAt: null, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
         select: { id: true, code: true, slotStartsAt: true, status: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true, accountAgentId: true } }, vacancy: { select: { tradeSkill: true, roleTitle: true } } },
         orderBy: { slotStartsAt: 'desc' },
         take: 30,
@@ -188,6 +189,8 @@ export class TeamLeadChecksService {
       business: row.business.name,
       fieldAgent: nameOf(row.business.accountAgentId),
       status: late ? 'Owner result overdue' : 'candidateArrivedAt' in row && row.candidateArrivedAt ? 'Arrived' : 'result' in row && row.result ? 'Result in' : 'Booked',
+      // 4 Dec 2026: "Change time" / "Cancel interview" (the server checks his team again on the write).
+      canChange: !late && 'slotEndsAt' in row ? canChange(row, now) : false,
     });
     return {
       summary: { stuck: stuck.length, followUpsOverdue, interviewsToday: interviewsToday.length, resultsOverdue: overdue.length },

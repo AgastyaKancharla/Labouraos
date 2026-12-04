@@ -192,9 +192,8 @@ export const WHATSAPP_TEMPLATES = {
   },
   interview_cancelled: {
     name: 'interview_cancelled',
-    label: 'Interview cancelled (to the job seeker)',
-    // 4 Dec 2026: also sent when staff cancel an interview ("Cancel interview"), so it no longer names a reason.
-    text: 'Laboura: your interview is cancelled. This does not count against you. We will keep looking for other jobs for you.',
+    label: 'Interview cancelled (business suspended)',
+    text: 'Laboura: your interview is cancelled because the business is not taking interviews right now. We will keep looking for other jobs for you.',
     variables: [],
   },
   joining_confirmed: {
@@ -354,29 +353,6 @@ export const WHATSAPP_TEMPLATES = {
     samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
   },
   // ==== end of Builder A section ====
-  // ==== Interview change time / cancel (4 Dec 2026) ====
-  interview_time_changed: {
-    name: 'interview_time_changed',
-    label: 'Interview time changed, please confirm (to the job seeker)',
-    text: 'Laboura: the time of your interview for {{jobType}} has changed. New time: {{interviewDay}} at {{interviewTime}}. Please confirm the new time here: {{link}} The old time no longer stands.',
-    variables: ['jobType', 'interviewDay', 'interviewTime', 'link'],
-    samples: { interviewTime: '11:00 am', link: 'https://app.laboura.com/p/offer/k7m4q2px' },
-    notes: 'Sent on WhatsApp and by SMS together, like the interview offer: it is the new offer he replies to.',
-  },
-  interview_time_changed_owner: {
-    name: 'interview_time_changed_owner',
-    label: 'Interview time changed (to the owner)',
-    text: 'Laboura: the interview with {{firstName}} is moved from {{oldTime}} to {{interviewTime}}. We are asking the candidate to confirm and will message you again.',
-    variables: ['firstName', 'oldTime', 'interviewTime'],
-    samples: { oldTime: '26 Nov 2026, 11:00 am', interviewTime: '27 Nov 2026, 3:00 pm' },
-  },
-  interview_cancelled_owner: {
-    name: 'interview_cancelled_owner',
-    label: 'Interview cancelled (to the owner)',
-    text: 'Laboura: the interview with {{firstName}} on {{interviewTime}} is cancelled. Please call Laboura if you have a question.',
-    variables: ['firstName', 'interviewTime'],
-  },
-  // ==== end of interview change section ====
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 
 export type WhatsAppTemplateName = keyof typeof WHATSAPP_TEMPLATES;

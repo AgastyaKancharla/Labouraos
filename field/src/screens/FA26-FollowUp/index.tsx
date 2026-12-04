@@ -86,6 +86,7 @@ function FollowUp({ task }: { task: FollowUpView }) {
   });
   const who = task.business?.contactName ?? task.business?.name ?? task.jobSeeker?.firstName ?? '';
   const answered = Boolean(call.data?.answered);
+  const timeChange = task.kind === 'interview_time_change' && task.relatedType === 'interview' && Boolean(task.relatedId);
   return (
     <>
       <Card stripe accent="royal" testID="fu-card">
@@ -97,6 +98,14 @@ function FollowUp({ task }: { task: FollowUpView }) {
         {task.business ? <Text variant="muted">{t('job.phone', { last4: task.business.phoneLast4 })}</Text> : null}
         {task.jobSeeker ? <Text variant="muted">{t('job.phone', { last4: task.jobSeeker.phoneLast4 })}</Text> : null}
       </Card>
+      {/* 4 Dec 2026: a request to change an interview's time — change it (or cancel) on the interview; the task then closes. */}
+      {timeChange && !done ? (
+        <Card stripe accent="gold" testID="fu-time-change">
+          <Text>{t('ivc.fuHint')}</Text>
+          {task.note ? <Text variant="muted" testID="fu-time-change-note">{`“${task.note}”`}</Text> : null}
+          <Button label={t('ivc.fuOpen')} onPress={() => router.push(sellingRoutes.booked(task.relatedId!))} testID="fu-open-interview" />
+        </Card>
+      ) : null}
       {done ? (
         <>
           <Banner tone="ok" message={task.status === 'done' && !complete.isSuccess ? t('fu.alreadyDone') : t('fu.saved')} testID="fu-done" />
