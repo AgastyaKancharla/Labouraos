@@ -44,6 +44,8 @@ export interface PayoutRow {
   ceoReason: string | null;
   account: { method: string; masked: string; status: string; verifiedName: string | null; nameMatches: boolean | null } | null;
   failureReason: string | null;
+  /** Why a refund is owed (server's refundWhy, as on FN-Refunds); null for payouts and older servers. */
+  why?: string | null;
   tds: { paidThisYearPaise: number; afterPaise: number; limitPaise: number; alreadyOver: boolean } | null;
   createdAt: string;
 }
@@ -72,7 +74,8 @@ function forText(r: PayoutRow): string {
   if (r.type === 'referral_payout') return `Referral${r.placement?.workerName ? ` · ${r.placement.workerName} joined` : ' · joined'}`;
   if (r.type === 'joining_reward') return 'Joining reward · 30 days worked';
   if (r.type === 'duplicate_refund') return 'Paid twice · refund the extra';
-  return r.to.kind === 'business' ? `Business refund${r.placement ? ` · ${r.placement.code}` : ''}` : '₹499 refund · 30-day guarantee';
+  if (r.to.kind === 'business') return `Business refund${r.placement ? ` · ${r.placement.code}` : ''}${r.why ? ` · ${r.why}` : ''}`;
+  return `₹499 refund · ${r.why ?? '30-day guarantee'}`;
 }
 
 function statusOf(r: PayoutRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 'muted'; text: string } {

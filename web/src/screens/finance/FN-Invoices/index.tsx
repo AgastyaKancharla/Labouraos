@@ -135,7 +135,7 @@ export default function Invoices() {
       { key: 'number', header: 'Number', cell: (r) => r.number ?? <span className="fin-sub">Made when paid</span>, csv: (r) => r.number, sortValue: (r) => r.number ?? '' },
       { key: 'to', header: 'To', cell: (r) => (r.to ? (r.kind === 'receipt' ? `${r.to.code} · ${r.to.name}` : r.to.name) : '—'), csv: (r) => r.to?.name },
       { key: 'for', header: 'For', cell: forText, csv: forText, hideOnPhone: true },
-      { key: 'fee', header: 'Fee + GST 18%', cell: (r) => (r.gstPaise ? `${formatINR(r.feePaise)} + ${formatINR(r.gstPaise)}` : formatINR(r.feePaise)), csv: (r) => r.feePaise / 100, hideOnPhone: true },
+      { key: 'fee', header: 'Fee + GST', cell: (r) => (r.gstPaise ? `${formatINR(r.feePaise)} + ${formatINR(r.gstPaise)}` : formatINR(r.feePaise)), csv: (r) => r.feePaise / 100, hideOnPhone: true },
       { key: 'total', header: 'Total', cell: (r) => formatINR(r.totalPaise), csv: (r) => r.totalPaise / 100, sortValue: (r) => r.totalPaise },
       {
         key: 'status',
@@ -219,7 +219,7 @@ export default function Invoices() {
         />
       </Card>
       <Note>
-        Invoices and receipts are made and sent automatically · numbers run in order · GST 18% on placement fees · ₹499 registration fees carry no GST (decided), so they get a receipt · unpaid fees show here until the bank confirms them
+        Invoices and receipts are made and sent automatically · numbers run in order · GST on fees at the rate in Settings (none until Laboura is GST-registered) · ₹499 registration fees carry no GST (decided), so they get a receipt · unpaid fees show here until the bank confirms them
       </Note>
     </div>
   );

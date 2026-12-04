@@ -11,7 +11,7 @@ import { periodFor, periodRangeLabel, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { FilterPanel, Kv, PagedTable, SearchField, SelectFilter, rangeQuery, useCeoList, useDebounced } from '../_kit/kit';
-import { PAYMENT_TYPE } from '../_kit/labels';
+import { PAYMENT_TYPE, paidByLabel } from '../_kit/labels';
 import { PaymentTabs } from '../_kit/tabs';
 import { ActionButton } from '../_kit/actions';
 import { AddFromStatement, UndoSetAside } from '../../finance/_kit/statement';
@@ -56,7 +56,7 @@ interface Summary {
   duplicatesToRefund: number;
 }
 
-const MATCH: Record<string, string> = { bank_feed: 'Matched automatically', gateway: 'Card · gateway', finance_manual: 'Matched by Finance' };
+const MATCH: Record<string, string> = { bank_feed: 'Matched automatically', gateway: 'Card · gateway', finance_manual: 'Matched by Finance', recorded_outside: 'Paid outside the app · recorded' };
 
 function forWhom(r: Row) {
   if (r.placement && r.business) return `${r.business.name} · ${r.placement.code}`;
@@ -82,7 +82,7 @@ export default function PaymentsIn() {
     { key: 'at', header: 'When', cell: (r) => formatDateTimeIST(r.at), csv: (r) => r.at },
     { key: 'amount', header: 'Amount', cell: (r) => formatINR(r.amountPaise), csv: (r) => r.amountPaise / 100, align: 'right' },
     { key: 'type', header: 'What', cell: (r) => PAYMENT_TYPE[r.type] ?? r.type, csv: (r) => PAYMENT_TYPE[r.type] ?? r.type, hideOnPhone: true },
-    { key: 'how', header: 'How', cell: (r) => `${r.method === 'gateway_card' ? 'Card' : 'UPI'}${r.reference ? ` · ref ${r.reference.slice(0, 6)}…` : ''}`, csv: (r) => r.reference, hideOnPhone: true },
+    { key: 'how', header: 'How', cell: (r) => `${paidByLabel(r.method)}${r.reference ? ` · ref ${r.reference.slice(0, 6)}…` : ''}`, csv: (r) => [paidByLabel(r.method), r.reference].filter(Boolean).join(' · '), hideOnPhone: true },
     {
       key: 'for',
       header: 'For',

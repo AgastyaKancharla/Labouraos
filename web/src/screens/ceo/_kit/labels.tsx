@@ -77,3 +77,19 @@ export const PAYMENT_TYPE: Record<string, string> = {
   referral_payout: 'Referral payout',
   joining_reward: 'Joining reward',
 };
+
+/** How money came in (Payment.method), as the books' "Paid by" says it: a ₹499 recorded outside the app keeps its own way. */
+export function paidByLabel(method: string | null | undefined): string {
+  switch (method) {
+    case 'gateway_card':
+      return 'Card';
+    case 'cash':
+      return 'Cash';
+    case 'bank_transfer':
+      return 'Bank transfer';
+    case 'other':
+      return 'Outside the app';
+    default:
+      return 'UPI';
+  }
+}

@@ -145,6 +145,26 @@ describe('Payouts (FN-Payouts)', () => {
     expect(api.calls('POST /finance/payouts/pay-all')[0].body).toEqual({ items: [{ id: 'p1', utr: '111122223333', receiverNameShown: 'Raju Kumar' }] });
   });
 
+  it('says why each refund is owed (ID not verified, first hire unfilled), not always "30-day guarantee"', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/payouts': {
+        ...payoutsResponse,
+        rows: [
+          payout({ id: 'r1', code: 'PAY-00201', type: 'refund', amountPaise: 49900, to: { kind: 'job_seeker', code: 'JS-00300', name: 'Asha K' }, owner: { ownerType: 'job_seeker', ownerId: 'js300' }, why: 'refund requested by the job seeker (id not verified)' }),
+          payout({ id: 'r2', code: 'PAY-00202', type: 'refund', amountPaise: 49900, to: { kind: 'business', code: 'BZ-00009', name: 'Corner Shop' }, owner: { ownerType: 'business', ownerId: 'b9' }, placement: null, why: 'first hire: no one selected within 15 days' }),
+          payout({ id: 'r3', code: 'PAY-00203', type: 'refund', amountPaise: 49900, to: { kind: 'job_seeker', code: 'JS-00301', name: 'Old Server' }, owner: { ownerType: 'job_seeker', ownerId: 'js301' } }),
+        ],
+      },
+    });
+    signInAs('finance');
+    renderScreen(<Payouts />, { portal: 'finance', path: '/finance/payouts', now: NOW });
+    expect(await screen.findByText('₹499 refund · refund requested by the job seeker (id not verified)')).toBeInTheDocument();
+    expect(screen.getByText('Business refund · first hire: no one selected within 15 days')).toBeInTheDocument();
+    // An answer without the reason (older server) keeps the old wording.
+    expect(screen.getByText('₹499 refund · 30-day guarantee')).toBeInTheDocument();
+  });
+
   it('shows the empty state', async () => {
     mockApi({ ...common, 'GET /finance/payouts': { ...payoutsResponse, rows: [] } });
     signInAs('finance');

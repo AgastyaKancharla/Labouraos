@@ -229,7 +229,7 @@ export class CeoMoneyService {
           : []),
       ],
     };
-    const [total, payments, totals, unmatched, mismatches, duplicates, unpaid, setAside] = await Promise.all([
+    const [total, payments, totals, unmatched, unmatchedCount, mismatches, duplicates, unpaid, setAside] = await Promise.all([
       this.prisma.payment.count({ where }),
       this.prisma.payment.findMany({
         where,
@@ -244,6 +244,8 @@ export class CeoMoneyService {
       }),
       this.totals(range),
       this.prisma.bankCredit.findMany({ where: { status: 'unmatched' }, orderBy: { receivedAt: 'desc' }, take: 50 }),
+      // The tile counts every unmatched credit; the list under it shows the latest 50 (screen test 4 Dec).
+      this.prisma.bankCredit.count({ where: { status: 'unmatched' } }),
       this.prisma.reviewFlag.count({ where: { kind: 'payment_mismatch', status: 'open' } }),
       this.prisma.payment.count({ where: { type: 'duplicate_refund', status: { in: ['pending', 'approved'] } } }),
       this.prisma.placement.findMany({
@@ -279,7 +281,7 @@ export class CeoMoneyService {
       summary: {
         receivedInclGstPaise: totals.receivedInclGstPaise,
         matched: total,
-        unmatchedCredits: unmatched.length,
+        unmatchedCredits: unmatchedCount,
         amountMismatches: mismatches,
         duplicatesToRefund: duplicates,
       },

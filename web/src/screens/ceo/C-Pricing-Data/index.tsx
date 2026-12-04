@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../../components/Card';
+import { ErrorState } from '../../../components/ErrorState';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
@@ -33,12 +34,16 @@ export default function KeepingData() {
     <div className="lb-page">
       <TopBar back={{ to: to('C-Pricing'), label: 'Pricing & policy' }} title="Keeping data" subtitle="The nightly clean-up India's data law requires. CEO only." />
       <PricingTabs />
+      {/* A failed load must not read as "0 deleted" / "has not run yet" (screen test 4 Dec). */}
+      {last.isError && <ErrorState error={last.error} onRetry={() => void last.refetch()} />}
+      {!last.isError && (
       <StatGrid>
         <StatTile label="Profiles anonymised last run" value={s ? s.profilesAnonymised.total : last.isPending ? '—' : 0} tone="royal" loading={last.isPending} detail={s ? formatDateTimeIST(s.executedAt) : 'No run recorded yet'} />
         <StatTile label="Recordings deleted" value={s?.recordingsDeleted ?? (last.isPending ? '—' : 0)} tone="cyan" loading={last.isPending} />
         <StatTile label="Login logs deleted" value={s?.accessLogsDeleted.total ?? (last.isPending ? '—' : 0)} tone="navy" loading={last.isPending} />
         <StatTile label="Skipped · open claim or dispute" value={s ? s.profilesAnonymised.refused + s.recordingsProtected : last.isPending ? '—' : 0} tone="orange" loading={last.isPending} />
       </StatGrid>
+      )}
       <div className="two-col">
         <Card title="Rules">
           <div className="kv">
@@ -85,6 +90,8 @@ export default function KeepingData() {
               <span>Old job run logs deleted</span>
               <span data-testid="job-runs-deleted">{(dry ?? s)!.jobRunsDeleted ?? 0}</span>
             </div>
+          ) : last.isError ? (
+            <p className="ceo-sub">Could not load the last run.</p>
           ) : (
             <p className="ceo-sub">The clean-up has not run yet.</p>
           )}

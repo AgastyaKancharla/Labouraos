@@ -50,6 +50,25 @@ const flag = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+describe('₹499 paid outside the app (FN-MoneyIn, screen test 4 Dec)', () => {
+  it('Finance records a business ₹499 paid outside: code, how it was paid and a note; nothing goes without the way it was paid', async () => {
+    const api = mockApi({ ...common, 'GET /finance/money-in': moneyIn([]), 'GET /payments/review-flags': [], 'POST /businesses/BZ-00007/first-hire/paid-outside': { paid: true } });
+    signInAs('finance');
+    renderScreen(<MoneyIn />, { portal: 'finance', path: '/finance/money-in', now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Record ₹499 paid outside' }));
+    const dialog = screen.getByRole('dialog', { name: 'Record a business ₹499 paid outside the app' });
+    const save = within(dialog).getByRole('button', { name: 'Record the ₹499' });
+    await userEvent.type(within(dialog).getByLabelText(/Business code/), 'bz-00007');
+    await userEvent.type(within(dialog).getByLabelText(/How and when it was paid/), 'Cash to Sanket, 26 Nov');
+    expect(save).toBeDisabled();
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Paid by/), 'cash');
+    await userEvent.click(save);
+    await waitFor(() => expect(api.calls('POST /businesses/BZ-00007/first-hire/paid-outside')).toHaveLength(1));
+    expect(api.calls('POST /businesses/BZ-00007/first-hire/paid-outside')[0].body).toEqual({ method: 'cash', note: 'Cash to Sanket, 26 Nov' });
+    expect(await screen.findByText('₹499 recorded as paid outside the app')).toBeInTheDocument();
+  });
+});
+
 describe('Add from statement (FN-MoneyIn, FN-Bank)', () => {
   it('adds a credit by hand: date and time in IST, amount in paise, UTR, payer and narration', async () => {
     const api = mockApi({ ...common, 'GET /finance/money-in': moneyIn([]), 'GET /payments/review-flags': [], 'POST /payments/bank-credits': { id: 'c9', status: 'unmatched' } });

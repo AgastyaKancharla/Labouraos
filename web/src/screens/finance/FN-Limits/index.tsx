@@ -92,7 +92,7 @@ export default function ApprovalLimits() {
                   <td>Business refund (system says eligible)</td>
                   <td>{money(refund, setRefund, 'Business refund limit', d.businessRefundLimitPaise)}</td>
                   <td>Above that</td>
-                  <td>Most are ₹8,000–₹10,000</td>
+                  <td>A 100% refund is the fee paid: the placement fee % of one month&apos;s salary</td>
                 </tr>
                 <tr>
                   <td>Refund outside the rules (goodwill)</td>

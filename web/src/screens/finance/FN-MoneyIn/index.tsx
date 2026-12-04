@@ -147,6 +147,47 @@ function Actions({ r }: { r: MoneyInRow }) {
 }
 
 
+/**
+ * "₹499 paid outside the app" (owner, 4 Dec 2026; AGENTS.md §6): Finance or the CEO records a
+ * business's first-hire ₹499 paid before the software asked (cash, UPI or bank straight to us).
+ * The CEO does it on the business (FirstHireCard); Finance has no business page, so it is here.
+ * The server records it once as a payment with its own invoice and refuses a second record (409).
+ */
+function RecordFirstHireOutside() {
+  return (
+    <FormAction
+      label="Record ₹499 paid outside"
+      title="Record a business ₹499 paid outside the app"
+      description="Only for a business's first-hire ₹499 paid before the software asked for it. It is counted once as money in, with its own invoice. If it went into the bank, set that statement credit aside or match it afterwards — the two are not linked."
+      confirmLabel="Record the ₹499"
+      fields={[
+        { name: 'code', kind: 'text', label: 'Business code', required: true, placeholder: 'BZ-00001' },
+        {
+          name: 'method',
+          kind: 'select',
+          label: 'Paid by',
+          required: true,
+          options: [
+            { value: '', label: 'Choose how it was paid' },
+            { value: 'cash', label: 'Cash' },
+            { value: 'upi_direct', label: 'UPI to the company account' },
+            { value: 'bank_transfer', label: 'Bank transfer' },
+            { value: 'other', label: 'Other' },
+          ],
+        },
+        { name: 'note', kind: 'text', label: 'How and when it was paid', required: true, placeholder: 'Cash to Sanket, 26 Nov' },
+      ]}
+      run={(v) =>
+        api.post(`/businesses/${encodeURIComponent(String(v.code).trim().toUpperCase())}/first-hire/paid-outside`, {
+          method: v.method,
+          note: String(v.note ?? '').trim(),
+        })
+      }
+      success="₹499 recorded as paid outside the app"
+    />
+  );
+}
+
 export default function MoneyIn() {
   const to = useScreenPath();
   const now = useNow(60_000);
@@ -196,7 +237,12 @@ export default function MoneyIn() {
         period={period}
         onPeriodChange={setPeriod}
         showSearch={false}
-        actions={<AddFromStatement />}
+        actions={
+          <>
+            <AddFromStatement />
+            <RecordFirstHireOutside />
+          </>
+        }
       />
       <StatGrid>
         <StatTile label="Received" value={s ? formatINR(s.receivedPaise) : '—'} tone="good" loading={loading} detail={s ? `${s.receivedCount} payments` : undefined} />

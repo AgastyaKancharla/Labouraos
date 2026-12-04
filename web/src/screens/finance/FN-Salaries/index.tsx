@@ -12,7 +12,7 @@ import { StatGrid, StatTile } from '../../../components/StatTile';
 import { Tabs } from '../../../components/Tabs';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { formatDateIST } from '../../../lib/format/date';
+import { formatDateIST, istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -205,9 +205,9 @@ export default function Salaries() {
   const t = sheet?.totals;
   const statusTile = (() => {
     if (!sheet) return { value: '—', label: 'Status' };
-    if (sheet.status === 'paid') return { value: sheet.run?.paidAt ? dayMonth(sheet.run.paidAt.slice(0, 10)) : 'Paid', label: `Paid · CEO approved ${sheet.run?.approvedAt ? dayMonth(sheet.run.approvedAt.slice(0, 10)) : ''}` };
+    if (sheet.status === 'paid') return { value: sheet.run?.paidAt ? dayMonth(istDateKey(sheet.run.paidAt)) : 'Paid', label: `Paid · CEO approved ${sheet.run?.approvedAt ? dayMonth(istDateKey(sheet.run.approvedAt)) : ''}` };
     if (sheet.status === 'approved') return { value: `${t?.paidCount ?? 0} / ${t?.people ?? 0}`, label: `Paid so far · pay on ${dayMonth(sheet.payDay)}` };
-    if (sheet.status === 'with_ceo') return { value: 'With the CEO', label: `Sent ${sheet.run ? dayMonth(sheet.run.preparedAt.slice(0, 10)) : ''}` };
+    if (sheet.status === 'with_ceo') return { value: 'With the CEO', label: `Sent ${sheet.run ? dayMonth(istDateKey(sheet.run.preparedAt)) : ''}` };
     if (sheet.status === 'returned') return { value: 'Sent back', label: 'Check and send again' };
     return { value: dayMonth(sheet.payDay), label: `Pay day · send to the CEO from ${dayMonth(sheet.prepareFrom)}` };
   })();
