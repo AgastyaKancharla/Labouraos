@@ -149,6 +149,18 @@ export class ManagerTreeService {
     });
   }
 
+  /** 5 Dec (Manager plan S7): everyone under the Manager who has left (deactivated), newest first, for "Left / inactive" and Reactivate. */
+  async leavers(managerId: string): Promise<Array<{ id: string; code: string; name: string; role: string; isIntern: boolean; teamLeadId: string | null; reportsToId: string | null; deactivatedAt: Date | null }>> {
+    const under = await this.scope.peopleUnder(managerId);
+    if (!under.length) return [];
+    return this.prisma.staff.findMany({
+      where: { id: { in: under }, role: { in: ['team_lead', ...AGENT_ROLES] }, status: 'deactivated' },
+      select: { id: true, code: true, name: true, role: true, isIntern: true, teamLeadId: true, reportsToId: true, deactivatedAt: true },
+      orderBy: { deactivatedAt: 'desc' },
+      take: 200,
+    });
+  }
+
   /** Ids of a team: the Team Lead and their agents. */
   teamIds(tree: ManagerTree, leadId: string): string[] {
     return tree.people.filter((p) => p.teamLeadId === leadId).map((p) => p.id);

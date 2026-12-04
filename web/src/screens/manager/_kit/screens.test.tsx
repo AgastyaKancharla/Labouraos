@@ -268,6 +268,33 @@ describe('Staff & access', () => {
     await waitFor(() => expect(api.calls('POST /staff/ca9/unlock')[0].body).toEqual({ reason: 'Checked with him' }));
   });
 
+  it('5 Dec (S7): Deactivate needs a reason; people who left show under "Left / inactive" with Reactivate', async () => {
+    const left = { ...staffResponse.rows[0], id: 'ca7', code: 'CA-7', name: 'Gone Agent', role: 'call_agent', state: 'deactivated', locked: null, pendingDevice: null, approvedDevices: [], leftOn: '2026-11-08T06:00:00Z' };
+    const api = mockApi({
+      ...common,
+      'GET /manager/staff': { ...staffResponse, leftRows: [left] },
+      'POST /staff/tl1/deactivate': { staff: {}, sessionsRevoked: 0 },
+      'POST /staff/ca7/reactivate': { staff: { id: 'ca7', code: 'CA-7', name: 'Gone Agent', role: 'call_agent' }, tempPassword: 'K7M4-Q2PX', tempPasswordExpiresAt: '2026-11-10T12:30:00Z' },
+    });
+    render(<Staff />, '/manager/staff');
+    const row = (await screen.findByText('Ravi Shankar')).closest('tr') as HTMLElement;
+    expect(screen.queryByText('Gone Agent')).toBeNull();
+    await userEvent.click(await menuItem(row, 'Access', 'Deactivate'));
+    const d = await dialog();
+    expect(within(d).getByRole('button', { name: 'Deactivate' })).toBeDisabled();
+    await userEvent.type(within(d).getByLabelText(/Why/), 'Left on 5 Dec');
+    await userEvent.click(within(d).getByRole('button', { name: 'Deactivate' }));
+    await waitFor(() => expect(api.calls('POST /staff/tl1/deactivate')[0].body).toEqual({ reason: 'Left on 5 Dec' }));
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /Show people who left/ }));
+    const goneRow = (await screen.findByText('Gone Agent')).closest('tr') as HTMLElement;
+    expect(within(goneRow).getByText(/Left \/ inactive/)).toBeInTheDocument();
+    await userEvent.click(within(goneRow).getByRole('button', { name: /Reactivate/ }));
+    const r = await dialog();
+    await userEvent.click(within(r).getAllByRole('button', { name: /Reactivate/ }).pop()!);
+    await waitFor(() => expect(api.calls('POST /staff/ca7/reactivate')).toHaveLength(1));
+  });
+
   it('adds an intern field agent under a Team Lead (one not signed in yet is offered), with a start date, and shows the temporary password', async () => {
     const api = mockApi({
       ...common,

@@ -377,6 +377,23 @@ export class ManagerPeopleService {
           joinedOn: r?.joinedOn ? r.joinedOn.toISOString().slice(0, 10) : null,
         };
       }),
+      /** 5 Dec (Manager plan S7): people who left, for the "Left / inactive" filter and Reactivate. */
+      leftRows: (await this.tree.leavers(actor.id)).map((p) => ({
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        role: p.role,
+        isIntern: p.isIntern,
+        team: tree.people.find((x) => x.id === (p.teamLeadId ?? p.reportsToId))?.team ?? null,
+        teamLeadId: p.teamLeadId,
+        reportsTo: null,
+        state: 'deactivated',
+        locked: null,
+        pendingDevice: null,
+        approvedDevices: [],
+        joinedOn: null,
+        leftOn: p.deactivatedAt ? p.deactivatedAt.toISOString() : null,
+      })),
       /** Who a new person can report to: a Team Lead (for agents) or the Manager (for a new Team Lead). */
       // A Team Lead who has not signed in yet can already be chosen (labelled "(not signed in yet)").
       reportsToOptions: [

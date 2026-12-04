@@ -89,6 +89,8 @@ describe('Manager portal endpoints', () => {
           preferredCallWindowStart: '09:00',
           preferredCallWindowEnd: '21:00',
           paymentReceivedAt: i === '1' ? new Date() : null,
+          // 5 Dec: "paid" counts when the 30 days start (paid and ID checked), as the agent targets do.
+          guaranteeStartsAt: i === '1' ? new Date() : null,
           status: i === '1' ? 'active' : 'lead',
           ...(i === '2' ? { createdAt: stuckAt } : {}),
         },
