@@ -8,6 +8,7 @@ import { Forecast, MonthWindow, forecast, monthWeeks, monthWindow, outOfHundred,
 import { ManagerTree, ManagerTreeService, WorkCounts } from './manager-tree.service';
 import { CompanyPlanService, PLAN_METRICS, PlanMetricKey, PlanValues, emptyPlan, sumOrNull, valuesOf } from '../company-plan/company-plan.service';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
+import { creditedTo, paidAndIdCheckedIn } from '../target/work-credit';
 
 /** IST calendar day of an instant, as the Date value an @db.Date column holds. */
 export function dbDate(instant: Date): Date {
@@ -19,7 +20,7 @@ export type PlanMetric = 'placed' | 'paid' | 'leftWithin30' | 'businessesSignedU
 
 export const PLAN_LABELS: Record<PlanMetric, { label: string; hint: string }> = {
   placed: { label: 'People placed in jobs', hint: 'Joined the job · each one earns a placement fee' },
-  paid: { label: 'Paid the registration fee', hint: 'Job seekers who paid on their own phone' },
+  paid: { label: 'Paid and ID checked', hint: 'Paid the ₹499 and the ID check passed (the 30 days started), for the agent each job seeker belongs to' },
   leftWithin30: { label: 'Placed people who left within 30 days', hint: 'Each one can mean a free replacement or a refund' },
   businessesSignedUp: { label: 'Businesses signed up', hint: 'Owner confirmed by OTP' },
   vacancies: { label: 'New job openings added', hint: 'Vacancies businesses gave us' },
@@ -53,6 +54,22 @@ export interface AttendanceTotals {
 
 
 /** Hours lost on a day: shortfall not made up, plus idle time. */
+/**
+ * A week's share of a monthly target: target × days ÷ days in the month, rounded — but never 0
+ * when the month has a target (5 Dec, Manager plan S8: a monthly 2 used to give a weekly 0 that
+ * read "Reached" with nothing done). No target stays null.
+ */
+export function weekShare(target: number | null, days: number, daysInMonth: number): number | null {
+  if (target === null) return null;
+  if (target <= 0) return 0;
+  return Math.max(1, Math.round((target * days) / daysInMonth));
+}
+
+/** Signed in today (working now, or logged out since): what "At work" means on every Manager screen. */
+export function cameToWork(status: string | null | undefined): boolean {
+  return Boolean(status) && !['not_logged_in', 'on_leave'].includes(status as string);
+}
+
 export function lostSeconds(d: Pick<DayRow, 'shortfallSeconds' | 'makeUpSeconds' | 'idleSeconds'>): number {
   return Math.max(0, d.shortfallSeconds - d.makeUpSeconds) + d.idleSeconds;
 }
@@ -197,10 +214,8 @@ export class ManagerPlanService {
       const ids = this.tree.teamIds(tree, lead.id);
       const tracked = this.tree.trackedTeamIds(tree, lead.id);
       const [c, t] = await Promise.all([this.tree.counts(tracked, monthRange), this.teamTargets(lead.id, tracked, m)]);
-      const atWork = ids.filter((id) => {
-        const s = liveById.get(id)?.status;
-        return s && !['not_logged_in', 'logged_out', 'on_leave'].includes(s);
-      }).length;
+      // 5 Dec (Manager plan S3): "At work" = signed in today (also if logged out since), as on Attendance.
+      const atWork = ids.filter((id) => cameToWork(liveById.get(id)?.status)).length;
       byTeam.push({
         teamLeadId: lead.id,
         team: lead.team,
@@ -209,7 +224,7 @@ export class ManagerPlanService {
         atWork,
         rows: [
           { metric: 'placed' as const, label: 'People placed', ...forecast(c.placed, t.placed, m) },
-          { metric: 'paid' as const, label: 'Paid the registration fee', ...forecast(c.paid, t.paid, m) },
+          { metric: 'paid' as const, label: 'Paid and ID checked', ...forecast(c.paid, t.paid, m) },
           { metric: 'businessesSignedUp' as const, label: 'Businesses signed up', ...forecast(c.businessesSignedUp, t.businessesSignedUp, m) },
         ],
       });
@@ -218,7 +233,7 @@ export class ManagerPlanService {
     const byWeek = [];
     for (const w of monthWeeks(m, now)) {
       const c = await this.tree.counts(tree.trackedIds, { from: w.from, to: w.to });
-      const share = (target: number | null) => (target === null ? null : Math.round((target * (Math.min(7, m.daysInMonth - Math.round((w.from.getTime() - m.from.getTime()) / DAY_MS)))) / m.daysInMonth));
+      const share = (target: number | null) => weekShare(target, Math.min(7, m.daysInMonth - Math.round((w.from.getTime() - m.from.getTime()) / DAY_MS)), m.daysInMonth);
       byWeek.push({
         label: w.label,
         soFar: w.soFar,
@@ -231,7 +246,8 @@ export class ManagerPlanService {
 
     // Where we lose people: each step "out of 100", over the selected period.
     const paidIds = await this.prisma.jobSeeker.findMany({
-      where: { registeredByStaffId: { in: tree.ids.length ? tree.ids : ['-'] }, paymentReceivedAt: { gte: range.from, lte: range.to } },
+      // 5 Dec: "paid and ID checked", for the agent each job seeker belongs to (work-credit.ts).
+      where: { AND: [creditedTo(tree.ids.length ? tree.ids : ['-']), paidAndIdCheckedIn({ gte: range.from, lte: range.to })] },
       select: { id: true },
     });
     const withInterview = paidIds.length
@@ -239,7 +255,7 @@ export class ManagerPlanService {
       : [];
     const joinedLongAgo = await this.prisma.placement.findMany({
       where: {
-        OR: [{ createdByStaffId: { in: tree.ids } }, { jobSeeker: { registeredByStaffId: { in: tree.ids } } }],
+        createdByStaffId: { in: tree.ids },
         joinedDate: { gte: new Date(range.from.getTime() - 30 * DAY_MS), lte: new Date(now.getTime() - 30 * DAY_MS) },
       },
       select: { joinedDate: true, dropoutReportedAt: true },
@@ -267,7 +283,9 @@ export class ManagerPlanService {
     const statuses = live.people.map((p) => p.status);
     const attendanceToday = {
       people: live.people.length,
-      atWork: statuses.filter((s) => !['not_logged_in', 'logged_out', 'on_leave'].includes(s)).length,
+      // 5 Dec (Manager plan S3): signed in today, as Attendance › Today counts it; "workingNow" is the live number.
+      atWork: statuses.filter((s) => cameToWork(s)).length,
+      workingNow: statuses.filter((s) => !['not_logged_in', 'logged_out', 'on_leave'].includes(s)).length,
       lateLogins: live.people.filter((p) => p.lateMinutes > 0).length,
       onLeave: statuses.filter((s) => s === 'on_leave').length,
       missing: statuses.filter((s) => s === 'not_logged_in').length,
@@ -332,7 +350,7 @@ export class ManagerPlanService {
   private async weekRow(ids: string[], b: DateRange & { start?: string }, targets: PlanTargets, now: Date) {
     const m = monthWindow(b.to, now);
     const [c, att] = await Promise.all([this.tree.counts(ids, b), this.attendanceTotals(ids, b.from, b.to, now)]);
-    const weeklyPlacements = targets.placed === null ? null : Math.round((targets.placed * 7) / m.daysInMonth);
+    const weeklyPlacements = weekShare(targets.placed, 7, m.daysInMonth);
     return {
       from: b.from.toISOString(),
       to: b.to.toISOString(),
@@ -345,7 +363,8 @@ export class ManagerPlanService {
       attendancePercent: att.percent,
       lostSeconds: att.lostSeconds,
       placementTarget: weeklyPlacements,
-      reached: weeklyPlacements === null ? null : c.placed >= weeklyPlacements,
+      // No target for the week (0) is not "Reached": the screen shows "—".
+      reached: weeklyPlacements === null || weeklyPlacements === 0 ? null : c.placed >= weeklyPlacements,
     };
   }
 
@@ -369,7 +388,7 @@ export class ManagerPlanService {
         team: lead.team,
         teamLead: lead.name,
         placed: c.placed,
-        placementPlan: targets.placed === null ? null : Math.round((targets.placed * 7) / m.daysInMonth),
+        placementPlan: weekShare(targets.placed, 7, m.daysInMonth),
         paid: c.paid,
         attendancePercent: att.percent,
         lateLogins: att.lateLogins,

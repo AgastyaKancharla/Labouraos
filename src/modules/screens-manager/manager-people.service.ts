@@ -59,20 +59,30 @@ export class ManagerPeopleService {
     };
   }
 
-  private async requestStats(leadId: string, now: Date) {
+  /**
+   * A Team Lead's requests: 5 Dec (Manager plan S10) "Requests waiting" counts every kind waiting
+   * with the Team Lead — leave, corrections, hit removals and day changes routed to them, their
+   * agents' new devices, and replacement claims on their team's businesses — not only leave.
+   */
+  private async requestStats(leadId: string, now: Date, teamIds: string[] = []) {
     const since = new Date(now.getTime() - 30 * DAY_MS);
-    const [pendingLeave, pendingCorrections, decidedLeave, decidedCorrections, claims] = await Promise.all([
+    const agents = teamIds.filter((id) => id !== leadId);
+    const [pendingLeave, pendingCorrections, decidedLeave, decidedCorrections, claims, staffRequests, devices, openClaims] = await Promise.all([
       this.prisma.leaveRequest.count({ where: { status: 'pending', routedToStaffId: leadId } }),
       this.prisma.attendanceCorrection.count({ where: { status: 'pending', routedToStaffId: leadId } }),
       this.prisma.leaveRequest.findMany({ where: { decidedByStaffId: leadId, decidedAt: { gte: since } }, select: { createdAt: true, decidedAt: true } }),
       this.prisma.attendanceCorrection.findMany({ where: { decidedByStaffId: leadId, decidedAt: { gte: since } }, select: { createdAt: true, decidedAt: true } }),
       this.prisma.replacementClaim.findMany({ where: { decidedByStaffId: leadId, decidedAt: { gte: since } }, select: { decidedAt: true, decisionDueAt: true, reportedAt: true } }),
+      this.prisma.staffRequest.count({ where: { status: 'pending', routedToRole: 'team_lead', routedToStaffId: leadId, forwardedAt: null } }),
+      agents.length ? this.prisma.staffDevice.count({ where: { status: 'pending', staffId: { in: agents } } }) : 0,
+      teamIds.length ? this.prisma.replacementClaim.count({ where: { decision: null, placement: { business: { accountAgentId: { in: teamIds } } } } }) : 0,
     ]);
     const hours = [...decidedLeave, ...decidedCorrections].map((r) => Math.round(((r.decidedAt as Date).getTime() - r.createdAt.getTime()) / 3_600_000));
     const onTime = claims.filter((c) => (c.decidedAt as Date).getTime() <= c.decisionDueAt.getTime()).length;
     const late = claims.filter((c) => (c.decidedAt as Date).getTime() > c.decisionDueAt.getTime());
     return {
-      waiting: pendingLeave + pendingCorrections,
+      waiting: pendingLeave + pendingCorrections + staffRequests + devices + openClaims,
+      waitingByKind: { leave: pendingLeave, corrections: pendingCorrections, otherRequests: staffRequests, devices, claims: openClaims },
       averageAnswerHours: average(hours),
       claimsDecided: claims.length,
       claimsOnTime: onTime,
@@ -96,7 +106,7 @@ export class ManagerPeopleService {
         this.plan.teamTargets(lead.id, tracked, m),
         this.plan.attendanceTotals(ids, m.from, now, now),
         this.plan.attendanceTotals(ids, week.from, week.to, now),
-        this.requestStats(lead.id, now),
+        this.requestStats(lead.id, now, ids),
         this.prisma.reviewFlag.count({ where: { status: 'open', raisedForStaffId: { in: ids } } }),
       ]);
       const placed = forecast(counts.placed, targets.placed, m);
@@ -156,7 +166,7 @@ export class ManagerPeopleService {
       this.plan.teamTargets(lead.id, this.tree.trackedTeamIds(tree, lead.id), m),
       this.plan.attendanceTotals(ids, m.from, now, now),
       this.plan.attendanceTotals(ids, week.from, week.to, now),
-      this.requestStats(lead.id, now),
+      this.requestStats(lead.id, now, ids),
       this.plan.attendanceTotals([lead.id], m.from, now, now),
       this.prisma.loginCodeRequest.groupBy({ by: ['status'], where: { revealedByStaffId: lead.id, revealedAt: { gte: m.from, lte: now } }, _count: { _all: true } }),
       this.prisma.visitAssignment.groupBy({ by: ['status'], where: { assignedByStaffId: lead.id, createdAt: { gte: m.from, lte: now } }, _count: { _all: true } }),
@@ -174,7 +184,8 @@ export class ManagerPeopleService {
         pace: main.pace,
         lateLogins: aAtt.lateLogins,
         lateMinutes: aAtt.lateMinutes,
-        leaveLeft: bal.casual.left,
+        // 5 Dec (Manager plan S4): planned + emergency, as on Agents and the Agent screen.
+        leaveLeft: bal.casual.left + bal.emergency.left,
       });
     }
     const deciders = leaveRows.map((l) => l.decidedByStaffId).filter((x): x is string => Boolean(x));
@@ -265,14 +276,14 @@ export class ManagerPeopleService {
     const targets =
       a.role === 'call_agent'
         ? [
-            { key: 'paid', label: 'Paid the registration fee', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
+            { key: 'paid', label: 'Paid and ID checked', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
             { key: 'vacancies', label: 'Vacancies captured', ...forecast(c.vacancies, t?.vacanciesCaptured ?? null, m) },
             { key: 'registered', label: 'Job seekers registered', ...forecast(c.registered, null, m) },
             { key: 'answered', label: 'Calls answered', ...forecast(answered.length, null, m) },
           ]
         : [
             { key: 'placed', label: 'Placements closed', ...forecast(c.placed, t?.placementsClosed ?? null, m) },
-            { key: 'paid', label: 'Paid the registration fee', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
+            { key: 'paid', label: 'Paid and ID checked', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
             { key: 'businesses', label: 'Businesses signed up', ...forecast(c.businessesSignedUp, null, m) },
             { key: 'vacancies', label: 'Vacancies captured', ...forecast(c.vacancies, t?.vacanciesCaptured ?? null, m) },
           ];

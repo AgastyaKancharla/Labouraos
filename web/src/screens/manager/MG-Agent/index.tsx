@@ -62,7 +62,7 @@ export default function Agent() {
   const he = 'Will they make it?';
   const roleWord = d ? (d.staff.role === 'field_agent' ? 'field agent' : 'call agent') + (d.staff.isIntern ? ' (intern)' : '') : '';
   const title = d ? `${d.staff.name} · ${roleWord}${d.team ? ` · ${d.team}` : ''}` : 'Agent';
-  const mainLabel = d?.main.metric === 'placed' ? 'People placed · at this speed' : 'Paid the registration fee · at this speed';
+  const mainLabel = d?.main.metric === 'placed' ? 'People placed · at this speed' : 'Paid and ID checked · at this speed';
 
   return (
     <div className="lb-page">
@@ -75,7 +75,7 @@ export default function Agent() {
             <StatTile label={mainLabel} value={d ? (d.main.target ? `${d.main.atThisSpeed} of ${d.main.target}` : `${d.main.atThisSpeed}`) : '—'} tone={d?.main.pace === 'behind' ? 'red' : 'good'} loading={q.isPending} />
             <StatTile label="Late logins" value={d ? `${d.lateLogins} · ${formatLateMinutes(d.lateMinutes)}` : '—'} tone="gold" loading={q.isPending} />
             <StatTile label="Work time lost" value={d ? hm(d.lostSeconds) : '—'} tone="orange" loading={q.isPending} />
-            <StatTile label="Leave left" value={d ? `${d.leaveLeft.casual + d.leaveLeft.emergency} day${d.leaveLeft.casual + d.leaveLeft.emergency === 1 ? '' : 's'}` : '—'} tone="cyan" loading={q.isPending} />
+            <StatTile label="Leave left (planned + emergency)" value={d ? `${d.leaveLeft.casual + d.leaveLeft.emergency} day${d.leaveLeft.casual + d.leaveLeft.emergency === 1 ? '' : 's'}` : '—'} tone="cyan" loading={q.isPending} />
             <StatTile label="Registrations that paid" value={d ? (d.registerToPay === null ? '—' : `${d.registerToPay}%`) : '—'} tone="royal" loading={q.isPending} />
           </StatGrid>
           <div className="two-col">

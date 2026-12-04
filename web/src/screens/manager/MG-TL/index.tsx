@@ -82,7 +82,7 @@ export default function TeamLeadScorecard() {
                     <th>Of target</th>
                     <th>At this speed</th>
                     <th>Late logins</th>
-                    <th>Leave left</th>
+                    <th>Leave left (planned + emergency)</th>
                   </tr>
                 </thead>
                 <tbody>
