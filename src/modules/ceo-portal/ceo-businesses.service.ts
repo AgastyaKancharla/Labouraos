@@ -548,6 +548,8 @@ export class CeoBusinessesService {
       salaryMaxPaise: v.salaryMaxPaise,
       salaryPeriod: v.salaryPeriod,
       belowLegalMinimum: v.belowLegalMinimum,
+      // Below the minimum only warns (1 Dec): the owner was told and ticked, so it can be live (B7, 5 Dec).
+      ownerToldMinimumWage: v.belowLegalMinimum ? v.ownerToldMinimumWage === true : false,
       replacement: Boolean(v.replacementForPlacementId),
       openDays: daysSince(v.createdAt, now),
       // Active, paid job seekers in the same trade (the matching page narrows by distance, salary and shift).
