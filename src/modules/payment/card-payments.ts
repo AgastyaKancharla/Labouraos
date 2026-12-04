@@ -12,16 +12,29 @@ import { paymentProviderMode } from './payment-mode';
  *   - "false" (or off/no/0): never;
  *   - "true" (or on/yes/1): on, except that the live setup (LABOURA_SETUP=live)
  *     never offers a card through the pretend gateway: it needs
- *     PAYMENT_PROVIDER_MODE real/razorpay with RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET;
+ *     PAYMENT_PROVIDER_MODE real/razorpay with RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET
+ *     and a webhook secret of at least 32 characters (realCardGatewayConfigured);
  *   - unset: on with a real gateway (mode and keys); with the pretend gateway only
  *     outside production (local development and the automated tests, which use
  *     the pretend card flow).
  */
 export const CARD_PAYMENTS_SETTING = 'CARD_PAYMENTS_ENABLED';
 
+/** The webhook secret RealPaymentProvider checks card payments with: at least this long, or every event is refused. */
+export const MIN_PAYMENT_WEBHOOK_SECRET_LENGTH = 32;
+
+/**
+ * A real card gateway: mode real/razorpay, both API keys, and a webhook secret the
+ * provider accepts (PAYMENT_WEBHOOK_SECRET, else RAZORPAY_WEBHOOK_SECRET, the same
+ * order as RealPaymentProvider; at least 32 characters). Without the secret every
+ * "paid" report would be refused and card payments would stay pending.
+ */
 export function realCardGatewayConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
   const mode = paymentProviderMode(env).trim().toLowerCase();
-  return (mode === 'real' || mode === 'razorpay') && Boolean(env.RAZORPAY_KEY_ID?.trim() && env.RAZORPAY_KEY_SECRET?.trim());
+  if (mode !== 'real' && mode !== 'razorpay') return false;
+  if (!env.RAZORPAY_KEY_ID?.trim() || !env.RAZORPAY_KEY_SECRET?.trim()) return false;
+  const webhookSecret = env.PAYMENT_WEBHOOK_SECRET ?? env.RAZORPAY_WEBHOOK_SECRET ?? '';
+  return webhookSecret.length >= MIN_PAYMENT_WEBHOOK_SECRET_LENGTH;
 }
 
 export function cardPaymentsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {

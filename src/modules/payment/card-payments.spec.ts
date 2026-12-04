@@ -12,7 +12,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
  * pretend card flow.
  */
 describe('Card payments only while a card gateway is set up', () => {
-  const keys = { RAZORPAY_KEY_ID: 'rzp_test_key', RAZORPAY_KEY_SECRET: 'rzp_test_secret' };
+  const webhook = 'w'.repeat(32);
+  const keys = { RAZORPAY_KEY_ID: 'rzp_test_key', RAZORPAY_KEY_SECRET: 'rzp_test_secret', RAZORPAY_WEBHOOK_SECRET: webhook };
 
   it('production config (CARD_PAYMENTS_ENABLED=false) never offers a card, even with a gateway', () => {
     expect(cardPaymentsEnabled({ NODE_ENV: 'production', LABOURA_SETUP: 'live', CARD_PAYMENTS_ENABLED: 'false', PAYMENT_PROVIDER_MODE: 'mock' })).toBe(false);
@@ -23,7 +24,7 @@ describe('Card payments only while a card gateway is set up', () => {
   it('the live setup never offers the pretend gateway, even when the flag is on', () => {
     expect(cardPaymentsEnabled({ NODE_ENV: 'production', LABOURA_SETUP: 'live', CARD_PAYMENTS_ENABLED: 'true', PAYMENT_PROVIDER_MODE: 'mock' })).toBe(false);
     // A real gateway with only one key is not set up either.
-    expect(cardPaymentsEnabled({ NODE_ENV: 'production', LABOURA_SETUP: 'live', CARD_PAYMENTS_ENABLED: 'true', PAYMENT_PROVIDER_MODE: 'real', RAZORPAY_KEY_ID: 'k' })).toBe(false);
+    expect(cardPaymentsEnabled({ NODE_ENV: 'production', LABOURA_SETUP: 'live', CARD_PAYMENTS_ENABLED: 'true', PAYMENT_PROVIDER_MODE: 'real', RAZORPAY_KEY_ID: 'k', RAZORPAY_WEBHOOK_SECRET: webhook })).toBe(false);
     expect(cardPaymentsEnabled({ NODE_ENV: 'production', LABOURA_SETUP: 'live', CARD_PAYMENTS_ENABLED: 'true', PAYMENT_PROVIDER_MODE: 'real', ...keys })).toBe(true);
   });
 
@@ -38,6 +39,16 @@ describe('Card payments only while a card gateway is set up', () => {
     expect(cardPaymentsEnabled({ NODE_ENV: 'production', PAYMENT_PROVIDER_MODE: 'razorpay', ...keys })).toBe(true);
     expect(realCardGatewayConfigured({ PAYMENT_PROVIDER_MODE: 'mock', ...keys })).toBe(false);
     expect(realCardGatewayConfigured({ PAYMENT_PROVIDER: 'real', ...keys })).toBe(true);
+  });
+
+  it('no card without a webhook secret the gateway provider accepts (else every "paid" report is refused)', () => {
+    const live = { NODE_ENV: 'production', LABOURA_SETUP: 'live', CARD_PAYMENTS_ENABLED: 'true', PAYMENT_PROVIDER_MODE: 'razorpay', RAZORPAY_KEY_ID: 'k', RAZORPAY_KEY_SECRET: 's' };
+    expect(cardPaymentsEnabled(live)).toBe(false);
+    expect(cardPaymentsEnabled({ ...live, RAZORPAY_WEBHOOK_SECRET: 'too-short' })).toBe(false);
+    expect(cardPaymentsEnabled({ ...live, RAZORPAY_WEBHOOK_SECRET: webhook })).toBe(true);
+    expect(cardPaymentsEnabled({ ...live, PAYMENT_WEBHOOK_SECRET: webhook })).toBe(true);
+    // The same order as RealPaymentProvider: PAYMENT_WEBHOOK_SECRET first, even when it is the short one.
+    expect(cardPaymentsEnabled({ ...live, PAYMENT_WEBHOOK_SECRET: 'short', RAZORPAY_WEBHOOK_SECRET: webhook })).toBe(false);
   });
 
   describe('while off', () => {
