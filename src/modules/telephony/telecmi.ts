@@ -22,7 +22,14 @@ import {
  * - call reports (CDR) to our webhook as JSON: `type: "cdr"`, `direction`
  *   inbound / outbound, `status` answered / missed, `cmiuuid`, `from` / `to`,
  *   `user` (the TeleCMI agent), `time` (epoch ms), `answeredsec`, `record`,
- *   `filename`.
+ *   `filename`;
+ * - recordings: `GET https://piopiy.telecmi.com/v1/play?appid&token&file`.
+ *
+ * Checked again 4 Dec 2026 (docs/testing/telecmi-research-4dec.md): the
+ * documented call reports do NOT carry `custom` or `request_id`, so an outgoing
+ * report is matched by our call record id if TeleCMI does echo `custom`, else by
+ * TeleCMI's call id, else by the agent (`user` → TELECMI_AGENTS → the staff
+ * member with that calling phone) + the number called (`to`) + the time.
  *
  * TeleCMI documents no webhook signature, so the webhook URL carries a key of
  * our own (`?key=`, TELECMI_WEBHOOK_KEY, at least 32 characters) and the
@@ -35,7 +42,15 @@ import {
  * - TELECMI_WEBHOOK_KEY.
  */
 export const TELECMI_CLICK_TO_CALL_URL = 'https://piopiy.telecmi.com/v1/adminConnect';
+/** Recording download (doc.telecmi.com/chub-india/docs/play-record): GET with appid, token (app secret) and file. */
+export const TELECMI_PLAY_URL = 'https://piopiy.telecmi.com/v1/play';
 export const TELECMI_VENDOR = 'telecmi';
+/**
+ * A TeleCMI recording is passed around (job queue, logs) as `telecmi-file:<filename>`,
+ * never as the download address: that address carries the app secret in its query,
+ * so it is built only at download time (teleCmiRecordingDownloadUrl).
+ */
+export const TELECMI_RECORDING_REF_PREFIX = 'telecmi-file:';
 
 function tenDigits(phone: unknown): string {
   return String(phone ?? '').replace(/\D/g, '').slice(-10);
@@ -53,6 +68,39 @@ export function teleCmiAgentMap(raw: string | undefined = process.env.TELECMI_AG
     // A broken setting means no agent can call; the error says so at the first call.
   }
   return out;
+}
+
+/** The TeleCMI agent id → the calling phone it is set for in TELECMI_AGENTS (10 digits), or null. */
+export function teleCmiAgentPhone(agentId: string | null | undefined, agents: Map<string, string> = teleCmiAgentMap()): string | null {
+  if (!agentId) return null;
+  for (const [phone, agent] of agents) if (agent === agentId) return phone;
+  return null;
+}
+
+/** A recording file name as TeleCMI sends it (`1570...._1111113.mp3`): letters, digits, `._-`, .mp3 or .wav. */
+export function safeTeleCmiFilename(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const name = value.trim();
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,200}\.(mp3|wav)$/i.test(name) && !name.includes('..') ? name : null;
+}
+
+/**
+ * `telecmi-file:<filename>` → the download address with the app id and secret
+ * (TELECMI_APP_ID, TELECMI_SECRET). Null for anything else or when either is missing.
+ */
+export function teleCmiRecordingDownloadUrl(
+  ref: string,
+  appId: string | undefined = process.env.TELECMI_APP_ID,
+  secret: string | undefined = process.env.TELECMI_SECRET,
+): string | null {
+  if (!ref.startsWith(TELECMI_RECORDING_REF_PREFIX)) return null;
+  const file = safeTeleCmiFilename(ref.slice(TELECMI_RECORDING_REF_PREFIX.length));
+  if (!file || !appId || !secret) return null;
+  const url = new URL(TELECMI_PLAY_URL);
+  url.searchParams.set('appid', appId);
+  url.searchParams.set('token', secret);
+  url.searchParams.set('file', file);
+  return url.toString();
 }
 
 export interface TeleCmiOptions {
@@ -140,7 +188,14 @@ export function teleCmiKeyMatches(key: string | undefined, expected: string | un
 
 export type TeleCmiReport =
   | { kind: 'missed_inbound'; callId: string; callerPhone: string; at: Date }
-  | { kind: 'status'; event: CallStatusEvent; callRecordId: string | null; agentId: string | null }
+  | {
+      kind: 'status';
+      event: CallStatusEvent;
+      callRecordId: string | null;
+      agentId: string | null;
+      /** The other side's number: `to` on an outgoing call, `from` on an incoming one (never logged). */
+      otherPhone: string | null;
+    }
   | { kind: 'ignored'; reason: string };
 
 function str(v: unknown): string | null {
@@ -149,10 +204,6 @@ function str(v: unknown): string | null {
   return null;
 }
 
-/**
- * One TeleCMI call report → what Laboura does with it. Live events are not
- * used yet (the CDR at the end of each call is enough for the lists).
- */
 /** A report more than this far from now (either way) is refused: no replayed or forged old reports. */
 export const TELECMI_REPORT_MAX_SKEW_MS = 24 * 60 * 60 * 1000;
 
@@ -162,6 +213,11 @@ export function plausiblePhone(value: string): boolean {
   return /^[+\d\s()-]+$/.test(value) && digits.length >= 10 && digits.length <= 13;
 }
 
+/**
+ * One TeleCMI call report → what Laboura does with it. Live events
+ * (`type: "event"`) are not used yet (the CDR at the end of each call is
+ * enough for the lists).
+ */
 export function mapTeleCmiReport(
   payload: Record<string, unknown>,
   appId: string | undefined = process.env.TELECMI_APP_ID,
@@ -193,10 +249,14 @@ export function mapTeleCmiReport(
   if (direction !== 'inbound' && direction !== 'outbound') return { kind: 'ignored', reason: 'unknown direction' };
   if (status !== 'answered' && status !== 'missed') return { kind: 'ignored', reason: `status ${status ?? 'missing'}` };
   const custom = str(payload.custom) ?? str((payload.extra_params as Record<string, unknown> | undefined)?.callRecordId);
+  const other = str(direction === 'outbound' ? payload.to : payload.from);
+  // TeleCMI sends `record: "true"` and the file name; the file is fetched later through the play API.
+  const file = answered && str(payload.record) === 'true' ? safeTeleCmiFilename(payload.filename) : null;
   return {
     kind: 'status',
     callRecordId: direction === 'outbound' ? custom : null,
     agentId: str(payload.user),
+    otherPhone: other && plausiblePhone(other) ? other : null,
     event: {
       provider: TELECMI_VENDOR,
       // Outbound: the click-to-call request id if TeleCMI echoes it, else the call's own id.
@@ -207,8 +267,7 @@ export function mapTeleCmiReport(
       answeredAt: answered ? at : null,
       endedAt: duration !== null ? new Date(at.getTime() + duration * 1000) : at,
       durationSec: duration,
-      // The recording file (`filename`) needs TeleCMI's download link: not wired yet (see DEPLOY.md).
-      recordingUrl: null,
+      recordingUrl: file ? `${TELECMI_RECORDING_REF_PREFIX}${file}` : null,
       direction,
     },
   };
