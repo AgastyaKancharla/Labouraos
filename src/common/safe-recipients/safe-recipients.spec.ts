@@ -34,6 +34,51 @@ const HELD_2 = '9200000002';
 
 const ON: NodeJS.ProcessEnv = { LABOURA_SETUP: 'test', TEST_SAFE_RECIPIENTS: `+91${LISTED_A}, ${LISTED_B},` };
 
+/** OtpSession in memory: enough of create / findUnique / update / updateMany / deleteMany for code sessions. */
+function fakeOtpSessions() {
+  const rows = new Map<string, Record<string, unknown>>();
+  const apply = (row: Record<string, unknown>, data: Record<string, unknown>) => {
+    for (const [key, value] of Object.entries(data)) {
+      if (value && typeof value === 'object' && 'increment' in (value as object)) row[key] = Number(row[key] ?? 0) + Number((value as { increment: number }).increment);
+      else row[key] = value;
+    }
+  };
+  const matches = (row: Record<string, unknown>, where: Record<string, unknown>) =>
+    Object.entries(where).every(([key, cond]) => {
+      if (cond && typeof cond === 'object' && !(cond instanceof Date)) {
+        const c = cond as { lt?: number; lte?: Date; gt?: Date };
+        if (c.lt !== undefined) return Number(row[key] ?? 0) < c.lt;
+        if (c.lte !== undefined) return (row[key] as Date) <= c.lte;
+        if (c.gt !== undefined) return (row[key] as Date) > c.gt;
+        return true;
+      }
+      return (row[key] ?? null) === cond;
+    });
+  return {
+    rows,
+    create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+      const row = { attempts: 0, resendCount: 0, usedAt: null, smsRequestId: null, ...data };
+      rows.set(String(data.requestId), row);
+      return row;
+    }),
+    findUnique: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
+      if (where.requestId) return rows.get(String(where.requestId)) ?? null;
+      return [...rows.values()].find((r) => matches(r, where)) ?? null;
+    }),
+    update: jest.fn(async ({ where, data }: { where: { requestId: string }; data: Record<string, unknown> }) => {
+      const row = rows.get(where.requestId)!;
+      apply(row, data);
+      return row;
+    }),
+    updateMany: jest.fn(async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      let count = 0;
+      for (const row of rows.values()) if (matches(row, where)) { apply(row, data); count++; }
+      return { count };
+    }),
+    deleteMany: jest.fn(async ({ where }: { where: { requestId: string } }) => ({ count: rows.delete(where.requestId) ? 1 : 0 })),
+  };
+}
+
 function fakePrisma() {
   let n = 0;
   return {
@@ -47,11 +92,7 @@ function fakePrisma() {
       update: jest.fn(async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => ({ id: where.id, channel: 'whatsapp', template: 't', subjectType: 'job_seeker', subjectId: 'js-1', ...data })),
       findUnique: jest.fn().mockResolvedValue(null),
     },
-    otpSession: {
-      create: jest.fn().mockResolvedValue({}),
-      update: jest.fn().mockResolvedValue({}),
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
-    },
+    otpSession: fakeOtpSessions(),
     jobSeeker: { findUnique: jest.fn().mockResolvedValue({ code: 'JS-00001' }) },
     business: { findUnique: jest.fn().mockResolvedValue(null) },
     referral: { findUnique: jest.fn().mockResolvedValue(null) },
@@ -219,31 +260,57 @@ describe('codes (OTP)', () => {
     };
   }
 
-  it('real OTP vendor: a listed number gets the vendor\'s code; anyone else a pretend code that every later step uses', async () => {
-    setEnv(ON);
+  it('real OTP vendor: a listed number gets the vendor\'s code; anyone else a code of ours, sent nowhere, kept in the database for every later step', async () => {
+    setEnv({ ...ON, OTP_PROVIDER_MODE: 'real', NODE_ENV: 'production' });
     const prisma = fakePrisma();
     const vendor = realVendor();
-    const otp = new SafeListOtpProvider(vendor, asPrisma(prisma), new MockOtpProvider(), ON);
+    const otp = new SafeListOtpProvider(vendor, asPrisma(prisma), ON);
 
     expect(await otp.sendOtp(`+91${LISTED_A}`, { purpose: 'job_seeker' })).toEqual({ requestId: 'real_1', resendAvailableAt: 'x', resendsLeft: 3 });
 
     const held = await otp.sendOtp(`+91${HELD}`, { purpose: 'job_seeker' });
     expect(vendor.sendOtp).toHaveBeenCalledTimes(1);
     expect(held.heldBySafetyList).toBe(true);
+    expect(held.sentBy).toBeUndefined();
     expect(held.testModeCode).toMatch(/^\d{6}$/);
-    expect(held.requestId).not.toBe('real_1');
+    expect(held.requestId).toMatch(/^wa_otp_/);
     expect(heldRows(prisma)).toEqual([expect.objectContaining({ channel: 'otp', heldReason: HELD_NOTE, subjectType: 'otp', subjectId: held.requestId })]);
     expect(JSON.stringify(heldRows(prisma))).not.toContain(held.testModeCode);
+    // Only the code's HMAC is stored, in the shared database (any instance can check it).
+    const session = prisma.otpSession.rows.get(held.requestId)!;
+    expect(session.codeHash).toEqual(expect.any(String));
+    expect(JSON.stringify(session)).not.toContain(held.testModeCode);
 
-    expect(await otp.verifyOtp(held.requestId, held.testModeCode!)).toBe(true);
+    // A fresh provider (another instance, or after a restart) checks it from the database.
+    const otherInstance = new SafeListOtpProvider(realVendor(), asPrisma(prisma), ON);
+    expect(await otherInstance.verifyOtp(held.requestId, held.testModeCode!)).toBe(true);
     expect(vendor.verifyOtp).not.toHaveBeenCalled();
     expect(await otp.isVerified(held.requestId, `+91${HELD}`, 'job_seeker')).toBe(true);
     expect(vendor.isVerified).not.toHaveBeenCalled();
-    expect(await otp.consumeVerified(held.requestId, `+91${HELD}`, 'job_seeker')).toBe(true);
     expect(await otp.getPurpose(held.requestId)).toBe('job_seeker');
+    expect(await otp.consumeVerified(held.requestId, `+91${HELD}`, 'job_seeker')).toBe(true);
+    expect(await otp.consumeVerified(held.requestId, `+91${HELD}`, 'job_seeker')).toBe(false);
 
     await otp.verifyOtp('real_1', '123456');
     expect(vendor.verifyOtp).toHaveBeenCalledWith('real_1', '123456');
+  });
+
+  it('real OTP vendor: a resend of a held code stays held, and a vendor request is never answered by us', async () => {
+    setEnv({ ...ON, OTP_PROVIDER_MODE: 'real', NODE_ENV: 'production' });
+    const prisma = fakePrisma();
+    const vendor = realVendor();
+    let now = new Date('2026-12-05T06:00:00Z');
+    const otp = new SafeListOtpProvider(vendor, asPrisma(prisma), ON, () => now);
+    const held = await otp.sendOtp(`+91${HELD}`, { purpose: 'job_seeker' });
+    now = new Date(now.getTime() + 31_000);
+    const again = await otp.sendOtp(`+91${HELD}`, { purpose: 'job_seeker', requestId: held.requestId });
+    expect(again.requestId).toBe(held.requestId);
+    expect(again.heldBySafetyList).toBe(true);
+    expect(vendor.sendOtp).not.toHaveBeenCalled();
+    expect(await otp.verifyOtp(held.requestId, held.testModeCode!)).toBe(false);
+    expect(await otp.verifyOtp(held.requestId, again.testModeCode!)).toBe(true);
+    await otp.sendOtp(`+91${LISTED_A}`, { purpose: 'job_seeker', requestId: 'real_1' });
+    expect(vendor.sendOtp).toHaveBeenCalledWith(`+91${LISTED_A}`, { purpose: 'job_seeker', requestId: 'real_1' });
   });
 
   it('the screen shows a held code like test mode, on the test setup only, and never a code that went for real', () => {

@@ -4,6 +4,8 @@ import { WhatsAppMessageResult, WhatsAppProvider } from '../whatsapp/whatsapp.in
 import { SmsProvider, SmsSendResult } from '../../modules/message/sms.provider';
 import { OtpProvider, OtpSendOptions, OtpSendResult } from '../otp/otp.interface';
 import { MockOtpProvider } from '../otp/mock-otp.provider';
+import { WHATSAPP_OTP_PREFIX, WhatsAppFirstOtpProvider } from '../otp/whatsapp-first-otp.provider';
+import { PrismaService } from '../prisma/prisma.service';
 import {
   InboundCallEvent,
   InboundCallResult,
@@ -114,69 +116,83 @@ export class SafeListSmsProvider implements SmsProvider {
 
 // ---------------------------------------------------------------------- OTP
 
-/**
- * The real OTP vendor (it makes and checks its own codes) behind the safety list. A held number gets
- * a pretend code instead (an in-memory MockOtpProvider, like test mode), handed back as
- * `testModeCode` with `heldBySafetyList`; the screens show it only under heldCodeOnScreen. Every
- * later step (resend, check, use) of a held request goes to the same pretend sender.
- */
-export class SafeListOtpProvider implements OtpProvider {
-  private readonly heldRequests = new Set<string>();
-
+/** The pretend "sender" of held codes: nothing goes anywhere; the held code is kept on Test messages (without the code). */
+class HeldCodeSender implements WhatsAppProvider {
   constructor(
-    private readonly inner: OtpProvider,
     private readonly prisma: OutboxPrisma | null | undefined,
-    private readonly pretend: MockOtpProvider = new MockOtpProvider(),
-    private readonly env: NodeJS.ProcessEnv = process.env,
+    private readonly env: NodeJS.ProcessEnv,
   ) {}
 
-  private isHeldRequest(requestId: string | undefined | null): boolean {
-    return typeof requestId === 'string' && this.heldRequests.has(requestId);
-  }
-
-  async sendOtp(phone: string, options?: OtpSendOptions): Promise<OtpSendResult> {
-    const resendOfHeld = this.isHeldRequest(options?.requestId);
-    if (!resendOfHeld && (options?.requestId || !heldBySafetyList(phone, this.env))) return this.inner.sendOtp(phone, options);
-    const result = await this.pretend.sendOtp(phone, options);
-    this.heldRequests.add(result.requestId);
+  async sendTemplateMessage(phone: string, templateName: string, params: Record<string, string>): Promise<WhatsAppMessageResult> {
     logHeld('code', phone);
     if (this.prisma) await recordHeldMessage(
       this.prisma,
-      {
-        channel: 'otp',
-        template: 'otp',
-        variables: { purpose: options?.purpose ?? 'job_seeker', code: '(shown on the screen that asked for it)' },
-        fallbackSubject: { subjectType: 'otp', subjectId: result.requestId },
-      },
+      { channel: 'otp', template: 'otp', variables: { ...keptVariables(templateName, params), code: '(shown on the screen that asked for it)' }, fallbackSubject: { subjectType: 'otp', subjectId: '' } },
       phone,
       new Date(),
       this.env,
     );
-    const code = this.pretend.getCode(result.requestId);
-    return { ...result, ...(code ? { testModeCode: code } : {}), heldBySafetyList: true };
+    return { messageId: heldId(), status: 'sent', phone, templateName, timestamp: new Date(), heldBySafetyList: true };
+  }
+}
+
+/**
+ * The real OTP vendor (it makes and checks its own codes) behind the safety list. A held number gets
+ * a code of our own instead, sent nowhere: a normal code session in the database (OtpSession, only
+ * the code's HMAC, 5 minutes, 5 wrong tries, single use — WhatsAppFirstOtpProvider's sessions), so
+ * every instance and a restart still check it. It comes back as `testModeCode` with
+ * `heldBySafetyList`; the screens show it only under heldCodeOnScreen. Requests of these sessions
+ * (WHATSAPP_OTP_PREFIX) always stay here; every other request is the vendor's.
+ */
+export class SafeListOtpProvider implements OtpProvider {
+  private readonly held: WhatsAppFirstOtpProvider;
+
+  constructor(
+    private readonly inner: OtpProvider,
+    prisma: PrismaService,
+    private readonly env: NodeJS.ProcessEnv = process.env,
+    now?: () => Date,
+  ) {
+    // Its "SMS sender" is only reached for a number marked No WhatsApp: a pretend one, never the vendor.
+    this.held = new WhatsAppFirstOtpProvider(new MockOtpProvider(), new HeldCodeSender(prisma, env), prisma, now);
+  }
+
+  private isHeldRequest(requestId: string | undefined | null): boolean {
+    return typeof requestId === 'string' && requestId.startsWith(WHATSAPP_OTP_PREFIX);
+  }
+
+  async sendOtp(phone: string, options?: OtpSendOptions): Promise<OtpSendResult> {
+    const purpose = options?.purpose ?? 'job_seeker';
+    const resendOfHeld = this.isHeldRequest(options?.requestId);
+    if (!resendOfHeld && (options?.requestId || !heldBySafetyList(phone, this.env))) return this.inner.sendOtp(phone, options);
+    const result = await this.held.sendOtp(phone, resendOfHeld ? { purpose, requestId: options?.requestId } : { purpose });
+    // Nothing went on WhatsApp or SMS: no "sent on WhatsApp" for the screen.
+    const out: OtpSendResult = { ...result, heldBySafetyList: true };
+    delete out.sentBy;
+    return out;
   }
 
   verifyOtp(requestId: string, code: string): Promise<boolean> {
-    return this.isHeldRequest(requestId) ? this.pretend.verifyOtp(requestId, code) : this.inner.verifyOtp(requestId, code);
+    return this.isHeldRequest(requestId) ? this.held.verifyOtp(requestId, code) : this.inner.verifyOtp(requestId, code);
   }
 
   async isVerified(requestId: string, phone?: string, purpose?: string): Promise<boolean> {
-    if (this.isHeldRequest(requestId)) return this.pretend.isVerified(requestId, phone, purpose);
+    if (this.isHeldRequest(requestId)) return this.held.isVerified(requestId, phone, purpose);
     return this.inner.isVerified ? this.inner.isVerified(requestId, phone, purpose) : false;
   }
 
   async consumeVerified(requestId: string, phone: string, purpose?: string): Promise<boolean> {
-    if (this.isHeldRequest(requestId)) return this.pretend.consumeVerified(requestId, phone, purpose);
+    if (this.isHeldRequest(requestId)) return this.held.consumeVerified(requestId, phone, purpose);
     return this.inner.consumeVerified ? this.inner.consumeVerified(requestId, phone, purpose) : false;
   }
 
   async getPurpose(requestId: string): Promise<string | null> {
-    if (this.isHeldRequest(requestId)) return this.pretend.getPurpose(requestId);
+    if (this.isHeldRequest(requestId)) return this.held.getPurpose(requestId);
     return this.inner.getPurpose ? this.inner.getPurpose(requestId) : null;
   }
 
   async getPhoneLast4(requestId: string): Promise<string | null> {
-    if (this.isHeldRequest(requestId)) return this.pretend.getPhoneLast4(requestId);
+    if (this.isHeldRequest(requestId)) return this.held.getPhoneLast4(requestId);
     return this.inner.getPhoneLast4 ? this.inner.getPhoneLast4(requestId) : null;
   }
 }
