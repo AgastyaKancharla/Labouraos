@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEndpoints } from '@/api/ApiProvider';
-import { errorCode, type BusinessPage, type OtpSent, type PageVacancy } from '@/api/endpoints';
+import { errorCode, type BusinessPage, type OtpSent, type PageVacancy, type SavedVacancy } from '@/api/endpoints';
 import { isApiError } from '@/api/errors';
 import { Banner, Button, Card, HeroCard, Screen, Text, SendLinkButtons, type SendChannel } from '@/components';
 import { Checkbox, formatDateKey } from '@/components/form';
@@ -24,6 +24,44 @@ export const VACANCY_POLL_MS = 4000;
 /** Waiting for the owner: sent to him, not yet confirmed (code or link). */
 const isWaiting = (status: string | null | undefined) => status === 'awaiting_confirmation';
 
+/** What the screen reads: GET /vacancies/:id and its row on the business page. */
+export interface VacancyView {
+  page: BusinessPage;
+  row: PageVacancy | null;
+  status: string;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
+}
+
+export const vacancyViewKey = (id: string) => ['selling', 'vacancy', id] as const;
+
+/**
+ * 4 Dec (live test): after "Save — owner confirms again" the screen kept the old details and
+ * "Confirmed by …" until a reload. The PATCH answer is the saved row, so the screen takes its
+ * status and details at once (back to waiting for the owner, confirmation cleared); the
+ * refetch that follows then fills in the rest (next step, below-minimum flag).
+ */
+export function withSavedEdit(view: VacancyView, saved: SavedVacancy): VacancyView {
+  const waiting = saved.status === 'awaiting_confirmation';
+  const confirmedAt = waiting ? null : saved.confirmedAt !== undefined ? saved.confirmedAt : view.confirmedAt;
+  const confirmedByName = waiting ? null : saved.confirmedByName !== undefined ? saved.confirmedByName : view.confirmedByName;
+  const row = view.row
+    ? {
+        ...view.row,
+        status: saved.status,
+        confirmedAt,
+        ...(saved.headcount !== undefined ? { headcount: saved.headcount } : {}),
+        ...(saved.salaryMinPaise !== undefined ? { salaryMinPaise: saved.salaryMinPaise } : {}),
+        ...(saved.salaryMaxPaise !== undefined ? { salaryMaxPaise: saved.salaryMaxPaise } : {}),
+        ...(saved.startDate !== undefined ? { startDate: saved.startDate } : {}),
+        ...(waiting && view.row.nextStep.kind !== 'enter_code'
+          ? { nextStep: { kind: 'enter_code' as const, linkSentAt: null, linkExpiresAt: null, sentToLast4: view.row.contactPhoneLast4 } }
+          : {}),
+      }
+    : null;
+  return { ...view, row, status: saved.status, confirmedAt, confirmedByName };
+}
+
 /**
  * FA17b — a vacancy and its one next step (redesign, 16 Nov), so no vacancy
  * is invented:
@@ -42,8 +80,8 @@ export default function VacancyOtpScreen() {
   const id = useParam('id');
   const { selling, redesign } = useEndpoints();
   const vacancy = useQuery({
-    queryKey: ['selling', 'vacancy', id],
-    queryFn: async () => {
+    queryKey: vacancyViewKey(id),
+    queryFn: async (): Promise<VacancyView> => {
       const raw = await selling.vacancy(id);
       const page = await redesign.businessPage(raw.businessId);
       return { page, row: page.vacancies.find((v) => v.id === id) ?? null, status: raw.status, confirmedByName: raw.confirmedByName, confirmedAt: raw.confirmedAt };
@@ -92,6 +130,8 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
   const editParam = useParam('edit');
   const [editing, setEditing] = useState(editParam === '1');
   const [edited, setEdited] = useState(false);
+  // ['selling'] holds this screen and the matches; ['field-work'] the business page, Today,
+  // Needs you now and My businesses.
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['selling'] });
     void client.invalidateQueries({ queryKey: ['field-work'] });
@@ -139,10 +179,14 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
         <VacancyEdit
           row={row}
           onCancel={() => setEditing(false)}
-          onDone={() => {
+          onFailed={refresh}
+          onDone={(saved) => {
             setEditing(false);
             setEdited(true);
             setSent(null);
+            // Show the saved state at once (4 Dec), then read everything again.
+            void client.cancelQueries({ queryKey: vacancyViewKey(id) });
+            client.setQueryData<VacancyView>(vacancyViewKey(id), (old) => (old ? withSavedEdit(old, saved) : old));
             refresh();
           }}
         />

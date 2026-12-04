@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { todayKeyIst } from '@/components/form';
+import { addDays, formatDateKey, todayKeyIst } from '@/components/form';
 import { kiran, renderWithApp } from '@/test/render';
 import { routeTable, settings } from '@/test/selling-fixtures';
 import BookInterviewScreen from '.';
@@ -36,12 +36,12 @@ describe('FA15g Book interview', () => {
     await fireEvent.press(screen.getByTestId('date'));
     await fireEvent.press(screen.getByTestId(`date-day-${today}`));
     await fireEvent.press(screen.getByTestId('time'));
-    await fireEvent.press(screen.getByTestId('time-option-20:00'));
+    await fireEvent.press(screen.getByTestId('time-option-12:00'));
     await fireEvent.press(screen.getByTestId('book'));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/businesses/interview/iv-7/booked'));
     expect(calls).toContainEqual({
       method: 'POST', path: '/field-selling/interviews',
-      body: { date: today, time: '20:00', type: 'at_shop', agentWillAttend: true, vacancyId: 'vac-1', jobSeekerId: 'js-1' },
+      body: { date: today, time: '12:00', type: 'at_shop', agentWillAttend: true, vacancyId: 'vac-1', jobSeekerId: 'js-1' },
     });
   });
 
@@ -81,5 +81,73 @@ describe('FA15g Book interview', () => {
     await fireEvent.press(screen.getByTestId('book'));
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/businesses/interview/iv-8/booked'));
     expect(calls).toContainEqual({ method: 'POST', path: '/field-selling/interviews/iv-1/meet', body: { date: todayKeyIst(), time: '10:30', type: 'walk_in', agentWillAttend: false } });
+  });
+
+  // 4 Dec (live test): times up to 9 PM were offered for an in-person interview.
+  it('in person: only times inside the walk-in hours (the hour ends by 6 PM); a phone interview keeps the calling hours', async () => {
+    nowTodayAt('03:00'); // 8:30 AM IST
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ vacancyId: 'vac-1', jobSeekerId: 'js-1' });
+    const { route } = routeTable({
+      '/screens/field-selling/vacancies/vac-1/booking?jobSeekerId=js-1': { ...ctx, inPersonTimes: { from: '10:30', to: '17:00' } },
+      '/screens/field-selling/settings': settings,
+    });
+    await renderWithApp(<BookInterviewScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByText('Manjunath → Annapoorna Mess · Cook'));
+    await fireEvent.press(screen.getByTestId('date'));
+    await fireEvent.press(screen.getByTestId(`date-day-${todayKeyIst()}`));
+    await fireEvent.press(screen.getByTestId('time'));
+    expect(screen.getByTestId('time-option-10:30')).toBeTruthy();
+    expect(screen.getByTestId('time-option-17:00')).toBeTruthy();
+    for (const late of ['10:15', '17:15', '18:00', '20:00', '21:00']) expect(screen.queryByTestId(`time-option-${late}`)).toBeNull();
+    // Phone: Laboura calls both, inside the calling hours.
+    await fireEvent.press(screen.getByTestId('time-option-17:00'));
+    await fireEvent.press(screen.getByTestId('type'));
+    await fireEvent.press(screen.getByTestId('type-option-phone'));
+    await fireEvent.press(screen.getByTestId('time'));
+    expect(screen.getByTestId('time-option-20:30')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('time-option-20:30'));
+    // Back to in person: 8:30 PM is not an in-person time, so it is picked again.
+    await fireEvent.press(screen.getByTestId('type'));
+    await fireEvent.press(screen.getByTestId('type-option-at_shop'));
+    expect(screen.getByTestId('book')).toBeDisabled();
+  });
+
+  it('without the server\'s window (older server) the walk-in hours from the booking still limit the list', async () => {
+    nowTodayAt('03:00');
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ vacancyId: 'vac-1', jobSeekerId: 'js-1' });
+    const { route } = routeTable({
+      '/screens/field-selling/vacancies/vac-1/booking?jobSeekerId=js-1': ctx,
+      '/screens/field-selling/settings': settings,
+    });
+    await renderWithApp(<BookInterviewScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByText('Manjunath → Annapoorna Mess · Cook'));
+    await fireEvent.press(screen.getByTestId('time'));
+    expect(screen.getByTestId('time-option-17:00')).toBeTruthy();
+    expect(screen.queryByTestId('time-option-21:00')).toBeNull();
+  });
+
+  // 4 Dec: an interview sooner than the 48-hour reply window needs his answer before it.
+  it('an interview before the reply window ends says "reply before the interview"; a later one keeps the 48 hours', async () => {
+    nowTodayAt('03:00'); // 8:30 AM IST
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ vacancyId: 'vac-1', jobSeekerId: 'js-1' });
+    const { route } = routeTable({
+      '/screens/field-selling/vacancies/vac-1/booking?jobSeekerId=js-1': ctx,
+      '/screens/field-selling/settings': { ...settings, offerReplyHours: 48 },
+    });
+    await renderWithApp(<BookInterviewScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByText('Manjunath → Annapoorna Mess · Cook'));
+    await waitFor(() => expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/has 48 hours to reply/));
+    const today = todayKeyIst();
+    await fireEvent.press(screen.getByTestId('date'));
+    await fireEvent.press(screen.getByTestId(`date-day-${today}`));
+    await fireEvent.press(screen.getByTestId('time'));
+    await fireEvent.press(screen.getByTestId('time-option-12:00'));
+    expect(screen.getByTestId('fa15g-note')).toHaveTextContent(new RegExp(`must reply before the interview \\(${formatDateKey(today)}, 12:00 PM\\)`));
+    expect(screen.getByTestId('fa15g-note')).not.toHaveTextContent(/48 hours/);
+    const later = addDays(today, 5);
+    await fireEvent.press(screen.getByTestId('date'));
+    if (later.slice(0, 7) !== today.slice(0, 7)) await fireEvent.press(screen.getByLabelText('Next month'));
+    await fireEvent.press(screen.getByTestId(`date-day-${later}`));
+    expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/has 48 hours to reply/);
   });
 });

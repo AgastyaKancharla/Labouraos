@@ -1,4 +1,5 @@
 import { coversPiece } from '../field-visit/field-handover.service';
+import { inPersonStartWindow } from './in-person-window';
 import { agentViewerFor, businessForViewer, heldByAgent } from '../business/business-agent-view';
 import { isBusinessSuspended } from '../business/business-candidate-access';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
@@ -86,6 +87,8 @@ export class FieldSellingScreensService {
       // 3 Dec 2026: FA14's pitch quotes the ₹499 first hire (business agreement 1.3).
       firstHireFeePaise: policy.firstHireFeePaise,
       firstHireRefundDays: policy.firstHireRefundDays,
+      // 4 Dec: FA15g says how long he has to reply (never a fixed number in the app).
+      offerReplyHours: policy.offerReplyHours,
       threeWayCalls: Boolean(this.telephony.supportsThreeWayCalls?.()),
       notSelectedReasons: NOT_SELECTED_REASONS,
     };
@@ -578,6 +581,8 @@ export class FieldSellingScreensService {
       attendanceRequired: await this.interviews.requiresAttendance(vacancy.business),
       walkInStart: settings.walkInStart,
       walkInEnd: settings.walkInEnd,
+      // 4 Dec: the first and last start time of an in-person interview (inside the walk-in hours).
+      inPersonTimes: inPersonStartWindow(settings),
       threeWayCalls: settings.threeWayCalls,
       // 25 Nov (rev 212, B9f): a home workplace's first interview is by phone or at the Laboura office.
       workplaceIsHome: vacancy.business.runsFromHome,

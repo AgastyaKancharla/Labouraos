@@ -562,6 +562,9 @@ export class InterviewService {
       slotStartsAt: interview.slotStartsAt,
       slotEndsAt: interview.slotEndsAt,
       replyDueAt: interview.replyDueAt,
+      // 4 Dec: the hours this offer gave him to reply (PricingPolicy.offerReplyHours when it was
+      // sent), for "not replying within 48 hours" when the interview comes before replyDueAt.
+      replyHours: Math.round((interview.replyDueAt.getTime() - interview.offerSentAt.getTime()) / 3_600_000),
       awaitingReply: interview.status === 'offered' && !interview.candidateRespondedAt,
       /** Saying no to an offer below his guaranteed salary floor is never a hit. */
       belowGuaranteeFloor: await this.offerIsBelowGuaranteeFloor(interview),

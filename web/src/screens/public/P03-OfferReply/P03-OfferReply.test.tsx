@@ -60,6 +60,32 @@ describe('P03-OfferReply / P03b-OfferYes', () => {
     expect(await screen.findByText(/saying no doesn't affect your guarantee/)).toBeInTheDocument();
   });
 
+  // 4 Dec (live test): "Please reply by Sun, 6 Dec, 11:05 AM" for an interview that day at 12:00 PM.
+  it('an interview before the 48 hours end asks for the reply before the interview; the 48-hour rule stays', async () => {
+    mockApi({
+      'GET /interviews/reply/otok': {
+        ...offer, language: null, slotStartsAt: '2026-12-04T06:30:00Z', slotEndsAt: '2026-12-04T07:30:00Z', replyDueAt: '2026-12-06T05:35:00Z', replyHours: 48,
+      },
+    });
+    render();
+    expect(await screen.findByText(/Please reply before your interview \(Fri, 4 Dec, 12:00 PM\)\./)).toBeInTheDocument();
+    expect(screen.getByText(/Saying no or not replying within 48 hours uses up your 30-day guarantee\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Please reply by/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/6 Dec/)).not.toBeInTheDocument();
+  });
+
+  it('an interview after the 48 hours keeps "Please reply by" the deadline', async () => {
+    mockApi({
+      'GET /interviews/reply/otok': {
+        ...offer, language: null, slotStartsAt: '2026-12-08T05:00:00Z', slotEndsAt: '2026-12-08T12:30:00Z', replyDueAt: '2026-12-06T05:35:00Z', replyHours: 48,
+      },
+    });
+    render();
+    expect(await screen.findByText(/Please reply by Sun, 6 Dec, 11:05 AM\./)).toBeInTheDocument();
+    expect(screen.getByText(/within 48 hours uses up your 30-day guarantee/)).toBeInTheDocument();
+    expect(screen.queryByText(/before your interview/)).not.toBeInTheDocument();
+  });
+
   it('explains a used link', async () => {
     mockApi({ 'GET /interviews/reply/otok': apiError(400, 'Consent link has already been used') });
     render();

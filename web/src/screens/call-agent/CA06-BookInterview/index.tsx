@@ -74,7 +74,7 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
   const place = [job.businessType ? t('ca.book.aBusiness', { type: job.businessType.toLowerCase() }) : null, job.locality].filter(Boolean).join(' · ');
   const book = useMutation({
     mutationFn: (interviewType?: 'laboura_office') =>
-      api.post<{ id: string; replyDueAt: string }>('/interviews', {
+      api.post<{ id: string; replyDueAt: string; slotStartsAt?: string }>('/interviews', {
         vacancyId: job.vacancyId,
         jobSeekerId: profile.id,
         ...(walkInDay ? { walkInDate: walkInDay.key } : { slotId }),
@@ -83,7 +83,7 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
     onSuccess: (interview) => {
       void qc.invalidateQueries({ queryKey: ['call-work'] });
       navigate(
-        `${to('CA06b-OfferSent')}?person=${encodeURIComponent(profile.code)}&interview=${encodeURIComponent(interview.id)}&due=${encodeURIComponent(interview.replyDueAt)}`,
+        `${to('CA06b-OfferSent')}?person=${encodeURIComponent(profile.code)}&interview=${encodeURIComponent(interview.id)}&due=${encodeURIComponent(interview.replyDueAt)}${interview.slotStartsAt ? `&slot=${encodeURIComponent(interview.slotStartsAt)}` : ''}`,
       );
     },
     onError: (err) => {
