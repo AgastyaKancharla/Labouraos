@@ -158,7 +158,8 @@ export interface LeaveBalance {
 export interface MyRequest {
   kind: 'leave' | 'correction';
   id: string;
-  status: 'pending' | 'approved' | 'rejected';
+  /** cancelled: the leave's one day was cancelled because the person came to work (3 Dec test round). */
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   reason: string;
   where: string;
   routeReason: string;

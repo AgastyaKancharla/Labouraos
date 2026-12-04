@@ -28,7 +28,8 @@ interface AuthValue {
   clearSignOutReason: () => void;
   /** Store a token response from /auth/login or /auth/login/verify-code. */
   acceptLogin: (response: TokenResponse) => Session | null;
-  signOut: () => Promise<void>;
+  /** Ends the session; `on_leave` shows "Enjoy your leave — you've been signed out." on sign-in. */
+  signOut: (reason?: 'logout' | 'on_leave') => Promise<void>;
   /** Shown once after the first sign-in following a password reset ("Your password was reset on … approved by …"). */
   resetNotice: PasswordResetNotice | null;
   dismissResetNotice: () => void;
@@ -100,14 +101,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return next;
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (reason: 'logout' | 'on_leave' = 'logout') => {
     try {
       if (sessionStore.token()) await authApi.logout();
     } catch {
       /* the session ends locally either way */
     }
     sessionStore.clear('logout');
-    setSignOutReason('logout');
+    setSignOutReason(reason);
   }, []);
 
   const value = useMemo<AuthValue>(

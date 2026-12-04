@@ -559,6 +559,10 @@ describe('Half-day leave', () => {
     // Both half-day requests were that one date: both are cancelled.
     for (const { id } of ids) {
       expect(await prisma.leaveRequest.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'cancelled', paidDays: 0, unpaidDays: 0 });
+      // Shown as cancelled (never as waiting), never overturned, and the date is free again.
+      expect((await get(manager, `/requests/leave.${id}`)).body).toMatchObject({ status: 'cancelled', canOverturn: false, canDecide: false });
+      expect((await get(agent, '/attendance/requests/mine')).body.find((r: { id: string }) => r.id === id)).toMatchObject({ status: 'cancelled' });
+      await decide(manager, id, 'overturn', { reason: 'Try it' }).expect(400);
     }
 
     // Both halves unpaid (joined in June): a full day worked loses no pay, as with a full-day leave.

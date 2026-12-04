@@ -49,6 +49,8 @@ export function sessionReasonKey(reason: SignOutReason): MessageKey | null {
       return 'session.expired';
     case 'unauthorized':
       return 'session.unauthorized';
+    case 'on_leave':
+      return 'session.on_leave';
     default:
       return null;
   }

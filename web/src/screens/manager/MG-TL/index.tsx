@@ -13,6 +13,7 @@ import { hm } from '../../ceo/_kit/format';
 import { hoursText, paceText, paceTone, type Forecast } from '../_kit/kit';
 import { NoteActions, NotesList, type CoachingNote } from '../_kit/Notes';
 import { formatLateMinutes } from '../../../lib/format/late';
+import { CANCELLED_CAME_TO_WORK } from '../../../attendance/requestStatus';
 
 interface TeamResponse {
   teamLead: { id: string; code: string; name: string };
@@ -54,6 +55,7 @@ export default function TeamLeadScorecard() {
     const dates = l.from === l.to ? formatDayMonthIST(l.from) : `${formatDayMonthIST(l.from)}–${formatDayMonthIST(l.to)}`;
     if (l.status === 'approved') return `${dates} approved by ${l.decidedByYou ? 'you' : (l.decidedBy ?? '—')}`;
     if (l.status === 'rejected') return `${dates} rejected`;
+    if (l.status === 'cancelled') return `${dates} · ${CANCELLED_CAME_TO_WORK.toLowerCase()}`;
     return `${dates} waiting`;
   };
   return (

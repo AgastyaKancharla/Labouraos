@@ -134,27 +134,21 @@ export const ON_APPROVED_LEAVE = 'ON_APPROVED_LEAVE';
 /**
  * 3 Dec test round (Agastya: "take a corporate approach"): on a full day of approved leave the
  * day does not open at sign-in. Starting work cancels today's leave (the day goes back to the
- * balance), so the app says so first. "Stay on leave" changes nothing.
+ * balance), so the app says so first. "Stay on leave" keeps the leave and signs out: nobody
+ * stays signed in on a leave day without attendance.
  */
 function OnLeaveToday({ testID }: { testID: string }) {
   const { t } = useI18n();
+  const auth = useAuth();
   const login = useAttendanceLogin();
   const client = useQueryClient();
-  const [staying, setStaying] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const error =
     login.error && !isDayStateError(login.error)
       ? isLocationError(login.error)
         ? `${t('fa03.loginNeedsLocation')} ${t(LOCATION_ERROR_KEYS[login.error.code])}`
         : attendanceErrorText(login.error, 'today.loginFailed', t)
       : null;
-  if (staying) {
-    return (
-      <View style={styles.gap} testID={`${testID}-on-leave-staying`}>
-        <Banner tone="info" icon="calendar" title={t('day.onLeaveTitle')} message={t('day.onLeaveStaying')} />
-        <Button label={t('day.onLeaveStartWork')} variant="secondary" onPress={() => setStaying(false)} testID={`${testID}-on-leave-start`} />
-      </View>
-    );
-  }
   return (
     <View style={styles.gap} testID={`${testID}-on-leave`}>
       <Banner tone="warn" icon="calendar" title={t('day.onLeaveTitle')} message={t('day.onLeaveBody')} />
@@ -163,6 +157,7 @@ function OnLeaveToday({ testID }: { testID: string }) {
         variant="success"
         icon={<Icon name="check" color={colors.white} />}
         loading={login.isPending}
+        disabled={leaving}
         onPress={() =>
           login.mutate(
             { cancelTodaysLeave: true },
@@ -171,7 +166,17 @@ function OnLeaveToday({ testID }: { testID: string }) {
         }
         testID={`${testID}-on-leave-confirm`}
       />
-      <Button label={t('day.onLeaveStay')} variant="secondary" onPress={() => setStaying(true)} testID={`${testID}-on-leave-stay`} />
+      <Button
+        label={t('day.onLeaveStay')}
+        variant="secondary"
+        loading={leaving}
+        disabled={login.isPending}
+        onPress={() => {
+          setLeaving(true);
+          void auth.logout('on_leave');
+        }}
+        testID={`${testID}-on-leave-stay`}
+      />
       {error ? <Banner tone="error" message={error} testID={`${testID}-on-leave-error`} /> : null}
     </View>
   );

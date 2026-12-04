@@ -113,19 +113,16 @@ export function AttendanceProvider({ audience, children }: { audience: Attendanc
   const [leaveOpen, setLeaveOpen] = useState(false);
   const auth = useAuth();
 
-  // On a day of approved leave the day does not open at sign-in: ask once per tab and day.
-  const leaveDate = today?.onApprovedLeave && !today.loginAt ? today.date : null;
+  // On a day of approved leave the day does not open at sign-in: ask at once. Nobody stays
+  // signed in on a leave day without attendance: "Stay on leave" signs out (3 Dec test round).
+  const onLeaveToday = Boolean(today?.onApprovedLeave && !today.loginAt);
   useEffect(() => {
-    if (!leaveDate) return;
-    const key = `lb-att-leave-asked:${leaveDate}`;
-    try {
-      if (sessionStorage.getItem(key)) return;
-      sessionStorage.setItem(key, '1');
-    } catch {
-      // No storage: ask anyway.
-    }
-    setLeaveOpen(true);
-  }, [leaveDate]);
+    if (onLeaveToday) setLeaveOpen(true);
+  }, [onLeaveToday]);
+  const stayOnLeave = useCallback(async () => {
+    setLeaveOpen(false);
+    await auth.signOut('on_leave');
+  }, [auth]);
 
   const lastActivity = useRef(clock().getTime());
   const lastBeat = useRef(0);
@@ -301,7 +298,7 @@ export function AttendanceProvider({ audience, children }: { audience: Attendanc
       <IdlePrompt />
       <BreakPrompt />
       <EndDayDialog open={endOpen} onClose={() => setEndOpen(false)} onConfirm={() => void end()} busy={actions.end.isPending} />
-      <LeaveStartDialog open={leaveOpen} onStay={() => setLeaveOpen(false)} onConfirm={() => void startWith(true)} busy={actions.start.isPending} />
+      <LeaveStartDialog open={leaveOpen} onStay={() => void stayOnLeave()} onConfirm={() => void startWith(true)} busy={actions.start.isPending} />
     </AttendanceContext.Provider>
   );
 }

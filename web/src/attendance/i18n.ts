@@ -242,6 +242,7 @@ export const attendanceEn = {
   'att.req.approvedPart': '{approved} of {days} days approved',
   'att.req.rejected': 'Rejected',
   'att.req.rejectedBy': 'Rejected by {name}',
+  'att.req.cancelled': 'Cancelled — came to work',
 
   // CA14f — request leave
   'att.leave.title': 'Request leave',

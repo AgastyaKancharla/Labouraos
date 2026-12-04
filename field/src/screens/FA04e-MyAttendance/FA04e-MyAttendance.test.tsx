@@ -5,6 +5,8 @@ import { kiran, renderWithApp } from '@/test/render';
 import { routeTable } from '@/test/selling-fixtures';
 import { routes } from '@/navigation/routes';
 import MyAttendanceScreen from '.';
+import { requestChip } from './format';
+import { translate } from '@/i18n';
 import RequestLeaveScreen from '../FA04f-RequestLeave';
 import CorrectionScreen from '../FA04h-Correction';
 import PayslipScreen from '../FA04g-Payslip';
@@ -284,5 +286,13 @@ describe('FA04g Payslips', () => {
     const { route } = routeTable({ '/payroll/my-payslips': { months: [] } });
     await renderWithApp(<PayslipScreen />, { signedInAs: kiran, route });
     await waitFor(() => screen.getByText('No payslip yet. Your payslip appears here once Finance pays your salary.'));
+  });
+});
+
+describe('3 Dec: a leave cancelled because the agent came to work', () => {
+  it('shows “Cancelled — came to work” in My requests, never waiting or rejected', () => {
+    const chip = requestChip({ kind: 'leave', id: 'l9', status: 'cancelled', reason: 'Trip', where: 'decided', routeReason: 'team_lead', createdAt: '2026-11-01T05:00:00Z', decided: { at: '2026-11-02T05:00:00Z', by: { id: 'tl', code: 'TL-1', name: 'Ravi M', role: 'team_lead' }, role: 'team_lead', reason: null } } as Parameters<typeof requestChip>[0]);
+    expect(chip).toMatchObject({ key: 'fa04e.req.cancelled', tone: 'neutral' });
+    expect(translate('en', chip.key)).toBe('Cancelled — came to work');
   });
 });
