@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { LiveModule } from '../../common/live/live.module';
 import { TelephonyController } from './telephony.controller';
 import { TelephonyService } from './telephony.service';
-import { TELEPHONY_PROVIDER } from './telephony.interface';
+import { TELEPHONY_PROVIDER, TelephonyProvider } from './telephony.interface';
 import { MockTelephonyProvider } from './mock-telephony.provider';
 import { AttendanceModule } from '../attendance/attendance.module';
 import { RealTelephonyProvider } from './real-telephony.provider';
@@ -16,6 +16,13 @@ import { PricingModule } from '../pricing/pricing.module';
 import { NotificationModule } from '../notification/notification.module';
 import { MissedCallAssigner } from './missed-call-assigner.service';
 import { TeleCmiTelephonyProvider } from './telecmi';
+import { safeRecipientsActive } from '../../common/safe-recipients/safe-recipients';
+import { SafeListTelephonyProvider } from '../../common/safe-recipients/safe-recipient-gates';
+
+/** Test site safety list (TEST_SAFE_RECIPIENTS): real calls only to listed numbers (the agent's leg is never checked). */
+function gated(real: TelephonyProvider, prisma: PrismaService): TelephonyProvider {
+  return safeRecipientsActive() ? new SafeListTelephonyProvider(real, prisma) : real;
+}
 
 @Module({
   imports: [PrismaModule, AuditModule, AttendanceModule, LiveModule, ReportingScopeModule, PricingModule, NotificationModule],
@@ -31,14 +38,14 @@ import { TeleCmiTelephonyProvider } from './telecmi';
           return new MockTelephonyProvider(prisma);
         }
         if (providerName === 'telecmi') {
-          return new TeleCmiTelephonyProvider(prisma, auditService);
+          return gated(new TeleCmiTelephonyProvider(prisma, auditService), prisma);
         }
         if (
           providerName === 'real' ||
           providerName === 'exotel' ||
           providerName === 'twilio'
         ) {
-          return new RealTelephonyProvider(prisma, auditService);
+          return gated(new RealTelephonyProvider(prisma, auditService), prisma);
         }
         throw new Error(`Unsupported telephony provider: ${providerName}`);
       },

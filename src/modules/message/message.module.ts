@@ -10,6 +10,9 @@ import { NoWhatsAppService } from './no-whatsapp.service';
 import { TestOutboxController } from './test-outbox.controller';
 import { TestOutboxService } from './test-outbox';
 import { MockSmsProvider, OffSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { safeRecipientsActive } from '../../common/safe-recipients/safe-recipients';
+import { SafeListSmsProvider } from '../../common/safe-recipients/safe-recipient-gates';
 
 @Module({
   imports: [PrismaModule, WhatsAppModule, NotificationModule],
@@ -22,13 +25,15 @@ import { MockSmsProvider, OffSmsProvider, RealSmsProvider, SMS_PROVIDER } from '
     { provide: APP_INTERCEPTOR, useClass: TestModeLinkInterceptor },
     {
       provide: SMS_PROVIDER,
-      useFactory: () => {
+      inject: [{ token: PrismaService, optional: true }],
+      useFactory: (prisma?: PrismaService) => {
         const mode = process.env.SMS_PROVIDER_MODE || 'mock';
         if (mode === 'mock') {
           return new MockSmsProvider();
         }
         if (mode === 'real') {
-          return new RealSmsProvider();
+          // Test site safety list (TEST_SAFE_RECIPIENTS): real SMS only to listed numbers.
+          return safeRecipientsActive() ? new SafeListSmsProvider(new RealSmsProvider(), prisma) : new RealSmsProvider();
         }
         if (mode === 'off') {
           return new OffSmsProvider();

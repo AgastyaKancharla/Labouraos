@@ -2363,6 +2363,8 @@ model TestOutboxMessage {
   relatedId      String?
   relatedCode    String?
   variables      Json
+  /// Set when the safety list (TEST_SAFE_RECIPIENTS) held it back: "held: not on the safety list".
+  heldReason     String?
   createdAt      DateTime @default(now())
 
   @@index([createdAt])

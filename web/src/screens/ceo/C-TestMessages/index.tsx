@@ -12,6 +12,10 @@ import { humanize } from '../_kit/kit';
  * "sent" — also the ones jobs send by themselves, like the owner's result request at the end of
  * an interview — newest first, with "Open link" for each link in it. CEO only; the API answers
  * 404 when the server is not in test mode (and the menu hides this screen).
+ *
+ * Safety list (5 Dec 2026, TEST_SAFE_RECIPIENTS): with real WhatsApp / calls on the test site, a
+ * message, code or call to a number not on the list is not sent; it shows here marked
+ * "held: not on the safety list", and the screen says how many numbers are on the list.
  */
 interface Row {
   id: string;
@@ -23,11 +27,16 @@ interface Row {
   related: { type: string; id: string | null; code: string | null } | null;
   variables: Record<string, unknown>;
   links: { name: string; url: string }[];
+  /** "held: not on the safety list" when the safety list held it back; else null. */
+  held?: string | null;
 }
 interface Response {
+  safetyList?: { on: boolean; numbers: number };
   templates: string[];
   rows: Row[];
 }
+
+const CHANNELS: Record<string, string> = { sms: 'SMS', whatsapp: 'WhatsApp', otp: 'Code (OTP)', call: 'Call' };
 
 function record(r: Row): string {
   const parts = [r.subject.code ?? humanize(r.subject.type)];
@@ -48,7 +57,18 @@ export default function TestMessages() {
 
   const columns: Column<Row>[] = [
     { key: 'at', header: 'Sent', cell: (r) => formatDateTimeIST(r.at), csv: (r) => r.at },
-    { key: 'template', header: 'Message', cell: (r) => <div><div style={{ fontWeight: 600 }}>{r.template}</div><div className="ceo-cell-sub">{r.channel === 'sms' ? 'SMS' : 'WhatsApp'}</div></div>, csv: (r) => r.template },
+    {
+      key: 'template',
+      header: 'Message',
+      cell: (r) => (
+        <div>
+          <div style={{ fontWeight: 600 }}>{r.template}</div>
+          <div className="ceo-cell-sub">{CHANNELS[r.channel] ?? r.channel}</div>
+          {r.held ? <div className="ceo-cell-sub" style={{ color: 'var(--amber)', fontWeight: 600 }} data-testid="test-message-held">{r.held}</div> : null}
+        </div>
+      ),
+      csv: (r) => (r.held ? `${r.template} (${r.held})` : r.template),
+    },
     { key: 'to', header: 'To', cell: (r) => (r.recipientLast4 ? `••••${r.recipientLast4}` : '—'), csv: (r) => r.recipientLast4 },
     { key: 'record', header: 'Record', cell: record, csv: record },
     {
@@ -74,7 +94,12 @@ export default function TestMessages() {
 
   return (
     <div className="lb-page">
-      <TopBar title="Test messages" subtitle="Test site only: every WhatsApp and SMS the pretend sender sent in the last 7 days, newest first. Open a link to act as the person." />
+      <TopBar title="Test messages" subtitle="Test site only: every WhatsApp and SMS the pretend sender sent in the last 7 days, and everything the safety list held back, newest first. Open a link to act as the person." />
+      {query.data?.safetyList?.on ? (
+        <div className="panel" style={{ padding: '10px 18px', marginBottom: 10 }} data-testid="safety-list-on">
+          Safety list on: {query.data.safetyList.numbers} {query.data.safetyList.numbers === 1 ? 'number' : 'numbers'}. Real WhatsApp, SMS, codes and calls go only to them; the rest are held and shown here.
+        </div>
+      ) : null}
       {notTestMode ? (
         <div className="panel" style={{ padding: 18 }} data-testid="not-test-mode">This screen works only on the test site.</div>
       ) : (

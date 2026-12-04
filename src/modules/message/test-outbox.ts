@@ -2,6 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { testModeLinkEnabled } from '../../common/test-mode-link';
+import {
+  currentOutboxSubject,
+  HELD_NOTE,
+  OutboxSubject,
+  safeRecipientCount,
+  safeRecipientsActive,
+  safetyListOn,
+} from '../../common/safe-recipients/safe-recipients';
 
 /**
  * Test outbox (test setup only, 4 Dec 2026). On the test site every vendor is pretend, so a
@@ -13,9 +21,21 @@ import { testModeLinkEnabled } from '../../common/test-mode-link';
  * ON only under the same rule as the yellow "Test mode link" banner (testModeLinkEnabled:
  * LABOURA_SETUP=test, OTP test mode on, no vendor live). A live system never writes a row, so no
  * message body or link is ever stored there. Rows older than 7 days are deleted on each write.
+ *
+ * Safety list (5 Dec 2026, src/common/safe-recipients): on the test setup with real vendors and
+ * TEST_SAFE_RECIPIENTS set, a message, code or call to a number not on the list is not sent; it is
+ * kept here (recordHeldMessage) marked "held: not on the safety list", and this screen stays open.
  */
 export function testOutboxEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   return testModeLinkEnabled(env);
+}
+
+/**
+ * The CEO's Test messages screen is open: test mode as above, or the safety list on the test setup
+ * (TEST_SAFE_RECIPIENTS, 5 Dec 2026), whose held messages are kept here even with real vendors.
+ */
+export function testOutboxScreenEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return testOutboxEnabled(env) || safetyListOn(env);
 }
 
 export const TEST_OUTBOX_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
@@ -60,17 +80,13 @@ export function phoneLast4(phone: string | null | undefined): string | null {
   return digits.length >= 4 ? digits.slice(-4) : null;
 }
 
-/**
- * Keeps one pretend-sent message (test mode only). Never fails the send: any error is swallowed.
- */
-export async function recordTestOutbox(
+async function writeOutboxRow(
   prisma: Prismaish,
   input: TestOutboxInput,
   phone: string | null | undefined,
-  now: Date = new Date(),
-  env: NodeJS.ProcessEnv = process.env,
+  heldReason: string | null,
+  now: Date,
 ): Promise<void> {
-  if (!testOutboxEnabled(env)) return;
   try {
     const [subjectCode, relatedCode] = await Promise.all([
       codeOf(prisma, input.subjectType, input.subjectId),
@@ -89,6 +105,7 @@ export async function recordTestOutbox(
         relatedId: input.relatedId ?? null,
         relatedCode,
         variables,
+        heldReason,
         createdAt: now,
       },
     });
@@ -96,6 +113,61 @@ export async function recordTestOutbox(
   } catch {
     // The outbox is a test aid: a failure here never stops a message.
   }
+}
+
+/**
+ * Keeps one pretend-sent message (test mode only). Never fails the send: any error is swallowed.
+ */
+export async function recordTestOutbox(
+  prisma: Prismaish,
+  input: TestOutboxInput,
+  phone: string | null | undefined,
+  now: Date = new Date(),
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  if (!testOutboxEnabled(env)) return;
+  await writeOutboxRow(prisma, input, phone, null, now);
+}
+
+export interface HeldMessageInput {
+  /** whatsapp, sms, otp or call. */
+  channel: string;
+  template: string;
+  variables?: Record<string, string>;
+  /** Used when no record was set for this send (runWithOutboxSubject). */
+  fallbackSubject: OutboxSubject;
+}
+
+/**
+ * Keeps one message, code or call the safety list held back (TEST_SAFE_RECIPIENTS), marked
+ * "held: not on the safety list", against the record set for the send (runWithOutboxSubject) or the
+ * fallback. Written whenever the list is set, even with real vendors (only the test setup can start
+ * with it). Never fails the send.
+ */
+export async function recordHeldMessage(
+  prisma: Prismaish,
+  input: HeldMessageInput,
+  phone: string | null | undefined,
+  now: Date = new Date(),
+  env: NodeJS.ProcessEnv = process.env,
+): Promise<void> {
+  if (!safeRecipientsActive(env)) return;
+  const subject = currentOutboxSubject() ?? input.fallbackSubject;
+  await writeOutboxRow(
+    prisma,
+    {
+      channel: input.channel,
+      template: input.template,
+      subjectType: subject.subjectType,
+      subjectId: subject.subjectId,
+      relatedType: subject.relatedType ?? null,
+      relatedId: subject.relatedId ?? null,
+      variables: input.variables,
+    },
+    phone,
+    HELD_NOTE,
+    now,
+  );
 }
 
 export interface TestOutboxQuery {
@@ -112,7 +184,7 @@ export class TestOutboxService {
 
   /** C-TestMessages: newest first, at most 200 rows. 404 when not in test mode. */
   async list(q: TestOutboxQuery, env: NodeJS.ProcessEnv = process.env, now: Date = new Date()) {
-    if (!testOutboxEnabled(env)) throw new NotFoundException('Not found');
+    if (!testOutboxScreenEnabled(env)) throw new NotFoundException('Not found');
     const template = typeof q.template === 'string' ? q.template.trim() : '';
     const code = typeof q.code === 'string' ? q.code.trim() : '';
     // Only the last 7 days, even when no new message has run the clean-up for a while.
@@ -133,6 +205,7 @@ export class TestOutboxService {
       this.prisma.testOutboxMessage.findMany({ distinct: ['template'], select: { template: true }, orderBy: { template: 'asc' } }),
     ]);
     return {
+      safetyList: this.safetyList(env),
       templates: templates.map((t) => t.template),
       rows: rows.map((r) => {
         const variables = (r.variables && typeof r.variables === 'object' && !Array.isArray(r.variables) ? r.variables : {}) as Record<string, unknown>;
@@ -149,12 +222,19 @@ export class TestOutboxService {
           related: r.relatedType ? { type: r.relatedType, id: r.relatedId, code: r.relatedCode } : null,
           variables,
           links,
+          held: r.heldReason ?? null,
         };
       }),
     };
   }
 
   status(env: NodeJS.ProcessEnv = process.env) {
-    return { enabled: testOutboxEnabled(env) };
+    return { enabled: testOutboxScreenEnabled(env), safetyList: this.safetyList(env) };
+  }
+
+  /** The safety list (TEST_SAFE_RECIPIENTS): on or off and how many numbers, never the numbers. */
+  private safetyList(env: NodeJS.ProcessEnv) {
+    const on = safetyListOn(env);
+    return { on, numbers: on ? safeRecipientCount(env) : 0 };
   }
 }
