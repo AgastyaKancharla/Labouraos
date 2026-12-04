@@ -38,6 +38,7 @@ describe('InterviewService booking', () => {
     createInterviewActionToken: Mock;
     validateInterviewActionToken: Mock;
     consumeInterviewActionToken: Mock;
+    readUsedInterviewActionToken: Mock;
     verifyInterviewOwnerOtp: Mock;
   };
   let reviewFlags: { raise: jest.Mock };
@@ -106,6 +107,7 @@ describe('InterviewService booking', () => {
       createInterviewActionToken: jest.fn().mockReturnValue('single-use-token'),
       validateInterviewActionToken: jest.fn().mockReturnValue({ interviewId: 'interview-id' }),
       consumeInterviewActionToken: jest.fn().mockReturnValue({}),
+      readUsedInterviewActionToken: jest.fn().mockResolvedValue({ interviewId: 'interview-id' }),
       verifyInterviewOwnerOtp: jest.fn().mockResolvedValue({ interviewId: 'interview-id', phone: '+911234567890' }),
     };
     reviewFlags = { raise: jest.fn().mockResolvedValue({ id: 'flag-id' }) };
@@ -280,6 +282,34 @@ describe('InterviewService booking', () => {
         data: expect.objectContaining({ kind: 'interview_time_change', subjectType: 'job_seeker', subjectId: 'seeker-id', relatedType: 'interview', relatedId: 'interview-id', assignedStaffId: 'agent-7' }),
       }));
       expect(linkService.consumeInterviewActionToken).toHaveBeenCalledWith('single-use-token', 'candidate_reply');
+    });
+
+    it('opening the used link again still says the time has passed, until he gets a new time (PR 270 review)', async () => {
+      const { BadRequestException } = await import('@nestjs/common');
+      linkService.validateInterviewActionToken.mockRejectedValue(new BadRequestException('Consent link has already been used'));
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), candidateRespondedAt: now, needsNewTimeAt: now, slotEndsAt: new Date('2026-11-06T05:30:00.000Z') });
+      const details = await service.candidateReplyDetails('single-use-token');
+      expect(linkService.readUsedInterviewActionToken).toHaveBeenCalledWith('single-use-token', 'candidate_reply');
+      expect(details).toMatchObject({ needsNewTime: true, awaitingReply: false });
+      expect(JSON.stringify(details)).not.toContain('PRIVATE');
+
+      // Moved (rescheduled) or cancelled since: the old link is closed again.
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), status: 'rescheduled', candidateRespondedAt: now, needsNewTimeAt: now });
+      await expect(service.candidateReplyDetails('single-use-token')).rejects.toThrow('already been used');
+    });
+
+    it('a used link from an ordinary yes or no stays closed', async () => {
+      const { BadRequestException } = await import('@nestjs/common');
+      linkService.validateInterviewActionToken.mockRejectedValue(new BadRequestException('Consent link has already been used'));
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), status: 'confirmed', candidateRespondedAt: now, needsNewTimeAt: null });
+      await expect(service.candidateReplyDetails('single-use-token')).rejects.toThrow('already been used');
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), status: 'declined', candidateRespondedAt: now, needsNewTimeAt: null });
+      await expect(service.candidateReplyDetails('single-use-token')).rejects.toThrow('already been used');
+      // An expired link is never read as used.
+      linkService.validateInterviewActionToken.mockRejectedValue(new BadRequestException('Consent link has expired'));
+      linkService.readUsedInterviewActionToken.mockClear();
+      await expect(service.candidateReplyDetails('single-use-token')).rejects.toThrow('expired');
+      expect(linkService.readUsedInterviewActionToken).not.toHaveBeenCalled();
     });
 
     it('is no reason for a no-reply hit later: the reply sweep leaves answered offers alone', async () => {

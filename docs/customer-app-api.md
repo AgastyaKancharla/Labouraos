@@ -1484,6 +1484,8 @@ only **asks**.
   result, still ahead) and `timeChangeRequested` (his request is open). `state` can also be
   `needs_new_time`: he said yes after the interview time had passed — show "This interview time
   has passed. We'll call you with a new time."; `replyBy` is null and `nextAction` is `none`.
+  It stays on Home until the agent moves or cancels it, even more than a day after the slot
+  (an upcoming offered or booked interview is shown first).
   Each business interview card has `canAskTimeChange` and `timeChangeRequested` too.
 - `POST /customer-api/v1/me/profiles/:profileId/interviews/:interviewId/time-change-request`
   with `{ "text": "…" }` (optional, at most 300 characters) → `201`

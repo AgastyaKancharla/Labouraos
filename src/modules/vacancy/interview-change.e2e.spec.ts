@@ -217,6 +217,11 @@ describe('Interview change time and cancel (API and database)', () => {
     expect(saved.needsNewTimeAt).not.toBeNull();
     expect(saved.businessDetailsSentAt).toBeNull();
     expect(await prisma.followUpTask.count({ where: { kind: 'interview_time_change', relatedId: iv.id, assignedStaffId: people.caA.id, status: 'pending' } })).toBe(1);
+    // PR 270 review: opening the used link again still shows "time has passed" (never a new reply).
+    const reopened = await request(app.getHttpServer()).get(`/interviews/reply/${token}`);
+    expect(reopened.status).toBe(200);
+    expect(reopened.body).toEqual(expect.objectContaining({ needsNewTime: true, awaitingReply: false }));
+    expect((await request(app.getHttpServer()).post(`/interviews/reply/${token}`).send({ answer: 'yes' })).status).toBe(400);
     // The reply sweep after the deadline leaves it alone: no no-reply hit.
     await app.get(InterviewService).processDueReplies(new Date(Date.now() + 3 * DAY));
     expect((await prisma.interview.findUniqueOrThrow({ where: { id: iv.id } })).status).toBe('offered');
@@ -224,5 +229,7 @@ describe('Interview change time and cancel (API and database)', () => {
     // His agent gives a new time; the task closes itself.
     expect((await post('caA', `/interviews/${iv.id}/reschedule`, move({ time: '14:00', askedBy: 'laboura' }))).status).toBe(201);
     expect(await prisma.followUpTask.count({ where: { kind: 'interview_time_change', relatedId: iv.id, status: 'done', answer: 'rescheduled' } })).toBe(1);
+    // Moved: the old link is closed again (the new time goes out as a fresh offer).
+    expect((await request(app.getHttpServer()).get(`/interviews/reply/${token}`)).status).toBe(400);
   });
 });

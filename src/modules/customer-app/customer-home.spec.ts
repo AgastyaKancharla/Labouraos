@@ -80,6 +80,31 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     expect(home.nextAction).toBe('none');
   });
 
+  it('PR 270 review: a late yes stays on Home past the 24 hours after the slot, until the time is changed or it is cancelled', async () => {
+    prisma.interview.findFirst.mockReset();
+    // No upcoming interview (the slot ended 3 days ago) → the waiting-for-a-new-time one is read.
+    prisma.interview.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...interview, slotStartsAt: new Date('2026-11-25T04:30:00.000Z'), needsNewTimeAt: new Date('2026-11-25T08:00:00.000Z') });
+    const home = await service.jobSeekerHome(profile);
+    expect(home.interview).toEqual(expect.objectContaining({ id: 'iv1', state: 'needs_new_time', replyBy: null }));
+    expect(prisma.interview.findFirst).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      where: { jobSeekerId: 'js1', status: 'offered', needsNewTimeAt: { not: null } },
+    }));
+    // A moved (rescheduled) or cancelled interview is no longer 'offered', so it is not found.
+    prisma.interview.findFirst.mockReset();
+    prisma.interview.findFirst.mockResolvedValue(null);
+    expect((await service.jobSeekerHome(profile)).interview).toBeNull();
+  });
+
+  it('an upcoming interview comes first: the waiting one is looked up only when there is none', async () => {
+    prisma.interview.findFirst.mockReset();
+    prisma.interview.findFirst.mockResolvedValue({ ...interview });
+    const home = await service.jobSeekerHome(profile);
+    expect(home.interview).toEqual(expect.objectContaining({ state: 'offered' }));
+    expect(prisma.interview.findFirst).toHaveBeenCalledTimes(1);
+  });
+
   it('after day 30 with no forfeit, the refund is due (status only)', async () => {
     prisma.interview.findFirst.mockResolvedValue(null);
     prisma.jobSeeker.findUniqueOrThrow.mockResolvedValueOnce({ code: 'JS-00001', name: 'Ravi Kumar', status: 'active', hitCount: 0, paymentReceivedAt: new Date('2026-10-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-10-20T06:00:00.000Z') });

@@ -113,15 +113,7 @@ export class CustomerHomeService {
             select: { status: true, paidAt: true, bankUtr: true, gatewayReference: true },
           })
         : null,
-      this.prisma.interview.findFirst({
-        where: { jobSeekerId: id, status: { in: ['offered', 'confirmed'] }, slotEndsAt: { gte: new Date(now.getTime() - DAY_MS) } },
-        orderBy: { slotStartsAt: 'asc' },
-        select: {
-          id: true, status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true, resultRecordedAt: true, needsNewTimeAt: true,
-          business: { select: { name: true, address: true, latitude: true, longitude: true } },
-          vacancy: { select: { locality: true } },
-        },
-      }),
+      this.jobSeekerHomeInterview(id, now),
     ]);
 
     const forfeited = ['placed', 'closed', 'deactivated', 'refunded'].includes(seeker.status) || Boolean(refundEndingHit) || Boolean(withdrawn);
@@ -470,4 +462,29 @@ export class CustomerHomeService {
       nextAction,
     };
   }
+
+  /**
+   * The interview on his Home: the next offered or booked one (up to a day after it ended). If
+   * there is none, one where he said yes after the time had passed and is waiting for a new time
+   * stays on Home however long ago that was, until it is moved or cancelled (PR 270 review).
+   */
+  private async jobSeekerHomeInterview(jobSeekerId: string, now: Date) {
+    const select = {
+      id: true, status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true, resultRecordedAt: true, needsNewTimeAt: true,
+      business: { select: { name: true, address: true, latitude: true, longitude: true } },
+      vacancy: { select: { locality: true } },
+    } as const;
+    const upcoming = await this.prisma.interview.findFirst({
+      where: { jobSeekerId, status: { in: ['offered', 'confirmed'] }, slotEndsAt: { gte: new Date(now.getTime() - DAY_MS) } },
+      orderBy: { slotStartsAt: 'asc' },
+      select,
+    });
+    if (upcoming) return upcoming;
+    return this.prisma.interview.findFirst({
+      where: { jobSeekerId, status: 'offered', needsNewTimeAt: { not: null } },
+      orderBy: { needsNewTimeAt: 'desc' },
+      select,
+    });
+  }
+
 }

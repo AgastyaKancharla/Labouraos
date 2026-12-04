@@ -563,10 +563,24 @@ export class InterviewService {
    * address (those come only after he says yes).
    */
   async candidateReplyDetails(token: string) {
-    const link = await this.validateCandidateReplyLink(token);
+    let interviewId: string;
+    let usedLink = false;
+    try {
+      interviewId = (await this.validateCandidateReplyLink(token)).interviewId;
+    } catch (error) {
+      // 5 Dec (PR 270 review): his late "yes" used the link up; opening it again still shows
+      // "This interview time has passed. We'll call you with a new time." until he is given a
+      // new time or the interview is cancelled. Any other used link stays closed.
+      if (!(error instanceof BadRequestException) || error.message !== 'Consent link has already been used') throw error;
+      interviewId = (await this.consentLinks.readUsedInterviewActionToken(token, 'candidate_reply')).interviewId;
+      usedLink = true;
+    }
     const interview = await this.prisma.interview.findUnique({
-      where: { id: link.interviewId }, include: { business: true, jobSeeker: true, vacancy: true },
+      where: { id: interviewId }, include: { business: true, jobSeeker: true, vacancy: true },
     });
+    if (usedLink && (!interview || interview.status !== 'offered' || !interview.needsNewTimeAt)) {
+      throw new BadRequestException('Consent link has already been used');
+    }
     if (!interview) throw new NotFoundException('Interview not found');
     return {
       firstName: firstNameOf(interview.jobSeeker.name),

@@ -97,6 +97,14 @@ true }` and the page says "This interview time has passed. We'll call you with a
 "yes" while the slot (or the walk-in window) is still open confirms as before; "No" is unchanged
 (declined, a hit). Audited `interview.yes_after_slot`.
 
+The reply uses the link up, but opening it again (`GET /interviews/reply/:token`) still answers
+with `needsNewTime: true` and `awaitingReply: false`, so the page keeps saying "This interview
+time has passed…" — only while the interview is still `offered` with `needsNewTimeAt` set. Once
+it is moved (`rescheduled`) or cancelled the used link opens nothing again, and a used link from
+an ordinary yes or no never opens. A used link can never send a second reply. On the Laboura app
+Home, such an interview stays (`state: needs_new_time`) however long ago the slot was, until it
+is moved or cancelled; an upcoming offered or booked interview is shown first.
+
 ### Customer side ("Ask to change the time")
 
 The job seeker (on his upcoming interview) and the business (owner or branch manager, on one of its
