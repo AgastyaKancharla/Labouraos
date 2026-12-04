@@ -143,11 +143,16 @@ export function phoneSearchTerm(
 }
 
 /**
- * Digits for a "phone contains" search box: a full number in any spelling
- * becomes its 10 national digits (so "09876543210" finds +919876543210);
- * anything else keeps its bare digits (last 4, partial numbers).
+ * The phone part of a list's search box (CEO, Manager and Team Lead lists of
+ * job seekers, businesses and partners): a full number in any spelling matches
+ * that number exactly, exactly 4 digits match the last 4, and nothing else
+ * touches the phone. Never a "contains" match: a code like "JS-00001" or a
+ * partial run of digits would otherwise find people whose hidden digits
+ * contain it, and the masked digits could be worked out from the results
+ * (Security AC-2; Team Lead browser test B9, 5 Dec).
  */
-export function phoneSearchDigits(query: string): string {
-  const canonical = parseIndianMobile(query);
-  return canonical ? canonical.slice(3) : String(query ?? '').replace(/\D/g, '');
+export function phoneSearchWhere(query: string): { phone: { in: string[] } } | { phone: { endsWith: string } } | null {
+  const term = phoneSearchTerm(query);
+  if (!term) return null;
+  return term.kind === 'exact' ? { phone: { in: term.values } } : { phone: { endsWith: term.digits } };
 }

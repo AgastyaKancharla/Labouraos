@@ -237,4 +237,22 @@ describe('CEO portal endpoints', () => {
     expect(list.body.total).toBe(1);
     expect(list.body.rows[0]).toMatchObject({ id: seeker.id, guaranteeDaysLeft: 30, kyc: 'none' });
   });
+
+  it('matches a phone only by the full number or its last 4 digits, never by digits from the middle (B9, 5 Dec)', async () => {
+    const seeker = await makePaidSeeker(0);
+    const ids = async (search: string) => {
+      const res = await request(server()).get('/ceo/job-seekers').query({ search, pageSize: 100 }).set('Authorization', `Bearer ${tokens.ceo}`).expect(200);
+      return (res.body.rows as { id: string }[]).map((r) => r.id);
+    };
+    const national = seeker.phone.slice(3);
+    expect(await ids(national)).toContain(seeker.id);
+    expect(await ids(`0${national}`)).toContain(seeker.id);
+    expect(await ids(national.slice(-4))).toContain(seeker.id);
+    // Digits from inside the hidden part, or a code-shaped search, never reach the phone.
+    // (The test seeker's code holds the same timestamp, so skip any run that is also in the code.)
+    const inside = [national.slice(0, 6), national.slice(1, 7), national.slice(0, 8), national.slice(2, 9)].filter((d) => !seeker.code.includes(d));
+    expect(inside.length).toBeGreaterThan(0);
+    for (const digits of inside) expect([digits, await ids(digits)]).toEqual([digits, expect.not.arrayContaining([seeker.id])]);
+    expect(await ids('JS-00001')).not.toContain(seeker.id);
+  });
 });

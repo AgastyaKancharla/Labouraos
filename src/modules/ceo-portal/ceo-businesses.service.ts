@@ -17,7 +17,7 @@ import {
   percent,
   sumPaise,
 } from './ceo-common';
-import { phoneSearchDigits } from '../../common/phone/indian-mobile';
+import { phoneSearchWhere } from '../../common/phone/indian-mobile';
 import { verificationView } from '../business/business-verification-view';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 
@@ -63,14 +63,14 @@ export class CeoBusinessesService {
     const created = dateFilter(q.range);
     if (created) and.push({ createdAt: created });
     if (q.search) {
-      const digits = phoneSearchDigits(q.search);
+      const phoneMatch = phoneSearchWhere(q.search);
       and.push({
         OR: [
           { name: contains(q.search) },
           { legalName: contains(q.search) },
           { code: contains(q.search) },
           { gstNumber: contains(q.search) },
-          ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+          ...(phoneMatch ? [phoneMatch] : []),
         ],
       });
     }

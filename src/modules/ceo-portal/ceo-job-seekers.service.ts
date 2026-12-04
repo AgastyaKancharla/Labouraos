@@ -21,7 +21,7 @@ import {
   refundBucket,
   sumPaise,
 } from './ceo-common';
-import { phoneSearchDigits } from '../../common/phone/indian-mobile';
+import { phoneSearchWhere } from '../../common/phone/indian-mobile';
 import { JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 
 /** Statuses of a job seeker who registered but has not paid yet. */
@@ -123,12 +123,12 @@ export class CeoJobSeekersService {
     if (created) and.push(query.dateField === 'paid' ? { paymentReceivedAt: created } : { createdAt: created });
     if (query.search) {
       const s = query.search;
-      const digits = phoneSearchDigits(s);
+      const phoneMatch = phoneSearchWhere(s);
       and.push({
         OR: [
           { name: contains(s) },
           { code: contains(s) },
-          ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+          ...(phoneMatch ? [phoneMatch] : []),
         ],
       });
     }
