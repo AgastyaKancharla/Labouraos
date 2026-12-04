@@ -1,5 +1,7 @@
 import { AUTHENTICATOR_ROLES } from '../../common/auth/sign-in-roles';
+import { averageDaysToFill } from './days-to-fill';
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { RefundService } from '../refund/refund.service';
@@ -23,6 +25,18 @@ import {
   sumPaise,
   weekBuckets,
 } from './ceo-common';
+
+/**
+ * Live activity shows what changed, not who looked (CEO check 5 Dec 2026: the Login codes and
+ * Password reset screens poll every few seconds and flooded it with "pending listed"). Reads,
+ * lists, views and searches stay in the full audit log.
+ */
+export const LIVE_ACTIVITY_READ_SUFFIXES = ['listed', '_viewed', '.viewed', '_read', '.listened', 'listened'];
+export const LIVE_ACTIVITY_READ_ACTIONS = ['pii.full_phone_viewed', 'search.full_number', 'read'];
+export const LIVE_ACTIVITY_WHERE: Prisma.AuditLogWhereInput = {
+  action: { notIn: LIVE_ACTIVITY_READ_ACTIONS },
+  NOT: LIVE_ACTIVITY_READ_SUFFIXES.map((suffix) => ({ action: { endsWith: suffix } })),
+};
 
 const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out', 'replaced', 'completed', 'guarantee_ended'];
 
@@ -64,14 +78,19 @@ export class CeoCommandCenterService {
 
   async pipeline(range: DateRange, now: Date = new Date()) {
     const r = { gte: range.from, lte: range.to };
+    // CEO check 5 Dec 2026: every job seeker step counts the SAME group — the people who registered
+    // (OTP-verified) in the period — and how far each of them has got by now, so "Paid 25% of
+    // registered" and "Accepted 67%" compare like with like (someone registered in November who
+    // got an offer in December is not in December's group).
+    const cohort: Prisma.JobSeekerWhereInput = { createdAt: r, phoneVerified: true };
     const [registered, stuck, paid, offers, accepted, declined, joined, visits, signed, vacancies, filled, dropped, replacing, near] = await Promise.all([
-      this.prisma.jobSeeker.count({ where: { createdAt: r, phoneVerified: true } }),
-      this.prisma.jobSeeker.count({ where: { createdAt: r, status: { in: NOT_PAID_STATUSES } } }),
-      this.prisma.jobSeeker.count({ where: { paymentReceivedAt: r } }),
-      this.prisma.interview.findMany({ where: { offerSentAt: r, status: { in: OFFER_STATUSES } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
-      this.prisma.interview.findMany({ where: { offerSentAt: r, status: { in: ['confirmed', 'completed', 'no_show', 'no_result'] } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
-      this.prisma.interview.count({ where: { offerSentAt: r, status: { in: ['declined', 'no_reply'] } } }),
-      this.prisma.placement.count({ where: { joinedDate: r } }),
+      this.prisma.jobSeeker.count({ where: cohort }),
+      this.prisma.jobSeeker.count({ where: { ...cohort, status: { in: NOT_PAID_STATUSES } } }),
+      this.prisma.jobSeeker.count({ where: { ...cohort, paymentReceivedAt: { not: null } } }),
+      this.prisma.interview.findMany({ where: { jobSeeker: cohort, status: { in: OFFER_STATUSES } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
+      this.prisma.interview.findMany({ where: { jobSeeker: cohort, status: { in: ['confirmed', 'completed', 'no_show', 'no_result'] } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
+      this.prisma.interview.count({ where: { jobSeeker: cohort, status: { in: ['declined', 'no_reply'] } } }),
+      this.prisma.placement.findMany({ where: { jobSeeker: cohort, joinedDate: { not: null } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
       this.prisma.businessVisit.count({ where: { visitedAt: r } }),
       this.prisma.businessAgreement.findMany({ where: { signedAt: r }, distinct: ['businessId'], select: { businessId: true } }),
       this.prisma.vacancy.aggregate({ where: { createdAt: r }, _count: { _all: true }, _sum: { headcount: true } }),
@@ -90,11 +109,14 @@ export class CeoCommandCenterService {
         paid,
         paidPercent: percent(paid, registered),
         offered: offers.length,
+        offeredPercent: percent(offers.length, paid),
         accepted: accepted.length,
         declined,
         acceptedPercent: percent(accepted.length, offers.length),
-        joined,
-        joinedPercent: percent(joined, accepted.length),
+        joined: joined.length,
+        joinedPercent: percent(joined.length, accepted.length),
+        /** Every step above counts the job seekers who registered in the period (a cohort). */
+        cohort: 'registered_in_period' as const,
         closeToRefund: nearSummary.jobSeekers,
       },
       businesses: {
@@ -150,16 +172,21 @@ export class CeoCommandCenterService {
       this.prisma.business.count({ where: { verificationStatus: 'verified', pausedAt: null, anonymisedAt: null } }),
       this.prisma.businessAgreement.findMany({ where: { signedAt: { gte: range.from, lte: range.to } }, distinct: ['businessId'], select: { businessId: true } }),
       this.prisma.businessVisit.count({ where: { geofenceFlag: true, visitedAt: { gte: range.from, lte: range.to } } }),
-      this.prisma.business.groupBy({ by: ['locality'], where: { verificationStatus: 'verified', locality: { not: null } }, _count: { _all: true }, orderBy: { _count: { locality: 'desc' } }, take: 1 }),
+      // CEO check 5 Dec 2026: "Top area" is where the signed clients are (a business with a signed
+      // agreement), not where most leads were verified.
+      this.prisma.business.groupBy({ by: ['locality'], where: { anonymisedAt: null, locality: { not: null }, agreements: { some: {} } }, _count: { _all: true }, orderBy: { _count: { locality: 'desc' } }, take: 1 }),
       this.prisma.vacancy.findMany({ where: { status: 'open' }, select: { headcount: true, createdAt: true, replacementForPlacementId: true } }),
-      this.prisma.placement.findMany({ where: { paidAt: { gte: new Date(now.getTime() - 90 * DAY_MS) }, status: { in: LIVE_PLACEMENT } }, select: { paidAt: true, vacancy: { select: { createdAt: true } } } }),
+      // The openings filled (fee paid) in the period, like the Manager's "Days to fill" (CEO check 5 Dec).
+      this.prisma.placement.findMany({ where: { paidAt: { gte: range.from, lte: range.to }, status: { in: LIVE_PLACEMENT } }, select: { paidAt: true, vacancyId: true, vacancy: { select: { createdAt: true } } } }),
       this.prisma.placement.count({ where: { status: { in: ['confirmed', 'active'] }, joinedDate: { not: null } } }),
       this.prisma.placement.count({ where: { status: 'dropped_out', guaranteeEndedReason: null } }),
       this.prisma.placement.count({ where: { guaranteeEndedReason: 'two_rejections', status: 'dropped_out' } }),
       this.prisma.placement.count({ where: { status: 'completed' } }),
       this.money.totals(range),
       this.prisma.payment.count({ where: { status: 'processing' } }),
-      this.prisma.payment.count({ where: { status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: range.from, lte: range.to } }, { paidAt: { gte: range.from, lte: range.to } }] } }),
+      // Money in settled in the period, as "received incl. GST" next to it counts it (CEO check 5 Dec):
+      // the ₹0 request "covered by the ₹499" is no payment, and refunds or payouts are money out.
+      this.prisma.payment.count({ where: { status: { in: RECEIVED_STATUSES }, type: { in: MONEY_IN_TYPES }, amount: { gt: 0 }, OR: [{ confirmedAt: { gte: range.from, lte: range.to } }, { confirmedAt: null, paidAt: { gte: range.from, lte: range.to } }] } }),
       this.prisma.payment.findMany({ where: { type: 'refund', status: 'pending', ceoApprovalReason: { not: null } }, select: { amount: true, placementId: true, businessId: true, jobSeekerId: true, sentToCeoAt: true, createdAt: true } }),
       this.prisma.callRecord.findMany({ where: { createdAt: today }, select: { answered: true } }),
       this.prisma.callbackTask.count({ where: { status: { in: ['pending', 'assigned'] } } }),
@@ -185,13 +212,13 @@ export class CeoCommandCenterService {
         payoutsDueCount: payouts.referralDueCount,
         payoutsDuePaise: payouts.referralDuePaise,
       },
-      businesses: { active: activeBiz, signedInRange: signedMonth.length, geofenceFlagged: geofenceVisits, topArea: areas[0]?.locality ?? null },
+      businesses: { active: activeBiz, signedInRange: signedMonth.length, geofenceFlagged: geofenceVisits, topArea: areas[0]?.locality ?? null, topAreaSigned: areas[0]?._count._all ?? 0 },
       vacancies: {
         open: openVac.length,
         positions: openVac.reduce((s, v) => s + v.headcount, 0),
         over15Days: openVac.filter((v) => daysSince(v.createdAt, now) > 15).length,
         replacements: openVac.filter((v) => v.replacementForPlacementId).length,
-        averageDaysToFill: average(filledRecently.map((p) => daysSince(p.vacancy.createdAt, p.paidAt as Date))),
+        averageDaysToFill: await averageDaysToFill(this.prisma, filledRecently),
       },
       placements: { working, replacing, paused, cleared },
       payments: { receivedInclGstPaise: received.receivedInclGstPaise, failed: payouts.failedCount, processing, settled },
@@ -238,7 +265,7 @@ export class CeoCommandCenterService {
         where: { createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS), lte: now }, capturedBy: { role: 'field_agent' } },
         select: { capturedByStaffId: true, capturedBy: { select: { name: true } }, locality: true },
       }),
-      this.prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8, select: { id: true, action: true, entityType: true, entityCode: true, createdAt: true, actor: { select: { name: true } } } }),
+      this.prisma.auditLog.findMany({ where: LIVE_ACTIVITY_WHERE, orderBy: { createdAt: 'desc' }, take: 8, select: { id: true, action: true, entityType: true, entityCode: true, createdAt: true, actor: { select: { name: true } } } }),
     ]);
     const received = await withBypassCharges(this.prisma, receivedRows);
     const revenueByWeek = weeks.map((w) => {
@@ -307,6 +334,12 @@ export class CeoCommandCenterService {
         replacementWindowDays: policy.replacementWindowDays,
         replacementSearchDays: policy.replacementSearchDays,
         referralPayoutPaise: policy.referralPayoutPaise,
+        // CEO check 5 Dec 2026: the business ₹499 first hire and the no-bypass charge are in force too.
+        firstHireFeePaise: policy.firstHireFeePaise,
+        firstHireRefundDays: policy.firstHireRefundDays,
+        noBypassMonths: policy.noBypassMonths,
+        // The agreement's figure: fee percent × (100 + penalty) / 100 (legal-documents.ts).
+        noBypassPercent: Math.round(((policy.placementFeePercent * (100 + policy.noBypassPenaltyPercent)) / 100) * 100) / 100,
         effectiveFrom: policy.effectiveFrom.toISOString(),
       },
     };
@@ -322,7 +355,7 @@ export class CeoCommandCenterService {
         this.money.totals(range),
         this.money.totals(previousRange(range)),
         this.prisma.staff.count({ where: { role: { in: ['call_agent', 'field_agent'] }, status: 'active' } }),
-        this.prisma.placement.findMany({ where: { paidAt: r, status: { in: LIVE_PLACEMENT } }, select: { paidAt: true, vacancy: { select: { createdAt: true } } } }),
+        this.prisma.placement.findMany({ where: { paidAt: r, status: { in: LIVE_PLACEMENT } }, select: { paidAt: true, vacancyId: true, vacancy: { select: { createdAt: true } } } }),
         this.prisma.vacancy.count({ where: { status: 'cancelled', updatedAt: r } }),
         this.prisma.jobSeeker.count({ where: { createdAt: r } }),
         this.prisma.jobSeeker.count({ where: { createdAt: r, paymentReceivedAt: { not: null } } }),
@@ -380,7 +413,7 @@ export class CeoCommandCenterService {
         averageFeePaise: placementCount ? Math.round(totals.placementFeePaise / placementCount) : null,
         revenuePerAgentPaise: staffCount ? Math.round(totals.netPaise / staffCount) : null,
         fillRatePercent: percent(filledInRange.length, filledInRange.length + closedInRange),
-        averageDaysToFill: average(filledInRange.map((p) => daysSince(p.vacancy.createdAt, p.paidAt as Date))),
+        averageDaysToFill: await averageDaysToFill(this.prisma, filledInRange),
         refundsPercentOfRevenue: percent(totals.refundsPaidPaise, totals.grossPaise),
       },
       totals,

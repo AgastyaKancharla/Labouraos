@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatDays } from '../../../lib/format/date';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
@@ -79,7 +80,7 @@ export default function Pipeline() {
             <StatTile label="Interviewed" value={f?.interviewed ?? '—'} tone="navy" loading={q.isPending} />
             <StatTile label="Offered" value={f?.offered ?? '—'} tone="gold" loading={q.isPending} />
             <StatTile label="Placed" value={f?.placed ?? '—'} tone="good" loading={q.isPending} />
-            <StatTile label="Time to fill" value={f ? (f.daysToFill === null ? '—' : `${f.daysToFill} days`) : '—'} tone="royal" loading={q.isPending} />
+            <StatTile label="Time to fill" value={f ? (f.daysToFill === null ? '—' : formatDays(f.daysToFill)) : '—'} tone="royal" loading={q.isPending} />
           </StatGrid>
 
           <Card title="Close to a refund · priority">

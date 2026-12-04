@@ -29,6 +29,14 @@ export const NOT_PAID_STATUSES = ['lead', 'consented', 'pending_activation'];
 /** Statuses that end the job seeker's journey (no more matching). */
 export const ENDED_STATUSES = ['placed', 'deactivated', 'closed'];
 /** An interview row that counts as an offer made to him (anything but a cancelled booking). */
+/** Placement statuses of someone already selected or working (not in the pool to match). */
+export const SELECTED_OR_WORKING_PLACEMENT = ['awaiting_payment', 'confirmed', 'active'];
+/**
+ * "Active in pool" (CEO check 5 Dec 2026): active job seekers who are not already selected or
+ * working through Laboura (a live placement), whatever their status says.
+ */
+export const IN_POOL = { status: 'active', placements: { none: { status: { in: SELECTED_OR_WORKING_PLACEMENT } } } } satisfies Prisma.JobSeekerWhereInput;
+
 export const OFFER_STATUSES = ['offered', 'confirmed', 'declined', 'no_reply', 'completed', 'no_show', 'no_result'];
 
 export interface JobSeekerListQuery {
@@ -249,7 +257,7 @@ export class CeoJobSeekersService {
     const guaranteeStart = new Date(now.getTime() - guaranteeDays * DAY_MS);
     const [activeInPool, registeredNotPaid, waitingOnKyc, withinFiveDaysOfRefund, atTwoOfThreeHits, deactivatedThisMonth, paidWaitingForId] =
       await Promise.all([
-        this.prisma.jobSeeker.count({ where: { ...base, status: 'active' } }),
+        this.prisma.jobSeeker.count({ where: { ...base, ...IN_POOL } }),
         this.prisma.jobSeeker.count({ where: { ...base, status: { in: NOT_PAID_STATUSES } } }),
         this.prisma.jobSeeker.count({
           where: {

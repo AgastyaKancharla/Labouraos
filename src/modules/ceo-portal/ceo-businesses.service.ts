@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { IN_POOL } from './ceo-job-seekers.service';
+import { averageDaysToFill, averageDaysToFillBy } from './days-to-fill';
 import { isBusinessSuspended } from '../business/business-candidate-access';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -564,18 +566,14 @@ export class CeoBusinessesService {
       this.prisma.placement.findMany({
         // 1 Dec (owner): filled once the fee is paid, so time to fill runs to the payment.
         where: { paidAt: { gte: istStartOfMonth(now) }, status: { in: LIVE_PLACEMENT }, ...(q.vacancyScope ? { vacancy: q.vacancyScope } : {}) },
-        select: { paidAt: true, vacancy: { select: { createdAt: true, tradeSkill: true } } },
+        select: { paidAt: true, vacancyId: true, vacancy: { select: { createdAt: true, tradeSkill: true } } },
       }),
       this.prisma.vacancy.count({ where: scoped({ status: 'cancelled', updatedAt: { gte: istStartOfMonth(now) } }) }),
       this.prisma.vacancy.count({ where: scoped({ status: 'open', belowLegalMinimum: true }) }),
     ]);
-    const fillDays = filledInMonth.map((p) => daysSince(p.vacancy.createdAt, p.paidAt as Date));
-    const byTrade = new Map<string, number[]>();
-    for (const p of filledInMonth) {
-      const list = byTrade.get(p.vacancy.tradeSkill) ?? [];
-      list.push(daysSince(p.vacancy.createdAt, p.paidAt as Date));
-      byTrade.set(p.vacancy.tradeSkill, list);
-    }
+    // One "time to fill" for the CEO, C-Vacancies and the Manager (days-to-fill.ts).
+    const averageFill = await averageDaysToFill(this.prisma, filledInMonth);
+    const byTrade = await averageDaysToFillBy(this.prisma, filledInMonth, (f) => (f as (typeof filledInMonth)[number]).vacancy.tradeSkill);
     const openTrades = countBy(open, (v) => v.tradeSkill);
     const shortTrades = openTrades.filter((t) => (pool.get(t.name.toLowerCase()) ?? 0) < t.count).map((t) => t.name);
     const overdueResults = await this.prisma.interview.findMany({
@@ -594,12 +592,12 @@ export class CeoBusinessesService {
         openPositions: open.reduce((s, v) => s + v.headcount, 0),
         openOver15Days: open.filter((v) => daysSince(v.createdAt, now) > 15).length,
         replacements: open.filter((v) => v.replacementForPlacementId).length,
-        averageDaysToFill: average(fillDays),
+        averageDaysToFill: averageFill,
         fillRatePercent: percent(filledInMonth.length, filledInMonth.length + closedInMonth),
         belowLegalMinimum: below,
       },
       whyOpen: { shortTrades: shortTrades.slice(0, 4), slowOwners: slowOwners.slice(0, 3).map((s) => s.name), slowOwnerCount: slowOwners.length },
-      timeToFillByTrade: [...byTrade.entries()].map(([trade, days]) => ({ trade, days: average(days) ?? 0 })).sort((a, b) => a.days - b.days).slice(0, 8),
+      timeToFillByTrade: [...byTrade.entries()].map(([trade, days]) => ({ trade, days })).sort((a, b) => a.days - b.days).slice(0, 8),
       facets: { trades: openTrades.map((t) => t.name), areas: countBy(open, (v) => v.locality).map((a) => a.name) },
     };
   }
@@ -607,7 +605,7 @@ export class CeoBusinessesService {
   /** Active job seekers in the pool by trade (lower-cased), any of their trades. */
   async poolByTrade(): Promise<Map<string, number>> {
     const trades = await this.prisma.jobSeekerTrade.findMany({
-      where: { jobSeeker: { status: 'active', anonymisedAt: null } },
+      where: { jobSeeker: { ...IN_POOL, anonymisedAt: null } },
       select: { trade: true },
     });
     const map = new Map<string, number>();

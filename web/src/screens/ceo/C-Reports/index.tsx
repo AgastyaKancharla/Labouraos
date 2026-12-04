@@ -11,7 +11,7 @@ import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { downloadTextFile, toCsv } from '../../../lib/csv';
-import { formatMonthIST, istStartOfDay } from '../../../lib/format/date';
+import { formatDays, formatMonthIST, istStartOfDay } from '../../../lib/format/date';
 import { formatINR, formatINRCompact } from '../../../lib/format/money';
 import { periodFor, periodRangeLabel, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
@@ -112,7 +112,7 @@ export default function ReportsScreen() {
           ['Average fee per placement', d.kpis.averageFeePaise !== null ? formatINR(d.kpis.averageFeePaise) : '—'],
           ['Revenue per agent', d.kpis.revenuePerAgentPaise !== null ? formatINR(d.kpis.revenuePerAgentPaise) : '—'],
           ['Fill rate', `${d.kpis.fillRatePercent}%`],
-          ['Time to fill', d.kpis.averageDaysToFill !== null ? `${d.kpis.averageDaysToFill} days` : '—'],
+          ['Time to fill', d.kpis.averageDaysToFill !== null ? formatDays(d.kpis.averageDaysToFill) : '—'],
           ['Refunds as % of revenue', `${d.kpis.refundsPercentOfRevenue}%`],
         ]) +
         htmlTable(['Funnel', ''], funnelRows) +
@@ -177,7 +177,7 @@ export default function ReportsScreen() {
             <StatTile label="Average fee per placement" value={k?.averageFeePaise !== null && k?.averageFeePaise !== undefined ? formatINR(k.averageFeePaise) : '—'} tone="royal" loading={loading} />
             <StatTile label="Revenue per agent" value={k?.revenuePerAgentPaise !== null && k?.revenuePerAgentPaise !== undefined ? formatINR(k.revenuePerAgentPaise) : '—'} tone="navy" loading={loading} />
             <StatTile label="Fill rate" value={k ? `${k.fillRatePercent}%` : '—'} tone="good" loading={loading} to={to('C-Vacancies')} />
-            <StatTile label="Time to fill" value={k?.averageDaysToFill !== null && k?.averageDaysToFill !== undefined ? `${k.averageDaysToFill} days` : '—'} tone="gold" loading={loading} />
+            <StatTile label="Time to fill" value={k?.averageDaysToFill !== null && k?.averageDaysToFill !== undefined ? formatDays(k.averageDaysToFill) : '—'} tone="gold" loading={loading} />
  <StatTile
               label={pnl.data && pnl.data.profit.profitPaise < 0 ? 'Loss (see Expenses)' : 'Profit / loss (see Expenses)'}
               value={pnl.data ? formatINR(pnl.data.profit.profitPaise) : '—'}

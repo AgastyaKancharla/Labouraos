@@ -7,6 +7,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
+import { SYSTEM_ACTOR_ID } from '../common/audit/system-actor';
 import { JobHandler, LABOURA_JOBS_QUEUE, jobQueue, startScheduledJob } from './job-queue';
 import { redisConnectionOptions } from '../common/redis/redis-connections';
 import { messagesBlocked } from '../modules/call/contact-block';
@@ -257,20 +258,15 @@ export class NoPickupEvaluationJob implements OnModuleInit, OnModuleDestroy {
                 });
 
                 if (this.auditService) {
-                  let actor = await this.prisma.staff.findFirst({
-                    where: { role: 'ceo' },
-                  });
-                  if (!actor) {
-                    actor = await this.prisma.staff.findFirst();
-                  }
-                  if (actor) {
+                  // The no-pickup job: the System's, never the CEO's (CEO check 5 Dec 2026).
+                  {
                     await this.auditService.log({
-                      actorId: actor.id,
+                      actorId: SYSTEM_ACTOR_ID,
                       action: 'whatsapp.automated_attempt_sent',
                       entityType: 'job_seeker',
                       entityCode: js.code,
+                      // Personal data never goes into the audit log (AGENTS.md): no phone number.
                       after: {
-                        phone: js.phone,
                         template: 'call_attempt_notice',
                         messageId: sendRes.messageId,
                       },

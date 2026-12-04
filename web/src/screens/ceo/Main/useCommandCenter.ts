@@ -31,14 +31,14 @@ export interface NearSide {
   buckets: { '0-5': number; '6-10': number; '11-15': number };
 }
 export interface CcPipeline {
-  jobSeekers: { registered: number; stuckBeforePaying: number; paid: number; paidPercent: number; offered: number; accepted: number; declined: number; acceptedPercent: number; joined: number; joinedPercent: number; closeToRefund: NearSide };
+  jobSeekers: { registered: number; stuckBeforePaying: number; paid: number; paidPercent: number; offered: number; offeredPercent?: number; accepted: number; declined: number; acceptedPercent: number; joined: number; joinedPercent: number; closeToRefund: NearSide };
   businesses: { fieldVisits: number; signedUp: number; vacanciesAdded: number; openingsAdded: number; filled: number; fillPercent: number; droppedOut: number; replacingNow: number; closeToRefund: NearSide };
   windowDays: number;
 }
 export interface CcVerticals {
   jobSeekers: { activeInPool: number; nearRefund: number; atTwoHits: number; waitingOnKyc: number };
   referrals: { partners: number; individual: number; business: number; referredJoined: number; payoutsDueCount: number; payoutsDuePaise: number };
-  businesses: { active: number; signedInRange: number; geofenceFlagged: number; topArea: string | null };
+  businesses: { active: number; signedInRange: number; geofenceFlagged: number; topArea: string | null; topAreaSigned?: number };
   vacancies: { open: number; positions: number; over15Days: number; replacements: number; averageDaysToFill: number | null };
   placements: { working: number; replacing: number; paused: number; cleared: number };
   payments: { receivedInclGstPaise: number; failed: number; processing: number; settled: number };
@@ -56,7 +56,7 @@ export interface CcInsights {
   openVacanciesByArea: { name: string; count: number }[];
   openVacanciesTotal: number;
   activity: { id: string; at: string; actor: string | null; action: string; entityType: string; entityCode: string }[];
-  pricing: { activationFeePaise: number; guaranteeDays: number; placementFeePercent: number; gstPercent: number; replacementWindowDays: number; replacementSearchDays: number; referralPayoutPaise: number; effectiveFrom: string };
+  pricing: { activationFeePaise: number; guaranteeDays: number; placementFeePercent: number; gstPercent: number; replacementWindowDays: number; replacementSearchDays: number; referralPayoutPaise: number; firstHireFeePaise?: number; firstHireRefundDays?: number; noBypassMonths?: number; noBypassPercent?: number; effectiveFrom: string };
 }
 export interface GuaranteeBucket {
   receivedPaise: number;

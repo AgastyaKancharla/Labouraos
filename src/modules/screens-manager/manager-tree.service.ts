@@ -1,9 +1,10 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { averageDaysToFill } from '../ceo-portal/days-to-fill';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { teamLabel } from '../ceo-portal/ceo-team.service';
-import { DAY_MS, DateRange, median } from '../ceo-portal/ceo-common';
+import { DAY_MS, DateRange } from '../ceo-portal/ceo-common';
 import { AGENT_ROLES } from './manager-common';
 
 export interface TreePerson {
@@ -189,16 +190,15 @@ export class ManagerTreeService {
       this.prisma.vacancy.count({ where: { capturedByStaffId: { in: ids }, createdAt: r } }),
       this.prisma.vacancy.groupBy({ by: ['status'], where: { capturedByStaffId: { in: ids }, status: { in: ['filled', 'cancelled'] }, updatedAt: r }, _count: { _all: true } }),
       // 1 Dec (owner): an opening is filled once the fee is paid.
-      this.prisma.placement.findMany({ where: { AND: [owner, { paidAt: r, status: { notIn: ['cancelled'] } }] }, select: { paidAt: true, vacancy: { select: { createdAt: true } } } }),
+      this.prisma.placement.findMany({ where: { AND: [owner, { paidAt: r, status: { notIn: ['cancelled'] } }] }, select: { paidAt: true, vacancyId: true, vacancy: { select: { createdAt: true } } } }),
     ]);
     const leftWithin30 = leavers.filter(
       (p) => p.joinedDate && p.dropoutReportedAt && p.dropoutReportedAt.getTime() - p.joinedDate.getTime() <= 30 * DAY_MS,
     ).length;
     const filled = closed.find((c) => c.status === 'filled')?._count._all ?? 0;
     const cancelled = closed.find((c) => c.status === 'cancelled')?._count._all ?? 0;
-    const fillDays = selected
-      .filter((p) => p.paidAt)
-      .map((p) => Math.max(0, Math.round(((p.paidAt as Date).getTime() - p.vacancy.createdAt.getTime()) / DAY_MS)));
+    // One "time to fill" for the Manager and the CEO (CEO check 5 Dec 2026, days-to-fill.ts).
+    const daysToFill = await averageDaysToFill(this.prisma, selected);
     return {
       registered,
       paid,
@@ -210,7 +210,7 @@ export class ManagerTreeService {
       vacancies,
       vacanciesClosed: filled + cancelled,
       vacanciesFilled: filled,
-      daysToFill: median(fillDays),
+      daysToFill,
     };
   }
 }

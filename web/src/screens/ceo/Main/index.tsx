@@ -8,7 +8,7 @@ import { NavIcon, UiIcon } from '../../../components/Icon';
 import { Skeleton, SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
-import { formatDateIST, formatDayMonthIST, formatLongDateIST, formatMonthIST, istPartOfDay, istStartOfDay } from '../../../lib/format/date';
+import { formatDateIST, formatDays, formatDayMonthIST, formatLongDateIST, formatMonthIST, istPartOfDay, istStartOfDay } from '../../../lib/format/date';
 import { formatINR, formatINRCompact } from '../../../lib/format/money';
 import { periodFor, periodRangeLabel, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
@@ -109,7 +109,35 @@ const ACTION_TEXT: Record<string, string> = {
   refund_approved: 'approved refund',
   refund_priority_reminder_sent: 'sent a refund-priority reminder for',
   'pii.full_phone_viewed': 'viewed phone numbers',
+  // CEO check 5 Dec 2026: readable words for what happens most.
+  'job_seeker.hit': 'recorded a hit on',
+  'job_seeker.hit_reversed': 'reversed a hit on',
+  'job_seeker.activated': 'activated',
+  'job_seeker.reactivated': 'reactivated',
+  'job_seeker.deactivated': 'deactivated',
+  placement_fee_paid: 'recorded the fee paid on',
+  placement_completed: 'completed the guarantee of',
+  'placement.guarantee_added': 'added the guarantee to',
+  'business.first_hire_paid': 'recorded the ₹499 first hire of',
+  'business.first_hire_paid_outside': 'recorded the ₹499 paid outside the app for',
+  'business.first_hire_refund_due': 'raised the ₹499 first-hire refund of',
+  'bank_credit.linked_paid_outside': 'linked a bank credit to the ₹499 paid outside, UTR',
+  'bank_credit.returned': 'returned the bank credit',
+  'bank_day.closed': 'closed the bank day',
+  'login_code.revealed': 'revealed a login code for',
+  'password_reset.revealed': 'revealed a password-reset code for',
+  'referral_payout.created': 'raised a referral payout',
+  'interview.offered': 'offered an interview to',
+  'interview.result_recorded': 'recorded the interview result of',
 };
+
+/** "job_seeker.hit_refused" → "job seeker: hit refused" (no raw dots or underscores). */
+function activityText(action: string): string {
+  if (ACTION_TEXT[action]) return ACTION_TEXT[action];
+  const [what, ...rest] = action.split('.');
+  const words = (s: string) => s.replace(/[_.]+/g, ' ').trim().toLowerCase();
+  return rest.length ? `${words(what)}: ${words(rest.join(' '))} ·` : words(what);
+}
 
 function initials(name: string | null): string {
   if (!name) return '•';
@@ -142,6 +170,7 @@ export default function CommandCenter() {
 
   const firstName = session?.staff.name.split(/\s+/)[0] ?? '';
   const label = periodLabel(period, t);
+  const inPeriod = period.preset === 'today' ? 'today' : `in ${label}`;
   const m = money.data;
   const p = pipeline.data;
   const v = verticals.data;
@@ -350,14 +379,14 @@ export default function CommandCenter() {
           <ErrorState error={pipeline.error} onRetry={() => void pipeline.refetch()} compact />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div className="eyebrow">Job seekers</div>
+            <div className="eyebrow">Job seekers who registered {inPeriod} · each step counts the same people, by now</div>
             <div className="ceo-stages">
-              <Stage to={to('JobSeekers')} label="Registered" value={p?.jobSeekers.registered} foot="job seekers · OTP-verified" fill={100} loading={!p} />
-              <Stage to={to('JobSeekers')} label="Stuck before paying" value={p?.jobSeekers.stuckBeforePaying} foot="link not finished · call them" fill={percent(p?.jobSeekers.stuckBeforePaying ?? 0, p?.jobSeekers.registered ?? 0)} loading={!p} />
-              <Stage to={to('C-Payments')} label="Paid the ₹499 fee" value={p?.jobSeekers.paid} foot={`${p?.jobSeekers.paidPercent ?? 0}% of registered`} fill={p?.jobSeekers.paidPercent ?? 0} loading={!p} />
-              <Stage to={to('C-Interviews')} label="Offered a job" value={p?.jobSeekers.offered} foot="job seekers with an offer" fill={percent(p?.jobSeekers.offered ?? 0, p?.jobSeekers.paid ?? 0)} loading={!p} />
-              <Stage to={to('C-Placements')} label="Accepted the offer" value={p?.jobSeekers.accepted} foot={`${p?.jobSeekers.acceptedPercent ?? 0}% — ${p?.jobSeekers.declined ?? 0} declined`} fill={p?.jobSeekers.acceptedPercent ?? 0} loading={!p} />
-              <Stage to={to('C-Placements')} label="Joined" value={p?.jobSeekers.joined} foot="started work" fill={p?.jobSeekers.joinedPercent ?? 0} goal="c" loading={!p} />
+              <Stage to={to('JobSeekers')} label={`Registered ${inPeriod}`} value={p?.jobSeekers.registered} foot="job seekers · OTP-verified" fill={100} loading={!p} />
+              <Stage to={to('JobSeekers')} label="Stuck before paying" value={p?.jobSeekers.stuckBeforePaying} foot="of them · link not finished · call them" fill={percent(p?.jobSeekers.stuckBeforePaying ?? 0, p?.jobSeekers.registered ?? 0)} loading={!p} />
+              <Stage to={to('C-Payments')} label="Paid the ₹499 fee" value={p?.jobSeekers.paid} foot={`${p?.jobSeekers.paidPercent ?? 0}% of those registered ${inPeriod}`} fill={p?.jobSeekers.paidPercent ?? 0} loading={!p} />
+              <Stage to={to('C-Interviews')} label="Offered a job" value={p?.jobSeekers.offered} foot={`${p?.jobSeekers.offeredPercent ?? percent(p?.jobSeekers.offered ?? 0, p?.jobSeekers.paid ?? 0)}% of those who paid`} fill={p?.jobSeekers.offeredPercent ?? percent(p?.jobSeekers.offered ?? 0, p?.jobSeekers.paid ?? 0)} loading={!p} />
+              <Stage to={to('C-Placements')} label="Accepted the offer" value={p?.jobSeekers.accepted} foot={`${p?.jobSeekers.acceptedPercent ?? 0}% of those offered — ${p?.jobSeekers.declined ?? 0} declined`} fill={p?.jobSeekers.acceptedPercent ?? 0} loading={!p} />
+              <Stage to={to('C-Placements')} label="Joined" value={p?.jobSeekers.joined} foot={`${p?.jobSeekers.joinedPercent ?? 0}% of those who accepted · started work`} fill={p?.jobSeekers.joinedPercent ?? 0} goal="c" loading={!p} />
               <NearStage to={to('C-NearRefund')} side={p?.jobSeekers.closeToRefund} noun="job seekers" windowDays={windowDays} loading={!p} />
             </div>
             {firstInterview.data && (
@@ -391,8 +420,8 @@ export default function CommandCenter() {
           <div className="vgrid">
             <Vertical to={to('JobSeekers')} name="Job Seekers" icon="jobSeekers" tile="t-cyan" loading={!v} value={v?.jobSeekers.activeInPool} unit="active in pool" lines={v ? [[`${v.jobSeekers.nearRefund} near 30-day refund deadline`, 'var(--orange-raw)'], [`${v.jobSeekers.atTwoHits} at 2 of 3 hits`, 'var(--gold-raw)'], [`${v.jobSeekers.waitingOnKyc} waiting on KYC`, 'var(--royal)']] : []} />
             <Vertical to={to('C-Referrals')} name="Referrals" icon="referrals" tile="t-orange" loading={!v} value={v?.referrals.partners} unit="partners" lines={v ? [[`${v.referrals.referredJoined} referred candidates joined`, 'var(--good)'], [`${v.referrals.payoutsDueCount} payouts due · ${formatINR(v.referrals.payoutsDuePaise)}`, 'var(--gold-raw)'], [`${v.referrals.individual} individual · ${v.referrals.business} business`, 'var(--royal)']] : []} />
-            <Vertical to={to('C-Businesses')} name="Businesses" icon="businesses" tile="t-royal" loading={!v} value={v?.businesses.active} unit="active clients" lines={v ? [[`${v.businesses.signedInRange} signed in ${label}`, 'var(--good)'], [`${v.businesses.geofenceFlagged} visit${v.businesses.geofenceFlagged === 1 ? '' : 's'} flagged by geofence`, 'var(--orange-raw)'], [`Top area: ${v.businesses.topArea ?? '—'}`, 'var(--royal)']] : []} />
-            <Vertical to={to('C-Vacancies')} name="Vacancies" icon="vacancies" tile="t-gold" loading={!v} value={v?.vacancies.open} unit={`open · ${v?.vacancies.positions ?? 0} positions`} lines={v ? [[`${v.vacancies.over15Days} open more than 15 days`, 'var(--orange-raw)'], [`${v.vacancies.replacements} are replacements`, 'var(--gold-raw)'], [`Avg time to fill: ${v.vacancies.averageDaysToFill ?? '—'} days`, 'var(--royal)']] : []} />
+            <Vertical to={to('C-Businesses')} name="Businesses" icon="businesses" tile="t-royal" loading={!v} value={v?.businesses.active} unit="active clients" lines={v ? [[`${v.businesses.signedInRange} signed in ${label}`, 'var(--good)'], [`${v.businesses.geofenceFlagged} visit${v.businesses.geofenceFlagged === 1 ? '' : 's'} flagged by geofence`, 'var(--orange-raw)'], [v.businesses.topArea ? `Top area: ${v.businesses.topArea} · most signed businesses${v.businesses.topAreaSigned ? ` (${v.businesses.topAreaSigned})` : ''}` : 'Top area: — (no signed business yet)', 'var(--royal)']] : []} />
+            <Vertical to={to('C-Vacancies')} name="Vacancies" icon="vacancies" tile="t-gold" loading={!v} value={v?.vacancies.open} unit={`open · ${v?.vacancies.positions ?? 0} positions`} lines={v ? [[`${v.vacancies.over15Days} open more than 15 days`, 'var(--orange-raw)'], [`${v.vacancies.replacements} are replacements`, 'var(--gold-raw)'], [`Avg time to fill: ${v.vacancies.averageDaysToFill !== null ? formatDays(v.vacancies.averageDaysToFill) : '—'}`, 'var(--royal)']] : []} />
             <Vertical to={to('C-Placements')} name="Placements" icon="placements" tile="t-navy" loading={!v} value={v?.placements.working} unit="working now" lines={v ? [[`${v.placements.replacing} in replacement window`, 'var(--orange-raw)'], [`${v.placements.paused} clock paused (rejections)`, 'var(--gold-raw)'], [`${v.placements.cleared} cleared the 60-day guarantee`, 'var(--good)']] : []} />
             <Vertical to={to('C-Payments')} name="Payments" icon="payments" tile="t-gold" loading={!v} value={v ? formatINRCompact(v.payments.receivedInclGstPaise) : ''} unit="received incl. GST" lines={v ? [[`${v.payments.failed} payouts failed`, 'var(--red-raw)'], [`${v.payments.processing} still processing`, 'var(--gold-raw)'], [`${v.payments.settled} settled`, 'var(--good)']] : []} />
             <Vertical to={to('C-Refunds')} name="Refund Approvals" icon="refundApprovals" tile="t-red" loading={!v} value={v?.refunds.waiting} unit={`waiting · ${v ? formatINR(v.refunds.waitingPaise) : ''}`} lines={v ? [[`${v.refunds.businessCount} business · ${formatINR(v.refunds.businessPaise)}`, 'var(--orange-raw)'], [`${v.refunds.jobSeekerCount} job-seeker · ${formatINR(v.refunds.jobSeekerPaise)}`, 'var(--gold-raw)'], [v.refunds.oldestDays !== null ? `Oldest waiting ${v.refunds.oldestDays} days` : 'Nothing waiting', 'var(--royal)']] : []} />
@@ -416,7 +445,7 @@ export default function CommandCenter() {
                 {initials(a.actor)}
               </div>
               <div style={{ flex: 1, fontSize: 13 }}>
-                {a.actor ?? 'System'} {ACTION_TEXT[a.action] ?? humanize(a.action).toLowerCase()} <b>{a.entityCode}</b>
+                {a.actor ?? 'System'} {activityText(a.action)} <b>{a.entityCode}</b>
               </div>
               <span className="ceo-sub">{ago(a.at, now)}</span>
             </div>
@@ -530,6 +559,12 @@ export default function CommandCenter() {
                 [`${ins.pricing.placementFeePercent}% + ${ins.pricing.gstPercent}%`, 'Placement fee + GST', 'var(--royal)'],
                 [`${ins.pricing.replacementWindowDays} / ${ins.pricing.replacementSearchDays} days`, 'Replacement / refund from', 'var(--gold-raw)'],
                 [formatINR(ins.pricing.referralPayoutPaise), 'Referral payout on joining', 'var(--orange-raw)'],
+                ...(ins.pricing.firstHireFeePaise !== undefined
+                  ? [[formatINR(ins.pricing.firstHireFeePaise), `Business first hire · no guarantee · refunded if no one selected in ${ins.pricing.firstHireRefundDays ?? 15} days`, 'var(--good)']]
+                  : []),
+                ...(ins.pricing.noBypassPercent !== undefined
+                  ? [[`${ins.pricing.noBypassPercent}%`, `No-bypass · of first month's salary, hired within ${ins.pricing.noBypassMonths ?? 12} months`, 'var(--red-raw)']]
+                  : []),
               ].map(([value, text, color]) => (
                 <div className="rule" key={text} style={{ borderLeftColor: color }}>
                   <div className="num-m">{value}</div>

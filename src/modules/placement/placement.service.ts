@@ -1,4 +1,5 @@
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
+import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { ensurePayPageToken } from '../payment/pay-page-token';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
@@ -958,13 +959,9 @@ export class PlacementService {
           });
         });
 
-        const systemStaff =
-          (await this.prisma.staff.findFirst({
-            where: { role: 'ceo' },
-            select: { id: true },
-          })) ?? (await this.prisma.staff.findFirst({ select: { id: true } }));
-
-        if (systemStaff) {
+        // The daily job: the System's, never the CEO's (CEO check 5 Dec 2026).
+        const systemStaff = { id: SYSTEM_ACTOR_ID };
+        {
           await this.auditService.log({
             action: 'placement_completed',
             entityType: 'Placement',
@@ -1023,8 +1020,9 @@ export class PlacementService {
         },
       });
       const business = await this.prisma.business.findUnique({ where: { id: businessId }, select: { code: true } });
-      const actorId = (await this.prisma.staff.findFirst({ where: { role: 'ceo' }, select: { id: true } }))?.id;
-      if (actorId) {
+      // The daily job raised it: the System's, never the CEO's (CEO check 5 Dec 2026).
+      const actorId = SYSTEM_ACTOR_ID;
+      {
         await this.auditService.log({
           action: 'business.first_hire_refund_due', entityType: 'Business', entityCode: business?.code ?? businessId, actorId, city: payment.city,
           after: { refundCode: refund.code, amountPaise: refund.amount, firstHirePaymentCode: payment.code, turnDowns },
@@ -1995,7 +1993,7 @@ export class PlacementService {
     // vacancy reopens (and its clock pauses at once if the business is suspended now).
     const done = await this.prisma.$transaction((tx) => cancelUpgradeInTx(tx, placement, { actorId, now, statusReason: 'replacement_upgrade_not_paid', reopenSearch: true }));
     if (!done) return false;
-    const auditActorId = actorId ?? (await this.prisma.staff.findFirst({ where: { role: 'ceo' }, select: { id: true } }))?.id ?? null;
+    const auditActorId = actorId ?? SYSTEM_ACTOR_ID;
     await announceUpgradeCancelled(this.upgradeAnnouncer(), placement, { auditActorId, automatic: actorId === null, reason });
     return true;
   }
