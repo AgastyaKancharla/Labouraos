@@ -1,4 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { TIME_CHANGE_TASK_KIND } from '../vacancy/interview-change';
+import { customerMayAskTimeChange } from './customer-interview-change.service';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import { isBusinessSuspended } from '../business/business-candidate-access';
@@ -115,7 +117,7 @@ export class CustomerHomeService {
         where: { jobSeekerId: id, status: { in: ['offered', 'confirmed'] }, slotEndsAt: { gte: new Date(now.getTime() - DAY_MS) } },
         orderBy: { slotStartsAt: 'asc' },
         select: {
-          status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true,
+          id: true, status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true, resultRecordedAt: true, needsNewTimeAt: true,
           business: { select: { name: true, address: true, latitude: true, longitude: true } },
           vacancy: { select: { locality: true } },
         },
@@ -140,11 +142,19 @@ export class CustomerHomeService {
     // The business is named only once the interview is booked and its details
     // were sent (no-bypass rule); an offer waiting for a reply shows the time only.
     const booked = Boolean(interview?.businessDetailsSentAt);
+    const timeChangeAsked = interview
+      ? await this.prisma.followUpTask.count({ where: { kind: TIME_CHANGE_TASK_KIND, relatedType: 'interview', relatedId: interview.id, subjectType: 'job_seeker', status: 'pending' } })
+      : 0;
     const interviewOut = interview
       ? {
-          state: booked ? 'booked' : 'offered',
+          id: interview.id,
+          // 4 Dec 2026: needs_new_time — he said yes after the time had passed; his agent calls with a new time.
+          state: interview.needsNewTimeAt ? 'needs_new_time' : booked ? 'booked' : 'offered',
+          // "Ask to change the time" (a request to his agent; nothing changes until the agent does it).
+          canAskTimeChange: customerMayAskTimeChange(interview, now) && !interview.needsNewTimeAt,
+          timeChangeRequested: timeChangeAsked > 0,
           at: interview.slotStartsAt,
-          replyBy: interview.status === 'offered' ? interview.replyDueAt : null,
+          replyBy: interview.status === 'offered' && !interview.needsNewTimeAt ? interview.replyDueAt : null,
           area: booked ? (interview.vacancy.locality ?? null) : null,
           businessName: booked ? interview.business.name : null,
           address: booked ? interview.business.address : null,
@@ -164,7 +174,8 @@ export class CustomerHomeService {
       nextAction = status.currentStep === 'payment'
         ? (status.payment.state === 'confirming' ? 'wait_for_payment_confirmation' : 'pay')
         : 'open_registration_link';
-    } else if (interviewOut?.state === 'offered') nextAction = 'reply_to_offer';
+    } else if (interviewOut?.state === 'needs_new_time') nextAction = 'none';
+    else if (interviewOut?.state === 'offered') nextAction = 'reply_to_offer';
     else if (interviewOut?.state === 'booked') nextAction = 'go_to_interview';
     else if (guaranteeActive) nextAction = 'wait_for_offer';
 
@@ -262,7 +273,7 @@ export class CustomerHomeService {
         orderBy: { slotStartsAt: 'asc' },
         take: 20,
         select: {
-          id: true, status: true, slotStartsAt: true, slotEndsAt: true, result: true, resultReason: true, resultRecordedAt: true,
+          id: true, status: true, slotStartsAt: true, slotEndsAt: true, result: true, resultReason: true, resultRecordedAt: true, needsNewTimeAt: true,
           vacancy: { select: { code: true, tradeSkill: true } },
           jobSeeker: {
             select: {
@@ -285,6 +296,12 @@ export class CustomerHomeService {
       interviewsUpcoming: v.interviews.length,
       placements: v._count.placements,
     }));
+    const askedIds = new Set((interviewRows.length
+      ? await this.prisma.followUpTask.findMany({
+          where: { kind: TIME_CHANGE_TASK_KIND, relatedType: 'interview', relatedId: { in: interviewRows.map((iv) => iv.id) }, subjectType: 'business', status: 'pending' },
+          select: { relatedId: true },
+        })
+      : []).map((t) => t.relatedId));
     const interviews = await Promise.all(interviewRows.map(async (iv) => {
       const opensAt = interviewResultOpensAt(iv.slotStartsAt, iv.slotEndsAt);
       const recorded = Boolean(iv.resultRecordedAt);
@@ -308,6 +325,9 @@ export class CustomerHomeService {
         state,
         result: recorded ? iv.result : null,
         resultReason: recorded ? iv.resultReason : null,
+        // 4 Dec 2026: "Ask to change the time" (a request to the account agent).
+        canAskTimeChange: customerMayAskTimeChange(iv, now) && !iv.needsNewTimeAt,
+        timeChangeRequested: askedIds.has(iv.id),
         // Never a surname, phone number or address before the fee (no-bypass rule).
         candidate: {
           firstName: firstName(iv.jobSeeker.name),

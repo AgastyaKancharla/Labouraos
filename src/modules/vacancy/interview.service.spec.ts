@@ -215,7 +215,7 @@ describe('InterviewService booking', () => {
   const liveInterview = () => ({
     id: 'interview-id', code: 'INT-00001', status: 'offered', jobSeekerId: 'seeker-id', businessId: 'business-id',
     vacancyId: 'vacancy-id', offerSentAt: now, replyDueAt: new Date(now.getTime() + 48 * 60 * 60 * 1000),
-    candidateRespondedAt: null, slotStartsAt: slot.startsAt, callRecordId: null, offerMessageLogIds: ['msg-sms', 'msg-whatsapp'],
+    candidateRespondedAt: null, slotStartsAt: slot.startsAt, slotEndsAt: slot.endsAt, callRecordId: null, offerMessageLogIds: ['msg-sms', 'msg-whatsapp'],
     agentAttendanceRequired: true, proposedByStaffId: 'call-1',
     business: { id: 'business-id', name: 'PRIVATE BUSINESS', address: 'PRIVATE ADDRESS', locality: 'Indiranagar', ownerName: 'Owner', additionalContactName: 'Manager', contactName: null },
     jobSeeker: {
@@ -248,6 +248,62 @@ describe('InterviewService booking', () => {
     expect(linkService.consumeInterviewActionToken).toHaveBeenCalledWith('single-use-token', 'candidate_reply');
     expect(prisma.interview.update).toHaveBeenCalledWith(expect.objectContaining({ data: { businessDetailsSentAt: now } }));
     expect(attendance.createInterviewAttendanceAssignment).toHaveBeenCalledWith('business-id', 'interview-id', 'call-1');
+  });
+
+  describe('4 Dec 2026: a Yes after the interview slot has ended', () => {
+    const late = () => ({
+      ...liveInterview(),
+      slotStartsAt: new Date('2026-11-06T04:30:00.000Z'),
+      slotEndsAt: new Date('2026-11-06T05:30:00.000Z'),
+      jobSeeker: { ...liveInterview().jobSeeker, assignedStaffId: null, registeredByStaffId: 'agent-7' },
+    });
+    let followUpTask: { findFirst: jest.Mock; create: jest.Mock };
+    beforeEach(() => {
+      followUpTask = { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 'task-1', code: 'FUT-00001' }) };
+      (prisma as unknown as { followUpTask: typeof followUpTask }).followUpTask = followUpTask;
+    });
+
+    it('is recorded as his reply, confirms nothing, sends no business details and gives his agent a task to set a new time', async () => {
+      prisma.interview.findUnique.mockResolvedValue(late());
+      const result = await service.respondFromLink('single-use-token', 'yes');
+      expect(result).toEqual({ id: 'interview-id', status: 'offered', timePassed: true });
+      expect(prisma.interview.updateMany).toHaveBeenCalledWith({
+        where: { id: 'interview-id', status: 'offered', candidateRespondedAt: null },
+        data: { candidateRespondedAt: now, needsNewTimeAt: now, callRecordId: null },
+      });
+      // Not confirmed: no status change, no messages, no attendance visit, no hit.
+      expect(tx.interview.updateMany).not.toHaveBeenCalled();
+      expect(messaging.send).not.toHaveBeenCalled();
+      expect(attendance.createInterviewAttendanceAssignment).not.toHaveBeenCalled();
+      expect(hits.recordHit).not.toHaveBeenCalled();
+      expect(followUpTask.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ kind: 'interview_time_change', subjectType: 'job_seeker', subjectId: 'seeker-id', relatedType: 'interview', relatedId: 'interview-id', assignedStaffId: 'agent-7' }),
+      }));
+      expect(linkService.consumeInterviewActionToken).toHaveBeenCalledWith('single-use-token', 'candidate_reply');
+    });
+
+    it('is no reason for a no-reply hit later: the reply sweep leaves answered offers alone', async () => {
+      prisma.interview.findMany.mockResolvedValue([]);
+      await service.processDueReplies(new Date('2026-11-08T10:00:00.000Z'));
+      expect(prisma.interview.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ status: 'offered', candidateRespondedAt: null, needsNewTimeAt: null }),
+      }));
+      expect(hits.recordHit).not.toHaveBeenCalled();
+    });
+
+    it('a Yes while the walk-in window is still open confirms as before', async () => {
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), slotEndsAt: new Date('2026-11-06T12:30:00.000Z') });
+      const result = await service.respondFromLink('single-use-token', 'yes');
+      expect(result.status).toBe('confirmed');
+      expect(followUpTask.create).not.toHaveBeenCalled();
+    });
+
+    it('a No after the slot works as today: declined, a hit', async () => {
+      prisma.interview.findUnique.mockResolvedValue(late());
+      const result = await service.respondFromLink('single-use-token', 'no');
+      expect(result.status).toBe('declined');
+      expect(hits.recordHit).toHaveBeenCalledWith('seeker-id', 'offer_declined', undefined, 'system', undefined, expect.objectContaining({ interviewId: 'interview-id' }));
+    });
   });
 
   it('a No link declines and records one offer_declined hit', async () => {

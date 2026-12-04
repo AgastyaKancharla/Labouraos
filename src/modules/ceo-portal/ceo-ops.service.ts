@@ -81,7 +81,7 @@ export class CeoOpsService {
     const todayStart = new Date(now.getTime() - ((now.getTime() + 5.5 * 3600 * 1000) % dayMs));
     const todayEnd = new Date(todayStart.getTime() + dayMs - 1);
     const [interviewsToday, callbacksWaiting] = await Promise.all([
-      this.prisma.interview.count({ where: { slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { not: 'cancelled' } } }),
+      this.prisma.interview.count({ where: { slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled'] } } }),
       this.prisma.callbackTask.count({ where: { status: 'pending' } }),
     ]);
     return { interviewsToday, callbacksWaiting };

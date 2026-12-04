@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then the SMS backup carries the message.
 
-Templates: 43.
+Templates: 46.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -51,6 +51,9 @@ Templates: 43.
 | `guarantee_started` | Utility | en | 3 |
 | `id_check_failed_refund` | Utility | en | 4 |
 | `id_check_reminder` | Utility | en | 3 |
+| `interview_time_changed` | Utility | en | 4 |
+| `interview_time_changed_owner` | Utility | en | 3 |
+| `interview_cancelled_owner` | Utility | en | 2 |
 
 ## registration_done
 
@@ -423,12 +426,12 @@ Laboura: you are confirming the interview result for {{candidate_first_name}}: {
 - **Name:** `interview_cancelled`
 - **Category:** Utility
 - **Language:** English (`en`)
-- **What it is for:** Interview cancelled (business suspended)
+- **What it is for:** Interview cancelled (to the job seeker)
 
 **Body**
 
 ```text
-Laboura: your interview is cancelled because the business is not taking interviews right now. We will keep looking for other jobs for you.
+Laboura: your interview is cancelled. This does not count against you. We will keep looking for other jobs for you.
 ```
 
 No variables.
@@ -840,3 +843,61 @@ Hi {{first_name}}, your Laboura payment is received, but your ID check is not do
 | `{{first_name}}` | Ravi |
 | `{{days}}` | 30 |
 | `{{link}}` | https://app.laboura.com/p/register/k7m4q2px |
+
+## interview_time_changed
+
+- **Name:** `interview_time_changed`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Interview time changed, please confirm (to the job seeker)
+- **Notes:** Sent on WhatsApp and by SMS together, like the interview offer: it is the new offer he replies to.
+
+**Body**
+
+```text
+Laboura: the time of your interview for {{job_type}} has changed. New time: {{interview_day}} at {{interview_time}}. Please confirm the new time here: {{link}} The old time no longer stands.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{job_type}}` | Cook |
+| `{{interview_day}}` | 26 Nov 2026 |
+| `{{interview_time}}` | 11:00 am |
+| `{{link}}` | https://app.laboura.com/p/offer/k7m4q2px |
+
+## interview_time_changed_owner
+
+- **Name:** `interview_time_changed_owner`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Interview time changed (to the owner)
+
+**Body**
+
+```text
+Laboura: the interview with {{first_name}} is moved from {{old_time}} to {{interview_time}}. We are asking the candidate to confirm and will message you again.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{old_time}}` | 26 Nov 2026, 11:00 am |
+| `{{interview_time}}` | 27 Nov 2026, 3:00 pm |
+
+## interview_cancelled_owner
+
+- **Name:** `interview_cancelled_owner`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Interview cancelled (to the owner)
+
+**Body**
+
+```text
+Laboura: the interview with {{first_name}} on {{interview_time}} is cancelled. Please call Laboura if you have a question.
+```
+
+| Variable | Sample value |
+| --- | --- |
+| `{{first_name}}` | Ravi |
+| `{{interview_time}}` | 26 Nov 2026, 11:00 am |

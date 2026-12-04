@@ -38,6 +38,7 @@ export const FOLLOW_UP_KIND_LABELS: Record<string, string> = {
   repeat_business_day_30: 'Repeat business — day 30',
   repeat_business_day_61: 'Repeat business — day 61',
   refund_priority_call: 'Priority call (close to a refund)',
+  interview_time_change: 'Change the interview time',
 };
 
 /** One open verification visit as a job card (21 Nov): where, who, and how to reach the owner. */

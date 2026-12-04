@@ -295,7 +295,12 @@ export class CeoJobSeekersService {
         payments: { orderBy: { createdAt: 'desc' } },
         interviews: {
           orderBy: { offerSentAt: 'desc' },
-          include: { business: { select: { id: true, code: true, name: true, locality: true } }, vacancy: true },
+          include: {
+            business: { select: { id: true, code: true, name: true, locality: true } },
+            vacancy: true,
+            // 4 Dec 2026: "Rescheduled to <time>".
+            rescheduledTo: { select: { code: true, slotStartsAt: true } },
+          },
         },
         placements: { orderBy: { createdAt: 'desc' }, include: { business: { select: { id: true, name: true, code: true } } } },
       },
@@ -366,7 +371,7 @@ export class CeoJobSeekersService {
     events.sort((a, b) => b.at.localeCompare(a.at));
 
     const hitInterviewIds = new Map(seeker.hits.filter((h) => h.interviewId).map((h) => [h.interviewId as string, h]));
-    type Activity = { at: string; business: string | null; businessId: string | null; what: string; status: string; hit: boolean; hitId: string | null };
+    type Activity = { at: string; business: string | null; businessId: string | null; what: string; status: string; hit: boolean; hitId: string | null; rescheduledTo?: string | null; cancelReason?: string | null };
     const activity: Activity[] = [
       ...seeker.interviews.map((i) => {
         const hit = hitInterviewIds.get(i.id);
@@ -378,6 +383,8 @@ export class CeoJobSeekersService {
           status: i.status,
           hit: Boolean(hit && !hit.reversedAt && !hit.supersededAt),
           hitId: hit?.id ?? null,
+          rescheduledTo: i.rescheduledTo ? i.rescheduledTo.slotStartsAt.toISOString() : null,
+          cancelReason: i.cancelReason,
         };
       }),
       ...seeker.hits

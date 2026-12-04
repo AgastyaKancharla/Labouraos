@@ -1464,3 +1464,23 @@ App: Business Home shows "As per company policy, your first hire is ₹499" unti
 ## 19. "Welcome back: shall we use the same details?" (owner, 2 Dec 2026)
 
 `GET /me/profiles/:profileId/reuse-details` → `{ kind, name, area, pincode, latitude, longitude, businessName }` from one of the caller's own profiles (a business's owner name only to its owner). The app's flow: language → welcome cards (Find a job / Hire staff / Refer and earn) → mobile + OTP → a new number opens that sign-up; a number that already has that kind of profile opens it; a number with another kind sees "Welcome back" and "Yes, use my details" opens the form with `?from=<profileId>`, filling only empty fields. The new profile's own consent or agreement is always asked. Nothing new is stored.
+
+## 20. "Ask to change the time" on an interview (owner, 4 Dec 2026)
+
+Policy: `docs/api/phase-15.md`. Staff can now change an interview's time or cancel it; the app
+only **asks**.
+
+- Home: the job seeker's `interview` now has `id`, `canAskTimeChange` (offered or booked, no
+  result, still ahead) and `timeChangeRequested` (his request is open). `state` can also be
+  `needs_new_time`: he said yes after the interview time had passed — show "This interview time
+  has passed. We'll call you with a new time."; `replyBy` is null and `nextAction` is `none`.
+  Each business interview card has `canAskTimeChange` and `timeChangeRequested` too.
+- `POST /customer-api/v1/me/profiles/:profileId/interviews/:interviewId/time-change-request`
+  with `{ "text": "…" }` (optional, at most 300 characters) → `201`
+  `{ "interviewId", "requested": true, "alreadyAsked": false }`. A follow-up task with the text goes
+  to the job seeker's agent or the business's account agent; asking again while it is open adds
+  nothing (`alreadyAsked: true`). Only one's own interview (`404 NOT_ALLOWED` otherwise; a branch
+  manager only his branch's); `409 NOT_ALLOWED` when it can no longer be changed; `400` for a
+  partner profile or a longer text; `409 DELETION_PENDING` while the account is being deleted.
+- A moved interview reaches the job seeker as a new offer (`interview_booked` push, reply as
+  usual); a cancelled one as `interview_cancelled`, whose text no longer names a reason.

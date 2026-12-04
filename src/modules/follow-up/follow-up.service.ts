@@ -23,6 +23,7 @@ import {
   REPEAT_BUSINESS_ANSWERS,
   REPEAT_BUSINESS_CHECK_IN_DAYS,
   RepeatBusinessAnswer,
+  TIME_CHANGE_ANSWERS,
 } from './follow-up.constants';
 import { CompleteFollowUpTaskDto } from './dto/complete-follow-up-task.dto';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
@@ -224,7 +225,11 @@ export class FollowUpService {
       );
     }
 
-    if (isRepeatBusinessKind(task.kind)) {
+    if (task.kind === 'interview_time_change') {
+      if (!(TIME_CHANGE_ANSWERS as readonly string[]).includes(dto.answer as string)) {
+        throw new BadRequestException('Change the time (or cancel) on the interview itself; this task then closes. Answer no_change_needed when nothing changes.');
+      }
+    } else if (isRepeatBusinessKind(task.kind)) {
       if (!REPEAT_BUSINESS_ANSWERS.includes(dto.answer as RepeatBusinessAnswer)) {
         throw new BadRequestException(
           `Invalid answer '${dto.answer}' for a repeat-business call; use one of ${REPEAT_BUSINESS_ANSWERS.join(', ')}`,

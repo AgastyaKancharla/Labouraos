@@ -157,7 +157,7 @@ export class TeamLeadChecksService {
       }),
       this.prisma.followUpTask.count({ where: { assignedStaffId: { in: people }, status: 'pending', dueAt: { lt: now } } }),
       this.prisma.interview.findMany({
-        where: { slotStartsAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
+        where: { slotStartsAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined', 'rescheduled'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
         select: { id: true, code: true, slotStartsAt: true, status: true, candidateArrivedAt: true, result: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true, accountAgentId: true } }, vacancy: { select: { tradeSkill: true, roleTitle: true } } },
         orderBy: { slotStartsAt: 'asc' },
       }),
