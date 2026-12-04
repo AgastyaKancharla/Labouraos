@@ -600,7 +600,8 @@ describe('Half-day leave', () => {
       cancelledDate: '2032-06-15',
       requests: [expect.objectContaining({ id: asked.body.id, outcome: 'split', splitRequestId: rest.id })],
     });
-    expect(await prisma.notification.count({ where: { recipientStaffId: lead.id, kind: 'leave_day_cancelled' } })).toBe(1);
+    // One bell for this request's day (the lead also approved the joined days of other tests).
+    expect(await prisma.notification.count({ where: { recipientStaffId: lead.id, kind: 'leave_day_cancelled', subjectId: `${asked.body.id}:2032-06-15` } })).toBe(1);
   });
 
   it('keeps both requests’ paid and unpaid days matching a joined day whenever it changes', async () => {
