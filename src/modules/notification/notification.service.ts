@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { istTimesInText } from '../../common/time/ist-text';
 import { Notification, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { LiveEventsService } from '../../common/live/live-events.service';
@@ -448,8 +449,9 @@ export class NotificationService {
     return {
       id: row.id,
       kind: row.kind,
-      title: row.title,
-      body: row.body,
+      // F3 (5 Dec): bells saved with a raw UTC time read in IST.
+      title: istTimesInText(row.title),
+      body: istTimesInText(row.body),
       link: row.link,
       subjectType: row.subjectType,
       subjectId: row.subjectId,

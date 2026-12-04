@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { istTimesInText } from '../../common/time/ist-text';
 import { Notification } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ClearInfo, NotificationDraft, NotificationService } from '../notification/notification.service';
@@ -219,7 +220,7 @@ export class SignInBellsService implements OnModuleInit {
       take: 50,
       select: { id: true, title: true, body: true, createdAt: true },
     });
-    return rows.map((row) => ({ id: row.id, title: row.title, body: row.body, at: row.createdAt.toISOString() }));
+    return rows.map((row) => ({ id: row.id, title: istTimesInText(row.title), body: istTimesInText(row.body), at: row.createdAt.toISOString() }));
   }
 
   /** Every open sign-in request: opens missing bells, clears finished ones (the sweep). */

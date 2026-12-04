@@ -17,6 +17,13 @@ import { humanize } from '../../ceo/_kit/kit';
 import { liveLabel } from '../../ceo/_kit/format';
 import { teamShort } from '../_kit/kit';
 
+/** "Visit too short ×3, No photo" — each flag once, in words, with how many. */
+function flagWords(flags: readonly string[]): string {
+  const counts = new Map<string, number>();
+  for (const f of flags) counts.set(f, (counts.get(f) ?? 0) + 1);
+  return [...counts].map(([f, n]) => `${humanize(f)}${n > 1 ? ` ×${n}` : ''}`).join(', ');
+}
+
 interface Row {
   staff: { id: string; code: string; name: string; role: string; isIntern: boolean };
   team: string | null;
@@ -66,11 +73,12 @@ export default function ManagerFieldOps() {
         ) : r.shortVisits ? (
           <StatusPill tone="danger">{`${r.shortVisits} under 3 min`}</StatusPill>
         ) : r.flags.length ? (
-          <StatusPill tone="warn">{r.flags.join(', ')}</StatusPill>
+          <StatusPill tone="warn">{flagWords(r.flags)}</StatusPill>
         ) : (
           <StatusPill tone="good">Good</StatusPill>
         ),
-      csv: (r) => r.flags.join('; '),
+      // The download says what the screen says (Manager browser test B15, 5 Dec): never the raw flag names.
+      csv: (r) => (r.now === 'on_leave' ? 'On leave' : r.shortVisits ? `${r.shortVisits} under 3 min` : r.flags.length ? flagWords(r.flags) : 'Good'),
     },
     { key: 'now', header: 'Right now', cell: (r) => liveLabel(r.now).label, csv: (r) => liveLabel(r.now).label, hideOnPhone: true },
   ];

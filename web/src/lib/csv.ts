@@ -18,10 +18,28 @@ export interface CsvColumn<Row> {
   value: (row: Row) => string | number | null | undefined;
 }
 
+/** A UTC timestamp from the API ("2026-12-04T18:33:29.150Z", "2026-12-04T18:33Z"). */
+const ISO_UTC = /\b(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2}(?:\.\d{1,9})?)?Z\b/g;
+
+/**
+ * Every UTC timestamp in a cell written as India time, "2026-12-05 00:03" (Excel reads it as a
+ * date and time). Downloads showed "2026-12-04T18:33:29.150Z" for a 00:03 IST login, a day early
+ * (Manager browser test B5, 5 Dec); converting here covers every list's download at once.
+ */
+export function istInCell(text: string): string {
+  return text.replace(ISO_UTC, (iso) => {
+    const ms = Date.parse(iso);
+    if (Number.isNaN(ms)) return iso;
+    const d = new Date(ms + 330 * 60_000);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  });
+}
+
 /** Cells starting with = + - @ are prefixed with ' so Excel never runs them as formulas. */
 function escapeCell(raw: string | number | null | undefined): string {
   if (raw === null || raw === undefined) return '';
-  let s = String(raw);
+  let s = typeof raw === 'string' ? istInCell(raw) : String(raw);
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   if (/[",\n\r]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
   return s;
