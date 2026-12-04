@@ -44,6 +44,7 @@ export const callAgentEn = {
 
   'ca.reason.day': 'Day {day} of {days}',
   'ca.reason.offerReply': 'Offer reply by {time}',
+  'ca.reason.offerReplyBeforeInterview': 'Offer reply before the interview {time}',
   'ca.reason.callback': 'Callback {time}',
   'ca.reason.missedCall': 'Called us {time}',
   'ca.reason.missedCallMany': 'Called us {count}× · last {time}',
@@ -179,6 +180,7 @@ export const callAgentEn = {
   'ca.why.follow_up': '{business} said “not selected”. Today is the {kind}: ask whether he is working now, and where.',
   'ca.why.follow_up_plain': 'today is the {kind}: ask whether he is working now, and where.',
   'ca.why.offer_reply': 'an offer is waiting for his reply by {time}.',
+  'ca.why.offer_reply_before_interview': 'an offer is waiting for his reply before the interview at {time}.',
   'ca.why.interview_today': 'interview today at {time} — remind him.',
   'ca.why.stuck_registration': 'registration link sent but not finished.',
   'ca.why.win_back': 'a new job suits him. Ask whether he wants to register again.',
@@ -343,6 +345,7 @@ export const callAgentEn = {
     'This counts as “the offer” for his 30-day guarantee. Saying no, not replying in 48 hours after a recorded call, or not turning up would each be a hit and end his refund.',
 
   'ca.sent.banner': 'Offer sent to {name} by SMS and WhatsApp · reply due {time}',
+  'ca.sent.bannerBeforeInterview': 'Offer sent to {name} by SMS and WhatsApp · he must reply before the interview ({time})',
   'ca.sent.next': 'What happens next, automatically',
   'ca.sent.s1': 'He taps YES (or tells you on a recorded call)',
   'ca.sent.s1r': 'Business address sent to him',

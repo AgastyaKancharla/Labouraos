@@ -36,6 +36,7 @@ import { businessAccessMessage, businessCandidateAccess } from '../business/busi
 import { FieldVisitService } from '../field-visit/field-visit.service';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { interviewResultOtpPurpose } from '../../common/otp/bound-otp-purposes';
+import { BOOKED_SLOT_MINUTES, inPersonStartWindow, insideInPersonWindow, isInPersonType } from './in-person-window';
 
 export interface SellingActor {
   id: string;
@@ -57,7 +58,6 @@ export const OWNER_CALL_OUTCOMES = ['needs_staff', 'happy', 'callback', 'complai
 const SELLING_ROLES = ['field_agent'];
 /** An in-shop phone talk gets a 30-minute slot; a booked interview at the shop or by phone one hour. */
 const IN_SHOP_SLOT_MINUTES = 30;
-const BOOKED_SLOT_MINUTES = 60;
 const PHONE_SLOT_MINUTES = 30;
 /** "Candidate arrived" may be marked from an hour before the slot. */
 const ARRIVAL_EARLY_MINUTES = 60;
@@ -571,6 +571,15 @@ export class FieldSellingService {
       endsAt = new Date(startsAt.getTime() + (type === 'phone' ? PHONE_SLOT_MINUTES : BOOKED_SLOT_MINUTES) * 60_000);
     }
     if (startsAt.getTime() <= now.getTime()) throw new BadRequestException('The interview must be in the future');
+    // 4 Dec: an in-person interview at a set time lies inside the walk-in window (§6, 10:30 AM–6:00 PM by default).
+    if (isInPersonType(type) && !insideInPersonWindow(body.time ?? '', policy)) {
+      const window = inPersonStartWindow(policy);
+      throw new BadRequestException(
+        window
+          ? `In-person interviews start between ${window.from} and ${window.to} (walk-in hours ${policy.walkInStart}–${policy.walkInEnd})`
+          : 'The walk-in hours in Settings are not usable: ask the CEO to check them',
+      );
+    }
     if (type === 'phone') {
       const minute = parseClock(body.time ?? '');
       const start = parseClock(policy.callingHoursStart);

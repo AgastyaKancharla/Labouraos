@@ -206,7 +206,8 @@ export const sellingEn = {
   'fa15g.attend': 'I will attend',
   'fa15g.attendFirst': 'I will attend (first interview with this business)',
   'fa15g.book': 'Book interview',
-  'fa15g.note': 'He gets the offer by SMS and WhatsApp and has 48 hours to reply. Field agents attend the first interview with a new business.',
+  'fa15g.note': 'He gets the offer by SMS and WhatsApp and has {hours} hours to reply. Field agents attend the first interview with a new business.',
+  'fa15g.noteBeforeInterview': 'He gets the offer by SMS and WhatsApp and must reply before the interview ({when}). Field agents attend the first interview with a new business.',
 
   'fa15h.subtitle': 'Booked',
   'fa15h.booked': 'Interview booked · {when}',

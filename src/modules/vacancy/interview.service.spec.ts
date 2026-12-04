@@ -559,6 +559,7 @@ describe('InterviewService booking', () => {
       expect(details).toMatchObject({
         firstName: 'Candidate', job: 'Cook', area: 'Indiranagar', salaryMinPaise: 1600000, salaryMaxPaise: 1800000,
         salaryPeriod: 'monthly', shift: 'day', awaitingReply: true, belowGuaranteeFloor: false, language: 'en',
+        replyHours: 48,
       });
       expect(JSON.stringify(details)).not.toContain('PRIVATE');
     });

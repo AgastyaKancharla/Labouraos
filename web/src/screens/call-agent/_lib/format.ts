@@ -98,6 +98,8 @@ export function reasonTag(item: WorkItem, t: Translate, now: Date): { text: stri
       return { text: t('ca.reason.retry', { time: whenLabel(item.dueAt, now, t) }), tone: 'tn' };
     case 'offer_reply':
       // 1 Dec: a reply due on another day says the day ("Offer reply by 3 Dec 9:54 PM"), not just the time.
+      // 4 Dec: an interview before the 48 hours end needs his reply before it, not by the later deadline.
+      if (interviewComesFirst(d)) return { text: t('ca.reason.offerReplyBeforeInterview', { time: whenShort(String(d.slotStartsAt), now, t) }), tone: 'ta' };
       return { text: t('ca.reason.offerReply', { time: whenShort(String(d.replyDueAt), now, t) }), tone: 'ta' };
     case 'interview_today':
       return { text: t('ca.reason.interviewToday', { time: time12(String(d.slotStartsAt)) }), tone: 'ta' };
@@ -176,6 +178,7 @@ export function whyText(item: WorkItem, t: Translate): string {
         ? t('ca.why.follow_up', { business: String(d.businessName), kind: followUpKindLabel(String(d.followUpKind), t) })
         : t('ca.why.follow_up_plain', { kind: followUpKindLabel(String(d.followUpKind), t) });
     case 'offer_reply':
+      if (interviewComesFirst(d)) return t('ca.why.offer_reply_before_interview', { time: time12(String(d.slotStartsAt)) });
       return t('ca.why.offer_reply', { time: time12(String(d.replyDueAt)) });
     case 'interview_today':
       return t('ca.why.interview_today', { time: time12(String(d.slotStartsAt)) });
@@ -219,4 +222,15 @@ const SIGNUP_SCRIPT_KEYS: Record<string, true> = Object.fromEntries(
 /** True for the two app sign-up kinds on the work list. */
 export function isSignupItem(item: { kind: string }): boolean {
   return item.kind === 'signup_help' || item.kind === 'signup_payment';
+}
+
+/**
+ * 4 Dec (live test): the offer's interview starts before its reply deadline (replyDueAt, 48 hours
+ * after the offer). The deadline does not change; the wording asks for his reply before the interview.
+ */
+export function interviewComesFirst(d: { slotStartsAt?: unknown; replyDueAt?: unknown }): boolean {
+  if (!d.slotStartsAt || !d.replyDueAt) return false;
+  const slot = new Date(String(d.slotStartsAt)).getTime();
+  const due = new Date(String(d.replyDueAt)).getTime();
+  return Number.isFinite(slot) && Number.isFinite(due) && slot < due;
 }

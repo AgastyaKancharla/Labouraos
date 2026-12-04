@@ -7,7 +7,7 @@ import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
 import type { BookingContext } from '@/api/endpoints';
 import { Button, Card, HeroCard, Screen, Banner } from '@/components';
-import { Checkbox, DateField, formatClock, nowClockIst, SelectField, TimeField, todayKeyIst } from '@/components/form';
+import { Checkbox, DateField, formatClock, formatDateKey, nowClockIst, SelectField, TimeField, todayKeyIst } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
 import { useSellingRoutes } from '@/navigation/useFlow';
@@ -16,6 +16,35 @@ import { AppHeader } from '../_shared/AppHeader';
 import { ErrorBanner, Note, QueryView, useParam, useSellingSettings } from '../_selling';
 
 type InterviewType = 'at_shop' | 'walk_in' | 'phone' | 'laboura_office';
+
+/** A booked in-person interview lasts an hour (server: BOOKED_SLOT_MINUTES). */
+const IN_PERSON_MINUTES = 60;
+
+const toMinutes = (hhmm: string) => {
+  const m = /^(\d{2}):(\d{2})$/.exec(hhmm);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+};
+const toClock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
+/**
+ * 4 Dec (live test): the time list offered in-person interviews up to 9 PM (the calling hours).
+ * Interviews are walk-in, 10:30 AM–6:00 PM by default (§6): an in-person interview starts
+ * inside the walk-in hours and its hour ends by their end (the server refuses anything else).
+ * Phone interviews keep the calling hours.
+ */
+export function timeRange(type: InterviewType, ctx: BookingContext, calling: { start: string; end: string }): { from: string; to: string } {
+  if (type === 'phone') return { from: calling.start, to: calling.end };
+  if (ctx.inPersonTimes) return ctx.inPersonTimes;
+  const start = toMinutes(ctx.walkInStart);
+  const end = toMinutes(ctx.walkInEnd);
+  if (start === null || end === null || end - IN_PERSON_MINUTES < start) return { from: ctx.walkInStart, to: ctx.walkInStart };
+  return { from: ctx.walkInStart, to: toClock(end - IN_PERSON_MINUTES) };
+}
+
+/** The interview (date and clock in India time) starts before `hours` from now: he must reply before it. */
+export function interviewBeforeReplyEnds(date: string, clock: string, hours: number, now: number = Date.now()): boolean {
+  return Date.parse(`${date}T${clock}:00+05:30`) < now + hours * 3_600_000;
+}
 
 /**
  * FA15g — Book interview. Date and time from a calendar and a clock (never
@@ -63,7 +92,15 @@ function Book({ ctx, jobSeekerId }: { ctx: BookingContext; jobSeekerId: string }
   };
   // 25 Nov (rev 212, B9f): a home workplace's first interview never takes the candidate to the home.
   const homeFirst = Boolean(ctx.workplaceIsHome && ctx.firstInterviewHere);
-  const [type, setType] = useState<InterviewType>(homeFirst ? 'laboura_office' : 'at_shop');
+  const [type, setTypeOnly] = useState<InterviewType>(homeFirst ? 'laboura_office' : 'at_shop');
+  const hours = settings.data;
+  const range = timeRange(type, ctx, { start: hours?.callingHoursStart ?? '09:00', end: hours?.callingHoursEnd ?? '21:00' });
+  // A time picked for a phone interview may be outside the walk-in hours: pick it again.
+  const setType = (next: InterviewType) => {
+    setTypeOnly(next);
+    const r = timeRange(next, ctx, { start: hours?.callingHoursStart ?? '09:00', end: hours?.callingHoursEnd ?? '21:00' });
+    if (time && (time < r.from || time > r.to)) setTime('');
+  };
   const [attend, setAttend] = useState(ctx.attendanceRequired);
   const willAttend = ctx.attendanceRequired || attend;
   const book = useMutation({
@@ -76,8 +113,12 @@ function Book({ ctx, jobSeekerId }: { ctx: BookingContext; jobSeekerId: string }
       router.replace(sr.booked(r.interviewId));
     },
   });
-  const hours = settings.data;
   const ready = !!date && (type === 'walk_in' || !!time);
+  // 4 Dec: he has offerReplyHours (48) to reply, but an interview that comes sooner needs his
+  // answer before it: say that instead of a reply window that runs past the interview.
+  const replyHours = hours?.offerReplyHours ?? 48;
+  const startClock = type === 'walk_in' ? ctx.walkInStart : time;
+  const beforeInterview = !!date && !!startClock && interviewBeforeReplyEnds(date, startClock, replyHours);
   return (
     <>
       <HeroCard title={t('fa15g.title')} subtitle={t('fa15g.who', { name: ctx.candidateFirstName, business: ctx.businessName, trade: ctx.trade })} emoji="📅" />
@@ -91,8 +132,8 @@ function Book({ ctx, jobSeekerId }: { ctx: BookingContext; jobSeekerId: string }
               required
               value={time}
               onChange={setTime}
-              from={hours?.callingHoursStart ?? '09:00'}
-              to={hours?.callingHoursEnd ?? '21:00'}
+              from={range.from}
+              to={range.to}
               after={after}
               testID="time"
             />
@@ -126,7 +167,11 @@ function Book({ ctx, jobSeekerId }: { ctx: BookingContext; jobSeekerId: string }
       </Card>
       <Button label={t('fa15g.book')} disabled={!ready} loading={book.isPending} onPress={() => book.mutate()} testID="book" />
       <ErrorBanner error={book.error} />
-      <Note>{t('fa15g.note')}</Note>
+      <Note testID="fa15g-note">
+        {beforeInterview
+          ? t('fa15g.noteBeforeInterview', { when: `${formatDateKey(date)}, ${formatClock(startClock)}` })
+          : t('fa15g.note', { hours: replyHours })}
+      </Note>
     </>
   );
 }

@@ -353,6 +353,8 @@ export interface OfferDetails {
   slotStartsAt: string;
   slotEndsAt: string;
   replyDueAt: string;
+  /** 4 Dec: the hours this offer gave him to reply (PricingPolicy.offerReplyHours, 48). */
+  replyHours?: number;
   awaitingReply: boolean;
   belowGuaranteeFloor: boolean;
   /** 25 Nov (rev 212, B9f): the workplace is the owner's home; how this interview happens. */

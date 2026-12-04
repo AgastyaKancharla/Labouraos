@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useI18n } from '../../../i18n/I18nProvider';
-import { interviewApi, type BookedDetails } from '../shared/api';
+import { useI18n, type Language, type Translate } from '../../../i18n/I18nProvider';
+import { interviewApi, type BookedDetails, type OfferDetails } from '../shared/api';
 import { dayLabel, dayTimeLabel, rupeeRange, shiftText, timeLabel } from '../shared/format';
 import { ActionError, LinkProblem, Loading, Muted, Ok, PageTitle, Row, Warn } from '../shared/ui';
 
 /**
  * P03-OfferReply and P03b-OfferYes. The offer shows job, area, salary, shift
- * and the interview time — no business name yet. He has 48 hours to reply.
+ * and the interview time — no business name yet. He has 48 hours to reply
+ * (PricingPolicy.offerReplyHours); an interview that comes sooner needs his
+ * answer before it, so the page says that instead of a later date (4 Dec).
  * Only after "Yes" does he see the business, address and who to ask for.
  */
 export default function OfferReply() {
@@ -90,7 +92,7 @@ export default function OfferReply() {
       ) : (
         <>
           <Muted>
-            {t('pub.offer.replyBy', { when: dayTimeLabel(o.replyDueAt, language) })} {o.belowGuaranteeFloor ? t('pub.offer.belowFloor') : t('pub.offer.warning')}
+            {replyLine(o, language, t)} {o.belowGuaranteeFloor ? t('pub.offer.belowFloor') : o.replyHours ? t('pub.offer.warningHours', { hours: o.replyHours }) : t('pub.offer.warning')}
           </Muted>
           {confirmNo ? (
             <div className="card lb-pub-card">
@@ -120,4 +122,15 @@ export default function OfferReply() {
       )}
     </>
   );
+}
+
+/**
+ * 4 Dec (live test): "Please reply by Sun, 6 Dec, 11:05 AM" for an interview today at 12:00 PM
+ * misled him. The 48 hours (replyDueAt) do not change; when the interview starts before
+ * them, the page asks for his reply before the interview instead.
+ */
+export function replyLine(o: Pick<OfferDetails, 'slotStartsAt' | 'replyDueAt'>, language: Language, t: Translate): string {
+  return new Date(o.slotStartsAt).getTime() < new Date(o.replyDueAt).getTime()
+    ? t('pub.offer.replyBeforeInterview', { when: dayTimeLabel(o.slotStartsAt, language) })
+    : t('pub.offer.replyBy', { when: dayTimeLabel(o.replyDueAt, language) });
 }
