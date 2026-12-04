@@ -21,6 +21,7 @@ import { useCallActions } from '../_lib/useCallActions';
 import { TermsUpdateBox } from '../_lib/TermsUpdateBox';
 import { WorkListAside } from '../_lib/WorkListAside';
 import { InterviewChangeButtons, RescheduledTo } from '../../../interviews/InterviewChange';
+import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
 
 /**
  * The one full profile — designs CA04-Profile and CA04b-FollowUpProfile.
@@ -282,6 +283,12 @@ function FollowUpView({ profile }: { profile: SeekerProfile }) {
           <span>{t('ca.glance.hits')}</span>
           <b>{t('ca.glance.hitsValue', { hits: g.hits, max: g.maxHits })}</b>
         </div>
+        {g.hits > 0 && (
+          <div className="row">
+            <span />
+            <AskToRemoveHit jobSeekerId={profile.id} hitCount={g.hits} />
+          </div>
+        )}
         {profile.followUpDue && (
           <div className="row">
             <span>{t('ca.status.followUpDue')}</span>

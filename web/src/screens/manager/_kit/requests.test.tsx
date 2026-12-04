@@ -126,6 +126,7 @@ describe('Requests (MG-Requests)', () => {
       'GET /requests/waiting': [ravi, sneha, vikram, claim],
       'GET /requests/open': [ravi, sneha, vikram, claim, view({ ref: 'leave.l9', id: 'l9', withCeo: true, canDecide: false })],
       'GET /manager/staff': staff,
+      'GET /requests/leave.l1': { ...ravi, history: [], followUps: null },
       'POST /requests/leave.l1/decide': ravi,
     });
     const { container } = render(<Requests />, '/manager/requests');
@@ -323,7 +324,7 @@ describe('One request (MG-Req-*)', () => {
     const api = mockApi({ ...common, 'GET /requests/leave.l3': detail, 'GET /manager/staff': staff, 'GET /manager/leave': leave, 'GET /manager/agents': agents, 'POST /requests/leave.l3/decide': vikram, 'GET /requests/waiting': [], 'GET /requests/open': [] });
     render(<RequestDetail />, '/manager/requests/leave.l3', '/manager/requests/:id');
     expect(await screen.findByText('12 follow-ups')).toBeInTheDocument();
-    const select = screen.getByLabelText(/Their follow-ups on those days go to/);
+    const select = screen.getByLabelText(/Their work on those days goes to/);
     expect(select).toHaveValue('share');
     await userEvent.selectOptions(select, 'ca7');
     await userEvent.click(screen.getByRole('button', { name: 'Approve leave' }));

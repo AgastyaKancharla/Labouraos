@@ -127,7 +127,8 @@ describe('Profiles: Assign and real photos', () => {
     expect(await screen.findByText('Manju Gowda · JS-00099')).toBeInTheDocument();
     expect(screen.getByTestId('assignment')).toHaveTextContent('Not assigned yet');
     expect(screen.getByRole('button', { name: 'Assign Manju Gowda' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Reverse a hit' })).toBeNull();
+    // 5 Dec (M-1): the Team Lead reverses a wrong hit for his own team; no live hit here, so it is disabled.
+    expect(screen.getByRole('button', { name: 'Reverse a hit' })).toBeDisabled();
     const hero = screen.getByTestId('profile-hero');
     expect(hero).toHaveTextContent('JS-00099');
     const img = await within(hero).findByRole('img', { name: 'Live selfie of Manju Gowda' });

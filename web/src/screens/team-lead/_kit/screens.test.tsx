@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -136,6 +136,7 @@ describe('Requests (T-Requests)', () => {
         request({ ref: 'leave.l3', id: 'l3', person: ravi, title: 'Planned leave', canDecide: false, withTeamLead: false, withManager: true, where: 'with_manager', routeReasonText: "Team Lead's own request" }),
       ],
       'GET /requests/decided': [],
+      'GET /requests/leave.l1': { ...request({}), history: [], followUps: null },
       'POST /requests/leave.l1/decide': ({ body }: { body: unknown }) => ({ ...request({}), status: (body as { decision: string }).decision }),
       'POST /requests/hit_removal.h1/decide': {},
       'POST /requests/leave.l1/forward': {},
@@ -212,14 +213,72 @@ describe('One request (T-Req-Sneha) and Decided this week (T-Decided)', () => {
     renderScreen(<RequestDetailScreen />, { portal: 'team-lead', path: '/team-lead/requests/leave.l1', route: '/team-lead/requests/:id', now: NOW });
     expect(await screen.findByText('38 follow-ups')).toBeInTheDocument();
     expect(screen.getByText('Calls planned for Sneha that day')).toBeInTheDocument();
-    const select = screen.getByRole('combobox', { name: /Her work on those days goes to/ });
+    const select = screen.getByRole('combobox', { name: /Their work that day goes to/ });
     expect(within(select).getByRole('option', { name: 'Share between Deepa and Rahul' })).toBeInTheDocument();
-    expect(within(select).getByRole('option', { name: 'Keep for her return' })).toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: 'Keep for their return' })).toBeInTheDocument();
     await userEvent.selectOptions(select, 'ca-4');
     await userEvent.click(screen.getByRole('button', { name: 'Approve leave' }));
     await waitFor(() =>
       expect(api.calls('POST /requests/leave.l1/decide')[0].body).toEqual({ decision: 'approved', followUps: { mode: 'teammate', staffId: 'ca-4' } }),
     );
+  });
+
+  it('5 Dec (M-5): approves only some of the days, sending the dates shown even when a picker is untouched', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /requests/leave.l1': {
+        ...request({ canApprovePart: true, summary: 'Mon 16 – Wed 18 Nov · 3 days', details: { leaveKind: 'casual', fromDate: '2026-11-16', toDate: '2026-11-18', days: 3 } }),
+        history: [],
+      },
+      'GET /attendance/leave/balance': { casual: { left: 3 }, emergency: { left: 2 } },
+      'GET /team-lead/leave': { schedule: [] },
+      'GET /team-lead/agents': { rows: [] },
+      'POST /requests/leave.l1/decide': {},
+    });
+    signInAs('team_lead');
+    renderScreen(<RequestDetailScreen />, { portal: 'team-lead', path: '/team-lead/requests/leave.l1', route: '/team-lead/requests/:id', now: NOW });
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Approve only some of the days/ }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'To' }), '2026-11-17');
+    await userEvent.type(screen.getByRole('textbox', { name: /Note to Sneha/ }), 'Two others are off on Wednesday');
+    await userEvent.click(screen.getByRole('button', { name: 'Approve Mon 16 Nov – Tue 17 Nov' }));
+    await waitFor(() =>
+      expect(api.calls('POST /requests/leave.l1/decide')[0].body).toEqual({ decision: 'approved', reason: 'Two others are off on Wednesday', fromDate: '2026-11-16', toDate: '2026-11-17' }),
+    );
+  });
+
+  it('5 Dec (S-5): the quick Approve on the Requests list offers the same hand-over choice', async () => {
+    const deepa = { id: 'ca-4', code: 'CA-0010', name: 'Deepa Nair' };
+    const api = mockApi({
+      ...common,
+      'GET /requests/open': [request({})],
+      'GET /requests/decided': [],
+      'GET /requests/leave.l1': { ...request({}), history: [], followUps: { planned: 4, teammates: [deepa], handedOver: { count: 0, returned: 0, to: [] }, openWork: { callTasks: 0, missedCalls: 2, people: 0, signups: 0 } } },
+      'POST /requests/leave.l1/decide': {},
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadRequests />, { portal: 'team-lead', path: '/team-lead/requests', now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    const dialog = await screen.findByRole('dialog');
+    const select = await within(dialog).findByRole('combobox', { name: /Their work that day goes to/ });
+    expect(within(dialog).getByText(/4 follow-ups, 2 missed calls/)).toBeInTheDocument();
+    expect((select as HTMLSelectElement).value).toBe('ca-4');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(api.calls('POST /requests/leave.l1/decide')[0].body).toEqual({ decision: 'approved', followUps: { mode: 'teammate', staffId: 'ca-4' } }));
+  });
+
+  it('5 Dec (M-6): Decided asks for the picked range and works out the average answer time on it', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /requests/decided': [request({ status: 'approved', where: 'decided', canDecide: false, createdAt: '2026-11-10T05:00:00Z', decided: { at: '2026-11-10T09:00:00Z', by: ravi, role: 'team_lead', reason: 'Approved' } })],
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadDecided />, { portal: 'team-lead', path: '/team-lead/requests/decided', now: NOW });
+    expect(await screen.findByText('4 h')).toBeInTheDocument();
+    // Monday 9 Nov to today (Wed 11 Nov), then an earlier start.
+    expect(api.calls('GET /requests/decided')[0].query.get('since')).toBe('2026-11-09');
+    expect(api.calls('GET /requests/decided')[0].query.get('until')).toBe('2026-11-11');
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-01' } });
+    await waitFor(() => expect(api.calls('GET /requests/decided').some((c) => c.query.get('since') === '2026-10-01')).toBe(true));
   });
 
   it('lists who decided what this week, "You" for the Team Lead', async () => {
