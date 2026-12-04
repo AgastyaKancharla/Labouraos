@@ -31,10 +31,17 @@ import { AuditService } from '../../common/audit/audit.service';
 import { shiftFor, withShift, type StaffShift } from './staff-shift';
 import { dayResultFor, lateMinutesFor, productionTargetSeconds } from './day-rules';
 import { WorkingDaysService } from './working-days.service';
+import { leaveHalvesOf } from './leave-units';
 import { isOwnerAccount } from '../staff/owner-account';
 import { codedError } from '../../common/http/coded-error';
+import { LeaveService, type CancelledLeaveDay } from './leave.service';
+import { istDateLabel } from '../notification/notification-sources.service';
 
 const AGENT_ROLES = ['call_agent', 'field_agent'];
+
+/** Starting work on a day of approved leave without confirming it (3 Dec test round). */
+export const ON_APPROVED_LEAVE_MESSAGE =
+  "You're on approved leave today. If you start work, today's leave is cancelled and the day goes back to your leave balance.";
 
 /** On call with no open call record behind it ends after this grace (the end webhook is late or never comes). */
 export const CALL_STATUS_GRACE_MS = 2 * 60 * 1000;
@@ -110,6 +117,13 @@ export interface TodayView {
   locationSaved?: boolean;
   /** The day opens at sign-in in Start of day for this person (call and field agents, Team Leads, Managers; 22 Nov). */
   startsAtSignIn?: boolean;
+  /**
+   * Not started yet and today is a full day of approved leave (3 Dec test round): the day
+   * does not open at sign-in; the screen warns that starting work cancels today's leave, and
+   * POST /attendance/login with `cancelTodaysLeave: true` starts it (refused without it:
+   * ON_APPROVED_LEAVE). A half day of leave is never this: the other half is worked.
+   */
+  onApprovedLeave?: boolean;
   shortfallSeconds: number;
   /** The person's own shift (decided 21 Nov), or the company shift when they have none. */
   clocks: { shiftStart: string; shiftEnd: string; now: string };
@@ -158,6 +172,7 @@ export class AttendanceService {
     @Optional() private readonly live?: LiveEventsService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly notificationService?: NotificationService,
+    @Optional() private readonly leave?: LeaveService,
   ) {}
 
   /** The person's own shift, or the company shift (decided 21 Nov). */
@@ -222,7 +237,7 @@ export class AttendanceService {
    */
   async login(
     staffId: string,
-    body: { latitude?: number; longitude?: number; loginAt?: string },
+    body: { latitude?: number; longitude?: number; loginAt?: string; cancelTodaysLeave?: boolean },
   ): Promise<TodayView> {
     return this.startDay(staffId, body, 'button');
   }
@@ -246,6 +261,9 @@ export class AttendanceService {
         select: { loginAt: true, logoutAt: true },
       });
       if (day?.logoutAt || day?.loginAt) return false;
+      // On a full day of approved leave the day does not open by itself (3 Dec test round): the
+      // screen asks first, and only "Start work and cancel today's leave" opens it.
+      if (await this.leave?.fullLeaveDayOn(staffId, this.istDate(now))) return false;
       await this.startDay(staffId, location, 'sign_in');
       return true;
     } catch (error) {
@@ -256,17 +274,28 @@ export class AttendanceService {
 
   private async startDay(
     staffId: string,
-    body: { latitude?: number; longitude?: number; loginAt?: string },
+    body: { latitude?: number; longitude?: number; loginAt?: string; cancelTodaysLeave?: boolean },
     via: 'button' | 'sign_in',
   ): Promise<TodayView> {
     const now = this.clock.now();
     const staff = await this.requireStaff(staffId);
     const policy = await this.pricing.current();
     const date = this.istDate(now);
-    const existing = await this.prisma.attendanceDay.findUnique({
+    let existing = await this.prisma.attendanceDay.findUnique({
       where: { staffId_date: { staffId, date } },
     });
     const owner = isOwnerAccount(staff);
+    if (!owner && this.leave && existing && !existing.loginAt && !existing.logoutAt && (await this.leave.fullLeaveDayOn(staffId, date))) {
+      // 3 Dec test round (Agastya: "take a corporate approach"): starting work on a day of
+      // approved leave cancels that day of the leave, and the person confirms it first. Never
+      // attendance and paid leave for the same day. A half day of leave is kept (not here).
+      if (body.cancelTodaysLeave !== true) {
+        throw codedError(HttpStatus.CONFLICT, 'ON_APPROVED_LEAVE', ON_APPROVED_LEAVE_MESSAGE);
+      }
+      const cancelled = await this.leave.cancelDayForWork(staffId, date);
+      if (cancelled) await this.afterLeaveDayCancelled(staffId, staff.code, cancelled, now);
+      existing = await this.prisma.attendanceDay.findUnique({ where: { staffId_date: { staffId, date } } });
+    }
     if (existing?.logoutAt) {
       // An owner account has no attendance: ending the day only stops the live
       // status, so starting again reopens it (owner decision 14 Nov).
@@ -352,6 +381,44 @@ export class AttendanceService {
     }
     this.announce(staffId, firstStatus, now);
     return this.today(staffId);
+  }
+
+  /** Audits a leave day cancelled by starting work and tells whoever approved the leave. */
+  private async afterLeaveDayCancelled(staffId: string, staffCode: string, cancelled: CancelledLeaveDay, now: Date): Promise<void> {
+    for (const change of cancelled.requests) {
+      try {
+        await this.audit?.log({
+          actorId: staffId,
+          action: 'leave.day_cancelled_by_work',
+          entityType: 'leave_request',
+          entityCode: staffCode,
+          before: change.before,
+          after: { ...change.after, outcome: change.outcome, cancelledDate: cancelled.date, splitRequestId: change.splitRequestId },
+          reason: 'Started work on a day of approved leave',
+        });
+      } catch (error) {
+        this.logger.warn(`Audit of a cancelled leave day failed: ${(error as Error).message}`);
+      }
+    }
+    await this.bell('leave day cancelled', (bells) => this.ringLeaveDayCancelled(bells, staffId, cancelled, now));
+  }
+
+  private async ringLeaveDayCancelled(bells: NotificationSourcesService, staffId: string, cancelled: CancelledLeaveDay, now: Date) {
+    const dir = await bells.directory();
+    const person = dir.get(staffId);
+    if (!person) return;
+    const day = istDateLabel(new Date(`${cancelled.date}T00:00:00.000Z`));
+    const title = `${person.name} (${person.code}) started work on ${day}`;
+    const body = 'That day of their approved leave is cancelled and goes back to their leave balance.';
+    for (const change of cancelled.requests) {
+      const approver = change.decidedByStaffId && change.decidedByStaffId !== staffId ? dir.get(change.decidedByStaffId) : null;
+      const drafts = bells.drafts(
+        [approver],
+        { kind: 'leave_day_cancelled', title, body, subjectType: 'leave_request', subjectId: `${change.requestId}:${cancelled.date}`, once: true },
+        { id: change.requestId },
+      );
+      for (const draft of drafts) await this.notificationService?.open(draft, now);
+    }
   }
 
   private async createLoginDay(
@@ -488,7 +555,9 @@ export class AttendanceService {
     if (!day || !day.loginAt) {
       const leaveHalf = day?.leaveKind ? (day.leaveHalf ?? null) : null;
       const empty = this.emptyToday(now, policy, Boolean(leaveHalf), shift);
-      return { ...empty, dayType: day?.dayType ?? 'open', leaveHalf, ownerAccount: owner, startsAtSignIn, ...(owner ? { shortfallSeconds: 0 } : {}) };
+      // A full day of approved leave: starting work asks first and cancels that day (3 Dec test round).
+      const onApprovedLeave = !owner && Boolean(day && !day.logoutAt && day.leaveRequestId && !day.leaveHalf && leaveHalvesOf(day).total === 2);
+      return { ...empty, dayType: day?.dayType ?? 'open', leaveHalf, onApprovedLeave, ownerAccount: owner, startsAtSignIn, ...(owner ? { shortfallSeconds: 0 } : {}) };
     }
     const end = day.logoutAt ?? now;
     const totals = this.totals(day.segments, now, shiftStartOn(day.date, shift.start));
@@ -1263,6 +1332,7 @@ export class AttendanceService {
 
   private async requireStaff(id: string): Promise<{
     id: string;
+    code: string;
     role: string;
     reportsToId: string | null;
     teamLeadId: string | null;
@@ -1272,7 +1342,7 @@ export class AttendanceService {
   }> {
     const staff = await this.prisma.staff.findUnique({
       where: { id },
-      select: { id: true, role: true, reportsToId: true, teamLeadId: true, isOwnerAccount: true, shiftStart: true, shiftEnd: true },
+      select: { id: true, code: true, role: true, reportsToId: true, teamLeadId: true, isOwnerAccount: true, shiftStart: true, shiftEnd: true },
     });
     if (!staff) throw new NotFoundException('Staff account not found');
     return staff;

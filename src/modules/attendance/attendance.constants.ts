@@ -1,3 +1,6 @@
+/** Roles that mark attendance (and earn leave). The CEO does not (Master Guide, Attendance). */
+export const ATTENDANCE_ROLES = ['manager', 'team_lead', 'call_agent', 'field_agent', 'finance'];
+
 /** Statuses a person picks. The phone system and check-in never use this list. */
 export const STAFF_PICKED_STATUSES = [
   'available',

@@ -64,6 +64,21 @@ export interface AttendanceToday {
   policy: TodayPolicy;
   /** "first" / "second" on a day with a half day of leave: half the production is needed. */
   leaveHalf?: string | null;
+  /**
+   * Not started and today is a full day of approved leave (3 Dec test round): the day does not
+   * open at sign-in. Starting work asks first, then cancels today's leave (POST /attendance/login
+   * with cancelTodaysLeave; refused without it, code ON_APPROVED_LEAVE).
+   */
+  onApprovedLeave?: boolean;
+}
+
+/** The server's code when the day is started on a day of approved leave without the confirmation. */
+export const ON_APPROVED_LEAVE = 'ON_APPROVED_LEAVE';
+
+/** Body of POST /attendance/login from the web app. */
+export interface StartDayBody {
+  /** The person confirmed "Start work and cancel today's leave". */
+  cancelTodaysLeave?: boolean;
 }
 
 /**
@@ -227,7 +242,7 @@ export function useAttendanceActions() {
     qc.setQueryData(attendanceKeys.today, today);
     void qc.invalidateQueries({ queryKey: ['call-work'] });
   };
-  const start = useMutation({ mutationFn: () => api.post<AttendanceToday>('/attendance/login', {}), onSuccess: (today) => {
+  const start = useMutation({ mutationFn: (body: StartDayBody = {}) => api.post<AttendanceToday>('/attendance/login', body), onSuccess: (today) => {
     settle(today);
     void qc.invalidateQueries({ queryKey: ['attendance', 'month'] });
   } });

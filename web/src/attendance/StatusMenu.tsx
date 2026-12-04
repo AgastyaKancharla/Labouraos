@@ -158,6 +158,11 @@ export function StatusMenu({ tone }: { tone: 'onDark' | 'onLight' }) {
                 </button>
               );
             })
+          ) : today?.onApprovedLeave && !today.loginAt ? (
+            // 3 Dec test round: on approved leave today, starting work asks first (it cancels today's leave).
+            <button type="button" role="menuitem" tabIndex={-1} className="lb-att-menu__item lb-att-menu__start" onClick={() => run(attendance.askStartOnLeave)}>
+              {t('att.onLeave.startWork')}
+            </button>
           ) : phase === 'ended' || today?.startsAtSignIn ? null : (
             // 22 Nov: no "Start my day" for call agents, Team Leads and Managers (the day opens at sign-in); Finance keeps it.
             <button type="button" role="menuitem" tabIndex={-1} className="lb-att-menu__item lb-att-menu__start" onClick={() => run(() => void attendance.start())}>

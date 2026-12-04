@@ -69,11 +69,15 @@ export function DayControls({ testID = 'attendance', compact = false }: { testID
   const state = dayState(day);
 
   const loginError =
-    login.error && !isDayStateError(login.error)
+    login.error && !isDayStateError(login.error) && errorCode(login.error) !== ON_APPROVED_LEAVE
       ? isLocationError(login.error)
         ? `${t('fa03.loginNeedsLocation')} ${t(LOCATION_ERROR_KEYS[login.error.code])}`
         : attendanceErrorText(login.error, 'today.loginFailed', t)
       : null;
+
+  if (state === 'not_started' && day.onApprovedLeave) {
+    return <OnLeaveToday testID={testID} />;
+  }
 
   if (state === 'not_started' && day.startsAtSignIn) {
     // 22 Nov: the day opens at sign-in (no Log in button); a sign-in from before that signs in again.
@@ -105,7 +109,8 @@ export function DayControls({ testID = 'attendance', compact = false }: { testID
           onPress={() =>
             login.mutate(undefined, {
               onError: (error) => {
-                if (isDayStateError(error)) void client.invalidateQueries({ queryKey: queryKeys.attendanceToday });
+                // On approved leave today: read the day again, which then asks first (3 Dec test round).
+                if (isDayStateError(error) || errorCode(error) === ON_APPROVED_LEAVE) void client.invalidateQueries({ queryKey: queryKeys.attendanceToday });
               },
             })
           }
@@ -121,6 +126,55 @@ export function DayControls({ testID = 'attendance', compact = false }: { testID
   }
 
   return <OpenDay day={day} testID={testID} compact={compact} />;
+}
+
+/** The server's code for starting work on a day of approved leave without the confirmation. */
+export const ON_APPROVED_LEAVE = 'ON_APPROVED_LEAVE';
+
+/**
+ * 3 Dec test round (Agastya: "take a corporate approach"): on a full day of approved leave the
+ * day does not open at sign-in. Starting work cancels today's leave (the day goes back to the
+ * balance), so the app says so first. "Stay on leave" changes nothing.
+ */
+function OnLeaveToday({ testID }: { testID: string }) {
+  const { t } = useI18n();
+  const login = useAttendanceLogin();
+  const client = useQueryClient();
+  const [staying, setStaying] = useState(false);
+  const error =
+    login.error && !isDayStateError(login.error)
+      ? isLocationError(login.error)
+        ? `${t('fa03.loginNeedsLocation')} ${t(LOCATION_ERROR_KEYS[login.error.code])}`
+        : attendanceErrorText(login.error, 'today.loginFailed', t)
+      : null;
+  if (staying) {
+    return (
+      <View style={styles.gap} testID={`${testID}-on-leave-staying`}>
+        <Banner tone="info" icon="calendar" title={t('day.onLeaveTitle')} message={t('day.onLeaveStaying')} />
+        <Button label={t('day.onLeaveStartWork')} variant="secondary" onPress={() => setStaying(false)} testID={`${testID}-on-leave-start`} />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.gap} testID={`${testID}-on-leave`}>
+      <Banner tone="warn" icon="calendar" title={t('day.onLeaveTitle')} message={t('day.onLeaveBody')} />
+      <Button
+        label={login.isPending ? t('day.onLeaveStarting') : t('day.onLeaveConfirm')}
+        variant="success"
+        icon={<Icon name="check" color={colors.white} />}
+        loading={login.isPending}
+        onPress={() =>
+          login.mutate(
+            { cancelTodaysLeave: true },
+            { onError: (e) => (isDayStateError(e) ? void client.invalidateQueries({ queryKey: queryKeys.attendanceToday }) : undefined) },
+          )
+        }
+        testID={`${testID}-on-leave-confirm`}
+      />
+      <Button label={t('day.onLeaveStay')} variant="secondary" onPress={() => setStaying(true)} testID={`${testID}-on-leave-stay`} />
+      {error ? <Banner tone="error" message={error} testID={`${testID}-on-leave-error`} /> : null}
+    </View>
+  );
 }
 
 /**

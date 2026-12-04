@@ -324,6 +324,36 @@ describe('FA03 Today', () => {
     expect(screen.getByTestId('attendance-sign-in-again')).toHaveTextContent('Sign in again');
   });
 
+  it('3 Dec: on approved leave today it warns first; Stay on leave starts nothing; confirming starts work with the GPS and cancels today', async () => {
+    const sent: unknown[] = [];
+    const onLeave = { ...notLoggedIn, dayType: 'leave', onApprovedLeave: true, startsAtSignIn: true };
+    await renderWithApp(<HomeScreen />, {
+      signedInAs: kiran,
+      route: api(onLeave, (url, init) => {
+        if (url.endsWith('/attendance/login')) {
+          sent.push(JSON.parse(String(init.body)));
+          return { status: 200, body: { ...loggedIn, status: 'start_of_day', statusSince: '2026-11-09T03:42:00Z', startsAtSignIn: true, locationSaved: true } };
+        }
+        return undefined;
+      }),
+    });
+    await waitFor(() => screen.getByTestId('attendance-on-leave'));
+    expect(screen.getByTestId('attendance-on-leave')).toHaveTextContent(
+      /If you start work, today’s leave is cancelled and the day goes back to your leave balance\./,
+    );
+    // Never "Sign in again" or a plain Log in on a leave day.
+    expect(screen.queryByTestId('attendance-sign-in-again')).toBeNull();
+    expect(screen.queryByTestId('attendance-login')).toBeNull();
+    await fireEvent.press(screen.getByTestId('attendance-on-leave-stay'));
+    await waitFor(() => screen.getByTestId('attendance-on-leave-staying'));
+    expect(sent).toEqual([]);
+    await fireEvent.press(screen.getByTestId('attendance-on-leave-start'));
+    expect(screen.getByTestId('attendance-on-leave-confirm')).toHaveTextContent('Start work and cancel today’s leave');
+    await fireEvent.press(screen.getByTestId('attendance-on-leave-confirm'));
+    await waitFor(() => expect(sent).toEqual([{ latitude: 12.9116, longitude: 77.6389, cancelTodaysLeave: true }]));
+    await waitFor(() => screen.getByTestId('attendance-start-of-day'));
+  });
+
   it('Log out also signs out of Laboura Field (21 Nov: the sign-in lasts until Log out)', async () => {
     const { store, fetchImpl } = await renderWithApp(<FullDay />, {
       signedInAs: kiran,

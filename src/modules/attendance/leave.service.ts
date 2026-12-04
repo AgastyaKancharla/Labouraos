@@ -4,11 +4,12 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { PricingService, goLiveDayOf } from '../pricing/pricing.service';
 import { AttendanceClock } from './attendance-clock';
-import { ATTENDANCE_ROLES } from './attendance-days.service';
+import { ATTENDANCE_ROLES } from './attendance.constants';
 import { dayResultFor, lateMinutesFor, monthRange } from './day-rules';
 import {
   halvesToDays,
   isLeaveHalf,
+  LeaveDayFields,
   LeaveHalf,
   leaveFieldsFor,
   leaveHalvesOf,
@@ -30,6 +31,33 @@ export const NO_LEAVE = {
   otherLeaveRequestId: null,
   otherLeaveUnpaid: false,
 } as const;
+
+const DAY_MS = 24 * 3600 * 1000;
+
+/** What became of one leave request when a day of it was cancelled because the person started work. */
+export interface CancelledLeaveRequest {
+  requestId: string;
+  /** Who approved it: told that the day was cancelled. */
+  decidedByStaffId: string | null;
+  /** cancelled: it was that one day; shortened: it started or ended on it; split: it ran through it. */
+  outcome: 'cancelled' | 'shortened' | 'split';
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+  /** The new request holding the days after the cancelled one (split only). */
+  splitRequestId: string | null;
+}
+
+/** A full day of approved leave cancelled because the person started work that day. */
+export interface CancelledLeaveDay {
+  dayId: string;
+  /** "YYYY-MM-DD" (IST). */
+  date: string;
+  kind: string;
+  /** What the day was taking from the balance, and how much of it was unpaid. */
+  paidDays: number;
+  unpaidDays: number;
+  requests: CancelledLeaveRequest[];
+}
 
 /** Days, whole or half (1.5): a half day of leave uses half a day of the balance. */
 export interface KindBalance {
@@ -647,6 +675,173 @@ export class LeaveService {
     });
     for (const dayId of reclassify) await this.reclassifyWorkedDay(dayId);
     for (const id of others) await this.reallocate(id);
+  }
+
+  /**
+   * Today's leave when it is a full day of approved leave (one full-day request, or two half
+   * days joined) not yet logged in, else null. A half day of leave is not returned: the
+   * person works the other half and keeps the leave (owner decision 12 Nov).
+   */
+  async fullLeaveDayOn(staffId: string, date: Date): Promise<{ dayId: string; requestIds: string[] } | null> {
+    const day = await this.prisma.attendanceDay.findUnique({ where: { staffId_date: { staffId, date } } });
+    return this.fullLeaveOf(day);
+  }
+
+  private fullLeaveOf(
+    day: { id: string; loginAt: Date | null; leaveRequestId: string | null; otherLeaveRequestId: string | null } & LeaveDayFields | null,
+  ): { dayId: string; requestIds: string[] } | null {
+    if (!day || day.loginAt || !day.leaveRequestId || day.leaveHalf) return null;
+    if (leaveHalvesOf(day).total !== 2) return null;
+    return { dayId: day.id, requestIds: [day.leaveRequestId, day.otherLeaveRequestId].filter((id): id is string => Boolean(id)) };
+  }
+
+  /**
+   * 3 Dec test round (Agastya: "take a corporate approach"): someone on a full day of
+   * approved leave who confirms they are starting work. Only that day of the leave is
+   * cancelled, under the person's leave lock:
+   * - the day carries no leave any more (it is then opened by the login);
+   * - each request covering it loses that date: a request of that one day is cancelled,
+   *   one starting or ending on it is shortened, and one running through it is split in
+   *   two (the days after it move to a new approved request with the same decision);
+   * - every request's paid and unpaid days are worked out again from its days, so the day
+   *   goes back to the balance, and approved leave still unpaid from that month on is paid
+   *   from it while it lasts (as when a month's leave is credited, payFromNewBalance).
+   * Returns null when the day is not a full day of approved leave (nothing changes).
+   */
+  async cancelDayForWork(staffId: string, date: Date): Promise<CancelledLeaveDay | null> {
+    await this.ensureAccrued(staffId);
+    const result = await this.underLeaveLock(staffId, async (tx) => {
+      const day = await tx.attendanceDay.findUnique({ where: { staffId_date: { staffId, date } } });
+      const full = this.fullLeaveOf(day);
+      if (!day || !full) return null;
+      const halves = leaveHalvesOf(day);
+      await tx.attendanceDay.update({
+        where: { id: day.id },
+        data: {
+          dayType: 'open',
+          closedReason: null,
+          leaveKind: null,
+          leaveUnpaid: false,
+          leaveHalf: null,
+          leavePartUnpaid: false,
+          leaveRequestId: null,
+          otherLeaveRequestId: null,
+          otherLeaveUnpaid: false,
+        },
+      });
+      const requests: CancelledLeaveRequest[] = [];
+      for (const requestId of full.requestIds) {
+        const request = await tx.leaveRequest.findUnique({ where: { id: requestId } });
+        if (!request || request.status !== 'approved') continue;
+        requests.push(await this.removeDateFromRequest(tx, request, date));
+      }
+      for (const change of requests) {
+        if (change.outcome !== 'cancelled') await this.writeTotals(tx, change.requestId);
+        if (change.splitRequestId) await this.writeTotals(tx, change.splitRequestId);
+      }
+      return {
+        dayId: day.id,
+        date: date.toISOString().slice(0, 10),
+        kind: day.leaveKind ?? 'casual',
+        paidDays: halvesToDays(halves.paid),
+        unpaidDays: halvesToDays(halves.unpaid),
+        requests,
+      };
+    });
+    // The day is back in the balance of its month: approved leave from that month on that
+    // was unpaid is paid from it while it lasts.
+    if (result && result.paidDays > 0) await this.payFromNewBalance(staffId, monthOf(date));
+    return result;
+  }
+
+  /** Takes one date out of an approved request (cancel, shorten or split), inside the lock. */
+  private async removeDateFromRequest(
+    tx: Prisma.TransactionClient,
+    request: LeaveRequest,
+    date: Date,
+  ): Promise<CancelledLeaveRequest> {
+    const label = (d: Date) => d.toISOString().slice(0, 10);
+    // A part approval covers only its approved dates (MG-Req-Vikram).
+    const part = Boolean(request.approvedFromDate && request.approvedToDate);
+    const from = part ? (request.approvedFromDate as Date) : request.fromDate;
+    const to = part ? (request.approvedToDate as Date) : request.toDate;
+    const before = { status: request.status, fromDate: label(from), toDate: label(to), paidDays: request.paidDays, unpaidDays: request.unpaidDays };
+    const earlier = date.getTime() > from.getTime() ? await this.leaveDates(from, new Date(date.getTime() - DAY_MS)) : [];
+    const later = date.getTime() < to.getTime() ? await this.leaveDates(new Date(date.getTime() + DAY_MS), to) : [];
+    if (!earlier.length && !later.length) {
+      // Its only leave day: the request is cancelled.
+      await tx.leaveRequest.update({ where: { id: request.id }, data: { status: 'cancelled', paidDays: 0, unpaidDays: 0 } });
+      return { requestId: request.id, decidedByStaffId: request.decidedByStaffId, outcome: 'cancelled', before, after: { status: 'cancelled' }, splitRequestId: null };
+    }
+    const keep = earlier.length ? earlier : later;
+    const keepFrom = keep[0];
+    const keepTo = keep[keep.length - 1];
+    if (part) {
+      await tx.leaveRequest.update({
+        where: { id: request.id },
+        data: { approvedFromDate: keepFrom, approvedToDate: keepTo, approvedDays: keep.length },
+      });
+    } else {
+      await tx.leaveRequest.update({
+        where: { id: request.id },
+        data: { fromDate: keepFrom, toDate: keepTo, days: keep.length },
+      });
+    }
+    if (!earlier.length || !later.length) {
+      return {
+        requestId: request.id,
+        decidedByStaffId: request.decidedByStaffId,
+        outcome: 'shortened',
+        before,
+        after: { status: request.status, fromDate: label(keepFrom), toDate: label(keepTo) },
+        splitRequestId: null,
+      };
+    }
+    // Days on both sides: the days after the cancelled one become a request of their own,
+    // approved with the same decision.
+    const laterFrom = later[0];
+    const laterTo = later[later.length - 1];
+    const split = await tx.leaveRequest.create({
+      data: {
+        staffId: request.staffId,
+        kind: request.kind,
+        fromDate: laterFrom,
+        toDate: laterTo,
+        half: null,
+        days: later.length,
+        reason: request.reason,
+        status: 'approved',
+        routedToRole: request.routedToRole,
+        routedToStaffId: request.routedToStaffId,
+        routeReason: request.routeReason,
+        forwardedAt: request.forwardedAt,
+        forwardedByStaffId: request.forwardedByStaffId,
+        forwardNote: request.forwardNote,
+        decidedAt: request.decidedAt,
+        decidedByStaffId: request.decidedByStaffId,
+        decidedByRole: request.decidedByRole,
+        decisionReason: request.decisionReason,
+        sentBackAt: request.sentBackAt,
+        sentBackByStaffId: request.sentBackByStaffId,
+        sentBackNote: request.sentBackNote,
+        overturnedAt: request.overturnedAt,
+        overturnedByStaffId: request.overturnedByStaffId,
+        overturnReason: request.overturnReason,
+        createdAt: request.createdAt,
+      },
+    });
+    await tx.attendanceDay.updateMany({
+      where: { staffId: request.staffId, leaveRequestId: request.id, date: { gt: date } },
+      data: { leaveRequestId: split.id },
+    });
+    return {
+      requestId: request.id,
+      decidedByStaffId: request.decidedByStaffId,
+      outcome: 'split',
+      before,
+      after: { status: request.status, fromDate: label(keepFrom), toDate: label(keepTo), splitFromDate: label(laterFrom), splitToDate: label(laterTo) },
+      splitRequestId: split.id,
+    };
   }
 
   /**

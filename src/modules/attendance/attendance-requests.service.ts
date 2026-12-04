@@ -457,6 +457,10 @@ export class AttendanceRequestsService {
     if (request.status === 'pending') {
       throw new BadRequestException('This request has not been decided yet');
     }
+    if (request.status === 'cancelled') {
+      // Its one day was cancelled when the person started work that day (3 Dec test round).
+      throw new BadRequestException('This leave was cancelled when the person started work that day');
+    }
     if (request.overturnedAt) {
       throw new BadRequestException('This decision has already been overturned');
     }

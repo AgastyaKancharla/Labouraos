@@ -742,3 +742,13 @@ When a call ends for someone who was On visit or Travelling when it started (a f
 - A rejected other ID ("Fake · flag it") of a paid job seeker sends `id_check_failed_refund` (what went wrong, "contact us for a full refund").
 - Old history rows `payment_link_after_id_approval:*` and bells `payment_link_after_id` still display.
 - The link page says "Usually checked within 2 hours during working hours." after the card photo.
+
+## Starting work on a day of approved leave (3 Dec 2026 test round)
+
+Agastya: "take a corporate approach" — never attendance and paid leave for the same day.
+
+- `GET /attendance/today` carries `onApprovedLeave: true` while the day is not started and today is a full day of approved leave (one full-day request, or two half days joined). On such a day the sign-in does **not** open the day by itself.
+- `POST /attendance/login` on such a day answers `409 ON_APPROVED_LEAVE` ("You're on approved leave today. If you start work, today's leave is cancelled and the day goes back to your leave balance.") unless the body has `cancelTodaysLeave: true`. The web app and Laboura Field show that warning with "Start work and cancel today's leave" / "Stay on leave".
+- With the confirmation, under the person's leave lock (`LeaveService.cancelDayForWork`): the day loses its leave; each request covering it loses that date — a one-day request becomes `status: 'cancelled'`, a request starting or ending on it is shortened, one running through it is split (the later days move to a new approved request with the same decision); paid and unpaid days are worked out again from the days, and approved leave of that month on that was unpaid is paid from the day given back (`payFromNewBalance`). Audited per request as `leave.day_cancelled_by_work`; whoever approved the leave gets a `leave_day_cancelled` bell (for your info). The day then starts as usual (Start of day, normal lateness).
+- A half day of leave is kept: the other half is worked, and the day starts without the confirmation (as before).
+- A cancelled request cannot be overturned (`400`).

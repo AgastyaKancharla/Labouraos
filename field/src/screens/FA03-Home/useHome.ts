@@ -47,10 +47,12 @@ export function useTargetDashboard() {
 export function useAttendanceLogin() {
   const client = useQueryClient();
   const endpoints = useEndpoints();
-  return useMutation<AttendanceToday, Error>({
-    mutationFn: async () => {
+  return useMutation<AttendanceToday, Error, { cancelTodaysLeave?: boolean } | void>({
+    mutationFn: async (options) => {
       const fix = await readLocation(locationProvider);
-      const today = await endpoints.attendance.login({ latitude: fix.latitude, longitude: fix.longitude });
+      // On a day of approved leave the agent confirmed that starting work cancels it (3 Dec test round).
+      const confirm = options && options.cancelTodaysLeave ? { cancelTodaysLeave: true } : {};
+      const today = await endpoints.attendance.login({ latitude: fix.latitude, longitude: fix.longitude, ...confirm });
       // The day's check-in point with its accuracy (guide: "Check-in: at the start
       // of the day the app records the agent's GPS location"); used by the Team
       // Lead to send the nearest agent. Best effort: the login already counts.
