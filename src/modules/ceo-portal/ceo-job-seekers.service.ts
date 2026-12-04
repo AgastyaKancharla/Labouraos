@@ -207,6 +207,9 @@ export class CeoJobSeekersService {
           trades: { select: { trade: true, isPrimary: true } },
           identityVerifications: { select: { status: true }, orderBy: { createdAt: 'desc' } },
           registeredBy: { select: { name: true } },
+          // The hits that count now, counted like the profile's "Hits 1 of 3" (not reversed, not from an
+          // earlier guarantee), so the list and the profile never disagree (Team Lead browser test B5, 5 Dec).
+          _count: { select: { hits: { where: { reversedAt: null, supersededAt: null } } } },
         },
       }),
       this.summary(now, policy.jobSeekerGuaranteeDays, policy.maxHits, query.scope),
@@ -226,7 +229,7 @@ export class CeoJobSeekersService {
         salaryMaxPaise: s.maxSalary,
         salaryPeriod: s.salaryPeriod,
         status: s.status,
-        hits: s.hitCount,
+        hits: s._count.hits,
         maxHits: policy.maxHits,
         kyc: this.kycOf(s.identityVerifications),
         paidAt: s.paymentReceivedAt?.toISOString() ?? null,

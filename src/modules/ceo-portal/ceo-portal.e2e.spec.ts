@@ -255,4 +255,20 @@ describe('CEO portal endpoints', () => {
     for (const digits of inside) expect([digits, await ids(digits)]).toEqual([digits, expect.not.arrayContaining([seeker.id])]);
     expect(await ids('JS-00001')).not.toContain(seeker.id);
   });
+
+  it('shows on the list the hits that count, the same number as the profile (B5, 5 Dec)', async () => {
+    const seeker = await makePaidSeeker(0);
+    const at = new Date();
+    await prisma.jobSeekerHit.createMany({
+      data: [
+        { jobSeekerId: seeker.id, reason: 'offer_declined', recordedBy: 'system', recordedAt: at },
+        { jobSeekerId: seeker.id, reason: 'no_pickup', recordedBy: 'system', recordedAt: at, reversedAt: at },
+        { jobSeekerId: seeker.id, reason: 'no_pickup', recordedBy: 'system', recordedAt: at, supersededAt: at },
+      ],
+    });
+    const list = await request(server()).get('/ceo/job-seekers').query({ search: seeker.code }).set('Authorization', `Bearer ${tokens.ceo}`).expect(200);
+    expect(list.body.rows[0]).toMatchObject({ id: seeker.id, hits: 1 });
+    const profile = await request(server()).get(`/ceo/job-seekers/${seeker.id}`).set('Authorization', `Bearer ${tokens.ceo}`).expect(200);
+    expect(profile.body.hits).toEqual({ count: 1, max: list.body.rows[0].maxHits });
+  });
 });
