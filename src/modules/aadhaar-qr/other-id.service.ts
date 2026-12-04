@@ -520,33 +520,40 @@ export class OtherIdService {
   }
 
   private async approveAadhaarReview(subject: SubjectRow, verificationId: string, approval: AadhaarApproval, actor: { id: string; role: string }, now: Date): Promise<void> {
+    const changes = approval.nameChanges || Boolean(approval.aadhaarDateOfBirth);
+    // The audit row is written inside the same transaction as the correction (Codex on #267), so the
+    // check, the corrected details and their audit commit or roll back together. Its code and device
+    // are taken before the transaction (AuditService.prepare, Security L2).
+    const prepared = changes ? await this.audit.prepare() : undefined;
+    // Like every job seeker edit (EditPolicyService.logEdit): the audit service writes personal values
+    // as "[changed]", so only which fields changed, who, when and why are kept.
+    const changedFields = [...(approval.nameChanges ? ['name'] : []), ...(approval.aadhaarDateOfBirth ? ['dateOfBirth'] : [])];
     await this.prisma.$transaction(async (tx) => {
       const changed = await tx.identityVerification.updateMany({
         where: { id: verificationId, status: 'pending' },
         data: { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: now, failureReason: null },
       });
       if (changed.count !== 1) throw new ConflictException(ALREADY_DECIDED_MESSAGE);
-      if (approval.nameChanges || approval.aadhaarDateOfBirth) {
-        await tx.jobSeeker.update({
-          where: { id: subject.id },
-          data: { name: approval.aadhaarName, dateOfBirth: approval.aadhaarDateOfBirth ?? undefined },
-        });
-      }
-    });
-    if (!approval.nameChanges && !approval.aadhaarDateOfBirth) return;
-    // Like every job seeker edit (EditPolicyService.logEdit): the audit service writes personal values
-    // as "[changed]", so only which fields changed, who, when and why are kept.
-    const changedFields = [...(approval.nameChanges ? ['name'] : []), ...(approval.aadhaarDateOfBirth ? ['dateOfBirth'] : [])];
-    await this.audit.log({
-      actorId: actor.id,
-      action: 'job_seeker.details_from_aadhaar',
-      entityType: 'job_seeker',
-      entityCode: subject.code,
-      before: { ...(approval.nameChanges ? { name: approval.before.name } : {}), ...(approval.aadhaarDateOfBirth ? { dateOfBirth: approval.before.dateOfBirth?.toISOString().slice(0, 10) ?? null } : {}) },
-      after: { ...(approval.nameChanges ? { name: approval.aadhaarName } : {}), ...(approval.aadhaarDateOfBirth ? { dateOfBirth: approval.aadhaarDateOfBirth.toISOString().slice(0, 10) } : {}), source: 'aadhaar_signed_by_uidai' },
-      changedFields,
-      reason: approval.reason ?? 'Aadhaar approved by the Team Lead: the registered details follow the Aadhaar',
-      city: subject.city,
+      if (!changes) return;
+      await tx.jobSeeker.update({
+        where: { id: subject.id },
+        data: { name: approval.aadhaarName, dateOfBirth: approval.aadhaarDateOfBirth ?? undefined },
+      });
+      await this.audit.log(
+        {
+          actorId: actor.id,
+          action: 'job_seeker.details_from_aadhaar',
+          entityType: 'job_seeker',
+          entityCode: subject.code,
+          before: { ...(approval.nameChanges ? { name: approval.before.name } : {}), ...(approval.aadhaarDateOfBirth ? { dateOfBirth: approval.before.dateOfBirth?.toISOString().slice(0, 10) ?? null } : {}) },
+          after: { ...(approval.nameChanges ? { name: approval.aadhaarName } : {}), ...(approval.aadhaarDateOfBirth ? { dateOfBirth: approval.aadhaarDateOfBirth.toISOString().slice(0, 10) } : {}), source: 'aadhaar_signed_by_uidai' },
+          changedFields,
+          reason: approval.reason ?? 'Aadhaar approved by the Team Lead: the registered details follow the Aadhaar',
+          city: subject.city,
+        },
+        tx,
+        prepared,
+      );
     });
   }
 

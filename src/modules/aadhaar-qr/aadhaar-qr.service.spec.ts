@@ -102,7 +102,7 @@ function setup(options: { trusted?: TrustedKey[] } = {}) {
     ],
   });
   const auditCalls: Record<string, unknown>[] = [];
-  const audit = { log: jest.fn(async (entry: Record<string, unknown>) => void auditCalls.push(entry)) };
+  const audit = { log: jest.fn(async (entry: Record<string, unknown>) => void auditCalls.push(entry)), prepare: jest.fn(async () => ({ code: 'AUD-TEST', device: null })) };
   const flagCalls: Record<string, unknown>[] = [];
   const flags = {
     raise: jest.fn(async (params: Record<string, unknown>, options?: { tx?: unknown }) => {
@@ -795,6 +795,22 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
           changedFields: ['name', 'dateOfBirth'],
         }));
         expect(ctx.auditCalls).toContainEqual(expect.objectContaining({ action: 'identity.aadhaar_name_approved', after: expect.objectContaining({ samePerson: true, nameKind: 'spelling', decisionClass: 'A' }) }));
+        // Codex on #267: the correction's audit row is written inside the same transaction (its code taken before).
+        const call = (ctx.audit.log.mock.calls as unknown as [Record<string, unknown>, unknown, unknown][]).find(([entry]) => entry.action === 'job_seeker.details_from_aadhaar')!;
+        expect(call[1]).toBe(ctx.prisma);
+        expect(call[2]).toEqual({ code: 'AUD-TEST', device: null });
+      });
+
+      it('a failed audit write rolls the correction back with it (the audit runs inside the transaction)', async () => {
+        const ctx = await waiting();
+        ctx.audit.log.mockImplementation(async (entry: Record<string, unknown>) => {
+          if (entry.action === 'job_seeker.details_from_aadhaar') throw new Error('audit write failed');
+        });
+        // The fake transaction has no rollback; the real one does: what matters here is that the error escapes the transaction.
+        const tx = jest.spyOn(ctx.prisma, '$transaction');
+        await expect(ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true })).rejects.toThrow('audit write failed');
+        expect(tx).toHaveBeenCalledTimes(1);
+        await expect(tx.mock.results[0]!.value).rejects.toThrow('audit write failed');
       });
 
       it('B (very different name or another surname): also "I spoke to him" and a reason, else 400', async () => {
