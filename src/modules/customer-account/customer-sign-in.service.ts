@@ -1,4 +1,5 @@
 import { productLanguage } from '../../common/language/english-only';
+import { smsCodesAvailable, SMS_NOT_AVAILABLE_MESSAGE } from '../../common/otp/sms-availability';
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -117,6 +118,10 @@ export class CustomerSignInService {
     accountId: string | null,
   ) {
     if (!caller.installationId) throw installationRequired();
+    // "Send by SMS" while SMS is off (production): a clear refusal before any limit is used.
+    if (body?.channel === 'sms' && !smsCodesAvailable()) {
+      throw bad(CUSTOMER_ERROR_CODES.SMS_NOT_AVAILABLE, SMS_NOT_AVAILABLE_MESSAGE, HttpStatus.CONFLICT);
+    }
     const now = this.clock.now();
     const resendOf = typeof body?.requestId === 'string' && body.requestId ? body.requestId : undefined;
     if (resendOf) {

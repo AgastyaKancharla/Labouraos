@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, CodeInput, Text } from '@/components';
 import type { OtpSent } from '@/api/endpoints';
+import { WhenSmsCodes } from '@/api/serverFeatures';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
 import { formatCountdown } from '@/lib/format';
@@ -118,16 +119,19 @@ export function OtpStep({ send, verify, intro, sendLabel, verifyLabel, codeLabel
         <Button label={verifyLabel} style={styles.flex} disabled={code.length !== 6} loading={busy} onPress={() => void doVerify()} testID={`${testID}-verify`} />
       </View>
       {!waiting && resends < MAX_RESENDS ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('otp.sendBySms')}
-          disabled={busy}
-          onPress={() => void doSend('sms')}
-          style={styles.sms}
-          testID={`${testID}-sms`}
-        >
-          <Text style={styles.smsText}>{t('otp.sendBySms')}</Text>
-        </Pressable>
+        // Only while SMS is on (production 4 Dec: WhatsApp only, SMS_PROVIDER_MODE=off).
+        <WhenSmsCodes>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('otp.sendBySms')}
+            disabled={busy}
+            onPress={() => void doSend('sms')}
+            style={styles.sms}
+            testID={`${testID}-sms`}
+          >
+            <Text style={styles.smsText}>{t('otp.sendBySms')}</Text>
+          </Pressable>
+        </WhenSmsCodes>
       ) : null}
       <ErrorBanner error={error} />
     </View>

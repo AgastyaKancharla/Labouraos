@@ -47,6 +47,8 @@ describe('Phase 6.5 Task 5: Health Check & Readiness Probe Split', () => {
         upiCollection: process.env.COMPANY_UPI_VPA?.trim() && process.env.COMPANY_UPI_PAYEE_NAME?.trim()
           ? 'configured'
           : 'UPI collection not configured',
+        smsCodes: process.env.SMS_PROVIDER_MODE?.trim().toLowerCase() !== 'off',
+        cardPayments: expect.any(Boolean),
       });
       expect(dbSpy).not.toHaveBeenCalled();
       expect(redisSpy).not.toHaveBeenCalled();
@@ -194,6 +196,8 @@ describe('Phase 6.5 Task 5: Health Check & Readiness Probe Split', () => {
         upiCollection: process.env.COMPANY_UPI_VPA?.trim() && process.env.COMPANY_UPI_PAYEE_NAME?.trim()
           ? 'configured'
           : 'UPI collection not configured',
+        smsCodes: process.env.SMS_PROVIDER_MODE?.trim().toLowerCase() !== 'off',
+        cardPayments: expect.any(Boolean),
       });
     });
 
@@ -205,12 +209,32 @@ describe('Phase 6.5 Task 5: Health Check & Readiness Probe Split', () => {
         process.env.COMPANY_UPI_PAYEE_NAME = '';
         const res = await request(app.getHttpServer()).get('/health');
         expect(res.status).toBe(200);
-        expect(res.body).toEqual({ status: 'ok', upiCollection: 'UPI collection not configured' });
+        expect(res.body).toEqual(expect.objectContaining({ status: 'ok', upiCollection: 'UPI collection not configured' }));
       } finally {
         if (originalVpa === undefined) delete process.env.COMPANY_UPI_VPA;
         else process.env.COMPANY_UPI_VPA = originalVpa;
         if (originalPayeeName === undefined) delete process.env.COMPANY_UPI_PAYEE_NAME;
         else process.env.COMPANY_UPI_PAYEE_NAME = originalPayeeName;
+      }
+    });
+
+    it('says whether the screens may offer "Send by SMS" and "Pay by card" (production: neither)', async () => {
+      const saved = { sms: process.env.SMS_PROVIDER_MODE, card: process.env.CARD_PAYMENTS_ENABLED };
+      try {
+        process.env.SMS_PROVIDER_MODE = 'off';
+        process.env.CARD_PAYMENTS_ENABLED = 'false';
+        const off = await request(app.getHttpServer()).get('/health');
+        expect(off.status).toBe(200);
+        expect(off.body).toEqual(expect.objectContaining({ status: 'ok', smsCodes: false, cardPayments: false }));
+        process.env.SMS_PROVIDER_MODE = 'mock';
+        process.env.CARD_PAYMENTS_ENABLED = 'true';
+        const on = await request(app.getHttpServer()).get('/health');
+        expect(on.body).toEqual(expect.objectContaining({ smsCodes: true, cardPayments: true }));
+      } finally {
+        if (saved.sms === undefined) delete process.env.SMS_PROVIDER_MODE;
+        else process.env.SMS_PROVIDER_MODE = saved.sms;
+        if (saved.card === undefined) delete process.env.CARD_PAYMENTS_ENABLED;
+        else process.env.CARD_PAYMENTS_ENABLED = saved.card;
       }
     });
 

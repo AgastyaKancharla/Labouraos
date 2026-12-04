@@ -1,4 +1,5 @@
 import { productLanguage } from '../../common/language/english-only';
+import { cardPaymentsEnabled } from './card-payments';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Payment, Prisma } from '@prisma/client';
@@ -359,11 +360,13 @@ export class UpiCollectionService {
       code: payment.code, upiReference: payment.upiReference!, expectedAmountPaise: payment.expectedAmountPaise,
     });
     // 21 Nov (rev 204): card / netbanking only when a bank API offers them (none today); direct UPI always.
-    const extraMethods = this.bank
+    // UPI first: a card option only while card payments are on (CARD_PAYMENTS_ENABLED, card-payments.ts).
+    const cardPayments = cardPaymentsEnabled();
+    const extraMethods = (this.bank
       ? safeExtraMethods(await this.bank.extraMethods({
         paymentId: payment.id, paymentCode: payment.code, amountPaise: payment.expectedAmountPaise, upiReference: payment.upiReference!,
       }))
-      : [];
+      : []).filter((method) => cardPayments || method.kind !== 'card');
     return {
       type: payment.type,
       description: payment.type === 'activation' ? 'Job seeker registration' : payment.type === 'bypass_charge' ? 'No-bypass charge (agreement)' : payment.type === 'replacement_upgrade' ? 'Replacement salary difference' : payment.type === 'first_hire_fee' ? 'First hire (₹499)' : payment.type === 'guarantee_upgrade' ? 'Replacement guarantee for your first hire' : 'Placement fee',
@@ -375,6 +378,7 @@ export class UpiCollectionService {
       upiUri: uri,
       qrSvg: buildUpiQr(uri).svg,
       extraMethods,
+      cardPayments,
       confirmsAutomatically: this.bank?.confirmsAutomatically ?? false,
     };
   }
@@ -479,7 +483,7 @@ export class UpiCollectionService {
 
   async renderPaymentPage(token: string) {
     const details = await this.getPaymentPage(token);
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pay Laboura</title><style>body{font:16px system-ui,sans-serif;max-width:34rem;margin:0 auto;padding:1rem;color:#172033}main{border:1px solid #d9dfeb;border-radius:1rem;padding:1.25rem}h1{font-size:1.5rem}svg{display:block;width:min(80vw,20rem);height:auto;margin:1rem auto}button,a{display:block;width:100%;box-sizing:border-box;padding:.85rem;margin:.6rem 0;border:0;border-radius:.5rem;background:#155eef;color:white;text-align:center;font:inherit;text-decoration:none}input{box-sizing:border-box;width:100%;padding:.75rem;margin:.5rem 0}small{color:#526078}</style></head><body><main><h1>Pay Laboura</h1><p>${escapeHtml(details.description)}</p><p><strong>₹${escapeHtml(details.amount)}</strong></p><p>Pay to ${escapeHtml(details.payeeName)}</p>${details.qrSvg}<a href="${escapeHtml(details.upiUri)}">Pay with a UPI app</a><form method="post" action="/payments/request/${encodeURIComponent(token)}/card"><button type="submit">Pay by card</button></form><form method="post" action="/payments/request/${encodeURIComponent(token)}/utr-hint"><label for="utr">Paid already? Enter your UPI reference number (12 digits) to help us find it faster</label><input id="utr" name="utr" inputmode="numeric" pattern="[0-9]{12}" maxlength="12"><button type="submit">Send reference hint</button></form><small>Payment is confirmed once it reaches Laboura's bank. A UTR hint does not confirm payment.</small></main></body></html>`;
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pay Laboura</title><style>body{font:16px system-ui,sans-serif;max-width:34rem;margin:0 auto;padding:1rem;color:#172033}main{border:1px solid #d9dfeb;border-radius:1rem;padding:1.25rem}h1{font-size:1.5rem}svg{display:block;width:min(80vw,20rem);height:auto;margin:1rem auto}button,a{display:block;width:100%;box-sizing:border-box;padding:.85rem;margin:.6rem 0;border:0;border-radius:.5rem;background:#155eef;color:white;text-align:center;font:inherit;text-decoration:none}input{box-sizing:border-box;width:100%;padding:.75rem;margin:.5rem 0}small{color:#526078}</style></head><body><main><h1>Pay Laboura</h1><p>${escapeHtml(details.description)}</p><p><strong>₹${escapeHtml(details.amount)}</strong></p><p>Pay to ${escapeHtml(details.payeeName)}</p>${details.qrSvg}<a href="${escapeHtml(details.upiUri)}">Pay with a UPI app</a>${details.cardPayments ? `<form method="post" action="/payments/request/${encodeURIComponent(token)}/card"><button type="submit">Pay by card</button></form>` : ''}<form method="post" action="/payments/request/${encodeURIComponent(token)}/utr-hint"><label for="utr">Paid already? Enter your UPI reference number (12 digits) to help us find it faster</label><input id="utr" name="utr" inputmode="numeric" pattern="[0-9]{12}" maxlength="12"><button type="submit">Send reference hint</button></form><small>Payment is confirmed once it reaches Laboura's bank. A UTR hint does not confirm payment.</small></main></body></html>`;
   }
 
   async saveUtrHint(token: string, utr: unknown) {

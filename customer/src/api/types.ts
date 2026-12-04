@@ -91,6 +91,12 @@ export interface AppConfig {
   referralLeads?: boolean;
   /** Businesses' "a worker left" report is switched on (contract 8.2). */
   workerLeftReports?: boolean;
+  /**
+   * Codes may be asked for by SMS (`channel: 'sms'`). False while SMS is off on the
+   * server (production: WhatsApp only); the server then refuses with SMS_NOT_AVAILABLE.
+   * The app has no "Send by SMS" today, so nothing reads it yet.
+   */
+  smsCodes?: boolean;
 }
 
 /** A fresh OTP the person typed, sent inside the request it protects. */

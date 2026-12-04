@@ -7,7 +7,7 @@ import { useI18n, type MessageKey } from '@/i18n';
 import { formatCountdown } from '@/lib/format';
 import { routes } from '@/navigation/routes';
 import { colors } from '@/theme';
-import { codeErrorKey } from '../FA01-Login/messages';
+import { codeErrorKey, refusalParams } from '../FA01-Login/messages';
 
 const CODE_LENGTH = 6;
 
@@ -22,6 +22,7 @@ export default function LoginCodeScreen({ now = Date.now }: { now?: () => number
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
+  const [errorParams, setErrorParams] = useState<{ address: string } | undefined>(undefined);
   const [remaining, setRemaining] = useState(() =>
     pendingLogin ? new Date(pendingLogin.expiresAt).getTime() - now() : 0,
   );
@@ -50,6 +51,7 @@ export default function LoginCodeScreen({ now = Date.now }: { now?: () => number
       router.replace(routes.home);
     } catch (error) {
       setErrorKey(codeErrorKey(error));
+      setErrorParams(refusalParams(error));
       setCode('');
     } finally {
       setBusy(false);
@@ -85,7 +87,7 @@ export default function LoginCodeScreen({ now = Date.now }: { now?: () => number
               testID="login-code"
             />
           </Card>
-          {errorKey ? <Banner tone="error" message={t(fromCeo && errorKey === 'fa02.invalidCode' ? 'fa02.invalidCodeCeo' : errorKey)} testID="code-error" /> : null}
+          {errorKey ? <Banner tone="error" message={t(fromCeo && errorKey === 'fa02.invalidCode' ? 'fa02.invalidCodeCeo' : errorKey, errorParams)} testID="code-error" /> : null}
           {expired ? (
             <>
               <Banner tone="warn" message={t('fa02.expired')} testID="code-expired" />

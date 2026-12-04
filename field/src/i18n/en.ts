@@ -116,7 +116,9 @@ export const en = {
   'fa01.devicePending': 'This phone is waiting for your Team Lead to approve it. Ask them to approve phone {device}, then sign in again.',
   'fa01.accountInactive': 'This account is not active. Talk to your Team Lead.',
   'fa01.tooManyTries': 'Too many tries. Wait a minute and try again.',
-  'fa01.notForThisApp': 'This app is for field agents. Please sign in at app.laboura.com.',
+  // The office address comes from the server's own refusal (PUBLIC_APP_URL: app.laboura.in on production).
+  'fa01.notForThisApp': 'This app is for field agents. Please sign in at {address}.',
+  'fa01.notForThisAppNoAddress': 'This app is for field agents. Please sign in at the office web app.',
 
   'fa02.title': 'Call your Team Lead for your code',
   'fa02.help': 'Your Team Lead sees your request and reads the code to you over the phone.',

@@ -205,7 +205,7 @@ When the app first starts, no staff accounts exist. A one-time "bootstrap" reque
    - **CEO name**, for example `Sanket`.
    - **CEO email** (optional), for example `ceo@laboura.in`.
    - **Bootstrap secret**: paste the value from 1.
-   - Click **Create the CEO account**. The page shows the **staff code** (for example `CEO-00001`) and a **temporary password** (for example `K7M4-Q2PX`), shown only this once and valid for 24 hours. Write both down. The page works only while no staff account exists; after that it answers that set-up is already done.
+   - Click **Create the CEO account**. The page shows the **staff code** (for example `CEO-00001`) and a **temporary password** (for example `K7M4-Q2PX`), shown only this once and valid for 72 hours. Write both down. The page works only while no staff account exists; after that it answers that set-up is already done.
 
    *If the set-up page does not open*, use the browser console on your own Laboura address instead (still nothing goes through another website): open `https://<your laboura-api address>/health` in Chrome, press **Ctrl+Shift+J** (Mac: **Cmd+Option+J**), paste this with your own values, and press **Enter**:
    ```js
@@ -331,7 +331,7 @@ Only when the **only** CEO has lost their password or authenticator phone and no
    ```sh
    BREAK_GLASS_CONFIRM='THE-SAME-SECRET' npm run break-glass:ceo -- CEO-00001
    ```
-   It prints a **temporary password** for that CEO (shown only this once, valid 24 hours). It removes the CEO's authenticator, ends every session and puts the account back to "Not signed in yet"; approved devices stay. An audit row (actor `break_glass`) and a password reset history row are written.
+   It prints a **temporary password** for that CEO (shown only this once, valid 72 hours). It removes the CEO's authenticator, ends every session and puts the account back to "Not signed in yet"; approved devices stay. An audit row (actor `break_glass`) and a password reset history row are written.
 4. The CEO signs in at `/login` with the staff code and the temporary password and sets a new password and a new authenticator (as in Step 7, part 3).
 5. **Remove the secret again**: Environment, delete `BREAK_GLASS_SECRET`, **Save Changes**.
 
@@ -571,7 +571,8 @@ If something does not open: wait an hour (the Hostinger change may still be spre
 | `CLOUDFLARE_ACCESS_ENFORCED`, `CLOUDFLARE_ACCESS_TEAM_DOMAIN`, `CLOUDFLARE_ACCESS_AUD` | Step 9 | Identity check in front of the office consoles |
 | `ALERT_WEBHOOK_URL` | Slack-style webhook | Where error alerts are posted |
 | `UIDAI_CERT_FINGERPRINTS` | The go-live check (Step "Before real data") | SHA-256 fingerprints of the UIDAI certificates in the code, confirmed against UIDAI's page; the live service won't start until they match |
-| `OTP_PROVIDER_MODE`, `SMS_PROVIDER_MODE`, `PAYMENT_PROVIDER_MODE`, `WHATSAPP_PROVIDER_MODE`, `TELEPHONY_PROVIDER_MODE` | `mock` (fixed) until each vendor is signed up | Picks the mock or the real vendor; the only switch for each vendor |
+| `OTP_PROVIDER_MODE`, `SMS_PROVIDER_MODE`, `PAYMENT_PROVIDER_MODE`, `WHATSAPP_PROVIDER_MODE`, `TELEPHONY_PROVIDER_MODE` | `mock` (fixed) until each vendor is signed up | Picks the mock or the real vendor; the only switch for each vendor. `SMS_PROVIDER_MODE=off` (production, WhatsApp only): the code screens (office web app, public pages, Laboura Field) hide "Send by SMS" (`smsCodes: false` on `GET /health` and on the customer app's `GET /config`), and a code asked for by SMS anyway answers `409 SMS_NOT_AVAILABLE` |
+| `CARD_PAYMENTS_ENABLED` | `true` on the test setup (render.yaml, render.free.yaml), `false` on production (render.production.yaml) | "Pay by card" (owner policy: UPI first, a card only when a card gateway exists). `false`: no card option on the pay page and `POST /payments/request/:token/card` answers `409 CARD_PAYMENTS_OFF`. `true`: the card is offered, but the live setup (`LABOURA_SETUP=live`) offers it only with a real gateway (`PAYMENT_PROVIDER_MODE` `real`/`razorpay` and `RAZORPAY_KEY_ID` + `RAZORPAY_KEY_SECRET`), never the pretend one. Unset: on with a real gateway, otherwise only outside production. `GET /health` says `cardPayments` |
 | `CUSTOMER_PUSH_PROVIDER_MODE` | `mock` (fixed) until push is tested on a real phone | Laboura app notifications: `mock` writes them to the log; `real` sends them through Expo's free push service (Google FCM for Android, Apple APNs for iPhone). The inbox inside the app works either way. Before `real`: upload the Firebase server key (FCM V1 service account) to the Expo project, and later the Apple push key |
 | `EXPO_ACCESS_TOKEN` | empty | Only if "enhanced push security" is switched on in the Expo account; the worker copies it from the web service |
 | `SMS_API_KEY`, `SMS_API_URL`, `DLT_SENDER_ID`, `DLT_TEMPLATE_ID`, `DLT_ENTITY_ID`, `SMS_DLT_TEMPLATE_IDS` | From the SMS gateway | OTP and SMS messages. Register a DLT template for every SMS template name, including `replacement_upgrade_cancelled` ("your replacement was cancelled because the salary difference was not paid in time", rev 178), `selection_cancelled` (to the job seeker: "the job you were selected for was cancelled", Fable re-check) `interview_cancelled` (to the job seeker: "your interview is cancelled because the business is suspended") and `phone_number_changed` (to the OLD number: "the mobile number on your Laboura record {code} was changed to one ending {newLast4}; call Laboura if this was not you", security M3), and add its id to `SMS_DLT_TEMPLATE_IDS` |
