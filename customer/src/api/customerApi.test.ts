@@ -78,6 +78,10 @@ describe('the contract mapping (docs/customer-app-api.md)', () => {
     const notBooked = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, guarantee: { active: true, day: 3 }, interview: { state: 'pending', businessName: 'Should not show' } });
     expect(notBooked.interview).toBeNull();
     expect(toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, nextAction: 'pay_again' }).guarantee.status).toBe('deactivated');
+    // 4 Dec 2026: "partly verified" (his Aadhaar is genuine, the name is being checked) is read from idCheck.
+    const partly = toJobSeekerHome({ kind: 'job_seeker', status: 'paid_waiting_id', steps: { payment: true }, currentStep: 'id_check', payment: { state: 'confirmed' }, idCheck: { waitingForTeamLead: true, lastResult: 'pending', partlyVerified: true, anotherIdRequested: true } });
+    expect(partly).toMatchObject({ idPartlyVerified: true, anotherIdRequested: true, steps: { idCheck: 'in_progress' } });
+    expect(toJobSeekerHome({ kind: 'job_seeker', steps: {}, idCheck: { waitingForTeamLead: true, lastResult: 'pending', anotherIdRequested: true } })).toMatchObject({ idPartlyVerified: false, anotherIdRequested: false });
   });
 
   it('business Home: tracker, drafts first (confirmable), open vacancies wait for the visit until approved', () => {

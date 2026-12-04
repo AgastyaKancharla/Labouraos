@@ -743,6 +743,18 @@ When a call ends for someone who was On visit or Travelling when it started (a f
 - Old history rows `payment_link_after_id_approval:*` and bells `payment_link_after_id` still display.
 - The link page says "Usually checked within 2 hours during working hours." after the card photo.
 
+## Aadhaar partly verified (4 Dec 2026)
+
+Design: `docs/design/aadhaar-partly-verified-design-2026-12-04.md`. A genuine Aadhaar (UIDAI's signature, 18+) whose name does not match the registered name stays `pending` (`vendor = uidai_secure_qr`) for the Team Lead, as since 3 Dec. Now:
+
+- **Staff wording.** `GET /job-seekers/:id/registration-status` (and the screens built on it: CA08c, Laboura Field FA10b/c/e, the stuck box) gives `steps.idCheck.reason = "Aadhaar partly verified · waiting for Team Lead"` and `steps.idCheck.partlyVerified { status, reason, hint, tellHim, nameKind, registeredName, nameOnAadhaar, anotherIdRequested }`; the call agent profile (`GET /call-work/people/:ref`) has the same object as `partlyVerified`, and the CEO / Manager / Team Lead job seeker page has it as `registration.idCheck.partlyVerified`. Each route keeps its own read scope; nothing new is shown to anyone who could not already see the person. `nameKind` (`src/modules/aadhaar-qr/partly-verified.ts`): `matched`, `spelling`, `initials`, `order_or_missing_words`, `different_surname`, `very_different`.
+- **Job seeker.** `/registration/:token/status` and the customer app's job seeker home carry `idCheck.partlyVerified` and `idCheck.anotherIdRequested` (booleans only, never the Aadhaar name).
+- **Side by side.** `GET /team-lead/registrations` rows waiting for this Team Lead's own decision carry `comparison { name, dateOfBirth, gender, area, mobile { last4, linkedToAadhaar }, summary, decisionClass A|B|C, needsCall, dateOfBirthChanges }`; `GET /identity/job-seekers/:id/aadhaar-check` carries it (and `anotherIdRequestedAt`) only for a viewer who may decide it now. Rows also carry `needsTeamLead`; `summary.toCheck` counts those and `summary.automatic` the rest (shown folded on T-Verify).
+- **Decision** (`POST /team-lead/registrations/:id/check`, `POST /identity/job-seekers/:id/other-id/decision`, `.../registration-check`), body `verdict`:
+  - `ok` on a partly verified Aadhaar needs `samePerson: true`; when the names are very different or another surname (class B) or the date of birth differs (class C), also `spokeToHim: true` and `note` (the reason). `400` otherwise, nothing changed. On approval the job seeker's `name` becomes the Aadhaar name, and `dateOfBirth` the Aadhaar's full date when it differs or was not typed, in the same transaction as the check (audit `job_seeker.details_from_aadhaar`, before/after written as `[changed]` like every job seeker edit, with the reason).
+  - `not_same` (Aadhaar only) with `rejectKind: "mistake"` (ID not verified: failed check, no flag, check recorded as `not_verified`) or `"on_purpose"` (the existing fake path: `registration_suspect` flag for the Manager, check `fake`); `note` required. `fake` on an Aadhaar means `on_purpose`.
+  - `another_id`: the Aadhaar keeps waiting; `IdentityVerification.anotherIdRequestedAt/ByStaffId` are set (once), audit `identity.another_id_requested`, the job seeker gets his registration link again (existing `consent_link` template, WhatsApp first, SMS backup) and the agent who holds him an `agent_reminder` bell. Not a registration check.
+
 ## Starting work on a day of approved leave (3 Dec 2026 test round)
 
 Agastya: "take a corporate approach" — never attendance and paid leave for the same day.

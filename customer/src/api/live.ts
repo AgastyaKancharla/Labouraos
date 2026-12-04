@@ -169,6 +169,8 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
       payment: paymentStep,
     },
     stuckReason: typeof stopped === 'string' ? stopped : typeof stopped?.reason === 'string' ? stopped.reason : null,
+    idPartlyVerified: w.idCheck?.partlyVerified === true,
+    anotherIdRequested: w.idCheck?.partlyVerified === true && w.idCheck?.anotherIdRequested === true,
     payment: { status: paid ? 'paid' : payState === 'confirming' ? 'confirming' : 'not_paid', amountPaise },
     guarantee: {
       status,

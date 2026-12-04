@@ -110,6 +110,14 @@ export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profil
           <View style={styles.gap}>
             <StepList testID="js-step" steps={steps} />
             {home.stuckReason ? <Banner tone="warn" message={home.stuckReason} testID="js-home-stuck" /> : null}
+            {home.idPartlyVerified ? (
+              <Banner
+                tone="ok"
+                title={t('idPartly.title')}
+                message={home.anotherIdRequested ? `${t('idPartly.body')} ${t('idPartly.anotherIdHome')}` : t('idPartly.body')}
+                testID="js-home-id-partly"
+              />
+            ) : null}
             {waitingId || idWhileConfirming ? <Banner tone="info" message={t('jsHome.waitingId')} testID="js-home-waiting-id-note" /> : <Text variant="muted">{t('jsHome.payLast')}</Text>}
             <Button label={t('jsHome.continue')} onPress={() => router.push(routes.verify('registration', profileId))} testID="js-home-continue" />
             <Button label={t('jsHome.needHelp')} variant="secondary" onPress={() => router.push(routes.help)} testID="js-home-help" />

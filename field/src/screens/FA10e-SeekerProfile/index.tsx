@@ -18,6 +18,7 @@ import { AadhaarQrScan } from '../_selling/AadhaarQrScan';
 import { OtherIdPhoto } from '../_selling/OtherIdPhoto';
 import { Avatar, WaitingMark } from '../_lists';
 import { seekerGuaranteeLine, seekerStatusText, seekerTradeLine } from '../FA10d-MyJobSeekers';
+import { PartlyVerifiedNote } from '../_selling/PartlyVerifiedNote';
 
 /** Each registration step's mark: ✓ done, … sent or waiting, ✗ stuck, – not started. */
 function mark(step: Step): { icon: string; color: string; fill: string } {
@@ -192,6 +193,7 @@ function RegistrationSteps({ p }: { p: SeekerPage }) {
           </View>
         );
       })}
+      <PartlyVerifiedNote info={s.idCheck.partlyVerified} />
     </Card>
   );
 }

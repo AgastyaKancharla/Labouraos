@@ -17,6 +17,7 @@ import { colors, fonts } from '@/theme';
 import { ErrorBanner, Note, QueryView, useNow } from './index';
 import { AadhaarQrScan } from './AadhaarQrScan';
 import { OtherIdPhoto } from './OtherIdPhoto';
+import { PartlyVerifiedNote } from './PartlyVerifiedNote';
 
 const STATUS_POLL_MS = 5000;
 const RELATIONS = ['brother', 'sister', 'parent', 'spouse', 'friend', 'other'] as const;
@@ -111,7 +112,8 @@ function Panel({ status: s, variant, refetch: refetchStatus }: { status: JobSeek
       label: t('fa10b.idCheck'),
       step: s.steps.idCheck,
       // Another ID waiting for the Team Lead (rev 154): say so instead of "in progress".
-      detail: s.steps.idCheck.state === 'in_progress' && s.steps.idCheck.reason ? t('fa10b.idWaiting') : '',
+      // 4 Dec 2026: a genuine Aadhaar whose name differs says "partly verified", not "photo of his ID card".
+      detail: s.steps.idCheck.partlyVerified ? s.steps.idCheck.partlyVerified.status : s.steps.idCheck.state === 'in_progress' && s.steps.idCheck.reason ? t('fa10b.idWaiting') : '',
     },
   ];
   // Rev 211: the ID check comes after the payment, but a field agent may still scan it in person before (it counts).
@@ -162,6 +164,7 @@ function Panel({ status: s, variant, refetch: refetchStatus }: { status: JobSeek
             </View>
           );
         })}
+        <PartlyVerifiedNote info={s.steps.idCheck.partlyVerified} />
       </Card>
       {canCheckId ? (
         scanOpen ? (

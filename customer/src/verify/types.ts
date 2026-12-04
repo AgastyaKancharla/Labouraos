@@ -32,7 +32,12 @@ export interface RegistrationOpen {
   currentStep: RegistrationStep;
   steps: { consent: boolean; selfie: boolean; idCheck: boolean; payment: boolean };
   consentGiven?: string[];
-  idCheck: { waitingForTeamLead: boolean; lastResult: IdLastResult };
+  /**
+   * 4 Dec 2026: partlyVerified — his Aadhaar is genuine but the name is written differently and a
+   * Team Lead is checking it (the Aadhaar name is never sent); anotherIdRequested — the Team Lead
+   * asked him for another ID meanwhile.
+   */
+  idCheck: { waitingForTeamLead: boolean; lastResult: IdLastResult; partlyVerified?: boolean; anotherIdRequested?: boolean };
   stopped: 'under_18' | null;
   waitingForTrade: boolean;
   termsAcceptedAt: string | null;

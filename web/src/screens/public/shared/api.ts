@@ -41,8 +41,13 @@ export interface RegistrationOpen {
   steps: { consent: boolean; selfie: boolean; idCheck: boolean; payment: boolean };
   /** Consent items already given and not withdrawn: not asked again (17 Nov). */
   consentGiven?: string[];
-  /** Another ID waits for the Team Lead's check (rev 154); the 30 days start when it is approved (rev 211). */
-  idCheck: { waitingForTeamLead: boolean; lastResult: IdLastResult };
+  /**
+   * Another ID waits for the Team Lead's check (rev 154); the 30 days start when it is approved (rev 211).
+   * 4 Dec 2026: partlyVerified — his Aadhaar is genuine but the name is written differently (a Team
+   * Lead checks it; the Aadhaar name is never sent here); anotherIdRequested — the Team Lead asked
+   * him for another ID meanwhile.
+   */
+  idCheck: { waitingForTeamLead: boolean; lastResult: IdLastResult; partlyVerified?: boolean; anotherIdRequested?: boolean };
   stopped: 'under_18' | null;
   /** Rev 211: paid, and no ID check has passed yet (older servers leave it out). */
   paidWaitingForId?: boolean;

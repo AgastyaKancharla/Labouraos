@@ -88,7 +88,10 @@ export default function IdCheck() {
     return ok ? 'done' : 'retry';
   };
 
-  const pending = !qrResult && (otherResult?.status === 'pending' || status.idCheck.lastResult === 'pending');
+  // 4 Dec 2026: his Aadhaar is genuine but its name is written differently — "partly verified" in his
+  // words (never the Aadhaar name); another ID stays open below for him.
+  const partlyVerified = !qrResult && !otherResult && Boolean(status.idCheck.partlyVerified);
+  const pending = !qrResult && !partlyVerified && (otherResult?.status === 'pending' || status.idCheck.lastResult === 'pending');
   const otherIdFailed: MessageKey | null = !qrResult && status.idCheck.lastResult === 'name_mismatch'
       ? 'pub.id.nameMismatch'
       : !qrResult && status.idCheck.lastResult === 'photo_expired'
@@ -102,6 +105,15 @@ export default function IdCheck() {
       <StepsBar current={4} label={t('pub.id.stepLabel')} />
       <PageTitle emoji="🆔">{t('pub.id.title')}</PageTitle>
       {status.steps.payment && <Ok emoji="✅">{t('pub.id.paidBanner')}</Ok>}
+      {partlyVerified && (
+        <div className="card lb-pub-card" data-testid="id-partly-verified">
+          <Ok>
+            <strong>{t('pub.id.partlyTitle')}</strong>
+          </Ok>
+          <span className="sub">{t('pub.id.partlyBody')}</span>
+          {status.idCheck.anotherIdRequested && <Warn>{t('pub.id.partlyAnotherId')}</Warn>}
+        </div>
+      )}
       <IdCheckPanel
         busy={busy}
         qrResult={qrResult}

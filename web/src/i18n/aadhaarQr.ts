@@ -36,6 +36,11 @@ export const aadhaarQrEn = {
   'pub.id.doneBodyPaid': 'Your ID card is with a Team Lead. When it is approved, your 30 days start and we send you a message. You can close this page.',
   'pub.id.doneBody': 'Your ID card is with a Team Lead. You can close this page and open this link again after the check to pay.',
   'pub.id.pendingOrQr': 'Have your Aadhaar with you? Scan its QR code to continue now.',
+  // 4 Dec 2026 (design §3): a genuine Aadhaar whose name is written differently ("partly verified").
+  'pub.id.partlyTitle': 'Your Aadhaar is genuine.',
+  'pub.id.partlyBody':
+    "Our team is checking your name, because it is written differently from the name you gave. We'll tell you when it's done. Your 30 days start then.",
+  'pub.id.partlyAnotherId': 'Our team asks you for another ID: take a photo of your PAN card, driving licence or voter ID below.',
   'pub.qr.certMissing': 'This Aadhaar is newer than our check supports. Please use another ID.',
   'pub.id.photoExpired': 'The photo of your ID card expired before a Team Lead could check it. Please take a new photo of the card.',
   'pub.id.dobUnreadable': "The date of birth on this Aadhaar could not be read, so registration stops here. A Laboura Manager can review it — no payment is taken.",

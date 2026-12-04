@@ -1,3 +1,4 @@
+import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { LegalDocumentService } from '../legal/legal-document.service';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
@@ -1094,6 +1095,8 @@ export class CallWorkService {
         maxHits: policy.maxHits,
       },
       registration: { steps: regSteps, done: Object.values(regSteps).filter(Boolean).length, total: 4 },
+      // 4 Dec 2026 (design §3): "Aadhaar partly verified · waiting for Team Lead", why, and what to tell him.
+      partlyVerified: idv?.status === 'pending' ? await staffPartlyVerifiedOf(this.prisma, s) : null,
       terms: { currentVersion: terms.currentVersion, acceptedVersion: terms.acceptedVersion, needsReconsent: terms.needsReconsent },
       liveOffer: liveOffer
         ? { interviewId: liveOffer.id, replyDueAt: liveOffer.replyDueAt.toISOString(), trade: liveOffer.vacancy.tradeSkill }

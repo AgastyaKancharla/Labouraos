@@ -304,6 +304,10 @@ model IdentityVerification {
   under18LiftedAt        DateTime?
   under18LiftedByStaffId String?
   under18LiftReason      String?
+  /// A genuine Aadhaar whose name differs ("partly verified", 4 Dec 2026): the Team Lead asked him for
+  /// another ID (PAN, driving licence or voter ID) instead of deciding. The check keeps waiting.
+  anotherIdRequestedAt        DateTime?
+  anotherIdRequestedByStaffId String?
   verifiedAt      DateTime?
   failureReason   String?
   createdAt       DateTime  @default(now())

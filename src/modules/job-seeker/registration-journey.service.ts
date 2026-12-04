@@ -74,7 +74,7 @@ export class RegistrationJourneyService {
       this.prisma.identityVerification.findFirst({
         where: { jobSeekerId: seeker.id },
         orderBy: { createdAt: 'desc' },
-        select: { status: true, nameMatches: true, isAdult: true, failureReason: true },
+        select: { status: true, nameMatches: true, isAdult: true, failureReason: true, vendor: true, anotherIdRequestedAt: true },
       }),
       this.prisma.payment.findFirst({
         where: { jobSeekerId: seeker.id, type: 'activation' },

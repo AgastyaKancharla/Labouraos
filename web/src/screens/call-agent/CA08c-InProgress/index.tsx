@@ -18,6 +18,7 @@ import { qk, useJobSeekerStatus, type JobSeekerStatus, type Step } from '../_reg
 import { StepLegend, StepRow } from '../_registration/kit';
 import { GENDERS, PAYER_RELATIONS, SHIFT_PREFERENCES } from '../_registration/options';
 import '../_registration/registration.css';
+import { PartlyVerifiedBox } from '../../shared/PartlyVerifiedBox';
 
 /**
  * Registration step panel — designs CA08b-Registered (saved, nothing sent),
@@ -196,6 +197,7 @@ export default function RegistrationProgress() {
           <StepRow state={steps.payment.state} title={`3 · ${t('reg.status.step.payment')}`} detail={paymentDetail} />
           <StepRow state={steps.idCheck.state} title={`4 · ${t('reg.status.step.idCheck')}`} detail={plainDetail(steps.idCheck, t('reg.status.idDone'))} />
         </ul>
+        <PartlyVerifiedBox info={steps.idCheck.partlyVerified} />
 
         <div className="reg-actions" style={{ marginTop: 14 }}>
           {s.stage === 'active' ? (

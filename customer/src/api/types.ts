@@ -282,6 +282,10 @@ export interface JobSeekerHome {
   steps: { phone: StepState; profile: StepState; consent: StepState; selfie: StepState; idCheck: StepState; payment: StepState };
   /** e.g. "UPI failed twice", "name didn't match" — already in the person's language. */
   stuckReason: string | null;
+  /** 4 Dec 2026: his Aadhaar is genuine, a Team Lead is checking the name (never shown here). */
+  idPartlyVerified?: boolean;
+  /** …and the Team Lead asked him for another ID meanwhile. */
+  anotherIdRequested?: boolean;
   payment: { status: 'not_paid' | 'confirming' | 'paid'; amountPaise: number };
   guarantee: {
     /** waiting_id (rev 211): paid, the 30 days start only once his ID check passes. */
