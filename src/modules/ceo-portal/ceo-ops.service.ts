@@ -81,7 +81,7 @@ export class CeoOpsService {
     const todayStart = new Date(now.getTime() - ((now.getTime() + 5.5 * 3600 * 1000) % dayMs));
     const todayEnd = new Date(todayStart.getTime() + dayMs - 1);
     const [interviewsToday, callbacksWaiting] = await Promise.all([
-      this.prisma.interview.count({ where: { slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { not: 'cancelled' } } }),
+      this.prisma.interview.count({ where: { slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled'] } } }),
       this.prisma.callbackTask.count({ where: { status: 'pending' } }),
     ]);
     return { interviewsToday, callbacksWaiting };
@@ -188,7 +188,7 @@ export class CeoOpsService {
         select: { staffId: true, answered: true, durationSec: true },
       }),
       this.prisma.jobSeeker.groupBy({ by: ['registeredByStaffId'], where: { registeredByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
-      this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
+      this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to }, rescheduledFromId: null }, _count: { _all: true } }),
       this.prisma.callbackTask.findMany({
         where: { status: { in: ['pending', 'assigned'] } },
         include: { jobSeeker: { select: { id: true, code: true, name: true } }, assignedToStaff: { select: { id: true, name: true } } },
@@ -333,7 +333,7 @@ export class CeoOpsService {
       }),
       this.prisma.vacancy.count({ where: { createdAt: { gte: weekAgo, lte: now } } }),
       this.prisma.candidateIntroduction.groupBy({ by: ['shownByStaffId'], where: { shownByStaffId: { in: ids }, shownAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
-      this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
+      this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to }, rescheduledFromId: null }, _count: { _all: true } }),
       this.prisma.reviewFlag.findMany({
         where: { status: 'open', raisedForStaffId: { in: ids } },
         select: { id: true, code: true, kind: true, subjectType: true, subjectId: true, raisedForStaffId: true, details: true, raisedAt: true },

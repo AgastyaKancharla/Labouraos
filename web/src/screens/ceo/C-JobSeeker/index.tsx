@@ -75,7 +75,7 @@ interface Detail {
     paymentAt: string | null;
   };
   hitList: { id: string; reason: string; at: string; reversed: boolean; superseded: boolean }[];
-  activity: { at: string; business: string | null; businessId: string | null; what: string; status: string; hit: boolean }[];
+  activity: { at: string; business: string | null; businessId: string | null; what: string; status: string; hit: boolean; rescheduledTo?: string | null; cancelReason?: string | null }[];
   placements: { id: string; code: string; status: string; business: string; joinedDate: string | null }[];
   history: { at: string; kind: string; text: string; by: string | null; detail?: string | null }[];
   /** Team Lead and Manager only: the record's section and who holds it (rev 194). */
@@ -91,6 +91,15 @@ const ID_METHOD: Record<string, string> = {
   voter_id: 'Voter ID',
 };
 
+/** 4 Dec 2026: why staff cancelled an interview (never a hit). */
+const CANCEL_REASON: Record<string, string> = {
+  business_filled_elsewhere: 'business filled it elsewhere',
+  business_closed_or_unavailable: 'business closed or not available',
+  vacancy_changed: 'vacancy changed',
+  booked_by_mistake: 'booked by mistake',
+  business_suspended: 'business suspended',
+  offer_not_followed_up: 'offer not followed up',
+};
 const ACTIVITY: Record<string, string> = {
   offered: 'Offer sent · waiting for reply',
   confirmed: 'Interview booked',
@@ -100,6 +109,7 @@ const ACTIVITY: Record<string, string> = {
   no_show: "Didn't turn up",
   no_result: 'Waiting for the owner’s result',
   cancelled: 'Booking cancelled',
+  rescheduled: 'Rescheduled',
   no_pickup: 'No pickup (calls + message)',
   offer_declined: 'Offer declined',
   // S10: the legacy code is the same thing as offer_declined.
@@ -404,6 +414,8 @@ export default function JobSeekerDetail() {
                     <td>
                       {a.what && a.businessId ? `${a.what} · ` : ''}
                       {ACTIVITY[a.status] ?? ACTIVITY[a.what] ?? humanize(a.status)}
+                      {a.status === 'rescheduled' && a.rescheduledTo ? ` to ${formatDateTimeIST(a.rescheduledTo)}` : ''}
+                      {a.status === 'cancelled' && a.cancelReason ? ` · ${CANCEL_REASON[a.cancelReason] ?? humanize(a.cancelReason)}` : ''}
                     </td>
                     <td>{a.hit ? <StatusPill tone="crit">Hit</StatusPill> : a.status === 'reversed' ? <StatusPill tone="muted">Reversed</StatusPill> : <StatusPill tone="muted">Not a hit</StatusPill>}</td>
                   </tr>

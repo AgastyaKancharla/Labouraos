@@ -72,6 +72,17 @@ describe('First hire card', () => {
     expect(card).not.toHaveTextContent('₹');
     for (const name of [/Send ₹499 link/, /no replacement/, /with guarantee/, /Record/]) expect(screen.queryByRole('button', { name })).toBeNull();
   });
+
+  it('a Manager sees no fee percentage either (4 Dec: no pricing for a Manager; the server leaves them out)', async () => {
+    mockApi({ 'GET /businesses/bz-1/first-hire': status({ firstHireFeePaise: undefined, laterHireFeePercent: undefined, gstPercent: undefined, plan: 'guarantee' }) });
+    signInAs('manager');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="view" showMoney={false} />, { portal: 'manager', path: '/manager/businesses/bz-1' });
+    const card = await screen.findByTestId('first-hire-card');
+    expect(card).toHaveTextContent('With the guarantee');
+    expect(card).toHaveTextContent('The usual fee, with the guarantee');
+    expect(card).not.toHaveTextContent('%');
+    expect(card).not.toHaveTextContent('₹');
+  });
 });
 
 describe('First hire card · business on the earlier agreement', () => {

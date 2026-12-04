@@ -22,7 +22,7 @@ import type {
   StepUpPurpose,
   VacancyDraft,
   VacancySummary,
-  LegalDocumentView, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy,
+  LegalDocumentView, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
 } from './types';
 
 /**
@@ -72,6 +72,8 @@ export interface CustomerApi {
   signedCopies(profileId: string): Promise<SignedCopy[]>;
   /** 26 Nov: the owner's result link (P05) for one of his interviews, once the result opens. */
   interviewResultLink(profileId: string, interviewId: string): Promise<SheetLink>;
+  /** 4 Dec 2026: "Ask to change the time" on my own upcoming interview — a request to my agent (text optional, 300 characters). */
+  askInterviewTimeChange(profileId: string, interviewId: string, text?: string): Promise<TimeChangeRequestResult>;
 
   // Home
   home(profileId: string): Promise<ProfileHome>;

@@ -195,3 +195,23 @@ describe('payment receipt link token', () => {
     expect(receiptLink('pay-1')).toBe(`https://app.laboura.in/payments/pay-1/receipt?token=${token}`);
   });
 });
+
+/**
+ * 5 Dec (CI, PR 273): a temporary password like "YHTX-RS9C" reached a Manager as
+ * "YHTX-₹ (hidden)C" ("RS9" read as "Rs 9"), so the senior could not hand it over.
+ */
+describe('stripMoney keeps one-time credentials whole', () => {
+  it('passes a temporary password through, at any depth, while other text is still hidden', () => {
+    for (const temp of ['YHTX-RS9C', 'RS4A-2RSK', 'K7M4-9KRS', 'ABCD-5/-X']) {
+      const out = stripMoney({ staff: { code: 'CA-00007' }, tempPassword: temp, nested: { tempPassword: temp }, note: 'paid Rs 9' });
+      expect(out.tempPassword).toBe(temp);
+      expect(out.nested.tempPassword).toBe(temp);
+      expect(out.note).toBe(`paid ${HIDDEN_AMOUNT_TEXT}`);
+    }
+  });
+
+  it('only a text value is kept: a money-like key is still dropped and an object value is still walked', () => {
+    const out = stripMoney({ tempPassword: { amountPaise: 100, text: 'Rs 9' } }) as { tempPassword: Record<string, unknown> };
+    expect(out.tempPassword).toEqual({ text: HIDDEN_AMOUNT_TEXT });
+  });
+});

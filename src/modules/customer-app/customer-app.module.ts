@@ -18,6 +18,7 @@ import { CustomerWorkersService } from './customer-workers.service';
 import { CustomerReferralLeadsService } from './customer-referral-leads.service';
 import { CustomerFirstHireService } from './customer-first-hire.service';
 import { CustomerReuseService } from './customer-reuse.service';
+import { CustomerInterviewChangeService } from './customer-interview-change.service';
 import { FirstHireModule } from '../first-hire/first-hire.module';
 import { PayoutAccountModule } from '../payout-account/payout-account.module';
 
@@ -30,6 +31,6 @@ import { PayoutAccountModule } from '../payout-account/payout-account.module';
 @Module({
   imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule],
   controllers: [CustomerAppController],
-  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService],
+  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService],
 })
 export class CustomerAppModule {}

@@ -43,7 +43,7 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
     en: { title: 'Replacement cancelled', body: 'The salary difference was not paid in time, so this replacement was cancelled. We keep looking for another.' },
   },
   interview_cancelled: {
-    en: { title: 'Interview cancelled', body: 'This interview is cancelled: the business cannot hold interviews for now. Open Laboura for details.' },
+    en: { title: 'Interview cancelled', body: 'This interview is cancelled. Open Laboura for details.' },
   },
   selection_cancelled: {
     en: { title: 'Selection cancelled', body: 'The business did not complete its payment, so this job is cancelled. You are back on the list for new jobs.' },

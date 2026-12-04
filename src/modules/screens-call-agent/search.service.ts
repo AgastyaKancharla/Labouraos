@@ -1,4 +1,4 @@
-import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
+import { OwnTeam, businessesOwnedBy, peopleOwnedBy } from '../../common/rbac/own-team';
 import { AgentViewer, agentViewerFor, heldByAgent } from '../business/business-agent-view';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -163,7 +163,8 @@ export class SearchService {
           ? { phone: { endsWith: q.digits! } }
           : { name: { contains: q.name!, mode: 'insensitive' } };
     const where: Prisma.JobSeekerWhereInput = {
-      AND: [match, { anonymisedAt: null }, ...(team ? [{ registeredByStaffId: { in: team } }] : []), ...(mgr ? [mgr.seeker] : [])],
+      // A Team Lead's own team: registered by it or assigned to it (own-team.ts personOwners, rev 194).
+      AND: [match, { anonymisedAt: null }, ...(team ? [peopleOwnedBy(team)] : []), ...(mgr ? [mgr.seeker] : [])],
     };
     const [rows, total] = await Promise.all([
       this.prisma.jobSeeker.findMany({
@@ -269,10 +270,10 @@ export class SearchService {
         : q.kind === 'phone'
           ? { phone: { endsWith: q.digits! } }
           : { name: { contains: q.name!, mode: 'insensitive' } };
-    // A Team Lead's referral partners: those the team registered (registeredByStaffId),
-    // as on GET /referrals. Older partners with no registering agent are not shown.
+    // A Team Lead's referral partners: registered by the team or assigned to it (own-team.ts
+    // personOwners; 4 Dec audit: an assigned partner was not found). Unowned ones are not shown.
     const where: Prisma.ReferralWhereInput = {
-      AND: [match, { anonymisedAt: null }, ...(team ? [{ registeredByStaffId: { in: team } }] : []), ...(mgr ? [mgr.referral] : [])],
+      AND: [match, { anonymisedAt: null }, ...(team ? [peopleOwnedBy(team)] : []), ...(mgr ? [mgr.referral] : [])],
     };
     const [rows, total] = await Promise.all([
       this.prisma.referral.findMany({
