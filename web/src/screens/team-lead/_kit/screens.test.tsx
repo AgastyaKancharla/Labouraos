@@ -716,6 +716,41 @@ describe('Work list (T-Work), 22 Nov', () => {
   });
 });
 
+describe('Work list (T-Work): 5 Dec', () => {
+  it('the stuck tile counts the same list as the card, and "Follow-ups overdue" opens the list behind it', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /team-lead/work': {
+        summary: { stuck: 9, followUpsOverdue: 2, interviewsToday: 0, resultsOverdue: 0 },
+        stuck: [],
+        interviews: [],
+        businesses: [],
+        fieldAgents: [],
+        followUpsOverdueList: [
+          { id: 'f1', code: 'FU-00001', kind: 'refund_check', dueAt: '2026-11-09T05:00:00Z', daysLate: 2, agent: sneha, subject: { type: 'job_seeker', id: 'j1', code: 'JS-00003', name: 'Anthony' } },
+          { id: 'f2', code: 'FU-00002', kind: 'exit_call', dueAt: '2026-11-10T05:00:00Z', daysLate: 1, agent: sneha, subject: { type: 'business', id: 'b1', code: 'BZ-00005', name: 'Zoom food court' } },
+        ],
+      },
+      'GET /close-to-refund': { rows: [] },
+      'GET /growth/days-to-first-interview': { total: 0, rows: [] },
+      'GET /growth/shortage-tasks': [],
+      'GET /profile-stuck/list': { rows: [{ kind: 'business', id: 'b5', code: 'BZ-00005', name: 'Zoom food court', step: 'agreement', actions: [], owner: null, ownerId: null, state: 'not_started', reason: null, waitingForTeamLead: false, since: '2026-11-11T05:00:00Z' }] },
+      'POST /team-lead/remind': { ok: true },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadWork />, { portal: 'team-lead', path: '/team-lead/work', now: NOW });
+    expect(await screen.findByText('Stuck registrations (1)')).toBeInTheDocument();
+    const stuckTile = screen.getByRole('button', { name: /Stuck registrations/ });
+    expect(stuckTile).toHaveTextContent('1');
+    await userEvent.click(screen.getByRole('button', { name: /Follow-ups overdue/ }));
+    expect(await screen.findByRole('link', { name: 'JS-00003 · Anthony' })).toHaveAttribute('href', '/team-lead/job-seekers/j1');
+    expect(screen.getByRole('link', { name: 'BZ-00005 · Zoom food court' })).toHaveAttribute('href', '/team-lead/businesses/b1');
+    expect(screen.getAllByText('Refund-check call').length).toBeGreaterThan(0);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Remind the agent' })[0]!);
+    await waitFor(() => expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', jobSeekerId: 'j1' }));
+  });
+});
+
 describe('Work list (T-Work): change or cancel an interview, 4 Dec 2026', () => {
   it("today's interviews that can still change have Change time and Cancel; an overdue one has neither", async () => {
     const iv = (over: Record<string, unknown>) => ({ at: '2026-11-11T09:00:00Z', jobSeeker: { code: 'JS-00010', firstName: 'Ravi' }, trade: 'Cook', business: 'Metro Mart', fieldAgent: suresh, status: 'Booked', ...over });

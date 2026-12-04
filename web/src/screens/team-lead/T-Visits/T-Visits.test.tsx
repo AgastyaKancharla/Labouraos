@@ -127,3 +127,23 @@ describe('Visit proof: photo far from the pin (1 Dec, owner)', () => {
     expect(screen.getByText("Photo 650 m from the shop's pin")).toBeInTheDocument();
   });
 });
+
+describe('Visit proof (T-Visits): any day (5 Dec, M-2)', () => {
+  it('lists the days with visits still to check, opens one, and asks the server for that date', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /field-assignments/open': { assignments: [], agents: [] },
+      'GET /team-lead/visits': ({ url }: { url: URL }) =>
+        url.searchParams.get('date') === '2026-11-22'
+          ? { date: '2026-11-22', summary: { visits: 1, toCheck: 1, signedUp: 0, toCheckAllDays: 2 }, toCheckDays: [{ date: '2026-11-22', count: 1 }, { date: '2026-11-20', count: 1 }], rows: [] }
+          : { date: '2026-11-23', summary: { visits: 0, toCheck: 0, signedUp: 0, toCheckAllDays: 2 }, toCheckDays: [{ date: '2026-11-22', count: 1 }, { date: '2026-11-20', count: 1 }], rows: [] },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadVisits />, { portal: 'team-lead', path: '/team-lead/visits', now: NOW });
+    const yesterday = await screen.findByRole('button', { name: /22 Nov.*: 1 to check/ });
+    expect(screen.getByText('Visits to check · last 30 days')).toBeInTheDocument();
+    await userEvent.click(yesterday);
+    await waitFor(() => expect(api.calls('GET /team-lead/visits').some((c) => c.query.get('date') === '2026-11-22')).toBe(true));
+    expect(await screen.findByRole('button', { name: 'Back to today' })).toBeInTheDocument();
+  });
+});
