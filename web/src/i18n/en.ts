@@ -429,6 +429,7 @@ export const en = {
   "auth.signedOut.expired": "Your session ended. Please sign in again.",
   "auth.signedOut.unauthorized": "Please sign in again.",
   "auth.signedOut.logout": "You have signed out.",
+  "auth.signedOut.on_leave": "Enjoy your leave — you've been signed out.",
   "auth.wrongPortal.for.ceo": "That page is for the CEO.",
   "auth.wrongPortal.for.manager": "That page is for Managers.",
   "auth.wrongPortal.for.team_lead": "That page is for Team Leads.",

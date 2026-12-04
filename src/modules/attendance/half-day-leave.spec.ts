@@ -95,9 +95,9 @@ describe('Half-day leave', () => {
   }
 
   /** A day of team meeting from start to end, so production equals the time logged in. */
-  async function straightDay(person: Person, ymd: [number, number, number], start: string, end: string) {
+  async function straightDay(person: Person, ymd: [number, number, number], start: string, end: string, loginBody: Body = {}) {
     for (const [time, path, body] of [
-      [start, '/attendance/login', {}],
+      [start, '/attendance/login', loginBody],
       [start, '/attendance/status', { status: 'team_meeting' }],
       [end, '/attendance/logout', {}],
     ] as Array<[string, string, Body]>) {
@@ -546,21 +546,62 @@ describe('Half-day leave', () => {
     await joined(agent, '2032-06-17');
     expect(await dayRow(agent, '2032-06-17')).toMatchObject({ dayType: 'leave', shortfallSeconds: 0, lateMinutes: 0, leaveUnpaid: false });
     expect((await get(agent, '/attendance/leave/balance')).body.casual).toMatchObject({ taken: 1, paidTaken: 1 });
-    // A login cancels the leave, as on a full-day leave: a normal working day (lateness, shortfall).
-    await straightDay(agent, [2032, 6, 17], '14:00', '19:00');
-    expect(await dayRow(agent, '2032-06-17')).toMatchObject({ dayType: 'full', shortfallSeconds: 3 * 3600, makeUpSeconds: 0, lateMinutes: 270 });
+    // Starting work on it asks first (3 Dec test round): refused without the confirmation.
+    at(2032, 6, 17, 14, 0);
+    const refused = await post(agent, '/attendance/login');
+    expect(refused.status).toBe(409);
+    // The coded error's code (top level here; under `details` behind the app's exception filter).
+    expect((refused.body.details ?? refused.body).code).toBe('ON_APPROVED_LEAVE');
+    // Confirmed, it cancels the leave, as on a full-day leave: a normal working day (lateness, shortfall).
+    const ids = await prisma.leaveRequest.findMany({ where: { staffId: agent.id }, select: { id: true, status: true, paidDays: true } });
+    await straightDay(agent, [2032, 6, 17], '14:00', '19:00', { cancelTodaysLeave: true });
+    expect(await dayRow(agent, '2032-06-17')).toMatchObject({ dayType: 'full', shortfallSeconds: 3 * 3600, makeUpSeconds: 0, lateMinutes: 270, leaveKind: null, leaveRequestId: null, otherLeaveRequestId: null });
     expect((await get(agent, '/attendance/leave/balance')).body.casual).toMatchObject({ taken: 0, left: 3 });
+    // Both half-day requests were that one date: both are cancelled.
+    for (const { id } of ids) {
+      expect(await prisma.leaveRequest.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'cancelled', paidDays: 0, unpaidDays: 0 });
+      // Shown as cancelled (never as waiting), never overturned, and the date is free again.
+      expect((await get(manager, `/requests/leave.${id}`)).body).toMatchObject({ status: 'cancelled', canOverturn: false, canDecide: false });
+      expect((await get(agent, '/attendance/requests/mine')).body.find((r: { id: string }) => r.id === id)).toMatchObject({ status: 'cancelled' });
+      await decide(manager, id, 'overturn', { reason: 'Try it' }).expect(400);
+    }
 
     // Both halves unpaid (joined in June): a full day worked loses no pay, as with a full-day leave.
     at(2032, 6, 1, 10);
     const fresh = await make('call_agent', 'HJU', lead.id, new Date('2032-06-01T03:00:00.000Z'));
     await joined(fresh, '2032-06-17');
     expect(await dayRow(fresh, '2032-06-17')).toMatchObject({ dayType: 'leave', leaveUnpaid: true });
-    await straightDay(fresh, [2032, 6, 17], '09:30', '17:30');
+    await straightDay(fresh, [2032, 6, 17], '09:30', '17:30', { cancelTodaysLeave: true });
     expect(await dayRow(fresh, '2032-06-17')).toMatchObject({ dayType: 'full', shortfallSeconds: 0, lateMinutes: 0 });
     at(2032, 6, 18, 10);
     const month = await get(lead, `/attendance/month?month=2032-06&staffId=${fresh.id}`).expect(200);
     expect(month.body).toMatchObject({ unpaidLeaveDays: 0, fullDays: 1, absentDays: 0, shortfallSeconds: 0 });
+  });
+
+  it('starting work on a day of a 3-day leave cancels only that day: the request is split, the day goes back to the balance, the approver is told', async () => {
+    at(2032, 6, 1, 10);
+    const agent = await make('call_agent', 'HJS', lead.id, MARCH_10);
+    const asked = await leave(agent, 'casual', '2032-06-14', undefined, '2032-06-16');
+    expect((await decide(lead, asked.body.id, 'approve')).body).toMatchObject({ status: 'approved', paidDays: 3, unpaidDays: 0 });
+    at(2032, 6, 15, 9, 30);
+    expect((await get(agent, '/attendance/today')).body).toMatchObject({ loginAt: null, dayType: 'leave', onApprovedLeave: true });
+    expect((await post(agent, '/attendance/login')).status).toBe(409);
+    const started = await post(agent, '/attendance/login', { cancelTodaysLeave: true });
+    expect(started.status).toBe(201);
+    expect(started.body).toMatchObject({ status: 'start_of_day', lateMinutes: 0 });
+    expect(await prisma.leaveRequest.findUniqueOrThrow({ where: { id: asked.body.id } })).toMatchObject({ status: 'approved', toDate: new Date('2032-06-14T00:00:00.000Z'), days: 1, paidDays: 1, unpaidDays: 0 });
+    const rest = await prisma.leaveRequest.findFirstOrThrow({ where: { staffId: agent.id, id: { not: asked.body.id } } });
+    expect(rest).toMatchObject({ status: 'approved', fromDate: new Date('2032-06-16T00:00:00.000Z'), toDate: new Date('2032-06-16T00:00:00.000Z'), paidDays: 1, unpaidDays: 0, decidedByStaffId: lead.id });
+    expect(await dayRow(agent, '2032-06-16')).toMatchObject({ dayType: 'leave', leaveRequestId: rest.id });
+    expect((await get(agent, '/attendance/leave/balance')).body.casual).toMatchObject({ taken: 2, left: 1 });
+    expect(await prisma.auditLog.count({ where: { actorId: agent.id, action: 'leave.day_cancelled_by_work' } })).toBe(1);
+    // The audit row is written with the cancellation, in one transaction.
+    expect((await prisma.auditLog.findFirstOrThrow({ where: { actorId: agent.id, action: 'leave.day_cancelled_by_work' } })).after).toMatchObject({
+      cancelledDate: '2032-06-15',
+      requests: [expect.objectContaining({ id: asked.body.id, outcome: 'split', splitRequestId: rest.id })],
+    });
+    // One bell for this request's day (the lead also approved the joined days of other tests).
+    expect(await prisma.notification.count({ where: { recipientStaffId: lead.id, kind: 'leave_day_cancelled', subjectId: `${asked.body.id}:2032-06-15` } })).toBe(1);
   });
 
   it('keeps both requests’ paid and unpaid days matching a joined day whenever it changes', async () => {
@@ -592,7 +633,7 @@ describe('Half-day leave', () => {
     at(2032, 6, 1, 10);
     const agent = await make('call_agent', 'HJH', lead.id, MARCH_10);
     const ids = await joined(agent, '2032-06-23');
-    await straightDay(agent, [2032, 6, 23], '09:30', '12:00');
+    await straightDay(agent, [2032, 6, 23], '09:30', '12:00', { cancelTodaysLeave: true });
     await prisma.holiday.deleteMany({ where: { date: new Date('2032-06-23T00:00:00.000Z') } });
     const holiday = await post(ceo, '/attendance/holidays', { date: '2032-06-23', name: 'Joined-day spec holiday' });
     try {
@@ -659,6 +700,11 @@ describe('Half-day leave', () => {
   });
 
   it('counts people on the Team Lead board: both halves of today is off, not two half days', async () => {
+    // Its own joined day on 17 June, not logged in: the joined people of the earlier test (HJW,
+    // HJU) now start work that day, which cancels their leave (3 Dec test round), so they are not off.
+    at(2032, 6, 1, 10);
+    const joinedOff = await make('call_agent', 'HJB', lead.id, MARCH_10);
+    await joined(joinedOff, '2032-06-17');
     at(2032, 6, 17, 8);
     const board = await get(lead, '/team-lead/leave').expect(200);
     type Row = { status: string; fromDate: string; toDate: string; half: string | null; staff: { id: string } };
@@ -669,8 +715,9 @@ describe('Half-day leave', () => {
     }
     expect(board.body.summary.offToday).toBe([...halves.values()].filter((h) => h >= 2).length);
     expect(board.body.summary.halfDayToday).toBe([...halves.values()].filter((h) => h === 1).length);
-    // The joined people of 17 June (HJW, HJU) are off, not on a half day.
-    expect(board.body.summary.offToday).toBeGreaterThanOrEqual(2);
+    // A joined day (both halves of 17 June) is off, not a half day.
+    expect(halves.get(joinedOff.id)).toBe(2);
+    expect(board.body.summary.offToday).toBeGreaterThanOrEqual(1);
   });
 
   it('hands follow-ups over only for a full leave day: a half day keeps them, two joined halves move them', async () => {

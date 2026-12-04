@@ -21,11 +21,16 @@ export class AttendanceController {
     private readonly shifts: AttendanceShiftsService,
   ) {}
 
+  /**
+   * Start of the day (Finance's Start my day; Laboura Field saves the location). On a full day
+   * of approved leave it is refused (409 ON_APPROVED_LEAVE) unless `cancelTodaysLeave: true`:
+   * the person confirmed that starting work cancels today's leave (3 Dec test round).
+   */
   @Post('login')
   @RequireRoles('manager', 'team_lead', 'call_agent', 'field_agent', 'finance')
   login(
     @Req() req: Authed,
-    @Body() body: { latitude?: number; longitude?: number; loginAt?: string },
+    @Body() body: { latitude?: number; longitude?: number; loginAt?: string; cancelTodaysLeave?: boolean },
   ) {
     return this.attendance.login(req.user.sub, body ?? {});
   }

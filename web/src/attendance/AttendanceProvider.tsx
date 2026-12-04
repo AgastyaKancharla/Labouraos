@@ -5,8 +5,9 @@ import { useT } from '../i18n/I18nProvider';
 import { isApiError } from '../lib/api/errors';
 import { useLiveEvent } from '../lib/live/liveChannel';
 import { useClock } from '../lib/useNow';
-import { attendanceKeys, dayPhase, useAttendanceActions, useAttendanceToday, type AttendanceToday, type DayPhase } from './api';
+import { attendanceKeys, dayPhase, ON_APPROVED_LEAVE, useAttendanceActions, useAttendanceToday, type AttendanceToday, type DayPhase } from './api';
 import { EndDayDialog } from './EndDayDialog';
+import { LeaveStartDialog } from './LeaveStartDialog';
 import { clockTime } from './format';
 import { IdlePrompt } from './IdlePrompt';
 import { BreakPrompt } from './BreakPrompt';
@@ -53,6 +54,11 @@ interface AttendanceValue {
   status: AttendanceStatus | null;
   busy: boolean;
   start: () => Promise<void>;
+  /**
+   * On a day of approved leave (today.onApprovedLeave): opens "You're on approved leave today",
+   * whose "Start work and cancel today's leave" starts the day (3 Dec test round).
+   */
+  askStartOnLeave: () => void;
   pick: (status: AttendanceStatus) => Promise<void>;
   /** Opens the "End your day?" confirmation. */
   requestEnd: () => void;
@@ -104,7 +110,19 @@ export function AttendanceProvider({ audience, children }: { audience: Attendanc
   const phase = today ? dayPhase(today) : null;
   const status = today && phase === 'open' && isKnownStatus(today.status) ? today.status : null;
   const [endOpen, setEndOpen] = useState(false);
+  const [leaveOpen, setLeaveOpen] = useState(false);
   const auth = useAuth();
+
+  // On a day of approved leave the day does not open at sign-in: ask at once. Nobody stays
+  // signed in on a leave day without attendance: "Stay on leave" signs out (3 Dec test round).
+  const onLeaveToday = Boolean(today?.onApprovedLeave && !today.loginAt);
+  useEffect(() => {
+    if (onLeaveToday) setLeaveOpen(true);
+  }, [onLeaveToday]);
+  const stayOnLeave = useCallback(async () => {
+    setLeaveOpen(false);
+    await auth.signOut('on_leave');
+  }, [auth]);
 
   const lastActivity = useRef(clock().getTime());
   const lastBeat = useRef(0);
@@ -187,17 +205,29 @@ export function AttendanceProvider({ audience, children }: { audience: Attendanc
     [toast],
   );
 
-  const start = useCallback(async () => {
-    try {
-      const next = await actions.start.mutateAsync();
-      lastActivity.current = clock().getTime();
-      lastBeat.current = lastActivity.current;
-      const time = next.loginAt ? clockTime(next.loginAt) : '';
-      toast.success(next.lateMinutes > 0 ? t('att.toast.startedLate', { time, late: formatLateMinutes(next.lateMinutes) }) : t('att.toast.started', { time }));
-    } catch (error) {
-      showError(error);
-    }
-  }, [actions.start, clock, t, toast, showError]);
+  const startWith = useCallback(
+    async (cancelTodaysLeave: boolean) => {
+      try {
+        const next = await actions.start.mutateAsync(cancelTodaysLeave ? { cancelTodaysLeave: true } : {});
+        lastActivity.current = clock().getTime();
+        lastBeat.current = lastActivity.current;
+        setLeaveOpen(false);
+        const time = next.loginAt ? clockTime(next.loginAt) : '';
+        if (cancelTodaysLeave) toast.success(t('att.onLeave.cancelled'));
+        else toast.success(next.lateMinutes > 0 ? t('att.toast.startedLate', { time, late: formatLateMinutes(next.lateMinutes) }) : t('att.toast.started', { time }));
+      } catch (error) {
+        // On approved leave today: the server asks for the confirmation first (3 Dec test round).
+        if (isApiError(error) && (error.details as { code?: string } | undefined)?.code === ON_APPROVED_LEAVE) {
+          setLeaveOpen(true);
+          void qc.invalidateQueries({ queryKey: attendanceKeys.today });
+          return;
+        }
+        showError(error);
+      }
+    },
+    [actions.start, clock, t, toast, showError, qc],
+  );
+  const start = useCallback(() => startWith(false), [startWith]);
 
   const pick = useCallback(
     async (next: AttendanceStatus) => {
@@ -252,6 +282,7 @@ export function AttendanceProvider({ audience, children }: { audience: Attendanc
       status,
       busy,
       start,
+      askStartOnLeave: () => setLeaveOpen(true),
       pick,
       requestEnd: () => setEndOpen(true),
       resume,
@@ -267,6 +298,7 @@ export function AttendanceProvider({ audience, children }: { audience: Attendanc
       <IdlePrompt />
       <BreakPrompt />
       <EndDayDialog open={endOpen} onClose={() => setEndOpen(false)} onConfirm={() => void end()} busy={actions.end.isPending} />
+      <LeaveStartDialog open={leaveOpen} onStay={() => void stayOnLeave()} onConfirm={() => void startWith(true)} busy={actions.start.isPending} />
     </AttendanceContext.Provider>
   );
 }
