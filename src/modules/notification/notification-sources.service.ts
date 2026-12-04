@@ -720,7 +720,7 @@ export class NotificationSourcesService {
     });
     // 3 Dec (Agastya): Start of day before the shift is not held against the person (12:46 AM
     // sign-in, 2 Dec), so the 15 minutes count from the later of the sign-in and the own shift start.
-    const shifts = await this.shiftStarts(waiting.map((segment) => segment.staffId), now);
+    const shifts = await this.shiftStarts(waiting.map((segment) => segment.staffId));
     const drafts = waiting.flatMap((segment) => {
       const person = directory.get(segment.staffId);
       if (!person || person.isOwnerAccount) return [];
@@ -753,12 +753,16 @@ export class NotificationSourcesService {
     );
   }
 
-  /** Each person's shift start ("09:30"): their own shift, else the company's. */
-  private async shiftStarts(staffIds: string[], now: Date): Promise<Map<string, string>> {
+  /**
+   * Each person's shift start ("09:30"): their own shift, else the company's. The company shift is
+   * the policy in force today, read like PricingService.current() (CI 4 Dec: reading it "as of" a
+   * test clock set before the policy's effectiveFrom found none, so the early sign-in rang).
+   */
+  private async shiftStarts(staffIds: string[]): Promise<Map<string, string>> {
     const starts = new Map<string, string>();
     if (!staffIds.length) return starts;
     const policy = await this.prisma.pricingPolicy.findFirst({
-      where: { effectiveFrom: { lte: now } },
+      where: { effectiveFrom: { lte: new Date() } },
       orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
       select: { shiftStart: true, shiftEnd: true },
     });

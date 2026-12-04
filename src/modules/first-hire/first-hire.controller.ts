@@ -54,11 +54,17 @@ export class FirstHireController {
   // A pricing choice: the business write rule (account agent, his team, management; a call agent only on
   // his own lead), unlike the ₹499 link which any call agent may send.
   @RequirePermission('business', 'write')
-  choosePlan(@Param('id') id: string, @Body() body: { plan?: unknown }, @Req() req: Req_) {
-    return this.firstHire.choosePlan(id, body?.plan, { id: req.user.sub, role: req.user.role });
+  async choosePlan(@Param('id') id: string, @Body() body: { plan?: unknown }, @Req() req: Req_) {
+    const status = await this.firstHire.choosePlan(id, body?.plan, { id: req.user.sub, role: req.user.role });
+    // 5 Dec (PR 273 review): the answer is the full status, so a Manager gets the same redaction as GET.
+    return req.user.role === 'manager' ? firstHireForManager(status) : status;
   }
 
-  /** The ₹499 request to the owner (WhatsApp first, SMS as backup), and its QR for the agent's phone. */
+  /**
+   * The ₹499 request to the owner (WhatsApp first, SMS as backup), and its QR for the agent's phone.
+   * Managers cannot reach this, paid-outside or guarantee-upgrade (roles below), so only GET and
+   * the plan choice above need the Manager redaction.
+   */
   @Post('businesses/:id/first-hire/payment-request')
   @RequireRoles(...LINK_SENDING_ROLES, 'ceo')
   // Read scope: a call agent sends it for any business by phone; the service keeps field agents to their own accounts.

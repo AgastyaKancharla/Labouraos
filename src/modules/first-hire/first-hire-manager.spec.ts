@@ -1,4 +1,6 @@
-import { firstHireForManager } from './first-hire.controller';
+import 'reflect-metadata';
+import { FirstHireController, firstHireForManager } from './first-hire.controller';
+import { ROLES_METADATA_KEY } from '../../common/rbac/roles.decorator';
 import { stripMoney } from '../../common/rbac/money-visibility';
 
 /**
@@ -38,5 +40,43 @@ describe('First hire status for a Manager', () => {
     const out = firstHireForManager({ ...status, payment: null, firstPlacement: null });
     expect(out.payment).toBeNull();
     expect(out.firstPlacement).toBeNull();
+  });
+});
+
+/**
+ * 5 Dec (PR 273 review): POST /businesses/:id/first-hire/plan answers with the full status, so a
+ * Manager choosing the plan gets the same redaction as GET; other roles get it unchanged. The
+ * other first-hire writes (payment request, paid outside, guarantee upgrade) do not admit a Manager.
+ */
+describe('First hire plan choice answer for a Manager', () => {
+  const full = {
+    businessId: 'b1', plan: 'guarantee', paid: false, firstHireFeePaise: 49900, laterHireFeePercent: 15, gstPercent: 0,
+    payment: { code: 'PY-1', status: 'pending', amountPaise: 49900, upiUri: 'upi://pay?am=499.00', qrSvg: '<svg>am=499.00</svg>' },
+    firstPlacement: null,
+  };
+  const service = { choosePlan: jest.fn().mockResolvedValue(full) };
+  const controller = new FirstHireController(service as never);
+  const req = (role: string) => ({ user: { sub: 's1', role } }) as never;
+
+  it('strips the percentages and the UPI link and QR for a Manager', async () => {
+    const out = await controller.choosePlan('b1', { plan: 'guarantee' }, req('manager')) as Record<string, unknown>;
+    expect(out).not.toHaveProperty('laterHireFeePercent');
+    expect(out).not.toHaveProperty('gstPercent');
+    expect(JSON.stringify(out)).not.toMatch(/upi:\/\/|<svg/);
+    expect(service.choosePlan).toHaveBeenCalledWith('b1', 'guarantee', { id: 's1', role: 'manager' });
+  });
+
+  it('leaves the answer whole for the CEO and agents', async () => {
+    await expect(controller.choosePlan('b1', { plan: 'guarantee' }, req('ceo'))).resolves.toEqual(full);
+    await expect(controller.choosePlan('b1', { plan: 'guarantee' }, req('field_agent'))).resolves.toEqual(full);
+  });
+
+  it('no other first-hire write admits a Manager', () => {
+    const proto = FirstHireController.prototype as unknown as Record<string, unknown>;
+    for (const name of ['requestPayment', 'recordPaidOutside', 'requestUpgrade']) {
+      const roles = Reflect.getMetadata(ROLES_METADATA_KEY, proto[name] as object) as string[] | undefined;
+      expect(roles).toBeDefined();
+      expect(roles).not.toContain('manager');
+    }
   });
 });
