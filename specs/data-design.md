@@ -390,7 +390,7 @@ Unique: none — every showing is logged. The no-bypass window runs from the **f
 | slotStartsAt, slotEndsAt | datetime | |
 | proposedByStaffId, proposedAt | | |
 | suitabilitySnapshot | json | the checks that passed: trade, salary, distance, shift, real slot — evidence the offer was suitable |
-| status | string | `offered`, `confirmed`, `declined`, `no_reply`, `completed`, `no_show`, `cancelled` |
+| status | string | `offered`, `confirmed`, `declined`, `no_reply`, `completed`, `no_show`, `cancelled`, `no_result`, `rescheduled` (4 Dec 2026: moved to a new time, `docs/api/phase-15.md`) |
 | offerSentAt | datetime | call + SMS + WhatsApp (MessageLog ids) |
 | replyDueAt | datetime | offerSentAt + offerReplyHours |
 | candidateRespondedAt | datetime? | |

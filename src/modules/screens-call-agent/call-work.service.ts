@@ -1,5 +1,6 @@
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { LegalDocumentService } from '../legal/legal-document.service';
+import { canChange } from '../vacancy/interview-change';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import { agentViewerFor, businessForViewer } from '../business/business-agent-view';
@@ -50,6 +51,7 @@ const STUCK_STATUSES = ['lead', 'consented', 'pending_activation'];
 const STUCK_LIST_LIMIT = 20;
 
 const FOLLOW_UP_PURPOSE: Record<string, string> = {
+  interview_time_change: 'follow_up',
   not_selected_day_7: 'follow_up',
   not_selected_day_30: 'follow_up',
   not_selected_day_90: 'follow_up',
@@ -1018,6 +1020,7 @@ export class CallWorkService {
           business: { select: { id: true, name: true } },
           vacancy: { select: { tradeSkill: true, roleTitle: true } },
           placement: { select: { paidAt: true, status: true } },
+          rescheduledTo: { select: { slotStartsAt: true } },
         },
       }),
       this.prisma.followUpTask.findFirst({
@@ -1095,6 +1098,14 @@ export class CallWorkService {
         status: i.status,
         result: i.result,
         feePaid: Boolean(i.placement?.paidAt),
+        // 4 Dec 2026: "Change time" / "Cancel" on the card (the server checks again on the write).
+        canChange: canChange(i, ctx.now),
+        slotEndsAt: i.slotEndsAt.toISOString(),
+        interviewType: i.interviewType,
+        rescheduleCount: i.rescheduleCount,
+        rescheduledTo: i.rescheduledTo?.slotStartsAt.toISOString() ?? null,
+        cancelReason: i.cancelReason,
+        needsNewTime: Boolean(i.needsNewTimeAt),
       })),
     };
   }
@@ -1414,6 +1425,9 @@ export class CallWorkService {
       businessName: task.relatedId ? names.get(task.relatedId) ?? null : null,
       call: { purpose: FOLLOW_UP_PURPOSE[task.kind] ?? 'follow_up', relatedType: 'follow_up_task', relatedId: task.id },
       introducedBusinesses: introduced,
+      // 4 Dec 2026: a time-change request — the interview to change (Change time / Cancel close the task) and the request's words.
+      interviewId: task.kind === 'interview_time_change' && task.relatedType === 'interview' ? task.relatedId : null,
+      note: task.kind === 'interview_time_change' ? task.notes : null,
     };
   }
 

@@ -17,6 +17,7 @@ import { stopwatch } from '../_lib/format';
 import { useCallActions } from '../_lib/useCallActions';
 import { useLiveCall } from '../_lib/useLiveCall';
 import { CallTestButtons } from '../_lib/CallTestButtons';
+import { InterviewChangeButtons } from '../../../interviews/InterviewChange';
 
 /**
  * Follow-up answer — design CA10b-FollowUpAnswer. The live call is the
@@ -24,7 +25,27 @@ import { CallTestButtons } from '../_lib/CallTestButtons';
  * call was answered, and the call is attached to the answer automatically.
  * "Working at the business we introduced" raises the bypass flag.
  */
-type Answer = 'working_at_introduced_business' | 'working_elsewhere' | 'not_working';
+type Answer = 'working_at_introduced_business' | 'working_elsewhere' | 'not_working' | 'no_change_needed';
+
+/** 4 Dec 2026: a time-change request closes by Change time / Cancel on the interview; by hand only "nothing to change". */
+const TIME_CHANGE_ANSWERS = ['no_change_needed'] as const;
+const FOLLOW_UP_ANSWERS = ['working_at_introduced_business', 'working_elsewhere', 'not_working'] as const;
+
+/** 4 Dec 2026: what they asked, and Change time / Cancel interview on the interview itself. */
+function TimeChangeCard({ task }: { task: FollowUpDetail }) {
+  const t = useT();
+  const qc = useQueryClient();
+  if (!task.interviewId) return null;
+  return (
+    <div className="card" style={{ maxWidth: 820, display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="fua-time-change">
+      <p>{t('iv.fu.hint')}</p>
+      {task.note && <p className="sub" data-testid="fua-time-change-note">“{task.note}”</p>}
+      <div>
+        <InterviewChangeButtons interviewId={task.interviewId} onDone={() => void qc.invalidateQueries({ queryKey: ['call-work'] })} />
+      </div>
+    </div>
+  );
+}
 
 export default function FollowUpAnswer() {
   const { id = '' } = useParams();
@@ -38,6 +59,7 @@ export default function FollowUpAnswer() {
       <TopBar icon="requests" iconTone="cyan" title={d ? t('ca.fua.title', { name: d.name }) : t('screen.CA10b-FollowUpAnswer')} />
       {task.error && <ErrorState error={task.error} onRetry={() => void task.refetch()} />}
       {!d && !task.error && <SkeletonCard height={300} />}
+      {d && <TimeChangeCard task={d} />}
       {d && (callId ? <WithCall task={d} callId={callId} /> : <StartCall task={d} />)}
     </div>
   );
@@ -79,6 +101,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
   const [foundOwn, setFoundOwn] = useState(false);
   const [notes, setNotes] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const timeChange = task.kind === 'interview_time_change';
 
   useEffect(() => {
     if (c?.final && !c.answered) navigate(to('CA05n-NoAnswer', { id: callId }), { replace: true });
@@ -129,9 +152,9 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
       {c.answered && (
         <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
           <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="h2" style={{ marginBottom: 8 }}>{t('ca.fua.ask')}</legend>
+            <legend className="h2" style={{ marginBottom: 8 }}>{timeChange ? t('iv.fu.ask') : t('ca.fua.ask')}</legend>
             <div className="lb-ca-options">
-              {(['working_at_introduced_business', 'working_elsewhere', 'not_working'] as const).map((a) => (
+              {(timeChange ? TIME_CHANGE_ANSWERS : FOLLOW_UP_ANSWERS).map((a) => (
                 <label key={a} className={`opt${answer === a ? ' on' : ''}`}>
                   <input type="radio" name="answer" value={a} checked={answer === a} onChange={() => setAnswer(a)} />
                   {t(`ca.fua.answer.${a}`)}
@@ -166,7 +189,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
             <label htmlFor="ca-fua-notes">{t('ca.call.note')}</label>
             <textarea id="ca-fua-notes" rows={2} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} />
           </div>
-          <p className="sub">{t('ca.fua.others')}</p>
+          {!timeChange && <p className="sub">{t('ca.fua.others')}</p>}
           {error && <p className="vno" role="alert">{error}</p>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <Button type="submit" variant="primary" loading={save.isPending}>{t('ca.fua.save')}</Button>

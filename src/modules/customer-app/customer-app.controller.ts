@@ -12,6 +12,7 @@ import { CustomerWorkersService } from './customer-workers.service';
 import { CustomerReferralLeadsService } from './customer-referral-leads.service';
 import { CustomerFirstHireService } from './customer-first-hire.service';
 import { CustomerReuseService } from './customer-reuse.service';
+import { CustomerInterviewChangeService } from './customer-interview-change.service';
 
 type Body_ = Record<string, unknown>;
 
@@ -31,6 +32,7 @@ export class CustomerAppController {
     private readonly leads: CustomerReferralLeadsService,
     private readonly firstHire: CustomerFirstHireService,
     private readonly reuse: CustomerReuseService,
+    private readonly interviewChanges: CustomerInterviewChangeService,
   ) {}
 
   /** "Welcome back: shall we use the same details?" — name and place from one of my own profiles (2 Dec 2026). */
@@ -143,6 +145,18 @@ export class CustomerAppController {
   @CustomerRoute()
   issueLink(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Body() body: Body_) {
     return this.requests.issueLink(me.accountId, profileId, body ?? {});
+  }
+
+  /** 4 Dec 2026: "Ask to change the time" on an upcoming interview: a follow-up task for the agent. */
+  @Post('me/profiles/:profileId/interviews/:interviewId/time-change-request')
+  @CustomerRoute()
+  askTimeChange(
+    @CurrentCustomer() me: CustomerPrincipal,
+    @Param('profileId') profileId: string,
+    @Param('interviewId') interviewId: string,
+    @Body() body: Body_,
+  ) {
+    return this.interviewChanges.requestTimeChange(me.accountId, profileId, interviewId, body ?? {});
   }
 
   @Get('me/profiles/:profileId/home')

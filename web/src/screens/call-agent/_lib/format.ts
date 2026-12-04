@@ -66,6 +66,7 @@ const FOLLOW_UP_KINDS = [
   'placement_check_in_day_30',
   'refund_check',
   'exit_call',
+  'interview_time_change',
 ] as const;
 
 export function followUpKindLabel(kind: string, t: Translate): string {

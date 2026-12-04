@@ -149,8 +149,9 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     expect(res.body.tradeSkill).toBe('Electrician');
     expect(res.body.minSalary).toBe(2000000);
     expect(res.body.maxSalary).toBe(2500000);
-    expect(res.body.preferredCallWindowStart).toBe('09:00');
-    expect(res.body.preferredCallWindowEnd).toBe('21:00');
+    // "Any time" is the whole day (owner, 5 Dec 2026: no calling window).
+    expect(res.body.preferredCallWindowStart).toBe('00:00');
+    expect(res.body.preferredCallWindowEnd).toBe('23:59');
 
     // Verify audit log entry was created
     const auditLogs = await prisma.auditLog.findMany({

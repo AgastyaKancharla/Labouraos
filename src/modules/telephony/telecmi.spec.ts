@@ -1,4 +1,15 @@
-import { TeleCmiTelephonyProvider, TELECMI_CLICK_TO_CALL_URL, mapTeleCmiReport, plausiblePhone, teleCmiAgentMap, teleCmiKeyMatches } from './telecmi';
+import {
+  TeleCmiTelephonyProvider,
+  TELECMI_CLICK_TO_CALL_URL,
+  mapTeleCmiReport,
+  plausiblePhone,
+  safeTeleCmiFilename,
+  teleCmiAgentMap,
+  teleCmiAgentPhone,
+  teleCmiKeyMatches,
+  teleCmiRecordingDownloadUrl,
+} from './telecmi';
+import { HttpRecordingDownloader } from '../call/recording-storage';
 
 /**
  * TeleCMI (21 Nov fixes), from TeleCMI's public docs: click to call
@@ -41,6 +52,34 @@ describe('TeleCMI calling company', () => {
       });
     });
 
+    it('4 Dec: the recording is kept as a file reference (never the download address), with the other side\'s number', () => {
+      // TeleCMI's documented outgoing answered report, word for word: no `custom`, no `request_id`.
+      const sample = { type: 'cdr', appid: 1111113, to: 9100000000, cmiuuid: '760df326-7f03-4b5d-b573-278dec867f13', status: 'answered', user: '103_1111113', time: 1570184401056, direction: 'outbound', answeredsec: 13, click_to_call: 'true', record: 'true', filename: '157018440105699392452463833_1111113.mp3' };
+      const report = mapTeleCmiReport(sample, '1111113', new Date(1570184401056));
+      expect(report).toMatchObject({
+        kind: 'status',
+        callRecordId: null,
+        agentId: '103_1111113',
+        otherPhone: '9100000000',
+        event: { providerCallId: '760df326-7f03-4b5d-b573-278dec867f13', recordingUrl: 'telecmi-file:157018440105699392452463833_1111113.mp3' },
+      });
+      // No recording when it is off, the call was not answered or the name is not a plain file name.
+      expect(mapTeleCmiReport({ ...sample, record: 'false' }, '1111113', new Date(1570184401056))).toMatchObject({ event: { recordingUrl: null } });
+      expect(mapTeleCmiReport({ ...sample, status: 'missed' }, '1111113', new Date(1570184401056))).toMatchObject({ event: { recordingUrl: null } });
+      expect(mapTeleCmiReport({ ...sample, filename: '../../etc/passwd.mp3' }, '1111113', new Date(1570184401056))).toMatchObject({ event: { recordingUrl: null } });
+    });
+
+    it('4 Dec: an answered incoming call keeps the caller (from), the agent (user) and its own call id', () => {
+      const sample = { appid: 1111113, type: 'cdr', direction: 'inbound', cmiuuid: 'dbff2a12', user: '103_1111113', status: 'answered', to: 9100000000, from: 9200000000, time: 1570114729565, answeredsec: 117, team: 'Support_1111113', record: 'true', filename: '15700950846189478332012_1111113.mp3' };
+      expect(mapTeleCmiReport(sample, '1111113', new Date(1570114729565))).toMatchObject({
+        kind: 'status',
+        callRecordId: null,
+        agentId: '103_1111113',
+        otherPhone: '9200000000',
+        event: { providerCallId: 'telecmi:dbff2a12', direction: 'inbound', status: 'completed', durationSec: 117 },
+      });
+    });
+
     it('an outgoing missed call is no answer (the retry rules follow)', () => {
       const report = mapTeleCmiReport({ type: 'cdr', appid: 7, to: 9100000000, cmiuuid: 'deb1', status: 'missed', user: '103_7', time: 1570184113597, direction: 'outbound' }, '7', new Date(1570184113597));
       expect(report).toMatchObject({ kind: 'status', event: { status: 'no_answer', answered: false, durationSec: 0, providerCallId: 'deb1' } });
@@ -64,6 +103,49 @@ describe('TeleCMI calling company', () => {
       expect(mapTeleCmiReport({ type: 'event', appid: 7, cmiuuid: 'a' }, '7')).toMatchObject({ kind: 'ignored' });
       expect(mapTeleCmiReport({ type: 'cdr', appid: 8, cmiuuid: 'a', direction: 'inbound', status: 'missed', from: 9100000000 }, '7')).toEqual({ kind: 'ignored', reason: 'another app' });
       expect(mapTeleCmiReport({ type: 'cdr', appid: 7, direction: 'inbound', status: 'missed', from: 9100000000 }, '7')).toEqual({ kind: 'ignored', reason: 'no call id' });
+    });
+  });
+
+  describe('recordings and agents (4 Dec)', () => {
+    it('file names: plain .mp3 / .wav only', () => {
+      expect(safeTeleCmiFilename('157018440105699392452463833_1111113.mp3')).toBe('157018440105699392452463833_1111113.mp3');
+      expect(safeTeleCmiFilename('demo_1111113.wav')).toBe('demo_1111113.wav');
+      for (const bad of ['../x.mp3', 'a/b.mp3', 'x.mp3?token=1', 'x.exe', '', 7, null, 'a..mp3']) expect(safeTeleCmiFilename(bad)).toBeNull();
+    });
+
+    it('builds the play address with the app id and secret only at download time', () => {
+      const url = teleCmiRecordingDownloadUrl('telecmi-file:demo_1111113.wav', '1111113', 'sec ret');
+      expect(url).toBe('https://piopiy.telecmi.com/v1/play?appid=1111113&token=sec+ret&file=demo_1111113.wav');
+      expect(teleCmiRecordingDownloadUrl('telecmi-file:demo.wav', undefined, 's')).toBeNull();
+      expect(teleCmiRecordingDownloadUrl('telecmi-file:demo.wav', '1', '')).toBeNull();
+      expect(teleCmiRecordingDownloadUrl('https://evil.example/x.mp3', '1', 's')).toBeNull();
+      expect(teleCmiRecordingDownloadUrl('telecmi-file:../x.mp3', '1', 's')).toBeNull();
+    });
+
+    it('the downloader fetches a TeleCMI file through the play address and refuses a JSON error answer', async () => {
+      const env = { appId: process.env.TELECMI_APP_ID, secret: process.env.TELECMI_SECRET };
+      process.env.TELECMI_APP_ID = '1111113';
+      process.env.TELECMI_SECRET = 'app-secret';
+      try {
+        const audio = jest.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers({ 'content-type': 'audio/mpeg' }), arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer });
+        const bytes = await new HttpRecordingDownloader(audio as never).download('telecmi-file:demo_1111113.mp3');
+        expect([...bytes]).toEqual([1, 2, 3]);
+        expect(audio).toHaveBeenCalledWith('https://piopiy.telecmi.com/v1/play?appid=1111113&token=app-secret&file=demo_1111113.mp3');
+        const json = jest.fn().mockResolvedValue({ ok: true, status: 200, headers: new Headers({ 'content-type': 'application/json' }), arrayBuffer: async () => new ArrayBuffer(0) });
+        await expect(new HttpRecordingDownloader(json as never).download('telecmi-file:demo_1111113.mp3')).rejects.toThrow(/not audio/);
+        delete process.env.TELECMI_SECRET;
+        await expect(new HttpRecordingDownloader(audio as never).download('telecmi-file:demo_1111113.mp3')).rejects.toThrow(/TELECMI_SECRET/);
+      } finally {
+        if (env.appId === undefined) delete process.env.TELECMI_APP_ID; else process.env.TELECMI_APP_ID = env.appId;
+        if (env.secret === undefined) delete process.env.TELECMI_SECRET; else process.env.TELECMI_SECRET = env.secret;
+      }
+    });
+
+    it('finds the calling phone set for a TeleCMI agent id', () => {
+      const agents = teleCmiAgentMap('{"9812300001":"101_1111112","9812300002":"102_1111112"}');
+      expect(teleCmiAgentPhone('102_1111112', agents)).toBe('9812300002');
+      expect(teleCmiAgentPhone('999_1', agents)).toBeNull();
+      expect(teleCmiAgentPhone(null, agents)).toBeNull();
     });
   });
 

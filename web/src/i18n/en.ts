@@ -22,6 +22,7 @@ import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { statementEn } from './statement';
+import { interviewChangeEn } from './interviewChange';
 export const en = {
   "app.name": "Laboura",
   "common.loading": "Loading…",
@@ -676,6 +677,7 @@ export const en = {
   "screen.P06-DidTheyOffer": "Did they offer you the job?",
   "screen.P07-VacancyConfirm": "Confirm vacancy",
   ...registrationEn,
+  ...interviewChangeEn,
   ...bizAutoEn,
   ...staffAccessEn,
   ...referralTermsEn,

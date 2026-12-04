@@ -105,7 +105,7 @@ export class TeamLeadScreensService {
       this.prisma.businessVisit.groupBy({ by: ['staffId'], where: { staffId: { in: people }, visitedAt: { gte: from, lte: to } }, _count: true }),
       this.prisma.businessAgreement.findMany({ where: { signedAt: { gte: from, lte: to }, business: { accountAgentId: { in: people } } }, select: { businessId: true, business: { select: { accountAgentId: true } } } }),
       this.prisma.interview.findMany({
-        where: { slotStartsAt: { gte: from, lt: new Date(from.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
+        where: { slotStartsAt: { gte: from, lt: new Date(from.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined', 'rescheduled'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
         select: { id: true, proposedByStaffId: true, business: { select: { accountAgentId: true } } },
       }),
     ]);
@@ -483,7 +483,7 @@ export class TeamLeadScreensService {
       this.prisma.jobSeeker.count({ where: { registeredByStaffId: { in: people }, paymentReceivedAt: { gte: start, lt: end } } }),
       this.prisma.businessVisit.count({ where: { staffId: { in: people }, visitedAt: { gte: start, lt: end } } }),
       this.prisma.interview.count({
-        where: { slotStartsAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
+        where: { slotStartsAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined', 'rescheduled'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
       }),
       this.prisma.attendanceDay.findMany({ where: { staffId: { in: ids }, date: new Date(`${day}T00:00:00.000Z`) }, select: { loginAt: true, shortfallSeconds: true, idleSeconds: true } }),
     ]);

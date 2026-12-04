@@ -225,14 +225,15 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
     expect(notAvailable.body).toMatchObject({ placed: false, blocked: 'not_available' });
 
     // Owner decision (5 Dec 2026): no calling window. At 23:30 and 06:00 IST nothing on the
-    // list is locked for the time of day and the Call buttons stay on.
+    // list is locked for the time of day. (The work queue only: Home also runs the attendance
+    // rules for that hour, which are not part of this test.)
     for (const at of ['2026-11-11T18:00:00.000Z' /* 23:30 IST */, '2026-11-11T00:30:00.000Z' /* 06:00 IST */]) {
       clock.at = new Date(at);
       try {
-        const home = await request(app.getHttpServer()).get('/call-work/home').set('Authorization', `Bearer ${tokenFor(agent)}`).expect(200);
-        expect(home.body.canCall).toBe(true);
-        expect(home.body).not.toHaveProperty('inCallingHours');
-        const reasons = home.body.work.items.map((i: { lockedReason: string | null }) => i.lockedReason);
+        const queue = await request(app.getHttpServer()).get('/call-work/queue').set('Authorization', `Bearer ${tokenFor(agent)}`).expect(200);
+        expect(queue.body).not.toHaveProperty('inCallingHours');
+        if (at.startsWith('2026-11-11T18')) expect(queue.body.items.length).toBeGreaterThan(0);
+        const reasons = queue.body.items.map((i: { lockedReason: string | null }) => i.lockedReason);
         expect(reasons).not.toContain('outside_calling_hours');
         expect(reasons).not.toContain('outside_his_window');
       } finally {

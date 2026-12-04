@@ -17,6 +17,7 @@ import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { ErrorBanner, KeyValue, Note, QueryView, StepRow, useParam, useNow, UserFacingError } from '../_selling';
+import { InterviewChangeSection } from '../_selling/InterviewChange';
 
 /**
  * FA16 — Interview day. The attending agent's GPS at the shop (with the
@@ -76,7 +77,8 @@ function Day({ interview: i }: { interview: InterviewView }) {
   const over = now >= new Date(i.slotEndsAt).getTime();
   // 21 Nov: a candidate who turns up without replying to the offer can be marked Arrived (counts as accepting).
   const offered = i.status === 'offered';
-  const decided = i.status !== 'confirmed' && !offered;
+  // A moved or cancelled interview (and one waiting for a new time) has no arrival to record.
+  const decided = (i.status !== 'confirmed' && !offered) || !!i.needsNewTime;
   // 4 Dec 2026: the interview's own result deadline (IST), not the settings clock (empty while it loads).
   const deadline = formatDayIst(i.resultDueAt) === formatDayIst(i.slotStartsAt)
     ? formatTimeIst(i.resultDueAt)
@@ -99,6 +101,8 @@ function Day({ interview: i }: { interview: InterviewView }) {
         ].filter(Boolean).join(' · ')}
         emoji="🤝"
       />
+      {/* 4 Dec 2026: Change time / Cancel interview, or that it was moved or cancelled. */}
+      <InterviewChangeSection interview={i} />
       <Card>
         <KeyValue
           icon="location"

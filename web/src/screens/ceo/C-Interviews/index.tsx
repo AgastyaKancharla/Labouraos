@@ -13,6 +13,7 @@ import { useNow } from '../../../lib/useNow';
 import { OpenLink, humanize } from '../_kit/kit';
 import { homeBack, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
+import { InterviewChangeButtons } from '../../../interviews/InterviewChange';
 import { ResendResultLink, canResendResultLink } from '../../../components/ResendResultLink';
 
 /** Interviews — design C-Interviews.dc.html. */
@@ -38,6 +39,13 @@ interface Row {
   offerSentAt: string;
   replyDueAt: string;
   candidateCheckAnswer: string | null;
+  /** 4 Dec 2026: a changed time — the new interview, and the time it replaced. */
+  rescheduledTo?: { id: string; code: string; slotStartsAt: string; status: string } | null;
+  rescheduledFrom?: { id: string; code: string; slotStartsAt: string } | null;
+  rescheduleAskedBy?: string | null;
+  rescheduleReason?: string | null;
+  cancelReason?: string | null;
+  needsNewTime?: boolean;
 }
 interface Response {
   summary: { today: number; inRange: number; resultsDueToday: number; resultsOverdue: number; mismatches: number; awaitingReply: number; noShowsThisWeek: number };
@@ -55,7 +63,10 @@ const STATUS: Record<string, { label: string; tone: StatusTone }> = {
   no_result: { label: 'No result', tone: 'crit' },
   declined: { label: 'Declined', tone: 'muted' },
   no_reply: { label: 'No reply', tone: 'muted' },
+  rescheduled: { label: 'Rescheduled', tone: 'muted' },
+  cancelled: { label: 'Cancelled', tone: 'muted' },
 };
+const ASKED_BY: Record<string, string> = { business_owner: 'owner asked', job_seeker: 'job seeker asked', laboura: 'Laboura changed it' };
 const RESULT: Record<string, string> = { selected: 'Selected', not_selected: 'Not selected', no_show: "Didn't turn up" };
 
 type View = 'all' | 'today' | 'due_today' | 'overdue' | 'mismatch' | 'awaiting' | 'no_show';
@@ -72,12 +83,37 @@ const VIEW_CAPTION: Record<View, string> = {
 function statusOf(r: Row) {
   if (r.result) return <StatusPill tone={r.result === 'selected' ? 'good' : 'muted'}>{RESULT[r.result] ?? humanize(r.result)}</StatusPill>;
   if (r.overdue) return <StatusPill tone="crit">Result overdue</StatusPill>;
+  // 4 Dec 2026: "Rescheduled to <time>" (and who asked), or an offer that waits for a new time.
+  if (r.status === 'rescheduled') {
+    return (
+      <div>
+        <StatusPill tone="muted">Rescheduled</StatusPill>
+        <div className="ceo-cell-sub" data-testid={`rescheduled-${r.id}`}>
+          {r.rescheduledTo ? `to ${formatDateTimeIST(r.rescheduledTo.slotStartsAt)}` : ''}
+          {r.rescheduleAskedBy ? ` · ${ASKED_BY[r.rescheduleAskedBy] ?? humanize(r.rescheduleAskedBy)}` : ''}
+        </div>
+      </div>
+    );
+  }
+  if (r.needsNewTime) return <StatusPill tone="warn">Needs a new time</StatusPill>;
   const s = STATUS[r.status];
   return <StatusPill tone={s?.tone ?? 'muted'}>{s?.label ?? humanize(r.status)}</StatusPill>;
 }
 
 function time(r: Row) {
-  return r.type === 'walk_in' || r.type === 'walk-in' ? `${formatTimeIST(r.slotStartsAt)} – ${formatTimeIST(r.slotEndsAt)}` : formatDateTimeIST(r.slotStartsAt);
+  const when = r.type === 'walk_in' || r.type === 'walk-in' ? `${formatTimeIST(r.slotStartsAt)} – ${formatTimeIST(r.slotEndsAt)}` : formatDateTimeIST(r.slotStartsAt);
+  if (!r.rescheduledFrom) return when;
+  return (
+    <div>
+      {when}
+      <div className="ceo-cell-sub">moved from {formatDateTimeIST(r.rescheduledFrom.slotStartsAt)}</div>
+    </div>
+  );
+}
+
+/** Offered or booked, no result, slot not over (or waiting for a new time): Change time / Cancel (the server checks who). */
+function changeable(r: Row, now: Date) {
+  return (r.status === 'offered' || r.status === 'confirmed') && !r.result && (r.needsNewTime || new Date(r.slotEndsAt) > now);
 }
 
 function SmallTable({ title, rows, headers, cells, empty }: { title: string; rows: Row[]; headers: string[]; cells: (r: Row) => ReactNode[]; empty: string }) {
@@ -204,6 +240,16 @@ export default function Interviews() {
     { key: 'type', header: 'Type', cell: (r) => (INTERVIEW_TYPE_LABEL[r.type] ?? humanize(r.type)), csv: (r) => r.type, hideOnPhone: true },
     { key: 'agent', header: 'Field agent', cell: (r) => r.fieldAgent ?? '—', csv: (r) => r.fieldAgent, hideOnPhone: true },
     { key: 'status', header: 'Status', cell: statusOf, csv: (r) => r.result ?? r.status, filter: 'select', filterValue: (r) => (r.result ? (RESULT[r.result] ?? r.result) : (STATUS[r.status]?.label ?? r.status)) },
+    {
+      key: 'change',
+      header: '',
+      cell: (r) =>
+        changeable(r, now) ? (
+          <span onClick={(e) => e.stopPropagation()}>
+            <InterviewChangeButtons interviewId={r.id} onDone={() => void query.refetch()} />
+          </span>
+        ) : null,
+    },
     // The vacancy page lists every candidate shown and interviewed for it, with this interview.
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-Vacancy', { id: r.vacancy.id })} label={`Open ${r.vacancy.code} →`} /> },
   ];
