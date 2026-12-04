@@ -28,7 +28,9 @@ import {
   startsDayAtSignIn,
 } from './attendance.constants';
 import { AuditService } from '../../common/audit/audit.service';
-import { shiftFor, withShift, type StaffShift } from './staff-shift';
+import { shiftFor, shiftStartOnDate as shiftStartOn, withShift, type StaffShift } from './staff-shift';
+
+export { shiftStartOnDate as shiftStartOn } from './staff-shift';
 import { dayResultFor, lateMinutesFor, productionTargetSeconds } from './day-rules';
 import { WorkingDaysService } from './working-days.service';
 import { leaveHalvesOf } from './leave-units';
@@ -1390,12 +1392,6 @@ export class AttendanceService {
  * never-closed statuses (two switches at once) cannot count the same time twice.
  * Statuses starting at the same instant: the one that ends first comes first.
  */
-/** The shift start ("09:30", IST) on an attendance date (the IST day stored at UTC midnight), or null. */
-export function shiftStartOn(date: Date, start: string): Date | null {
-  const match = /^(\d{2}):(\d{2})$/.exec(start ?? '');
-  if (!match) return null;
-  return new Date(date.getTime() + (Number(match[1]) * 60 + Number(match[2]) - 330) * 60_000);
-}
 
 function countedOnce(segments: AttendanceSegment[], now: Date): { segment: AttendanceSegment; seconds: number; from: number }[] {
   const endOf = (segment: AttendanceSegment) => (segment.endedAt ?? now).getTime();
