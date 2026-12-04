@@ -12,6 +12,7 @@ import {
   Paged,
   PageRequest,
   DateRange,
+  PAYOUT_DUE_STATUSES,
   RECEIVED_STATUSES,
   RefundBucket,
   contains,
@@ -55,6 +56,8 @@ export interface JobSeekerListQuery {
 
 export interface JobSeekerRow {
   id: string;
+  /** CEO check 5 Dec 2026: his refund is approved (status "refunded") but Finance has not paid it yet. */
+  refundBeingPaid?: boolean;
   code: string;
   name: string;
   phone: string;
@@ -215,6 +218,7 @@ export class CeoJobSeekersService {
           trades: { select: { trade: true, isPrimary: true } },
           identityVerifications: { select: { status: true }, orderBy: { createdAt: 'desc' } },
           registeredBy: { select: { name: true } },
+          payments: { where: { type: 'refund', status: { in: PAYOUT_DUE_STATUSES } }, select: { id: true }, take: 1 },
         },
       }),
       this.summary(now, policy.jobSeekerGuaranteeDays, policy.maxHits, query.scope),
@@ -234,6 +238,7 @@ export class CeoJobSeekersService {
         salaryMaxPaise: s.maxSalary,
         salaryPeriod: s.salaryPeriod,
         status: s.status,
+        refundBeingPaid: s.status === 'refunded' && (s.payments ?? []).length > 0,
         hits: s.hitCount,
         maxHits: policy.maxHits,
         kyc: this.kycOf(s.identityVerifications),
@@ -401,6 +406,7 @@ export class CeoJobSeekersService {
       phone: seeker.phone,
       whatsappPhone: seeker.whatsappPhone,
       status: seeker.status,
+      refundBeingPaid: seeker.status === 'refunded' && refunds.some((r) => PAYOUT_DUE_STATUSES.includes(r.status)),
       createdAt: seeker.createdAt.toISOString(),
       guarantee: {
         days: policy.jobSeekerGuaranteeDays,

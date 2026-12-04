@@ -22,7 +22,7 @@ import { ActionButton, CorrectNameButton } from '../_kit/actions';
 import { useAuth } from '../../../auth/AuthProvider';
 import { BanButton, LegalAcceptanceCard } from '../_kit/legal';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
-import { SEEKER_STATUS, guaranteePill } from '../_kit/labels';
+import { SEEKER_STATUS, guaranteePill, seekerStatusOf } from '../_kit/labels';
 import { AadhaarCheckCard } from '../_kit/AadhaarCheck';
 import { PartlyVerifiedBox, type PartlyVerified } from '../../shared/PartlyVerifiedBox';
 
@@ -33,6 +33,7 @@ interface Detail {
   name: string;
   phone: string;
   status: string;
+  refundBeingPaid?: boolean;
   createdAt: string;
   /** Rev 211: startsAt = when his 30 days started (paid and ID passed); paidWaitingForId while the ID check has not passed. */
   guarantee: { days: number; paidAt: string | null; startsAt?: string | null; paidWaitingForId?: boolean; daysLeft: number | null; floorPaise: number | null };
@@ -175,7 +176,7 @@ export default function JobSeekerDetail() {
   const primary = d.profile.trades[0]?.trade ?? 'No trade';
   const g = d.guarantee;
   const day = g.paidAt && g.daysLeft !== null ? Math.min(g.days, g.days - g.daysLeft) : null;
-  const statusLabel = SEEKER_STATUS[d.status]?.label ?? d.status;
+  const statusLabel = seekerStatusOf(d.status, d.refundBeingPaid).label;
   const subtitle =
     g.daysLeft !== null
       ? `${primary} · ${statusLabel.toLowerCase()} · ${g.daysLeft} days left on his ${g.days}-day guarantee${
@@ -358,7 +359,7 @@ export default function JobSeekerDetail() {
                     ),
                   ]
                 : ['Registration fee', d.registration.paymentAt ? <StatusPill tone="good">Confirmed {formatDateIST(d.registration.paymentAt)}</StatusPill> : <StatusPill tone="muted">Not yet</StatusPill>],
-              ['Status', <StatusPill tone={SEEKER_STATUS[d.status]?.tone ?? 'muted'}>{statusLabel}</StatusPill>],
+              ['Status', <StatusPill tone={seekerStatusOf(d.status, d.refundBeingPaid).tone}>{statusLabel}</StatusPill>],
               ['Guarantee', guaranteePill(g.daysLeft)],
             ]}
           />

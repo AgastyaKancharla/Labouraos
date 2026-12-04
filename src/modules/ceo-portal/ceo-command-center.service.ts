@@ -12,8 +12,8 @@ import { CeoBusinessesService } from './ceo-businesses.service';
 import {
   DAY_MS,
   DateRange,
+  PAYOUT_DUE_STATUSES,
   RECEIVED_STATUSES,
-  average,
   changePercent,
   countBy,
   daysSince,
@@ -58,20 +58,30 @@ export class CeoCommandCenterService {
   ) {}
 
   async moneyRow(actorId: string, range: DateRange, now: Date = new Date()) {
-    const [totals, before, payouts, due, atRisk] = await Promise.all([
+    const [totals, before, payouts, due, atRisk, raised] = await Promise.all([
       this.money.totals(range),
       this.money.totals(previousRange(range)),
       this.money.payouts(),
       this.refunds.getRefundsDue(actorId, now),
       this.moneyAtRisk.getMoneyAtRisk(undefined, undefined, now),
+      // CEO check 5 Dec 2026: a refund already raised or approved but not paid yet is still owed
+      // (getRefundsDue leaves out anyone with a refund raised).
+      this.prisma.payment.findMany({ where: { type: 'refund', status: { in: PAYOUT_DUE_STATUSES } }, select: { amount: true, status: true } }),
     ]);
-    const owedNowPaise = sumPaise(due.map((r) => r.amount));
+    const raisedUnpaid = raised ?? [];
+    const approvedToPay = raisedUnpaid.filter((r) => r.status !== 'pending');
+    const owedNowPaise = sumPaise(due.map((r) => r.amount)) + sumPaise(raisedUnpaid.map((r) => r.amount));
     return {
       ...totals,
       previousNetPaise: before.netPaise,
       changePercent: changePercent(totals.netPaise, before.netPaise),
       // Asked without an actor (the system), so the answer carries rupees.
-      refundExposure: { owedNowPaise, owedNowCount: due.length, atRiskPaise: atRisk.totalAtRiskPaise ?? 0, totalPaise: owedNowPaise + (atRisk.totalAtRiskPaise ?? 0) },
+      refundExposure: {
+        owedNowPaise,
+        owedNowCount: due.length + raisedUnpaid.length,
+        approvedToPayPaise: sumPaise(approvedToPay.map((r) => r.amount)),
+        approvedToPayCount: approvedToPay.length,
+        atRiskPaise: atRisk.totalAtRiskPaise ?? 0, totalPaise: owedNowPaise + (atRisk.totalAtRiskPaise ?? 0) },
       payouts,
     };
   }

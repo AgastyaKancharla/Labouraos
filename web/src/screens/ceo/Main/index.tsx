@@ -283,6 +283,11 @@ export default function CommandCenter() {
                   <span>
                     <b style={{ color: 'var(--critical)' }}>{formatINR(m.refundExposure.owedNowPaise)}</b> {t('cc.awaitingApproval')}
                   </span>
+                  {(m.refundExposure.approvedToPayPaise ?? 0) > 0 && (
+                    <span data-testid="cc-approved-to-pay">
+                      incl. <b>{formatINR(m.refundExposure.approvedToPayPaise ?? 0)}</b> approved, waiting for Finance to pay
+                    </span>
+                  )}
                   <span>
                     <b style={{ color: 'var(--amber)' }}>{formatINR(m.refundExposure.atRiskPaise)}</b> {t('cc.atRisk')}
                   </span>
@@ -367,7 +372,13 @@ export default function CommandCenter() {
               <span>
                 <b style={{ color: 'var(--good)' }}>{formatINR(g.safelyEarnedPaise)}</b> safely earned
               </span>
-              <span className="ceo-sub">of {formatINR(g.receivedPaise)} received (incl. GST) · ₹499s inside their 30 days, placement fees inside their 60 days</span>
+              {g.refundedPaise > 0 && (
+                // CEO check 5 Dec 2026: the parts add up to the total — a refund approved or paid is its own part.
+                <span data-testid="cc-guarantee-refunded">
+                  <b>{formatINR(g.refundedPaise)}</b> refunded or refund approved
+                </span>
+              )}
+              <span className="ceo-sub">of {formatINR(g.receivedPaise)} received (incl. GST) · ₹499s inside their 30 days, placement fees inside their 60 days, the business ₹499 inside its 15 days</span>
             </>
           )}
         </Link>

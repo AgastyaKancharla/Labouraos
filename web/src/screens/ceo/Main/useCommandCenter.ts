@@ -22,7 +22,7 @@ export interface CcMoney {
   bypassChargePaise?: number;
   bypassChargeCount?: number;
   changePercent: number | null;
-  refundExposure: { owedNowPaise: number; owedNowCount: number; atRiskPaise: number; totalPaise: number };
+  refundExposure: { owedNowPaise: number; owedNowCount: number; approvedToPayPaise?: number; approvedToPayCount?: number; atRiskPaise: number; totalPaise: number };
   payouts: { duePaise: number; dueCount: number; referralDueCount: number; rewardDueCount: number; failedCount: number };
 }
 export interface NearSide {

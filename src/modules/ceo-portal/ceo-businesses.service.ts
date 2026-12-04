@@ -10,7 +10,6 @@ import {
   DateRange,
   PageRequest,
   RECEIVED_STATUSES,
-  average,
   contains,
   countBy,
   dateFilter,
