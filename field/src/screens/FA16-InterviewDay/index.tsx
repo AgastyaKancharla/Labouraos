@@ -7,7 +7,7 @@ import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
 import type { InterviewView } from '@/api/endpoints';
 import { Banner, Button, Card, HeroCard, Screen, StatusChip, Text } from '@/components';
-import { formatClock, RadioGroup } from '@/components/form';
+import { RadioGroup } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { distanceMeters } from '@/device/location/location';
 import { useLocation } from '@/device/location/useLocation';
@@ -16,7 +16,7 @@ import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
-import { ErrorBanner, KeyValue, Note, QueryView, StepRow, useParam, useNow, useSellingSettings, UserFacingError } from '../_selling';
+import { ErrorBanner, KeyValue, Note, QueryView, StepRow, useParam, useNow, UserFacingError } from '../_selling';
 
 /**
  * FA16 — Interview day. The attending agent's GPS at the shop (with the
@@ -51,7 +51,6 @@ function Day({ interview: i }: { interview: InterviewView }) {
   const { selling } = useEndpoints();
   const queue = useOfflineQueue();
   const afterSave = useAfterSave();
-  const settings = useSellingSettings();
   const location = useLocation();
   const [came, setCame] = useState<'arrived' | 'no_show' | null>(i.candidateArrivedAt ? 'arrived' : null);
   const { read } = location;
@@ -78,7 +77,16 @@ function Day({ interview: i }: { interview: InterviewView }) {
   // 21 Nov: a candidate who turns up without replying to the offer can be marked Arrived (counts as accepting).
   const offered = i.status === 'offered';
   const decided = i.status !== 'confirmed' && !offered;
-  const deadline = settings.data ? formatClock(settings.data.interviewResultDeadline) : '';
+  // 4 Dec 2026: the interview's own result deadline (IST), not the settings clock (empty while it loads).
+  const deadline = formatDayIst(i.resultDueAt) === formatDayIst(i.slotStartsAt)
+    ? formatTimeIst(i.resultDueAt)
+    : `${formatDayIst(i.resultDueAt)} ${formatTimeIst(i.resultDueAt)}`;
+  // 4 Dec 2026: "Resend the result link to the owner" once the slot is over and the request went, no result yet.
+  const resendable = i.status === 'confirmed' && !!i.resultRequestSentAt && !i.resultRecordedAt && !i.result;
+  const resend = useMutation({
+    mutationFn: () => queue.live(() => selling.resendResultLink(i.id)),
+    onSuccess: () => afterSave(queryKeys.sellingInterview(i.id)),
+  });
   return (
     <>
       <HeroCard
@@ -139,6 +147,14 @@ function Day({ interview: i }: { interview: InterviewView }) {
           last
         />
       </Card>
+      {resendable ? (
+        resend.data ? (
+          <Banner tone="ok" message={t('fa16.resendResultSent', { time: formatTimeIst(resend.data.nextAllowedAt) })} testID="resend-result-sent" />
+        ) : (
+          <Button label={t('fa16.resendResult')} variant="secondary" loading={resend.isPending} onPress={() => resend.mutate()} testID="resend-result-link" />
+        )
+      ) : null}
+      <ErrorBanner error={resend.error} />
       {/* 21 Nov: the owner's in-shop decision (selected / not selected, by his OTP) from this screen. */}
       {i.candidateArrivedAt && !i.resultRecordedAt ? (
         <Button label={t('fa16.ownerDecision')} onPress={() => router.push(sr.owner(i.id))} testID="owner-decision" />

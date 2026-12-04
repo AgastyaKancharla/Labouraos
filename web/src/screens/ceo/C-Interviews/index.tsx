@@ -13,6 +13,7 @@ import { useNow } from '../../../lib/useNow';
 import { OpenLink, humanize } from '../_kit/kit';
 import { homeBack, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
+import { ResendResultLink, canResendResultLink } from '../../../components/ResendResultLink';
 
 /** Interviews — design C-Interviews.dc.html. */
 interface Row {
@@ -31,6 +32,9 @@ interface Row {
   result: string | null;
   resultDueAt: string;
   overdue: boolean;
+  /** 4 Dec 2026: when the owner's result link went (null before the slot end). */
+  resultRequestSentAt?: string | null;
+  resultRecordedAt?: string | null;
   offerSentAt: string;
   replyDueAt: string;
   candidateCheckAnswer: string | null;
@@ -252,7 +256,10 @@ export default function Interviews() {
             </>,
             r.owner ?? '—',
             formatDateTimeIST(r.resultDueAt),
-            r.overdue ? <StatusPill tone="crit">Overdue · agent calling</StatusPill> : <StatusPill tone="warn">Waiting</StatusPill>,
+            <>
+              {r.overdue ? <StatusPill tone="crit">Overdue · agent calling</StatusPill> : <StatusPill tone="warn">Waiting</StatusPill>}
+              {canResendResultLink(r) && <ResendResultLink interviewId={r.id} />}
+            </>,
           ]}
           empty="No results waiting."
         />

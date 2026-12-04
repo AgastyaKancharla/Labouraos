@@ -53,6 +53,8 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
         { screen: 'C-System', label: 'nav.systemHealth', icon: 'systemHealth' },
+        // Test site only: hidden unless GET /ceo/test-messages/status says test mode is on.
+        { screen: 'C-TestMessages', label: 'nav.testMessages', icon: 'chat', testOnly: true },
         { screen: 'C-Audit', label: 'nav.auditLog', icon: 'auditLog' },
       ],
     },
