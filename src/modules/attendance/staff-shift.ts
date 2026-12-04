@@ -101,3 +101,10 @@ export function staffShift(
 ): StaffShift {
   return shiftFor(staff, policy);
 }
+
+/** The shift start ("09:30", IST) on an attendance date (the IST day stored at UTC midnight), or null. */
+export function shiftStartOnDate(date: Date, start: string): Date | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(start ?? '');
+  if (!match) return null;
+  return new Date(date.getTime() + (Number(match[1]) * 60 + Number(match[2]) - 330) * 60_000);
+}

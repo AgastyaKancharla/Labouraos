@@ -12,6 +12,25 @@ import { FirstHireService } from './first-hire.service';
 type Req_ = Request & { user: JwtPayload };
 
 /**
+ * A Manager sees no money and no pricing (AGENTS.md §7; owner decision 4 Dec 2026: no fee
+ * percentages for a Manager, as no rupees). The interceptor strips the *Paise fields; this also
+ * drops the fee and GST percentages and the UPI link and QR, which carry the amount inside them.
+ */
+export function firstHireForManager<T extends object>(status: T): T {
+  const without = (value: unknown, keys: string[]) => {
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
+  };
+  const rest = without(status, ['laterHireFeePercent', 'gstPercent']) as Record<string, unknown>;
+  const first = rest.firstPlacement as Record<string, unknown> | null | undefined;
+  return {
+    ...rest,
+    payment: without(rest.payment, ['upiUri', 'qrSvg']),
+    firstPlacement: first ? { ...first, upgradePayment: without(first.upgradePayment, ['upiUri', 'qrSvg']) } : (first ?? null),
+  } as unknown as T;
+}
+
+/**
  * A business's first hire (owner, 1 Dec 2026): ₹499 by default, or 15% with the guarantee; every
  * later hire 15%. The record is the business (or its first placement), scoped by RbacGuard from
  * the route's id like every other business and placement route.
@@ -25,8 +44,9 @@ export class FirstHireController {
   @Get('businesses/:id/first-hire')
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo', 'finance')
   @RequirePermission('business', 'read')
-  status(@Param('id') id: string) {
-    return this.firstHire.status(id);
+  async status(@Param('id') id: string, @Req() req: Req_) {
+    const status = await this.firstHire.status(id);
+    return req.user.role === 'manager' ? firstHireForManager(status) : status;
   }
 
   @Post('businesses/:id/first-hire/plan')

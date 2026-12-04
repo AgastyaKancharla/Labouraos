@@ -5,6 +5,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { formatINR } from '../../common/money/money';
 import { REASON_TEXT, placementOf } from '../attendance/request-routing';
 import { START_OF_DAY_BELL_MINUTES, START_OF_DAY_STATUS } from '../attendance/attendance.constants';
+import { shiftFor, shiftStartOnDate } from '../attendance/staff-shift';
 import {
   FLAG_KIND_TO_NOTIFICATION,
   FLAG_NOTIFICATION_KINDS,
@@ -56,6 +57,16 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function istDateLabel(date: Date): string {
   const d = new Date(date.getTime() + 330 * 60_000);
   return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/**
+ * True when the person has been in Start of day for more than START_OF_DAY_BELL_MINUTES,
+ * counted from the later of the sign-in and their shift start (3 Dec: signing in early is
+ * not held against them; 2 Dec test round, a 12:46 AM sign-in).
+ */
+export function startOfDayBellDue(signedInAt: Date, shiftStartsAt: Date | null, now: Date): boolean {
+  const from = Math.max(signedInAt.getTime(), shiftStartsAt?.getTime() ?? 0);
+  return now.getTime() - from >= START_OF_DAY_BELL_MINUTES * 60 * 1000;
 }
 
 /** "Sun 29 Nov, 12:30 PM" in IST (1 Dec browser test: the system-problem bell showed "2026-11-29T07:00:12.557Z"). */
@@ -668,7 +679,7 @@ export class NotificationSourcesService {
       return this.drafts([directory.chainOf(person.id).teamLead], {
         kind: 'agent_idle',
         title: `${person.name} (${person.code}) idle over ${IDLE_BELL_MINUTES} minutes`,
-        body: `Idle since ${segment.startedAt.toISOString()} (${minutes} minutes)`,
+        body: `Idle since ${istDateTimeLabel(segment.startedAt)} (${minutes} minutes)`,
         subjectType: 'attendance_segment',
         subjectId: segment.id,
       });
@@ -705,17 +716,23 @@ export class NotificationSourcesService {
     const before = new Date(now.getTime() - START_OF_DAY_BELL_MINUTES * 60 * 1000);
     const waiting = await this.prisma.attendanceSegment.findMany({
       where: { status: START_OF_DAY_STATUS, endedAt: null, startedAt: { lte: before }, day: { logoutAt: null } },
+      include: { day: { select: { date: true } } },
     });
+    // 3 Dec (Agastya): Start of day before the shift is not held against the person (12:46 AM
+    // sign-in, 2 Dec), so the 15 minutes count from the later of the sign-in and the own shift start.
+    const shifts = await this.shiftStarts(waiting.map((segment) => segment.staffId), now);
     const drafts = waiting.flatMap((segment) => {
       const person = directory.get(segment.staffId);
       if (!person || person.isOwnerAccount) return [];
+      const shiftStartsAt = shiftStartOnDate(segment.day.date, shifts.get(segment.staffId) ?? '');
+      if (!startOfDayBellDue(segment.startedAt, shiftStartsAt, now)) return [];
       const chain = directory.chainOf(person.id);
       const to = AGENT_ROLES.includes(person.role) ? chain.teamLead : person.role === 'team_lead' ? chain.manager : null;
       const minutes = Math.floor((now.getTime() - segment.startedAt.getTime()) / 60000);
       return this.drafts([to], {
         kind: 'start_of_day_long',
         title: `${person.name} (${person.code}) still in Start of day after ${START_OF_DAY_BELL_MINUTES} minutes`,
-        body: `Signed in at ${segment.startedAt.toISOString()} and has not picked a status yet (${minutes} minutes)`,
+        body: `Signed in at ${istDateTimeLabel(segment.startedAt)} and has not picked a status yet (${minutes} minutes)`,
         subjectType: 'attendance_day',
         subjectId: segment.dayId,
         once: true,
@@ -734,6 +751,21 @@ export class NotificationSourcesService {
       },
       now,
     );
+  }
+
+  /** Each person's shift start ("09:30"): their own shift, else the company's. */
+  private async shiftStarts(staffIds: string[], now: Date): Promise<Map<string, string>> {
+    const starts = new Map<string, string>();
+    if (!staffIds.length) return starts;
+    const policy = await this.prisma.pricingPolicy.findFirst({
+      where: { effectiveFrom: { lte: now } },
+      orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+      select: { shiftStart: true, shiftEnd: true },
+    });
+    if (!policy) return starts;
+    const staff = await this.prisma.staff.findMany({ where: { id: { in: [...new Set(staffIds)] } }, select: { id: true, shiftStart: true, shiftEnd: true } });
+    for (const person of staff) starts.set(person.id, shiftFor(person, policy).start);
+    return starts;
   }
 
   /** The person left Start of day (picked a status, or the day ended): clear the bell. */
