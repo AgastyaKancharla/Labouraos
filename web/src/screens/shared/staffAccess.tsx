@@ -29,6 +29,21 @@ export interface TempPasswordResult {
   staff: { id: string; code: string; name: string; role: string };
   tempPassword: string;
   tempPasswordExpiresAt: string;
+  /** Where to sign in, from the server's PUBLIC_APP_URL / FIELD_HOST (production: app.laboura.in/login, field.laboura.in). */
+  signIn?: { office: string | null; field: string | null };
+}
+
+/**
+ * The addresses named in the text shared with a temporary password: the server's own
+ * (never a fixed host, so production never sends people to the test server). An answer
+ * without them (an older server) falls back to this page's own address, which is the
+ * office app the server serves, with Laboura Field at /field.
+ */
+export function signInAddresses(result: Pick<TempPasswordResult, 'signIn'>, host: string = window.location.host): { office: string; field: string } {
+  return {
+    office: result.signIn?.office || `${host}/login`,
+    field: result.signIn?.field || `${host}/field`,
+  };
 }
 
 const roleWords: Record<string, string> = {
@@ -58,7 +73,7 @@ export function whatsappShareLink(text: string): string {
 export function TempPasswordModal({ result, onClose }: { result: TempPasswordResult | null; onClose: () => void }) {
   const t = useT();
   const toast = useToast();
-  const message = result ? t('access.temp.message', { code: result.staff.code, password: result.tempPassword }) : '';
+  const message = result ? t('access.temp.message', { code: result.staff.code, password: result.tempPassword, ...signInAddresses(result) }) : '';
   const shareable = Boolean(result && WHATSAPP_SHARE_ROLES.includes(result.staff.role));
   return (
     <Modal

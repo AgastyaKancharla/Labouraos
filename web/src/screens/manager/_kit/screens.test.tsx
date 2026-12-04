@@ -285,6 +285,8 @@ describe('Staff & access', () => {
     await waitFor(() => expect(api.calls('POST /staff')[0].body).toEqual({ name: 'Meena R', role: 'field_agent', teamLeadId: 'tl2', intern: true, joinedOn: '2026-11-09' }));
     expect(await screen.findByTestId('temp-password')).toHaveTextContent('K7M4-Q2PX');
     expect(screen.getByTestId('temp-password-whatsapp').getAttribute('href')).toContain('wa.me');
+    // An answer without the server's addresses (an older server) names this page's own address, never a fixed host.
+    expect(decodeURIComponent(screen.getByTestId('temp-password-whatsapp').getAttribute('href') ?? '')).toContain(`Open ${window.location.host}/login (field agents: ${window.location.host}/field)`);
     expect(screen.queryByTestId('temp-password-read-out')).toBeNull();
   });
 });
