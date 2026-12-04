@@ -594,6 +594,11 @@ describe('Half-day leave', () => {
     expect(await dayRow(agent, '2032-06-16')).toMatchObject({ dayType: 'leave', leaveRequestId: rest.id });
     expect((await get(agent, '/attendance/leave/balance')).body.casual).toMatchObject({ taken: 2, left: 1 });
     expect(await prisma.auditLog.count({ where: { actorId: agent.id, action: 'leave.day_cancelled_by_work' } })).toBe(1);
+    // The audit row is written with the cancellation, in one transaction.
+    expect((await prisma.auditLog.findFirstOrThrow({ where: { actorId: agent.id, action: 'leave.day_cancelled_by_work' } })).after).toMatchObject({
+      cancelledDate: '2032-06-15',
+      requests: [expect.objectContaining({ id: asked.body.id, outcome: 'split', splitRequestId: rest.id })],
+    });
     expect(await prisma.notification.count({ where: { recipientStaffId: lead.id, kind: 'leave_day_cancelled' } })).toBe(1);
   });
 

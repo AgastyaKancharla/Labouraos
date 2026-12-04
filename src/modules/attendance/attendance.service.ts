@@ -292,8 +292,29 @@ export class AttendanceService {
       if (body.cancelTodaysLeave !== true) {
         throw codedError(HttpStatus.CONFLICT, 'ON_APPROVED_LEAVE', ON_APPROVED_LEAVE_MESSAGE);
       }
-      const cancelled = await this.leave.cancelDayForWork(staffId, date);
-      if (cancelled) await this.afterLeaveDayCancelled(staffId, staff.code, cancelled, now);
+      // The audit row is written in the same transaction as the cancellation (Codex on #264):
+      // no leave is cancelled without it.
+      const prepared = this.audit ? await this.audit.prepare() : null;
+      const cancelled = await this.leave.cancelDayForWork(staffId, date, async (tx, change) => {
+        if (!this.audit || !prepared) return;
+        await this.audit.log(
+          {
+            actorId: staffId,
+            action: 'leave.day_cancelled_by_work',
+            entityType: 'leave_request',
+            entityCode: staff.code,
+            before: { cancelledDate: change.date, requests: change.requests.map((r) => ({ id: r.requestId, ...r.before })) },
+            after: {
+              cancelledDate: change.date,
+              requests: change.requests.map((r) => ({ id: r.requestId, outcome: r.outcome, splitRequestId: r.splitRequestId, ...r.after })),
+            },
+            reason: 'Started work on a day of approved leave',
+          },
+          tx,
+          prepared,
+        );
+      });
+      if (cancelled) await this.bell('leave day cancelled', (bells) => this.ringLeaveDayCancelled(bells, staffId, cancelled, now));
       existing = await this.prisma.attendanceDay.findUnique({ where: { staffId_date: { staffId, date } } });
     }
     if (existing?.logoutAt) {
@@ -383,26 +404,7 @@ export class AttendanceService {
     return this.today(staffId);
   }
 
-  /** Audits a leave day cancelled by starting work and tells whoever approved the leave. */
-  private async afterLeaveDayCancelled(staffId: string, staffCode: string, cancelled: CancelledLeaveDay, now: Date): Promise<void> {
-    for (const change of cancelled.requests) {
-      try {
-        await this.audit?.log({
-          actorId: staffId,
-          action: 'leave.day_cancelled_by_work',
-          entityType: 'leave_request',
-          entityCode: staffCode,
-          before: change.before,
-          after: { ...change.after, outcome: change.outcome, cancelledDate: cancelled.date, splitRequestId: change.splitRequestId },
-          reason: 'Started work on a day of approved leave',
-        });
-      } catch (error) {
-        this.logger.warn(`Audit of a cancelled leave day failed: ${(error as Error).message}`);
-      }
-    }
-    await this.bell('leave day cancelled', (bells) => this.ringLeaveDayCancelled(bells, staffId, cancelled, now));
-  }
-
+  /** Tells whoever approved the leave that a day of it was cancelled because the person started work. */
   private async ringLeaveDayCancelled(bells: NotificationSourcesService, staffId: string, cancelled: CancelledLeaveDay, now: Date) {
     const dir = await bells.directory();
     const person = dir.get(staffId);

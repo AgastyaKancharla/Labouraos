@@ -707,8 +707,15 @@ export class LeaveService {
    *   goes back to the balance, and approved leave still unpaid from that month on is paid
    *   from it while it lasts (as when a month's leave is credited, payFromNewBalance).
    * Returns null when the day is not a full day of approved leave (nothing changes).
+   *
+   * `record` runs inside the same transaction with what changed (the audit row, Codex on
+   * #264): if it fails, nothing is cancelled.
    */
-  async cancelDayForWork(staffId: string, date: Date): Promise<CancelledLeaveDay | null> {
+  async cancelDayForWork(
+    staffId: string,
+    date: Date,
+    record?: (tx: Prisma.TransactionClient, cancelled: CancelledLeaveDay) => Promise<void>,
+  ): Promise<CancelledLeaveDay | null> {
     await this.ensureAccrued(staffId);
     const result = await this.underLeaveLock(staffId, async (tx) => {
       const day = await tx.attendanceDay.findUnique({ where: { staffId_date: { staffId, date } } });
@@ -739,7 +746,7 @@ export class LeaveService {
         if (change.outcome !== 'cancelled') await this.writeTotals(tx, change.requestId);
         if (change.splitRequestId) await this.writeTotals(tx, change.splitRequestId);
       }
-      return {
+      const cancelled: CancelledLeaveDay = {
         dayId: day.id,
         date: date.toISOString().slice(0, 10),
         kind: day.leaveKind ?? 'casual',
@@ -747,6 +754,8 @@ export class LeaveService {
         unpaidDays: halvesToDays(halves.unpaid),
         requests,
       };
+      if (record) await record(tx, cancelled);
+      return cancelled;
     });
     // The day is back in the balance of its month: approved leave from that month on that
     // was unpaid is paid from it while it lasts.
@@ -807,7 +816,7 @@ export class LeaveService {
         kind: request.kind,
         fromDate: laterFrom,
         toDate: laterTo,
-        half: null,
+        half: request.half,
         days: later.length,
         reason: request.reason,
         status: 'approved',
@@ -830,9 +839,14 @@ export class LeaveService {
         createdAt: request.createdAt,
       },
     });
+    // Both references move (a day joined from two half days points at a request either way).
     await tx.attendanceDay.updateMany({
       where: { staffId: request.staffId, leaveRequestId: request.id, date: { gt: date } },
       data: { leaveRequestId: split.id },
+    });
+    await tx.attendanceDay.updateMany({
+      where: { staffId: request.staffId, otherLeaveRequestId: request.id, date: { gt: date } },
+      data: { otherLeaveRequestId: split.id },
     });
     return {
       requestId: request.id,

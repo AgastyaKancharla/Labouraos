@@ -167,7 +167,7 @@ function setup() {
     isNonWorking: async (date: Date) => date.getUTCDay() === 0,
   } as unknown as WorkingDaysService;
   const leave = new LeaveService(prisma as unknown as PrismaService, pricing, clock, workingDays);
-  const audit = { log: jest.fn(async () => undefined) };
+  const audit = { log: jest.fn(async () => undefined), prepare: jest.fn(async () => ({ code: 'AUD-1', device: { deviceId: null, deviceName: null, network: null } })) };
   const opened: Array<{ recipientStaffId: string; kind: string; title: string }> = [];
   const notifications = { open: jest.fn(async (draft: { recipientStaffId: string; kind: string; title: string }) => opened.push(draft)) };
   const directory = {
@@ -283,7 +283,14 @@ describe('Starting work on a day of approved leave (3 Dec test round)', () => {
     expect(day.loginAt).toEqual(NOW);
     expect((await s.leave.balance(agent.id)).casual).toMatchObject({ earned: 3, taken: 0, left: 3 });
     expect(s.audit.log).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'leave.day_cancelled_by_work', actorId: agent.id, entityType: 'leave_request', after: expect.objectContaining({ outcome: 'cancelled', cancelledDate: '2026-12-08' }) }),
+      expect.objectContaining({
+        action: 'leave.day_cancelled_by_work',
+        actorId: agent.id,
+        entityType: 'leave_request',
+        after: expect.objectContaining({ cancelledDate: '2026-12-08', requests: [expect.objectContaining({ id: request.id, outcome: 'cancelled' })] }),
+      }),
+      expect.anything(),
+      expect.objectContaining({ code: 'AUD-1' }),
     );
     // Whoever approved it is told.
     expect(s.opened).toEqual([expect.objectContaining({ recipientStaffId: lead.id, kind: 'leave_day_cancelled' })]);
@@ -319,7 +326,11 @@ describe('Starting work on a day of approved leave (3 Dec test round)', () => {
     expect(days.find((r) => same(r.date, d('2026-12-09')))).toMatchObject({ dayType: 'leave', leaveRequestId: rest.id });
     expect(days.find((r) => same(r.date, d('2026-12-08')))).toMatchObject({ dayType: 'open', leaveKind: null, leaveRequestId: null });
     expect((await s.leave.balance(agent.id)).casual).toMatchObject({ taken: 2, paidTaken: 2, left: 1 });
-    expect(s.audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'leave.day_cancelled_by_work', after: expect.objectContaining({ outcome: 'split', splitRequestId: rest.id }) }));
+    expect(s.audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'leave.day_cancelled_by_work', after: expect.objectContaining({ requests: [expect.objectContaining({ outcome: 'split', splitRequestId: rest.id })] }) }),
+      expect.anything(),
+      expect.anything(),
+    );
   });
 
   it('a leave that ends today is shortened, not split', async () => {
@@ -349,6 +360,21 @@ describe('Starting work on a day of approved leave (3 Dec test round)', () => {
     expect(await s.prisma.leaveRequest.findUniqueOrThrow({ where: { id: later.id } })).toMatchObject({ paidDays: 1, unpaidDays: 0 });
     expect(s.prisma.attendanceDay.rows.find((r) => same(r.date, d('2026-12-10')))).toMatchObject({ leaveUnpaid: false });
     expect((await s.leave.balance(agent.id)).casual).toMatchObject({ taken: 1, paidTaken: 1, unpaidTaken: 0, left: 0 });
+  });
+
+  it('the audit row is part of the cancellation: if it cannot be written the error is not swallowed and the day does not start (Codex on #264)', async () => {
+    const s = setup();
+    const lead = await staffMember(s.prisma, '2026-01-05', 'team_lead', 'Lead One');
+    const agent = await staffMember(s.prisma, '2026-09-10');
+    await approvedLeave(s, agent.id, lead.id, '2026-12-08', '2026-12-08');
+    const cancel = jest.spyOn(s.leave, 'cancelDayForWork');
+    // The audit row is written inside the leave lock's transaction (rolled back with it on a real
+    // database); here the check is that its failure is not swallowed and stops the start of the day.
+    s.audit.log.mockRejectedValueOnce(new Error('audit down'));
+    await expect(s.attendance.login(agent.id, { cancelTodaysLeave: true })).rejects.toThrow('audit down');
+    expect(cancel).toHaveBeenCalledWith(agent.id, d('2026-12-08'), expect.any(Function));
+    expect(s.prisma.attendanceDay.rows.find((r) => r.staffId === agent.id)!.loginAt).toBeNull();
+    expect(s.opened).toEqual([]);
   });
 
   it('not on leave: the day starts as before, no confirmation needed, nothing cancelled', async () => {
