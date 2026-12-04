@@ -35,7 +35,8 @@ export interface Session {
   sessionId?: string | null;
 }
 
-export type SignOutReason = 'logout' | 'expired' | 'idle' | 'max_length' | 'revoked' | 'unauthorized';
+/** on_leave: "Stay on leave" on a day of approved leave signs out (3 Dec test round). */
+export type SignOutReason = 'logout' | 'expired' | 'idle' | 'max_length' | 'revoked' | 'unauthorized' | 'on_leave';
 
 interface JwtClaims {
   exp?: number;

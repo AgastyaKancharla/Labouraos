@@ -55,6 +55,8 @@ export function requestChip(r: MyRequest): Chip {
     if (r.kind === 'leave' && r.approvedDays && r.days && r.approvedDays < r.days) return { key: 'att.req.approvedPart', vars: { approved: r.approvedDays, days: r.days }, tone: 'tg' };
     return by ? { key: 'att.req.approvedBy', vars: { name: by }, tone: 'tg' } : { key: 'att.req.approved', tone: 'tg' };
   }
+  // 3 Dec test round: the leave's day was cancelled because the person came to work.
+  if (r.status === 'cancelled') return { key: 'att.req.cancelled', tone: 'tn' };
   return by ? { key: 'att.req.rejectedBy', vars: { name: by }, tone: 'tt' } : { key: 'att.req.rejected', tone: 'tt' };
 }
 

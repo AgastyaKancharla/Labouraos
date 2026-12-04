@@ -68,6 +68,8 @@ export const NOTIFICATION_KINDS = [
   'day_resumed_again',
   // In Start of day more than 15 minutes after signing in (22 Nov): the Team Lead (the Manager for a Team Lead).
   'start_of_day_long',
+  // 3 Dec test round: someone started work on a day of their approved leave, so that day was cancelled (for whoever approved it).
+  'leave_day_cancelled',
   // Another ID approved: the ₹499 payment link went to the job seeker by itself, or why it did not (22 Nov; for the agent).
   'payment_link_after_id',
   // Rev 211 (25 Nov): another ID approved for a paid job seeker — his 30 days have started (for the agent).
@@ -97,7 +99,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * Kinds that tell someone something rather than ask them to do something.
  * Reading them is the work: marking one as seen clears it.
  */
-export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started'];
+export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started'];
 
 /**
  * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
@@ -255,6 +257,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   device_approval_request: { team_lead: 'login-codes', manager: 'login-codes', ceo: 'login-codes' },
   signed_in_without_code: { team_lead: 'login-codes', manager: 'login-codes', ceo: 'login-codes' },
   day_resumed_again: { team_lead: 'attendance', manager: 'attendance', ceo: 'team/attendance' },
+  leave_day_cancelled: { team_lead: 'leave', manager: 'leave', ceo: 'team/leave' },
   start_of_day_long: { team_lead: 'attendance/live', manager: 'attendance/live', ceo: 'attendance/live' },
   payment_link_after_id: { call_agent: 'people/:id', field_agent: '', team_lead: 'job-seekers/:id', manager: 'job-seekers/:id', ceo: 'job-seekers/:id' },
   guarantee_started: { call_agent: 'people/:id', field_agent: '', team_lead: 'job-seekers/:id', manager: 'job-seekers/:id', ceo: 'job-seekers/:id' },

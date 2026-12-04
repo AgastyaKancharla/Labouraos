@@ -4,7 +4,11 @@
  * and the live setup comes from environment variables, set per build profile
  * in eas.json (or in your shell for `npx expo start`):
  *
- *   EXPO_PUBLIC_API_URL             where the Nest API is. Test setup: https://app.laboura.com
+ *   EXPO_PUBLIC_API_URL             where the Nest API is. eas.json: the `production` profile
+ *                                   https://app.laboura.in (production server); `base`, `preview` and
+ *                                   `development` https://app.laboura.com (the test server). Over-the-air
+ *                                   updates read it from the EAS environment (expo.dev, environment
+ *                                   production: https://app.laboura.in), never from eas.json.
  *   EXPO_PUBLIC_API_MODE            "live" (default) or "mock" (pretend data, no server needed).
  *                                   "mock" works only in local development (`npx expo start`): a
  *                                   release build (APK, Play Store, App Store) is always live (28 Nov).

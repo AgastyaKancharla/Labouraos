@@ -8,7 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { loginCodeFor, loginRequestProofFor } from '../../modules/login-code/login-code.crypto';
 import { stableTotpCode } from '../../test-support/enrolled-login-spec';
 import { FIELD_HOST_ENV } from '../../modules/web-app/site-hosts';
-import { FIELD_APP_ONLY_MESSAGE } from './staff-app';
+import { fieldAppOnlyMessage } from './staff-app';
 import { WRONG_APP_TOKEN } from './jwt.strategy';
 
 /**
@@ -120,13 +120,13 @@ describe('Each app accepts only its own roles', () => {
       const person = await makeStaff(role, { teamLeadId: lead?.id, totpSecret: ['ceo', 'manager', 'finance'].includes(role) ? authenticator.generateSecret() : undefined });
       const res = await request(server()).post('/auth/login').send({ staffCode: person.code, password, deviceId: `${role}-phone`, app: 'field' });
       expect(res.status).toBe(401);
-      expect(res.body.message).toBe(FIELD_APP_ONLY_MESSAGE);
+      expect(res.body.message).toBe(fieldAppOnlyMessage());
       expect(res.body.accessToken).toBeUndefined();
       expect(await counts(person.id)).toEqual({ devices: 0, codes: 0, sessions: 0 });
       // The same on the Laboura Field address, even when the body names no app (an older build).
       const byHost = await request(server()).post('/auth/login').set('Host', FIELD).send({ staffCode: person.code, password, deviceId: `${role}-phone` });
       expect(byHost.status).toBe(401);
-      expect(byHost.body.message).toBe(FIELD_APP_ONLY_MESSAGE);
+      expect(byHost.body.message).toBe(fieldAppOnlyMessage());
       expect(await counts(person.id)).toEqual({ devices: 0, codes: 0, sessions: 0 });
     },
   );
@@ -182,7 +182,7 @@ describe('Each app accepts only its own roles', () => {
     expect(unknown.status).toBe(400);
     const officeOnField = await request(server()).post('/auth/login').set('Host', FIELD).send({ staffCode: agent.code, password, deviceId: 'x', app: 'office' });
     expect(officeOnField.status).toBe(401);
-    expect(officeOnField.body.message).toBe(FIELD_APP_ONLY_MESSAGE);
+    expect(officeOnField.body.message).toBe(fieldAppOnlyMessage());
     expect(await counts(agent.id)).toEqual({ devices: 0, codes: 0, sessions: 0 });
   });
 
@@ -218,7 +218,7 @@ describe('Each app accepts only its own roles', () => {
       .post('/auth/login/verify-code')
       .send({ loginRequestId: row.id, code: loginCodeFor(row.id), deviceId: 'ca-old', loginRequestProof: loginRequestProofFor(row.id, 'ca-old'), app: 'field' });
     expect(res.status).toBe(401);
-    expect(res.body.message).toBe(FIELD_APP_ONLY_MESSAGE);
+    expect(res.body.message).toBe(fieldAppOnlyMessage());
     expect((await prisma.loginCodeRequest.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('pending');
     expect(await prisma.staffSession.count({ where: { staffId: agent.id } })).toBe(0);
   });

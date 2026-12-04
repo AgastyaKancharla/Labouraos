@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { useI18n } from '@/i18n';
 import { colors, fonts, touch } from '@/theme';
+import { WhenSmsCodes } from '@/api/serverFeatures';
 import { Text } from './Text';
 
 /** Codes go on WhatsApp first; "Send by SMS" is offered this long after a code was sent (rev 211). */
@@ -10,9 +11,23 @@ export const SEND_BY_SMS_AFTER_MS = 30_000;
 /**
  * The small "Send by SMS" on a code screen (Master Guide rev 211): hidden until
  * 30 seconds after the code went (on WhatsApp first), then asks for the code by
- * SMS instead.
+ * SMS instead. On a code screen it shows only while the server has SMS on
+ * (`smsCodes` on GET /health).
  */
-export function SendBySms({ sentAt, onPress, disabled, testID = 'send-by-sms' }: { sentAt: number | null; onPress: () => void; disabled?: boolean; testID?: string }) {
+export function SendBySms({
+  sentAt,
+  onPress,
+  disabled,
+  testID = 'send-by-sms',
+  kind = 'code',
+}: {
+  sentAt: number | null;
+  onPress: () => void;
+  disabled?: boolean;
+  testID?: string;
+  /** 'code' (default): a code screen, shown only while SMS is on; 'link': a link sent by SMS (unchanged). */
+  kind?: 'code' | 'link';
+}) {
   const { t } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   const ready = sentAt !== null && now - sentAt >= SEND_BY_SMS_AFTER_MS;
@@ -22,7 +37,7 @@ export function SendBySms({ sentAt, onPress, disabled, testID = 'send-by-sms' }:
     return () => clearInterval(id);
   }, [sentAt, ready]);
   if (!ready) return null;
-  return (
+  const button = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('otp.sendBySms')}
@@ -35,6 +50,8 @@ export function SendBySms({ sentAt, onPress, disabled, testID = 'send-by-sms' }:
       <Text style={styles.text}>{t('otp.sendBySms')}</Text>
     </Pressable>
   );
+  // Production (4 Dec): SMS off, codes go on WhatsApp only, so a code screen offers no "Send by SMS".
+  return kind === 'code' ? <WhenSmsCodes>{button}</WhenSmsCodes> : button;
 }
 
 const styles = StyleSheet.create({

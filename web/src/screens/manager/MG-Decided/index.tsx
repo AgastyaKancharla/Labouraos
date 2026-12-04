@@ -13,6 +13,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../../ceo/_kit/actions';
 import { roleTeam, teamShort } from '../_kit/kit';
 import { RequestTabs, firstName, requestTeam, treeIndex, useTree, useWaiting, type RequestView } from '../_kit/requests';
+import { decidedStatusLabel, decidedStatusTone } from '../../../attendance/requestStatus';
 
 /** Monday of this week (IST), as yyyy-mm-dd — what "Decided this week" starts from. */
 export function mondayOf(now: Date): string {
@@ -96,8 +97,8 @@ export default function ManagerDecided() {
       key: 'decision',
       header: 'Decision',
       cell: (r) => (
-        <StatusPill tone={r.status === 'approved' ? 'good' : 'danger'}>
-          {r.status === 'approved' ? 'Approved' : 'Rejected'}
+        <StatusPill tone={decidedStatusTone(r.status)}>
+          {decidedStatusLabel(r.status)}
           {r.overturned ? ' · overturned' : ''}
         </StatusPill>
       ),

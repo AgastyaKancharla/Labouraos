@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { cardPaymentsEnabled, CardPaymentsOffException } from './card-payments';
 import { queryText } from '../../common/http/plain-query';
 import { claimRefundPause } from '../placement/claim-clock';
 import { isFeePaymentType } from './fee-payment-types';
@@ -169,6 +170,8 @@ export class PaymentService {
   }
 
   async payByCard(token: string) {
+    // UPI first; a card only while a card gateway is set up (CARD_PAYMENTS_ENABLED, card-payments.ts).
+    if (!cardPaymentsEnabled()) throw new CardPaymentsOffException();
     const payment = await this.prisma.payment.findUnique({
       where: { upiReference: token },
     });

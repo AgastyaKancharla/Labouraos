@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderScreen } from '../../test/utils';
+import { mockApi, renderScreen } from '../../test/utils';
 import { DateField } from './DateField';
 import { MobileField } from './MobileField';
 import { MoneyField, formatMoneyTyping } from './MoneyField';
@@ -203,6 +203,30 @@ describe('OtpVerification', () => {
     await waitFor(() => expect(onVerified).toHaveBeenCalledWith('req-4'));
     expect(onVerify).toHaveBeenCalledWith('req-4', '123456');
     expect(screen.getByText(/Number verified/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [false, 'hides "Send by SMS" while SMS is off on the server (production: WhatsApp only)'],
+    [true, 'offers "Send by SMS" after 30 s when the server has SMS (the test server)'],
+  ])('smsCodes %s: %s', async (smsCodes) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const api = mockApi({ 'GET /health': { status: 'ok', smsCodes, cardPayments: false } });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderScreen(<OtpVerification mobile="9876543210" onSend={async () => ({ requestId: 'req-1' })} onVerify={vi.fn()} onVerified={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Send OTP' }));
+    await screen.findByText('Code sent to ******3210');
+    await act(async () => {
+      vi.advanceTimersByTime(31_000);
+    });
+    await screen.findByRole('button', { name: 'Resend OTP' });
+    await waitFor(() => expect(api.calls('GET /health')).toHaveLength(1));
+    if (smsCodes) expect(await screen.findByRole('button', { name: 'Send by SMS' })).toBeInTheDocument();
+    else {
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(screen.queryByRole('button', { name: 'Send by SMS' })).not.toBeInTheDocument();
+    }
   });
 
   it('cannot send until the number has 10 valid digits', () => {

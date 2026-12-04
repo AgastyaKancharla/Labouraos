@@ -23,6 +23,7 @@ const TYPE: Record<string, string> = {
   leave_request: 'Leave',
   correction_request: 'Leave',
   request_decided: 'Leave',
+  leave_day_cancelled: 'Leave',
   staff_request: 'Requests',
   refund_priority: 'Refunds',
   first_interview_overdue: 'Refunds',

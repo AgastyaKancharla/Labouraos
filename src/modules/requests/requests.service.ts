@@ -73,7 +73,8 @@ export interface RequestView {
   person: Brief | null;
   requestedBy: Brief | null;
   reason: string | null;
-  status: 'pending' | 'approved' | 'rejected';
+  /** cancelled: a leave whose one day was cancelled because the person came to work (3 Dec test round). */
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   where: 'with_team_lead' | 'with_manager' | 'with_ceo' | 'decided';
   withTeamLead: boolean;
   withManager: boolean;
@@ -999,7 +1000,7 @@ export class RequestsService {
     row: AttendanceView,
     waiting: AttendanceView | undefined,
   ): Promise<RequestView> {
-    const status = (row.status === 'approved' || row.status === 'rejected' ? row.status : 'pending') as RequestView['status'];
+    const status = (row.status === 'approved' || row.status === 'rejected' || row.status === 'cancelled' ? row.status : 'pending') as RequestView['status'];
     const placement: Placement = {
       withTeamLead: row.withTeamLead,
       withManager: row.withManager,
@@ -1093,7 +1094,8 @@ export class RequestsService {
     if (actor.role === 'manager' && status === 'pending' && row.withManager && row.canDecide && row.staff && AGENT_ROLES.includes(row.staff.role)) {
       view.canSendBack = Boolean((await this.scope.chainOf(row.staff.id)).teamLead);
     }
-    if (row.kind === 'leave' && status !== 'pending' && !row.overturned && row.decided && actor.id !== row.decided.by?.id && actor.id !== row.staff?.id) {
+    // A leave cancelled because the person came to work is not a decision to overturn.
+    if (row.kind === 'leave' && status !== 'pending' && status !== 'cancelled' && !row.overturned && row.decided && actor.id !== row.decided.by?.id && actor.id !== row.staff?.id) {
       view.canOverturn = canOverturnLevel(actor.role, row.decided.role) && (actor.role === 'ceo' || this.inScopeSync(ctx, row.staff?.id));
     }
     return view;

@@ -1,4 +1,5 @@
 import { OwnTeam, businessOwners } from '../rbac/own-team';
+import { assertSmsCodeAllowed } from './sms-availability';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -51,6 +52,8 @@ export class OtpService {
     channel?: 'whatsapp' | 'sms',
   ): Promise<OtpSendResult | { alreadyRegistered: true; type?: string; code?: string }> {
     if (typeof rawPhone !== 'string' || !rawPhone.trim()) throw new BadRequestException('Phone number is required');
+    // "Send by SMS" while SMS is off (production): a clear refusal, never a code that goes nowhere.
+    assertSmsCodeAllowed(channel);
     // One format everywhere: the code goes to, and is checked against, +91 and 10 digits.
     const phone = requireIndianMobile(rawPhone);
     if (!(OTP_PURPOSES as readonly string[]).includes(purpose)) {
@@ -154,6 +157,7 @@ export class OtpService {
    * resends) still stands. Public pages that send through the provider use it too.
    */
   async sendResendOrFresh(phone: string, options: OtpSendOptions): Promise<OtpSendResult> {
+    assertSmsCodeAllowed(options.channel);
     try {
       return await this.provider.sendOtp(phone, options);
     } catch (error: unknown) {
@@ -163,6 +167,7 @@ export class OtpService {
   }
 
   async sendBoundOtp(rawPhone: string, purpose: string, actorId: string, requestId?: string, channel?: 'whatsapp' | 'sms'): Promise<OtpSendResult> {
+    assertSmsCodeAllowed(channel);
     const phone = requireIndianMobile(rawPhone);
     const result = await this.sendResendOrFresh(phone, { purpose, requestId, ...(channel ? { channel } : {}) });
     await this.auditService.log({
@@ -183,6 +188,7 @@ export class OtpService {
    * the same link accept it, and no staff-sent code is accepted there.
    */
   async sendPublicPageOtp(rawPhone: string, linkToken: string, channel?: 'whatsapp' | 'sms'): Promise<OtpSendResult> {
+    assertSmsCodeAllowed(channel);
     const phone = requireIndianMobile(rawPhone);
     // "Send by SMS" (rev 211) asks for a fresh code by SMS; otherwise WhatsApp first.
     return this.provider.sendOtp(phone, { purpose: publicPageOtpPurpose(linkToken), ...(channel ? { channel } : {}) });

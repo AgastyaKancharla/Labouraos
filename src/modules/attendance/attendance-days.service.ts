@@ -18,8 +18,10 @@ import { WorkingDaysService } from './working-days.service';
 import { assertPayrollCanCorrect, monthOfDay } from '../finance/payroll-window';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
 
-/** Roles that mark attendance. The CEO does not (Master Guide, Attendance). */
-export const ATTENDANCE_ROLES = ['manager', 'team_lead', 'call_agent', 'field_agent', 'finance'];
+import { ATTENDANCE_ROLES } from './attendance.constants';
+
+/** Roles that mark attendance. The CEO does not (Master Guide, Attendance). Lives in attendance.constants (no import cycle with leave.service). */
+export { ATTENDANCE_ROLES };
 
 /** Day types a Team Lead or Manager may set with Change day. */
 const CHANGEABLE_TO = ['full', 'half'];

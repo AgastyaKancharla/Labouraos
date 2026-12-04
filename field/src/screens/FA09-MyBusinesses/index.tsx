@@ -179,7 +179,7 @@ export function BusinessRowEnd({ b, row, testPrefix = 'fa09' }: { b: { id: strin
       return (
         <View style={styles.end}>
           <RowButton label={send.isSuccess ? t('lists.sent') : label} loading={send.isPending} disabled={send.isSuccess} onPress={() => send.mutate('whatsapp')} testID={id} />
-          {!send.isSuccess ? <SendBySms sentAt={0} disabled={send.isPending} onPress={() => send.mutate('sms')} testID={`${id}-sms`} /> : null}
+          {!send.isSuccess ? <SendBySms kind="link" sentAt={0} disabled={send.isPending} onPress={() => send.mutate('sms')} testID={`${id}-sms`} /> : null}
           {send.isError ? (
             <Text variant="tiny" color={colors.tomato} style={styles.endError} testID={`${id}-error`}>
               {t('lists.sendFailed')}

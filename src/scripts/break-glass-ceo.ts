@@ -25,6 +25,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { IdModule } from '../common/id/id.module';
 import { AuditService } from '../common/audit/audit.service';
 import { recordStatusChange } from '../common/status-history/status-history.helper';
+import { officeSignInAddress } from '../common/auth/staff-app';
 import {
   generateTemporaryPassword,
   normaliseTemporaryPassword,
@@ -147,7 +148,7 @@ async function main(): Promise<void> {
         '',
         `Temporary password for ${result.name} (${result.code}): ${result.tempPassword}`,
         `Valid until ${result.tempPasswordExpiresAt.toISOString()} (72 hours). Shown only once.`,
-        'Sign in at app.laboura.com/login with the staff code and this temporary password, then set a new password and a new authenticator.',
+        `Sign in at ${officeSignInAddress(process.env) ?? 'the office web app (/login)'} with the staff code and this temporary password, then set a new password and a new authenticator.`,
         'Now remove BREAK_GLASS_SECRET from the service environment in Render.',
         '',
       ].join('\n'),

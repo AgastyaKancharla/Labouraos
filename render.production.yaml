@@ -175,6 +175,10 @@ services:
       # UPI goes straight to the bank account and needs no gateway. No card gateway yet.
       - key: PAYMENT_PROVIDER_MODE
         value: mock
+      # UPI first: no "Pay by card" until a card gateway (Razorpay) is set up (open question 8).
+      # Even "true" offers no card on the live setup while PAYMENT_PROVIDER_MODE is mock.
+      - key: CARD_PAYMENTS_ENABLED
+        value: "false"
       # TeleCMI. Until its keys are typed below, a call fails with a clear message
       # (never a pretend call).
       - key: TELEPHONY_PROVIDER_MODE

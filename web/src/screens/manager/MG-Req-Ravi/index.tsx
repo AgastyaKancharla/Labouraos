@@ -19,6 +19,7 @@ import { teamShort } from '../_kit/kit';
 import { firstName, requestTeam, roleWords, treeIndex, useTree, whyLine, type RequestDetail, type RequestView } from '../_kit/requests';
 import { leaveWorkCount } from '../../team-lead/_kit/api';
 import { useNow } from '../../../lib/useNow';
+import { decidedStatusLabel, decidedStatusTone } from '../../../attendance/requestStatus';
 
 interface LeaveBoard {
   month: string;
@@ -341,8 +342,8 @@ export default function ManagerRequestDetail() {
       ) : (
         <Card icon="approvalLimits" tone="good" title="Decision">
           <div className="mg-actions">
-            <StatusPill tone={r.status === 'pending' ? 'info' : r.status === 'approved' ? 'good' : 'danger'}>
-              {r.status === 'pending' ? (r.withCeo ? 'With the CEO' : r.withTeamLead ? 'With the Team Lead' : 'Pending') : r.status === 'approved' ? 'Approved' : 'Rejected'}
+            <StatusPill tone={decidedStatusTone(r.status)}>
+              {r.status === 'pending' ? (r.withCeo ? 'With the CEO' : r.withTeamLead ? 'With the Team Lead' : 'Pending') : decidedStatusLabel(r.status)}
               {r.overturned ? ' · overturned' : ''}
             </StatusPill>
             {r.decided?.by && (

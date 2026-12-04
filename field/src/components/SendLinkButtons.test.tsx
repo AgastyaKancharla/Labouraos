@@ -14,6 +14,11 @@ function wrap(ui: React.ReactElement) {
   );
 }
 
+/** GET /health as the server answers it: SMS on (the test server) or off (production, WhatsApp only). */
+const health = (smsCodes: boolean) => (url: string) => (url.endsWith('/health') ? { status: 200, body: { status: 'ok', smsCodes, cardPayments: false } } : undefined);
+const smsOn = health(true);
+const smsOff = health(false);
+
 /** WhatsApp first, SMS as backup (Master Guide rev 211). */
 describe('Send on WhatsApp, with a small Send by SMS', () => {
   it('says which channel carried it', () => {
@@ -40,12 +45,12 @@ describe('Send on WhatsApp, with a small Send by SMS', () => {
     jest.useFakeTimers();
     try {
       const onPress = jest.fn();
-      const screen = await wrap(<SendBySms sentAt={Date.now()} onPress={onPress} testID="sms" />);
+      const screen = await renderWithApp(<SendBySms sentAt={Date.now()} onPress={onPress} testID="sms" />, { route: smsOn });
       expect(screen.queryByTestId('sms')).toBeNull();
       await act(async () => {
         jest.advanceTimersByTime(SEND_BY_SMS_AFTER_MS + 1000);
       });
-      await fireEvent.press(screen.getByTestId('sms'));
+      await fireEvent.press(await waitFor(() => screen.getByTestId('sms')));
       expect(onPress).toHaveBeenCalled();
     } finally {
       jest.useRealTimers();
@@ -66,11 +71,50 @@ describe('Send on WhatsApp, with a small Send by SMS', () => {
       await act(async () => {
         jest.advanceTimersByTime(31_000);
       });
-      await fireEvent.press(screen.getByTestId('otp-sms'));
+      await fireEvent.press(await waitFor(() => screen.getByTestId('otp-sms')));
       await waitFor(() => expect(send).toHaveBeenLastCalledWith('wa_otp_1', 'sms'));
       await waitFor(() => screen.getByTestId('otp-by-sms'));
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('production (SMS off): no "Send by SMS" on a code screen, even after 30 seconds; Resend stays', async () => {
+    jest.useFakeTimers();
+    try {
+      const send = jest.fn(async () => ({ otpRequestId: 'wa_otp_1', sentToLast4: '3210' }));
+      const screen = await renderWithApp(
+        <OtpStep send={send as never} verify={jest.fn()} intro={() => 'Code sent'} sendLabel="Send code" verifyLabel="Verify" testID="otp" />,
+        { signedInAs: kiran, route: smsOff },
+      );
+      await fireEvent.press(screen.getByTestId('otp-send'));
+      await waitFor(() => screen.getByTestId('otp-sent'));
+      await act(async () => {
+        jest.advanceTimersByTime(31_000);
+      });
+      await waitFor(() => expect(screen.fetchImpl.mock.calls.some(([url]) => String(url).endsWith('/health'))).toBe(true));
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(screen.queryByTestId('otp-sms')).toBeNull();
+      expect(screen.getByTestId('otp-resend')).toBeTruthy();
+
+      const onPress = jest.fn();
+      const alone = await renderWithApp(<SendBySms sentAt={0} onPress={onPress} testID="code-sms" />, { route: smsOff });
+      await waitFor(() => expect(alone.fetchImpl).toHaveBeenCalled());
+      await act(async () => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(alone.queryByTestId('code-sms')).toBeNull();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a link sent by SMS keeps its small "Send by SMS" (only code screens follow the SMS switch)', async () => {
+    const onPress = jest.fn();
+    const screen = await renderWithApp(<SendBySms kind="link" sentAt={0} onPress={onPress} testID="link-sms" />, { route: smsOff });
+    await fireEvent.press(screen.getByTestId('link-sms'));
+    expect(onPress).toHaveBeenCalled();
   });
 });

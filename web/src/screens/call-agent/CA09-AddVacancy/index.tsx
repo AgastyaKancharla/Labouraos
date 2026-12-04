@@ -13,6 +13,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
+import { WhenSmsCodes } from '../../../lib/api/serverFeatures';
 import { formatDateTimeIST, istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
@@ -597,9 +598,11 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
                       <Button onClick={() => sendCode.mutate(undefined)} loading={sendCode.isPending}>
                         {t('form.otp.resend')}
                       </Button>
-                      <button type="button" className="lb-send__sms" onClick={() => sendCode.mutate('sms')} disabled={sendCode.isPending}>
-                        {t('otp.sendBySms')}
-                      </button>
+                      <WhenSmsCodes>
+                        <button type="button" className="lb-send__sms" onClick={() => sendCode.mutate('sms')} disabled={sendCode.isPending}>
+                          {t('otp.sendBySms')}
+                        </button>
+                      </WhenSmsCodes>
                     </>
                   )}
                 </div>

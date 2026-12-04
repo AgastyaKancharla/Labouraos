@@ -74,7 +74,8 @@ interface PersonBrief {
 export interface MyRequest {
   kind: 'leave' | 'correction';
   id: string;
-  status: 'pending' | 'approved' | 'rejected';
+  /** cancelled: the leave's one day was cancelled because the agent came to work (3 Dec test round). */
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   reason: string;
   /** with_team_lead, with_manager, with_ceo or decided. */
   where: string;

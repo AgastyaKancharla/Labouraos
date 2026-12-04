@@ -8,7 +8,7 @@ import { isApiError } from '@/api/errors';
 import { useI18n, type MessageKey } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { colors, radius } from '@/theme';
-import { loginErrorKey, sessionReasonKey } from './messages';
+import { loginErrorKey, refusalParams, sessionReasonKey } from './messages';
 
 const logo = require('../../../assets/logo-mark.png');
 
@@ -18,7 +18,8 @@ const logo = require('../../../assets/logo-mark.png');
  * (first login) opens FA01b "Set your password"; "Forgot password?" opens
  * FA01c (a reset code from a senior). Laboura Field is for field
  * agents only (owner decision 14 Nov): the server refuses every other role
- * ("This app is for field agents. Please sign in at app.laboura.com.") before
+ * ("This app is for field agents. Please sign in at <the office address>.",
+ * the address from the server's PUBLIC_APP_URL) before
  * any device or code request is made. The CEO no longer uses Laboura Field;
  * the owners use their own field agent account.
  */
@@ -30,6 +31,7 @@ export default function LoginScreen() {
   const [busy, setBusy] = useState(false);
   const [errorKey, setErrorKey] = useState<MessageKey | null>(null);
   const [serverMessage, setServerMessage] = useState<string | null>(null);
+  const [errorParams, setErrorParams] = useState<{ address: string } | undefined>(undefined);
   const passwordRef = useRef<TextInputInstance>(null);
 
   async function submit() {
@@ -50,6 +52,7 @@ export default function LoginScreen() {
       const message = isApiError(error) ? error.message : '';
       const key = loginErrorKey(error);
       setErrorKey(key);
+      setErrorParams(refusalParams(error));
       if (key === 'common.error') setServerMessage(message || null);
     } finally {
       setBusy(false);
@@ -102,7 +105,7 @@ export default function LoginScreen() {
                 message={
                   errorKey === 'fa01.devicePending'
                     ? t(errorKey, { device: deviceId ? shortDeviceId(deviceId) : '' })
-                    : (serverMessage ?? t(errorKey))
+                    : (serverMessage ?? t(errorKey, errorParams))
                 }
                 testID="login-error"
               />
