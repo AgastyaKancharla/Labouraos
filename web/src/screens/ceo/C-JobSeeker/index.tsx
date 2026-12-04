@@ -74,7 +74,7 @@ interface Detail {
     paymentAt: string | null;
   };
   hitList: { id: string; reason: string; at: string; reversed: boolean; superseded: boolean }[];
-  activity: { at: string; business: string | null; businessId: string | null; what: string; status: string; hit: boolean }[];
+  activity: { at: string; business: string | null; businessId: string | null; what: string; status: string; hit: boolean; rescheduledTo?: string | null; cancelReason?: string | null }[];
   placements: { id: string; code: string; status: string; business: string; joinedDate: string | null }[];
   history: { at: string; kind: string; text: string; by: string | null; detail?: string | null }[];
   /** Team Lead and Manager only: the record's section and who holds it (rev 194). */
@@ -99,6 +99,7 @@ const ACTIVITY: Record<string, string> = {
   no_show: "Didn't turn up",
   no_result: 'Waiting for the owner’s result',
   cancelled: 'Booking cancelled',
+  rescheduled: 'Rescheduled',
   no_pickup: 'No pickup (calls + message)',
   offer_declined: 'Offer declined',
   // S10: the legacy code is the same thing as offer_declined.
@@ -400,6 +401,7 @@ export default function JobSeekerDetail() {
                     <td>
                       {a.what && a.businessId ? `${a.what} · ` : ''}
                       {ACTIVITY[a.status] ?? ACTIVITY[a.what] ?? humanize(a.status)}
+                      {a.status === 'rescheduled' && a.rescheduledTo ? ` to ${formatDateTimeIST(a.rescheduledTo)}` : ''}
                     </td>
                     <td>{a.hit ? <StatusPill tone="crit">Hit</StatusPill> : a.status === 'reversed' ? <StatusPill tone="muted">Reversed</StatusPill> : <StatusPill tone="muted">Not a hit</StatusPill>}</td>
                   </tr>

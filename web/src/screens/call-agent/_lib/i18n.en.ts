@@ -62,6 +62,7 @@ export const callAgentEn = {
   'ca.fu.placement_check_in_day_30': 'joining check · day 30',
   'ca.fu.refund_check': 'refund check',
   'ca.fu.exit_call': 'exit call',
+  'ca.fu.interview_time_change': 'change the interview time',
 
   'ca.stuck.title': 'Stuck registrations ({count})',
   'ca.stuck.resend': 'Resend →',

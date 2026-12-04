@@ -356,6 +356,8 @@ export interface OfferDetails {
   /** 4 Dec: the hours this offer gave him to reply (PricingPolicy.offerReplyHours, 48). */
   replyHours?: number;
   awaitingReply: boolean;
+  /** 4 Dec 2026: he said yes after the interview time had passed; his agent calls with a new time. */
+  needsNewTime?: boolean;
   belowGuaranteeFloor: boolean;
   /** 25 Nov (rev 212, B9f): the workplace is the owner's home; how this interview happens. */
   workplaceIsHome?: boolean;
@@ -407,7 +409,7 @@ export interface OfferCheckDetails {
 export const interviewApi = {
   offer: (token: string) => api.get<OfferDetails>(`/interviews/reply/${enc(token)}`, PUBLIC),
   reply: (token: string, answer: 'yes' | 'no') =>
-    api.post<{ status: string; booked?: BookedDetails }>(`/interviews/reply/${enc(token)}`, { answer }, PUBLIC),
+    api.post<{ status: string; booked?: BookedDetails; timePassed?: boolean }>(`/interviews/reply/${enc(token)}`, { answer }, PUBLIC),
   ownerResult: (token: string) => api.get<OwnerResultDetails>(`/interviews/result/${enc(token)}`, PUBLIC),
   sendOwnerOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/interviews/result/${enc(token)}/otp`, channel ? { channel } : {}, PUBLIC),
   submitOwnerResult: (

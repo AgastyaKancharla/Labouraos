@@ -147,6 +147,14 @@ export interface Introduction {
   status: string;
   result: string | null;
   feePaid: boolean;
+  /** 4 Dec 2026: "Change time" / "Cancel" (the server checks again). */
+  canChange?: boolean;
+  slotEndsAt?: string;
+  interviewType?: string | null;
+  rescheduleCount?: number;
+  rescheduledTo?: string | null;
+  cancelReason?: string | null;
+  needsNewTime?: boolean;
 }
 
 interface ProfileBase {
