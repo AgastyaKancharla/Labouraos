@@ -119,6 +119,13 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
+/**
+ * Keys whose text is a one-time credential shown to the senior (staff temporary passwords such
+ * as `K7M4-RS9C`), never money: their text is passed through whole. 5 Dec (CI, PR 273): a Manager
+ * reactivating an account got "YHTX-₹ (hidden)C" because "RS9" read as "Rs 9".
+ */
+const CREDENTIAL_TEXT_KEYS = new Set(['temppassword']);
+
 /** Returns a copy of `data` with every money field removed and rupee text hidden. */
 export function stripMoney<T>(data: T, seen = new WeakSet<object>()): T {
   if (typeof data === 'string') {
@@ -147,6 +154,10 @@ export function stripMoney<T>(data: T, seen = new WeakSet<object>()): T {
       continue;
     }
     if (isMoneyKey(key)) {
+      continue;
+    }
+    if (typeof value === 'string' && CREDENTIAL_TEXT_KEYS.has(key.toLowerCase())) {
+      out[key] = value;
       continue;
     }
     out[key] = stripMoney(value, seen);
