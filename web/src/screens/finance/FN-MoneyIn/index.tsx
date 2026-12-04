@@ -43,6 +43,8 @@ export interface MoneyInRow {
   status: 'matched_auto' | 'matched_finance' | 'tds_recorded' | 'less' | 'wrong_amount' | 'not_matched' | 'duplicate' | 'returned' | 'ignored';
   /** 3 Dec: added from the statement and matched by the reference in its note (still confirmed by Finance). */
   matchedByReference?: boolean;
+  /** Codex on #272: linked by Finance to a ₹499 already recorded as paid outside the app. */
+  linkedPaidOutside?: boolean;
   shortByPaise: number | null;
   tds: { id: string; amountPaise: number; status: string } | null;
   returnedUtr: string | null;
@@ -63,6 +65,7 @@ function statusText(r: MoneyInRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 
     case 'matched_finance':
       // 3 Dec: a credit added from the statement that matched by its reference is still Finance's
       // confirmation (it is not counted as automatic), but it was not matched by hand either.
+      if (r.linkedPaidOutside) return { tone: 'good', text: 'Linked to ₹499 recorded outside the app' };
       return { tone: 'good', text: r.matchedByReference ? 'Matched by reference (added by Finance)' : 'Matched by Finance' };
     case 'tds_recorded':
       return { tone: 'good', text: `TDS ${r.tds ? formatINR(r.tds.amountPaise) : ''} recorded` };
@@ -158,7 +161,7 @@ function RecordFirstHireOutside() {
     <FormAction
       label="Record ₹499 paid outside"
       title="Record a business ₹499 paid outside the app"
-      description="Only for a business's first-hire ₹499 paid before the software asked for it. It is counted once as money in, with its own invoice. If it went into the bank, set that statement credit aside or match it afterwards — the two are not linked."
+      description="Only for a business's first-hire ₹499 paid before the software asked for it. It is counted once as money in, with its own invoice. If it went into the bank, press Match on that statement credit afterwards and link it to this ₹499 — it is not counted twice."
       confirmLabel="Record the ₹499"
       fields={[
         { name: 'code', kind: 'text', label: 'Business code', required: true, placeholder: 'BZ-00001' },

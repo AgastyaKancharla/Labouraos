@@ -9,10 +9,13 @@ import { receiptToken } from '../payment/receipt-link';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { assertUtrUnused, isUniqueViolation, utrUsed } from '../../common/money/utr-registry';
+import { FIRST_HIRE_OUTSIDE_CONFIRMED_BY } from '../first-hire/first-hire.rules';
 import { MONEY_IN_NEEDS_YOU, MoneyInStatus, bankDay, istDay, istDayBounds, matchHints, matchedByReference, moneyInStatus, parsePaise } from './finance-rules';
 
 const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout', 'joining_reward'];
 const MAX_BANK_DAYS = 62;
+/** A statement credit is offered for a ₹499 recorded outside the app within this many days either side. */
+const PAID_OUTSIDE_LINK_DAYS = 45;
 
 interface FlagInfo {
   reason: string | null;
@@ -181,6 +184,8 @@ export class FinanceBooksService {
             receivedPaise: c.amountPaise,
             expectedPaise,
           }),
+        // Codex on #272: linked by Finance to a ₹499 already recorded as paid outside the app.
+        linkedPaidOutside: c.status === 'matched' && c.matchedPayment?.confirmedBy === FIRST_HIRE_OUTSIDE_CONFIRMED_BY,
         flagReason: flag?.reason ?? null,
         shortByPaise: expectedPaise !== null && expectedPaise > c.amountPaise ? expectedPaise - c.amountPaise : null,
         tds: c.tdsReceivable ? { id: c.tdsReceivable.id, amountPaise: c.tdsReceivable.amountPaise, status: c.tdsReceivable.status } : null,
@@ -203,6 +208,7 @@ export class FinanceBooksService {
       receivedPaise: p.amount,
       status: 'matched_auto' as MoneyInStatus,
       matchedByReference: false,
+      linkedPaidOutside: false,
       flagReason: null,
       shortByPaise: null,
       tds: null,
@@ -292,6 +298,24 @@ export class FinanceBooksService {
       .filter((x): x is NonNullable<typeof x> => Boolean(x))
       .sort((a, b) => b.score - a.score)
       .slice(0, 10);
+    // A ₹499 first hire recorded "paid outside the app" (Codex on #272): it is already a succeeded
+    // payment with no UPI reference, so it is never "waiting" above. When the owner paid by UPI or
+    // bank transfer, its statement line arrives later and is linked to it here (same amount, not
+    // yet linked to any credit). Linking never creates a second payment.
+    const paidOutside = credit.status === 'unmatched'
+      ? await this.prisma.payment.findMany({
+          where: {
+            status: { in: RECEIVED_STATUSES },
+            confirmedBy: FIRST_HIRE_OUTSIDE_CONFIRMED_BY,
+            amount: credit.amountPaise,
+            bankCredit: { is: null },
+            confirmedAt: { gte: new Date(credit.receivedAt.getTime() - PAID_OUTSIDE_LINK_DAYS * 86_400_000), lte: new Date(credit.receivedAt.getTime() + PAID_OUTSIDE_LINK_DAYS * 86_400_000) },
+          },
+          take: 50,
+          orderBy: { confirmedAt: 'desc' },
+          include: { business: { select: { id: true, code: true, name: true } } },
+        })
+      : [];
     return {
       credit: {
         id: credit.id,
@@ -305,7 +329,70 @@ export class FinanceBooksService {
         returnedUtr: credit.returnedUtr,
       },
       candidates,
+      paidOutside: paidOutside.map((p) => ({
+        paymentId: p.id,
+        paymentCode: p.code,
+        type: p.type,
+        who: p.business ? { code: p.business.code, name: p.business.name } : null,
+        invoiceCode: p.invoiceCode,
+        method: p.method,
+        note: p.approvalNote,
+        recordedAt: (p.confirmedAt ?? p.createdAt).toISOString(),
+        amountPaise: p.amount,
+      })),
     };
+  }
+
+  /**
+   * Link a bank credit to a ₹499 already recorded as paid outside the app (Codex on #272). The
+   * payment was counted in revenue when it was recorded; the credit only becomes "matched" so the
+   * bank day can be closed. No payment is created or changed, the amount must be the same, a
+   * payment is linked to one credit at most (BankCredit.matchedPaymentId is unique), and it is
+   * audited with who did it.
+   */
+  async linkPaidOutside(creditId: string, input: { paymentId?: unknown; note?: unknown }, actorId: string, now = new Date()) {
+    await this.assertMoneyRole(actorId);
+    const paymentId = typeof input.paymentId === 'string' ? input.paymentId.trim() : '';
+    if (!paymentId) throw new BadRequestException('Choose the payment recorded outside the app');
+    const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 300) : null;
+    const credit = await this.prisma.bankCredit.findUnique({ where: { id: creditId } });
+    if (!credit) throw new NotFoundException(`Bank credit '${creditId}' not found`);
+    if (credit.status !== 'unmatched') throw new BadRequestException(`This credit is ${credit.status}; only an unmatched credit is linked`);
+    if (this.locks) await this.locks.assertOpenOn(credit.receivedAt, 'its bank credits');
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, include: { bankCredit: { select: { id: true } }, business: { select: { code: true } } } });
+    if (!payment) throw new NotFoundException(`Payment '${paymentId}' not found`);
+    if (payment.confirmedBy !== FIRST_HIRE_OUTSIDE_CONFIRMED_BY || !RECEIVED_STATUSES.includes(payment.status)) {
+      throw new BadRequestException('Only a payment recorded as paid outside the app is linked this way; match a waiting payment instead');
+    }
+    if (payment.amount !== credit.amountPaise) throw new BadRequestException(`The credit is ${credit.amountPaise} paise but the payment is ${payment.amount} paise; they must be the same`);
+    if (payment.bankCredit) throw new ConflictException('This payment is already linked to a bank credit');
+    const claimed = await this.prisma.bankCredit
+      .updateMany({ where: { id: credit.id, status: 'unmatched', matchedPaymentId: null }, data: { status: 'matched', matchedPaymentId: payment.id } })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) throw new ConflictException('This payment is already linked to a bank credit');
+        throw error;
+      });
+    if (claimed.count !== 1) throw new BadRequestException('This credit changed meanwhile; reload');
+    const flagWhere = { kind: 'payment_mismatch', status: 'open', subjectType: 'bank_credit', subjectId: credit.id };
+    const openFlags = (await this.prisma.reviewFlag.findMany({ where: flagWhere, select: { id: true } })) ?? [];
+    if (openFlags.length) {
+      await this.prisma.reviewFlag.updateMany({
+        where: flagWhere,
+        data: { status: 'resolved', resolution: `Linked to ${payment.code}, recorded as paid outside the app`, resolvedAt: now, resolvedByStaffId: actorId },
+      });
+      for (const flag of openFlags) await this.flags?.refreshBell(flag.id);
+    }
+    await this.audit.log({
+      actorId,
+      action: 'bank_credit.linked_paid_outside',
+      entityType: 'BankCredit',
+      entityCode: credit.bankUtr,
+      before: { status: credit.status, matchedPaymentId: null },
+      after: { status: 'matched', paymentCode: payment.code, businessCode: payment.business?.code ?? null, amountPaise: credit.amountPaise },
+      changedFields: ['status', 'matchedPaymentId'],
+      reason: note,
+    });
+    return this.prisma.bankCredit.findUniqueOrThrow({ where: { id: credit.id } });
   }
 
   /** "Return the money": unclaimed money goes back to the same UPI ID, with the UTR recorded. */

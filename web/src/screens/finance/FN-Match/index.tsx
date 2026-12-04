@@ -36,9 +36,48 @@ interface Candidate {
   reasons: string[];
   shortByPaise: number;
 }
+/** A ₹499 already recorded as paid outside the app, same amount, not linked to any bank credit yet. */
+interface PaidOutside {
+  paymentId: string;
+  paymentCode: string;
+  type: string;
+  who: { code: string; name: string } | null;
+  invoiceCode: string | null;
+  method: string;
+  note: string | null;
+  recordedAt: string;
+  amountPaise: number;
+}
 interface Response {
   credit: { id: string; utr: string; amountPaise: number; at: string; payerName: string | null; payerVpaMasked: string | null; remark: string | null; status: string; returnedUtr: string | null };
   candidates: Candidate[];
+  paidOutside?: PaidOutside[];
+}
+
+const PAID_BY: Record<string, string> = { cash: 'Cash', upi_direct: 'UPI to the company account', bank_transfer: 'Bank transfer', other: 'Other' };
+
+/**
+ * Codex on #272: the ₹499 recorded as paid outside the app is already counted as money in, so its
+ * statement line is linked to it (POST /finance/bank-credits/:id/link-paid-outside). No second
+ * payment is made; the credit only counts as matched, so the bank day can be closed.
+ */
+function LinkPaidOutsideButton({ p, creditId, onDone }: { p: PaidOutside; creditId: string; onDone: () => void }) {
+  return (
+    <FormAction
+      label="Link to this"
+      variant="success"
+      size="compact"
+      title={`Link to ${p.paymentCode}${p.who ? ` · ${p.who.code} · ${p.who.name}` : ''}`}
+      confirmLabel="Link the credit"
+      description="This ₹499 is already counted as money in. Linking only marks the bank credit as that payment's money: nothing is counted twice. It is logged with your name."
+      fields={[{ name: 'note', kind: 'text', label: 'Note (optional)', placeholder: 'e.g. NEFT from the owner' }]}
+      run={async (v) => {
+        await api.post(`/finance/bank-credits/${encodeURIComponent(creditId)}/link-paid-outside`, { paymentId: p.paymentId, note: String(v.note ?? '').trim() || undefined });
+        onDone();
+      }}
+      success={`Linked to ${p.paymentCode}`}
+    />
+  );
 }
 
 const TYPE: Record<string, string> = { placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)' };
@@ -108,6 +147,24 @@ export default function MatchPayment() {
     { key: 'why', header: 'Why it might be this', cell: (c) => c.reasons.join(' · ') },
     { key: 'act', header: '', cell: (c) => <MatchButton c={c} creditId={creditId} onDone={() => navigate(to('FN-MoneyIn'))} /> },
   ];
+  const outsideColumns: Column<PaidOutside>[] = [
+    {
+      key: 'who',
+      header: 'Recorded as paid outside',
+      cell: (p) => (
+        <>
+          <span className="fin-strong">{p.who ? `${p.who.code} · ${p.who.name}` : p.paymentCode}</span>
+          <span className="fin-sub">
+            {TYPE[p.type] ?? p.type}
+            {p.invoiceCode ? ` · ${p.invoiceCode}` : ''} · recorded {formatDateTimeIST(p.recordedAt)}
+          </span>
+        </>
+      ),
+    },
+    { key: 'amount', header: 'Amount', cell: (p) => formatINR(p.amountPaise) },
+    { key: 'how', header: 'Paid by', cell: (p) => `${PAID_BY[p.method] ?? p.method}${p.note ? ` · ${p.note}` : ''}` },
+    { key: 'act', header: '', cell: (p) => <LinkPaidOutsideButton p={p} creditId={creditId} onDone={() => navigate(to('FN-MoneyIn'))} /> },
+  ];
   if (!creditId) {
     return (
       <div className="lb-page">
@@ -141,6 +198,12 @@ export default function MatchPayment() {
               <Card icon="bank" tone="royal" title="Possible matches" flush>
                 <DataTable columns={columns} rows={d.candidates} rowKey={(c) => c.paymentId} caption="Possible matches" pageSize={10} emptyTitle="No waiting payment has this amount." />
               </Card>
+              {d.paidOutside && d.paidOutside.length > 0 && (
+                <Card icon="bank" tone="royal" title="Already recorded as paid outside the app" flush>
+                  <p style={{ margin: '0 16px 8px' }}>A ₹499 recorded by hand that went into the bank: link this credit to it. It is already counted once as money in.</p>
+                  <DataTable columns={outsideColumns} rows={d.paidOutside} rowKey={(p) => p.paymentId} caption="Recorded as paid outside the app" pageSize={10} emptyTitle="Nothing recorded outside the app with this amount." />
+                </Card>
+              )}
               <Card icon="flags" tone="orange" title="Nothing matches?">
                 <p style={{ marginTop: 0 }}>Return the money to the same UPI ID. Unclaimed money is never kept or matched by guess. If it is not Laboura’s money at all (a personal transfer, meant for another account), set it aside with the reason.</p>
                 <span className="fin-row-actions">
