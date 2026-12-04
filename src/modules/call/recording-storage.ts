@@ -1,3 +1,5 @@
+import { TELECMI_RECORDING_REF_PREFIX, teleCmiRecordingDownloadUrl } from '../telephony/telecmi';
+
 export const RECORDING_STORAGE = 'RECORDING_STORAGE';
 export const RECORDING_DOWNLOADER = 'RECORDING_DOWNLOADER';
 
@@ -39,10 +41,23 @@ export class MemoryRecordingStorage implements RecordingStorage {
 export const sharedMemoryRecordingStorage = new MemoryRecordingStorage();
 
 export class HttpRecordingDownloader implements RecordingDownloader {
+  constructor(private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init)) {}
+
   async download(url: string): Promise<Buffer> {
-    const response = await fetch(url);
+    // A TeleCMI recording comes as `telecmi-file:<name>`; its address (with the app secret) is built only here.
+    let target = url;
+    if (url.startsWith(TELECMI_RECORDING_REF_PREFIX)) {
+      const built = teleCmiRecordingDownloadUrl(url);
+      if (!built) throw new Error('TeleCMI recording: TELECMI_APP_ID / TELECMI_SECRET not set or bad file name');
+      target = built;
+    }
+    const response = await this.fetchImpl(target);
     if (!response.ok) {
       throw new Error(`Recording download failed with status ${response.status}`);
+    }
+    // An error answer in JSON (wrong secret, unknown file) is not a recording.
+    if ((response.headers?.get?.('content-type') ?? '').toLowerCase().includes('json')) {
+      throw new Error('Recording download returned an error answer, not audio');
     }
     return Buffer.from(await response.arrayBuffer());
   }
