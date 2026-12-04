@@ -647,7 +647,7 @@ The answer depends on the profile kind (`kind`).
   "steps": { "phone": true, "profile": true, "consent": true, "selfie": true, "idCheck": true, "terms": true, "payment": true },
   "currentStep": "complete",
   "stopped": null,
-  "idCheck": { "lastResult": "verified", "waitingForTeamLead": false },
+  "idCheck": { "lastResult": "verified", "waitingForTeamLead": false, "partlyVerified": false, "anotherIdRequested": false },
   "payment": { "state": "confirmed", "amountPaise": 49900, "confirmedAt": "…" },
   "guarantee": { "active": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
   "hits": { "count": 0, "max": 3 },
@@ -662,6 +662,12 @@ The answer depends on the profile kind (`kind`).
   `under_18` (registration stops; a Manager can lift it), `photo_expired` (the photo of the ID card
   expired before the check: take a new one on the registration link), `failed`. There is no outside
   ID company, so no "service down" state.
+- `idCheck.partlyVerified` (4 Dec 2026): `pending` because his Aadhaar is genuine (UIDAI's
+  signature, 18+) but its name is written differently from the registered name; a Team Lead is
+  checking it. The app says "Your Aadhaar is genuine. Our team is checking your name…"; the name on
+  the Aadhaar is never sent here. `idCheck.anotherIdRequested`: the Team Lead asked him for another
+  ID (PAN, driving licence or voter ID) meanwhile. The same two fields are on the registration
+  link's status (`/registration/:token/status`).
 - `payment.state`: `not_started`, `pending`, `confirming` ("Paid, confirming" until the
   bank credit is matched), `failed`, `confirmed`.
 - **Order (Master Guide rev 211, 25 Nov): Consent → Selfie → Payment → ID check.**

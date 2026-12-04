@@ -9,6 +9,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST } from '../../../lib/format/date';
 import { ActionButton } from './actions';
 import { Kv } from './kit';
+import { AadhaarComparisonTable, AadhaarDecision, ComparisonPhoto, type AadhaarComparison } from './AadhaarReview';
 
 /** GET /identity/job-seekers/:id/aadhaar-check (Team Lead of his team, Manager, CEO). */
 export interface AadhaarCheckResponse {
@@ -32,6 +33,9 @@ export interface AadhaarCheckResponse {
     under18Stop?: boolean;
     photo: { kind?: 'aadhaar_qr' | 'id_card_photo' | null; kept: boolean; deletedReason: string | null; deletedAt: string | null; expiresAt: string | null };
   } | null;
+  /** 4 Dec 2026: a partly verified Aadhaar side by side, only when this viewer decides it now. */
+  comparison?: AadhaarComparison | null;
+  anotherIdRequestedAt?: string | null;
   /** Rev 169: may this viewer decide the pending other ID (and why not)? */
   decision?: { canDecide: boolean; mode: 'own_team' | 'another_team_lead' | 'manager_or_ceo'; reason: string | null } | null;
   /** The ID photo while it is kept: from the QR, or the live photo of another ID card. */
@@ -126,6 +130,30 @@ export function AadhaarCheckCard({ jobSeekerId, subjects = 'job-seekers', title 
                   return res;
                 }}
                 success="Under-18 stop lifted"
+              />
+            </div>
+          ) : null}
+          {!card && c.status === 'pending' && data.comparison && data.decision?.canDecide ? (
+            <div data-testid="aadhaar-review-fallback" style={{ marginBottom: 12 }}>
+              <p style={{ margin: '0 0 8px' }}>
+                <StatusPill tone="warn">Aadhaar partly verified · waiting for your decision</StatusPill>{' '}
+                {data.decision.mode === 'manager_or_ceo' ? <span className="sub">No other Team Lead in this city can check it.</span> : null}
+              </p>
+              <AadhaarComparisonTable
+                comparison={data.comparison}
+                selfie={<ComparisonPhoto url={data.selfieUrl} alt="Live selfie" missing="No selfie" />}
+                qrPhoto={<ComparisonPhoto url={idPhotoUrl} alt="Photo from the Aadhaar QR" missing="QR photo not kept" />}
+              />
+              <AadhaarDecision
+                comparison={data.comparison}
+                photosOpened
+                anotherIdRequested={Boolean(data.anotherIdRequestedAt)}
+                managerName="the Manager"
+                post={async (body) => {
+                  const res = await api.post(`/identity/${subjects}/${jobSeekerId}/other-id/decision`, body);
+                  load.mutate();
+                  return res;
+                }}
               />
             </div>
           ) : null}

@@ -74,6 +74,10 @@ export interface JourneyInput {
     nameMatches: boolean | null;
     isAdult: boolean | null;
     failureReason: string | null;
+    /** uidai_secure_qr for the Aadhaar QR (4 Dec: a pending one is "partly verified"). */
+    vendor?: string | null;
+    /** 4 Dec: the Team Lead asked him for another ID while his Aadhaar waits. */
+    anotherIdRequestedAt?: Date | null;
   } | null;
   latestPayment: {
     id: string;
@@ -106,6 +110,13 @@ export interface JourneyStatus {
     waitingForTeamLead: boolean;
     /** photo_expired: the photo of another ID card expired before anyone checked it — take a new photo (rev 169). */
     lastResult: 'none' | 'verified' | 'pending' | 'name_mismatch' | 'under_18' | 'photo_expired' | 'failed';
+    /**
+     * 4 Dec 2026 (design §3): his Aadhaar is genuine but its name is written differently, and a Team
+     * Lead is checking it. The page says so in his words; the name on the Aadhaar is never sent here.
+     */
+    partlyVerified: boolean;
+    /** The Team Lead asked him for another ID (PAN, driving licence or voter ID) meanwhile. */
+    anotherIdRequested: boolean;
   };
   /** Registration stops when he is under 18: before payment by his typed date of birth, or at the ID check. */
   stopped: 'under_18' | null;
@@ -156,6 +167,8 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
               ? 'photo_expired'
               : 'failed';
 
+  const partlyVerified = lastResult === 'pending' && !idCheck && verification?.vendor === 'uidai_secure_qr';
+
   let paymentState: RegistrationPaymentState = 'not_started';
   if (paid) paymentState = 'confirmed';
   else if (payment?.status === 'failed') paymentState = 'failed';
@@ -173,7 +186,12 @@ export function buildJourneyStatus(input: JourneyInput): JourneyStatus {
     currentStep,
     steps: { consent, selfie, idCheck, payment: paid },
     consentGiven: [...new Set(input.grantedUnderCurrentNotice ?? input.grantedPurposes)],
-    idCheck: { waitingForTeamLead: lastResult === 'pending', lastResult },
+    idCheck: {
+      waitingForTeamLead: lastResult === 'pending',
+      lastResult,
+      partlyVerified: partlyVerified,
+      anotherIdRequested: partlyVerified && Boolean(verification?.anotherIdRequestedAt),
+    },
     stopped: seeker.isUnder18ByDateOfBirth || input.under18Stop ? 'under_18' : null,
     paidWaitingForId: paid && !idCheck,
     waitingForTrade: seeker.guaranteeFloorPaise === null,

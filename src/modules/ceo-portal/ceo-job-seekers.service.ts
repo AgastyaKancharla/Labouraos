@@ -1,3 +1,4 @@
+import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
 import { Prisma } from '@prisma/client';
@@ -440,7 +441,14 @@ export class CeoJobSeekersService {
         idCheck: verified
           ? { method: verified.method, last4: verified.last4, adult: verified.isAdult, nameMatches: verified.nameMatches, at: verified.verifiedAt?.toISOString() ?? null }
           : seeker.identityVerifications[0]
-            ? { method: seeker.identityVerifications[0].method, status: seeker.identityVerifications[0].status, failureReason: seeker.identityVerifications[0].failureReason }
+            ? {
+              method: seeker.identityVerifications[0].method,
+              status: seeker.identityVerifications[0].status,
+              failureReason: seeker.identityVerifications[0].failureReason,
+              // 4 Dec 2026 (design §3): a genuine Aadhaar whose name differs, with why (CEO, and the
+              // Manager and Team Lead through their own scoped routes).
+              partlyVerified: seeker.identityVerifications[0].status === 'pending' ? await staffPartlyVerifiedOf(this.prisma, seeker) : null,
+            }
             : null,
         paymentAt: seeker.paymentReceivedAt?.toISOString() ?? null,
       },

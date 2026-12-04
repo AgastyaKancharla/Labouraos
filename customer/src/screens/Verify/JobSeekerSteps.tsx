@@ -240,7 +240,10 @@ function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowse
     );
   }
 
-  const pending = !qrResult && (otherResult?.status === 'pending' || status.idCheck.lastResult === 'pending');
+  // 4 Dec 2026: his Aadhaar is genuine but its name is written differently ("partly verified", in his
+  // words, never the Aadhaar name); another ID stays open below for him.
+  const partlyVerified = !qrResult && !otherResult && status.idCheck.partlyVerified === true;
+  const pending = !qrResult && !partlyVerified && (otherResult?.status === 'pending' || status.idCheck.lastResult === 'pending');
   const last = status.idCheck.lastResult;
   const otherIdFailed: MessageKey | null = qrResult ? null : last === 'name_mismatch' ? 'id.nameMismatch' : last === 'photo_expired' ? 'id.photoExpired' : last === 'failed' ? 'id.failed' : null;
 
@@ -249,6 +252,14 @@ function IdStep({ token, requestId, status, onCodeExpired, refresh, openInBrowse
       <StepHeader current={4} total={4} label={t('id.label')} title={t('id.title')} />
       {status.steps.payment || status.payment.state === 'confirming' ? (
         <Banner tone="ok" message={t('id.paidNote', { amount: rupees(status.payment.amountPaise) })} testID="reg-id-paid" />
+      ) : null}
+      {partlyVerified ? (
+        <Banner
+          tone="ok"
+          title={t('idPartly.title')}
+          message={status.idCheck.anotherIdRequested ? `${t('idPartly.body')} ${t('idPartly.anotherId')}` : t('idPartly.body')}
+          testID="reg-id-partly"
+        />
       ) : null}
       <IdCheckPanel
         busy={busy}

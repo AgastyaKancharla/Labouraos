@@ -16,6 +16,7 @@ import { ActionButton } from '../../ceo/_kit/actions';
 import { Kv } from '../../ceo/_kit/kit';
 import { firstName, useTeam, type Brief } from '../_kit/api';
 import '../_kit/tl.css';
+import { AadhaarComparisonTable, AadhaarDecision, ComparisonPhoto, type AadhaarComparison } from '../../ceo/_kit/AadhaarReview';
 
 /**
  * Check registrations — design T-Verify.dc.html. Aadhaar (guide, 14 Nov): the
@@ -51,6 +52,8 @@ interface Registration {
     waitingForTeamLead?: boolean;
     /** 3 Dec: a genuine Aadhaar whose name differs, waiting for this check. */
     nameReview?: boolean;
+    /** 4 Dec: someone asked him for another ID meanwhile (it keeps waiting). */
+    anotherIdRequested?: boolean;
     idNumberLast4?: string | null;
     idPhotoKept?: boolean;
   } | null;
@@ -60,6 +63,10 @@ interface Registration {
    * from outside your team that you may check).
    */
   approval?: { canDecide: boolean; needsAnotherTeamLead: boolean; fromAnotherTeam: boolean; reason: string | null };
+  /** 4 Dec 2026 (§4): the Aadhaar side by side — only on a row waiting for your own decision. */
+  comparison?: AadhaarComparison | null;
+  /** 4 Dec 2026 (§6): waiting for you, another ID, or a warning. The rest is folded away. */
+  needsTeamLead?: boolean;
   duplicates: string[];
   /** 1 Dec: others with the same ID type and last 4 characters (a warning: compare the cards). */
   sameIdAs?: string[];
@@ -69,7 +76,7 @@ interface Registration {
   verdict: string;
 }
 interface Board {
-  summary: { toCheck: number; idCardsToCheck?: number; possibleDuplicates: number; checkedThisMonth: number; fakesThisMonth: number };
+  summary: { toCheck: number; idCardsToCheck?: number; possibleDuplicates: number; checkedThisMonth: number; fakesThisMonth: number; automatic?: number };
   rows: Registration[];
 }
 
@@ -102,17 +109,43 @@ export default function TeamLeadVerify() {
         <ErrorState error={board.error} onRetry={() => void board.refetch()} />
       ) : !b ? (
         <SkeletonCard />
-      ) : b.rows.length === 0 ? (
-        <Card>
-          <EmptyState title="Nothing to check right now." />
-        </Card>
       ) : (
-        b.rows.map((r) => <RegistrationCard key={`${r.subjectType ?? 'job_seeker'}-${personOf(r).id}`} row={r} managerName={mgr} />)
+        <VerifyList rows={b.rows} automaticCount={b.summary.automatic} managerName={mgr} />
       )}
       <div className="tl-note">
         The system checks every registration (ID check, same phone or name and date of birth, who paid) and sends you the ones to look at, plus the newest paid ones. "Fake" opens a flag that {mgr} sees.
       </div>
     </div>
+  );
+}
+
+/** Needs this Team Lead: waiting for him, another ID, or any warning (older answers: anything but "Looks normal"). */
+function needsTeamLead(row: Registration): boolean {
+  if (typeof row.needsTeamLead === 'boolean') return row.needsTeamLead;
+  return Boolean(row.idCheck?.waitingForTeamLead) || row.verdict !== 'Looks normal';
+}
+
+/** §6 of the design (4 Dec): by default only what needs you; automatic passes in a closed section. */
+function VerifyList({ rows, automaticCount, managerName }: { rows: Registration[]; automaticCount?: number; managerName: string }) {
+  const needing = rows.filter(needsTeamLead);
+  const automatic = rows.filter((r) => !needsTeamLead(r));
+  const card = (r: Registration) => <RegistrationCard key={`${r.subjectType ?? 'job_seeker'}-${personOf(r).id}`} row={r} managerName={managerName} />;
+  return (
+    <>
+      {needing.length ? (
+        needing.map(card)
+      ) : (
+        <Card>
+          <EmptyState title="Nothing to check right now." />
+        </Card>
+      )}
+      {automatic.length ? (
+        <details className="card" data-testid="verified-automatically" style={{ marginTop: 12 }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Verified automatically · no action needed ({automaticCount ?? automatic.length})</summary>
+          <div style={{ marginTop: 10 }}>{automatic.map(card)}</div>
+        </details>
+      ) : null}
+    </>
   );
 }
 
@@ -139,6 +172,8 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
   const idPhotoUrl = photos?.idPhotoUrl ?? photos?.qrPhotoUrl ?? null;
   const canShow = row.hasSelfie || photoKept;
   const checkBody = (extra: Record<string, unknown>) => ({ ...extra, ...(partner ? { subjectType: 'referral' } : {}) });
+  // 4 Dec 2026: a partly verified Aadhaar waiting for this Team Lead's own decision, side by side.
+  const review = row.comparison && approval.canDecide ? row.comparison : null;
   return (
     <Card
       title={`${person.code} · ${person.name}`}
@@ -146,7 +181,7 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
         approval.needsAnotherTeamLead ? (
           <StatusPill tone={approval.canDecide ? 'warn' : 'muted'}>{approval.canDecide ? 'Needs another Team Lead · you can check it' : 'Needs another Team Lead'}</StatusPill>
         ) : id?.nameReview ? (
-          <StatusPill tone="warn">Aadhaar name to check</StatusPill>
+          <StatusPill tone="warn">Aadhaar partly verified · waiting for you</StatusPill>
         ) : id?.waitingForTeamLead ? (
           <StatusPill tone="warn">ID card to check</StatusPill>
         ) : (
@@ -160,6 +195,31 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
         {approval.fromAnotherTeam ? ' · From another team in your city: its own Team Lead may not check it' : ''}
       </p>
       {!approval.canDecide && approval.reason ? <p className="tl-sub">{approval.reason}</p> : null}
+      {review ? (
+        <div data-testid="partly-verified-review">
+          <AadhaarComparisonTable
+            comparison={review}
+            registeredBy={row.registeredBy ? [row.registeredBy.code, row.registeredBy.name].filter(Boolean).join(' · ') : null}
+            selfie={<ComparisonPhoto url={photos?.selfieUrl} alt={`Selfie of ${person.name}`} missing={!row.hasSelfie ? 'No selfie' : photos ? 'Not stored' : 'Live selfie'} />}
+            qrPhoto={<ComparisonPhoto url={idPhotoUrl} alt={`Photo from the Aadhaar QR of ${person.name}`} missing={photoKept && !photos ? 'QR photo' : 'Photo not available'} />}
+          />
+          {id?.anotherIdRequested ? <p className="tl-sub">Another ID was asked for. It keeps waiting until he sends it, or until you decide.</p> : null}
+          {canShow && !photos ? (
+            <div style={{ marginTop: 10 }}>
+              <Button size="compact" onClick={() => load.mutate()} loading={load.isPending}>
+                Show photos
+              </Button>
+            </div>
+          ) : null}
+          <AadhaarDecision
+            comparison={review}
+            photosOpened={Boolean(photos)}
+            anotherIdRequested={id?.anotherIdRequested}
+            managerName={managerName}
+            post={(body) => api.post(`/team-lead/registrations/${person.id}/check`, checkBody(body))}
+          />
+        </div>
+      ) : (
       <div className="tl-reg tl-reg--pair">
         <div className="tl-photos">
         <div>
@@ -279,6 +339,7 @@ function RegistrationCard({ row, managerName }: { row: Registration; managerName
           ) : null}
         </div>
       </div>
+      )}
     </Card>
   );
 }

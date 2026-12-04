@@ -465,6 +465,17 @@ export interface Step {
   state: StepState;
   time?: string | null;
   reason?: string | null;
+  /** ID check only (4 Dec 2026): a genuine Aadhaar whose name differs, waiting for the Team Lead. */
+  partlyVerified?: PartlyVerified | null;
+}
+
+/** "Aadhaar partly verified · waiting for Team Lead": the words come from the server (staff who may see him). */
+export interface PartlyVerified {
+  status: string;
+  reason: string;
+  hint: string;
+  tellHim: string;
+  anotherIdRequested?: boolean;
 }
 
 /** GET /screens/call-registration/job-seekers/:id — the registration step panel. */

@@ -25,6 +25,9 @@ import { isAadhaarNameReview, isWaitingForTeamLead, WAITING_FOR_TEAM_LEAD } from
 export const SELF_CHECK_REFUSED = "You registered this person, so you can't check this registration yourself.";
 import { maskedAadhaarReference } from '../aadhaar-qr/secure-qr.parser';
 import { oneRegistrationCheck } from '../aadhaar-qr/one-registration-check';
+import { parseRegistrationDecision } from '../aadhaar-qr/registration-decision';
+import { comparisonOf } from '../aadhaar-qr/aadhaar-review';
+import type { Comparison } from '../aadhaar-qr/partly-verified';
 
 const DAY_MS = 24 * 3600 * 1000;
 const HOUR_MS = 3600 * 1000;
@@ -56,6 +59,8 @@ export interface VerifyRow {
     isAdult: boolean | null;
     verifiedByUidai: boolean;
     waitingForTeamLead: boolean;
+    nameReview?: boolean;
+    anotherIdRequested?: boolean;
     maskedReference: string | null;
     idNumberLast4: string | null;
     phoneLinked: string | null;
@@ -68,6 +73,10 @@ export interface VerifyRow {
    * such a row from outside this team, which this Team Lead may decide).
    */
   approval: { canDecide: boolean; needsAnotherTeamLead: boolean; fromAnotherTeam: boolean; reason: string | null };
+  /** 4 Dec 2026 (§4): a partly verified Aadhaar side by side, only when this viewer decides it. */
+  comparison?: Comparison | null;
+  /** 4 Dec 2026 (§6): waiting for him, another ID, or any warning: shown by default (the rest is folded away). */
+  needsTeamLead?: boolean;
   duplicates: string[];
   /**
    * 1 Dec (owner): other people whose ID is the same type with the same last 4 characters. Only
@@ -264,8 +273,9 @@ export class TeamLeadChecksService {
     const monthStart = istStartOfDay(`${istDayKey(now).slice(0, 8)}01`);
     const seekerSelect = {
       id: true, code: true, name: true, whatsappPhone: true, dateOfBirth: true, photoStoragePath: true, registeredByStaffId: true, paymentReceivedAt: true, status: true, createdAt: true,
+      gender: true, locality: true, pincode: true, phone: true,
       trades: { select: { trade: true }, orderBy: { isPrimary: 'desc' as const }, take: 1 },
-      identityVerifications: { orderBy: { createdAt: 'desc' as const }, take: 1, select: { id: true, method: true, vendor: true, status: true, nameMatches: true, isAdult: true, phoneLinked: true, last4: true } },
+      identityVerifications: { orderBy: { createdAt: 'desc' as const }, take: 1, select: { id: true, method: true, vendor: true, status: true, nameMatches: true, isAdult: true, phoneLinked: true, last4: true, createdAt: true, anotherIdRequestedAt: true } },
     };
     // An app sign-up with no registering agent counts for the team of the agent it is assigned to (#144).
     const appAgents = await this.appSignupAgents(people);
@@ -343,7 +353,7 @@ export class TeamLeadChecksService {
     const details = await this.prisma.idCheckDetail.findMany({ where: { verificationId: { in: verificationIds } }, select: { verificationId: true, photoPath: true } });
     const photoKept = new Set(details.filter((d) => d.photoPath).map((d) => d.verificationId));
     const checkedIds = new Set(checked.map((row) => row.subjectId));
-    type IdRow = (typeof seekers)[number]['identityVerifications'][number];
+    type IdRow = Omit<(typeof seekers)[number]['identityVerifications'][number], 'createdAt' | 'anotherIdRequestedAt'> & { createdAt?: Date; anotherIdRequestedAt?: Date | null };
     const idCheckOf = (idCheck: IdRow | null) => {
       if (!idCheck) return null;
       const uidai = verifiedByUidai(idCheck);
@@ -357,6 +367,8 @@ export class TeamLeadChecksService {
         waitingForTeamLead: isWaitingForTeamLead(idCheck),
         /** 3 Dec: a genuine Aadhaar whose name differs, waiting for this Team Lead's decision. */
         nameReview: isAadhaarNameReview(idCheck),
+        /** 4 Dec: "Aadhaar partly verified" and someone asked him for another ID (it keeps waiting). */
+        anotherIdRequested: isAadhaarNameReview(idCheck) && Boolean(idCheck.anotherIdRequestedAt),
         maskedReference: uidai ? maskedAadhaarReference(idCheck.last4) : null,
         idNumberLast4: idCheck.method !== 'aadhaar_qr' ? idCheck.last4 : null,
         phoneLinked: uidai ? idCheck.phoneLinked : null,
@@ -367,7 +379,7 @@ export class TeamLeadChecksService {
     };
     const signalsOf = (idCheck: IdRow | null) => {
       const signals: string[] = [];
-      if (isAadhaarNameReview(idCheck)) signals.push('Aadhaar genuine, name differs: compare and decide');
+      if (isAadhaarNameReview(idCheck)) signals.push('Aadhaar partly verified: compare and decide');
       else if (isWaitingForTeamLead(idCheck)) signals.push('ID card photo to check');
       if (idCheck?.status === 'failed') signals.push('ID check failed');
       if (idCheck && idCheck.nameMatches === false) signals.push('Name does not match the ID');
@@ -390,6 +402,19 @@ export class TeamLeadChecksService {
       const signals = signalsOf(idCheck);
       if (same.codes.length || same.outside) signals.unshift('Same ID as another person');
       if (duplicates.length) signals.unshift('Possible duplicate');
+      const approval = approvalOf(seeker.id, seeker.registeredByStaffId, isPending(seeker.identityVerifications));
+      // 4 Dec 2026 (§4): the Aadhaar's details next to the registered ones, only on a row waiting for
+      // this Team Lead's own decision (never on a row he may only look at).
+      let comparison: Comparison | null = null;
+      if (idCheck && isAadhaarNameReview(idCheck) && approval.canDecide) {
+        const detail = await this.prisma.idCheckDetail.findUnique({ where: { verificationId: idCheck.id }, select: { nameOnId: true, dateOfBirth: true, gender: true, area: true, pincode: true } });
+        if (detail?.nameOnId) {
+          comparison = comparisonOf(
+            { verificationId: idCheck.id, createdAt: idCheck.createdAt ?? new Date(0), phoneLinked: idCheck.phoneLinked ?? null, anotherIdRequestedAt: idCheck.anotherIdRequestedAt ?? null, aadhaar: { name: detail.nameOnId, dateOfBirth: detail.dateOfBirth, gender: detail.gender, area: detail.area, pincode: detail.pincode } },
+            seeker,
+          );
+        }
+      }
       rows.push({
         subjectType: 'job_seeker',
         person: { id: seeker.id, code: seeker.code, name: seeker.name },
@@ -402,7 +427,8 @@ export class TeamLeadChecksService {
         stage: seeker.status === PAID_WAITING_ID ? PAID_WAITING_ID_LABEL : null,
         hasSelfie: Boolean(seeker.photoStoragePath),
         idCheck: idCheckOf(idCheck),
-        approval: approvalOf(seeker.id, seeker.registeredByStaffId, isPending(seeker.identityVerifications)),
+        approval,
+        comparison,
         duplicates: duplicates.map((row) => row.code),
         sameIdAs: same.codes,
         sameIdOutside: same.outside,
@@ -436,20 +462,30 @@ export class TeamLeadChecksService {
     }
     const rank = (row: VerifyRow) => (row.idCheck?.waitingForTeamLead && row.approval.canDecide ? 3 : row.idCheck?.waitingForTeamLead ? 2 : row.verdict !== 'Looks normal' ? 1 : 0);
     rows.sort((a, b) => rank(b) - rank(a));
+    // 4 Dec 2026 (design §6): by default only what needs him — waiting for him (a partly verified
+    // Aadhaar or another ID), another ID, or any warning; automatic passes are folded away.
+    for (const row of rows) {
+      const otherId = Boolean(row.idCheck && row.idCheck.method !== 'aadhaar_qr' && row.idCheck.method !== 'aadhaar_older_check');
+      row.needsTeamLead = Boolean(row.idCheck?.waitingForTeamLead) || otherId || row.verdict !== 'Looks normal';
+    }
+    const needing = rows.filter((row) => row.needsTeamLead);
+    const automatic = rows.filter((row) => !row.needsTeamLead);
     const [checkedThisMonth, fakesThisMonth] = await Promise.all([
       this.prisma.teamLeadCheck.count({ where: { subjectType: { in: ['job_seeker', 'referral'] }, checkedByStaffId: actor.id, createdAt: { gte: monthStart } } }),
       this.prisma.teamLeadCheck.count({ where: { subjectType: { in: ['job_seeker', 'referral'] }, checkedByStaffId: actor.id, verdict: 'fake', createdAt: { gte: monthStart } } }),
     ]);
     return {
       summary: {
-        toCheck: rows.length,
+        toCheck: needing.length,
+        /** Verified automatically · no action needed (folded away on T-Verify). */
+        automatic: automatic.length,
         idCardsToCheck: rows.filter((row) => row.idCheck?.waitingForTeamLead && row.approval.canDecide).length,
         needsAnotherTeamLead: rows.filter((row) => row.approval.fromAnotherTeam).length,
         possibleDuplicates: rows.filter((row) => row.duplicates.length || row.sameIdAs.length || row.sameIdOutside).length,
         checkedThisMonth,
         fakesThisMonth,
       },
-      rows: rows.slice(0, 20),
+      rows: [...needing.slice(0, 30), ...automatic.slice(0, 20)],
     };
   }
 
@@ -544,39 +580,44 @@ export class TeamLeadChecksService {
     return { codes: codes.slice(0, 3), outside: seekerIds.length + partnerIds.length - codes.length };
   }
 
-  async checkRegistration(actor: Actor, id: string, body: { verdict?: string; note?: string; subjectType?: string }) {
-    const verdict = body?.verdict === 'fake' ? 'fake' : body?.verdict === 'ok' ? 'ok' : null;
-    if (!verdict) throw new BadRequestException('verdict is ok or fake');
-    const note = String(body?.note ?? '').trim();
-    if (verdict === 'fake' && !note) throw new BadRequestException('Say what looks fake');
+  async checkRegistration(actor: Actor, id: string, body: { verdict?: string; note?: string; subjectType?: string } & Record<string, unknown>) {
+    const decision = parseRegistrationDecision(body);
+    const { note } = decision;
     const subjectType = body?.subjectType === 'referral' ? 'referral' : 'job_seeker';
     const subject = await this.requireTeamSubject(actor, subjectType, id, 'decide');
+    // 4 Dec 2026 (§5 E): "Ask for another ID" keeps the Aadhaar waiting; it is not a registration check.
+    if (decision.verdict === 'another_id') {
+      if (!this.otherIds) throw new BadRequestException('ID checks are not available');
+      return this.otherIds.askForAnotherId(subjectType, subject.id, actor, this.clock.now(), note);
+    }
+    const verdict = decision.verdict;
     // One general check per person (L-8): a second tap, or the Manager's fallback at the same moment, gets 409.
     const result = await oneRegistrationCheck(this.prisma, subjectType, subject.id, async () => {
       // The ID decision first: anything it refuses (under-18 stop, not this Team Lead's to decide, photo
-      // gone or not opened, decided a moment ago) leaves everything as it was — no check row, no flag,
-      // no photo deleted. Then the ID photos (QR or card) go, as they are kept only until this check.
+      // gone or not opened, a tick or reason missing, decided a moment ago) leaves everything as it was —
+      // no check row, no flag, no photo deleted. Then the ID photos (QR or card) go, as they are kept
+      // only until this check.
       let otherIdDecided: 'verified' | 'failed' | null = null;
       let photosDeleted = 0;
       if (this.otherIds) {
-        const decided = await this.otherIds.recordDecision(subjectType, subject.id, verdict, actor, this.clock.now());
+        const decided = await this.otherIds.recordDecision(subjectType, subject.id, verdict, actor, this.clock.now(), decision.input);
         otherIdDecided = decided.otherIdDecided;
         photosDeleted = decided.photosDeleted;
       } else if (this.idPhotos) {
         photosDeleted = await this.idPhotos.deletePhotos(subjectType, subject.id, verdict === 'ok' ? 'team_lead_approved' : 'team_lead_rejected', actor.id, this.clock.now());
       }
       let flagId: string | null = null;
-      if (verdict === 'fake') {
+      if (decision.flagged) {
         flagId = await this.raiseForManager(actor, 'registration_suspect', subjectType, subject.id, subject.registeredByStaffId, {
           [subjectType === 'referral' ? 'referralCode' : 'jobSeekerCode']: subject.code,
           note,
         });
       }
       const check = await this.prisma.teamLeadCheck.create({
-        data: { subjectType, subjectId: subject.id, verdict, note: note || null, flagId, checkedByStaffId: actor.id, createdAt: this.clock.now() },
+        data: { subjectType, subjectId: subject.id, verdict: decision.checkVerdict, note: note || null, flagId, checkedByStaffId: actor.id, createdAt: this.clock.now() },
       });
-      await this.audit.log({ actorId: actor.id, action: `team_lead.registration_${verdict}`, entityType: subjectType, entityCode: subject.code, after: { verdict, flagId, otherIdDecided } });
-      return { id: check.id, verdict, flagId, otherIdDecided, idPhotoDeleted: photosDeleted > 0, qrPhotoDeleted: photosDeleted > 0 };
+      await this.audit.log({ actorId: actor.id, action: `team_lead.registration_${decision.checkVerdict}`, entityType: subjectType, entityCode: subject.code, after: { verdict: decision.checkVerdict, flagId, otherIdDecided } });
+      return { id: check.id, verdict: decision.checkVerdict, flagId, otherIdDecided, idPhotoDeleted: photosDeleted > 0, qrPhotoDeleted: photosDeleted > 0 };
     });
     // Rev 211 (replaces the 22 Nov automatic payment link): an approved other ID of a paid job seeker
     // starts his 30 days and tells him (after the check is saved). followUp says what happened.

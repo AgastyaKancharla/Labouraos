@@ -80,6 +80,33 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(screen.queryByText('Not paid yet')).not.toBeInTheDocument();
   });
 
+  it('4 Dec: a partly verified Aadhaar says so on his page, with why and what to tell him', async () => {
+    const base = seekerProfile();
+    mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile({
+        status: 'paid_waiting_id',
+        glance: { ...base.glance, paid: true, aadhaar: 'pending', guaranteeDay: null, daysLeft: null, priority: false },
+        partlyVerified: {
+          status: 'Aadhaar partly verified · waiting for Team Lead',
+          reason: 'The Aadhaar is genuine (checked with UIDAI) and he is 18 or over. But the name on it, Ramesh Kumar Naik, is different from the name registered, R Naik. A Team Lead will compare the photo and details today.',
+          hint: 'Initials used instead of full name',
+          tellHim: "Your Aadhaar is fine. Our team is checking that the name is yours, because it is written differently. We'll call you once it's done. If your name is spelt differently, we'll use the name on your Aadhaar.",
+          anotherIdRequested: true,
+        },
+      }),
+      'GET /call-work/people/JS-00198/jobs': jobs,
+      'GET /call-work/home': homeData(),
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts);
+    const box = await screen.findByTestId('partly-verified');
+    expect(box).toHaveTextContent('Aadhaar partly verified · waiting for Team Lead');
+    expect(box).toHaveTextContent('Ramesh Kumar Naik');
+    expect(box).toHaveTextContent('Likely cause: Initials used instead of full name');
+    expect(screen.getByTestId('partly-verified-another-id')).toHaveTextContent('The Team Lead asked him for another ID');
+    expect(screen.getByTestId('partly-verified-tell')).toHaveTextContent('What to tell him:');
+  });
+
   it('locks Call outside his best time and says why', async () => {
     mockApi({
       'GET /call-work/people/JS-00198': seekerProfile({ withinBestTimeNow: false, bestTime: { start: '15:00', end: '18:00' } }),

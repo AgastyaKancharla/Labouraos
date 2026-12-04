@@ -16,6 +16,8 @@ import { OtherIdDecisionHooks, OtherIdFollowUp } from './other-id-decision-hooks
 import { JobSeekerFlowEvents } from '../job-seeker/job-seeker-flow-events';
 import { UNDER_18_STOP_MESSAGE, Under18StopService } from './under18-stop.service';
 import { replacedChecksDone, WAITING_FOR_TEAM_LEAD } from './team-lead-review';
+import { comparisonOf } from './aadhaar-review';
+import type { Comparison } from './partly-verified';
 
 /** What a typed number must look like (spaces ignored, capitals). */
 export const OTHER_ID_PATTERNS: Record<OtherIdMethod, RegExp> = {
@@ -32,6 +34,40 @@ export const PHOTO_NOT_SAVED_REASON = 'The photo of the card could not be saved'
 export const PHOTO_GONE_MESSAGE = 'The photo of the card is no longer kept (it expired or was deleted), so it cannot be approved. The check is closed and the person is asked for a new photo.';
 export const OPEN_PHOTO_FIRST_MESSAGE = 'Open the photos first: compare the card with the live selfie before approving it.';
 export const ALREADY_DECIDED_MESSAGE = 'Someone has just decided this ID. Reload the page.';
+/** Aadhaar partly verified (design of 4 Dec 2026, §5). */
+export const SAME_PERSON_REQUIRED_MESSAGE = 'Tick "Same person in both photos" to approve. If you can\'t tell, ask for another ID.';
+export const SPOKE_TO_HIM_NAME_MESSAGE = 'The names are very different: call him first, then tick "I spoke to him" and write the reason.';
+export const SPOKE_TO_HIM_DOB_MESSAGE = 'The date of birth differs: call him first, then tick "I spoke to him" and write the reason.';
+export const DECISION_REASON_REQUIRED_MESSAGE = 'Write the reason (for example "uses her husband\'s surname").';
+export const REJECT_KIND_REQUIRED_MESSAGE = 'Choose "Mistake / not sure" or "Someone else\'s ID on purpose".';
+export const AADHAAR_NOT_SAME_MISTAKE_REASON = 'Not the same person (Team Lead: a mistake or not sure)';
+export const AADHAAR_NOT_SAME_ON_PURPOSE_REASON = "Someone else's ID on purpose (Team Lead)";
+
+export type AadhaarRejectKind = 'mistake' | 'on_purpose';
+
+/** What T-Verify sends with a decision on a partly verified Aadhaar (unknown values: checked here). */
+export interface AadhaarDecisionInput {
+  samePerson?: unknown;
+  spokeToHim?: unknown;
+  reason?: unknown;
+  rejectKind?: unknown;
+}
+
+interface AadhaarApproval {
+  comparison: Comparison;
+  spokeToHim: boolean;
+  reason: string | null;
+  before: { name: string; dateOfBirth: Date | null };
+  aadhaarName: string;
+  /** Set only when the registered date of birth becomes the Aadhaar's. */
+  aadhaarDateOfBirth: Date | null;
+  nameChanges: boolean;
+}
+
+export function parseRejectKind(value: unknown): AadhaarRejectKind {
+  if (value === 'mistake' || value === 'on_purpose') return value;
+  throw new BadRequestException(REJECT_KIND_REQUIRED_MESSAGE);
+}
 
 export interface OtherIdInput {
   idType: unknown;
@@ -335,19 +371,46 @@ export class OtherIdService {
     throw new ConflictException({ statusCode: 409, code: 'UNDER_REVIEW', message: waiting });
   }
 
-  async recordDecision(subjectType: OtherIdSubjectType, subjectId: string, verdict: 'ok' | 'fake', actor: { id: string; role: string }, now = new Date()) {
+  /**
+   * The decision in T-Verify (or, where no other Team Lead can, by a Manager /
+   * the CEO): "Looks right" approves a pending other ID (verified, name and 18+
+   * confirmed by eye), "Fake · flag it" rejects it. Then every ID photo of the
+   * person is deleted (audited).
+   *
+   * A genuine Aadhaar whose name differs ("partly verified", design of 4 Dec 2026, §5):
+   *   - approving needs the tick "Same person in both photos" (samePerson); a very different name
+   *     (class B) or a different date of birth (class C) also needs "I spoke to him" (spokeToHim)
+   *     and a reason. The registered name — and the date of birth when the Aadhaar's full date
+   *     differs — become the Aadhaar's in the same transaction, audited before and after;
+   *   - rejecting ("Not the same person") is 'not_same' with rejectKind 'mistake' (the normal
+   *     ID-not-verified path) or 'on_purpose' (the existing "fake" path; 'fake' means the same).
+   * Refused with 400, nothing changed, when a tick or the reason is missing.
+   */
+  async recordDecision(
+    subjectType: OtherIdSubjectType,
+    subjectId: string,
+    verdict: 'ok' | 'fake' | 'not_same',
+    actor: { id: string; role: string },
+    now = new Date(),
+    input: AadhaarDecisionInput = {},
+  ) {
     const subject = await this.subject(subjectType, subjectId);
     if (verdict === 'ok' && (await this.stops.isStopped(subjectType, subjectId))) throw new BadRequestException(UNDER_18_STOP_MESSAGE);
     const pending =
       subjectType === 'job_seeker'
         ? await this.prisma.identityVerification.findFirst({ where: { jobSeekerId: subjectId, ...WAITING_FOR_TEAM_LEAD }, orderBy: { createdAt: 'desc' }, select: { id: true, method: true, vendor: true, last4: true, createdAt: true } })
         : await this.prisma.referralIdentityVerification.findFirst({ where: { referralId: subjectId, ...WAITING_FOR_TEAM_LEAD }, orderBy: { createdAt: 'desc' }, select: { id: true, method: true, vendor: true, last4: true, createdAt: true } });
+    if (verdict === 'not_same' && pending?.vendor !== 'uidai_secure_qr') throw new BadRequestException('"Not the same person" is for an Aadhaar whose name differs: use "Fake · flag it"');
     let otherIdDecided: 'verified' | 'failed' | null = null;
     let wipeDetailOf: string | null = null;
+    let rejectKind: AadhaarRejectKind | null = null;
+    let aadhaarApproval: AadhaarApproval | null = null;
     if (pending) {
       const right = await this.approvals.rightFor(actor, { ...subject, subjectType: subject.type });
       if (!right.allowed) throw new ForbiddenException(right.reason);
       const aadhaarReview = pending.vendor === 'uidai_secure_qr';
+      if (aadhaarReview && verdict !== 'ok') rejectKind = verdict === 'fake' ? 'on_purpose' : parseRejectKind(input.rejectKind);
+      if (aadhaarReview && verdict === 'ok') aadhaarApproval = await this.checkAadhaarApproval(subject, pending.id, input);
       if (verdict === 'ok') {
         // A genuine Aadhaar was already checked against the ban list when it was scanned.
         if (!aadhaarReview) await this.assertNoBanMatchOnApproval(subject, pending);
@@ -369,25 +432,27 @@ export class OtherIdService {
         }
         if (!(await this.idPhotos.hasViewedPhoto(actor.id, subjectType, subject.code, pending.id, pending.createdAt))) throw new BadRequestException(OPEN_PHOTO_FIRST_MESSAGE);
       }
-      // 3 Dec 2026: approved, a genuine Aadhaar whose name differed counts as matching (the Team Lead
-      // confirmed the name is his, as for another ID; the audit says it was his approval). Rejected,
-      // it keeps only its results like any check that didn't pass.
-      const data = aadhaarReview
-        ? verdict === 'ok'
-          ? { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: now, failureReason: null }
-          : { status: 'failed', verifiedAt: null, failureReason: 'Rejected by the Team Lead (name on the Aadhaar)', last4: null, vendorReference: null, qrIssuedAt: null }
-        : verdict === 'ok'
-          ? { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: now, failureReason: null }
-          : { status: 'failed', nameMatches: null, isAdult: null, verifiedAt: null, failureReason: 'Rejected by the Team Lead', last4: null };
-      // Only a row still pending changes: two decisions at once can't both win.
-      const where = { id: pending.id, status: 'pending' };
-      const changed =
-        subjectType === 'job_seeker'
-          ? await this.prisma.identityVerification.updateMany({ where, data })
-          : await this.prisma.referralIdentityVerification.updateMany({ where, data });
-      if (changed.count !== 1) throw new ConflictException(ALREADY_DECIDED_MESSAGE);
+      if (aadhaarApproval) {
+        // 4 Dec 2026 (§5): verified, and the registered name (and date of birth) become the Aadhaar's,
+        // in one transaction: only a row still pending changes, so two decisions can't both win.
+        await this.approveAadhaarReview(subject, pending.id, aadhaarApproval, actor, now);
+      } else {
+        // A rejected Aadhaar keeps only its results like any check that didn't pass.
+        const data = aadhaarReview
+          ? { status: 'failed', verifiedAt: null, failureReason: rejectKind === 'mistake' ? AADHAAR_NOT_SAME_MISTAKE_REASON : AADHAAR_NOT_SAME_ON_PURPOSE_REASON, last4: null, vendorReference: null, qrIssuedAt: null }
+          : verdict === 'ok'
+            ? { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: now, failureReason: null }
+            : { status: 'failed', nameMatches: null, isAdult: null, verifiedAt: null, failureReason: 'Rejected by the Team Lead', last4: null };
+        // Only a row still pending changes: two decisions at once can't both win.
+        const where = { id: pending.id, status: 'pending' };
+        const changed =
+          subjectType === 'job_seeker'
+            ? await this.prisma.identityVerification.updateMany({ where, data })
+            : await this.prisma.referralIdentityVerification.updateMany({ where, data });
+        if (changed.count !== 1) throw new ConflictException(ALREADY_DECIDED_MESSAGE);
+      }
       otherIdDecided = verdict === 'ok' ? 'verified' : 'failed';
-      if (aadhaarReview && verdict === 'fake') wipeDetailOf = pending.id;
+      if (aadhaarReview && verdict !== 'ok') wipeDetailOf = pending.id;
       await this.audit.log({
         actorId: actor.id,
         action: aadhaarReview
@@ -397,8 +462,17 @@ export class OtherIdService {
         entityCode: pending.id,
         before: { status: 'pending' },
         // A rejected ID keeps only its result: its last 4 isn't written here either.
-        after: { status: otherIdDecided, method: pending.method, ...(verdict === 'ok' && !aadhaarReview ? { idNumberLast4: pending.last4 } : {}), approverRole: actor.role, approvalMode: right.mode },
+        after: {
+          status: otherIdDecided,
+          method: pending.method,
+          ...(verdict === 'ok' && !aadhaarReview ? { idNumberLast4: pending.last4 } : {}),
+          ...(aadhaarApproval ? { samePerson: true, spokeToHim: aadhaarApproval.spokeToHim, nameKind: aadhaarApproval.comparison.name.kind, decisionClass: aadhaarApproval.comparison.decisionClass } : {}),
+          ...(rejectKind ? { notSamePerson: true, rejectKind } : {}),
+          approverRole: actor.role,
+          approvalMode: right.mode,
+        },
         changedFields: ['status'],
+        ...(aadhaarApproval?.reason ? { reason: aadhaarApproval.reason } : typeof input.reason === 'string' && input.reason.trim() ? { reason: input.reason.trim().slice(0, 500) } : {}),
       });
       // The "waiting for a Manager" flag is done with; it comes off the bells too.
       const waitingFlags = await this.prisma.reviewFlag.findMany({ where: { kind: 'other_id_needs_manager', subjectType, subjectId, status: 'open' }, select: { id: true } });
@@ -410,6 +484,105 @@ export class OtherIdService {
     const photosDeleted = await this.idPhotos.deletePhotos(subjectType, subjectId, verdict === 'ok' ? 'team_lead_approved' : 'team_lead_rejected', actor.id, now);
     // A rejected Aadhaar keeps only its results: the name, date of birth and area read from the QR go (after its photo).
     if (wipeDetailOf) await this.prisma.idCheckDetail.deleteMany({ where: { verificationId: wipeDetailOf } });
-    return { otherIdDecided, photosDeleted };
+    return { otherIdDecided, photosDeleted, ...(rejectKind ? { rejectKind } : {}), ...(aadhaarApproval ? { nameChanged: aadhaarApproval.nameChanges, dateOfBirthChanged: aadhaarApproval.comparison.dateOfBirthChanges } : {}) };
+  }
+
+  /** §5: the ticks and the reason an approval of a partly verified Aadhaar needs (400 without them). */
+  private async checkAadhaarApproval(subject: SubjectRow, verificationId: string, input: AadhaarDecisionInput): Promise<AadhaarApproval> {
+    if (input.samePerson !== true) throw new BadRequestException(SAME_PERSON_REQUIRED_MESSAGE);
+    const seeker = await this.prisma.jobSeeker.findUnique({
+      where: { id: subject.id },
+      select: { name: true, dateOfBirth: true, gender: true, locality: true, pincode: true, phone: true },
+    });
+    const detail = await this.prisma.idCheckDetail.findUnique({
+      where: { verificationId },
+      select: { nameOnId: true, dateOfBirth: true, gender: true, area: true, pincode: true },
+    });
+    if (!seeker || !detail?.nameOnId) throw new ConflictException('The details read from this Aadhaar are no longer kept: ask him to scan it again');
+    const comparison = comparisonOf(
+      { verificationId, createdAt: new Date(0), phoneLinked: null, anotherIdRequestedAt: null, aadhaar: { name: detail.nameOnId, dateOfBirth: detail.dateOfBirth, gender: detail.gender, area: detail.area, pincode: detail.pincode } },
+      seeker,
+    );
+    const reason = typeof input.reason === 'string' ? input.reason.trim().slice(0, 500) : '';
+    if (comparison.needsCall) {
+      if (input.spokeToHim !== true) throw new BadRequestException(comparison.decisionClass === 'C' ? SPOKE_TO_HIM_DOB_MESSAGE : SPOKE_TO_HIM_NAME_MESSAGE);
+      if (reason.length < 3) throw new BadRequestException(DECISION_REASON_REQUIRED_MESSAGE);
+    }
+    return {
+      comparison,
+      spokeToHim: input.spokeToHim === true,
+      reason: reason || null,
+      before: { name: seeker.name, dateOfBirth: seeker.dateOfBirth },
+      aadhaarName: detail.nameOnId,
+      aadhaarDateOfBirth: comparison.dateOfBirthChanges && detail.dateOfBirth ? new Date(`${detail.dateOfBirth}T00:00:00.000Z`) : null,
+      nameChanges: seeker.name !== detail.nameOnId,
+    };
+  }
+
+  private async approveAadhaarReview(subject: SubjectRow, verificationId: string, approval: AadhaarApproval, actor: { id: string; role: string }, now: Date): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.identityVerification.updateMany({
+        where: { id: verificationId, status: 'pending' },
+        data: { status: 'verified', nameMatches: true, isAdult: true, verifiedAt: now, failureReason: null },
+      });
+      if (changed.count !== 1) throw new ConflictException(ALREADY_DECIDED_MESSAGE);
+      if (approval.nameChanges || approval.aadhaarDateOfBirth) {
+        await tx.jobSeeker.update({
+          where: { id: subject.id },
+          data: { name: approval.aadhaarName, dateOfBirth: approval.aadhaarDateOfBirth ?? undefined },
+        });
+      }
+    });
+    if (!approval.nameChanges && !approval.aadhaarDateOfBirth) return;
+    // Like every job seeker edit (EditPolicyService.logEdit): the audit service writes personal values
+    // as "[changed]", so only which fields changed, who, when and why are kept.
+    const changedFields = [...(approval.nameChanges ? ['name'] : []), ...(approval.aadhaarDateOfBirth ? ['dateOfBirth'] : [])];
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'job_seeker.details_from_aadhaar',
+      entityType: 'job_seeker',
+      entityCode: subject.code,
+      before: { ...(approval.nameChanges ? { name: approval.before.name } : {}), ...(approval.aadhaarDateOfBirth ? { dateOfBirth: approval.before.dateOfBirth?.toISOString().slice(0, 10) ?? null } : {}) },
+      after: { ...(approval.nameChanges ? { name: approval.aadhaarName } : {}), ...(approval.aadhaarDateOfBirth ? { dateOfBirth: approval.aadhaarDateOfBirth.toISOString().slice(0, 10) } : {}), source: 'aadhaar_signed_by_uidai' },
+      changedFields,
+      reason: approval.reason ?? 'Aadhaar approved by the Team Lead: the registered details follow the Aadhaar',
+      city: subject.city,
+    });
+  }
+
+  /**
+   * §5 E: "Ask for another ID" — the QR photo is too small or unclear. The Aadhaar keeps waiting; he is
+   * sent his registration link again (the existing consent_link message, where Another ID is always
+   * offered) and the agent who holds him gets a bell. Asking twice sends nothing new.
+   */
+  async askForAnotherId(subjectType: OtherIdSubjectType, subjectId: string, actor: { id: string; role: string }, now = new Date(), note?: unknown) {
+    const subject = await this.subject(subjectType, subjectId);
+    if (subjectType !== 'job_seeker') throw new BadRequestException('Only a job seeker’s Aadhaar waits for this decision');
+    const pending = await this.prisma.identityVerification.findFirst({
+      where: { jobSeekerId: subjectId, ...WAITING_FOR_TEAM_LEAD },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, vendor: true, anotherIdRequestedAt: true },
+    });
+    if (!pending || pending.vendor !== 'uidai_secure_qr') throw new BadRequestException('Nothing to ask: no Aadhaar is waiting for a name decision');
+    const right = await this.approvals.rightFor(actor, { ...subject, subjectType: subject.type });
+    if (!right.allowed) throw new ForbiddenException(right.reason);
+    if (pending.anotherIdRequestedAt) return { asked: false, alreadyAskedAt: pending.anotherIdRequestedAt.toISOString(), followUp: { status: 'none' as const, reason: 'already_asked' } };
+    const changed = await this.prisma.identityVerification.updateMany({
+      where: { id: pending.id, status: 'pending', anotherIdRequestedAt: null },
+      data: { anotherIdRequestedAt: now, anotherIdRequestedByStaffId: actor.id },
+    });
+    if (changed.count !== 1) throw new ConflictException(ALREADY_DECIDED_MESSAGE);
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'identity.another_id_requested',
+      entityType: 'identity_verification',
+      entityCode: pending.id,
+      before: { status: 'pending' },
+      after: { status: 'pending', anotherIdRequested: true, approverRole: actor.role, approvalMode: right.mode },
+      changedFields: ['anotherIdRequestedAt'],
+      ...(typeof note === 'string' && note.trim() ? { reason: note.trim().slice(0, 500) } : {}),
+    });
+    const followUp = this.decisionHooks ? await this.decisionHooks.anotherIdRequested({ subjectType, subjectId, actor, now }) : { status: 'none' as const, reason: null };
+    return { asked: true, alreadyAskedAt: null, followUp };
   }
 }

@@ -156,6 +156,43 @@ describe('Registration step panel (CA08b / CA08c / CA08f)', () => {
     expect(screen.getByRole('link', { name: 'Back to Home' })).toBeInTheDocument();
   });
 
+  // 4 Dec 2026 (design §3): the call agent can explain a partly verified Aadhaar to the job seeker.
+  it('a partly verified Aadhaar: the status, why (both names), the likely cause and what to tell him', async () => {
+    mockApi({
+      'GET /screens/call-registration/job-seekers/js-uuid': {
+        ...base,
+        status: 'paid_waiting_id',
+        stage: 'paid_waiting_id',
+        nextStep: 'id_check',
+        paymentReceivedAt: '2026-11-11T05:20:00Z',
+        steps: {
+          ...base.steps,
+          consent: step('done'),
+          selfie: step('done'),
+          payment: step('done', '2026-11-11T05:20:00Z'),
+          idCheck: {
+            ...step('in_progress', '2026-11-11T05:25:00Z', 'Aadhaar partly verified · waiting for Team Lead'),
+            partlyVerified: {
+              status: 'Aadhaar partly verified · waiting for Team Lead',
+              reason: 'The Aadhaar is genuine (checked with UIDAI) and he is 18 or over. But the name on it, Kavya Reddy Gowda, is different from the name registered, Kavya Reddy. A Team Lead will compare the photo and details today.',
+              hint: 'Words in a different order, or some missing',
+              tellHim: "Your Aadhaar is fine. Our team is checking that the name is yours, because it is written differently. We'll call you once it's done. If your name is spelt differently, we'll use the name on your Aadhaar.",
+            },
+          },
+        },
+      },
+    });
+    signInAs('call_agent');
+    render();
+    const box = await screen.findByTestId('partly-verified');
+    expect(box).toHaveTextContent('Aadhaar partly verified · waiting for Team Lead');
+    expect(box).toHaveTextContent('the name on it, Kavya Reddy Gowda, is different from the name registered, Kavya Reddy');
+    expect(box).toHaveTextContent('Likely cause: Words in a different order, or some missing');
+    expect(screen.getByTestId('partly-verified-tell')).toHaveTextContent("What to tell him: “Your Aadhaar is fine. Our team is checking that the name is yours");
+    // The step row says it too, never plain "verified".
+    expect(screen.getAllByText('Aadhaar partly verified · waiting for Team Lead').length).toBeGreaterThan(1);
+  });
+
   it('shows the error with a retry', async () => {
     mockApi({ 'GET /screens/call-registration/job-seekers/js-uuid': apiError(500, 'Internal server error', 'req-9') });
     signInAs('call_agent');

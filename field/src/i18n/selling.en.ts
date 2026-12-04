@@ -655,6 +655,10 @@ export const sellingEn = {
   'fa10b.scanAgain': "Scan again",
   'fa10b.scanClose': "Done",
   'fa10b.idWaiting': "Photo of his ID card sent · waiting for the Team Lead's check",
+  // 4 Dec 2026 (design §3): a genuine Aadhaar whose name is written differently.
+  'fa10b.partly.cause': 'Likely cause: {hint}',
+  'fa10b.partly.tell': 'What to tell him: “{text}”',
+  'fa10b.partly.anotherId': 'The Team Lead asked him for another ID (PAN, driving licence or voter ID card). His link was sent again.',
   'fa10b.otherId.open': "Photo of another ID",
   'fa10b.otherId.title': "Photo of another ID",
   'fa10b.otherId.note': "No Aadhaar QR? Pick his PAN, driving licence or voter ID, type the number and take a live photo of the card. A Team Lead checks it against his selfie; payment waits until then.",
