@@ -29,6 +29,17 @@ export function StatusBanner() {
   const { today, phase, status, audience, busy } = attendance;
   const office = audience === 'office';
 
+  if (today.onApprovedLeave && !today.loginAt) {
+    // 3 Dec test round: on a day of approved leave the day does not open by itself; starting work asks first.
+    return (
+      <div className="lb-att-banner lb-att-banner--info" role="status" data-testid="att-on-leave-banner">
+        <span>{t('att.onLeave.banner')}</span>
+        <button type="button" className="btn bs lb-btn lb-att-banner__btn" onClick={attendance.askStartOnLeave} disabled={busy}>
+          {t('att.onLeave.startWork')}
+        </button>
+      </div>
+    );
+  }
   if (phase === 'not_started' && today.startsAtSignIn) {
     // 22 Nov: the day opens at sign-in; a session from before that (or a failed start) signs in again.
     return (

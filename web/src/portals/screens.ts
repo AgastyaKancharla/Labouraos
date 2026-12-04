@@ -61,6 +61,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
   { id: 'C-System', path: 'system', title: 'screen.C-System' },
+  // 4 Dec 2026: messages the pretend WhatsApp / SMS sender sent (test site only; the API is 404 elsewhere).
+  { id: 'C-TestMessages', path: 'test-messages', title: 'screen.C-TestMessages' },
   { id: 'C-Audit', path: 'audit', title: 'screen.C-Audit' },
   { id: 'C-Notifications', path: 'notifications', title: 'screen.C-Notifications' },
   { id: 'CA16-Search', path: 'search', title: 'screen.CA16-Search' },

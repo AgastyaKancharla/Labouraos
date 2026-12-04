@@ -13,6 +13,7 @@ import { useJobs, useProfile, type BusinessProfile, type Profile, type ReferralP
 import { clock12, followUpKindLabel, whyText } from '../_lib/format';
 import { SignupHelpBox } from '../_lib/SignupHelpBox';
 import { StuckBox } from '../../shared/StuckBox';
+import { PartlyVerifiedBox } from '../../shared/PartlyVerifiedBox';
 import { FirstHireCard } from '../../shared/FirstHireCard';
 import { NoWhatsAppToggle } from '../_lib/NoWhatsApp';
 import { BestJobs, feeLabel, Glance, History, ProfileHeader } from '../_lib/ProfileParts';
@@ -94,6 +95,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
         ))}
         <SignupHelpBox item={profile.onList} />
         <StuckBox kind={profile.type} id={profile.id} />
+        {profile.type === 'job_seeker' && <PartlyVerifiedBox info={profile.partlyVerified} />}
         {profile.type === 'job_seeker' && profile.terms?.needsReconsent && <TermsUpdateBox profile={profile} />}
         <NoWhatsAppToggle kind={profile.type} id={profile.id} />
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

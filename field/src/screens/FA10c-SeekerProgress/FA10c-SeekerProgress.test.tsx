@@ -29,6 +29,32 @@ describe('FA10c Following the registration', () => {
     await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/job-seekers/js-uuid/payment-only-link', body: { phone: '9900011122', channel: 'whatsapp' } }));
   });
 
+  // 4 Dec 2026 (design §3): the field agent can explain a partly verified Aadhaar to him.
+  it('a partly verified Aadhaar: the status on the ID step, why (both names), the likely cause and what to tell him', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'js-uuid' });
+    const partlyVerified = {
+      status: 'Aadhaar partly verified · waiting for Team Lead',
+      reason: 'The Aadhaar is genuine (checked with UIDAI) and he is 18 or over. But the name on it, Manoj Kumar Shetty, is different from the name registered, Manoj Shety. A Team Lead will compare the photo and details today.',
+      hint: 'Looks like a spelling difference',
+      tellHim: "Your Aadhaar is fine. Our team is checking that the name is yours, because it is written differently. We'll call you once it's done. If your name is spelt differently, we'll use the name on your Aadhaar.",
+    };
+    const { route } = routeTable({
+      '/screens/call-registration/job-seekers/js-uuid': status({
+        stage: 'paid_waiting_id', nextStep: 'id_check', registrationLinkExpiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        steps: { phone: { state: 'done' }, consent: { state: 'done' }, selfie: { state: 'done' }, payment: { state: 'done' }, idCheck: { state: 'in_progress', reason: partlyVerified.status, partlyVerified } },
+        consent: { requiredGiven: 5, requiredTotal: 5, promotions: false },
+      }),
+    });
+    await renderWithApp(<SeekerProgress />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('partly-verified'));
+    expect(screen.getByTestId('step-idCheck')).toHaveTextContent(/Aadhaar partly verified · waiting for Team Lead/);
+    expect(screen.getByTestId('step-idCheck')).not.toHaveTextContent(/Photo of his ID card/);
+    expect(screen.getByTestId('partly-verified-status')).toHaveTextContent(/the name on it, Manoj Kumar Shetty, is different from the name registered, Manoj Shety/);
+    expect(screen.getByTestId('partly-verified-hint')).toHaveTextContent('Likely cause: Looks like a spelling difference');
+    expect(screen.getByTestId('partly-verified-tell')).toHaveTextContent(/^What to tell him: “Your Aadhaar is fine\./);
+    expect(screen.queryByTestId('partly-verified-another-id')).toBeNull();
+  });
+
   it('3 Dec: before sending, says the link goes on WhatsApp with SMS as backup', async () => {
     (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'js-uuid' });
     const { route } = routeTable({

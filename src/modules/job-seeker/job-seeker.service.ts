@@ -1,3 +1,4 @@
+import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
 import { OwnTeam, peopleOwnedBy } from '../../common/rbac/own-team';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
@@ -1788,7 +1789,11 @@ export class JobSeekerService {
     };
     // Both checks are in-house (rev 154): the Aadhaar QR is decided at once; another ID waits
     // for the Team Lead. A standing under-18 stop is stuck until a Manager or the CEO lifts it.
+    // 4 Dec 2026: a genuine Aadhaar whose name differs is "partly verified", with why (design §3).
+    // This answer is only for staff who may already read this job seeker (the route's scope).
+    const partlyVerified = latestVerification?.status === 'pending' && !anyVerified ? await staffPartlyVerifiedOf(this.prisma, seeker) : null;
     const idCheck = {
+      partlyVerified,
       state: under18Stop
         ? 'stuck'
         : anyVerified || (latestVerification?.status === 'verified' && latestVerification.isAdult === true && latestVerification.nameMatches === true)
@@ -1799,7 +1804,9 @@ export class JobSeekerService {
       time: latestVerification?.verifiedAt ?? latestVerification?.createdAt ?? null,
       reason: under18Stop
         ? 'Under 18: registration stops (only a Manager or the CEO can lift it)'
-        : latestVerification?.status === 'pending'
+        : partlyVerified
+          ? partlyVerified.status
+          : latestVerification?.status === 'pending'
           ? "Waiting for the Team Lead's ID check"
           : latestVerification?.failureReason ?? null,
     };

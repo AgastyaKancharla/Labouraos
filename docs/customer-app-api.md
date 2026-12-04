@@ -111,6 +111,7 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `APPLE_TOKEN_INVALID` | 401 | Apple sign-in token not valid for Laboura |
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
 | `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), or too many links in an hour (10 per profile) |
+| `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
 
 Plain `429` without a code: more than 300 requests a minute from one internet
 address (the server's general limit for routes outside the staff login).
@@ -138,7 +139,8 @@ Response:
   "otpMaxResends": 3,
   "sessionDays": 90,
   "referralLeads": false,
-  "workerLeftReports": false
+  "workerLeftReports": false,
+  "smsCodes": true
 }
 ```
 
@@ -150,6 +152,8 @@ the server: the app hides "Continue with Google"; `appleSignIn` likewise for
 anywhere else). The staff OTP test mode never turns it on. `referralLeads`:
 the partners' "Send a lead" form (§7.3b) is switched on (`CUSTOMER_REFERRAL_LEADS=on`);
 `workerLeftReports`: the businesses' "a worker left" report (§8.2, `CUSTOMER_WORKER_LEFT_REPORTS=on`).
+`smsCodes`: a code may be asked for by SMS (`channel: "sms"`); false while SMS is off on the
+server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 SMS_NOT_AVAILABLE`.
 
 ---
 
@@ -647,7 +651,7 @@ The answer depends on the profile kind (`kind`).
   "steps": { "phone": true, "profile": true, "consent": true, "selfie": true, "idCheck": true, "terms": true, "payment": true },
   "currentStep": "complete",
   "stopped": null,
-  "idCheck": { "lastResult": "verified", "waitingForTeamLead": false },
+  "idCheck": { "lastResult": "verified", "waitingForTeamLead": false, "partlyVerified": false, "anotherIdRequested": false },
   "payment": { "state": "confirmed", "amountPaise": 49900, "confirmedAt": "…" },
   "guarantee": { "active": true, "day": 12, "days": 30, "startedAt": "…", "endsAt": "…", "paidWaitingForId": false },
   "hits": { "count": 0, "max": 3 },
@@ -662,6 +666,12 @@ The answer depends on the profile kind (`kind`).
   `under_18` (registration stops; a Manager can lift it), `photo_expired` (the photo of the ID card
   expired before the check: take a new one on the registration link), `failed`. There is no outside
   ID company, so no "service down" state.
+- `idCheck.partlyVerified` (4 Dec 2026): `pending` because his Aadhaar is genuine (UIDAI's
+  signature, 18+) but its name is written differently from the registered name; a Team Lead is
+  checking it. The app says "Your Aadhaar is genuine. Our team is checking your name…"; the name on
+  the Aadhaar is never sent here. `idCheck.anotherIdRequested`: the Team Lead asked him for another
+  ID (PAN, driving licence or voter ID) meanwhile. The same two fields are on the registration
+  link's status (`/registration/:token/status`).
 - `payment.state`: `not_started`, `pending`, `confirming` ("Paid, confirming" until the
   bank credit is matched), `failed`, `confirmed`.
 - **Order (Master Guide rev 211, 25 Nov): Consent → Selfie → Payment → ID check.**

@@ -1,4 +1,6 @@
 import * as fs from 'fs';
+import { cardPaymentsEnabled } from '../modules/payment/card-payments';
+import { smsCodesAvailable } from '../common/otp/sms-availability';
 import * as path from 'path';
 
 // Minimal type declaration for js-yaml in test
@@ -640,6 +642,12 @@ describe('render.production.yaml — the live setup (app.laboura.in), deployed b
     for (const key of ['WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN']) expect(envOf(web(), key)).toMatchObject({ sync: false });
   });
 
+  it('UPI first: no card and no "Send by SMS" on production (card gateway and SMS not set up)', () => {
+    expect(envOf(web(), 'CARD_PAYMENTS_ENABLED')?.value).toBe('false');
+    expect(cardPaymentsEnabled(simulatedEnv(web()))).toBe(false);
+    expect(smsCodesAvailable(simulatedEnv(web()))).toBe(false);
+  });
+
   it('turns Cloudflare Access on from the first start and asks for its two values', () => {
     expect(envOf(web(), 'CLOUDFLARE_ACCESS_ENFORCED')?.value).toBe('true');
     expect(envOf(web(), 'CLOUDFLARE_ACCESS_TEAM_DOMAIN')).toMatchObject({ sync: false });
@@ -681,7 +689,7 @@ describe('render.production.yaml — the live setup (app.laboura.in), deployed b
       'REDIS_TLS', 'JWT_EXPIRES_IN', 'CUSTOMER_OTP_TEST_MODE', 'CUSTOMER_OTP_DAILY_LIMIT', 'HUMAN_CHECK_PROVIDER_MODE',
       'CANDIDATE_PHOTO_STORAGE_MODE', 'BUSINESS_PHOTO_STORAGE_MODE', 'AGREEMENT_STORAGE_MODE', 'RECORDING_STORAGE_MODE',
       'CLOUDFLARE_ACCESS_ENFORCED', 'SMS_PROVIDER_MODE', 'OTP_PROVIDER_MODE', 'WHATSAPP_PROVIDER_MODE', 'PAYMENT_PROVIDER_MODE',
-      'TELEPHONY_PROVIDER_MODE', 'CUSTOMER_PUSH_PROVIDER_MODE',
+      'TELEPHONY_PROVIDER_MODE', 'CUSTOMER_PUSH_PROVIDER_MODE', 'CARD_PAYMENTS_ENABLED',
     ]);
     for (const service of [web(), worker()]) {
       for (const v of service.envVars ?? []) {

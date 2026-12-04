@@ -1,9 +1,11 @@
 import type { MessageKey } from './en';
 import { dec2Ml } from './dec2.ml';
+import { dec4Ml } from './dec4.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
   ...dec2Ml,
+  ...dec4Ml,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
   'shifts.intro': "നിങ്ങളുടെ സ്ഥാപനത്തിലെ ഷിഫ്റ്റുകൾ. ഓരോ ഒഴിവിനും ഒന്ന് തിരഞ്ഞെടുക്കും, ഉദാ: രാവിലെ 07:00 – 15:00.",

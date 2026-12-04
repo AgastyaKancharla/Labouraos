@@ -5,6 +5,7 @@ import { CUSTOMER_API_PREFIX, CUSTOMER_LANGUAGES, CUSTOMER_SESSION_DAYS } from '
 import { CurrentCustomer, CustomerRoute } from '../../common/customer-auth/customer-auth.decorators';
 import { CustomerPrincipal } from '../../common/customer-auth/customer-auth.guard';
 import { customerOtpTestModeEnabled } from '../../common/customer-auth/customer-otp-test-mode';
+import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { CustomerSignInService } from './customer-sign-in.service';
 import { appleClientIds, googleClientIds } from './google-id-token.verifier';
 import { requestContext } from './customer-request-context';
@@ -33,6 +34,8 @@ export class CustomerAuthController {
       appleClientIds: apple,
       appleSignIn: Boolean(apple.ios || apple.web),
       otpTestMode: customerOtpTestModeEnabled(),
+      /** "Send by SMS" may be offered (false while SMS_PROVIDER_MODE=off: codes go on WhatsApp only). */
+      smsCodes: smsCodesAvailable(),
       humanCheckProvider: process.env.HUMAN_CHECK_PROVIDER_MODE?.trim().toLowerCase() || 'mock',
       languages: CUSTOMER_LANGUAGES,
       otpResendSeconds: 30,

@@ -17,6 +17,7 @@ import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { normaliseIndianMobile } from '../../common/phone/indian-mobile';
 import { blocksFor, ContactBlockKind, phoneHash } from '../call/contact-block';
 import { recordTestModeLink } from '../../common/test-mode-link';
+import { recordTestOutbox } from './test-outbox';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { isNoWhatsAppError } from '../../common/whatsapp/real-whatsapp.provider';
 import { addWorkingTime, inWorkingHours, isNoWhatsApp, markNoWhatsApp } from './no-whatsapp';
@@ -344,6 +345,7 @@ export class MessagingService {
           await this.raiseWhatsAppProblem(errorCode, input.template);
           return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt, errorCode), errorCode };
         }
+        await recordTestOutbox(this.prisma, input, phone);
         return { row: await this.mark(row.id, 'sent', result.messageId || null, attempt), errorCode: null };
       }
       const result = await this.sms.sendTemplate(
@@ -355,6 +357,8 @@ export class MessagingService {
       if (result.status === 'failed') {
         return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt), errorCode: null };
       }
+      // Test site only (pretend vendors): kept for the CEO's "Test messages" screen (test-outbox.ts).
+      await recordTestOutbox(this.prisma, input, phone);
       return { row: await this.mark(row.id, 'sent', result.messageId || null, attempt), errorCode: null };
     } catch {
       return { row: await this.mark(row.id, 'failed', null, attempt), errorCode: null };

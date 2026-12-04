@@ -91,6 +91,12 @@ export interface AppConfig {
   referralLeads?: boolean;
   /** Businesses' "a worker left" report is switched on (contract 8.2). */
   workerLeftReports?: boolean;
+  /**
+   * Codes may be asked for by SMS (`channel: 'sms'`). False while SMS is off on the
+   * server (production: WhatsApp only); the server then refuses with SMS_NOT_AVAILABLE.
+   * The app has no "Send by SMS" today, so nothing reads it yet.
+   */
+  smsCodes?: boolean;
 }
 
 /** A fresh OTP the person typed, sent inside the request it protects. */
@@ -276,6 +282,10 @@ export interface JobSeekerHome {
   steps: { phone: StepState; profile: StepState; consent: StepState; selfie: StepState; idCheck: StepState; payment: StepState };
   /** e.g. "UPI failed twice", "name didn't match" — already in the person's language. */
   stuckReason: string | null;
+  /** 4 Dec 2026: his Aadhaar is genuine, a Team Lead is checking the name (never shown here). */
+  idPartlyVerified?: boolean;
+  /** …and the Team Lead asked him for another ID meanwhile. */
+  anotherIdRequested?: boolean;
   payment: { status: 'not_paid' | 'confirming' | 'paid'; amountPaise: number };
   guarantee: {
     /** waiting_id (rev 211): paid, the 30 days start only once his ID check passes. */

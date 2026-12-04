@@ -339,6 +339,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/business/business-auto-verification.e2e.spec.ts',
     proof: "// shop check: another agent's call is refused (403)",
   },
+  'InterviewController.resendResultLink': {
+    reason: "4 Dec 2026: a field agent only for his own account business or an interview he booked, a Team Lead only for his own team's, a Manager inside his tree (else 404), call agents and the CEO any (InterviewService.resendOwnerResultLink).",
+    test: 'modules/vacancy/interview-resend-result.spec.ts',
+    proof: "// resend result link: another agent's business is refused (403)",
+  },
   'FollowUpController.getIntroducedBusinesses': {
     reason: 'Only introductions by the caller or their team, unless the task is theirs (FollowUpService).',
     test: 'modules/follow-up/introduced-businesses-scope.spec.ts',

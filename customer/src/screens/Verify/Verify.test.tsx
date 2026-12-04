@@ -213,6 +213,56 @@ describe('Job seeker steps in the app', () => {
     expect(screen.queryByTestId('id-scan')).toBeNull();
   });
 
+  // 4 Dec 2026 (design §3): a genuine Aadhaar whose name is written differently, in his own words and language.
+  describe('Aadhaar partly verified', () => {
+    const partly = (anotherIdRequested: boolean) =>
+      ({
+        otpRequired: false, maskedPhone: '+91 ••••• •4321', firstName: 'Ravi', jobSeekerCode: 'JS-1', currentStep: 'id_check',
+        steps: { consent: true, selfie: true, idCheck: false, payment: true },
+        idCheck: { waitingForTeamLead: true, lastResult: 'pending', partlyVerified: true, anotherIdRequested }, stopped: null,
+        waitingForTrade: false, termsAcceptedAt: null, payment: { state: 'confirmed', amountPaise: 49900, upiReference: null, confirmedAt: null, guaranteeEndsAt: null, paymentId: null }, receiptToken: null,
+      }) as const;
+    async function open(status: ReturnType<typeof partly>, language?: 'hi' | 'kn' | 'te' | 'ta' | 'ml') {
+      const steps = spiedSteps();
+      steps.registrationStatus.mockImplementation(async (_token, requestId) => (requestId ? status : { otpRequired: true, maskedPhone: '+91 ••••• •4321', registrationComplete: false }));
+      steps.verifyRegistrationOtp.mockImplementation(async () => status);
+      searchParams.current = { purpose: 'registration', profileId: 'p-js' };
+      const api = fakeApi({ sheetLink: async () => ({ url: `https://app.test/p/register/${TOKEN}` }), home: async () => { throw new Error('not needed'); } });
+      await renderWithApp(
+        <StepsApiProvider api={steps}>
+          <VerifyScreen />
+        </StepsApiProvider>,
+        { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id, ...(language ? { language } : {}) },
+      );
+      await openWithCode('reg-code');
+      await fireEvent.press(await screen.findByTestId('reg-resume-continue'));
+      return screen.findByTestId('reg-id-partly');
+    }
+
+    it('says the Aadhaar is genuine and the name is being checked; another ID stays offered, nothing about a card sent', async () => {
+      const box = await open(partly(false));
+      expect(box).toHaveTextContent(/Your Aadhaar is genuine\./);
+      expect(box).toHaveTextContent(/Our team is checking your name, because it is written differently from the name you gave\. We'll tell you when it's done\. Your 30 days start then\./);
+      expect(box).not.toHaveTextContent(/another ID/);
+    });
+
+    it('after "Ask for another ID" it asks for a PAN, driving licence or voter ID photo', async () => {
+      expect(await open(partly(true))).toHaveTextContent(/Our team asks you for another ID: take a photo of your PAN card, driving licence or voter ID below\./);
+    });
+
+    it.each([
+      ['hi', 'आपका आधार असली है।'],
+      ['kn', 'ನಿಮ್ಮ ಆಧಾರ್ ಅಸಲಿ ಆಗಿದೆ.'],
+      ['te', 'మీ ఆధార్ నిజమైనదే.'],
+      ['ta', 'உங்கள் ஆதார் உண்மையானது.'],
+      ['ml', 'നിങ്ങളുടെ ആധാർ യഥാർത്ഥമാണ്.'],
+    ] as const)('in %s, in that language (not English)', async (language, title) => {
+      const box = await open(partly(true), language);
+      expect(box).toHaveTextContent(title, { exact: false });
+      expect(box).not.toHaveTextContent(/Your Aadhaar is genuine|Our team/);
+    });
+  });
+
   it('the link could not be made: says so, with Try again', async () => {
     const steps = spiedSteps();
     await renderVerify('registration', 'p-js', steps, async () => {

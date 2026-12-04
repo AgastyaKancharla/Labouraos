@@ -18,6 +18,8 @@ import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { StopSubjectType, Under18StopService } from './under18-stop.service';
 import { oneRegistrationCheck } from './one-registration-check';
 import { WAITING_FOR_TEAM_LEAD } from './team-lead-review';
+import { parseRegistrationDecision } from './registration-decision';
+import { aadhaarReviewOf, comparisonOf } from './aadhaar-review';
 
 type Authed = Request & { user: JwtPayload };
 
@@ -177,7 +179,7 @@ export class AadhaarQrController {
   // recordDecision): the Team Lead of the registering agent's team, another Team Lead of the city when
   // that team has none, a Manager of the city or the CEO when no other Team Lead can; never the registrar.
   @RequireRoles('team_lead', 'manager', 'ceo')
-  async decideOtherId(@Req() req: Authed, @Param('subjects') subjects: string, @Param('id') id: string, @Body() body: { verdict?: unknown; note?: unknown }) {
+  async decideOtherId(@Req() req: Authed, @Param('subjects') subjects: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     const subjectType = subjectTypeOf(subjects);
     const pendingWhere = WAITING_FOR_TEAM_LEAD;
     const pending =
@@ -196,15 +198,13 @@ export class AadhaarQrController {
   @Post('identity/:subjects/:id/registration-check')
   @HttpCode(HttpStatus.OK)
   @RequireRoles('manager', 'ceo')
-  async registrationCheck(@Req() req: Authed, @Param('subjects') subjects: string, @Param('id') id: string, @Body() body: { verdict?: unknown; note?: unknown }) {
+  async registrationCheck(@Req() req: Authed, @Param('subjects') subjects: string, @Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.decideRegistration(req, subjectTypeOf(subjects), id, body);
   }
 
-  private async decideRegistration(req: Authed, subjectType: StopSubjectType, id: string, body: { verdict?: unknown; note?: unknown }) {
-    const verdict = body?.verdict === 'ok' ? 'ok' : body?.verdict === 'fake' ? 'fake' : null;
-    if (!verdict) throw new BadRequestException('verdict is ok or fake');
-    const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 500) : '';
-    if (verdict === 'fake' && !note) throw new BadRequestException('Say what looks fake');
+  private async decideRegistration(req: Authed, subjectType: StopSubjectType, id: string, body: Record<string, unknown>) {
+    const decision = parseRegistrationDecision(body);
+    const { note } = decision;
     const actor = { id: req.user.sub, role: req.user.role };
     const select = { code: true, city: true, registeredByStaffId: true, anonymisedAt: true } as const;
     const person = subjectType === 'job_seeker' ? await this.prisma.jobSeeker.findUnique({ where: { id }, select }) : await this.prisma.referral.findUnique({ where: { id }, select });
@@ -212,11 +212,14 @@ export class AadhaarQrController {
     // The same rule as T-Verify: only the fallback (no other Team Lead of the city), never one's own.
     const right = await this.approvals.rightFor(actor, { ...person, id, subjectType });
     if (!right.allowed) throw new ForbiddenException(right.reason ?? 'Not yours to check');
+    // 4 Dec 2026 (§5 E): "Ask for another ID" keeps the Aadhaar waiting; it is not a registration check.
+    if (decision.verdict === 'another_id') return this.otherIds.askForAnotherId(subjectType, id, actor, new Date(), note);
+    const verdict = decision.verdict;
     // One general check per person (L-8): the Team Lead's T-Verify at the same moment can't record a second.
     const result = await oneRegistrationCheck(this.prisma, subjectType, id, async () => {
-      const decided = await this.otherIds.recordDecision(subjectType, id, verdict, actor);
+      const decided = await this.otherIds.recordDecision(subjectType, id, verdict, actor, new Date(), decision.input);
       let flagId: string | null = null;
-      if (verdict === 'fake') {
+      if (decision.flagged) {
         const flag = await this.flags.raise({
           kind: 'registration_suspect',
           subjectType,
@@ -228,18 +231,18 @@ export class AadhaarQrController {
         flagId = flag.id;
       }
       const check = await this.prisma.teamLeadCheck.create({
-        data: { subjectType, subjectId: id, verdict, note: note || null, flagId, checkedByStaffId: actor.id, createdAt: new Date() },
+        data: { subjectType, subjectId: id, verdict: decision.checkVerdict, note: note || null, flagId, checkedByStaffId: actor.id, createdAt: new Date() },
       });
       await this.audit.log({
         actorId: actor.id,
-        action: `registration_check.${verdict}`,
+        action: `registration_check.${decision.checkVerdict}`,
         entityType: subjectType,
         entityCode: person.code,
-        after: { verdict, flagId, otherIdDecided: decided.otherIdDecided, approvalMode: right.mode, role: actor.role },
+        after: { verdict: decision.checkVerdict, flagId, otherIdDecided: decided.otherIdDecided, approvalMode: right.mode, role: actor.role },
         changedFields: [],
         city: person.city,
       });
-      return { id: check.id, verdict, flagId, ...decided };
+      return { id: check.id, verdict: decision.checkVerdict, flagId, ...decided };
     });
     // Rev 211 (replaces the 22 Nov automatic payment link): an approved other ID of a paid job seeker
     // starts his 30 days and tells him (after the check is saved). followUp says what happened.
@@ -285,8 +288,24 @@ export class AadhaarQrController {
       reason: 'ID check opened (signed links last 5 minutes)',
       city: subject.city,
     });
+    // 4 Dec 2026 (§4): a partly verified Aadhaar side by side with what was registered — only for a
+    // viewer who may decide it now (the Team Lead, or the Manager / CEO fallback).
+    let comparison = null;
+    let anotherIdRequestedAt: string | null = null;
+    if (subjectType === 'job_seeker' && right?.allowed) {
+      const review = await aadhaarReviewOf(this.prisma, subject.id);
+      const seeker = review
+        ? await this.prisma.jobSeeker.findUnique({ where: { id: subject.id }, select: { name: true, dateOfBirth: true, gender: true, locality: true, pincode: true, phone: true } })
+        : null;
+      if (review && seeker) {
+        comparison = comparisonOf(review, seeker);
+        anotherIdRequestedAt = review.anotherIdRequestedAt?.toISOString() ?? null;
+      }
+    }
     return {
       check,
+      comparison,
+      anotherIdRequestedAt,
       /** Whether this viewer may decide the pending other ID, and why not. */
       decision: right ? { canDecide: right.allowed, mode: right.mode, reason: right.reason } : null,
       idPhotoUrl: idPhoto?.url ?? null,

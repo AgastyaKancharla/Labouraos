@@ -49,7 +49,7 @@ export { fieldAppAddress } from './site-hosts';
 
 type Outcome =
   | { kind: 'redirect'; status: 301; location: string }
-  | { kind: 'web'; file: Exclude<WebAppFile, { kind: 'missing' }>; staff: boolean }
+  | { kind: 'web'; file: Exclude<WebAppFile, { kind: 'missing' }>; staff: boolean; siteRoot?: boolean }
   | { kind: 'field'; file: Exclude<FieldAppFile, { kind: 'missing' }>; scope: '/' | '/field/' }
   | { kind: 'not-built'; app: 'web' | 'field' }
   | { kind: 'missing' }
@@ -149,7 +149,7 @@ export function routeSiteRequest(req: Pick<Request, 'method' | 'originalUrl' | '
   if (!dist) return { kind: 'not-built', app: 'web' };
   const file = resolveWebAppFile(dist, pathname);
   if (file.kind === 'missing') return { kind: 'missing' };
-  return { kind: 'web', file, staff: !PUBLIC_WEB_ROOTS.has(segment) };
+  return { kind: 'web', file, staff: !PUBLIC_WEB_ROOTS.has(segment), ...(pathname === '/' ? { siteRoot: true } : {}) };
 }
 
 /**
@@ -186,6 +186,14 @@ export class SiteRoutingMiddleware implements NestMiddleware {
         return;
       case 'web':
         if (outcome.staff && !(await this.cloudflareAllows(req))) {
+          // The bare address ("/") is not in the Cloudflare Access list, so a browser
+          // arrives there without an Access token: send it to /login, which Cloudflare
+          // Access covers and where it asks who the person is (production setup, 4 Dec).
+          // Only a redirect, never the page: Access stays enforced on every staff page.
+          if (outcome.siteRoot) {
+            res.setHeader('Cache-Control', 'no-store');
+            return res.redirect(302, '/login');
+          }
           res.status(403).json({ statusCode: 403, message: CF_DENIED });
           return;
         }

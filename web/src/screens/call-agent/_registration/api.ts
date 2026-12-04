@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
 import type { ScriptTerms } from './scripts';
+import type { PartlyVerified } from '../../shared/PartlyVerifiedBox';
 
 /** Shapes of the reads in src/modules/screens-call-registration and the existing endpoints these screens use. */
 export interface Area {
@@ -34,6 +35,8 @@ export interface Step {
   state: StepState;
   time?: string | null;
   reason?: string | null;
+  /** ID check only (4 Dec 2026): a genuine Aadhaar whose name differs, waiting for the Team Lead. */
+  partlyVerified?: PartlyVerified | null;
 }
 
 export interface JobSeekerStatus {

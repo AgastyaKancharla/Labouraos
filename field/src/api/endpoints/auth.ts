@@ -76,8 +76,22 @@ export interface LoginBody {
 /** This app, as the server names it (src/common/auth/staff-app.ts). */
 export const FIELD_APP = 'field';
 
-/** The server's refusal for anyone who is not a field agent (translated as fa01.notForThisApp). */
-export const FIELD_APP_ONLY_MESSAGE = 'This app is for field agents. Please sign in at app.laboura.com.';
+/**
+ * How the server's refusal for anyone who is not a field agent starts. The rest names this
+ * server's office address ("Please sign in at app.laboura.in/login.", from PUBLIC_APP_URL),
+ * so the app never names a host of its own (production 4 Dec: the test server's address is
+ * app.laboura.com). Translated as fa01.notForThisApp with that address.
+ */
+export const FIELD_APP_ONLY_PREFIX = 'This app is for field agents.';
+
+/** Our own refusal when no server sentence is at hand: names no address. */
+export const FIELD_APP_ONLY_MESSAGE = `${FIELD_APP_ONLY_PREFIX} Please sign in at the office web app.`;
+
+/** "This app is for field agents. Please sign in at app.laboura.in/login." → "app.laboura.in/login" (null if none). */
+export function officeAddressFromRefusal(message: string): string | null {
+  const match = /please sign in at ([a-z0-9-]+(?:\.[a-z0-9-]+)*(?::\d+)?(?:\/\S*?)?)\.?\s*$/i.exec(message.trim());
+  return match ? match[1] : null;
+}
 
 export interface FieldRefreshBody {
   sessionId: string;

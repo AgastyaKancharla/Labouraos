@@ -63,3 +63,42 @@ describe('FA16 fixes of 21 Nov', () => {
     expect(router.push).toHaveBeenLastCalledWith('/businesses/interview/iv-5/owner');
   });
 });
+
+describe('FA16 fixes of 4 Dec 2026', () => {
+  it("shows the owner's deadline from the interview itself (IST), without waiting for the settings", async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'iv-6' });
+    const { route } = routeTable({
+      '/screens/field-selling/interviews/iv-6': interview({ id: 'iv-6', resultDueAt: '2026-11-11T14:30:00Z' }),
+      // The settings never answer: the deadline must not depend on them.
+      '/screens/field-selling/settings': () => ({ status: 500, body: { message: 'down' } }),
+    });
+    await renderWithApp(<InterviewDayScreen />, { signedInAs: kiran, route });
+    expect(await screen.findByText('Owner records the result by 8:00 PM (OTP)')).toBeTruthy();
+    expect(screen.queryByTestId('resend-result-link')).toBeNull(); // no result request yet
+  });
+
+  it('resends the result link to the owner once the request went and no result is recorded', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'iv-7' });
+    const { route, calls } = routeTable({
+      '/screens/field-selling/interviews/iv-7': interview({ id: 'iv-7', status: 'confirmed', resultRequestSentAt: '2026-11-11T07:00:00Z', resultRecordedAt: null }),
+      '/screens/field-selling/settings': settings,
+      'POST /interviews/iv-7/resend-result-link': { interviewId: 'iv-7', sent: true, nextAllowedAt: '2026-11-11T08:00:00Z', linkExpiresAt: '2026-11-12T07:00:00Z' },
+    });
+    await renderWithApp(<InterviewDayScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('resend-result-link'));
+    await fireEvent.press(screen.getByTestId('resend-result-link'));
+    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/interviews/iv-7/resend-result-link', body: {} }));
+    expect(await screen.findByTestId('resend-result-sent')).toHaveTextContent(/sent again after 1:30 PM/);
+  });
+
+  it('no resend button once the result is recorded', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'iv-8' });
+    const { route } = routeTable({
+      '/screens/field-selling/interviews/iv-8': interview({ id: 'iv-8', status: 'completed', result: 'not_selected', resultRequestSentAt: '2026-11-11T07:00:00Z', resultRecordedAt: '2026-11-11T09:00:00Z' }),
+      '/screens/field-selling/settings': settings,
+    });
+    await renderWithApp(<InterviewDayScreen />, { signedInAs: kiran, route });
+    await screen.findByText(/Owner records the result by/);
+    expect(screen.queryByTestId('resend-result-link')).toBeNull();
+  });
+});

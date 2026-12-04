@@ -42,7 +42,7 @@ import { SessionDayService } from './session-day.service';
 import { StaffSignInHooks } from './sign-in-hooks';
 import { istClockOn } from '../../modules/attendance/staff-shift';
 import { userAgentFamily } from './user-agent-family';
-import { appForRole, appLabel, FIELD_APP_ONLY_MESSAGE, isStaffApp, roleAllowedInApp, StaffApp, UNKNOWN_APP_MESSAGE, wrongAppMessage } from './staff-app';
+import { appForRole, appLabel, fieldAppOnlyMessage, isStaffApp, roleAllowedInApp, StaffApp, UNKNOWN_APP_MESSAGE, wrongAppMessage } from './staff-app';
 
 export interface StaffSessionView {
   id: string;
@@ -197,7 +197,7 @@ export class AuthService {
     if (metadata?.app?.invalid) {
       await this.auditAttempt('login', 'unknown', 'auth.login.refused', { reason: 'unknown_app' });
       // On the Laboura Field address only Laboura Field signs in.
-      if (metadata.app.fieldHost) throw new UnauthorizedException(FIELD_APP_ONLY_MESSAGE);
+      if (metadata.app.fieldHost) throw new UnauthorizedException(fieldAppOnlyMessage());
       throw new BadRequestException(UNKNOWN_APP_MESSAGE);
     }
     if (loginDto.email && !(typeof loginDto.staffCode === 'string' && loginDto.staffCode.trim())) {

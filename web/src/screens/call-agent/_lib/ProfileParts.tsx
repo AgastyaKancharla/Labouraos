@@ -13,6 +13,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { useJobs, type HistoryRow, type Profile, type SeekerProfile } from './api';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
+import { ResendResultLink } from '../../../components/ResendResultLink';
 import { clock12, salaryRange, time12 } from './format';
 
 function initials(name: string): string {
@@ -284,6 +285,7 @@ export function History({ rows }: { rows: HistoryRow[] }) {
             </span>
             <span>{historyText(row, t)}</span>
             {row.kind === 'offer' && row.shopCheckPending === true && typeof row.interviewId === 'string' && <ShopCheck interviewId={row.interviewId} />}
+            {row.kind === 'offer' && row.resultLinkResendable === true && typeof row.interviewId === 'string' && <ResendResultLink interviewId={row.interviewId} />}
           </div>
         );
       })}

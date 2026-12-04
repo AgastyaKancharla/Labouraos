@@ -64,6 +64,14 @@ export const attendanceEn = {
   'att.start.unlockOffice': 'Start your day to begin your attendance.',
   'att.start.serverTime': 'The time comes from Laboura’s server, not this computer. Starting after {time} is marked late.',
   'att.start.onLeave': 'You are on approved leave today. If you are working after all, you can still start your day.',
+  // 3 Dec test round: starting work on a day of approved leave cancels that day (asked first).
+  'att.onLeave.title': 'You’re on approved leave today',
+  'att.onLeave.body': 'You’re on approved leave today. If you start work, today’s leave is cancelled and the day goes back to your leave balance.',
+  'att.onLeave.confirm': 'Start work and cancel today’s leave',
+  'att.onLeave.stay': 'Stay on leave',
+  'att.onLeave.banner': 'You’re on approved leave today.',
+  'att.onLeave.startWork': 'Start work',
+  'att.onLeave.cancelled': 'Today’s leave is cancelled and the day is back in your leave balance. Your day has started.',
   'att.tile.yesterday': 'Yesterday',
   'att.tile.yesterdayOnTime': 'production · on time',
   'att.tile.yesterdayLate': 'production · late {late}',
@@ -234,6 +242,7 @@ export const attendanceEn = {
   'att.req.approvedPart': '{approved} of {days} days approved',
   'att.req.rejected': 'Rejected',
   'att.req.rejectedBy': 'Rejected by {name}',
+  'att.req.cancelled': 'Cancelled — came to work',
 
   // CA14f — request leave
   'att.leave.title': 'Request leave',

@@ -96,6 +96,7 @@ export class JobSeekerFlowService implements OnModuleInit {
     // A4: the reminders ride the existing 5-minute notification sweep (no new schedule, no new Redis connection).
     this.sources?.registerRequestSource('id check reminders', (now) => this.sendIdCheckReminders(now));
     this.hooks?.onApproved('job_seeker', (event) => this.afterOtherIdApproved(event));
+    this.hooks?.onAnotherIdRequested((event) => this.afterAnotherIdRequested(event));
     this.events?.onIdPassed((event) => this.afterIdPassed(event.jobSeekerId, event.actor, event.now).then(() => undefined));
     this.events?.onPaid((event) => this.afterPaid(event));
     this.events?.onIdFailed((event) => this.afterIdFailed(event));
@@ -230,6 +231,58 @@ export class JobSeekerFlowService implements OnModuleInit {
     }
     await this.tellAgent(event);
     return { status: 'sent', reason: 'guarantee_started' };
+  }
+
+  /**
+   * Aadhaar partly verified (4 Dec 2026, §5 E): the Team Lead asked for another ID. He gets his
+   * registration link again (the existing consent_link message; WhatsApp first, SMS as backup), which
+   * opens at the ID step where PAN, driving licence or voter ID are offered, and the agent who holds
+   * him gets a bell. No new message template.
+   */
+  async afterAnotherIdRequested(event: OtherIdApproved): Promise<OtherIdFollowUp> {
+    let status: OtherIdFollowUp['status'] = 'skipped';
+    let reason: string | null = 'no_link_service';
+    if (this.consentLinks) {
+      try {
+        const sent = await this.consentLinks.createLink(event.subjectId, { issuedTo: 'another_id_requested', channel: 'whatsapp' });
+        status = sent.sentBy ? 'sent' : 'skipped';
+        reason = sent.sentBy ? 'registration_link' : 'not_sent';
+      } catch (error) {
+        // A "do not call" or wrong-number block refuses the send: the agent's bell still goes.
+        reason = 'blocked';
+        this.logger.warn(`Registration link after "ask for another ID" not sent: ${(error as Error).message}`);
+      }
+    }
+    await this.tellAgentAnotherId(event);
+    return { status, reason };
+  }
+
+  private async tellAgentAnotherId(event: OtherIdApproved): Promise<void> {
+    if (!this.notifications) return;
+    const seeker = await this.prisma.jobSeeker.findUnique({
+      where: { id: event.subjectId },
+      select: { id: true, code: true, name: true, assignedStaffId: true, registeredByStaffId: true },
+    });
+    const agentId = seeker ? seeker.assignedStaffId ?? seeker.registeredByStaffId : null;
+    if (!seeker || !agentId || agentId === event.actor.id) return;
+    const agent = await this.prisma.staff.findUnique({ where: { id: agentId }, select: { id: true, role: true, status: true } });
+    if (!agent || agent.status !== 'active') return;
+    try {
+      await this.notifications.open(
+        {
+          recipientStaffId: agent.id,
+          kind: 'agent_reminder',
+          title: `Ask ${seeker.name.split(/\s+/)[0]} for another ID`,
+          body: `${seeker.code} · the Team Lead could not confirm the Aadhaar photo. He was sent his link: PAN, driving licence or voter ID card photo.`,
+          link: notificationLink(agent.role, 'agent_reminder', { id: seeker.id }),
+          subjectType: 'another_id_request',
+          subjectId: seeker.id,
+        },
+        event.now,
+      );
+    } catch (error) {
+      this.logger.warn(`Bell for "ask for another ID" failed: ${(error as Error).message}`);
+    }
   }
 
   private async tellAgent(event: OtherIdApproved): Promise<void> {

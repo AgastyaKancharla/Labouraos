@@ -29,6 +29,12 @@ export interface AttendanceToday {
   locationSaved?: boolean;
   /** The day opens at sign-in in Start of day (22 Nov): no Log in button. */
   startsAtSignIn?: boolean;
+  /**
+   * Not started and today is a full day of approved leave (3 Dec test round): the day did not
+   * open at sign-in. Starting work asks first, then sends cancelTodaysLeave (refused without it,
+   * code ON_APPROVED_LEAVE).
+   */
+  onApprovedLeave?: boolean;
   flagged: boolean;
   closedReason: string | null;
   dayType: string;
@@ -39,6 +45,8 @@ export interface AttendanceToday {
 export interface AttendanceLoginBody {
   latitude: number;
   longitude: number;
+  /** The agent confirmed "Start work and cancel today's leave" (3 Dec test round). */
+  cancelTodaysLeave?: boolean;
 }
 
 export const attendanceApi = (api: ApiClient) => ({

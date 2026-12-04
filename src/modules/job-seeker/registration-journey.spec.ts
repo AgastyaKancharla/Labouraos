@@ -107,7 +107,21 @@ describe('Registration link journey (P00 → P02b)', () => {
     }, { photoStoragePath: 'p', paymentReceivedAt: PAID_AT }));
     expect(status.currentStep).toBe('id_check');
     expect(status.steps.idCheck).toBe(false);
-    expect(status.idCheck).toEqual({ waitingForTeamLead: true, lastResult: 'pending' });
+    expect(status.idCheck).toEqual({ waitingForTeamLead: true, lastResult: 'pending', partlyVerified: false, anotherIdRequested: false });
+  });
+
+  it('4 Dec 2026: a genuine Aadhaar whose name differs is "partly verified" (never its name), and says when another ID was asked for', () => {
+    const aadhaar = { status: 'pending', nameMatches: false, isAdult: true, failureReason: 'Name on the Aadhaar does not match the registered name', vendor: 'uidai_secure_qr', anotherIdRequestedAt: null };
+    const base = { grantedPurposes: REQUIRED, latestPayment: SUCCEEDED };
+    const waiting = buildJourneyStatus(input({ ...base, latestVerification: aadhaar }, { photoStoragePath: 'p', paymentReceivedAt: PAID_AT }));
+    expect(waiting.idCheck).toEqual({ waitingForTeamLead: true, lastResult: 'pending', partlyVerified: true, anotherIdRequested: false });
+    expect(JSON.stringify(waiting)).not.toMatch(/nameOnId|Aadhaar name/);
+    const asked = buildJourneyStatus(input({ ...base, latestVerification: { ...aadhaar, anotherIdRequestedAt: PAID_AT } }, { photoStoragePath: 'p', paymentReceivedAt: PAID_AT }));
+    expect(asked.idCheck).toMatchObject({ partlyVerified: true, anotherIdRequested: true });
+    // Already verified earlier (L-5): nothing is "partly" any more.
+    expect(buildJourneyStatus(input({ ...base, latestVerification: aadhaar, anyVerifiedCheck: true }, { photoStoragePath: 'p', paymentReceivedAt: PAID_AT })).idCheck.partlyVerified).toBe(false);
+    // A card photo waiting for the Team Lead is not an Aadhaar.
+    expect(buildJourneyStatus(input({ ...base, latestVerification: { ...aadhaar, vendor: 'team_lead_check' } }, { photoStoragePath: 'p', paymentReceivedAt: PAID_AT })).idCheck.partlyVerified).toBe(false);
   });
 
   it('a verified ID stays verified when a later check fails or waits (L-5)', () => {

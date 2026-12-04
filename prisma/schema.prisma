@@ -304,6 +304,10 @@ model IdentityVerification {
   under18LiftedAt        DateTime?
   under18LiftedByStaffId String?
   under18LiftReason      String?
+  /// A genuine Aadhaar whose name differs ("partly verified", 4 Dec 2026): the Team Lead asked him for
+  /// another ID (PAN, driving licence or voter ID) instead of deciding. The check keeps waiting.
+  anotherIdRequestedAt        DateTime?
+  anotherIdRequestedByStaffId String?
   verifiedAt      DateTime?
   failureReason   String?
   createdAt       DateTime  @default(now())
@@ -2359,6 +2363,29 @@ model MessageLog {
   @@index([subjectType, subjectId])
   @@index([status])
   @@index([smsBackup, smsBackupDueAt])
+}
+
+/// Test outbox (test setup only, 4 Dec 2026): every message the pretend WhatsApp / SMS sender
+/// "sent", with its rendered variables (links included), so the CEO can open links that jobs send
+/// (C-TestMessages). Written only while test-mode links are on (testModeLinkEnabled: LABOURA_SETUP=test,
+/// OTP test mode, no live vendor); never on a live system. Rows older than 7 days are deleted on write.
+model TestOutboxMessage {
+  id             String   @id @default(uuid())
+  channel        String // sms, whatsapp
+  template       String
+  /// Last 4 digits of the number it went to (never the full number).
+  recipientLast4 String?
+  subjectType    String
+  subjectId      String
+  subjectCode    String?
+  relatedType    String?
+  relatedId      String?
+  relatedCode    String?
+  variables      Json
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([template, createdAt])
 }
 
 /// A phone number that cannot get WhatsApp messages (Master Guide rev 211): Meta said so

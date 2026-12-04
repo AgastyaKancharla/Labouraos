@@ -17,6 +17,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { Kv, Timeline } from '../../ceo/_kit/kit';
 import { roleLabel } from '../../ceo/_kit/format';
 import { firstName, leaveWorkCount, leaveWorkLine, useTeam, waitedFor, type RequestDetail } from '../_kit/api';
+import { CANCELLED_CAME_TO_WORK, decidedStatusLabel, decidedStatusTone } from '../../../attendance/requestStatus';
 
 /** One request with everything needed to decide — design T-Req-Sneha.dc.html (any kind of request). */
 interface Balance {
@@ -82,6 +83,7 @@ export default function RequestDetailScreen() {
   const who = firstName(r.person?.name);
   const d = r.details;
   const where = (() => {
+    if (r.status === 'cancelled') return `${CANCELLED_CAME_TO_WORK}.`;
     if (r.status !== 'pending') return `${r.status === 'approved' ? 'Approved' : 'Rejected'} by ${r.decided?.by?.name ?? 'someone'}${r.overturned ? ' · then overturned' : ''}.`;
     if (r.withTeamLead && r.withManager) return `${who} asked you ${waitedFor(r.createdAt, now)} ago. Because it wasn't answered in 24 hours, ${mgr} can now decide it too. Whoever decides first closes it for both.`;
     if (r.withTeamLead) return `${who} asked you ${waitedFor(r.createdAt, now)} ago. If you don't answer within 24 hours, ${mgr} can decide it too.`;
@@ -184,8 +186,8 @@ export default function RequestDetailScreen() {
         </Card>
       ) : (
         <Card icon="approvalLimits" tone="good" title="Decision">
-          <StatusPill tone={r.status === 'pending' ? 'info' : r.status === 'approved' ? 'good' : 'danger'}>
-            {r.status === 'pending' ? (r.withCeo ? 'With the CEO' : `With ${mgr}`) : r.status === 'approved' ? 'Approved' : 'Rejected'}
+          <StatusPill tone={decidedStatusTone(r.status)}>
+            {r.status === 'pending' ? (r.withCeo ? 'With the CEO' : `With ${mgr}`) : decidedStatusLabel(r.status)}
           </StatusPill>
           {r.decided?.reason && r.decided.reason !== 'Approved' && <p className="tl-sub">"{r.decided.reason}"</p>}
         </Card>

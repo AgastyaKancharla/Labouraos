@@ -24,6 +24,7 @@ import { BanButton, LegalAcceptanceCard } from '../_kit/legal';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
 import { SEEKER_STATUS, guaranteePill } from '../_kit/labels';
 import { AadhaarCheckCard } from '../_kit/AadhaarCheck';
+import { PartlyVerifiedBox, type PartlyVerified } from '../../shared/PartlyVerifiedBox';
 
 /** CEO job seeker page — design C-JobSeeker.dc.html. */
 interface Detail {
@@ -70,7 +71,7 @@ interface Detail {
     selfieAt: string | null;
     /** A live selfie is kept: the picture comes from .../job-seekers/:id/selfie (a short-lived private link). */
     hasSelfie?: boolean;
-    idCheck: { method: string; last4?: string | null; adult?: boolean | null; status?: string; failureReason?: string | null } | null;
+    idCheck: { method: string; last4?: string | null; adult?: boolean | null; status?: string; failureReason?: string | null; partlyVerified?: PartlyVerified | null } | null;
     paymentAt: string | null;
   };
   hitList: { id: string; reason: string; at: string; reversed: boolean; superseded: boolean }[];
@@ -335,6 +336,8 @@ export default function JobSeekerDetail() {
                     {d.registration.idCheck.last4 ? ` · last 4: ${d.registration.idCheck.last4}` : ''}
                     {d.registration.idCheck.adult ? ' · 18+' : ''}
                   </StatusPill>
+                ) : d.registration.idCheck?.partlyVerified ? (
+                  <StatusPill tone="warn">{d.registration.idCheck.partlyVerified.status}</StatusPill>
                 ) : d.registration.idCheck ? (
                   <StatusPill tone={d.registration.idCheck.status === 'failed' ? 'danger' : 'warn'}>
                     {humanize(d.registration.idCheck.status)}
@@ -360,6 +363,7 @@ export default function JobSeekerDetail() {
               ['Guarantee', guaranteePill(g.daysLeft)],
             ]}
           />
+          <PartlyVerifiedBox info={d.registration.idCheck?.partlyVerified} />
           {(d.consents ?? []).length > 0 && (
             <div className="ceo-note" style={{ marginTop: 8 }} data-testid="consent-items">
               <div>Consent items</div>

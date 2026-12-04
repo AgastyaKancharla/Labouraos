@@ -233,6 +233,40 @@ describe('Aadhaar Secure QR — link, Laboura Field, Team Lead check', () => {
     const waiting = await prisma.identityVerification.findFirstOrThrow({ where: { jobSeekerId: s.id, vendor: 'uidai_secure_qr' }, orderBy: { createdAt: 'desc' } });
     expect(waiting).toMatchObject({ status: 'pending', nameMatches: false, isAdult: true });
     expect(await prisma.idCheckDetail.count({ where: { verificationId: waiting.id, photoPath: { not: null } } })).toBe(1);
+
+    // 4 Dec 2026 (design §3): "partly verified" — the job seeker's link says so without the Aadhaar name.
+    const journey = await request(app.getHttpServer()).get(`/registration/${linkToken}/status`).query({ requestId }).expect(200);
+    expect(journey.body.idCheck).toMatchObject({ waitingForTeamLead: true, lastResult: 'pending', partlyVerified: true, anotherIdRequested: false });
+    const detail = await prisma.idCheckDetail.findUniqueOrThrow({ where: { verificationId: waiting.id } });
+    expect(JSON.stringify(journey.body)).not.toContain(detail.nameOnId!);
+    // Staff who may see him get the status, why (both names), the hint and what to tell him.
+    const staffView = await get(caller, `/job-seekers/${s.id}/registration-status`).expect(200);
+    expect(staffView.body.steps.idCheck).toMatchObject({
+      reason: 'Aadhaar partly verified · waiting for Team Lead',
+      partlyVerified: { status: 'Aadhaar partly verified · waiting for Team Lead', registeredName: 'Ravi Shankar', nameOnAadhaar: detail.nameOnId, tellHim: expect.stringContaining('Your Aadhaar is fine') },
+    });
+    // The Team Lead's T-Verify row carries the side by side; the decision rules are enforced (400, nothing changes).
+    const board = await get(lead, '/team-lead/registrations').expect(200);
+    const row = (board.body.rows as Array<{ person: { id: string }; comparison: { decisionClass: string; needsCall: boolean; summary: string } | null }>).find((r) => r.person.id === s.id);
+    expect(row?.comparison).toMatchObject({ needsCall: true, summary: expect.stringMatching(/details match/) });
+    await openPhotos(lead, s.id);
+    expect((await post(lead, `/team-lead/registrations/${s.id}/check`, { verdict: 'ok' })).status).toBe(400);
+    expect((await post(lead, `/team-lead/registrations/${s.id}/check`, { verdict: 'ok', samePerson: true })).status).toBe(400);
+    expect((await post(lead, `/team-lead/registrations/${s.id}/check`, { verdict: 'ok', samePerson: true, spokeToHim: true })).status).toBe(400);
+    expect((await post(lead, `/team-lead/registrations/${s.id}/check`, { verdict: 'not_same', note: 'Different face' })).status).toBe(400);
+    expect(await prisma.identityVerification.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ status: 'pending' });
+    // "Ask for another ID": still waiting, asked once.
+    const asked = await post(lead, `/team-lead/registrations/${s.id}/check`, { verdict: 'another_id' }).expect(200);
+    expect(asked.body).toMatchObject({ asked: true });
+    expect(await prisma.identityVerification.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ status: 'pending', anotherIdRequestedByStaffId: lead.id });
+    expect(await prisma.teamLeadCheck.count({ where: { subjectId: s.id } })).toBe(0);
+    // Approve with the call and the reason: verified, and the registered name becomes the Aadhaar name.
+    const approved = await post(lead, `/team-lead/registrations/${s.id}/check`, { verdict: 'ok', samePerson: true, spokeToHim: true, note: 'He uses a short name' }).expect(200);
+    expect(approved.body).toMatchObject({ otherIdDecided: 'verified' });
+    expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: s.id } })).name).toBe(detail.nameOnId);
+    const nameAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'job_seeker.details_from_aadhaar', entityCode: s.code } });
+    expect(JSON.stringify(nameAudit)).not.toContain(detail.nameOnId!);
+    expect(nameAudit.reason).toBe('He uses a short name');
   });
 
   it('another ID: a live photo of the card and the number; pending (no terms, no payment) until the Team Lead approves', async () => {

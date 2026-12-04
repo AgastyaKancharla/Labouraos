@@ -11,6 +11,7 @@ import { translate } from '@/i18n';
 import HomeScreen, { STATUS_CHOICES } from '.';
 import { DayControls } from '../_attendance/DayControls';
 import { groupNeeds } from './groupNeeds';
+import { sessionReasonKey } from '../FA01-Login/messages';
 
 /** The full day controls (My day, My attendance): Log out and the status bar left Today on 22 Nov. */
 const FullDay = () => <DayControls />;
@@ -322,6 +323,47 @@ describe('FA03 Today', () => {
     await waitFor(() => screen.getByTestId('attendance-sign-in-starts'));
     expect(screen.queryByTestId('attendance-login')).toBeNull();
     expect(screen.getByTestId('attendance-sign-in-again')).toHaveTextContent('Sign in again');
+  });
+
+  it('3 Dec: on approved leave today it warns first; confirming starts work with the GPS and cancels today', async () => {
+    const sent: unknown[] = [];
+    const onLeave = { ...notLoggedIn, dayType: 'leave', onApprovedLeave: true, startsAtSignIn: true };
+    await renderWithApp(<HomeScreen />, {
+      signedInAs: kiran,
+      route: api(onLeave, (url, init) => {
+        if (url.endsWith('/attendance/login')) {
+          sent.push(JSON.parse(String(init.body)));
+          return { status: 200, body: { ...loggedIn, status: 'start_of_day', statusSince: '2026-11-09T03:42:00Z', startsAtSignIn: true, locationSaved: true } };
+        }
+        return undefined;
+      }),
+    });
+    await waitFor(() => screen.getByTestId('attendance-on-leave'));
+    expect(screen.getByTestId('attendance-on-leave')).toHaveTextContent(
+      /If you start work, today’s leave is cancelled and the day goes back to your leave balance\./,
+    );
+    // Never "Sign in again" or a plain Log in on a leave day.
+    expect(screen.queryByTestId('attendance-sign-in-again')).toBeNull();
+    expect(screen.queryByTestId('attendance-login')).toBeNull();
+    expect(screen.getByTestId('attendance-on-leave-confirm')).toHaveTextContent('Start work and cancel today’s leave');
+    await fireEvent.press(screen.getByTestId('attendance-on-leave-confirm'));
+    await waitFor(() => expect(sent).toEqual([{ latitude: 12.9116, longitude: 77.6389, cancelTodaysLeave: true }]));
+    await waitFor(() => screen.getByTestId('attendance-start-of-day'));
+  });
+
+  it('3 Dec: “Stay on leave” starts nothing and signs out — “Enjoy your leave — you’ve been signed out.”', async () => {
+    const onLeave = { ...notLoggedIn, dayType: 'leave', onApprovedLeave: true, startsAtSignIn: true };
+    const { store, fetchImpl } = await renderWithApp(<HomeScreen />, {
+      signedInAs: kiran,
+      route: api(onLeave, (url) => (url.endsWith('/auth/logout') ? { status: 200, body: { success: true } } : undefined)),
+    });
+    await waitFor(() => screen.getByTestId('attendance-on-leave-stay'));
+    await fireEvent.press(screen.getByTestId('attendance-on-leave-stay'));
+    await waitFor(() => expect(store.get()).toBeNull());
+    expect(fetchImpl.mock.calls.some(([url]) => String(url).endsWith('/auth/logout'))).toBe(true);
+    expect(fetchImpl.mock.calls.some(([url]) => String(url).endsWith('/attendance/login'))).toBe(false);
+    expect(sessionReasonKey('on_leave')).toBe('session.on_leave');
+    expect(translate('en', 'session.on_leave')).toBe("Enjoy your leave — you've been signed out.");
   });
 
   it('Log out also signs out of Laboura Field (21 Nov: the sign-in lasts until Log out)', async () => {

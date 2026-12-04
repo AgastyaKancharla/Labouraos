@@ -1,3 +1,4 @@
+import type { PartlyVerified } from '../../shared/PartlyVerifiedBox';
 import './console.css';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
@@ -201,6 +202,8 @@ export interface SeekerProfile extends ProfileBase {
     maxHits: number;
   };
   registration: { steps: Record<'consent' | 'selfie' | 'idCheck' | 'payment', boolean>; done: number; total: number };
+  /** 4 Dec 2026: "Aadhaar partly verified · waiting for Team Lead", why, and what to tell him. */
+  partlyVerified?: PartlyVerified | null;
   /** An older terms version blocks bookings and offers until he accepts the new one (RECONSENT_REQUIRED). */
   terms?: { currentVersion: string; acceptedVersion: string | null; needsReconsent: boolean } | null;
   liveOffer: { interviewId: string; replyDueAt: string; trade: string } | null;

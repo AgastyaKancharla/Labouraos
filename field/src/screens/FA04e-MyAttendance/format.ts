@@ -98,5 +98,7 @@ export function requestChip(r: MyRequest): Chip {
     }
     return by ? { key: 'fa04e.req.approvedBy', params: { name: by }, tone: 'green' } : { key: 'fa04e.req.approved', tone: 'green' };
   }
+  // 3 Dec test round: the leave's day was cancelled because he came to work.
+  if (r.status === 'cancelled') return { key: 'fa04e.req.cancelled', tone: 'neutral' };
   return by ? { key: 'fa04e.req.rejectedBy', params: { name: by }, tone: 'tomato' } : { key: 'fa04e.req.rejected', tone: 'tomato' };
 }

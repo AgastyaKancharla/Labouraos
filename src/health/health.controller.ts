@@ -6,6 +6,8 @@ import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
 import { RbacGuard } from '../common/rbac/rbac.guard';
 import { RequireRoles } from '../common/rbac/roles.decorator';
 import { ProxyCheck, proxyCheckFor } from '../common/http/proxy-check';
+import { smsCodesAvailable } from '../common/otp/sms-availability';
+import { cardPaymentsEnabled } from '../modules/payment/card-payments';
 
 @Controller('health')
 export class HealthController {
@@ -13,13 +15,17 @@ export class HealthController {
 
   @Get()
   @Public('liveness and readiness probes for the host and monitors')
-  getHealth(): { status: string; upiCollection: string } {
+  getHealth(): { status: string; upiCollection: string; smsCodes: boolean; cardPayments: boolean } {
     // Cheap liveness probe with NO external dependency checks.
     // Pointed to by Render's healthCheckPath so container boot and deploys never gate on dependency reachability.
     const configured = Boolean(process.env.COMPANY_UPI_VPA?.trim() && process.env.COMPANY_UPI_PAYEE_NAME?.trim());
     return {
       status: 'ok',
       upiCollection: configured ? 'configured' : 'UPI collection not configured',
+      // What the screens may offer (no secrets, no personal data): "Send by SMS" on the code
+      // screens only while SMS is on, and "Pay by card" only while a card gateway is set up.
+      smsCodes: smsCodesAvailable(),
+      cardPayments: cardPaymentsEnabled(),
     };
   }
 

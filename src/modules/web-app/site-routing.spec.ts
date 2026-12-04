@@ -181,6 +181,36 @@ describe('Web addresses (decided 14 Nov): app.laboura.com, field.laboura.com and
       expect((await get(APP, '/assets/index-abc123.js', '*/*')).status).toBe(200);
     });
 
+    it('sends a browser at the bare address without an Access token to /login, and still serves nothing gated without one', async () => {
+      process.env.CLOUDFLARE_ACCESS_ENFORCED = 'true';
+      const root = await get(APP, '/');
+      expect(root.status).toBe(302);
+      expect(root.headers.location).toBe('/login');
+      expect(root.headers['cache-control']).toBe('no-store');
+      expect(root.text).not.toContain('office');
+      // A forged token at "/" gets the same redirect, never the page.
+      cfAllows = false;
+      const forged = await get(APP, '/').set('cf-access-jwt-assertion', 'forged');
+      expect([forged.status, forged.headers.location]).toEqual([302, '/login']);
+      // /login itself (and every other staff page) still needs Cloudflare Access: no redirect loop.
+      expect((await get(APP, '/login')).status).toBe(403);
+      expect((await get(APP, '/login')).body.message).toBe('Cloudflare Access identity verification required');
+      expect((await get(APP, '/ceo')).status).toBe(403);
+      // With a valid token "/" is the app as before.
+      cfAllows = true;
+      const signed = await get(APP, '/').set('cf-access-jwt-assertion', 'signed');
+      expect(signed.status).toBe(200);
+      expect(signed.text).toContain('office');
+      // API callers at "/" are not redirected (they never ask for HTML).
+      expect((await get(APP, '/', 'application/json')).status).toBe(404);
+    });
+
+    it('serves the bare address as before while Cloudflare Access is off (the test server)', async () => {
+      const res = await get(APP, '/');
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('office');
+    });
+
     it('says so clearly when the web app was not built', async () => {
       process.env.WEB_DIST_DIR = path.join(tmp, 'not-built');
       try {

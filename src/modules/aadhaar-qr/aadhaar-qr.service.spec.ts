@@ -6,7 +6,22 @@ import { inflateSecureQrText, parseSecureQr, TrustedKey } from './secure-qr.pars
 import { AadhaarQrService, QR_ATTEMPTS_PER_HOUR, QR_BAD_SIGNATURES_BEFORE_FLAG } from './aadhaar-qr.service';
 import { ID_PHOTO_MAX_DAYS, IdCheckPhotoService } from './id-check-photo.service';
 import { IdCheckAccessService } from './id-check-access.service';
-import { ALREADY_DECIDED_MESSAGE, CAPTURE_NONCE_MESSAGE, OPEN_PHOTO_FIRST_MESSAGE, OtherIdInput, OtherIdService, PHOTO_GONE_MESSAGE } from './other-id.service';
+import {
+  AADHAAR_NOT_SAME_MISTAKE_REASON,
+  AADHAAR_NOT_SAME_ON_PURPOSE_REASON,
+  ALREADY_DECIDED_MESSAGE,
+  CAPTURE_NONCE_MESSAGE,
+  DECISION_REASON_REQUIRED_MESSAGE,
+  OPEN_PHOTO_FIRST_MESSAGE,
+  OtherIdInput,
+  OtherIdService,
+  PHOTO_GONE_MESSAGE,
+  REJECT_KIND_REQUIRED_MESSAGE,
+  SAME_PERSON_REQUIRED_MESSAGE,
+  SPOKE_TO_HIM_DOB_MESSAGE,
+  SPOKE_TO_HIM_NAME_MESSAGE,
+} from './other-id.service';
+import { OtherIdDecisionHooks } from './other-id-decision-hooks';
 import { OtherIdApprovalService, SELF_APPROVAL_REFUSED } from './other-id-approval.service';
 import { ID_PHOTO_EXPIRED_REASON } from './id-check-photo.service';
 import { UNDER_18_SELF_LIFT_REFUSED, Under18StopService } from './under18-stop.service';
@@ -87,7 +102,7 @@ function setup(options: { trusted?: TrustedKey[] } = {}) {
     ],
   });
   const auditCalls: Record<string, unknown>[] = [];
-  const audit = { log: jest.fn(async (entry: Record<string, unknown>) => void auditCalls.push(entry)) };
+  const audit = { log: jest.fn(async (entry: Record<string, unknown>) => void auditCalls.push(entry)), prepare: jest.fn(async () => ({ code: 'AUD-TEST', device: null })) };
   const flagCalls: Record<string, unknown>[] = [];
   const flags = {
     raise: jest.fn(async (params: Record<string, unknown>, options?: { tx?: unknown }) => {
@@ -727,9 +742,9 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
         await service.checkJobSeeker('js-1', qr({ name: 'Kaavya Ramesh' }), { channel: 'link', now: NOW });
         expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'pending', vendor: 'uidai_secure_qr' });
         // Not before the Team Lead has opened the QR photo.
-        if (verdict === 'ok') await expect(otherIds.recordDecision('job_seeker', 'js-1', 'ok', { id: 'tl-1', role: 'team_lead' }, NOW)).rejects.toThrow(/Open the photos first/);
+        if (verdict === 'ok') await expect(otherIds.recordDecision('job_seeker', 'js-1', 'ok', { id: 'tl-1', role: 'team_lead' }, NOW, { samePerson: true })).rejects.toThrow(/Open the photos first/);
         await viewPhoto('tl-1');
-        const decided = await otherIds.recordDecision('job_seeker', 'js-1', verdict, { id: 'tl-1', role: 'team_lead' }, NOW);
+        const decided = await otherIds.recordDecision('job_seeker', 'js-1', verdict, { id: 'tl-1', role: 'team_lead' }, NOW, { samePerson: true });
         expect(decided.otherIdDecided).toBe(verdict === 'ok' ? 'verified' : 'failed');
         if (verdict === 'ok') {
           expect(prisma.identityVerification.rows[0]).toMatchObject({ status: 'verified', nameMatches: true, isAdult: true, verifiedAt: NOW, last4: expect.any(String) });
@@ -738,6 +753,140 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
           expect(prisma.idCheckDetail.rows).toHaveLength(0);
         }
       }
+    });
+
+    // 4 Dec 2026 (design §5): the rules of the decision on a partly verified Aadhaar, enforced here.
+    describe('Aadhaar partly verified: the Team Lead\'s decision (design 4 Dec, §5)', () => {
+      const TL = { id: 'tl-1', role: 'team_lead' };
+      async function waiting(seeker: Record<string, unknown> = {}, qrName = 'Kaavya Ramesh') {
+        const ctx = setup();
+        Object.assign(ctx.prisma.jobSeeker.rows[0]!, seeker);
+        await ctx.service.checkJobSeeker('js-1', qr({ name: qrName }), { channel: 'link', now: NOW });
+        expect(ctx.prisma.identityVerification.rows[0]).toMatchObject({ status: 'pending', vendor: 'uidai_secure_qr' });
+        await ctx.viewPhoto('tl-1');
+        return ctx;
+      }
+      const unchanged = (ctx: Awaited<ReturnType<typeof waiting>>, name = 'Kavya Ramesh') => {
+        expect(ctx.prisma.identityVerification.rows[0]).toMatchObject({ status: 'pending' });
+        expect(ctx.prisma.jobSeeker.rows[0]).toMatchObject({ name });
+        expect(ctx.prisma.idCheckDetail.rows[0]).toMatchObject({ photoPath: expect.any(String) });
+      };
+
+      it('approve is refused (400, nothing changes) without "Same person in both photos"', async () => {
+        const ctx = await waiting();
+        for (const input of [{}, { samePerson: false }, { samePerson: 'true' }]) {
+          const refused = await ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, input).catch((e: HttpException) => e);
+          expect(refused).toBeInstanceOf(BadRequestException);
+          expect((refused as HttpException).message).toBe(SAME_PERSON_REQUIRED_MESSAGE);
+        }
+        unchanged(ctx);
+      });
+
+      it('A (spelling, initials, order): the tick is enough; the registered name becomes the Aadhaar name, audited before/after', async () => {
+        const ctx = await waiting();
+        const decided = await ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true });
+        expect(decided).toMatchObject({ otherIdDecided: 'verified', nameChanged: true, dateOfBirthChanged: true });
+        expect(ctx.prisma.identityVerification.rows[0]).toMatchObject({ status: 'verified', nameMatches: true, verifiedAt: NOW });
+        // No date of birth was typed: the UIDAI-signed one is filled in.
+        expect(ctx.prisma.jobSeeker.rows[0]).toMatchObject({ name: 'Kaavya Ramesh', dateOfBirth: new Date('1998-08-15T00:00:00.000Z') });
+        expect(ctx.auditCalls).toContainEqual(expect.objectContaining({
+          action: 'job_seeker.details_from_aadhaar', entityType: 'job_seeker', entityCode: 'JS-00001', actorId: 'tl-1',
+          before: { name: 'Kavya Ramesh', dateOfBirth: null }, after: expect.objectContaining({ name: 'Kaavya Ramesh', dateOfBirth: '1998-08-15' }),
+          changedFields: ['name', 'dateOfBirth'],
+        }));
+        expect(ctx.auditCalls).toContainEqual(expect.objectContaining({ action: 'identity.aadhaar_name_approved', after: expect.objectContaining({ samePerson: true, nameKind: 'spelling', decisionClass: 'A' }) }));
+        // Codex on #267: the correction's audit row is written inside the same transaction (its code taken before).
+        const call = (ctx.audit.log.mock.calls as unknown as [Record<string, unknown>, unknown, unknown][]).find(([entry]) => entry.action === 'job_seeker.details_from_aadhaar')!;
+        expect(call[1]).toBe(ctx.prisma);
+        expect(call[2]).toEqual({ code: 'AUD-TEST', device: null });
+      });
+
+      it('a failed audit write rolls the correction back with it (the audit runs inside the transaction)', async () => {
+        const ctx = await waiting();
+        ctx.audit.log.mockImplementation(async (entry: Record<string, unknown>) => {
+          if (entry.action === 'job_seeker.details_from_aadhaar') throw new Error('audit write failed');
+        });
+        // The fake transaction has no rollback; the real one does: what matters here is that the error escapes the transaction.
+        const tx = jest.spyOn(ctx.prisma, '$transaction');
+        await expect(ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true })).rejects.toThrow('audit write failed');
+        expect(tx).toHaveBeenCalledTimes(1);
+        await expect(tx.mock.results[0]!.value).rejects.toThrow('audit write failed');
+      });
+
+      it('B (very different name or another surname): also "I spoke to him" and a reason, else 400', async () => {
+        const ctx = await waiting({ name: 'Kavya Shetty', dateOfBirth: new Date('1998-08-15T00:00:00.000Z') }, 'Kavya Ramesh');
+        await expect(ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true })).rejects.toThrow(SPOKE_TO_HIM_NAME_MESSAGE);
+        await expect(ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true, spokeToHim: true })).rejects.toThrow(DECISION_REASON_REQUIRED_MESSAGE);
+        await expect(ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true, spokeToHim: true, reason: '  ' })).rejects.toThrow(DECISION_REASON_REQUIRED_MESSAGE);
+        unchanged(ctx, 'Kavya Shetty');
+        const decided = await ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true, spokeToHim: true, reason: "Uses her husband's surname" });
+        expect(decided).toMatchObject({ otherIdDecided: 'verified', nameChanged: true, dateOfBirthChanged: false });
+        expect(ctx.prisma.jobSeeker.rows[0]).toMatchObject({ name: 'Kavya Ramesh' });
+        expect(ctx.auditCalls).toContainEqual(expect.objectContaining({ action: 'job_seeker.details_from_aadhaar', changedFields: ['name'], reason: "Uses her husband's surname" }));
+        expect(ctx.auditCalls).toContainEqual(expect.objectContaining({ action: 'identity.aadhaar_name_approved', after: expect.objectContaining({ decisionClass: 'B', spokeToHim: true }) }));
+      });
+
+      it('C (date of birth differs): a call and a reason; the date of birth becomes the Aadhaar date', async () => {
+        const ctx = await waiting({ dateOfBirth: new Date('1998-08-16T00:00:00.000Z') });
+        await expect(ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true })).rejects.toThrow(SPOKE_TO_HIM_DOB_MESSAGE);
+        unchanged(ctx);
+        await ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true, spokeToHim: true, reason: 'Typing slip by the agent' });
+        expect(ctx.prisma.jobSeeker.rows[0]).toMatchObject({ name: 'Kaavya Ramesh', dateOfBirth: new Date('1998-08-15T00:00:00.000Z') });
+        expect(ctx.auditCalls).toContainEqual(expect.objectContaining({ action: 'job_seeker.details_from_aadhaar', changedFields: ['name', 'dateOfBirth'], before: { name: 'Kavya Ramesh', dateOfBirth: '1998-08-16' } }));
+      });
+
+      it('"Not the same person" needs the choice; "Mistake / not sure" and "on purpose" both reject and keep only results', async () => {
+        for (const kind of ['mistake', 'on_purpose'] as const) {
+          const ctx = await waiting();
+          const refused = await ctx.otherIds.recordDecision('job_seeker', 'js-1', 'not_same', TL, NOW, {}).catch((e: HttpException) => e);
+          expect((refused as HttpException).message).toBe(REJECT_KIND_REQUIRED_MESSAGE);
+          unchanged(ctx);
+          const decided = await ctx.otherIds.recordDecision('job_seeker', 'js-1', 'not_same', TL, NOW, { rejectKind: kind, reason: 'Different face' });
+          expect(decided).toMatchObject({ otherIdDecided: 'failed', rejectKind: kind });
+          expect(ctx.prisma.identityVerification.rows[0]).toMatchObject({
+            status: 'failed', last4: null, vendorReference: null, qrIssuedAt: null,
+            failureReason: kind === 'mistake' ? AADHAAR_NOT_SAME_MISTAKE_REASON : AADHAAR_NOT_SAME_ON_PURPOSE_REASON,
+          });
+          expect(ctx.prisma.idCheckDetail.rows).toHaveLength(0);
+          // The registered name is never touched by a rejection.
+          expect(ctx.prisma.jobSeeker.rows[0]).toMatchObject({ name: 'Kavya Ramesh' });
+          expect(ctx.auditCalls).toContainEqual(expect.objectContaining({ action: 'identity.aadhaar_name_rejected', after: expect.objectContaining({ notSamePerson: true, rejectKind: kind }) }));
+        }
+      });
+
+      it('"Not the same person" is only for an Aadhaar: a card photo is rejected with "Fake · flag it"', async () => {
+        const { otherIds, card, viewPhoto } = setup();
+        await otherIds.submitForJobSeeker('js-1', await card(), { channel: 'link', now: NOW });
+        await viewPhoto('tl-1');
+        await expect(otherIds.recordDecision('job_seeker', 'js-1', 'not_same', TL, NOW, { rejectKind: 'mistake' })).rejects.toBeInstanceOf(BadRequestException);
+      });
+
+      it('nobody outside the decision rule may decide, whatever the ticks (rev 169 unchanged)', async () => {
+        const ctx = await waiting();
+        await expect(ctx.otherIds.recordDecision('job_seeker', 'js-1', 'ok', { id: 'tl-9', role: 'team_lead' }, NOW, { samePerson: true })).rejects.toBeInstanceOf(ForbiddenException);
+        unchanged(ctx);
+      });
+
+      it('"Ask for another ID": stays waiting, the follow-up runs once, and only the decider may ask', async () => {
+        const ctx = await waiting();
+        const hooks = new OtherIdDecisionHooks();
+        const asked = jest.fn(async () => ({ status: 'sent' as const, reason: 'registration_link' }));
+        hooks.onAnotherIdRequested(asked);
+        const otherIds = new OtherIdService(ctx.prisma as never, ctx.audit as never, ctx.photos, ctx.stops, ctx.approvals, ctx.flags as never, hooks);
+        await expect(otherIds.askForAnotherId('job_seeker', 'js-1', { id: 'tl-9', role: 'team_lead' }, NOW)).rejects.toBeInstanceOf(ForbiddenException);
+        const first = await otherIds.askForAnotherId('job_seeker', 'js-1', TL, NOW, 'QR photo too small');
+        expect(first).toMatchObject({ asked: true, followUp: { status: 'sent' } });
+        expect(asked).toHaveBeenCalledWith(expect.objectContaining({ subjectType: 'job_seeker', subjectId: 'js-1', actor: TL }));
+        expect(ctx.prisma.identityVerification.rows[0]).toMatchObject({ status: 'pending', anotherIdRequestedAt: NOW, anotherIdRequestedByStaffId: 'tl-1' });
+        expect(ctx.prisma.idCheckDetail.rows[0]).toMatchObject({ photoPath: expect.any(String) });
+        expect(ctx.auditCalls).toContainEqual(expect.objectContaining({ action: 'identity.another_id_requested', reason: 'QR photo too small' }));
+        // A second tap sends nothing again.
+        expect(await otherIds.askForAnotherId('job_seeker', 'js-1', TL, NOW)).toMatchObject({ asked: false });
+        expect(asked).toHaveBeenCalledTimes(1);
+        // Once decided there is nothing to ask.
+        await otherIds.recordDecision('job_seeker', 'js-1', 'ok', TL, NOW, { samePerson: true });
+        await expect(otherIds.askForAnotherId('job_seeker', 'js-1', TL, NOW)).rejects.toBeInstanceOf(BadRequestException);
+      });
     });
 
     it('Aadhaar name review replaced by another ID: the Aadhaar keeps only its results (Codex on #254)', async () => {

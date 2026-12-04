@@ -369,7 +369,7 @@ describe('Check registrations (T-Verify) and Agents (T-Agents)', () => {
     signInAs('team_lead');
     renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
     expect(await screen.findByText('JS-00014 · TEST Hire Agastya')).toBeInTheDocument();
-    expect(screen.getByText('Aadhaar name to check')).toBeInTheDocument();
+    expect(screen.getByText('Aadhaar partly verified · waiting for you')).toBeInTheDocument();
     expect(screen.getByText('No · you decide')).toBeInTheDocument();
     expect(screen.getByText(/Open the photos first: "Looks right" needs you to have compared the QR photo/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Not him · reject' })).toBeInTheDocument();
@@ -380,6 +380,137 @@ describe('Check registrations (T-Verify) and Agents (T-Agents)', () => {
     expect(within(dialog).getByText(/Approves his Aadhaar/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: /looks right/i }));
     await waitFor(() => expect(api.calls('POST /team-lead/registrations/r5/check')[0].body).toEqual({ verdict: 'ok' }));
+  });
+
+  // 4 Dec 2026 (design §4 and §5): "Aadhaar partly verified" side by side, and the decision rules.
+  describe('Aadhaar partly verified (4 Dec 2026)', () => {
+    const comparison = (over: Record<string, unknown> = {}) => ({
+      name: { registered: 'Asha K', aadhaar: 'Asha Kumari', kind: 'order_or_missing_words', hint: 'Words in a different order, or some missing' },
+      dateOfBirth: { registered: '1999-04-02', aadhaar: '1999-04-02', result: 'same', parts: [], yearOnly: false, firstOfJanuary: false },
+      gender: { registered: 'female', aadhaar: 'F', result: 'same' },
+      area: { registered: 'Jayanagar', aadhaar: 'Jayanagar 4th Block', registeredPincode: '560041', aadhaarPincode: '560011', result: 'near' },
+      mobile: { last4: '4410', linkedToAadhaar: 'linked' },
+      summary: '2 of 4 details match · name has words in another order or missing',
+      decisionClass: 'A',
+      needsCall: false,
+      dateOfBirthChanges: false,
+      ...over,
+    });
+    const row = (cmp: Record<string, unknown> | null, extra: Record<string, unknown> = {}) => ({
+      subjectType: 'job_seeker', person: { id: 'p1', code: 'JS-00501', name: 'Asha K' }, jobSeeker: { id: 'p1', code: 'JS-00501', name: 'Asha K' },
+      trade: 'Cook', registeredBy: sneha, paid: true, hasSelfie: true,
+      idCheck: { method: 'aadhaar_qr', status: 'pending', nameMatches: false, isAdult: true, verifiedByUidai: true, waitingForTeamLead: true, nameReview: true, maskedReference: 'XXXX-XXXX-1111', idNumberLast4: null, phoneLinked: 'linked', idPhotoKept: true, qrPhotoKept: true },
+      approval: { canDecide: true, needsAnotherTeamLead: false, fromAnotherTeam: false, reason: null },
+      comparison: cmp, needsTeamLead: true,
+      duplicates: [], signals: ['Aadhaar partly verified: compare and decide'], verdict: 'Aadhaar partly verified: compare and decide',
+      ...extra,
+    });
+    const board = (rows: unknown[], automatic = 0) => ({ summary: { toCheck: rows.length, automatic, possibleDuplicates: 0, checkedThisMonth: 0, fakesThisMonth: 0 }, rows });
+    const photos = { 'GET /identity/job-seekers/p1/aadhaar-check': { check: null, idPhotoUrl: 'https://signed/qr.jpg', qrPhotoUrl: 'https://signed/qr.jpg', selfieUrl: 'https://signed/selfie.jpg' } };
+
+    it('shows the registered details next to the Aadhaar with the match marks and the summary; approve needs the photos and the tick', async () => {
+      const api = mockApi({ ...common, ...photos, 'GET /team-lead/registrations': board([row(comparison())]), 'POST /team-lead/registrations/p1/check': { verdict: 'ok', otherIdDecided: 'verified' } });
+      signInAs('team_lead');
+      renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
+      const table = await screen.findByTestId('aadhaar-comparison');
+      expect(within(table).getByTestId('aadhaar-summary')).toHaveTextContent('2 of 4 details match · name has words in another order or missing');
+      expect(within(table).getByText('Given at registration (by CA-0009 · Sneha K)')).toBeInTheDocument();
+      expect(within(table).getByText('On the Aadhaar (signed by UIDAI)')).toBeInTheDocument();
+      expect(within(table).getByText('Asha Kumari')).toBeInTheDocument();
+      expect(within(table).getByText('Order / missing words')).toBeInTheDocument();
+      expect(within(table).getByText('Near')).toBeInTheDocument();
+      expect(within(table).getByText('…4410')).toBeInTheDocument();
+      expect(within(table).getByText('Linked to this Aadhaar: Yes')).toBeInTheDocument();
+      // The old one-tap buttons are gone for this row.
+      expect(screen.queryByRole('button', { name: 'Looks right' })).toBeNull();
+      const approve = screen.getByTestId('approve-aadhaar');
+      expect(approve).toHaveTextContent('Approve · use Aadhaar name');
+      expect(approve).toBeDisabled();
+      await userEvent.click(screen.getByRole('button', { name: 'Show photos' }));
+      expect(await screen.findByRole('img', { name: 'Photo from the Aadhaar QR of Asha K' })).toHaveAttribute('src', 'https://signed/qr.jpg');
+      expect(approve).toBeDisabled();
+      expect(screen.queryByTestId('spoke-to-him')).toBeNull();
+      await userEvent.click(screen.getByTestId('same-person'));
+      expect(approve).toBeEnabled();
+      await userEvent.click(approve);
+      await waitFor(() => expect(api.calls('POST /team-lead/registrations/p1/check')[0].body).toEqual({ verdict: 'ok', samePerson: true }));
+    });
+
+    it('a different date of birth (C): also "I spoke to him" and a reason; the Aadhaar date replaces the typed one', async () => {
+      const api = mockApi({
+        ...common,
+        ...photos,
+        'GET /team-lead/registrations': board([row(comparison({ decisionClass: 'C', needsCall: true, dateOfBirthChanges: true, dateOfBirth: { registered: '1999-04-02', aadhaar: '1999-01-01', result: 'differs', parts: ['day', 'month'], yearOnly: false, firstOfJanuary: true }, summary: '1 of 4 details match · name has words in another order or missing · date of birth differs' }))]),
+        'POST /team-lead/registrations/p1/check': { verdict: 'ok', otherIdDecided: 'verified' },
+      });
+      signInAs('team_lead');
+      renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
+      expect(await screen.findByText('✗ day, month differ')).toBeInTheDocument();
+      expect(screen.getByText(/1 January is often used/)).toBeInTheDocument();
+      expect(screen.getByText(/The date of birth differs: call him first/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Show photos' }));
+      await screen.findByRole('img', { name: 'Selfie of Asha K' });
+      const approve = screen.getByTestId('approve-aadhaar');
+      expect(approve).toHaveTextContent('Approve · use Aadhaar name and date of birth');
+      await userEvent.click(screen.getByTestId('same-person'));
+      expect(approve).toBeDisabled();
+      await userEvent.click(screen.getByTestId('spoke-to-him'));
+      expect(approve).toBeDisabled();
+      await userEvent.type(screen.getByRole('textbox', { name: /Reason/ }), 'Typing slip, he confirmed');
+      expect(approve).toBeEnabled();
+      await userEvent.click(approve);
+      await waitFor(() => expect(api.calls('POST /team-lead/registrations/p1/check')[0].body).toEqual({ verdict: 'ok', samePerson: true, spokeToHim: true, note: 'Typing slip, he confirmed' }));
+    });
+
+    it('"Not the same person" asks mistake or on purpose and why; "Ask for another ID" keeps it waiting', async () => {
+      const api = mockApi({
+        ...common,
+        ...photos,
+        'GET /team-lead/registrations': board([row(comparison())]),
+        'POST /team-lead/registrations/p1/check': { verdict: 'not_verified', otherIdDecided: 'failed', flagId: null },
+      });
+      signInAs('team_lead');
+      renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
+      await userEvent.click(await screen.findByRole('button', { name: 'Not the same person' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByRole('option', { name: 'Mistake / not sure' })).toBeInTheDocument();
+      expect(within(dialog).getByRole('option', { name: "Someone else's ID on purpose" })).toBeInTheDocument();
+      await userEvent.selectOptions(within(dialog).getByRole('combobox'), 'on_purpose');
+      await userEvent.type(within(dialog).getByRole('textbox'), 'Different face');
+      await userEvent.click(within(dialog).getAllByRole('button', { name: 'Not the same person' }).at(-1)!);
+      await waitFor(() => expect(api.calls('POST /team-lead/registrations/p1/check')[0].body).toEqual({ verdict: 'not_same', rejectKind: 'on_purpose', note: 'Different face' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Ask for another ID' }));
+      const ask = await screen.findByRole('dialog');
+      expect(within(ask).getByText(/The Aadhaar keeps waiting/)).toBeInTheDocument();
+      await userEvent.click(within(ask).getAllByRole('button', { name: 'Ask for another ID' }).at(-1)!);
+      await waitFor(() => expect(api.calls('POST /team-lead/registrations/p1/check')[1].body).toEqual({ verdict: 'another_id' }));
+    });
+
+    it('§6: only what needs him by default; automatic passes are folded into "Verified automatically · no action needed (N)"', async () => {
+      const passed = {
+        subjectType: 'job_seeker', person: { id: 'ok1', code: 'JS-00600', name: 'Ramya P' }, jobSeeker: { id: 'ok1', code: 'JS-00600', name: 'Ramya P' },
+        trade: 'Cook', registeredBy: sneha, paid: true, hasSelfie: true,
+        idCheck: { method: 'aadhaar_qr', status: 'verified', nameMatches: true, isAdult: true, verifiedByUidai: true, waitingForTeamLead: false, maskedReference: 'XXXX-XXXX-2222', phoneLinked: 'linked', qrPhotoKept: true },
+        needsTeamLead: false, duplicates: [], signals: [], verdict: 'Looks normal',
+      };
+      mockApi({ ...common, 'GET /team-lead/registrations': board([row(comparison()), passed], 1) });
+      signInAs('team_lead');
+      renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
+      expect(await screen.findByText('JS-00501 · Asha K')).toBeVisible();
+      const folded = screen.getByTestId('verified-automatically');
+      expect(folded).not.toHaveAttribute('open');
+      expect(within(folded).getByText('Verified automatically · no action needed (1)')).toBeInTheDocument();
+      expect(within(folded).getByText('JS-00600 · Ramya P')).toBeInTheDocument();
+    });
+
+    it('a row he may only look at gets no Aadhaar details (the server sends none) and no decision', async () => {
+      mockApi({ ...common, 'GET /team-lead/registrations': board([row(null, { approval: { canDecide: false, needsAnotherTeamLead: true, fromAnotherTeam: false, reason: 'You registered this person, so another Team Lead checks the ID.' } })]) });
+      signInAs('team_lead');
+      renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
+      expect(await screen.findByText('You registered this person, so another Team Lead checks the ID.')).toBeInTheDocument();
+      expect(screen.queryByTestId('aadhaar-comparison')).toBeNull();
+      expect(screen.queryByTestId('aadhaar-decision')).toBeNull();
+    });
   });
 
   it('another ID (rev 154): the live card photo next to the selfie, the type and last 4; "Looks right" approves it; partner rows too', async () => {

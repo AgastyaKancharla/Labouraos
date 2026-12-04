@@ -11,6 +11,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { roleLabel } from '../../ceo/_kit/format';
 import { firstName, useTeam, useWaiting, type RequestView } from '../_kit/api';
 import { RequestTabs } from '../_kit/requests';
+import { decidedStatusLabel, decidedStatusTone } from '../../../attendance/requestStatus';
 
 /** Decided this week — design T-Decided.dc.html. */
 export default function TeamLeadDecided() {
@@ -54,8 +55,8 @@ export default function TeamLeadDecided() {
       key: 'decision',
       header: 'Decision',
       cell: (r) => (
-        <StatusPill tone={r.status === 'approved' ? 'good' : 'danger'}>
-          {r.status === 'approved' ? 'Approved' : 'Rejected'}
+        <StatusPill tone={decidedStatusTone(r.status)}>
+          {decidedStatusLabel(r.status)}
           {r.overturned ? ' · overturned' : ''}
         </StatusPill>
       ),

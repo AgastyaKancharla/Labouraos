@@ -179,6 +179,9 @@ services:
         value: mock
       - key: PAYMENT_PROVIDER_MODE
         value: mock
+      # The pretend card flow stays on the test server (src/modules/payment/card-payments.ts).
+      - key: CARD_PAYMENTS_ENABLED
+        value: "true"
       - key: WHATSAPP_PROVIDER_MODE
         value: mock
       - key: TELEPHONY_PROVIDER_MODE

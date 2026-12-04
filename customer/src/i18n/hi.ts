@@ -1,9 +1,11 @@
 import type { MessageKey } from './en';
 import { dec2Hi } from './dec2.hi';
+import { dec4Hi } from './dec4.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
   ...dec2Hi,
+  ...dec4Hi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
   'shifts.intro': 'आपके business की शिफ्ट। हर वैकेंसी में एक शिफ्ट चुनी जाती है, जैसे सुबह 07:00 – 15:00।',

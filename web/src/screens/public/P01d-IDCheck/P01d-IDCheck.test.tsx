@@ -192,6 +192,34 @@ describe('P01d-IDCheck (Aadhaar Secure QR, guide 14 Nov)', () => {
     expect(screen.getByTestId('id-pending-done')).not.toHaveTextContent(/to pay/);
   });
 
+  // 4 Dec 2026 (design §3): the job seeker's words for a partly verified Aadhaar, never the Aadhaar name.
+  it('a partly verified Aadhaar: genuine, the name is being checked, the 30 days start then; another ID stays offered', async () => {
+    verifiedInThisTab();
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: atId({
+        steps: { consent: true, selfie: true, idCheck: false, payment: true },
+        idCheck: { waitingForTeamLead: true, lastResult: 'pending', partlyVerified: true, anotherIdRequested: false },
+      }),
+    });
+    render();
+    const box = await screen.findByTestId('id-partly-verified');
+    expect(box).toHaveTextContent('Your Aadhaar is genuine.');
+    expect(box).toHaveTextContent("Our team is checking your name, because it is written differently from the name you gave. We'll tell you when it's done. Your 30 days start then.");
+    expect(box).not.toHaveTextContent(/another ID/);
+    // Not the "card sent to a Team Lead" wording, and another ID is still there for him.
+    expect(screen.queryByTestId('id-pending')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Another ID' })).toBeEnabled();
+  });
+
+  it('a partly verified Aadhaar after "Ask for another ID": asks for a PAN, driving licence or voter ID photo', async () => {
+    verifiedInThisTab();
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: atId({ idCheck: { waitingForTeamLead: true, lastResult: 'pending', partlyVerified: true, anotherIdRequested: true } }),
+    });
+    render();
+    expect(await screen.findByTestId('id-partly-verified')).toHaveTextContent('Our team asks you for another ID: take a photo of your PAN card, driving licence or voter ID below.');
+  });
+
   it('an Aadhaar newer than our certificate: "please use another ID" (not called fake)', async () => {
     verifiedInThisTab();
     mockApi({

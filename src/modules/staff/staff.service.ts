@@ -1,4 +1,5 @@
 import { ownOwnerAccount } from '../../common/rbac/own-owner-account';
+import { StaffSignInAddresses, staffSignInAddresses } from '../../common/auth/staff-app';
 import { OwnTeam } from '../../common/rbac/own-team';
 import {
   BadRequestException,
@@ -61,6 +62,8 @@ export interface TempPasswordResult {
   staff: StaffView;
   tempPassword: string;
   tempPasswordExpiresAt: Date;
+  /** Where to sign in, from this server's PUBLIC_APP_URL / FIELD_HOST (the text shared with the password). */
+  signIn: StaffSignInAddresses;
 }
 
 /** One line of the password reset history (S7). */
@@ -345,6 +348,7 @@ export class StaffService {
       staff: createdStaff,
       tempPassword: temp.tempPassword,
       tempPasswordExpiresAt: temp.expiresAt,
+      signIn: staffSignInAddresses(),
     };
   }
 
@@ -503,7 +507,7 @@ export class StaffService {
       await this.splitHooks?.staffChanged({ kind: 'joined', staffId: staff.id, actorId: actor.sub, fromToday: false });
     }
 
-    return { staff, tempPassword: temp.tempPassword, tempPasswordExpiresAt: temp.expiresAt };
+    return { staff, tempPassword: temp.tempPassword, tempPasswordExpiresAt: temp.expiresAt, signIn: staffSignInAddresses() };
   }
 
   async listStaff(
@@ -814,7 +818,7 @@ export class StaffService {
 
     const { tempPasswordExpiresAt: _earlier, ...staff } = target;
     void _earlier;
-    return { staff, tempPassword: temp.tempPassword, tempPasswordExpiresAt: temp.expiresAt };
+    return { staff, tempPassword: temp.tempPassword, tempPasswordExpiresAt: temp.expiresAt, signIn: staffSignInAddresses() };
   }
 
   /**
@@ -917,7 +921,7 @@ export class StaffService {
       },
     });
 
-    return { staff: updatedStaff, tempPassword: temp.tempPassword, tempPasswordExpiresAt: temp.expiresAt };
+    return { staff: updatedStaff, tempPassword: temp.tempPassword, tempPasswordExpiresAt: temp.expiresAt, signIn: staffSignInAddresses() };
   }
 
   /**
@@ -1086,7 +1090,7 @@ export class StaffService {
       await this.splitHooks?.staffChanged({ kind: 'joined', staffId, actorId: actor.sub, fromToday: true });
     }
 
-    return { staff, tempPassword: temp.tempPassword, tempPasswordExpiresAt: temp.expiresAt };
+    return { staff, tempPassword: temp.tempPassword, tempPasswordExpiresAt: temp.expiresAt, signIn: staffSignInAddresses() };
   }
 
   async lockStaff(

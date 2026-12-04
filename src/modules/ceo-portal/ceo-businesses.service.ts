@@ -757,6 +757,8 @@ export class CeoBusinessesService {
       resultDueAt: i.resultDueAt.toISOString(),
       // A moved or cancelled interview has no result to wait for.
       overdue: !i.result && i.resultDueAt < now && !['rescheduled', 'cancelled'].includes(i.status),
+      resultRequestSentAt: i.resultRequestSentAt?.toISOString() ?? null,
+      resultRecordedAt: i.resultRecordedAt?.toISOString() ?? null,
       offerSentAt: i.offerSentAt.toISOString(),
       replyDueAt: i.replyDueAt.toISOString(),
       candidateCheckAnswer: i.candidateCheckAnswer,

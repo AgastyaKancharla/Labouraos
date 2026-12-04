@@ -169,6 +169,8 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
       payment: paymentStep,
     },
     stuckReason: typeof stopped === 'string' ? stopped : typeof stopped?.reason === 'string' ? stopped.reason : null,
+    idPartlyVerified: w.idCheck?.partlyVerified === true,
+    anotherIdRequested: w.idCheck?.partlyVerified === true && w.idCheck?.anotherIdRequested === true,
     payment: { status: paid ? 'paid' : payState === 'confirming' ? 'confirming' : 'not_paid', amountPaise },
     guarantee: {
       status,
@@ -382,7 +384,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean }>('/config', { auth: false });
+      const c = await api.get<{ googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; smsCodes?: boolean }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -391,6 +393,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         otpTestMode: !!c.otpTestMode,
         referralLeads: c.referralLeads === true,
         workerLeftReports: c.workerLeftReports === true,
+        smsCodes: c.smsCodes !== false,
       };
       return result;
     },

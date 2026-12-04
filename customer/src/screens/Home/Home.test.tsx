@@ -87,6 +87,32 @@ describe('Job seeker Home', () => {
     expect(router.push).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
   });
 
+  it('4 Dec: paid, Aadhaar partly verified — genuine, the name is being checked (never the Aadhaar name); after "Ask for another ID" says so', async () => {
+    const waiting = {
+      steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'in_progress', payment: 'done' },
+      payment: { status: 'paid', amountPaise: 49_900 },
+      guarantee: { status: 'waiting_id', day: null, totalDays: 30, endsOn: null, hits: 0, maxHits: 3 },
+      idPartlyVerified: true,
+    } as const;
+    await renderHome(jsHome({ ...waiting }));
+    const box = await screen.findByTestId('js-home-id-partly');
+    expect(box).toHaveTextContent(/Your Aadhaar is genuine\..*Your 30 days start then\./);
+    expect(box).not.toHaveTextContent(/another ID/);
+  });
+
+  it('4 Dec: the Team Lead asked for another ID — Home says where to send it', async () => {
+    await renderHome(
+      jsHome({
+        steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'in_progress', payment: 'done' },
+        payment: { status: 'paid', amountPaise: 49_900 },
+        guarantee: { status: 'waiting_id', day: null, totalDays: 30, endsOn: null, hits: 0, maxHits: 3 },
+        idPartlyVerified: true,
+        anotherIdRequested: true,
+      }),
+    );
+    expect(await screen.findByTestId('js-home-id-partly')).toHaveTextContent(/open your ID step and take a photo of your PAN card, driving licence or voter ID/);
+  });
+
   it('guarantee running: day X of 30 and hits so far', async () => {
     await renderHome(runningJsHome());
     expect(await screen.findByTestId('js-home-running')).toHaveTextContent(/Day 12 of 30/);

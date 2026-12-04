@@ -7,14 +7,17 @@ import { WhatsAppModule } from '../../common/whatsapp/whatsapp.module';
 import { MessageController } from './message.controller';
 import { MessagingService } from './messaging.service';
 import { NoWhatsAppService } from './no-whatsapp.service';
+import { TestOutboxController } from './test-outbox.controller';
+import { TestOutboxService } from './test-outbox';
 import { MockSmsProvider, OffSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
 
 @Module({
   imports: [PrismaModule, WhatsAppModule, NotificationModule],
-  controllers: [MessageController],
+  controllers: [MessageController, TestOutboxController],
   providers: [
     MessagingService,
     NoWhatsAppService,
+    TestOutboxService,
     // Test site only: answers carry the link an SMS would have carried (common/test-mode-link.ts).
     { provide: APP_INTERCEPTOR, useClass: TestModeLinkInterceptor },
     {

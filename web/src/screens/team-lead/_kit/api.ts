@@ -20,7 +20,8 @@ export interface RequestView {
   person: Brief | null;
   requestedBy: Brief | null;
   reason: string | null;
-  status: 'pending' | 'approved' | 'rejected';
+  /** cancelled: a leave cancelled because the person came to work that day (3 Dec test round). */
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   where: 'with_team_lead' | 'with_manager' | 'with_ceo' | 'decided';
   withTeamLead: boolean;
   withManager: boolean;

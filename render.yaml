@@ -177,6 +177,10 @@ services:
         value: mock
       - key: PAYMENT_PROVIDER_MODE
         value: mock
+      # "Pay by card" (src/modules/payment/card-payments.ts): the pretend card flow on the test
+      # setup; the live setup (LABOURA_SETUP=live) offers a card only with a real gateway.
+      - key: CARD_PAYMENTS_ENABLED
+        value: "true"
       # mock (pretend) or meta (Meta WhatsApp Cloud API); WhatsApp first, SMS as backup (rev 211).
       - key: WHATSAPP_PROVIDER_MODE
         value: mock

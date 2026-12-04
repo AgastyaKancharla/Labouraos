@@ -232,6 +232,24 @@ describe('UpiCollectionService', () => {
     expect(page).not.toMatch(/type=["']file["']/i);
   });
 
+  it('UPI first: no "Pay by card" and no card option while no card gateway is set up (production)', async () => {
+    const saved = process.env.CARD_PAYMENTS_ENABLED;
+    process.env.CARD_PAYMENTS_ENABLED = 'false';
+    try {
+      findUnique.mockResolvedValue(payment);
+      const page = await service.renderPaymentPage(payment.upiReference);
+      expect(page).toContain('Pay with a UPI app');
+      expect(page).not.toContain('Pay by card');
+      expect(page).not.toContain('/card"');
+      const details = await service.getPaymentPage(payment.upiReference);
+      expect(details.cardPayments).toBe(false);
+      expect(details.extraMethods).toEqual([]);
+    } finally {
+      if (saved === undefined) delete process.env.CARD_PAYMENTS_ENABLED;
+      else process.env.CARD_PAYMENTS_ENABLED = saved;
+    }
+  });
+
   describe('public payment summary (P05b)', () => {
     const originalSecret = process.env.JWT_SECRET;
     beforeEach(() => {

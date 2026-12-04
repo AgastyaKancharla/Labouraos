@@ -94,8 +94,16 @@ function BeforeStart({ today }: { today: AttendanceToday }) {
           <strong>{shiftText(today)}</strong>
           {shiftAfter} {t(office ? 'att.start.unlockOffice' : 'att.start.unlock')}
         </span>
-        {attendance.phase === 'leave' && <span className="lb-att-warn">{t('att.start.onLeave')}</span>}
-        {today.startsAtSignIn ? (
+        {today.onApprovedLeave ? (
+          // 3 Dec test round: starting work on a day of approved leave cancels that day, asked first.
+          <>
+            <span className="lb-att-warn" data-testid="att-on-leave">{t('att.onLeave.body')}</span>
+            <button type="button" className="btn bg lb-btn lb-att-cta" onClick={attendance.askStartOnLeave} disabled={attendance.busy}>
+              {t('att.onLeave.startWork')}
+            </button>
+          </>
+        ) : attendance.phase === 'leave' && <span className="lb-att-warn">{t('att.start.onLeave')}</span>}
+        {today.onApprovedLeave ? null : today.startsAtSignIn ? (
           // 22 Nov: no "Start my day" — the day opens at sign-in (a sign-in from before that signs in again).
           <>
             <span className="lb-att-muted">{t('att.banner.signInStarts')}</span>

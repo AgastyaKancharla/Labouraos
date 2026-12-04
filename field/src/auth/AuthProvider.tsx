@@ -73,7 +73,8 @@ interface AuthValue {
   /** FA02: the 6-digit code read out by the Team Lead. */
   verifyCode: (code: string) => Promise<void>;
   cancelPendingLogin: () => void;
-  logout: () => Promise<void>;
+  /** Ends the session; `on_leave` shows "Enjoy your leave — you've been signed out." on sign-in. */
+  logout: (reason?: 'logout' | 'on_leave') => Promise<void>;
   /** Call on any tap: recorded on the phone and sent to attendance as activity (at most once a minute). */
   touch: () => void;
 }
@@ -258,7 +259,7 @@ export function AuthProvider({ children, api: injectedApi, store = defaultStore,
     [auth, pendingLogin, store],
   );
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (reason: 'logout' | 'on_leave' = 'logout') => {
     try {
       if (store.get()) await auth.logout();
     } catch {
@@ -267,6 +268,8 @@ export function AuthProvider({ children, api: injectedApi, store = defaultStore,
     setSignOutReason(null);
     clearAllDrafts();
     await store.clear('logout');
+    // "Stay on leave" (3 Dec test round): the sign-in page says why.
+    if (reason === 'on_leave') setSignOutReason('on_leave');
   }, [auth, store]);
 
   const value = useMemo<AuthValue>(

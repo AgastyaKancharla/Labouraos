@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { staffSignInAddresses } from '../../common/auth/staff-app';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcrypt';
@@ -253,6 +254,8 @@ describe('Phase 8 Task 9: Staff account management', () => {
       expect(h.body.staff.status).toBe('pending_invite');
       expect(h.tempPassword).toMatch(TEMP_FORMAT);
       expect(new Date(h.body.tempPasswordExpiresAt).getTime()).toBeGreaterThan(Date.now());
+      // Where to sign in comes from this server's settings (the text shared with the password).
+      expect(h.body.signIn).toEqual(staffSignInAddresses());
     });
 
     it('Manager can create a field agent without an assigned area', async () => {

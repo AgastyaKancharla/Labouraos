@@ -27,9 +27,28 @@ type ApprovedListener = (event: OtherIdApproved) => Promise<OtherIdFollowUp>;
 export class OtherIdDecisionHooks {
   private readonly logger = new Logger(OtherIdDecisionHooks.name);
   private readonly listeners = new Map<OtherIdSubjectType, ApprovedListener>();
+  private anotherIdListener: ApprovedListener | null = null;
 
   onApproved(subjectType: OtherIdSubjectType, run: ApprovedListener): void {
     this.listeners.set(subjectType, run);
+  }
+
+  /**
+   * 4 Dec 2026 (Aadhaar partly verified, §5 E): the Team Lead asked a job seeker for another ID. The
+   * job seeker module sends him his registration link again and rings the agent who holds him.
+   */
+  onAnotherIdRequested(run: ApprovedListener): void {
+    this.anotherIdListener = run;
+  }
+
+  async anotherIdRequested(event: OtherIdApproved): Promise<OtherIdFollowUp> {
+    if (!this.anotherIdListener) return { status: 'none', reason: null };
+    try {
+      return await this.anotherIdListener(event);
+    } catch (error) {
+      this.logger.warn(`Follow-up after "ask for another ID" failed: ${(error as Error).message}`);
+      return { status: 'skipped', reason: 'failed' };
+    }
   }
 
   async approved(event: OtherIdApproved): Promise<OtherIdFollowUp> {
