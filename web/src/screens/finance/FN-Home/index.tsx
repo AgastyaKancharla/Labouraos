@@ -70,12 +70,16 @@ const TODO_COLUMNS: Column<TodoRow>[] = [
   { key: 'open', header: '', align: 'right', cell: (r) => (r.count > 0 ? <ButtonLink to={r.to}>Open</ButtonLink> : null) },
 ];
 
-const DOT: Record<string, string> = { matched: 'var(--good)', matched_tds: 'var(--gold-raw)', unknown: 'var(--critical)', returned: 'var(--royal)', ignored: 'var(--text-faint)' };
+const DOT: Record<string, string> = { matched: 'var(--good)', matched_tds: 'var(--gold-raw)', unknown: 'var(--critical)', returned: 'var(--royal)', ignored: 'var(--text-faint)', duplicate: 'var(--gold-raw)' };
 
 function lineText(l: HomeResponse['today'][number]): string {
   if (l.direction === 'debit') return `${l.what} · ${formatINR(l.amountPaise)}${l.reference ? ` · UTR ${l.reference}` : ''}`;
   if (l.status === 'unknown') return `${formatINR(l.amountPaise)} from ${l.what} · nothing matches`;
   if (l.status === 'matched_tds') return `${formatINR(l.amountPaise)} from ${l.what} · less than the invoice, TDS recorded`;
+  // P2-03 (5 Dec 2026): say what really happened to the credit.
+  if (l.status === 'ignored') return `${formatINR(l.amountPaise)} from ${l.what} · set aside (not Laboura's)`;
+  if (l.status === 'returned') return `${formatINR(l.amountPaise)} from ${l.what} · returned to the payer`;
+  if (l.status === 'duplicate') return `${formatINR(l.amountPaise)} from ${l.what} · paid twice — refund owed`;
   return `${formatINR(l.amountPaise)} from ${l.what} · matched`;
 }
 

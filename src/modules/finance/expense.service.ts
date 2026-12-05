@@ -445,7 +445,7 @@ export class ExpenseService {
       filters.category && filters.category !== 'payouts_rewards' ? Promise.resolve([]) : this.autoPayouts(range),
       this.refundsPaid(range),
       this.prisma.expenseBudget.findMany({ where: { month: { in: monthsInRange(range.from, range.to) } } }),
-      this.prisma.expense.findMany({ where: { status: { in: TO_PAY } }, select: { status: true, amountPaise: true } }),
+      this.prisma.expense.findMany({ where: { status: { in: TO_PAY } }, select: { status: true, amountPaise: true, billPath: true } }),
     ]);
     const names = await this.names(expenses);
     const rows = expenses.map((e) => this.toRow(e, names, policy.financeExpenseLimitPaise));
@@ -473,7 +473,9 @@ export class ExpenseService {
         autoPaise: sumPaise(autoRows.map((r) => r.amountPaise)),
         budgetPaise: sumPaise(budgets.map((b) => b.amountPaise)),
         toPayCount: toPay.length,
-        dueNowPaise: sumPaise(toPay.filter((e) => e.status !== 'waiting_ceo').map((e) => e.amountPaise)),
+        // P2-14: a bill with no file cannot be paid yet: not "due now" (counted apart).
+        dueNowPaise: sumPaise(toPay.filter((e) => e.status !== 'waiting_ceo' && e.billPath).map((e) => e.amountPaise)),
+        needsFileCount: toPay.filter((e) => !e.billPath).length,
         waitingCeoCount: toPay.filter((e) => e.status === 'waiting_ceo').length,
         waitingCeoPaise: sumPaise(toPay.filter((e) => e.status === 'waiting_ceo').map((e) => e.amountPaise)),
         limitPaise: policy.financeExpenseLimitPaise,

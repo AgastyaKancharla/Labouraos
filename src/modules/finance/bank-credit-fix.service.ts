@@ -5,7 +5,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { assertUtrShape, assertUtrUnused, isUniqueViolation, normaliseUtr, utrUsed } from '../../common/money/utr-registry';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
-import { manualCreditDateOnly, manualCreditReceivedAt } from '../payment/payment.service';
+import { PaymentService, manualCreditDateOnly, manualCreditReceivedAt } from '../payment/payment.service';
 import { istDay } from './finance-rules';
 import { relinkToVoidedPayment, waitingForRealLine } from './voided-credit-relink';
 
@@ -57,6 +57,7 @@ export class BankCreditFixService {
     private readonly audit: AuditService,
     @Optional() private readonly locks?: MonthLockService,
     @Optional() private readonly flags?: ReviewFlagService,
+    @Optional() private readonly payments?: PaymentService,
   ) {}
 
   async correct(creditId: string, input: CorrectCreditInput, actorId: string, now = new Date()) {
@@ -126,6 +127,9 @@ export class BankCreditFixService {
     if (claimed.count !== 1) throw new ConflictException('This credit changed meanwhile (matched, returned or set aside); reload');
 
     await this.closeFlags(credit.id, `Credit corrected (typed wrongly): ${reason}`, actorId, now);
+    // P2-02 (5 Dec 2026): match it again by the reference in its note, as a new line would be; the
+    // right flag is raised again when it still does not match.
+    const rematch = this.payments ? await this.payments.rematchCorrectedCredit(credit.id, actorId, now).catch(() => null) : null;
     await this.audit.log({
       actorId,
       action: 'bank_credit.corrected',
@@ -139,12 +143,17 @@ export class BankCreditFixService {
         // Names and narration can carry personal data: only that they changed.
         payerNameChanged: changed.includes('payerName'),
         remarkChanged: changed.includes('remark'),
+        rematch: rematch ? { status: rematch.status ?? null, reason: rematch.reason ?? null, paymentId: rematch.paymentId ?? null } : null,
       },
       changedFields: changed,
       reason,
     });
     const fresh = await this.prisma.bankCredit.findUniqueOrThrow({ where: { id: credit.id } });
-    return { ...fresh, closedDays: await this.closedDays([credit.receivedAt, receivedAt]) };
+    return {
+      ...fresh,
+      match: rematch ? { status: rematch.status ?? 'unmatched', reason: rematch.reason ?? null, paymentId: rematch.paymentId ?? null } : null,
+      closedDays: await this.closedDays([credit.receivedAt, receivedAt]),
+    };
   }
 
   async voidCredit(creditId: string, input: { reason?: unknown }, actorId: string, now = new Date()) {

@@ -118,8 +118,11 @@ export class FinancePayoutsService {
       const owner = receiver(p);
       const account = accountFor(owner, p);
       const isBusinessRefund = p.type === 'refund' && owner.ownerType === 'business';
+      // P2-05: a refund Finance asked the CEO to cancel waits for the CEO, whatever its status.
       const ceoReason =
-        p.type === 'refund' && p.status === 'pending'
+        p.ceoApprovalReason === 'cancel_requested'
+          ? 'cancel_requested'
+          : p.type === 'refund' && p.status === 'pending'
           ? (p.ceoApprovalReason ??
             (isBusinessRefund ? businessRefundNeedsCeo({ actorRole: 'finance', amountPaise: p.amount, limitPaise: policy.financeBusinessRefundLimitPaise, outsideRules: p.outsideRules }) : p.outsideRules ? 'goodwill' : null))
           : null;
@@ -204,6 +207,7 @@ export class FinancePayoutsService {
     if (this.locks) await this.locks.assertOpenOn(paidAt, 'its payouts');
     await assertBankDayOpen(this.prisma, paidAt, 'a payout');
     const payment = await this.load(id);
+    if (payment.ceoApprovalReason === 'cancel_requested') throw new BadRequestException('You asked the CEO to cancel this refund: it waits for the CEO’s decision');
     if (payment.status === 'failed') throw new BadRequestException('This payout failed at the bank. Retry it first, after checking the details.');
     // Check the receiver's details first, so a payout that cannot go today is left
     // exactly as it was (not approved half-way).

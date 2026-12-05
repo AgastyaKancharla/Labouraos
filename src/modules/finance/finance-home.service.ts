@@ -89,7 +89,8 @@ export class FinanceHomeService {
       this.payouts.list({}, now),
       this.prisma.bankCredit.findMany({ where: { status: 'unmatched' }, select: { amountPaise: true } }),
       this.prisma.placement.findMany({ where: { status: 'awaiting_payment', paymentDueAt: { lt: now } }, select: { placementFee: true, gstAmount: true, firstHireCreditPaise: true } }),
-      this.prisma.expense.findMany({ where: { status: { in: ['waiting_finance', 'approved'] } }, select: { amountPaise: true } }),
+      // P2-14: a bill with no file is not "waiting to be paid" (it needs the file first).
+      this.prisma.expense.findMany({ where: { status: { in: ['waiting_finance', 'approved'] }, billPath: { not: null } }, select: { amountPaise: true } }),
       this.books.booksBalance(now),
       this.books.today(now),
       this.gstLastMonth(now),
