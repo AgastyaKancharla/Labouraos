@@ -741,6 +741,21 @@ export class PaymentService {
    * confirmed when reference and amount agree; otherwise it stays unmatched
    * with a payment_mismatch flag saying why.
    */
+  /**
+   * P2-02 (5 Dec 2026): after Finance corrects an unmatched statement credit (amount, date, UTR,
+   * narration), the same reference matching as a new line runs again: a note carrying a payment's
+   * reference with the right amount confirms it; otherwise the right flag is raised again (no
+   * reference, unknown reference, amount mismatch). The caller closed the old flags first.
+   */
+  async rematchCorrectedCredit(creditId: string, actorId: string, now = new Date()): Promise<BankFeedWebhookResult> {
+    const credit = await this.prisma.bankCredit.findUnique({ where: { id: creditId } });
+    if (!credit || credit.status !== 'unmatched') return { received: true, status: credit?.status ?? 'missing', bankCreditId: creditId };
+    const booking = await this.bookingFor(credit.receivedAt, now);
+    // A date alone for an earlier day: the events happen now, as when a line is added.
+    const eventAt = credit.receivedDateOnly && credit.receivedAt.getTime() < now.getTime() ? now : undefined;
+    return this.matchNewCredit(credit.id, { bankUtr: credit.bankUtr, amountPaise: credit.amountPaise, receivedAt: credit.receivedAt, remark: credit.remark, eventAt }, booking, 'finance_manual', actorId);
+  }
+
   private async matchNewCredit(
     creditId: string,
     event: {
@@ -1005,7 +1020,7 @@ export class PaymentService {
     }
     const amountPaise = typeof dto.amountPaise === 'string' && String(dto.amountPaise).trim() !== '' ? Number(dto.amountPaise) : dto.amountPaise;
     if (typeof amountPaise !== 'number' || !Number.isSafeInteger(amountPaise) || amountPaise <= 0 || amountPaise > MAX_MANUAL_CREDIT_PAISE) {
-      throw new BadRequestException('amountPaise must be a positive whole number of paise, at most ₹1,00,00,000');
+      throw new BadRequestException('The amount must be more than ₹0 and at most ₹1,00,00,000 (whole paise)');
     }
     const receivedAt = manualCreditReceivedAt(dto.receivedAt, now);
     if (receivedAt.getTime() < MANUAL_CREDIT_EARLIEST.getTime()) {
@@ -1326,7 +1341,7 @@ export class PaymentService {
    */
   async ignoreBankCredit(bankCreditId: string, reason: string, actorId: string, now = new Date()) {
     if (!reason || !reason.trim()) {
-      throw new BadRequestException('reason is required to ignore a bank credit');
+      throw new BadRequestException('Write why this credit is set aside (not Laboura’s money)');
     }
     const credit = await this.prisma.bankCredit.findUnique({
       where: { id: bankCreditId },

@@ -350,7 +350,10 @@ describe('Finance back office (Phase 22 Part B)', () => {
       const res = await request(server()).get(`/finance/month-end?month=${MONTH}`).set(as('finance')).expect(200);
       expect(res.body.status).toBe('open');
       expect(res.body.checklist.find((c: { key: string }) => c.key === 'salaries_released').ok).toBe(true);
-      expect(res.body.checklist.find((c: { key: string }) => c.key === 'bank_days_closed').ok).toBe(false);
+      // P2-01 (owner, 5 Dec 2026): days before the first money in the books need no closing, so with no
+      // bank movement in March 2003 yet the item can be done; it is not done exactly when days are missing.
+      const bankDays = res.body.checklist.find((c: { key: string }) => c.key === 'bank_days_closed');
+      expect(bankDays.ok).toBe(bankDays.count === 0);
       // Salaries were paid today, so they are in today's month, not March 2003.
       expect(res.body.actions.filter((a: { type: string }) => a.type === 'salary')).toHaveLength(0);
       await request(server()).post(`/finance/month-end/${MONTH}/marks`).set(as('finance')).send({ subjectType: 'payment', subjectId: 'x', mark: 'ok' }).expect(403);

@@ -55,10 +55,10 @@ export interface MoneyInRow {
 }
 interface Response {
   rows: MoneyInRow[];
-  summary: { receivedPaise: number; receivedCount: number; matchedAutoCount: number; needYouCount: number; tdsThisMonthPaise: number; setAsidePaise?: number; setAsideCount?: number };
+  summary: { receivedPaise: number; receivedCount: number; matchedAutoCount: number; needYouCount: number; tdsThisMonthPaise: number; setAsidePaise?: number; setAsideCount?: number; returnedPaise?: number; returnedCount?: number };
 }
 
-const TYPE: Record<string, string> = { placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)' };
+const TYPE: Record<string, string> = { duplicate_refund: 'Paid twice · refund owed', placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)' };
 
 function statusText(r: MoneyInRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 'muted'; text: string } {
   switch (r.status) {
@@ -253,7 +253,7 @@ export default function MoneyIn() {
         }
       />
       <StatGrid>
-        <StatTile label="Received" value={s ? formatINR(s.receivedPaise) : '—'} tone="good" loading={loading} detail={s ? `${s.receivedCount} payments` : undefined} />
+        <StatTile label="Received" value={s ? formatINR(s.receivedPaise) : '—'} tone="good" loading={loading} detail={s ? `${s.receivedCount} payment${s.receivedCount === 1 ? '' : 's'}${s.returnedCount ? ` · ${formatINR(s.returnedPaise ?? 0)} returned (${s.returnedCount})` : ''}` : undefined} />
         <StatTile label="Matched automatically" value={s?.matchedAutoCount ?? '—'} tone="royal" loading={loading} detail="Bank feed and card only; credits added from the statement count as Finance's" />
         <StatTile label="Need you" value={s?.needYouCount ?? '—'} tone="red" loading={loading} />
         <StatTile label="TDS taken by businesses (this month)" value={s ? formatINR(s.tdsThisMonthPaise) : '—'} tone="gold" loading={loading} to={`${to('FN-Invoices')}?status=tds_due`} />

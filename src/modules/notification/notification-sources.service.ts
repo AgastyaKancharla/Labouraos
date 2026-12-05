@@ -900,7 +900,8 @@ export class NotificationSourcesService {
       const toPayDrafts = toPay.flatMap((expense) =>
         this.drafts(finance, {
           kind: 'expense_to_pay',
-          title: expense.status === 'approved' ? `Bill ${expense.code} approved — pay it` : `Bill ${expense.code} to approve and pay`,
+          // P2-14 (5 Dec 2026): no bill file, no payment — the bell says what is really needed.
+          title: !expense.billPath ? `Bill ${expense.code}: attach the bill file first` : expense.status === 'approved' ? `Bill ${expense.code} approved — pay it` : `Bill ${expense.code} to approve and pay`,
           body: `${formatINR(expense.amountPaise)} · ${expense.supplier}`,
           subjectType: 'expense',
           subjectId: expense.id,
