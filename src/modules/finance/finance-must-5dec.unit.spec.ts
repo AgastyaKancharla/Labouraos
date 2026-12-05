@@ -375,6 +375,14 @@ describe('Payouts and refunds: UTR, Paid on and closed days before anything chan
     expect(res.body).toMatchObject({ code: 'bank_day_closed' });
     expect(closed.payments.approvePayment).not.toHaveBeenCalled();
   });
+  it('Codex P2: a closed month refuses before the payout is approved', async () => {
+    const t = setup();
+    const locks = { assertOpenOn: jest.fn().mockRejectedValue(new ForbiddenException({ code: 'month_closed' })) };
+    const service = new FinancePayoutsService(t.prisma as never, { log: jest.fn() } as never, {} as never, t.payments as never, locks as never);
+    await expect(service.pay('p1', { utr: '431212008877', receiverNameShown: 'Ravi', paidOn: '2026-11-28' }, 'fin', NOW)).rejects.toBeInstanceOf(ForbiddenException);
+    expect(locks.assertOpenOn).toHaveBeenCalledWith(new Date('2026-11-28T18:29:59.999Z'), 'its payouts');
+    expect(t.payments.approvePayment).not.toHaveBeenCalled();
+  });
   it('records the Paid on day', async () => {
     const ok = setup();
     await ok.service.pay('p1', { utr: '4312 1200 8877', receiverNameShown: 'Ravi', paidOn: '2026-12-04' }, 'fin', NOW);
@@ -468,6 +476,74 @@ describe('Staff salary accounts (M-2, 5 Dec 2026)', () => {
     const mine = await service.mine('s1');
     expect(JSON.stringify(mine)).not.toContain('ravi.k');
     expect(mine.account).toMatchObject({ masked: 'r***@okaxis' });
+  });
+});
+
+describe('Codex P1: the real line of a payment whose matched credit was voided goes back to it', () => {
+  function setup(over: { voided?: boolean; live?: boolean; payment?: Record<string, unknown> } = {}) {
+    const credit = { id: 'bc2', bankUtr: '431212008899', amountPaise: 49_900, receivedAt: NOW, status: 'unmatched', source: 'finance_manual', updatedAt: NOW };
+    const prisma = {
+      staff: { findUnique: jest.fn().mockResolvedValue({ id: 'me', role: 'finance' }) },
+      bankCredit: {
+        findUnique: jest.fn().mockResolvedValue(credit),
+        findFirst: jest.fn().mockImplementation(({ where }) => Promise.resolve(where.status === 'void' ? (over.voided === false ? null : { id: 'bc1' }) : where.matchedPaymentId ? (over.live ? { id: 'bcx' } : null) : null)),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({ ...credit, status: 'matched', matchedPaymentId: 'p1' }),
+        findMany: jest.fn().mockResolvedValue([{ voidedMatchedPaymentId: 'p1', voidedAt: NOW, voidedUtr: '431212008877' }]),
+      },
+      payment: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'p1', code: 'PAY-1', status: 'succeeded', amount: 49_900, expectedAmountPaise: 49_900, ...(over.payment ?? {}) }),
+        findMany: jest.fn().mockResolvedValue([{ id: 'p1', code: 'PAY-1', type: 'activation', amount: 49_900, expectedAmountPaise: 49_900, jobSeeker: { code: 'JS-00001', name: 'Ravi' }, business: null }]),
+        findFirst: jest.fn().mockResolvedValue(null),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        create: jest.fn(),
+      },
+      expense: { findFirst: jest.fn().mockResolvedValue(null) },
+      payrollLine: { findFirst: jest.fn().mockResolvedValue(null) },
+      reviewFlag: { findMany: jest.fn().mockResolvedValue([{ id: 'f1' }]), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+    };
+    const audit = { log: jest.fn().mockResolvedValue(undefined) };
+    return { prisma, audit, service: new BankCreditFixService(prisma as never, audit as never, { assertOpenOn: jest.fn() } as never, { refreshBell: jest.fn() } as never) };
+  }
+
+  it('Match lists the payment waiting for its real line, and linking it creates no payment', async () => {
+    const { service, prisma, audit } = setup();
+    const list = await service.voidedPayments('bc2', 'me');
+    expect(list.rows).toEqual([expect.objectContaining({ paymentId: 'p1', paymentCode: 'PAY-1', voidedUtr: '431212008877' })]);
+    await service.relinkVoided('bc2', { paymentId: 'p1' }, 'me', NOW);
+    expect(prisma.bankCredit.updateMany).toHaveBeenCalledWith({ where: { id: 'bc2', status: 'unmatched', matchedPaymentId: null }, data: { status: 'matched', matchedPaymentId: 'p1' } });
+    expect(prisma.payment.updateMany).toHaveBeenCalledWith({ where: { id: 'p1', status: 'succeeded' }, data: { bankUtr: '431212008899' } });
+    expect(prisma.payment.create).not.toHaveBeenCalled();
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'bank_credit.relinked_after_void' }));
+  });
+
+  it('refuses a payment that still has a live credit or never had one voided, or a different amount', async () => {
+    expect((await rejects(setup({ live: true }).service.relinkVoided('bc2', { paymentId: 'p1' }, 'me', NOW))).status).toBe(400);
+    expect((await rejects(setup({ voided: false }).service.relinkVoided('bc2', { paymentId: 'p1' }, 'me', NOW))).status).toBe(400);
+    expect((await rejects(setup({ payment: { amount: 50_000, expectedAmountPaise: 50_000 } }).service.relinkVoided('bc2', { paymentId: 'p1' }, 'me', NOW))).status).toBe(400);
+  });
+});
+
+describe('Codex P1: adding the real line by its reference relinks instead of a duplicate refund', () => {
+  it('matchNewCredit links the voided payment before the duplicate ₹499 path', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { PaymentService } = require('../payment/payment.service');
+    const paid = { id: 'p1', code: 'PAY-1', type: 'activation', method: 'upi_direct', status: 'succeeded', jobSeekerId: 'j1', amount: 49_900, expectedAmountPaise: 49_900, upiReference: 'LB-JS1', city: 'Bengaluru' };
+    const prisma = {
+      payment: { findMany: jest.fn().mockResolvedValue([paid]), updateMany: jest.fn().mockResolvedValue({ count: 1 }), create: jest.fn() },
+      bankCredit: {
+        findFirst: jest.fn().mockImplementation(({ where }) => Promise.resolve(where.status === 'void' ? { id: 'bc1' } : null)),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      reviewFlag: { findMany: jest.fn().mockResolvedValue([]), updateMany: jest.fn() },
+    };
+    const service = Object.create(PaymentService.prototype);
+    Object.assign(service, { prisma, auditService: { log: jest.fn() }, reviewFlagService: { raise: jest.fn() } });
+    const refund = jest.spyOn(service, 'refundDuplicateActivationPayment');
+    const res = await service.matchNewCredit('bc2', { bankUtr: '431212008899', amountPaise: 49_900, receivedAt: NOW, remark: 'UPI LB-JS1' }, { at: NOW, note: null }, 'finance_manual', 'fin');
+    expect(res).toMatchObject({ status: 'succeeded', reason: 'relinked_after_void', paymentId: 'p1' });
+    expect(refund).not.toHaveBeenCalled();
+    expect(prisma.payment.create).not.toHaveBeenCalled();
   });
 });
 

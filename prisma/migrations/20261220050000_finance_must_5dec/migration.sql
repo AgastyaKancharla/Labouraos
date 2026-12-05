@@ -38,3 +38,7 @@ CREATE TABLE "StaffSalaryAccount" (
     CONSTRAINT "StaffSalaryAccount_pkey" PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX "StaffSalaryAccount_staffId_key" ON "StaffSalaryAccount"("staffId");
+
+-- Like every table in public: row-level security on (the app connects as the owner).
+ALTER TABLE "BankOpeningBalance" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "StaffSalaryAccount" ENABLE ROW LEVEL SECURITY;

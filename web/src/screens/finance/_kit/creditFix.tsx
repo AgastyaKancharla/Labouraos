@@ -1,3 +1,5 @@
+import { useQuery } from '@tanstack/react-query';
+import { Card } from '../../../components/Card';
 import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
 import { istDateKey, formatTimeIST } from '../../../lib/format/date';
@@ -96,5 +98,52 @@ export function VoidMatchedCredit({ paymentId, amountPaise }: { paymentId: strin
       run={(v) => api.post(`/finance/payments/${encodeURIComponent(paymentId)}/void-bank-credit`, { reason: String(v.reason).trim() })}
       success={(res) => `Credit voided · the payment is flagged to check${closedNote(res)}`}
     />
+  );
+}
+
+interface VoidedPayment {
+  paymentId: string;
+  paymentCode: string;
+  type: string;
+  who: { code: string; name: string } | null;
+  amountPaise: number;
+  voidedAt: string | null;
+  voidedUtr: string | null;
+}
+
+/**
+ * Codex on #276 (P1): on Match, a payment whose matched credit was voided (wrong UTR) and that waits
+ * for its real bank line, with the same amount: "Link the real line" (POST …/relink-voided). No
+ * second payment and no duplicate refund.
+ */
+export function VoidedPaymentsCard({ creditId, onDone }: { creditId: string; onDone: () => void }) {
+  const q = useQuery({ queryKey: ['finance', 'voided-payments', creditId], queryFn: () => api.get<{ rows: VoidedPayment[] }>(`/finance/bank-credits/${encodeURIComponent(creditId)}/voided-payments`) });
+  const rows = q.data?.rows ?? [];
+  if (!rows.length) return null;
+  return (
+    <Card icon="bank" tone="royal" title="Waiting for its real bank line">
+      <p style={{ marginTop: 0 }}>These payments are already counted as paid, but the credit they were matched to was voided (typed wrongly). If this credit is that payment&apos;s real line, link it: nothing is counted twice.</p>
+      {rows.map((r) => (
+        <div key={r.paymentId} className="fin-row-actions" style={{ marginBottom: 8 }}>
+          <span>
+            <span className="fin-strong">{r.paymentCode}{r.who ? ` · ${r.who.code} · ${r.who.name}` : ''}</span> · {formatINR(r.amountPaise)}
+            {r.voidedUtr ? <span className="fin-sub">Voided credit UTR {r.voidedUtr}</span> : null}
+          </span>
+          <FormAction
+            label="Link the real line"
+            variant="success"
+            size="compact"
+            title={`Link this credit to ${r.paymentCode}`}
+            description="The payment keeps its confirmation; this credit becomes its bank line and the payment carries this UTR. Logged with your name."
+            confirmLabel="Link the credit"
+            run={async () => {
+              await api.post(`/finance/bank-credits/${encodeURIComponent(creditId)}/relink-voided`, { paymentId: r.paymentId });
+              onDone();
+            }}
+            success={`Linked to ${r.paymentCode}`}
+          />
+        </div>
+      ))}
+    </Card>
   );
 }

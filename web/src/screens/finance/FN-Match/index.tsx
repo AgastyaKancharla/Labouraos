@@ -13,7 +13,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { FormAction } from '../_kit/kit';
 import { ReturnMoney } from '../_kit/ReturnMoney';
 import { SetAside } from '../_kit/statement';
-import { CorrectCredit, VoidCredit } from '../_kit/creditFix';
+import { CorrectCredit, VoidCredit, VoidedPaymentsCard } from '../_kit/creditFix';
 import '../_kit/fin.css';
 
 /**
@@ -152,6 +152,7 @@ export default function MatchPayment() {
                   <VoidCredit c={{ id: d.credit.id, amountPaise: d.credit.amountPaise, at: d.credit.at, utr: d.credit.utr }} size="regular" />
                 </span>
               </Card>
+              <VoidedPaymentsCard creditId={d.credit.id} onDone={() => navigate(to('FN-MoneyIn'))} />
             </>
           )}
         </>

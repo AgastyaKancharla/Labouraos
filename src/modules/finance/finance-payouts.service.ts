@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { HttpException } from '@nestjs/common';
 import { Payment, Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -8,6 +8,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { PaymentService } from '../payment/payment.service';
 import { assertUtrShape } from '../../common/money/utr-registry';
 import { assertBankDayOpen, parsePaidOn } from './money-dates';
+import { MonthLockService } from '../month-lock/month-lock.service';
 import { businessRefundNeedsCeo } from '../../common/money/approval-limits';
 import { RECEIVED_STATUSES, contains, sumPaise } from '../ceo-portal/ceo-common';
 import { financialYear, payoutState, tdsWarning } from './finance-rules';
@@ -57,6 +58,7 @@ export class FinancePayoutsService {
     private readonly audit: AuditService,
     private readonly pricing: PricingService,
     private readonly payments: PaymentService,
+    @Optional() private readonly locks?: MonthLockService,
   ) {}
 
   async list(filters: { status?: string; who?: string; search?: string }, now = new Date()) {
@@ -192,6 +194,8 @@ export class FinancePayoutsService {
     // 5 Dec 2026: checked before anything changes, so a payout refused here is never left approved half-way.
     const utr = assertUtrShape(typed);
     const paidAt = parsePaidOn(input.paidOn, now);
+    // Codex on #276 (P2): a closed month refuses before the payout is approved, never after.
+    if (this.locks) await this.locks.assertOpenOn(paidAt, 'its payouts');
     await assertBankDayOpen(this.prisma, paidAt, 'a payout');
     const payment = await this.load(id);
     if (payment.status === 'failed') throw new BadRequestException('This payout failed at the bank. Retry it first, after checking the details.');

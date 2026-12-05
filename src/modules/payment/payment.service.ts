@@ -46,6 +46,7 @@ import { MonthLockService } from '../month-lock/month-lock.service';
 import { istDay, istDayBounds } from '../finance/finance-rules';
 import { assertUtrUnused, isUniqueViolation, normaliseUtr, utrUsed } from '../../common/money/utr-registry';
 import { assertBankDayOpen, parsePaidOn } from '../finance/money-dates';
+import { relinkToVoidedPayment, waitingForRealLine } from '../finance/voided-credit-relink';
 import { alreadyExists, isDuplicatePayout, lockSubject } from '../../common/money/one-per-subject';
 import { isRuleBasedRefund, recordRefundRejection, refundLockKey } from '../refund/refund-rejection';
 import { markJobSeekerRefunded } from '../job-seeker/job-seeker-refunded';
@@ -750,6 +751,29 @@ export class PaymentService {
         details: { bankUtr, amountPaise, remark, reason: 'unknown_reference' },
       });
       return { received: true, status: 'unmatched', reason: 'unknown_reference', bankCreditId: credit.id };
+    }
+
+    // Codex on #276 (P1): the real line of a payment whose matched credit the CEO voided (UTR typed
+    // wrongly) goes back to that payment — never a second payment or a duplicate ₹499 refund.
+    if (
+      matchedPayment.status === 'succeeded'
+      && matchedPayment.method !== 'gateway_card'
+      && amountPaise === (matchedPayment.expectedAmountPaise ?? matchedPayment.amount)
+      && (await waitingForRealLine(this.prisma, matchedPayment))
+    ) {
+      const linked = await relinkToVoidedPayment(this.prisma, { creditId: credit.id, paymentId: matchedPayment.id, bankUtr, actorId: enteredByStaffId ?? null, now: new Date() });
+      if (linked) {
+        if (enteredByStaffId) await this.auditService.log({
+          actorId: enteredByStaffId,
+          action: 'bank_credit.relinked_after_void',
+          entityType: 'BankCredit',
+          entityCode: bankUtr,
+          after: { paymentCode: matchedPayment.code, amountPaise, by: 'reference' },
+          changedFields: ['status', 'matchedPaymentId'],
+          reason: 'Real bank line of a payment whose credit was voided',
+        });
+        return { received: true, status: 'succeeded', reason: 'relinked_after_void', paymentId: matchedPayment.id, bankCreditId: credit.id };
+      }
     }
 
     if (

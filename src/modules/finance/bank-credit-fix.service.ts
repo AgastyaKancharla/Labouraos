@@ -7,6 +7,7 @@ import { MonthLockService } from '../month-lock/month-lock.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { manualCreditReceivedAt } from '../payment/payment.service';
 import { istDay } from './finance-rules';
+import { relinkToVoidedPayment, waitingForRealLine } from './voided-credit-relink';
 
 /** The most a statement credit can be (the same cap as "Add from statement"). */
 const MAX_CREDIT_PAISE = 1_000_000_000;
@@ -211,6 +212,72 @@ export class BankCreditFixService {
     });
     const fresh = await this.prisma.bankCredit.findUniqueOrThrow({ where: { id: credit.id } });
     return { ...fresh, closedDays: await this.closedDays([credit.receivedAt]) };
+  }
+
+  /**
+   * Codex on #276 (P1): payments whose matched credit was voided and that still have no live credit,
+   * of the same amount as this unmatched credit — offered on Match so its real line can go back to it.
+   */
+  async voidedPayments(creditId: string, actorId: string) {
+    await this.actor(actorId);
+    const credit = await this.prisma.bankCredit.findUnique({ where: { id: creditId } });
+    if (!credit) throw new NotFoundException(`Bank credit '${creditId}' not found`);
+    if (credit.status !== 'unmatched') return { rows: [] };
+    const voided = await this.prisma.bankCredit.findMany({
+      where: { status: 'void', voidedMatchedPaymentId: { not: null }, amountPaise: credit.amountPaise },
+      select: { voidedMatchedPaymentId: true, voidedAt: true, voidedUtr: true },
+      take: 200,
+    });
+    const ids = [...new Set(voided.map((v) => v.voidedMatchedPaymentId!))];
+    if (!ids.length) return { rows: [] };
+    const [payments, live] = await Promise.all([
+      this.prisma.payment.findMany({
+        where: { id: { in: ids }, status: 'succeeded' },
+        select: { id: true, code: true, type: true, amount: true, expectedAmountPaise: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { code: true, name: true } } },
+      }),
+      this.prisma.bankCredit.findMany({ where: { matchedPaymentId: { in: ids } }, select: { matchedPaymentId: true } }),
+    ]);
+    const linked = new Set(live.map((l) => l.matchedPaymentId));
+    return {
+      rows: payments
+        .filter((p) => !linked.has(p.id) && (p.expectedAmountPaise ?? p.amount) === credit.amountPaise)
+        .map((p) => {
+          const v = voided.find((x) => x.voidedMatchedPaymentId === p.id)!;
+          return { paymentId: p.id, paymentCode: p.code, type: p.type, who: p.jobSeeker ?? p.business ?? null, amountPaise: p.expectedAmountPaise ?? p.amount, voidedAt: v.voidedAt?.toISOString() ?? null, voidedUtr: v.voidedUtr };
+        }),
+    };
+  }
+
+  /** Link an unmatched credit (the real line) to a payment whose matched credit was voided (Finance or CEO, audited). */
+  async relinkVoided(creditId: string, input: { paymentId?: unknown }, actorId: string, now = new Date()) {
+    await this.actor(actorId);
+    const paymentId = typeof input.paymentId === 'string' ? input.paymentId.trim() : '';
+    if (!paymentId) throw new BadRequestException('Choose the payment');
+    const credit = await this.prisma.bankCredit.findUnique({ where: { id: creditId } });
+    if (!credit) throw new NotFoundException(`Bank credit '${creditId}' not found`);
+    if (credit.status !== 'unmatched') throw new ConflictException(`This credit is ${credit.status}; only an unmatched credit is linked`);
+    if (this.locks) await this.locks.assertOpenOn(credit.receivedAt, 'its bank credits');
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { id: true, code: true, status: true, amount: true, expectedAmountPaise: true } });
+    if (!payment) throw new NotFoundException(`Payment '${paymentId}' not found`);
+    if (!(await waitingForRealLine(this.prisma, payment))) {
+      throw new BadRequestException('This payment is not waiting for its bank line (only a payment whose matched credit was voided is linked this way)');
+    }
+    if ((payment.expectedAmountPaise ?? payment.amount) !== credit.amountPaise) throw new BadRequestException('The credit and the payment must be the same amount');
+    await assertUtrUnused(this.prisma, credit.bankUtr, { paymentId: payment.id, bankCreditId: credit.id });
+    const linked = await relinkToVoidedPayment(this.prisma, { creditId: credit.id, paymentId: payment.id, bankUtr: credit.bankUtr, actorId, now });
+    if (!linked) throw new ConflictException('This credit changed meanwhile; reload');
+    await this.closeFlags(credit.id, `Linked to ${payment.code} (its earlier credit was voided)`, actorId, now);
+    await this.audit.log({
+      actorId,
+      action: 'bank_credit.relinked_after_void',
+      entityType: 'BankCredit',
+      entityCode: credit.bankUtr,
+      before: { status: 'unmatched' },
+      after: { status: 'matched', paymentCode: payment.code, amountPaise: credit.amountPaise, by: 'hand' },
+      changedFields: ['status', 'matchedPaymentId'],
+      reason: 'Real bank line of a payment whose credit was voided',
+    });
+    return this.prisma.bankCredit.findUniqueOrThrow({ where: { id: credit.id } });
   }
 
   /** The CEO's "void its bank credit" from C-Payments: the statement credit a payment was matched to. */

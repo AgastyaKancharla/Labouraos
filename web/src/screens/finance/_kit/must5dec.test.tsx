@@ -5,6 +5,7 @@ import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import MoneyIn from '../FN-MoneyIn';
 import Bank from '../FN-Bank';
 import Salaries from '../FN-Salaries';
+import MatchPayment from '../FN-Match';
 import { utrWarning } from './kit';
 import { payerWord } from './wrongAmount';
 
@@ -176,5 +177,22 @@ describe('Salaries: where to send each salary (M-2)', () => {
     await userEvent.type(screen.getByLabelText(/IFSC/), 'HDFC0001234');
     await userEvent.click(screen.getByRole('button', { name: 'Save the salary account' }));
     await waitFor(() => expect(api.calls('PUT /finance/staff-salary-accounts/s2')[0]?.body).toEqual({ method: 'bank', accountNumber: '123456789012', ifsc: 'HDFC0001234', holderName: 'Bala' }));
+  });
+});
+
+describe('Match: the real line of a payment whose credit was voided (Codex P1)', () => {
+  it('offers the payment and links the credit to it', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /finance/bank-credits/c9/matches': { credit: { id: 'c9', utr: '431212008899', amountPaise: 49900, at: '2026-12-05T04:50:00Z', payerName: null, payerVpaMasked: null, remark: null, status: 'unmatched', returnedUtr: null }, candidates: [] },
+      'GET /finance/bank-credits/c9/voided-payments': { rows: [{ paymentId: 'p1', paymentCode: 'PAY-00001', type: 'activation', who: { code: 'JS-00001', name: 'Ravi' }, amountPaise: 49900, voidedAt: '2026-12-05T05:00:00Z', voidedUtr: '431212008877' }] },
+      'POST /finance/bank-credits/c9/relink-voided': { id: 'c9', status: 'matched' },
+    });
+    signInAs('finance');
+    renderScreen(<MatchPayment />, { portal: 'finance', path: '/finance/money-in/match?credit=c9', now: NOW });
+    expect(await screen.findByText('Waiting for its real bank line')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Link the real line' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Link the credit' }));
+    await waitFor(() => expect(api.calls('POST /finance/bank-credits/c9/relink-voided')[0]?.body).toEqual({ paymentId: 'p1' }));
   });
 });

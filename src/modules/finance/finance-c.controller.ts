@@ -43,6 +43,19 @@ export class FinanceCController {
     return this.credits.voidCredit(id, body ?? {}, req.user.sub);
   }
 
+  @Get('bank-credits/:id/voided-payments')
+  @RequireRoles('ceo', 'finance')
+  voidedPayments(@Param('id') id: string, @Req() req: AuthedRequest) {
+    return this.credits.voidedPayments(id, req.user.sub);
+  }
+
+  @Post('bank-credits/:id/relink-voided')
+  @RequireRoles('ceo', 'finance')
+  @HttpCode(HttpStatus.OK)
+  relinkVoided(@Param('id') id: string, @Body() body: { paymentId?: unknown }, @Req() req: AuthedRequest) {
+    return this.credits.relinkVoided(id, body ?? {}, req.user.sub);
+  }
+
   /** CEO (checked in the service): void the statement credit a payment was matched to (C-Payments). */
   @Post('payments/:paymentId/void-bank-credit')
   @RequireRoles('ceo', 'finance')

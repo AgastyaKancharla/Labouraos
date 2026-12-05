@@ -30,6 +30,11 @@ Kept clear of the other open work: PR #272 (`test/roles-ceo-fin-4dec`: ₹499 pa
 
 Also fixed while there: closing a day with a difference says rupees, not paise (S15, close only); "Pay all ready" sends only rows with both UTR and name (S17); the refund page cannot press pay with no payout details (S18).
 
+## Codex review on #276
+- **P1 (fixed):** after the CEO voids a matched credit, its real line typed in again went to the duplicate-₹499 path (an approved refund for money that was the same payment). Now the reference match first links a line to a payment whose matched credit was voided and which has no live credit (same amount): credit matched, payment carries the real UTR, the "matched credit voided" flag closes, no payment created (`voided-credit-relink.ts`, used in `matchNewCredit`). A line without a reference is linked by hand on Match ("Waiting for its real bank line" → "Link the real line", `GET /finance/bank-credits/:id/voided-payments`, `POST …/relink-voided`).
+- **P2 (fixed):** Pay with a Paid on date in a closed month approved the payout first and then failed in `recordPayout`. The month lock is now checked before the approval.
+- CI: the two new tables get row-level security like every table (migration).
+
 ## Still open / needs owner decision
 - S13, S14, S19, S20 and the rest of S15 (flag evidence in paise) — not in this task.
 - "Match with the difference recorded" for a wrong-amount credit (above).
@@ -37,5 +42,5 @@ Also fixed while there: closing a day with a difference says rupees, not paise (
 - Month-end review does not list voided credits yet (the audit log has them).
 
 ## Tests
-- Server: `src/modules/finance/finance-must-5dec.unit.spec.ts` (37 cases); `finance-rules.unit.spec.ts` updated for the ₹10,000 rule; e2e updates in `finance.e2e.spec.ts` (close-day earlier days) and UTRs without dashes in the phase 16/18 gate specs. Route guard coverage and the Prisma write check pass.
+- Server: `src/modules/finance/finance-must-5dec.unit.spec.ts` (41 cases); `finance-rules.unit.spec.ts` updated for the ₹10,000 rule; e2e updates in `finance.e2e.spec.ts` (close-day earlier days) and UTRs without dashes in the phase 16/18 gate specs. Route guard coverage and the Prisma write check pass.
 - Web: `web/src/screens/finance/_kit/must5dec.test.tsx` (9), `csv.test.ts`, updated Finance screen tests; `npx tsc -b` clean.
