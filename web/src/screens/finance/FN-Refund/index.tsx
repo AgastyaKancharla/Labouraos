@@ -6,15 +6,16 @@ import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { StatusPill } from '../../../components/Badge';
-import { TextField } from '../../../components/fields';
+import { DateField, TextField } from '../../../components/fields';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { formatDateIST } from '../../../lib/format/date';
+import { formatDateIST, istDateKey } from '../../../lib/format/date';
+import { useNow } from '../../../lib/useNow';
 import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { FormAction, Note } from '../_kit/kit';
+import { FormAction, Note, utrWarning } from '../_kit/kit';
 import { approveAndPay, rejectRefund, sendToCeo, type RefundRow } from '../_kit/refunds';
 import '../_kit/fin.css';
 
@@ -52,8 +53,10 @@ export default function RefundDetail() {
   const d = query.data;
   const [utr, setUtr] = useState('');
   const [name, setName] = useState('');
+  const todayIst = istDateKey(useNow(60_000));
+  const [paidOn, setPaidOn] = useState('');
   const pay = useMutation({
-    mutationFn: () => approveAndPay(d!.row!, { utr: utr.trim(), receiverNameShown: name.trim() }),
+    mutationFn: () => approveAndPay(d!.row!, { utr: utr.trim(), receiverNameShown: name.trim(), paidOn: paidOn || todayIst }),
     onSuccess: (res) => {
       toast.success(res.sentToCeo ? (res.message ?? 'Sent to the CEO') : 'Refund paid and recorded');
       void queryClient.invalidateQueries();
@@ -136,10 +139,13 @@ export default function RefundDetail() {
                 <div className="fin-form">
                   <TextField label="Paid to" value={d.payTo ? `${d.payTo.verifiedName ?? ''} · ${d.payTo.masked}${d.payTo.status === 'verified' ? ' (verified)' : ''}` : 'No payout details yet'} onChange={() => undefined} readOnly />
                   <TextField label="Name the UPI app showed" value={name} onChange={setName} required />
-                  <TextField label="UTR from the bank" value={utr} onChange={setUtr} placeholder="12-digit UTR" inputMode="numeric" required />
+                  <TextField label="UTR from the bank" value={utr} onChange={setUtr} placeholder="12-digit UTR" required hint={utrWarning(utr) ?? 'UPI / IMPS: 12 digits · NEFT / RTGS: the bank reference'} />
+                  <DateField label="Paid on" value={paidOn || todayIst} onChange={setPaidOn} max={todayIst} required hint="The day the money left the bank" />
                 </div>
+                {/* S18 (5 Dec 2026): no payout details means it cannot be paid; pressing pay must not approve it half-way. */}
+                {!d.payTo && <p className="fin-sub fin-less">No payout details yet: send the payout details link from Payouts, then pay it here.</p>}
                 <div className="fin-row-actions" style={{ marginTop: 12 }}>
-                  <Button variant="success" onClick={() => pay.mutate()} loading={pay.isPending} disabled={!utr.trim() || !name.trim()}>
+                  <Button variant="success" onClick={() => pay.mutate()} loading={pay.isPending} disabled={!utr.trim() || !name.trim() || !d.payTo}>
                     Approve and record payment
                   </Button>
                   {d.kind === 'business' && d.placement && row?.state === 'due' && (

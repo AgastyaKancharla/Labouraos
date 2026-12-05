@@ -5,6 +5,7 @@ import { claimRefundPause } from '../placement/claim-clock';
 import { isFeePaymentType } from './fee-payment-types';
 import { Payment, PayoutAccount, Prisma, TdsReceivable } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { creditHasDateOnly } from '../finance/money-dates';
 import { AuditService } from '../../common/audit/audit.service';
 import { IdService } from '../../common/id/id.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -45,6 +46,8 @@ import { mockPaymentToolsAllowed, paymentProviderMode } from './payment-mode';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { istDay, istDayBounds } from '../finance/finance-rules';
 import { assertUtrUnused, isUniqueViolation, normaliseUtr, utrUsed } from '../../common/money/utr-registry';
+import { assertBankDayOpen, parsePaidOn } from '../finance/money-dates';
+import { relinkToVoidedPayment, waitingForRealLine } from '../finance/voided-credit-relink';
 import { alreadyExists, isDuplicatePayout, lockSubject } from '../../common/money/one-per-subject';
 import { isRuleBasedRefund, recordRefundRejection, refundLockKey } from '../refund/refund-rejection';
 import { markJobSeekerRefunded } from '../job-seeker/job-seeker-refunded';
@@ -118,20 +121,16 @@ export function manualCreditDateOnly(value: Date | string): boolean {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
 }
 
-const DAY_MS = 24 * 3600 * 1000;
-const IST_OFFSET_MS = 330 * 60 * 1000;
-
 /**
  * 4 Dec 2026 (live test): when the money counts as confirmed for status events (the placement's
- * timeline, the job seeker's clock, "guarantee added"). A credit typed in with a date only for an
- * earlier day carries the made-up end-of-day stamp (23:59:59.999 IST — a typed time never has
- * milliseconds): its events use the moment the credit was added instead. Every other credit (the
- * bank's feed, a typed time, today's date alone, which is already the moment it was added) uses its
- * own time. The books keep the credit's date (bookedAt).
+ * timeline, the job seeker's clock, "guarantee added"). A statement credit typed with a date only
+ * (creditHasDateOnly: BankCredit.receivedDateOnly, or the made-up noon / end-of-day stamp of older
+ * credits) carries an invented time: its events use the moment the credit was added instead. Every
+ * other credit (the bank's feed, a typed time) uses its own time. The books keep the credit's date
+ * (bookedAt).
  */
-export function manualCreditEventAt(credit: { source: string; receivedAt: Date; createdAt?: Date | null }): Date {
-  const endOfIstDay = (credit.receivedAt.getTime() + IST_OFFSET_MS) % DAY_MS === DAY_MS - 1;
-  return credit.source === 'finance_manual' && endOfIstDay && credit.createdAt && credit.createdAt.getTime() > credit.receivedAt.getTime()
+export function manualCreditEventAt(credit: { source: string; receivedAt: Date; receivedDateOnly?: boolean | null; createdAt?: Date | null }): Date {
+  return creditHasDateOnly(credit) && credit.createdAt && credit.createdAt.getTime() > credit.receivedAt.getTime()
     ? credit.createdAt
     : credit.receivedAt;
 }
@@ -783,6 +782,29 @@ export class PaymentService {
       return { received: true, status: 'unmatched', reason: 'unknown_reference', bankCreditId: credit.id };
     }
 
+    // Codex on #276 (P1): the real line of a payment whose matched credit the CEO voided (UTR typed
+    // wrongly) goes back to that payment — never a second payment or a duplicate ₹499 refund.
+    if (
+      matchedPayment.status === 'succeeded'
+      && matchedPayment.method !== 'gateway_card'
+      && amountPaise === (matchedPayment.expectedAmountPaise ?? matchedPayment.amount)
+      && (await waitingForRealLine(this.prisma, matchedPayment))
+    ) {
+      const linked = await relinkToVoidedPayment(this.prisma, { creditId: credit.id, paymentId: matchedPayment.id, bankUtr, actorId: enteredByStaffId ?? null, now: new Date() });
+      if (linked) {
+        if (enteredByStaffId) await this.auditService.log({
+          actorId: enteredByStaffId,
+          action: 'bank_credit.relinked_after_void',
+          entityType: 'BankCredit',
+          entityCode: bankUtr,
+          after: { paymentCode: matchedPayment.code, amountPaise, by: 'reference' },
+          changedFields: ['status', 'matchedPaymentId'],
+          reason: 'Real bank line of a payment whose credit was voided',
+        });
+        return { received: true, status: 'succeeded', reason: 'relinked_after_void', paymentId: matchedPayment.id, bankCreditId: credit.id };
+      }
+    }
+
     if (
       matchedPayment.type === 'activation'
       && matchedPayment.method !== 'gateway_card'
@@ -1012,6 +1034,8 @@ export class PaymentService {
         source: 'finance_manual',
         enteredByStaffId: actorId,
         status: 'unmatched',
+        // 5 Dec 2026: the statement showed a date only (matched by hand to any request of that day).
+        receivedDateOnly: manualCreditDateOnly(dto.receivedAt),
       },
       });
     } catch (error) {
@@ -2259,15 +2283,15 @@ export class PaymentService {
     const receiverNameShown = dto.receiverNameShown.trim();
     // paidAt is only what Finance says about when the money went. It is kept as a
     // record, but the 48-hour wait is always checked against the server's own time.
-    const paidAtDate = dto.paidAt ? new Date(dto.paidAt) : now;
-    if (isNaN(paidAtDate.getTime())) {
-      throw new BadRequestException('paidAt must be a valid date');
-    }
+    // A date alone ("Paid on", yyyy-mm-dd) is an Indian calendar day (parsePaidOn).
+    const paidAtDate = dto.paidAt ? parsePaidOn(dto.paidAt, now, 'paidAt') : now;
     if (paidAtDate.getTime() > now.getTime()) {
       throw new BadRequestException('paidAt cannot be in the future');
     }
     // A closed month never changes: a payout back-dated into one is refused.
     if (this.monthLocks) await this.monthLocks.assertOpenOn(paidAtDate, 'its payouts');
+    // A closed bank day would no longer agree with the bank (5 Dec 2026, like salaries).
+    await assertBankDayOpen(this.prisma, paidAtDate, 'a payout');
 
     const payment = await this.loadPayoutPayment(paymentId);
 

@@ -885,6 +885,9 @@ describe('Phase 16 Task 3: Bank Feed & Finance Confirmation', () => {
         expect(manualCreditEventAt({ source: 'finance_manual', receivedAt: new Date('2026-12-04T18:29:59.999Z'), createdAt: added })).toEqual(added);
         expect(manualCreditEventAt({ source: 'finance_manual', receivedAt: new Date('2026-12-04T15:45:00.000Z'), createdAt: added })).toEqual(new Date('2026-12-04T15:45:00.000Z'));
         expect(manualCreditEventAt({ source: 'bank_feed', receivedAt: new Date('2026-12-04T18:29:59.999Z'), createdAt: added })).toEqual(new Date('2026-12-04T18:29:59.999Z'));
+        // One rule with #276 (creditHasDateOnly): the stored flag, and the older 12:00 noon stamp, count as a date only.
+        expect(manualCreditEventAt({ source: 'finance_manual', receivedAt: new Date('2026-12-04T10:00:00.000Z'), receivedDateOnly: true, createdAt: added })).toEqual(added);
+        expect(manualCreditEventAt({ source: 'finance_manual', receivedAt: new Date('2026-12-04T06:30:00.000Z'), createdAt: added })).toEqual(added);
       });
     });
 

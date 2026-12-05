@@ -389,7 +389,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
         .post(`/payments/${rewardPayment.id}/record-payout`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({
-          bankUtr: `UTR-REW-${suffix}-1`,
+          bankUtr: `UTRREW${suffix}1`,
           receiverNameShown: seeker.name,
           paidAt: new Date().toISOString(),
         })
@@ -424,7 +424,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
         .post(`/payments/${rewardPayment.id}/record-payout`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({
-          bankUtr: `UTR-REW-${suffix}-1`,
+          bankUtr: `UTRREW${suffix}1`,
           receiverNameShown: seeker.name,
           paidAt: new Date().toISOString(),
         })
@@ -432,7 +432,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
 
       const payment1 = recordRes.body.payment ?? recordRes.body;
       expect(payment1.status).toBe('succeeded');
-      expect(payment1.bankUtr).toBe(`UTR-REW-${suffix}-1`);
+      expect(payment1.bankUtr).toBe(`UTRREW${suffix}1`);
 
       // Account verified
       const verifiedAcc = await prisma.payoutAccount.findUniqueOrThrow({ where: { id: accountId } });
@@ -553,7 +553,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
         .post(`/payments/${payoutPayment.id}/record-payout`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({
-          bankUtr: `UTR-REF-${suffix}-1`,
+          bankUtr: `UTRREF${suffix}1`,
           receiverNameShown: 'Anil Referral Partner',
           paidAt: new Date().toISOString(),
         })
@@ -709,7 +709,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
         .post(`/payments/${refundPayment.id}/record-payout`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({
-          bankUtr: `UTR-BIZREF-${suffix}-MISMATCH`,
+          bankUtr: `UTRBIZREF${suffix}MISMATCH`,
           receiverNameShown: 'Completely Unrelated Person',
           paidAt: new Date().toISOString(),
         })
@@ -732,7 +732,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
         .post(`/payments/${refundPayment.id}/record-payout`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({
-          bankUtr: `UTR-BIZREF-${suffix}-MATCH`,
+          bankUtr: `UTRBIZREF${suffix}MATCH`,
           receiverNameShown: 'Suresh Patel',
           paidAt: new Date().toISOString(),
         })
@@ -740,7 +740,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
 
       const payment3 = matchRes.body.payment ?? matchRes.body;
       expect(payment3.status).toBe('succeeded');
-      expect(payment3.bankUtr).toBe(`UTR-BIZREF-${suffix}-MATCH`);
+      expect(payment3.bankUtr).toBe(`UTRBIZREF${suffix}MATCH`);
     });
   });
 
@@ -862,7 +862,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
         .post(`/payments/${payment.id}/record-payout`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({
-          bankUtr: `UTR-COOL-${suffix}-FAIL`,
+          bankUtr: `UTRCOOL${suffix}FAIL`,
           receiverNameShown: 'Deepak Sharma',
           paidAt: new Date().toISOString(),
         })
@@ -887,7 +887,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
         .post(`/payments/${payment.id}/record-payout`)
         .set('Authorization', `Bearer ${financeToken}`)
         .send({
-          bankUtr: `UTR-COOL-${suffix}-SUCCESS`,
+          bankUtr: `UTRCOOL${suffix}SUCCESS`,
           receiverNameShown: 'Deepak Sharma',
           paidAt: new Date().toISOString(),
         })
@@ -945,7 +945,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
     });
 
     it('verifies unique UTR enforcement: cannot reuse an existing UTR', async () => {
-      const reusedUtr = `UTR-BIZREF-${suffix}-MATCH`;
+      const reusedUtr = `UTRBIZREF${suffix}MATCH`;
 
       const payment = await prisma.payment.create({
         data: {

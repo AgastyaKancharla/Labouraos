@@ -227,7 +227,7 @@ export const financeSidebar: SidebarConfig = {
     {
       label: 'navSection.moneyOut',
       items: [
-        { screen: 'FN-Refunds', label: 'nav.refunds', icon: 'refunds', badge: { tone: 'tomato', source: 'refunds-due' } },
+        { screen: 'FN-Refunds', label: 'nav.refunds', icon: 'refunds', badge: { tone: 'tomato', source: 'finance-refunds-open', hint: 'refunds owed or approved and waiting to be paid' } },
         { screen: 'FN-Payouts', label: 'nav.payouts', icon: 'payouts', badge: { tone: 'gold', source: 'payouts-due' } },
         { screen: 'FN-Expenses', label: 'nav.expensesAndBills', icon: 'expenses', badge: { tone: 'gold', source: 'expenses-to-approve' } },
         { screen: 'FN-Salaries', label: 'nav.salaries', icon: 'salaries' },

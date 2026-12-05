@@ -6,6 +6,7 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { OWN_PAY_ANSWER } from '../../common/rbac/money-visibility';
 import { PayrollService } from './payroll.service';
+import { StaffSalaryAccountService } from './staff-salary-account.service';
 
 type AuthedRequest = Request & { user: JwtPayload } & Record<string, unknown>;
 
@@ -21,7 +22,17 @@ type AuthedRequest = Request & { user: JwtPayload } & Record<string, unknown>;
 @UseGuards(JwtAuthGuard, RbacGuard)
 @RequireRoles('manager', 'team_lead', 'call_agent', 'field_agent', 'finance')
 export class PayrollSelfController {
-  constructor(private readonly payroll: PayrollService) {}
+  constructor(
+    private readonly payroll: PayrollService,
+    private readonly salaryAccounts: StaffSalaryAccountService,
+  ) {}
+
+  /** 5 Dec 2026: where my salary is paid, masked (Finance keeps it; never the full value here). */
+  @Get('my-salary-account')
+  @RequireRoles('manager', 'team_lead', 'call_agent', 'field_agent', 'finance')
+  mySalaryAccount(@Req() req: AuthedRequest) {
+    return this.salaryAccounts.mine(req.user.sub);
+  }
 
   @Get('my-payslips')
   @RequireRoles('manager', 'team_lead', 'call_agent', 'field_agent', 'finance')
