@@ -8,7 +8,7 @@ import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { formatINR } from '../../../lib/format/money';
 import { formatMobile } from '../../../lib/format/phone';
-import { SEEKER_STATUS, guaranteePill } from '../_kit/labels';
+import { guaranteePill, seekerStatusOf } from '../_kit/labels';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import {
@@ -42,6 +42,7 @@ export interface JobSeekerRow {
   salaryMaxPaise: number;
   salaryPeriod: string | null;
   status: string;
+  refundBeingPaid?: boolean;
   hits: number;
   maxHits: number;
   kyc: 'verified' | 'pending' | 'failed' | 'none';
@@ -122,8 +123,8 @@ export default function JobSeekersList() {
     {
       key: 'status',
       header: 'Status',
-      cell: (r) => <StatusPill tone={SEEKER_STATUS[r.status]?.tone ?? 'muted'}>{SEEKER_STATUS[r.status]?.label ?? r.status}</StatusPill>,
-      csv: (r) => SEEKER_STATUS[r.status]?.label ?? r.status,
+      cell: (r) => <StatusPill tone={seekerStatusOf(r.status, r.refundBeingPaid).tone}>{seekerStatusOf(r.status, r.refundBeingPaid).label}</StatusPill>,
+      csv: (r) => seekerStatusOf(r.status, r.refundBeingPaid).label,
     },
     { key: 'hits', header: 'Hits', cell: (r) => <Hits count={r.hits} max={r.maxHits} />, csv: (r) => r.hits },
     { key: 'kyc', header: 'KYC', cell: (r) => <StatusPill tone={KYC[r.kyc].tone}>{KYC[r.kyc].label}</StatusPill>, csv: (r) => KYC[r.kyc].label, hideOnPhone: true },

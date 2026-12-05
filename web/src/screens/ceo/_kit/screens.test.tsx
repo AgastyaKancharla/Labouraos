@@ -499,6 +499,32 @@ describe('Money in and claims lists', () => {
     expect(screen.getAllByText('No-bypass charge').length).toBeGreaterThan(0);
   });
 
+  it('payments: a ₹499 first hire recorded as paid outside the app says how it was paid (not "UPI")', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/payments/in': {
+        rows: [
+          { id: 'p3', code: 'PAY-3', at: '2026-11-10T08:32:00Z', amountPaise: 49900, type: 'first_hire_fee', method: 'cash', reference: null, confirmedBy: 'recorded_outside', jobSeeker: null, business: { id: 'b1', code: 'BZ-00001', name: 'Cash Café' }, placement: null },
+          { id: 'p4', code: 'PAY-4', at: '2026-11-10T09:00:00Z', amountPaise: 49900, type: 'first_hire_fee', method: 'bank_transfer', reference: null, confirmedBy: 'recorded_outside', jobSeeker: null, business: { id: 'b2', code: 'BZ-00002', name: 'Bank Bakery' }, placement: null },
+        ],
+        total: 2,
+        page: 1,
+        pageSize: 25,
+        summary: { receivedInclGstPaise: 99800, matched: 2, unmatchedCredits: 0, amountMismatches: 0, duplicatesToRefund: 0 },
+        byType: { activationPaise: 0, activationCount: 0, placementFeePaise: 99800, placementCount: 0, gstPaise: 0, refundsPaidPaise: 0, netPaise: 99800 },
+        unmatched: [],
+        unpaidFees: { withinDue: [], overdue: [] },
+      },
+    });
+    signInAs('ceo');
+    renderScreen(<PaymentsIn />, { portal: 'ceo', path: '/ceo/payments', now: NOW });
+    expect(await screen.findByText('Cash Café')).toBeInTheDocument();
+    expect(screen.getByText('Cash')).toBeInTheDocument();
+    expect(screen.getByText('Bank transfer')).toBeInTheDocument();
+    expect(screen.queryByText('UPI')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Paid outside the app · recorded')).toHaveLength(2);
+  });
+
   it('claims: shows the decision and the search progress', async () => {
     mockApi({
       ...common,

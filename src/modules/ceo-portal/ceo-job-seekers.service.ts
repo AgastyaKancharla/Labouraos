@@ -13,6 +13,7 @@ import {
   Paged,
   PageRequest,
   DateRange,
+  PAYOUT_DUE_STATUSES,
   RECEIVED_STATUSES,
   RefundBucket,
   contains,
@@ -31,6 +32,14 @@ export const NOT_PAID_STATUSES = ['lead', 'consented', 'pending_activation'];
 /** Statuses that end the job seeker's journey (no more matching). */
 export const ENDED_STATUSES = ['placed', 'deactivated', 'closed'];
 /** An interview row that counts as an offer made to him (anything but a cancelled booking). */
+/** Placement statuses of someone already selected or working (not in the pool to match). */
+export const SELECTED_OR_WORKING_PLACEMENT = ['awaiting_payment', 'confirmed', 'active'];
+/**
+ * "Active in pool" (CEO check 5 Dec 2026): active job seekers who are not already selected or
+ * working through Laboura (a live placement), whatever their status says.
+ */
+export const IN_POOL = { status: 'active', placements: { none: { status: { in: SELECTED_OR_WORKING_PLACEMENT } } } } satisfies Prisma.JobSeekerWhereInput;
+
 export const OFFER_STATUSES = ['offered', 'confirmed', 'declined', 'no_reply', 'completed', 'no_show', 'no_result'];
 
 export interface JobSeekerListQuery {
@@ -51,6 +60,8 @@ export interface JobSeekerListQuery {
 
 export interface JobSeekerRow {
   id: string;
+  /** CEO check 5 Dec 2026: his refund is approved (status "refunded") but Finance has not paid it yet. */
+  refundBeingPaid?: boolean;
   code: string;
   name: string;
   phone: string;
@@ -213,6 +224,7 @@ export class CeoJobSeekersService {
           trades: { select: { trade: true, isPrimary: true } },
           identityVerifications: { select: { status: true }, orderBy: { createdAt: 'desc' } },
           registeredBy: { select: { name: true } },
+          payments: { where: { type: 'refund', status: { in: PAYOUT_DUE_STATUSES } }, select: { id: true }, take: 1 },
           // The hits that count now, counted like the profile's "Hits 1 of 3" (not reversed, not from an
           // earlier guarantee), so the list and the profile never disagree (Team Lead browser test B5, 5 Dec).
           _count: { select: { hits: { where: { reversedAt: null, supersededAt: null } } } },
@@ -236,6 +248,7 @@ export class CeoJobSeekersService {
         salaryMaxPaise: s.maxSalary,
         salaryPeriod: s.salaryPeriod,
         status: s.status,
+        refundBeingPaid: s.status === 'refunded' && (s.payments ?? []).length > 0,
         hits: s._count.hits,
         maxHits: policy.maxHits,
         kyc: this.kycOf(s.identityVerifications),
@@ -276,7 +289,7 @@ export class CeoJobSeekersService {
     const guaranteeStart = new Date(now.getTime() - guaranteeDays * DAY_MS);
     const [activeInPool, registeredNotPaid, waitingOnKyc, withinFiveDaysOfRefund, atTwoOfThreeHits, deactivatedThisMonth, paidWaitingForId] =
       await Promise.all([
-        this.prisma.jobSeeker.count({ where: { ...base, status: 'active' } }),
+        this.prisma.jobSeeker.count({ where: { ...base, ...IN_POOL } }),
         this.prisma.jobSeeker.count({ where: { ...base, status: { in: NOT_PAID_STATUSES } } }),
         this.prisma.jobSeeker.count({
           where: {
@@ -437,6 +450,7 @@ export class CeoJobSeekersService {
       phone: seeker.phone,
       whatsappPhone: seeker.whatsappPhone,
       status: seeker.status,
+      refundBeingPaid: seeker.status === 'refunded' && refunds.some((r) => PAYOUT_DUE_STATUSES.includes(r.status)),
       // 4 Dec 2026: on older terms? The profile offers "Send terms link" (Team Lead, Manager, CEO).
       terms: await this.termsOf(seeker.id),
       createdAt: seeker.createdAt.toISOString(),

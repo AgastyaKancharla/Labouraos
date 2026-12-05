@@ -14,6 +14,12 @@ export const SEEKER_STATUS: Record<string, { label: string; tone: StatusTone }> 
   closed: { label: 'Closed', tone: 'muted' },
   refunded: { label: 'Refunded · can pay again', tone: 'muted' },
 };
+/** CEO check 5 Dec 2026: "Refunded" only once Finance has paid it; until then "Refund approved · being paid". */
+export function seekerStatusOf(status: string, refundBeingPaid?: boolean): { label: string; tone: StatusTone } {
+  if (status === 'refunded' && refundBeingPaid) return { label: 'Refund approved · being paid', tone: 'warn' };
+  return SEEKER_STATUS[status] ?? { label: status, tone: 'muted' };
+}
+
 export function guaranteePill(daysLeft: number | null) {
   if (daysLeft === null) return <span className="ceo-sub">—</span>;
   if (daysLeft < 0) return <StatusPill tone="danger">Ran out {Math.abs(daysLeft)} d ago</StatusPill>;
@@ -77,3 +83,19 @@ export const PAYMENT_TYPE: Record<string, string> = {
   referral_payout: 'Referral payout',
   joining_reward: 'Joining reward',
 };
+
+/** How money came in (Payment.method), as the books' "Paid by" says it: a ₹499 recorded outside the app keeps its own way. */
+export function paidByLabel(method: string | null | undefined): string {
+  switch (method) {
+    case 'gateway_card':
+      return 'Card';
+    case 'cash':
+      return 'Cash';
+    case 'bank_transfer':
+      return 'Bank transfer';
+    case 'other':
+      return 'Outside the app';
+    default:
+      return 'UPI';
+  }
+}

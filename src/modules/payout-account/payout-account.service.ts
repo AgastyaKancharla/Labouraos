@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PublicLinkStoreService } from '../../common/public-link-store.service';
 import { PricingService } from '../pricing/pricing.service';
 import { IdService } from '../../common/id/id.service';
@@ -119,13 +120,8 @@ export class PayoutAccountService {
         where: { id: actorId },
         select: { id: true },
       });
-      if (!staff && this.prisma.staff?.findFirst) {
-        const fallbackStaff = await this.prisma.staff.findFirst({
-          where: { role: 'ceo' },
-          select: { id: true },
-        });
-        if (fallbackStaff) effectiveActorId = fallbackStaff.id;
-      }
+      // Not a staff member (a partner on his own link, or a job): the System, never the CEO (5 Dec 2026).
+      if (!staff) effectiveActorId = SYSTEM_ACTOR_ID;
     }
 
     await this.auditService.log({

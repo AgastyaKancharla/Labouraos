@@ -18,6 +18,8 @@ export interface Overview {
   leadToMoney: PlanRow[];
   /** Where each target comes from (absent from older answers). */
   planSource?: Record<string, 'team_split' | 'company_plan' | 'agent_targets' | null>;
+  /** 5 Dec (S16): a period across months: each month's plan for its days, added up, and the work done (null in one month). */
+  periodPlan?: { months: string[]; rows: { metric: string; label: string; target: number | null; done: number }[] } | null;
   rates: { key: string; label: string; now: number | null; unit: 'out_of_10' | 'days' }[];
   byTeam: {
     teamLeadId: string;
