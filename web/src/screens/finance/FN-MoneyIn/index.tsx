@@ -45,6 +45,8 @@ export interface MoneyInRow {
   status: 'matched_auto' | 'matched_finance' | 'tds_recorded' | 'less' | 'wrong_amount' | 'not_matched' | 'duplicate' | 'returned' | 'ignored';
   /** 3 Dec: added from the statement and matched by the reference in its note (still confirmed by Finance). */
   matchedByReference?: boolean;
+  /** Codex on #272: linked by Finance to a ₹499 already recorded as paid outside the app. */
+  linkedPaidOutside?: boolean;
   shortByPaise: number | null;
   tds: { id: string; amountPaise: number; status: string } | null;
   returnedUtr: string | null;
@@ -65,6 +67,7 @@ function statusText(r: MoneyInRow): { tone: 'good' | 'warn' | 'crit' | 'info' | 
     case 'matched_finance':
       // 3 Dec: a credit added from the statement that matched by its reference is still Finance's
       // confirmation (it is not counted as automatic), but it was not matched by hand either.
+      if (r.linkedPaidOutside) return { tone: 'good', text: 'Linked to ₹499 recorded outside the app' };
       return { tone: 'good', text: r.matchedByReference ? 'Matched by reference (added by Finance)' : 'Matched by Finance' };
     case 'tds_recorded':
       return { tone: 'good', text: `TDS ${r.tds ? formatINR(r.tds.amountPaise) : ''} recorded` };
@@ -152,6 +155,47 @@ function Actions({ r }: { r: MoneyInRow }) {
 }
 
 
+/**
+ * "₹499 paid outside the app" (owner, 4 Dec 2026; AGENTS.md §6): Finance or the CEO records a
+ * business's first-hire ₹499 paid before the software asked (cash, UPI or bank straight to us).
+ * The CEO does it on the business (FirstHireCard); Finance has no business page, so it is here.
+ * The server records it once as a payment with its own invoice and refuses a second record (409).
+ */
+function RecordFirstHireOutside() {
+  return (
+    <FormAction
+      label="Record ₹499 paid outside"
+      title="Record a business ₹499 paid outside the app"
+      description="Only for a business's first-hire ₹499 paid before the software asked for it. It is counted once as money in, with its own invoice. If it went into the bank, press Match on that statement credit afterwards and link it to this ₹499 — it is not counted twice."
+      confirmLabel="Record the ₹499"
+      fields={[
+        { name: 'code', kind: 'text', label: 'Business code', required: true, placeholder: 'BZ-00001' },
+        {
+          name: 'method',
+          kind: 'select',
+          label: 'Paid by',
+          required: true,
+          options: [
+            { value: '', label: 'Choose how it was paid' },
+            { value: 'cash', label: 'Cash' },
+            { value: 'upi_direct', label: 'UPI to the company account' },
+            { value: 'bank_transfer', label: 'Bank transfer' },
+            { value: 'other', label: 'Other' },
+          ],
+        },
+        { name: 'note', kind: 'text', label: 'How and when it was paid', required: true, placeholder: 'Cash to Sanket, 26 Nov' },
+      ]}
+      run={(v) =>
+        api.post(`/businesses/${encodeURIComponent(String(v.code).trim().toUpperCase())}/first-hire/paid-outside`, {
+          method: v.method,
+          note: String(v.note ?? '').trim(),
+        })
+      }
+      success="₹499 recorded as paid outside the app"
+    />
+  );
+}
+
 export default function MoneyIn() {
   const to = useScreenPath();
   const now = useNow(60_000);
@@ -201,7 +245,12 @@ export default function MoneyIn() {
         period={period}
         onPeriodChange={setPeriod}
         showSearch={false}
-        actions={<AddFromStatement />}
+        actions={
+          <>
+            <AddFromStatement />
+            <RecordFirstHireOutside />
+          </>
+        }
       />
       <StatGrid>
         <StatTile label="Received" value={s ? formatINR(s.receivedPaise) : '—'} tone="good" loading={loading} detail={s ? `${s.receivedCount} payments` : undefined} />

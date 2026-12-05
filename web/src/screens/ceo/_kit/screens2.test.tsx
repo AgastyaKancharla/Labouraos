@@ -972,6 +972,14 @@ describe('Pricing & policy', () => {
     expect(await screen.findByTestId('job-runs-deleted')).toHaveTextContent('120');
     expect(screen.getByText("Deleted after 90 days · each job's latest run kept")).toBeInTheDocument();
   });
+
+  it('keeping data: a failed load shows the error, not "0 deleted" or "has not run yet"', async () => {
+    mockApi({ ...common, 'GET /retention/summary': apiError(500, 'Something broke') });
+    render(<KeepingData />, '/ceo/pricing/data');
+    expect(await screen.findByText('Could not load the last run.')).toBeInTheDocument();
+    expect(screen.queryByText('The clean-up has not run yet.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Profiles anonymised last run')).not.toBeInTheDocument();
+  });
 });
 
 describe('Referral partner pause', () => {

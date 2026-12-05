@@ -54,6 +54,9 @@ describe('First hire card', () => {
     signInAs('ceo');
     renderScreen(<FirstHireCard businessId="bz-2" viewer="ceo" />, { portal: 'ceo', path: '/ceo/businesses/bz-2' });
     expect(await screen.findByTestId('first-hire-card')).toHaveTextContent('Earlier agreement (1.2)');
+    // CEO check 5 Dec 2026: never "Not paid yet" for a business that is not asked for the ₹499.
+    expect(screen.getByText('Not asked · earlier agreement')).toBeInTheDocument();
+    expect(screen.queryByText('Not paid yet')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Send ₹499 link' })).toBeNull();
     await user.type(screen.getByLabelText('How the ₹499 was paid'), 'Cash to Sanket, 26 Nov');
     // Owner, 4 Dec 2026: it is recorded as a payment, so how it was paid is asked first.

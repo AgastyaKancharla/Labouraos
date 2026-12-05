@@ -121,3 +121,8 @@ export function ageOn(dateOfBirthKey: string, todayKey: string): number {
   if (tm < bm || (tm === bm && td < bd)) age -= 1;
   return age;
 }
+
+/** "1 day", "2.3 days" (CEO check 5 Dec 2026: no "1 days"). */
+export function formatDays(n: number): string {
+  return `${n} day${n === 1 ? '' : 's'}`;
+}

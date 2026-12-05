@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import {
   InboundCallEvent,
   InboundCallResult,
@@ -82,15 +83,9 @@ export class RealTelephonyProvider implements TelephonyProvider {
         `[DPDP NOTICE] Affirmative recording consent verified for call ${event.callId}`,
       );
 
-      // System or actor logging the DPDP consent
-      let actor = await this.prisma.staff.findFirst({
-        where: { role: 'ceo' },
-      });
-      if (!actor) {
-        actor = await this.prisma.staff.findFirst();
-      }
-
-      if (actor) {
+      // The caller's consent on the phone system: the System's, never the CEO's (CEO check 5 Dec 2026).
+      const actor = { id: SYSTEM_ACTOR_ID };
+      {
         const auditLog = await this.auditService.log({
           actorId: actor.id,
           action: 'dpdp_consent.recorded',
@@ -158,11 +153,9 @@ export class RealTelephonyProvider implements TelephonyProvider {
     const recordingEnabled = Boolean(params.recordCall);
 
     if (recordingEnabled) {
-      let actor = await this.prisma.staff.findFirst({ where: { role: 'ceo' } });
-      if (!actor) {
-        actor = await this.prisma.staff.findFirst();
-      }
-      if (actor) {
+      // The phone system's announcement: the System's, never the CEO's (CEO check 5 Dec 2026).
+      const actor = { id: SYSTEM_ACTOR_ID };
+      {
         await this.auditService.log({
           actorId: actor.id,
           action: 'dpdp_consent.outbound_announcement',

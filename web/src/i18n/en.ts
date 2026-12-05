@@ -468,7 +468,7 @@ export const en = {
   "cc.bypassCharges": "No-bypass charges {amount} · {count}",
   "cc.refundExposure": "Refund exposure",
   "cc.act": "Act",
-  "cc.awaitingApproval": "owed now, waiting for approval",
+  "cc.awaitingApproval": "owed now (due, or raised and not paid yet)",
   "cc.atRisk": "at risk if not resolved",
   "cc.payoutsDue": "Payouts due",
   "cc.failed": "{count} failed",

@@ -186,6 +186,14 @@ export class FinanceController {
     return this.books.matches(id);
   }
 
+  /** Link a statement credit to a ₹499 already recorded as paid outside the app (no second payment). */
+  @Post('bank-credits/:id/link-paid-outside')
+  @RequireRoles('ceo', 'finance')
+  @HttpCode(HttpStatus.OK)
+  linkPaidOutside(@Param('id') id: string, @Body() body: { paymentId?: unknown; note?: unknown }, @Req() req: AuthedRequest) {
+    return this.books.linkPaidOutside(id, body ?? {}, req.user.sub);
+  }
+
   @Post('bank-credits/:id/return')
   @RequireRoles('ceo', 'finance')
   @HttpCode(HttpStatus.OK)

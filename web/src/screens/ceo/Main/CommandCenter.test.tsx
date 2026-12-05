@@ -109,7 +109,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
   it('shows the pipeline, verticals, charts and health, every number linking to its list', async () => {
     mockApi(ccRoutes());
     renderCC();
-    expect(await screen.findByRole('link', { name: /Registered\s*412/ })).toHaveAttribute('href', '/ceo/job-seekers');
+    expect(await screen.findByRole('link', { name: /Registered in November\s*412/ }, { timeout: 5000 })).toHaveAttribute('href', '/ceo/job-seekers');
     expect(screen.getByRole('link', { name: /Joined\s*40/ })).toHaveAttribute('href', '/ceo/placements');
     const near = screen.getAllByRole('link', { name: /Close to a refund · next 15 days/ });
     expect(near[0]).toHaveAttribute('href', '/ceo/job-seekers/near-refund');
@@ -121,6 +121,52 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(screen.getByText('All running')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Net revenue/ })).toHaveAttribute('href', '/ceo/reports');
     expect(screen.getByRole('link', { name: /Payouts due/ })).toHaveAttribute('href', '/ceo/payments/out');
+  });
+
+  it('CEO check 5 Dec: one cohort in the pipeline, "1 day", labelled top area, readable activity, ₹499 and no-bypass in pricing', async () => {
+    const base = ccRoutes();
+    const v = base['GET /ceo/command-center/verticals'] as unknown as Record<string, Record<string, unknown>>;
+    const ins = base['GET /ceo/command-center/insights'] as Record<string, unknown>;
+    const pipe = base['GET /ceo/command-center/pipeline'] as unknown as Record<string, Record<string, unknown>>;
+    mockApi(
+      ccRoutes({
+        'GET /ceo/command-center/pipeline': { ...pipe, jobSeekers: { ...pipe.jobSeekers, registered: 8, paid: 2, paidPercent: 25, offered: 1, offeredPercent: 50, accepted: 1, acceptedPercent: 100, declined: 0 } },
+        'GET /ceo/command-center/verticals': {
+          ...v,
+          businesses: { ...v.businesses, topArea: 'JP Nagar', topAreaSigned: 1 },
+          vacancies: { ...v.vacancies, averageDaysToFill: 1 },
+        },
+        'GET /ceo/command-center/insights': {
+          ...ins,
+          activity: [{ id: 'a2', at: '2026-11-11T12:58:00Z', actor: null, action: 'job_seeker.hit', entityType: 'job_seeker', entityCode: 'JS-T0004' }],
+          pricing: { ...(ins.pricing as Record<string, unknown>), placementFeePercent: 15, gstPercent: 0, firstHireFeePaise: 49900, firstHireRefundDays: 15, noBypassMonths: 12, noBypassPercent: 15 },
+        },
+      }),
+    );
+    renderCC();
+    expect(await screen.findByText(/Job seekers who registered in November · each step counts the same people/)).toBeInTheDocument();
+    expect(await screen.findByText('25% of those registered in November')).toBeInTheDocument();
+    expect(screen.getByText('50% of those who paid')).toBeInTheDocument();
+    expect(await screen.findByText('Avg time to fill: 1 day')).toBeInTheDocument();
+    expect(screen.getByText('Top area: JP Nagar · most signed businesses (1)')).toBeInTheDocument();
+    expect(await screen.findByText('System recorded a hit on')).toBeInTheDocument();
+    expect(screen.getByText(/Business first hire · no guarantee/)).toBeInTheDocument();
+    expect(screen.getByText(/No-bypass · of first month's salary, hired within 12 months/)).toBeInTheDocument();
+  });
+
+  it('CEO check 5 Dec: an approved refund not paid yet is owed now, and the guarantee parts add up to the total', async () => {
+    const base = ccRoutes();
+    const money = base['GET /ceo/command-center/money'] as Record<string, unknown>;
+    const g = base['GET /growth/money-under-guarantee'] as { range: Record<string, unknown> };
+    mockApi(
+      ccRoutes({
+        'GET /ceo/command-center/money': { ...money, refundExposure: { owedNowPaise: 49900, owedNowCount: 1, approvedToPayPaise: 49900, approvedToPayCount: 1, atRiskPaise: 0, totalPaise: 49900 } },
+        'GET /growth/money-under-guarantee': { ...g, range: { ...g.range, total: { receivedPaise: 2094300, couldGoBackPaise: 1894700, safelyEarnedPaise: 149700, refundedPaise: 49900 } } },
+      }),
+    );
+    renderCC();
+    expect(await screen.findByTestId('cc-approved-to-pay')).toHaveTextContent('incl. ₹499 approved, waiting for Finance to pay');
+    expect(await screen.findByTestId('cc-guarantee-refunded')).toHaveTextContent('₹499 refunded or refund approved');
   });
 
   it('shows paid no-bypass charges in the net revenue breakdown when there are any', async () => {
