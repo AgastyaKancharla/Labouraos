@@ -14,6 +14,7 @@ import { ActionButton } from '../../ceo/_kit/actions';
 import { Kv, humanize } from '../../ceo/_kit/kit';
 import { OwnerPhotos } from '../../ceo/_kit/photos';
 import { homeBack, useRecordsPortal } from '../../ceo/_kit/records';
+import { BusinessTabs } from '../../ceo/_kit/tabs';
 
 /**
  * Businesses and vacancies to check — Master Guide rev 211–212 (25 Nov). Every business the
@@ -267,13 +268,16 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
 }
 
 export default function BusinessChecks() {
-  const { api: base, link } = useRecordsPortal();
+  const { api: base, link, ceo } = useRecordsPortal();
+  // The CEO opens this as the Businesses "To check (reasons)" tab: same back link and tabs as the others (browser test 5 Dec, NB-13).
+  const businesses = ceo ? link('C-Businesses') : null;
   const query = useQuery({ queryKey: [base, 'business-checks'], queryFn: () => api.get<{ businesses: BusinessRow[]; vacancies: VacancyRow[] }>(`${base}/business-checks`) });
   const d = query.data;
   const money = (v: VacancyRow) => `${v.salaryMinPaise !== null ? formatINR(v.salaryMinPaise) : '—'}${v.salaryMaxPaise && v.salaryMaxPaise !== v.salaryMinPaise ? `–${formatINR(v.salaryMaxPaise).replace('₹', '')}` : ''}${v.salaryPeriod === 'daily' ? ' a day' : ' a month'}`;
   return (
     <div className="lb-page">
-      <TopBar back={homeBack(link)} title="Businesses and vacancies to check" subtitle="Everything the automatic check could not confirm — every one, oldest first." />
+      <TopBar back={businesses ? { to: businesses, label: 'Businesses' } : homeBack(link)} title="Businesses and vacancies to check" subtitle="Everything the automatic check could not confirm — every one, oldest first." />
+      {businesses && <BusinessTabs />}
       <StatGrid>
         <StatTile label="Businesses to check" value={d?.businesses.length ?? '—'} tone="gold" loading={query.isPending} />
         <StatTile label="Small businesses" value={d?.businesses.filter((b) => b.smallBusiness).length ?? '—'} tone="orange" loading={query.isPending} />

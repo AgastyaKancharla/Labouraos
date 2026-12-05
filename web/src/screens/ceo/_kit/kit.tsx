@@ -347,8 +347,8 @@ export function htmlTable(headers: readonly string[], rows: readonly (readonly (
 }
 
 /** Options for a filter dropdown from a facet list. */
-export function facetOptions(allLabel: string, values: readonly string[] | undefined): { value: string; label: string }[] {
-  return [{ value: '', label: allLabel }, ...(values ?? []).map((v) => ({ value: v, label: v }))];
+export function facetOptions(allLabel: string, values: readonly string[] | undefined, label: (value: string) => string = (v) => v): { value: string; label: string }[] {
+  return [{ value: '', label: allLabel }, ...(values ?? []).map((v) => ({ value: v, label: label(v) }))];
 }
 
 export function useStableFilters<T extends Record<string, QueryValue>>(filters: T): T {

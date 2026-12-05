@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -81,7 +81,9 @@ describe('C-Reports and the kept company report', () => {
     signInAs('ceo');
     renderScreen(<CeoReports />, { portal: 'ceo', path: '/ceo/reports?week=2026-11-09', route: '/ceo/reports', now: NOW });
     expect(await screen.findByText('120')).toBeInTheDocument();
-    expect(screen.getByText('₹4.68L')).toBeInTheDocument();
+    // The Net revenue tile, and November's bar of the month chart (in rupees since 5 Dec): the same ₹4.68L twice, by design.
+    expect(within(screen.getByRole('link', { name: /Net revenue/ })).getByText('₹4.68L')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /₹4\.68L/ })).toBeInTheDocument();
     expect(screen.getByText('₹1,000')).toBeInTheDocument();
     expect(screen.getByText('Team South · 9–15 Nov')).toBeInTheDocument();
     expect(api.calls('GET /ceo/reports')).toHaveLength(0);

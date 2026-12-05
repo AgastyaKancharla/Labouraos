@@ -42,6 +42,32 @@ export interface ListQuery {
 
 const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out', 'replaced', 'completed', 'guarantee_ended'];
 
+/**
+ * The Introductions register's outcome for one business × job seeker pair. It follows the latest
+ * interview's own status, so a declined, unanswered or cancelled offer no longer reads "Interview
+ * booked" (CEO browser test 5 Dec, NB-05: JS-T0004 declined at Reddy mess — a hit — but the
+ * register, the anti-bypass evidence, still said "Interview booked").
+ */
+export function introductionOutcome(input: {
+  bypassSuspected: boolean;
+  placed: boolean;
+  interview: { status: string; result: string | null } | null;
+}): string {
+  const { interview } = input;
+  if (input.bypassSuspected && !input.placed) return 'bypass_suspected';
+  if (input.placed) return 'selected';
+  if (!interview) return 'shown';
+  // The owner said "selected" even if the placement row is not there (yet): never "waiting for the result".
+  if (interview.result === 'selected') return 'selected';
+  if (interview.result === 'not_selected') return 'not_selected';
+  if (interview.result === 'no_show' || interview.result === 'candidate_no_show' || interview.status === 'no_show') return 'no_show';
+  if (interview.status === 'declined' || interview.status === 'offer_declined' || interview.status === 'offer_rejected') return 'declined';
+  if (interview.status === 'no_reply') return 'no_reply';
+  if (interview.status === 'cancelled') return 'cancelled';
+  if (interview.status === 'completed' || interview.status === 'no_result') return 'waiting_for_result';
+  return 'interview_booked';
+}
+
 @Injectable()
 export class CeoBusinessesService {
   constructor(
@@ -462,13 +488,7 @@ export class CeoBusinessesService {
       const k = key(i.businessId, i.jobSeekerId);
       const placement = placementMap.get(k);
       const interview = interviewMap.get(k);
-      let outcome: string;
-      if (bypassSet.has(i.jobSeekerId) && !placement) outcome = 'bypass_suspected';
-      else if (placement) outcome = 'selected';
-      else if (interview?.result === 'not_selected') outcome = 'not_selected';
-      else if (interview?.result === 'no_show' || interview?.status === 'no_show') outcome = 'no_show';
-      else if (interview) outcome = 'interview_booked';
-      else outcome = 'shown';
+      const outcome = introductionOutcome({ bypassSuspected: bypassSet.has(i.jobSeekerId), placed: Boolean(placement), interview: interview ?? null });
       const until = new Date(i.shownAt);
       until.setUTCMonth(until.getUTCMonth() + policy.noBypassMonths);
       return {

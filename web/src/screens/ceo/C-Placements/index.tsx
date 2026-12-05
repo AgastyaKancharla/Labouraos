@@ -136,7 +136,7 @@ export default function PlacementsList() {
           ]}
         />
         <SelectFilter label="Trade" value={trade} onChange={setTrade} options={facetOptions('All trades', d?.facets.trades)} />
-        <DateFilter label="Joined" value={period} onChange={setPeriod} />
+        <DateFilter label="Joined (or selected, if not joined yet)" value={period} onChange={setPeriod} />
       </FilterPanel>
       <PagedTable
         list={list}

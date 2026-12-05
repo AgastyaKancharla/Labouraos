@@ -22,6 +22,7 @@ import {
   sumPaise,
 } from './ceo-common';
 import { phoneSearchWhere } from '../../common/phone/indian-mobile';
+import { CLOCK_RUNNING, NO_CLOCK_STATUSES, soonestFirstPages } from './job-seeker-clock';
 import { JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 
 /** Statuses of a job seeker who registered but has not paid yet. */
@@ -197,13 +198,15 @@ export class CeoJobSeekersService {
         : query.sort === 'newest'
           ? [{ createdAt: 'desc' }]
           : [{ paymentReceivedAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }];
+    // "Soonest first": this page's people, running clocks first (soonest deadline), then no clock (NB-06).
+    const pageIds = query.sort === 'latest' || query.sort === 'newest' ? null : await this.soonestFirstIds(where, query.page);
 
     const [total, seekers, summary, trades] = await Promise.all([
       this.prisma.jobSeeker.count({ where }),
       this.prisma.jobSeeker.findMany({
-        where,
+        where: pageIds ? { id: { in: pageIds } } : where,
         orderBy,
-        skip: query.page.skip,
+        skip: pageIds ? 0 : query.page.skip,
         take: query.page.pageSize,
         include: {
           trades: { select: { trade: true, isPrimary: true } },
@@ -218,9 +221,10 @@ export class CeoJobSeekersService {
       this.prisma.trade.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { name: true } }),
     ]);
 
-    const rows: JobSeekerRow[] = seekers.map((s) => {
-      // Rev 211: the 30 days count from guaranteeStartsAt (paid AND ID passed).
-      const counting = s.guaranteeStartsAt && !ENDED_STATUSES.includes(s.status);
+    const ordered = pageIds ? [...seekers].sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id)) : seekers;
+    const rows: JobSeekerRow[] = ordered.map((s) => {
+      // Rev 211: the 30 days count from guaranteeStartsAt (paid AND ID passed); none once ended, refunded or banned.
+      const counting = s.guaranteeStartsAt && !NO_CLOCK_STATUSES.includes(s.status);
       return {
         id: s.id,
         code: s.code,
@@ -245,6 +249,23 @@ export class CeoJobSeekersService {
       };
     });
     return { rows, total, page: query.page.page, pageSize: query.page.pageSize, summary, trades: trades.map((t) => t.name) };
+  }
+
+  /** The ids of one "Soonest first" page: running clocks by deadline, then everyone else, newest first. */
+  private async soonestFirstIds(where: Prisma.JobSeekerWhereInput, page: PageRequest): Promise<string[]> {
+    const clockWhere: Prisma.JobSeekerWhereInput = { AND: [where, CLOCK_RUNNING] };
+    const restWhere: Prisma.JobSeekerWhereInput = { AND: [where, { NOT: CLOCK_RUNNING }] };
+    const counting = await this.prisma.jobSeeker.count({ where: clockWhere });
+    const parts = soonestFirstPages(counting, page.skip, page.pageSize);
+    const [first, rest] = await Promise.all([
+      parts.counting.take
+        ? this.prisma.jobSeeker.findMany({ where: clockWhere, orderBy: [{ guaranteeStartsAt: 'asc' }, { createdAt: 'desc' }], skip: parts.counting.skip, take: parts.counting.take, select: { id: true } })
+        : Promise.resolve([]),
+      parts.rest.take
+        ? this.prisma.jobSeeker.findMany({ where: restWhere, orderBy: [{ createdAt: 'desc' }], skip: parts.rest.skip, take: parts.rest.take, select: { id: true } })
+        : Promise.resolve([]),
+    ]);
+    return [...first, ...rest].map((r) => r.id);
   }
 
   /** The six tiles on the Job Seekers list ("right now", not filtered). */
