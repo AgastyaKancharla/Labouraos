@@ -12,6 +12,7 @@ import { useNavBadgeCounts } from '../portals/badges';
 import { screenPath, type PortalDef } from '../portals';
 import { PortalContext } from '../portals/PortalContext';
 import { usePortalNotifications } from '../portals/notifications';
+import { TestSiteStrip } from './TestSiteStrip';
 import { NotificationBell } from './NotificationBell';
 import { usePhoneLayout } from '../lib/usePhoneLayout';
 import { NavBadge } from './Badge';
@@ -228,6 +229,7 @@ function PortalShell({ portal, children }: { portal: PortalDef; children: ReactN
       <main id="main" className="lb-shell__main" tabIndex={-1}>
         <div className="swoosh lb-shell__swoosh" />
         <div className="lb-shell__content">
+          <TestSiteStrip portal={portal.key} />
           {OFFICE_ATTENDANCE_PORTALS.includes(portal.key) && <StatusBanner />}
           {children}
         </div>
@@ -293,6 +295,7 @@ function ConsoleShell({ portal, children }: { portal: PortalDef; children: React
         </header>
         <div className="swoosh lb-console__swoosh" />
         <main id="main" className="wrap lb-console__main" tabIndex={-1}>
+          <TestSiteStrip portal={portal.key} />
           <StatusBanner />
           {portal.key === 'call-agent' && <UnfinishedRegistrationBanner />}
           {children}

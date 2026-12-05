@@ -2003,3 +2003,18 @@ img.lb-staffphoto {
 .lb-bell__donetoday summary {
   cursor: pointer;
 }
+
+/* B17 (5 Dec): "TEST SITE" on every staff screen of the test server. */
+.lb-testsite {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: #fff4cc;
+  border: 1px solid #e0b100;
+  color: #5a4500;
+  font-size: 13px;
+}
+.lb-testsite strong { letter-spacing: 0.06em; }

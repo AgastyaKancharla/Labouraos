@@ -57,6 +57,8 @@ export interface ApiNotification {
 }
 
 export interface NotificationBellData {
+  /** The server runs with pretend vendors (the test site): every staff screen says so (B17). */
+  testSite?: boolean;
   openCount: number;
   unseenCount: number;
   /** 1 Dec: per tab, and the red badge (To-dos waiting + info not seen yet). */
