@@ -7,12 +7,23 @@ import { useToast } from '../../../components/Toast';
 import { ApiError } from '../../../lib/api/errors';
 import './fin.css';
 
+/**
+ * A field's live check (NB-11 / NB-14, 5 Dec 2026): an error message shown under the field, and the
+ * confirm button stays disabled while any field has one. The server checks the same.
+ */
+type FieldCheck = (value: string | number | null, values: FormValues) => string | undefined;
+
 /** One input in a FormAction's confirm step. */
 export type FormFieldDef =
-  | { name: string; kind: 'text'; label: string; required?: boolean; hint?: string; placeholder?: string; initial?: string; inputMode?: 'numeric' | 'text'; warn?: (value: string) => string | undefined }
-  | { name: string; kind: 'money'; label: string; required?: boolean; hint?: string; initial?: number | null }
-  | { name: string; kind: 'select'; label: string; options: SelectOption[]; required?: boolean; initial?: string }
-  | { name: string; kind: 'date'; label: string; required?: boolean; hint?: string; initial?: string; max?: string };
+  | { name: string; kind: 'text'; label: string; required?: boolean; hint?: string; placeholder?: string; initial?: string; inputMode?: 'numeric' | 'text'; warn?: (value: string) => string | undefined; check?: FieldCheck }
+  | { name: string; kind: 'money'; label: string; required?: boolean; hint?: string; initial?: number | null; check?: FieldCheck }
+  | { name: string; kind: 'select'; label: string; options: SelectOption[]; required?: boolean; initial?: string; check?: FieldCheck }
+  | { name: string; kind: 'date'; label: string; required?: boolean; hint?: string; initial?: string; max?: string; check?: FieldCheck };
+
+/** "Keep it under N characters" (the server's limit for reasons and names). */
+export function maxChars(max: number): FieldCheck {
+  return (v) => (typeof v === 'string' && v.trim().length > max ? `Keep it to ${max} characters (now ${v.trim().length})` : undefined);
+}
 
 export type FormValues = Record<string, string | number | null>;
 
@@ -59,7 +70,8 @@ export function FormAction({
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.'),
   });
-  const missing = fields.some((f) => f.required && (values[f.name] === null || values[f.name] === ''));
+  const errors: Record<string, string | undefined> = Object.fromEntries(fields.map((f) => [f.name, f.check?.(values[f.name] ?? null, values)]));
+  const missing = fields.some((f) => (f.required && (values[f.name] === null || values[f.name] === '')) || Boolean(errors[f.name]));
   const set = (name: string, v: string | number | null) => setValues((old) => ({ ...old, [name]: v }));
   return (
     <>
@@ -86,9 +98,9 @@ export function FormAction({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {fields.map((f) =>
             f.kind === 'money' ? (
-              <MoneyField key={f.name} label={f.label} value={(values[f.name] as number | null) ?? null} onChange={(v) => set(f.name, v)} required={f.required} hint={f.hint} />
+              <MoneyField key={f.name} label={f.label} value={(values[f.name] as number | null) ?? null} onChange={(v) => set(f.name, v)} required={f.required} hint={f.hint} error={errors[f.name]} />
             ) : f.kind === 'date' ? (
-              <DateField key={f.name} label={f.label} value={String(values[f.name] ?? '')} onChange={(v) => set(f.name, v)} required={f.required} hint={f.hint} max={f.max} />
+              <DateField key={f.name} label={f.label} value={String(values[f.name] ?? '')} onChange={(v) => set(f.name, v)} required={f.required} hint={f.hint} max={f.max} error={errors[f.name]} />
             ) : f.kind === 'select' ? (
               <SelectField key={f.name} label={f.label} value={String(values[f.name] ?? '')} onChange={(v) => set(f.name, v)} options={f.options} required={f.required} />
             ) : (
@@ -99,6 +111,7 @@ export function FormAction({
                 onChange={(v) => set(f.name, v)}
                 required={f.required}
                 hint={f.warn?.(String(values[f.name] ?? '')) ?? f.hint}
+                error={errors[f.name]}
                 placeholder={f.placeholder}
                 inputMode={f.inputMode}
               />

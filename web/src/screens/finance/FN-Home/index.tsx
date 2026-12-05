@@ -42,6 +42,8 @@ export interface HomeResponse {
   };
   todo: {
     refundsWithinLimit: Count;
+    /** NB-03 (5 Dec 2026): approved refunds that cannot be paid yet (no payout details, flagged or in the 48-hour wait). */
+    refundsWaitingDetails?: Count;
     refundsWithCeo: Count;
     paymentsToSort: Count;
     payoutsReady: Count;
@@ -89,6 +91,9 @@ export default function MoneyToday() {
   const todo: TodoRow[] = d
     ? [
         { what: 'Refunds within your limit', ...d.todo.refundsWithinLimit, to: to('FN-Payouts') + '?who=refunds' },
+        ...(d.todo.refundsWaitingDetails && d.todo.refundsWaitingDetails.count > 0
+          ? [{ what: 'Refunds waiting for bank details (send the link)', ...d.todo.refundsWaitingDetails, to: to('FN-Payouts') + '?status=waiting' }]
+          : []),
         { what: 'Payments to sort out', ...d.todo.paymentsToSort, to: to('FN-MoneyIn') + '?status=needs' },
         { what: 'Payouts to pay today', ...d.todo.payoutsReady, to: to('FN-Payouts') + '?status=ready' },
         { what: 'Payouts that failed at the bank', ...d.todo.payoutsFailed, to: to('FN-Payouts') + '?status=failed' },

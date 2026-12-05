@@ -3,7 +3,7 @@ import { Card } from '../../../components/Card';
 import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
 import { istDateKey, formatTimeIST } from '../../../lib/format/date';
-import { FormAction, utrWarning } from './kit';
+import { FormAction, maxChars, utrWarning } from './kit';
 
 /**
  * M-1 (5 Dec 2026): a statement credit typed wrongly (₹4,990 for ₹499, the wrong day, a UTR typo)
@@ -42,7 +42,7 @@ export function CorrectCredit({ c, size = 'compact' }: { c: FixableCredit; size?
         { name: 'utr', kind: 'text', label: 'UTR / reference', initial: c.utr ?? '', warn: utrWarning },
         { name: 'payerName', kind: 'text', label: 'Payer name (if shown)', initial: c.payerName ?? '' },
         { name: 'remark', kind: 'text', label: 'Narration / note', initial: c.remark ?? '' },
-        { name: 'reason', kind: 'text', label: 'What was typed wrongly', required: true, placeholder: 'e.g. typed ₹4,990 instead of ₹499' },
+        { name: 'reason', kind: 'text', label: 'What was typed wrongly', required: true, check: maxChars(300), placeholder: 'e.g. typed ₹4,990 instead of ₹499' },
       ]}
       confirmLabel="Save the correction"
       run={(v) =>
@@ -73,7 +73,7 @@ export function VoidCredit({ c, matched = false, size = 'compact' }: { c: Fixabl
           ? 'Only for a line that is not on the bank statement at all. The payment it was matched to keeps its confirmation and gets a flag, so check which bank line really paid it. Logged with your name and reason.'
           : 'Only for a line that is not on the bank statement at all (typed twice, or from another account). It leaves Money in, Bank and the books, and its UTR is freed so the right line can be added. Logged with your name and reason.'
       }
-      fields={[{ name: 'reason', kind: 'text', label: 'Why it is voided', required: true, placeholder: 'e.g. typed twice, the real line is UTR …' }]}
+      fields={[{ name: 'reason', kind: 'text', label: 'Why it is voided', required: true, check: maxChars(300), placeholder: 'e.g. typed twice, the real line is UTR …' }]}
       confirmLabel="Void the credit"
       run={(v) => api.post(`/finance/bank-credits/${encodeURIComponent(c.id)}/void`, { reason: String(v.reason).trim() })}
       success={(res) => `Credit voided · its UTR is free to add again${closedNote(res)}`}

@@ -124,7 +124,7 @@ export default function Expenses() {
           onRetry={() => void query.refetch()}
           pageSize={50}
           download="expenses"
-          emptyTitle="No rows match these filters. Change a filter to see more."
+          emptyTitle={category || status || q ? "No rows match these filters. Change a filter to see more." : "No bills in this period yet."}
         />
       </Card>
       <Note>

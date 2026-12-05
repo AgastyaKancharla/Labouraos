@@ -1296,7 +1296,9 @@ export class PayrollService {
     total[header.indexOf('Correction (Rs)')] = rupees(sheet.totals.correctionsPaise);
     total[header.indexOf('Carried to next sheet (Rs)')] = rupees(sheet.totals.carryForwardPaise);
     total[header.indexOf('Net pay (Rs)')] = rupees(sheet.totals.netPaise);
-    total[header.indexOf('Status')] = sheet.status;
+    // NB-17 (5 Dec 2026): the same plain words as the people rows ("Draft", not "draft").
+    const SHEET_STATUS: Record<string, string> = { draft: 'Draft', with_ceo: 'With the CEO', returned: 'Sent back', approved: 'Approved', paid: 'Paid' };
+    total[header.indexOf('Status')] = SHEET_STATUS[sheet.status] ?? sheet.status;
     rows.push(total);
     return { filename: `salary-sheet-${sheet.month}.csv`, csv: toCsv(header, rows) };
   }
