@@ -180,8 +180,10 @@ export class BusinessController {
     @Param('id') businessId: string,
     @Body('accountAgentId') accountAgentId: string | undefined,
     @Req() req: Request & { user: JwtPayload },
+    // Owner decision 5 Dec 2026 (C2-15): { reason, verified? } — the CEO, for a check routed to the CEO only.
+    @Body('override') override?: unknown,
   ) {
-    return this.verificationService.approve(businessId, req.user.sub, accountAgentId);
+    return this.verificationService.approve(businessId, req.user.sub, accountAgentId, override);
   }
 
   @Post(':id/verification/reject')

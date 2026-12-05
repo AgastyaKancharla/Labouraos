@@ -37,6 +37,38 @@ The owner handed us both decisions on 5 Dec at 15:43. This page says what was bu
 
 AGENTS.md §6 (Businesses) and §7 now record the rule.
 
+## 1b. The CEO clears a check routed to him (CEO test C2-15, HIGH)
+
+**Bug (fixed):** even with the routing above, the CEO could not clear Reddy mess (BZ-00009) or V Stylish.
+- On the Waiting tab, Approve was refused: "No-documents businesses require your answered verification call…".
+- "Call the owner" needs a calling phone set for the CEO.
+- On "To check", Approve stayed grey because the small-business steps ask for a video call "with the Team Lead", and no Team Lead is involved.
+
+**Fixed (owner decision 15:43, "clear the check"):**
+- When the check is routed to the CEO, a CEO can **Approve with a reason (CEO)**. He writes why (at least 10 characters) and may tick what he actually verified: spoke to the owner, saw the owner's ID, saw the workplace, confirmed the address, saw a business proof, knows the owner personally.
+- This skips the Team Lead's answered verification call and the small-business steps. It still needs the signed agreement and, where it applies, the visit.
+- It is audited as an override:
+  - the `business.verification_approved` row carries `ceoOverride`, what was skipped and the ticks, with the reason;
+  - a separate `business.verification_ceo_override` row carries the reason;
+  - the status history and the closed review items say "override".
+- The API is `POST /businesses/:id/verification/approve` with `{ override: { reason, verified } }`.
+- A Manager or Team Lead is refused (`CEO_OVERRIDE_ONLY`). So is a CEO for a business whose check waits for a Team Lead or Manager (`CHECK_NOT_ROUTED_TO_CEO`). The normal Team Lead path is unchanged.
+- The button is on "To check" when Approve is blocked, and on the Waiting tab for checks routed to the CEO.
+- "Call the owner" now tells the CEO where to set his calling phone: Team & Access → Staff & roles → your own row → Access → "Set calling phone". The server's error says the same.
+
+**Tests:**
+- `business-check-route.spec.ts`: the reason and tick checks;
+- `business-auto-verification.e2e.spec.ts`: an owner account's small business without documents; the usual approve is refused; a Manager is refused; a short reason or unknown tick is refused; a CEO is refused on a Team Lead-routed business; a CEO approves with a reason; the audit rows are checked;
+- web `T-Checks.test.tsx`: the modal sends the reason and ticks, there is no button for a Team Lead, and the hint is shown.
+
+## 1c. No-bypass penalty stays 50% (owner, 5 Dec 20:39)
+
+- AGENTS.md §6 now says: the fee plus 50% on top of the fee, which is 15% × 1.5 = 22.5% of the first month's salary (+ GST when on). Settings already holds 50.
+- The C-Pricing row no longer says "the fee itself" for 0. It shows "the fee + N% of it on top".
+- The legal-document comment and its test now expect 22.5%, with the example "₹15,000 → ₹3,375".
+- Fixtures now use 50: `prisma/seed.ts`, the customer app's mock steps and an e2e fixture. The Command Center test expects 22.5%, and the customer agreement test checks "22.5%". `docs/PRODUCTION_SETUP.md` is updated, and the 4 Dec note D9 now says "do not set it to 0".
+- The agreement text itself is unchanged, because it already takes `{{bypassPercent}}` from Settings. No data was changed.
+
 ## 2. Joining message when the fee is paid
 
 **Template check:** `joining_confirmed` is the approved template, and its text is already about the future: "Hi {{candidateName}}, your joining at {{businessName}} is confirmed for {{joiningDate}}. Please reach on time, and call Laboura if anything changes." The text is unchanged. The SMS backup uses the same text.

@@ -135,4 +135,42 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     expect(screen.getByText('Kiran · Field agent')).toBeInTheDocument();
     expect(screen.getByText('Waiting for your check').closest('[class]')).toBeTruthy();
   });
+
+  it('C2-15 (owner, 5 Dec 2026): the CEO clears a check routed to him with a reason and ticks; the calling-phone hint says where to set it', async () => {
+    const reddy = {
+      ...small, id: 'b9', code: 'BZ-00009', name: 'Reddy mess',
+      verificationCall: { required: true, answeredAt: null },
+      checkBy: { to: 'ceo', name: null, label: "Waiting for the CEO's check" }, onboardedBy: { name: 'Agastya', role: 'field_agent', ownerAccount: true }, waitingForYou: true,
+      ceoOverride: { minReason: 10, checks: [{ key: 'spoke_to_owner', label: 'Spoke to the owner' }, { key: 'workplace_seen', label: 'Saw the workplace (visit, photo or video)' }] },
+    };
+    const api = mockApi({
+      'GET /ceo/business-checks': { businesses: [reddy], vacancies: [] },
+      'GET /ceo/businesses/b9/owner-photos': photos,
+      'POST /businesses/b9/verification/approve': { id: 'b9', verificationStatus: 'verified' },
+    });
+    renderScreen(<BusinessChecks />, { portal: 'ceo', path: '/ceo/checks' });
+    await screen.findByText('Waiting for your check (CEO)');
+    expect(screen.getAllByRole('button', { name: 'Approve' })[0]).toBeDisabled();
+    expect(screen.getByTestId('ceo-calling-phone-hint')).toHaveTextContent(/Team & Access → Staff & roles → your own row → Access → "Set calling phone".*Or approve with a reason/);
+    await userEvent.click(screen.getByRole('button', { name: 'Approve with a reason (CEO)' }));
+    const confirm = screen.getByRole('button', { name: 'Approve (CEO override)' });
+    expect(confirm).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Spoke to the owner' }));
+    await userEvent.type(screen.getByRole('textbox', { name: /Why you approve it/ }), 'Visited the mess myself');
+    expect(confirm).toBeEnabled();
+    await userEvent.click(confirm);
+    await waitFor(() => expect(api.calls('POST /businesses/b9/verification/approve')).toHaveLength(1));
+    expect(api.calls('POST /businesses/b9/verification/approve')[0]!.body).toEqual({ override: { reason: 'Visited the mess myself', verified: ['spoke_to_owner'] } });
+  });
+
+  it('C2-15: no override button for a Team Lead, or for a check that is not routed to the CEO', async () => {
+    mockApi({
+      'GET /team-lead/business-checks': { businesses: [{ ...small, verificationCall: { required: true, answeredAt: null }, ceoOverride: null }], vacancies: [] },
+      'GET /team-lead/businesses/b2/owner-photos': photos,
+    });
+    renderScreen(<BusinessChecks />, { portal: 'team-lead', path: '/team-lead/checks' });
+    await screen.findByText('Lakshmi Tiffins');
+    expect(screen.queryByRole('button', { name: 'Approve with a reason (CEO)' })).toBeNull();
+    expect(screen.queryByTestId('ceo-calling-phone-hint')).toBeNull();
+  });
 });

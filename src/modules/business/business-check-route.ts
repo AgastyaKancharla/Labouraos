@@ -89,3 +89,42 @@ export async function businessCheckRoutes(
   const dir = await loadCheckDirectory(prisma);
   return new Map(businesses.map((b) => [b.id, businessCheckRoute(b, dir)]));
 }
+
+/**
+ * Owner decision 5 Dec 2026 (CEO test C2-15): a check routed to the CEO (nobody's Team Lead) can be
+ * cleared by a CEO with a written reason, ticking what was actually verified — instead of the
+ * Team Lead's own steps (his answered verification call for a business without documents; the small
+ * business checks with the Team Lead's video call). Audited as an override. The Team Lead path is
+ * unchanged, and a Manager or Team Lead can never use it.
+ */
+export const CEO_OVERRIDE_CHECKS = {
+  spoke_to_owner: 'Spoke to the owner',
+  owner_id_seen: "Saw the owner's ID",
+  workplace_seen: 'Saw the workplace (visit, photo or video)',
+  address_confirmed: 'Confirmed the address',
+  business_proof_seen: 'Saw a business proof (licence, GST, bills, UPI)',
+  knows_owner_personally: 'Knows the owner personally',
+} as const;
+export type CeoOverrideCheck = keyof typeof CEO_OVERRIDE_CHECKS;
+export const CEO_OVERRIDE_MIN_REASON = 10;
+
+export interface CeoOverride {
+  reason: string;
+  verified: CeoOverrideCheck[];
+}
+
+/** The override as sent (`{ reason, verified? }`), checked; null when none was sent. Throws a plain Error with the reason. */
+export function parseCeoOverride(raw: unknown): CeoOverride | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('override must be { reason, verified }');
+  const { reason, verified } = raw as { reason?: unknown; verified?: unknown };
+  const text = typeof reason === 'string' ? reason.trim() : '';
+  if (text.length < CEO_OVERRIDE_MIN_REASON) throw new Error(`Write why you approve without the checks (at least ${CEO_OVERRIDE_MIN_REASON} characters)`);
+  if (text.length > 1000) throw new Error('The reason is too long (1000 characters at most)');
+  if (verified !== undefined && !Array.isArray(verified)) throw new Error('verified must be a list');
+  const ticks = [...new Set((verified as unknown[] | undefined) ?? [])];
+  for (const tick of ticks) {
+    if (typeof tick !== 'string' || !(tick in CEO_OVERRIDE_CHECKS)) throw new Error(`Unknown check '${String(tick)}'`);
+  }
+  return { reason: text, verified: ticks as CeoOverrideCheck[] };
+}

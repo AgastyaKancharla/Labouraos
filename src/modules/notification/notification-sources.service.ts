@@ -18,6 +18,7 @@ import {
 } from './notification.constants';
 import { ClearInfo, NotificationDraft, NotificationService } from './notification.service';
 import { DirectoryRow, StaffDirectory } from './staff-directory';
+import { businessCheckRoute } from '../business/business-check-route';
 
 export type RequestKind = 'leave' | 'correction';
 type AnyRequest = LeaveRequest | AttendanceCorrection;
@@ -434,6 +435,10 @@ export class NotificationSourcesService {
       // The account agent is told that a call agent added a vacancy to his business.
       return person ? [person] : [];
     }
+    // Owner decision 5 Dec 2026: a business check that waits in the CEO queue (onboarded by a CEO, an
+    // owner account — even one linked to a Team Lead — or an agent reporting to the CEO;
+    // business-check-route.ts) rings the CEOs, before any Team Lead fallback (it rang nobody for a CEO before).
+    if (person && BUSINESS_CHECK_FLAG_KINDS.includes(flag.kind) && businessCheckRoute({ accountAgentId: person.id }, dir).to === 'ceo') return ceos;
     if (nkind === 'in_person_onboarding_review') {
       return orCeo([chain?.teamLead ?? chain?.manager ?? null]);
     }
@@ -451,9 +456,6 @@ export class NotificationSourcesService {
       const managers = dir.active('manager');
       return managers.length > 0 ? managers : ceos;
     }
-    // Owner decision 5 Dec 2026: a business onboarded by a CEO or an owner account waits in the CEO
-    // queue (business-check-route.ts), so its check item rings the CEOs (it rang nobody before).
-    if (BUSINESS_CHECK_FLAG_KINDS.includes(flag.kind) && (person.role === 'ceo' || person.isOwnerAccount)) return ceos;
     // 1 Dec (owner): security alerts (a login at an odd hour) go to the Manager only, not the Team Lead.
     if (SECURITY_FLAG_KINDS.includes(flag.kind) && (AGENT_ROLES.includes(person.role) || person.role === 'team_lead')) return orCeo([chain?.manager ?? null]);
     if (AGENT_ROLES.includes(person.role)) return orCeo([chain?.teamLead ?? null, chain?.manager ?? null]);

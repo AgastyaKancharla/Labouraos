@@ -1,5 +1,5 @@
 import { StaffDirectory, DirectoryRow } from '../notification/staff-directory';
-import { businessCheckLabel, businessCheckRoute, businessCheckRoutes, checkWaitsFor } from './business-check-route';
+import { businessCheckLabel, businessCheckRoute, businessCheckRoutes, checkWaitsFor, parseCeoOverride } from './business-check-route';
 
 /** Owner decision 5 Dec 2026: who a business's "Team Lead check" waits for. */
 describe('businessCheckRoute (owner decision 5 Dec 2026)', () => {
@@ -76,5 +76,22 @@ describe('businessCheckRoute (owner decision 5 Dec 2026)', () => {
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(routes.get('b1')?.to).toBe('team_lead');
     expect(routes.get('b2')?.to).toBe('ceo');
+  });
+});
+
+describe('parseCeoOverride (C2-15, owner 5 Dec 2026)', () => {
+  it('none sent → null; a reason of 10+ characters and known ticks pass (deduplicated)', () => {
+    expect(parseCeoOverride(undefined)).toBeNull();
+    expect(parseCeoOverride(null)).toBeNull();
+    expect(parseCeoOverride({ reason: '  Spoke to the owner myself ', verified: ['spoke_to_owner', 'spoke_to_owner'] })).toEqual({ reason: 'Spoke to the owner myself', verified: ['spoke_to_owner'] });
+    expect(parseCeoOverride({ reason: 'Known to me for years' })).toEqual({ reason: 'Known to me for years', verified: [] });
+  });
+  it('refuses a short or missing reason, unknown ticks and wrong shapes', () => {
+    expect(() => parseCeoOverride({ reason: 'ok' })).toThrow(/at least 10/);
+    expect(() => parseCeoOverride({})).toThrow(/at least 10/);
+    expect(() => parseCeoOverride({ reason: 'Known to me for years', verified: ['made_up'] })).toThrow(/Unknown check/);
+    expect(() => parseCeoOverride({ reason: 'Known to me for years', verified: 'spoke_to_owner' })).toThrow(/list/);
+    expect(() => parseCeoOverride('yes')).toThrow();
+    expect(() => parseCeoOverride({ reason: 'x'.repeat(1001) })).toThrow(/too long/);
   });
 });

@@ -444,6 +444,7 @@ export class CeoBusinessesService {
         waitingFor,
         // Owner decision 5 Dec 2026: "Waiting for the CEO's check" / "… the Team Lead's check (name)".
         checkWaitingFor: checkRoutes.get(b.id)?.label ?? null,
+        checkTo: checkRoutes.get(b.id)?.to ?? null,
         agreementSigned: b.agreements.length > 0,
         household,
         autoCheck: b.autoCheckStatus ? { status: b.autoCheckStatus, failed, distanceMeters: b.autoCheckDistanceMeters } : null,

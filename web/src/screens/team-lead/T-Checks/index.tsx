@@ -15,6 +15,7 @@ import { Kv, humanize } from '../../ceo/_kit/kit';
 import { OwnerPhotos } from '../../ceo/_kit/photos';
 import { homeBack, useRecordsPortal } from '../../ceo/_kit/records';
 import { BusinessTabs } from '../../ceo/_kit/tabs';
+import { CeoOverrideApprove } from '../../ceo/_kit/ceoOverride';
 
 /**
  * Businesses and vacancies to check — Master Guide rev 211–212 (25 Nov). Every business the
@@ -65,6 +66,8 @@ interface BusinessRow {
   onboardedBy?: { name: string; role: string; ownerAccount: boolean } | null;
   /** The check is the viewer's own (the CEO for the CEO queue). */
   waitingForYou?: boolean;
+  /** C2-15 (owner, 5 Dec): the CEO may approve a check routed to the CEO with a written reason. */
+  ceoOverride?: { minReason: number; checks: { key: string; label: string }[] } | null;
   visit: { id: string; purpose: string; status: string } | null;
   verification: {
     household: boolean;
@@ -158,7 +161,7 @@ function SmallBusinessChecks({ row }: { row: BusinessRow }) {
  * Approve can see the answered call it needs for a business without documents. On the test site
  * the pretend phone system reports nothing, so the call's own test buttons stand in for it.
  */
-function VerificationCall({ row, needed }: { row: BusinessRow; needed: boolean }) {
+function VerificationCall({ row, needed, ceo }: { row: BusinessRow; needed: boolean; ceo?: boolean }) {
   const client = useQueryClient();
   const [callId, setCallId] = useState<string | null>(null);
   const call = useQuery({
@@ -197,6 +200,13 @@ function VerificationCall({ row, needed }: { row: BusinessRow; needed: boolean }
           return 'Calling the owner through the calling system';
         }}
       />}
+      {needed && ceo && (
+        // C2-15 (5 Dec): the CEO's own phone rings first — say where to set it.
+        <span className="ceo-sub" data-testid="ceo-calling-phone-hint">
+          Your phone rings first. Not set yet? Team &amp; Access → Staff &amp; roles → your own row → Access → &quot;Set calling phone&quot;.
+          {row.ceoOverride ? ' Or approve with a reason (CEO) without the call.' : ''}
+        </span>
+      )}
       {c && (
         <span className="ceo-sub" data-testid="verification-call-status">
           {c.answered ? (c.endedAt ? 'Call answered and ended.' : 'Owner answered · on the call.') : c.final ? 'Not answered. Try again.' : 'Ringing…'}
@@ -218,7 +228,7 @@ function VerificationCall({ row, needed }: { row: BusinessRow; needed: boolean }
   );
 }
 
-function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) {
+function BusinessCard({ row, link, ceo }: { row: BusinessRow; link: string | null; ceo?: boolean }) {
   const v = row.verification;
   const failed = v.autoCheck?.failed ?? [];
   const callNeeded = Boolean(row.verificationCall?.required && !row.verificationCall.answeredAt);
@@ -262,7 +272,7 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
                 : []),
             ]}
           />
-          {row.canDecide && row.verificationCall?.required && <VerificationCall row={row} needed={callNeeded} />}
+          {row.canDecide && row.verificationCall?.required && <VerificationCall row={row} needed={callNeeded} ceo={ceo} />}
           {row.smallBusiness && <SmallBusinessChecks row={row} />}
         </div>
         <OwnerPhotos businessId={row.id} businessName={row.name} />
@@ -270,6 +280,7 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
       {row.canDecide ? (
         <span className="ceo-actions" style={{ marginTop: 10 }}>
           <ActionButton label="Approve" variant="success" title="Approve the business" description="The business is verified and candidates can be shown." disabled={blocked} run={() => api.post(`/businesses/${row.id}/verification/approve`, {})} success={`${row.name} is verified`} />
+          {row.ceoOverride && blocked && <CeoOverrideApprove businessId={row.id} businessName={row.name} checks={row.ceoOverride.checks} minReason={row.ceoOverride.minReason} />}
           <ActionButton label="Reject" variant="danger" title="Reject the business" reason run={({ reason }) => api.post(`/businesses/${row.id}/verification/reject`, { reason })} success={`${row.name} rejected`} />
           {!row.smallBusiness && !row.visit && (
             <ActionButton label="Ask for a visit" title="Ask a field agent to visit" description="The nearest available field agent is suggested on Visit proof; the business keeps waiting for your check." run={() => api.post(`/businesses/${row.id}/visit-assignments`, { purpose: 'verification' })} success="Visit requested" />
@@ -306,7 +317,7 @@ export default function BusinessChecks() {
       ) : (
         <>
           {d.businesses.length === 0 && <EmptyState title="No business waits for your check." />}
-          {d.businesses.map((row) => <BusinessCard key={row.id} row={row} link={link('C-Business', { id: row.id })} />)}
+          {d.businesses.map((row) => <BusinessCard key={row.id} row={row} link={link('C-Business', { id: row.id })} ceo={ceo} />)}
           <Card title="Vacancies to check" flush>
             {d.vacancies.length === 0 ? (
               <EmptyState title="No vacancy waits for your check." />

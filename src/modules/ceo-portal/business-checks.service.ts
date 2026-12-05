@@ -7,7 +7,7 @@ import { allowedShopKinds } from '../business/business-paths';
 import { validProofCount } from '../business/business-proofs';
 import { tradeNameKey } from '../trade/trade.service';
 import { businessPin, metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
-import { businessCheckRoute, checkWaitsFor, loadCheckDirectory } from '../business/business-check-route';
+import { CEO_OVERRIDE_CHECKS, CEO_OVERRIDE_MIN_REASON, businessCheckRoute, checkWaitsFor, loadCheckDirectory } from '../business/business-check-route';
 
 export interface BusinessChecksScope {
   /** Businesses the viewer may see (null: every business — the CEO). */
@@ -137,6 +137,10 @@ export class BusinessChecksService {
           ? { name: routes.get(b.id)!.onboardedBy!.name, role: routes.get(b.id)!.onboardedBy!.role, ownerAccount: routes.get(b.id)!.onboardedBy!.ownerAccount }
           : null,
         waitingForYou: checkWaitsFor(routes.get(b.id)!, viewer),
+        // C2-15 (owner, 5 Dec): a CEO may clear a check routed to the CEO with a written reason (POST …/verification/approve { override }).
+        ceoOverride: viewer?.role === 'ceo' && routes.get(b.id)!.to === 'ceo'
+          ? { minReason: CEO_OVERRIDE_MIN_REASON, checks: Object.entries(CEO_OVERRIDE_CHECKS).map(([key, label]) => ({ key, label })) }
+          : null,
         visit: b.visitAssignments[0] ?? null,
         verification: verificationView(b),
         smallBusiness: b.verificationPath === 'small_business' ? { ...smallBusinessView(b), sameIdAs: sameIds.get(b.id) ?? null } : null,

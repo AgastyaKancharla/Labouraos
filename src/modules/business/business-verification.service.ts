@@ -33,6 +33,7 @@ import { validProofCount } from './business-proofs';
 import { findFieldVisitProof } from './business-field-proof';
 import { smallBusinessMissing } from './business-owner-check.service';
 import { codedError } from '../../common/http/coded-error';
+import { CEO_OVERRIDE_CHECKS, CeoOverride, businessCheckRoutes, parseCeoOverride } from './business-check-route';
 
 /**
  * 21 Nov: a verification visit proven to be at the shop: GPS inside the geofence (geofenceFlag
@@ -718,16 +719,33 @@ export class BusinessVerificationService {
     return updated;
   }
 
-  async approve(businessId: string, actorId: string, accountAgentId?: string) {
+  async approve(businessId: string, actorId: string, accountAgentId?: string, rawOverride?: unknown) {
     const actor = await this.requireReviewActor(actorId);
+    let override: CeoOverride | null;
+    try {
+      override = parseCeoOverride(rawOverride);
+    } catch (e) {
+      throw new BadRequestException((e as Error).message);
+    }
     const business = await this.prisma.business.findUnique({ where: { id: businessId } });
     if (!business) throw new NotFoundException(`Business '${businessId}' not found`);
     await this.assertTeamLeadOwnsBusiness(actor, business.leadCreatedByStaffId, business.accountAgentId);
     if (business.verificationStatus !== 'pending_tl_check') {
       throw new BadRequestException('Business must be pending Team Lead review before approval');
     }
+    // Owner decision 5 Dec 2026 (C2-15): only a CEO, and only for a check routed to the CEO queue
+    // (no Team Lead), may approve without the Team Lead's own steps — with a written reason.
+    if (override) {
+      if (actor.role !== 'ceo') {
+        throw codedError(HttpStatus.FORBIDDEN, 'CEO_OVERRIDE_ONLY', 'Only the CEO can approve without the checks, for a business whose check waits for the CEO');
+      }
+      const route = (await businessCheckRoutes(this.prisma, [business])).get(business.id);
+      if (route?.to !== 'ceo') {
+        throw codedError(HttpStatus.FORBIDDEN, 'CHECK_NOT_ROUTED_TO_CEO', `This business waits for ${route ? route.label.replace(/^Waiting for /, '') : "the Team Lead's check"}: approve it with the usual checks`);
+      }
+    }
 
-    if (business.documentsStatus === 'no_documents') {
+    if (business.documentsStatus === 'no_documents' && !override) {
       const transition = await this.prisma.statusHistory.findFirst({
         where: {
           subjectType: 'business',
@@ -789,7 +807,7 @@ export class BusinessVerificationService {
     if (!agreement) throw new BadRequestException('A signed business agreement is required before approval');
     // 25 Nov (rev 212, B9): a small business is approved only once the owner's ID, the photos, one
     // business proof, the checked address proof and the Team Lead's video call are all in.
-    if (business.verificationPath === 'small_business' && !isHouseholdBusiness(business.businessType)) {
+    if (business.verificationPath === 'small_business' && !isHouseholdBusiness(business.businessType) && !override) {
       const [check, photos] = await Promise.all([
         this.prisma.businessOwnerCheck.findUnique({ where: { businessId } }),
         this.prisma.businessOwnerPhoto.findMany({ where: { businessId }, select: { kind: true } }),
@@ -839,13 +857,13 @@ export class BusinessVerificationService {
         fromStatus: 'pending_tl_check',
         toStatus: 'verified',
         changedByStaffId: actorId,
-        reason: 'Business verification approved',
+        reason: override ? 'Business verification approved by the CEO without the Team Lead checks (override)' : 'Business verification approved',
         changedAt: now,
       });
       return row;
     });
 
-    await this.closeAutoCheckFlag(businessId, { id: actorId, role: actor.role }, 'Team Lead checked the reasons and approved the business');
+    await this.closeAutoCheckFlag(businessId, { id: actorId, role: actor.role }, override ? 'The CEO approved the business without the Team Lead checks (override, reason in the audit log)' : 'Team Lead checked the reasons and approved the business');
     if (business.inPersonOnboardedAt) {
       const reviewFlag = await this.prisma.reviewFlag.findFirst({
         where: { subjectType: 'business', subjectId: businessId, kind: 'in_person_onboarding_review', status: 'open' },
@@ -867,7 +885,7 @@ export class BusinessVerificationService {
         await this.reviewFlagService.resolve(
           flag.id,
           { id: actorId, role: actor.role },
-          { status: 'resolved', resolution: 'Business verification approved after answered verification call' },
+          { status: 'resolved', resolution: override ? 'The CEO approved without the verification call (override, reason in the audit log)' : 'Business verification approved after answered verification call' },
           { closedByOwnWork: true },
         );
       }
@@ -885,10 +903,33 @@ export class BusinessVerificationService {
         verificationStatus: updated.verificationStatus,
         accountAgentId: updated.accountAgentId,
         verifiedAt: now.toISOString(),
+        ...(override
+          ? {
+              ceoOverride: true,
+              overrideSkipped: [
+                ...(business.documentsStatus === 'no_documents' ? ['verification_call'] : []),
+                ...(business.verificationPath === 'small_business' ? ['small_business_checks'] : []),
+              ],
+              verifiedByCeo: override.verified.map((v) => CEO_OVERRIDE_CHECKS[v]),
+            }
+          : {}),
       },
       changedFields: ['verificationStatus', 'verifiedAt', 'verifiedByStaffId', 'accountAgentId', 'accountAgentAssignedAt'],
+      ...(override ? { reason: `CEO override: ${override.reason}` } : {}),
       city: business.city,
     });
+    if (override) {
+      await this.auditService.log({
+        actorId,
+        action: 'business.verification_ceo_override',
+        entityType: 'business',
+        entityCode: business.code,
+        after: { verified: override.verified, documentsStatus: business.documentsStatus, verificationPath: business.verificationPath },
+        changedFields: [],
+        reason: override.reason,
+        city: business.city,
+      });
+    }
     // Customer app notification (Agent C).
     await this.customerNotifications?.businessApproved(businessId);
     return updated;

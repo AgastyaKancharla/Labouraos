@@ -139,7 +139,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
         'GET /ceo/command-center/insights': {
           ...ins,
           activity: [{ id: 'a2', at: '2026-11-11T12:58:00Z', actor: null, action: 'job_seeker.hit', entityType: 'job_seeker', entityCode: 'JS-T0004' }],
-          pricing: { ...(ins.pricing as Record<string, unknown>), placementFeePercent: 15, gstPercent: 0, firstHireFeePaise: 49900, firstHireRefundDays: 15, noBypassMonths: 12, noBypassPercent: 15 },
+          pricing: { ...(ins.pricing as Record<string, unknown>), placementFeePercent: 15, gstPercent: 0, firstHireFeePaise: 49900, firstHireRefundDays: 15, noBypassMonths: 12, noBypassPercent: 22.5 },
         },
       }),
     );
@@ -152,6 +152,8 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(await screen.findByText('System recorded a hit on')).toBeInTheDocument();
     expect(screen.getByText(/Business first hire · no guarantee/)).toBeInTheDocument();
     expect(screen.getByText(/No-bypass · of first month's salary, hired within 12 months/)).toBeInTheDocument();
+    // Owner 5 Dec 2026: the fee + 50% on top (15% × 1.5).
+    expect(screen.getByText('22.5%')).toBeInTheDocument();
   });
 
   it('CEO check 5 Dec: an approved refund not paid yet is owed now, and the guarantee parts add up to the total', async () => {
