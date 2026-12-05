@@ -61,7 +61,7 @@ export interface RefundRow {
   /** NB-03 (5 Dec 2026): who receives a raised refund (for the payout details link). */
   owner?: { ownerType: 'job_seeker' | 'business'; ownerId: string } | null;
   /** NB-03: the receiver's payout details: ok, none yet, in the 48-hour wait after a change, or flagged. */
-  details?: 'ok' | 'none' | 'waiting_48h' | 'flagged' | null;
+  details?: 'ok' | 'none' | 'waiting_48h' | 'flagged' | 'other_payer' | null;
   /** When the 48-hour wait ends (details = waiting_48h). */
   payableAt?: string | null;
   /** Whole days since the refund was approved (Refunds says "pay within 7 days of approval"). */
@@ -286,16 +286,20 @@ export class FinanceRefundsService {
       p.jobSeekerId || p.subjectType === 'job_seeker'
         ? { ownerType: 'job_seeker' as const, ownerId: p.jobSeekerId || p.subjectId }
         : { ownerType: 'business' as const, ownerId: p.businessId || p.placement?.business?.id || p.subjectId };
-    const owners = open.map(ownerOf);
+    const owners = open.filter((p) => !p.refundPayerLinkId).map(ownerOf);
     const accounts = owners.length
       ? await this.prisma.payoutAccount.findMany({ where: { OR: owners.map((o) => ({ ownerType: o.ownerType, ownerId: o.ownerId })), status: { not: 'superseded' } }, orderBy: { createdAt: 'desc' } })
       : [];
     for (const p of open) {
       const business = !p.jobSeekerId && Boolean(p.placementId || p.businessId);
-      const owner = ownerOf(p);
-      const account = (p.payoutAccountId ? accounts.find((a) => a.id === p.payoutAccountId) : undefined) ?? accounts.find((a) => a.ownerType === owner.ownerType && a.ownerId === owner.ownerId) ?? null;
+      // Codex on #283: a refund before a passed ID check goes back to whoever paid (AGENTS.md §6). When
+      // another person paid by a payment-only link, the job seeker's payout details are the wrong
+      // recipient: no details link is offered and it is not payable from here.
+      const otherPayer = Boolean(p.refundPayerLinkId);
+      const owner = otherPayer ? null : ownerOf(p);
+      const account = owner ? ((p.payoutAccountId ? accounts.find((a) => a.id === p.payoutAccountId) : undefined) ?? accounts.find((a) => a.ownerType === owner.ownerType && a.ownerId === owner.ownerId) ?? null) : null;
       const payable = payoutState({ status: 'approved', withCeo: false, account: account ? { status: account.status, activeFrom: account.activeFrom } : null, now });
-      const details: RefundRow['details'] = payable.state === 'no_details' ? 'none' : payable.state === 'waiting_48h' ? 'waiting_48h' : payable.state === 'flagged' ? 'flagged' : 'ok';
+      const details: RefundRow['details'] = otherPayer ? 'other_payer' : payable.state === 'no_details' ? 'none' : payable.state === 'waiting_48h' ? 'waiting_48h' : payable.state === 'flagged' ? 'flagged' : 'ok';
       // Same rule as Payouts: a pending business refund over Finance's limit is
       // the CEO's even before anyone sent it (businessRefundNeedsCeo).
       const ceoReason =
@@ -325,7 +329,7 @@ export class FinanceRefundsService {
         since: (p.sentToCeoAt ?? p.approvedAt ?? p.createdAt).toISOString(),
         owner,
         details,
-        payableAt: payable.payableAt?.toISOString() ?? null,
+        payableAt: owner ? (payable.payableAt?.toISOString() ?? null) : null,
         approvedDaysAgo: p.approvedAt ? Math.max(0, Math.floor((now.getTime() - p.approvedAt.getTime()) / 86_400_000)) : null,
       });
     }

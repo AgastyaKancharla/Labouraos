@@ -51,6 +51,13 @@ describe('NB-03: an approved refund with no payout details is waiting, not ready
     expect(res.rows[0]).toMatchObject({ state: 'to_pay', details: 'none', owner: { ownerType: 'job_seeker', ownerId: 'j7' }, approvedDaysAgo: 4 });
     expect(res.summary).toMatchObject({ withinLimitCount: 0, waitingDetailsCount: 1, waitingDetailsPaise: 49_900, toPayPaise: 0 });
   });
+  it('Codex on #283: an ID-not-verified refund paid by another person (payment-only link) offers no job seeker details link', async () => {
+    const { service, prisma } = refundsService({ payment: { refundPayerLinkId: 'link1' }, account: { status: 'verified', activeFrom: new Date('2026-11-01T00:00:00Z') } });
+    const res = await service.list('fin', {}, NOW);
+    expect(res.rows[0]).toMatchObject({ details: 'other_payer', owner: null });
+    expect(res.summary).toMatchObject({ withinLimitCount: 0, waitingDetailsCount: 1 });
+    expect(prisma.payoutAccount.findMany).not.toHaveBeenCalled();
+  });
   it('with verified details it is ready and counted', async () => {
     const { service } = refundsService({ account: { status: 'verified', activeFrom: new Date('2026-11-01T00:00:00Z') } });
     const res = await service.list('fin', {}, NOW);

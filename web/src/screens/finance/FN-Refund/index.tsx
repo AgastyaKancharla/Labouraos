@@ -16,7 +16,7 @@ import { useNow } from '../../../lib/useNow';
 import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { FormAction, maxChars, Note, utrWarning } from '../_kit/kit';
-import { approveAndPay, daysLeftText, rejectRefund, sendToCeo, type RefundRow } from '../_kit/refunds';
+import { approveAndPay, daysLeftText, detailsText, rejectRefund, sendToCeo, type RefundRow } from '../_kit/refunds';
 import { PayoutDetailsLink } from '../_kit/payoutLink';
 import '../_kit/fin.css';
 
@@ -154,7 +154,7 @@ export default function RefundDetail() {
                 {/* S18 (5 Dec 2026): no payout details means it cannot be paid; pressing pay must not approve it half-way. */}
                 {!d.payTo && (
                   <div className="fin-row-actions" style={{ marginTop: 8 }}>
-                    <span className="fin-less">Waiting for bank details: send the payout details link, then pay it here.</span>
+                    <span className="fin-less">{row?.details === 'other_payer' ? detailsText(row) : 'Waiting for bank details: send the payout details link, then pay it here.'}</span>
                     {row?.owner && <PayoutDetailsLink owner={row.owner} />}
                   </div>
                 )}

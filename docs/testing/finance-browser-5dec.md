@@ -22,6 +22,8 @@ Left to others as agreed: UTC times and raw labels in downloads/search (#280's e
 | NB-22 — bell count not cleared on Notifications | **Checked, by design:** opening the page marks everything seen (FN-Notifications calls `/notifications/seen`); the number left is open to-dos, which clear when the work is done. |
 | NB-06, NB-09, NB-16, NB-18, NB-20, NB-23, NB-24 | Owner decision (GST) or the shared export/label/date-picker layer — not in this PR. |
 
+Codex on #283 (fixed): a refund before a passed ID check that another person paid by a payment-only link is not offered the job seeker's payout details link (it goes back to whoever paid; it reads "Goes back to the person who paid" and is not counted as payable). The oldest-day-to-close guard now finds the first movement among credits, payouts, bills paid from the bank and salaries paid from the bank.
+
 Receipt links (checked): each token is an HMAC over one payment id and an expiry, valid 90 days (`RECEIPT_LINK_VALID_DAYS`, `src/modules/payment/receipt-link.ts`); it opens only that payment's receipt, and staff screens make a fresh one each time. They appear only on signed-in Finance/CEO pages. No change made; shortening the 90 days would be an owner decision.
 
 Tests: `src/modules/finance/finance-browser-5dec.unit.spec.ts`, updated `finance-must-5dec.unit.spec.ts` (strict close order, newest 62 days), e2e close-day test (opening balance so the order is deterministic), `web/src/screens/finance/_kit/must5dec.test.tsx` (bank, refunds waiting for details, not found).

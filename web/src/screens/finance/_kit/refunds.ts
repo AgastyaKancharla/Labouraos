@@ -21,7 +21,7 @@ export interface RefundRow {
   since: string | null;
   /** NB-03 (5 Dec 2026): who receives a raised refund, and whether their payout details are ready. */
   owner?: { ownerType: 'job_seeker' | 'business'; ownerId: string } | null;
-  details?: 'ok' | 'none' | 'waiting_48h' | 'flagged' | null;
+  details?: 'ok' | 'none' | 'waiting_48h' | 'flagged' | 'other_payer' | null;
   payableAt?: string | null;
   approvedDaysAgo?: number | null;
 }
@@ -38,6 +38,8 @@ export function detailsText(r: Pick<RefundRow, 'details' | 'payableAt'>): string
   if (r.details === 'none') return 'Waiting for bank details — send the payout details link';
   if (r.details === 'flagged') return 'Payout details flagged — sort it out on Payouts';
   if (r.details === 'waiting_48h') return 'Payout details changed — 48-hour wait';
+  // Codex on #283: goes back to whoever paid by the payment-only link, not the job seeker.
+  if (r.details === 'other_payer') return 'Goes back to the person who paid (not the job seeker) — no payout link for them in the app';
   return null;
 }
 

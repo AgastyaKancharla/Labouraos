@@ -647,9 +647,21 @@ export class FinanceBooksService {
     const lastClose = await this.prisma.bankDayClose.findFirst({ orderBy: { day: 'desc' }, select: { day: true } });
     if (lastClose && (!openingDay || lastClose.day >= openingDay)) return nextDay(lastClose.day);
     if (openingDay) return openingDay;
-    const first = await this.prisma.bankCredit.findFirst({ where: { NOT: { status: 'void' } }, orderBy: { receivedAt: 'asc' }, select: { receivedAt: true } });
-    const firstOut = await this.prisma.payment.findFirst({ where: { type: { in: OUT_TYPES }, status: { in: RECEIVED_STATUSES }, paidAt: { not: null } }, orderBy: { paidAt: 'asc' }, select: { paidAt: true } });
-    const firsts = [first?.receivedAt, firstOut?.paidAt].filter((d): d is Date => Boolean(d)).map((d) => istDay(d));
+    return this.firstMovementDay();
+  }
+
+  /**
+   * The IST day of the first movement in our books, of any kind the Bank view counts: a credit, a
+   * payment out, a bill paid from the bank, a salary paid from the bank (Codex on #283), money returned.
+   */
+  async firstMovementDay(): Promise<string | null> {
+    const [credit, out, bill, salary] = await Promise.all([
+      this.prisma.bankCredit.findFirst({ where: { NOT: { status: 'void' } }, orderBy: { receivedAt: 'asc' }, select: { receivedAt: true } }),
+      this.prisma.payment.findFirst({ where: { type: { in: OUT_TYPES }, status: { in: RECEIVED_STATUSES }, paidAt: { not: null } }, orderBy: { paidAt: 'asc' }, select: { paidAt: true } }),
+      this.prisma.expense.findFirst({ where: { status: 'paid', paidAt: { not: null }, NOT: { paidFrom: 'cash' } }, orderBy: { paidAt: 'asc' }, select: { paidAt: true } }),
+      this.prisma.payrollLine.findFirst({ where: { status: 'paid', paidAt: { not: null }, netPaise: { gt: 0 }, NOT: { paidFrom: 'cash' } }, orderBy: { paidAt: 'asc' }, select: { paidAt: true } }),
+    ]);
+    const firsts = [credit?.receivedAt, out?.paidAt, bill?.paidAt, salary?.paidAt].filter((d): d is Date => Boolean(d)).map((d) => istDay(d));
     return firsts.length ? firsts.sort()[0] : null;
   }
 
@@ -663,12 +675,7 @@ export class FinanceBooksService {
     let startDay: string | null = null;
     if (lastClose && (!openingDay || lastClose.day >= openingDay)) startDay = nextDay(lastClose.day);
     else if (openingDay) startDay = openingDay;
-    else {
-      const first = await this.prisma.bankCredit.findFirst({ where: { NOT: { status: 'void' } }, orderBy: { receivedAt: 'asc' }, select: { receivedAt: true } });
-      const firstOut = await this.prisma.payment.findFirst({ where: { type: { in: OUT_TYPES }, status: { in: RECEIVED_STATUSES }, paidAt: { not: null } }, orderBy: { paidAt: 'asc' }, select: { paidAt: true } });
-      const firsts = [first?.receivedAt, firstOut?.paidAt].filter((d): d is Date => Boolean(d)).map((d) => istDay(d));
-      startDay = firsts.length ? firsts.sort()[0] : null;
-    }
+    else startDay = await this.firstMovementDay();
     if (!startDay || startDay >= day) return { days: [], capped: false };
     const days: string[] = [];
     let cursor = startDay;

@@ -272,7 +272,7 @@ describe('Reopen a bank day and the opening balance (M-5, M-6, 5 Dec 2026)', () 
 });
 
 describe('Books start from the opening balance; closing a newer day warns about earlier open days', () => {
-  function books(over: { ob?: { day: string; amountPaise: number } | null; lastClose?: Record<string, unknown> | null } = {}) {
+  function books(over: { ob?: { day: string; amountPaise: number } | null; lastClose?: Record<string, unknown> | null; firstBill?: Date } = {}) {
     const prisma = {
       bankDayClose: {
         findFirst: jest.fn().mockResolvedValue(over.lastClose ?? null),
@@ -287,8 +287,8 @@ describe('Books start from the opening balance; closing a newer day warns about 
         findFirst: jest.fn().mockResolvedValue({ receivedAt: new Date('2026-11-28T06:00:00Z') }),
       },
       payment: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },
-      expense: { findMany: jest.fn().mockResolvedValue([]) },
-      payrollLine: { findMany: jest.fn().mockResolvedValue([]) },
+      expense: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(over.firstBill ? { paidAt: over.firstBill } : null) },
+      payrollLine: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(null) },
       staff: { findUnique: jest.fn().mockResolvedValue({ role: 'finance' }), findMany: jest.fn().mockResolvedValue([]) },
     };
     return { prisma, service: new FinanceBooksService(prisma as never, { log: jest.fn() } as never) };
@@ -332,6 +332,13 @@ describe('Books start from the opening balance; closing a newer day warns about 
     const d1 = (await service.bank({ from: new Date('2026-11-30T18:30:00Z'), to: new Date('2026-12-01T18:29:59.999Z') }, NOW)).days.find((d) => d.day === '2026-12-01')!;
     await service.closeDay({ day: '2026-12-01', bankClosingPaise: d1.booksClosingPaise }, 'me', NOW);
     expect(prisma.bankDayClose.create).toHaveBeenCalled();
+  });
+
+  it('Codex on #283: the first day to close counts a bill paid from the bank, not only credits and payouts', async () => {
+    const { service, prisma } = books({ firstBill: new Date('2026-11-20T06:00:00Z') });
+    await expect(service.nextDayToClose(null)).resolves.toBe('2026-11-20');
+    expect(prisma.expense.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: 'paid', NOT: { paidFrom: 'cash' } }) }));
+    expect(prisma.payrollLine.findFirst).toHaveBeenCalled();
   });
 
   it('NB-05: a period longer than 62 days keeps the newest 62 days and says where it was cut', async () => {
