@@ -148,7 +148,8 @@ function isFraudFinding(flag: { status: string; details: unknown }): boolean {
 }
 
 import { PaymentSucceededHooks } from './payment-succeeded-hooks';
-import { joiningDateText } from '../placement/joining-text';
+import { joiningDatePassed, joiningDateText } from '../placement/joining-text';
+import { openJoiningDateAgreeTask } from '../placement/joining-date-task';
 
 @Injectable()
 export class PaymentService {
@@ -669,7 +670,14 @@ export class PaymentService {
         before: { status: 'awaiting_payment', jobSeekerStatus: placement.jobSeeker.status },
         after: { status: 'confirmed', paidAt: confirmedAt.toISOString(), jobSeekerStatus: 'placed', paymentId, invoiceCode },
       });
-      if (placement.joiningDate) {
+      if (placement.joiningDate && joiningDatePassed(placement.joiningDate, confirmedAt)) {
+        // Owner decision 5 Dec 2026: the fee came after the joining date. "confirmed for <past date>" is
+        // never sent; the agent calls the job seeker to agree a new date (task + placement history).
+        await openJoiningDateAgreeTask(this.prisma, this.idService, {
+          placementId: placement.id, jobSeekerId: placement.jobSeekerId, businessId: placement.businessId,
+          createdByStaffId: placement.createdByStaffId ?? null, joiningDate: placement.joiningDate, now: confirmedAt,
+        });
+      } else if (placement.joiningDate) {
         // Owner decision 5 Dec 2026: the payment confirms a FUTURE joining — "Tue 8 Dec 2026, 9:00 AM"
         // (weekday, date and the shift's start when known), never "joined" (joining-text.ts).
         const joiningDate = joiningDateText(placement.joiningDate, placement.vacancy?.shiftStartTime ?? null);

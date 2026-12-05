@@ -33,7 +33,7 @@ import { validProofCount } from './business-proofs';
 import { findFieldVisitProof } from './business-field-proof';
 import { smallBusinessMissing } from './business-owner-check.service';
 import { codedError } from '../../common/http/coded-error';
-import { CEO_OVERRIDE_CHECKS, CeoOverride, businessCheckRoutes, parseCeoOverride } from './business-check-route';
+import { CEO_OVERRIDE_CHECKS, CeoOverride, TL_OWN_BUSINESS_MESSAGE, businessCheckRoutes, parseCeoOverride, teamLeadOnboardedHimself } from './business-check-route';
 
 /**
  * 21 Nov: a verification visit proven to be at the shop: GPS inside the geofence (geofenceFlag
@@ -732,6 +732,10 @@ export class BusinessVerificationService {
     await this.assertTeamLeadOwnsBusiness(actor, business.leadCreatedByStaffId, business.accountAgentId);
     if (business.verificationStatus !== 'pending_tl_check') {
       throw new BadRequestException('Business must be pending Team Lead review before approval');
+    }
+    // Owner decision 5 Dec 2026 (AGENTS.md §7): a Team Lead never approves a business he onboarded himself.
+    if (teamLeadOnboardedHimself(business, actor)) {
+      throw codedError(HttpStatus.FORBIDDEN, 'TEAM_LEAD_OWN_BUSINESS', TL_OWN_BUSINESS_MESSAGE);
     }
     // Owner decision 5 Dec 2026 (C2-15): only a CEO, and only for a check routed to the CEO queue
     // (no Team Lead), may approve without the Team Lead's own steps — with a written reason.

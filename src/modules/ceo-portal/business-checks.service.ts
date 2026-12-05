@@ -7,7 +7,7 @@ import { allowedShopKinds } from '../business/business-paths';
 import { validProofCount } from '../business/business-proofs';
 import { tradeNameKey } from '../trade/trade.service';
 import { businessPin, metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
-import { CEO_OVERRIDE_CHECKS, CEO_OVERRIDE_MIN_REASON, businessCheckRoute, checkWaitsFor, loadCheckDirectory } from '../business/business-check-route';
+import { CEO_OVERRIDE_CHECKS, CEO_OVERRIDE_MIN_REASON, TL_OWN_BUSINESS_MESSAGE, businessCheckRoute, checkWaitsFor, loadCheckDirectory, teamLeadOnboardedHimself } from '../business/business-check-route';
 
 export interface BusinessChecksScope {
   /** Businesses the viewer may see (null: every business — the CEO). */
@@ -137,6 +137,8 @@ export class BusinessChecksService {
           ? { name: routes.get(b.id)!.onboardedBy!.name, role: routes.get(b.id)!.onboardedBy!.role, ownerAccount: routes.get(b.id)!.onboardedBy!.ownerAccount }
           : null,
         waitingForYou: checkWaitsFor(routes.get(b.id)!, viewer),
+        // 5 Dec 2026 (AGENTS.md §7): a Team Lead does not approve a business he onboarded himself — no Approve button; his Manager decides.
+        approveRefusedReason: viewer && teamLeadOnboardedHimself(b, viewer) ? TL_OWN_BUSINESS_MESSAGE : null,
         // C2-15 (owner, 5 Dec): a CEO may clear a check routed to the CEO with a written reason (POST …/verification/approve { override }).
         ceoOverride: viewer?.role === 'ceo' && routes.get(b.id)!.to === 'ceo'
           ? { minReason: CEO_OVERRIDE_MIN_REASON, checks: Object.entries(CEO_OVERRIDE_CHECKS).map(([key, label]) => ({ key, label })) }

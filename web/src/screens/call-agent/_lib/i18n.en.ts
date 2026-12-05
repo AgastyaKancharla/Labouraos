@@ -63,6 +63,8 @@ export const callAgentEn = {
   'ca.fu.refund_check': 'refund check',
   'ca.fu.exit_call': 'exit call',
   'ca.fu.interview_time_change': 'change the interview time',
+  'ca.fu.joining_tomorrow': 'joining tomorrow · call to remind',
+  'ca.fu.joining_date_agree': 'joining date passed · agree a new date',
 
   'ca.stuck.title': 'Stuck registrations ({count})',
   'ca.stuck.resend': 'Resend →',
@@ -176,6 +178,8 @@ export const callAgentEn = {
   'ca.profile.bookLiked': 'Book: {trade} at {business}',
   'ca.why.refund_check': 'the check before their ₹499 refund is released: are they working now, and where?',
   'ca.why.follow_up': '{business} said “not selected”. Today is the {kind}: ask whether they are working now, and where.',
+  'ca.why.joining_date_agree': 'The fee for the job at {business} was paid after his joining date, so no joining message went. Call him and agree a new joining date.',
+  'ca.why.joining_tomorrow': 'Joining tomorrow at {business}: call to remind them to reach on time.',
   'ca.why.follow_up_plain': 'today is the {kind}: ask whether they are working now, and where.',
   'ca.why.offer_reply': 'an offer is waiting for their reply by {time}.',
   'ca.why.offer_reply_before_interview': 'an offer is waiting for their reply before the interview at {time}.',

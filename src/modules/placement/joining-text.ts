@@ -27,3 +27,14 @@ export function joiningDateText(joiningDate: Date, shiftStartTime?: string | nul
   const time = shiftStartText(shiftStartTime);
   return time ? `${day}, ${time}` : day;
 }
+
+/**
+ * True when the joining day is already over (IST calendar day before `now`). `joining_confirmed`
+ * says "confirmed for {{joiningDate}}", so it is never sent with such a date (owner decision,
+ * 5 Dec 2026): the agent calls the job seeker and agrees a new one instead. Today still counts as
+ * a future joining.
+ */
+export function joiningDatePassed(joiningDate: Date, now: Date): boolean {
+  const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  return key(joiningDate) < key(now);
+}

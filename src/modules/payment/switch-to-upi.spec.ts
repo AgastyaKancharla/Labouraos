@@ -29,6 +29,7 @@ type MockPrisma = {
   businessAgreement: Record<string, jest.Mock>;
   staff: Record<string, jest.Mock>;
   statusHistory: Record<string, jest.Mock>;
+  followUpTask: Record<string, jest.Mock>;
   messageLog: Record<string, jest.Mock>;
   pricingPolicy: Record<string, jest.Mock>;
   $transaction: jest.Mock;
@@ -101,6 +102,10 @@ describe('Phase 16 Task 5: Switch Activation and Placement Fees to UPI', () => {
         findFirst: jest.fn().mockResolvedValue({ id: 'staff-1', code: 'CA-00001' }),
       },
       statusHistory: {
+        create: jest.fn(),
+      },
+      followUpTask: {
+        findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn(),
       },
       messageLog: {
@@ -516,6 +521,54 @@ describe('Phase 16 Task 5: Switch Activation and Placement Fees to UPI', () => {
           subjectId: 'js-1',
         }),
       );
+    });
+  });
+
+  describe('3b. Fee paid after the joining date (owner decision 5 Dec 2026)', () => {
+    const paidPlacement = (joiningDate: Date) => ({
+      id: 'pl-late', code: 'PL-00002', city: 'Bengaluru', status: 'awaiting_payment', businessId: 'biz-1', jobSeekerId: 'js-1',
+      createdByStaffId: 'call-agent-1', invoiceCode: null, joiningDate,
+      jobSeeker: { id: 'js-1', code: 'JS-00001', status: 'active' },
+    });
+    const pay = async (placement: ReturnType<typeof paidPlacement>, confirmedAt: Date) => {
+      prisma.payment.findUnique.mockResolvedValueOnce({ id: 'pay-late', code: 'PAY-00004', type: 'placement_fee', amount: 944000, status: 'pending', placementId: placement.id });
+      prisma.placement.findUnique.mockResolvedValueOnce(placement);
+      prisma.placement.update.mockResolvedValueOnce({ ...placement, invoiceCode: 'INV-00001' });
+      prisma.jobSeeker.update.mockResolvedValueOnce({ ...placement.jobSeeker, status: 'placed' });
+      await paymentService.onPaymentSucceeded('pay-late', { confirmedAt, confirmedBy: 'bank_feed', bankUtr: 'UTR1122334455' });
+    };
+    const sentTemplates = () => (messagingService.send as jest.Mock).mock.calls.map(([m]) => m.template);
+
+    it('a joining date already past: no joining_confirmed, a task for the agent, a note in the placement history', async () => {
+      await pay(paidPlacement(new Date('2026-11-05T00:00:00Z')), new Date('2026-11-09T12:00:00Z'));
+      expect(sentTemplates()).not.toContain('joining_confirmed');
+      // The rest of the payment still goes: the business gets its invoice.
+      expect(sentTemplates()).toContain('placement_invoice');
+      expect(prisma.followUpTask.create).toHaveBeenCalledTimes(1);
+      expect(prisma.followUpTask.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          kind: 'joining_date_agree', subjectType: 'job_seeker', subjectId: 'js-1', relatedType: 'placement', relatedId: 'pl-late',
+          assignedStaffId: 'call-agent-1', status: 'pending',
+        }),
+      });
+      expect(prisma.statusHistory.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          subjectType: 'placement', subjectId: 'pl-late',
+          reason: expect.stringContaining('joining_date_passed_before_fee'),
+        }),
+      });
+    });
+
+    it('the task goes to the business\'s account agent when no one created the placement', async () => {
+      prisma.business.findUnique.mockResolvedValue({ name: 'Acme Pvt Ltd', accountAgentId: 'field-agent-9' });
+      await pay({ ...paidPlacement(new Date('2026-11-05T00:00:00Z')), createdByStaffId: null as never }, new Date('2026-11-09T12:00:00Z'));
+      expect(prisma.followUpTask.create).toHaveBeenCalledWith({ data: expect.objectContaining({ assignedStaffId: 'field-agent-9' }) });
+    });
+
+    it('a joining today or later stays exactly as it was: the message goes, no task', async () => {
+      await pay(paidPlacement(new Date('2026-11-09T00:00:00Z')), new Date('2026-11-09T12:00:00Z'));
+      expect(sentTemplates()).toContain('joining_confirmed');
+      expect(prisma.followUpTask.create).not.toHaveBeenCalled();
     });
   });
 

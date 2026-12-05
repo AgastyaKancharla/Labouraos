@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { CustomerNotificationService } from './customer-notification.service';
-import { joiningDateText } from '../placement/joining-text';
+import { joiningDatePassed, joiningDateText } from '../placement/joining-text';
 
 function firstName(name: string | null | undefined): string | null {
   const word = name?.trim().split(/\s+/)[0];
@@ -116,7 +116,8 @@ export class CustomerNotificationHooks {
           { dedupeKey: `fee_paid:${paymentId}`, selfAction: payment.confirmedBy === 'gateway' },
         );
       }
-      if (placement.joiningDate) {
+      // A joining date already past gets no "confirmed for <date>" notice either (the agent agrees a new date by call).
+      if (placement.joiningDate && !joiningDatePassed(placement.joiningDate, new Date())) {
         // Owner decision 5 Dec 2026: the confirmed (future) joining day, as in the WhatsApp/SMS (joining-text.ts).
         const joiningDay = joiningDateText(placement.joiningDate, placement.vacancy?.shiftStartTime ?? null);
         await this.notifications.notify({ jobSeekerId: placement.jobSeekerId }, 'joining_confirmed', { joiningDay }, { dedupeKey: `joining_confirmed:${placement.id}` });

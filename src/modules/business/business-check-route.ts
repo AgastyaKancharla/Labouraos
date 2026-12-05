@@ -65,6 +65,16 @@ export function businessCheckRoute(business: BusinessOwnerFields, dir: StaffDire
   return ceo;
 }
 
+/**
+ * Owner decision 5 Dec 2026 (AGENTS.md §7): a Team Lead may not approve a business he onboarded
+ * himself — his Manager does (the CEO may too). "Onboarded" is the same person the route uses:
+ * the account agent, else the agent who created the lead.
+ */
+export const TL_OWN_BUSINESS_MESSAGE = 'You onboarded this business yourself, so you cannot approve it. Your Manager checks it.';
+export function teamLeadOnboardedHimself(business: BusinessOwnerFields, actor: { id: string; role: string }): boolean {
+  return actor.role === 'team_lead' && businessOwners(business)[0] === actor.id;
+}
+
 /** True when the route's queue is the viewer's own ("Waiting for your check"). */
 export function checkWaitsFor(route: BusinessCheckRoute, viewer: { id: string; role: string } | null | undefined): boolean {
   if (!viewer) return false;
