@@ -61,7 +61,7 @@ export default function Trades() {
   const columns: Column<Row>[] = [
     { key: 'name', header: 'Trade', cell: (r) => <strong>{r.name}</strong>, filter: 'text', filterValue: (r) => r.name, sortValue: (r) => r.name, csv: (r) => r.name },
     { key: 'range', header: 'Typical salary / month', cell: (r) => `${formatINR(r.salaryMinPaise)} – ${formatINR(r.salaryMaxPaise)}`, sortValue: (r) => r.salaryMinPaise, csv: (r) => `${r.salaryMinPaise / 100}-${r.salaryMaxPaise / 100}` },
-    { key: 'level', header: 'Minimum wage level', cell: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, filter: 'select', filterValue: (r) => r.minimumWageLevel, csv: (r) => r.minimumWageLevel, hideOnPhone: true },
+    { key: 'level', header: 'Minimum wage level', cell: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, filter: 'select', filterValue: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, csv: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, hideOnPhone: true },
     { key: 'pool', header: 'Candidates in pool', cell: (r) => r.candidates, sortValue: (r) => r.candidates, csv: (r) => r.candidates, align: 'right' },
     { key: 'open', header: 'Open positions', cell: (r) => r.openVacancies, sortValue: (r) => r.openVacancies, csv: (r) => r.openVacancies, align: 'right' },
     { key: 'status', header: 'Status', cell: (r) => (r.active ? <StatusPill tone="good">On the forms</StatusPill> : <StatusPill tone="muted">Switched off</StatusPill>), filter: 'select', filterValue: (r) => (r.active ? 'On' : 'Off'), csv: (r) => (r.active ? 'on' : 'off') },

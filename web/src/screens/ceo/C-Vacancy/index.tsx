@@ -88,7 +88,7 @@ export default function VacancyDetail() {
       <TopBar
         back={back}
         title={`${d.role}${d.headcount > 1 ? ` × ${d.headcount}` : ''} · ${d.code}`}
-        subtitle={`${d.business.name} · ${VACANCY_STATUS[d.status]?.label.toLowerCase() ?? d.status} · open ${d.openDays} days · ${d.tiles.matching} candidates in the trade.`}
+        subtitle={`${d.business.name} · ${VACANCY_STATUS[d.status]?.label.toLowerCase() ?? d.status} · open ${d.openDays === 1 ? '1 day' : `${d.openDays} days`} · ${d.tiles.matching === 1 ? '1 candidate' : `${d.tiles.matching} candidates`} in the trade.`}
         actions={
           d.status === 'open' ? (
             <ActionButton
@@ -107,7 +107,7 @@ export default function VacancyDetail() {
         <StatTile label="Matching candidates (same trade)" value={d.tiles.matching} tone="cyan" />
         <StatTile label="Shown to owner" value={d.tiles.shown} tone="royal" />
         <StatTile label="Interviews" value={d.tiles.interviews} tone="navy" />
-        <StatTile label="Open" value={`${d.tiles.openDays} days`} tone={d.tiles.openDays > 15 ? 'orange' : 'gold'} />
+        <StatTile label="Open" value={d.tiles.openDays === 1 ? '1 day' : `${d.tiles.openDays} days`} tone={d.tiles.openDays > 15 ? 'orange' : 'gold'} />
       </StatGrid>
       <div className="two-col">
         <Card title="Vacancy">

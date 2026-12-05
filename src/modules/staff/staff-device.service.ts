@@ -148,13 +148,8 @@ export class StaffDeviceService {
       orderBy: { requestedAt: 'asc' },
       include: { staff: { select: deviceStaffSelect } },
     });
-    await this.auditService.log({
-      actorId: approver.id,
-      action: 'staff_device.pending_listed',
-      entityType: 'staff_device',
-      entityCode: 'pending',
-      after: { count: devices.length },
-    });
+    // A list read writes no audit row: the sidebar badge and the screen poll it, and every poll
+    // wrote one (49 of 50 audit rows in 3 minutes, CEO browser test 5 Dec). Revealing a code is audited.
     return devices;
   }
 

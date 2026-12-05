@@ -204,7 +204,7 @@ export default function MoneyToday() {
                     <span>Payouts and joining rewards</span>
                     <span>You pay them every day once due</span>
                     <span>Expenses</span>
-                    <span>Up to {formatINR(d.limits.expenseLimitPaise)} with a bill</span>
+                    <span>Below {formatINR(d.limits.expenseLimitPaise)} with a bill ({formatINR(d.limits.expenseLimitPaise)} and above: the CEO)</span>
                   </div>
                   <p className="fin-note">Everything you do is logged · the CEO checks and closes each month</p>
                   <ButtonLink to={to('FN-Limits')}>See all limits</ButtonLink>

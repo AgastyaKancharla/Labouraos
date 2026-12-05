@@ -50,9 +50,12 @@ export function requestText(r: RequestRow): string {
   return `Correction · ${r.date ? formatDateIST(`${r.date}T06:00:00Z`) : ''} ${r.startAt ? formatTimeIST(r.startAt) : ''}–${r.endAt ? formatTimeIST(r.endAt) : ''}`;
 }
 
+/** Where a waiting request is, in words (request-routing.ts sends a code; CEO browser test 5 Dec, NB-25). */
+const WAITING_WITH: Record<string, string> = { with_team_lead: 'with the Team Lead', with_manager: 'with the Manager', with_ceo: 'with you' };
+
 export function decisionText(r: RequestRow): string {
   if (r.overturned) return 'Overturned';
-  if (r.status === 'pending') return `Waiting · ${r.where}`;
+  if (r.status === 'pending') return `Waiting · ${WAITING_WITH[r.where] ?? r.where.replace(/_/g, ' ')}`;
   const by = r.decided?.by ? ` by ${r.decided.by.name}` : '';
   if (r.status === 'cancelled') return CANCELLED_CAME_TO_WORK;
   return `${r.status === 'approved' ? 'Approved' : r.status === 'rejected' ? 'Refused' : r.status}${by}`;

@@ -44,7 +44,8 @@ function evidence(details: unknown): string {
   const parts = Object.entries(details as Record<string, unknown>)
     .filter(([, v]) => typeof v === 'string' || typeof v === 'number')
     .slice(0, 3)
-    .map(([k, v]) => `${humanize(k).toLowerCase()}: ${String(v)}`);
+    // A code value ("odd_hours") reads as words too (CEO browser test 5 Dec, NB-20).
+    .map(([k, v]) => `${humanize(k).toLowerCase()}: ${typeof v === 'string' && /^[a-z]+(_[a-z0-9]+)+$/.test(v) ? v.replace(/_/g, ' ') : String(v)}`);
   return parts.length ? parts.join(' · ') : '—';
 }
 
@@ -90,7 +91,7 @@ export default function Flags() {
         <SearchField value={search} onChange={setSearch} placeholder="Flag code, business, person or owner" />
         <SelectFilter label="Status" value={status} onChange={setStatus} options={[{ value: 'open', label: 'Open' }, { value: 'resolved', label: 'Resolved' }, { value: 'dismissed', label: 'Dismissed' }, { value: '', label: 'All' }]} />
         <SelectFilter label="Severity" value={severity} onChange={setSeverity} options={[{ value: '', label: 'All' }, { value: 'high', label: 'High' }, { value: 'medium', label: 'Medium' }, { value: 'low', label: 'Low' }]} />
-        <SelectFilter label="Kind" value={kind} onChange={setKind} options={facetOptions('All kinds', list.query.data?.kinds)} />
+        <SelectFilter label="Kind" value={kind} onChange={setKind} options={facetOptions('All kinds', list.query.data?.kinds, humanize)} />
       </FilterPanel>
       <PagedTable list={list} columns={columns} rowKey={(r) => r.id} caption="Flags" download="flags" note="Raised automatically: bypass, fake visits (GPS, short visits, reused photos), payment problems, odd logins, payout fraud, many visits with no onboarding" />
     </div>

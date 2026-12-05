@@ -14,7 +14,7 @@ import { isApiError } from '../../../lib/api/errors';
 import { ageOn, istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 import { errorDetail, findTrade, useFormOptions, useScriptTerms, useTrades } from '../_registration/api';
 import {
   AlreadyRegistered,
@@ -106,6 +106,9 @@ export default function RegisterJobSeeker() {
   const scriptTerms = useScriptTerms();
   const inShort = useInShortScript('job_seeker_terms');
   const to = useScreenPath();
+  // CEO / Manager / Team Lead portals open this from their Job Seekers list: "← Job Seekers" (browser test 5 Dec, NB-12).
+  const portal = usePortal();
+  const back = portal.screens.some((sc) => sc.id === 'JobSeekers') ? { to: to('JobSeekers'), label: 'Job Seekers' } : undefined;
   const navigate = useNavigate();
   const toast = useToast();
   const now = useNow();
@@ -185,7 +188,7 @@ export default function RegisterJobSeeker() {
   if (duplicate) {
     return (
       <div className="reg">
-        <TopBar icon="jobSeekers" iconTone="royal" title={t('screen.CA08-Register')} />
+        <TopBar icon="jobSeekers" iconTone="royal" back={back} title={t('screen.CA08-Register')} />
         <AlreadyRegistered
           record={duplicate}
           what="number"
@@ -204,7 +207,7 @@ export default function RegisterJobSeeker() {
 
   return (
     <div className="reg">
-      <TopBar icon="jobSeekers" iconTone="royal" title={t('screen.CA08-Register')} subtitle={t('reg.js.subtitle')} />
+      <TopBar icon="jobSeekers" iconTone="royal" back={back} title={t('screen.CA08-Register')} subtitle={t('reg.js.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
         serverDraft.forget(EMPTY_FORM);
