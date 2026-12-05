@@ -535,12 +535,13 @@ describe('Growth proposals N1–N5 (confirmed 11 Nov)', () => {
       expect(await entriesFor(noAlerts)).toHaveLength(0);
     });
 
-    it('shows the list to call agents with who can be called now (9 AM–9 PM, his window)', async () => {
+    it('shows the list to call agents; everyone can be called at any time (owner, 5 Dec 2026), his best time is information', async () => {
       const noon = await get('/growth/win-back?asOf=2026-11-12T06:30:00.000Z', staff.call1).expect(200);
       const row = noon.body.rows.find((r: { jobSeeker: { id: string } }) => r.jobSeeker.id === deactivated);
       expect(row).toMatchObject({
         reason: 'deactivated',
         callableNow: true,
+        withinBestTimeNow: true,
         vacancy: { trade: cookTrade, area },
         jobSeeker: { firstName: 'Ravi', trade: cookTrade },
       });
@@ -548,9 +549,14 @@ describe('Growth proposals N1–N5 (confirmed 11 Nov)', () => {
 
       const night = await get('/growth/win-back?asOf=2026-11-12T17:00:00.000Z', staff.call1).expect(200);
       const nightRow = night.body.rows.find((r: { jobSeeker: { id: string } }) => r.jobSeeker.id === deactivated);
-      expect(nightRow.callableNow).toBe(false);
+      // 22:30 IST: outside his 9 AM – 9 PM best time, still callable.
+      expect(nightRow).toMatchObject({ callableNow: true, withinBestTimeNow: false });
+      expect(night.body).not.toHaveProperty('callingHours');
       const nightCallable = await get('/growth/win-back?callableNow=true&asOf=2026-11-12T17:00:00.000Z', staff.call1).expect(200);
-      expect(nightCallable.body.rows).toEqual([]);
+      expect(nightCallable.body.rows.some((r: { jobSeeker: { id: string } }) => r.jobSeeker.id === deactivated)).toBe(true);
+      // 06:00 IST: callable too.
+      const early = await get('/growth/win-back?asOf=2026-11-12T00:30:00.000Z', staff.call1).expect(200);
+      expect(early.body.rows.find((r: { jobSeeker: { id: string } }) => r.jobSeeker.id === deactivated)).toMatchObject({ callableNow: true });
     });
 
     it('scopes Team Leads to their team and refuses field agents and Finance', async () => {

@@ -283,7 +283,7 @@ function ConsoleShell({ portal, children }: { portal: PortalDef; children: React
             <div>
               <span className="t">{t('subtitle.callAgent')}</span>
               <span className="s">
-                {formatDayMonthIST(now)} · {t('subtitle.callingHours')}
+                {formatDayMonthIST(now)}
               </span>
             </div>
           </div>

@@ -117,7 +117,7 @@ export function toJobSeekerForm(d: JobSeekerDraft, areas: Area[] = [], todayKey:
     dateOfBirth: d.dateOfBirth,
     gender: d.gender as JobSeekerForm['gender'],
     messageLanguage: d.messageLanguage,
-    // Not asked any more (owner, 24 Nov): the server still needs a window, so "any time, 9 AM to 9 PM".
+    // Not asked any more (owner, 24 Nov): the server still needs a window, so "any time".
     bestTimeToCall: '09-21',
     area: d.area,
     pincode: d.pincode.trim(),

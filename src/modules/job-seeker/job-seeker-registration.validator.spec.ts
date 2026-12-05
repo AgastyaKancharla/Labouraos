@@ -30,13 +30,13 @@ const validRegistration: CreateJobSeekerDto = {
 describe('validateJobSeekerRegistration', () => {
   const now = new Date('2026-11-09T00:00:00.000Z');
 
-  it('26 Nov: call time and "looking since" may be left out (call any time 9 to 9; no date)', () => {
+  it('26 Nov: call time and "looking since" may be left out (call any time — the whole day since 5 Dec 2026; no date)', () => {
     const rest: CreateJobSeekerDto = { ...validRegistration };
     delete rest.bestTimeToCall;
     delete rest.lookingSince;
     const form = validateJobSeekerRegistration(rest, 18, now);
-    expect(form.preferredCallWindowStart).toBe('09:00');
-    expect(form.preferredCallWindowEnd).toBe('21:00');
+    expect(form.preferredCallWindowStart).toBe('00:00');
+    expect(form.preferredCallWindowEnd).toBe('23:59');
     expect(form.lookingSince).toBeNull();
     expect(() => validateJobSeekerRegistration({ ...rest, lookingSince: '2026-13-01' }, 18, now)).toThrow(BadRequestException);
   });

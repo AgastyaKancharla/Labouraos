@@ -31,7 +31,7 @@ export const registrationEn = {
   "reg.time.12-15": "12 PM – 3 PM",
   "reg.time.15-18": "3 PM – 6 PM",
   "reg.time.18-21": "6 PM – 9 PM",
-  "reg.time.09-21": "Any time 9 AM – 9 PM",
+  "reg.time.09-21": "Any time",
   "reg.gender.female": "Female",
   "reg.gender.male": "Male",
   "reg.gender.other": "Other",

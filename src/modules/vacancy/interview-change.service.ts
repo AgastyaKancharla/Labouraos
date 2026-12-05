@@ -10,6 +10,7 @@ import { recordStatusChange } from '../../common/status-history/status-history.h
 import { getCalendarPartsInTimezone, localCalendarToUtc } from '../../common/time/period-boundary';
 import { publicPageLink } from '../../common/public-pages';
 import { PricingService } from '../pricing/pricing.service';
+import { PHONE_INTERVIEW_END, PHONE_INTERVIEW_START } from '../field-selling/in-person-window';
 import { ConsentClock } from '../consent/consent-clock';
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { MessagingService } from '../message/messaging.service';
@@ -122,8 +123,9 @@ export class InterviewChangeService {
       cancelReasons: CANCEL_REASONS,
       walkInStart: policy.walkInStart,
       walkInEnd: policy.walkInEnd,
-      callingHoursStart: policy.callingHoursStart,
-      callingHoursEnd: policy.callingHoursEnd,
+      // Phone interview hours (their own rule since 5 Dec 2026; the field keeps the old names).
+      callingHoursStart: PHONE_INTERVIEW_START,
+      callingHoursEnd: PHONE_INTERVIEW_END,
       currentType: interview.interviewType,
       slotStartsAt: interview.slotStartsAt,
       slotEndsAt: interview.slotEndsAt,

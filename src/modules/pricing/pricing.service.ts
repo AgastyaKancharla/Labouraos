@@ -147,6 +147,8 @@ export class PricingService {
         loginCodeValidMinutes: updates.loginCodeValidMinutes ?? before.loginCodeValidMinutes,
         failedLoginLimit: updates.failedLoginLimit ?? before.failedLoginLimit,
         lockoutMinutes: updates.lockoutMinutes ?? before.lockoutMinutes,
+        // Not used any more (owner decision, 5 Dec 2026: calls at any time of day); the
+        // columns are kept (required, no default) and copied so nothing else changes.
         callingHoursStart: updates.callingHoursStart ?? before.callingHoursStart,
         callingHoursEnd: updates.callingHoursEnd ?? before.callingHoursEnd,
         duplicateBusinessRadiusMeters:

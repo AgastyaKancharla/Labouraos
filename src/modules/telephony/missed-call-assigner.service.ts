@@ -6,7 +6,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { NotificationService, NotificationDraft } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { InboundCallRouter, tenDigits } from './inbound-call-router.service';
-import { clockMinutes, fewestOpen, istDayStartUtc, istMinute, onShiftCallAgents, openItemCounts } from './call-agent-load';
+import { clockMinutes, fewestOpen, istDayStartUtc, istMinute, onShiftCallAgents, openItemCounts, shiftOf } from './call-agent-load';
 
 /** Team Lead bell when a missed call waits longer than this for its first call back (21 Nov fixes). */
 export const MISSED_CALL_TL_BELL_MINUTES = 15;
@@ -24,9 +24,10 @@ export interface AssignResult {
 
 /**
  * Hands out missed calls (21 Nov fixes, Master Guide rev 202, "Missed calls
- * and unknown callers"). Runs every few minutes (call-work sweep) inside the
- * calling hours, so every missed call that came in while nobody was free —
- * or at night — is given out at shift start.
+ * and unknown callers"). Runs every few minutes (call-work sweep). There is no
+ * calling window (owner decision, 5 Dec 2026): missed calls are given out
+ * whenever a call agent is on shift, so every missed call that came in while
+ * nobody was free — or at night — is given out when the first shift starts.
  *
  * Who gets it, oldest missed call first:
  * 1. the agent already holding an open missed call from the same number (one
@@ -39,9 +40,11 @@ export interface AssignResult {
  * a "New caller — register" row until handled.
  *
  * Bells: the holder's Team Lead (every Team Lead when nobody holds it) after
- * 15 minutes without a first call back; their Manager after an hour. The
- * clock starts at the missed call, or at the start of the calling hours for a
- * call that came in before them.
+ * 15 minutes without a first call back; their Manager after an hour. Bells ring
+ * only during the call centre's working day (the earliest call agent's shift
+ * start to the latest one's end, own shifts or the company shift); the clock
+ * starts at the missed call, or at the start of that day for a call that came
+ * in before it.
  */
 @Injectable()
 export class MissedCallAssigner {
@@ -55,18 +58,39 @@ export class MissedCallAssigner {
     @Optional() private readonly audit?: AuditService,
   ) {}
 
-  private async callingWindow(now: Date): Promise<{ inHours: boolean; startsAt: Date }> {
+  /**
+   * The call centre's working day today: from the earliest shift start to the
+   * latest shift end among active call agents (their own shift, else the
+   * company shift in Settings). Not a calling window — calls may be placed at
+   * any time — only when there is someone on shift to take a missed call.
+   */
+  private async workingDay(now: Date): Promise<{ open: boolean; startsAt: Date }> {
     const policy = await this.pricing.current();
-    const start = clockMinutes(policy.callingHoursStart) ?? 9 * 60;
-    const end = clockMinutes(policy.callingHoursEnd) ?? 21 * 60;
+    const agents = await this.prisma.staff.findMany({
+      where: { role: 'call_agent', status: 'active' },
+      select: { shiftStart: true, shiftEnd: true },
+    });
+    const shifts = (agents.length > 0 ? agents : [null]).map((a) => shiftOf(policy, a));
+    let start = 24 * 60;
+    let end = 0;
+    for (const shift of shifts) {
+      const s = clockMinutes(shift.start);
+      const e = clockMinutes(shift.end);
+      if (s === null || e === null || e <= s) continue;
+      start = Math.min(start, s);
+      end = Math.max(end, e);
+    }
+    if (start >= end) return { open: false, startsAt: now };
     const minute = istMinute(now);
-    return { inHours: minute >= start && minute < end, startsAt: new Date(istDayStartUtc(now).getTime() + start * 60_000) };
+    return { open: minute >= start && minute < end, startsAt: new Date(istDayStartUtc(now).getTime() + start * 60_000) };
   }
 
   async sweep(now: Date = new Date()): Promise<AssignResult> {
-    const window = await this.callingWindow(now);
-    if (!window.inHours) return { assigned: 0, waiting: 0, bells: 0 };
+    // Handed out whenever a call agent is on shift (assignWaiting only picks agents inside
+    // their own shift), at any time of day: no calling window (owner, 5 Dec 2026).
     const assigned = await this.assignWaiting(now);
+    const window = await this.workingDay(now);
+    if (!window.open) return { assigned, waiting: 0, bells: 0 };
     const { waiting, bells } = await this.ringBells(now, window.startsAt);
     return { assigned, waiting, bells };
   }
@@ -147,7 +171,7 @@ export class MissedCallAssigner {
    * Lead after 15 minutes, their Manager after an hour — one bell per person
    * with the count of callers waiting; it clears by itself when none is left.
    */
-  async ringBells(now: Date, callingStartsAt: Date): Promise<{ waiting: number; bells: number }> {
+  async ringBells(now: Date, dayStartsAt: Date): Promise<{ waiting: number; bells: number }> {
     const open = await this.prisma.callbackTask.findMany({
       where: { status: { in: ['pending', 'assigned'] }, firstAttemptAt: null },
       orderBy: { createdAt: 'asc' },
@@ -169,7 +193,7 @@ export class MissedCallAssigner {
       else groups.set(key, { task, count: 1 });
     }
     for (const { task } of groups.values()) {
-      const since = task.createdAt.getTime() > callingStartsAt.getTime() ? task.createdAt : callingStartsAt;
+      const since = task.createdAt.getTime() > dayStartsAt.getTime() ? task.createdAt : dayStartsAt;
       const minutes = Math.floor((now.getTime() - since.getTime()) / 60_000);
       if (minutes < MISSED_CALL_TL_BELL_MINUTES) continue;
       waiting += 1;
