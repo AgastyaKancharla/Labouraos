@@ -46,6 +46,20 @@ export interface MoneyTotals {
 export const MONEY_IN_TYPES = ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'];
 export { isFeePaymentType };
 
+/**
+ * 4 Dec 2026 (live test): a first hire fully covered by the business's ₹499 is confirmed through
+ * the fee-paid path with a ₹0 request (`confirmedBy = 'first_hire_credit'`). It is not money in —
+ * the ₹499 is, once, on its own payment — so money-in lists, their "matched" counts and the books
+ * download leave it out. (The totals still see it, at ₹0, so the placement count is unchanged.)
+ */
+export const FIRST_HIRE_CREDIT = 'first_hire_credit';
+export const NOT_COVERED_BY_FIRST_HIRE: Prisma.PaymentWhereInput = {
+  OR: [{ confirmedBy: null }, { confirmedBy: { not: FIRST_HIRE_CREDIT } }],
+};
+export function isCoveredByFirstHire(p: { type: string; amount: number; confirmedBy?: string | null }): boolean {
+  return p.type === 'placement_fee' && p.amount === 0 && p.confirmedBy === FIRST_HIRE_CREDIT;
+}
+
 type ReceivedPlacement = { placementFee: number; gstAmount: number; firstHirePlan?: string | null; invoiceGstPaise?: number | null };
 
 type ReceivedPayment = {
@@ -224,6 +238,7 @@ export class CeoMoneyService {
         { type: { in: type ? [type] : MONEY_IN_TYPES } },
         { status: { in: RECEIVED_STATUSES } },
         this.receivedAtFilter(range),
+        NOT_COVERED_BY_FIRST_HIRE,
         ...(search
           ? [{ OR: [{ code: contains(search) }, { bankUtr: contains(search) }, { upiReference: contains(search) }, { jobSeeker: { name: contains(search) } }, { business: { name: contains(search) } }] }]
           : []),

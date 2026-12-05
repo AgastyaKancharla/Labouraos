@@ -29,6 +29,8 @@ interface Row {
   joinedDate: string | null;
   guaranteeDay: number | null;
   guaranteeDays: number;
+  /** 4 Dec 2026: a ₹499 first hire has no guarantee. */
+  noGuarantee?: boolean;
   replacementNumber: number;
   stage: string;
 }
@@ -92,8 +94,8 @@ export default function PlacementsList() {
     {
       key: 'guarantee',
       header: 'Guarantee',
-      cell: (r) => (r.guaranteeDay ? `Day ${r.guaranteeDay} of ${r.guaranteeDays}${r.replacementNumber ? ` · replacement ${r.replacementNumber}` : ''}` : '—'),
-      csv: (r) => (r.guaranteeDay ? `Day ${r.guaranteeDay} of ${r.guaranteeDays}${r.replacementNumber ? ` · replacement ${r.replacementNumber}` : ''}` : ''),
+      cell: (r) => (r.noGuarantee ? 'No guarantee' : r.guaranteeDay ? `Day ${r.guaranteeDay} of ${r.guaranteeDays}${r.replacementNumber ? ` · replacement ${r.replacementNumber}` : ''}` : '—'),
+      csv: (r) => (r.noGuarantee ? 'No guarantee' : r.guaranteeDay ? `Day ${r.guaranteeDay} of ${r.guaranteeDays}${r.replacementNumber ? ` · replacement ${r.replacementNumber}` : ''}` : ''),
       hideOnPhone: true,
     },
     { key: 'status', header: 'Status', cell: (r) => <StatusPill tone={PLACEMENT_STAGE[r.stage]?.tone ?? 'muted'}>{PLACEMENT_STAGE[r.stage]?.label ?? humanize(r.stage)}</StatusPill>, csv: (r) => PLACEMENT_STAGE[r.stage]?.label },

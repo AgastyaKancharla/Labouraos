@@ -50,7 +50,7 @@ export function AddFromStatement({ variant = 'primary' }: { variant?: 'primary' 
         bankUtr: utr.trim(),
         amountPaise,
         // The statement's date and time are Indian time. With no time, the date alone:
-        // the server books it at midday that day, or now if today's midday hasn't come.
+        // the server books today at the moment it is added, an earlier day at that day's end (never a made-up noon).
         receivedAt: time ? `${date}T${time}:00+05:30` : date,
         payerName: payerName.trim() || undefined,
         remark: remark.trim() || undefined,

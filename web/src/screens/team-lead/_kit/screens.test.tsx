@@ -495,7 +495,7 @@ describe('Check registrations (T-Verify) and Agents (T-Agents)', () => {
       await waitFor(() => expect(api.calls('POST /team-lead/registrations/p1/check')[0].body).toEqual({ verdict: 'ok', samePerson: true }));
     });
 
-    it('a different date of birth (C): also "I spoke to him" and a reason; the Aadhaar date replaces the typed one', async () => {
+    it('a different date of birth (C): also "I spoke to them" and a reason; the Aadhaar date replaces the typed one', async () => {
       const api = mockApi({
         ...common,
         ...photos,
@@ -506,7 +506,7 @@ describe('Check registrations (T-Verify) and Agents (T-Agents)', () => {
       renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
       expect(await screen.findByText('✗ day, month differ')).toBeInTheDocument();
       expect(screen.getByText(/1 January is often used/)).toBeInTheDocument();
-      expect(screen.getByText(/The date of birth differs: call him first/)).toBeInTheDocument();
+      expect(screen.getByText(/The date of birth differs: call them first/)).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Show photos' }));
       await screen.findByRole('img', { name: 'Selfie of Asha K' });
       const approve = screen.getByTestId('approve-aadhaar');

@@ -60,6 +60,20 @@ describe('P00-Open / P02r-Resume', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('That code is wrong or has run out');
   });
 
+  it('4 Dec 2026: on older terms with the selfie still to do, the updated terms come first (not "Continue to the selfie")', async () => {
+    verifiedInThisTab();
+    mockApi({
+      [`GET /registration/${TOKEN}/status`]: openStatus({
+        currentStep: 'selfie',
+        steps: { consent: true, selfie: false, idCheck: false, payment: false },
+        reconsent: { documentKey: 'job_seeker_terms', currentVersion: '1.3', acceptedVersion: '1.2', needsReconsent: true } as never,
+      }),
+    });
+    render();
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Continue to the selfie' })).not.toBeInTheDocument();
+  });
+
   it('opening the link again shows the finished steps and carries on (P02r)', async () => {
     verifiedInThisTab();
     mockApi({

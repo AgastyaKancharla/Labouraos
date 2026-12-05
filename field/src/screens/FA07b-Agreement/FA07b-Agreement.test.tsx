@@ -27,7 +27,7 @@ describe('FA07b agreement, step 5 of 7', () => {
     await renderWithApp(<AgreementScreen />, { signedInAs: kiran, route });
     await waitFor(() => screen.getByTestId('fa07b-waiting'));
     expect(screen.getByTestId('step-counter')).toHaveTextContent('Step 5 of 7 · agreement');
-    expect(screen.getByTestId('fa07b-waiting')).toHaveTextContent(/signs on his own phone.*You never sign for him.*Link sent to \*\*\*\*\*\*4321 at 11:01 AM.*Waiting/);
+    expect(screen.getByTestId('fa07b-waiting')).toHaveTextContent(/signs on their own phone.*You never sign for them.*Link sent to \*\*\*\*\*\*4321 at 11:01 AM.*Waiting/);
     // The summary is the agreement's "In short" from the server, in English (rev 193); no language choice.
     await waitFor(() => expect(screen.getByTestId('fa07b-in-short')).toHaveTextContent(/You pay only when you select someone: 50%/));
     expect(screen.queryByTestId('fa07b-lang')).toBeNull();
@@ -75,7 +75,7 @@ describe('FA07b agreement, step 5 of 7', () => {
     });
     await renderWithApp(<AgreementScreen />, { signedInAs: kiran, route });
     await waitFor(() => screen.getByTestId('fa07b-owner-photos'));
-    expect(screen.getByTestId('fa07b-owner-photos')).toHaveTextContent(/Owner's selfie.*Shop's name board.*The place he works from/);
+    expect(screen.getByTestId('fa07b-owner-photos')).toHaveTextContent(/Owner's selfie.*Shop's name board.*The place they work from/);
     expect(screen.getByTestId('fa07b-small-business')).toHaveTextContent(/Fewer than 2 proofs/);
     expect(screen.getByTestId('fa07b-take-selfie')).toBeTruthy();
     expect(screen.getByTestId('fa07b-take-workspace')).toBeTruthy();
