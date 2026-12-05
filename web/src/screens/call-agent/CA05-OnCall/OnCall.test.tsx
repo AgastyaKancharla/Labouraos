@@ -67,7 +67,7 @@ describe('On a call (CA05)', () => {
     mockApi({ ...base, 'GET /call-work/calls/c1': call() });
     signInAs('call_agent');
     renderScreen(<OnCall />, opts);
-    const link = await screen.findByRole('link', { name: 'He wants to withdraw consent' });
+    const link = await screen.findByRole('link', { name: 'They want to withdraw consent' });
     expect(link.getAttribute('href')).toBe('/call-agent/consent/withdraw?jobSeeker=JS-00198&call=c1');
   });
 
@@ -101,7 +101,7 @@ describe('On a call (CA05)', () => {
     await userEvent.click(await screen.findByLabelText('Turned down the offer'));
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('reason');
-    await userEvent.type(screen.getByLabelText('Reason he turned it down (required)'), 'Night shift');
+    await userEvent.type(screen.getByLabelText('Reason they turned it down (required)'), 'Night shift');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.calls('POST /interviews/i1/call-reply')).toHaveLength(1));
     expect(api.calls('POST /interviews/i1/call-reply')[0]!.body).toEqual({ callRecordId: 'c1', answer: 'rejected_offer', reason: 'Night shift' });

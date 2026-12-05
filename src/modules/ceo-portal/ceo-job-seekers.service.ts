@@ -6,6 +6,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { IdService } from '../../common/id/id.service';
 import { PricingService } from '../pricing/pricing.service';
+import { legalStatusOf } from '../legal/legal-status';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import {
   DAY_MS,
@@ -282,6 +283,16 @@ export class CeoJobSeekersService {
   }
 
   /** Everything the CEO's job seeker page shows, with its history. */
+  /** Which terms version the job seeker accepted and whether a newer one waits (legalStatusOf). Never blocks the profile. */
+  private async termsOf(jobSeekerId: string): Promise<{ needsReconsent: boolean; acceptedVersion: string | null; currentVersion: string } | null> {
+    try {
+      const status = await legalStatusOf(this.prisma, 'job_seeker', jobSeekerId);
+      return { needsReconsent: status.needsReconsent, acceptedVersion: status.acceptedVersion, currentVersion: status.currentVersion };
+    } catch {
+      return null;
+    }
+  }
+
   async detail(id: string, now: Date = new Date()) {
     const policy = await this.pricing.current();
     const seeker = await this.prisma.jobSeeker.findFirst({
@@ -393,6 +404,8 @@ export class CeoJobSeekersService {
       phone: seeker.phone,
       whatsappPhone: seeker.whatsappPhone,
       status: seeker.status,
+      // 4 Dec 2026: on older terms? The profile offers "Send terms link" (Team Lead, Manager, CEO).
+      terms: await this.termsOf(seeker.id),
       createdAt: seeker.createdAt.toISOString(),
       guarantee: {
         days: policy.jobSeekerGuaranteeDays,

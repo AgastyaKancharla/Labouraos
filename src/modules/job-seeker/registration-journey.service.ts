@@ -62,7 +62,9 @@ export class RegistrationJourneyService {
         paymentConfirmed: Boolean(seeker.paymentReceivedAt) && !PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
         // #204 review: without this a refunded or banned person's Paid page polled "confirming" forever.
         registrationClosed: PAYMENT_NOT_HELD_STATUSES.includes(seeker.status),
-        termsUpdateDue: Boolean(seeker.termsAcceptedAt) && this.legal ? Boolean((await this.legal.status('job_seeker', seeker.id)).needsReconsent) : false,
+        // 4 Dec 2026 (live test): also before payment (consent given, the selfie still to do) — the
+        // re-consent check itself applies only to someone who did the first consent step.
+        termsUpdateDue: this.legal ? Boolean((await this.legal.status('job_seeker', seeker.id)).needsReconsent) : false,
       };
     }
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([

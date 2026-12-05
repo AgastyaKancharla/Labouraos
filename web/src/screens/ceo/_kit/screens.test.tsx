@@ -8,6 +8,7 @@ import RefundApprovals from '../C-Refunds';
 import JobSeekerDetail from '../C-JobSeeker';
 import BusinessDetail from '../C-Business';
 import PlacementDetail from '../C-Placement';
+import VacancyDetail from '../C-Vacancy';
 import PaymentsIn from '../C-Payments';
 import Claims from '../C-Claims';
 
@@ -402,6 +403,53 @@ describe('Detail pages', () => {
     await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Candidates were suitable');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Refuse the refund' }));
     await waitFor(() => expect(api.calls('POST /payments/pay9/reject-refund')[0].body).toEqual({ reason: 'Candidates were suitable' }));
+  });
+});
+
+describe('4 Dec 2026 (live test): a ₹499 first hire has no guarantee', () => {
+  it('placement: says "No guarantee (₹499 first hire)" and shows no day, replacements, clock or "Report worker left"', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/placements/pl2': {
+        id: 'pl2', code: 'PL-00002', status: 'active', stage: 'working',
+        jobSeeker: { id: 'js14', code: 'JS-00014', name: 'Ravi K' },
+        business: { id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall' },
+        vacancy: { id: 'v1', code: 'VC-1', tradeSkill: 'Tea maker', roleTitle: null },
+        salaryPaise: 1800000, feePaise: 49900, gstPaise: 0, paidAt: '2026-12-04T18:25:00Z', invoiceCode: null, feePayment: null,
+        joinedDate: '2026-12-07T04:30:00Z', joiningCallsAnswered: true, referral: null, joiningReward: null,
+        guarantee: { none: true, windowDays: 60, searchDays: 15, day: 1, endedReason: null, dropoutReportedAt: null, searchDaysLeft: null, maxReplacements: 2, maxRejections: 2, replacementsOffered: 0, replacementsRejected: 0 },
+        claim: null, refund: null, chain: [], replacementCandidates: [], timeline: [],
+      },
+    });
+    signInAs('ceo');
+    renderScreen(<PlacementDetail />, { portal: 'ceo', path: '/ceo/placements/pl2', route: '/ceo/placements/:id', now: NOW });
+    expect(await screen.findByText('No guarantee (₹499 first hire)')).toBeInTheDocument();
+    expect(screen.queryByText('Replacements offered')).not.toBeInTheDocument();
+    expect(screen.queryByText('Clock')).not.toBeInTheDocument();
+    expect(screen.queryByText('Running')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Day 1 of 60/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Report worker left/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('4 Dec 2026 (live test): vacancy filled count', () => {
+  it('vacancy: a 2-position vacancy with one paid placement says "1 of 2 filled", and "1 candidate" in the singular', async () => {
+    mockApi({
+      ...common,
+      'GET /vacancies/v1/shortlist': { total: 0, matches: [] },
+      'GET /ceo/vacancies/v1': {
+        id: 'v1', code: 'VC-00020', status: 'open', business: { id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall', locality: 'JP Nagar' },
+        trade: 'Tea maker', role: 'Tea maker', description: null, headcount: 2, filled: 1, salaryMinPaise: 1500000, salaryMaxPaise: 1800000, salaryPeriod: 'monthly',
+        belowLegalMinimum: false, ownerToldMinimumWage: false, shift: 'day', workingHours: null, weeklyOff: null, extras: [], locality: 'JP Nagar',
+        confirmedAt: '2026-12-02T06:00:00Z', confirmationMethod: 'owner_otp', confirmedByName: null, capturedBy: null, replacementFor: null, openDays: 1,
+        tiles: { matching: 1, shown: 1, interviews: 1, openDays: 1 }, candidates: [], placements: [{ id: 'pl2', code: 'PL-00002', status: 'confirmed', name: 'Ravi K' }], history: [],
+      },
+    });
+    signInAs('ceo');
+    renderScreen(<VacancyDetail />, { portal: 'ceo', path: '/ceo/vacancies/v1', route: '/ceo/vacancies/:id', now: NOW });
+    expect(await screen.findByText(/Sri Sai Tea Stall · .* · 1 of 2 filled · open 1 day · 1 candidate in the trade\./)).toBeInTheDocument();
+    expect(screen.getByText(/2 positions · 1 of 2 filled/)).toBeInTheDocument();
+    expect(screen.queryByText(/1 candidates/)).not.toBeInTheDocument();
   });
 });
 

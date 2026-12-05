@@ -2,6 +2,7 @@ import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english
 import {
   ConflictException,
   BadRequestException,
+  ForbiddenException,
   HttpStatus,
   Inject,
   Injectable,
@@ -381,6 +382,33 @@ export class ConsentLinkService {
       expiresAt,
       sentBy,
     };
+  }
+
+  /**
+   * 4 Dec 2026 (live test): a Team Lead (own team), a Manager (own tree) or the CEO may send the
+   * terms link to someone on older terms — the same link and route as the agents' "Send terms link"
+   * (POST /consent/links), audited. Rev 211 still holds for every other link: only agents send
+   * registration links, so anyone already on the current terms (or who never did the first consent
+   * step) is refused here.
+   */
+  async sendTermsLinkAsSenior(jobSeekerId: string, actor: { id: string; role: string }, channel?: LinkSendChannel) {
+    const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId }, select: { id: true, code: true, city: true } });
+    if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
+    const status = await this.legal.status('job_seeker', seeker.id);
+    if (!status.needsReconsent) {
+      throw new ForbiddenException('Team Leads, Managers and the CEO send only the terms link, to someone who accepted older terms. Other links are sent by the agents.');
+    }
+    const sent = await this.createLink(seeker.id, { channel, sentByStaffId: actor.id });
+    await this.auditService.log({
+      actorId: actor.id,
+      action: 'job_seeker.terms_link_sent',
+      entityType: 'job_seeker',
+      entityCode: seeker.code,
+      city: seeker.city,
+      after: { channel: channel ?? 'whatsapp', sentBy: sent.sentBy, acceptedVersion: status.acceptedVersion, currentVersion: status.currentVersion, byRole: actor.role },
+      reason: 'Send terms link (updated terms)',
+    });
+    return sent;
   }
 
   /**

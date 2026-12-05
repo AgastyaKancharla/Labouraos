@@ -305,6 +305,11 @@ export interface PaymentSummary {
     paymentDueAt: string | null;
   } | null;
   pay: PaymentPage | null;
+  /**
+   * 4 Dec 2026: a first hire fully covered by the business's ₹499 (a ₹0 request): the ₹499 and when it
+   * was paid. Not a new payment — no "confirmed by the bank", no receipt or invoice of its own.
+   */
+  coveredByFirstHire?: { amountPaise: number; paidAt: string | null } | null;
   /** Once paid: what went to the payer by SMS / WhatsApp (INF-1: the page itself carries no receipt or invoice link). */
   sentBySms?: 'receipt' | 'receipt_and_invoice' | null;
 }
@@ -384,6 +389,10 @@ export interface OwnerResultDetails {
   slotStartsAt: string;
   slotEndsAt: string;
   resultDueAt: string;
+  /** 4 Dec 2026: the deadline while it is still ahead; null once passed (e.g. a link resent after 8 PM). */
+  answerBy?: string | null;
+  /** 4 Dec 2026: the answer-by time has passed — "please answer as soon as possible". */
+  resultOverdue?: boolean;
   vacancySalaryMinPaise: number | null;
   maskedPhone: string;
   awaitingResult: boolean;

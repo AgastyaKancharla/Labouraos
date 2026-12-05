@@ -126,6 +126,14 @@ describe('CustomerWorkersService (a worker left, in the app)', () => {
     });
   });
 
+  it('4 Dec 2026: a ₹499 first hire ("starter") has no guarantee — no last day, nothing to report, and a report is refused', async () => {
+    const { service, tx } = setup({ rows: [placement({ firstHirePlan: 'starter' })] });
+    const answer = await service.workers('acc-1', 'prof-1');
+    expect(answer.workers[0]).toMatchObject({ state: 'no_guarantee', guaranteeLastDay: null });
+    await expect(service.reportLeft('acc-1', 'prof-1', 'pl-1', { workerLeftOn: '2026-11-19', reason: 'resigned' })).rejects.toMatchObject({ status: 409 });
+    expect(tx.customerWorkerLeftReport.create).not.toHaveBeenCalled();
+  });
+
   it('is refused while switched off (the office does not use the reports yet)', async () => {
     delete process.env.CUSTOMER_WORKER_LEFT_REPORTS;
     const { service, tx } = setup();

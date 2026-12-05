@@ -261,6 +261,10 @@ export interface PlacementView {
   joinedDate: string | null;
   joiningNoShowReportedAt: string | null;
   invoiceCode: string | null;
+  /** 4 Dec 2026: a ₹499 first hire — no guarantee, no replacement. */
+  noGuarantee?: boolean;
+  /** 4 Dec 2026: the fee was covered by the ₹499 paid earlier (no bank payment now, no invoice of its own). */
+  coveredByFirstHire?: boolean;
   workerCall: CallRow | null;
   ownerCall: CallRow | null;
   comingUp: { dayCheckIn7: string | null; dayCheckIn30: string | null; joiningRewardAfterDays: number; completesAt: string | null };
@@ -275,7 +279,7 @@ export interface WorkerLeftForm {
   leftOnEarliest: string | null;
   leftOnLatest: string;
   canReport: boolean;
-  blocked: 'not_active' | 'not_joined' | 'open_claim' | 'not_again' | null;
+  blocked: 'not_active' | 'not_joined' | 'open_claim' | 'not_again' | 'no_guarantee' | null;
   openClaim: { code: string; reportedAt: string; decisionDueAt: string } | null;
   /** After a rejection: may it be reported again, by whom, until when (owner decision 14 Nov). */
   reportAgain: { allowed: boolean; who: 'anyone' | 'manager_ceo' | 'nobody'; message: string; until: string | null } | null;

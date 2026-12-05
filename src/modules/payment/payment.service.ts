@@ -80,9 +80,15 @@ const MANUAL_CREDIT_EARLIEST = new Date('2000-01-01T00:00:00+05:30');
  * When a credit typed in from the statement landed. A date and time is taken as
  * it is and refused if later than now. A date alone (the statement shows no time)
  * is an Indian calendar day: any day up to today in India is accepted, at any
- * hour, and is booked at midday that day, or at the moment it is typed in when
- * today's midday has not come yet (so 4 Dec typed at 00:10 IST is 4 Dec, never
- * "in the future" and never 3 Dec).
+ * hour (4 Dec typed at 00:10 IST is 4 Dec, never "in the future" and never 3 Dec).
+ *
+ * 4 Dec 2026 (live test): it was stamped 12:00 noon, and that made-up time became the
+ * payment's confirmed time and its status events — a ₹2,201 added at 23:58 showed
+ * "12:00 … guarantee added" above "23:55 Selected". Now a date alone is booked on that
+ * day without inventing a time before anything else that happened on it: today → the
+ * moment it is typed in; an earlier day → the very end of that day, 23:59:59.999 IST
+ * (the books keep the statement's date either way). The status events and the time the
+ * payment counts as confirmed use the moment the credit was added (manualCreditEventAt).
  */
 export function manualCreditReceivedAt(value: Date | string, now: Date): Date {
   const text = typeof value === 'string' ? value.trim() : null;
@@ -95,8 +101,7 @@ export function manualCreditReceivedAt(value: Date | string, now: Date): Date {
     }
     if (istDay(bounds.from) !== text) throw new BadRequestException('receivedAt must be a valid date');
     if (text > istDay(now)) throw new BadRequestException('receivedAt cannot be in the future');
-    const midday = new Date(bounds.from.getTime() + 12 * 3600 * 1000);
-    return midday.getTime() > now.getTime() ? now : midday;
+    return text === istDay(now) ? now : bounds.to;
   }
   const receivedAt = new Date(value);
   if (isNaN(receivedAt.getTime())) {
@@ -106,6 +111,29 @@ export function manualCreditReceivedAt(value: Date | string, now: Date): Date {
     throw new BadRequestException('receivedAt cannot be in the future');
   }
   return receivedAt;
+}
+
+/** Whether a credit typed in from the statement came with a date only (no time). */
+export function manualCreditDateOnly(value: Date | string): boolean {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim());
+}
+
+const DAY_MS = 24 * 3600 * 1000;
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+/**
+ * 4 Dec 2026 (live test): when the money counts as confirmed for status events (the placement's
+ * timeline, the job seeker's clock, "guarantee added"). A credit typed in with a date only for an
+ * earlier day carries the made-up end-of-day stamp (23:59:59.999 IST — a typed time never has
+ * milliseconds): its events use the moment the credit was added instead. Every other credit (the
+ * bank's feed, a typed time, today's date alone, which is already the moment it was added) uses its
+ * own time. The books keep the credit's date (bookedAt).
+ */
+export function manualCreditEventAt(credit: { source: string; receivedAt: Date; createdAt?: Date | null }): Date {
+  const endOfIstDay = (credit.receivedAt.getTime() + IST_OFFSET_MS) % DAY_MS === DAY_MS - 1;
+  return credit.source === 'finance_manual' && endOfIstDay && credit.createdAt && credit.createdAt.getTime() > credit.receivedAt.getTime()
+    ? credit.createdAt
+    : credit.receivedAt;
 }
 
 /**
@@ -713,7 +741,11 @@ export class PaymentService {
    */
   private async matchNewCredit(
     creditId: string,
-    event: { bankUtr: string; amountPaise: number; receivedAt: Date; remark: string | null },
+    event: {
+      bankUtr: string; amountPaise: number; receivedAt: Date; remark: string | null;
+      /** When the status events happen, if not receivedAt (a date-only credit of an earlier day: the moment it was added). */
+      eventAt?: Date;
+    },
     booking: { at: Date; note: string | null },
     confirmedBy: 'bank_feed' | 'finance_manual',
     /** Who typed the credit in from the statement (recorded on the payment's confirmation). */
@@ -827,7 +859,7 @@ export class PaymentService {
     let confirmed: Awaited<ReturnType<PaymentService['onPaymentSucceeded']>>;
     try {
       confirmed = await this.onPaymentSucceeded(matchedPayment.id, {
-        confirmedAt: receivedAt,
+        confirmedAt: event.eventAt ?? receivedAt,
         confirmedBy,
         ...(enteredByStaffId ? { confirmedByStaffId: enteredByStaffId } : {}),
         bankUtr,
@@ -1005,7 +1037,9 @@ export class PaymentService {
 
     // The same reference matching as the bank's feed: a note carrying a
     // payment reference confirms that payment when the amount agrees.
-    const match = await this.matchNewCredit(credit.id, { bankUtr, amountPaise, receivedAt, remark }, booking, 'finance_manual', actorId);
+    // A date alone for an earlier day: the events happen now, when it is added (the books keep the date).
+    const eventAt = manualCreditDateOnly(dto.receivedAt) && receivedAt.getTime() < now.getTime() ? now : undefined;
+    const match = await this.matchNewCredit(credit.id, { bankUtr, amountPaise, receivedAt, remark, eventAt }, booking, 'finance_manual', actorId);
     const fresh = (await this.prisma.bankCredit.findUnique({ where: { id: credit.id } })) ?? credit;
     // A bank day already closed with the statement's balance no longer agrees: say so.
     const day = istDay(booking.at);
@@ -1085,7 +1119,7 @@ export class PaymentService {
     let confirmed: Awaited<ReturnType<PaymentService['onPaymentSucceeded']>>;
     try {
       confirmed = await this.onPaymentSucceeded(payment.id, {
-        confirmedAt: credit.receivedAt,
+        confirmedAt: manualCreditEventAt(credit),
         confirmedBy: 'finance_manual',
         confirmedByStaffId: actorId,
         bankUtr: credit.bankUtr,

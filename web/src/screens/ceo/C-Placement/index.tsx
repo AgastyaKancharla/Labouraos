@@ -43,6 +43,8 @@ interface Detail {
   referral: { partner: { id: string; code: string; name: string }; payment?: Pay | null } | null;
   joiningReward?: Pay | null;
   guarantee: {
+    /** 4 Dec 2026: a ₹499 first hire ("starter") has no guarantee, replacement or clock. */
+    none?: boolean;
     windowDays: number;
     searchDays: number;
     day: number | null;
@@ -105,12 +107,13 @@ export default function PlacementDetail() {
       ? `A ${formatINR(d.refund.amountPaise)} refund is waiting for your approval.`
       : d.stage === 'replacement'
         ? `Replacement search · ${g.searchDaysLeft !== null && g.searchDaysLeft >= 0 ? `${g.searchDaysLeft} days left before the refund falls due` : 'refund due'}`
-        : `${PLACEMENT_STAGE[d.stage]?.label ?? humanize(d.stage)}${g.day ? ` · day ${Math.min(g.day, g.windowDays)} of ${g.windowDays}` : ''}`;
+        : `${PLACEMENT_STAGE[d.stage]?.label ?? humanize(d.stage)}${g.none ? ' · no guarantee' : g.day ? ` · day ${Math.min(g.day, g.windowDays)} of ${g.windowDays}` : ''}`;
   const refundAmount = d.refund?.amountPaise ?? d.feePaise;
   // Releasing money is the CEO's (or Finance's); a Manager's answer has no refund or fee at all.
   const canApproveByRules = ceo && !d.refund && d.stage === 'replacement';
   // "Report worker left" (the old Admin Dashboard's Report Claim): an active, joined placement with no claim waiting.
-  const canReportLeft = d.status === 'active' && Boolean(d.joinedDate) && !(d.claim && !d.claim.decision);
+  // A ₹499 first hire has no replacement: the server refuses the claim, so the button is not offered.
+  const canReportLeft = !g.none && d.status === 'active' && Boolean(d.joinedDate) && !(d.claim && !d.claim.decision);
   const payPill = (p: Pay | null) => (p ? <StatusPill tone={PAYMENT_STATUS[p.status]?.tone ?? 'muted'}>{`${formatINR(p.amountPaise)} · ${PAYMENT_STATUS[p.status]?.label ?? p.status}`}</StatusPill> : '—');
 
   return (
@@ -195,6 +198,15 @@ export default function PlacementDetail() {
           />
         </Card>
         <Card icon="refundApprovals" tone="gold" title="Guarantee">
+          {g.none ? (
+            <Kv
+              rows={[
+                // Managers see no rupee figure anywhere (AGENTS.md §7).
+                ['Guarantee', ceo ? 'No guarantee (₹499 first hire)' : 'No guarantee (first hire plan)'],
+                ['Replacements', 'None — the first hire has no replacement or refund once the person is given'],
+              ]}
+            />
+          ) : (
           <Kv
             rows={[
               ['Day', g.day ? `Day ${Math.min(g.day, g.windowDays)} of ${g.windowDays}` : 'Starts on joining'],
@@ -228,6 +240,7 @@ export default function PlacementDetail() {
               ...(ceo && paused ? ([['Decision needed', `Is the business rejecting suitable candidates? If yes → no refund; if no → refund ${formatINR(refundAmount)}`]] as [string, string][]) : []),
             ]}
           />
+          )}
           {d.chain.length > 1 && (
             <div className="ceo-note">
               Same guarantee:{' '}

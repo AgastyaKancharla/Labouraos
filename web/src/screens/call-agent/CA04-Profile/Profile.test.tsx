@@ -53,7 +53,7 @@ describe('Profile (CA04 / CA04b)', () => {
     signInAs('call_agent');
     renderScreen(<Profile />, opts);
     expect(await screen.findByRole('heading', { level: 2, name: 'Ramesh Gowda' })).toBeInTheDocument();
-    expect(screen.getByText(/day 27 of his 30 days/)).toBeInTheDocument();
+    expect(screen.getByText(/day 27 of their 30 days/)).toBeInTheDocument();
     expect(screen.getByText('Electrician (4 yrs)')).toBeInTheDocument();
     expect(screen.getByText('Paid · day 27 of 30')).toBeInTheDocument();
     expect(screen.getByText('1 of 3')).toBeInTheDocument();
@@ -116,7 +116,7 @@ describe('Profile (CA04 / CA04b)', () => {
     signInAs('call_agent');
     renderScreen(<Profile />, opts);
     expect(await screen.findByRole('button', { name: '☎ Call Ramesh' })).toBeDisabled();
-    expect(screen.getByText('his time 3 PM – 6 PM')).toBeInTheDocument();
+    expect(screen.getByText('their time 3 PM – 6 PM')).toBeInTheDocument();
   });
 
   it('shows the follow-up view: businesses he was introduced to and what happened', async () => {
@@ -136,7 +136,7 @@ describe('Profile (CA04 / CA04b)', () => {
     renderScreen(<Profile />, { ...opts, path: '/call-agent/people/JS-00198?followUp=f1' });
     expect(await screen.findByText(/Green Leaf Café said “not selected”/)).toBeInTheDocument();
     expect(screen.getByText('Not selected (owner, OTP)')).toBeInTheDocument();
-    expect(screen.getByText('He said no · 1 hit')).toBeInTheDocument();
+    expect(screen.getByText('They said no · 1 hit')).toBeInTheDocument();
     expect(screen.getByText('Today · day-30 check')).toBeInTheDocument();
   });
 
@@ -160,7 +160,7 @@ describe('Profile (CA04 / CA04b)', () => {
     });
     signInAs('call_agent');
     renderScreen(<Profile />, opts);
-    expect(await screen.findByText(/the owner of Reddy mess liked him for Electrician, but fa test couldn’t reach him from the shop/)).toBeInTheDocument();
+    expect(await screen.findByText(/the owner of Reddy mess liked them for Electrician, but fa test couldn’t reach them from the shop/)).toBeInTheDocument();
     const book = screen.getByTestId('book-liked');
     expect(book).toHaveTextContent('Book: Electrician at Reddy mess');
     expect(book.getAttribute('href')).toMatch(/\/call-agent\/book\?person=JS-00198&vacancy=vac-9$|vacancy=vac-9/);

@@ -574,6 +574,7 @@ export const en = {
   'error.limitReached': 'You have reached the limit for now. Please try again later.',
   'workers.state.guarantee_over': 'Time over',
   'workers.state.not_started': 'Not started yet',
+  'workers.state.no_guarantee': 'No free replacement (first hire)',
   'workers.formTitle': '{name} left',
   'workers.formIntro': 'Our team will call you to confirm. Then a Team Lead decides the free replacement. Tell us within {days} days of the worker leaving.',
   'workers.leftOn': 'Day the worker left',

@@ -35,7 +35,10 @@ export default function OfferReply() {
           <Row label={t('pub.offer.business')}>
             <strong>{booked.businessName}</strong>
           </Row>
-          <Row label={t('pub.offer.address')}>{[booked.address, booked.area].filter(Boolean).join(', ')}</Row>
+          {/* 4 Dec 2026: the area once — not again when the address already names it. */}
+          <Row label={t('pub.offer.address')}>
+            {[booked.address, booked.area && !booked.address.toLowerCase().includes(booked.area.toLowerCase()) ? booked.area : ''].filter(Boolean).join(', ')}
+          </Row>
           <Row label={t('pub.offer.when')}>
             {t('pub.offer.whenValue', { day: dayLabel(booked.slotStartsAt, language), from: timeLabel(booked.slotStartsAt, language), to: timeLabel(booked.slotEndsAt, language) })}
           </Row>

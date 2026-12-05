@@ -13,6 +13,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
   Inject,
+  Logger,
   Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -104,6 +105,41 @@ interface MatchForBooking {
 /** 4 Dec 2026: "Resend the result link to the owner" — at most once in this many minutes per interview. */
 export const RESULT_LINK_RESEND_MINUTES = 30;
 export const RESULT_LINK_RESENT_ACTION = 'interview.result_link_resent';
+
+/**
+ * 4 Dec 2026 (live test): the reminders that ask someone to get an interview's result. Once a result
+ * is recorded — by the owner's link, the owner's app, the field agent in the shop with the owner's
+ * code, or the field agent's "Didn't come" — they are answered and close as resolved by the system.
+ */
+export const RESULT_REMINDER_FLAG_KINDS = ['interview_result_due', 'interview_result_overdue'] as const;
+
+const RESULT_LABELS: Record<string, string> = {
+  selected: 'selected', not_selected: 'not selected', candidate_no_show: 'did not come',
+};
+
+/**
+ * 4 Dec 2026 (live test): the booked page read "JP Nagar, 560078, JP Nagar" — the business address
+ * already names the area. The page shows the area only when the address does not already say it.
+ */
+export function addressWithoutArea(address: string | null | undefined, area: string | null | undefined): { address: string; area: string } {
+  const a = (address ?? '').trim();
+  const ar = (area ?? '').trim();
+  return { address: a, area: ar && a.toLowerCase().includes(ar.toLowerCase()) ? '' : ar };
+}
+
+/**
+ * The same for the approved `interview_booked` message, whose text always prints both
+ * ("{{address}}, {{area}}"): a part of the address that is just the area is left out of the
+ * address instead (an address that is only the area keeps it, and the area stays).
+ */
+export function messageAddressAndArea(address: string | null | undefined, area: string | null | undefined): { address: string; area: string } {
+  const a = (address ?? '').trim();
+  const ar = (area ?? '').trim();
+  if (!a || !ar) return { address: a, area: ar };
+  const parts = a.split(',').map((x) => x.trim()).filter(Boolean);
+  const rest = parts.filter((x) => x.toLowerCase() !== ar.toLowerCase());
+  return rest.length && rest.length < parts.length ? { address: rest.join(', '), area: ar } : { address: a, area: ar };
+}
 
 /** 1 Dec: how far ahead a walk-in day can be picked when the vacancy has no slot. */
 const WALK_IN_DAYS_AHEAD = 14;
@@ -586,6 +622,9 @@ export class InterviewService {
       where: { id: link.interviewId }, include: { business: true, jobSeeker: true, vacancy: true },
     });
     if (!interview) throw new NotFoundException('Interview not found');
+    // 4 Dec 2026 (live test): a link resent after the 8 PM deadline must not ask for an answer
+    // "by 8:00 PM" (already past): the page gets the deadline only while it is still ahead.
+    const overdue = interview.resultDueAt.getTime() <= this.clock.now().getTime();
     return {
       candidateFirstName: firstNameOf(interview.jobSeeker.name),
       businessName: interview.business.name,
@@ -593,6 +632,8 @@ export class InterviewService {
       slotStartsAt: interview.slotStartsAt,
       slotEndsAt: interview.slotEndsAt,
       resultDueAt: interview.resultDueAt,
+      answerBy: overdue ? null : interview.resultDueAt,
+      resultOverdue: overdue,
       vacancySalaryMinPaise: interview.vacancy.salaryPeriod === 'daily' ? null : interview.vacancy.salaryMinPaise,
       maskedPhone: `******${link.phone.replace(/\D/g, '').slice(-4)}`,
       awaitingResult: interview.status === 'confirmed' && !interview.resultRecordedAt,
@@ -716,6 +757,7 @@ export class InterviewService {
     let overdueFlags = 0;
     let closed = 0;
     for (const interview of interviews) {
+      let raisedReminder = false;
       if (!interview.resultRequestSentAt && interview.slotEndsAt.getTime() <= now.getTime()) {
         await this.sendOwnerResultRequest(interview, now, policy.interviewResultCloseHours);
         requestsSent += 1;
@@ -725,7 +767,7 @@ export class InterviewService {
         if (agentId && await this.raiseFlagOnce(
           'interview_result_due', 'interview', interview.id, agentId,
           { businessId: interview.businessId, interviewId: interview.id, action: 'Call the business owner to record the interview result' },
-        )) dueNotices += 1;
+        )) { dueNotices += 1; raisedReminder = true; }
       }
       const escalatesAt = interview.slotEndsAt.getTime() + policy.interviewResultEscalateHours * 60 * 60 * 1000;
       if (!interview.resultRecordedAt && escalatesAt <= now.getTime()) {
@@ -733,8 +775,11 @@ export class InterviewService {
         if (agentId && await this.raiseFlagOnce(
           'interview_result_overdue', 'interview', interview.id, agentId,
           { businessId: interview.businessId, interviewId: interview.id, overdueHours: policy.interviewResultEscalateHours },
-        )) overdueFlags += 1;
+        )) { overdueFlags += 1; raisedReminder = true; }
       }
+      // The list above was read at the start of the sweep: a result recorded since then answers the
+      // reminders just raised, so they close at once instead of staying open.
+      if (raisedReminder) await this.closeResultRemindersIfRecorded(interview.id);
       const closesAt = interview.slotEndsAt.getTime() + policy.interviewResultCloseHours * 60 * 60 * 1000;
       if (!interview.resultRecordedAt && closesAt <= now.getTime()) {
         const changed = await this.prisma.$transaction(async (tx) => {
@@ -939,6 +984,7 @@ export class InterviewService {
       changedFields: ['status', 'result', 'resultReason', 'resultOtpRequestId', 'resultRecordedAt', 'selectedSalaryPaise', 'selectedJoiningDate'],
       reason: meta.reason,
     });
+    await this.closeResultReminders(interview.id, input.result);
     if (input.result === 'not_selected') {
       await this.raiseMismatchIfNeeded(interview.id, interview.proposedByStaffId);
     }
@@ -1260,6 +1306,38 @@ export class InterviewService {
     }
   }
 
+  /**
+   * 4 Dec 2026 (live test, FL-00070 stayed open): a recorded result closes that interview's open
+   * "result due" / "result overdue" reminders (and so their bells), resolved by the system and
+   * audited. Never blocks the result itself.
+   */
+  async closeResultReminders(interviewId: string, result: string | null): Promise<number> {
+    try {
+      const open = await this.prisma.reviewFlag.findMany({
+        where: { kind: { in: [...RESULT_REMINDER_FLAG_KINDS] }, subjectType: 'interview', subjectId: interviewId, status: 'open' },
+        select: { id: true },
+      });
+      const label = result ? RESULT_LABELS[result] ?? result.replace(/_/g, ' ') : null;
+      const resolution = label ? `The interview result was recorded (${label})` : 'The interview result was recorded';
+      for (const flag of open ?? []) await this.reviewFlags.resolveAutomatically(flag.id, resolution);
+      return open?.length ?? 0;
+    } catch (error) {
+      this.resultReminderLogger.warn(`Closing result reminders for interview ${interviewId} failed: ${(error as Error).message}`);
+      return 0;
+    }
+  }
+
+  private readonly resultReminderLogger = new Logger('InterviewResultReminders');
+
+  private async closeResultRemindersIfRecorded(interviewId: string): Promise<void> {
+    try {
+      const fresh = await this.prisma.interview.findUnique({ where: { id: interviewId }, select: { resultRecordedAt: true, result: true } });
+      if (fresh?.resultRecordedAt) await this.closeResultReminders(interviewId, fresh.result ?? null);
+    } catch (error) {
+      this.resultReminderLogger.warn(`Re-checking interview ${interviewId} for a result failed: ${(error as Error).message}`);
+    }
+  }
+
   private async raiseFlagOnce(
     kind: 'interview_result_due' | 'interview_result_overdue' | 'interview_no_result' | 'interview_result_mismatch',
     subjectType: string,
@@ -1356,8 +1434,7 @@ export class InterviewService {
       status,
       booked: {
         businessName: interview.business.name,
-        address: interview.business.address ?? '',
-        area: interview.vacancy.locality ?? interview.business.locality ?? '',
+        ...addressWithoutArea(interview.business.address, interview.vacancy.locality ?? interview.business.locality),
         slotStartsAt: interview.slotStartsAt,
         slotEndsAt: interview.slotEndsAt,
         contactPerson: branch?.contactPersonName || interview.business.additionalContactName || interview.business.ownerName || '',
@@ -1417,8 +1494,7 @@ export class InterviewService {
       relatedType: 'interview', relatedId: interview.id,
       variables: {
         businessName: interview.business.name,
-        address: interview.business.address ?? '',
-        area: interview.vacancy.locality ?? interview.business.locality ?? '',
+        ...messageAddressAndArea(interview.business.address, interview.vacancy.locality ?? interview.business.locality),
         interviewTime: time,
         contactPerson,
       },

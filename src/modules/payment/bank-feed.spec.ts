@@ -12,7 +12,7 @@ import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { PaymentProvider } from './payment-provider.interface';
 import { MockBankFeedProvider } from './mock-bank-feed.provider';
-import { PaymentService } from './payment.service';
+import { PaymentService, manualCreditEventAt } from './payment.service';
 import { PaymentController } from './payment.controller';
 
 type MockPrisma = {
@@ -830,15 +830,23 @@ describe('Phase 16 Task 3: Bank Feed & Finance Confirmation', () => {
       it("accepts a line dated today in India with no time, at any hour, and books it on today's IST day", async () => {
         await service.recordManualBankCredit({ bankUtr: 'U-IST-1', amountPaise: 49900, receivedAt: '2026-12-04' }, 'fin-staff-1', afterMidnight);
         const data = prisma.bankCredit.create.mock.calls.at(-1)![0].data as { receivedAt: Date };
-        // Midday on 4 Dec has not come yet, so it is booked at the moment it is typed in: still 4 Dec in India.
+        // Today with no time: booked at the moment it is typed in, still 4 Dec in India.
         expect(data.receivedAt.toISOString()).toBe('2026-12-03T18:40:00.000Z');
         expect(new Date(data.receivedAt.getTime() + 330 * 60_000).toISOString().slice(0, 10)).toBe('2026-12-04');
       });
 
-      it('books an earlier day with no time at midday IST, as before', async () => {
+      it('books an earlier day with no time on that day, at its end (never a made-up noon before what happened that day)', async () => {
         await service.recordManualBankCredit({ bankUtr: 'U-IST-2', amountPaise: 49900, receivedAt: '2026-12-03' }, 'fin-staff-1', afterMidnight);
         const data = prisma.bankCredit.create.mock.calls.at(-1)![0].data as { receivedAt: Date };
-        expect(data.receivedAt.toISOString()).toBe('2026-12-03T06:30:00.000Z');
+        expect(data.receivedAt.toISOString()).toBe('2026-12-03T18:29:59.999Z');
+        expect(new Date(data.receivedAt.getTime() + 330 * 60_000).toISOString().slice(0, 10)).toBe('2026-12-03');
+      });
+
+      it('4 Dec 2026 (live test): today with no time, added at 23:58 IST, is 23:58 — not 12:00 noon', async () => {
+        const lateEvening = new Date('2026-12-04T18:28:00Z'); // 23:58 IST
+        await service.recordManualBankCredit({ bankUtr: 'U-IST-4', amountPaise: 220100, receivedAt: '2026-12-04' }, 'fin-staff-1', lateEvening);
+        const data = prisma.bankCredit.create.mock.calls.at(-1)![0].data as { receivedAt: Date };
+        expect(data.receivedAt.toISOString()).toBe('2026-12-04T18:28:00.000Z');
       });
 
       it('still refuses tomorrow in India, a time later than now today, and a date that does not exist', async () => {
@@ -850,6 +858,33 @@ describe('Phase 16 Task 3: Bank Feed & Finance Confirmation', () => {
         // a time that has passed today is fine
         await service.recordManualBankCredit({ ...base, receivedAt: '2026-12-04T00:05:00+05:30' }, 'fin-staff-1', afterMidnight);
         expect(prisma.bankCredit.create).toHaveBeenCalledTimes(1);
+      });
+
+      it('4 Dec 2026: an earlier day with no time, matched as it is added, has its events now and its books on that day', async () => {
+        const pending = { id: 'pay-g', code: 'PAY-88', type: 'guarantee_upgrade', status: 'pending', method: 'upi_direct', upiReference: 'LB-G88', amount: 220100, expectedAmountPaise: 220100, jobSeekerId: null };
+        prisma.payment.findMany.mockResolvedValue([pending]);
+        const onSucceeded = jest.spyOn(service, 'onPaymentSucceeded').mockResolvedValue({ received: true, status: 'succeeded', paymentId: 'pay-g' } as never);
+        await service.recordManualBankCredit({ bankUtr: 'U-IST-5', amountPaise: 220100, receivedAt: '2026-12-03', remark: 'LB-G88' }, 'fin-staff-1', afterMidnight);
+        expect(onSucceeded).toHaveBeenCalledWith('pay-g', expect.objectContaining({
+          confirmedAt: afterMidnight, bookedAt: new Date('2026-12-03T18:29:59.999Z'),
+        }));
+      });
+
+      it('a typed time keeps its own time for the events', async () => {
+        const pending = { id: 'pay-t', code: 'PAY-89', type: 'activation', status: 'pending', method: 'upi_direct', upiReference: 'LB-T89', amount: 49900, expectedAmountPaise: 49900, jobSeekerId: null };
+        prisma.payment.findMany.mockResolvedValue([pending]);
+        const onSucceeded = jest.spyOn(service, 'onPaymentSucceeded').mockResolvedValue({ received: true, status: 'succeeded', paymentId: 'pay-t' } as never);
+        await service.recordManualBankCredit({ bankUtr: 'U-IST-6', amountPaise: 49900, receivedAt: '2026-12-03T21:15:00+05:30', remark: 'LB-T89' }, 'fin-staff-1', afterMidnight);
+        expect(onSucceeded).toHaveBeenCalledWith('pay-t', expect.objectContaining({ confirmedAt: new Date('2026-12-03T15:45:00.000Z') }));
+      });
+    });
+
+    describe('manualCreditEventAt (matching a credit later, on FN-Match)', () => {
+      it("uses the moment it was added for a date-only credit of an earlier day (end-of-day stamp), its own time otherwise", () => {
+        const added = new Date('2026-12-05T04:00:00Z');
+        expect(manualCreditEventAt({ source: 'finance_manual', receivedAt: new Date('2026-12-04T18:29:59.999Z'), createdAt: added })).toEqual(added);
+        expect(manualCreditEventAt({ source: 'finance_manual', receivedAt: new Date('2026-12-04T15:45:00.000Z'), createdAt: added })).toEqual(new Date('2026-12-04T15:45:00.000Z'));
+        expect(manualCreditEventAt({ source: 'bank_feed', receivedAt: new Date('2026-12-04T18:29:59.999Z'), createdAt: added })).toEqual(new Date('2026-12-04T18:29:59.999Z'));
       });
     });
 

@@ -532,13 +532,17 @@ export class FieldSellingScreensService {
       joinedDate: placement.joinedDate,
       joiningNoShowReportedAt: placement.joiningNoShowReportedAt,
       invoiceCode: placement.invoiceCode,
+      // 4 Dec 2026 (live test): a ₹499 first hire has no guarantee or replacement, and its fee is covered
+      // by the ₹499 paid earlier (a ₹0 request) — not a payment the bank confirmed now.
+      noGuarantee: placement.firstHirePlan === 'starter',
+      coveredByFirstHire: payment?.confirmedBy === 'first_hire_credit',
       workerCall: latest('job_seeker'),
       ownerCall: latest('business'),
       comingUp: {
         dayCheckIn7: after(7),
         dayCheckIn30: after(30),
         joiningRewardAfterDays: policy.joiningRewardAfterDays,
-        completesAt: after(policy.replacementWindowDays),
+        completesAt: placement.firstHirePlan === 'starter' ? null : after(policy.replacementWindowDays),
       },
       nextVacancies: otherOpen.map((v) => ({ id: v.id, trade: v.tradeSkill, headcount: v.headcount })),
     };

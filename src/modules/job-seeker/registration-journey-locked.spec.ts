@@ -53,4 +53,15 @@ describe('Registration status without the code: paymentConfirmed', () => {
     expect(await make(false).status('js1', false)).toMatchObject({ termsUpdateDue: false });
     expect(await service(seeker({})).status('js1', false)).toMatchObject({ termsUpdateDue: false });
   });
+
+  it('4 Dec 2026: consent given under older terms with the selfie still to do (not paid yet) is told too', async () => {
+    const row = seeker({ status: 'lead', termsAcceptedAt: null });
+    const svc = new RegistrationJourneyService(
+      { jobSeeker: { findUnique: jest.fn().mockResolvedValue(row) } } as unknown as PrismaService,
+      {} as PricingService,
+      {} as ConsentClock,
+      { status: jest.fn().mockResolvedValue({ needsReconsent: true }) } as never,
+    );
+    expect(await svc.status('js1', false)).toMatchObject({ termsUpdateDue: true, registrationComplete: false });
+  });
 });

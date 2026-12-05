@@ -95,7 +95,7 @@ export const RECONSENT_REQUIRED_MESSAGE = 'Our terms have changed. Please open y
  */
 /** The same refusal worded for staff (an agent booking or marking arrival), not for the person himself. */
 export function staffReconsentMessage(status: Pick<LegalStatus, 'currentVersion' | 'acceptedVersion'>): string {
-  return `He accepted terms ${status.acceptedVersion ?? 'an older version'}; version ${status.currentVersion} is new. Send him his terms link from his profile ("Send terms link"). This works as soon as he accepts.`;
+  return `They accepted terms ${status.acceptedVersion ?? 'an older version'}; version ${status.currentVersion} is new. Send them their terms link from their profile ("Send terms link"). This works as soon as they accept.`;
 }
 
 export class ReconsentRequiredException extends CustomerApiError {

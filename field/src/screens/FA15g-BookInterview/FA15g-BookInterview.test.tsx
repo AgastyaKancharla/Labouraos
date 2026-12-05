@@ -136,7 +136,7 @@ describe('FA15g Book interview', () => {
     });
     await renderWithApp(<BookInterviewScreen />, { signedInAs: kiran, route });
     await waitFor(() => screen.getByText('Manjunath → Annapoorna Mess · Cook'));
-    await waitFor(() => expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/has 48 hours to reply/));
+    await waitFor(() => expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/have 48 hours to reply/));
     const today = todayKeyIst();
     await fireEvent.press(screen.getByTestId('date'));
     await fireEvent.press(screen.getByTestId(`date-day-${today}`));
@@ -148,6 +148,6 @@ describe('FA15g Book interview', () => {
     await fireEvent.press(screen.getByTestId('date'));
     if (later.slice(0, 7) !== today.slice(0, 7)) await fireEvent.press(screen.getByLabelText('Next month'));
     await fireEvent.press(screen.getByTestId(`date-day-${later}`));
-    expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/has 48 hours to reply/);
+    expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/have 48 hours to reply/);
   });
 });

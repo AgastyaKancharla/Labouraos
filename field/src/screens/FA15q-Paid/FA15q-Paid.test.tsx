@@ -27,4 +27,17 @@ describe('FA15q Paid: details shared', () => {
     expect(screen.getByText('Manjunath told: joining Mon 16 Nov, address, contact')).toBeTruthy();
     expect(screen.getByTestId('next-role')).toHaveTextContent('Kitchen helper next');
   });
+
+  it('4 Dec 2026: a ₹499 first hire covered by the earlier ₹499 says so — no "confirmed by the bank", no invoice step', async () => {
+    const { route } = routeTable({
+      '/screens/field-selling/placements/pl-1': placement({ status: 'confirmed', paidAt: '2026-12-04T18:25:00Z', paymentConfirmedAt: '2026-12-04T18:25:00Z', totalPaise: 49900, coveredByFirstHire: true, noGuarantee: true }),
+    });
+    await renderWithApp(<PaidScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('paid'));
+    expect(screen.getByTestId('paid')).toHaveTextContent(/Covered by the ₹499 first hire/);
+    expect(screen.getByTestId('paid')).not.toHaveTextContent(/confirmed by the bank/);
+    expect(screen.queryByText(/GST invoice/)).toBeNull();
+    // No message went to the owner for a covered hire: the details are on the owner's fee page.
+    expect(screen.getByText('On the owner’s fee page')).toBeTruthy();
+  });
 });
