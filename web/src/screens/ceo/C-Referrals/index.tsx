@@ -205,7 +205,7 @@ export default function Referrals() {
             rows={[
               ['UPI matches a staff member', fraudPill(fraud?.matchesStaff)],
               ['Several partners, one account', fraudPill(fraud?.sharedAccount)],
-              ['Payout name ≠ ID name', fraudPill(fraud?.nameMismatch)],
+              ['Name ≠ registered name (payout or ID)', fraudPill(fraud?.nameMismatch)],
             ]}
           />
         </Card>}

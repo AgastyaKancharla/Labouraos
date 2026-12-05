@@ -57,6 +57,16 @@ describe('C-Audit Device column', () => {
     expect(line2).not.toContain('Outside the office');
   });
 
+  it('a download capped at 5,000 rows says so and asks to narrow the dates (export check 5 Dec, D8)', async () => {
+    downloads.length = 0;
+    mockApi({ ...common, 'GET /ceo/audit': { rows: [row({ device: null })], total: 6200, page: 1, pageSize: 5000, summary: null } });
+    signInAs('ceo');
+    renderScreen(<AuditLog />, { portal: 'ceo', path: '/ceo/audit', now: NOW });
+    await screen.findByText('PL-00052');
+    await userEvent.click(screen.getByRole('button', { name: 'Download (Excel)' }));
+    expect(await screen.findByText(/Downloaded the first 1 of 6,200 rows\. Narrow the dates/)).toBeInTheDocument();
+  });
+
   it('labels the device', () => {
     expect(deviceLabel({ id: 'abcdef123456', name: 'Laptop', network: null })).toBe('Laptop · …123456');
     expect(deviceLabel({ id: null, name: null, network: 'outside_office' })).toBeNull();

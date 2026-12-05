@@ -8,7 +8,7 @@ import { StatusPill, type StatusTone } from '../../../components/Badge';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { downloadTextFile, toCsv } from '../../../lib/csv';
+import { rowsText, downloadTextFile, toCsv } from '../../../lib/csv';
 import { periodFor, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -157,7 +157,7 @@ export default function ManagerAttendance() {
           { header: 'Work time lost (minutes)', value: (r) => Math.round(r.lostSeconds / 60) },
         ]),
       );
-      toast.success(`Downloaded ${res.rows.length} rows`);
+      toast.success(`Downloaded ${rowsText(res.rows.length)}`);
     } catch {
       toast.error('Download failed. Try again.');
     }

@@ -2699,14 +2699,11 @@ export class PlacementService {
       where.business = { locality: query.locality };
     }
 
-    if (query.from || query.to) {
-      where.joinedDate = {};
-      if (query.from) {
-        where.joinedDate.gte = new Date(query.from);
-      }
-      if (query.to) {
-        where.joinedDate.lte = new Date(query.to);
-      }
+    // The period is the joining date: a placement not joined yet is in no period (export check 5 Dec, D2).
+    const from = exportPeriodDate(query.from ?? query.fromDate, 'from');
+    const to = exportPeriodDate(query.to ?? query.toDate, 'to');
+    if (from || to) {
+      where.joinedDate = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
     }
 
     const placements = await this.prisma.placement.findMany({
@@ -2736,6 +2733,11 @@ export class PlacementService {
   }
 }
 
-
-
-
+/** A period end of the government export: a valid date or 400 (never "Invalid Date", which matched everything). */
+export function exportPeriodDate(value: string | undefined, name: string): Date | null {
+  if (value === undefined || value === '') return null;
+  const text = queryText(value, name);
+  const date = text ? new Date(text) : null;
+  if (!date || Number.isNaN(date.getTime())) throw new BadRequestException(`'${name}' must be a date`);
+  return date;
+}

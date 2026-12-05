@@ -348,6 +348,20 @@ describe('Phase 8 Task 4: Regulatory Placement-Data Export', () => {
     expect(dateRes.status).toBe(200);
     expect(dateRes.body.some((r: RegulatoryPlacementExportRow) => r.placementCode === pl2Code)).toBe(true);
     expect(dateRes.body.some((r: RegulatoryPlacementExportRow) => r.placementCode === pl1Code)).toBe(false);
+
+    // The office screens send fromDate / toDate (CEO export check 5 Dec, D2: the period was ignored).
+    const screenRes = await request(app.getHttpServer())
+      .get('/placements/export?fromDate=2026-10-15T00:00:00.000Z&toDate=2026-10-25T23:59:59.999Z')
+      .set('Authorization', `Bearer ${finToken}`)
+      .set('Accept', 'application/json');
+    expect(screenRes.status).toBe(200);
+    expect(screenRes.body.some((r: RegulatoryPlacementExportRow) => r.placementCode === pl2Code)).toBe(true);
+    expect(screenRes.body.some((r: RegulatoryPlacementExportRow) => r.placementCode === pl1Code)).toBe(false);
+    const bad = await request(app.getHttpServer())
+      .get('/placements/export?from=yesterday')
+      .set('Authorization', `Bearer ${finToken}`)
+      .set('Accept', 'application/json');
+    expect(bad.status).toBe(400);
   });
 
   it('4. RBAC: Call Agent and Field Agent are DENIED export access (403 Forbidden)', async () => {

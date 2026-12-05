@@ -6,7 +6,7 @@ import { DataTable, type Column } from '../../../components/DataTable';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useToast } from '../../../components/Toast';
 import { api, type QueryValue } from '../../../lib/api/client';
-import { canExportLists, downloadTextFile, toCsv } from '../../../lib/csv';
+import { canExportLists, downloadTextFile, logExport, rowsText, toCsv, type ExportLogInfo } from '../../../lib/csv';
 import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { customPeriod, periodFor, periodToUtcRange, type Period } from '../../../lib/period';
 import { useClock } from '../../../lib/useNow';
@@ -14,6 +14,9 @@ import { useRollingPeriod } from '../../../lib/useRollingPeriod';
 import './ceo.css';
 
 /** Shared building blocks for the CEO portal screens (part 1). */
+
+/** Rows in one list download (the server's page cap, MAX_PAGE_SIZE). */
+export const DOWNLOAD_ROWS = 5000;
 
 export interface PagedResponse<Row, Summary = unknown> {
   rows: Row[];
@@ -162,10 +165,14 @@ export function PagedTable<Row>({
   const doDownload = async () => {
     setDownloading(true);
     try {
-      const all = await api.get<{ rows: Row[] }>(list.path, { query: { ...list.filters, page: 1, pageSize: 5000 } });
+      const all = await api.get<{ rows: Row[]; total?: number }>(list.path, { query: { ...list.filters, page: 1, pageSize: DOWNLOAD_ROWS } });
       const csvColumns = columns.filter((c) => c.csv).map((c) => ({ header: c.header, value: c.csv as (r: Row) => string | number | null | undefined }));
-      downloadTextFile(`${download}.csv`, toCsv(all.rows, csvColumns));
-      toast.success(`Downloaded ${all.rows.length} rows`);
+      // The server audit-logs this read itself (a page of 500+ rows: export-audit.ts).
+      downloadTextFile(`${download}.csv`, toCsv(all.rows, csvColumns), undefined, { serverLogged: true });
+      const total = all.total ?? all.rows.length;
+      // At most DOWNLOAD_ROWS rows per file, newest first: say so instead of silently dropping the rest (export check 5 Dec, D8).
+      if (total > all.rows.length) toast.show(`Downloaded the first ${all.rows.length.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} rows. Narrow the dates to download the rest.`);
+      else toast.success(`Downloaded ${rowsText(all.rows.length)}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Download failed');
     } finally {
@@ -322,7 +329,9 @@ export function humanize(code: string | null | undefined): string {
 }
 
 /** Opens a print window with a simple document — the browser's "Save as PDF" makes the PDF. */
-export function printDocument(title: string, bodyHtml: string): boolean {
+export function printDocument(title: string, bodyHtml: string, info: ExportLogInfo = {}): boolean {
+  // A print/PDF of records is an export too (CEO export check 5 Dec, D5).
+  logExport(`${title}.pdf`.replace(/[^A-Za-z0-9 ._()·–-]/g, ' ').replace(/\s+/g, ' ').trim(), info);
   const w = window.open('', '_blank', 'noopener=no,width=900,height=700');
   if (!w) return false;
   w.document.write(

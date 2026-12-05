@@ -657,6 +657,10 @@ export class CeoMoneyService {
         createdAt: p.createdAt.toISOString(),
       };
     });
+    // The card counts the same partners as the "Name mismatch" pill (payout name or ID name ≠ the
+    // registered name), not only open payout-name flags: RF-00002 showed the pill with the card at 0
+    // (CEO export check 5 Dec).
+    const nameMismatchCount = rows.filter((r) => r.checks === 'name_mismatch').length;
     if (filters.checks === 'name_mismatch') rows = rows.filter((r) => r.checks === 'name_mismatch');
     const allPayouts = partners.flatMap((p) => p.payments);
     const due = allPayouts.filter((x) => PAYOUT_DUE_STATUSES.includes(x.status));
@@ -685,7 +689,7 @@ export class CeoMoneyService {
       fraud: {
         matchesStaff: fraudCount('payout_matches_staff'),
         sharedAccount: fraudCount('payout_shared_account'),
-        nameMismatch: fraudCount('payout_name_mismatch'),
+        nameMismatch: nameMismatchCount,
       },
     };
   }

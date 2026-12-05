@@ -88,7 +88,7 @@ export default function PlacementsList() {
       key: 'guarantee',
       header: 'Guarantee',
       cell: (r) => (r.guaranteeDay ? `Day ${r.guaranteeDay} of ${r.guaranteeDays}${r.replacementNumber ? ` · replacement ${r.replacementNumber}` : ''}` : '—'),
-      csv: (r) => r.guaranteeDay,
+      csv: (r) => (r.guaranteeDay ? `Day ${r.guaranteeDay} of ${r.guaranteeDays}${r.replacementNumber ? ` · replacement ${r.replacementNumber}` : ''}` : ''),
       hideOnPhone: true,
     },
     { key: 'status', header: 'Status', cell: (r) => <StatusPill tone={PLACEMENT_STAGE[r.stage]?.tone ?? 'muted'}>{PLACEMENT_STAGE[r.stage]?.label ?? humanize(r.stage)}</StatusPill>, csv: (r) => PLACEMENT_STAGE[r.stage]?.label },

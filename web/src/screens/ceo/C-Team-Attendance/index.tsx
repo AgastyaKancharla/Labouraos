@@ -116,7 +116,8 @@ export default function TeamAttendance() {
         </div>
         <div className="ceo-actions" style={{ marginTop: 12 }}>
           {d?.rows[0] && <ButtonLink to={to('C-Att-Person', { staffId: d.rows[0].staff.id })}>One person's report</ButtonLink>}
-          <ButtonLink to={to('C-Team-Salaries')}>Download month for salaries</ButtonLink>
+          {/* A link, not a download: say where it goes (export check 5 Dec, D15). */}
+          <ButtonLink to={to('C-Team-Salaries')}>Open salaries for the month →</ButtonLink>
         </div>
       </div>
       <ShiftsPanel />

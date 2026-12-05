@@ -47,6 +47,12 @@ export interface TeamRow {
   /** Owner account (owner decision 14 Nov): call or field agent accounts only. */
   ownerAccount?: boolean;
 }
+/** "8 staff accounts · 1 deactivated (also listed)": the footer counts what the table shows (export check 5 Dec). */
+export function staffAccountsText(d: { totals: { accounts: number }; rows: { state: string }[] }): string {
+  const off = d.rows.filter((r) => r.state === 'deactivated').length;
+  return `${d.totals.accounts} staff accounts${off ? ` · ${off} deactivated (also listed)` : ''}`;
+}
+
 interface TeamResponse {
   rows: TeamRow[];
   totals: { accounts: number; signedInNow: number; invitesPending: number; locked: number; withoutAuthenticator: number };
@@ -370,7 +376,7 @@ export default function Team() {
           emptyTitle="No staff accounts match these filters."
         />
         <div className="ceo-note">
-          {d ? `${d.totals.accounts} staff accounts · ${d.totals.signedInNow} signed in now · ` : ''}only CEO-level people create CEO-level accounts (co-founders) and Managers; Managers create everyone below them
+          {d ? `${staffAccountsText(d)} · ${d.totals.signedInNow} signed in now · ` : ''}only CEO-level people create CEO-level accounts (co-founders) and Managers; Managers create everyone below them
         </div>
       </div>
       <AddStaff options={options} />
