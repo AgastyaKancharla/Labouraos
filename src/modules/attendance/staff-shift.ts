@@ -11,7 +11,7 @@ import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
  * 09:30–18:30 by default).
  *
  * Times are "HH:MM" on the IST clock. A shift starts and ends on the same IST
- * day (no overnight shifts: calls only run 09:00–21:00).
+ * day (no overnight shifts).
  */
 export interface StaffShift {
   start: string;

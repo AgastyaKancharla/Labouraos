@@ -8,7 +8,6 @@ import { mobileLookupValues, normaliseIndianMobile, phoneLast4 } from '../../com
 import { TELEPHONY_PROVIDER, TelephonyProvider } from '../telephony/telephony.interface';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { CALL_ANNOUNCEMENT } from '../call/call-announcement';
-import { isWithinClockWindow } from '../call/call-window';
 import { PricingService } from '../pricing/pricing.service';
 import { AttendanceService } from '../attendance/attendance.service';
 import { MessagingService } from '../message/messaging.service';
@@ -56,8 +55,8 @@ export function resolveRegistrationPrefill(ref: unknown, staffId: string, now: D
 /**
  * Calls a number the agent may not see (21 Nov review S1): a WhatsApp
  * conversation with a new person, or a referral partner's lead. The same
- * checks and the same calling system as any click-to-call (calling hours, the
- * agent's calling phone, Available, the recorded-call announcement), through
+ * checks and the same calling system as any click-to-call (the agent's
+ * calling phone, Available, the recorded-call announcement), through
  * the telephony provider the call module uses; the call record has no person
  * yet and points at the conversation or lead. Nobody with a live "do not call"
  * on this number is rung.
@@ -114,16 +113,12 @@ export class LeadCallService {
       throw codedError(HttpStatus.FORBIDDEN, 'DO_NOT_CALL', 'This number asked not to be called (do not call). A Team Lead can lift it.');
     }
     // Only numbers with no record are called from here: a registered person is called
-    // through their record (call-recording consent, their own calling window).
+    // through their record (call-recording consent).
     const records = await this.subjectsOnNumber(customerPhone);
     if (records.length > 0) {
       throw codedError(HttpStatus.CONFLICT, 'USE_RECORD_CALL', 'Use Call on their record.', { subjectType: records[0].type, subjectId: records[0].id });
     }
-    const now = this.clock.now();
-    const policy = await this.pricing.current();
-    if (!isWithinClockWindow(now, policy.callingHoursStart, policy.callingHoursEnd)) {
-      throw new BadRequestException(`Calls are only placed between ${policy.callingHoursStart} and ${policy.callingHoursEnd} IST`);
-    }
+    // Any time of day (owner decision, 5 Dec 2026): no calling window.
     const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
     if (!caller?.callRoutingPhone) {
       throw new BadRequestException('Set the phone the calling system rings before placing a call: Home → "Your calling phone"');

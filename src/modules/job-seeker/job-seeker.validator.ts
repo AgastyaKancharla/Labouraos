@@ -19,7 +19,10 @@ export const REGISTRATION_WINDOWS = {
   '12-15': ['12:00', '15:00'],
   '15-18': ['15:00', '18:00'],
   '18-21': ['18:00', '21:00'],
-  '09-21': ['09:00', '21:00'],
+  // "Any time" (the default). Owner decision, 5 Dec 2026: there is no calling
+  // window, so any time means the whole day. The key stays '09-21' so forms and
+  // installed apps that send it keep working.
+  '09-21': ['00:00', '23:59'],
 } as const;
 
 export const HEARD_FROM_VALUES = [
@@ -62,7 +65,7 @@ export function validateJobSeekerRegistration(
   }
   const phone = requireIndianMobile(dto.phone);
   // The field app no longer asks for a call time (26 Nov): when it is left out,
-  // he can be called any time in the working day (09:00 to 21:00).
+  // he can be called any time.
   const window = REGISTRATION_WINDOWS[dto.bestTimeToCall ?? '09-21'];
   if (!window) throw new BadRequestException('bestTimeToCall is invalid');
   if (!HEARD_FROM_VALUES.includes(dto.heardFrom)) {
@@ -197,21 +200,7 @@ export function validateCallWindow(start: string, end: string): void {
   const startMin = startH * 60 + startM;
   const endMin = endH * 60 + endM;
 
-  const minAllowed = 9 * 60; // 09:00 = 540
-  const maxAllowed = 21 * 60; // 21:00 = 1260
-
-  if (startMin < minAllowed || startMin > maxAllowed) {
-    throw new BadRequestException(
-      `preferredCallWindowStart (${start}) must fall inside 09:00–21:00 IST`,
-    );
-  }
-
-  if (endMin < minAllowed || endMin > maxAllowed) {
-    throw new BadRequestException(
-      `preferredCallWindowEnd (${end}) must fall inside 09:00–21:00 IST`,
-    );
-  }
-
+  // Any time of day (owner decision, 5 Dec 2026: no calling window).
   if (startMin > endMin) {
     throw new BadRequestException(
       'preferredCallWindowStart must not be later than preferredCallWindowEnd',

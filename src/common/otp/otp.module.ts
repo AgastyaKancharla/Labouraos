@@ -9,6 +9,8 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { WHATSAPP_PROVIDER, WhatsAppProvider } from '../whatsapp/whatsapp.interface';
 import { WhatsAppFirstOtpProvider } from './whatsapp-first-otp.provider';
+import { safeRecipientsActive } from '../safe-recipients/safe-recipients';
+import { SafeListOtpProvider } from '../safe-recipients/safe-recipient-gates';
 
 /** WhatsApp is live (WHATSAPP_PROVIDER_MODE other than mock): codes go on WhatsApp first (rev 211). */
 export function whatsappIsLive(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -38,7 +40,8 @@ export function whatsappIsLive(env: NodeJS.ProcessEnv = process.env): boolean {
         ) {
           const provider = new RealOtpProvider();
           provider.setPrismaService(prisma);
-          sms = provider;
+          // Test site safety list (TEST_SAFE_RECIPIENTS): real codes only to listed numbers.
+          sms = safeRecipientsActive() ? new SafeListOtpProvider(provider, prisma) : provider;
         } else {
           throw new Error(`Unsupported OTP provider: ${providerName}`);
         }

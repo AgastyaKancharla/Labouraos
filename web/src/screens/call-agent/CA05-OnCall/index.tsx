@@ -15,7 +15,7 @@ import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { callWorkKeys, useProfile, type SeekerProfile } from '../_lib/api';
-import { clock12, stopwatch } from '../_lib/format';
+import { stopwatch } from '../_lib/format';
 import { BestJobs, Glance, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
 import { useLiveCall } from '../_lib/useLiveCall';
@@ -175,7 +175,7 @@ function OutcomeForm({
           <DateField label={t('ca.call.callbackDate')} value={date} onChange={setDate} min={istDateKey(now)} required />
           <div className="fld">
             <label htmlFor="ca-callback-time">{t('ca.call.callbackTime')}</label>
-            <input id="ca-callback-time" type="time" value={time} min="09:00" max="21:00" step={900} required onChange={(e) => setTime(e.target.value)} />
+            <input id="ca-callback-time" type="time" value={time} step={900} required onChange={(e) => setTime(e.target.value)} />
           </div>
         </div>
       )}
@@ -191,7 +191,7 @@ function OutcomeForm({
         <Link className="btn bs lb-btn" to={`${to('CA06-BookInterview')}?person=${encodeURIComponent(profileCode)}&call=${encodeURIComponent(callId)}${relatedType === 'vacancy' && relatedId ? `&vacancy=${encodeURIComponent(relatedId)}` : ''}`}>{t('ca.call.book')}</Link>
         <Link className="btn bd lb-btn" to={`${to('CA12-Withdraw')}?jobSeeker=${encodeURIComponent(profileCode)}&call=${encodeURIComponent(callId)}`}>{t('ca.call.withdraw')}</Link>
       </div>
-      <p className="sub">{t('ca.call.hoursNote', { start: clock12('09:00'), end: clock12('21:00') })}</p>
+      <p className="sub">{t('ca.call.hoursNote')}</p>
     </form>
   );
 }

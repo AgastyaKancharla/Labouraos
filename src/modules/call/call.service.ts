@@ -34,12 +34,10 @@ import { ContactBlockKind, callsBlocked, liveKeyOf, phoneHash } from './contact-
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { mapTeleCmiReport, teleCmiAgentPhone, teleCmiKeyMatches, TeleCmiReport, TELECMI_VENDOR } from '../telephony/telecmi';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
-import { isWithinClockWindow } from './call-window';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { EditPolicyService, EditActor } from '../../common/edit-policy/edit-policy.service';
 import { AttendanceService } from '../attendance/attendance.service';
 import { CallFollowThroughService } from './call-follow-through.service';
-import { parseClock } from './call-window';
 import { CALL_TEST_OUTCOMES, CallTestOutcome, callTestModeEnabled } from './call-test-mode';
 
 /** A TeleCMI outgoing call still waiting for its report. */
@@ -577,23 +575,9 @@ export class CallService {
 
     await this.assertCanCall(actor, subjectType, subject);
 
-    const now = this.clock.now();
-    const policy = await this.pricing.current();
-    if (!isWithinClockWindow(now, policy.callingHoursStart, policy.callingHoursEnd)) {
-      throw new BadRequestException(
-        `Calls are only placed between ${policy.callingHoursStart} and ${policy.callingHoursEnd} IST`,
-      );
-    }
-    if (
-      subjectType === 'job_seeker' &&
-      subject.windowStart &&
-      subject.windowEnd &&
-      !isWithinClockWindow(now, subject.windowStart, subject.windowEnd)
-    ) {
-      throw new BadRequestException(
-        `This candidate can only be called between ${subject.windowStart} and ${subject.windowEnd} IST`,
-      );
-    }
+    // Owner decision (5 Dec 2026): calls are placed at any time of day. There
+    // is no company calling window and the person's own best time to call is
+    // only shown to the agent — neither refuses a call.
 
     const caller = await this.prisma.staff.findUnique({
       where: { id: actor.id },
@@ -926,7 +910,7 @@ export class CallService {
     return [];
   }
 
-  /** A callback must be in the future and inside the calling hours (IST). */
+  /** A callback must be in the future (any time of day: owner decision, 5 Dec 2026). */
   private async validCallbackTime(value: string | undefined, now: Date): Promise<Date> {
     const when = typeof value === 'string' ? new Date(value) : null;
     if (!when || Number.isNaN(when.getTime())) {
@@ -934,16 +918,6 @@ export class CallService {
     }
     if (when.getTime() <= now.getTime()) {
       throw new BadRequestException('The callback time must be in the future');
-    }
-    const policy = await this.pricing.current();
-    const parts = getCalendarPartsInTimezone(when, 'Asia/Kolkata');
-    const minute = parts.hour * 60 + parts.minute;
-    const start = parseClock(policy.callingHoursStart);
-    const end = parseClock(policy.callingHoursEnd);
-    if (start === null || end === null || minute < start || minute > end) {
-      throw new BadRequestException(
-        `Callbacks can only be set between ${policy.callingHoursStart} and ${policy.callingHoursEnd}`,
-      );
     }
     return when;
   }

@@ -41,6 +41,8 @@ export interface OutboundCallResult {
   recordingEnabled: boolean;
   consentAnnounced: boolean;
   error?: string;
+  /** The safety list (TEST_SAFE_RECIPIENTS) held the call: it was not placed (src/common/safe-recipients). */
+  heldBySafetyList?: boolean;
 }
 
 /** A phone interview: Laboura rings both sides and joins them; both see only Laboura's number. */

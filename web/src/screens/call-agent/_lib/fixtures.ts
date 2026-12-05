@@ -62,8 +62,6 @@ export function homeData(over: Partial<HomeData> = {}): HomeData {
   ];
   return {
     now: NOW.toISOString(),
-    callingHours: { start: '09:00', end: '21:00' },
-    inCallingHours: true,
     attendanceStatus: 'available',
     canCall: true,
     callNext: { key: 'refund:js1', name: 'Ramesh Gowda', subjectType: 'job_seeker', subjectId: 'js1' },
@@ -105,8 +103,6 @@ export function seekerProfile(over: Partial<SeekerProfile> = {}): SeekerProfile 
     ],
     canCallNow: true,
     attendanceAvailable: true,
-    inCallingHours: true,
-    callingHours: { start: '09:00', end: '21:00' },
     id: 'js1',
     code: 'JS-00198',
     name: 'Ramesh Gowda',
