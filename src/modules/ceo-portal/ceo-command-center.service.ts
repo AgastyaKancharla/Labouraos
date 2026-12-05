@@ -9,6 +9,7 @@ import { MoneyAtRiskService } from '../target/money-at-risk.service';
 import { CeoMoneyService, MONEY_IN_TYPES, RECEIVED_PAYMENT_SELECT, summariseReceived, withBypassCharges } from './ceo-money.service';
 import { CeoJobSeekersService, ENDED_STATUSES, NOT_PAID_STATUSES, OFFER_STATUSES } from './ceo-job-seekers.service';
 import { CeoBusinessesService } from './ceo-businesses.service';
+import { jobSeekerFunnel } from './job-seeker-funnel';
 import {
   DAY_MS,
   DateRange,
@@ -92,15 +93,9 @@ export class CeoCommandCenterService {
     // (OTP-verified) in the period — and how far each of them has got by now, so "Paid 25% of
     // registered" and "Accepted 67%" compare like with like (someone registered in November who
     // got an offer in December is not in December's group).
-    const cohort: Prisma.JobSeekerWhereInput = { createdAt: r, phoneVerified: true };
-    const [registered, stuck, paid, offers, accepted, declined, joined, visits, signed, vacancies, filled, dropped, replacing, near] = await Promise.all([
-      this.prisma.jobSeeker.count({ where: cohort }),
-      this.prisma.jobSeeker.count({ where: { ...cohort, status: { in: NOT_PAID_STATUSES } } }),
-      this.prisma.jobSeeker.count({ where: { ...cohort, paymentReceivedAt: { not: null } } }),
-      this.prisma.interview.findMany({ where: { jobSeeker: cohort, status: { in: OFFER_STATUSES } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
-      this.prisma.interview.findMany({ where: { jobSeeker: cohort, status: { in: ['confirmed', 'completed', 'no_show', 'no_result'] } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
-      this.prisma.interview.count({ where: { jobSeeker: cohort, status: { in: ['declined', 'no_reply'] } } }),
-      this.prisma.placement.findMany({ where: { jobSeeker: cohort, joinedDate: { not: null } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
+    const [funnel, visits, signed, vacancies, filled, dropped, replacing, near] = await Promise.all([
+      // C2-34: the same funnel as Reports (job-seeker-funnel.ts).
+      jobSeekerFunnel(this.prisma, range),
       this.prisma.businessVisit.count({ where: { visitedAt: r } }),
       this.prisma.businessAgreement.findMany({ where: { signedAt: r }, distinct: ['businessId'], select: { businessId: true } }),
       this.prisma.vacancy.aggregate({ where: { createdAt: r }, _count: { _all: true }, _sum: { headcount: true } }),
@@ -114,19 +109,7 @@ export class CeoCommandCenterService {
     const openingsAdded = vacancies._sum.headcount ?? 0;
     return {
       jobSeekers: {
-        registered,
-        stuckBeforePaying: stuck,
-        paid,
-        paidPercent: percent(paid, registered),
-        offered: offers.length,
-        offeredPercent: percent(offers.length, paid),
-        accepted: accepted.length,
-        declined,
-        acceptedPercent: percent(accepted.length, offers.length),
-        joined: joined.length,
-        joinedPercent: percent(joined.length, accepted.length),
-        /** Every step above counts the job seekers who registered in the period (a cohort). */
-        cohort: 'registered_in_period' as const,
+        ...funnel,
         closeToRefund: nearSummary.jobSeekers,
       },
       businesses: {
@@ -360,18 +343,15 @@ export class CeoCommandCenterService {
     const policy = await this.pricing.current();
     const r = { gte: range.from, lte: range.to };
     const months = monthBuckets(range.to, 5);
-    const [totals, before, staffCount, filledInRange, closedInRange, registered, paid, offers, accepted, joined, reached60, still60, monthly, sources, placementsInRange, poolTrades, openVac] =
+    const [totals, before, staffCount, filledInRange, closedInRange, funnel, reached60, still60, monthly, sources, placementsInRange, poolTrades, openVac] =
       await Promise.all([
         this.money.totals(range),
         this.money.totals(previousRange(range)),
         this.prisma.staff.count({ where: { role: { in: ['call_agent', 'field_agent'] }, status: 'active' } }),
         this.prisma.placement.findMany({ where: { paidAt: r, status: { in: LIVE_PLACEMENT } }, select: { paidAt: true, vacancyId: true, vacancy: { select: { createdAt: true } } } }),
         this.prisma.vacancy.count({ where: { status: 'cancelled', updatedAt: r } }),
-        this.prisma.jobSeeker.count({ where: { createdAt: r } }),
-        this.prisma.jobSeeker.count({ where: { createdAt: r, paymentReceivedAt: { not: null } } }),
-        this.prisma.interview.findMany({ where: { offerSentAt: r, status: { in: OFFER_STATUSES } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
-        this.prisma.interview.findMany({ where: { offerSentAt: r, status: { in: ['confirmed', 'completed', 'no_show', 'no_result'] } }, distinct: ['jobSeekerId'], select: { jobSeekerId: true } }),
-        this.prisma.placement.count({ where: { joinedDate: r } }),
+        // C2-34 (CEO check 5 Dec 2026): the Command Center's funnel, the same people at every step.
+        jobSeekerFunnel(this.prisma, range),
         this.prisma.placement.count({ where: { replacementNumber: 0, joinedDate: { lte: new Date(now.getTime() - policy.replacementWindowDays * DAY_MS) } } }),
         this.prisma.placement.count({ where: { replacementNumber: 0, status: 'completed' } }),
         Promise.all(months.map((m) => this.money.totals({ from: m.from, to: m.to }).then((t) => ({ month: m.month, netPaise: t.netPaise })))),
@@ -429,15 +409,16 @@ export class CeoCommandCenterService {
       totals,
       monthly,
       funnel: {
-        registered,
-        paid,
-        offered: offers.length,
-        accepted: accepted.length,
-        joined,
-        paidPercent: percent(paid, registered),
-        offeredPercent: percent(offers.length, paid),
-        acceptedPercent: percent(accepted.length, offers.length),
-        joinedPercent: percent(joined, accepted.length),
+        registered: funnel.registered,
+        paid: funnel.paid,
+        offered: funnel.offered,
+        accepted: funnel.accepted,
+        joined: funnel.joined,
+        paidPercent: funnel.paidPercent,
+        offeredPercent: funnel.offeredPercent,
+        acceptedPercent: funnel.acceptedPercent,
+        joinedPercent: funnel.joinedPercent,
+        cohort: funnel.cohort,
         stillWorkingDay60Percent: percent(still60, reached60),
       },
       sources: [...sourceMap.values()].sort((a, b) => b.registered - a.registered),

@@ -22,6 +22,21 @@ const LABEL: Record<Key, string> = {
   repeatBusinesses: 'Repeat businesses',
   leftWithin30: 'Left in 30 days (at most)',
 };
+/**
+ * C2-29 (CEO check 5 Dec 2026): who each number reaches (Master Guide rev 195, target-split.ts):
+ * paid and vacancies are split on to call agents, placements and repeat businesses to field agents;
+ * the other four stay team (and company) targets only — no agent carries them.
+ */
+export const REACHES: Record<Key, string> = {
+  registered: 'teams only',
+  paid: '→ call agents (activated)',
+  businessesSignedUp: 'teams only',
+  vacancies: '→ call agents',
+  interviewsDone: 'teams only',
+  placed: '→ field agents',
+  repeatBusinesses: '→ field agents',
+  leftWithin30: 'teams only',
+};
 
 export interface CompanyPlanBoard {
   year: number;
@@ -78,7 +93,12 @@ export function CompanyPlan({ month, editable }: { month: string; editable: bool
             <tr>
               <th />
               {KEYS.map((k) => (
-                <th key={k}>{LABEL[k]}</th>
+                <th key={k}>
+                  {LABEL[k]}
+                  <div className="ceo-sub" style={{ fontWeight: 400, fontSize: 11 }} data-testid={`reaches-${k}`}>
+                    {REACHES[k]}
+                  </div>
+                </th>
               ))}
             </tr>
           </thead>
@@ -135,7 +155,7 @@ export function CompanyPlan({ month, editable }: { month: string; editable: bool
           </tbody>
         </table>
       </div>
-      <div className="ceo-note">You set the month's totals · they are split automatically to each Manager and team by the number of agents, and to the agents by work type · a Manager or Team Lead can change their own numbers · empty means no number for that one</div>
+      <div className="ceo-note">You set the month's totals · they are split automatically to each Manager and team by the number of agents · only Paid ₹499 and Vacancies go on to call agents (Paid ₹499 is their "activated" target: paid and ID checked), and Placements and Repeat businesses to field agents · Registrations, Businesses, Interviews and Left in 30 days stay team targets only: no agent carries them · a Manager or Team Lead can change their own numbers · empty means no number for that one</div>
       {editable && (
         <div className="ceo-actions" style={{ marginTop: 12 }}>
           <Button variant="primary" onClick={() => save.mutate()} loading={save.isPending} disabled={!dirty}>

@@ -1,5 +1,6 @@
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
+import { istMonth } from '../finance/finance-rules';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { ensurePayPageToken } from '../payment/pay-page-token';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
@@ -33,6 +34,8 @@ import {
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
 import { PaymentService } from '../payment/payment.service';
 import { UpiCollectionService } from '../payment/upi-collection.service';
+import { PaymentSucceededHooks } from '../payment/payment-succeeded-hooks';
+import { syncVacancyFill, vacanciesToSync } from './vacancy-fill';
 import { PricingService } from '../pricing/pricing.service';
 import { RecordJoinedDto } from './dto/record-joined.dto';
 import { ReportClaimDto } from './dto/report-claim.dto';
@@ -73,7 +76,7 @@ import { MessagingService } from '../message/messaging.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
 import { placementInvoiceAmounts } from './placement-invoice';
-import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FIRST_HIRE_OUTSIDE_CONFIRMED_BY, FirstHirePlan, firstHireFee, firstHireRefundDue, firstHireRequestAmount, isFirstHirePlan } from '../first-hire/first-hire.rules';
+import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FIRST_HIRE_OUTSIDE_CONFIRMED_BY, FirstHirePlan, firstHireFee, firstHirePaidOutsideAmount, firstHireRefundDue, firstHireRequestAmount, gstInside, isFirstHirePlan, splitFirstHireCredit } from '../first-hire/first-hire.rules';
 
 export function calculateDaysElapsed(
   startDate: Date,
@@ -118,7 +121,45 @@ export class PlacementService {
     @Optional() private readonly messaging?: MessagingService,
     @Optional() private readonly customerNotifications?: CustomerNotificationService,
     @Optional() private readonly reportingScope?: ReportingScopeService,
-  ) {}
+    @Optional() succeededHooks?: PaymentSucceededHooks,
+  ) {
+    // C2-05: a paid fee may fill the vacancy's last opening — it closes as filled at once.
+    succeededHooks?.on('placement_fee', (paymentId) => this.syncVacancyAfterPayment(paymentId));
+    succeededHooks?.on('replacement_upgrade', (paymentId) => this.syncVacancyAfterPayment(paymentId));
+  }
+
+  /** C2-05: after a placement fee reached the bank, the vacancy closes as filled when every opening is filled. */
+  async syncVacancyAfterPayment(paymentId: string): Promise<void> {
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { placement: { select: { vacancyId: true } } } });
+    if (payment?.placement?.vacancyId) await this.syncVacancies([payment.placement.vacancyId]);
+  }
+
+  /**
+   * C2-05 (CEO check 5 Dec 2026): every fresh vacancy whose filled count reached its headcount closes
+   * as filled; one this rule closed opens again when a hire was refunded or the worker left with no
+   * replacement search (vacancy-fill.ts). Audited as the System. After a fee is paid, daily
+   * (joining-reward job) and at start, so VC-00018-like rows already full are put right.
+   */
+  async syncVacancies(ids?: string[], now = new Date()): Promise<{ filled: number; reopened: number }> {
+    const list = ids ?? (await vacanciesToSync(this.prisma));
+    let filled = 0;
+    let reopened = 0;
+    for (const id of list) {
+      const result = await this.prisma.$transaction((tx) => syncVacancyFill(tx, id, now));
+      if (!result) continue;
+      if (result === 'filled') filled += 1;
+      else reopened += 1;
+      const v = await this.prisma.vacancy.findUnique({ where: { id }, select: { code: true, city: true, headcount: true } });
+      await this.auditService.log({
+        action: result === 'filled' ? 'vacancy.filled' : 'vacancy.reopened', entityType: 'Vacancy', entityCode: v?.code ?? id, actorId: SYSTEM_ACTOR_ID, city: v?.city ?? undefined,
+        before: { status: result === 'filled' ? 'open' : 'filled' },
+        after: { status: result === 'filled' ? 'filled' : 'open', headcount: v?.headcount ?? null },
+        changedFields: ['status'],
+        reason: result === 'filled' ? 'Every opening is filled (fee paid)' : 'A hire was refunded or the worker left: an opening is free again',
+      });
+    }
+    return { filled, reopened };
+  }
 
   async update(id: string, dto: Record<string, unknown>, actor: EditActor | string) {
     let editActor: EditActor;
@@ -1003,7 +1044,8 @@ export class PlacementService {
     let recorded = 0;
     for (const business of businesses) {
       const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
-      const amount = firstHireRequestAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement?.gstPercent ?? policy.gstPercent);
+      // C2-30 (CEO check 5 Dec 2026): the payment is the ₹499 that was received, GST inside it.
+      const amount = firstHirePaidOutsideAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement?.gstPercent ?? policy.gstPercent);
       const paidAt = business.firstHirePaidAt as Date;
       const [code, invoiceCode] = [await this.idService.generateCode('payment'), await this.idService.generateCode('invoice')];
       const payment = await this.prisma.$transaction(async (tx) => {
@@ -1041,6 +1083,142 @@ export class PlacementService {
       recorded += 1;
     }
     return recorded;
+  }
+
+  /**
+   * C2-30 (CEO check 5 Dec 2026): before this fix a ₹499 recorded as paid outside the app (the
+   * backfill above, and FirstHireService.recordPaidOutside) was stored as the ₹499 PLUS GST at the
+   * agreement's rate (V Stylish: ₹588.82 = ₹499 + ₹89.82), although ₹499 was received. This puts
+   * such rows back to the money received: amount = the agreed ₹499, the invoice's fee and GST split
+   * INSIDE it at the same rate (₹422.88 + ₹76.12 at 18%; all fee at 0%). Money in, the GST ledger,
+   * "GST to remit" and "Received" read these rows, so they follow.
+   * Only rows that are exactly "₹499 + GST on top" and recorded outside are touched, so it is
+   * idempotent (a corrected row is ₹499 and no longer matches) and safe on any site. A row already
+   * linked to a bank credit (which needs equal amounts) or in a closed month is left alone and
+   * logged. Audited as the System, with before and after. Daily (joining-reward job) and at start.
+   */
+  async correctPaidOutsideFirstHireAmounts(now = new Date()): Promise<number> {
+    const rows = await this.prisma.payment.findMany({
+      where: { type: 'first_hire_fee', confirmedBy: FIRST_HIRE_OUTSIDE_CONFIRMED_BY, status: { in: ['succeeded', 'completed'] }, businessId: { not: null } },
+      select: {
+        id: true, code: true, amount: true, invoiceCode: true, invoiceFeePaise: true, invoiceGstPaise: true, confirmedAt: true, paidAt: true, city: true,
+        bankCredit: { select: { id: true } },
+        business: { select: { id: true, code: true, firstHireFeePaise: true } },
+      },
+    });
+    if (!rows.length) return 0;
+    const policy = await this.pricingService.current();
+    let corrected = 0;
+    for (const row of rows) {
+      const business = row.business;
+      if (!business) continue;
+      const agreed = business.firstHireFeePaise ?? policy.firstHireFeePaise;
+      const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
+      const gstPercent = agreement?.gstPercent ?? policy.gstPercent;
+      const wrong = firstHireRequestAmount(agreed, gstPercent);
+      // Only the exact "₹499 + GST on top" the old code wrote; anything else was typed by a person.
+      if (wrong.gstPaise <= 0 || row.amount !== wrong.amountPaise) continue;
+      if (row.bankCredit) {
+        this.logger.warn(`C2-30: ${row.code} is linked to a bank credit; not corrected automatically`);
+        continue;
+      }
+      const dated = row.confirmedAt ?? row.paidAt ?? now;
+      const month = istMonth(dated);
+      const closed = await this.prisma.monthClose.findUnique({ where: { month }, select: { status: true } });
+      if (closed?.status === 'closed') {
+        this.logger.warn(`C2-30: ${row.code} is in closed month ${month}; not corrected automatically`);
+        continue;
+      }
+      const right = firstHirePaidOutsideAmount(agreed, gstPercent);
+      const changed = await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.payment.updateMany({
+          where: { id: row.id, amount: row.amount, confirmedBy: FIRST_HIRE_OUTSIDE_CONFIRMED_BY },
+          data: {
+            amount: right.amountPaise,
+            expectedAmountPaise: right.amountPaise,
+            invoiceFeePaise: row.invoiceCode ? right.feePaise : row.invoiceFeePaise,
+            invoiceGstPaise: row.invoiceCode ? right.gstPaise : row.invoiceGstPaise,
+          },
+        });
+        if (updated.count !== 1) return false;
+        // A ₹499 plan placement that took the old amount as its credit is put to the same money.
+        const placements = await tx.placement.findMany({
+          where: { businessId: business.id, firstHirePlan: { not: null }, firstHireCreditPaise: row.amount },
+          select: { id: true, firstHirePlan: true, placementFee: true, gstAmount: true },
+        });
+        for (const placement of placements) {
+          const starter = placement.firstHirePlan === 'starter' && placement.placementFee + placement.gstAmount === row.amount;
+          const inside = gstInside(right.amountPaise, gstPercent);
+          await tx.placement.update({
+            where: { id: placement.id },
+            data: {
+              firstHireCreditPaise: right.amountPaise,
+              placementFee: starter ? inside.feePaise : placement.placementFee,
+              gstAmount: starter ? inside.gstPaise : placement.gstAmount,
+            },
+          });
+        }
+        return true;
+      });
+      if (!changed) continue;
+      await this.auditService.log({
+        action: 'payment.first_hire_paid_outside_corrected', entityType: 'Payment', entityCode: row.code, actorId: SYSTEM_ACTOR_ID, city: row.city,
+        before: { amountPaise: row.amount, invoiceFeePaise: row.invoiceFeePaise, invoiceGstPaise: row.invoiceGstPaise },
+        after: { amountPaise: right.amountPaise, invoiceFeePaise: row.invoiceCode ? right.feePaise : row.invoiceFeePaise, invoiceGstPaise: row.invoiceCode ? right.gstPaise : row.invoiceGstPaise, businessCode: business.code, invoiceCode: row.invoiceCode },
+        changedFields: ['amount', 'expectedAmountPaise', 'invoiceFeePaise', 'invoiceGstPaise'],
+        reason: 'C2-30: a ₹499 paid outside the app is the money received (GST inside it), not ₹499 + GST',
+      });
+      corrected += 1;
+    }
+    return corrected;
+  }
+
+  /**
+   * C2-31 (CEO check 5 Dec 2026): every ₹499 first hire received has exactly one invoice. One paid
+   * before invoices were issued on payments (Sri Sai, 2 Dec) had none. This gives each received
+   * ₹499 without an invoice code its invoice: the fee and GST inside what was paid (in the app:
+   * the ₹499 first, the rest its GST; recorded outside: GST inside at the agreement's rate).
+   * Idempotent: only rows with no invoice code, claimed with `invoiceCode: null`. A closed month is
+   * left alone (logged). Audited as the System. Daily (joining-reward job) and at start.
+   */
+  async issueMissingFirstHireInvoices(): Promise<number> {
+    const rows = await this.prisma.payment.findMany({
+      where: { type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] }, invoiceCode: null, businessId: { not: null } },
+      select: { id: true, code: true, amount: true, confirmedAt: true, paidAt: true, createdAt: true, confirmedBy: true, city: true, business: { select: { id: true, code: true, firstHireFeePaise: true } } },
+    });
+    if (!rows.length) return 0;
+    let issued = 0;
+    for (const row of rows) {
+      if (!row.business) continue;
+      const dated = row.confirmedAt ?? row.paidAt ?? row.createdAt;
+      const closed = await this.prisma.monthClose.findUnique({ where: { month: istMonth(dated) }, select: { status: true } });
+      if (closed?.status === 'closed') {
+        this.logger.warn(`C2-31: ${row.code} has no invoice but its month is closed; not issued automatically`);
+        continue;
+      }
+      let split: { feePaise: number; gstPaise: number };
+      if (row.confirmedBy === FIRST_HIRE_OUTSIDE_CONFIRMED_BY) {
+        const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: row.business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
+        split = gstInside(row.amount, agreement?.gstPercent ?? 0);
+      } else {
+        split = splitFirstHireCredit(row.amount, row.business.firstHireFeePaise);
+      }
+      const invoiceCode = await this.idService.generateCode('invoice');
+      const claimed = await this.prisma.payment.updateMany({
+        where: { id: row.id, invoiceCode: null },
+        data: { invoiceCode, invoiceFeePaise: split.feePaise, invoiceGstPaise: split.gstPaise },
+      });
+      if (claimed.count !== 1) continue;
+      await this.auditService.log({
+        action: 'payment.first_hire_invoice_issued', entityType: 'Payment', entityCode: row.code, actorId: SYSTEM_ACTOR_ID, city: row.city,
+        before: { invoiceCode: null },
+        after: { invoiceCode, invoiceFeePaise: split.feePaise, invoiceGstPaise: split.gstPaise, businessCode: row.business.code },
+        changedFields: ['invoiceCode', 'invoiceFeePaise', 'invoiceGstPaise'],
+        reason: 'C2-31: a ₹499 first hire paid before invoices were issued on payments gets its own invoice',
+      });
+      issued += 1;
+    }
+    return issued;
   }
 
   /**

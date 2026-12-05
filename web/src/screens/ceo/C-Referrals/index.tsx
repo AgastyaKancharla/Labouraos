@@ -43,6 +43,8 @@ interface Summary {
   payoutsDuePaise: number;
   payoutsDueCount: number;
   payoutsFailed: number;
+  /** C2-12: the payout from Settings. */
+  referralPayoutPaise?: number | null;
 }
 
 const CHECKS: Record<string, { label: string; tone: StatusTone }> = {
@@ -195,7 +197,7 @@ export default function Referrals() {
         caption="Referral partners"
         download="referral-partners"
         onOpen={(r) => navigate(to('C-Partner', { id: r.id }))}
-        note={ceo ? '₹150 is paid only when a referred person joins a job · business referrals are not paid yet.' : undefined}
+        note={ceo ? `${s?.referralPayoutPaise != null ? formatINR(s.referralPayoutPaise) : 'The referral payout'} is paid only when a referred person joins a job · business referrals are not paid yet.` : undefined}
       />
       <div className="two-col">
         <Card title="Best partners">

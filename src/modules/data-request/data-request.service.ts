@@ -296,7 +296,8 @@ export class DataRequestService {
   private async subject(raw: string | undefined): Promise<{ type: 'job_seeker' | 'business' | 'referral'; id: string; code: string }> {
     const code = raw?.trim().toUpperCase() ?? '';
     const type = SUBJECT_BY_PREFIX[code.split('-')[0]];
-    if (!type || !/^[A-Z]{2}-\d+$/.test(code)) {
+    // C2-26: TEST records' codes carry a T before the number (JS-T0005), as everywhere else.
+    if (!type || !/^[A-Z]{2}-T?\d+$/.test(code)) {
       throw new BadRequestException('Name who asked by their code: JS- (job seeker), BZ- (business) or RF- (referral partner)');
     }
     const found =

@@ -100,15 +100,16 @@ describe('FirstHireService: invoices and a ₹499 paid outside the app', () => {
     const { service, tx, created, audit } = make();
     await service.recordPaidOutside('biz-1', { note: 'Cash at the shop, 26 Nov', method: 'cash' }, { id: 'fin-1', role: 'finance' }, NOW);
     expect(created).toHaveLength(1);
-    // GST at the agreement's rate (18% here): ₹499 + ₹89.82, like an in-app ₹499.
+    // C2-30 (5 Dec): the payment is the ₹499 received; GST at the agreement's rate (18% here) is
+    // inside it (₹422.88 + ₹76.12), never added on top.
     expect(created[0]).toMatchObject({
-      type: 'first_hire_fee', amount: 58_882, status: 'succeeded', method: 'cash', confirmedBy: 'recorded_outside',
-      confirmedByStaffId: 'fin-1', confirmedAt: NOW, businessId: 'biz-1', invoiceCode: expect.stringMatching(/^INV-/), invoiceFeePaise: 49_900, invoiceGstPaise: 8_982,
+      type: 'first_hire_fee', amount: 49_900, status: 'succeeded', method: 'cash', confirmedBy: 'recorded_outside',
+      confirmedByStaffId: 'fin-1', confirmedAt: NOW, businessId: 'biz-1', invoiceCode: expect.stringMatching(/^INV-/), invoiceFeePaise: 42_288, invoiceGstPaise: 7_612,
     });
     // Only marked paid if it was not already (counted once), and the open in-app request is closed.
     expect(tx.business.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'biz-1', firstHirePaidAt: null } }));
     expect(tx.payment.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['open-1'] }, status: 'pending' }, data: { status: 'failed' } });
-    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'business.first_hire_paid_outside', after: expect.objectContaining({ method: 'cash', amountPaise: 58_882 }) }));
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'business.first_hire_paid_outside', after: expect.objectContaining({ method: 'cash', amountPaise: 49_900 }) }));
   });
 
   it('a ₹499 recorded twice (or already paid in the app) is refused, never counted again', async () => {

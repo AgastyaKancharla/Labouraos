@@ -54,6 +54,15 @@ export function firstHireFee(input: {
   creditPaise: number;
   firstHireFeePaise?: number;
 }): { placementFee: number; gstAmount: number; creditPaise: number; dueNow: number } {
+  if (input.plan === 'starter' && input.creditPaise > 0) {
+    // CEO check 5 Dec 2026 (C2-30): a ₹499 recorded as paid outside the app is what was received,
+    // with any GST inside it. The ₹499 plan is exactly what was paid: nothing more is asked.
+    const agreed = input.firstHireFeePaise ?? input.creditPaise;
+    if (input.creditPaise < agreed + calculateGst(agreed, input.gstPercent)) {
+      const inside = splitFirstHireCredit(input.creditPaise, agreed, input.gstPercent);
+      return { placementFee: inside.feePaise, gstAmount: inside.gstPaise, creditPaise: input.creditPaise, dueNow: 0 };
+    }
+  }
   const placementFee = input.plan === 'starter' ? (input.firstHireFeePaise ?? input.creditPaise) : calculatePlacementFee(input.salaryPaise, input.feePercent);
   const gstAmount = calculateGst(placementFee, input.gstPercent);
   const credit = Math.min(input.creditPaise, placementFee + gstAmount);
@@ -67,11 +76,31 @@ export function firstHireRequestAmount(firstHireFeePaise: number, gstPercent: nu
 }
 
 /**
- * The fee and GST inside what was paid for the ₹499 (the credit a first hire carries): the
- * ₹499 fee first, the rest its GST.
+ * CEO check 5 Dec 2026 (C2-30): a ₹499 paid outside the app is recorded as the money received —
+ * the agreed ₹499, never ₹499 + GST. Any GST at the agreement's rate is inside it
+ * (₹499 at 18% = ₹422.88 + ₹76.12); at 0% (not GST-registered) it is all fee.
  */
-export function splitFirstHireCredit(creditPaise: number, firstHireFeePaise: number | null | undefined): { feePaise: number; gstPaise: number } {
-  const feePaise = Math.min(creditPaise, firstHireFeePaise ?? creditPaise);
+export function firstHirePaidOutsideAmount(firstHireFeePaise: number, gstPercent: number): { feePaise: number; gstPaise: number; amountPaise: number } {
+  const inside = gstInside(firstHireFeePaise, gstPercent);
+  return { ...inside, amountPaise: firstHireFeePaise };
+}
+
+/** The fee and GST inside an amount that already includes GST at `gstPercent` (paise, rounded once). */
+export function gstInside(amountPaise: number, gstPercent: number): { feePaise: number; gstPaise: number } {
+  if (!gstPercent || gstPercent <= 0) return { feePaise: amountPaise, gstPaise: 0 };
+  const feePaise = Math.round((amountPaise * 100) / (100 + gstPercent));
+  return { feePaise, gstPaise: amountPaise - feePaise };
+}
+
+/**
+ * The fee and GST inside what was paid for the ₹499 (the credit a first hire carries): the
+ * ₹499 fee first, the rest its GST. When less than the ₹499 + its GST was paid (a ₹499 recorded
+ * as paid outside the app, C2-30), the GST at `gstPercent` is inside it instead.
+ */
+export function splitFirstHireCredit(creditPaise: number, firstHireFeePaise: number | null | undefined, gstPercent = 0): { feePaise: number; gstPaise: number } {
+  const agreed = firstHireFeePaise ?? creditPaise;
+  if (gstPercent > 0 && creditPaise > 0 && creditPaise < agreed + calculateGst(agreed, gstPercent)) return gstInside(creditPaise, gstPercent);
+  const feePaise = Math.min(creditPaise, agreed);
   return { feePaise, gstPaise: creditPaise - feePaise };
 }
 
@@ -86,8 +115,10 @@ export function firstHireBalanceInvoice(input: {
   creditPaise: number;
   firstHireFeePaise: number | null | undefined;
   amountPaise: number;
+  /** The placement's GST rate (C2-30: a ₹499 paid outside carries its GST inside). */
+  gstPercent?: number | null;
 }): { feePaise: number; gstPaise: number } {
-  const credit = splitFirstHireCredit(input.creditPaise, input.firstHireFeePaise);
+  const credit = splitFirstHireCredit(input.creditPaise, input.firstHireFeePaise, input.gstPercent ?? 0);
   const gstPaise = Math.max(0, Math.min(input.amountPaise, input.gstAmount - credit.gstPaise));
   return { feePaise: input.amountPaise - gstPaise, gstPaise };
 }

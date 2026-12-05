@@ -780,7 +780,52 @@ export class InterviewService {
     return { processed };
   }
 
+  /**
+   * C2-07 (CEO check 5 Dec 2026): a result-due / overdue reminder raised before results closed
+   * them (Stage 1 closes them only when a new result is recorded) stays open although its interview
+   * has a result (FL-00070). This closes, once, every open reminder whose interview already has a
+   * result, or was moved to a new time or cancelled. Idempotent (only open flags; the system's
+   * resolution). Runs with the result-deadline sweep.
+   */
+  async closeAnsweredResultReminders(): Promise<number> {
+    try {
+      const open = await this.prisma.reviewFlag.findMany({
+        where: { kind: { in: [...RESULT_REMINDER_FLAG_KINDS] }, subjectType: 'interview', status: 'open' },
+        select: { id: true, subjectId: true },
+        take: 500,
+      });
+      if (!open?.length) return 0;
+      const interviews = await this.prisma.interview.findMany({
+        where: { id: { in: [...new Set(open.map((f) => f.subjectId))] } },
+        select: { id: true, status: true, result: true, resultRecordedAt: true },
+      });
+      const byId = new Map(interviews.map((i) => [i.id, i]));
+      let closed = 0;
+      for (const flag of open) {
+        const interview = byId.get(flag.subjectId);
+        if (!interview) continue;
+        let resolution: string | null = null;
+        if (interview.resultRecordedAt) {
+          const label = interview.result ? RESULT_LABELS[interview.result] ?? interview.result.replace(/_/g, ' ') : null;
+          resolution = label ? `The interview result was recorded (${label})` : 'The interview result was recorded';
+        } else if (interview.status === 'rescheduled') {
+          resolution = 'The interview was moved to a new time';
+        } else if (interview.status === 'cancelled') {
+          resolution = 'The interview was cancelled';
+        }
+        if (!resolution) continue;
+        await this.reviewFlags.resolveAutomatically(flag.id, resolution);
+        closed += 1;
+      }
+      return closed;
+    } catch (error) {
+      this.resultReminderLogger.warn(`Closing answered result reminders failed: ${(error as Error).message}`);
+      return 0;
+    }
+  }
+
   async processResultDeadlines(now = this.clock.now()) {
+    await this.closeAnsweredResultReminders();
     const policy = await this.pricingService.current();
     const interviews = await this.prisma.interview.findMany({
       where: { status: 'confirmed' },

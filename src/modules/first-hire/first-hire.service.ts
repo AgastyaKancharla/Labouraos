@@ -15,6 +15,7 @@ import {
   FIRST_HIRE_OUTSIDE_CONFIRMED_BY,
   OUTSIDE_PAYMENT_METHODS,
   firstHireBalanceInvoice,
+  firstHirePaidOutsideAmount,
   firstHireRequestAmount,
   isOutsidePaymentMethod,
   splitFirstHireCredit,
@@ -277,7 +278,8 @@ export class FirstHireService {
     const policy = await this.pricing.current();
     const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
     const feePaise = business.firstHireFeePaise ?? policy.firstHireFeePaise;
-    const amount = firstHireRequestAmount(feePaise, agreement?.gstPercent ?? policy.gstPercent);
+    // C2-30: the payment equals the ₹499 received; any GST is inside it, never added on top.
+    const amount = firstHirePaidOutsideAmount(feePaise, agreement?.gstPercent ?? policy.gstPercent);
     const [paymentCode, invoiceCode] = [await this.ids.generateCode('payment'), await this.ids.generateCode('invoice')];
     // One transaction: the business is marked paid, the payment is recorded and any ₹499 request
     // still open is closed, so the owner cannot pay twice.
@@ -437,12 +439,12 @@ export class FirstHireService {
       // placement's invoice (or the ₹499's) is never rewritten.
       const placement = await this.prisma.placement.findUnique({
         where: { id: payment.placementId },
-        select: { placementFee: true, gstAmount: true, firstHireCreditPaise: true, firstHirePlan: true, business: { select: { firstHireFeePaise: true } } },
+        select: { placementFee: true, gstAmount: true, firstHireCreditPaise: true, firstHirePlan: true, gstPercentAtCreation: true, business: { select: { firstHireFeePaise: true } } },
       });
       if (placement?.firstHirePlan === 'guarantee') {
         await this.issuePaymentInvoice(paymentId, firstHireBalanceInvoice({
           placementFee: placement.placementFee, gstAmount: placement.gstAmount, creditPaise: placement.firstHireCreditPaise,
-          firstHireFeePaise: placement.business.firstHireFeePaise, amountPaise: payment.amount,
+          firstHireFeePaise: placement.business.firstHireFeePaise, amountPaise: payment.amount, gstPercent: placement.gstPercentAtCreation ?? 0,
         }));
       }
     }

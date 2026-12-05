@@ -58,6 +58,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
       body: body === undefined ? undefined : JSON.stringify(body),
       signal,
       credentials: 'same-origin',
+      // C2-17 (CEO check 5 Dec 2026): never answer a read from the browser's HTTP cache, so a page
+      // read again after an action (pause, zone change…) shows the new state at once.
+      cache: 'no-store',
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err;

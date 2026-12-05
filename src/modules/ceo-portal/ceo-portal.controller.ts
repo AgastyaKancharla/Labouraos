@@ -471,6 +471,13 @@ export class CeoPortalController {
     return this.breaches.close(req.user.sub, id, body ?? {}, new Date());
   }
 
+  /** C2-28: a drill / test, or logged by mistake — closed without notifying anyone (reason required). */
+  @Post('privacy/breaches/:id/close-without-notice')
+  @RequireRoles('ceo')
+  breachCloseWithoutNotice(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.breaches.closeWithoutNotice(req.user.sub, id, body ?? {}, new Date());
+  }
+
   @Get('privacy/consents')
   @RequireRoles('ceo')
   consentRecords(@Query() q: Q) {

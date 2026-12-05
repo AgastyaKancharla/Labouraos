@@ -22,6 +22,9 @@ export interface BreachRow {
   overdue: boolean;
   hoursLeft: number | null;
   closedAt: string | null;
+  /** C2-28: closed as a drill / logged by mistake, without telling the Board. */
+  closedAs?: 'drill' | 'not_a_breach' | null;
+  closedAsLabel?: string | null;
 }
 export interface BreachList {
   summary: { total: number; open: number; overdue: number; boardToldInTime: number; reportHours: number };
@@ -42,7 +45,7 @@ const TOLD_OPTIONS = [
 ];
 
 function deadline(b: BreachRow): { tone: 'good' | 'warn' | 'crit' | 'muted'; text: string } {
-  if (b.status === 'closed') return { tone: 'muted', text: 'Closed' };
+  if (b.status === 'closed') return { tone: 'muted', text: b.closedAsLabel ? `Closed · ${b.closedAsLabel}` : 'Closed' };
   if (b.boardToldAt) return { tone: 'good', text: `Board told ${formatDateTimeIST(b.boardToldAt)}` };
   if (b.overdue) return { tone: 'crit', text: `Over 72 hours · Board not told` };
   return { tone: 'warn', text: `${b.hoursLeft ?? 0} h left to tell the Board` };
@@ -124,6 +127,7 @@ export function BreachesCard() {
                     </li>
                   ))}
                 </ol>
+                {b.status === 'open' && !b.boardToldAt && <p className="ceo-sub">Close needs the Data Protection Board recorded as told. A drill or a breach logged by mistake: use “Drill / test — close without notifying”.</p>}
                 {b.status === 'open' && (
                   <div className="tl-actions" style={{ marginTop: 10, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     <FormAction
@@ -158,6 +162,30 @@ export function BreachesCard() {
                       run={(v) => api.post(`/ceo/privacy/breaches/${b.id}/close`, { note: v.note })}
                       success="Breach closed"
                     />
+                    {!b.boardToldAt && (
+                      <FormAction
+                        label="Drill / test — close without notifying"
+                        size="compact"
+                        title={`Close ${b.code} without notifying anyone`}
+                        description="Only for a drill or test, or a breach logged by mistake. Nobody is recorded as told and the 72-hour alarm stops. A real breach must be reported to the Data Protection Board first."
+                        confirmLabel="Close without notifying"
+                        fields={[
+                          {
+                            name: 'outcome',
+                            kind: 'select',
+                            label: 'What it was',
+                            initial: 'drill',
+                            options: [
+                              { value: 'drill', label: 'Drill / test' },
+                              { value: 'not_a_breach', label: 'Not a breach (logged by mistake)' },
+                            ],
+                          },
+                          { name: 'reason', kind: 'text', label: 'Why no one needs to be told', required: true },
+                        ]}
+                        run={(v) => api.post(`/ceo/privacy/breaches/${b.id}/close-without-notice`, { outcome: v.outcome || 'drill', reason: v.reason })}
+                        success="Closed · no one notified"
+                      />
+                    )}
                   </div>
                 )}
               </article>

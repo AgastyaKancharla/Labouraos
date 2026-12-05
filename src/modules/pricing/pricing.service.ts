@@ -92,6 +92,15 @@ export class PricingService {
       if (!Number.isSafeInteger(days) || days < 1 || days > 30) throw new BadRequestException('upgradePaymentCancelDays must be a whole number of days from 1 to 30');
     }
 
+    // C2-13 (CEO check 5 Dec 2026): a percentage of a salary or a tax rate is 0–100.
+    for (const field of ['placementFeePercent', 'gstPercent'] as const) {
+      const value = (updates as Record<string, unknown>)[field];
+      if (value === undefined || value === null) continue;
+      if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > 100) {
+        throw new BadRequestException(`${field} must be a whole number from 0 to 100`);
+      }
+    }
+
     // 1 Dec 2026: the business's first hire (₹499), its refund days and the turn-downs that end the refund.
     for (const [field, min, max, words] of [
       ['firstHireFeePaise', 100, 10_000_000, 'paise (₹1 to ₹1,00,000)'],

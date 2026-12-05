@@ -149,6 +149,9 @@ function historyText(e: Detail['history'][number]): string {
       return `Hit recorded — ${ACTIVITY[e.text] ?? humanize(e.text)}`;
     case 'hit_reversed':
       return `Hit reversed${by}${e.detail ? ` — ${e.detail}` : ''}`;
+    case 'name_corrected':
+      // C2-19: who corrected the name and why (the names themselves stay out of the history).
+      return `Name corrected${by}${e.detail ? ` — ${e.detail}` : ''}`;
     case 'offer':
       return `Offer · ${e.detail ?? ''} · ${ACTIVITY[e.text] ?? humanize(e.text)}`;
     case 'status':

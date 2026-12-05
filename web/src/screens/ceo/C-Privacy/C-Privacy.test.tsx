@@ -178,4 +178,22 @@ describe('C-Privacy data breaches (72 hours)', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Log the breach' }));
     await waitFor(() => expect(api.calls('POST /ceo/privacy/breaches')[0]?.body).toMatchObject({ summary: 'Wrong file shared', dataAffected: 'Business names' }));
   });
+  it('C2-28: a drill is closed without notifying anyone, with a reason', async () => {
+    const api = mockApi({
+      ...common,
+      ...consents,
+      'GET /ceo/privacy': privacy,
+      'GET /data-requests': register,
+      'GET /ceo/privacy/breaches': { summary: { total: 1, open: 1, overdue: 0, boardToldInTime: 0, reportHours: 72 }, rows: [breach] },
+      'POST /ceo/privacy/breaches/b1/close-without-notice': { ...breach, status: 'closed', closedAs: 'drill', closedAsLabel: 'Drill / test' },
+    });
+    render();
+    const card = await screen.findByRole('article', { name: 'Breach BR-00001' });
+    expect(within(card).getByText(/Close needs the Data Protection Board recorded as told/)).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Drill / test — close without notifying' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/Why no one needs to be told/), 'Test-site drill');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close without notifying' }));
+    await waitFor(() => expect(api.calls('POST /ceo/privacy/breaches/b1/close-without-notice')[0]?.body).toEqual({ outcome: 'drill', reason: 'Test-site drill' }));
+  });
 });

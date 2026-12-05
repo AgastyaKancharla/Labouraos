@@ -21,7 +21,20 @@ export interface Step {
   at: string;
   text: string;
   byStaffId: string;
+  /** C2-28: set on the closing step of a drill / a breach logged by mistake (the Board was not told). */
+  closedAs?: BreachNoticeNotNeeded;
 }
+
+/**
+ * C2-28 (CEO check 5 Dec 2026): a breach logged as a drill or test, or logged by mistake, is closed
+ * without telling the Data Protection Board — never by recording a false "Board told".
+ */
+export const BREACH_NO_NOTICE = ['drill', 'not_a_breach'] as const;
+export type BreachNoticeNotNeeded = (typeof BREACH_NO_NOTICE)[number];
+export const BREACH_NO_NOTICE_LABEL: Record<BreachNoticeNotNeeded, string> = {
+  drill: 'Drill / test',
+  not_a_breach: 'Not a breach (logged by mistake)',
+};
 export interface Told {
   who: BreachTold;
   at: string;
@@ -55,6 +68,9 @@ export class CeoBreachService {
     const steps = (row.steps as unknown as Step[]) ?? [];
     const told = (row.told as unknown as Told[]) ?? [];
     const msLeft = row.reportDueAt.getTime() - now.getTime();
+    const closedAs = steps.find((x) => x.closedAs)?.closedAs ?? null;
+    // C2-28: a closed breach rings no 72-hour alarm (a drill closed without the Board never did need it).
+    const open = row.status !== 'closed';
     return {
       id: row.id,
       code: row.code,
@@ -67,9 +83,12 @@ export class CeoBreachService {
       steps,
       told: told.map((t) => ({ ...t, label: BREACH_TOLD_LABEL[t.who] ?? t.who })),
       boardToldAt: row.boardToldAt?.toISOString() ?? null,
-      /** Past 72 hours and the Board not yet told. */
-      overdue: !row.boardToldAt && msLeft < 0,
-      hoursLeft: row.boardToldAt ? null : Math.ceil(msLeft / 3_600_000),
+      /** Past 72 hours, still open and the Board not yet told. */
+      overdue: open && !row.boardToldAt && msLeft < 0,
+      hoursLeft: open && !row.boardToldAt ? Math.ceil(msLeft / 3_600_000) : null,
+      /** C2-28: closed as a drill / logged by mistake, without telling the Board. */
+      closedAs,
+      closedAsLabel: closedAs ? BREACH_NO_NOTICE_LABEL[closedAs] : null,
       closedAt: row.closedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
     };
@@ -179,6 +198,40 @@ export class CeoBreachService {
       data: { status: 'closed', closedAt: now, closedByStaffId: actorId, steps: steps as unknown as Prisma.InputJsonValue },
     });
     await this.audit.log({ actorId, action: 'privacy.breach_closed', entityType: 'data_breach', entityCode: row.code, before: { status: 'open' }, after: { status: 'closed' } });
+    return this.view(saved, now);
+  }
+
+  /**
+   * C2-28 (CEO check 5 Dec 2026): "Drill / test — close without notifying". The CEO closes a breach
+   * that was a drill or test, or was logged by mistake, with a written reason; nobody is recorded as
+   * told, the 72-hour alarm stops, and it is audited (the reason is in the steps, not the audit log,
+   * like every breach text). A breach already reported to the Board uses the normal Close.
+   */
+  async closeWithoutNotice(actorId: string, id: string, body: Record<string, unknown>, now: Date) {
+    const row = await this.load(id);
+    if (row.status === 'closed') throw new ConflictException('This breach is already closed');
+    const outcome = String(body.outcome ?? 'drill') as BreachNoticeNotNeeded;
+    if (!(BREACH_NO_NOTICE as readonly string[]).includes(outcome)) throw new BadRequestException(`outcome is one of ${BREACH_NO_NOTICE.join(', ')}`);
+    if (row.boardToldAt) throw new BadRequestException('The Data Protection Board was told about this breach: close it with Close');
+    const reason = text(body.reason, 'Why it needs no notice', 1000);
+    if (reason.length < 5) throw new BadRequestException('Say in a few words why no one needs to be told');
+    const steps: Step[] = [
+      ...((row.steps as unknown as Step[]) ?? []),
+      { at: now.toISOString(), text: `Closed as ${BREACH_NO_NOTICE_LABEL[outcome].toLowerCase()} — no one notified: ${reason}`, byStaffId: actorId, closedAs: outcome },
+    ];
+    const saved = await this.prisma.dataBreach.update({
+      where: { id },
+      data: { status: 'closed', closedAt: now, closedByStaffId: actorId, steps: steps as unknown as Prisma.InputJsonValue },
+    });
+    await this.audit.log({
+      actorId,
+      action: 'privacy.breach_closed_without_notice',
+      entityType: 'data_breach',
+      entityCode: row.code,
+      before: { status: 'open', boardToldAt: null },
+      after: { status: 'closed', closedAs: outcome, boardToldAt: null },
+      reason: BREACH_NO_NOTICE_LABEL[outcome],
+    });
     return this.view(saved, now);
   }
 }

@@ -288,12 +288,14 @@ describe('money totals audit (owner decisions 4 Dec): first-hire invoices in the
     const prisma = {
       placement: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
       payment: {
-        findMany: jest.fn((args: { where: Record<string, unknown> }) => Promise.resolve(args.where.invoiceCode ? [{ invoiceGstPaise: 8_982 }, { invoiceGstPaise: 45_018 }] : [])),
+        findMany: jest.fn((args: { where: Record<string, unknown> }) => Promise.resolve(args.where.invoiceCode ? [{ type: 'first_hire_fee', invoiceGstPaise: 8_982 }, { type: 'guarantee_upgrade', invoiceGstPaise: 45_018 }] : [])),
       },
       bypassCharge: { findMany: jest.fn().mockResolvedValue([]) },
     };
     const out = await new CeoMoneyService(prisma as never, { current: jest.fn() } as never).gst(NOV, { page: 1, pageSize: 25, skip: 0 });
-    expect(out.summary).toMatchObject({ firstHireGstPaise: 54_000, firstHireInvoices: 2, toPayPaise: 54_000 });
+    // C2-31 (5 Dec): the ₹499 and the guarantee-added invoices are counted apart; "GST on these
+    // invoices" is every listed row's GST.
+    expect(out.summary).toMatchObject({ firstHireGstPaise: 8_982, firstHireInvoices: 1, guaranteeGstPaise: 45_018, guaranteeInvoices: 1, collectedPaise: 54_000, toPayPaise: 54_000 });
   });
 
   it('books.csv: a ₹499 recorded outside the app shows its invoice and how it was paid', async () => {

@@ -69,6 +69,12 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
   async process(now = new Date()): Promise<{ queued: number; firstHireRefunds: number; firstHiresRecorded: number }> {
     // CEO check 5 Dec 2026: an older ₹499 recorded as paid outside the app gets its payment row first.
     const firstHiresRecorded = await this.placementService.recordEarlierPaidOutsideFirstHires(now);
+    // C2-30: a ₹499 paid outside that was stored as ₹499 + GST is put back to the ₹499 received.
+    await this.placementService.correctPaidOutsideFirstHireAmounts?.(now);
+    // C2-31: every received ₹499 first hire has its own invoice.
+    await this.placementService.issueMissingFirstHireInvoices?.();
+    // C2-05: a vacancy whose every opening is filled closes as filled (and opens again if one frees).
+    await this.placementService.syncVacancies?.(undefined, now);
     const queued = await this.placementService.queueJoiningRewards(now);
     // 1 Dec 2026: the ₹499 first hire refunded when no one was selected in 15 days (daily, same run).
     const firstHireRefunds = await this.placementService.queueFirstHireRefunds(now);
@@ -82,6 +88,9 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
     // Once at start, not waiting on it: older ₹499s recorded outside the app get their payment row.
     void Promise.resolve()
       .then(() => this.placementService.recordEarlierPaidOutsideFirstHires())
+      .then(() => this.placementService.correctPaidOutsideFirstHireAmounts?.())
+      .then(() => this.placementService.issueMissingFirstHireInvoices?.())
+      .then(() => this.placementService.syncVacancies?.())
       .catch((error: unknown) => this.logger.error(`Recording earlier paid-outside ₹499s failed: ${String(error)}`));
     await startScheduledJob({
       name: JOINING_REWARD_SWEEP,

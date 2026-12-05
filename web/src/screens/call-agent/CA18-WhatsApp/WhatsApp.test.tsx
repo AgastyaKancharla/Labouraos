@@ -66,7 +66,8 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     signInAs('call_agent');
     render();
     expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument();
-    expect(screen.getByText('Waiting 18 min')).toBeInTheDocument();
+    // C2-25: from the last unanswered message (05:00 UTC) to now (06:00 UTC), in clock time.
+    expect(screen.getByText('Waiting 1 h')).toBeInTheDocument();
     expect(screen.getByText('New contact ···9911')).toBeInTheDocument();
     expect(screen.getByText('Answered')).toBeInTheDocument();
 
@@ -264,5 +265,18 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       expect(screen.queryByRole('button', { name: 'Job seeker' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
     });
+  });
+});
+
+describe('C2-25: chat dates and waiting time (CEO check 5 Dec 2026)', () => {
+  it('an older message shows its date; the wait counts from the last unanswered message', async () => {
+    const { chatTime, waitedText } = await import('./index');
+    const now = new Date('2026-12-05T10:00:00Z');
+    expect(chatTime('2026-11-30T18:45:00Z', now)).toBe('1 Dec 00:15');
+    expect(chatTime('2026-12-05T09:00:00Z', now)).toBe('14:30');
+    expect(waitedText('2026-11-30T18:45:00Z', now)).toBe('4 days');
+    expect(waitedText('2026-12-05T09:48:00Z', now)).toBe('12 min');
+    expect(waitedText('2026-12-05T06:55:00Z', now)).toBe('3 h 5 min');
+    expect(waitedText(null, now)).toBeNull();
   });
 });

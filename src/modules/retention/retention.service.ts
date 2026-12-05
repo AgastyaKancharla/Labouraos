@@ -103,6 +103,11 @@ export interface RetentionRunOptions {
 }
 
 export const RETENTION_JOB_NAME = 'retention-cleanup';
+/**
+ * C2-11 (CEO check 5 Dec 2026): a dry run is logged under its own name, so it never becomes the
+ * "last run" of the nightly clean-up (Keeping data, System jobs); it is shown as "last dry run".
+ */
+export const RETENTION_DRY_RUN_JOB_NAME = 'retention-cleanup-dry-run';
 
 @Injectable()
 export class RetentionService {
@@ -196,7 +201,7 @@ export class RetentionService {
       try {
         await this.prisma.jobRun.create({
           data: {
-            jobName: RETENTION_JOB_NAME,
+            jobName: dryRun ? RETENTION_DRY_RUN_JOB_NAME : RETENTION_JOB_NAME,
             startedAt,
             finishedAt: new Date(),
             outcome: 'failed',
@@ -213,7 +218,7 @@ export class RetentionService {
     try {
       await this.prisma.jobRun.create({
         data: {
-          jobName: RETENTION_JOB_NAME,
+          jobName: summary.dryRun ? RETENTION_DRY_RUN_JOB_NAME : RETENTION_JOB_NAME,
           startedAt,
           finishedAt: new Date(),
           outcome: 'success',
@@ -263,17 +268,32 @@ export class RetentionService {
     return summary;
   }
 
+  /** The last real (not dry) run. A dry run logged before C2-11 under the same name is skipped. */
   async getLatestSummary(): Promise<RetentionSummary | null> {
-    const latest = await this.prisma.jobRun.findFirst({
+    const rows = await this.prisma.jobRun.findMany({
       where: {
         jobName: RETENTION_JOB_NAME,
         outcome: 'success',
       },
       orderBy: { createdAt: 'desc' },
+      take: 20,
     });
+    const latest = (rows ?? []).find((r) => r.details && !(r.details as Record<string, unknown>).dryRun);
+    return latest ? this.summaryOf(latest.details as Record<string, unknown>) : null;
+  }
 
-    if (!latest?.details) return null;
-    const details = latest.details as Record<string, unknown>;
+  /** C2-11: the last dry run (shown apart, as "last dry run"). */
+  async getLatestDryRun(): Promise<RetentionSummary | null> {
+    const rows = await this.prisma.jobRun.findMany({
+      where: { jobName: { in: [RETENTION_DRY_RUN_JOB_NAME, RETENTION_JOB_NAME] }, outcome: 'success' },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+    });
+    const latest = (rows ?? []).find((r) => r.details && (r.details as Record<string, unknown>).dryRun);
+    return latest ? this.summaryOf(latest.details as Record<string, unknown>) : null;
+  }
+
+  private summaryOf(details: Record<string, unknown>): RetentionSummary {
     return {
       executedAt: new Date(details.executedAt as string),
       dryRun: Boolean(details.dryRun),

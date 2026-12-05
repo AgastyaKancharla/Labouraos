@@ -244,6 +244,8 @@ export default function ReportsScreen() {
                   <Bars items={d.monthly.map((m) => ({ label: monthName(m.month), value: m.netPaise }))} format={(n) => formatINRCompact(n)} />
                 </Card>
                 <Card title={`Funnel · ${label}`}>
+                  {/* C2-34: the same people at every step, as on the Command Center. */}
+                  <div className="eyebrow">Job seekers who registered in this period · each step counts the same people, as on the Command Center</div>
                   <Kv rows={funnelRows} />
                 </Card>
               </div>
