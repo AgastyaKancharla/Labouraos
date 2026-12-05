@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canExportLists, toCsv } from './csv';
+import { canExportLists, headerWords, istInCell, toCsv, wordsInCell } from './csv';
 
 describe('list downloads', () => {
   it('only lets the CEO, Managers and Finance export lists', () => {
@@ -31,6 +31,33 @@ describe('list downloads', () => {
       { header: 'Note', value: (r) => r.note },
       { header: 'Day', value: (r) => r.day },
     ]);
-    expect(csv.split('\r\n')[1]).toBe('2026-12-05 00:03,Signed in at 2026-12-05 00:03,2026-12-04');
+    expect(csv.split('\r\n')[1]).toBe('"05 Dec 2026, 00:03","Signed in at 05 Dec 2026, 00:03",2026-12-04');
+    // The introductions register's legal proof time and a 10:30 interview (downloads check D6).
+    expect(istInCell('2026-12-04T18:44:06.565Z')).toBe('05 Dec 2026, 00:14');
+    expect(istInCell('2026-12-05T05:00:00.000Z')).toBe('05 Dec 2026, 10:30');
+  });
+
+  it('writes stored codes as words, as on the screen, but leaves names, record codes and machine columns alone (D7, 5 Dec)', () => {
+    expect(wordsInCell('odd_hour_login')).toBe('Odd hour login');
+    expect(wordsInCell('confirmed')).toBe('Confirmed');
+    expect(wordsInCell('job_seeker')).toBe('Job seeker');
+    expect(wordsInCell('agreement_terms agreement_authority call_recording')).toBe('Agreement terms, Agreement authority, Call recording');
+    expect(wordsInCell('Ticks agreement_terms · call_recording')).toBe('Ticks agreement terms · call recording');
+    expect(wordsInCell('FL-00080 Odd hour login')).toBe('FL-00080 Odd hour login');
+    expect(wordsInCell('CA-00001')).toBe('CA-00001');
+    expect(wordsInCell('can test')).toBe('can test');
+    expect(wordsInCell('Sri Sai Tea Stall')).toBe('Sri Sai Tea Stall');
+    expect(wordsInCell('first_hire_credit', 'Match code')).toBe('first_hire_credit');
+    expect(wordsInCell('ravi_k@example.com')).toBe('ravi_k@example.com');
+    expect(wordsInCell('https://app.laboura.com/p/fee/a_b')).toBe('https://app.laboura.com/p/fee/a_b');
+    expect(headerWords('placementCode')).toBe('Placement code');
+    expect(headerWords('monthlySalaryINR')).toBe('Monthly salary INR');
+    expect(headerWords('Joined')).toBe('Joined');
+    const csv = toCsv([{ kind: 'odd_hour_login', status: 'open', code: 'FL-00080' }], [
+      { header: 'Kind', value: (r) => r.kind },
+      { header: 'Status', value: (r) => r.status },
+      { header: 'placementCode', value: (r) => r.code },
+    ]);
+    expect(csv).toBe('Kind,Status,Placement code\r\nOdd hour login,Open,FL-00080');
   });
 });
