@@ -208,3 +208,26 @@ describe('P2-08 / P2-09: Money in labels and counts', () => {
     expect(res.summary).toMatchObject({ receivedPaise: 99_800, receivedCount: 2, returnedPaise: 49_900, returnedCount: 1 });
   });
 });
+
+describe('C2-01 / C2-02: CEO Money out', () => {
+  it('says "waiting for bank details" like Finance, and flags a cancel request as with the CEO', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { CeoMoneyService } = require('../ceo-portal/ceo-money.service');
+    const row = (over: Record<string, unknown>) => ({ id: 'p1', code: 'PAY-00018', type: 'refund', amount: 49_900, status: 'approved', ceoApprovalReason: null, approvedByStaffId: null, approvedAt: null, paidAt: null, bankUtr: null, createdAt: NOW, referral: null, jobSeeker: { id: 'j1', code: 'JS-1', name: 'Ravi' }, business: null, placement: null, jobSeekerId: 'j1', subjectType: 'job_seeker', subjectId: 'j1', referralId: null, businessId: null, payoutAccountId: null, refundPayerLinkId: null, ...over });
+    const prisma = {
+      payment: {
+        count: jest.fn().mockResolvedValue(3),
+        findMany: jest.fn().mockImplementation(({ skip }) => Promise.resolve(skip !== undefined ? [row({}), row({ id: 'p2', code: 'PAY-00019', jobSeekerId: 'j2', subjectId: 'j2' }), row({ id: 'p3', code: 'PAY-00020', ceoApprovalReason: 'cancel_requested' })] : [])),
+      },
+      staff: { findMany: jest.fn().mockResolvedValue([]) },
+      payoutAccount: { findMany: jest.fn().mockResolvedValue([{ id: 'a2', ownerType: 'job_seeker', ownerId: 'j2', status: 'verified', activeFrom: new Date('2026-11-01T00:00:00Z') }]) },
+    };
+    const service = new CeoMoneyService(prisma as never, {} as never);
+    jest.spyOn(service, 'payouts').mockResolvedValue({ referralDuePaise: 0, referralDueCount: 0, rewardDuePaise: 0, rewardDueCount: 0, failedCount: 0 } as never);
+    const res = await service.moneyOut({ from: new Date('2026-12-01T00:00:00Z'), to: NOW }, { page: 1, pageSize: 50, skip: 0 });
+    const by = (code: string) => res.rows.find((r: { code: string }) => r.code === code);
+    expect(by('PAY-00018')).toMatchObject({ payState: 'no_details', withCeo: false });
+    expect(by('PAY-00019')).toMatchObject({ payState: 'ready' });
+    expect(by('PAY-00020')).toMatchObject({ withCeo: true, ceoApprovalReason: 'cancel_requested' });
+  });
+});

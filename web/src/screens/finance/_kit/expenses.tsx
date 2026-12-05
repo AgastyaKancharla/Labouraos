@@ -150,6 +150,8 @@ export function ExpenseActions({ r, role, limitPaise }: { r: ExpenseRow; role: s
         />
       )}
       {r.status === 'waiting_ceo' && role !== 'ceo' && <span className="fin-sub">{formatINR(limitPaise)} or more · the CEO approves</span>}
+      {/* C2-03 (5 Dec 2026): say why approving is not possible yet (no bill, no payment). */}
+      {canApprove && !r.hasBill && <span className="fin-sub fin-less">Needs the bill file — {role === 'ceo' ? 'ask Finance to attach it' : 'attach it first'}</span>}
     </span>
   );
 }

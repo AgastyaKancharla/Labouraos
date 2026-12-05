@@ -24,3 +24,10 @@ From `finance-results-phase2.md`. Branch `fix/finance-phase2-5dec` (from main af
 Codex on #285 (fixed): the cancel request no longer changes the refund's status (above); paid-twice refunds are accepted; credit corrections and voids are not counted as money out in the review's total. CI: a missing import of `PaymentService` in `bank-credit-fix.service.ts` fixed.
 
 Tests: `src/modules/finance/finance-phase2-5dec.unit.spec.ts`, `web/src/screens/finance/_kit/phase2.test.tsx`.
+
+## From the CEO phase-2 test (added to this PR)
+- **C2-01 High:** the CEO can cancel an approved refund directly: Money out rows show the PAY- code, link the job seeker or business to their record, and offer "Cancel this refund" (with a reason; the same cancel as Finance's Refunds, which puts the job seeker or placement back). A refund Finance asked to cancel also offers "Keep the refund". Refund approvals offers the same two for cancel requests.
+- **C2-02:** Money out uses Finance's words: "Approved · waiting for bank details" (or flagged / 48-hour wait / goes back to the person who paid) instead of "ready to pay".
+- **C2-03:** a bill waiting for the CEO with no bill file says why approving is off: "Needs the bill file — ask Finance to attach it" (no bill, no payment stays the rule).
+
+CI fixes: the Month-end e2e now follows the one first-day rule (bank days are "done" exactly when no day after the books start is missing); the CEO's Refund approvals reads pending refunds and cancel requests in two queries (the business ₹499 refund check is unchanged).

@@ -55,3 +55,25 @@ describe('P2-10: flag evidence in rupees and plain words', () => {
     expect(flagEvidence({ reason: 'no_reference', amountPaise: 49900 })).not.toMatch(/paise/);
   });
 });
+
+describe('C2-01 / C2-02: CEO Money out', () => {
+  it('shows the PAY- code, the same status words as Finance, and lets the CEO cancel an approved refund', async () => {
+    const { default: PaymentsOut } = await import('../../ceo/C-Payments-Out');
+    const row = (over: Record<string, unknown>) => ({ id: 'p1', code: 'PAY-00018', type: 'refund', amountPaise: 49900, status: 'approved', withCeo: false, approvedBy: null, paidAt: null, utr: null, to: { id: 'j1', code: 'JS-00006', name: 'Ravi' }, toKind: 'job_seeker', placement: null, ceoApprovalReason: null, payState: 'no_details', ...over });
+    const api = mockApi({
+      ...common,
+      'GET /ceo/payments/out': { rows: [row({})], total: 1, page: 1, pageSize: 50, summary: { refundsPaidPaise: 0, refundsWithCeoPaise: 0, refundsWithCeoCount: 0, referralDuePaise: 0, referralDueCount: 0, rewardDuePaise: 0, rewardDueCount: 0, failedCount: 0 } },
+      'POST /finance/refunds/pay-p1/reject': { ref: 'pay-p1', status: 'rejected' },
+    });
+    signInAs('ceo');
+    renderScreen(<PaymentsOut />, { portal: 'ceo', path: '/ceo/payments/out', now: NOW });
+    expect(await screen.findByText('PAY-00018')).toBeInTheDocument();
+    expect(screen.getByText('Approved · waiting for bank details')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ravi · JS-00006' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel this refund' }));
+    await userEvent.type(screen.getByRole('textbox'), 'Raised by mistake in testing');
+    const confirm = screen.getAllByRole('button', { name: /Cancel refund PAY-00018|Confirm|Cancel this refund/ }).pop()!;
+    await userEvent.click(confirm);
+    await waitFor(() => expect(api.calls('POST /finance/refunds/pay-p1/reject')[0]?.body).toEqual({ reason: 'Raised by mistake in testing' }));
+  });
+});
