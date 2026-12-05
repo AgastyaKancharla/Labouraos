@@ -102,7 +102,7 @@ export default function ManagerAttendance() {
     name,
     team,
     { key: 'login', header: 'Login', cell: (r) => <span>{timeOrDash(r.loginAt)}{r.lateMinutes ? <span className="ceo-cell-sub"> · {formatLateMinutes(r.lateMinutes)} late</span> : null}</span>, sortValue: (r) => r.loginAt ?? '', csv: (r) => r.loginAt },
-    { key: 'prod', header: 'Production', cell: (r) => (r.loginAt ? hm(r.productionSeconds) : '—'), sortValue: (r) => r.productionSeconds, csv: (r) => Math.round(r.productionSeconds / 60) },
+    { key: 'prod', header: 'Production', cell: (r) => (r.loginAt ? hm(r.productionSeconds) : '—'), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds) },
     { key: 'show', header: 'Show', cell: (r) => <StatusPill tone={countsTone(r.countsAs)}>{r.countsAs ?? '—'}</StatusPill>, filter: 'select', filterValue: (r) => (r.lateMinutes ? 'Late' : r.countsAs && /absent|not logged/i.test(r.countsAs) ? 'Missing' : r.countsAs && /short|half/i.test(r.countsAs) ? 'Short days' : 'Everyone else'), csv: (r) => r.countsAs },
     {
       key: 'change',
@@ -131,9 +131,9 @@ export default function ManagerAttendance() {
     name,
     team,
     { key: 'days', header: 'Full · half', cell: (r) => `${r.fullDays} · ${r.halfDays}`, sortValue: (r) => r.fullDays + r.halfDays / 2, csv: (r) => `${r.fullDays} full, ${r.halfDays} half` },
-    { key: 'prod', header: 'Production', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => Math.round(r.productionSeconds / 60) },
+    { key: 'prod', header: 'Production', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds) },
     { key: 'late', header: 'Late logins', cell: (r) => (r.lateDays ? `${r.lateDays} · ${formatLateMinutes(r.lateMinutes)}` : '—'), sortValue: (r) => r.lateMinutes, csv: (r) => r.lateMinutes },
-    { key: 'lost', header: 'Work time lost', cell: (r) => hm(r.lostSeconds), sortValue: (r) => r.lostSeconds, csv: (r) => Math.round(r.lostSeconds / 60) },
+    { key: 'lost', header: 'Work time lost', cell: (r) => hm(r.lostSeconds), sortValue: (r) => r.lostSeconds, csv: (r) => hm(r.lostSeconds) },
     { key: 'absent', header: 'Absent', cell: (r) => (r.absentDays ? <StatusPill tone="danger">{`${r.absentDays} absent`}</StatusPill> : '—'), sortValue: (r) => r.absentDays, csv: (r) => r.absentDays },
     report,
   ];

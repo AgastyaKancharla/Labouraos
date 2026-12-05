@@ -66,7 +66,7 @@ export function SelectField<V extends string>({
         style={[styles.box, styles.row, error ? styles.boxError : null]}
         testID={testID}
       >
-        <Text style={[styles.value, !current && styles.placeholder]} numberOfLines={1}>
+        <Text style={[styles.value, !current && styles.placeholder]} numberOfLines={2}>
           {current?.label ?? placeholder ?? t('form.choose')}
         </Text>
         <Text style={styles.caret}>▾</Text>

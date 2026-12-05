@@ -475,7 +475,7 @@ describe('Finance back office (Phase 22 Part B)', () => {
       expect(res.body.cashFlow).toEqual(expect.objectContaining({ moneyInPaise: expect.any(Number), endPaise: expect.any(Number) }));
       const refunds = await request(server()).get('/finance/refunds').set(as('finance')).expect(200);
       expect(Array.isArray(refunds.body.rows)).toBe(true);
-      await request(server()).get('/finance/refunds/nonsense').set(as('finance')).expect(400);
+      await request(server()).get('/finance/refunds/nonsense').set(as('finance')).expect(404);
     });
   });
 

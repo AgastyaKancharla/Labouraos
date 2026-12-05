@@ -45,6 +45,12 @@ export interface ParsedQuery {
 export function parseSearchQuery(raw: string): ParsedQuery | null {
   const q = raw.trim().replace(/\s+/g, ' ');
   if (!q) return null;
+  // Test records' codes carry a T before the number (JS-T0004): found by code too (Manager browser test B13, 5 Dec).
+  const testId = /^(JS|BZ|RF|VC|PL)[-\s]?T(\d+)$/i.exec(q);
+  if (testId) {
+    const prefix = testId[1]!.toUpperCase();
+    return { kind: 'id', idType: PREFIX_TYPE[prefix], code: `${prefix}-T${testId[2]!.padStart(4, '0')}` };
+  }
   const id = /^(JS|BZ|RF|VC|PL)[-\s]?(\d*)$/i.exec(q);
   if (id) {
     const prefix = id[1]!.toUpperCase();

@@ -71,8 +71,8 @@ export default function AttendanceLive() {
       csv: (r) => rightNow(r, now),
     },
     { key: 'login', header: 'Login', cell: (r) => (r.loginAt ? <span>{formatTimeIST(r.loginAt)}{r.lateMinutes > 0 ? <span className="ceo-cell-sub"> · {formatLateMinutes(r.lateMinutes)} late</span> : null}</span> : '—'), csv: (r) => r.loginAt, hideOnPhone: true },
-    { key: 'prod', header: 'Production today', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => Math.round(r.productionSeconds / 60), hideOnPhone: true },
-    { key: 'breaks', header: 'Breaks', cell: (r) => `${hm(r.breakSeconds)}${r.breakOverSeconds ? ` (${hm(r.breakOverSeconds)} over)` : ''}`, csv: (r) => Math.round(r.breakSeconds / 60), hideOnPhone: true },
+    { key: 'prod', header: 'Production today', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds), hideOnPhone: true },
+    { key: 'breaks', header: 'Breaks', cell: (r) => `${hm(r.breakSeconds)}${r.breakOverSeconds ? ` (${hm(r.breakOverSeconds)} over)` : ''}`, csv: (r) => hm(r.breakSeconds), hideOnPhone: true },
   ];
 
   return (

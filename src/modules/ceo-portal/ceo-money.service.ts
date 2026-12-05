@@ -20,7 +20,7 @@ import {
   istDayKey,
   sumPaise,
 } from './ceo-common';
-import { phoneSearchDigits } from '../../common/phone/indian-mobile';
+import { phoneSearchWhere } from '../../common/phone/indian-mobile';
 
 export interface MoneyTotals {
   activationPaise: number;
@@ -621,13 +621,13 @@ export class CeoMoneyService {
   async referrals(
     range: Partial<DateRange>,
     page: PageRequest,
-    filters: { search?: string; type?: string; payout?: string; checks?: string; scope?: Prisma.ReferralWhereInput },
+    filters: { search?: string; type?: string; payout?: string; checks?: string; scope?: Prisma.ReferralWhereInput; phoneContains?: boolean },
   ) {
     const and: Prisma.ReferralWhereInput[] = [{ anonymisedAt: null }];
     if (filters.scope) and.push(filters.scope);
     if (filters.search) {
-      const digits = phoneSearchDigits(filters.search);
-      and.push({ OR: [{ name: contains(filters.search) }, { code: contains(filters.search) }, ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : [])] });
+      const phoneMatch = phoneSearchWhere(filters.search, { contains: filters.phoneContains === true });
+      and.push({ OR: [{ name: contains(filters.search) }, { code: contains(filters.search) }, ...(phoneMatch ? [phoneMatch] : [])] });
     }
     if (filters.type) and.push({ type: filters.type });
     if (filters.payout === 'due') and.push({ payments: { some: { type: 'referral_payout', status: { in: PAYOUT_DUE_STATUSES } } } });

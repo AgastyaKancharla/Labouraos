@@ -42,7 +42,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const push = useCallback(
     (kind: ToastKind, message: ReactNode) => {
       const id = nextId.current++;
-      setItems((list) => [...list.slice(-2), { id, kind, message }]);
+      // The same words again replace the earlier note instead of stacking (wrong-portal notes, Manager test B16, 5 Dec).
+      setItems((list) => [...list.filter((i) => typeof message !== 'string' || i.message !== message).slice(-2), { id, kind, message }]);
       if (kind !== 'error') {
         const timer = setTimeout(() => {
           timers.current.delete(timer);

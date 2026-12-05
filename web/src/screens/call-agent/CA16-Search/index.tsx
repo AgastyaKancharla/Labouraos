@@ -98,11 +98,19 @@ export default function Search() {
   );
 }
 
+/** A stored code ("tea_coffee_stall", "confirmed") in words ("Tea coffee stall", "Confirmed"); other text as it is (B16, 5 Dec). */
+function words(value: string | null | undefined): string {
+  if (!value) return '';
+  if (!/^[a-z0-9_]+$/.test(value)) return value;
+  const s = value.replace(/_/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 function ResultRow({ row, to, appLabel }: { row: SearchRow; to: string | null; appLabel?: AppLabel }) {
   const t = useT();
-  const sub = [t(`ca.search.type.${row.type}` as MessageKey), row.code, row.maskedPhone, row.trade, row.locality].filter(Boolean).join(' · ');
-  let tag = row.status ?? '';
-  if (row.type === 'business') tag = [row.status, t('ca.search.openVacancies', { count: Number(row.extra.openVacancies ?? 0) })].filter(Boolean).join(' · ');
+  const sub = [t(`ca.search.type.${row.type}` as MessageKey), row.code, row.maskedPhone, words(row.trade), row.locality].filter(Boolean).join(' · ');
+  let tag = words(row.status);
+  if (row.type === 'business') tag = [words(row.status), t('ca.search.openVacancies', { count: Number(row.extra.openVacancies ?? 0) })].filter(Boolean).join(' · ');
   if (row.type === 'referral') tag = t('ca.ref.referred', { referred: Number(row.extra.referred ?? 0), joined: Number(row.extra.joined ?? 0) });
   const body = (
     <>

@@ -1,4 +1,5 @@
 import { daysLabel } from '../attendance/leave-units';
+import { istDateTimeLabel } from '../../common/time/ist-text';
 import { Injectable, Logger } from '@nestjs/common';
 import { AttendanceCorrection, LeaveRequest, Notification, ReviewFlag } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -69,12 +70,8 @@ export function startOfDayBellDue(signedInAt: Date, shiftStartsAt: Date | null, 
   return now.getTime() - from >= START_OF_DAY_BELL_MINUTES * 60 * 1000;
 }
 
-/** "Sun 29 Nov, 12:30 PM" in IST (1 Dec browser test: the system-problem bell showed "2026-11-29T07:00:12.557Z"). */
-export function istDateTimeLabel(date: Date): string {
-  const d = new Date(date.getTime() + 330 * 60_000);
-  const h = d.getUTCHours();
-  return `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${((h + 11) % 12) + 1}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-}
+// "Sun 29 Nov, 12:30 PM" in IST: one formatter for every bell (src/common/time/ist-text.ts).
+export { istDateTimeLabel };
 
 /** The leave kind as people say it: "planned" for casual. */
 function leaveKindWord(kind: string): string {
@@ -852,7 +849,7 @@ export class NotificationSourcesService {
           body: formatINR(payment.amount),
           subjectType: 'payment',
           subjectId: payment.id,
-        }, { id: payment.id }),
+        }, { id: `pay-${payment.id}` }),
       );
       await this.notifications.reconcileKind('refund_ready_to_pay', readyDrafts, paymentClear, now);
 

@@ -23,8 +23,8 @@ import { testModeFields } from '../../common/otp/otp-test-mode';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
 import { VERIFICATION_VISIT_PURPOSES } from './business.constants';
 import { PricingService } from '../pricing/pricing.service';
-import { isMinimumWageZone, legalMinimumFor } from '../trade/minimum-wage';
-import { tradeNameKey } from '../trade/trade.service';
+import { isMinimumWageZone } from '../trade/minimum-wage';
+import { recheckVacancyWageFlags } from '../vacancy/wage-recheck';
 import { ownerVisitOtpPurpose } from '../../common/otp/bound-otp-purposes';
 import { onApprovedLeave } from '../field-visit/field-handover.service';
 import { AUTO_CHECK_FLAG, BusinessAutoCheckService, isHouseholdBusiness } from './business-auto-check.service';
@@ -100,24 +100,8 @@ export class BusinessVerificationService {
         where: { id: businessId },
         data: { minimumWageZone: next, minimumWageZoneSource: 'staff' },
       });
-      let changed = 0;
-      if (policy) {
-        const vacancies = await tx.vacancy.findMany({
-          where: { businessId, status: { notIn: ['filled', 'closed', 'cancelled'] }, salaryMinPaise: { gt: 0 } },
-          select: { id: true, tradeSkill: true, salaryMinPaise: true, salaryPeriod: true, belowLegalMinimum: true, legalMinimumPaise: true },
-        });
-        const trades = await tx.trade.findMany({ where: { active: true }, select: { nameKey: true, minimumWageLevel: true } });
-        const levelOf = new Map(trades.map((t) => [t.nameKey, t.minimumWageLevel]));
-        for (const v of vacancies) {
-          const level = levelOf.get(tradeNameKey(v.tradeSkill ?? '')) ?? 'unskilled';
-          const legal = legalMinimumFor(policy, next, level);
-          const monthly = v.salaryPeriod === 'daily' ? v.salaryMinPaise! * policy.salaryDaysPerMonth : v.salaryMinPaise!;
-          const below = monthly < legal;
-          if (below === v.belowLegalMinimum && legal === v.legalMinimumPaise) continue;
-          await tx.vacancy.update({ where: { id: v.id }, data: { belowLegalMinimum: below, legalMinimumPaise: legal } });
-          changed += 1;
-        }
-      }
+      // The one wage check (B7, 5 Dec), with the new zone this transaction just saved.
+      const changed = policy ? await recheckVacancyWageFlags(tx, policy, { businessId }) : 0;
       return { updated: row, rechecked: changed };
     });
     await this.auditService.log({

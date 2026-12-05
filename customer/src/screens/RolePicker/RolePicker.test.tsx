@@ -31,6 +31,12 @@ describe('Role picker', () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  it('5 Dec: adding a second profile opens its form filled from one I have (a person’s profile before a business)', async () => {
+    await renderWithApp(<RolePicker />, { account: account({ profiles: [bizProfile, jsProfile] }) });
+    await fireEvent.press(await screen.findByTestId('role-referral_partner'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/register/referral?from=p-js'));
+  });
+
   it('one mobile number is one job seeker and one partner; a second business is allowed', async () => {
     await renderWithApp(<RolePicker />, { account: account({ profiles: [jsProfile, refProfile, bizProfile] }) });
     expect(await screen.findByText('Add a profile')).toBeTruthy();

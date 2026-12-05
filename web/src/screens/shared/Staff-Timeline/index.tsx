@@ -45,7 +45,8 @@ interface StaffTimeline {
 
 export const TIMELINE_MAX_DAYS = 31;
 const DAY_TYPE: Record<string, string> = { full: 'Full day', half: 'Half day', absent: 'Absent', leave: 'Leave', off: 'Day off', open: 'Day still open' };
-const CLOSED: Record<string, string> = { logout: 'logged out', auto_closed_no_logout: 'closed at midnight (no log out)', no_login: 'no login' };
+// B12 (5 Dec): the out time of a day closed by itself is the last activity, not midnight; say so plainly, no nested brackets.
+const CLOSED: Record<string, string> = { logout: 'logged out', auto_closed_no_logout: 'no log out, the day was closed by itself at midnight', no_login: 'no login' };
 
 /** Days between two YYYY-MM-DD keys, both counted. */
 export function daysCovered(from: string, to: string): number {
@@ -107,12 +108,17 @@ export default function StaffTimelineScreen() {
       )}
       {daysWithWork.map((day) => {
         const blocks = timelineBlocks(day.segments);
-        const end = day.logoutAt ? `${formatTimeIST(day.logoutAt)}${day.closedReason && CLOSED[day.closedReason] ? ` (${CLOSED[day.closedReason]})` : ''}` : 'still working';
+        const end = day.logoutAt ? `${formatTimeIST(day.logoutAt)}${day.closedReason && CLOSED[day.closedReason] ? ` · ${CLOSED[day.closedReason]}` : ''}` : 'still working';
+        // B12: Start of day before the shift starts is not counted (3 Dec), so a running one can read 0m; say why.
+        const lastBlock = blocks[blocks.length - 1];
+        const startOfDayNote = !day.logoutAt && !day.startOfDaySeconds && lastBlock?.status === 'start_of_day' && !lastBlock.endedAt
+          ? ` (in Start of day since ${formatTimeIST(lastBlock.startedAt)}; time before the shift starts is not counted)`
+          : '';
         return (
           <Card key={day.id} title={formatLongDateIST(`${day.date}T00:00:00+05:30`)} aside={<span className="sub">{DAY_TYPE[day.dayType] ?? day.dayType}</span>}>
             <p className="sub" style={{ marginBottom: 8 }}>
               In {day.loginAt ? formatTimeIST(day.loginAt) : '—'}
-              {day.lateMinutes > 0 ? ` (${formatLateMinutes(day.lateMinutes)} late)` : ''} · out {end} · work {hm(day.productionSeconds)} · breaks {hm(day.breakSeconds)} · start of day {hm(day.startOfDaySeconds)}
+              {day.lateMinutes > 0 ? ` (${formatLateMinutes(day.lateMinutes)} late)` : ''} · out {end} · work {hm(day.productionSeconds)} · breaks {hm(day.breakSeconds)} · start of day {hm(day.startOfDaySeconds)}{startOfDayNote}
             </p>
             {blocks.length === 0 ? (
               <p className="sub">Signed in, no status changes recorded.</p>

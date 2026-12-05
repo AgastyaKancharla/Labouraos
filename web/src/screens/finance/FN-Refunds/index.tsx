@@ -13,7 +13,8 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { FilterPanel, SearchField, SelectFilter, useDebounced } from '../../ceo/_kit/kit';
 import { FormAction, Note, paidOnField, utrField } from '../_kit/kit';
-import { approveAndPay, type RefundRow } from '../_kit/refunds';
+import { approveAndPay, daysLeftText, detailsText, type RefundRow } from '../_kit/refunds';
+import { PayoutDetailsLink } from '../_kit/payoutLink';
 import '../_kit/fin.css';
 
 /**
@@ -25,7 +26,7 @@ import '../_kit/fin.css';
  */
 interface Response {
   rows: RefundRow[];
-  summary: { withinLimitCount: number; toPayPaise: number; withCeoCount: number; withCeoPaise: number; paidThisMonthPaise: number; paidThisMonthCount: number; businessRefundLimitPaise: number };
+  summary: { withinLimitCount: number; waitingDetailsCount?: number; waitingDetailsPaise?: number; toPayPaise: number; withCeoCount: number; withCeoPaise: number; paidThisMonthPaise: number; paidThisMonthCount: number; businessRefundLimitPaise: number };
 }
 
 function approvalPill(r: RefundRow) {
@@ -42,6 +43,16 @@ function Actions({ r, to }: { r: RefundRow; to: ReturnType<typeof useScreenPath>
   );
   if (r.approval === 'with_ceo') return <span className="fin-row-actions"><StatusPill tone="muted">With the CEO</StatusPill>{open}</span>;
   if (r.state === 'failed') return <span className="fin-row-actions"><Link className="btn2 lb-btn" to={to('FN-Payouts')}>Retry on Payouts</Link></span>;
+  // NB-03 (5 Dec 2026): approved, but no payout details yet: say so and offer the link here.
+  if (r.approval === 'within_limit' && r.state === 'to_pay' && r.details && r.details !== 'ok') {
+    return (
+      <span className="fin-row-actions">
+        <StatusPill tone="warn">{detailsText(r)}</StatusPill>
+        {r.details === 'none' && r.owner && <PayoutDetailsLink owner={r.owner} />}
+        {open}
+      </span>
+    );
+  }
   if (r.kind === 'job_seeker' && r.approval === 'within_limit' && (r.state === 'due' || r.state === 'to_pay')) {
     return (
       <span className="fin-row-actions">
@@ -97,7 +108,18 @@ export default function Refunds() {
         sortValue: (r) => r.subject.name ?? '',
       },
       { key: 'refund', header: 'Refund', cell: (r) => `${formatINR(r.amountPaise)} · ${r.why}`, csv: (r) => r.amountPaise / 100, sortValue: (r) => r.amountPaise },
-      { key: 'checks', header: 'Checks', cell: (r) => <span className={r.check.eligible ? 'fin-good' : 'fin-crit'}>{r.check.text}</span>, csv: (r) => r.check.text, hideOnPhone: true },
+      {
+        key: 'checks',
+        header: 'Checks',
+        cell: (r) => (
+          <>
+            <span className={r.check.eligible ? 'fin-good' : 'fin-crit'}>{r.details && r.details !== 'ok' && r.state === 'to_pay' ? 'Approved · waiting for bank details' : r.check.text}</span>
+            {r.state === 'to_pay' && daysLeftText(r.approvedDaysAgo) && <span className="fin-sub">{daysLeftText(r.approvedDaysAgo)}</span>}
+          </>
+        ),
+        csv: (r) => r.check.text,
+        hideOnPhone: true,
+      },
       {
         key: 'approval',
         header: 'Approval',
@@ -136,7 +158,7 @@ export default function Refunds() {
       />
       <StatGrid>
         <StatTile label="Within your limit" value={s?.withinLimitCount ?? '—'} tone="good" loading={loading} />
-        <StatTile label="To pay" value={s ? formatINR(s.toPayPaise) : '—'} tone="royal" loading={loading} />
+        <StatTile label="To pay" value={s ? formatINR(s.toPayPaise) : '—'} tone="royal" loading={loading} detail={s?.waitingDetailsCount ? `${s.waitingDetailsCount} more waiting for bank details` : undefined} />
         <StatTile label={`With the CEO · ${s ? formatINR(s.withCeoPaise) : '—'}`} value={s?.withCeoCount ?? '—'} tone="gold" loading={loading} />
         <StatTile label="Paid this month" value={s ? formatINR(s.paidThisMonthPaise) : '—'} tone="cyan" loading={loading} />
       </StatGrid>

@@ -141,7 +141,9 @@ export class CustomerHomeService {
       ? {
           id: interview.id,
           // 4 Dec 2026: needs_new_time — he said yes after the time had passed; his agent calls with a new time.
-          state: interview.needsNewTimeAt ? 'needs_new_time' : booked ? 'booked' : 'offered',
+          // 5 Dec 2026: 'accepted' — he said yes (confirmed) but the business details have not gone out yet
+          // (the reply sweep sends them again); never shown as an offer still waiting for his reply.
+          state: interview.needsNewTimeAt ? 'needs_new_time' : booked ? 'booked' : interview.status === 'confirmed' ? 'accepted' : 'offered',
           // "Ask to change the time" (a request to his agent; nothing changes until the agent does it).
           canAskTimeChange: customerMayAskTimeChange(interview, now) && !interview.needsNewTimeAt,
           timeChangeRequested: timeChangeAsked > 0,
@@ -169,6 +171,7 @@ export class CustomerHomeService {
     } else if (interviewOut?.state === 'needs_new_time') nextAction = 'none';
     else if (interviewOut?.state === 'offered') nextAction = 'reply_to_offer';
     else if (interviewOut?.state === 'booked') nextAction = 'go_to_interview';
+    else if (interviewOut?.state === 'accepted') nextAction = 'wait_for_interview_details';
     else if (guaranteeActive) nextAction = 'wait_for_offer';
 
     return {

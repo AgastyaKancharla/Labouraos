@@ -76,6 +76,28 @@ describe('DataTable', () => {
     expect(retry).toHaveBeenCalled();
   });
 
+  it('keeps a download-only column off the screen but in the file (flags "Raised", D7 5 Dec)', async () => {
+    signInAs('ceo');
+    let file = '';
+    const OrigBlob = globalThis.Blob;
+    vi.stubGlobal('Blob', class extends OrigBlob { constructor(parts: BlobPart[], opts?: BlobPropertyBag) { super(parts, opts); file = parts.map(String).join(''); } });
+    const create = vi.fn(() => 'blob:x');
+    const saved = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+    URL.createObjectURL = create;
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const withDate: Column<Row>[] = [...columns, { key: 'raised', header: 'Raised', csvOnly: true, csv: () => '2026-12-04T18:44:06.565Z' }];
+    renderScreen(<DataTable caption="B" columns={withDate} rows={rows} rowKey={(r) => r.id} download="flags" />);
+    expect(screen.queryByRole('columnheader', { name: 'Raised' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Download/ }));
+    expect(file).toContain('Business,Area,Amount,Raised');
+    expect(file).toContain('"05 Dec 2026, 00:14"');
+    click.mockRestore();
+    vi.unstubAllGlobals();
+    URL.createObjectURL = saved.create;
+    URL.revokeObjectURL = saved.revoke;
+  });
+
   it('offers the download only to roles allowed to export lists', () => {
     signInAs('ceo');
     const { unmount } = renderScreen(<DataTable caption="B" columns={columns} rows={rows} rowKey={(r) => r.id} download="businesses" />);

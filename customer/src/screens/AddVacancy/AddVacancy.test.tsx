@@ -44,6 +44,16 @@ describe('legal minimum wage', () => {
 const morning = { id: 'sh-1', name: 'Morning', startTime: '07:00', endTime: '15:00', label: 'Morning 07:00–15:00', category: 'day' as const };
 
 describe('Add a vacancy', () => {
+  it('5 Dec: a red "Please fill this in" goes away as soon as the field is filled', async () => {
+    const api = fakeApi({ shifts: async () => [morning] });
+    await renderWithApp(<AddVacancy />, { api, account: owner, activeProfileId: 'p-biz' });
+    await fireEvent.press(await screen.findByTestId('vacancy-save'));
+    expect(screen.getByTestId('vacancy-trade-error')).toBeTruthy();
+    await choose('vacancy-trade', cook.name);
+    expect(screen.queryByTestId('vacancy-trade-error')).toBeNull();
+    expect(api.createVacancy).not.toHaveBeenCalled();
+  });
+
   it('17 Nov: with no shifts yet the owner adds one right here and the vacancy picks it', async () => {
     const api = fakeApi({
       shifts: async () => [],

@@ -30,4 +30,22 @@ describe('Team Lead WhatsApp widget (rev 202)', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Assign' })[1]!);
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w2/assign')[0]!.body).toEqual({ staffId: 'a2' }));
   });
+
+  it('lists every team call agent; the one who has the chat is shown but cannot be picked (B6, 5 Dec)', async () => {
+    mockApi({
+      'GET /whatsapp/overview': {
+        open: 1, waiting: 1, waitingOver15: 1, unassigned: 0, closedLast24h: 0, referralLeadsOpen: 0, referralLeadsUnassigned: 0, onShift: 0,
+        agents: [{ id: 'a1', code: 'CA-00001', name: 'can test', onShift: false, open: 1, waiting: 1 }],
+        waitingList: [
+          { id: 'w1', name: 'Ravi Kumar (JS-00012)', waitingWorkMinutes: 22, waitingSince: '2026-11-11T05:00:00Z', assignedTo: { id: 'a1', code: 'CA-00001', name: 'can test' } },
+        ],
+      },
+    });
+    signInAs('team_lead');
+    renderScreen(<WhatsAppOverview />, { portal: 'team-lead', path: '/team-lead' });
+    const picker = await screen.findByLabelText('Hand Ravi Kumar (JS-00012) to');
+    const option = screen.getByRole('option', { name: 'can test (has it now) · 1 open' }) as HTMLOptionElement;
+    expect(picker).toContainElement(option);
+    expect(option.disabled).toBe(true);
+  });
 });

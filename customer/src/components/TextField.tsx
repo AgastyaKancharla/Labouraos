@@ -7,15 +7,18 @@ interface Props extends TextInputProps {
   label: string;
   error?: string | null;
   hint?: string;
+  /** Shows the red * like the other form fields (5 Dec: required names had none). */
+  required?: boolean;
 }
 
 /** `.fld`: bold small label above a 48 px input. Font 16 so iPhone does not zoom. */
-export const TextField = forwardRef<TextInputInstance, Props>(function TextField({ label, error, hint, style, onFocus, onBlur, ...rest }, ref) {
+export const TextField = forwardRef<TextInputInstance, Props>(function TextField({ label, error, hint, required, style, onFocus, onBlur, ...rest }, ref) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
       <Text variant="small" style={styles.label} nativeID={rest.nativeID ? `${rest.nativeID}-label` : undefined}>
         {label}
+        {required ? <Text style={styles.req}> *</Text> : null}
       </Text>
       <TextInput
         ref={ref}
@@ -46,6 +49,7 @@ export const TextField = forwardRef<TextInputInstance, Props>(function TextField
 const styles = StyleSheet.create({
   field: { gap: 6 },
   label: { fontFamily: fonts.body700, color: colors.soft, fontSize: 14 },
+  req: { color: colors.tomato },
   input: {
     minHeight: Math.max(touch.min, 56),
     borderWidth: 1.5,
