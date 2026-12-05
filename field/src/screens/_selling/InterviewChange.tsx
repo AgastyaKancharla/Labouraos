@@ -32,7 +32,7 @@ const toMinutes = (hhmm: string) => {
 };
 const toClock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
-/** The start times the server accepts for a type: phone in the calling hours; in person (walk-in too) from the walk-in start to an hour before its end. */
+/** The start times the server accepts for a type: phone in the phone interview hours (9 AM–9 PM); in person (walk-in too) from the walk-in start to an hour before its end. */
 export function changeTimeRange(type: string, o: Pick<InterviewChangeOptions, 'walkInStart' | 'walkInEnd' | 'callingHoursStart' | 'callingHoursEnd'>): { from: string; to: string } {
   if (type === 'phone') {
     const end = toMinutes(o.callingHoursEnd);

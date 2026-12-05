@@ -38,8 +38,6 @@ interface CeoSignups extends SignupCounts {
     callTryDays: number;
     reengageDays: number;
     areaClusterMin: number;
-    callingHoursStart: string;
-    callingHoursEnd: string;
     workdayStart: string;
     workdayEnd: string;
     notYetInSettings: string[];
@@ -186,9 +184,9 @@ export default function CeoAppSignups() {
             <span>{minutesText(s.businessCallMinutes)} after they stop, plus a visit request</span>
             <span>Tries</span>
             <span>{s.maxCallTries} calls over {s.callTryDays} working days, then the re-engagement list every {s.reengageDays} days</span>
-            <span>Calls only</span>
+            <span>Calls due</span>
             <span>
-              {s.callingHoursStart}–{s.callingHoursEnd} on working days, while agents are on shift ({s.workdayStart}–{s.workdayEnd}); never on Sundays or holidays
+              On working days, while agents are on shift ({s.workdayStart}–{s.workdayEnd}); never on Sundays or holidays. An agent may still call at any time.
             </span>
             <span>Area task</span>
             <span>{s.areaClusterMin} or more stuck job seekers in one area</span>

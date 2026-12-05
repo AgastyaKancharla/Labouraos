@@ -12,8 +12,8 @@ describe('Profile (CA04 / CA04b)', () => {
     const opts2 = { portal: 'call-agent' as const, path: '/call-agent/people/BZ-00013', route: '/call-agent/people/:id', now: NOW };
     mockApi({
       'GET /call-work/people/BZ-00013': {
-        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true, inCallingHours: true,
-        callingHours: { start: '09:00', end: '21:00' }, id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall', maskedPhone: '******0002',
+        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true,
+        id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall', maskedPhone: '******0002',
         businessType: 'tea_coffee_stall', locality: 'JP Nagar', contactName: 'Murugan S', contactRole: 'owner', verificationStatus: 'lead',
         accountAgent: null, openVacancies: [],
       },
@@ -30,8 +30,8 @@ describe('Profile (CA04 / CA04b)', () => {
     const opts2 = { portal: 'call-agent' as const, path: '/call-agent/people/BZ-00014', route: '/call-agent/people/:id', now: NOW };
     mockApi({
       'GET /call-work/people/BZ-00014': {
-        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true, inCallingHours: true,
-        callingHours: { start: '09:00', end: '21:00' }, id: 'b14', code: 'BZ-00014', name: 'Lakshmi Flowers', maskedPhone: '******0003',
+        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true,
+        id: 'b14', code: 'BZ-00014', name: 'Lakshmi Flowers', maskedPhone: '******0003',
         businessType: 'other', businessTypeOther: 'Flower shop', locality: 'JP Nagar', contactName: 'Lakshmi', contactRole: 'owner',
         verificationStatus: 'lead', accountAgent: null, openVacancies: [],
       },
@@ -107,7 +107,7 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(screen.getByTestId('partly-verified-tell')).toHaveTextContent('What to tell him:');
   });
 
-  it('locks Call outside his best time and says why', async () => {
+  it('does not lock Call outside his best time (owner, 5 Dec 2026: calls at any time); his best time is shown', async () => {
     mockApi({
       'GET /call-work/people/JS-00198': seekerProfile({ withinBestTimeNow: false, bestTime: { start: '15:00', end: '18:00' } }),
       'GET /call-work/people/JS-00198/jobs': jobs,
@@ -115,8 +115,9 @@ describe('Profile (CA04 / CA04b)', () => {
     });
     signInAs('call_agent');
     renderScreen(<Profile />, opts);
-    expect(await screen.findByRole('button', { name: '☎ Call Ramesh' })).toBeDisabled();
-    expect(screen.getByText('his time 3 PM – 6 PM')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '☎ Call Ramesh' })).toBeEnabled();
+    expect(screen.getByText('3 PM – 6 PM')).toBeInTheDocument();
+    expect(screen.queryByText(/his time/)).toBeNull();
   });
 
   it('shows the follow-up view: businesses he was introduced to and what happened', async () => {

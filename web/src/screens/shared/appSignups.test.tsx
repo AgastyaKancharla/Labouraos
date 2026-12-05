@@ -133,8 +133,6 @@ describe('CEO · App sign-ups', () => {
           callTryDays: 3,
           reengageDays: 30,
           areaClusterMin: 3,
-          callingHoursStart: '09:00',
-          callingHoursEnd: '21:00',
           workdayStart: '09:30',
           workdayEnd: '18:30',
           notYetInSettings: ['signupFirstReminderMinutes'],

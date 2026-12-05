@@ -1,4 +1,5 @@
 import { parseClock } from '../call/call-window';
+import { QUIET_END_HOUR, QUIET_START_HOUR } from '../message/quiet-hours';
 
 /**
  * Working-time arithmetic for the sign-up tracker, in India time. Pure: the
@@ -7,11 +8,13 @@ import { parseClock } from '../call/call-window';
  *
  * - A **working day** is not a weekly day off and not a public holiday.
  * - The **call window** on a working day is the office working day (Settings
- *   shiftStart–shiftEnd, when agents are on shift) inside the calling hours
- *   (09:00–21:00), narrowed to the person's preferred call window when it
- *   overlaps.
- * - **Reminders** (push, in the app) follow quiet hours only: never between
- *   the end and the start of the calling hours (C18), on any day.
+ *   shiftStart–shiftEnd, when agents are on shift), narrowed to the person's
+ *   preferred call window when it overlaps. It only decides when a sign-up
+ *   call task is due; there is no company calling window (owner decision,
+ *   5 Dec 2026: calls may be placed at any time of day).
+ * - **Reminders** (push, in the app) follow quiet hours only: automatic
+ *   messages go only between 09:00 and 21:00 IST (C18; QUIET_* in
+ *   message/quiet-hours.ts), on any day. These are messages, not calls.
  */
 export const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 export const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,8 +36,6 @@ export interface ClockWindow {
 }
 
 export interface WindowSettings {
-  callingHoursStart: string;
-  callingHoursEnd: string;
   workdayStart: string;
   workdayEnd: string;
 }
@@ -67,26 +68,25 @@ function clockOr(value: string | null | undefined, fallback: number): number {
   return parsed ?? fallback;
 }
 
-/** Calling hours alone (quiet hours are outside them). */
-export function callingWindow(s: WindowSettings): ClockWindow {
-  return { start: clockOr(s.callingHoursStart, 9 * 60), end: clockOr(s.callingHoursEnd, 21 * 60) };
+/** When automatic reminders may go (messages, not calls): 09:00 to 21:00 IST. Quiet hours are outside it. */
+export function reminderWindow(): ClockWindow {
+  return { start: QUIET_END_HOUR * 60, end: QUIET_START_HOUR * 60 };
 }
 
+/** The whole day, used when the office working day in Settings cannot be read. */
+const WHOLE_DAY: ClockWindow = { start: 0, end: 24 * 60 };
+
 /**
- * When an agent may call this person on a working day: on shift, inside the
- * calling hours and inside the person's window. If the person's window does
- * not overlap, the shift inside the calling hours is used (the existing retry
- * rule does the same).
+ * When a sign-up call task for this person is due on a working day: while
+ * agents are on shift (the office working day), inside the person's window
+ * when it overlaps. Not a calling window — an agent may call at any time.
  */
 export function callWindow(s: WindowSettings, person?: { start?: string | null; end?: string | null } | null): ClockWindow {
-  const calling = callingWindow(s);
-  const shiftStart = clockOr(s.workdayStart, calling.start);
-  const shiftEnd = clockOr(s.workdayEnd, calling.end);
-  let start = Math.max(calling.start, shiftStart);
-  let end = Math.min(calling.end, shiftEnd);
+  let start = clockOr(s.workdayStart, WHOLE_DAY.start);
+  let end = clockOr(s.workdayEnd, WHOLE_DAY.end);
   if (start >= end) {
-    start = calling.start;
-    end = calling.end;
+    start = WHOLE_DAY.start;
+    end = WHOLE_DAY.end;
   }
   const ps = person?.start ? parseClock(person.start) : null;
   const pe = person?.end ? parseClock(person.end) : null;
@@ -144,12 +144,12 @@ export function addWorkingMinutes(from: Date, minutes: number, cal: WorkCalendar
 
 /**
  * A reminder `minutes` after `from`, moved out of quiet hours: one due
- * between the end of the calling hours and their start waits until the
- * start (any day of the week; reminders are not calls).
+ * between 21:00 and 09:00 IST waits until 09:00 (any day of the week;
+ * reminders are automatic messages, not calls).
  */
-export function reminderAt(from: Date, minutes: number, s: WindowSettings): Date {
+export function reminderAt(from: Date, minutes: number): Date {
   const due = from.getTime() + minutes * MINUTE_MS;
-  const quiet = callingWindow(s);
+  const quiet = reminderWindow();
   const minute = istMinuteOfDay(due);
   const day = istDayStartMs(due);
   if (minute < quiet.start) return new Date(day + quiet.start * MINUTE_MS);

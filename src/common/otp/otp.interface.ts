@@ -21,6 +21,8 @@ export interface OtpSendResult {
   testModeCode?: string;
   /** Rev 211: 'whatsapp' when the code went on WhatsApp; absent means the SMS sender's code. */
   sentBy?: 'whatsapp' | 'sms';
+  /** The safety list (TEST_SAFE_RECIPIENTS) held the code: nothing was sent; `testModeCode` carries it for heldCodeOnScreen. */
+  heldBySafetyList?: boolean;
 }
 
 export interface OtpProvider {

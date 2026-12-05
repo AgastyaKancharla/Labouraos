@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { localCalendarToUtc } from '../../common/time/period-boundary';
 import { parseClock } from '../call/call-window';
-import { BOOKED_SLOT_MINUTES, inPersonStartWindow, insideInPersonWindow, isInPersonType } from '../field-selling/in-person-window';
+import { BOOKED_SLOT_MINUTES, PHONE_INTERVIEW_END, PHONE_INTERVIEW_START, inPersonStartWindow, insideInPersonWindow, isInPersonType } from '../field-selling/in-person-window';
 
 /**
  * Changing the time of a booked interview, or cancelling it (owner request, 4 Dec 2026:
@@ -108,11 +108,12 @@ export function canChange(interview: ChangeableInterview, now: Date): boolean {
  * The new slot from the picked day, time and type — the booking's rules: in the future, at most
  * RESCHEDULE_DAYS_AHEAD days ahead, 15-minute steps; walk-in at the walk-in hours of that day
  * (from the picked time, or from the start of the hours); in person at a time whose hour ends
- * inside the walk-in hours; by phone inside the calling hours.
+ * inside the walk-in hours; by phone inside the phone interview hours (PHONE_INTERVIEW_START–END,
+ * 9 AM–9 PM: their own rule since staff calls have no time window, owner 5 Dec 2026).
  */
 export function rescheduleSlot(
   input: { date?: unknown; time?: unknown; type: RescheduleType },
-  policy: { walkInStart: string; walkInEnd: string; callingHoursStart: string; callingHoursEnd: string },
+  policy: { walkInStart: string; walkInEnd: string },
   now: Date,
 ): { startsAt: Date; endsAt: Date } {
   const date = typeof input.date === 'string' ? input.date : '';
@@ -153,10 +154,10 @@ export function rescheduleSlot(
     }
     if (input.type === 'phone') {
       const minute = parseClock(time) as number;
-      const start = parseClock(policy.callingHoursStart);
-      const end = parseClock(policy.callingHoursEnd);
-      if (start === null || end === null || minute < start || minute + PHONE_SLOT_MINUTES > end) {
-        throw new BadRequestException(`Phone interviews are between ${policy.callingHoursStart} and ${policy.callingHoursEnd}`);
+      const start = parseClock(PHONE_INTERVIEW_START) as number;
+      const end = parseClock(PHONE_INTERVIEW_END) as number;
+      if (minute < start || minute + PHONE_SLOT_MINUTES > end) {
+        throw new BadRequestException(`Phone interviews are between ${PHONE_INTERVIEW_START} and ${PHONE_INTERVIEW_END}`);
       }
     }
     startsAt = istAt(date, time);

@@ -554,9 +554,9 @@ export type CallbackTopic = 'registration' | 'payment' | 'interview' | 'refund' 
 export interface CallbackRequest {
   profileId: string | null;
   topic: CallbackTopic;
-  /** "now" = within calling hours, as soon as an agent is free. */
+  /** "now" = as soon as an agent is free (any time of day since 5 Dec 2026). */
   when: 'now' | 'later';
-  /** IST "HH:MM" inside 09:00–21:00, for "later". */
+  /** IST "HH:MM", any time of day, for "later". */
   from?: string | null;
   to?: string | null;
 }

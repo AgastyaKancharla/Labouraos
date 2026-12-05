@@ -156,12 +156,14 @@ export class CustomerSignInService {
     }
     await this.limiter.bindSend(rowId, { requestId: result.requestId, purpose, accountId });
     const provider = this.otp.getProvider();
-    const code = provider instanceof MockOtpProvider ? provider.getCode(result.requestId) : undefined;
+    // A code the test site's safety list held (nothing was sent) comes back on the result itself.
+    const held = result.heldBySafetyList === true;
+    const code = held ? result.testModeCode : provider instanceof MockOtpProvider ? provider.getCode(result.requestId) : undefined;
     return {
       requestId: result.requestId,
       resendAvailableAt: result.resendAvailableAt,
       resendsLeft: result.resendsLeft,
-      ...customerTestModeFields(code),
+      ...customerTestModeFields(code, process.env, held),
     };
   }
 

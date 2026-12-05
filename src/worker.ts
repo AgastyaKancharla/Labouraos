@@ -6,6 +6,7 @@ import { assertDurableUploadStorage } from './common/storage/durable-storage';
 import { assertNoMockIdCheck } from './common/process/no-mock-id-check';
 import { assertNoPretendSmsOnLive } from './common/process/no-pretend-sms';
 import { assertStoreReviewLoginSafe } from './common/otp/store-review-login';
+import { assertSafeRecipientsSafe } from './common/safe-recipients/safe-recipients';
 import { assertUidaiCertificatesPinned } from './modules/aadhaar-qr/uidai-certificates';
 import { installShutdownDeadline } from './common/process/shutdown-deadline';
 
@@ -15,6 +16,7 @@ export async function bootstrapWorker() {
   assertNoMockIdCheck();
   assertNoPretendSmsOnLive();
   assertStoreReviewLoginSafe();
+  assertSafeRecipientsSafe();
   assertUidaiCertificatesPinned();
   process.env.PROCESS_ROLE = 'worker';
 

@@ -25,8 +25,8 @@ import { InterviewChangeButtons, RescheduledTo } from '../../../interviews/Inter
 /**
  * The one full profile — designs CA04-Profile and CA04b-FollowUpProfile.
  * Opened from Home, My follow-ups, search or an incoming call: why the
- * person is on the list, Call (through the calling system, locked outside
- * calling hours and his best time), details or the businesses he was
+ * person is on the list, Call (through the calling system, at any time of
+ * day — his best time is shown, never a lock: owner, 5 Dec 2026), details or the businesses he was
  * introduced to, at a glance, best matching jobs and the history.
  */
 export default function PersonProfile() {
@@ -56,10 +56,8 @@ function isFollowUp(item: WorkItem | null): boolean {
 
 function callBlockReason(profile: Profile, t: ReturnType<typeof useT>): string | null {
   if (profile.contactBlocks?.includes('do_not_call')) return t('ca.locked.do_not_call');
-  if (!profile.inCallingHours) return t('ca.locked.outside_calling_hours', { start: clock12(profile.callingHours.start), end: clock12(profile.callingHours.end) });
   if (!profile.attendanceAvailable) return t('ca.blocked.not_available');
   if (profile.type === 'job_seeker') {
-    if (!profile.withinBestTimeNow) return t('ca.locked.outside_his_window', { start: clock12(profile.bestTime.start), end: clock12(profile.bestTime.end) });
     if (!profile.glance.callRecordingConsent && profile.onList?.call.purpose !== 'consent_explain') return t('ca.locked.no_call_consent');
   }
   return null;

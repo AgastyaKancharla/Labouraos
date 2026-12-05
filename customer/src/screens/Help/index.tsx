@@ -21,8 +21,8 @@ const FAQ: [MessageKey, MessageKey, IconName, Accent][] = [
 
 /**
  * Help with "Call me back" (proposal section 6, idea 2): turns a confused
- * person into a call task for an agent instead of a lost sign-up. Calls are
- * made 9 AM to 9 PM only (guide, calling hours).
+ * person into a call task for an agent instead of a lost sign-up. Any time of
+ * day may be asked for (owner decision, 5 Dec 2026: no calling window).
  */
 export default function Help() {
   const { t } = useI18n();
@@ -80,8 +80,8 @@ export default function Help() {
               />
               {when === 'later' ? (
                 <>
-                  <TimeField label={t('help.from')} value={from} onChange={setFrom} from="09:00" to="20:30" step={30} required testID="help-from" />
-                  <TimeField label={t('help.to')} value={to} onChange={setTo} from="09:30" to="21:00" step={30} required testID="help-to" />
+                  <TimeField label={t('help.from')} value={from} onChange={setFrom} from="00:00" to="23:00" step={30} required testID="help-from" />
+                  <TimeField label={t('help.to')} value={to} onChange={setTo} from="00:30" to="23:30" step={30} required testID="help-to" />
                 </>
               ) : null}
               {problem ? <Banner tone="error" message={problem} testID="help-problem" /> : null}

@@ -537,6 +537,7 @@ describe('render.production.yaml — the live setup (app.laboura.in), deployed b
   const { assertKnownProcessRole } = require('../common/process/process-role') as typeof import('../common/process/process-role');
   const { assertNoMockIdCheck } = require('../common/process/no-mock-id-check') as typeof import('../common/process/no-mock-id-check');
   const { assertStoreReviewLoginSafe } = require('../common/otp/store-review-login') as typeof import('../common/otp/store-review-login');
+  const { assertSafeRecipientsSafe } = require('../common/safe-recipients/safe-recipients') as typeof import('../common/safe-recipients/safe-recipients');
   const { assertUidaiCertificatesPinned, loadUidaiCertificates } =
     require('../modules/aadhaar-qr/uidai-certificates') as typeof import('../modules/aadhaar-qr/uidai-certificates');
   const { resolveTrustProxyHops } = require('../common/http/trust-proxy') as typeof import('../common/http/trust-proxy');
@@ -665,6 +666,10 @@ describe('render.production.yaml — the live setup (app.laboura.in), deployed b
       expect(() => assertUidaiCertificatesPinned(env)).not.toThrow();
       expect(() => assertCustomerOtpTestModeSafe(env)).not.toThrow();
       expect(() => assertHumanCheckSafe(env)).not.toThrow();
+      expect(() => assertSafeRecipientsSafe(env)).not.toThrow();
+      // The test site's safety list is never on the live setup: copying it there stops the start.
+      expect(envOf(service, 'TEST_SAFE_RECIPIENTS')).toBeUndefined();
+      expect(() => assertSafeRecipientsSafe({ ...env, TEST_SAFE_RECIPIENTS: '9100000001' })).toThrow(/LABOURA_SETUP=test/);
       expect(resolveTrustProxyHops(env.TRUST_PROXY_HOPS)).toBeGreaterThanOrEqual(0);
       for (const key of ['JWT_SECRET', 'LOGIN_CODE_SECRET', 'CALL_ROUTING_KEY', 'PAYOUT_ACCOUNT_KEY', 'PERMANENT_BAN_HASH_KEY', 'DATABASE_URL', 'PUBLIC_APP_URL']) {
         expect({ service: service.name, key, set: Boolean(env[key]) }).toEqual({ service: service.name, key, set: true });
