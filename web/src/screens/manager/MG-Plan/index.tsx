@@ -6,7 +6,7 @@ import { ErrorState } from '../../../components/ErrorState';
 import { StatusPill } from '../../../components/Badge';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
-import { downloadTextFile, toCsv } from '../../../lib/csv';
+import { rowsText, downloadTextFile, toCsv } from '../../../lib/csv';
 import { periodFor, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -67,7 +67,7 @@ export default function PlanVsActual() {
             disabled={!o}
             onClick={() => {
               if (!o) return;
-              toast.success(`Downloaded ${downloadPlan(o)} rows`);
+              toast.success(`Downloaded ${rowsText(downloadPlan(o))}`);
             }}
           >
             Download (Excel)

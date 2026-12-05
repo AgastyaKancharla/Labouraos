@@ -31,7 +31,8 @@ export function ServerDownload({
     setBusy(true);
     try {
       const text = await api.get<string>(path, { query });
-      downloadTextFile(filename, typeof text === 'string' ? text : JSON.stringify(text));
+      // The server made this file and audit-logged it (export-audit.ts); not reported twice.
+      downloadTextFile(filename, typeof text === 'string' ? text : JSON.stringify(text), undefined, { serverLogged: true });
       toast.success(`${filename} downloaded`);
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : 'The download failed. Try again.');

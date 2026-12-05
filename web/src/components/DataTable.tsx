@@ -1,7 +1,8 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import { useAuth } from '../auth/AuthProvider';
-import { canExportLists, downloadTextFile, toCsv, type CsvColumn } from '../lib/csv';
+import { canExportLists, downloadTextFile, rowsText, toCsv, type CsvColumn } from '../lib/csv';
+import { useOptionalToast } from './Toast';
 import { Button } from './Button';
 import { EmptyState, ErrorState } from './ErrorState';
 import { UiIcon } from './Icon';
@@ -69,12 +70,15 @@ function compare(a: string | number | null | undefined, b: string | number | nul
 export function useTableDownload<Row>(columns: readonly Column<Row>[], filename: string | undefined) {
   const { session } = useAuth();
   const allowed = !!filename && canExportLists(session?.staff.role);
+  const toast = useOptionalToast();
   const download = (rows: readonly Row[]) => {
     if (!allowed || !filename) return;
     const csvColumns: CsvColumn<Row>[] = columns
       .filter((c) => c.csv)
       .map((c) => ({ header: c.header, value: c.csv as (row: Row) => string | number | null | undefined }));
     downloadTextFile(`${filename}.csv`, toCsv(rows, csvColumns));
+    // The same "Downloaded N rows" as every other download (export check 5 Dec, D14).
+    toast?.success(`Downloaded ${rowsText(rows.length)}`);
   };
   return { allowed, download };
 }

@@ -82,8 +82,9 @@ export default function PaymentsGst() {
             ['Invoice', 'Business', 'GSTIN', 'Fee', 'GST', 'Total', 'Date'],
             all.rows.map((r) => [r.invoiceCode, r.business.name, r.gstin, formatINR(r.feePaise), formatINR(r.gstPaise), formatINR(r.totalPaise), r.paidAt ? formatDateIST(r.paidAt) : '']),
           ),
+        { serverLogged: true },
       );
-      if (ok) toast.success(`${all.rows.length} invoices ready — choose "Save as PDF".`);
+      if (ok) toast.success(`${all.rows.length} ${all.rows.length === 1 ? 'invoice' : 'invoices'} ready — choose "Save as PDF".`);
       else toast.error('Allow pop-ups for this site to save the PDF.');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not build the invoices');
