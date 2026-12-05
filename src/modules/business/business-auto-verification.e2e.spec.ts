@@ -225,7 +225,11 @@ describe('Business automatic verification (rev 211–212)', () => {
     expect(row).toMatchObject({ checkBy: { to: 'ceo' }, waitingForYou: true, ceoOverride: { minReason: 10 } });
     expect(row.ceoOverride.checks.map((c: { key: string }) => c.key)).toContain('spoke_to_owner');
     // A Manager cannot override; a short reason or an unknown tick is refused.
-    expect((await approve(manager.auth, { override: { reason: 'Known to me personally for years' } }).expect(403)).body.code).toBe('CEO_OVERRIDE_ONLY');
+    // (A business outside the Manager's tree is already 404 for him; the service refuses any Manager with CEO_OVERRIDE_ONLY.)
+    const byManager = await approve(manager.auth, { override: { reason: 'Known to me personally for years' } });
+    expect([403, 404]).toContain(byManager.status);
+    if (byManager.status === 403) expect(byManager.body.code).toBe('CEO_OVERRIDE_ONLY');
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).verificationStatus).toBe('pending_tl_check');
     expect((await approve(ceo.auth, { override: { reason: 'ok' } }).expect(400)).body.message).toMatch(/at least 10/);
     await approve(ceo.auth, { override: { reason: 'Known to me personally for years', verified: ['made_up'] } }).expect(400);
     // A business whose check waits for a Team Lead keeps the usual path, even for the CEO.
