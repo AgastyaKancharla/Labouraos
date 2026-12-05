@@ -197,7 +197,7 @@ export class RecordSectionsService {
       select: { assignedStaffId: true },
     });
     const owners = [...new Set([...personOwners(p), ...(tracker?.assignedStaffId ? [tracker.assignedStaffId] : [])])];
-    return { ...p, accountAgentId: null as string | null, owners };
+    return { ...p, accountAgentId: null as string | null, owners, signupAgentId: tracker?.assignedStaffId ?? null };
   }
 
   /** Where a record stands for the profile: its section and who holds it. */
@@ -205,7 +205,8 @@ export class RecordSectionsService {
     const record = await this.loadOwned(kind, ref);
     if (!record) throw new NotFoundException('Not found');
     const inTeam = record.owners.some((id) => s.staffIds.includes(id));
-    const holderId = kind === 'business' ? record.accountAgentId : record.assignedStaffId;
+    // 5 Dec (B7): an app sign-up given to an agent shows that agent (it is in "My teams" for the same reason).
+    const holderId = kind === 'business' ? record.accountAgentId : (record.assignedStaffId ?? (record.registeredByStaffId ? null : ('signupAgentId' in record ? record.signupAgentId : null)));
     const holder = holderId ? await this.prisma.staff.findUnique({ where: { id: holderId }, select: { id: true, name: true } }) : null;
     const ownerLeft = inTeam && (await this.ownersLeft(s, kind, [record.id])).has(record.id);
     return { section: inTeam ? 'team' : 'unassigned', assignedTo: holder, ownerLeft, canAssign: true };

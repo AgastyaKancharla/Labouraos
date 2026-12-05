@@ -664,7 +664,10 @@ export class CeoMoneyService {
         role: p.individualRole ?? p.partnerBusinessType,
         area: p.locality,
         referred: referred.length,
-        registered: referred.filter((j) => j.paymentReceivedAt).length,
+        // 5 Dec (browser test B9): "Registered" is a registration made (mobile verified), as the
+        // partner's page says "Registered, not paid"; paying the ₹499 is its own column.
+        registered: referred.filter((j) => j.phoneVerified).length,
+        paid: referred.filter((j) => j.paymentReceivedAt).length,
         joined: referred.filter((j) => j.placements.length > 0).length,
         earnedPaise: sumPaise([...paid, ...due].map((x) => x.amount)),
         payout: failed.length ? { state: 'failed', count: failed.length } : due.length ? { state: 'due', count: due.length } : paid.length ? { state: 'paid', count: paid.length } : { state: 'none', count: 0 },
