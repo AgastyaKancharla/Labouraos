@@ -57,8 +57,8 @@ export interface ApiNotification {
 }
 
 export interface NotificationBellData {
-  /** The server runs with pretend vendors (the test site): every staff screen says so (B17). */
-  testSite?: boolean;
+  /** The test setup: what the "TEST SITE" strip on every staff screen says, truthfully about real vendors (B17). Null on the live system. */
+  testSite?: { level: 'pretend' | 'safety_list' | 'real'; text: string } | null;
   openCount: number;
   unseenCount: number;
   /** 1 Dec: per tab, and the red badge (To-dos waiting + info not seen yet). */

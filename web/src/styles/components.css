@@ -2017,4 +2017,5 @@ img.lb-staffphoto {
   color: #5a4500;
   font-size: 13px;
 }
-.lb-testsite strong { letter-spacing: 0.06em; }
+.lb-testsite { font-weight: 600; }
+.lb-testsite--real { background: #fde2e2; border-color: #d33; color: #7a1010; }

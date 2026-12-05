@@ -22,6 +22,7 @@ describe('list search and the hidden phone (B9, 5 Dec)', () => {
 
   it('only the CEO\'s own list matches digits anywhere', () => {
     expect(where('876543', true)).toContain('"phone":{"contains":"876543"}');
+    expect(where('6543', true)).toContain('"phone":{"contains":"6543"}');
     expect(where('JS-00001', true)).not.toContain('"phone"');
   });
 

@@ -157,10 +157,17 @@ export function phoneSearchWhere(
   query: string,
   options: { contains?: boolean } = {},
 ): { phone: { in: string[] } } | { phone: { endsWith: string } } | { phone: { contains: string } } | null {
+  if (options.contains) {
+    // The CEO: any digit-only search of 3 or more digits matches anywhere in the number, 4 digits
+    // included (not only the last 4); a full number in any spelling becomes its 10 digits. A search
+    // with letters (a code like "JS-00001", a name) never touches the phone (Codex on #280).
+    const q = String(query ?? '').trim();
+    if (/[\p{L}]/u.test(q)) return null;
+    const canonical = parseIndianMobile(q);
+    const digits = canonical ? canonical.slice(3) : q.replace(/\D/g, '');
+    return digits.length >= 3 ? { phone: { contains: digits } } : null;
+  }
   const term = phoneSearchTerm(query);
-  if (term) return term.kind === 'exact' ? { phone: { in: term.values } } : { phone: { endsWith: term.digits } };
-  if (!options.contains) return null;
-  const q = String(query ?? '').trim();
-  const digits = q.replace(/\D/g, '');
-  return !/[\p{L}]/u.test(q) && digits.length >= 3 ? { phone: { contains: digits } } : null;
+  if (!term) return null;
+  return term.kind === 'exact' ? { phone: { in: term.values } } : { phone: { endsWith: term.digits } };
 }
