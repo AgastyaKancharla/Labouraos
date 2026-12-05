@@ -140,21 +140,39 @@ export class FlagEscalationService {
     return this.view(actor, found, people, await this.ownerBriefs([found]), about.get(found.id) ?? null);
   }
 
-  /** Who each flag is about when its details name a job seeker, partner or business (name looked up by code). */
+  /**
+   * Who each flag is about: the job seeker, partner or business its details name by code, or else the
+   * one its subject points at (an Aadhaar name check names no code, only subjectType and subjectId).
+   */
   private async aboutOf(rows: ReviewFlag[]): Promise<Map<string, FlagAbout>> {
-    const named = rows.map((row) => ({ id: row.id, named: flagAboutCode((row.details ?? {}) as Record<string, unknown>) })).filter((x) => x.named);
-    const codes = (type: FlagAbout['type']) => [...new Set(named.filter((x) => x.named?.type === type).map((x) => x.named!.code))];
-    const seekers = codes('job_seeker');
-    const partners = codes('referral');
-    const businesses = codes('business');
-    const [js, rf, bz] = await Promise.all([
-      seekers.length ? this.prisma.jobSeeker.findMany({ where: { code: { in: seekers } }, select: { code: true, name: true } }) : Promise.resolve([]),
-      partners.length ? this.prisma.referral.findMany({ where: { code: { in: partners } }, select: { code: true, name: true } }) : Promise.resolve([]),
-      businesses.length ? this.prisma.business.findMany({ where: { code: { in: businesses } }, select: { code: true, name: true } }) : Promise.resolve([]),
-    ]);
-    const names = { job_seeker: new Map(js.map((r) => [r.code, r.name])), referral: new Map(rf.map((r) => [r.code, r.name])), business: new Map(bz.map((r) => [r.code, r.name])) };
+    const SUBJECT_TYPES: FlagAbout['type'][] = ['job_seeker', 'referral', 'business'];
+    const items = rows
+      .map((row) => {
+        const named = flagAboutCode((row.details ?? {}) as Record<string, unknown>);
+        if (named) return { id: row.id, type: named.type, by: 'code' as const, key: named.code };
+        const type = SUBJECT_TYPES.find((t) => t === row.subjectType);
+        return type && row.subjectId ? { id: row.id, type, by: 'id' as const, key: row.subjectId } : null;
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    const keys = (type: FlagAbout['type'], by: 'code' | 'id') => [...new Set(items.filter((x) => x.type === type && x.by === by).map((x) => x.key))];
+    const find = async (type: FlagAbout['type']) => {
+      const codes = keys(type, 'code');
+      const ids = keys(type, 'id');
+      if (!codes.length && !ids.length) return [] as Array<{ id: string; code: string; name: string }>;
+      const where = { OR: [...(codes.length ? [{ code: { in: codes } }] : []), ...(ids.length ? [{ id: { in: ids } }] : [])] };
+      const select = { id: true, code: true, name: true };
+      if (type === 'job_seeker') return this.prisma.jobSeeker.findMany({ where, select });
+      if (type === 'referral') return this.prisma.referral.findMany({ where, select });
+      return this.prisma.business.findMany({ where, select });
+    };
+    const [js, rf, bz] = await Promise.all([find('job_seeker'), find('referral'), find('business')]);
+    const found = { job_seeker: js, referral: rf, business: bz };
     const out = new Map<string, FlagAbout>();
-    for (const { id, named: n } of named) if (n) out.set(id, { type: n.type, code: n.code, name: names[n.type].get(n.code) ?? null });
+    for (const item of items) {
+      const hit = found[item.type].find((r) => (item.by === 'code' ? r.code === item.key : r.id === item.key));
+      if (hit) out.set(item.id, { type: item.type, code: hit.code, name: hit.name });
+      else if (item.by === 'code') out.set(item.id, { type: item.type, code: item.key, name: null });
+    }
     return out;
   }
 
