@@ -39,7 +39,9 @@ describe('CEO money, 5 Dec 2026 live check', () => {
     expect(res.rows.map((r) => r.invoiceCode)).toEqual(['INV-00003', 'INV-00002', 'INV-00001']);
     expect(res.rows[0]).toMatchObject({ kind: 'payment', placementId: 'pl2', feePaise: 220100, gstPaise: 0, totalPaise: 220100, status: 'paid' });
     expect(res.summary.invoices).toBe(3);
-    expect(res.summary.firstHireInvoices).toBe(2);
+    // C2-31: one ₹499 first-hire invoice and one guarantee-added invoice, counted apart.
+    expect(res.summary.firstHireInvoices).toBe(1);
+    expect(res.summary.guaranteeInvoices).toBe(1);
   });
 
   it('NB-16: a refund raised or approved but not paid yet is owed now on the Command Center', async () => {

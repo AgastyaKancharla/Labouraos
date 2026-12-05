@@ -39,6 +39,8 @@ interface Summary {
   bypassInvoices?: number;
   firstHireGstPaise?: number;
   firstHireInvoices?: number;
+  guaranteeGstPaise?: number;
+  guaranteeInvoices?: number;
   toPayPaise: number;
   creditNotes: number;
   refundedFeePaise?: number;
@@ -114,7 +116,8 @@ export default function PaymentsGst() {
             s
               ? [
                   (s.bypassInvoices ?? 0) > 0 ? `incl. ${formatINR(s.bypassGstPaise ?? 0)} on ${s.bypassInvoices} no-bypass charge${s.bypassInvoices === 1 ? '' : 's'}` : '',
-                  (s.firstHireInvoices ?? 0) > 0 ? `incl. ${formatINR(s.firstHireGstPaise ?? 0)} on ${s.firstHireInvoices} first-hire invoice${s.firstHireInvoices === 1 ? '' : 's'}` : '',
+                  (s.firstHireInvoices ?? 0) > 0 ? `incl. ${formatINR(s.firstHireGstPaise ?? 0)} on ${s.firstHireInvoices} ₹499 first-hire invoice${s.firstHireInvoices === 1 ? '' : 's'}` : '',
+                  (s.guaranteeInvoices ?? 0) > 0 ? `incl. ${formatINR(s.guaranteeGstPaise ?? 0)} on ${s.guaranteeInvoices} guarantee-added invoice${s.guaranteeInvoices === 1 ? '' : 's'}` : '',
                   s.creditNotes > 0 ? `${s.creditNotes} business refund${s.creditNotes === 1 ? '' : 's'}: fee only, GST still owed` : '',
                 ]
                   .filter(Boolean)

@@ -16,6 +16,7 @@ export const whatsappEn = {
   'wa.new': 'New',
   'wa.newContact': 'New contact ···{last4}',
   'wa.waiting': 'Waiting {minutes} min',
+  'wa.waitingFor': 'Waiting {time}',
   'wa.answered': 'Answered',
   'wa.autoReplied': 'Got the 10 AM reply',
   'wa.windowOpen': 'Reply window open until {time}',

@@ -16,6 +16,7 @@ export interface InvoiceablePlacement {
   firstHirePlan?: string | null;
   firstHireCreditPaise?: number | null;
   firstHireUpgradedAt?: Date | null;
+  gstPercentAtCreation?: number | null;
 }
 
 /** What a placement's invoice says when it is issued, or null when the placement has none. */
@@ -32,6 +33,7 @@ export function placementInvoiceAmounts(
       creditPaise: credit,
       firstHireFeePaise,
       amountPaise: owedOnPlacement(placement),
+      gstPercent: placement.gstPercentAtCreation ?? 0,
     });
   }
   return { feePaise: placement.placementFee, gstPaise: placement.gstAmount };

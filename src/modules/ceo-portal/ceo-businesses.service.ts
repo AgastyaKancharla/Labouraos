@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { IN_POOL } from './ceo-job-seekers.service';
+import { inPool } from './ceo-job-seekers.service';
+import { AuditHistoryRow, BUSINESS_HISTORY_ACTIONS, businessAuditHistoryRow } from './audit-history';
 import { averageDaysToFill, averageDaysToFillBy } from './days-to-fill';
 import { isBusinessSuspended } from '../business/business-candidate-access';
 import { Prisma } from '@prisma/client';
@@ -259,7 +260,7 @@ export class CeoBusinessesService {
     });
     if (!b) throw new NotFoundException(`Business '${id}' not found`);
     const policy = await this.pricing.current();
-    const [interviews, history, consent, names] = await Promise.all([
+    const [interviews, history, consent, names, audited] = await Promise.all([
       this.prisma.interview.findMany({ where: { businessId: b.id }, select: { id: true, jobSeekerId: true, status: true, result: true, slotStartsAt: true } }),
       this.prisma.statusHistory.findMany({
         where: { subjectType: 'business', subjectId: b.id },
@@ -269,6 +270,13 @@ export class CeoBusinessesService {
       }),
       this.prisma.consent.findFirst({ where: { subjectType: 'business', subjectId: b.id, purpose: 'call_recording' }, orderBy: { createdAt: 'desc' } }),
       this.staffNames([b.accountAgentId, b.leadCreatedByStaffId, b.verifiedByStaffId, ...b.vacancies.map((v) => v.capturedByStaffId)]),
+      // C2-16 / C2-19: pause, suspension, zone and name changes are in the audit trail, not the status history.
+      this.prisma.auditLog.findMany({
+        where: { entityType: { in: ['business', 'Business'] }, entityCode: b.code, action: { in: BUSINESS_HISTORY_ACTIONS } },
+        orderBy: { createdAt: 'desc' },
+        take: 30,
+        select: { action: true, before: true, after: true, reason: true, changedFields: true, createdAt: true, actor: { select: { name: true } } },
+      }),
     ]);
     const introCount = await this.prisma.candidateIntroduction.count({
       where: { businessId: b.id, shownAt: { gte: new Date(now.getTime() - policy.noBypassMonths * 30 * DAY_MS) } },
@@ -380,7 +388,10 @@ export class CeoBusinessesService {
         hasBoardPhoto: Boolean(v.boardPhotoPath),
         photoLive: v.photoLive,
       })),
-      history: history.map((h) => ({ at: h.changedAt.toISOString(), status: h.toStatus, by: h.changedByStaff?.name ?? null, reason: h.reason })),
+      history: [
+        ...history.map((h) => ({ at: h.changedAt.toISOString(), status: h.toStatus, by: h.changedByStaff?.name ?? null, reason: h.reason })),
+        ...(audited ?? []).map(businessAuditHistoryRow).filter((r): r is AuditHistoryRow => r !== null),
+      ].sort((x, y) => y.at.localeCompare(x.at)),
     };
   }
 
@@ -668,10 +679,10 @@ export class CeoBusinessesService {
     };
   }
 
-  /** Active job seekers in the pool by trade (lower-cased), any of their trades. */
+  /** Job seekers in the pool (paid, active, not placed; inPool) by trade (lower-cased), any of their trades. */
   async poolByTrade(): Promise<Map<string, number>> {
     const trades = await this.prisma.jobSeekerTrade.findMany({
-      where: { jobSeeker: { ...IN_POOL, anonymisedAt: null } },
+      where: { jobSeeker: { ...inPool(), anonymisedAt: null } },
       select: { trade: true },
     });
     const map = new Map<string, number>();

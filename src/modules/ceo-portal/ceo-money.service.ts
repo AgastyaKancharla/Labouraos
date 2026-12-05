@@ -450,8 +450,14 @@ export class CeoMoneyService {
       }),
     ]);
     // What each invoice printed when issued (adding the guarantee never rewrites an invoice).
-    const collected = sumPaise(all.map((p) => p.invoiceGstPaise ?? p.gstAmount));
-    const firstHireGst = sumPaise(paymentInvoices.map((p) => p.invoiceGstPaise ?? 0));
+    const placementGst = sumPaise(all.map((p) => p.invoiceGstPaise ?? p.gstAmount));
+    // C2-31 (CEO check 5 Dec 2026): the tiles say what the rows say — the ₹499 first-hire invoices
+    // and the guarantee invoices are counted apart, and "GST on these invoices" is every listed row.
+    const firstHireOnly = paymentInvoices.filter((p) => p.type === 'first_hire_fee');
+    const guaranteeOnly = paymentInvoices.filter((p) => p.type !== 'first_hire_fee');
+    const firstHireGst = sumPaise(firstHireOnly.map((p) => p.invoiceGstPaise ?? 0));
+    const guaranteeGst = sumPaise(guaranteeOnly.map((p) => p.invoiceGstPaise ?? 0));
+    const collected = placementGst + firstHireGst + guaranteeGst;
     const charges = bypassPaid.length
       ? await this.prisma.bypassCharge.findMany({ where: { paymentId: { in: bypassPaid.map((p) => p.id) }, status: { not: 'cancelled' } }, select: { gstPaise: true } })
       : [];
@@ -523,16 +529,21 @@ export class CeoMoneyService {
       page: page.page,
       pageSize: page.pageSize,
       summary: {
-        /** GST on the placement invoices listed (the sum of the rows' GST). */
+        /** GST on every invoice listed (placements, ₹499 first hires, guarantees added) — the sum of the rows' GST. */
         collectedPaise: collected,
+        /** GST on the placement invoices alone. */
+        placementGstPaise: placementGst,
         /** GST on paid no-bypass charges in the period (FN-Tax lists them as invoices). */
         bypassGstPaise: bypassGst,
         bypassInvoices: charges.length,
         /** GST on first-hire invoices issued on their payments (the business ₹499, a guarantee added later). */
         firstHireGstPaise: firstHireGst,
-        firstHireInvoices: paymentInvoices.length,
+        firstHireInvoices: firstHireOnly.length,
+        /** GST on guarantee-added (and other payment) invoices. */
+        guaranteeGstPaise: guaranteeGst,
+        guaranteeInvoices: guaranteeOnly.length,
         /** GST to pay for the period: every invoice's GST; business refunds do not reduce it (11 Nov). */
-        toPayPaise: collected + bypassGst + firstHireGst,
+        toPayPaise: collected + bypassGst,
         /** Business refunds paid in the period: fee only, no credit note yet (waits for the CA). */
         creditNotes: refunded.length,
         refundedFeePaise: refundedFee,
@@ -792,6 +803,8 @@ export class CeoMoneyService {
         payoutsDuePaise: sumPaise(due.map((x) => x.amount)),
         payoutsDueCount: due.length,
         payoutsFailed: allPayouts.filter((x) => x.status === 'failed').length,
+        /** C2-12: the referral payout from Settings (the footer said a fixed ₹150). */
+        referralPayoutPaise: (typeof this.pricing?.current === 'function' ? await this.pricing.current().catch(() => null) : null)?.referralPayoutPaise ?? null,
       },
       best: sortedBest.map((r) => ({ id: r.id, name: r.name, joined: r.joined })),
       fraud: {

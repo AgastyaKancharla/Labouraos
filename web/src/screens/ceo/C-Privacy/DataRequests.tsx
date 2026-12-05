@@ -183,7 +183,8 @@ function LogRequestModal({ open, onClose }: { open: boolean; onClose: () => void
   const [details, setDetails] = useState('');
   const toast = useToast();
   const queryClient = useQueryClient();
-  const codeOk = /^(JS|BZ|RF)-\d+$/i.test(code.trim());
+  // C2-26: a TEST record's code (JS-T0005) is a real record code too.
+  const codeOk = /^(JS|BZ|RF)-T?\d+$/i.test(code.trim());
   const reset = () => {
     setKind('');
     setCode('');

@@ -35,6 +35,21 @@ interface Field {
   key: string;
   label: string;
   kind: Kind;
+  /** C2-13: the largest value allowed (a percentage is 0–100). */
+  max?: number;
+}
+
+/** Percentages that cannot pass 100 (C2-13: 101% was accepted by the form). */
+const PERCENT_MAX: Record<string, number> = { placementFeePercent: 100, gstPercent: 100, behindPaceThresholdPercent: 100 };
+
+/** The field's error, or null. */
+export function fieldError(f: Field, v: unknown): string | null {
+  if (f.kind === 'time') return /^\d{2}:\d{2}$/.test(String(v ?? '')) ? null : 'Pick a time';
+  if (typeof v !== 'number' || Number.isNaN(v)) return 'Type a number';
+  if (v < 0) return 'Cannot be below 0';
+  const max = f.max ?? PERCENT_MAX[f.key];
+  if (max !== undefined && v > max) return `Between 0 and ${max}`;
+  return null;
 }
 interface Rule {
   name: string;
@@ -240,11 +255,9 @@ function ChangeRule({ rule, policy, onPick, onClose }: { rule: Rule; policy: Pol
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not save. Try again.'),
   });
   const set = (k: string, v: unknown) => setValues((x) => ({ ...x, [k]: v }));
-  const invalid = rule.fields.some((f) => {
-    const v = values[f.key];
-    if (f.kind === 'time') return !/^\d{2}:\d{2}$/.test(String(v ?? ''));
-    return typeof v !== 'number' || Number.isNaN(v) || v < 0;
-  });
+  const invalid = rule.fields.some((f) => fieldError(f, values[f.key]) !== null);
+  // C2-13: "Change now" stays grey until something was changed.
+  const unchanged = rule.fields.every((f) => values[f.key] === policy[f.key]);
   return (
     <Modal
       open
@@ -254,7 +267,7 @@ function ChangeRule({ rule, policy, onPick, onClose }: { rule: Rule; policy: Pol
       footer={
         <>
           <Button onClick={onClose} disabled={save.isPending}>Cancel</Button>
-          <Button variant="primary" onClick={() => save.mutate()} loading={save.isPending} disabled={invalid}>
+          <Button variant="primary" onClick={() => save.mutate()} loading={save.isPending} disabled={invalid || unchanged}>
             {rule.save || from === today ? 'Change now' : 'Schedule change'}
           </Button>
         </>
@@ -278,7 +291,15 @@ function ChangeRule({ rule, policy, onPick, onClose }: { rule: Rule; policy: Pol
             <input type="time" value={String(values[f.key] ?? '')} onChange={(e) => set(f.key, e.target.value)} required />
           </label>
         ) : (
-          <TextField key={f.key} label={f.label} inputMode="decimal" value={values[f.key] === undefined || values[f.key] === null ? '' : String(values[f.key])} onChange={(v) => set(f.key, v.trim() === '' ? NaN : f.kind === 'hours' ? Number(v) : Math.trunc(Number(v.replace(/\D/g, ''))))} required />
+          <TextField
+            key={f.key}
+            label={f.label}
+            inputMode="decimal"
+            value={values[f.key] === undefined || values[f.key] === null || Number.isNaN(values[f.key]) ? '' : String(values[f.key])}
+            onChange={(v) => set(f.key, v.trim() === '' ? NaN : f.kind === 'hours' ? Number(v) : Math.trunc(Number(v.replace(/\D/g, ''))))}
+            error={values[f.key] === policy[f.key] ? undefined : (fieldError(f, values[f.key]) ?? undefined)}
+            required
+          />
         ),
       )}
       {!rule.save && <DateField label="Starts on" value={from} onChange={(v) => v && setFrom(v)} min={today} hint="Today changes it straight away; a later date schedules it." />}

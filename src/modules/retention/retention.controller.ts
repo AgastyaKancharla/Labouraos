@@ -15,6 +15,13 @@ export class RetentionController {
     return this.retentionService.getLatestSummary();
   }
 
+  /** C2-11: the last dry run, shown apart from the last real run. */
+  @Get('dry-run/latest')
+  @RequireRoles('ceo')
+  async getLatestDryRun() {
+    return this.retentionService.getLatestDryRun();
+  }
+
   @Post('dry-run')
   @RequireRoles('ceo')
   async runDryRun() {

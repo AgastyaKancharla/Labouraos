@@ -28,6 +28,8 @@ export interface RetentionSummary {
 export default function KeepingData() {
   const to = useScreenPath();
   const last = useQuery({ queryKey: ['retention', 'summary'], queryFn: () => api.get<RetentionSummary | null>('/retention/summary') });
+  // C2-11: the last dry run is its own line; it never replaces the nightly run's date.
+  const lastDry = useQuery({ queryKey: ['retention', 'dry-run'], queryFn: () => api.get<RetentionSummary | null>('/retention/dry-run/latest') });
   const [dry, setDry] = useState<RetentionSummary | null>(null);
   const s = last.data;
   return (
@@ -38,7 +40,7 @@ export default function KeepingData() {
       {last.isError && <ErrorState error={last.error} onRetry={() => void last.refetch()} />}
       {!last.isError && (
       <StatGrid>
-        <StatTile label="Profiles anonymised last run" value={s ? s.profilesAnonymised.total : last.isPending ? '—' : 0} tone="royal" loading={last.isPending} detail={s ? formatDateTimeIST(s.executedAt) : 'No run recorded yet'} />
+        <StatTile label="Profiles anonymised last run" value={s ? s.profilesAnonymised.total : last.isPending ? '—' : 0} tone="royal" loading={last.isPending} detail={[s ? formatDateTimeIST(s.executedAt) : 'No run recorded yet', lastDry.data ? `last dry run ${formatDateTimeIST(lastDry.data.executedAt)}` : ''].filter(Boolean).join(' · ')} />
         <StatTile label="Recordings deleted" value={s?.recordingsDeleted ?? (last.isPending ? '—' : 0)} tone="cyan" loading={last.isPending} />
         <StatTile label="Login logs deleted" value={s?.accessLogsDeleted.total ?? (last.isPending ? '—' : 0)} tone="navy" loading={last.isPending} />
         <StatTile label="Skipped · open claim or dispute" value={s ? s.profilesAnonymised.refused + s.recordingsProtected : last.isPending ? '—' : 0} tone="orange" loading={last.isPending} />

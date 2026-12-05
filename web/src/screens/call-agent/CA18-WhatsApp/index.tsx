@@ -11,7 +11,8 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { isApiError } from '../../../lib/api/errors';
-import { formatDateTimeIST, formatTimeIST } from '../../../lib/format/date';
+import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
+import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useCallActions } from '../_lib/useCallActions';
 import {
@@ -95,6 +96,7 @@ function Conversations({ status, selected, onSelect, senior }: { status: 'open' 
   const t = useT();
   const list = useConversations(status);
   const rows = list.data?.rows ?? [];
+  const now = useNow(60_000);
   return (
     <div className={`wa-grid${selected ? ' has-thread' : ''}`}>
       <div className="card wa-list" style={{ padding: 0 }}>
@@ -107,7 +109,7 @@ function Conversations({ status, selected, onSelect, senior }: { status: 'open' 
               <button type="button" className={`wa-row${selected === r.id ? ' on' : ''}`} onClick={() => onSelect(r.id)} aria-current={selected === r.id || undefined}>
                 <span className="wa-row-top">
                   <span className="nm">{r.name ?? t('wa.newContact', { last4: last4(r.phone) })}</span>
-                  {r.lastMessage && <span className="sub">{formatTimeIST(r.lastMessage.at)}</span>}
+                  {r.lastMessage && <span className="sub">{chatTime(r.lastMessage.at, now)}</span>}
                 </span>
                 <span className="wa-row-tags">
                   {r.subjectCode ? <span className="tag tn">{r.subjectCode}</span> : <span className="tag tc">{t('wa.new')}</span>}
@@ -127,13 +129,32 @@ function Conversations({ status, selected, onSelect, senior }: { status: 'open' 
   );
 }
 
+/** C2-25: today's messages show the time; older ones the date too ("1 Dec 00:15"). */
+export function chatTime(at: string, now: Date): string {
+  return istDateKey(at) === istDateKey(now) ? formatTimeIST(at) : formatDateTimeIST(at);
+}
+
+/** C2-25: how long the person has waited, from their last unanswered message ("12 min", "3 h 5 min", "4 days"). */
+export function waitedText(since: string | null, now: Date): string | null {
+  if (!since) return null;
+  const minutes = Math.max(0, Math.floor((now.getTime() - new Date(since).getTime()) / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 24 * 60) return `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`;
+  const days = Math.floor(minutes / (24 * 60));
+  return `${days} ${days === 1 ? 'day' : 'days'}`;
+}
+
 function RowStatus({ row }: { row: ConversationRow }) {
   const t = useT();
+  const now = useNow(60_000);
   if (row.status === 'closed') return <span className="tag tg">{t('wa.closedAs', { outcome: row.outcome ? t(`wa.outcome.${row.outcome}` as MessageKey) : '' })}</span>;
   if (row.waitingSince) {
+    // The waiting time counts from the person's last unanswered message, in clock time (the
+    // 15-minute alarm still counts working minutes only, by its own rule).
+    const waited = waitedText(row.lastInboundAt ?? row.waitingSince, now);
     return (
       <>
-        <span className={`tag ${row.waitingWorkMinutes >= 15 ? 'tr' : 'ta'}`}>{t('wa.waiting', { minutes: row.waitingWorkMinutes })}</span>
+        <span className={`tag ${row.waitingWorkMinutes >= 15 ? 'tr' : 'ta'}`}>{waited ? t('wa.waitingFor', { time: waited }) : t('wa.waiting', { minutes: row.waitingWorkMinutes })}</span>
         {row.autoReplied && <span className="tag tn">{t('wa.autoReplied')}</span>}
       </>
     );

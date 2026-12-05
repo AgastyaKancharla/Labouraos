@@ -122,7 +122,7 @@ export class HolidayService {
   async add(actor: Actor, body: HolidayInput): Promise<HolidayView> {
     const item = this.parseInput(body);
     const clash = await this.prisma.holiday.findUnique({ where: { date: item.date } });
-    if (clash) throw new ConflictException(`${this.label(item.date)} is already a holiday`);
+    if (clash) throw new ConflictException(`${this.words(item.date)} is already a holiday`);
     await this.assertPayrollReaches([item.date]);
     const row = await this.prisma.holiday.create({
       data: { date: item.date, name: item.name, createdByStaffId: actor.id },
@@ -145,7 +145,7 @@ export class HolidayService {
     const name = body?.name !== undefined ? this.parseName(body.name) : row.name;
     if (date.getTime() !== row.date.getTime()) {
       const clash = await this.prisma.holiday.findUnique({ where: { date } });
-      if (clash) throw new ConflictException(`${this.label(date)} is already a holiday`);
+      if (clash) throw new ConflictException(`${this.words(date)} is already a holiday`);
       await this.assertPayrollReaches([row.date, date]);
     }
     const updated = await this.prisma.holiday.update({
@@ -290,5 +290,10 @@ export class HolidayService {
 
   private label(date: Date): string {
     return date.toISOString().slice(0, 10);
+  }
+
+  /** C2-14: a date in words for messages ("1 Nov 2027", not "2027-11-01"). Holidays are stored as UTC midnight of the day. */
+  private words(date: Date): string {
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   }
 }

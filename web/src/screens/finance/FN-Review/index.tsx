@@ -123,10 +123,13 @@ export default function MonthEndReview() {
   const before = addMonths(last, -1);
   const beforeQuery = useQuery({ queryKey: ['finance', 'month-end', before], queryFn: () => api.get<Review>('/finance/month-end', { query: { month: before } }) });
   const r = query.data;
-  const tabs = [...new Set([last, before, month])].sort().reverse();
+  // C2-27 (CEO check 5 Dec 2026): the running month has its tab too, so its money actions can be
+  // checked as they happen (it is closed from the 1st of the next month).
+  const current = istMonthKey(now);
+  const tabs = [...new Set([current, last, before, month])].sort().reverse();
   const tabLabel = (m: string) => {
     const status = m === month ? r?.status : m === before ? beforeQuery.data?.status : undefined;
-    return status === 'closed' ? `${monthName(m)} · closed` : status === 'reopened' ? `${monthName(m)} · reopened` : monthName(m);
+    return status === 'closed' ? `${monthName(m)} · closed` : status === 'reopened' ? `${monthName(m)} · reopened` : m === current ? `${monthName(m)} · so far` : monthName(m);
   };
   const people = useMemo(() => {
     const seen = new Map<string, string>();

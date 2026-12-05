@@ -24,6 +24,8 @@ import {
   sumPaise,
 } from './ceo-common';
 import { phoneSearchWhere } from '../../common/phone/indian-mobile';
+import { isTestSetup } from '../../common/customer-auth/customer-otp-test-mode';
+import { jobSeekerNameCorrected } from './audit-history';
 import { CLOCK_RUNNING, NO_CLOCK_STATUSES, soonestFirstPages } from './job-seeker-clock';
 import { JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 
@@ -39,6 +41,28 @@ export const SELECTED_OR_WORKING_PLACEMENT = ['awaiting_payment', 'confirmed', '
  * working through Laboura (a live placement), whatever their status says.
  */
 export const IN_POOL = { status: 'active', placements: { none: { status: { in: SELECTED_OR_WORKING_PLACEMENT } } } } satisfies Prisma.JobSeekerWhereInput;
+
+/** A job seeker who really paid: a received ₹499 (activation or re-activation) payment row (C2-34). */
+export const PAID_SEEKER = {
+  payments: { some: { type: { in: ['activation', 'reactivation'] }, status: { in: RECEIVED_STATUSES } } },
+} satisfies Prisma.JobSeekerWhereInput;
+
+/** TEST records carry a T before the number (JS-T0004). */
+export const TEST_SEEKER_CODE_PREFIX = 'JS-T';
+
+/**
+ * The pool (CEO check 5 Dec 2026, phase 2): paid (a received ₹499 row, not only a status) AND
+ * active AND not already selected or working. On the live site TEST records (JS-T…) are left out;
+ * on the test site they stay, under the same definition (a TEST person "Not paid yet" is not in it).
+ * Spread into a where: uses only the keys status, placements, payments and NOT.
+ */
+export function inPool(env: NodeJS.ProcessEnv = process.env) {
+  return {
+    ...IN_POOL,
+    ...PAID_SEEKER,
+    ...(isTestSetup(env) ? {} : { NOT: { code: { startsWith: TEST_SEEKER_CODE_PREFIX } } }),
+  } satisfies Prisma.JobSeekerWhereInput;
+}
 
 export const OFFER_STATUSES = ['offered', 'confirmed', 'declined', 'no_reply', 'completed', 'no_show', 'no_result'];
 
@@ -289,7 +313,7 @@ export class CeoJobSeekersService {
     const guaranteeStart = new Date(now.getTime() - guaranteeDays * DAY_MS);
     const [activeInPool, registeredNotPaid, waitingOnKyc, withinFiveDaysOfRefund, atTwoOfThreeHits, deactivatedThisMonth, paidWaitingForId] =
       await Promise.all([
-        this.prisma.jobSeeker.count({ where: { ...base, ...IN_POOL } }),
+        this.prisma.jobSeeker.count({ where: { ...base, ...inPool() } }),
         this.prisma.jobSeeker.count({ where: { ...base, status: { in: NOT_PAID_STATUSES } } }),
         this.prisma.jobSeeker.count({
           where: {
@@ -358,7 +382,7 @@ export class CeoJobSeekersService {
     });
     if (!seeker) throw new NotFoundException(`Job seeker '${id}' not found`);
 
-    const [consents, calls, messages, history] = await Promise.all([
+    const [consents, calls, messages, history, nameEdits] = await Promise.all([
       this.prisma.consent.findMany({ where: { subjectType: 'job_seeker', subjectId: seeker.id }, orderBy: { createdAt: 'asc' } }),
       this.prisma.callRecord.findMany({
         where: { subjectType: 'job_seeker', subjectId: seeker.id },
@@ -372,6 +396,13 @@ export class CeoJobSeekersService {
         orderBy: { changedAt: 'desc' },
         take: 50,
         include: { changedByStaff: { select: { name: true } } },
+      }),
+      // C2-19: a name correction is in the audit trail (who, when, why — never the names).
+      this.prisma.auditLog.findMany({
+        where: { entityType: 'job_seeker', entityCode: seeker.code, action: 'job_seeker.update', changedFields: { has: 'name' } },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+        select: { action: true, before: true, after: true, reason: true, changedFields: true, createdAt: true, actor: { select: { name: true } } },
       }),
     ]);
 
@@ -418,6 +449,10 @@ export class CeoJobSeekersService {
     }
     for (const s of history) {
       events.push({ at: s.changedAt.toISOString(), kind: 'status', text: s.toStatus, by: s.changedByStaff?.name ?? null, detail: s.reason });
+    }
+    for (const a of nameEdits ?? []) {
+      const row = jobSeekerNameCorrected(a);
+      if (row) events.push(row);
     }
     events.sort((a, b) => b.at.localeCompare(a.at));
 
