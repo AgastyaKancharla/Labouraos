@@ -45,6 +45,7 @@ import { mockPaymentToolsAllowed, paymentProviderMode } from './payment-mode';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { istDay, istDayBounds } from '../finance/finance-rules';
 import { assertUtrUnused, isUniqueViolation, normaliseUtr, utrUsed } from '../../common/money/utr-registry';
+import { assertBankDayOpen, parsePaidOn } from '../finance/money-dates';
 import { alreadyExists, isDuplicatePayout, lockSubject } from '../../common/money/one-per-subject';
 import { isRuleBasedRefund, recordRefundRejection, refundLockKey } from '../refund/refund-rejection';
 import { markJobSeekerRefunded } from '../job-seeker/job-seeker-refunded';
@@ -980,6 +981,8 @@ export class PaymentService {
         source: 'finance_manual',
         enteredByStaffId: actorId,
         status: 'unmatched',
+        // 5 Dec 2026: the statement showed a date only (matched by hand to any request of that day).
+        receivedDateOnly: typeof dto.receivedAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dto.receivedAt.trim()),
       },
       });
     } catch (error) {
@@ -2225,15 +2228,15 @@ export class PaymentService {
     const receiverNameShown = dto.receiverNameShown.trim();
     // paidAt is only what Finance says about when the money went. It is kept as a
     // record, but the 48-hour wait is always checked against the server's own time.
-    const paidAtDate = dto.paidAt ? new Date(dto.paidAt) : now;
-    if (isNaN(paidAtDate.getTime())) {
-      throw new BadRequestException('paidAt must be a valid date');
-    }
+    // A date alone ("Paid on", yyyy-mm-dd) is an Indian calendar day (parsePaidOn).
+    const paidAtDate = dto.paidAt ? parsePaidOn(dto.paidAt, now, 'paidAt') : now;
     if (paidAtDate.getTime() > now.getTime()) {
       throw new BadRequestException('paidAt cannot be in the future');
     }
     // A closed month never changes: a payout back-dated into one is refused.
     if (this.monthLocks) await this.monthLocks.assertOpenOn(paidAtDate, 'its payouts');
+    // A closed bank day would no longer agree with the bank (5 Dec 2026, like salaries).
+    await assertBankDayOpen(this.prisma, paidAtDate, 'a payout');
 
     const payment = await this.loadPayoutPayment(paymentId);
 

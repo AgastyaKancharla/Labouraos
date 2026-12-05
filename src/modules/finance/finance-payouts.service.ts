@@ -6,6 +6,8 @@ import { AuditService } from '../../common/audit/audit.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
 import { PricingService } from '../pricing/pricing.service';
 import { PaymentService } from '../payment/payment.service';
+import { assertUtrShape } from '../../common/money/utr-registry';
+import { assertBankDayOpen, parsePaidOn } from './money-dates';
 import { businessRefundNeedsCeo } from '../../common/money/approval-limits';
 import { RECEIVED_STATUSES, contains, sumPaise } from '../ceo-portal/ceo-common';
 import { financialYear, payoutState, tdsWarning } from './finance-rules';
@@ -25,6 +27,13 @@ type PayoutPayment = Prisma.PaymentGetPayload<{
 export interface PayInput {
   utr?: unknown;
   receiverNameShown?: unknown;
+  /** 5 Dec 2026: the day the money left the bank (yyyy-mm-dd, IST); default today. */
+  paidOn?: unknown;
+}
+
+/** "7 Dec, 10:00 am" in India time, for messages (never a raw UTC time). */
+function istWhen(at: Date): string {
+  return at.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
 /** Who receives a payout, as recordPayout resolves it. */
@@ -176,10 +185,14 @@ export class FinancePayoutsService {
    * left exactly as it was.
    */
   async pay(id: string, input: PayInput, actorId: string, now = new Date()) {
-    const utr = typeof input.utr === 'string' ? input.utr.trim() : '';
+    const typed = typeof input.utr === 'string' ? input.utr.trim() : '';
     const name = typeof input.receiverNameShown === 'string' ? input.receiverNameShown.trim() : '';
-    if (!utr) throw new BadRequestException('Type the UTR from the bank or UPI app');
+    if (!typed) throw new BadRequestException('Type the UTR from the bank or UPI app');
     if (!name) throw new BadRequestException('Type the receiver name the UPI app showed');
+    // 5 Dec 2026: checked before anything changes, so a payout refused here is never left approved half-way.
+    const utr = assertUtrShape(typed);
+    const paidAt = parsePaidOn(input.paidOn, now);
+    await assertBankDayOpen(this.prisma, paidAt, 'a payout');
     const payment = await this.load(id);
     if (payment.status === 'failed') throw new BadRequestException('This payout failed at the bank. Retry it first, after checking the details.');
     // Check the receiver's details first, so a payout that cannot go today is left
@@ -190,7 +203,7 @@ export class FinancePayoutsService {
       (await this.prisma.payoutAccount.findFirst({ where: { ownerType: owner.ownerType, ownerId: owner.ownerId, status: { not: 'superseded' } }, orderBy: { createdAt: 'desc' } }));
     const state = payoutState({ status: payment.status, withCeo: false, account: account ? { status: account.status, activeFrom: account.activeFrom } : null, now });
     if (state.state === 'waiting_48h') {
-      throw new BadRequestException(`The payout details changed recently: this can be paid after the 48-hour wait, from ${state.payableAt!.toISOString()}`);
+      throw new BadRequestException(`The payout details changed recently: this can be paid after the 48-hour wait, from ${istWhen(state.payableAt!)}`);
     }
     if (state.state === 'no_details') throw new BadRequestException('The receiver has no payout details yet. Send the details link first.');
     if (state.state === 'flagged') throw new BadRequestException('The payout details are flagged. Sort out the flag first.');
@@ -199,7 +212,7 @@ export class FinancePayoutsService {
     } else if (payment.status !== 'approved') {
       throw new BadRequestException(`This payout is ${payment.status}, so it cannot be paid`);
     }
-    return this.payments.recordPayout(payment.id, actorId, { bankUtr: utr, receiverNameShown: name }, now);
+    return this.payments.recordPayout(payment.id, actorId, { bankUtr: utr, receiverNameShown: name, paidAt }, now);
   }
 
   /** "Pay all ready": each payout has its own UTR; one failure never stops the rest. */
@@ -208,7 +221,7 @@ export class FinancePayoutsService {
     if (items.length > 200) throw new BadRequestException('Pay at most 200 payouts at once');
     const results: { id: string; ok: boolean; code?: string; message?: string }[] = [];
     for (const raw of items) {
-      const item = (raw ?? {}) as { id?: unknown; utr?: unknown; receiverNameShown?: unknown };
+      const item = (raw ?? {}) as { id?: unknown; utr?: unknown; receiverNameShown?: unknown; paidOn?: unknown };
       const id = typeof item.id === 'string' ? item.id : '';
       try {
         const paid = await this.pay(id, item, actorId, now);

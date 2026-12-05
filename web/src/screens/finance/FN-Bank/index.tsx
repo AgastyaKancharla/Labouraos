@@ -7,7 +7,7 @@ import { StatusPill } from '../../../components/Badge';
 import { StatGrid, StatTile } from '../../../components/StatTile';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { formatDateIST, formatDayMonthIST, formatTimeIST, istStartOfDay } from '../../../lib/format/date';
+import { formatDateIST, formatDayMonthIST, formatTimeIST, istDateKey, istStartOfDay } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { periodFor, periodRangeLabel, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
@@ -15,6 +15,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { FilterPanel, SearchField, SelectFilter, useDebounced } from '../../ceo/_kit/kit';
 import { FormAction, Note } from '../_kit/kit';
 import { AddFromStatement, SetAside } from '../_kit/statement';
+import { CorrectCredit, VoidCredit } from '../_kit/creditFix';
 import '../_kit/fin.css';
 
 /**
@@ -43,12 +44,20 @@ interface Day {
   bankClosingPaise: number | null;
   differencePaise: number | null;
   unmatched: number;
+  /** 5 Dec 2026: a day before the opening balance (the books start after it; never closed). */
+  beforeOpening?: boolean;
   closed: { bankClosingPaise: number; differencePaise: number; note: string | null; closedBy: string | null; closedAt: string; stale?: boolean; differenceNowPaise?: number } | null;
+}
+interface OpeningBalance {
+  day: string;
+  amountPaise: number;
+  note: string | null;
+  setAt: string;
 }
 interface Response {
   lines: Line[];
   days: Day[];
-  summary: { booksBalancePaise: number; lastClosedDay: string | null; lastBankClosingPaise: number | null; linesToSort: number };
+  summary: { booksBalancePaise: number; lastClosedDay: string | null; lastBankClosingPaise: number | null; linesToSort: number; openingBalance?: OpeningBalance | null };
 }
 
 function statusOf(l: Line): { tone: 'good' | 'warn' | 'crit' | 'muted'; text: string } {
@@ -63,7 +72,12 @@ function dayLabel(day: string): string {
   return formatDayMonthIST(istStartOfDay(day));
 }
 
-function CloseDay({ d }: { d: Day }) {
+/**
+ * S16 (5 Dec 2026): days are closed oldest first. Closing a newer day while earlier days are still
+ * open locks them until this day is reopened, so the form lists them and asks; the server refuses
+ * without the confirmation too (409 earlier_days_open, with every open day).
+ */
+function CloseDay({ d, earlierOpen }: { d: Day; earlierOpen: string[] }) {
   return (
     <FormAction
       label={`Close ${dayLabel(d.day)}`}
@@ -73,17 +87,78 @@ function CloseDay({ d }: { d: Day }) {
       description={
         <>
           Our books say the day ended at <strong>{formatINR(d.booksClosingPaise)}</strong> (opening {formatINR(d.openingPaise)} + in {formatINR(d.inPaise)} − out {formatINR(d.outPaise)}). Type the closing balance from the bank statement. If they differ, add the missing line first (for example bank charges as an expense) or write why.
+          {earlierOpen.length > 0 && (
+            <p className="fin-less" style={{ marginBottom: 0 }}>
+              Earlier days are not closed yet: {earlierOpen.map(dayLabel).join(', ')}. Close them first, oldest first. If you close {dayLabel(d.day)} now, they can only be closed after {dayLabel(d.day)} is reopened.
+            </p>
+          )}
         </>
       }
       fields={[
         { name: 'bankClosingPaise', kind: 'money', label: 'Closing balance on the bank statement', required: true, initial: d.booksClosingPaise },
         { name: 'note', kind: 'text', label: 'Why they differ (only if they do)' },
+        {
+          name: 'earlier',
+          kind: 'select',
+          label: 'If earlier days are still open',
+          options: [
+            { value: '', label: 'Stop and tell me which' },
+            { value: 'close', label: 'Close this day anyway (the earlier days stay open)' },
+          ],
+        },
       ]}
       confirmLabel="Close the day"
-      run={(v) => api.post('/finance/bank/close-day', { day: d.day, bankClosingPaise: v.bankClosingPaise, note: v.note || undefined })}
+      run={(v) => api.post('/finance/bank/close-day', { day: d.day, bankClosingPaise: v.bankClosingPaise, note: v.note || undefined, confirmEarlierOpen: v.earlier === 'close' ? true : undefined })}
       success={`${dayLabel(d.day)} closed`}
       disabled={d.unmatched > 0}
     />
+  );
+}
+
+/** M-6 (5 Dec 2026): reopen a closed day (newest first), with a reason; closing it again clears "Changed after closing". */
+function ReopenDay({ d }: { d: Day }) {
+  return (
+    <FormAction
+      label="Reopen"
+      size="compact"
+      title={`Reopen ${formatDateIST(istStartOfDay(d.day))}`}
+      description="The day goes back to open so a late line can be added or corrected; then close it again with the statement's balance. Days are reopened newest first. It is logged with your name and reason."
+      fields={[{ name: 'reason', kind: 'text', label: 'Why it is reopened', required: true, placeholder: 'e.g. bank charge of ₹59 missed' }]}
+      confirmLabel="Reopen the day"
+      run={(v) => api.post('/finance/bank/reopen-day', { day: d.day, reason: String(v.reason).trim() })}
+      success={`${dayLabel(d.day)} reopened · close it again when it matches`}
+    />
+  );
+}
+
+/** M-5 (5 Dec 2026): the balance on the statement at the start of one day, typed once so the books do not start at ₹0. */
+function OpeningBalanceCard({ ob, today }: { ob: OpeningBalance | null | undefined; today: string }) {
+  if (ob) {
+    return (
+      <div className="rule" style={{ borderLeftColor: 'var(--line-strong)', fontSize: 12.5 }}>
+        Our books start on <strong>{formatDateIST(istStartOfDay(ob.day))}</strong> with the statement&apos;s opening balance of <strong>{formatINR(ob.amountPaise)}</strong>
+        {ob.note ? ` · ${ob.note}` : ''}. Only the CEO can change it.
+      </div>
+    );
+  }
+  return (
+    <Card icon="bank" tone="orange" title="Opening balance not set yet">
+      <p style={{ marginTop: 0 }}>The company account already holds money. Type the balance the bank statement shows at the start of the first day you use Laboura, so our books do not start at ₹0. It is set once; after that only the CEO can change it.</p>
+      <FormAction
+        label="Set the opening balance"
+        variant="primary"
+        title="Set the opening balance"
+        description="Copy the opening balance from the statement for that day (the closing balance of the day before). It is logged with your name."
+        fields={[
+          { name: 'day', kind: 'date', label: 'Books start on', required: true, initial: today, max: today },
+          { name: 'amountPaise', kind: 'money', label: 'Balance at the start of that day', required: true },
+          { name: 'note', kind: 'text', label: 'Note (optional)', placeholder: 'e.g. from the 30 Nov statement' },
+        ]}
+        confirmLabel="Save the opening balance"
+        run={(v) => api.put('/finance/bank/opening-balance', { day: v.day, amountPaise: v.amountPaise, note: String(v.note ?? '').trim() || undefined })}
+        success="Opening balance saved"
+      />
+    </Card>
   );
 }
 
@@ -132,6 +207,8 @@ export default function Bank() {
                   Match
                 </ButtonLink>
                 {l.direction === 'credit' && l.id.startsWith('bc-') && <SetAside id={l.id.replace(/^bc-/, '')} amountPaise={l.amountPaise} />}
+                {l.direction === 'credit' && l.id.startsWith('bc-') && <CorrectCredit c={{ id: l.id.replace(/^bc-/, ''), amountPaise: l.amountPaise, at: l.at, utr: l.reference }} />}
+                {l.direction === 'credit' && l.id.startsWith('bc-') && <VoidCredit c={{ id: l.id.replace(/^bc-/, ''), amountPaise: l.amountPaise, at: l.at, utr: l.reference }} />}
               </span>
             )}
           </>
@@ -140,6 +217,10 @@ export default function Bank() {
       csv: (l) => statusOf(l).text,
     },
   ];
+  // Only the newest closed day can be reopened (a later closed day carries its balance forward).
+  const latestClosed = d?.summary.lastClosedDay ?? null;
+  // Open days before a day in the period shown (the server checks every earlier day too).
+  const earlierOpenOf = (day: string) => (d?.days ?? []).filter((x) => x.day < day && !x.closed && !x.beforeOpening && (!latestClosed || x.day > latestClosed)).map((x) => x.day).sort();
   const dayColumns: Column<Day>[] = [
     { key: 'day', header: 'Day', cell: (r) => dayLabel(r.day), csv: (r) => r.day },
     { key: 'opening', header: 'Opening', cell: (r) => formatINR(r.openingPaise), csv: (r) => r.openingPaise / 100, hideOnPhone: true },
@@ -164,22 +245,28 @@ export default function Bank() {
       key: 'state',
       header: 'Status',
       cell: (r) =>
-        r.closed?.stale ? (
+        r.beforeOpening ? (
+          <StatusPill tone="muted">Before the opening balance</StatusPill>
+        ) : r.closed?.stale ? (
           <>
             <StatusPill tone="warn">Changed after closing</StatusPill>
-            <span className="fin-sub fin-less">A line was added after the day was closed · difference now {formatINR(r.closed.differenceNowPaise ?? 0)}</span>
+            <span className="fin-sub fin-less">A line was added after the day was closed · difference now {formatINR(r.closed.differenceNowPaise ?? 0)} · reopen it and close it again</span>
+            {r.day === latestClosed && <ReopenDay d={r} />}
           </>
         ) : r.closed ? (
-          <StatusPill tone="good">Closed{r.closed.closedBy ? ` by ${r.closed.closedBy}` : ''}</StatusPill>
+          <>
+            <StatusPill tone="good">Closed{r.closed.closedBy ? ` by ${r.closed.closedBy}` : ''}</StatusPill>
+            {r.day === latestClosed && <ReopenDay d={r} />}
+          </>
         ) : r.unmatched > 0 ? (
           <StatusPill tone="crit">{r.unmatched} to sort out</StatusPill>
         ) : (
-          <CloseDay d={r} />
+          <CloseDay d={r} earlierOpen={earlierOpenOf(r.day)} />
         ),
-      csv: (r) => (r.closed?.stale ? 'changed after closing' : r.closed ? 'closed' : r.unmatched ? 'lines to sort out' : 'open'),
+      csv: (r) => (r.beforeOpening ? 'before the opening balance' : r.closed?.stale ? 'changed after closing' : r.closed ? 'closed' : r.unmatched ? 'lines to sort out' : 'open'),
     },
   ];
-  const nextToClose = [...(d?.days ?? [])].reverse().find((x) => !x.closed && x.unmatched === 0 && (!d?.summary.lastClosedDay || x.day > d.summary.lastClosedDay));
+  const nextToClose = [...(d?.days ?? [])].reverse().find((x) => !x.closed && !x.beforeOpening && x.unmatched === 0 && (!d?.summary.lastClosedDay || x.day > d.summary.lastClosedDay));
   return (
     <div className="lb-page">
       <TopBar
@@ -197,6 +284,7 @@ export default function Bank() {
         <StatTile label="Lines to sort out" value={d?.summary.linesToSort ?? '—'} tone="red" loading={loading} to={`${to('FN-MoneyIn')}?status=needs`} />
         <StatTile label="Last day fully matched" value={d?.summary.lastClosedDay ? dayLabel(d.summary.lastClosedDay) : '—'} tone="gold" loading={loading} />
       </StatGrid>
+      {d && <OpeningBalanceCard ob={d.summary.openingBalance} today={istDateKey(now)} />}
       <FilterPanel>
         <SelectFilter
           label="Type"
@@ -232,7 +320,7 @@ export default function Bank() {
       <div className="fin-foot">
         <AddFromStatement variant="secondary" />
         <ButtonLink to={`${to('FN-Expenses')}?prefill=bank-charges`}>Add bank charges as an expense</ButtonLink>
-        {nextToClose && <CloseDay d={nextToClose} />}
+        {nextToClose && <CloseDay d={nextToClose} earlierOpen={earlierOpenOf(nextToClose.day)} />}
       </div>
     </div>
   );

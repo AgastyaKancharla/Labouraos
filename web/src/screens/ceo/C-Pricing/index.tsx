@@ -107,8 +107,8 @@ export const RULES: Rule[] = [
   { name: 'Paid leave', fields: [{ key: 'casualLeavePerMonth', label: 'Casual a month', kind: 'int' }, { key: 'emergencyLeavePerMonth', label: 'Emergency a month', kind: 'int' }], show: (p) => `${n(p, 'casualLeavePerMonth') + n(p, 'emergencyLeavePerMonth')} a month (${n(p, 'casualLeavePerMonth')} casual, ${n(p, 'emergencyLeavePerMonth')} emergency) · carries forward` },
   {
     name: 'Approval limits (Finance)',
-    fields: [{ key: 'financeBusinessRefundLimitPaise', label: 'Business refund up to', kind: 'paise' }, { key: 'financeExpenseLimitPaise', label: 'Expense up to', kind: 'paise' }],
-    show: (p) => `Finance approves refunds up to ${formatINR(n(p, 'financeBusinessRefundLimitPaise'))} and expenses up to ${formatINR(n(p, 'financeExpenseLimitPaise'))}; above that, the CEO`,
+    fields: [{ key: 'financeBusinessRefundLimitPaise', label: 'Business refund up to', kind: 'paise' }, { key: 'financeExpenseLimitPaise', label: 'Expense limit (this and above: the CEO)', kind: 'paise' }],
+    show: (p) => `Finance approves refunds up to ${formatINR(n(p, 'financeBusinessRefundLimitPaise'))} (above that, the CEO) and expenses below ${formatINR(n(p, 'financeExpenseLimitPaise'))} (that amount and above, the CEO)`,
     save: (v) => api.put('/pricing/approval-limits', { businessRefundLimitPaise: v.financeBusinessRefundLimitPaise, expenseLimitPaise: v.financeExpenseLimitPaise }),
   },
 ];

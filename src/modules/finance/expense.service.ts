@@ -7,7 +7,8 @@ import { IdService } from '../../common/id/id.service';
 import { PricingService } from '../pricing/pricing.service';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { PayrollService } from './payroll.service';
-import { assertUtrUnused } from '../../common/money/utr-registry';
+import { assertUtrShape, assertUtrUnused } from '../../common/money/utr-registry';
+import { assertBankDayOpen, parsePaidOn } from './money-dates';
 import { HEARD_FROM_VALUES } from '../job-seeker/job-seeker.validator';
 import { DateRange, RECEIVED_STATUSES, PAYOUT_TYPES, contains, sumPaise } from '../ceo-portal/ceo-common';
 import { MONEY_IN_TYPES, RECEIVED_PAYMENT_SELECT, summariseReceived, withBypassCharges } from '../ceo-portal/ceo-money.service';
@@ -48,6 +49,8 @@ export interface PayExpenseInput {
   paidFrom?: unknown;
   reference?: unknown;
   paidAt?: unknown;
+  /** Same as paidAt (the pay forms' "Paid on"). */
+  paidOn?: unknown;
 }
 
 type Actor = { id: string; role: string; name: string };
@@ -285,13 +288,20 @@ export class ExpenseService {
   /** The payment date's month is open, and a bank or UPI reference is not already used anywhere. */
   private async checkPayment(payment: { paidFrom: string; reference: string; paidAt: Date }) {
     await this.assertMonthOpen(payment.paidAt);
-    if (payment.paidFrom !== 'cash') await assertUtrUnused(this.prisma, payment.reference);
+    if (payment.paidFrom !== 'cash') {
+      // 5 Dec 2026: money from the bank on a closed bank day would no longer agree with the bank.
+      await assertBankDayOpen(this.prisma, payment.paidAt, 'a bill payment');
+      await assertUtrUnused(this.prisma, payment.reference);
+    }
   }
 
   private payInput(input: PayExpenseInput, now: Date) {
     const paidFrom = this.paidFrom(input.paidFrom);
-    const reference = text(input.reference, 'reference (UTR, UPI or card reference, or cash voucher number)', 60);
-    const paidAt = input.paidAt ? pastDate(input.paidAt, 'paidAt', now) : now;
+    let reference = text(input.reference, 'reference (UTR, UPI or card reference, or cash voucher number)', 60);
+    // 5 Dec 2026: a bank / UPI / card reference has the same shape check as every UTR (a cash voucher is free text).
+    if (paidFrom !== 'cash') reference = assertUtrShape(reference, 'payment reference');
+    // "Paid on" (yyyy-mm-dd, IST; default today): an earlier day is booked at the end of that day.
+    const paidAt = parsePaidOn(input.paidAt ?? input.paidOn, now, 'paidAt');
     return { paidFrom, reference, paidAt };
   }
 
