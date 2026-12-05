@@ -143,11 +143,31 @@ export function phoneSearchTerm(
 }
 
 /**
- * Digits for a "phone contains" search box: a full number in any spelling
- * becomes its 10 national digits (so "09876543210" finds +919876543210);
- * anything else keeps its bare digits (last 4, partial numbers).
+ * The phone part of a list's search box (job seekers, businesses and
+ * partners). For Managers and Team Leads (and by default): a full number in
+ * any spelling matches that number exactly, exactly 4 digits match the last 4,
+ * and nothing else touches the phone — never a "contains" match, so a code
+ * like "JS-00001" or a partial run of digits cannot find people whose hidden
+ * digits contain it (Security AC-2; Team Lead browser test B9, 5 Dec).
+ * `contains` is only for the CEO's own C-screens, where he sees full numbers
+ * anyway (AGENTS.md §7, AC-2): a search of digits only (no letters, so never a
+ * code) of at least 3 digits matches anywhere in the number.
  */
-export function phoneSearchDigits(query: string): string {
-  const canonical = parseIndianMobile(query);
-  return canonical ? canonical.slice(3) : String(query ?? '').replace(/\D/g, '');
+export function phoneSearchWhere(
+  query: string,
+  options: { contains?: boolean } = {},
+): { phone: { in: string[] } } | { phone: { endsWith: string } } | { phone: { contains: string } } | null {
+  if (options.contains) {
+    // The CEO: any digit-only search of 3 or more digits matches anywhere in the number, 4 digits
+    // included (not only the last 4); a full number in any spelling becomes its 10 digits. A search
+    // with letters (a code like "JS-00001", a name) never touches the phone (Codex on #280).
+    const q = String(query ?? '').trim();
+    if (/[\p{L}]/u.test(q)) return null;
+    const canonical = parseIndianMobile(q);
+    const digits = canonical ? canonical.slice(3) : q.replace(/\D/g, '');
+    return digits.length >= 3 ? { phone: { contains: digits } } : null;
+  }
+  const term = phoneSearchTerm(query);
+  if (!term) return null;
+  return term.kind === 'exact' ? { phone: { in: term.values } } : { phone: { endsWith: term.digits } };
 }

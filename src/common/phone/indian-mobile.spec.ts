@@ -9,7 +9,7 @@ import {
   parseIndianMobile,
   phoneLast4,
   vendorMobileNumber,
-  phoneSearchDigits,
+  phoneSearchWhere,
   phoneSearchTerm,
   requireIndianMobile,
   sameIndianMobile,
@@ -168,12 +168,24 @@ describe('Indian mobile numbers: one stored format (+91 and 10 digits)', () => {
       expect(phoneSearchTerm('')).toBeNull();
     });
 
-    it('gives a "phone contains" search the 10 national digits for a full number in any spelling', () => {
-      expect(phoneSearchDigits('09876543210')).toBe('9876543210');
-      expect(phoneSearchDigits('+91 98765 43210')).toBe('9876543210');
-      expect(phoneSearchDigits('919876543210')).toBe('9876543210');
-      expect(phoneSearchDigits('3210')).toBe('3210');
-      expect(phoneSearchDigits('JS-00042')).toBe('00042');
+    it('lets a list search match a phone only by the full number or the last 4 digits, never a code or a partial run (B9, 5 Dec)', () => {
+      for (const full of ['09876543210', '+91 98765 43210', '919876543210', '9876543210']) {
+        expect(phoneSearchWhere(full)).toEqual({ phone: { in: mobileLookupValues('9876543210') } });
+      }
+      expect(phoneSearchWhere('3210')).toEqual({ phone: { endsWith: '3210' } });
+      for (const notPhone of ['JS-00001', 'JS-00042', 'BZ-00013', '00001', '43210', '876543210', '321', 'Sri Sai', '']) {
+        expect([notPhone, phoneSearchWhere(notPhone)]).toEqual([notPhone, null]);
+      }
+    });
+
+    it('lets only the CEO\'s own list match digits anywhere, and never a code (AC-2)', () => {
+      expect(phoneSearchWhere('43210', { contains: true })).toEqual({ phone: { contains: '43210' } });
+      // 4 digits match anywhere for the CEO, not only the last 4 (Codex on #280).
+      expect(phoneSearchWhere('6543', { contains: true })).toEqual({ phone: { contains: '6543' } });
+      expect(phoneSearchWhere('+91 98765 43210', { contains: true })).toEqual({ phone: { contains: '9876543210' } });
+      for (const notPhone of ['JS-00001', 'BZ-00013', 'Sri Sai 123', '12']) {
+        expect([notPhone, phoneSearchWhere(notPhone, { contains: true })]).toEqual([notPhone, null]);
+      }
     });
   });
 });

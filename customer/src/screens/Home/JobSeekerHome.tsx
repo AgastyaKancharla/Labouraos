@@ -119,6 +119,10 @@ export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profil
                 testID="js-home-id-partly"
               />
             ) : null}
+            {home.idWaitingForTeamLead && !home.idPartlyVerified ? (
+              // 5 Dec: another ID (PAN, driving licence, voter ID) is with a Team Lead — nothing to do but wait.
+              <Banner tone="ok" title={t('id.pendingTitle')} message={t('id.pendingBody')} testID="js-home-id-with-tl" />
+            ) : null}
             {waitingId || idWhileConfirming ? <Banner tone="info" message={t('jsHome.waitingId')} testID="js-home-waiting-id-note" /> : <Text variant="muted">{t('jsHome.payLast')}</Text>}
             <Button label={t('jsHome.continue')} onPress={() => router.push(routes.verify('registration', profileId))} testID="js-home-continue" />
             <Button label={t('jsHome.needHelp')} variant="secondary" onPress={() => router.push(routes.help)} testID="js-home-help" />
@@ -168,6 +172,29 @@ export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profil
               testID="js-home-ask-time"
             />
             <Text variant="muted">{t('jsHome.interviewCall')}</Text>
+          </View>
+        </Card>
+      ) : null}
+
+      {!home.interview && home.offer ? (
+        // 5 Dec: an offer waiting for his reply (it has a reply deadline) — the time only; the business is named once it is booked (no-bypass).
+        <Card title={t('jsHome.offerTitle')} accent="orange" emoji="📩" testID="js-home-offer">
+          <View style={styles.gap}>
+            <Text variant="bodyStrong">{t('jsHome.offerAt', { day: formatDayIst(home.offer.startsAt), time: formatTimeIst(home.offer.startsAt) })}</Text>
+            <Text variant="bodyStrong" color={colors.crit} testID="js-home-offer-reply-by">
+              {t('jsHome.replyBy', { day: formatDayIst(home.offer.replyDueAt), time: formatTimeIst(home.offer.replyDueAt) })}
+            </Text>
+            <Text variant="muted">{t('jsHome.offerBody')}</Text>
+          </View>
+        </Card>
+      ) : null}
+
+      {!home.interview && home.interviewAccepted ? (
+        // 5 Dec (Codex on #281): he said yes; the business details are on their way (the server sends them again if they failed).
+        <Card title={t('jsHome.acceptedTitle')} accent="orange" emoji="✅" testID="js-home-accepted">
+          <View style={styles.gap}>
+            <Text variant="bodyStrong">{t('jsHome.offerAt', { day: formatDayIst(home.interviewAccepted.startsAt), time: formatTimeIst(home.interviewAccepted.startsAt) })}</Text>
+            <Text variant="muted">{t('jsHome.acceptedBody')}</Text>
           </View>
         </Card>
       ) : null}

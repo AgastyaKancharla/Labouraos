@@ -112,7 +112,7 @@ export default function BusinessesList() {
       key: 'flags',
       header: 'Flags',
       cell: (r) => (r.flags.length ? <StatusPill tone="warn">{r.flags.map(humanize).join(', ')}</StatusPill> : '—'),
-      csv: (r) => r.flags.join(' '),
+      csv: (r) => r.flags.map(humanize).join(', '),
     },
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-Business', { id: r.id })} /> },
   ];

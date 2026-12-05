@@ -110,7 +110,7 @@ export default function RegisterReferral() {
         <Banner tone="info" message={t('referral.howItWorks', { amount: rupees(options.data?.referral?.rewardPaise ?? REFERRAL_REWARD_PAISE) })} />
         <Card accent="good">
           <View style={styles.gap}>
-            <TextField label={t('referral.name')} value={draft.name} onChangeText={(v) => set('name', v)} error={err('name')} testID="ref-name" />
+            <TextField label={t('referral.name')} value={draft.name} onChangeText={(v) => set('name', v)} error={err('name')} required testID="ref-name" />
             <RadioGroup
               label={t('referral.type')}
               value={draft.partnerType || null}
@@ -136,7 +136,7 @@ export default function RegisterReferral() {
             {draft.partnerType === 'business' ? (
               <>
                 <SelectField label={t('business.type')} value={draft.businessType} choices={businessTypeChoices(t)} onChange={(v) => set('businessType', v)} required error={err('businessType')} testID="ref-biz-type" />
-                <TextField label={t('business.boardName')} value={draft.businessName} onChangeText={(v) => set('businessName', v)} error={err('businessName')} testID="ref-biz-name" />
+                <TextField label={t('business.boardName')} value={draft.businessName} onChangeText={(v) => set('businessName', v)} error={err('businessName')} required testID="ref-biz-name" />
               </>
             ) : null}
             <SelectField

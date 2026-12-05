@@ -104,6 +104,16 @@ describe('Toast', () => {
     await userEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]);
     expect(screen.queryAllByText('Approved. An SMS was sent.')).toHaveLength(0);
   });
+
+  it('shows the same note once, however often it is raised (B16, 5 Dec)', async () => {
+    function Harness() {
+      const toast = useToast();
+      return <button onClick={() => toast.show("That page is for the CEO. You're in the Manager portal.")}>Go</button>;
+    }
+    renderScreen(<Harness />);
+    for (let i = 0; i < 3; i += 1) await userEvent.click(screen.getByRole('button', { name: 'Go' }));
+    expect(screen.getAllByText("That page is for the CEO. You're in the Manager portal.")).toHaveLength(1);
+  });
 });
 
 describe('family-aware components', () => {

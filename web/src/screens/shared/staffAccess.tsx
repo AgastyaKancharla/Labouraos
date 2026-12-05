@@ -153,6 +153,12 @@ export function NewTempPasswordButton({ id, name }: { id: string; name: string }
  * staff member places a call (PUT /staff/:id/call-routing-phone). The server
  * allows the person themselves, their Team Lead, a Manager over them or the CEO.
  */
+/** The 10 digits of an Indian mobile (6–9 first) typed in any spelling, or null. */
+function callingPhoneDigits(text: string): string | null {
+  const phone = text.replace(/\D/g, '').replace(/^0(?=\d{10}$)/, '').replace(/^91(?=\d{10}$)/, '');
+  return /^[6-9]\d{9}$/.test(phone) ? phone : null;
+}
+
 export function SetCallingPhoneButton({ id, name }: { id: string; name: string }) {
   const t = useT();
   return (
@@ -160,11 +166,12 @@ export function SetCallingPhoneButton({ id, name }: { id: string; name: string }
       label={t('access.action.callPhone')}
       title={t('access.action.callPhoneTitle', { name })}
       description={t('access.action.callPhoneBody')}
-      reason={{ label: t('access.action.callPhoneField'), required: true }}
+      // B13 (5 Dec): "12345" says what is wrong as soon as the box is left, and the button stays grey.
+      reason={{ label: t('access.action.callPhoneField'), required: true, inputMode: 'tel', validate: (text) => (callingPhoneDigits(text) ? null : t('access.action.callPhoneInvalid')) }}
       confirmLabel={t('access.action.callPhone')}
       run={async ({ reason }) => {
-        const phone = reason.replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
-        if (!/^[6-9]\d{9}$/.test(phone)) throw new ApiError({ status: 400, messages: [t('access.action.callPhoneInvalid')] });
+        const phone = callingPhoneDigits(reason);
+        if (!phone) throw new ApiError({ status: 400, messages: [t('access.action.callPhoneInvalid')] });
         return api.put(`/staff/${id}/call-routing-phone`, { phone });
       }}
       success={t('access.action.callPhoneSaved')}

@@ -625,6 +625,23 @@ describe('Targets, reports, login codes, notifications', () => {
     expect(screen.getByText('2 shop visits under 3 minutes')).toBeInTheDocument();
   });
 
+  it('notifications: WhatsApp waiting is its own type, not "People" (S18, 5 Dec)', async () => {
+    mockApi({
+      ...common,
+      'GET /notifications': { openCount: 2, unseenCount: 0, total: 2, items: [
+        { id: 'n1', kind: 'whatsapp_waiting', title: 'WhatsApp unanswered for 2 hours', body: null, link: '/manager/whatsapp', subjectType: 'whatsapp', subjectId: 'w1', status: 'open', seen: true, createdAt: NOW.toISOString(), seenAt: null, clearedAt: null, clearedReason: null, clearedBy: null },
+        { id: 'n2', kind: 'break_overrun', title: 'Ravi is 20 minutes over his break', body: null, link: null, subjectType: 'staff', subjectId: 's1', status: 'open', seen: true, createdAt: NOW.toISOString(), seenAt: null, clearedAt: null, clearedReason: null, clearedBy: null },
+      ] },
+    });
+    render(<Notifications />, '/manager/notifications');
+    expect(await screen.findByText('WhatsApp unanswered for 2 hours')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'People');
+    expect(screen.queryByText('WhatsApp unanswered for 2 hours')).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'WhatsApp and calls');
+    expect(screen.getByText('WhatsApp unanswered for 2 hours')).toBeInTheDocument();
+    expect(screen.queryByText('Ravi is 20 minutes over his break')).not.toBeInTheDocument();
+  });
+
   it('rev 169: ID cards no other Team Lead of the city can check wait for the Manager, who opens one and decides', async () => {
     const api = mockApi({
       ...common,

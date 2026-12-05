@@ -28,8 +28,8 @@ type Decision = 'selected' | 'not_selected';
  * 26 Nov (owner): the result of an interview our team booked, given in the
  * app about an hour after it starts. Did it happen → Selected / Not selected
  * (and why) → confirmed by a code to the owner's number, the same check as
- * the result link (P05). The fee is not taken in the app yet: "Pay now" is
- * shown but switched off until the business pricing is final.
+ * the result link (P05). The fee is not taken in the app: the server sends
+ * its payment link by SMS / WhatsApp the moment the person is selected.
  */
 export default function InterviewResultScreen() {
   const { t } = useI18n();
@@ -113,8 +113,8 @@ export default function InterviewResultScreen() {
         {sent === 'selected' ? (
           <Card title={t('ivResult.payTitle')} accent="gold" testID="iv-result-pay">
             <View style={styles.gap}>
-              <Text variant="muted">{t('ivResult.payBody')}</Text>
-              <Button label={t('ivResult.payNow')} disabled onPress={() => undefined} testID="iv-result-pay-now" />
+              {/* The server sends the fee's payment link at once (SMS / WhatsApp); a ₹499 first hire covers the first person. No dead "coming soon" button (5 Dec). */}
+              <Text variant="muted" testID="iv-result-pay-body">{t('ivResult.payBody')}</Text>
             </View>
           </Card>
         ) : null}

@@ -9,6 +9,7 @@ import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { formatDateTimeIST, formatTimeIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
+import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { FormAction } from '../_kit/kit';
 import { ReturnMoney } from '../_kit/ReturnMoney';
@@ -183,7 +184,14 @@ export default function MatchPayment() {
       {query.isPending ? (
         <SkeletonCard height={240} />
       ) : query.isError ? (
-        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        // NB-10 (5 Dec 2026): say what was not found, with the way back (Try again cannot help).
+        query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 400) ? (
+          <EmptyState title="Bank credit not found" action={<ButtonLink to={to('FN-MoneyIn')}>Back to Money in</ButtonLink>}>
+            No statement credit has this reference. Open it from Money in.
+          </EmptyState>
+        ) : (
+          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        )
       ) : d ? (
         <>
           <div className="rule" style={{ borderLeftColor: 'var(--gold-raw)', fontSize: 13 }}>

@@ -36,7 +36,7 @@ export default function Settings() {
           {apiMode() === 'mock' ? <Text variant="muted">{t('settings.mockMode')}</Text> : null}
         </Card>
         {status === 'signed_in' ? (
-          <Button label={t('menu.signOut')} variant="danger" onPress={() => void signOut().then(() => router.replace(routes.signIn))} testID="settings-sign-out" />
+          <Button label={t('menu.signOut')} variant="danger" onPress={() => void signOut().then(() => router.replace(routes.welcome))} testID="settings-sign-out" />
         ) : null}
       </Screen>
     </View>

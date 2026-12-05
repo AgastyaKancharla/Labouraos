@@ -57,6 +57,14 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     expect(home.hits).toEqual({ count: 1, max: 3 });
   });
 
+  it('5 Dec: he said yes but the details have not gone out — "accepted", no reply deadline, still no business', async () => {
+    prisma.interview.findFirst.mockResolvedValue({ ...interview, status: 'confirmed', businessDetailsSentAt: null });
+    const home = await service.jobSeekerHome(profile);
+    expect(home.interview).toEqual(expect.objectContaining({ state: 'accepted', replyBy: null, businessName: null, address: null }));
+    expect(JSON.stringify(home)).not.toContain('Sri Sai Bakery');
+    expect(home.nextAction).toBe('wait_for_interview_details');
+  });
+
   it('a booked interview shows the business and address', async () => {
     prisma.interview.findFirst.mockResolvedValue({ ...interview, status: 'confirmed', businessDetailsSentAt: new Date('2026-11-28T05:00:00.000Z') });
     const home = await service.jobSeekerHome(profile);

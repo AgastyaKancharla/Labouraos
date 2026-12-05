@@ -9,7 +9,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
-import { FormAction, paidOnField, utrWarning, type FormFieldDef } from './kit';
+import { FormAction, maxChars, paidOnField, utrWarning, type FormFieldDef } from './kit';
 import { CHANNEL, EXPENSE_CATEGORY, EXPENSE_CATEGORY_OPTIONS, PAID_FROM } from './labels';
 import { openWithToken, postForm } from './upload';
 import './fin.css';
@@ -144,7 +144,7 @@ export function ExpenseActions({ r, role, limitPaise }: { r: ExpenseRow; role: s
           variant="danger"
           size="compact"
           title="Reject this expense"
-          fields={[{ name: 'reason', kind: 'text', label: 'Reason', required: true }]}
+          fields={[{ name: 'reason', kind: 'text', label: 'Reason', required: true, check: maxChars(300) }]}
           run={(v) => api.post(`/finance/expenses/${r.id}/reject`, { reason: v.reason })}
           success={`${r.code} rejected`}
         />
@@ -193,7 +193,13 @@ export function AddBill({ prefill }: { prefill?: { category?: string; supplier?:
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not add the bill'),
   });
-  const ready = supplier.trim() && description.trim() && amount && amount > 0 && date;
+  // NB-14 (5 Dec 2026): the server's checks, shown as you type (the button waits until they pass).
+  const today = istDateKey(now);
+  const supplierError = supplier.trim().length > 120 ? `Keep the supplier to 120 characters (now ${supplier.trim().length})` : undefined;
+  const descriptionError = description.trim().length > 300 ? `Keep it to 300 characters (now ${description.trim().length})` : undefined;
+  const gstError = gst && amount && gst >= amount ? 'GST must be less than the amount' : undefined;
+  const dateError = date && date > today ? 'The bill date cannot be in the future' : undefined;
+  const ready = supplier.trim() && description.trim() && amount && amount > 0 && date && !supplierError && !descriptionError && !gstError && !dateError;
   return (
     <Card title="Add a bill">
       <div className="fin-form">
@@ -201,11 +207,11 @@ export function AddBill({ prefill }: { prefill?: { category?: string; supplier?:
         {category === 'ads_marketing' && (
           <SelectField label="Channel" value={channel} onChange={setChannel} options={Object.entries(CHANNEL).map(([value, label]) => ({ value, label }))} />
         )}
-        <TextField label="Supplier" value={supplier} onChange={setSupplier} placeholder="Exotel, landlord, petrol pump…" required />
-        <TextField label="What" value={description} onChange={setDescription} placeholder="What it was for" required />
+        <TextField label="Supplier" value={supplier} onChange={setSupplier} placeholder="Exotel, landlord, petrol pump…" required error={supplierError} />
+        <TextField label="What" value={description} onChange={setDescription} placeholder="What it was for" required error={descriptionError} />
         <MoneyField label="Amount (₹)" value={amount} onChange={setAmount} required />
-        <MoneyField label="GST in it (₹, if any)" value={gst} onChange={setGst} />
-        <DateField label="Bill date" value={date} onChange={setDate} max={istDateKey(now)} />
+        <MoneyField label="GST in it (₹, if any)" value={gst} onChange={setGst} error={gstError} />
+        <DateField label="Bill date" value={date} onChange={setDate} max={today} error={dateError} />
         <label className="field">
           Bill
           <input key={fileKey} type="file" accept="image/*,application/pdf" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />

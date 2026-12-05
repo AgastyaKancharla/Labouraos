@@ -23,7 +23,7 @@ import {
   refundBucket,
   sumPaise,
 } from './ceo-common';
-import { phoneSearchDigits } from '../../common/phone/indian-mobile';
+import { phoneSearchWhere } from '../../common/phone/indian-mobile';
 import { CLOCK_RUNNING, NO_CLOCK_STATUSES, soonestFirstPages } from './job-seeker-clock';
 import { JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 
@@ -54,6 +54,8 @@ export interface JobSeekerListQuery {
   scope?: Prisma.JobSeekerWhereInput;
   /** 'paid': the date range is when they paid, not when they registered (T-Home "Paid" number). */
   dateField?: string;
+  /** The CEO's own list only: digits match anywhere in the phone (he sees full numbers; AC-2). Never for Managers or Team Leads. */
+  phoneContains?: boolean;
 }
 
 export interface JobSeekerRow {
@@ -136,12 +138,12 @@ export class CeoJobSeekersService {
     if (created) and.push(query.dateField === 'paid' ? { paymentReceivedAt: created } : { createdAt: created });
     if (query.search) {
       const s = query.search;
-      const digits = phoneSearchDigits(s);
+      const phoneMatch = phoneSearchWhere(s, { contains: query.phoneContains === true });
       and.push({
         OR: [
           { name: contains(s) },
           { code: contains(s) },
-          ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+          ...(phoneMatch ? [phoneMatch] : []),
         ],
       });
     }
@@ -223,6 +225,9 @@ export class CeoJobSeekersService {
           identityVerifications: { select: { status: true }, orderBy: { createdAt: 'desc' } },
           registeredBy: { select: { name: true } },
           payments: { where: { type: 'refund', status: { in: PAYOUT_DUE_STATUSES } }, select: { id: true }, take: 1 },
+          // The hits that count now, counted like the profile's "Hits 1 of 3" (not reversed, not from an
+          // earlier guarantee), so the list and the profile never disagree (Team Lead browser test B5, 5 Dec).
+          _count: { select: { hits: { where: { reversedAt: null, supersededAt: null } } } },
         },
       }),
       this.summary(now, policy.jobSeekerGuaranteeDays, policy.maxHits, query.scope),
@@ -244,7 +249,7 @@ export class CeoJobSeekersService {
         salaryPeriod: s.salaryPeriod,
         status: s.status,
         refundBeingPaid: s.status === 'refunded' && (s.payments ?? []).length > 0,
-        hits: s.hitCount,
+        hits: s._count.hits,
         maxHits: policy.maxHits,
         kyc: this.kycOf(s.identityVerifications),
         paidAt: s.paymentReceivedAt?.toISOString() ?? null,

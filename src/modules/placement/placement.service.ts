@@ -1708,6 +1708,10 @@ export class PlacementService {
               salaryMinPaise: origVacancy.salaryMinPaise,
               salaryMaxPaise: origVacancy.salaryMaxPaise,
               salaryPeriod: origVacancy.salaryPeriod,
+              // Same salary, same wage check answer (B7, 5 Dec): the owner's tick carries over too.
+              belowLegalMinimum: origVacancy.belowLegalMinimum,
+              legalMinimumPaise: origVacancy.legalMinimumPaise,
+              ownerToldMinimumWage: origVacancy.ownerToldMinimumWage,
               headcount: 1,
               description: origVacancy.description,
               locality: origVacancy.locality,

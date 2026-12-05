@@ -149,6 +149,40 @@ describe('Job seeker Home', () => {
     expect(openURL).toHaveBeenCalledWith('https://www.google.com/maps/dir/?api=1&destination=12.9%2C77.58');
   });
 
+  it('5 Dec: an offer waiting for his reply — the time and reply-by, never a business name', async () => {
+    await renderHome(runningJsHome({ offer: { startsAt: '2026-11-16T05:30:00Z', replyDueAt: '2026-11-15T05:30:00Z' } }));
+    const card = await screen.findByTestId('js-home-offer');
+    expect(card).toHaveTextContent(/Interview offer/);
+    expect(card).toHaveTextContent(/Interview on Mon 16 Nov, 11:00 AM/);
+    expect(screen.getByTestId('js-home-offer-reply-by')).toHaveTextContent(/Reply to the offer by Sun 15 Nov, 11:00 AM/);
+    expect(screen.queryByTestId('js-home-interview')).toBeNull();
+    expect(allText()).not.toMatch(/Test Tiffins|Annapoorna/);
+  });
+
+  it('Codex on #281: he said yes and the details are on their way — "You said yes", no reply deadline, no business', async () => {
+    await renderHome(runningJsHome({ interviewAccepted: { startsAt: '2026-11-16T05:30:00Z' } }));
+    const card = await screen.findByTestId('js-home-accepted');
+    expect(card).toHaveTextContent(/You said yes to an interview/);
+    expect(card).toHaveTextContent(/Interview on Mon 16 Nov, 11:00 AM/);
+    expect(screen.queryByTestId('js-home-offer')).toBeNull();
+    expect(screen.queryByTestId('js-home-offer-reply-by')).toBeNull();
+    expect(allText()).not.toMatch(/Test Tiffins|Annapoorna/);
+  });
+
+  it('5 Dec: another ID sent — Home says a Team Lead checks it', async () => {
+    await renderHome(
+      jsHome({
+        steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'in_progress', payment: 'done' },
+        payment: { status: 'paid', amountPaise: 49_900 },
+        guarantee: { status: 'waiting_id', day: null, totalDays: 30, endsOn: null, hits: 0, maxHits: 3 },
+        idWaitingForTeamLead: true,
+      }),
+    );
+    const banner = await screen.findByTestId('js-home-id-with-tl');
+    expect(banner).toHaveTextContent(/Sent to a Team Lead/);
+    expect(banner).not.toHaveTextContent(/charged/);
+  });
+
   it('refund paid: shows the UPI reference', async () => {
     await renderHome(runningJsHome({ guarantee: { status: 'ended', day: null, totalDays: 30, endsOn: null, hits: 0, maxHits: 3 }, refund: { status: 'paid', dueOn: '2026-12-14', amountPaise: 49_900, upiRef: 'UPI-TEST-9' } }));
     expect(await screen.findByTestId('js-home-refund-paid')).toHaveTextContent(/Refund of ₹499 paid. UPI reference UPI-TEST-9./);
@@ -232,12 +266,20 @@ describe('Business Home', () => {
     expect(screen.getByTestId('biz-home-after-visit')).toBeTruthy();
     expect(screen.getByTestId('biz-home-vacancy-v-1')).toHaveTextContent(/Cook × 2/);
     expect(screen.getByTestId('biz-home-vacancy-v-1')).toHaveTextContent(/below legal minimum/);
-    expect(screen.getByTestId('biz-home-vacancy-v-2')).toHaveTextContent(/Waiting for visit/);
+    expect(screen.getByTestId('biz-home-vacancy-v-2')).toHaveTextContent(/Waiting for approval/);
     await fireEvent.press(screen.getByTestId('biz-home-confirm-v-1'));
     expect(router.push).toHaveBeenCalledWith('/vacancy/new?vacancyId=v-1');
     expect(screen.queryByTestId('biz-home-confirm-v-2')).toBeNull();
     await fireEvent.press(screen.getByTestId('biz-home-sign'));
     expect(router.push).toHaveBeenCalledWith('/verify/business_agreement?profileId=p-biz');
+  });
+
+  it('5 Dec: a vacancy our team added or changed is confirmed by the SMS link, not by the in-app draft confirm', async () => {
+    const home = bizHome();
+    if (home.kind !== 'business') throw new Error('fixture');
+    await renderHome({ ...home, vacancies: [{ id: 'VC-9', code: 'VC-9', trade: 'Helper', openings: 1, status: 'awaiting_otp', belowLegalMinimum: false }] }, [bizProfile]);
+    expect(await screen.findByTestId('biz-home-confirm-sms-VC-9')).toHaveTextContent(/link we sent you by SMS/);
+    expect(screen.queryByTestId('biz-home-confirm-VC-9')).toBeNull();
   });
 
   it('visit booked with the agent first name; verified hides the waiting banner; never a phone number', async () => {

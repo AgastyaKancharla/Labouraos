@@ -1,5 +1,6 @@
 import { paidAndIdCheckedBy, placedBy, registeredBy, sumOf } from '../target/work-credit';
 import { OwnTeam } from '../../common/rbac/own-team';
+import { teamLabel } from '../ceo-portal/ceo-team.service';
 import { leaveHalvesOf } from '../attendance/leave-units';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -83,7 +84,8 @@ export class TeamLeadScreensService {
     const chain = await this.scope.chainOf(actor.id);
     return {
       lead: { id: me.id, code: me.code, name: me.name, role: me.role },
-      teamName: me.teamName ?? null,
+      // B16 (5 Dec): the same name the Manager's screens show ("Team <first name>" until the CEO names it), never "Your team".
+      teamName: teamLabel(me),
       manager: chain.manager,
       members: await this.members(actor),
     };

@@ -45,7 +45,8 @@ export default function AddVacancy() {
   const [step, setStep] = useState<Step>(params.vacancyId ? 'otp' : 'form');
   const [vacancyId, setVacancyId] = useState<string | null>(params.vacancyId ?? null);
   const [confirmed, setConfirmed] = useState<VacancySummary | null>(null);
-  const [errors, setErrors] = useState<VacancyErrors>({});
+  // Errors show after the first "Save" and then follow the form as it is fixed (5 Dec: they stayed red after a fix).
+  const [tried, setTried] = useState(false);
   const [ownerTold, setOwnerTold] = useState(false);
   /** 409 BELOW_MINIMUM_WAGE_TICK_REQUIRED on confirm: the legal minimum to show with the tick. */
   const [tickFor, setTickFor] = useState<number | null>(null);
@@ -54,7 +55,6 @@ export default function AddVacancy() {
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
   const today = todayKeyIst();
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const err = (key: keyof typeof form) => (errors[key] ? t(errors[key]!) : null);
   const failure = (e: unknown) => setProblem(errorText(t, e));
   const header = <AppHeader title={t('vacancy.title')} onBack={() => router.back()} />;
   const profileId = activeProfile?.kind === 'business' ? activeProfile.id : null;
@@ -91,10 +91,12 @@ export default function AddVacancy() {
   const tradeChoices: Choice[] = trades.map((tr) => ({ value: tr.name, label: tr.name }));
   const zone = activeProfile?.kind === 'business' ? (activeProfile.minimumWageZone ?? null) : null;
   const below = belowLegalMinimum(trade, form, zone);
+  const errors: VacancyErrors = tried ? validateVacancy(form, trade, zone) : {};
+  const err = (key: keyof typeof form) => (errors[key] ? t(errors[key]!) : null);
 
   const saveDraft = async () => {
     const found = validateVacancy(form, trade, zone);
-    setErrors(found);
+    setTried(true);
     if (Object.keys(found).length > 0) return;
     setBusy(true);
     setProblem(null);

@@ -248,7 +248,7 @@ export default function Salaries() {
             title={`Send ${sheet.label} pay to the CEO`}
             description={`${formatINR(sheet.totals.netPaise)} net for ${sheet.totals.people} people, worked out from attendance and approved leave. Working days with no attendance are marked absent first; the sheet is then frozen and the CEO approves the total or sends it back.`}
             confirmLabel="Send to the CEO"
-            disabled={sheet.missingSalary.length > 0}
+            disabled={sheet.missingSalary.length > 0 || (sheet.totals?.people ?? 0) === 0}
             run={() => api.post(`/finance/salaries/${sheet.month}/prepare`)}
             success="Sent to the CEO for approval"
           />

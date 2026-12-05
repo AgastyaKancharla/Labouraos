@@ -40,7 +40,8 @@ export function BottomBar({ items, centre, testID }: Props) {
       <View style={[styles.pill, it.active && styles.pillOn]}>
         <Icon name={it.icon} size={22} color={it.active ? colors.navy : colors.soft} />
       </View>
-      <Text style={[styles.label, it.active && styles.labelOn]} numberOfLines={1}>
+      {/* Long words (Malayalam, Tamil) wrap to a second line instead of being cut at 360 px (5 Dec). */}
+      <Text style={[styles.label, it.active && styles.labelOn]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
         {it.label}
       </Text>
     </Pressable>
@@ -53,7 +54,7 @@ export function BottomBar({ items, centre, testID }: Props) {
           <View style={styles.fab}>
             <Icon name={centre.icon} size={26} color={colors.white} />
           </View>
-          <Text style={[styles.label, styles.labelOn]} numberOfLines={1}>
+          <Text style={[styles.label, styles.labelOn]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
             {centre.label}
           </Text>
         </Pressable>
@@ -69,14 +70,14 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     justifyContent: 'space-around',
     paddingTop: 10,
-    paddingHorizontal: 6,
+    paddingHorizontal: 2,
     backgroundColor: colors.surface,
     ...shadow.bar,
   },
   item: { flex: 1, alignItems: 'center', gap: 4, minHeight: 52 },
   pill: { width: 56, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   pillOn: { backgroundColor: colors.blue100 },
-  label: { fontFamily: fonts.body600, fontSize: 12, color: colors.soft },
+  label: { fontFamily: fonts.body600, fontSize: 11, lineHeight: 14, color: colors.soft, textAlign: 'center' },
   labelOn: { color: colors.navy, fontFamily: fonts.body700 },
   centre: { flex: 1, alignItems: 'center', gap: 4, marginTop: -30 },
   fab: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center', ...shadow.fab },

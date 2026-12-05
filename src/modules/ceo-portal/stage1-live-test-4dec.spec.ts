@@ -59,6 +59,8 @@ describe('C-Placement: a ₹499 first hire has no guarantee', () => {
       placement: { findFirst: jest.fn().mockResolvedValue(placementRow(plan)), findMany: jest.fn().mockResolvedValue([]) },
       statusHistory: { findMany: jest.fn().mockResolvedValue([]) },
       followUpTask: { findMany: jest.fn().mockResolvedValue([]) },
+      // The ₹499 first hire's own invoice, listed on the placement (5 Dec 2026).
+      payment: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     return new CeoPlacementsService(prisma as never, pricing as never);
   };

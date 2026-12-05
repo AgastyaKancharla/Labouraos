@@ -31,6 +31,14 @@ describe('the app languages (1 Dec)', () => {
     }
   });
 
+  // 5 Dec: the payout screen and "My signed documents" were English in every other language.
+  it.each(Object.entries(TRANSLATIONS))('%s: every screen word is translated (no English left over)', (_code, dict) => {
+    // The brand tagline stays English: it is part of the logo on the welcome screen.
+    const englishByDesign = new Set<string>(['welcome.brandTagline']);
+    const missing = Object.keys(en).filter((key) => !englishByDesign.has(key) && !(dict as Record<string, string | undefined>)[key]);
+    expect(missing).toEqual([]);
+  });
+
   it.each(['hi', 'kn', 'te', 'ta', 'ml'] as const)('%s inbox words keep the same {slots} as English', (code) => {
     for (const [key, value] of Object.entries(PUSH_STRINGS[code])) {
       expect([key, slots(value ?? '')]).toEqual([key, slots(PUSH_STRINGS.en[key as keyof typeof PUSH_STRINGS.en])]);

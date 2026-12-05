@@ -108,7 +108,7 @@ export default function RegisterBusiness() {
 
         <Card title={t('business.sectionContact')} accent="royal">
           <View style={styles.gap}>
-            <TextField label={t('business.contactName')} value={draft.contactName} onChangeText={(v) => set('contactName', v)} error={err('contactName')} testID="biz-contact-name" />
+            <TextField label={t('business.contactName')} value={draft.contactName} onChangeText={(v) => set('contactName', v)} error={err('contactName')} required testID="biz-contact-name" />
             <SelectField label={t('business.contactRole')} value={draft.contactRole} choices={contactRoleChoices(t)} onChange={(v) => set('contactRole', v)} required error={err('contactRole')} testID="biz-contact-role" />
             <Text variant="muted">{t('business.contactPhoneNote')}</Text>
           </View>
@@ -116,7 +116,7 @@ export default function RegisterBusiness() {
 
         <Card title={t('business.sectionBusiness')} accent="orange">
           <View style={styles.gap}>
-            <TextField label={t('business.boardName')} value={draft.boardName} onChangeText={(v) => set('boardName', v)} error={err('boardName')} testID="biz-board-name" />
+            <TextField label={t('business.boardName')} value={draft.boardName} onChangeText={(v) => set('boardName', v)} error={err('boardName')} required testID="biz-board-name" />
             <TextField label={t('business.legalName')} value={draft.legalName} onChangeText={(v) => set('legalName', v)} hint={t('business.legalNameHint')} testID="biz-legal-name" />
             <SelectField label={t('business.type')} value={draft.businessType} choices={businessTypeChoices(t)} onChange={(v) => set('businessType', v)} required error={err('businessType')} testID="biz-type" />
             <SelectField
@@ -143,7 +143,7 @@ export default function RegisterBusiness() {
         <Card title={t('business.sectionAddress')} accent="cyan">
           <View style={styles.gap}>
             <TextField label={t('business.shopNumber')} value={draft.shopNumber} onChangeText={(v) => set('shopNumber', v)} testID="biz-shop-no" />
-            <TextField label={t('business.street')} value={draft.street} onChangeText={(v) => set('street', v)} error={err('street')} testID="biz-street" />
+            <TextField label={t('business.street')} value={draft.street} onChangeText={(v) => set('street', v)} error={err('street')} required testID="biz-street" />
             <TextField label={t('business.landmark')} value={draft.landmark} onChangeText={(v) => set('landmark', v)} testID="biz-landmark" />
             <SelectField
               label={t('form.area')}

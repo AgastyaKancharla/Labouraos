@@ -26,6 +26,8 @@ interface Row {
   salaryMinPaise: number | null;
   salaryMaxPaise: number | null;
   belowLegalMinimum: boolean;
+  /** The owner was told and ticked (below the minimum only warns, 1 Dec). */
+  ownerToldMinimumWage?: boolean;
   replacement: boolean;
   openDays: number;
   matches: number;
@@ -107,7 +109,14 @@ export default function VacanciesList() {
       csv: (r) => `${r.role} x${r.headcount} · ${r.business.name}`,
     },
     { key: 'salary', header: 'Salary / month', cell: (r) => salaryRange(r.salaryMinPaise, r.salaryMaxPaise), csv: (r) => salaryRange(r.salaryMinPaise, r.salaryMaxPaise), hideOnPhone: true },
-    { key: 'wage', header: 'Wage check', cell: (r) => (r.belowLegalMinimum ? <StatusPill tone="warn">Below legal min</StatusPill> : '—'), csv: (r) => (r.belowLegalMinimum ? 'Below legal minimum' : ''), hideOnPhone: true },
+    {
+      key: 'wage',
+      header: 'Wage check',
+      // Below the legal minimum only warns; the owner ticks that he was told (1 Dec), so such a vacancy can be live (B7).
+      cell: (r) => (r.belowLegalMinimum ? <StatusPill tone="warn">{r.ownerToldMinimumWage ? 'Below legal min · owner told' : 'Below legal min'}</StatusPill> : '—'),
+      csv: (r) => (r.belowLegalMinimum ? (r.ownerToldMinimumWage ? 'Below legal minimum (owner told)' : 'Below legal minimum') : ''),
+      hideOnPhone: true,
+    },
     { key: 'open', header: 'Open for', cell: (r) => (r.openDays === 1 ? '1 day' : `${r.openDays} days`), csv: (r) => r.openDays },
     { key: 'matches', header: 'Matches', cell: (r) => r.matches, csv: (r) => r.matches, hideOnPhone: true },
     { key: 'shown', header: 'Shown', cell: (r) => r.shown, csv: (r) => r.shown, hideOnPhone: true },

@@ -33,6 +33,7 @@ describe('CustomerWorkersService (a worker left, in the app)', () => {
       joinedDate: new Date('2026-11-01T00:00:00.000Z'),
       joiningDate: new Date('2026-11-01T00:00:00.000Z'),
       rootPlacementId: null,
+      firstHirePlan: null as string | null,
       vacancy: { tradeSkill: 'Cook', branchId: null },
       jobSeeker: { name: 'Ravi Kumar' },
       replacementClaims: [],
@@ -199,6 +200,17 @@ describe('CustomerWorkersService (a worker left, in the app)', () => {
     await expect(service.reportLeft('acc-1', 'prof-1', 'pl-1', { workerLeftOn: '2026-11-19', reason: 'resigned' })).rejects.toMatchObject({ response: expect.objectContaining({ field: 'reason' }) });
     await service.reportLeft('acc-1', 'prof-1', 'pl-1', { workerLeftOn: '2026-11-19', reason: 'never_joined' });
     expect(tx.customerWorkerLeftReport.create.mock.calls[0][0].data.reason).toBe('never_joined');
+  });
+
+  it('5 Dec: a ₹499 first hire without the guarantee promises no free replacement and cannot be reported for one', async () => {
+    const starter = setup({ rows: [placement({ firstHirePlan: 'starter' })] });
+    const row = (await starter.service.workers('acc-1', 'prof-1')).workers[0];
+    expect(row).toMatchObject({ state: 'no_guarantee', guaranteeLastDay: null });
+    await expect(starter.service.reportLeft('acc-1', 'prof-1', 'pl-1', { workerLeftOn: '2026-11-19', reason: 'resigned' })).rejects.toMatchObject({ status: 409 });
+    expect(starter.tx.customerWorkerLeftReport.create).not.toHaveBeenCalled();
+    // Once the guarantee is added the placement says 'guarantee' and the 60 days apply as usual.
+    const upgraded = setup({ rows: [placement({ firstHirePlan: 'guarantee' })] });
+    expect((await upgraded.service.workers('acc-1', 'prof-1')).workers[0]).toMatchObject({ state: 'can_report', guaranteeLastDay: '2026-12-31' });
   });
 
   it('a worker due to join later is not reportable yet', async () => {

@@ -5,6 +5,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnApplicationBootstrap,
   Optional,
 } from '@nestjs/common';
 import { AttendanceDay, AttendanceSegment, Prisma, PricingPolicy } from '@prisma/client';
@@ -161,7 +162,7 @@ export interface TodayView {
 }
 
 @Injectable()
-export class AttendanceService {
+export class AttendanceService implements OnApplicationBootstrap {
   private readonly logger = new Logger(AttendanceService.name);
 
   constructor(
@@ -176,6 +177,29 @@ export class AttendanceService {
     @Optional() private readonly notificationService?: NotificationService,
     @Optional() private readonly leave?: LeaveService,
   ) {}
+
+  /** Once at start-up, outside tests, in the background (B11, 5 Dec). */
+  onApplicationBootstrap(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    void this.absentForNoWork(this.clock.now()).catch((error: unknown) => {
+      this.logger.warn(`Attendance 0-minute day repair failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+
+  /**
+   * Closed days of this month saved as "Half day" with no production at all (before 5 Dec a
+   * 0-minute day counted as a half day) now count as absent, like classifyDay. Only days nobody
+   * changed by hand and with no half day of leave; only this month, which payroll has not closed.
+   */
+  async absentForNoWork(now: Date): Promise<number> {
+    const ist = new Date(now.getTime() + 330 * 60_000);
+    const monthStart = new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1));
+    const done = await this.prisma.attendanceDay.updateMany({
+      where: { date: { gte: monthStart }, dayType: 'half', productionSeconds: 0, logoutAt: { not: null }, dayTypeChangedAt: null, leaveHalf: null },
+      data: { dayType: 'absent', shortfallSeconds: 0, makeUpSeconds: 0 },
+    });
+    return done.count;
+  }
 
   /** The person's own shift, or the company shift (decided 21 Nov). */
   async shiftOf(staffId: string, policy?: PricingPolicy): Promise<StaffShift> {

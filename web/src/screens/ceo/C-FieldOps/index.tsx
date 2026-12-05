@@ -75,7 +75,7 @@ export default function FieldOpsScreen() {
     { key: 'shown', header: 'Shown', cell: (r) => r.shown, csv: (r) => r.shown, align: 'right', hideOnPhone: true },
     { key: 'int', header: 'Interviews', cell: (r) => r.interviews, csv: (r) => r.interviews, align: 'right', hideOnPhone: true },
     { key: 'geo', header: 'GPS mismatches', cell: (r) => r.geofenceMismatches || '—', csv: (r) => r.geofenceMismatches, align: 'right', hideOnPhone: true },
-    { key: 'flags', header: 'Flags', cell: (r) => (r.openFlags.length ? <StatusPill tone="warn">{[...new Set(r.openFlags)].map((k) => humanize(k)).join(', ')}</StatusPill> : '—'), filter: 'select', filterValue: (r) => (r.openFlags.length ? 'Flagged' : 'None'), csv: (r) => r.openFlags.join(' ') },
+    { key: 'flags', header: 'Flags', cell: (r) => (r.openFlags.length ? <StatusPill tone="warn">{[...new Set(r.openFlags)].map((k) => humanize(k)).join(', ')}</StatusPill> : '—'), filter: 'select', filterValue: (r) => (r.openFlags.length ? 'Flagged' : 'None'), csv: (r) => [...new Set(r.openFlags)].map((k) => humanize(k)).join(', ') },
   ];
   const agentOptions = (d?.agents ?? []).map((a) => ({ value: a.id, label: a.name }));
 

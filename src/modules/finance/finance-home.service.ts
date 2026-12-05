@@ -94,7 +94,12 @@ export class FinanceHomeService {
       this.books.today(now),
       this.gstLastMonth(now),
     ]);
-    const refunds = payoutView.rows.filter((r) => (r.type === 'refund' || r.type === 'duplicate_refund') && r.state !== 'with_ceo' && r.state !== 'failed');
+    const allRefunds = payoutView.rows.filter((r) => (r.type === 'refund' || r.type === 'duplicate_refund') && r.state !== 'with_ceo' && r.state !== 'failed');
+    // NB-03 (5 Dec 2026): a refund with no payout details yet (or flagged, or in the 48-hour wait) cannot
+    // be paid today: it is "waiting for bank details", not counted as ready to pay.
+    const WAITING = ['no_details', 'flagged', 'waiting_48h'];
+    const refunds = allRefunds.filter((r) => !WAITING.includes(r.state));
+    const refundsWaitingDetails = allRefunds.filter((r) => WAITING.includes(r.state));
     const withCeo = payoutView.rows.filter((r) => r.state === 'with_ceo');
     const payoutsReady = payoutView.rows.filter((r) => r.state === 'ready' && (r.type === 'referral_payout' || r.type === 'joining_reward'));
     const failed = payoutView.rows.filter((r) => r.state === 'failed');
@@ -113,6 +118,7 @@ export class FinanceHomeService {
       },
       todo: {
         refundsWithinLimit: { count: refunds.length, paise: sumPaise(refunds.map((r) => r.amountPaise)) },
+        refundsWaitingDetails: { count: refundsWaitingDetails.length, paise: sumPaise(refundsWaitingDetails.map((r) => r.amountPaise)) },
         refundsWithCeo: { count: withCeo.length, paise: sumPaise(withCeo.map((r) => r.amountPaise)) },
         paymentsToSort: { count: credits.length, paise: sumPaise(credits.map((c) => c.amountPaise)) },
         payoutsReady: { count: payoutsReady.length, paise: sumPaise(payoutsReady.map((r) => r.amountPaise)) },

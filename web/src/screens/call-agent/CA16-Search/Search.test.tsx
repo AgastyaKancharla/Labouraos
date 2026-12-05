@@ -24,7 +24,9 @@ describe('Search (CA16)', () => {
     expect(await screen.findByRole('link', { name: /Ramesh Gowda/ })).toHaveAttribute('href', '/call-agent/people/JS-00198');
     expect(screen.getByText(/Job seeker · JS-00198 · \*\*\*\*\*\*4412/)).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Job seekers 2' })).toBeInTheDocument();
-    expect(screen.getByText('verified · 1 open vacancies')).toBeInTheDocument();
+    expect(screen.getByText('Verified · 1 open vacancies')).toBeInTheDocument();
+    // Stored codes read as words (B16, 5 Dec).
+    expect(screen.getByText('Pending activation')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Job seeker' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Businesses 1' }));
     await waitFor(() => expect(api.calls('GET /search').some((c) => c.query.get('type') === 'business')).toBe(true));
