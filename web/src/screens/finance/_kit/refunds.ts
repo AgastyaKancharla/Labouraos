@@ -24,6 +24,8 @@ export interface RefundRow {
 export interface PayValues {
   utr: string;
   receiverNameShown: string;
+  /** 5 Dec 2026: the day the money left the bank (yyyy-mm-dd, IST); the server defaults to today. */
+  paidOn?: string;
 }
 
 /**
@@ -47,7 +49,7 @@ export async function approveAndPay(row: Pick<RefundRow, 'state' | 'kind' | 'pay
       throw e;
     }
   }
-  await api.post(`/finance/payouts/${paymentId}/pay`, { utr: pay.utr, receiverNameShown: pay.receiverNameShown });
+  await api.post(`/finance/payouts/${paymentId}/pay`, { utr: pay.utr, receiverNameShown: pay.receiverNameShown, paidOn: pay.paidOn || undefined });
   return { sentToCeo: false };
 }
 

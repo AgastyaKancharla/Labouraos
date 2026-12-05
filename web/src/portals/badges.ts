@@ -19,12 +19,20 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
   },
   'review-flags': async () => (await api.get<unknown[]>('/review-flags', { query: { status: 'open' } })).length,
   'refunds-due': async () => (await api.get<unknown[]>('/refunds/due')).length,
+  // S10 (5 Dec 2026): Finance's Refunds — owed by the rules and not raised yet, plus approved and
+  // waiting to be paid (and failed at the bank); not the ones with the CEO.
+  'finance-refunds-open': async () =>
+    (await api.get<{ rows: { state: string; approval: string }[] }>('/finance/refunds')).rows.filter((r) => r.approval !== 'with_ceo' && ['due', 'to_pay', 'failed'].includes(r.state)).length,
   // Requests waiting for this Team Lead or Manager (GET /requests/waiting, scoped by the reporting line).
   'requests-open': async () => (await api.get<unknown[]>('/requests/waiting')).length,
   // Team Lead sidebar (GET /team-lead/*, Team Leads only).
   'calls-to-review': async () => (await api.get<{ summary: { toListen: number } }>('/team-lead/quality')).summary.toListen,
   'registrations-to-check': async () => (await api.get<{ summary: { toCheck: number } }>('/team-lead/registrations')).summary.toCheck,
-  'visit-proof-to-check': async () => (await api.get<{ summary: { toCheck: number } }>('/team-lead/visits')).summary.toCheck,
+  // 5 Dec (M-2): every unchecked flagged visit of the last 30 days, not only today's.
+  'visit-proof-to-check': async () => {
+    const summary = (await api.get<{ summary: { toCheck: number; toCheckAllDays?: number } }>('/team-lead/visits')).summary;
+    return summary.toCheckAllDays ?? summary.toCheck;
+  },
   // Finance sidebar (GET /finance/counts, Finance and CEO only).
   'bank-credits-unmatched': async () => (await financeCounts()).bankCreditsUnmatched,
   'invoices-unpaid': async () => (await financeCounts()).invoicesUnpaid,

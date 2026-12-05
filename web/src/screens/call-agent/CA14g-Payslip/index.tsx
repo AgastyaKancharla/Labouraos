@@ -29,6 +29,12 @@ export default function MyPayslips() {
   // The newest released payslip until the person picks another month.
   const month = picked || months[0]?.month || '';
   const setMonth = setPicked;
+  // 5 Dec 2026 (M-2): where my salary is paid, masked (Finance keeps it). Never blocks the page.
+  const account = useQuery({
+    queryKey: ['payroll', 'my-salary-account'],
+    queryFn: () => api.get<{ account: { method: 'upi' | 'bank'; masked: string; ifsc: string | null; holderName: string } | null }>('/payroll/my-salary-account'),
+    retry: false,
+  });
   const slip = useQuery({
     queryKey: ['payroll', 'my-payslips', month],
     queryFn: () => api.get<Payslip>(`/payroll/my-payslips/${month}`),
@@ -51,6 +57,13 @@ export default function MyPayslips() {
   return (
     <div className={portal.family === 'portal' ? 'lb-page' : 'lb-page lb-ca'} style={{ maxWidth: 900, margin: '0 auto', width: '100%' }}>
       <TopBar icon="salaries" iconTone="good" title={t('payslip.title')} actions={actions} />
+      {account.data && (
+        <p className="lb-payslip-account" style={{ margin: '0 0 12px', fontSize: 13.5 }}>
+          {account.data.account
+            ? `Your salary is paid to ${account.data.account.method === 'upi' ? 'UPI' : 'bank account'} ${account.data.account.masked}${account.data.account.ifsc ? ` (IFSC ${account.data.account.ifsc})` : ''} · ${account.data.account.holderName}. Wrong? Tell Finance.`
+            : 'Finance has not saved the account your salary is paid to yet. Give them your bank account or UPI ID.'}
+        </p>
+      )}
       {list.error && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       {list.isPending && <SkeletonCard height={420} />}
       {list.data && months.length === 0 && <EmptyState emoji="🧾" title={t('payslip.none')} />}

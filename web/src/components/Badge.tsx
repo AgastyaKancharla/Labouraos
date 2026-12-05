@@ -50,7 +50,7 @@ export function StatusPill({ tone, children, title }: { tone: StatusTone; childr
 /** The small count bubble on sidebar items (`.nbadge`). */
 export function NavBadge({ tone, count, label }: { tone: BadgeTone; count: number; label?: string }) {
   return (
-    <span className={`nbadge lb-nbadge--${tone}`} aria-label={label}>
+    <span className={`nbadge lb-nbadge--${tone}`} aria-label={label} title={label}>
       {count}
     </span>
   );

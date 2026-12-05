@@ -161,7 +161,7 @@ export function useConversationAction<TBody, TResult = unknown>(id: string | nul
   });
 }
 
-export function useLeadAction<TBody>(action: 'outcome' | 'take') {
+export function useLeadAction<TBody>(action: 'outcome' | 'take' | 'assign') {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body?: TBody }) => api.post(`/referral-leads/${encodeURIComponent(id)}/${action}`, body ?? {}),

@@ -10,7 +10,7 @@ import { formatINR } from '../../../lib/format/money';
 import { formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useT } from '../../../i18n/I18nProvider';
-import { FormAction } from './kit';
+import { FormAction, utrWarning } from './kit';
 
 /**
  * "Add from statement" — Finance types one credit from the bank statement
@@ -116,7 +116,7 @@ export function AddFromStatement({ variant = 'primary' }: { variant?: 'primary' 
             </FieldShell>
           </div>
           <MoneyField label="Amount credited" value={amountPaise} onChange={setAmountPaise} required />
-          <TextField label="UTR / reference" value={utr} onChange={setUtr} required placeholder="12-digit UTR" hint="The bank's reference for this line (spaces are ignored). The same UTR is never added twice." />
+          <TextField label="UTR / reference" value={utr} onChange={setUtr} required placeholder="12-digit UTR" hint={utrWarning(utr) ?? "The bank's reference for this line (spaces are ignored). The same UTR is never added twice."} />
           <TextField label="Payer name (if shown)" value={payerName} onChange={setPayerName} />
           <TextField label="Narration / note" value={remark} onChange={setRemark} hint="Copy it as written; a payment reference here matches it automatically" />
           {error && (

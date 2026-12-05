@@ -12,6 +12,7 @@ export type BadgeSource =
   | 'login-codes'
   | 'review-flags'
   | 'refunds-due'
+  | 'finance-refunds-open'
   | 'interviews-today'
   | 'callbacks-waiting'
   | 'requests-open'
@@ -29,7 +30,8 @@ export interface NavItemDef {
   screen: string;
   label: MessageKey;
   icon: NavIconName;
-  badge?: { tone: BadgeTone; source: BadgeSource };
+  /** `hint`: what the number counts, read by screen readers and shown on hover. */
+  badge?: { tone: BadgeTone; source: BadgeSource; hint?: string };
   /** Shown only while the server is in test mode (GET /ceo/test-messages/status). */
   testOnly?: boolean;
 }

@@ -14,6 +14,7 @@ import { useJobs, type HistoryRow, type Profile, type SeekerProfile } from './ap
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { ResendResultLink } from '../../../components/ResendResultLink';
+import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
 import { clock12, salaryRange, time12 } from './format';
 
 function initials(name: string): string {
@@ -113,6 +114,12 @@ export function Glance({ profile }: { profile: SeekerProfile }) {
         <span>{t('ca.glance.hits')}</span>
         <span className={`tag ${g.hits >= g.maxHits - 1 && g.hits > 0 ? 'tr' : 'tn'}`}>{t('ca.glance.hitsValue', { hits: g.hits, max: g.maxHits })}</span>
       </div>
+      {g.hits > 0 && (
+        <div className="row">
+          <span />
+          <AskToRemoveHit jobSeekerId={profile.id} hitCount={g.hits} />
+        </div>
+      )}
       <div className="row">
         <span>{t('ca.glance.bestTime')}</span>
         <b>

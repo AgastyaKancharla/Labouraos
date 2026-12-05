@@ -280,7 +280,7 @@ export default function CeoExpenses() {
               pageSize={20}
             />
             <p className="fin-note" style={{ padding: '0 16px 14px' }}>
-              Salaries, payouts and rewards come in automatically · everything else is entered with the bill attached · amounts over {formatINR(limit)} (set in Settings) need your approval
+              Salaries, payouts and rewards come in automatically · everything else is entered with the bill attached · amounts of {formatINR(limit)} and above (set in Settings) need your approval
             </p>
           </Card>
           <Card title="Latest entries" aside={<AddExpense />} flush>

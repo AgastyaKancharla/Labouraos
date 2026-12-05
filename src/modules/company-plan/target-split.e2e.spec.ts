@@ -262,7 +262,7 @@ describe('Automatic target split', () => {
     expect((await put('mgrA', '/manager/targets/split', { ...ahead, rows: [{ teamLeadId: tlD.id, paid: 5 }] })).status).toBe(200);
     let board = (await get('mgrA', `/manager/targets?year=${ahead.year}&month=${ahead.month}`)).body;
     const share = board.plan.share.paid as number;
-    expect((await post('mgrA', `/staff/${tlD.id}/deactivate`, {})).status).toBe(200);
+    expect((await post('mgrA', `/staff/${tlD.id}/deactivate`, { reason: 'Left the company' })).status).toBe(200);
     const row = (await prisma.teamPlan.findMany({ where: { ...ahead } })).find((p) => p.teamLeadId === tlD.id)!;
     expect(row.paid).toBeNull();
     expect(row.handSetFields).toEqual([]);
@@ -285,7 +285,7 @@ describe('Automatic target split', () => {
     expect(before[0]!.candidatesActivated! + before[1]!.candidatesActivated!).toBe(paidA);
 
     // ca2 leaves having done nothing: all of ca2's target goes to ca1; the team's number does not change.
-    expect((await post('mgrA', `/staff/${people.ca2.id}/deactivate`, {})).status).toBe(200);
+    expect((await post('mgrA', `/staff/${people.ca2.id}/deactivate`, { reason: 'Left the company' })).status).toBe(200);
     expect((await teamA()).paid).toBe(paidA);
     expect((await target('ca1', { year, month }))!.candidatesActivated).toBe(paidA);
     expect((await teamA()).leaverCredit).toMatchObject({ people: { [people.ca2.id]: { } } });
@@ -312,7 +312,7 @@ describe('Automatic target split', () => {
     expect((await put('mgrA', '/manager/targets/split', { year, month, rows: [{ teamLeadId: tlE.id, paid: 5 }] })).status).toBe(200);
     const mine = async () => (await prisma.teamPlan.findMany({ where: { year, month } })).filter((p) => [people.tlA.id, people.tlB.id, tlE.id].includes(p.teamLeadId));
     const shareBefore = (await mine()).reduce((n, p) => n + (p.paid ?? 0), 0);
-    expect((await post('mgrA', `/staff/${tlE.id}/deactivate`, {})).status).toBe(200);
+    expect((await post('mgrA', `/staff/${tlE.id}/deactivate`, { reason: 'Left the company' })).status).toBe(200);
     const after = await mine();
     expect(after.find((p) => p.teamLeadId === tlE.id)!.paid).toBeNull();
     expect(after.reduce((n, p) => n + (p.paid ?? 0), 0)).toBe(shareBefore);

@@ -17,7 +17,8 @@ describe('Security AC-4: money is stripped from audit rows except for the CEO an
     const row = { id: 'a1', before: { amountPaise: 99900, status: 'pending' }, after: { amountPaise: 99900, placementFee: 800000, agreedSalary: 1600000, status: 'approved' }, reason: 'Approved payout of ₹999' };
     for (const role of ['team_lead', 'manager', 'call_agent', 'field_agent', undefined]) {
       const out = auditRowForViewer(row, role);
-      expect(out.after).toEqual({ agreedSalary: 1600000, status: 'approved' });
+      // 5 Dec 2026 (owner): a Manager does not see the agreed salary either.
+      expect(out.after).toEqual(role === 'manager' ? { status: 'approved' } : { agreedSalary: 1600000, status: 'approved' });
       expect(out.before).toEqual({ status: 'pending' });
       expect(out.reason).not.toContain('999');
     }

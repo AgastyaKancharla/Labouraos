@@ -645,7 +645,9 @@ export class StaffService {
     staffId: string,
     actor: JwtPayload,
     now: Date = new Date(),
+    reasonText?: string,
   ): Promise<{ staff: StaffView; sessionsRevoked: number }> {
+    const reason = String(reasonText ?? '').trim().slice(0, 500);
     const target = await this.prisma.staff.findUnique({
       where: { id: staffId },
       select: STAFF_VIEW_SELECT,
@@ -664,6 +666,11 @@ export class StaffService {
     await this.assertInManagerTree(actor, target.id);
     if (target.status === STAFF_STATUS.DEACTIVATED) {
       return { staff: target, sessionsRevoked: 0 };
+    }
+    // 5 Dec (Manager plan S7): a Manager's deactivation needs a reason (a mis-click on day one
+    // removed a working agent from every list); it is kept in the audit log.
+    if (actor.role === 'manager' && !reason) {
+      throw new BadRequestException('Say why they are being deactivated (for example "Left on 5 Dec")');
     }
     // Nobody is left reporting to a deactivated boss (rev 174–175, rule 15).
     const reports = await this.activeReportsOf(staffId);
@@ -729,6 +736,7 @@ export class StaffService {
         deactivatedAt: now.toISOString(),
         sessionsRevoked,
       },
+      ...(reason ? { reason } : {}),
     });
     if (TEAM_MEMBER_ROLES.includes(target.role)) {
       await this.splitHooks?.staffChanged({ kind: 'left', staffId, actorId: actor.sub });

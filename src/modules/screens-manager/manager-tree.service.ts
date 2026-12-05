@@ -5,6 +5,7 @@ import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { teamLabel } from '../ceo-portal/ceo-team.service';
 import { DAY_MS, DateRange, median } from '../ceo-portal/ceo-common';
 import { AGENT_ROLES } from './manager-common';
+import { paidAndIdCheckedBy, placedBy, registeredBy, sumOf } from '../target/work-credit';
 
 export interface TreePerson {
   id: string;
@@ -148,6 +149,18 @@ export class ManagerTreeService {
     });
   }
 
+  /** 5 Dec (Manager plan S7): everyone under the Manager who has left (deactivated), newest first, for "Left / inactive" and Reactivate. */
+  async leavers(managerId: string): Promise<Array<{ id: string; code: string; name: string; role: string; isIntern: boolean; teamLeadId: string | null; reportsToId: string | null; deactivatedAt: Date | null }>> {
+    const under = await this.scope.peopleUnder(managerId);
+    if (!under.length) return [];
+    return this.prisma.staff.findMany({
+      where: { id: { in: under }, role: { in: ['team_lead', ...AGENT_ROLES] }, status: 'deactivated' },
+      select: { id: true, code: true, name: true, role: true, isIntern: true, teamLeadId: true, reportsToId: true, deactivatedAt: true },
+      orderBy: { deactivatedAt: 'desc' },
+      take: 200,
+    });
+  }
+
   /** Ids of a team: the Team Lead and their agents. */
   teamIds(tree: ManagerTree, leadId: string): string[] {
     return tree.people.filter((p) => p.teamLeadId === leadId).map((p) => p.id);
@@ -163,9 +176,12 @@ export class ManagerTreeService {
     return tree.agents.filter((a) => !a.isOwnerAccount);
   }
 
-  /** Placements credited to these people: closed by them, or their own registered job seekers. */
+  /**
+   * Placements credited to these people: the one agent who closed it (5 Dec, Manager plan S5: no
+   * longer also the agent who registered the job seeker, so one placement never counts twice).
+   */
   private placementOwner(ids: string[]): Prisma.PlacementWhereInput {
-    return { OR: [{ createdByStaffId: { in: ids } }, { jobSeeker: { registeredByStaffId: { in: ids } } }] };
+    return { createdByStaffId: { in: ids } };
   }
 
   async counts(ids: string[], range: DateRange): Promise<WorkCounts> {
@@ -174,12 +190,15 @@ export class ManagerTreeService {
     }
     const r = { gte: range.from, lte: range.to };
     const owner = this.placementOwner(ids);
+    // 5 Dec (Manager plan S1/S5/S6, work-credit.ts): the agent targets' rules everywhere —
+    // registered and "paid and ID checked" for the agent each job seeker belongs to (assigned, else
+    // who registered him; assisted app sign-ups), placed = joined and fee paid, once, for who closed it.
     const [registered, paid, interviewsDone, offered, placed, leavers, signed, vacancies, closed, selected] = await Promise.all([
-      this.prisma.jobSeeker.count({ where: { registeredByStaffId: { in: ids }, createdAt: r } }),
-      this.prisma.jobSeeker.count({ where: { registeredByStaffId: { in: ids }, paymentReceivedAt: r } }),
+      registeredBy(this.prisma, ids, range.from, range.to).then(sumOf),
+      paidAndIdCheckedBy(this.prisma, ids, range.from, range.to).then(sumOf),
       this.prisma.interview.count({ where: { proposedByStaffId: { in: ids }, slotStartsAt: r, status: 'completed' } }),
       this.prisma.interview.count({ where: { proposedByStaffId: { in: ids }, resultRecordedAt: r, result: 'selected' } }),
-      this.prisma.placement.count({ where: { AND: [owner, { joinedDate: r, status: { not: 'cancelled' } }] } }),
+      placedBy(this.prisma, ids, range.from, range.to).then(sumOf),
       this.prisma.placement.findMany({ where: { AND: [owner, { dropoutReportedAt: r, joinedDate: { not: null } }] }, select: { joinedDate: true, dropoutReportedAt: true } }),
       this.prisma.businessAgreement.findMany({
         where: { signedAt: r, business: { OR: [{ accountAgentId: { in: ids } }, { leadCreatedByStaffId: { in: ids } }] } },
