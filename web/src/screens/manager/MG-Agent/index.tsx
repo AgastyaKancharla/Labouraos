@@ -16,6 +16,7 @@ import { hm, ms } from '../../ceo/_kit/format';
 import { monthLong, teamShort, type Forecast, Verdict } from '../_kit/kit';
 import { NoteActions, NotesList, type CoachingNote } from '../_kit/Notes';
 import { formatLateMinutes } from '../../../lib/format/late';
+import { AgentCalls } from './AgentCalls';
 
 interface AgentResponse {
   staff: { id: string; code: string; name: string; role: string; isIntern: boolean; photoUrl?: string | null };
@@ -105,7 +106,8 @@ export default function Agent() {
                 </table>
               </div>
             </Card>
-            <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 8 }}>{d && <ButtonLink to={to('Staff-Timeline', { staffId: d.staff.id })}>Day timeline</ButtonLink>}<ButtonLink to={to('MG-Attendance')}>Full report</ButtonLink></span>}>
+            {d && <AgentCalls staffId={d.staff.id} />}
+            <Card title="Attendance · this month" aside={<span style={{ display: 'flex', gap: 8 }}>{d && <ButtonLink to={to('Staff-Timeline', { staffId: d.staff.id })}>Day timeline</ButtonLink>}<ButtonLink to={to('C-Att-Person', { staffId: d?.staff.id ?? '' })}>Full report</ButtonLink></span>}>
               <div className="scrollx" style={{ maxHeight: 360, overflowY: 'auto' }}>
                 <table>
                   <thead>

@@ -6,6 +6,7 @@ import { StatGrid, StatTile } from '../../../components/StatTile';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { ButtonLink } from '../../../components/Button';
+import { Link } from 'react-router-dom';
 import { api } from '../../../lib/api/client';
 import { formatDayMonthIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -89,7 +90,10 @@ export default function TeamLeadScorecard() {
                   {d?.members.map((m) => (
                     <tr key={m.staff.id} style={{ cursor: 'pointer' }} onClick={() => navigate(to('MG-Agent', { id: m.staff.id }))}>
                       <td>
-                        <b>{m.staff.name}</b>
+                        {/* 5 Dec (S21): a real link, so the row is reachable by keyboard too. */}
+                        <Link to={to('MG-Agent', { id: m.staff.id })} onClick={(e) => e.stopPropagation()}>
+                          <b>{m.staff.name}</b>
+                        </Link>
                       </td>
                       <td>
                         {m.staff.role === 'field_agent' ? 'Field' : 'Call'}

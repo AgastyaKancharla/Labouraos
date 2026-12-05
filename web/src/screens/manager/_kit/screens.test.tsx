@@ -149,9 +149,17 @@ describe('Agents and one agent', () => {
       },
       'POST /manager/people/ca1/notes': { id: 'n2' },
       'POST /staff/ca1/reporting-line': { ok: true },
+      'GET /manager/agents/ca1/calls': {
+        date: '2026-11-09',
+        calls: [{ id: 'c1', code: 'CL-1', at: '2026-11-09T05:00:00Z', direction: 'outbound', answered: true, durationSec: 125, subject: { type: 'job_seeker', id: 'js1', code: 'JS-00011' }, hasRecording: true }],
+      },
     });
     render(<Agent />, '/manager/agents/ca1', '/manager/agents/:id');
     expect(await screen.findByText('Arun P · call agent · Team North')).toBeInTheDocument();
+    // 5 Dec (S12): the agent's calls, with Listen when a recording is kept; Full report opens this person.
+    expect(await screen.findByText('JS-00011')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Listen' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Full report' })).toHaveAttribute('href', '/manager/attendance/person/ca1');
     expect(screen.getByText('30 of 45')).toBeInTheDocument();
     expect(screen.getByText('Short by 15')).toBeInTheDocument();
     expect(screen.getByText('Thu 5')).toBeInTheDocument();

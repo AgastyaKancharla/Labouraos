@@ -254,6 +254,45 @@ export class ManagerPeopleService {
   }
 
   /** MG-Agent: one agent's targets and pace, this month's attendance, work quality and coaching notes. */
+  /**
+   * 5 Dec (Manager browser test S12): one agent's calls on a day (default today), newest first,
+   * 200 at most — time, in or out, answered, length, who (code only) and whether a recording is
+   * kept (it opens through GET /calls/:id/recording, audited there). Only an agent in his tree.
+   */
+  async agentCalls(actor: Actor, staffId: string, now: Date, dayText?: string) {
+    const tree = await this.tree.load(actor.id);
+    const a = await this.tree.person(tree, staffId);
+    const day = dayText && /^\d{4}-\d{2}-\d{2}$/.test(dayText) ? dayText : istDayKey(now);
+    const from = istStartOfDay(day);
+    const rows = await this.prisma.callRecord.findMany({
+      where: { staffId: a.id, createdAt: { gte: from, lt: new Date(from.getTime() + DAY_MS) } },
+      select: { id: true, code: true, createdAt: true, direction: true, answered: true, durationSec: true, subjectType: true, subjectId: true, recordingStoragePath: true, recordingDeletedAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    const ids = (type: string) => rows.filter((r) => r.subjectType === type && r.subjectId).map((r) => r.subjectId!);
+    const [seekers, businesses, partners] = await Promise.all([
+      ids('job_seeker').length ? this.prisma.jobSeeker.findMany({ where: { id: { in: ids('job_seeker') } }, select: { id: true, code: true } }) : [],
+      ids('business').length ? this.prisma.business.findMany({ where: { id: { in: ids('business') } }, select: { id: true, code: true } }) : [],
+      ids('referral').length ? this.prisma.referral.findMany({ where: { id: { in: ids('referral') } }, select: { id: true, code: true } }) : [],
+    ]);
+    const codeOf = (type: string | null, id: string | null) =>
+      (type === 'job_seeker' ? seekers : type === 'business' ? businesses : type === 'referral' ? partners : []).find((r) => r.id === id)?.code ?? null;
+    return {
+      date: day,
+      calls: rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        at: r.createdAt.toISOString(),
+        direction: r.direction,
+        answered: r.answered,
+        durationSec: r.durationSec,
+        subject: r.subjectType ? { type: r.subjectType, id: r.subjectId, code: codeOf(r.subjectType, r.subjectId) } : null,
+        hasRecording: Boolean(r.recordingStoragePath && !r.recordingDeletedAt),
+      })),
+    };
+  }
+
   async agent(actor: Actor, staffId: string, now: Date) {
     const tree = await this.tree.load(actor.id);
     const a = await this.tree.person(tree, staffId);

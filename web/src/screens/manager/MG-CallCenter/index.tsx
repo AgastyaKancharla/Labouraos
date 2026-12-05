@@ -93,7 +93,7 @@ export default function ManagerCallCenter() {
       {tab === 'live' ? (
         <div className="panel" style={{ padding: '6px 18px 14px' }}>
           <DataTable columns={columns} rows={d?.rows} rowKey={(r) => r.staff.id} caption="Call agents" loading={q.isPending} error={q.error} onRetry={() => void q.refetch()} download="call-center" emptyTitle="No call agents in your teams yet." onRowClick={(r) => navigate(to('MG-Agent', { id: r.staff.id }))} />
-          <div className="ceo-note">Counts come from the calling company, never typed by agents · recordings open from each call in the agent's history</div>
+          <div className="ceo-note">Counts come from the calling company, never typed by agents · each agent's calls, with recordings when kept, are on the agent's page</div>
         </div>
       ) : (
         <div className="two-col">
