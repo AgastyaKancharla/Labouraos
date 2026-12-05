@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
-import { ErrorState } from '../../../components/ErrorState';
+import { EmptyState, ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { StatusPill } from '../../../components/Badge';
 import { DateField, TextField } from '../../../components/fields';
@@ -15,8 +15,9 @@ import { formatDateIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { FormAction, Note, utrWarning } from '../_kit/kit';
-import { approveAndPay, rejectRefund, sendToCeo, type RefundRow } from '../_kit/refunds';
+import { FormAction, maxChars, Note, utrWarning } from '../_kit/kit';
+import { approveAndPay, daysLeftText, rejectRefund, sendToCeo, type RefundRow } from '../_kit/refunds';
+import { PayoutDetailsLink } from '../_kit/payoutLink';
 import '../_kit/fin.css';
 
 /**
@@ -70,7 +71,15 @@ export default function RefundDetail() {
   return (
     <div className="lb-page">
       <TopBar icon="refunds" iconTone="orange" back={{ to: to('FN-Refunds'), label: 'Refunds' }} title={title} subtitle="One refund with every check, ready to pay." showSearch={false} />
-      {query.error && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
+      {query.error &&
+        // NB-10 (5 Dec 2026): say what was not found, with the way back.
+        (query.error instanceof ApiError && (query.error.status === 404 || query.error.status === 400) ? (
+          <EmptyState title="Refund not found" action={<Link className="btn2 lb-btn" to={to('FN-Refunds')}>Back to Refunds</Link>}>
+            No refund has this reference. Open it from Refunds.
+          </EmptyState>
+        ) : (
+          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+        ))}
       {query.isPending && <SkeletonCard height={320} />}
       {d && (
         <>
@@ -143,7 +152,13 @@ export default function RefundDetail() {
                   <DateField label="Paid on" value={paidOn || todayIst} onChange={setPaidOn} max={todayIst} required hint="The day the money left the bank" />
                 </div>
                 {/* S18 (5 Dec 2026): no payout details means it cannot be paid; pressing pay must not approve it half-way. */}
-                {!d.payTo && <p className="fin-sub fin-less">No payout details yet: send the payout details link from Payouts, then pay it here.</p>}
+                {!d.payTo && (
+                  <div className="fin-row-actions" style={{ marginTop: 8 }}>
+                    <span className="fin-less">Waiting for bank details: send the payout details link, then pay it here.</span>
+                    {row?.owner && <PayoutDetailsLink owner={row.owner} />}
+                  </div>
+                )}
+                {row?.state === 'to_pay' && daysLeftText(row.approvedDaysAgo) && <p className="fin-sub">{daysLeftText(row.approvedDaysAgo)} (refunds are paid within 7 days of approval)</p>}
                 <div className="fin-row-actions" style={{ marginTop: 12 }}>
                   <Button variant="success" onClick={() => pay.mutate()} loading={pay.isPending} disabled={!utr.trim() || !name.trim() || !d.payTo}>
                     Approve and record payment
@@ -165,7 +180,7 @@ export default function RefundDetail() {
                       title="Reject this refund"
                       description={`Only when the refund is not owed (for example the refund-check call found ${d.kind === 'business' ? 'the worker back at the business' : 'him working at a business we introduced'}). The reason is kept in the history and the month-end review.`}
                       confirmLabel="Reject the refund"
-                      fields={[{ name: 'reason', kind: 'text', label: 'Reason', required: true }]}
+                      fields={[{ name: 'reason', kind: 'text', label: 'Reason', required: true, check: maxChars(500) }]}
                       run={async (v) => {
                         const res = await rejectRefund(row.ref, String(v.reason));
                         navigate(to('FN-Refunds'));

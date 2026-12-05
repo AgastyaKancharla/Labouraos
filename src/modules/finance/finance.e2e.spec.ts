@@ -400,10 +400,15 @@ describe('Finance back office (Phase 22 Part A)', () => {
       const day1 = view.body.days.find((d: { day: string }) => d.day === '2020-01-01');
       expect(day1.booksClosingPaise).toBe(day1.openingPaise + day1.inPaise - day1.outPaise);
       await request(server()).post('/finance/bank/close-day').set(as('finance')).send({ day: '2020-01-01', bankClosingPaise: day1.booksClosingPaise + 118000 }).expect(400);
-      // Older test data may leave earlier days open: closing 2020-01-01 says so first (5 Dec 2026).
+      // NB-02 (5 Dec 2026): days close strictly oldest first. Older test data would leave earlier days
+      // open, so this test starts the books on 2020-01-01 with an opening balance (removed at the end).
       const first = await request(server()).post('/finance/bank/close-day').set(as('finance')).send({ day: '2020-01-01', bankClosingPaise: day1.booksClosingPaise });
       if (first.status === 409) expect(first.body).toMatchObject({ code: 'earlier_days_open' });
-      const closed = first.status === 200 ? first : await request(server()).post('/finance/bank/close-day').set(as('finance')).send({ day: '2020-01-01', bankClosingPaise: day1.booksClosingPaise, confirmEarlierOpen: true }).expect(200);
+      if (first.status !== 200) {
+        await prisma.bankOpeningBalance.deleteMany({ where: { singleton: 'bank' } });
+        await prisma.bankOpeningBalance.create({ data: { singleton: 'bank', day: '2020-01-01', amountPaise: day1.openingPaise, setByStaffId: (await prisma.staff.findFirstOrThrow({ where: { role: 'finance' }, select: { id: true } })).id, setAt: new Date() } });
+      }
+      const closed = first.status === 200 ? first : await request(server()).post('/finance/bank/close-day').set(as('finance')).send({ day: '2020-01-01', bankClosingPaise: day1.booksClosingPaise }).expect(200);
       expect(closed.body).toMatchObject({ day: '2020-01-01', differencePaise: 0 });
       await request(server()).post('/finance/bank/close-day').set(as('finance')).send({ day: '2020-01-01', bankClosingPaise: day1.booksClosingPaise }).expect(409);
       await request(server()).post('/finance/bank/close-day').set(as('finance')).send({ day: '2020-01-02', bankClosingPaise: day1.booksClosingPaise + 50000 }).expect(400);
@@ -415,6 +420,7 @@ describe('Finance back office (Phase 22 Part A)', () => {
       const day3 = after.body.days.find((d: { day: string }) => d.day === '2020-01-03');
       // The bank's own closing balance is carried forward as the next opening.
       expect(day3.openingPaise).toBe(day1.booksClosingPaise + 50000);
+      await prisma.bankOpeningBalance.deleteMany({ where: { singleton: 'bank', day: '2020-01-01' } });
     });
   });
 

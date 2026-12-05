@@ -65,8 +65,10 @@ export class FinancePayoutsService {
     const policy = await this.pricing.current();
     const and: Prisma.PaymentWhereInput[] = [{ type: { in: PAYOUT_LIST_TYPES } }, { status: { in: OPEN_STATUSES } }];
     if (filters.who === 'referral') and.push({ type: 'referral_payout' });
-    if (filters.who === 'job_seeker') and.push({ OR: [{ type: 'joining_reward' }, { type: { in: ['refund', 'duplicate_refund'] }, jobSeekerId: { not: null } }] });
-    if (filters.who === 'business') and.push({ type: 'refund', jobSeekerId: null });
+    // NB-12 (5 Dec 2026): a job seeker's refund is a job seeker's payout even when only its subject says so
+    // (as receiver() decides who is paid).
+    if (filters.who === 'job_seeker') and.push({ OR: [{ type: 'joining_reward' }, { type: { in: ['refund', 'duplicate_refund'] }, OR: [{ jobSeekerId: { not: null } }, { subjectType: 'job_seeker' }] }] });
+    if (filters.who === 'business') and.push({ type: 'refund', jobSeekerId: null, NOT: { subjectType: 'job_seeker' } });
     if (filters.who === 'refunds') and.push({ type: { in: ['refund', 'duplicate_refund'] } });
     if (filters.search) {
       and.push({

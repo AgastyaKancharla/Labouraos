@@ -19,6 +19,26 @@ export interface RefundRow {
   placementId: string | null;
   daysOwed: number | null;
   since: string | null;
+  /** NB-03 (5 Dec 2026): who receives a raised refund, and whether their payout details are ready. */
+  owner?: { ownerType: 'job_seeker' | 'business'; ownerId: string } | null;
+  details?: 'ok' | 'none' | 'waiting_48h' | 'flagged' | null;
+  payableAt?: string | null;
+  approvedDaysAgo?: number | null;
+}
+
+/** Refunds are paid within 7 days of approval (FN-Refunds' rule line): "3 days left", "2 days late". */
+export function daysLeftText(approvedDaysAgo: number | null | undefined): string | null {
+  if (approvedDaysAgo === null || approvedDaysAgo === undefined) return null;
+  const left = 7 - approvedDaysAgo;
+  return left >= 0 ? `${left} day${left === 1 ? '' : 's'} left to pay` : `${-left} day${left === -1 ? '' : 's'} late`;
+}
+
+/** What stops a raised refund being paid today, in plain words (null when it can be paid). */
+export function detailsText(r: Pick<RefundRow, 'details' | 'payableAt'>): string | null {
+  if (r.details === 'none') return 'Waiting for bank details — send the payout details link';
+  if (r.details === 'flagged') return 'Payout details flagged — sort it out on Payouts';
+  if (r.details === 'waiting_48h') return 'Payout details changed — 48-hour wait';
+  return null;
 }
 
 export interface PayValues {

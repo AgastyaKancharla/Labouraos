@@ -12,6 +12,7 @@ import { LIVE_PAYOUT_STATUSES, lockSubject } from '../../common/money/one-per-su
 import { currentGuaranteeRefundWhere, latestPaidActivations } from '../../common/money/current-guarantee-refund';
 import { isRuleBasedRefund, recordRefundRejection, refundLockKey, restoreAfterCancelledRefund } from '../refund/refund-rejection';
 import { RECEIVED_STATUSES, istStartOfMonth, sumPaise } from '../ceo-portal/ceo-common';
+import { payoutState } from './finance-rules';
 
 const OPEN_REFUND_STATUSES = ['pending', 'approved', 'processing', 'failed'];
 const CEO_REASON_TEXT: Record<string, string> = {
@@ -57,6 +58,14 @@ export interface RefundRow {
   placementId: string | null;
   daysOwed: number | null;
   since: string | null;
+  /** NB-03 (5 Dec 2026): who receives a raised refund (for the payout details link). */
+  owner?: { ownerType: 'job_seeker' | 'business'; ownerId: string } | null;
+  /** NB-03: the receiver's payout details: ok, none yet, in the 48-hour wait after a change, or flagged. */
+  details?: 'ok' | 'none' | 'waiting_48h' | 'flagged' | null;
+  /** When the 48-hour wait ends (details = waiting_48h). */
+  payableAt?: string | null;
+  /** Whole days since the refund was approved (Refunds says "pay within 7 days of approval"). */
+  approvedDaysAgo?: number | null;
 }
 
 /**
@@ -272,8 +281,21 @@ export class FinanceRefundsService {
         });
       }
     }
+    // NB-03 (5 Dec 2026): a raised refund can be paid only to saved payout details (as on Payouts).
+    const ownerOf = (p: (typeof open)[number]) =>
+      p.jobSeekerId || p.subjectType === 'job_seeker'
+        ? { ownerType: 'job_seeker' as const, ownerId: p.jobSeekerId || p.subjectId }
+        : { ownerType: 'business' as const, ownerId: p.businessId || p.placement?.business?.id || p.subjectId };
+    const owners = open.map(ownerOf);
+    const accounts = owners.length
+      ? await this.prisma.payoutAccount.findMany({ where: { OR: owners.map((o) => ({ ownerType: o.ownerType, ownerId: o.ownerId })), status: { not: 'superseded' } }, orderBy: { createdAt: 'desc' } })
+      : [];
     for (const p of open) {
       const business = !p.jobSeekerId && Boolean(p.placementId || p.businessId);
+      const owner = ownerOf(p);
+      const account = (p.payoutAccountId ? accounts.find((a) => a.id === p.payoutAccountId) : undefined) ?? accounts.find((a) => a.ownerType === owner.ownerType && a.ownerId === owner.ownerId) ?? null;
+      const payable = payoutState({ status: 'approved', withCeo: false, account: account ? { status: account.status, activeFrom: account.activeFrom } : null, now });
+      const details: RefundRow['details'] = payable.state === 'no_details' ? 'none' : payable.state === 'waiting_48h' ? 'waiting_48h' : payable.state === 'flagged' ? 'flagged' : 'ok';
       // Same rule as Payouts: a pending business refund over Finance's limit is
       // the CEO's even before anyone sent it (businessRefundNeedsCeo).
       const ceoReason =
@@ -301,6 +323,10 @@ export class FinanceRefundsService {
         placementId: p.placementId,
         daysOwed: null,
         since: (p.sentToCeoAt ?? p.approvedAt ?? p.createdAt).toISOString(),
+        owner,
+        details,
+        payableAt: payable.payableAt?.toISOString() ?? null,
+        approvedDaysAgo: p.approvedAt ? Math.max(0, Math.floor((now.getTime() - p.approvedAt.getTime()) / 86_400_000)) : null,
       });
     }
     const q = filters.search?.toLowerCase();
@@ -312,12 +338,16 @@ export class FinanceRefundsService {
       if (q && ![r.subject.code, r.subject.name, r.placement?.code, r.paymentCode].some((v) => v?.toLowerCase().includes(q))) return false;
       return true;
     });
-    const within = rows.filter((r) => r.approval === 'within_limit' && r.state !== 'failed');
+    // Payable now: within the limit, not failed, and (once raised) with payout details ready (NB-03).
+    const within = rows.filter((r) => r.approval === 'within_limit' && r.state !== 'failed' && (!r.details || r.details === 'ok'));
+    const waitingDetails = rows.filter((r) => r.approval === 'within_limit' && r.state !== 'failed' && r.details && r.details !== 'ok');
     const withCeo = rows.filter((r) => r.approval !== 'within_limit');
     return {
       rows: filtered,
       summary: {
         withinLimitCount: within.length,
+        waitingDetailsCount: waitingDetails.length,
+        waitingDetailsPaise: sumPaise(waitingDetails.map((r) => r.amountPaise)),
         toPayPaise: sumPaise(within.map((r) => r.amountPaise)),
         withCeoCount: withCeo.length,
         withCeoPaise: sumPaise(withCeo.map((r) => r.amountPaise)),
@@ -329,9 +359,11 @@ export class FinanceRefundsService {
   }
 
   /** One refund with every check the system did, ready to pay. `ref` is js-<id>, pl-<id> or pay-<id>. */
-  async detail(actorId: string, ref: string, now = new Date()) {
+  async detail(actorId: string, refValue: string, now = new Date()) {
+    // NB-01 (5 Dec 2026): older bells linked to the bare payment id; it is the same as pay-<id>.
+    const ref = /^[0-9a-f-]{36}$/i.test(refValue) ? `pay-${refValue.toLowerCase()}` : refValue;
     const match = /^(js|pl|pay)-([0-9a-f-]{36})$/i.exec(ref);
-    if (!match) throw new BadRequestException('Unknown refund');
+    if (!match) throw new NotFoundException(`Refund '${refValue.slice(0, 60)}' not found. Open it from Refunds.`);
     const [, kind, id] = match;
     const policy = await this.pricing.current();
     const limit = policy.financeBusinessRefundLimitPaise;

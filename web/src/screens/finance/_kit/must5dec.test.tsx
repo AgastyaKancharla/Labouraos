@@ -6,6 +6,8 @@ import MoneyIn from '../FN-MoneyIn';
 import Bank from '../FN-Bank';
 import Salaries from '../FN-Salaries';
 import MatchPayment from '../FN-Match';
+import Refunds from '../FN-Refunds';
+import RefundDetail from '../FN-Refund';
 import { utrWarning } from './kit';
 import { payerWord } from './wrongAmount';
 
@@ -139,19 +141,66 @@ describe('Bank: reopen, close in order, opening balance (M-5, M-6, S16)', () => 
     await waitFor(() => expect(api.calls('POST /finance/bank/reopen-day')[0]?.body).toEqual({ day: '2026-12-04', reason: 'Bank charge missed' }));
   });
 
-  it('warns and lists earlier open days before closing a newer one; closing anyway is a choice', async () => {
+  it('NB-02/NB-04: only the next day to close has the button, the balance starts empty; NB-05: says where a long period was cut', async () => {
     const api = mockApi({
       ...common,
-      'GET /finance/bank': { lines: [], days: [day('2026-12-05'), day('2026-12-04')], summary: { booksBalancePaise: 0, lastClosedDay: null, lastBankClosingPaise: null, linesToSort: 0, openingBalance: { day: '2026-12-04', amountPaise: 0, note: null, setAt: '2026-12-04T05:00:00Z' } } },
-      'POST /finance/bank/close-day': { day: '2026-12-05' },
+      'GET /finance/bank': {
+        lines: [],
+        days: [day('2026-12-05'), day('2026-12-04', { booksClosingPaise: 500000 })],
+        summary: { booksBalancePaise: 0, lastClosedDay: '2026-12-03', lastBankClosingPaise: 0, linesToSort: 0, openingBalance: { day: '2026-12-01', amountPaise: 0, note: null, setAt: '2026-12-01T05:00:00Z' }, nextDayToClose: '2026-12-04', cutBeforeDay: '2026-10-05' },
+      },
+      'POST /finance/bank/close-day': { day: '2026-12-04' },
     });
     signInAs('finance');
     renderScreen(<Bank />, { portal: 'finance', path: '/finance/bank', now: NOW });
-    await userEvent.click((await screen.findAllByRole('button', { name: 'Close 5 Dec' }))[0]);
-    expect(screen.getByText(/Earlier days are not closed yet: 4 Dec/)).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText(/If earlier days are still open/), 'close');
+    expect(await screen.findByText('Close 4 Dec first')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Close 5 Dec' })).toBeNull();
+    expect(screen.getByText(/showing the newest 62/)).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Close 4 Dec' })[0]);
+    const box = screen.getByLabelText(/Closing balance on the bank statement/) as HTMLInputElement;
+    expect(box.value).toBe('');
+    await userEvent.type(box, '5000');
     await userEvent.click(screen.getByRole('button', { name: 'Close the day' }));
-    await waitFor(() => expect(api.calls('POST /finance/bank/close-day')[0]?.body).toEqual({ day: '2026-12-05', bankClosingPaise: 0, confirmEarlierOpen: true }));
+    await waitFor(() => expect(api.calls('POST /finance/bank/close-day')[0]?.body).toEqual({ day: '2026-12-04', bankClosingPaise: 500000 }));
+  });
+
+  it('when the next day to close is outside the period, offers to show it', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/bank': { lines: [], days: [day('2026-12-05')], summary: { booksBalancePaise: 0, lastClosedDay: null, lastBankClosingPaise: null, linesToSort: 0, openingBalance: null, nextDayToClose: '2026-09-01' } },
+    });
+    signInAs('finance');
+    renderScreen(<Bank />, { portal: 'finance', path: '/finance/bank', now: NOW });
+    expect(await screen.findByRole('button', { name: /Next day to close: 1 Sep/ })).toBeInTheDocument();
+    expect(screen.getByText('Close 1 Sep first')).toBeInTheDocument();
+  });
+});
+
+describe('Refunds waiting for bank details (NB-03)', () => {
+  it('says so, offers the payout details link and shows the days left; not counted as ready', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/refunds': {
+        rows: [{ ref: 'pay-1', kind: 'job_seeker', subject: { id: 'j7', code: 'JS-00007', name: 'Ravi Kumar' }, placement: null, amountPaise: 49900, why: 'refund requested by the job seeker (ID not verified)', check: { eligible: true, text: 'Approved · ready to pay' }, approval: 'within_limit', approvalText: 'Approved', state: 'to_pay', paymentId: 'p1', paymentCode: 'PAY-00010', jobSeekerId: 'j7', placementId: null, daysOwed: null, since: '2026-12-01T05:00:00Z', owner: { ownerType: 'job_seeker', ownerId: 'j7' }, details: 'none', payableAt: null, approvedDaysAgo: 4 }],
+        summary: { withinLimitCount: 0, waitingDetailsCount: 1, waitingDetailsPaise: 49900, toPayPaise: 0, withCeoCount: 0, withCeoPaise: 0, paidThisMonthPaise: 0, paidThisMonthCount: 0, businessRefundLimitPaise: 1500000 },
+      },
+    });
+    signInAs('finance');
+    renderScreen(<Refunds />, { portal: 'finance', path: '/finance/refunds', now: NOW });
+    expect(await screen.findByText('Waiting for bank details — send the payout details link')).toBeInTheDocument();
+    expect(screen.getByText('Approved · waiting for bank details')).toBeInTheDocument();
+    expect(screen.getByText('3 days left to pay')).toBeInTheDocument();
+    expect(screen.getByText('1 more waiting for bank details')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve and pay' })).toBeNull();
+    expect(screen.getByTestId('payout-link-j7')).toBeInTheDocument();
+  });
+
+  it('a refund page with a bad reference says "Refund not found" with the way back (NB-10)', async () => {
+    mockApi({ ...common, 'GET /finance/refunds/nope': { status: 404, body: { statusCode: 404, message: "Refund 'nope' not found" } } });
+    signInAs('finance');
+    renderScreen(<RefundDetail />, { portal: 'finance', path: '/finance/refunds/nope', route: '/finance/refunds/:id', now: NOW });
+    expect(await screen.findByText('Refund not found')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Refunds' })).toBeInTheDocument();
   });
 });
 

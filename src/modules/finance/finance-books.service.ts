@@ -74,7 +74,7 @@ export class FinanceBooksService {
                   { payerName: contains(filters.search) },
                   { payerVpaMasked: contains(filters.search) },
                   { remark: contains(filters.search) },
-                  { matchedPayment: { OR: [{ code: contains(filters.search) }, { jobSeeker: { name: contains(filters.search) } }, { jobSeeker: { code: contains(filters.search) } }, { business: { name: contains(filters.search) } }, { placement: { invoiceCode: contains(filters.search) } }] } },
+                  { matchedPayment: { OR: [{ code: contains(filters.search) }, { jobSeeker: { name: contains(filters.search) } }, { jobSeeker: { code: contains(filters.search) } }, { business: { name: contains(filters.search) } }, { business: { code: contains(filters.search) } }, { placement: { invoiceCode: contains(filters.search) } }, { placement: { code: contains(filters.search) } }, { invoiceCode: contains(filters.search) }] } },
                 ],
               },
             ]
@@ -103,7 +103,7 @@ export class FinanceBooksService {
           status: { in: RECEIVED_STATUSES },
           type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'] },
           confirmedAt: { gte: range.from, lte: range.to },
-          ...(filters.search ? { OR: [{ code: contains(filters.search) }, { gatewayReference: contains(filters.search) }, { jobSeeker: { name: contains(filters.search) } }, { business: { name: contains(filters.search) } }] } : {}),
+          ...(filters.search ? { OR: [{ code: contains(filters.search) }, { gatewayReference: contains(filters.search) }, { invoiceCode: contains(filters.search) }, { jobSeeker: { name: contains(filters.search) } }, { business: { name: contains(filters.search) } }, { placement: { invoiceCode: contains(filters.search) } }] } : {}),
         },
         include: {
           jobSeeker: { select: { id: true, code: true, name: true } },
@@ -454,8 +454,12 @@ export class FinanceBooksService {
    * from the statement when the day is closed.
    */
   async bank(range: DateRange, now = new Date()) {
-    const fromDay = istDay(range.from);
+    const askedFromDay = istDay(range.from);
     const toDay = istDay(range.to > now ? now : range.to);
+    // NB-05 (5 Dec 2026): at most 62 days are worked out; a longer period keeps the NEWEST 62 days
+    // (where the money is) and says where it was cut.
+    const earliestShown = istDay(new Date(istDayBounds(toDay).from.getTime() - (MAX_BANK_DAYS - 1) * 86_400_000));
+    const fromDay = askedFromDay < earliestShown ? earliestShown : askedFromDay;
     const lastCloseBefore = await this.prisma.bankDayClose.findFirst({ where: { day: { lt: fromDay } }, orderBy: { day: 'desc' } });
     // 5 Dec 2026: the opening balance typed from the statement, where the books start (not ₹0).
     const ob = await this.openingBalance();
@@ -528,6 +532,10 @@ export class FinanceBooksService {
         staleClosedDays: dayRows.filter((r) => r.closed?.stale).map((r) => r.day),
         linesToSort: await this.prisma.bankCredit.count({ where: { status: 'unmatched' } }),
         openingBalance: ob ? { day: ob.day, amountPaise: ob.amountPaise, note: ob.note, setAt: ob.setAt.toISOString() } : null,
+        // NB-02: the one day that can be closed next (oldest open day overall), and NB-05: the cut.
+        nextDayToClose: await this.nextDayToClose(ob?.day ?? null),
+        shownFromDay: fromDay,
+        cutBeforeDay: fromDay !== askedFromDay ? fromDay : null,
       },
     };
   }
@@ -581,6 +589,20 @@ export class FinanceBooksService {
     if (ob && day < ob.day) throw new BadRequestException(`The books start on ${ob.day} with the opening balance, so ${day} is not closed`);
     const later = await this.prisma.bankDayClose.findFirst({ where: { day: { gt: day } }, orderBy: { day: 'desc' }, select: { day: true } });
     if (later) throw new BadRequestException(`${later.day} is already closed, so ${day} cannot be closed now. Reopen the later closed days on Bank first (newest first), then close the days in order.`);
+    // NB-02 (5 Dec 2026): bank days are closed strictly in order — only the oldest open day. Closing a
+    // later day first would lock the earlier ones and the month could never be fully closed.
+    const next = await this.nextDayToClose(ob?.day ?? null);
+    if (next && next < day) {
+      const open = await this.earlierOpenDays(day, ob?.day ?? null);
+      throw new ConflictException({
+        statusCode: 409,
+        error: 'Conflict',
+        code: 'earlier_days_open',
+        nextDay: next,
+        days: open.days,
+        message: `Close ${next} first: bank days are closed in order, oldest first${open.days.length > 1 ? ` (${open.days.length}${open.capped ? '+' : ''} earlier days are still open)` : ''}.`,
+      });
+    }
     const unmatched = await this.prisma.bankCredit.count({ where: { status: 'unmatched', receivedAt: { gte: bounds.from, lte: bounds.to } } });
     if (unmatched > 0) throw new BadRequestException(`${unmatched} credit${unmatched === 1 ? '' : 's'} on ${day} still need${unmatched === 1 ? 's' : ''} matching or returning before the day is closed`);
     const view = await this.bank({ from: bounds.from, to: bounds.to }, now);
@@ -589,21 +611,6 @@ export class FinanceBooksService {
     const differencePaise = bankClosingPaise - row.booksClosingPaise;
     if (differencePaise !== 0 && !note) {
       throw new BadRequestException(`The bank says ${rupeesText(bankClosingPaise)} but our books say ${rupeesText(row.booksClosingPaise)}. Record the missing line (for example bank charges as an expense) or write why they differ.`);
-    }
-    // S16 (5 Dec 2026): closing a newer day locks every earlier open day until it is reopened.
-    // Never silently: the days are listed and the close needs confirmEarlierOpen.
-    if (input.confirmEarlierOpen !== true) {
-      const open = await this.earlierOpenDays(day, ob?.day ?? null);
-      if (open.days.length) {
-        const shown = open.days.slice(0, 10).join(', ');
-        throw new ConflictException({
-          statusCode: 409,
-          error: 'Conflict',
-          code: 'earlier_days_open',
-          days: open.days,
-          message: `${open.days.length} earlier day${open.days.length === 1 ? ' is' : 's are'} not closed yet: ${shown}${open.days.length > 10 ? ` and ${open.days.length - 10} more` : ''}${open.capped ? ' (and older days)' : ''}. Close them first, oldest first. Closing ${day} now means they can only be closed after ${day} is reopened.`,
-        });
-      }
     }
     const closed = await this.prisma.bankDayClose.create({
       data: {
@@ -624,11 +631,26 @@ export class FinanceBooksService {
       action: 'bank_day.closed',
       entityType: 'BankDayClose',
       entityCode: day,
-      after: { openingPaise: row.openingPaise, inPaise: row.inPaise, outPaise: row.outPaise, booksClosingPaise: row.booksClosingPaise, bankClosingPaise, differencePaise, ...(input.confirmEarlierOpen === true ? { earlierDaysLeftOpen: true } : {}) },
+      after: { openingPaise: row.openingPaise, inPaise: row.inPaise, outPaise: row.outPaise, booksClosingPaise: row.booksClosingPaise, bankClosingPaise, differencePaise },
       changedFields: ['bankClosingPaise'],
       reason: note,
     });
     return closed;
+  }
+
+  /**
+   * NB-02 (5 Dec 2026): the oldest bank day still to close — the day after the last closed day (if it
+   * is on or after the opening balance), else the opening balance's day, else the first day with any
+   * money in the books. Null when nothing is in the books yet.
+   */
+  async nextDayToClose(openingDay: string | null): Promise<string | null> {
+    const lastClose = await this.prisma.bankDayClose.findFirst({ orderBy: { day: 'desc' }, select: { day: true } });
+    if (lastClose && (!openingDay || lastClose.day >= openingDay)) return nextDay(lastClose.day);
+    if (openingDay) return openingDay;
+    const first = await this.prisma.bankCredit.findFirst({ where: { NOT: { status: 'void' } }, orderBy: { receivedAt: 'asc' }, select: { receivedAt: true } });
+    const firstOut = await this.prisma.payment.findFirst({ where: { type: { in: OUT_TYPES }, status: { in: RECEIVED_STATUSES }, paidAt: { not: null } }, orderBy: { paidAt: 'asc' }, select: { paidAt: true } });
+    const firsts = [first?.receivedAt, firstOut?.paidAt].filter((d): d is Date => Boolean(d)).map((d) => istDay(d));
+    return firsts.length ? firsts.sort()[0] : null;
   }
 
   /**
@@ -712,7 +734,8 @@ export class FinanceBooksService {
               invoiceCode: { not: null },
               status: { in: RECEIVED_STATUSES },
               OR: [{ confirmedAt: { gte: range.from, lte: range.to } }, { confirmedAt: null, paidAt: { gte: range.from, lte: range.to } }],
-              ...(s ? { AND: [{ OR: [{ code: contains(s) }, { invoiceCode: contains(s) }, { business: { name: contains(s) } }] }] } : {}),
+              // NB-08 (5 Dec 2026): a PL- code finds the first-hire / guarantee invoice of its placement.
+              ...(s ? { AND: [{ OR: [{ code: contains(s) }, { invoiceCode: contains(s) }, { business: { name: contains(s) } }, { placement: { code: contains(s) } }] }] } : {}),
             },
             orderBy: { confirmedAt: 'desc' },
             take: 2000,

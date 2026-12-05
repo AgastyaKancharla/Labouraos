@@ -852,7 +852,7 @@ export class NotificationSourcesService {
           body: formatINR(payment.amount),
           subjectType: 'payment',
           subjectId: payment.id,
-        }, { id: payment.id }),
+        }, { id: `pay-${payment.id}` }),
       );
       await this.notifications.reconcileKind('refund_ready_to_pay', readyDrafts, paymentClear, now);
 
