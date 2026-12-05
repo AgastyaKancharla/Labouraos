@@ -10,13 +10,52 @@ import { StatGrid, StatTile } from '../../../components/StatTile';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { downloadTextFile, toCsv } from '../../../lib/csv';
-import { formatMonthIST, istStartOfDay } from '../../../lib/format/date';
+import { downloadTextFile, rowsText, toCsv, type CsvColumn } from '../../../lib/csv';
+import { formatDays, formatMonthIST, istStartOfDay } from '../../../lib/format/date';
 import { formatINR, formatINRCompact } from '../../../lib/format/money';
 import { periodFor, periodRangeLabel, periodToUtcRange, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { Bars, Kv, htmlTable, humanize, printDocument } from '../_kit/kit';
+
+/** One row of the government placement export (GET /placements/export). */
+interface GovRow {
+  placementCode: string;
+  joinedDate: string;
+  dropoutDate: string;
+  tradeSkill: string;
+  candidateCode: string;
+  employerCode: string;
+  employerName: string;
+  monthlySalaryINR: number;
+  placementFeeINR: number;
+  status: string;
+  locality: string | null;
+  city: string;
+}
+const GOV_STATUS: Record<string, string> = {
+  awaiting_payment: 'Waiting for fee',
+  confirmed: 'Fee paid, joining confirmed',
+  active: 'Working',
+  completed: 'Guarantee completed',
+  dropped_out: 'Left the job',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
+};
+export const GOV_COLUMNS: CsvColumn<GovRow>[] = [
+  { header: 'Placement', value: (r) => r.placementCode },
+  { header: 'Joined on', value: (r) => r.joinedDate },
+  { header: 'Left on', value: (r) => r.dropoutDate },
+  { header: 'Trade', value: (r) => r.tradeSkill },
+  { header: 'Candidate', value: (r) => r.candidateCode },
+  { header: 'Employer code', value: (r) => r.employerCode },
+  { header: 'Employer', value: (r) => r.employerName },
+  { header: 'Monthly salary (₹)', value: (r) => r.monthlySalaryINR },
+  { header: 'Placement fee (₹)', value: (r) => r.placementFeeINR },
+  { header: 'Status', value: (r) => GOV_STATUS[r.status] ?? humanize(r.status) },
+  { header: 'Area', value: (r) => r.locality },
+  { header: 'City', value: (r) => r.city },
+];
 
 /** A tile shows whole rupees like the others ("₹1,232.67" per agent read odd; browser test 5 Dec, NB-09). Display only. */
 const wholeRupees = (paise: number) => Math.round(paise / 100) * 100;
@@ -115,7 +154,7 @@ export default function ReportsScreen() {
           ['Average fee per placement', d.kpis.averageFeePaise !== null ? formatINR(d.kpis.averageFeePaise) : '—'],
           ['Revenue per agent', d.kpis.revenuePerAgentPaise !== null ? formatINR(wholeRupees(d.kpis.revenuePerAgentPaise)) : '—'],
           ['Fill rate', `${d.kpis.fillRatePercent}%`],
-          ['Time to fill', d.kpis.averageDaysToFill !== null ? `${d.kpis.averageDaysToFill} days` : '—'],
+          ['Time to fill', d.kpis.averageDaysToFill !== null ? formatDays(d.kpis.averageDaysToFill) : '—'],
           ['Refunds as % of revenue', `${d.kpis.refundsPercentOfRevenue}%`],
         ]) +
         htmlTable(['Funnel', ''], funnelRows) +
@@ -127,11 +166,12 @@ export default function ReportsScreen() {
 
   const governmentExport = async () => {
     try {
-      const rows = await api.get<Record<string, unknown>[]>('/placements/export', { query: periodToUtcRange(period) });
+      // Placements that joined in the period (the server filters by joining date), with readable headers (export check 5 Dec, D2).
+      const range = periodToUtcRange(period);
+      const rows = await api.get<GovRow[]>('/placements/export', { query: { from: range.fromDate, to: range.toDate } });
       const list = Array.isArray(rows) ? rows : [];
-      const keys = list.length ? Object.keys(list[0]) : ['code'];
-      downloadTextFile(`placements-export-${period.from}-to-${period.to}.csv`, toCsv(list, keys.map((k) => ({ header: k, value: (r: Record<string, unknown>) => (r[k] === null || r[k] === undefined ? '' : typeof r[k] === 'object' ? JSON.stringify(r[k]) : String(r[k])) }))));
-      toast.success(`Placement export downloaded · ${list.length} rows`);
+      downloadTextFile(`placements-export-${period.from}-to-${period.to}.csv`, toCsv(list, GOV_COLUMNS), undefined, { serverLogged: true } /* GET /placements/export is audit-logged by the server */);
+      toast.success(`Placement export downloaded · ${rowsText(list.length)}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Export failed');
     }
@@ -180,7 +220,7 @@ export default function ReportsScreen() {
             <StatTile label="Average fee per placement" value={k?.averageFeePaise !== null && k?.averageFeePaise !== undefined ? formatINR(k.averageFeePaise) : '—'} tone="royal" loading={loading} />
             <StatTile label="Revenue per agent" value={k?.revenuePerAgentPaise !== null && k?.revenuePerAgentPaise !== undefined ? formatINR(wholeRupees(k.revenuePerAgentPaise)) : '—'} tone="navy" loading={loading} />
             <StatTile label="Fill rate" value={k ? `${k.fillRatePercent}%` : '—'} tone="good" loading={loading} to={to('C-Vacancies')} />
-            <StatTile label="Time to fill" value={k?.averageDaysToFill !== null && k?.averageDaysToFill !== undefined ? `${k.averageDaysToFill} days` : '—'} tone="gold" loading={loading} />
+            <StatTile label="Time to fill" value={k?.averageDaysToFill !== null && k?.averageDaysToFill !== undefined ? formatDays(k.averageDaysToFill) : '—'} tone="gold" loading={loading} />
  <StatTile
               label={pnl.data && pnl.data.profit.profitPaise < 0 ? 'Loss (see Expenses)' : 'Profit / loss (see Expenses)'}
               value={pnl.data ? formatINR(pnl.data.profit.profitPaise) : '—'}

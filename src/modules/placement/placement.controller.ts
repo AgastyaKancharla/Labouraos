@@ -1,3 +1,4 @@
+import { AuditedExport } from '../../common/audit/export-audit';
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
 import {
   Body,
@@ -190,6 +191,8 @@ export class PlacementController {
   }
 
   @Get('export')
+  // Every answer is an export (CSV or the JSON the screen saves): audit-logged by the server (export check 5 Dec).
+  @AuditedExport()
   @RequireRoles('ceo', 'manager', 'finance')
   @RequirePermission('placement', 'read')
   async exportPlacements(

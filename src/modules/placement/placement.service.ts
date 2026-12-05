@@ -1,4 +1,5 @@
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
+import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { ensurePayPageToken } from '../payment/pay-page-token';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
@@ -72,7 +73,7 @@ import { MessagingService } from '../message/messaging.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
 import { placementInvoiceAmounts } from './placement-invoice';
-import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FirstHirePlan, firstHireFee, firstHireRefundDue, isFirstHirePlan } from '../first-hire/first-hire.rules';
+import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FIRST_HIRE_OUTSIDE_CONFIRMED_BY, FirstHirePlan, firstHireFee, firstHireRefundDue, firstHireRequestAmount, isFirstHirePlan } from '../first-hire/first-hire.rules';
 
 export function calculateDaysElapsed(
   startDate: Date,
@@ -958,13 +959,9 @@ export class PlacementService {
           });
         });
 
-        const systemStaff =
-          (await this.prisma.staff.findFirst({
-            where: { role: 'ceo' },
-            select: { id: true },
-          })) ?? (await this.prisma.staff.findFirst({ select: { id: true } }));
-
-        if (systemStaff) {
+        // The daily job: the System's, never the CEO's (CEO check 5 Dec 2026).
+        const systemStaff = { id: SYSTEM_ACTOR_ID };
+        {
           await this.auditService.log({
             action: 'placement_completed',
             entityType: 'Placement',
@@ -981,6 +978,69 @@ export class PlacementService {
     }
 
     return completedCount;
+  }
+
+  /**
+   * CEO check 5 Dec 2026 (NB-15): a ₹499 recorded as paid outside the app before 4 Dec only marked
+   * the business (firstHirePaidOutside) and made no payment, so it was missing from Money in, the
+   * revenue and the books. Since 4 Dec it is recorded as a payment (FirstHireService.recordPaidOutside);
+   * this gives the older ones the same payment, once: dated when it was recorded, "other" as how it
+   * was paid (the note is in the audit log), its own invoice, attributed to the System. A business
+   * that already has a received ₹499 payment is skipped, so it is counted once. Daily (joining-reward
+   * job) and when the worker starts.
+   */
+  async recordEarlierPaidOutsideFirstHires(now = new Date()): Promise<number> {
+    const businesses = await this.prisma.business.findMany({
+      where: {
+        firstHirePaidOutside: true,
+        firstHirePaidAt: { not: null },
+        payments: { none: { type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } } },
+      },
+      select: { id: true, code: true, city: true, firstHirePaidAt: true, firstHireFeePaise: true },
+    });
+    if (!businesses.length) return 0;
+    const policy = await this.pricingService.current();
+    let recorded = 0;
+    for (const business of businesses) {
+      const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
+      const amount = firstHireRequestAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement?.gstPercent ?? policy.gstPercent);
+      const paidAt = business.firstHirePaidAt as Date;
+      const [code, invoiceCode] = [await this.idService.generateCode('payment'), await this.idService.generateCode('invoice')];
+      const payment = await this.prisma.$transaction(async (tx) => {
+        const already = await tx.payment.findFirst({ where: { businessId: business.id, type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } }, select: { id: true } });
+        if (already) return null;
+        const created = await tx.payment.create({
+          data: {
+            code,
+            city: business.city,
+            type: 'first_hire_fee',
+            amount: amount.amountPaise,
+            expectedAmountPaise: amount.amountPaise,
+            status: 'succeeded',
+            method: 'other',
+            subjectType: 'business',
+            subjectId: business.id,
+            businessId: business.id,
+            confirmedBy: FIRST_HIRE_OUTSIDE_CONFIRMED_BY,
+            confirmedAt: paidAt,
+            paidAt,
+            approvalNote: 'Recorded as paid outside the app before 4 Dec 2026 (how it was paid is in the audit log)',
+            invoiceCode,
+            invoiceFeePaise: amount.feePaise,
+            invoiceGstPaise: amount.gstPaise,
+          },
+        });
+        await recordStatusChange(tx, { subjectType: 'payment', subjectId: created.id, fromStatus: null, toStatus: 'succeeded', changedByStaffId: null, reason: 'first_hire_paid_outside_earlier', changedAt: now });
+        return created;
+      });
+      if (!payment) continue;
+      await this.auditService.log({
+        action: 'business.first_hire_paid_outside_recorded', entityType: 'Business', entityCode: business.code, actorId: SYSTEM_ACTOR_ID, city: business.city,
+        after: { paymentCode: payment.code, invoiceCode, amountPaise: payment.amount, paidAt: paidAt.toISOString() },
+      });
+      recorded += 1;
+    }
+    return recorded;
   }
 
   /**
@@ -1023,8 +1083,9 @@ export class PlacementService {
         },
       });
       const business = await this.prisma.business.findUnique({ where: { id: businessId }, select: { code: true } });
-      const actorId = (await this.prisma.staff.findFirst({ where: { role: 'ceo' }, select: { id: true } }))?.id;
-      if (actorId) {
+      // The daily job raised it: the System's, never the CEO's (CEO check 5 Dec 2026).
+      const actorId = SYSTEM_ACTOR_ID;
+      {
         await this.auditService.log({
           action: 'business.first_hire_refund_due', entityType: 'Business', entityCode: business?.code ?? businessId, actorId, city: payment.city,
           after: { refundCode: refund.code, amountPaise: refund.amount, firstHirePaymentCode: payment.code, turnDowns },
@@ -1999,7 +2060,7 @@ export class PlacementService {
     // vacancy reopens (and its clock pauses at once if the business is suspended now).
     const done = await this.prisma.$transaction((tx) => cancelUpgradeInTx(tx, placement, { actorId, now, statusReason: 'replacement_upgrade_not_paid', reopenSearch: true }));
     if (!done) return false;
-    const auditActorId = actorId ?? (await this.prisma.staff.findFirst({ where: { role: 'ceo' }, select: { id: true } }))?.id ?? null;
+    const auditActorId = actorId ?? SYSTEM_ACTOR_ID;
     await announceUpgradeCancelled(this.upgradeAnnouncer(), placement, { auditActorId, automatic: actorId === null, reason });
     return true;
   }
@@ -2703,14 +2764,11 @@ export class PlacementService {
       where.business = { locality: query.locality };
     }
 
-    if (query.from || query.to) {
-      where.joinedDate = {};
-      if (query.from) {
-        where.joinedDate.gte = new Date(query.from);
-      }
-      if (query.to) {
-        where.joinedDate.lte = new Date(query.to);
-      }
+    // The period is the joining date: a placement not joined yet is in no period (export check 5 Dec, D2).
+    const from = exportPeriodDate(query.from ?? query.fromDate, 'from');
+    const to = exportPeriodDate(query.to ?? query.toDate, 'to');
+    if (from || to) {
+      where.joinedDate = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
     }
 
     const placements = await this.prisma.placement.findMany({
@@ -2740,6 +2798,11 @@ export class PlacementService {
   }
 }
 
-
-
-
+/** A period end of the government export: a valid date or 400 (never "Invalid Date", which matched everything). */
+export function exportPeriodDate(value: string | undefined, name: string): Date | null {
+  if (value === undefined || value === '') return null;
+  const text = queryText(value, name);
+  const date = text ? new Date(text) : null;
+  if (!date || Number.isNaN(date.getTime())) throw new BadRequestException(`'${name}' must be a date`);
+  return date;
+}

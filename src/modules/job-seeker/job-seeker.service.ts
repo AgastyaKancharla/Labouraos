@@ -1,4 +1,5 @@
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
+import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
 import { OwnTeam, peopleOwnedBy } from '../../common/rbac/own-team';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
@@ -917,14 +918,9 @@ export class JobSeekerService {
         });
       }
 
-      let auditActorId = actorId && actorId !== 'system' ? actorId : null;
-      if (!auditActorId) {
-        const ceo = await tx.staff.findFirst({ where: { role: 'ceo' } });
-        const firstStaff = ceo ?? (await tx.staff.findFirst());
-        if (firstStaff) {
-          auditActorId = firstStaff.id;
-        }
-      }
+      // A hit the system or the job seeker caused (no pickup, declining on his link, no reply) is
+      // the System's, never a staff member's (CEO check 5 Dec 2026).
+      const auditActorId: string | null = actorId && actorId !== 'system' ? actorId : SYSTEM_ACTOR_ID;
 
       if (auditActorId) {
         await this.auditService.log({

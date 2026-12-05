@@ -12,6 +12,7 @@ import { MonthLockService } from '../month-lock/month-lock.service';
 import { businessRefundNeedsCeo } from '../../common/money/approval-limits';
 import { RECEIVED_STATUSES, contains, sumPaise } from '../ceo-portal/ceo-common';
 import { financialYear, payoutState, tdsWarning } from './finance-rules';
+import { refundWhy } from './finance-refunds.service';
 
 export const PAYOUT_LIST_TYPES = ['referral_payout', 'joining_reward', 'refund', 'duplicate_refund'];
 const OPEN_STATUSES = ['pending', 'approved', 'processing', 'failed'];
@@ -146,6 +147,9 @@ export class FinancePayoutsService {
         payableAt: state.payableAt?.toISOString() ?? null,
         ceoReason,
         account: account ? { method: account.method, masked: account.maskedValue, status: account.status, verifiedName: account.verifiedName, nameMatches: account.nameMatches } : null,
+        // Why a refund is owed, as FN-Refunds says it (a ₹499 refund before the ID check or a first hire
+        // nobody was selected for must not read as the 30-day guarantee or a replacement search).
+        why: p.type === 'refund' || p.type === 'duplicate_refund' ? refundWhy(p, owner.ownerType === 'business', policy) : null,
         failureReason: p.payoutFailureReason,
         failedAt: p.payoutFailedAt?.toISOString() ?? null,
         tds,

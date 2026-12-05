@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
+import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { cardPaymentsEnabled, CardPaymentsOffException } from './card-payments';
 import { queryText } from '../../common/http/plain-query';
 import { claimRefundPause } from '../placement/claim-clock';
@@ -1652,16 +1653,9 @@ export class PaymentService {
       return found;
     }
 
-    let actor = actorId
-      ? await this.prisma.staff.findUnique({ where: { id: actorId } })
-      : null;
-    if (!actor) {
-      actor =
-        (await this.prisma.staff.findFirst({ where: { role: 'ceo' } })) ??
-        (await this.prisma.staff.findFirst());
-    }
+    const actor = { id: await this.fallbackActorId(actorId) };
 
-    if (actor) {
+    {
       await this.auditService.log({
         actorId: actor.id,
         action: 'referral_payout.created',
@@ -1782,23 +1776,14 @@ export class PaymentService {
     return { linkSent: true };
   }
 
-  /** Who audit rows for system-driven changes are attributed to (actorId must be a real staff row). */
-  private async fallbackActorId(actorId?: string): Promise<string | null> {
-    const actor =
-      (actorId
-        ? await this.prisma.staff.findUnique({ where: { id: actorId } })
-        : null) ??
-      (await this.prisma.staff.findFirst({ where: { role: 'ceo' } })) ??
-      (await this.prisma.staff.findFirst());
-    if (!actor) {
-      // AuditLog.actorId is a foreign key to Staff, so there is nobody to
-      // attribute this to. The money state change has already happened and must
-      // stand, but a missing audit entry must never pass unnoticed.
-      this.logger.error(
-        'No staff account exists to attribute an audit entry to; the audit entry was NOT written',
-      );
-    }
-    return actor?.id ?? null;
+  /**
+   * Who audit rows are attributed to: the staff member who acted, else the System (a bank or
+   * gateway confirmation, a job, the payer on his link) — never the first CEO account (CEO check
+   * 5 Dec 2026; AuditLog.actorId has no foreign key, see common/audit/system-actor.ts).
+   */
+  private async fallbackActorId(actorId?: string): Promise<string> {
+    const actor = actorId && actorId !== SYSTEM_ACTOR_ID ? await this.prisma.staff.findUnique({ where: { id: actorId }, select: { id: true } }) : null;
+    return actor?.id ?? SYSTEM_ACTOR_ID;
   }
 
   private async loadPayoutPayment(paymentId: string) {

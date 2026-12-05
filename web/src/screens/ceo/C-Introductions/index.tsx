@@ -82,6 +82,7 @@ export default function Introductions() {
             ['When', 'Business', 'Candidate', 'How', 'No-bypass until', 'Outcome'],
             all.rows.map((r) => [formatDateTimeIST(r.at), `${r.business.code} ${r.business.name}`, `${r.jobSeeker.code} ${r.jobSeeker.name}`, how(r), formatDateIST(r.noBypassUntil), OUTCOME[r.outcome]?.label ?? r.outcome]),
           ),
+        { serverLogged: true },
       );
       if (ok) toast.success(`Evidence pack ready — ${all.rows.length} introductions. Choose "Save as PDF".`);
       else toast.error('Allow pop-ups for this site to save the PDF.');

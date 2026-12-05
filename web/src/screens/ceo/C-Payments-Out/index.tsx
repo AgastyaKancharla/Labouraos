@@ -5,6 +5,7 @@ import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
+import { formatDateIST } from '../../../lib/format/date';
 import { periodFor, periodRangeLabel, type Period } from '../../../lib/period';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -46,7 +47,7 @@ function approvedBy(r: Row) {
 }
 
 function RowAction({ r }: { r: Row }) {
-  if (r.status !== 'pending') return <span className="ceo-sub">{r.utr ? `UTR ${r.utr}` : '—'}</span>;
+  if (r.status !== 'pending') return null;
   return (
     <span className="ceo-actions" onClick={(e) => e.stopPropagation()}>
       <ActionButton label="Approve" variant="success" title={`Approve ${PAYMENT_TYPE[r.type] ?? r.type} ${formatINR(r.amountPaise)}`} description="Finance then pays it and records the UTR." run={() => api.post(`/payments/${r.id}/approve`)} success="Approved — Finance pays it" />
@@ -73,9 +74,12 @@ export default function PaymentsOut() {
       key: 'status',
       header: 'Status',
       cell: (r) => <StatusPill tone={r.withCeo ? 'crit' : (PAYMENT_STATUS[r.status]?.tone ?? 'muted')}>{r.withCeo ? 'Waiting for you' : (PAYMENT_STATUS[r.status]?.label ?? r.status)}</StatusPill>,
-      csv: (r) => r.status,
+      csv: (r) => (r.withCeo ? 'Waiting for you' : (PAYMENT_STATUS[r.status]?.label ?? r.status)),
     },
-    { key: 'act', header: '', cell: (r) => <RowAction r={r} />, csv: (r) => r.utr },
+    // Export check 5 Dec (D10): the file had a blank header where the UTR was, and no date.
+    { key: 'paidAt', header: 'Paid on', cell: (r) => (r.paidAt ? formatDateIST(r.paidAt) : '—'), csv: (r) => (r.paidAt ? formatDateIST(r.paidAt) : ''), hideOnPhone: true },
+    { key: 'utr', header: 'UTR', cell: (r) => r.utr ?? '—', csv: (r) => r.utr ?? '', hideOnPhone: true },
+    { key: 'act', header: '', cell: (r) => <RowAction r={r} /> },
   ];
   return (
     <div className="lb-page">
@@ -126,7 +130,7 @@ export default function PaymentsOut() {
         caption="Money out"
         download="payments-money-out"
         emptyTitle="Nothing owed or paid in this period."
-        note="Money goes out as owed → approved → paid. Finance approves and pays refunds within its limits (₹499 job seeker refunds, business refunds up to ₹15,000); above that or outside the rules, you approve first. Payouts and rewards are paid by Finance every day once due, with the UTR recorded."
+        note="Money goes out as owed → approved → paid. Finance approves and pays refunds within its limits (₹499 job seeker refunds, business refunds up to its limit in Settings); above that or outside the rules, you approve first. Payouts and rewards are paid by Finance every day once due, with the UTR recorded."
       />
     </div>
   );

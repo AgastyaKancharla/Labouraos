@@ -63,6 +63,9 @@ interface ClassifiedPayment {
   receivedAt: Date;
 }
 
+/** A placement whose candidate was selected or is working (not cancelled, not ended). */
+const SELECTED_OR_WORKING = ['awaiting_payment', 'confirmed', 'active'] as const;
+
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function emptyBucket(): GuaranteeBucket {
@@ -134,7 +137,11 @@ export class MoneyUnderGuaranteeService {
       range = { from: options.from, to: options.to, start, end };
     }
 
-    const items = [...(await this.activationItems(now)), ...(await this.placementFeeItems(now)), ...(await this.firstHireItems(now))];
+    // The guarantee state of each placement chain (by its first placement), so a ₹499 first hire
+    // that took the guarantee follows the chain its refund would come from.
+    const chainStates = new Map<string, ExposureResult>();
+    const placementItems = await this.placementFeeItems(now, chainStates);
+    const items = [...(await this.activationItems(now)), ...placementItems, ...(await this.firstHireItems(now, chainStates))];
     items.sort((a, b) => a.receivedAt.getTime() - b.receivedAt.getTime() || a.row.paymentCode.localeCompare(b.row.paymentCode));
     const inRange = range
       ? items.filter((item) => item.receivedAt >= range!.start && item.receivedAt < range!.end)
@@ -164,7 +171,7 @@ export class MoneyUnderGuaranteeService {
     if (payments.length === 0) return [];
     const seekerIds = [...new Set(payments.map((p) => p.jobSeekerId!))];
 
-    const [refunds, hits, withdrawn, bypassFlags, bypassFollowUps] = await Promise.all([
+    const [refunds, hits, withdrawn, bypassFlags, bypassFollowUps, livePlacements] = await Promise.all([
       this.prisma.payment.findMany({
         where: { type: 'refund', jobSeekerId: { in: seekerIds }, status: { in: [...LIVE_REFUND_STATUSES] } },
         select: { jobSeekerId: true, createdAt: true },
@@ -192,6 +199,12 @@ export class MoneyUnderGuaranteeService {
           answer: 'working_at_introduced_business',
         },
         select: { subjectId: true },
+      }),
+      // Selected or working through Laboura (CEO check 5 Dec 2026): the job came, so the ₹499 is
+      // earned even if his status was not moved to "placed".
+      this.prisma.placement.findMany({
+        where: { jobSeekerId: { in: seekerIds }, status: { in: [...SELECTED_OR_WORKING] } },
+        select: { jobSeekerId: true, createdAt: true },
       }),
     ]);
     const hitSet = new Set(hits.map((h) => h.jobSeekerId));
@@ -222,6 +235,9 @@ export class MoneyUnderGuaranteeService {
             refund.createdAt >= start &&
             (cycleEnd === null || refund.createdAt < cycleEnd),
         );
+        const selectedThisCycle = (livePlacements ?? []).some(
+          (p) => p.jobSeekerId === seekerId && p.createdAt >= start && (cycleEnd === null || p.createdAt < cycleEnd),
+        );
         const withdrawnAfterPaying = withdrawn.some(
           (consent) => consent.subjectId === seekerId && consent.withdrawnAt !== null && consent.withdrawnAt >= start,
         );
@@ -234,7 +250,7 @@ export class MoneyUnderGuaranteeService {
             guaranteeStartsAt: isLatest ? payment.jobSeeker?.guaranteeStartsAt ?? null : start,
             isLatestActivation: isLatest,
             refundedThisCycle,
-            seekerStatus: payment.jobSeeker?.status ?? 'lead',
+            seekerStatus: selectedThisCycle ? 'placed' : payment.jobSeeker?.status ?? 'lead',
             hasForfeitingHit: hitSet.has(seekerId),
             hasWithdrawnEssentialConsent: withdrawnAfterPaying,
             hasOpenBypassFlag: bypassSet.has(seekerId),
@@ -268,7 +284,7 @@ export class MoneyUnderGuaranteeService {
    * refund due once the window ended with none selected; otherwise safely earned. A ₹499 recorded
    * as paid outside the app has no refund rule (FirstHireService), so it is safely earned.
    */
-  private async firstHireItems(now: Date): Promise<ClassifiedPayment[]> {
+  private async firstHireItems(now: Date, chainStates: Map<string, ExposureResult> = new Map()): Promise<ClassifiedPayment[]> {
     const policy = await this.pricingService.current();
     const payments = await this.prisma.payment.findMany({
       where: { type: 'first_hire_fee', status: { in: [...RECEIVED_PAYMENT_STATUSES] }, businessId: { not: null } },
@@ -276,14 +292,25 @@ export class MoneyUnderGuaranteeService {
     });
     if (payments.length === 0) return [];
     const businessIds = [...new Set(payments.map((p) => p.businessId!))];
-    const [selections, refunds, turnDowns] = await Promise.all([
+    const [selections, refunds, turnDowns, guaranteed] = await Promise.all([
       this.prisma.placement.groupBy({ by: ['businessId'], where: { businessId: { in: businessIds }, status: { not: 'cancelled' } }, _count: { _all: true } }),
       this.prisma.payment.findMany({
         where: { type: 'refund', refundKind: 'first_hire_unfilled', businessId: { in: businessIds }, status: { in: [...LIVE_REFUND_STATUSES] } },
         select: { businessId: true },
       }),
       this.prisma.interview.findMany({ where: { businessId: { in: businessIds }, result: 'not_selected' }, select: { businessId: true, resultRecordedAt: true } }),
+      // A first hire on the guarantee (chosen at selection or added later): its fee, the refund
+      // basis of a 100% refund, includes the ₹499 (placementFee; firstHireCreditPaise is the ₹499).
+      this.prisma.placement.findMany({
+        where: { businessId: { in: businessIds }, firstHirePlan: 'guarantee', firstHireCreditPaise: { gt: 0 } },
+        select: { id: true, businessId: true, rootPlacementId: true },
+      }),
     ]);
+    const guaranteeChain = new Map<string, ExposureResult>();
+    for (const p of guaranteed ?? []) {
+      const state = chainStates.get(p.rootPlacementId ?? p.id);
+      if (state) guaranteeChain.set(p.businessId, state);
+    }
     const selected = new Set(selections.filter((g) => g._count._all > 0).map((g) => g.businessId));
     const refunded = new Set(refunds.map((r) => r.businessId));
     const dayMs = 24 * 60 * 60 * 1000;
@@ -292,7 +319,14 @@ export class MoneyUnderGuaranteeService {
       const businessId = payment.businessId!;
       const windowEnds = new Date(receivedAt.getTime() + policy.firstHireRefundDays * dayMs);
       let state: GuaranteeState;
+      let guaranteeEndsAt: Date | null = payment.confirmedBy === 'recorded_outside' ? null : windowEnds;
+      const chain = guaranteeChain.get(businessId);
       if (refunded.has(businessId)) state = 'refunded';
+      else if (chain) {
+        // CEO check 5 Dec: the ₹499 is part of the guaranteed fee, so it could go back with it.
+        state = chain.state;
+        guaranteeEndsAt = chain.guaranteeEndsAt;
+      }
       else if (payment.confirmedBy === 'recorded_outside' || selected.has(businessId)) state = 'safely_earned';
       else if (now.getTime() < windowEnds.getTime()) state = 'under_guarantee';
       else {
@@ -310,13 +344,13 @@ export class MoneyUnderGuaranteeService {
           amountPaise: payment.amount,
           receivedAt: receivedAt.toISOString(),
           state,
-          guaranteeEndsAt: payment.confirmedBy === 'recorded_outside' ? null : windowEnds.toISOString(),
+          guaranteeEndsAt: guaranteeEndsAt?.toISOString() ?? null,
         },
       };
     });
   }
 
-  private async placementFeeItems(now: Date): Promise<ClassifiedPayment[]> {
+  private async placementFeeItems(now: Date, chainStates: Map<string, ExposureResult> = new Map()): Promise<ClassifiedPayment[]> {
     const policy = await this.pricingService.current();
     const payments = await this.prisma.payment.findMany({
       // M4 (rev 178): a paid salary difference (D3) is refunded with the fee, so it is exposed with its chain too.
@@ -387,6 +421,9 @@ export class MoneyUnderGuaranteeService {
           now,
         );
       }
+      chainStates.set(rootId, result);
+      // A ₹0 request "covered by the ₹499" is no money received: the ₹499 itself is counted once.
+      if (payment.amount === 0) continue;
       items.push({
         receivedAt,
         row: {

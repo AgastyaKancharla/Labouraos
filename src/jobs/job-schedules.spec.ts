@@ -78,7 +78,7 @@ const dailyJobs: Array<{
   },
   {
     name: 'joiningReward',
-    build: () => new JoiningRewardJob({} as never),
+    build: () => new JoiningRewardJob({ recordEarlierPaidOutsideFirstHires: jest.fn().mockResolvedValue(0) } as never),
     register: (job) => (job as JoiningRewardJob).schedule(),
   },
   {
@@ -213,7 +213,7 @@ describe('Daily jobs start only in the worker process', () => {
     { label: 'ClaimOverdueJob', build: () => new ClaimOverdueJob({} as never) },
     { label: 'FollowUpJob', build: () => new FollowUpJob({} as never) },
     { label: 'PatternFlagsJob', build: () => new PatternFlagsJob({} as never) },
-    { label: 'JoiningRewardJob', build: () => new JoiningRewardJob({} as never) },
+    { label: 'JoiningRewardJob', build: () => new JoiningRewardJob({ recordEarlierPaidOutsideFirstHires: jest.fn().mockResolvedValue(0) } as never) },
     { label: 'ShortageTasksJob', build: () => new ShortageTasksJob({} as never) },
     { label: 'WinBackJob', build: () => new WinBackJob({} as never) },
     { label: 'WeeklyReportJob', build: () => new WeeklyReportJob({} as never) },

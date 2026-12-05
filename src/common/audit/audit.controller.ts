@@ -1,14 +1,18 @@
 import { PrismaService } from '../prisma/prisma.service';
 import { OwnTeam } from '../rbac/own-team';
 import {
+  BadRequestException,
+  Body,
   Controller,
   Get,
   NotFoundException,
   Param,
+  Post,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
+import { exportAuditFilters, exportListName, LIST_EXPORT_ACTION, LIST_EXPORT_ENTITY } from './export-audit';
 import { Request } from 'express';
 import { AuditScope, AuditService } from './audit.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
@@ -57,6 +61,31 @@ export class AuditController {
       throw new NotFoundException('Audit row not found');
     }
     return auditRowForViewer(row, req.user.role);
+  }
+
+  /**
+   * A file the screen built from an ordinary answer (leaderboard, P&L, attendance…) and saved
+   * (CEO export check 5 Dec, D5). Files the server makes, list downloads and marked export routes are
+   * logged by the server itself (ListExportAuditInterceptor). Kept: the list (an API or screen path,
+   * cleaned), the filters (no typed text, digit runs cut) and the row count — never a file name,
+   * which could carry a person's name. CEO, Manager and Finance only.
+   */
+  @Post('exports')
+  @RequireRoles('ceo', 'manager', 'finance')
+  async logExport(@Req() req: AuthenticatedRequest, @Body() body: { list?: unknown; rows?: unknown; filters?: unknown }) {
+    const raw = typeof body?.list === 'string' ? body.list.trim() : '';
+    if (!raw.startsWith('/') || raw.length > 200) throw new BadRequestException('Say which list was downloaded');
+    const list = exportListName(raw).replace(/\d{5,}/g, (run) => `…${run.slice(-4)}`);
+    const rows = typeof body.rows === 'number' && Number.isInteger(body.rows) && body.rows >= 0 && body.rows <= 1_000_000 ? body.rows : null;
+    const filters = body.filters && typeof body.filters === 'object' && !Array.isArray(body.filters) ? exportAuditFilters(body.filters as Record<string, unknown>) : {};
+    await this.auditService.log({
+      actorId: req.user.sub,
+      action: LIST_EXPORT_ACTION,
+      entityType: LIST_EXPORT_ENTITY,
+      entityCode: list,
+      after: { list, filters, rows, by: 'screen' },
+    });
+    return { logged: true };
   }
 
   /** null means everything (the CEO). */

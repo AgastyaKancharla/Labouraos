@@ -4,6 +4,9 @@ import { istDayOf } from '../claim-dates';
 export interface ExportPlacementsQueryDto {
   from?: string;
   to?: string;
+  /** The office screens' period names (CEO export check 5 Dec, D2: the period was ignored). */
+  fromDate?: string;
+  toDate?: string;
   status?: string;
   locality?: string;
 }
@@ -21,6 +24,21 @@ export interface RegulatoryPlacementExportRow {
   status: string;
   locality: string | null;
   city: string;
+}
+
+/** A placement status in words, for the file (CEO export check 5 Dec, D2). */
+export const PLACEMENT_STATUS_WORDS: Record<string, string> = {
+  awaiting_payment: 'Waiting for fee',
+  confirmed: 'Fee paid, joining confirmed',
+  active: 'Working',
+  completed: 'Guarantee completed',
+  dropped_out: 'Left the job',
+  cancelled: 'Cancelled',
+  refunded: 'Refunded',
+};
+
+export function placementStatusWords(status: string): string {
+  return PLACEMENT_STATUS_WORDS[status] ?? status.replace(/_/g, ' ');
 }
 
 export function formatPlacementsCsv(
@@ -64,7 +82,7 @@ export function formatPlacementsCsv(
       escapeCsv(row.employerName),
       escapeCsv(row.monthlySalaryINR),
       ...(includeMoney ? [escapeCsv(row.placementFeeINR)] : []),
-      escapeCsv(row.status),
+      escapeCsv(placementStatusWords(row.status)),
       escapeCsv(row.locality),
       escapeCsv(row.city),
     ]);

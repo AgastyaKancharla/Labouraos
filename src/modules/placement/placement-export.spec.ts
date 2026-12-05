@@ -270,11 +270,15 @@ describe('Phase 8 Task 4: Regulatory Placement-Data Export', () => {
   });
 
   it('1. GET /placements/export returns CSV by default with Content-Disposition header and expected columns', async () => {
+    const auditBefore = await prisma.auditLog.count({ where: { action: 'list.exported', entityCode: '/placements/export' } });
     const res = await request(app.getHttpServer())
       .get('/placements/export')
       .set('Authorization', `Bearer ${finToken}`);
 
     expect(res.status).toBe(200);
+    // A direct download is audit-logged by the server, not only from the screen (CEO export check 5 Dec, D5).
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await prisma.auditLog.count({ where: { action: 'list.exported', entityCode: '/placements/export' } })).toBe(auditBefore + 1);
     expect(res.headers['content-type']).toContain('text/csv');
     expect(res.headers['content-disposition']).toMatch(/attachment;\s*filename="placements-export-\d{4}-\d{2}-\d{2}\.csv"/);
 
@@ -348,6 +352,20 @@ describe('Phase 8 Task 4: Regulatory Placement-Data Export', () => {
     expect(dateRes.status).toBe(200);
     expect(dateRes.body.some((r: RegulatoryPlacementExportRow) => r.placementCode === pl2Code)).toBe(true);
     expect(dateRes.body.some((r: RegulatoryPlacementExportRow) => r.placementCode === pl1Code)).toBe(false);
+
+    // The office screens send fromDate / toDate (CEO export check 5 Dec, D2: the period was ignored).
+    const screenRes = await request(app.getHttpServer())
+      .get('/placements/export?fromDate=2026-10-15T00:00:00.000Z&toDate=2026-10-25T23:59:59.999Z')
+      .set('Authorization', `Bearer ${finToken}`)
+      .set('Accept', 'application/json');
+    expect(screenRes.status).toBe(200);
+    expect(screenRes.body.some((r: RegulatoryPlacementExportRow) => r.placementCode === pl2Code)).toBe(true);
+    expect(screenRes.body.some((r: RegulatoryPlacementExportRow) => r.placementCode === pl1Code)).toBe(false);
+    const bad = await request(app.getHttpServer())
+      .get('/placements/export?from=yesterday')
+      .set('Authorization', `Bearer ${finToken}`)
+      .set('Accept', 'application/json');
+    expect(bad.status).toBe(400);
   });
 
   it('4. RBAC: Call Agent and Field Agent are DENIED export access (403 Forbidden)', async () => {

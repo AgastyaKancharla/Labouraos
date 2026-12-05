@@ -38,6 +38,8 @@ interface Detail {
   gstPaise: number;
   paidAt?: string | null;
   invoiceCode?: string | null;
+  /** CEO check 5 Dec 2026: every invoice behind the placement (₹499 first hire, fee, guarantee added). */
+  invoices?: { code: string; what: string; amountPaise: number; at: string | null }[];
   feePayment?: Pay | null;
   joinedDate: string | null;
   joiningCallsAnswered: boolean;
@@ -184,7 +186,7 @@ export default function PlacementDetail() {
                 ? ([
                     [
                       'Fee',
-                      `${formatINR(d.feePaise)} + GST ${formatINR(d.gstPaise)} = ${formatINR(d.feePaise + d.gstPaise)}${d.paidAt ? ` · paid ${formatDateIST(d.paidAt)}` : ' · not paid yet'}${d.invoiceCode ? ` · invoice ${d.invoiceCode}` : ''}`,
+                      `${formatINR(d.feePaise)} + GST ${formatINR(d.gstPaise)} = ${formatINR(d.feePaise + d.gstPaise)}${d.paidAt ? ` · paid ${formatDateIST(d.paidAt)}` : ' · not paid yet'}${d.invoices && d.invoices.length ? ` · ${d.invoices.map((i) => `${i.code} (${i.what} ${formatINR(i.amountPaise)}${i.at ? `, ${formatDateIST(i.at)}` : ''})`).join(', ')}` : d.invoiceCode ? ` · invoice ${d.invoiceCode}` : ''}`,
                     ],
                   ] as [string, string][])
                 : []),

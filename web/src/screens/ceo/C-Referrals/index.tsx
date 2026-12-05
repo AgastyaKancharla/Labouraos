@@ -23,6 +23,8 @@ interface Row {
   area: string | null;
   referred: number;
   registered: number;
+  /** 5 Dec: paid the ₹499. */
+  paid?: number;
   joined: number;
   earnedPaise: number;
   payout: { state: 'failed' | 'due' | 'paid' | 'none'; count: number };
@@ -106,6 +108,8 @@ export default function Referrals() {
     { key: 'type', header: 'Type', cell: (r) => humanize(r.type), csv: (r) => r.type, hideOnPhone: true },
     { key: 'referred', header: 'Referred', cell: (r) => r.referred, csv: (r) => r.referred },
     { key: 'registered', header: 'Registered', cell: (r) => r.registered, csv: (r) => r.registered, hideOnPhone: true },
+    // 5 Dec (B9): paid the ₹499 (older answers leave it out).
+    { key: 'paid', header: 'Paid', cell: (r) => r.paid ?? '—', csv: (r) => r.paid ?? '', hideOnPhone: true },
     { key: 'joined', header: 'Joined', cell: (r) => r.joined, csv: (r) => r.joined },
     // Money: the CEO only (a Manager's answer has no earnings or payouts).
     ...(ceo
@@ -205,7 +209,7 @@ export default function Referrals() {
             rows={[
               ['UPI matches a staff member', fraudPill(fraud?.matchesStaff)],
               ['Several partners, one account', fraudPill(fraud?.sharedAccount)],
-              ['Payout name ≠ ID name', fraudPill(fraud?.nameMismatch)],
+              ['Name ≠ registered name (payout or ID)', fraudPill(fraud?.nameMismatch)],
             ]}
           />
         </Card>}

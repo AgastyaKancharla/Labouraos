@@ -4,7 +4,7 @@ import { AttendanceDaysService, DayRow } from '../attendance/attendance-days.ser
 import { AttendanceReportsService } from '../attendance/attendance-reports.service';
 import { DAY_MS, DateRange, istDayKey, percent } from '../ceo-portal/ceo-common';
 import { paceFor } from '../ceo-portal/ceo-team.service';
-import { Forecast, MonthWindow, forecast, monthWeeks, monthWindow, outOfHundred, outOfTen } from './manager-common';
+import { Forecast, MonthWindow, forecast, monthOf, monthWeeks, monthWindow, outOfHundred, outOfTen } from './manager-common';
 import { ManagerTree, ManagerTreeService, WorkCounts } from './manager-tree.service';
 import { CompanyPlanService, PLAN_METRICS, PlanMetricKey, PlanValues, emptyPlan, sumOrNull, valuesOf } from '../company-plan/company-plan.service';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
@@ -301,6 +301,11 @@ export class ManagerPlanService {
       { key: 'daysToFill', label: 'Days to fill a job opening', now: periodCounts.daysToFill, unit: 'days' },
     ];
 
+    // 5 Dec (Manager browser test S16): a period across two or more months gets its own plan line —
+    // each month's plan, for the days of the period in that month, added up — next to the work done
+    // in the period. The month card above stays the end month's.
+    const periodPlan = await this.periodPlan(tree, range, now, periodCounts);
+
     // Attendance today, for the Home tiles.
     const todayTotals = await this.attendanceTotals(tree.ids, now, now, now);
     const statuses = live.people.map((p) => p.status);
@@ -336,6 +341,7 @@ export class ManagerPlanService {
       leadToMoney,
       /** Where each target comes from: the teams' split, the CEO's plan, or the agents' targets. */
       planSource: planned.source,
+      periodPlan,
       rates,
       byTeam,
       byWeek,
@@ -367,6 +373,44 @@ export class ManagerPlanService {
       }
     }
     return out;
+  }
+
+  /**
+   * The plan for a period that crosses months (null inside one month): for each month the
+   * period touches, that month's target × the period's days in it ÷ the month's days, added up
+   * (rounded once at the end), with the work done in the whole period. Every month of the range is
+   * added, however long it is (Codex, PR 284: no silent stop at 13 months).
+   */
+  async periodPlan(tree: ManagerTree, range: DateRange, now: Date, done: WorkCounts) {
+    const first = monthWindow(range.from, now);
+    const last = monthWindow(range.to, now);
+    if (first.key === last.key) return null;
+    const keys: PlanMetricKey[] = ['placed', 'paid', 'businessesSignedUp', 'registered'];
+    const sums: Record<string, number | null> = Object.fromEntries(keys.map((k) => [k, null]));
+    const months: string[] = [];
+    for (let idx = first.year * 12 + first.month - 1; idx <= last.year * 12 + last.month - 1; idx += 1) {
+      const m = monthOf(Math.floor(idx / 12), (idx % 12) + 1, now);
+      months.push(m.key);
+      const from = Math.max(m.from.getTime(), range.from.getTime());
+      const to = Math.min(m.to.getTime(), range.to.getTime());
+      const share = Math.max(0, Math.round((to - from + 1) / DAY_MS)) / m.daysInMonth;
+      const targets = (await this.treeTargets(tree, m)).targets;
+      for (const k of keys) {
+        const t = targets[k] as number | null | undefined;
+        if (t === null || t === undefined) continue;
+        sums[k] = (sums[k] ?? 0) + t * share;
+      }
+    }
+    const row = (k: PlanMetricKey, label: string, value: number) => ({ metric: k, label, target: sums[k] === null ? null : Math.round(sums[k] as number), done: value });
+    return {
+      months,
+      rows: [
+        row('placed', 'People placed', done.placed),
+        row('paid', 'Paid and ID checked', done.paid),
+        row('businessesSignedUp', 'Businesses signed up', done.businessesSignedUp),
+        row('registered', 'Job seekers registered', done.registered),
+      ],
+    };
   }
 
   /** One week's row of MG-Reports for these people (counts only). */

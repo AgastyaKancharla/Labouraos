@@ -50,6 +50,70 @@ const flag = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+describe('₹499 paid outside the app (FN-MoneyIn, screen test 4 Dec)', () => {
+  it('Finance records a business ₹499 paid outside: code, how it was paid and a note; nothing goes without the way it was paid', async () => {
+    const api = mockApi({ ...common, 'GET /finance/money-in': moneyIn([]), 'GET /payments/review-flags': [], 'POST /businesses/BZ-00007/first-hire/paid-outside': { paid: true } });
+    signInAs('finance');
+    renderScreen(<MoneyIn />, { portal: 'finance', path: '/finance/money-in', now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Record ₹499 paid outside' }));
+    const dialog = screen.getByRole('dialog', { name: 'Record a business ₹499 paid outside the app' });
+    const save = within(dialog).getByRole('button', { name: 'Record the ₹499' });
+    await userEvent.type(within(dialog).getByLabelText(/Business code/), 'bz-00007');
+    await userEvent.type(within(dialog).getByLabelText(/How and when it was paid/), 'Cash to Sanket, 26 Nov');
+    expect(save).toBeDisabled();
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Paid by/), 'cash');
+    await userEvent.click(save);
+    await waitFor(() => expect(api.calls('POST /businesses/BZ-00007/first-hire/paid-outside')).toHaveLength(1));
+    expect(api.calls('POST /businesses/BZ-00007/first-hire/paid-outside')[0].body).toEqual({ method: 'cash', note: 'Cash to Sanket, 26 Nov' });
+    expect(await screen.findByText('₹499 recorded as paid outside the app')).toBeInTheDocument();
+  });
+
+  it('no longer tells Finance to set the bank credit aside: it is linked on Match instead', async () => {
+    mockApi({ ...common, 'GET /finance/money-in': moneyIn([]), 'GET /payments/review-flags': [] });
+    signInAs('finance');
+    renderScreen(<MoneyIn />, { portal: 'finance', path: '/finance/money-in', now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Record ₹499 paid outside' }));
+    const dialog = screen.getByRole('dialog', { name: 'Record a business ₹499 paid outside the app' });
+    expect(within(dialog).queryByText(/set that statement credit aside/)).toBeNull();
+    expect(within(dialog).getByText(/link it to this ₹499/)).toBeInTheDocument();
+  });
+
+  it('Match links a later bank credit to the ₹499 recorded outside (Codex on #272), without a second payment', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /finance/bank-credits/c2/matches': {
+        credit: { id: 'c2', utr: '431212008877', amountPaise: 49900, at: '2026-11-13T04:28:00Z', payerName: 'RAVI K', payerVpaMasked: null, remark: null, status: 'unmatched', returnedUtr: null },
+        candidates: [],
+        paidOutside: [{ paymentId: 'p9', paymentCode: 'PAY-00009', type: 'first_hire_fee', who: { code: 'BZ-00007', name: 'Test Shop' }, invoiceCode: 'INV-00004', method: 'bank_transfer', note: 'NEFT 12 Nov', recordedAt: '2026-11-12T06:00:00Z', amountPaise: 49900 }],
+      },
+      'POST /finance/bank-credits/c2/link-paid-outside': { id: 'c2', status: 'matched' },
+      'GET /finance/money-in': moneyIn([]),
+      'GET /payments/review-flags': [],
+    });
+    signInAs('finance');
+    renderScreen(<MatchPayment />, { portal: 'finance', path: '/finance/money-in/match?credit=c2', now: NOW });
+    expect(await screen.findByText('Already recorded as paid outside the app')).toBeInTheDocument();
+    expect(screen.getByText('BZ-00007 · Test Shop')).toBeInTheDocument();
+    expect(screen.getByText(/Bank transfer · NEFT 12 Nov/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Link to this' }));
+    const dialog = screen.getByRole('dialog', { name: /Link to PAY-00009/ });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Link the credit' }));
+    await waitFor(() => expect(api.calls('POST /finance/bank-credits/c2/link-paid-outside')).toHaveLength(1));
+    expect(api.calls('POST /finance/bank-credits/c2/link-paid-outside')[0].body).toEqual({ paymentId: 'p9' });
+  });
+
+  it('Money in labels a credit linked to a ₹499 recorded outside', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/money-in': moneyIn([credit({ status: 'matched_finance', linkedPaidOutside: true, for: { paymentId: 'p9', paymentCode: 'PAY-00009', type: 'first_hire_fee', invoiceCode: 'INV-00004', placementCode: null, who: { code: 'BZ-00007', name: 'Test Shop' } } })]),
+      'GET /payments/review-flags': [],
+    });
+    signInAs('finance');
+    renderScreen(<MoneyIn />, { portal: 'finance', path: '/finance/money-in', now: NOW });
+    expect(await screen.findByText('Linked to ₹499 recorded outside the app')).toBeInTheDocument();
+  });
+});
+
 describe('Add from statement (FN-MoneyIn, FN-Bank)', () => {
   it('adds a credit by hand: date and time in IST, amount in paise, UTR, payer and narration', async () => {
     const api = mockApi({ ...common, 'GET /finance/money-in': moneyIn([]), 'GET /payments/review-flags': [], 'POST /payments/bank-credits': { id: 'c9', status: 'unmatched' } });
