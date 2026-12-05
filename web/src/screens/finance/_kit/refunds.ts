@@ -24,6 +24,8 @@ export interface RefundRow {
   details?: 'ok' | 'none' | 'waiting_48h' | 'flagged' | 'other_payer' | null;
   payableAt?: string | null;
   approvedDaysAgo?: number | null;
+  /** P2-05: the raised refund's own status (approved / failed: only the CEO cancels it). */
+  paymentStatus?: string | null;
 }
 
 /** Refunds are paid within 7 days of approval (FN-Refunds' rule line): "3 days left", "2 days late". */

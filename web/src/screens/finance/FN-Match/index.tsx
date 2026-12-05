@@ -7,7 +7,7 @@ import { EmptyState, ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { formatDateTimeIST, formatTimeIST } from '../../../lib/format/date';
+import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -39,9 +39,11 @@ interface Candidate {
   shortByPaise: number;
 }
 interface Response {
-  credit: { id: string; utr: string; amountPaise: number; at: string; payerName: string | null; payerVpaMasked: string | null; remark: string | null; status: string; returnedUtr: string | null };
+  credit: { id: string; utr: string; voidReason?: string | null; amountPaise: number; at: string; payerName: string | null; payerVpaMasked: string | null; remark: string | null; status: string; returnedUtr: string | null };
   candidates: Candidate[];
 }
+
+const CREDIT_STATUS_WORDS: Record<string, string> = { matched: 'matched', returned: 'returned to the payer', ignored: "set aside (not Laboura's)" };
 
 const TYPE: Record<string, string> = { placement_fee: 'Placement fee', first_hire_fee: '₹499 first hire (business)', guarantee_upgrade: 'Guarantee added (business)', bypass_charge: 'No-bypass charge', activation: 'Registration fee', reactivation: 'Registration fee (again)' };
 
@@ -100,7 +102,7 @@ export default function MatchPayment() {
           <span className="fin-strong">{c.who ? `${c.who.code} · ${c.who.name}` : c.paymentCode}</span>
           <span className="fin-sub">
             {TYPE[c.type] ?? c.type}
-            {c.invoiceCode ? ` · ${c.invoiceCode}` : c.placementCode ? ` · ${c.placementCode}` : ''} · link sent {formatTimeIST(c.linkSentAt)}
+            {c.invoiceCode ? ` · ${c.invoiceCode}` : c.placementCode ? ` · ${c.placementCode}` : ''} · link sent {istDateKey(c.linkSentAt) === istDateKey(new Date()) ? formatTimeIST(c.linkSentAt) : formatDateTimeIST(c.linkSentAt)}
           </span>
         </>
       ),
@@ -143,7 +145,15 @@ export default function MatchPayment() {
           </div>
           {d.credit.status !== 'unmatched' ? (
             <Card>
-              <EmptyState emoji="✅" title={`This credit is already ${d.credit.status}.`}>{d.credit.returnedUtr ? `Returned with UTR ${d.credit.returnedUtr}.` : 'Nothing more to do here.'}</EmptyState>
+              {d.credit.status === 'void' ? (
+                // P2-13 (5 Dec 2026): a voided credit shows the UTR as typed, struck through, and why.
+                <EmptyState title="Voided (not on the statement)">
+                  <s>UTR {d.credit.utr}</s>
+                  {d.credit.voidReason ? ` · ${d.credit.voidReason}` : ''}
+                </EmptyState>
+              ) : (
+                <EmptyState emoji="✅" title={`This credit is already ${CREDIT_STATUS_WORDS[d.credit.status] ?? d.credit.status}.`}>{d.credit.returnedUtr ? `Returned with UTR ${d.credit.returnedUtr}.` : 'Nothing more to do here.'}</EmptyState>
+              )}
             </Card>
           ) : (
             <>

@@ -90,7 +90,7 @@ export default function Expenses() {
         <StatTile label="Spent in the period" value={s ? formatINR(s.spentPaise) : '—'} tone="royal" loading={loading} detail={s && s.autoPaise ? `incl. ${formatINR(s.autoPaise)} payouts & rewards (automatic)` : undefined} />
         <StatTile label="Budget for the period" value={s ? formatINR(s.budgetPaise) : '—'} tone="cyan" loading={loading} />
         <StatTile label="To pay" value={s?.toPayCount ?? '—'} tone="orange" loading={loading} detail={s && s.waitingCeoCount ? `${s.waitingCeoCount} with the CEO` : undefined} />
-        <StatTile label="Due now" value={s ? formatINR(s.dueNowPaise) : '—'} tone="gold" loading={loading} />
+        <StatTile label="Due now" value={s ? formatINR(s.dueNowPaise) : "—"} tone="gold" loading={loading} detail={s?.needsFileCount ? `${s.needsFileCount} bill${s.needsFileCount === 1 ? " needs" : "s need"} the file first` : undefined} />
       </StatGrid>
       <FilterPanel>
         <SelectFilter
@@ -128,7 +128,7 @@ export default function Expenses() {
         />
       </Card>
       <Note>
-        Expenses up to {formatINR(limit)} with a bill: you approve · above {formatINR(limit)}: the CEO · salaries, payouts and rewards come in automatically · refunds come off revenue, not here
+        Expenses below {formatINR(limit)} with a bill: you approve · {formatINR(limit)} and above: the CEO · salaries, payouts and rewards come in automatically · refunds come off revenue, not here
         {query.data?.refundsAgainstRevenue.count ? ` (${formatINR(query.data.refundsAgainstRevenue.paise)} refunded in the period)` : ''} · no bill, no payment
       </Note>
       <AddBill key={prefill ? 'bank' : 'blank'} prefill={prefill} />

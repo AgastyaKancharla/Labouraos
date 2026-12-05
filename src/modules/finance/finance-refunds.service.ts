@@ -12,7 +12,7 @@ import { LIVE_PAYOUT_STATUSES, lockSubject } from '../../common/money/one-per-su
 import { currentGuaranteeRefundWhere, latestPaidActivations } from '../../common/money/current-guarantee-refund';
 import { isRuleBasedRefund, recordRefundRejection, refundLockKey, restoreAfterCancelledRefund } from '../refund/refund-rejection';
 import { RECEIVED_STATUSES, istStartOfMonth, sumPaise } from '../ceo-portal/ceo-common';
-import { payoutState } from './finance-rules';
+import { istDay, payoutState } from './finance-rules';
 
 const OPEN_REFUND_STATUSES = ['pending', 'approved', 'processing', 'failed'];
 const CEO_REASON_TEXT: Record<string, string> = {
@@ -64,6 +64,8 @@ export interface RefundRow {
   details?: 'ok' | 'none' | 'waiting_48h' | 'flagged' | 'other_payer' | null;
   /** When the 48-hour wait ends (details = waiting_48h). */
   payableAt?: string | null;
+  /** P2-05: the raised refund's own status (pending = Finance may still reject; approved = only the CEO cancels). */
+  paymentStatus?: string | null;
   /** Whole days since the refund was approved (Refunds says "pay within 7 days of approval"). */
   approvedDaysAgo?: number | null;
 }
@@ -329,6 +331,7 @@ export class FinanceRefundsService {
         since: (p.sentToCeoAt ?? p.approvedAt ?? p.createdAt).toISOString(),
         owner,
         details,
+        paymentStatus: p.status,
         payableAt: owner ? (payable.payableAt?.toISOString() ?? null) : null,
         approvedDaysAgo: p.approvedAt ? Math.max(0, Math.floor((now.getTime() - p.approvedAt.getTime()) / 86_400_000)) : null,
       });
@@ -360,6 +363,44 @@ export class FinanceRefundsService {
         businessRefundLimitPaise: limit,
       },
     };
+  }
+
+  /**
+   * P2-05 (5 Dec 2026): Finance cannot cancel a refund that is already approved (only the CEO can;
+   * a refund before a passed ID check is approved the moment it is raised). "Ask the CEO to cancel"
+   * puts it back with the CEO, with Finance's reason: it leaves Finance's pay list and shows on the
+   * CEO's Refund approvals, where the CEO rejects it (cancelled) or approves it again. Audited.
+   */
+  async askCeoToCancel(actorId: string, ref: string, input: { reason?: unknown }, now = new Date()) {
+    const actor = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { id: true, role: true } });
+    if (!actor || !['finance', 'ceo'].includes(actor.role)) throw new ForbiddenException('Only Finance asks the CEO to cancel a refund');
+    const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
+    if (!reason) throw new BadRequestException('Write why the refund should be cancelled');
+    if (reason.length > 500) throw new BadRequestException('Keep the reason under 500 characters');
+    const match = /^pay-([0-9a-f-]{36})$/i.exec(ref);
+    if (!match) throw new NotFoundException(`Refund '${ref.slice(0, 60)}' not found`);
+    const payment = await this.prisma.payment.findUnique({ where: { id: match[1] } });
+    if (!payment || payment.type !== 'refund') throw new NotFoundException('Refund not found');
+    if (!['approved', 'failed'].includes(payment.status)) throw new ConflictException(`Refund ${payment.code} is ${payment.status}: only an approved refund is sent to the CEO to cancel`);
+    if (payment.bankUtr) throw new ConflictException(`Refund ${payment.code} already has a UTR recorded; check the bank first`);
+    const note = `Finance asks the CEO to cancel: ${reason}`;
+    const moved = await this.prisma.payment.updateMany({
+      where: { id: payment.id, status: payment.status, bankUtr: null },
+      data: { status: 'pending', ceoApprovalReason: 'sent_by_finance', sentToCeoByStaffId: actor.id, sentToCeoAt: now, approvalNote: payment.approvalNote ? `${note} · earlier note: ${payment.approvalNote}`.slice(0, 1000) : note },
+    });
+    if (moved.count !== 1) throw new ConflictException(`Refund ${payment.code} changed meanwhile; reload`);
+    await recordStatusChange(this.prisma, { subjectType: 'payment', subjectId: payment.id, fromStatus: payment.status, toStatus: 'pending', changedByStaffId: actor.id, reason: 'cancel_requested', changedAt: now });
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'refund.cancel_requested',
+      entityType: 'payment',
+      entityCode: payment.code,
+      before: { status: payment.status, ceoApprovalReason: payment.ceoApprovalReason },
+      after: { status: 'pending', ceoApprovalReason: 'sent_by_finance', amountPaise: payment.amount },
+      changedFields: ['status', 'ceoApprovalReason', 'sentToCeoByStaffId', 'sentToCeoAt', 'approvalNote'],
+      reason,
+    });
+    return { ref, status: 'pending', withCeo: true };
   }
 
   /** One refund with every check the system did, ready to pay. `ref` is js-<id>, pl-<id> or pay-<id>. */
@@ -515,7 +556,14 @@ export class FinanceRefundsService {
       jobSeeker: { id: seeker.id, code: seeker.code, name: seeker.name, status: seeker.status },
       why: payment?.type === 'duplicate_refund' ? 'Paid ₹499 twice' : `${policy.jobSeekerGuaranteeDays}-day guarantee ran out without a suitable offer`,
       amountPaise: amount,
-      checks: [
+      // P2-11 (5 Dec 2026): a paid-twice refund has its own checks (the day-30 ones do not apply).
+      checks: payment?.type === 'duplicate_refund'
+        ? [
+            { ok: Boolean(seeker.paymentReceivedAt), text: seeker.paymentReceivedAt ? `First ₹499 already paid on ${istDay(seeker.paymentReceivedAt)}` : 'No first payment found' },
+            { ok: true, text: `A second ${this.rupees(payment.amount)} came in for the same request: the extra goes back` },
+            { ok: true, text: 'Raised by the system when the second payment arrived; Finance pays it back' },
+          ]
+        : [
         { ok: Boolean(seeker.paymentReceivedAt), text: seeker.paymentReceivedAt ? `Paid ${this.rupees(policy.activationFeePaise)} on ${seeker.paymentReceivedAt.toISOString().slice(0, 10)}` : 'No registration payment found' },
         { ok: Boolean(ends && ends <= now), text: ends ? `${policy.jobSeekerGuaranteeDays} days ended on ${ends.toISOString().slice(0, 10)}` : 'Guarantee not started (ID check not passed)' },
         { ok: forfeiting === 0, text: forfeiting ? `${forfeiting} suitable offer${forfeiting === 1 ? '' : 's'} turned down or missed` : 'No suitable offer turned down' },

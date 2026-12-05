@@ -66,7 +66,7 @@ interface Review {
   nextMonth: string;
 }
 
-const TYPE_LABEL: Record<string, string> = { refund: 'Refund', payout: 'Payout', expense: 'Expense', salary: 'Salary', return: 'Money returned', set_aside: 'Set aside (not ours)' };
+const TYPE_LABEL: Record<string, string> = { refund: 'Refund', payout: 'Payout', expense: 'Expense', salary: 'Salary', return: 'Money returned', set_aside: 'Set aside (not ours)', credit_corrected: 'Credit corrected', credit_voided: 'Credit voided' };
 /** Where each checklist item is fixed, in the Finance portal. */
 const FINANCE_LINK: Record<string, string> = { bank_days_closed: 'FN-Bank', credits_matched: 'FN-MoneyIn', payouts_done: 'FN-Payouts', salaries_released: 'FN-Salaries', expenses_with_bills: 'FN-Expenses' };
 /** And in the CEO portal. */

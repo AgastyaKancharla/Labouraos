@@ -42,7 +42,7 @@ export interface ExpensesResponse {
   rows: ExpenseRow[];
   auto: { id: string; code: string; category: string; what: string; amountPaise: number; paidAt: string | null }[];
   refundsAgainstRevenue: { count: number; paise: number };
-  summary: { spentPaise: number; billsPaise: number; autoPaise: number; budgetPaise: number; toPayCount: number; dueNowPaise: number; waitingCeoCount: number; waitingCeoPaise: number; limitPaise: number };
+  summary: { spentPaise: number; billsPaise: number; autoPaise: number; budgetPaise: number; toPayCount: number; dueNowPaise: number; needsFileCount?: number; waitingCeoCount: number; waitingCeoPaise: number; limitPaise: number };
 }
 
 export function approvalText(r: ExpenseRow, limitPaise: number, viewer: 'finance' | 'ceo' = 'finance'): string {

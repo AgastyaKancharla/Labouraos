@@ -8,6 +8,7 @@ import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor
 import { BankCreditFixService, CorrectCreditInput } from './bank-credit-fix.service';
 import { BankDaysService } from './bank-days.service';
 import { SalaryAccountInput, StaffSalaryAccountService } from './staff-salary-account.service';
+import { FinanceRefundsService } from './finance-refunds.service';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
@@ -27,7 +28,16 @@ export class FinanceCController {
     private readonly credits: BankCreditFixService,
     private readonly days: BankDaysService,
     private readonly salaryAccounts: StaffSalaryAccountService,
+    private readonly refunds: FinanceRefundsService,
   ) {}
+
+  /** P2-05: Finance asks the CEO to cancel an approved refund (it goes to the CEO's Refund approvals). */
+  @Post('refunds/:ref/ask-ceo-cancel')
+  @RequireRoles('ceo', 'finance')
+  @HttpCode(HttpStatus.OK)
+  askCeoToCancel(@Param('ref') ref: string, @Body() body: { reason?: unknown }, @Req() req: AuthedRequest) {
+    return this.refunds.askCeoToCancel(req.user.sub, ref, body ?? {});
+  }
 
   @Post('bank-credits/:id/correct')
   @RequireRoles('ceo', 'finance')

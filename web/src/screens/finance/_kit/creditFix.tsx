@@ -56,7 +56,7 @@ export function CorrectCredit({ c, size = 'compact' }: { c: FixableCredit; size?
           reason: String(v.reason).trim(),
         })
       }
-      success={(res) => `Credit corrected${closedNote(res)}`}
+      success={(res) => `Credit corrected${(res as { match?: { status?: string } | null } | null)?.match?.status === 'succeeded' ? ' · matched by its reference' : ''}${closedNote(res)}`}
     />
   );
 }
