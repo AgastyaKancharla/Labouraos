@@ -65,7 +65,7 @@ export const CUSTOMER_EVENTS = {
   interview_reminder_tomorrow: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   interview_reminder_soon: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   offer_check: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
-  joining_confirmed: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
+  joining_confirmed: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: ['joiningDay'] },
   joining_moved: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   joining_day_check: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   hit_recorded: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },

@@ -18,6 +18,7 @@ import {
 } from './notification.constants';
 import { ClearInfo, NotificationDraft, NotificationService } from './notification.service';
 import { DirectoryRow, StaffDirectory } from './staff-directory';
+import { businessCheckRoute } from '../business/business-check-route';
 
 export type RequestKind = 'leave' | 'correction';
 type AnyRequest = LeaveRequest | AttendanceCorrection;
@@ -98,6 +99,10 @@ export function leaveAsk(who: string, request: Pick<LeaveRequest, 'days' | 'kind
 
 /** 1 Dec (owner): review flags that are security alerts — for the Manager only. */
 const SECURITY_FLAG_KINDS: readonly string[] = ['odd_hour_login'];
+
+
+/** Review flags that are a business's "Team Lead check" (routed like the check itself, owner decision 5 Dec 2026). */
+const BUSINESS_CHECK_FLAG_KINDS: readonly string[] = ['business_auto_check_failed', 'in_person_onboarding_review', 'no_documents_check'];
 
 @Injectable()
 export class NotificationSourcesService {
@@ -430,6 +435,10 @@ export class NotificationSourcesService {
       // The account agent is told that a call agent added a vacancy to his business.
       return person ? [person] : [];
     }
+    // Owner decision 5 Dec 2026: a business check that waits in the CEO queue (onboarded by a CEO, an
+    // owner account — even one linked to a Team Lead — or an agent reporting to the CEO;
+    // business-check-route.ts) rings the CEOs, before any Team Lead fallback (it rang nobody for a CEO before).
+    if (person && BUSINESS_CHECK_FLAG_KINDS.includes(flag.kind) && businessCheckRoute({ accountAgentId: person.id }, dir).to === 'ceo') return ceos;
     if (nkind === 'in_person_onboarding_review') {
       return orCeo([chain?.teamLead ?? chain?.manager ?? null]);
     }

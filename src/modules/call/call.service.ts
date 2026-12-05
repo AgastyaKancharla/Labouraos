@@ -590,6 +590,8 @@ export class CallService {
         call_agent: 'Home → "Your calling phone" (your Team Lead, a Manager or the CEO can also set it on Team & Access)',
         team_lead: 'ask your Manager or the CEO to set it on Team & Access → Access → "Set calling phone"',
         manager: 'ask the CEO to set it on Team & Access → Access → "Set calling phone"',
+        // C2-15 (5 Dec): the CEO sets his own.
+        ceo: 'Team & Access → Staff & roles → your own row → Access → "Set calling phone"',
       };
       throw new BadRequestException(
         `Set the phone the calling system rings before placing a call: ${where[actor.role] ?? 'Team & Access → Access → "Set calling phone" on your own row'}`,

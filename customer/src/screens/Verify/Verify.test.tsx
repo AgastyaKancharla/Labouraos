@@ -317,6 +317,8 @@ describe('Business agreement in the app', () => {
     // 1–2 Dec 2026: the ₹499 first hire by company policy, then 15%; no GST until Laboura is GST-registered.
     expect(page).toHaveTextContent(/As per company policy, your first hire is ₹499/);
     expect(page).toHaveTextContent(/15% of the first month’s salary/);
+    // Owner 5 Dec 2026: no bypass = the fee + 50% on top (15% × 1.5).
+    expect(page).toHaveTextContent(/without paying: 22\.5% of their first month’s salary/);
     expect(page).not.toHaveTextContent(/GST/);
     expect(screen.getByTestId('agree-otp-send')).toBeDisabled();
     // Rev 211: both photos before signing — a live selfie, then the shop with its place.

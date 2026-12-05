@@ -191,6 +191,14 @@ describe('FA03 Today', () => {
     }
   });
 
+  it('5 Dec 2026 (owner): the day before, a joining is a reminder call; on the day, confirm the joining', async () => {
+    const view = todayView();
+    await renderWithApp(<HomeScreen />, { signedInAs: kiran, route: api(loggedIn, (url) => (url.endsWith('/field-work/today') ? { status: 200, body: view } : undefined)) });
+    await waitFor(() => screen.getByTestId('needs-joining_due:pl-1'));
+    expect(screen.getByTestId('needs-joining_due:pl-1')).toHaveTextContent(/Joining tomorrow · call Suresh to remind/);
+    expect(screen.getByTestId('needs-joining_due:pl-1')).not.toHaveTextContent(/joined/);
+  });
+
   it('Needs you now never repeats the trade ("Cook · Cook") when the server also sends it as the subtitle (A8)', async () => {
     const view = todayView();
     view.needsYou = view.needsYou.map((n) => (n.vacancy ? { ...n, subtitle: n.vacancy.trade } : n));

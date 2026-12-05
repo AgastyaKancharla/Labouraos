@@ -64,7 +64,9 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
     en: { title: 'Did they offer you the job?', body: 'Tell us in Laboura: yes or no.' },
   },
   joining_confirmed: {
-    en: { title: 'Joining date confirmed', body: 'Open Laboura to see the joining date.' },
+    // Owner decision 5 Dec 2026: sent when the fee is paid — a future date ("Tue 8 Dec 2026, 9:00 AM"), never "joined".
+    // The job seeker's app shows no joining date, so the date is here (a date is no private detail).
+    en: { title: 'Joining date confirmed', body: 'The joining is confirmed for {joiningDay}. Laboura calls on the joining day to check.' },
   },
   joining_moved: {
     en: { title: 'Joining date changed', body: 'The joining date has moved. Open Laboura to see the new date.' },

@@ -11,7 +11,7 @@ import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, humanize, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
-import { BUSINESS_STATUS } from '../_kit/labels';
+import { BUSINESS_STATUS, businessStatusLabel } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
 
 /** CEO Businesses list — design C-Businesses.dc.html. */
@@ -24,6 +24,8 @@ interface Row {
   type: string | null;
   area: string | null;
   status: string;
+  /** 5 Dec 2026: in "Team Lead check", whose check it waits for ("Waiting for the CEO's check"). */
+  checkWaitingFor?: string | null;
   noDocuments: boolean;
   accountAgent: string | null;
   openVacancies: number;
@@ -97,11 +99,11 @@ export default function BusinessesList() {
       header: 'Status',
       cell: (r) => (
         <span className="ceo-actions">
-          <StatusPill tone={BUSINESS_STATUS[r.status]?.tone ?? 'muted'}>{BUSINESS_STATUS[r.status]?.label ?? humanize(r.status)}</StatusPill>
+          <StatusPill tone={BUSINESS_STATUS[r.status]?.tone ?? 'muted'}>{r.status in BUSINESS_STATUS ? businessStatusLabel(r.status, r.checkWaitingFor) : humanize(r.status)}</StatusPill>
           {r.noDocuments && <StatusPill tone="warn">No documents</StatusPill>}
         </span>
       ),
-      csv: (r) => BUSINESS_STATUS[r.status]?.label ?? r.status,
+      csv: (r) => (r.status in BUSINESS_STATUS ? businessStatusLabel(r.status, r.checkWaitingFor) : r.status),
     },
     { key: 'vac', header: 'Open vacancies', cell: (r) => (r.openVacancies ? `${r.openVacancies}${r.openPositions > r.openVacancies ? ` · ${r.openPositions} positions` : ''}` : '0'), csv: (r) => r.openVacancies },
     { key: 'pl', header: 'Placements', cell: (r) => r.placements, csv: (r) => r.placements, hideOnPhone: true },
@@ -145,7 +147,7 @@ export default function BusinessesList() {
             { value: '', label: 'All' },
             { value: 'verified', label: 'Verified' },
             { value: 'signed_this_month', label: 'Signed this month' },
-            { value: 'tl_review', label: 'TL review' },
+            { value: 'tl_review', label: 'Waiting for a check' },
             { value: 'lead', label: 'Lead · visit needed' },
             { value: 'no_documents', label: 'No documents' },
             { value: 'paused', label: 'Paused' },

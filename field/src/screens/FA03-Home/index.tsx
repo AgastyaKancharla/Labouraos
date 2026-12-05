@@ -191,7 +191,7 @@ function needsWhat(item: NeedsItem, t: T, tn: TN): string {
           : item.kind === 'vacancies_to_fill'
             ? [tn('needs.vacancies_to_fill', item.toFill?.count ?? 0), item.toFill?.trades.join(', ')].filter(Boolean).join(' · ')
           : item.kind === 'joining_due' && item.placement
-            ? t('needs.joining_due', { name: item.placement.candidateFirstName })
+            ? t(item.due === 'tomorrow' ? 'needs.joining_tomorrow' : 'needs.joining_due', { name: item.placement.candidateFirstName })
             : vacancy && (item.kind === 'vacancy_awaiting_owner' || item.kind === 'vacancy_draft' || item.kind === 'ready_show_candidates')
               ? t(`needs.${item.kind}` as MessageKey, { vacancy })
               : item.kind === 'followup_task' && item.kindLabel

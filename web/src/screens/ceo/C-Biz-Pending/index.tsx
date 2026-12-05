@@ -12,6 +12,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../_kit/actions';
 import { humanize } from '../_kit/kit';
 import { BusinessTabs } from '../_kit/tabs';
+import { CeoOverrideApprove } from '../_kit/ceoOverride';
 
 /** Businesses waiting — design C-Biz-Pending.dc.html: leads to visit, agreements to sign, Team Lead reviews. */
 interface Row {
@@ -24,6 +25,9 @@ interface Row {
   since: string;
   waitingDays: number;
   waitingFor: 'visit' | 'agreement' | 'auto_check' | 'tl_review';
+  /** 5 Dec 2026 (owner): in the check, whose check it waits for ("Waiting for the CEO's check"). */
+  checkWaitingFor?: string | null;
+  checkTo?: 'team_lead' | 'manager' | 'ceo' | null;
   /** 25 Nov (rev 211): households keep the visit; others are checked automatically. */
   household?: boolean;
   autoCheck?: { status: string; failed: string[]; distanceMeters: number | null } | null;
@@ -51,6 +55,8 @@ export default function BusinessesWaiting() {
         <span className="ceo-actions">
           {r.candidatesShown && <StatusPill tone="info">Candidates already shown</StatusPill>}
           <ActionButton label="Approve" variant="success" title="Approve the verification" run={() => api.post(`/businesses/${r.id}/verification/approve`, {})} success={`${r.name} is verified`} />
+          {/* C2-15 (owner, 5 Dec): a check routed to the CEO can be cleared with a written reason. */}
+          {r.checkTo === 'ceo' && <CeoOverrideApprove businessId={r.id} businessName={r.name} />}
           <ActionButton label="Reject" variant="danger" title="Reject the verification" reason run={({ reason }) => api.post(`/businesses/${r.id}/verification/reject`, { reason })} success={`${r.name} rejected`} />
         </span>
       );
@@ -127,7 +133,7 @@ export default function BusinessesWaiting() {
                         {r.cameFrom === 'in_person' ? `Onboarded in person${r.cameBy ? ` by ${r.cameBy}` : ''}` : `${humanize(r.cameFrom)}${r.cameBy ? ` · ${r.cameBy}` : ''}`} · {formatDateIST(r.since)}
                       </td>
                       <td>
-                        {WAITING[r.waitingFor] ?? humanize(r.waitingFor)}
+                        {(r.waitingFor === 'tl_review' && r.checkWaitingFor) || WAITING[r.waitingFor] || humanize(r.waitingFor)}
                         {r.autoCheck?.status === 'failed' && r.autoCheck.failed.length > 0 && (
                           <div className="ceo-cell-sub" data-testid="auto-check-failed">{r.autoCheck.failed.join('; ')}</div>
                         )}

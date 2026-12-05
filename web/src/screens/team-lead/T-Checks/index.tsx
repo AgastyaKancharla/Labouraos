@@ -15,6 +15,7 @@ import { Kv, humanize } from '../../ceo/_kit/kit';
 import { OwnerPhotos } from '../../ceo/_kit/photos';
 import { homeBack, useRecordsPortal } from '../../ceo/_kit/records';
 import { BusinessTabs } from '../../ceo/_kit/tabs';
+import { CeoOverrideApprove } from '../../ceo/_kit/ceoOverride';
 
 /**
  * Businesses and vacancies to check — Master Guide rev 211–212 (25 Nov). Every business the
@@ -59,6 +60,14 @@ interface BusinessRow {
   candidatesShownMeanwhile: boolean;
   owner: string | null;
   canDecide: boolean;
+  /** 5 Dec 2026 (owner): whose check it is — the onboarding agent's Team Lead, else the Manager, else the CEO. */
+  checkBy?: { to: 'team_lead' | 'manager' | 'ceo'; name: string | null; label: string };
+  /** Who onboarded it (the account agent, else the lead's creator); null when nobody did. */
+  onboardedBy?: { name: string; role: string; ownerAccount: boolean } | null;
+  /** The check is the viewer's own (the CEO for the CEO queue). */
+  waitingForYou?: boolean;
+  /** C2-15 (owner, 5 Dec): the CEO may approve a check routed to the CEO with a written reason. */
+  ceoOverride?: { minReason: number; checks: { key: string; label: string }[] } | null;
   visit: { id: string; purpose: string; status: string } | null;
   verification: {
     household: boolean;
@@ -103,6 +112,7 @@ interface VacancyRow {
   business: { id: string; code: string; name: string; locality: string | null };
 }
 
+const ROLE_WORD: Record<string, string> = { ceo: 'CEO', manager: 'Manager', team_lead: 'Team Lead', call_agent: 'Call agent', field_agent: 'Field agent', finance: 'Finance' };
 const ID_WORD: Record<string, string> = { aadhaar: 'Aadhaar (QR)', pan: 'PAN', driving_licence: 'Driving licence', voter_id: 'Voter ID' };
 
 function SmallBusinessChecks({ row }: { row: BusinessRow }) {
@@ -151,7 +161,7 @@ function SmallBusinessChecks({ row }: { row: BusinessRow }) {
  * Approve can see the answered call it needs for a business without documents. On the test site
  * the pretend phone system reports nothing, so the call's own test buttons stand in for it.
  */
-function VerificationCall({ row, needed }: { row: BusinessRow; needed: boolean }) {
+function VerificationCall({ row, needed, ceo }: { row: BusinessRow; needed: boolean; ceo?: boolean }) {
   const client = useQueryClient();
   const [callId, setCallId] = useState<string | null>(null);
   const call = useQuery({
@@ -190,6 +200,13 @@ function VerificationCall({ row, needed }: { row: BusinessRow; needed: boolean }
           return 'Calling the owner through the calling system';
         }}
       />}
+      {needed && ceo && (
+        // C2-15 (5 Dec): the CEO's own phone rings first — say where to set it.
+        <span className="ceo-sub" data-testid="ceo-calling-phone-hint">
+          Your phone rings first. Not set yet? Team &amp; Access → Staff &amp; roles → your own row → Access → &quot;Set calling phone&quot;.
+          {row.ceoOverride ? ' Or approve with a reason (CEO) without the call.' : ''}
+        </span>
+      )}
       {c && (
         <span className="ceo-sub" data-testid="verification-call-status">
           {c.answered ? (c.endedAt ? 'Call answered and ended.' : 'Owner answered · on the call.') : c.final ? 'Not answered. Try again.' : 'Ringing…'}
@@ -211,7 +228,7 @@ function VerificationCall({ row, needed }: { row: BusinessRow; needed: boolean }
   );
 }
 
-function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) {
+function BusinessCard({ row, link, ceo }: { row: BusinessRow; link: string | null; ceo?: boolean }) {
   const v = row.verification;
   const failed = v.autoCheck?.failed ?? [];
   const callNeeded = Boolean(row.verificationCall?.required && !row.verificationCall.answeredAt);
@@ -223,7 +240,12 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
           <p style={{ margin: '0 0 6px' }}>
             {v.household ? <StatusPill tone="info">Household · visit and Team Lead check</StatusPill> : row.smallBusiness ? <StatusPill tone="warn">Small business</StatusPill> : <StatusPill tone="warn">Automatic check did not pass</StatusPill>}{' '}
             {v.runsFromHome && <StatusPill tone="info">Workplace is the owner's home</StatusPill>}{' '}
-            {row.candidatesShownMeanwhile && <StatusPill tone="info">Candidates already shown (onboarded in person)</StatusPill>}
+            {row.candidatesShownMeanwhile && <StatusPill tone="info">Candidates already shown (onboarded in person)</StatusPill>}{' '}
+            {row.checkBy && (
+              <StatusPill tone={row.waitingForYou ? 'crit' : 'muted'}>
+                {row.waitingForYou ? `Waiting for your check${row.checkBy.to === 'ceo' ? ' (CEO)' : ''}` : row.checkBy.label}
+              </StatusPill>
+            )}
           </p>
           {row.photosFromPin?.warn && row.photosFromPin.farthestMeters !== null && (
             <p role="alert" data-testid="pin-warning" className="warn" style={{ margin: '0 0 8px', padding: '8px 10px', borderRadius: 8 }}>
@@ -241,13 +263,16 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
               ['Shop photo to Maps pin', v.autoCheck?.distanceMeters != null ? `${v.autoCheck.distanceMeters} m${v.mapsPlaceName ? ` · ${v.mapsPlaceName}` : ''}` : '—'],
               ['Photos to the pin', pinRow(row.photosFromPin)],
               ['Waiting since', `${formatDateIST(row.since)}${row.owner ? ` · ${row.owner}` : ''}`],
+              ...(row.checkBy
+                ? ([['Onboarded by', row.onboardedBy ? `${row.onboardedBy.name} · ${row.onboardedBy.ownerAccount ? 'owner account' : ROLE_WORD[row.onboardedBy.role] ?? humanize(row.onboardedBy.role)}` : 'Nobody (no agent)'], ['Check by', row.checkBy.label]] as [string, string][])
+                : []),
               ['Visit', row.visit ? `${humanize(row.visit.purpose)} · ${humanize(row.visit.status)}` : 'None'],
               ...(row.verificationCall?.required
                 ? ([['Verification call', row.verificationCall.answeredAt ? `Answered ${formatDateIST(row.verificationCall.answeredAt)}` : 'Not yet · needed before Approve (no documents)']] as [string, string][])
                 : []),
             ]}
           />
-          {row.canDecide && row.verificationCall?.required && <VerificationCall row={row} needed={callNeeded} />}
+          {row.canDecide && row.verificationCall?.required && <VerificationCall row={row} needed={callNeeded} ceo={ceo} />}
           {row.smallBusiness && <SmallBusinessChecks row={row} />}
         </div>
         <OwnerPhotos businessId={row.id} businessName={row.name} />
@@ -255,6 +280,7 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
       {row.canDecide ? (
         <span className="ceo-actions" style={{ marginTop: 10 }}>
           <ActionButton label="Approve" variant="success" title="Approve the business" description="The business is verified and candidates can be shown." disabled={blocked} run={() => api.post(`/businesses/${row.id}/verification/approve`, {})} success={`${row.name} is verified`} />
+          {row.ceoOverride && blocked && <CeoOverrideApprove businessId={row.id} businessName={row.name} checks={row.ceoOverride.checks} minReason={row.ceoOverride.minReason} />}
           <ActionButton label="Reject" variant="danger" title="Reject the business" reason run={({ reason }) => api.post(`/businesses/${row.id}/verification/reject`, { reason })} success={`${row.name} rejected`} />
           {!row.smallBusiness && !row.visit && (
             <ActionButton label="Ask for a visit" title="Ask a field agent to visit" description="The nearest available field agent is suggested on Visit proof; the business keeps waiting for your check." run={() => api.post(`/businesses/${row.id}/visit-assignments`, { purpose: 'verification' })} success="Visit requested" />
@@ -280,6 +306,7 @@ export default function BusinessChecks() {
       {businesses && <BusinessTabs />}
       <StatGrid>
         <StatTile label="Businesses to check" value={d?.businesses.length ?? '—'} tone="gold" loading={query.isPending} />
+        <StatTile label="Waiting for your check" value={d?.businesses.filter((b) => b.waitingForYou).length ?? '—'} tone="red" loading={query.isPending} />
         <StatTile label="Small businesses" value={d?.businesses.filter((b) => b.smallBusiness).length ?? '—'} tone="orange" loading={query.isPending} />
         <StatTile label="Vacancies to check" value={d?.vacancies.length ?? '—'} tone="royal" loading={query.isPending} />
       </StatGrid>
@@ -290,7 +317,7 @@ export default function BusinessChecks() {
       ) : (
         <>
           {d.businesses.length === 0 && <EmptyState title="No business waits for your check." />}
-          {d.businesses.map((row) => <BusinessCard key={row.id} row={row} link={link('C-Business', { id: row.id })} />)}
+          {d.businesses.map((row) => <BusinessCard key={row.id} row={row} link={link('C-Business', { id: row.id })} ceo={ceo} />)}
           <Card title="Vacancies to check" flush>
             {d.vacancies.length === 0 ? (
               <EmptyState title="No vacancy waits for your check." />

@@ -303,7 +303,7 @@ export function mockStepsApi(delayMs = 300, persist?: MockPersist): StepsApi {
           agreementBodyHtml: '<p>Full agreement (pretend data).</p>',
           version: '1.4',
           ownerName: who?.ownerName ?? null,
-          terms: { feePercent: 15, gstPercent: 0, noBypassMonths: 12, noBypassPenaltyPercent: 0 },
+          terms: { feePercent: 15, gstPercent: 0, noBypassMonths: 12, noBypassPenaltyPercent: 50 },
           guarantee: { replacementWindowDays: 60, maxFreeReplacements: 2, replacementSearchDays: 15 },
           firstHire: { feePaise: 49_900, refundDays: 15 },
           ownerPhotos: photosNow,
