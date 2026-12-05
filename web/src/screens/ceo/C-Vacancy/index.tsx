@@ -27,6 +27,8 @@ interface Detail {
   role: string;
   description: string | null;
   headcount: number;
+  /** 4 Dec 2026: openings filled — a placement counts only once its fee is paid (AGENTS.md §6). */
+  filled?: number;
   salaryMinPaise: number | null;
   salaryMaxPaise: number | null;
   salaryPeriod: string | null;
@@ -59,6 +61,11 @@ const CANDIDATE: Record<string, { label: string; tone: 'good' | 'info' | 'muted'
   declined: { label: 'Declined', tone: 'muted' },
 };
 
+/** "1 candidate", "2 candidates" (4 Dec 2026: no more "1 candidates"). */
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
 export default function VacancyDetail() {
   const { id = '' } = useParams();
   const { api: base, to } = useRecordsPortal();
@@ -79,6 +86,7 @@ export default function VacancyDetail() {
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       </div>
     );
+  const filledText = `${d.filled ?? 0} of ${d.headcount} filled`;
   const salary =
     d.salaryMinPaise !== null || d.salaryMaxPaise !== null
       ? `${d.salaryMinPaise !== null ? formatINR(d.salaryMinPaise) : ''}${d.salaryMaxPaise !== null ? `–${formatINR(d.salaryMaxPaise).replace('₹', '')}` : ''} ${d.salaryPeriod === 'daily' ? 'a day' : 'a month'}`
@@ -88,7 +96,7 @@ export default function VacancyDetail() {
       <TopBar
         back={back}
         title={`${d.role}${d.headcount > 1 ? ` × ${d.headcount}` : ''} · ${d.code}`}
-        subtitle={`${d.business.name} · ${VACANCY_STATUS[d.status]?.label.toLowerCase() ?? d.status} · open ${d.openDays === 1 ? '1 day' : `${d.openDays} days`} · ${d.tiles.matching === 1 ? '1 candidate' : `${d.tiles.matching} candidates`} in the trade.`}
+        subtitle={`${d.business.name} · ${VACANCY_STATUS[d.status]?.label.toLowerCase() ?? d.status} · ${filledText} · open ${plural(d.openDays, 'day')} · ${plural(d.tiles.matching, 'candidate')} in the trade.`}
         actions={
           d.status === 'open' ? (
             <ActionButton
@@ -107,14 +115,14 @@ export default function VacancyDetail() {
         <StatTile label="Matching candidates (same trade)" value={d.tiles.matching} tone="cyan" />
         <StatTile label="Shown to owner" value={d.tiles.shown} tone="royal" />
         <StatTile label="Interviews" value={d.tiles.interviews} tone="navy" />
-        <StatTile label="Open" value={d.tiles.openDays === 1 ? '1 day' : `${d.tiles.openDays} days`} tone={d.tiles.openDays > 15 ? 'orange' : 'gold'} />
+        <StatTile label="Open" value={plural(d.tiles.openDays, 'day')} tone={d.tiles.openDays > 15 ? 'orange' : 'gold'} />
       </StatGrid>
       <div className="two-col">
         <Card title="Vacancy">
           <Kv
             rows={[
               ['Business', <Link to={to('C-Business', { id: d.business.id })}>{`${d.business.name} · ${d.business.code}`}</Link>],
-              ['Role', `${d.role}${d.trade !== d.role ? ` · ${d.trade}` : ''} · ${d.headcount} position${d.headcount > 1 ? 's' : ''}`],
+              ['Role', `${d.role}${d.trade !== d.role ? ` · ${d.trade}` : ''} · ${plural(d.headcount, 'position')} · ${filledText}`],
               ['Salary', `${salary}${d.belowLegalMinimum ? ` · below legal minimum${d.ownerToldMinimumWage ? ' (owner told)' : ''}` : ''}`],
               ['Shift', [humanize(d.shift), d.workingHours, d.weeklyOff ? `weekly off ${d.weeklyOff}` : null].filter((x) => x && x !== '—').join(' · ') || '—'],
               ['Extras', d.extras.length ? d.extras.map(humanize).join(', ') : '—'],

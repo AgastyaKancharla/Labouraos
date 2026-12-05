@@ -17,7 +17,7 @@ describe('FA15d Candidate card', () => {
     expect(screen.getByText('₹15,000–17,000 a month')).toBeTruthy();
     expect(screen.getByText('Cook · Udupi Grand')).toBeTruthy();
     expect(screen.getByText('Immediately')).toBeTruthy();
-    expect(screen.getByTestId('why')).toHaveTextContent('Why he matches: same trade, salary fits, lives 2 km away, day 26 of his 30');
+    expect(screen.getByTestId('why')).toHaveTextContent('Why they match: same trade, salary fits, lives 2 km away, day 26 of their 30');
     expect(screen.getByTestId('like')).toHaveTextContent('♥ Owner likes');
     await fireEvent.press(screen.getByTestId('call-to-confirm'));
     expect(router.push).toHaveBeenCalledWith('/businesses/call?vacancyId=vac-1&jobSeekerId=js-1');

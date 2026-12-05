@@ -78,7 +78,7 @@ describe('Offer sent (CA06b)', () => {
       path: '/call-agent/interviews/sent?person=JS-00198&due=2026-11-13T04:45:00Z&slot=2026-11-11T06:30:00Z',
       now: NOW,
     });
-    expect(await screen.findByText(/Offer sent to Ramesh by SMS and WhatsApp · he must reply before the interview \(11 Nov, 12 PM\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Offer sent to Ramesh by SMS and WhatsApp · they must reply before the interview \(11 Nov, 12 PM\)/)).toBeInTheDocument();
     expect(screen.queryByText(/reply due 13 Nov/)).not.toBeInTheDocument();
   });
 });

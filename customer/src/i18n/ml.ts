@@ -916,6 +916,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'error.limitReached': "ഇപ്പോൾ നിങ്ങളുടെ പരിധി എത്തി. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.",
   'workers.state.guarantee_over': "സമയം കഴിഞ്ഞു",
   'workers.state.not_started': "ഇതുവരെ തുടങ്ങിയിട്ടില്ല",
+  'workers.state.no_guarantee': "സൗജന്യ പകരക്കാരൻ ഇല്ല (ആദ്യ നിയമനം)",
   'workers.formTitle': "{name} പോയി",
   'workers.formIntro': "ഉറപ്പാക്കാൻ ഞങ്ങളുടെ ടീം നിങ്ങളെ വിളിക്കും. പിന്നീട് ഒരു ടീം ലീഡ് സൗജന്യ പകരക്കാരനെ തീരുമാനിക്കും. ജോലിക്കാരൻ പോയി {days} ദിവസത്തിനുള്ളിൽ ഞങ്ങളെ അറിയിക്കുക.",
   'workers.leftOn': "ജോലിക്കാരൻ പോയ ദിവസം",

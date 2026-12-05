@@ -5,7 +5,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { assertUtrShape, assertUtrUnused, isUniqueViolation, normaliseUtr, utrUsed } from '../../common/money/utr-registry';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
-import { manualCreditReceivedAt } from '../payment/payment.service';
+import { manualCreditDateOnly, manualCreditReceivedAt } from '../payment/payment.service';
 import { istDay } from './finance-rules';
 import { relinkToVoidedPayment, waitingForRealLine } from './voided-credit-relink';
 
@@ -86,7 +86,7 @@ export class BankCreditFixService {
     if (typeof input.receivedAt === 'string' && input.receivedAt.trim()) {
       receivedAt = manualCreditReceivedAt(input.receivedAt, now);
       if (receivedAt.getTime() < EARLIEST.getTime()) throw new BadRequestException('The date is before the year 2000; check the year on the statement');
-      receivedDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(input.receivedAt.trim());
+      receivedDateOnly = manualCreditDateOnly(input.receivedAt);
     } else if (input.receivedAt !== undefined && input.receivedAt !== null && input.receivedAt !== '') {
       throw new BadRequestException('The date must be yyyy-mm-dd, or a date and time');
     }

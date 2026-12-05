@@ -1,5 +1,5 @@
 import { otpChannel } from '../../common/otp/otp.controller';
-import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
+import { LINK_SENDING_ROLES, TERMS_LINK_SENIOR_ROLES, linkChannel } from '../message/link-channel';
 import {
   Body,
   Controller,
@@ -68,12 +68,18 @@ export class ConsentController {
    */
   @Post('links')
   @UseGuards(JwtAuthGuard, RbacGuard)
-  // Rev 211: only agents press send buttons; Team Leads, Managers and the CEO keep the stuck view.
-  @RequireRoles(...LINK_SENDING_ROLES)
+  // Rev 211: only agents press send buttons; Team Leads, Managers and the CEO keep the stuck view —
+  // except "Send terms link" to someone on older terms (4 Dec 2026): a Team Lead for their own team,
+  // a Manager inside their own tree (RbacGuard), the CEO for anyone; audited.
+  @RequireRoles(...LINK_SENDING_ROLES, ...TERMS_LINK_SENIOR_ROLES)
   @RequirePermission('job_seeker', 'write', { kind: 'job_seeker', from: 'body:jobSeekerId' })
   async createLink(@Body('jobSeekerId') jobSeekerId: string, @Body('channel') channel: unknown, @Req() req: AuthenticatedRequest) {
+    const sendChannel = linkChannel(channel);
+    if ((TERMS_LINK_SENIOR_ROLES as readonly string[]).includes(req.user.role)) {
+      return withoutLinkToken(await this.consentLinkService.sendTermsLinkAsSenior(jobSeekerId, { id: req.user.sub, role: req.user.role }, sendChannel));
+    }
     // AC-3: the link goes to the person (WhatsApp first, SMS as backup; or "Send by SMS"); staff never get its token.
-    return withoutLinkToken(await this.consentLinkService.createLink(jobSeekerId, { channel: linkChannel(channel), sentByStaffId: req.user.sub }));
+    return withoutLinkToken(await this.consentLinkService.createLink(jobSeekerId, { channel: sendChannel, sentByStaffId: req.user.sub }));
   }
 
   /**

@@ -284,6 +284,33 @@ describe('UpiCollectionService', () => {
       expect(JSON.stringify(summary)).not.toContain('Kumar');
     });
 
+    it('4 Dec 2026: a ₹0 fee covered by the ₹499 first hire says covered by the ₹499 paid on its date, with no receipt or invoice line', async () => {
+      const paidAt = new Date('2026-12-02T06:00:00Z');
+      findUnique.mockResolvedValue({
+        ...placementPayment, status: 'succeeded', expectedAmountPaise: 0, amount: 0, confirmedBy: 'first_hire_credit', businessId: 'business-1',
+        confirmedAt: new Date('2026-12-04T18:25:00Z'),
+        placement: { ...placementPayment.placement, firstHirePlan: 'starter', firstHireCreditPaise: 49900, placementFee: 49900, gstAmount: 0, gstPercentAtCreation: 0 },
+      });
+      const paymentFindFirst = jest.fn().mockResolvedValue({ confirmedAt: paidAt, amount: 49900 });
+      const businessFindUnique = jest.fn().mockResolvedValue({ firstHirePaidAt: paidAt });
+      (prisma.payment as unknown as { findFirst: jest.Mock }).findFirst = paymentFindFirst;
+      (prisma as unknown as { business: { findUnique: jest.Mock } }).business = { findUnique: businessFindUnique };
+      const summary = await service.getPublicSummary(payment.upiReference, new Date('2026-12-04T18:30:00Z'));
+      expect(summary.state).toBe('received');
+      expect(summary.coveredByFirstHire).toEqual({ amountPaise: 49900, paidAt });
+      expect(summary.sentBySms).toBeNull();
+      expect(paymentFindFirst).toHaveBeenCalledWith(expect.objectContaining({
+        where: { businessId: 'business-1', type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } },
+      }));
+    });
+
+    it('a paid 15% fee is not "covered" and still says the invoice went with the receipt', async () => {
+      findUnique.mockResolvedValue({ ...placementPayment, status: 'succeeded', confirmedBy: 'bank_feed', confirmedAt: new Date('2026-11-11T06:00:00Z') });
+      const summary = await service.getPublicSummary(payment.upiReference, new Date('2026-11-12T06:00:00Z'));
+      expect(summary.coveredByFirstHire).toBeNull();
+      expect(summary.sentBySms).toBe('receipt_and_invoice');
+    });
+
     it('says "confirming" — never "received" — when the payer only typed a UPI reference', async () => {
       findUnique.mockResolvedValue({ ...placementPayment, payerUtrHint: '123456789012' });
       expect((await service.getPublicSummary(payment.upiReference)).state).toBe('confirming');

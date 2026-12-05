@@ -30,7 +30,7 @@ export const fixes21En = {
   'fa06.pinMoved': 'Pin moved here ({meters} m).',
   'fa06.pinMovedNew': 'Pin saved here.',
   'fa06.ownerStep': '3. Owner’s code and agreement',
-  'fa06.sendBoth': 'Send the owner his code and the agreement',
+  'fa06.sendBoth': 'Send the owner their code and the agreement',
 
   // Calling phone (B2)
   'me.callingPhone': 'Your calling phone',
@@ -70,7 +70,7 @@ export const fixes21En = {
   'fu.openBusiness': 'Open the business',
 
   // Interview day (item 6)
-  'fa16.offeredHint': 'He has not replied to the offer yet. Marking him Arrived counts as accepting the offer.',
+  'fa16.offeredHint': 'They have not replied to the offer yet. Marking them Arrived counts as accepting the offer.',
   'fa16.ownerDecision': "Owner's decision",
 
   // Offline (item 9)
@@ -84,7 +84,7 @@ export const fixes21En = {
   'dup.tl': 'A second record of the same shop goes to your Team Lead to approve.',
 
   // Minimum wage (item 15): the tick once, at "Check and send to owner"; the trade hint never below the legal minimum.
-  'fa07.belowMinimumOnce': 'The legal minimum for this work is about ₹{amount} a month. You can still save. Tell the owner now: you confirm it when you send this vacancy to him. The business is the employer and is responsible for wages, PF and ESI.',
+  'fa07.belowMinimumOnce': 'The legal minimum for this work is about ₹{amount} a month. You can still save. Tell the owner now: you confirm it when you send this vacancy to them. The business is the employer and is responsible for wages, PF and ESI.',
   'fa07.tradeHintLegal': 'The legal minimum is about ₹{amount} a month: never offer less.',
 
   // "How did they hear about Laboura": WhatsApp (Builder D, rev 202; the server accepts it with PR #168).

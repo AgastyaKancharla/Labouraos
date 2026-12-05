@@ -171,9 +171,9 @@ export function AadhaarDecision({
   const ready = photosOpened && samePerson && (!c.needsCall || (spoke && reason.trim().length >= 3));
   const why =
     c.decisionClass === 'C'
-      ? 'The date of birth differs: call him first and confirm it is him. The Aadhaar date (signed by UIDAI) replaces the typed one.'
+      ? 'The date of birth differs: call them first and confirm it is them. The Aadhaar date (signed by UIDAI) replaces the typed one.'
       : c.decisionClass === 'B'
-        ? 'The names are very different (a nickname or a married surname?): call him first.'
+        ? 'The names are very different (a nickname or a married surname?): call them first.'
         : 'Same person in both photos? Then approve: the registered name changes to the Aadhaar name.';
   return (
     <div data-testid="aadhaar-decision" style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
@@ -187,7 +187,7 @@ export function AadhaarDecision({
       {c.needsCall ? (
         <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input type="checkbox" checked={spoke} onChange={(e) => setSpoke(e.target.checked)} data-testid="spoke-to-him" />
-          I spoke to him
+          I spoke to them
         </label>
       ) : null}
       <TextField
@@ -195,7 +195,7 @@ export function AadhaarDecision({
         value={reason}
         onChange={setReason}
         required={c.needsCall}
-        placeholder={c.decisionClass === 'C' ? 'e.g. Typing slip, he confirmed his date of birth' : "e.g. Uses her husband's surname"}
+        placeholder={c.decisionClass === 'C' ? 'e.g. Typing slip, they confirmed their date of birth' : "e.g. Uses her husband's surname"}
       />
       {!photosOpened ? <p className="tl-sub" style={{ margin: 0 }}>Open the photos first: approving needs you to have compared the QR photo with the selfie.</p> : null}
       <div className="tl-actions">
@@ -206,7 +206,7 @@ export function AadhaarDecision({
           label="Not the same person"
           variant="danger"
           title="Not the same person"
-          description={`The Aadhaar is rejected and its photo deleted. He is told to use his own Aadhaar or another ID of his own. "Someone else's ID on purpose" also opens a flag that ${managerName} sees (no refund).`}
+          description={`The Aadhaar is rejected and its photo deleted. They are told to use their own Aadhaar or another ID of their own. "Someone else's ID on purpose" also opens a flag that ${managerName} sees (no refund).`}
           choice={{
             label: 'What happened',
             options: [
@@ -215,18 +215,18 @@ export function AadhaarDecision({
             ],
             initial: 'mistake',
           }}
-          reason={{ label: 'Why it is not him', required: true }}
+          reason={{ label: 'Why it is not them', required: true }}
           run={({ reason: note, choice }) => post({ verdict: 'not_same', rejectKind: choice, note })}
           success={(r) => ((r as { flagId?: string | null })?.flagId ? `Rejected · ${managerName} will see the flag` : 'Rejected · ID not verified')}
         />
         <ActionButton
           label={anotherIdRequested ? 'Another ID asked for' : 'Ask for another ID'}
           title="Ask for another ID"
-          description="Use this when you can't tell from the photo. The Aadhaar keeps waiting; he gets his link again (PAN, driving licence or voter ID card photo, checked as usual) and his agent is told."
+          description="Use this when you can't tell from the photo. The Aadhaar keeps waiting; they get their link again (PAN, driving licence or voter ID card photo, checked as usual) and their agent is told."
           reason={{ label: 'Note (optional)', required: false }}
           disabled={anotherIdRequested}
           run={({ reason: note }) => post({ verdict: 'another_id', ...(note ? { note } : {}) })}
-          success="Asked for another ID · his link was sent"
+          success="Asked for another ID · their link was sent"
         />
       </div>
     </div>

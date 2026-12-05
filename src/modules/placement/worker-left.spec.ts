@@ -183,6 +183,13 @@ describe('Report worker left: form and finder', () => {
       expect(open.openClaim?.code).toBe('RC-00003');
     });
 
+    it('4 Dec 2026: a ₹499 first hire ("starter") cannot be reported — it has no guarantee', async () => {
+      prisma.placement.findFirst.mockResolvedValueOnce(placement({ firstHirePlan: 'starter' }));
+      const form = await service.form('pl-1', 'ceo-1', NOW);
+      expect(form.blocked).toBe('no_guarantee');
+      expect(form.canReport).toBe(false);
+    });
+
     it('lists earlier claims and says whether reporting again is allowed (owner decision 14 Nov)', async () => {
       const rejected = {
         code: 'RC-00002', reportedAt: new Date('2026-11-12T06:00:00Z'), decisionDueAt: NOW, workerLeftOn: new Date('2026-11-11T00:00:00Z'), reason: 'resigned',

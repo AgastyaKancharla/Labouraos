@@ -394,7 +394,7 @@ export interface TimeChangeRequestResult {
 }
 
 /** "A worker left" (contract 8.2): a report that brings a call from the team, not the claim itself. */
-export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started';
+export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started' | 'no_guarantee';
 
 export interface PlacedWorker {
   placementId: string;

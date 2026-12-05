@@ -909,6 +909,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'error.limitReached': 'ಸದ್ಯಕ್ಕೆ ನಿಮ್ಮ ಮಿತಿ ಮುಟ್ಟಿದೆ. ಸ್ವಲ್ಪ ಹೊತ್ತಿನ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   'workers.state.guarantee_over': 'ಸಮಯ ಮುಗಿದಿದೆ',
   'workers.state.not_started': 'ಇನ್ನೂ ಶುರುವಾಗಿಲ್ಲ',
+  'workers.state.no_guarantee': 'ಉಚಿತ ಬದಲಿ ಇಲ್ಲ (ಮೊದಲ ನೇಮಕ)',
   'workers.formTitle': '{name} ಬಿಟ್ಟರು',
   'workers.formIntro': 'ಖಚಿತಪಡಿಸಲು ನಮ್ಮ ತಂಡ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ನಂತರ ಟೀಮ್ ಲೀಡ್ ಉಚಿತ ಬದಲಿ ಬಗ್ಗೆ ತೀರ್ಮಾನಿಸುತ್ತಾರೆ. ಕೆಲಸಗಾರ ಬಿಟ್ಟ {days} ದಿನಗಳ ಒಳಗೆ ನಮಗೆ ತಿಳಿಸಿ.',
   'workers.leftOn': 'ಕೆಲಸಗಾರ ಬಿಟ್ಟ ದಿನ',

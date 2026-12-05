@@ -88,7 +88,9 @@ export class CeoPlacementsService {
         feePaise: p.placementFee,
         gstPaise: p.gstAmount,
         joinedDate: p.joinedDate?.toISOString() ?? null,
-        guaranteeDay: p.joinedDate ? Math.min(policy.replacementWindowDays, daysSince(p.joinedDate, now) + 1) : null,
+        // 4 Dec 2026: the ₹499 first hire ("starter") has no guarantee and no replacement.
+        noGuarantee: p.firstHirePlan === 'starter',
+        guaranteeDay: p.joinedDate && p.firstHirePlan !== 'starter' ? Math.min(policy.replacementWindowDays, daysSince(p.joinedDate, now) + 1) : null,
         guaranteeDays: policy.replacementWindowDays,
         replacementNumber: p.replacementNumber,
         status: p.status,
@@ -212,6 +214,12 @@ export class CeoPlacementsService {
       referral: p.jobSeeker.referredBy ? { partner: p.jobSeeker.referredBy, payment: referral ? { code: referral.code, status: referral.status, amountPaise: referral.amount } : null } : null,
       joiningReward: reward ? { code: reward.code, status: reward.status, amountPaise: reward.amount } : null,
       guarantee: {
+        /**
+         * 4 Dec 2026 (live test): a ₹499 first hire ("starter") has no guarantee, no replacement and no
+         * clock; the screens say so instead of "Day — / up to 2 free / Running". Adding the guarantee
+         * later turns the plan to 'guarantee'.
+         */
+        none: p.firstHirePlan === 'starter',
         windowDays: policy.replacementWindowDays,
         searchDays: policy.replacementSearchDays,
         day: root?.joinedDate ? daysSince(root.joinedDate, now) + 1 : null,

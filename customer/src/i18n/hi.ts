@@ -916,6 +916,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'error.limitReached': 'अभी की सीमा पूरी हो गई। कृपया बाद में फिर कोशिश करें।',
   'workers.state.guarantee_over': 'समय खत्म',
   'workers.state.not_started': 'अभी शुरू नहीं हुआ',
+  'workers.state.no_guarantee': 'मुफ़्त बदली नहीं (पहली भर्ती)',
   'workers.formTitle': '{name} चले गए',
   'workers.formIntro': 'हमारी टीम पक्का करने के लिए आपको कॉल करेगी। फिर Team Lead मुफ्त रिप्लेसमेंट पर फैसला करेगा। कर्मचारी के जाने के {days} दिन के अंदर हमें बताएं।',
   'workers.leftOn': 'कर्मचारी के जाने का दिन',

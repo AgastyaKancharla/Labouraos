@@ -20,7 +20,7 @@ describe('FA15f Owner on the phone', () => {
     });
     await renderWithApp(<ThreeWayScreen />, { signedInAs: kiran, route });
     await waitFor(() => screen.getByTestId('owner-on-call'));
-    expect(screen.getByText(/Kiran has handed his phone to Shankar\. This talk is the first interview\./)).toBeTruthy();
+    expect(screen.getByText(/Kiran has handed their phone to Shankar\. This talk is the first interview\./)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('decision-not_selected'));
     await fireEvent.press(screen.getByTestId('reason'));
     await fireEvent.press(screen.getByTestId('reason-option-experience'));
