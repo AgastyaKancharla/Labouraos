@@ -506,10 +506,10 @@ export class ManagerPeopleService {
   async loginCodes(actor: Actor, range: DateRange, now: Date) {
     const tree = await this.tree.load(actor.id);
     const ids = tree.ids.length ? tree.ids : ['00000000-0000-0000-0000-000000000000'];
-    const dayStart = istStartOfDay(istDayKey(now));
+    // 5 Dec (browser test S15): "Codes given" follows the picked period (the field keeps its old name).
     const [waiting, codesToday, locked, given] = await Promise.all([
       this.prisma.loginCodeRequest.count({ where: { staffId: { in: ids }, status: 'pending', expiresAt: { gt: now } } }),
-      this.prisma.loginCodeRequest.count({ where: { staffId: { in: ids }, revealedAt: { gte: dayStart, lte: now } } }),
+      this.prisma.loginCodeRequest.count({ where: { staffId: { in: ids }, revealedAt: { gte: range.from, lte: range.to.getTime() > now.getTime() ? now : range.to } } }),
       this.prisma.staff.count({ where: { id: { in: ids }, OR: [{ lockedUntil: { gt: now } }, { lockedByStaffId: { not: null } }] } }),
       this.prisma.loginCodeRequest.findMany({
         where: { staffId: { in: ids }, revealedAt: { gte: range.from, lte: range.to } },

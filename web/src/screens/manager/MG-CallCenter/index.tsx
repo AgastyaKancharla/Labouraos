@@ -1,3 +1,4 @@
+import { periodRangeLabel } from '../../../lib/period';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -72,7 +73,7 @@ export default function ManagerCallCenter() {
 
   return (
     <div className="lb-page">
-      <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title="Call center · today" subtitle="Every call agent's work today, live." period={period} onPeriodChange={setPeriod} />
+      <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title={`Call center · ${period.preset === 'today' ? 'today' : periodRangeLabel(period)}`} subtitle="Every call agent's work in the period; who is on a call is live." period={period} onPeriodChange={setPeriod} />
       <StatGrid>
         <StatTile label="On calls now" value={s?.onCallsNow ?? '—'} tone="royal" loading={q.isPending} />
         <StatTile label="Calls" value={s?.calls ?? '—'} tone="navy" loading={q.isPending} />
