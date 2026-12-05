@@ -117,7 +117,7 @@ export default function VacanciesList() {
       csv: (r) => (r.belowLegalMinimum ? (r.ownerToldMinimumWage ? 'Below legal minimum (owner told)' : 'Below legal minimum') : ''),
       hideOnPhone: true,
     },
-    { key: 'open', header: 'Open for', cell: (r) => (r.openDays === 1 ? '1 day' : `${r.openDays} days`), csv: (r) => r.openDays },
+    { key: 'open', header: 'Open for', cell: (r) => (r.openDays === 1 ? '1 day' : `${r.openDays} days`), csv: (r) => (r.openDays === 1 ? '1 day' : `${r.openDays} days`) },
     { key: 'matches', header: 'Matches', cell: (r) => r.matches, csv: (r) => r.matches, hideOnPhone: true },
     { key: 'shown', header: 'Shown', cell: (r) => r.shown, csv: (r) => r.shown, hideOnPhone: true },
     { key: 'interviews', header: 'Interviews', cell: (r) => r.interviews, csv: (r) => r.interviews, hideOnPhone: true },

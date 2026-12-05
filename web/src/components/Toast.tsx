@@ -95,6 +95,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** The toasts, or null outside a <ToastProvider> (shared components that also render bare in tests). */
+export function useOptionalToast(): ToastApi | null {
+  return useContext(ToastContext);
+}
+
 export function useToast(): ToastApi {
   const value = useContext(ToastContext);
   if (!value) throw new Error('useToast must be used inside <ToastProvider>');

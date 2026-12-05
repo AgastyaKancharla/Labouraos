@@ -375,7 +375,13 @@ export class MonthEndService {
   async reviewCsv(monthValue: unknown, now = new Date()): Promise<{ filename: string; csv: string }> {
     const view = await this.review(monthValue, now);
     const rows: CsvValue[][] = view.actions.map((a) => [istDay(new Date(a.at)), a.doneBy.name ?? '', a.doneBy.role ?? '', a.what, a.record, rupees(a.amountPaise), a.proof ?? '', a.approvedByCeo ? 'Approved by the CEO' : 'Within Finance limits', a.mark ? (a.mark.mark === 'ok' ? 'Looks right' : `Flagged: ${a.mark.note ?? ''}`) : '']);
-    for (const c of view.checklist) rows.push(['', '', '', `Checklist: ${c.label}`, c.ok ? 'Done' : 'Not done', '', c.detail, '', '']);
+    // The checklist is its own block under its own header, not squeezed into the money columns
+    // (CEO export check 5 Dec, D11: "Record" held Done / Not done and "Proof" the description).
+    if (view.checklist.length) {
+      rows.push([]);
+      rows.push(['Checklist', 'Status', 'Detail']);
+      for (const c of view.checklist) rows.push([c.label, c.ok ? 'Done' : 'Not done', c.detail]);
+    }
     return { filename: `month-end-review-${view.month}.csv`, csv: toCsv(['Date', 'Done by', 'Role', 'What', 'Record', 'Amount (Rs)', 'Proof', 'Approval', 'CEO review'], rows) };
   }
 }

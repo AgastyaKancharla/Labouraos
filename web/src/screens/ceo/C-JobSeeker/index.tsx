@@ -209,7 +209,7 @@ export default function JobSeekerDetail() {
   const exportRecord = async () => {
     try {
       const record = await api.get<Detail>(`${base}/job-seekers/${d.id}/export`);
-      downloadTextFile(`${d.code}.json`, JSON.stringify(record, null, 2), 'application/json');
+      downloadTextFile(`${d.code}.json`, JSON.stringify(record, null, 2), 'application/json', { serverLogged: true });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Could not export the record');
     }
