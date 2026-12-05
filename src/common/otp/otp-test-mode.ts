@@ -1,3 +1,5 @@
+import { heldCodeOnScreen } from '../safe-recipients/safe-recipients';
+
 /**
  * OTP test mode: while every vendor is pretend (mock), nobody can receive an
  * OTP, so the hosted test site could never finish a step that needs one. In
@@ -61,13 +63,16 @@ export interface TestModeFields {
 /**
  * What a "send OTP" answer adds in test mode: nothing at all otherwise.
  * Checks the mode again here, so a live system can never pass a code on even
- * if a provider returned one.
+ * if a provider returned one. A code the test site's safety list held
+ * (TEST_SAFE_RECIPIENTS: nothing was sent to that number) is shown like test
+ * mode, only on the test setup and unless OTP_TEST_MODE=off (heldCodeOnScreen).
  */
 export function testModeFields(
-  result: { testModeCode?: string } | null | undefined,
+  result: { testModeCode?: string; heldBySafetyList?: boolean } | null | undefined,
   env: NodeJS.ProcessEnv = process.env,
 ): TestModeFields {
   const code = result?.testModeCode;
-  if (!code || !otpTestModeEnabled(env)) return {};
+  if (!code) return {};
+  if (!otpTestModeEnabled(env) && !(result?.heldBySafetyList === true && heldCodeOnScreen('staff', env))) return {};
   return { testModeCode: code, testModeBanner: `Test mode code: ${code}` };
 }

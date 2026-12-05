@@ -12,7 +12,8 @@ import { NotificationSourcesService } from '../notification/notification-sources
 import { notificationLink } from '../notification/notification.constants';
 import { sumPaise } from '../ceo-portal/ceo-common';
 import { MonthLockService } from '../month-lock/month-lock.service';
-import { assertUtrUnused, isUniqueViolation, utrUsed } from '../../common/money/utr-registry';
+import { assertUtrShape, assertUtrUnused, isUniqueViolation, utrUsed } from '../../common/money/utr-registry';
+import { assertBankDayOpen, parsePaidOn } from './money-dates';
 import { PAID_FROM, istDay, parsePaise } from './finance-rules';
 import { CsvValue, rupees, toCsv } from './finance-csv';
 import {
@@ -1099,10 +1100,12 @@ export class PayrollService {
    * no longer agree with the bank), like a closed month. The run is marked
    * paid in the same transaction as the last line.
    */
-  async payLine(monthValue: unknown, lineId: string, input: { utr?: unknown; paidFrom?: unknown }, actor: Actor, now = new Date()) {
+  async payLine(monthValue: unknown, lineId: string, input: { utr?: unknown; paidFrom?: unknown; paidOn?: unknown }, actor: Actor, now = new Date()) {
     const month = this.month(monthValue);
+    // 5 Dec 2026: "Paid on" (default today, IST): the salary is booked on the day it left the bank.
+    const paidAt = parsePaidOn(input.paidOn, now);
     await this.locks.assertOpen(month, 'its salary payments');
-    await this.locks.assertOpenOn(now, 'its salary payments');
+    await this.locks.assertOpenOn(paidAt, 'its salary payments');
     const run = await this.prisma.payrollRun.findUnique({ where: { month } });
     if (!run) throw new NotFoundException(`${monthLabel(month)} pay has not been prepared yet`);
     if (run.status !== 'approved') {
@@ -1112,20 +1115,18 @@ export class PayrollService {
     if (!line) throw new NotFoundException('That person is not on this salary sheet');
     if (line.status === 'paid') throw new ConflictException(`${line.name} is already paid`);
     const paidFrom = typeof input.paidFrom === 'string' && (PAID_FROM as readonly string[]).includes(input.paidFrom) ? input.paidFrom : 'bank_transfer';
-    const utr = typeof input.utr === 'string' ? input.utr.trim() : '';
-    if (line.netPaise > 0 && !utr) throw new BadRequestException('Type the UTR from the bank for this salary');
-    if (utr && !/^[A-Za-z0-9]{6,30}$/.test(utr)) throw new BadRequestException('A UTR is 6 to 30 letters and numbers');
-    if (paidFrom !== 'cash' && line.netPaise > 0) {
-      const closedDay = await this.prisma.bankDayClose.findFirst({ where: { day: { gte: istDay(now) } }, select: { day: true } });
-      if (closedDay) throw new BadRequestException(`The bank day ${closedDay.day} is already closed, so a payment dated ${istDay(now)} would no longer agree with the bank. Pay it on the next open bank day.`);
-    }
+    const typed = typeof input.utr === 'string' ? input.utr.trim() : '';
+    if (line.netPaise > 0 && !typed) throw new BadRequestException('Type the UTR from the bank for this salary');
+    // The same UTR shape check as every other money form (5 Dec 2026; spaces from a statement ignored).
+    const utr = typed ? assertUtrShape(typed) : '';
+    if (paidFrom !== 'cash' && line.netPaise > 0) await assertBankDayOpen(this.prisma, paidAt, 'a salary');
     if (utr) await assertUtrUnused(this.prisma, utr);
     let monthPaid = false;
     try {
       monthPaid = await this.prisma.$transaction(async (tx) => {
         const claimed = await tx.payrollLine.updateMany({
           where: { id: line.id, status: 'unpaid' },
-          data: { status: 'paid', paidAt: now, paidByStaffId: actor.id, paidFrom, utr: utr || null },
+          data: { status: 'paid', paidAt, paidByStaffId: actor.id, paidFrom, utr: utr || null },
         });
         if (claimed.count !== 1) throw new ConflictException(`${line.name} is already paid`);
         const left = await tx.payrollLine.count({ where: { runId: run.id, status: 'unpaid' } });
@@ -1142,7 +1143,7 @@ export class PayrollService {
       entityType: 'PayrollLine',
       entityCode: `${month}:${line.staffCode}`,
       before: { status: 'unpaid' },
-      after: { status: 'paid', netPaise: line.netPaise, paidFrom },
+      after: { status: 'paid', netPaise: line.netPaise, paidFrom, paidAt: paidAt.toISOString() },
       changedFields: ['status', 'paidAt', 'utr', 'paidFrom'],
     });
     await this.payslipBell(line, month, now);
@@ -1286,7 +1287,7 @@ export class PayrollService {
     const rows: CsvValue[][] = sheet.rows.map((r) => [
       sheet.month, r.staffCode, r.name, ROLE_LABEL[r.role] ?? r.role, r.salaryDays, r.paidDays, r.lossOfPayDays, r.notEmployedDays, r.unmarkedDays, r.fullDays, r.halfDays, r.paidLeaveDays, r.unpaidLeaveDays, r.absentDays, r.holidays,
       r.shortfallMinutes, rupees(r.monthlyPaise), rupees(r.basicPaise), rupees(r.hraPaise), rupees(r.specialPaise), rupees(r.notEmployedPaise), rupees(r.lossOfPayPaise), rupees(r.shortfallPaise), rupees(r.pfPaise), rupees(r.esiPaise), rupees(r.professionalTaxPaise),
-      rupees(r.deductionsPaise), rupees(r.correctionPaise), r.correctionNote ?? '', rupees(r.carryForwardPaise), rupees(r.netPaise), r.line?.status === 'paid' ? 'Paid' : sheet.status === 'draft' ? 'Draft' : 'Not paid', r.line?.paidAt?.slice(0, 10) ?? '', r.line?.utrLast4 ? `****${r.line.utrLast4}` : '',
+      rupees(r.deductionsPaise), rupees(r.correctionPaise), r.correctionNote ?? '', rupees(r.carryForwardPaise), rupees(r.netPaise), r.line?.status === 'paid' ? 'Paid' : sheet.status === 'draft' ? 'Draft' : 'Not paid', r.line?.paidAt ? istDay(new Date(r.line.paidAt)) : '', r.line?.utrLast4 ? `****${r.line.utrLast4}` : '',
     ]);
     const total: CsvValue[] = header.map(() => '');
     total[0] = sheet.month;

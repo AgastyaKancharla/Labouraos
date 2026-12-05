@@ -13,6 +13,7 @@ import { dec2En } from './dec2.en';
 import { dec3En } from './dec3.en';
 import { dec4En } from './dec4.en';
 import { dec5En } from './dec5.en';
+import { dec4IvEn } from './dec4iv.en';
 
 export const en = {
   ...fixes17En,
@@ -22,6 +23,7 @@ export const en = {
   ...dec3En,
   ...dec4En,
   ...dec5En,
+  ...dec4IvEn,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
   'settings.changeLanguage': 'Change language',
@@ -445,13 +447,13 @@ export const en = {
 
   'help.title': 'Help',
   'help.callMeBack': 'Call me back',
-  'help.callHours': 'A Laboura agent calls you between 9 AM and 9 PM.',
+  'help.callHours': 'A Laboura agent will call you back.',
   'help.topic': 'What do you need help with?',
   'help.whenNow': 'As soon as possible',
   'help.whenLater': 'At a time I choose',
   'help.submit': 'Call me back',
   'help.doneTitle': 'Request received',
-  'help.doneNow': 'A Laboura agent will call you soon (9 AM to 9 PM).',
+  'help.doneNow': 'A Laboura agent will call you soon.',
   'help.faqTitle': 'Common questions',
   'help.faq1q': 'When do I pay ₹499?',
   'help.faq1a': 'After your consent and selfie, before the ID check. Your 30 days start when the payment is confirmed and your ID is verified.',
@@ -523,7 +525,7 @@ export const en = {
   'bestTime.12-15': '12 noon to 3 PM',
   'bestTime.15-18': '3 PM to 6 PM',
   'bestTime.18-21': '6 PM to 9 PM',
-  'bestTime.09-21': 'Any time (9 AM to 9 PM)',
+  'bestTime.09-21': 'Any time',
   'jobType.live_in': 'Live-in (stay at work)',
   'jobSeeker.lookingSince': 'How long have you been looking for work?',
   'jobSeeker.looking.now': 'Just started',

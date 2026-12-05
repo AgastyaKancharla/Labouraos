@@ -21,7 +21,7 @@ import { notificationLink } from '../notification/notification.constants';
 import { SignupTrackerClock } from './signup-tracker-clock';
 import { SignupFactsService } from './signup-facts.service';
 import { SignupSettings, signupSettingsFrom } from './signup-settings';
-import { DAY_MS, WorkCalendar, callWindow, callingWindow, isCallableNow, istDateKey, istDayStartMs, nextCallableAt } from './signup-timing';
+import { DAY_MS, WorkCalendar, callWindow, isCallableNow, istDateKey, istDayStartMs, nextCallableAt, reminderWindow } from './signup-timing';
 import { assistedBy, planNext, reminderCount } from './signup-plan';
 import { AssignmentCandidate, pickAgent } from './signup-assignment';
 import { StageResult, stageIndex } from './signup-stage';
@@ -435,9 +435,9 @@ export class SignupTrackerService {
     return Math.max(tracker.remindersSent, events);
   }
 
-  /** Quiet hours (outside the calling hours): when they end, else null. */
+  /** Quiet hours for automatic reminders (21:00–09:00 IST): when they end, else null. */
   private quietUntil(ctx: TrackerRunContext): Date | null {
-    const quiet = callingWindow(ctx.settings);
+    const quiet = reminderWindow();
     const day = istDayStartMs(ctx.now.getTime());
     const minute = Math.floor((ctx.now.getTime() - day) / 60_000);
     if (minute < quiet.start) return new Date(day + quiet.start * 60_000);

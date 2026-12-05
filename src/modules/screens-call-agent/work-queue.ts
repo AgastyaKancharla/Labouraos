@@ -103,7 +103,7 @@ export interface WorkItem {
   detail: Record<string, string | number | null>;
   /** What "Call" places for this row. */
   call: WorkCall;
-  /** Can be called right now; otherwise why not (calling hours, his window, consent). */
+  /** Can be called right now; otherwise why not (due later, consent). Any time of day: owner, 5 Dec 2026. */
   callable: boolean;
   lockedReason: string | null;
 }

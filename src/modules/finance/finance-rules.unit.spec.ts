@@ -20,8 +20,9 @@ const LIMIT = 1000000; // ₹10,000, the launch value in Settings
 
 describe('Finance rules (Phase 22 Part A)', () => {
   describe('expense approval limits', () => {
-    it('Finance approves up to and including its limit; one paisa more needs the CEO', () => {
-      expect(expenseNeedsCeo(LIMIT, LIMIT)).toBe(false);
+    it('Finance approves below its limit; the limit itself and above need the CEO (owner, 4 Dec 2026)', () => {
+      expect(expenseNeedsCeo(LIMIT - 1, LIMIT)).toBe(false);
+      expect(expenseNeedsCeo(LIMIT, LIMIT)).toBe(true);
       expect(expenseNeedsCeo(LIMIT + 1, LIMIT)).toBe(true);
     });
 

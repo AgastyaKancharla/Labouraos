@@ -11,6 +11,7 @@ import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { colors } from '@/theme';
 import type { HeroInfo } from './hero';
+import { AskTimeChange } from './AskTimeChange';
 
 /** Google Maps directions to the interview (opens the maps app or browser). */
 export function directionsUrl(i: NonNullable<JobSeekerHome['interview']>): string {
@@ -162,23 +163,46 @@ export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profil
               <Text variant="muted">{t('jsHome.replyBy', { day: formatDayIst(home.interview.replyDueAt), time: formatTimeIst(home.interview.replyDueAt) })}</Text>
             ) : null}
             <Button label={t('jsHome.directions')} variant="secondary" onPress={() => void Linking.openURL(directionsUrl(home.interview!))} testID="js-home-directions" />
+            {/* 4 Dec 2026: a request to his agent; the time changes only when the agent changes it. */}
+            <AskTimeChange
+              profileId={profileId}
+              interviewId={home.interview.id}
+              canAsk={home.interview.canAskTimeChange}
+              requested={home.interview.timeChangeRequested}
+              testID="js-home-ask-time"
+            />
             <Text variant="muted">{t('jsHome.interviewCall')}</Text>
           </View>
         </Card>
       ) : null}
 
       {!home.interview && home.offer ? (
-        // 5 Dec: an offer waiting for his reply — the time only; the business is named once it is booked (no-bypass).
+        // 5 Dec: an offer waiting for his reply (it has a reply deadline) — the time only; the business is named once it is booked (no-bypass).
         <Card title={t('jsHome.offerTitle')} accent="orange" emoji="📩" testID="js-home-offer">
           <View style={styles.gap}>
             <Text variant="bodyStrong">{t('jsHome.offerAt', { day: formatDayIst(home.offer.startsAt), time: formatTimeIst(home.offer.startsAt) })}</Text>
-            {home.offer.replyDueAt ? (
-              <Text variant="bodyStrong" color={colors.crit} testID="js-home-offer-reply-by">
-                {t('jsHome.replyBy', { day: formatDayIst(home.offer.replyDueAt), time: formatTimeIst(home.offer.replyDueAt) })}
-              </Text>
-            ) : null}
+            <Text variant="bodyStrong" color={colors.crit} testID="js-home-offer-reply-by">
+              {t('jsHome.replyBy', { day: formatDayIst(home.offer.replyDueAt), time: formatTimeIst(home.offer.replyDueAt) })}
+            </Text>
             <Text variant="muted">{t('jsHome.offerBody')}</Text>
           </View>
+        </Card>
+      ) : null}
+
+      {!home.interview && home.interviewAccepted ? (
+        // 5 Dec (Codex on #281): he said yes; the business details are on their way (the server sends them again if they failed).
+        <Card title={t('jsHome.acceptedTitle')} accent="orange" emoji="✅" testID="js-home-accepted">
+          <View style={styles.gap}>
+            <Text variant="bodyStrong">{t('jsHome.offerAt', { day: formatDayIst(home.interviewAccepted.startsAt), time: formatTimeIst(home.interviewAccepted.startsAt) })}</Text>
+            <Text variant="muted">{t('jsHome.acceptedBody')}</Text>
+          </View>
+        </Card>
+      ) : null}
+
+      {/* 4 Dec 2026: he said yes after the interview time had passed; nothing was confirmed. */}
+      {!home.interview && home.interviewTimePassed ? (
+        <Card title={t('ivChange.timePassedTitle')} accent="orange" emoji="🕒" testID="js-home-time-passed">
+          <Banner tone="info" message={t('ivChange.timePassed')} />
         </Card>
       ) : null}
 

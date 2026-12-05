@@ -10,7 +10,8 @@ import { findManyOver } from '../../test-support/prisma-where';
  *   even when he is not Available; he completes only his own or unassigned ones;
  * - a Team Lead works only on their own team's missed calls and gives them
  *   only to their own team;
- * - Managers and the CEO: any.
+ * - a Manager works only inside his reporting tree (rev 182; 4 Dec Q1): unassigned or
+ *   held in his tree, given to someone in it; the CEO: any.
  */
 describe('TelephonyService: who may assign and complete a missed call', () => {
   let callbacks: Record<string, { id: string; assignedToStaffId: string | null; status: string }>;
@@ -55,7 +56,8 @@ describe('TelephonyService: who may assign and complete a missed call', () => {
       isAvailable: jest.fn(async (id: string) => available.has(id)),
       nextAvailableAgent: jest.fn(async () => (available.has('agent-b1') ? 'agent-b1' : null)),
     };
-    const scope = { peopleUnder: jest.fn(async (id: string) => team[id] ?? []) };
+    // mgr-a manages tl-a's team (agent-a1, agent-a2); agent-b1 is in another tree.
+    const scope = { peopleUnder: jest.fn(async (id: string) => (id === 'mgr-a' ? ['tl-a', ...team['tl-a']] : team[id] ?? [])) };
     const service = new TelephonyService({} as never, prisma as never, attendance as never, undefined, scope as never);
     return { service, attendance };
   }
@@ -126,11 +128,24 @@ describe('TelephonyService: who may assign and complete a missed call', () => {
     });
   });
 
-  it('Managers and the CEO assign and complete any missed call', async () => {
+  it('the CEO assigns and completes any missed call', async () => {
     const { service } = build();
     await expect(service.assignCallback('cb-b', 'agent-a1', as('ceo', 'ceo'))).resolves.toMatchObject({ assignedToStaffId: 'agent-a1' });
-    await expect(service.assignCallback('cb-a', 'agent-b1', as('mgr', 'manager'))).resolves.toMatchObject({ assignedToStaffId: 'agent-b1' });
-    await expect(service.completeCallback('cb-b', as('mgr', 'manager'))).resolves.toMatchObject({ status: 'completed' });
+    await expect(service.completeCallback('cb-a', as('ceo', 'ceo'))).resolves.toMatchObject({ status: 'completed' });
+  });
+
+  // 4 Dec 2026 (AGENTS.md §7 rev 182, decision Q1): a Manager acts only inside his own tree, as on the list.
+  it('a Manager gives out unassigned or own-tree missed calls, only to his own tree, and completes only those', async () => {
+    const { service } = build();
+    await expect(service.assignCallback('cb-free', 'agent-a2', as('mgr-a', 'manager'))).resolves.toMatchObject({ assignedToStaffId: 'agent-a2' });
+    await expect(service.assignCallback('cb-a', 'agent-a2', as('mgr-a', 'manager'))).resolves.toMatchObject({ assignedToStaffId: 'agent-a2' });
+    await expect(service.assignCallback('cb-b', 'agent-a1', as('mgr-a', 'manager'))).rejects.toBeInstanceOf(ForbiddenException);
+    callbacks['cb-free2'] = { id: 'cb-free2', assignedToStaffId: null, status: 'pending' };
+    await expect(service.assignCallback('cb-free2', 'agent-b1', as('mgr-a', 'manager'))).rejects.toBeInstanceOf(ForbiddenException);
+    expect(callbacks['cb-b'].assignedToStaffId).toBe('agent-b1');
+    expect(callbacks['cb-free2'].assignedToStaffId).toBeNull();
+    await expect(service.completeCallback('cb-b', as('mgr-a', 'manager'))).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.completeCallback('cb-a', as('mgr-a', 'manager'))).resolves.toMatchObject({ status: 'completed' });
   });
 
   it('a missed call goes only to an active call or field agent (no 500 for an unknown id)', async () => {

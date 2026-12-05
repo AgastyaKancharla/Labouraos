@@ -27,6 +27,7 @@ are not app bugs.
 | Business Home: a staff-needed row from the sign-up form is a server vacancy with status `draft`; the app showed it as "Open" / "Waiting for visit" | **Bug — fixed** (shown as "Being checked by our team"; test) |
 | Business Home: a vacancy our team added or changed (`awaiting_confirmation`) showed "Confirm by OTP" with a button that called the in-app *draft* confirm with the vacancy code → 404 | **Bug — fixed** (only the app's own drafts get the button; others say "Confirm it with the link we sent you by SMS"; test) |
 | Job seeker Home: an interview offer waiting for his reply (`interview.state = 'offered'`, time and reply-by, no business) was dropped, so Home showed nothing although the inbox says "You have an interview offer… Open Laboura" | **Bug — fixed** (new "Interview offer" card: time and reply-by only, never the business — no-bypass; test) |
+| Codex review: a yes whose business details failed to go out stayed `confirmed` with no details, and the server served it as `offered` (no reply-by) — the app would show a pending offer to someone who already accepted; nothing retried the details | **Bug — fixed** (server state `accepted`, app card "You said yes to an interview"; the interview reply sweep sends the missing message again, at most 10 failed tries; specs and tests) |
 | Job seeker Home: another ID waiting for a Team Lead (`idCheck.waitingForTeamLead`) was not shown | **Bug — fixed** (banner "Sent to a Team Lead…"; test) |
 | Workers list for a ₹499 first hire without the guarantee said "Free replacement until …" and let the owner report a leaver, although staff must refuse that claim (`PlacementService.reportClaim`, §6) | **Bug — fixed on the server** (`customer-workers.service.ts`: state `no_guarantee`, no last day, report refused 409 `no_guarantee`; spec; contract doc updated) |
 | Referral Home "signed papers" buttons ask for a link with purpose `document`, which the server does not accept; the server's referral Home sends no `documents`, so the card never shows live | Bug — not fixed (dead path; the signed copies are on Privacy → My signed documents) |
@@ -92,7 +93,7 @@ are not app bugs.
 
 | Flow | Result |
 |---|---|
-| Help / call me back (topic required, now or later) | Pass — the "9 AM and 9 PM" wording is left to the calling-hours branch (fix/remove-call-hours) |
+| Help / call me back (topic required, now or later) | Pass — the calling-hours wording and callback times come from #274 (merged in) |
 | Privacy, Delete account (warning, code to the number), Messages (inbox, mark read, notification settings), Settings, Language | Pass |
 | Updated terms error showed the server's English message | **Bug — fixed** (shown in the person's language) |
 

@@ -24,7 +24,7 @@ import type { BusinessInterview,
   StepState,
   VacancyStatus,
   VacancySummary,
-  LegalDocumentView, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails } from './types';
+  LegalDocumentView, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 
 /**
  * The real API: docs/customer-app-api.md (Agent A, merged in PR #140), under
@@ -154,8 +154,12 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
             ? 'ended'
             : 'not_started';
   const interview = w.interview && w.interview.state === 'booked' && w.interview.businessName ? w.interview : null;
-  // An offer waiting for his reply: the time only, never the business (no-bypass) — 5 Dec.
-  const offer = w.interview && w.interview.state === 'offered' && typeof w.interview.at === 'string' ? w.interview : null;
+  // An offer waiting for his reply: the time only, never the business (no-bypass) — 5 Dec. Only with a
+  // reply deadline: an older server sends a yes whose details are not out yet as 'offered' with no replyBy.
+  const offer = w.interview && w.interview.state === 'offered' && typeof w.interview.at === 'string' && typeof w.interview.replyBy === 'string' ? w.interview : null;
+  // He said yes; the business details have not gone out yet (Codex on #281).
+  const accepted =
+    w.interview && typeof w.interview.at === 'string' && (w.interview.state === 'accepted' || (w.interview.state === 'offered' && !w.interview.replyBy)) ? w.interview : null;
   const refundState: string = w.refund?.state ?? 'none';
   const stopped = w.stopped;
   return {
@@ -187,6 +191,9 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
     interview: interview
       ? {
           status: 'booked',
+          ...(typeof interview.id === 'string' ? { id: interview.id } : {}),
+          canAskTimeChange: interview.canAskTimeChange === true,
+          timeChangeRequested: interview.timeChangeRequested === true,
           startsAt: interview.at,
           trade: interview.trade ?? null,
           businessName: interview.businessName,
@@ -196,7 +203,10 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
           replyDueAt: interview.replyBy ?? null,
         }
       : null,
-    offer: offer ? { startsAt: offer.at, replyDueAt: offer.replyBy ?? null } : null,
+    offer: offer ? { startsAt: offer.at, replyDueAt: offer.replyBy } : null,
+    interviewAccepted: accepted ? { startsAt: accepted.at } : null,
+    // 4 Dec 2026: he said yes after the interview time had passed (no business is named).
+    interviewTimePassed: w.interview?.state === 'needs_new_time',
     refund:
       refundState === 'none'
         ? null
@@ -271,6 +281,8 @@ export function toBusinessHome(w: any): BusinessHome {
         state: ['waiting_for_candidate', 'upcoming', 'result_due', 'result_sent'].includes(iv.state) ? iv.state : 'upcoming',
         result: iv.result ?? null,
         resultReason: iv.resultReason ?? null,
+        canAskTimeChange: iv.canAskTimeChange === true,
+        timeChangeRequested: iv.timeChangeRequested === true,
         candidate: {
           firstName: iv.candidate?.firstName ?? '',
           age: iv.candidate?.age ?? null,
@@ -559,6 +571,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       ),
     sheetLink: (profileId, purpose, documentId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose, ...(documentId ? { documentId } : {}) }),
     interviewResultLink: (profileId, interviewId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'interview_result', interviewId }),
+    askInterviewTimeChange: (profileId, interviewId, text) =>
+      api.post<TimeChangeRequestResult>(`${profilePath(profileId)}/interviews/${enc(interviewId)}/time-change-request`, text?.trim() ? { text: text.trim() } : {}),
     payoutLink: (profileId) => api.post<SheetLink>(`${profilePath(profileId)}/links`, { purpose: 'payout_details' }),
     signedCopies: async (profileId) => {
       const r = await api.get<{ documents?: { kind: string; title: string; signedAt: string | null; copyUrl?: string | null }[] }>(`${profilePath(profileId)}/documents`);

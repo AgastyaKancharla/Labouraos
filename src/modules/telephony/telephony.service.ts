@@ -225,10 +225,15 @@ export class TelephonyService {
    * team. They act on a missed call that is unassigned or held by their team,
    * never one another team holds.
    */
-  private assertCallbackInTeam(callback: { assignedToStaffId: string | null }, team: string[]): void {
+  private assertCallbackInTeam(callback: { assignedToStaffId: string | null }, team: string[], whose = 'another team'): void {
     if (callback.assignedToStaffId && !team.includes(callback.assignedToStaffId)) {
-      throw new ForbiddenException('Access denied: this missed call is with another team');
+      throw new ForbiddenException(whose === 'another team' ? 'Access denied: this missed call is with another team' : `Access denied: this missed call is outside ${whose}`);
     }
+  }
+
+  /** A Manager and everyone under him (the same tree as the missed-call list). */
+  private async managerTree(managerId: string): Promise<string[]> {
+    return [managerId, ...(this.scope ? await this.scope.peopleUnder(managerId) : [])];
   }
 
   /**
@@ -237,7 +242,8 @@ export class TelephonyService {
    *   unassigned or already his; never for a colleague, never one someone else holds;
    * - a Team Lead: one that is unassigned or held by their team, to someone
    *   on their team;
-   * - Managers and the CEO: any.
+   * - a Manager: one that is unassigned or held in his reporting tree, to someone in it (rev 182);
+   * - the CEO: any.
    * The person it goes to must be an active call or field agent. It stays with
    * the person chosen even when they are not Available right now (it waits on
    * their list); it never silently goes to someone else. The change only
@@ -274,6 +280,12 @@ export class TelephonyService {
           `Access denied: staff '${staffId}' is not part of your team`,
         );
       }
+    } else if (actor?.role === 'manager') {
+      // A Manager acts only inside his own reporting tree (AGENTS.md §7, rev 182; 4 Dec Q1):
+      // a missed call that is unassigned or held in his tree, given to someone in his tree.
+      const tree = await this.managerTree(actor.sub);
+      this.assertCallbackInTeam(existing, tree, 'your teams');
+      if (!tree.includes(staffId)) throw new ForbiddenException(`Access denied: staff '${staffId}' is not in your teams`);
     } else if (agentActor && existing.assignedToStaffId && existing.assignedToStaffId !== actor.sub) {
       throw new ForbiddenException('Access denied: this missed call is held by someone else');
     }
@@ -325,7 +337,7 @@ export class TelephonyService {
   /**
    * Mark a missed call done. A Team Lead: one that is unassigned or with their
    * team. An agent: one that is unassigned or theirs (the queue they see).
-   * Managers and the CEO: any.
+   * A Manager: unassigned or held in his tree (rev 182). The CEO: any.
    */
   async completeCallback(id: string, actor?: JwtPayload) {
     const existing = await this.prisma.callbackTask.findUnique({
@@ -336,6 +348,8 @@ export class TelephonyService {
     }
     if (actor?.role === 'team_lead') {
       this.assertCallbackInTeam(existing, await this.teamOf(actor.sub));
+    } else if (actor?.role === 'manager') {
+      this.assertCallbackInTeam(existing, await this.managerTree(actor.sub), 'your teams');
     } else if (
       (actor?.role === 'call_agent' || actor?.role === 'field_agent') &&
       existing.assignedToStaffId &&

@@ -46,9 +46,6 @@ export interface SignupSettings {
   reengageDays: number;
   areaClusterMin: number;
   stuckHours: number;
-  /** Calling hours from Settings (guide: 09:00 to 21:00). */
-  callingHoursStart: string;
-  callingHoursEnd: string;
   /** The office working day from Settings (shiftStart / shiftEnd). */
   workdayStart: string;
   workdayEnd: string;
@@ -58,8 +55,6 @@ export interface SignupSettings {
 
 /** The policy fields this file reads that exist today. */
 export interface SignupPolicySource {
-  callingHoursStart: string;
-  callingHoursEnd: string;
   shiftStart: string;
   shiftEnd: string;
   weeklyOffDays: number[];
@@ -82,8 +77,6 @@ export function signupSettingsFrom(policy: SignupPolicySource): SignupSettings {
     reengageDays: positiveInt(policy, 'signupReengageDays'),
     areaClusterMin: positiveInt(policy, 'signupAreaClusterMin'),
     stuckHours: positiveInt(policy, 'signupStuckHours'),
-    callingHoursStart: policy.callingHoursStart,
-    callingHoursEnd: policy.callingHoursEnd,
     workdayStart: policy.shiftStart,
     workdayEnd: policy.shiftEnd,
     weeklyOffDays: policy.weeklyOffDays,

@@ -16,7 +16,7 @@ import type {
   ProfileKind,
   ProfileSummary,
   ReferralHome,
-  VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails } from './types';
+  VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
 
 /**
@@ -478,6 +478,19 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         if (!iv) throw fail(404, 'NOT_ALLOWED', 'That interview is not one of yours');
         if (iv.state !== 'result_due') throw fail(409, 'NOT_ALLOWED', 'You can give the result after the interview');
         return { url: `https://app.laboura.com/p/interview-result/${mockInterviewToken(interviewId)}` };
+      }),
+    askInterviewTimeChange: (profileId, interviewId, text) =>
+      wait((): TimeChangeRequestResult => {
+        const home = state.homes[profileId];
+        if (text && text.trim().length > 300) throw fail(400, 'VALIDATION_FAILED', 'Keep it under 300 characters');
+        const mine = home?.kind === 'business'
+          ? home.interviews.find((i) => i.id === interviewId)
+          : home?.kind === 'job_seeker' && home.interview?.id === interviewId ? home.interview : null;
+        if (!mine) throw fail(404, 'NOT_ALLOWED', 'That interview is not one of yours');
+        if (!mine.canAskTimeChange) throw fail(409, 'NOT_ALLOWED', 'This interview can no longer be changed');
+        const alreadyAsked = mine.timeChangeRequested === true;
+        mine.timeChangeRequested = true;
+        return { interviewId, requested: true, alreadyAsked };
       }),
 
     home: (profileId) =>

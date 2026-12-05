@@ -12,7 +12,7 @@ import { formatDayMonthIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useHome, type MetricView, type WorkCategory } from '../_lib/api';
 import { CallNextButton } from '../_lib/CallNextButton';
-import { clock12, durationHM, whenShort } from '../_lib/format';
+import { durationHM, whenShort } from '../_lib/format';
 import { useStuckList } from '../../shared/StuckList';
 import { HomeDoneRows, HomeStuckRows } from '../_lists/HomeLists';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +22,7 @@ import { PersonRow } from '../_lib/PersonRow';
 
 /**
  * Call agent Home — designs CA03-Home and CallAgentConsole. Call next (one
- * button, server-side queue, calling hours and Available only), the four
+ * button, server-side queue, Available only — at any time of day: owner, 5 Dec 2026), the four
  * registrations, today's numbers against the team average, "My work today"
  * with its filters, this month's targets, stuck registrations with Resend,
  * people near a refund (counts only) and what was done today.
@@ -61,11 +61,8 @@ export default function CallAgentHome() {
   const stuckCount = stuckList.data?.rows.length ?? 0;
 
   const items = data ? data.work.items.filter((i) => filter === 'all' || i.category === filter) : [];
-  const blockedHint = data && !data.canCall
-    ? !data.inCallingHours
-      ? t('ca.blocked.outside_calling_hours', { start: clock12(data.callingHours.start), end: clock12(data.callingHours.end) })
-      : t('ca.blocked.not_available')
-    : null;
+  // No calling window (owner decision, 5 Dec 2026): the only block is not being Available.
+  const blockedHint = data && !data.canCall ? t('ca.blocked.not_available') : null;
 
   return (
     <div className="lb-page lb-ca">
@@ -81,7 +78,7 @@ export default function CallAgentHome() {
       {blockedHint && (
         <div className="warn" role="status">
           {blockedHint}{' '}
-          {data?.inCallingHours && <Link to={to('CA14b-AttendanceActive')}>{t('ca.goAttendance')}</Link>}
+          <Link to={to('CA14b-AttendanceActive')}>{t('ca.goAttendance')}</Link>
         </div>
       )}
 
@@ -128,7 +125,7 @@ export default function CallAgentHome() {
           {!data && !home.error && <SkeletonCard height={260} />}
           {data && items.length === 0 && <p className="sub">{filter === 'all' ? t('ca.work.empty') : t('ca.work.emptyFilter')}</p>}
           {items.map((item) => (
-            <PersonRow key={item.key} item={item} callingHours={data?.callingHours} />
+            <PersonRow key={item.key} item={item} />
           ))}
           {newCallers.length > 0 && (filter === 'all' || filter === 'callbacks') && (
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-testid="new-callers">

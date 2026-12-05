@@ -67,7 +67,7 @@ export class CallWorkController {
   @RequireRoles('call_agent')
   async queue(@Req() req: AuthedRequest) {
     const { items, ctx } = await this.work.queue(req.user.sub);
-    return { now: ctx.now.toISOString(), inCallingHours: ctx.inCallingHours, items };
+    return { now: ctx.now.toISOString(), items };
   }
 
   /** "Call next": picks the most urgent person and dials through the calling system. */

@@ -38,6 +38,10 @@ const OUTCOME: Record<string, { label: string; tone: StatusTone }> = {
   selected: { label: 'Selected', tone: 'good' },
   not_selected: { label: 'Not selected', tone: 'muted' },
   no_show: { label: "Didn't turn up", tone: 'warn' },
+  declined: { label: 'Declined the offer', tone: 'warn' },
+  no_reply: { label: 'No reply to the offer', tone: 'warn' },
+  cancelled: { label: 'Interview cancelled', tone: 'muted' },
+  waiting_for_result: { label: 'Waiting for the result', tone: 'info' },
   bypass_suspected: { label: 'Bypass suspected', tone: 'danger' },
 };
 

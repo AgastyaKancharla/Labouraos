@@ -158,7 +158,7 @@ export default function BusinessDetail() {
         titleBadge={<AppSignupBadgeFor type="business" id={d.id} />}
         subtitle={
           ceo
-            ? `${statusLabel}${d.accountAgent?.name ? ` · ${d.accountAgent.name}'s account` : ''} · ${d.tiles.placements} placements and ${formatINR(d.tiles.feesPaidPaise ?? 0)} paid since ${formatDateIST(d.createdAt)}.`
+            ? `${statusLabel}${d.accountAgent?.name ? ` · ${d.accountAgent.name}'s account` : ''} · ${d.tiles.placements === 1 ? '1 placement' : `${d.tiles.placements} placements`} and ${formatINR(d.tiles.feesPaidPaise ?? 0)} paid since ${formatDateIST(d.createdAt)}.`
             : `${statusLabel}${d.accountAgent?.name ? ` · ${d.accountAgent.name}'s account` : ''} · ${d.tiles.placements} placements since ${formatDateIST(d.createdAt)}.`
         }
         actions={

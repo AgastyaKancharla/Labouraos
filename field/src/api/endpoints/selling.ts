@@ -14,8 +14,12 @@ export interface SellingSettings {
   gstPercent: number;
   walkInStart: string;
   walkInEnd: string;
-  callingHoursStart: string;
-  callingHoursEnd: string;
+  /** Phone interview hours (09:00–21:00), their own rule since 5 Dec 2026. Older servers leave them out. */
+  phoneInterviewStart?: string;
+  phoneInterviewEnd?: string;
+  /** Older name for the phone interview hours (staff calls have no time window since 5 Dec 2026). */
+  callingHoursStart?: string;
+  callingHoursEnd?: string;
   interviewResultDeadline: string;
   placementPaymentDueHours: number;
   maxFreeReplacements: number;
@@ -235,6 +239,62 @@ export interface InterviewView {
     salaryPeriod: string | null;
   };
   placement: PlacementSummary | null;
+  /** 4 Dec 2026: "Change time" / "Cancel interview" (the server checks again on the write). */
+  canChange?: boolean;
+  rescheduleCount?: number;
+  rescheduledTo?: { id: string; slotStartsAt: string } | null;
+  cancelReason?: string | null;
+  /** He said yes after the interview time had passed: give him a new time. */
+  needsNewTime?: boolean;
+}
+
+/** 4 Dec 2026: GET /interviews/:id/change-options. */
+export interface InterviewChangeOptions {
+  interviewId: string;
+  code: string;
+  canChange: boolean;
+  blockedReason: string | null;
+  rescheduleCount: number;
+  agentLimit: number;
+  needsSenior: boolean;
+  types: string[];
+  askedBy: string[];
+  cancelReasons: string[];
+  walkInStart: string;
+  walkInEnd: string;
+  /** Phone interview hours (09:00–21:00; staff calls have no time window since 5 Dec 2026). */
+  callingHoursStart: string;
+  callingHoursEnd: string;
+  currentType: string | null;
+  slotStartsAt: string;
+  slotEndsAt: string;
+  needsNewTime: boolean;
+}
+
+export interface RescheduleBody {
+  date: string;
+  time?: string;
+  type: string;
+  askedBy: string;
+  reason: string;
+}
+
+export interface RescheduleResult {
+  interview: { id: string; code: string; status: string; slotStartsAt: string; slotEndsAt: string; interviewType: string | null; replyDueAt: string; rescheduleCount: number };
+  rescheduledFrom: { id: string; code: string; status: string };
+  messageSent: boolean;
+  callOwner?: boolean;
+  hit: false;
+}
+
+export interface CancelResult {
+  id: string;
+  code: string;
+  status: string;
+  cancelReason: string | null;
+  hit: boolean;
+  callJobSeeker?: boolean;
+  callOwner?: boolean;
 }
 
 export interface CallRow {
@@ -386,6 +446,11 @@ export const sellingApi = (api: ApiClient) => ({
   /** 4 Dec 2026: a fresh result link to the owner (slot over, no result yet; once in 30 minutes). */
   resendResultLink: (interviewId: string) =>
     api.post<{ interviewId: string; sent: boolean; nextAllowedAt: string; linkExpiresAt: string }>(`/interviews/${enc(interviewId)}/resend-result-link`),
+  /** 4 Dec 2026: "Change time" / "Cancel interview" — live only (they send messages and are checked by the server). */
+  changeOptions: (interviewId: string) => api.get<InterviewChangeOptions>(`/interviews/${enc(interviewId)}/change-options`),
+  reschedule: (interviewId: string, body: RescheduleBody) => api.post<RescheduleResult>(`/interviews/${enc(interviewId)}/reschedule`, body),
+  cancelInterview: (interviewId: string, body: { reason: string; note?: string }) =>
+    api.post<CancelResult>(`/interviews/${enc(interviewId)}/cancel`, body),
   arrival: (interviewId: string, body: { arrived: boolean; latitude: number; longitude: number; accuracyM?: number }) =>
     api.post<{ interviewId: string; candidateArrivedAt?: string | null; noShow?: boolean; distanceMeters?: number | null; distanceM?: number | null }>(`/field-selling/interviews/${enc(interviewId)}/arrival`, body),
   placeCall: (body: { subjectType: 'business' | 'job_seeker'; subjectId: string; purpose: string; relatedType?: string; relatedId?: string }) =>

@@ -6,4 +6,6 @@ export const dec5En = {
   "bizHome.confirmBySms": "Confirm it with the link we sent you by SMS.",
   "workers.state.no_guarantee": "No free replacement (first hire)",
   "leads.finishFirst": "Finish your partner registration first (terms, selfie, ID check and UPI ID). Then you can send leads here.",
+  "jsHome.acceptedTitle": "You said yes to an interview",
+  "jsHome.acceptedBody": "We are sending you the business's name, address and time on WhatsApp or SMS. They show here as soon as they are sent.",
 } as const;

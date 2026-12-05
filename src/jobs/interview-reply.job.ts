@@ -54,12 +54,14 @@ export class InterviewReplyJob implements OnModuleInit, OnModuleDestroy {
 
   async process() {
     const replies = await this.interviews.processDueReplies();
+    // 5 Dec 2026: a yes whose interview details failed to go out is sent again.
+    const details = await this.interviews.processUnsentConfirmationDetails();
     const results = await this.interviews.processResultDeadlines();
     const payments = await this.placements.processPaymentDeadlines();
     // Phone interviews (Laboura Field, FA15g): ring both sides at the set time.
-    if (!this.fieldSelling) return { replies, results, payments };
+    if (!this.fieldSelling) return { replies, details, results, payments };
     const phoneInterviews = await this.fieldSelling.processDuePhoneInterviews();
-    return { replies, results, payments, phoneInterviews };
+    return { replies, details, results, payments, phoneInterviews };
   }
 
   async onModuleInit(): Promise<void> {

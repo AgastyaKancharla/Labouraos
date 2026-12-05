@@ -6,12 +6,12 @@ import type { WorkItem } from './api';
 import { lockedLabel, personRef, reasonTag } from './format';
 
 /** One row of "My work today" (CA03): name, trade · masked phone, the reason tag. */
-export function PersonRow({ item, callingHours }: { item: WorkItem; callingHours?: { start: string; end: string } }) {
+export function PersonRow({ item }: { item: WorkItem }) {
   const t = useT();
   const now = useNow(60_000);
   const to = useScreenPath();
   const tag = reasonTag(item, t, now);
-  const locked = lockedLabel(item, t, now, callingHours);
+  const locked = lockedLabel(item, t, now);
   const target =
     item.kind === 'follow_up' || item.kind === 'refund_check'
       ? to('CA04-Profile', { id: personRef(item) }) + `?followUp=${encodeURIComponent(String(item.detail.followUpTaskId ?? ''))}`

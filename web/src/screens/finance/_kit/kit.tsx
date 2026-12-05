@@ -9,7 +9,7 @@ import './fin.css';
 
 /** One input in a FormAction's confirm step. */
 export type FormFieldDef =
-  | { name: string; kind: 'text'; label: string; required?: boolean; hint?: string; placeholder?: string; initial?: string; inputMode?: 'numeric' | 'text' }
+  | { name: string; kind: 'text'; label: string; required?: boolean; hint?: string; placeholder?: string; initial?: string; inputMode?: 'numeric' | 'text'; warn?: (value: string) => string | undefined }
   | { name: string; kind: 'money'; label: string; required?: boolean; hint?: string; initial?: number | null }
   | { name: string; kind: 'select'; label: string; options: SelectOption[]; required?: boolean; initial?: string }
   | { name: string; kind: 'date'; label: string; required?: boolean; hint?: string; initial?: string; max?: string };
@@ -98,7 +98,7 @@ export function FormAction({
                 value={String(values[f.name] ?? '')}
                 onChange={(v) => set(f.name, v)}
                 required={f.required}
-                hint={f.hint}
+                hint={f.warn?.(String(values[f.name] ?? '')) ?? f.hint}
                 placeholder={f.placeholder}
                 inputMode={f.inputMode}
               />
@@ -118,4 +118,27 @@ export function Note({ children }: { children: ReactNode }) {
 /** "Waiting · 5 days", "1 day". */
 export function days(n: number): string {
   return `${n} day${n === 1 ? '' : 's'}`;
+}
+
+/**
+ * 5 Dec 2026 (S9): what the screen says about a typed UTR. The server refuses anything that is not
+ * 6 to 30 letters and numbers; a UPI / IMPS UTR is exactly 12 digits, so anything else gets a
+ * "check it" note before it is saved (NEFT / RTGS references are longer and have letters).
+ */
+export function utrWarning(value: string): string | undefined {
+  const v = value.replace(/\s+/g, '');
+  if (!v) return undefined;
+  if (!/^[A-Za-z0-9]{6,30}$/.test(v)) return '⚠ Not a UTR: 6 to 30 letters and numbers only (a UPI / IMPS UTR is 12 digits). The server will refuse it.';
+  if (!/^\d{12}$/.test(v)) return `⚠ ${v.length} characters, not the 12 digits of a UPI / IMPS UTR. Fine for a NEFT / RTGS reference — check it against the bank before saving.`;
+  return undefined;
+}
+
+/** A UTR input with the shape note (S9). */
+export function utrField(name: string, label: string, required = true): FormFieldDef {
+  return { name, kind: 'text', label, required, placeholder: '12-digit UTR', inputMode: 'text', hint: 'UPI / IMPS: 12 digits · NEFT / RTGS: the bank reference', warn: utrWarning };
+}
+
+/** "Paid on" (5 Dec 2026): the day the money left the bank, today (IST) unless changed. */
+export function paidOnField(todayIst: string, name = 'paidOn'): FormFieldDef {
+  return { name, kind: 'date', label: 'Paid on', required: true, initial: todayIst, max: todayIst, hint: 'The day the money left the bank (paid last evening? pick yesterday)' };
 }

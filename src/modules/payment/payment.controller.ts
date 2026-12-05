@@ -32,6 +32,7 @@ import { Public } from '../../common/rbac/public.decorator';
 import { publicPageLink, wantsHtml } from '../../common/public-pages';
 import { renderReceiptPage } from './receipt-page';
 import { mockPaymentToolsAllowed } from './payment-mode';
+import { assertUtrShape } from '../../common/money/utr-registry';
 
 @Controller('payments')
 @UseInterceptors(PiiMaskingInterceptor)
@@ -168,6 +169,8 @@ export class PaymentController {
     },
     @Req() req: Request & { user: JwtPayload },
   ) {
+    // 5 Dec 2026 (S9): the one UTR shape check every money form uses (spaces from a statement ignored).
+    if (typeof body?.bankUtr === 'string' && body.bankUtr.trim()) assertUtrShape(body.bankUtr);
     return this.paymentService.recordManualBankCredit(body, req.user.sub);
   }
 
@@ -313,6 +316,8 @@ export class PaymentController {
     @Body() body: RecordPayoutDto,
     @Req() req: Request & { user: JwtPayload },
   ) {
+    // 5 Dec 2026 (S9): the same UTR shape check as Finance's pay forms.
+    if (typeof body?.bankUtr === 'string' && body.bankUtr.trim()) body.bankUtr = assertUtrShape(body.bankUtr);
     return this.paymentService.recordPayout(id, req.user.sub, body);
   }
 

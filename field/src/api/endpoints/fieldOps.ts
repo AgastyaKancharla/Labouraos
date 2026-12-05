@@ -76,6 +76,8 @@ export interface FollowUpView {
   completedAt: string | null;
   answers: string[];
   callPurpose: string;
+  /** 4 Dec 2026: the request's words on a time-change task. */
+  note?: string | null;
   business: { id: string; code: string; name: string; locality: string | null; contactName: string | null; phoneLast4: string; mine: boolean } | null;
   jobSeeker: { id: string; code: string; firstName: string; phoneLast4: string } | null;
 }

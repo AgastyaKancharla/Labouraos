@@ -33,6 +33,25 @@ describe('C-TestMessages (test site only, 4 Dec 2026)', () => {
     expect(await within(nav).findByRole('link', { name: /Test messages/ })).toHaveAttribute('href', '/ceo/test-messages');
   });
 
+  it('shows the safety list and marks a message it held back (5 Dec 2026)', async () => {
+    signInAs('ceo');
+    mockApi({
+      'GET /ceo/test-messages': {
+        safetyList: { on: true, numbers: 2 },
+        templates: ['verification_code'],
+        rows: [{ ...ROW, id: 'o2', template: 'verification_code', channel: 'whatsapp', variables: { code: '(not kept)' }, links: [], held: 'held: not on the safety list' },
+          { ...ROW, id: 'o3', template: 'click_to_call', channel: 'call', variables: {}, links: [], held: 'held: not on the safety list' }],
+      },
+      'GET /ceo/test-messages/status': { enabled: true, safetyList: { on: true, numbers: 2 } },
+    });
+    renderScreen(<TestMessages />, { portal: 'ceo', path: '/ceo/test-messages' });
+    expect(await screen.findByTestId('safety-list-on')).toHaveTextContent('Safety list on: 2 numbers');
+    expect(screen.getAllByTestId('test-message-held')).toHaveLength(2);
+    expect(screen.getAllByTestId('test-message-held')[0]).toHaveTextContent('held: not on the safety list');
+    expect(screen.getByText('Call')).toBeInTheDocument();
+    expect(screen.queryByTestId('test-message-link')).toBeNull();
+  });
+
   it('is hidden from the CEO menu and says so when the server is not in test mode (404)', async () => {
     signInAs('ceo');
     mockApi({

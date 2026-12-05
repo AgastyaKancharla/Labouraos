@@ -3,6 +3,7 @@ import { dec2Ml } from './dec2.ml';
 import { dec3Ml } from './dec3.ml';
 import { dec4Ml } from './dec4.ml';
 import { dec5Ml } from './dec5.ml';
+import { dec4IvMl } from './dec4iv.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
@@ -10,6 +11,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec3Ml,
   ...dec4Ml,
   ...dec5Ml,
+  ...dec4IvMl,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
   'shifts.intro': "നിങ്ങളുടെ സ്ഥാപനത്തിലെ ഷിഫ്റ്റുകൾ. ഓരോ ഒഴിവിനും ഒന്ന് തിരഞ്ഞെടുക്കും, ഉദാ: രാവിലെ 07:00 – 15:00.",
@@ -787,13 +789,13 @@ export const ml: Partial<Record<MessageKey, string>> = {
 
   'help.title': "സഹായം",
   'help.callMeBack': "എന്നെ തിരികെ വിളിക്കുക",
-  'help.callHours': "രാവിലെ 9 AM-നും രാത്രി 9 PM-നും ഇടയിൽ ഒരു Laboura ഏജന്റ് നിങ്ങളെ വിളിക്കും.",
+  'help.callHours': "ഒരു Laboura ഏജന്റ് നിങ്ങളെ തിരികെ വിളിക്കും.",
   'help.topic': "നിങ്ങൾക്ക് എന്തിനാണ് സഹായം വേണ്ടത്?",
   'help.whenNow': "എത്രയും വേഗം",
   'help.whenLater': "ഞാൻ തിരഞ്ഞെടുക്കുന്ന സമയത്ത്",
   'help.submit': "എന്നെ തിരികെ വിളിക്കുക",
   'help.doneTitle': "അപേക്ഷ കിട്ടി",
-  'help.doneNow': "ഒരു Laboura ഏജന്റ് ഉടൻ നിങ്ങളെ വിളിക്കും (9 AM മുതൽ 9 PM വരെ).",
+  'help.doneNow': "ഒരു Laboura ഏജന്റ് ഉടൻ നിങ്ങളെ വിളിക്കും.",
   'help.faqTitle': "സാധാരണ ചോദ്യങ്ങൾ",
   'help.faq1q': "₹499 എപ്പോഴാണ് അടയ്ക്കേണ്ടത്?",
   'help.faq1a': "നിങ്ങളുടെ സമ്മതത്തിനും സെൽഫിക്കും ശേഷം, ഐഡി പരിശോധനയ്ക്ക് മുമ്പ്. പേമെന്റ് ഉറപ്പാകുകയും നിങ്ങളുടെ ഐഡി പരിശോധിക്കുകയും ചെയ്താൽ നിങ്ങളുടെ 30 ദിവസം തുടങ്ങും.",
@@ -865,7 +867,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'bestTime.12-15': "12 ഉച്ച മുതൽ 3 PM വരെ",
   'bestTime.15-18': "3 PM മുതൽ 6 PM വരെ",
   'bestTime.18-21': "6 PM മുതൽ 9 PM വരെ",
-  'bestTime.09-21': "ഏത് സമയവും (9 AM മുതൽ 9 PM വരെ)",
+  'bestTime.09-21': "ഏത് സമയവും",
   'jobType.live_in': "താമസിച്ച് ജോലി ചെയ്യുന്നത് (ജോലിസ്ഥലത്ത് താമസം)",
   'jobSeeker.lookingSince': "നിങ്ങൾ എത്ര കാലമായി ജോലി അന്വേഷിക്കുന്നു?",
   'jobSeeker.looking.now': "ഇപ്പോൾ തുടങ്ങി",

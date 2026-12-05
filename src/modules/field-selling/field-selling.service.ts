@@ -36,7 +36,7 @@ import { businessAccessMessage, businessCandidateAccess } from '../business/busi
 import { FieldVisitService } from '../field-visit/field-visit.service';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { interviewResultOtpPurpose } from '../../common/otp/bound-otp-purposes';
-import { BOOKED_SLOT_MINUTES, inPersonStartWindow, insideInPersonWindow, isInPersonType } from './in-person-window';
+import { BOOKED_SLOT_MINUTES, PHONE_INTERVIEW_END, PHONE_INTERVIEW_START, inPersonStartWindow, insideInPersonWindow, isInPersonType } from './in-person-window';
 
 export interface SellingActor {
   id: string;
@@ -553,7 +553,7 @@ export class FieldSellingService {
 
   // ---------------------------------------------------------------- booking
 
-  private validateBooking(body: BookBody, policy: { walkInStart: string; walkInEnd: string; callingHoursStart: string; callingHoursEnd: string }, now: Date) {
+  private validateBooking(body: BookBody, policy: { walkInStart: string; walkInEnd: string }, now: Date) {
     if (!(BOOKED_INTERVIEW_TYPES as readonly string[]).includes(body?.type ?? '')) {
       throw new BadRequestException('type must be at_shop, walk_in, phone or laboura_office');
     }
@@ -582,10 +582,10 @@ export class FieldSellingService {
     }
     if (type === 'phone') {
       const minute = parseClock(body.time ?? '');
-      const start = parseClock(policy.callingHoursStart);
-      const end = parseClock(policy.callingHoursEnd);
-      if (minute === null || start === null || end === null || minute < start || minute + PHONE_SLOT_MINUTES > end) {
-        throw new BadRequestException(`Phone interviews are between ${policy.callingHoursStart} and ${policy.callingHoursEnd}`);
+      const start = parseClock(PHONE_INTERVIEW_START)!;
+      const end = parseClock(PHONE_INTERVIEW_END)!;
+      if (minute === null || minute < start || minute + PHONE_SLOT_MINUTES > end) {
+        throw new BadRequestException(`Phone interviews are between ${PHONE_INTERVIEW_START} and ${PHONE_INTERVIEW_END}`);
       }
     }
     return { type, startsAt, endsAt };

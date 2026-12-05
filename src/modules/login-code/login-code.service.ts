@@ -116,13 +116,8 @@ export class LoginCodeService {
       orderBy: { createdAt: 'asc' },
       include: { staff: { select: staffBrief }, staffDevice: { select: { id: true, label: true, platform: true, app: true } } },
     });
-    await this.auditService.log({
-      actorId: approver.id,
-      action: 'login_code.pending_listed',
-      entityType: 'login_code_request',
-      entityCode: 'pending',
-      after: { count: rows.length },
-    });
+    // A list read writes no audit row: the sidebar badge and the screen poll it, and every poll
+    // wrote one (49 of 50 audit rows in 3 minutes, CEO browser test 5 Dec). Revealing a code is audited.
     // Guide (14 Nov): each request card shows the person's photo, so the senior sees who is asking.
     if (!this.photos) return rows;
     const photos = await this.photos.photosFor(rows.map((r) => r.staff.id));

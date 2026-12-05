@@ -111,9 +111,16 @@ export class JobSeekerFlowService implements OnModuleInit {
   }
 
   /** Once per job seeker and template for this payment (or registration): a repeat event sends nothing. */
-  private async alreadySent(jobSeekerId: string, template: string, relatedId: string | null): Promise<boolean> {
+  private async alreadySent(jobSeekerId: string, template: string, relatedId: string | null, since?: Date): Promise<boolean> {
     const row = await this.prisma.messageLog.findFirst({
-      where: { subjectType: 'job_seeker', subjectId: jobSeekerId, template, status: { notIn: ['failed', 'blocked'] }, ...(relatedId ? { relatedId } : {}) },
+      where: {
+        subjectType: 'job_seeker',
+        subjectId: jobSeekerId,
+        template,
+        status: { notIn: ['failed', 'blocked'] },
+        ...(relatedId ? { relatedId } : {}),
+        ...(since ? { createdAt: { gte: since } } : {}),
+      },
       select: { id: true },
     });
     return Boolean(row);
@@ -322,7 +329,9 @@ export class JobSeekerFlowService implements OnModuleInit {
     });
     // Only a paid job seeker whose 30 days have not started has a refund to ask about.
     if (!seeker || seeker.anonymisedAt || !seeker.paymentReceivedAt || seeker.guaranteeStartsAt || seeker.status !== PAID_WAITING_ID) return;
-    if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.idFailed, event.verificationId)) return;
+    // Once per ₹499 paid, not once per failed check: a second failed try (another photo, another ID)
+    // sent JS-00014 "ID check failed — refund" again (CEO browser test 5 Dec, NB-31).
+    if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.idFailed, null, seeker.paymentReceivedAt)) return;
     const policy = await this.pricing.current();
     await this.messaging.sendPreferWhatsApp({
       template: FLOW_TEMPLATES.idFailed,

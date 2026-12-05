@@ -18,9 +18,11 @@ import { normaliseIndianMobile } from '../../common/phone/indian-mobile';
 import { blocksFor, ContactBlockKind, phoneHash } from '../call/contact-block';
 import { recordTestModeLink } from '../../common/test-mode-link';
 import { recordTestOutbox } from './test-outbox';
+import { runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { isNoWhatsAppError } from '../../common/whatsapp/real-whatsapp.provider';
 import { addWorkingTime, inWorkingHours, isNoWhatsApp, markNoWhatsApp } from './no-whatsapp';
+import { staleSmsBackupReason } from './sms-backup-relevance';
 import { whatsappProblemOf } from './whatsapp-problem';
 import { NotificationService } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
@@ -337,28 +339,31 @@ export class MessagingService {
     }
 
     const variables = input.variables ?? {};
+    // A send the test site's safety list holds is kept against this record (TEST_SAFE_RECIPIENTS).
+    const subject = { subjectType: input.subjectType, subjectId: input.subjectId, relatedType: input.relatedType ?? null, relatedId: input.relatedId ?? null };
     try {
       if (input.channel === 'whatsapp') {
-        const result = await this.whatsapp.sendTemplateMessage(phone, input.template, variables);
+        const result = await runWithOutboxSubject(subject, () => this.whatsapp.sendTemplateMessage(phone, input.template, variables));
         if (result.status === 'failed') {
           const errorCode = result.errorCode ?? null;
           await this.raiseWhatsAppProblem(errorCode, input.template);
           return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt, errorCode), errorCode };
         }
-        await recordTestOutbox(this.prisma, input, phone);
+        // A held message is already on the Test messages screen (safety list).
+        if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, input, phone);
         return { row: await this.mark(row.id, 'sent', result.messageId || null, attempt), errorCode: null };
       }
-      const result = await this.sms.sendTemplate(
+      const result = await runWithOutboxSubject(subject, () => this.sms.sendTemplate(
         phone,
         input.template,
         dltTemplateId(input.template),
         variables,
-      );
+      ));
       if (result.status === 'failed') {
         return { row: await this.mark(row.id, 'failed', result.messageId || null, attempt), errorCode: null };
       }
       // Test site only (pretend vendors): kept for the CEO's "Test messages" screen (test-outbox.ts).
-      await recordTestOutbox(this.prisma, input, phone);
+      if (!result.heldBySafetyList) await recordTestOutbox(this.prisma, input, phone);
       return { row: await this.mark(row.id, 'sent', result.messageId || null, attempt), errorCode: null };
     } catch {
       return { row: await this.mark(row.id, 'failed', null, attempt), errorCode: null };
@@ -489,6 +494,11 @@ export class MessagingService {
       await this.prisma.messageLog.update({ where: { id: messageLogId }, data: { smsBackup: SMS_BACKUP.failed, smsBackupPayload: null } });
       return 'failed';
     }
+    // Read his state again: a link for a step he has done since (or an SMS he already got) is not sent (NB-31).
+    if (await this.smsBackupStale(row)) {
+      await this.prisma.messageLog.update({ where: { id: messageLogId }, data: { smsBackup: SMS_BACKUP.skipped, smsBackupPayload: null } });
+      return 'skipped';
+    }
     const sms = await this.send({
       channel: 'sms',
       template: row.template,
@@ -506,6 +516,32 @@ export class MessagingService {
       data: { smsBackup: SMS_BACKUP[outcome === 'sent' ? 'sent' : outcome === 'skipped' ? 'skipped' : 'failed'], smsBackupMessageLogId: sms.id, smsBackupPayload: null },
     });
     return outcome;
+  }
+
+  /** True when the backup of this WhatsApp is no longer wanted (sms-backup-relevance.ts). */
+  private async smsBackupStale(row: MessageLog): Promise<boolean> {
+    const whatsappSentAt = row.sentAt ?? row.createdAt;
+    const [sameSms, jobSeeker, payment] = await Promise.all([
+      this.prisma.messageLog.findFirst({
+        where: {
+          id: { not: row.id },
+          channel: 'sms',
+          template: row.template,
+          subjectType: row.subjectType,
+          subjectId: row.subjectId,
+          status: { in: ['sent', 'delivered', 'read'] },
+          createdAt: { gte: whatsappSentAt },
+        },
+        select: { id: true },
+      }),
+      row.subjectType === 'job_seeker'
+        ? this.prisma.jobSeeker.findUnique({ where: { id: row.subjectId }, select: { paymentReceivedAt: true, guaranteeStartsAt: true } })
+        : Promise.resolve(null),
+      row.relatedType === 'payment' && row.relatedId
+        ? this.prisma.payment.findUnique({ where: { id: row.relatedId }, select: { status: true } })
+        : Promise.resolve(null),
+    ]);
+    return staleSmsBackupReason({ template: row.template, whatsappSentAt, jobSeeker, payment, sameSmsSentSince: Boolean(sameSms) }) !== null;
   }
 
   async list(actor: MessageActor, subjectType: string, subjectId: string) {

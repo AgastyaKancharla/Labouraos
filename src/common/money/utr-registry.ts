@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 type Db = {
@@ -82,4 +82,28 @@ export function normaliseUtr(value: string | null | undefined): string {
 /** A unique-index clash on a UTR column (two saves racing) becomes the same 409. */
 export function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+/** A UPI / IMPS reference (RRN) is 12 digits. */
+export const UPI_UTR_PATTERN = /^\d{12}$/;
+/** Any bank reference: 6 to 30 letters and numbers (the salary rule since Phase 22 Part B). */
+export const UTR_PATTERN = /^[A-Za-z0-9]{6,30}$/;
+
+/**
+ * 5 Dec 2026: the one shape check for a UTR typed on any form (statement credit, payout, refund,
+ * money returned, bill, salary) — the same rule salaries always had. Spaces typed from a statement
+ * are ignored. A UPI / IMPS UTR is 12 digits; NEFT / RTGS and other bank references are 6 to 30
+ * letters and numbers, so those pass too (the screen warns when it is not 12 digits).
+ */
+export function assertUtrShape(value: string, what = 'UTR'): string {
+  const utr = (value ?? '').replace(/\s+/g, '');
+  if (!UTR_PATTERN.test(utr)) {
+    throw new BadRequestException({
+      statusCode: 400,
+      error: 'Bad Request',
+      code: 'utr_shape',
+      message: `A ${what} is 6 to 30 letters and numbers (a UPI / IMPS UTR is 12 digits). Check what you typed: '${utr.slice(0, 40)}'.`,
+    });
+  }
+  return utr;
 }

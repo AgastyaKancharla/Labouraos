@@ -30,9 +30,17 @@ import { LeadAgent, loadLeadAgents, ownAgentsOf, pickLeadAgent } from './lead-as
 import { PricingService } from '../pricing/pricing.service';
 import { InboundWhatsAppMessage, ParsedWhatsAppWebhook } from './meta-webhook';
 import { markAppLeadContacted, pickUpAppLeads } from '../referral/referral-lead-sync';
+import { OutboxSubject, runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
 
 /** WhatsApp lets a business reply freely for 24 hours after the person's last message; after that only templates. */
 export const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** The record a reply is about, for a reply the test site's safety list holds (TEST_SAFE_RECIPIENTS). */
+function outboxSubjectOf(conversation: Pick<WhatsAppConversation, 'id' | 'subjectType' | 'subjectId'>): OutboxSubject {
+  return conversation.subjectType && conversation.subjectId
+    ? { subjectType: conversation.subjectType, subjectId: conversation.subjectId }
+    : { subjectType: 'whatsapp_conversation', subjectId: conversation.id };
+}
 /** Team Lead bell after 15 working minutes unanswered; the Manager after 2 hours (rev 202). */
 export const TEAM_LEAD_ALERT_SECONDS = 15 * 60;
 export const MANAGER_ALERT_SECONDS = 2 * 60 * 60;
@@ -269,9 +277,11 @@ export class WhatsAppInboxService {
     if (await this.messaging.messagingBlocked(conversation.subjectType, conversation.subjectId)) return;
     if (await this.leadCalls.messagesBlockedOnNumber(conversation.phone)) return;
     const text = renderTemplate('whatsapp_off_shift_reply');
-    const result = this.provider.sendTextMessage
-      ? await this.provider.sendTextMessage(conversation.phone, text)
-      : await this.provider.sendTemplateMessage(conversation.phone, 'whatsapp_off_shift_reply', {});
+    const result = await runWithOutboxSubject(outboxSubjectOf(conversation), () =>
+      this.provider.sendTextMessage
+        ? this.provider.sendTextMessage(conversation.phone, text)
+        : this.provider.sendTemplateMessage(conversation.phone, 'whatsapp_off_shift_reply', {}),
+    );
     await this.prisma.whatsAppMessage.create({
       data: {
         conversationId: conversation.id,
@@ -718,7 +728,8 @@ export class WhatsAppInboxService {
     if (!this.provider.sendTextMessage) {
       throw codedError(HttpStatus.SERVICE_UNAVAILABLE, 'TEXT_NOT_SUPPORTED', 'WhatsApp replies are not set up yet.');
     }
-    const result = await this.provider.sendTextMessage(conversation.phone, body);
+    const send = this.provider.sendTextMessage.bind(this.provider);
+    const result = await runWithOutboxSubject(outboxSubjectOf(conversation), () => send(conversation.phone, body));
     await this.prisma.whatsAppMessage.create({
       data: {
         conversationId: conversation.id,
