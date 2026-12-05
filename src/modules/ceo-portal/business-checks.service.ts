@@ -7,6 +7,7 @@ import { allowedShopKinds } from '../business/business-paths';
 import { validProofCount } from '../business/business-proofs';
 import { tradeNameKey } from '../trade/trade.service';
 import { businessPin, metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
+import { businessCheckRoute, checkWaitsFor, loadCheckDirectory } from '../business/business-check-route';
 
 export interface BusinessChecksScope {
   /** Businesses the viewer may see (null: every business — the CEO). */
@@ -99,8 +100,14 @@ export class BusinessChecksService {
     const decidableIds = scope.decidable
       ? new Set((await this.prisma.business.findMany({ where: { AND: [businessWhere, scope.decidable] }, select: { id: true } })).map((b) => b.id))
       : null;
-    const staffIds = [...new Set(businesses.flatMap((b) => [b.accountAgentId, b.leadCreatedByStaffId, ...b.visits.map((v) => v.staffId)]).filter((v): v is string => Boolean(v)))];
-    const staff = new Map((await this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, name: true } })).map((s) => [s.id, s.name]));
+    // Owner decision 5 Dec 2026: who each check waits for (the onboarding agent's Team Lead, else
+    // the Manager, else the CEO queue) — worked out from the reporting line (business-check-route.ts).
+    const directory = await loadCheckDirectory(this.prisma);
+    const staff = new Map(directory.rows.map((s) => [s.id, s.name]));
+    const viewer = directory.get(scope.viewerId ?? null);
+    const routes = new Map(businesses.map((b) => [b.id, businessCheckRoute(b, directory)]));
+    // The viewer's own checks first (stable: oldest first inside each group).
+    const mineFirst = [...businesses].sort((x, y) => Number(checkWaitsFor(routes.get(y.id)!, viewer)) - Number(checkWaitsFor(routes.get(x.id)!, viewer)));
 
     const vacancyWhere: Prisma.VacancyWhereInput = { AND: [{ status: 'pending_tl_check' }, ...(scope.vacancy ? [scope.vacancy] : [])] };
     const vacancies = await this.prisma.vacancy.findMany({
@@ -113,7 +120,7 @@ export class BusinessChecksService {
     const calls = await this.verificationCalls(businesses.filter((b) => b.documentsStatus === 'no_documents').map((b) => b.id), scope.viewerId ?? null);
 
     return {
-      businesses: businesses.map((b) => ({
+      businesses: mineFirst.map((b) => ({
         id: b.id,
         code: b.code,
         name: b.name,
@@ -124,6 +131,12 @@ export class BusinessChecksService {
         candidatesShownMeanwhile: Boolean(b.inPersonOnboardedAt || b.fieldVerifiedAt),
         owner: (b.accountAgentId ? staff.get(b.accountAgentId) : b.leadCreatedByStaffId ? staff.get(b.leadCreatedByStaffId) : null) ?? null,
         canDecide: decidableIds ? decidableIds.has(b.id) : true,
+        // 5 Dec 2026: whose check it is ("Waiting for the CEO's check"), who onboarded it, and whether it is the viewer's.
+        checkBy: { to: routes.get(b.id)!.to, name: routes.get(b.id)!.name, label: routes.get(b.id)!.label },
+        onboardedBy: routes.get(b.id)!.onboardedBy
+          ? { name: routes.get(b.id)!.onboardedBy!.name, role: routes.get(b.id)!.onboardedBy!.role, ownerAccount: routes.get(b.id)!.onboardedBy!.ownerAccount }
+          : null,
+        waitingForYou: checkWaitsFor(routes.get(b.id)!, viewer),
         visit: b.visitAssignments[0] ?? null,
         verification: verificationView(b),
         smallBusiness: b.verificationPath === 'small_business' ? { ...smallBusinessView(b), sameIdAs: sameIds.get(b.id) ?? null } : null,

@@ -21,7 +21,7 @@ import { StuckBox } from '../../shared/StuckBox';
 import { OwnerPhotos, ProfileHero, VisitPhotos } from '../_kit/photos';
 import { ActionButton } from '../_kit/actions';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
-import { BUSINESS_STATUS, VACANCY_STATUS } from '../_kit/labels';
+import { BUSINESS_STATUS, VACANCY_STATUS, businessStatusLabel } from '../_kit/labels';
 import { BypassChargesCard } from './BypassCharges';
 import { FirstHireCard } from '../../shared/FirstHireCard';
 import { useAuth } from '../../../auth/AuthProvider';
@@ -51,6 +51,8 @@ interface Detail {
   heardFrom: string | null;
   leadChannel: string | null;
   status: string;
+  /** 5 Dec 2026 (owner): in "Team Lead check", whose check it waits for and who onboarded it. */
+  check?: { to: 'team_lead' | 'manager' | 'ceo'; name: string | null; label: string; onboardedBy: { name: string; role: string; ownerAccount: boolean } | null } | null;
   pauseReason: string | null;
   /** D6 (rev 176): CEO suspension. */
   suspension?: { since: string | null; until: string | null; permanent: boolean; reason: string | null } | null;
@@ -132,7 +134,7 @@ export default function BusinessDetail() {
       </div>
     );
 
-  const statusLabel = BUSINESS_STATUS[d.status]?.label ?? humanize(d.status);
+  const statusLabel = d.status in BUSINESS_STATUS ? businessStatusLabel(d.status, d.check?.label) : humanize(d.status);
   // 4 Dec 2026: "1 placement", not "1 placements".
   const placementsText = `${d.tiles.placements} placement${d.tiles.placements === 1 ? '' : 's'}`;
   const openAgreement = async () => {
@@ -245,6 +247,7 @@ export default function BusinessDetail() {
               ['Account agent', d.accountAgent ? `${d.accountAgent.name ?? '—'}${d.accountAgent.since ? ` · since ${formatDateIST(d.accountAgent.since)}` : ''}` : 'Not assigned'],
               ['How they heard', humanize(d.heardFrom ?? d.leadChannel)],
               ...(d.status === 'paused' ? ([['Paused', d.pauseReason ?? '—']] as [string, string][]) : []),
+              ...(d.check ? ([['Verification check', `${d.check.label}${d.check.onboardedBy ? ` · onboarded by ${d.check.onboardedBy.name}` : ' · nobody onboarded it'}`]] as [string, string][]) : []),
             ]}
           />
         </Card>

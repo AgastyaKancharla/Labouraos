@@ -59,6 +59,12 @@ interface BusinessRow {
   candidatesShownMeanwhile: boolean;
   owner: string | null;
   canDecide: boolean;
+  /** 5 Dec 2026 (owner): whose check it is — the onboarding agent's Team Lead, else the Manager, else the CEO. */
+  checkBy?: { to: 'team_lead' | 'manager' | 'ceo'; name: string | null; label: string };
+  /** Who onboarded it (the account agent, else the lead's creator); null when nobody did. */
+  onboardedBy?: { name: string; role: string; ownerAccount: boolean } | null;
+  /** The check is the viewer's own (the CEO for the CEO queue). */
+  waitingForYou?: boolean;
   visit: { id: string; purpose: string; status: string } | null;
   verification: {
     household: boolean;
@@ -103,6 +109,7 @@ interface VacancyRow {
   business: { id: string; code: string; name: string; locality: string | null };
 }
 
+const ROLE_WORD: Record<string, string> = { ceo: 'CEO', manager: 'Manager', team_lead: 'Team Lead', call_agent: 'Call agent', field_agent: 'Field agent', finance: 'Finance' };
 const ID_WORD: Record<string, string> = { aadhaar: 'Aadhaar (QR)', pan: 'PAN', driving_licence: 'Driving licence', voter_id: 'Voter ID' };
 
 function SmallBusinessChecks({ row }: { row: BusinessRow }) {
@@ -223,7 +230,12 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
           <p style={{ margin: '0 0 6px' }}>
             {v.household ? <StatusPill tone="info">Household · visit and Team Lead check</StatusPill> : row.smallBusiness ? <StatusPill tone="warn">Small business</StatusPill> : <StatusPill tone="warn">Automatic check did not pass</StatusPill>}{' '}
             {v.runsFromHome && <StatusPill tone="info">Workplace is the owner's home</StatusPill>}{' '}
-            {row.candidatesShownMeanwhile && <StatusPill tone="info">Candidates already shown (onboarded in person)</StatusPill>}
+            {row.candidatesShownMeanwhile && <StatusPill tone="info">Candidates already shown (onboarded in person)</StatusPill>}{' '}
+            {row.checkBy && (
+              <StatusPill tone={row.waitingForYou ? 'crit' : 'muted'}>
+                {row.waitingForYou ? `Waiting for your check${row.checkBy.to === 'ceo' ? ' (CEO)' : ''}` : row.checkBy.label}
+              </StatusPill>
+            )}
           </p>
           {row.photosFromPin?.warn && row.photosFromPin.farthestMeters !== null && (
             <p role="alert" data-testid="pin-warning" className="warn" style={{ margin: '0 0 8px', padding: '8px 10px', borderRadius: 8 }}>
@@ -241,6 +253,9 @@ function BusinessCard({ row, link }: { row: BusinessRow; link: string | null }) 
               ['Shop photo to Maps pin', v.autoCheck?.distanceMeters != null ? `${v.autoCheck.distanceMeters} m${v.mapsPlaceName ? ` · ${v.mapsPlaceName}` : ''}` : '—'],
               ['Photos to the pin', pinRow(row.photosFromPin)],
               ['Waiting since', `${formatDateIST(row.since)}${row.owner ? ` · ${row.owner}` : ''}`],
+              ...(row.checkBy
+                ? ([['Onboarded by', row.onboardedBy ? `${row.onboardedBy.name} · ${row.onboardedBy.ownerAccount ? 'owner account' : ROLE_WORD[row.onboardedBy.role] ?? humanize(row.onboardedBy.role)}` : 'Nobody (no agent)'], ['Check by', row.checkBy.label]] as [string, string][])
+                : []),
               ['Visit', row.visit ? `${humanize(row.visit.purpose)} · ${humanize(row.visit.status)}` : 'None'],
               ...(row.verificationCall?.required
                 ? ([['Verification call', row.verificationCall.answeredAt ? `Answered ${formatDateIST(row.verificationCall.answeredAt)}` : 'Not yet · needed before Approve (no documents)']] as [string, string][])
@@ -280,6 +295,7 @@ export default function BusinessChecks() {
       {businesses && <BusinessTabs />}
       <StatGrid>
         <StatTile label="Businesses to check" value={d?.businesses.length ?? '—'} tone="gold" loading={query.isPending} />
+        <StatTile label="Waiting for your check" value={d?.businesses.filter((b) => b.waitingForYou).length ?? '—'} tone="red" loading={query.isPending} />
         <StatTile label="Small businesses" value={d?.businesses.filter((b) => b.smallBusiness).length ?? '—'} tone="orange" loading={query.isPending} />
         <StatTile label="Vacancies to check" value={d?.vacancies.length ?? '—'} tone="royal" loading={query.isPending} />
       </StatGrid>

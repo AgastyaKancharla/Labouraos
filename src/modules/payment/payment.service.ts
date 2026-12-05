@@ -147,6 +147,7 @@ function isFraudFinding(flag: { status: string; details: unknown }): boolean {
 }
 
 import { PaymentSucceededHooks } from './payment-succeeded-hooks';
+import { joiningDateText } from '../placement/joining-text';
 
 @Injectable()
 export class PaymentService {
@@ -508,7 +509,7 @@ export class PaymentService {
       }
 
       let placementTransition: {
-        placement: Prisma.PlacementGetPayload<{ include: { jobSeeker: true } }>;
+        placement: Prisma.PlacementGetPayload<{ include: { jobSeeker: true; vacancy: { select: { shiftStartTime: true } } } }>;
         /** Null for a ₹499 first hire: its ₹499 payment carries the invoice (owner, 4 Dec 2026). */
         invoiceCode: string | null;
       } | null = null;
@@ -517,7 +518,8 @@ export class PaymentService {
       // D3 (rev 176): the salary-upgrade difference of a replacement releases it exactly like a placement fee.
       if ((payment.type === 'placement_fee' || payment.type === 'replacement_upgrade') && payment.placementId) {
         const placement = await tx.placement.findUnique({
-          where: { id: payment.placementId }, include: { jobSeeker: true },
+          // The vacancy's shift start goes into the joining message (owner decision, 5 Dec 2026).
+          where: { id: payment.placementId }, include: { jobSeeker: true, vacancy: { select: { shiftStartTime: true } } },
         });
         if (!placement) throw new NotFoundException('Placement for fee payment was not found');
         const paid = await tx.placement.updateMany({
@@ -667,9 +669,9 @@ export class PaymentService {
         after: { status: 'confirmed', paidAt: confirmedAt.toISOString(), jobSeekerStatus: 'placed', paymentId, invoiceCode },
       });
       if (placement.joiningDate) {
-        const joiningDate = new Intl.DateTimeFormat('en-IN', {
-          timeZone: 'Asia/Kolkata', dateStyle: 'medium',
-        }).format(placement.joiningDate);
+        // Owner decision 5 Dec 2026: the payment confirms a FUTURE joining — "Tue 8 Dec 2026, 9:00 AM"
+        // (weekday, date and the shift's start when known), never "joined" (joining-text.ts).
+        const joiningDate = joiningDateText(placement.joiningDate, placement.vacancy?.shiftStartTime ?? null);
         const business = await this.prisma.business.findUnique({ where: { id: placement.businessId }, select: { name: true } });
         // WhatsApp first, SMS as backup (rev 211); the same variables as every joining_confirmed.
         await this.messagingService.sendPreferWhatsApp({

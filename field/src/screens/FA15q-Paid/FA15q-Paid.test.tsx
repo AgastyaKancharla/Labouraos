@@ -24,7 +24,7 @@ describe('FA15q Paid: details shared', () => {
     await waitFor(() => screen.getByTestId('paid'));
     expect(screen.getByTestId('paid')).toHaveTextContent('Payment received · ₹10,030confirmed by the bank 12:31 PM');
     expect(screen.getByText('Manjunath’s full details shared with Shankar')).toBeTruthy();
-    expect(screen.getByText('Manjunath told: joining Mon 16 Nov, address, contact')).toBeTruthy();
+    expect(screen.getByText('Manjunath told: joining confirmed for Mon 16 Nov')).toBeTruthy();
     expect(screen.getByTestId('next-role')).toHaveTextContent('Kitchen helper next');
   });
 

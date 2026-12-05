@@ -31,6 +31,15 @@ export const BUSINESS_STATUS: Record<string, { label: string; tone: StatusTone }
   paused: { label: 'Paused', tone: 'danger' },
 };
 
+/**
+ * Owner decision 5 Dec 2026: "Team Lead check" says whose check it waits for when the server
+ * sends it ("Waiting for the CEO's check" for a business onboarded by a CEO or owner account).
+ */
+export function businessStatusLabel(status: string, checkWaitingFor?: string | null): string {
+  if (status === 'pending_tl_check' && checkWaitingFor) return checkWaitingFor;
+  return BUSINESS_STATUS[status]?.label ?? status.replace(/_/g, ' ');
+}
+
 export const VACANCY_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   open: { label: 'Matching', tone: 'info' },
   filled: { label: 'Filled', tone: 'good' },

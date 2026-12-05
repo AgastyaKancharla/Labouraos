@@ -53,6 +53,8 @@ export const redesignEn = {
   'needs.vacancy_draft': 'Check and send to the owner · {vacancy}',
   'needs.ready_show_candidates': 'Ready to show candidates · {vacancy}',
   'needs.joining_due': 'Confirm {name} joined',
+  // 5 Dec 2026 (owner): the day before, the joining task is a reminder call (no approved WhatsApp reminder exists).
+  'needs.joining_tomorrow': 'Joining tomorrow · call {name} to remind',
   'needs.revisit_due': 'Revisit due',
   'needs.followup_task': 'Follow-up call',
   'needs.interview_today.none': 'Interview today',
@@ -221,6 +223,9 @@ export const redesignEn = {
   'biz.tl.done': 'Verified',
   'biz.tl.waiting': 'Today',
   'biz.tl.not_yet': 'Not yet',
+  // 5 Dec 2026 (owner): an agent with no Team Lead — the check waits for the Manager or the CEO.
+  'biz.tl.waiting_manager': "Manager's check",
+  'biz.tl.waiting_ceo': "CEO's check",
   'biz.noVacancies': 'No vacancy. The business can add them in the Laboura app or by calling the Laboura team, or add one here.',
   'biz.candidates': 'Candidates and interviews',
   'biz.byYou': '{count} by you',

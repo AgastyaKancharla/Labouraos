@@ -42,6 +42,7 @@ import { sameIndianMobile } from '../../common/phone/indian-mobile';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
 import { agentForJobSeeker, INTERVIEW_NOT_HAPPENING } from './interview-change';
 import { closeTimeChangeTasks, openTimeChangeTask } from './interview-change-task';
+import { joiningDateText } from '../placement/joining-text';
 
 /** The fixed reasons an owner picks for "not selected" (P05). */
 /** The two messages that carry a confirmed interview's details (the candidate's and the owner's). */
@@ -1031,10 +1032,8 @@ export class InterviewService {
       : null;
     // A replacement awaiting its salary-upgrade payment (D3) gets "joining confirmed" from the payment, not here.
     if (interview.vacancy.replacementForPlacementId && placement && joiningDate && placement.status !== 'awaiting_payment') {
-      const joiningText = new Intl.DateTimeFormat('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        dateStyle: 'medium',
-      }).format(joiningDate);
+      // Owner decision 5 Dec 2026: a future date with the weekday and the shift's start (joining-text.ts).
+      const joiningText = joiningDateText(joiningDate, interview.vacancy.shiftStartTime ?? null);
       // WhatsApp first, SMS as backup (rev 211).
       await this.messagingService.sendPreferWhatsApp({
         template: 'joining_confirmed',

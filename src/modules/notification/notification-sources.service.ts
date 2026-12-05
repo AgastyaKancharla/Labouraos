@@ -99,6 +99,10 @@ export function leaveAsk(who: string, request: Pick<LeaveRequest, 'days' | 'kind
 /** 1 Dec (owner): review flags that are security alerts — for the Manager only. */
 const SECURITY_FLAG_KINDS: readonly string[] = ['odd_hour_login'];
 
+
+/** Review flags that are a business's "Team Lead check" (routed like the check itself, owner decision 5 Dec 2026). */
+const BUSINESS_CHECK_FLAG_KINDS: readonly string[] = ['business_auto_check_failed', 'in_person_onboarding_review', 'no_documents_check'];
+
 @Injectable()
 export class NotificationSourcesService {
   private readonly logger = new Logger(NotificationSourcesService.name);
@@ -447,6 +451,9 @@ export class NotificationSourcesService {
       const managers = dir.active('manager');
       return managers.length > 0 ? managers : ceos;
     }
+    // Owner decision 5 Dec 2026: a business onboarded by a CEO or an owner account waits in the CEO
+    // queue (business-check-route.ts), so its check item rings the CEOs (it rang nobody before).
+    if (BUSINESS_CHECK_FLAG_KINDS.includes(flag.kind) && (person.role === 'ceo' || person.isOwnerAccount)) return ceos;
     // 1 Dec (owner): security alerts (a login at an odd hour) go to the Manager only, not the Team Lead.
     if (SECURITY_FLAG_KINDS.includes(flag.kind) && (AGENT_ROLES.includes(person.role) || person.role === 'team_lead')) return orCeo([chain?.manager ?? null]);
     if (AGENT_ROLES.includes(person.role)) return orCeo([chain?.teamLead ?? null, chain?.manager ?? null]);

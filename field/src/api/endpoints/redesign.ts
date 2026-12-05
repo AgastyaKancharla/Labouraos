@@ -391,7 +391,8 @@ export interface BusinessPage {
     registered: { done: boolean; at?: string | null };
     ownerPhoneVerified: { done: boolean };
     agreement: AgreementChecklist;
-    teamLeadCheck: { state: 'done' | 'waiting' | 'not_yet'; at?: string | null };
+    /** 5 Dec 2026 (owner): while waiting, whose check it is — the agent's Team Lead, else the Manager, else the CEO. */
+    teamLeadCheck: { state: 'done' | 'waiting' | 'not_yet'; at?: string | null; waitingFor?: 'team_lead' | 'manager' | 'ceo'; label?: string | null };
   };
   vacancies: PageVacancy[];
   candidates: {

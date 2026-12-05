@@ -24,6 +24,8 @@ interface Row {
   since: string;
   waitingDays: number;
   waitingFor: 'visit' | 'agreement' | 'auto_check' | 'tl_review';
+  /** 5 Dec 2026 (owner): in the check, whose check it waits for ("Waiting for the CEO's check"). */
+  checkWaitingFor?: string | null;
   /** 25 Nov (rev 211): households keep the visit; others are checked automatically. */
   household?: boolean;
   autoCheck?: { status: string; failed: string[]; distanceMeters: number | null } | null;
@@ -127,7 +129,7 @@ export default function BusinessesWaiting() {
                         {r.cameFrom === 'in_person' ? `Onboarded in person${r.cameBy ? ` by ${r.cameBy}` : ''}` : `${humanize(r.cameFrom)}${r.cameBy ? ` · ${r.cameBy}` : ''}`} · {formatDateIST(r.since)}
                       </td>
                       <td>
-                        {WAITING[r.waitingFor] ?? humanize(r.waitingFor)}
+                        {(r.waitingFor === 'tl_review' && r.checkWaitingFor) || WAITING[r.waitingFor] || humanize(r.waitingFor)}
                         {r.autoCheck?.status === 'failed' && r.autoCheck.failed.length > 0 && (
                           <div className="ceo-cell-sub" data-testid="auto-check-failed">{r.autoCheck.failed.join('; ')}</div>
                         )}

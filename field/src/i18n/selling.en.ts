@@ -185,7 +185,9 @@ export const sellingEn = {
   'fa15q.waitingBody': 'A screenshot is not proof. This updates by itself when the bank confirms.',
   'fa15q.auto': 'Done automatically',
   'fa15q.detailsShared': '{name}’s full details shared with {owner}',
-  'fa15q.toldJoining': '{name} told: joining {date}, address, contact',
+  // 5 Dec 2026 (owner): the message says the joining is confirmed for a future day; the approved
+  // template carries no address or contact, so this line no longer claims it does.
+  'fa15q.toldJoining': '{name} told: joining confirmed for {date}',
   'fa15q.invoice': 'GST invoice to {business}',
   'fa15q.joiningCalls': 'Joining calls to both on {date} → 60-day guarantee starts',
   'fa15q.sent': 'Sent',

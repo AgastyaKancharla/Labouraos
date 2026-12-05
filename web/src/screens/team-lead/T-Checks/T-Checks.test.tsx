@@ -119,4 +119,20 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     expect(screen.getByText('Visit photo 4.0 km · fa test')).toBeInTheDocument();
     expect(screen.getByText("Owner's shop photo 40 m")).toBeInTheDocument();
   });
+
+  it("5 Dec 2026 (owner): the CEO sees whose check each business is, who onboarded it, and his own first", async () => {
+    const mine = { ...failed, id: 'b7', code: 'BZ-00009', name: 'Reddy mess', checkBy: { to: 'ceo', name: null, label: "Waiting for the CEO's check" }, onboardedBy: { name: 'Agastya', role: 'field_agent', ownerAccount: true }, waitingForYou: true };
+    const theirs = { ...failed, id: 'b8', code: 'BZ-00010', name: 'Hotel Kamat', checkBy: { to: 'team_lead', name: 'Asha', label: "Waiting for the Team Lead's check (Asha)" }, onboardedBy: { name: 'Kiran', role: 'field_agent', ownerAccount: false }, waitingForYou: false };
+    mockApi({
+      'GET /ceo/business-checks': { businesses: [mine, theirs], vacancies: [] },
+      'GET /ceo/businesses/b7/owner-photos': photos,
+      'GET /ceo/businesses/b8/owner-photos': photos,
+    });
+    renderScreen(<BusinessChecks />, { portal: 'ceo', path: '/ceo/checks' });
+    expect(await screen.findByText('Waiting for your check (CEO)')).toBeInTheDocument();
+    expect(screen.getByText('Agastya · owner account')).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting for the Team Lead's check (Asha)").length).toBeGreaterThan(0);
+    expect(screen.getByText('Kiran · Field agent')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for your check').closest('[class]')).toBeTruthy();
+  });
 });

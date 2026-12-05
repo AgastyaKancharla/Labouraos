@@ -157,6 +157,48 @@ describe('Business automatic verification (rev 211–212)', () => {
     expect(await prisma.auditLog.count({ where: { action: 'business.verified_automatically', entityCode: business.code, actorId: 'system' } })).toBe(1);
   });
 
+  it("5 Dec 2026 (owner): a business a CEO account onboarded waits in the CEO queue, says so everywhere, and a CEO approves it", async () => {
+    const ceo = await prisma.staff.create({
+      data: { code: `AV-CEO-${suffix}`, name: `Auto CEO ${suffix}`, email: `av_ceo_${suffix.toLowerCase()}@laboura.local`, passwordHash: 'x', role: 'ceo', status: 'active', city: 'Bengaluru' },
+    });
+    staffIds.push(ceo.id);
+    const ceoAuth = auth(jwt.sign({ sub: ceo.id, role: ceo.role, code: ceo.code, email: ceo.email }));
+    const business = await makeBusiness({ leadCreatedByStaffId: ceo.id });
+    await seedOwnerPhotos(prisma, business.id, { at: { latitude: business.mapsLatitude! + 260 / 111_195, longitude: business.mapsLongitude! } });
+    await sign(business.id);
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).verificationStatus).toBe('pending_tl_check');
+
+    // The CEO's "To check": his own, first, with who onboarded it.
+    const queue = await request(app.getHttpServer()).get('/ceo/business-checks').set(ceoAuth).expect(200);
+    const row = queue.body.businesses.find((b: { id: string }) => b.id === business.id);
+    expect(row).toMatchObject({ canDecide: true, waitingForYou: true, checkBy: { to: 'ceo', label: "Waiting for the CEO's check" }, onboardedBy: { name: `Auto CEO ${suffix}`, role: 'ceo' } });
+    expect(queue.body.businesses[0].waitingForYou).toBe(true);
+    // No Team Lead sees it (it is in nobody's team).
+    const tlQueue = await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200);
+    expect(tlQueue.body.businesses.some((b: { id: string }) => b.id === business.id)).toBe(false);
+    // The status says whose check it is: list, profile, the "Waiting" tab.
+    const list = await request(app.getHttpServer()).get('/ceo/businesses').query({ status: 'tl_review', search: business.code }).set(ceoAuth).expect(200);
+    expect(list.body.rows.find((b: { id: string }) => b.id === business.id)).toMatchObject({ status: 'pending_tl_check', checkWaitingFor: "Waiting for the CEO's check" });
+    const detail = await request(app.getHttpServer()).get(`/ceo/businesses/${business.id}`).set(ceoAuth).expect(200);
+    expect(detail.body.check).toMatchObject({ to: 'ceo', label: "Waiting for the CEO's check", onboardedBy: { role: 'ceo' } });
+    const waiting = await request(app.getHttpServer()).get('/ceo/businesses/waiting').set(ceoAuth).expect(200);
+    expect(waiting.body.rows.find((b: { id: string }) => b.id === business.id)).toMatchObject({ waitingFor: 'tl_review', checkWaitingFor: "Waiting for the CEO's check" });
+
+    // An agent's business still waits for his Team Lead (and is not the CEO's own).
+    const agentBusiness = await makeBusiness();
+    await seedOwnerPhotos(prisma, agentBusiness.id, { at: { latitude: agentBusiness.mapsLatitude! + 260 / 111_195, longitude: agentBusiness.mapsLongitude! } });
+    await sign(agentBusiness.id);
+    const again = await request(app.getHttpServer()).get('/ceo/business-checks').set(ceoAuth).expect(200);
+    expect(again.body.businesses.find((b: { id: string }) => b.id === agentBusiness.id)).toMatchObject({ waitingForYou: false, checkBy: { to: 'team_lead', label: "Waiting for the Team Lead's check (Auto TL)" } });
+    const tlAgain = await request(app.getHttpServer()).get('/team-lead/business-checks').set(auth(teamLead.token)).expect(200);
+    expect(tlAgain.body.businesses.find((b: { id: string }) => b.id === agentBusiness.id)).toMatchObject({ waitingForYou: true, canDecide: true });
+
+    // A CEO may approve one a CEO account onboarded; nothing was approved by itself.
+    await request(app.getHttpServer()).post(`/businesses/${business.id}/verification/approve`).set(ceoAuth).send({}).expect(201);
+    expect(await prisma.business.findUniqueOrThrow({ where: { id: business.id } })).toMatchObject({ verificationStatus: 'verified', verifiedByStaffId: ceo.id });
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: agentBusiness.id } })).verificationStatus).toBe('pending_tl_check');
+  });
+
   it('B3 fail: the shop photo 260 m from the pin → pending_tl_check with the reason; the Team Lead queue shows it; approve needs no visit', async () => {
     const business = await makeBusiness();
     await seedOwnerPhotos(prisma, business.id, { at: { latitude: business.mapsLatitude! + 260 / 111_195, longitude: business.mapsLongitude! } });
