@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, type ButtonVariant } from '../../../components/Button';
 import { useToast } from '../../../components/Toast';
@@ -20,16 +20,29 @@ export function RunButton<T>({
 }) {
   const toast = useToast();
   const qc = useQueryClient();
+  const busy = useRef(false);
   const m = useMutation({
     mutationFn: run,
-    onSuccess: (result) => {
+    // The button stays busy until the screens have read the new state, so a second tap cannot repeat it.
+    onSuccess: async (result) => {
       toast.success(typeof success === 'function' ? success(result) : success);
+      await qc.invalidateQueries();
+    },
+    onError: (e) => {
+      toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
       void qc.invalidateQueries();
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.'),
+    onSettled: () => {
+      busy.current = false;
+    },
   });
+  const tap = () => {
+    if (busy.current) return;
+    busy.current = true;
+    m.mutate();
+  };
   return (
-    <Button variant={variant} onClick={() => m.mutate()} loading={m.isPending} disabled={disabled}>
+    <Button variant={variant} onClick={tap} loading={m.isPending} disabled={disabled}>
       {label}
     </Button>
   );

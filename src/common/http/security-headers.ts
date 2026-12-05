@@ -8,6 +8,9 @@ import type { NextFunction, Request, Response } from 'express';
  *   - Referrer-Policy: no full address (which may carry a link token) is sent
  *     to another site.
  *   - X-Frame-Options: SAMEORIGIN — no other site can frame the staff screens.
+ *   - Cache-Control: no-store on every answer meant for the app's own calls (Accept: application/json),
+ *     unless the route set its own: a screen read again after an action (a decision, a lock, a saved
+ *     target) must show the new state, never an answer the browser kept (TL / Manager test, 5 Dec).
  * A content-security-policy for /app and /field is not set here: it needs
  * checking against every screen first.
  */
@@ -18,6 +21,10 @@ export function securityHeaders(env: NodeJS.ProcessEnv = process.env) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     if (!res.getHeader('Referrer-Policy')) res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     if (!res.getHeader('X-Frame-Options')) res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    const accept = String(_req.headers?.accept ?? '');
+    if (accept.includes('application/json') && !accept.includes('text/html') && !res.getHeader('Cache-Control')) {
+      res.setHeader('Cache-Control', 'no-store');
+    }
     next();
   };
 }

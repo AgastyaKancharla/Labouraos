@@ -160,6 +160,14 @@ describe('routes and guards', () => {
     expect(await screen.findByRole('heading', { name: 'Use the Laboura Field app' })).toBeInTheDocument();
   });
 
+  it('the CEO staff address opens the team page instead of "Page not found" (5 Dec)', async () => {
+    signInAs('ceo');
+    mockApi({ 'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [] });
+    renderAt('/ceo/staff');
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Team & access' })).toBeInTheDocument();
+  });
+
   it('unknown pages show not found', async () => {
     signInAs('ceo');
     mockApi({ 'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [] });

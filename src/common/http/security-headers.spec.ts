@@ -1,6 +1,6 @@
 import { securityHeaders } from './security-headers';
 
-function run(env: NodeJS.ProcessEnv) {
+function run(env: NodeJS.ProcessEnv, accept?: string) {
   const headers: Record<string, string> = {};
   const res = {
     setHeader: (k: string, v: string) => {
@@ -9,7 +9,7 @@ function run(env: NodeJS.ProcessEnv) {
     getHeader: (k: string) => headers[k],
   };
   const next = jest.fn();
-  securityHeaders(env)({} as never, res as never, next);
+  securityHeaders(env)({ headers: accept ? { accept } : {} } as never, res as never, next);
   return { headers, next };
 }
 
@@ -25,5 +25,16 @@ describe('L5: security headers', () => {
 
   it('leaves HSTS out outside production (plain http on a laptop)', () => {
     expect(run({ NODE_ENV: 'development' }).headers['Strict-Transport-Security']).toBeUndefined();
+  });
+});
+
+describe('screens read again after an action', () => {
+  it('marks the app\'s own JSON calls no-store', () => {
+    expect(run({}, 'application/json').headers['Cache-Control']).toBe('no-store');
+  });
+
+  it('leaves pages and files to their own caching, and keeps a route\'s own header', () => {
+    expect(run({}, 'text/html,application/xhtml+xml').headers['Cache-Control']).toBeUndefined();
+    expect(run({}).headers['Cache-Control']).toBeUndefined();
   });
 });

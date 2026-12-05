@@ -99,7 +99,7 @@ export default function TeamLeave() {
               <ActionButton label="Refuse" variant="danger" title={`Refuse ${r.staff?.name ?? ''}'s request`} description={requestText(r)} reason run={({ reason }) => api.post(`/attendance/requests/${r.kind}/${r.id}/reject`, { reason })} success="Refused" />
             </>
           )}
-          {!r.canDecide && r.status === 'approved' && r.kind === 'leave' && !r.overturned && (
+          {!r.canDecide && r.status === 'approved' && r.kind === 'leave' && (
             <ActionButton label="Overturn" title="Overturn this approved leave" description="The days count as absent again. Say why — the person and their Team Lead see it." reason run={({ reason }) => api.post(`/attendance/requests/${r.kind}/${r.id}/overturn`, { reason })} success="Leave overturned" />
           )}
         </div>

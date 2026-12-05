@@ -295,7 +295,7 @@ describe('Staff & access', () => {
   });
 
   it('5 Dec (S7): Deactivate needs a reason; people who left show under "Left / inactive" with Reactivate', async () => {
-    const left = { ...staffResponse.rows[0], id: 'ca7', code: 'CA-7', name: 'Gone Agent', role: 'call_agent', state: 'deactivated', locked: null, pendingDevice: null, approvedDevices: [], leftOn: '2026-11-08T06:00:00Z' };
+    const left = { ...staffResponse.rows[0], id: 'ca7', code: 'CA-7', name: 'Gone Agent', role: 'call_agent', state: 'deactivated', locked: null, pendingDevice: null, approvedDevices: [], leftOn: '2026-11-08T06:00:00Z', leftReason: 'Left on 8 Nov' };
     const api = mockApi({
       ...common,
       'GET /manager/staff': { ...staffResponse, leftRows: [left] },
@@ -315,6 +315,8 @@ describe('Staff & access', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: /Show people who left/ }));
     const goneRow = (await screen.findByText('Gone Agent')).closest('tr') as HTMLElement;
     expect(within(goneRow).getByText(/Left \/ inactive/)).toBeInTheDocument();
+    // 5 Dec (TL / Manager test): the reason typed at deactivation is on the row.
+    expect(within(goneRow).getByText(/Left on 8 Nov/)).toBeInTheDocument();
     await userEvent.click(within(goneRow).getByRole('button', { name: /Reactivate/ }));
     const r = await dialog();
     await userEvent.click(within(r).getAllByRole('button', { name: /Reactivate/ }).pop()!);

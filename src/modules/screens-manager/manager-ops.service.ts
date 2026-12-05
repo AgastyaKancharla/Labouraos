@@ -464,6 +464,8 @@ export class ManagerOpsService {
           details: f.details,
           raisedAt: f.raisedAt,
           staff: f.raisedFor,
+          about: f.about,
+          summary: f.summary,
           team: person?.team ?? null,
           isIntern: person?.isIntern ?? false,
           ownerRole: f.ownerRole,

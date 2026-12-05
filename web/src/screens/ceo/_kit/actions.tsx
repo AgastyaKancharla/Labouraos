@@ -1,5 +1,5 @@
 import './ceo.css';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, type ButtonVariant } from '../../../components/Button';
 import { Modal } from '../../../components/Modal';
@@ -52,16 +52,32 @@ export function ActionButton({
   // Options can arrive after the button first renders; fall back to the first one then.
   const chosen = choice && choice.options.some((o) => o.value === picked) ? picked : (choice?.initial ?? choice?.options[0]?.value ?? '');
   const reasonCfg = reason === true ? { label: 'Reason', required: true } : reason || null;
+  // One decision per click: a second click while the first is still running (or the screen is
+  // still reading the new state) is ignored, so nothing is decided twice (TL / Manager test, 5 Dec).
+  const busy = useRef(false);
   const mutation = useMutation({
     mutationFn: () => run({ reason: text.trim(), choice: chosen }),
-    onSuccess: (result) => {
+    onSuccess: async (result) => {
       toast.success(typeof success === 'function' ? success(result) : success);
+      // Wait for the screens to read the new state, then close: the old row never lingers.
+      await queryClient.invalidateQueries();
       setOpen(false);
       setText('');
+    },
+    // A refused action (already decided by someone else, no longer allowed) refreshes too, so the stale row goes.
+    onError: (e) => {
+      toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
       void queryClient.invalidateQueries();
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.'),
+    onSettled: () => {
+      busy.current = false;
+    },
   });
+  const submit = () => {
+    if (busy.current) return;
+    busy.current = true;
+    mutation.mutate();
+  };
   const missingReason = Boolean(reasonCfg?.required && !text.trim());
   const invalidText = text.trim() && reasonCfg?.validate ? reasonCfg.validate(text.trim()) : null;
   return (
@@ -79,7 +95,7 @@ export function ActionButton({
             <Button onClick={() => setOpen(false)} disabled={mutation.isPending}>
               Cancel
             </Button>
-            <Button variant={variant === 'secondary' ? 'primary' : variant} onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={missingReason || Boolean(invalidText) || (choice ? !chosen : false)}>
+            <Button variant={variant === 'secondary' ? 'primary' : variant} onClick={submit} loading={mutation.isPending} disabled={missingReason || Boolean(invalidText) || (choice ? !chosen : false)}>
               {confirmLabel ?? title}
             </Button>
           </>
@@ -116,16 +132,29 @@ export function CorrectNameButton({ jobSeekerId, currentName }: { jobSeekerId: s
   const toast = useToast();
   const queryClient = useQueryClient();
   const trimmed = name.trim().replace(/\s+/g, ' ');
+  const busy = useRef(false);
   const mutation = useMutation({
     mutationFn: () => api.patch(`/job-seekers/${encodeURIComponent(jobSeekerId)}`, { name: trimmed, reason: reason.trim() }),
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success('Name corrected');
+      // The heading, the History card and every list read the new name before the box closes.
+      await queryClient.invalidateQueries();
       setOpen(false);
       setReason('');
+    },
+    onError: (e) => {
+      toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
       void queryClient.invalidateQueries();
     },
-    onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.'),
+    onSettled: () => {
+      busy.current = false;
+    },
   });
+  const submit = () => {
+    if (busy.current) return;
+    busy.current = true;
+    mutation.mutate();
+  };
   const ready = trimmed.length >= 2 && trimmed !== currentName && reason.trim().length > 0;
   return (
     <>
@@ -140,7 +169,7 @@ export function CorrectNameButton({ jobSeekerId, currentName }: { jobSeekerId: s
             <Button onClick={() => setOpen(false)} disabled={mutation.isPending}>
               Cancel
             </Button>
-            <Button variant="primary" onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={!ready}>
+            <Button variant="primary" onClick={submit} loading={mutation.isPending} disabled={!ready}>
               Save the name
             </Button>
           </>

@@ -460,7 +460,9 @@ export class RequestsService {
 
   /**
    * Overturn, one level up only: a Manager over the person overturns a Team
-   * Lead's decision, the CEO a Manager's — always with a reason.
+   * Lead's decision, the CEO a Manager's — always with a reason. A decision already overturned can
+   * be overturned once more (back to what it was), by the same people, with a new reason; every
+   * turn is its own audit row (TL / Manager test, 5 Dec 2026).
    */
   async overturn(actor: Actor, ref: string, body: { reason?: string }) {
     if (actor.role !== 'manager' && actor.role !== 'ceo') {
@@ -819,7 +821,7 @@ export class RequestsService {
     const now = this.clock.now();
     const next = row.status === 'approved' ? 'rejected' : 'approved';
     const claimed = await this.prisma.staffRequest.updateMany({
-      where: { id, status: row.status, overturnedAt: null },
+      where: { id, status: row.status, overturnedAt: row.overturnedAt },
       data: { status: next, overturnedAt: now, overturnedByStaffId: actor.id, overturnReason: reason },
     });
     if (claimed.count === 0) throw new ConflictException('This decision has just changed');
@@ -829,7 +831,7 @@ export class RequestsService {
     } catch (error) {
       await this.prisma.staffRequest.update({
         where: { id },
-        data: { status: row.status, overturnedAt: null, overturnedByStaffId: null, overturnReason: null },
+        data: { status: row.status, overturnedAt: row.overturnedAt, overturnedByStaffId: row.overturnedByStaffId, overturnReason: row.overturnReason },
       });
       throw error;
     }
@@ -1124,7 +1126,7 @@ export class RequestsService {
       view.canSendBack = Boolean((await this.scope.chainOf(row.staff.id)).teamLead);
     }
     // A leave cancelled because the person came to work is not a decision to overturn.
-    if (row.kind === 'leave' && status !== 'pending' && status !== 'cancelled' && !row.overturned && row.decided && actor.id !== row.decided.by?.id && actor.id !== row.staff?.id) {
+    if (row.kind === 'leave' && status !== 'pending' && status !== 'cancelled' && row.decided && actor.id !== row.decided.by?.id && actor.id !== row.staff?.id) {
       view.canOverturn = canOverturnLevel(actor.role, row.decided.role) && (actor.role === 'ceo' || this.inScopeSync(ctx, row.staff?.id));
     }
     return view;
@@ -1449,7 +1451,7 @@ export class RequestsService {
     });
     view.deciderStaff = await this.deciderStaff(ctx, view, row.staffId);
     view.dueAt = this.escalationDue(view.createdAt, view.forwarded?.at ?? null, view);
-    if (status !== 'pending' && !row.overturnedAt && row.decidedByStaffId !== actor.id && row.staffId !== actor.id) {
+    if (status !== 'pending' && row.decidedByStaffId !== actor.id && row.staffId !== actor.id) {
       const undoable = status === 'rejected' || row.kind !== 'hit_removal';
       view.canOverturn = undoable && canOverturnLevel(actor.role, row.decidedByRole) && (actor.role === 'ceo' || under);
     }
@@ -1502,7 +1504,6 @@ export class RequestsService {
 
   private whyNotOverturn(actor: Actor, view: RequestView): string {
     if (view.status === 'pending') return 'This request has not been decided yet';
-    if (view.overturned) return 'This decision has already been overturned';
     if (view.kind === 'correction' || view.kind === 'device') return 'This kind of decision cannot be overturned';
     if (view.decided?.by?.id === actor.id) return 'You cannot overturn your own decision';
     if (actor.role === 'manager') return "A Manager over the person overturns a Team Lead's decision";
