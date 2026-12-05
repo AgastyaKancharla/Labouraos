@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AttendanceDaysService, DayRow } from '../attendance/attendance-days.service';
 import { AttendanceReportsService } from '../attendance/attendance-reports.service';
-import { DAY_MS, DateRange, istDayKey, percent, weekBuckets } from '../ceo-portal/ceo-common';
+import { DAY_MS, DateRange, istDayKey, percent } from '../ceo-portal/ceo-common';
 import { paceFor } from '../ceo-portal/ceo-team.service';
 import { Forecast, MonthWindow, forecast, monthWeeks, monthWindow, outOfHundred, outOfTen } from './manager-common';
 import { ManagerTree, ManagerTreeService, WorkCounts } from './manager-tree.service';
@@ -63,6 +63,29 @@ export function weekShare(target: number | null, days: number, daysInMonth: numb
   if (target === null) return null;
   if (target <= 0) return 0;
   return Math.max(1, Math.round((target * days) / daysInMonth));
+}
+
+/**
+ * Monday-to-Sunday weeks (IST), newest last, the last one being the week `end` falls in
+ * (so far, up to `end`) — the same weeks as the kept Monday reports (5 Dec, browser test B2:
+ * live rows were rolling 7-day windows ending today).
+ */
+export function mondayWeeks(from: Date, end: Date, max = 12): Array<{ start: string; from: Date; to: Date }> {
+  const mondayKey = (d: Date) => {
+    const key = istDayKey(d);
+    const day = new Date(`${key}T00:00:00.000Z`);
+    return new Date(day.getTime() - ((day.getUTCDay() + 6) % 7) * DAY_MS).toISOString().slice(0, 10);
+  };
+  const ist = (key: string) => new Date(new Date(`${key}T00:00:00.000Z`).getTime() - 5.5 * 3600 * 1000);
+  const first = ist(mondayKey(from)).getTime();
+  const last = ist(mondayKey(end)).getTime();
+  const out: Array<{ start: string; from: Date; to: Date }> = [];
+  for (let t = last; t >= first && out.length < max; t -= 7 * DAY_MS) {
+    const weekFrom = new Date(t);
+    const weekTo = new Date(Math.min(t + 7 * DAY_MS - 1, end.getTime()));
+    out.unshift({ start: new Date(t + 5.5 * 3600 * 1000).toISOString().slice(0, 10), from: weekFrom, to: weekTo });
+  }
+  return out;
 }
 
 /** Signed in today (working now, or logged out since): what "At work" means on every Manager screen. */
@@ -403,14 +426,16 @@ export class ManagerPlanService {
   async weekly(actor: { id: string; role: string }, range: DateRange, now: Date) {
     const tree = await this.tree.load(actor.id);
     const end = range.to.getTime() > now.getTime() ? now : range.to;
-    const weeksWanted = Math.min(12, Math.max(1, Math.ceil((end.getTime() - range.from.getTime() + 1) / (7 * DAY_MS))));
-    const buckets = weekBuckets(end, weeksWanted).reverse();
+    // Monday–Sunday weeks, newest first, this week so far on top — comparable with the kept reports.
+    const buckets = mondayWeeks(range.from, end).reverse();
     const rows = [];
     for (const b of buckets) {
       const targets = (await this.treeTargets(tree, monthWindow(b.to, now))).targets;
       rows.push(await this.weekRow(tree.ids, b, targets, now));
     }
-    const last = weekBuckets(now, 2)[0];
+    // Last week: the Monday–Sunday week before this one.
+    const last = mondayWeeks(new Date(now.getTime() - 7 * DAY_MS), new Date(now.getTime() - 7 * DAY_MS))[0];
+    last.to = new Date(last.from.getTime() + 7 * DAY_MS - 1);
     const teams = await this.teamWeeks(tree, last, now);
     return { rows, lastWeek: { from: last.from.toISOString(), to: last.to.toISOString() }, teams };
   }

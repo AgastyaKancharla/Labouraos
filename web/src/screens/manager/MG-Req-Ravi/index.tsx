@@ -200,7 +200,12 @@ export default function ManagerRequestDetail() {
 
   const events: TimelineEvent[] = r.history.map((h) => ({ at: h.at, text: h.text }));
   if (r.status === 'pending' && r.canDecide) {
-    events.push({ at: now.toISOString(), text: `Now · waiting for you${r.dueAt && !r.withCeo ? ` · goes to the CEO if not answered by ${formatDateTimeIST(r.dueAt)}` : ''}` });
+    events.push({
+      at: now.toISOString(),
+      text: r.withCeo
+        ? 'Now · not answered in 48 hours, so it is with the CEO too · you can still decide; whoever decides first closes it'
+        : `Now · waiting for you${r.dueAt ? ` · goes to the CEO if not answered by ${formatDateTimeIST(r.dueAt)}` : ''}`,
+    });
   }
 
   const showOverLimit = isLeave && planned && r.whyWithYou === 'over_limit' && r.status === 'pending';

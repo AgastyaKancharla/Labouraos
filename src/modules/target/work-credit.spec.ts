@@ -110,3 +110,17 @@ describe('Manager plan helpers (5 Dec)', () => {
     expect(cameToWork(undefined)).toBe(false);
   });
 });
+
+describe('Manager weekly report weeks (5 Dec, browser test B2)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { mondayWeeks } = require('../screens-manager/manager-plan.service') as typeof import('../screens-manager/manager-plan.service');
+  it('are Monday to Sunday in India, the last one this week so far', () => {
+    // Sat 5 Dec 2026, 10:00 IST.
+    const now = new Date('2026-12-05T04:30:00Z');
+    const weeks = mondayWeeks(new Date('2026-11-20T00:00:00Z'), now);
+    expect(weeks.map((w) => w.start)).toEqual(['2026-11-16', '2026-11-23', '2026-11-30']);
+    expect(weeks[1].from.toISOString()).toBe('2026-11-22T18:30:00.000Z');
+    expect(weeks[1].to.toISOString()).toBe('2026-11-29T18:29:59.999Z');
+    expect(weeks[2].to.toISOString()).toBe(now.toISOString());
+  });
+});

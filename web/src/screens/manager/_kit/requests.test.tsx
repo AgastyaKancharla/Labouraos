@@ -387,3 +387,13 @@ describe('Rejecting a replacement claim says why (owner decision 14 Nov)', () =>
     expect(previousClaimsText([])).toBe('');
   });
 });
+
+describe('5 Dec (browser test B1): a request over 48 h is also with the CEO', () => {
+  it('counts it under "Gone to the CEO" even while the Manager can still decide it', async () => {
+    const late = view({ ref: 'correction.c9', kind: 'correction', id: 'c9', title: 'Attendance correction', withManager: true, withCeo: true, canDecide: true, whyWithYou: 'forwarded', createdAt: hoursAgo(130) });
+    mockApi({ ...common, 'GET /requests/waiting': [late], 'GET /requests/open': [late], 'GET /manager/staff': staff });
+    render(<Requests />, '/manager/requests');
+    const tile = (await screen.findByText('Gone to the CEO (over 48 h)')).closest('div')!.parentElement!;
+    await waitFor(() => expect(tile).toHaveTextContent('1'));
+  });
+});
