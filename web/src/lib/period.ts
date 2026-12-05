@@ -46,3 +46,11 @@ export function periodRangeLabel(period: Period): string {
   if (fy === ty && fm === tm) return `${Number(period.from.slice(8))}–${formatDayMonthIST(to)}`;
   return `${formatDayMonthIST(from)} – ${formatDayMonthIST(to)}`;
 }
+
+/** Monday of this week (IST), as yyyy-mm-dd — what "Decided this week" starts from. */
+export function mondayOf(now: Date): string {
+  const key = istDateKey(now);
+  const day = new Date(`${key}T00:00:00.000Z`);
+  const back = (day.getUTCDay() + 6) % 7;
+  return new Date(day.getTime() - back * 86_400_000).toISOString().slice(0, 10);
+}

@@ -1,3 +1,4 @@
+import { queryText } from '../../common/http/plain-query';
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Request } from 'express';
 import { StaffPhotoService } from '../staff/staff-photo.service';
@@ -82,6 +83,13 @@ export class ScreensManagerController {
   async agents(@Req() req: AuthedRequest) {
     const res = await this.people.agents(this.actor(req), new Date());
     return { ...res, rows: await this.photos.withStaffPhotos(res.rows) };
+  }
+
+  /** 5 Dec (S12): one agent's calls on a day (?date=yyyy-mm-dd, default today), with "recording kept". */
+  @Get('agents/:id/calls')
+  @RequireRoles('manager')
+  agentCalls(@Req() req: AuthedRequest, @Param('id') id: string, @Query('date') date?: string) {
+    return this.people.agentCalls(this.actor(req), id, new Date(), queryText(date, 'date'));
   }
 
   @Get('agents/:id')

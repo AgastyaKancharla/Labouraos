@@ -20,6 +20,7 @@ const STATE_TONE: Record<WorkerState, Tone> = {
   not_again: 'neutral',
   guarantee_over: 'neutral',
   not_started: 'neutral',
+  no_guarantee: 'neutral',
 };
 
 /** The words for a reason key (the staff form's closed list, contract 8.2). Unknown keys show as they are. */

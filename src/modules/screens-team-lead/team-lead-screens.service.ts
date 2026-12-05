@@ -1,3 +1,4 @@
+import { paidAndIdCheckedBy, placedBy, registeredBy, sumOf } from '../target/work-credit';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { teamLabel } from '../ceo-portal/ceo-team.service';
 import { leaveHalvesOf } from '../attendance/leave-units';
@@ -93,6 +94,12 @@ export class TeamLeadScreensService {
   // --------------------------------------------------------------- today
 
   /** Today so far per agent and for the team (T-Home tiles and live board). */
+  /**
+   * T-Home "Today". 5 Dec (Team Lead plan S-2/S-3): one rule with Reports — the totals are the
+   * agents plus the Team Lead's own work (a "You" row), and every number is credited to one person
+   * only (work-credit.ts): paid = paid and ID checked, by the agent the job seeker belongs to; an
+   * interview to the agent who booked it, else the business's account agent.
+   */
   async today(actor: Actor) {
     const team = await this.members(actor);
     const now = this.clock.now();
@@ -100,40 +107,53 @@ export class TeamLeadScreensService {
     const to = now;
     const ids = team.map((row) => row.id);
     const people = [...ids, actor.id];
-    const [calls, registered, paid, visits, agreements, interviews] = await Promise.all([
+    const [calls, registered, paid, visits, agreements, interviews, leadRow] = await Promise.all([
       this.prisma.callRecord.groupBy({ by: ['staffId'], where: { staffId: { in: people }, createdAt: { gte: from, lte: to } }, _count: true }),
-      this.prisma.jobSeeker.groupBy({ by: ['registeredByStaffId'], where: { registeredByStaffId: { in: people }, createdAt: { gte: from, lte: to } }, _count: true }),
-      this.prisma.jobSeeker.groupBy({ by: ['registeredByStaffId'], where: { registeredByStaffId: { in: people }, paymentReceivedAt: { gte: from, lte: to } }, _count: true }),
+      registeredBy(this.prisma, people, from, to),
+      paidAndIdCheckedBy(this.prisma, people, from, to),
       this.prisma.businessVisit.groupBy({ by: ['staffId'], where: { staffId: { in: people }, visitedAt: { gte: from, lte: to } }, _count: true }),
       this.prisma.businessAgreement.findMany({ where: { signedAt: { gte: from, lte: to }, business: { accountAgentId: { in: people } } }, select: { businessId: true, business: { select: { accountAgentId: true } } } }),
       this.prisma.interview.findMany({
         where: { slotStartsAt: { gte: from, lt: new Date(from.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined', 'rescheduled'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
         select: { id: true, proposedByStaffId: true, business: { select: { accountAgentId: true } } },
       }),
+      this.prisma.staff.findUnique({ where: { id: actor.id }, select: { id: true, code: true, name: true, role: true, isOwnerAccount: true } }),
     ]);
     const count = (rows: Array<{ _count: number; [key: string]: unknown }>, key: string, id: string) =>
       rows.find((row) => row[key] === id)?._count ?? 0;
-    const byAgent = team.map((member) => ({
+    const interviewOwner = (row: (typeof interviews)[number]) =>
+      row.proposedByStaffId && people.includes(row.proposedByStaffId) ? row.proposedByStaffId : row.business.accountAgentId;
+    const rowFor = (member: Member) => ({
       staff: member,
       calls: count(calls as never, 'staffId', member.id),
-      registered: count(registered as never, 'registeredByStaffId', member.id),
-      paid: count(paid as never, 'registeredByStaffId', member.id),
+      registered: registered.get(member.id) ?? 0,
+      paid: paid.get(member.id) ?? 0,
       visits: count(visits as never, 'staffId', member.id),
       businesses: new Set(agreements.filter((row) => row.business.accountAgentId === member.id).map((row) => row.businessId)).size,
-      interviews: interviews.filter((row) => row.business.accountAgentId === member.id || row.proposedByStaffId === member.id).length,
-    }));
-    const sum = (key: 'calls' | 'registered' | 'paid' | 'visits' | 'businesses') => byAgent.reduce((total, row) => total + row[key], 0);
+      interviews: interviews.filter((row) => interviewOwner(row) === member.id).length,
+    });
+    const byAgent = team.map(rowFor);
+    // The Team Lead's own work, shown as its own row and counted in the totals (as Reports does).
+    const lead = rowFor(leadRow ?? { id: actor.id, code: '', name: 'You', role: 'team_lead', isOwnerAccount: false });
+    const all = [...byAgent, lead];
+    const sum = (key: 'calls' | 'registered' | 'paid' | 'visits' | 'businesses' | 'interviews') => all.reduce((total, row) => total + row[key], 0);
     return {
       asOf: now.toISOString(),
+      /** Agents plus the Team Lead's own work (the "lead" row). */
       totals: {
         calls: sum('calls'),
         registered: sum('registered'),
         paid: sum('paid'),
         visits: sum('visits'),
         businesses: sum('businesses'),
-        interviews: interviews.length,
+        interviews: sum('interviews'),
       },
       agents: byAgent,
+      lead,
+      rules: {
+        paid: 'Paid the ₹499 and ID checked (the 30 days started today), for the agent each job seeker belongs to',
+        interviews: 'Each interview once: the agent who booked it, else the business’s field agent',
+      },
     };
   }
 
@@ -163,7 +183,6 @@ export class TeamLeadScreensService {
     const people = [...ids, actor.id];
     const targets = await this.prisma.target.findMany({ where: { staffId: { in: ids }, year, month } });
     const agents: Array<{ staff: Member; mainLabel: string; target: number | null; done: number; second: { label: string; done: number; target: number | null } } & PaceRow> = [];
-    let placedDone = 0;
     let placedTarget: number | null = null;
     let paidTarget: number | null = null;
     for (const member of all) {
@@ -183,7 +202,6 @@ export class TeamLeadScreensService {
         const metrics = await this.fieldMetrics.getFieldAgentMetrics(member.id, year, month, undefined, now);
         const t = target?.placementsClosed ?? null;
         if (t !== null && !owner) placedTarget = (placedTarget ?? 0) + t;
-        if (!owner) placedDone += metrics.metrics.placementsClosed;
         agents.push({
           staff: member,
           mainLabel: 'People placed',
@@ -192,19 +210,22 @@ export class TeamLeadScreensService {
         });
       }
     }
-    const [paidDone, signedRows, interviewsDone, registeredDone] = await Promise.all([
+    const [paidDone, signedRows, interviewsDone, registeredDone, teamPlaced] = await Promise.all([
       // Rev 211: the registration credit counts when the ID check passes and his 30 days start, not at payment.
-      this.prisma.jobSeeker.count({ where: { registeredByStaffId: { in: people }, guaranteeStartsAt: { gte: monthFrom, lte: now } } }),
+      // 5 Dec: the same rule as each agent's target (work-credit.ts), so the team is the sum of its people.
+      paidAndIdCheckedBy(this.prisma, people, monthFrom, now).then(sumOf),
       this.prisma.businessAgreement.findMany({ where: { signedAt: { gte: monthFrom, lte: now }, business: { accountAgentId: { in: people } } }, select: { businessId: true } }),
       this.prisma.interview.count({
         where: { status: 'completed', slotStartsAt: { gte: monthFrom, lte: now }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
       }),
-      this.prisma.jobSeeker.count({ where: { registeredByStaffId: { in: people }, createdAt: { gte: monthFrom, lte: now } } }),
+      registeredBy(this.prisma, people, monthFrom, now).then(sumOf),
+      // People placed by anyone in the team (call agents and the Team Lead too), each placement once.
+      placedBy(this.prisma, people, monthFrom, now).then(sumOf),
     ]);
     // The team plan's numbers when set (automatic split, 17 Nov); else the agents' targets added up.
     const plan = this.plans ? valuesOf((await this.plans.teamPlans(year, month, [actor.id]))[0]) : null;
     const teamRows = [
-      { key: 'placed', label: 'People placed in jobs', hint: 'Each one earns a placement fee', ...paceRow(plan?.placed ?? placedTarget, placedDone, dayOfMonth, daysInMonth) },
+      { key: 'placed', label: 'People placed in jobs', hint: 'Joined and fee paid (a ₹499 first hire counts) · by whoever in the team closed it', ...paceRow(plan?.placed ?? placedTarget, teamPlaced, dayOfMonth, daysInMonth) },
       { key: 'paid', label: 'Paid the ₹499 registration fee and ID verified', hint: 'Counts when the ID check passes and the 30 days start', ...paceRow(plan?.paid ?? paidTarget, paidDone, dayOfMonth, daysInMonth) },
       { key: 'businesses', label: 'Businesses signed up', hint: 'Owner confirmed by OTP', ...paceRow(plan?.businessesSignedUp ?? null, new Set(signedRows.map((row) => row.businessId)).size, dayOfMonth, daysInMonth) },
       { key: 'interviews', label: 'Interviews done', hint: 'Job seeker met the owner', ...paceRow(plan?.interviewsDone ?? null, interviewsDone, dayOfMonth, daysInMonth) },
@@ -481,8 +502,9 @@ export class TeamLeadScreensService {
     const end = new Date(Math.min(start.getTime() + DAY_MS, now.getTime()));
     const [calls, registered, paid, visits, interviews, attendance] = await Promise.all([
       this.prisma.callRecord.count({ where: { staffId: { in: people }, createdAt: { gte: start, lt: end } } }),
-      this.prisma.jobSeeker.count({ where: { registeredByStaffId: { in: people }, createdAt: { gte: start, lt: end } } }),
-      this.prisma.jobSeeker.count({ where: { registeredByStaffId: { in: people }, paymentReceivedAt: { gte: start, lt: end } } }),
+      registeredBy(this.prisma, people, start, new Date(end.getTime() - 1)).then(sumOf),
+      // 5 Dec: the same "paid and ID checked" as Home and the targets (work-credit.ts).
+      paidAndIdCheckedBy(this.prisma, people, start, new Date(end.getTime() - 1)).then(sumOf),
       this.prisma.businessVisit.count({ where: { staffId: { in: people }, visitedAt: { gte: start, lt: end } } }),
       this.prisma.interview.count({
         where: { slotStartsAt: { gte: start, lt: new Date(start.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined', 'rescheduled'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
@@ -506,25 +528,26 @@ export class TeamLeadScreensService {
   private async weekSummary(actor: Actor, people: string[], ids: string[], from: string, to: string, now: Date) {
     const start = istStartOfDay(from);
     const end = new Date(Math.min(istStartOfDay(to).getTime() + DAY_MS, now.getTime()));
-    const fieldAgents = (await this.members(actor)).filter((row) => row.role === 'field_agent').map((row) => row.id);
-    const [placed, paid, days, perAgentPaid] = await Promise.all([
-      this.prisma.placement.count({ where: { createdByStaffId: { in: fieldAgents.length ? fieldAgents : ['-'] }, joinedDate: { gte: start, lt: end }, paidAt: { not: null } } }),
-      this.prisma.jobSeeker.count({ where: { registeredByStaffId: { in: people }, paymentReceivedAt: { gte: start, lt: end } } }),
+    const last = new Date(end.getTime() - 1);
+    // 5 Dec (S-4): "People placed" is the target's rule (joined and fee paid, a ₹499-covered first
+    // hire included), for anyone in the team who closed it — call agents too; "paid" is paid and ID checked.
+    const [placed, paidBy, days] = await Promise.all([
+      placedBy(this.prisma, people, start, last).then(sumOf),
+      paidAndIdCheckedBy(this.prisma, people, start, last),
       this.prisma.attendanceDay.findMany({ where: { staffId: { in: ids }, date: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T00:00:00Z`) } }, select: { staffId: true, dayType: true, lateMinutes: true } }),
-      this.prisma.jobSeeker.groupBy({ by: ['registeredByStaffId'], where: { registeredByStaffId: { in: ids }, paymentReceivedAt: { gte: start, lt: end } }, _count: true }),
     ]);
     const working = days.filter((row) => row.dayType !== 'off' && row.dayType !== 'leave');
     const present = working.filter((row) => row.dayType !== 'absent').length;
-    const best = [...perAgentPaid].sort((a, b) => b._count - a._count)[0];
-    const bestStaff = best?.registeredByStaffId ? await this.prisma.staff.findUnique({ where: { id: best.registeredByStaffId }, select: { id: true, name: true } }) : null;
+    const best = [...paidBy.entries()].filter(([id]) => ids.includes(id)).sort((a, b) => b[1] - a[1])[0];
+    const bestStaff = best ? await this.prisma.staff.findUnique({ where: { id: best[0] }, select: { id: true, name: true } }) : null;
     return {
       from,
       to,
       placed,
-      paid,
+      paid: sumOf(paidBy),
       attendancePercent: working.length ? Math.round((present / working.length) * 100) : null,
       lateLogins: days.filter((row) => row.lateMinutes > 0).length,
-      best: bestStaff && best ? { staff: bestStaff, paid: best._count } : null,
+      best: bestStaff && best ? { staff: bestStaff, paid: best[1] } : null,
     };
   }
 

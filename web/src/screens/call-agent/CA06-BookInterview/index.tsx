@@ -14,6 +14,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { useJobs, useProfile, type JobMatch, type SeekerProfile } from '../_lib/api';
 import { salaryRange, time12 } from '../_lib/format';
 import { BestJobs } from '../_lib/ProfileParts';
+import { OTHER_BUSINESS_TYPE, businessTypeLabel } from '../_registration/businessTypes';
 
 /**
  * Book an interview — design CA06-BookInterview. A real walk-in slot at a
@@ -71,7 +72,12 @@ function BookForm({ profile, job }: { profile: SeekerProfile; job: JobMatch }) {
   // 25 Nov (rev 212, B9f): a workplace inside the owner's home — the first interview is at the Laboura office (or by phone).
   const [homeWorkplace, setHomeWorkplace] = useState(false);
   const slot = job.slots.find((s) => s.id === slotId);
-  const place = [job.businessType ? t('ca.book.aBusiness', { type: job.businessType.toLowerCase() }) : null, job.locality].filter(Boolean).join(' · ');
+  // 4 Dec 2026 (live test): a readable type ("a tea / coffee stall"), never the stored value ("a tea_coffee_stall").
+  const typeWords = job.businessType && job.businessType !== OTHER_BUSINESS_TYPE ? businessTypeLabel(job.businessType).toLowerCase() : '';
+  const place = [
+    typeWords ? t('ca.book.aBusiness', { article: /^[aeiou]/.test(typeWords) ? 'an' : 'a', type: typeWords }) : null,
+    job.locality,
+  ].filter(Boolean).join(' · ');
   const book = useMutation({
     mutationFn: (interviewType?: 'laboura_office') =>
       api.post<{ id: string; replyDueAt: string; slotStartsAt?: string }>('/interviews', {

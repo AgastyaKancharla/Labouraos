@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AppSignupBadgeFor } from '../../shared/AppSignupBadge';
 import { Link, useParams } from 'react-router-dom';
@@ -10,6 +11,7 @@ import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
+import { ApiError } from '../../../lib/api/errors';
 import { downloadTextFile } from '../../../lib/csv';
 import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
@@ -34,6 +36,8 @@ interface Detail {
   phone: string;
   status: string;
   createdAt: string;
+  /** 4 Dec 2026: the terms version accepted; needsReconsent → "Send terms link" (Team Lead, Manager, CEO). */
+  terms?: { needsReconsent: boolean; acceptedVersion: string | null; currentVersion: string } | null;
   /** Rev 211: startsAt = when his 30 days started (paid and ID passed); paidWaitingForId while the ID check has not passed. */
   guarantee: { days: number; paidAt: string | null; startsAt?: string | null; paidWaitingForId?: boolean; daysLeft: number | null; floorPaise: number | null };
   hits: { count: number; max: number };
@@ -188,11 +192,11 @@ export default function JobSeekerDetail() {
   const statusLabel = SEEKER_STATUS[d.status]?.label ?? d.status;
   const subtitle =
     g.daysLeft !== null
-      ? `${primary} · ${statusLabel.toLowerCase()} · ${g.daysLeft} days left on his ${g.days}-day guarantee${
-          g.daysLeft <= 15 ? (ceo ? ` — needs a suitable offer now or he can claim ${formatINR(d.activation?.amountPaise ?? 0)}.` : ' — needs a suitable offer now.') : '.'
+      ? `${primary} · ${statusLabel.toLowerCase()} · ${g.daysLeft} days left on the ${g.days}-day guarantee${
+          g.daysLeft <= 15 ? (ceo ? ` — needs a suitable offer now or they can claim ${formatINR(d.activation?.amountPaise ?? 0)}.` : ' — needs a suitable offer now.') : '.'
         }`
       : g.paidWaitingForId
-        ? `${primary} · paid, waiting for ID — his ${g.days} days start when the ID check passes`
+        ? `${primary} · paid, waiting for ID — the ${g.days} days start when the ID check passes`
         : `${primary} · ${statusLabel.toLowerCase()}`;
   const liveHits = d.hitList.filter((h) => !h.reversed && !h.superseded);
   // A Manager's answer carries no payments or refunds (no money for Managers).
@@ -221,16 +225,22 @@ export default function JobSeekerDetail() {
           <div className="ceo-actions">
             <AssignmentLine assignment={d.assignment} kind="job_seeker" id={d.id} name={d.name} />
             {!teamLead && <Button onClick={() => void exportRecord()}>Export record</Button>}
-            {!teamLead && <ActionButton
+            {/* 5 Dec (Team Lead plan M-1): the Team Lead reverses a wrong hit for his own team (AGENTS.md §6);
+                the server checks the team, and a third removal on one job seeker goes to the Manager. */}
+            <ActionButton
               label="Reverse a hit"
               title="Reverse a hit"
-              description="Only when the hit was recorded wrongly. The Manager is told, and the reason is kept in the audit log."
+              description={
+                teamLead
+                  ? 'Only when the hit was recorded wrongly. The Manager and the CEO are told, and your reason is kept in the audit log. A third hit removal on one job seeker goes to the Manager.'
+                  : 'Only when the hit was recorded wrongly. The CEO and the Manager are told, and the reason is kept in the audit log.'
+              }
               disabled={liveHits.length === 0}
               choice={{ label: 'Which hit', options: liveHits.map((h) => ({ value: h.id, label: `${formatDateIST(h.at)} · ${ACTIVITY[h.reason] ?? humanize(h.reason)}` })) }}
               reason
               run={({ reason, choice }) => api.post(`/job-seeker-hits/${choice}/reverse`, { reversalReason: reason })}
               success="Hit reversed"
-            />}
+            />
             {ceo && (
               <ActionButton
                 label="Approve refund early"
@@ -247,7 +257,7 @@ export default function JobSeekerDetail() {
               <ActionButton
                 label="Refund requested (ID not verified)"
                 title="Refund requested by the job seeker (ID not verified)"
-                description="Only when he contacted us and asked. Under 18, or an ID that could not be verified: the full ₹499 goes back to whoever paid. Never for a forged or altered ID."
+                description="Only when they contacted us and asked. Under 18, or an ID that could not be verified: the full ₹499 goes back to whoever paid. Never for a forged or altered ID."
                 disabled={!activation || refundsActive.length > 0}
                 reason={{ label: 'Note (optional)' }}
                 run={({ reason }) => api.post(`/job-seekers/${d.id}/refund`, { idNotVerified: true, ...(reason ? { reason } : {}) })}
@@ -263,6 +273,9 @@ export default function JobSeekerDetail() {
       <ProfileHero kind="job_seeker" id={d.id} name={d.name} code={d.code} hasPhoto={d.registration.hasSelfie} />
       {/* 21 Nov (rev 204): owner, step and the matching button, in every portal's scope. */}
       <StuckBox kind="job_seeker" id={d.id} />
+      {d.terms?.needsReconsent && (role === 'ceo' || role === 'manager' || role === 'team_lead') && (
+        <SendTermsLinkBox jobSeekerId={d.id} firstName={d.name.split(/\s+/)[0] ?? d.name} terms={d.terms} />
+      )}
 
       <LegalAcceptanceCard subjectType="job_seeker" subjectId={d.id} />
       <StatGrid>
@@ -444,6 +457,43 @@ export default function JobSeekerDetail() {
         <Card title="History">
           <Timeline events={d.history.map((e) => ({ at: e.at, text: historyText(e), tone: e.kind === 'hit' ? 'var(--gold-raw)' : e.kind.startsWith('payment') ? 'var(--good)' : undefined }))} />
         </Card>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 4 Dec 2026 (live test): someone on older terms can book no interview and accept no offer until they
+ * accept the new version on their link. A Team Lead (own team), a Manager (own tree) or the CEO sends
+ * that link here — the same route as the agents' "Send terms link" (POST /consent/links), audited.
+ */
+function SendTermsLinkBox({ jobSeekerId, firstName, terms }: { jobSeekerId: string; firstName: string; terms: { acceptedVersion: string | null; currentVersion: string } }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const send = async (channel: 'whatsapp' | 'sms') => {
+    setBusy(true);
+    try {
+      await api.post('/consent/links', { jobSeekerId, channel });
+      toast.success(channel === 'sms' ? 'Terms link sent by SMS' : 'Terms link sent on WhatsApp');
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : 'Could not send the link. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="warn" role="status" data-testid="send-terms-link-box">
+      <strong>
+        {firstName} accepted terms {terms.acceptedVersion ?? 'an older version'} · version {terms.currentVersion} is new.
+      </strong>{' '}
+      No interview can be booked and no offer accepted until {firstName} accepts it on the link (a 1-minute step).
+      <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+        <Button size="compact" variant="primary" loading={busy} onClick={() => void send('whatsapp')}>
+          Send terms link
+        </Button>
+        <Button size="compact" disabled={busy} onClick={() => void send('sms')}>
+          Send by SMS
+        </Button>
       </div>
     </div>
   );

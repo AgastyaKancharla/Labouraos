@@ -154,14 +154,24 @@ describe('Phase 6.7 Task 3: Call Agent Metrics', () => {
       expect(result.metrics.candidatesActivated).toBe(7);
       expect(prismaMock.jobSeeker.count).toHaveBeenCalledWith({
         where: {
-          registeredByStaffId: mockAgentId,
-          paymentReceivedAt: { not: null },
-          // Rev 211: counted when the 30 days start (paid AND ID passed), not at payment.
-          guaranteeStartsAt: {
-            not: null,
-            gte: new Date('2026-10-31T18:30:00.000Z'),
-            lte: new Date('2026-11-30T18:29:59.999Z'),
-          },
+          AND: [
+            // 5 Dec: his own (assigned to him, else registered by him and not given to anyone).
+            {
+              OR: [
+                { registeredByStaffId: { not: null }, assignedStaffId: { in: [mockAgentId] } },
+                { registeredByStaffId: { in: [mockAgentId] }, assignedStaffId: null },
+              ],
+            },
+            // Rev 211: counted when the 30 days start (paid AND ID passed), not at payment.
+            {
+              paymentReceivedAt: { not: null },
+              guaranteeStartsAt: {
+                not: null,
+                gte: new Date('2026-10-31T18:30:00.000Z'),
+                lte: new Date('2026-11-30T18:29:59.999Z'),
+              },
+            },
+          ],
         },
       });
     });

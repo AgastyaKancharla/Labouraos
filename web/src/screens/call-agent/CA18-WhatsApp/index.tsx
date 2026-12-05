@@ -56,14 +56,16 @@ function recordToCall(e: unknown): { subjectType: 'job_seeker' | 'business' | 'r
  * (their tree plus the unassigned) open the same screen. They reply, send links
  * and templates and close chats; a reply keeps the chat with its agent and shows
  * the senior's name. They don't take or call (call agent only): they reassign to
- * one of their call agents instead. Partner leads stay a call agent tab.
+ * one of their call agents instead. Partner leads: seniors see who has each open lead and give it to an agent (5 Dec).
  */
 const isSeniorRole = (role: string | undefined) => role === 'ceo' || role === 'manager' || role === 'team_lead';
 export default function WhatsAppTab() {
   const t = useT();
   const { session } = useAuth();
   const senior = isSeniorRole(session?.staff.role);
-  const tabs: readonly Tab[] = senior ? ['open', 'closed'] : ['open', 'closed', 'leads'];
+  // 5 Dec (Team Lead plan S-10): seniors see Partner leads too, to give a waiting lead to an agent
+  // (the "partner lead waiting" bell opens this tab).
+  const tabs: readonly Tab[] = ['open', 'closed', 'leads'];
   const [params, setParams] = useSearchParams();
   const tab = (tabs.includes((params.get('tab') ?? '') as Tab) ? params.get('tab') : 'open') as Tab;
   const selected = params.get('c');
@@ -84,7 +86,7 @@ export default function WhatsAppTab() {
           </button>
         ))}
       </div>
-      {tab === 'leads' ? <PartnerLeads /> : <Conversations status={tab} selected={selected} onSelect={(c) => select({ c })} senior={senior} />}
+      {tab === 'leads' ? <PartnerLeads senior={senior} /> : <Conversations status={tab} selected={selected} onSelect={(c) => select({ c })} senior={senior} />}
     </div>
   );
 }
@@ -385,9 +387,67 @@ function Reassign({ conversationId, current }: { conversationId: string; current
   );
 }
 
+/** A senior's view of a partner lead: who has it, and give it to one of their call agents (the server checks the tree). */
+function SeniorLeadRow({ lead }: { lead: ReferralLeadRow }) {
+  const t = useT();
+  const toast = useToast();
+  const overview = useWhatsAppOverview(true);
+  const assign = useLeadAction<{ staffId: string }>('assign');
+  const [staffId, setStaffId] = useState('');
+  const agents = [...(overview.data?.agents ?? [])]
+    .filter((a) => a.id !== lead.assignedTo?.id)
+    .sort((a, b) => Number(b.onShift) - Number(a.onShift) || a.open - b.open || a.name.localeCompare(b.name));
+  return (
+    <li className="wa-lead">
+      <div className="wa-row-top">
+        <span className="nm">{lead.name}</span>
+        <span className="sub">{formatDateTimeIST(lead.createdAt)}</span>
+      </div>
+      <div className="wa-row-tags">
+        <span className="tag tn">{t(lead.lookingFor === 'job' ? 'wa.leads.job' : lead.lookingFor === 'staff' ? 'wa.leads.staff' : 'wa.leads.unknown')}</span>
+        {lead.area && <span className="tag tc">{lead.area}</span>}
+        <span className="sub">{lead.assignedTo ? t('wa.with', { name: lead.assignedTo.name }) : t('wa.unassigned')}</span>
+      </div>
+      {lead.partner && <div className="sub">{t('wa.leads.from', { code: lead.partner.code, name: lead.partner.name })}</div>}
+      {overview.data && agents.length === 0 ? (
+        <p className="sub">{t('wa.noAgents')}</p>
+      ) : (
+        <form
+          className="wa-inline"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const agent = agents.find((a) => a.id === staffId);
+            assign.mutate(
+              { id: lead.id, body: { staffId } },
+              {
+                onSuccess: () => {
+                  toast.success(t('wa.reassigned', { name: agent?.name ?? '' }));
+                  setStaffId('');
+                },
+                onError: (err) => toast.error(isApiError(err) ? err.message : t('error.server')),
+              },
+            );
+          }}
+        >
+          <SelectField
+            label={t('wa.reassignLabel')}
+            value={staffId}
+            onChange={(v) => setStaffId(v)}
+            options={agents.map((a) => ({
+              value: a.id,
+              label: t('wa.agentOption', { name: a.name, code: a.code, state: t(a.onShift ? 'wa.onShift' : 'wa.offShift'), open: a.open }),
+            }))}
+          />
+          <Button type="submit" className="lb-ca-small" disabled={!staffId} loading={assign.isPending}>{t('wa.reassign')}</Button>
+        </form>
+      )}
+    </li>
+  );
+}
+
 const LEAD_OUTCOMES = ['registered', 'already_registered', 'not_interested', 'no_answer_3_tries', 'wrong_number'] as const;
 
-function PartnerLeads() {
+function PartnerLeads({ senior = false }: { senior?: boolean }) {
   const t = useT();
   const leads = useReferralLeads();
   const rows = (leads.data?.rows ?? []).filter((r) => r.status === 'open');
@@ -397,7 +457,7 @@ function PartnerLeads() {
       {!leads.data && !leads.error && <SkeletonCard height={200} />}
       {leads.data && rows.length === 0 && <EmptyState emoji="🤝" title={t('wa.leads.empty')} />}
       <ul className="wa-rows">
-        {rows.map((r) => <LeadRow key={r.id} lead={r} />)}
+        {rows.map((r) => (senior ? <SeniorLeadRow key={r.id} lead={r} /> : <LeadRow key={r.id} lead={r} />))}
       </ul>
     </div>
   );

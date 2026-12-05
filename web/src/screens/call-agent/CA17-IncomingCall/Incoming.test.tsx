@@ -28,7 +28,7 @@ describe('Incoming call (CA17)', () => {
     expect(await screen.findByText('☎ Incoming call · ringing from ******4412')).toBeInTheDocument();
     expect(screen.getByText('Active · Day 27 of 30 · no offer yet')).toBeInTheDocument();
     expect(screen.getByText('Today 10:12 AM · you · “free from Monday”')).toBeInTheDocument();
-    expect(screen.getByText('His job search / refund')).toBeInTheDocument();
+    expect(screen.getByText('Their job search / refund')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Answer' }));
     await waitFor(() => expect(api.calls('POST /telephony/callbacks/t1/complete')).toHaveLength(1));
     await waitFor(() => expect(screen.getByTestId('navigated-away')).toBeInTheDocument());

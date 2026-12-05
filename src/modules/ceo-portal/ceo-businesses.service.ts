@@ -41,6 +41,19 @@ export interface ListQuery {
 }
 
 const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out', 'replaced', 'completed', 'guarantee_ended'];
+/**
+ * 4 Dec 2026 (live test, BZ-00013 showed "₹0 paid"): what a business has paid counts every kind of
+ * business money once — the ₹499 first hire (in the app or recorded as paid outside), fees, a
+ * guarantee added later, a replacement's salary difference and a no-bypass charge
+ * (docs/audits/money-totals-2026-12-04.md). A fee covered by the ₹499 is a ₹0 row, so nothing twice.
+ */
+const BUSINESS_PAID_TYPES = ['placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'bypass_charge'];
+/**
+ * 4 Dec 2026 (live test): a vacancy's opening is filled by a placement whose fee is paid (AGENTS.md
+ * §6, owner 1 Dec) and whose worker still holds the seat — not one waiting for the fee, cancelled,
+ * dropped out or replaced (a replacement fills its own replacement vacancy).
+ */
+const FILLS_A_SEAT: Prisma.PlacementWhereInput = { paidAt: { not: null }, status: { in: ['confirmed', 'active', 'completed'] } };
 
 /**
  * The Introductions register's outcome for one business × job seeker pair. It follows the latest
@@ -140,7 +153,7 @@ export class CeoBusinessesService {
           createdAt: true,
           vacancies: { where: { status: 'open' }, select: { headcount: true } },
           placements: { where: { status: { in: LIVE_PLACEMENT } }, select: { id: true } },
-          payments: { where: { type: 'placement_fee', status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
+          payments: { where: { type: { in: BUSINESS_PAID_TYPES }, status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
           visits: { orderBy: { visitedAt: 'desc' }, take: 1, select: { visitedAt: true } },
         },
       }),
@@ -228,7 +241,7 @@ export class CeoBusinessesService {
         agreements: { orderBy: { signedAt: 'desc' } },
         vacancies: { orderBy: { createdAt: 'desc' }, include: { _count: { select: { interviews: true, candidateIntroductions: true } } } },
         placements: { orderBy: { createdAt: 'desc' }, include: { jobSeeker: { select: { id: true, code: true, name: true } } } },
-        payments: { where: { type: 'placement_fee', status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
+        payments: { where: { type: { in: BUSINESS_PAID_TYPES }, status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
         visits: { orderBy: { visitedAt: 'desc' }, take: 10, include: { staff: { select: { name: true } } } },
         ownerPhotos: { select: { kind: true, takenAt: true, takenVia: true, locationStatus: true } },
         candidateIntroductions: {
@@ -553,17 +566,29 @@ export class CeoBusinessesService {
         take: q.page.pageSize,
         include: {
           business: { select: { id: true, name: true, locality: true } },
-          _count: { select: { candidateIntroductions: true, interviews: true } },
+          _count: { select: { interviews: true } },
         },
       }),
     ]);
     const pool = await this.poolByTrade();
+    const filledRows = vacancies.length
+      ? await this.prisma.placement.groupBy({ by: ['vacancyId'], where: { vacancyId: { in: vacancies.map((v) => v.id) }, ...FILLS_A_SEAT }, _count: { _all: true } })
+      : [];
+    const filledBy = new Map(filledRows.map((r) => [r.vacancyId, r._count._all]));
+    // 5 Dec (browser test N3): "Shown" counts job seekers shown to the owner, once each — the
+    // same number as the vacancy page's "Shown to owner" (an introduction can repeat).
+    const intros = vacancies.length
+      ? await this.prisma.candidateIntroduction.groupBy({ by: ['vacancyId', 'jobSeekerId'], where: { vacancyId: { in: vacancies.map((v) => v.id) } } })
+      : [];
+    const shownBy = new Map<string, number>();
+    for (const row of intros) if (row.vacancyId) shownBy.set(row.vacancyId, (shownBy.get(row.vacancyId) ?? 0) + 1);
     const rows = vacancies.map((v) => ({
       id: v.id,
       code: v.code,
       trade: v.tradeSkill,
       role: v.roleTitle ?? v.tradeSkill,
       headcount: v.headcount,
+      filled: filledBy.get(v.id) ?? 0,
       business: v.business,
       area: v.locality ?? v.business.locality,
       salaryMinPaise: v.salaryMinPaise,
@@ -576,7 +601,7 @@ export class CeoBusinessesService {
       openDays: daysSince(v.createdAt, now),
       // Active, paid job seekers in the same trade (the matching page narrows by distance, salary and shift).
       matches: pool.get(v.tradeSkill.toLowerCase()) ?? 0,
-      shown: v._count.candidateIntroductions,
+      shown: shownBy.get(v.id) ?? 0,
       interviews: v._count.interviews,
       status: v.status,
       createdAt: v.createdAt.toISOString(),
@@ -652,10 +677,11 @@ export class CeoBusinessesService {
           orderBy: { slotStartsAt: 'desc' },
           include: { jobSeeker: { select: { id: true, code: true, name: true } } },
         },
-        placements: { select: { id: true, code: true, status: true, jobSeeker: { select: { name: true } } } },
+        placements: { select: { id: true, code: true, status: true, paidAt: true, jobSeeker: { select: { name: true } } } },
       },
     });
     if (!v) throw new NotFoundException(`Vacancy '${id}' not found`);
+    const filled = await this.prisma.placement.count({ where: { vacancyId: v.id, ...FILLS_A_SEAT } });
     const pool = await this.poolByTrade();
     const history = await this.prisma.statusHistory.findMany({
       where: { subjectType: 'vacancy', subjectId: v.id },
@@ -693,6 +719,8 @@ export class CeoBusinessesService {
       role: v.roleTitle ?? v.tradeSkill,
       description: v.description,
       headcount: v.headcount,
+      /** Openings filled: placements paid for and still in the seat (4 Dec 2026). */
+      filled,
       salaryMinPaise: v.salaryMinPaise,
       salaryMaxPaise: v.salaryMaxPaise,
       salaryPeriod: v.salaryPeriod,
@@ -761,7 +789,7 @@ export class CeoBusinessesService {
     const names = await this.staffNames(agentIds);
     const todayStart = new Date(now.getTime() - ((now.getTime() + 5.5 * 3600 * 1000) % DAY_MS));
     const todayEnd = new Date(todayStart.getTime() + DAY_MS - 1);
-    const todays = await this.prisma.interview.count({ where: scoped({ slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled'] } }) });
+    const todays = await this.prisma.interview.count({ where: scoped({ slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled', 'declined'] } }) });
     const dueToday = resultsPending.filter((i) => i.resultDueAt >= now && i.resultDueAt <= todayEnd).length;
     const map = (i: (typeof inRange)[number]) => ({
       id: i.id,

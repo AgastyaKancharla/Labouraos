@@ -398,7 +398,7 @@ export class UpiCollectionService {
         placement: {
           select: {
             id: true, agreedSalary: true, placementFee: true, gstAmount: true, feePercentAtCreation: true,
-            gstPercentAtCreation: true, paymentDueAt: true, joiningDate: true, firstHireCreditPaise: true,
+            gstPercentAtCreation: true, paymentDueAt: true, joiningDate: true, firstHireCreditPaise: true, firstHirePlan: true,
             jobSeeker: { select: { name: true } },
             business: { select: { name: true, contactLanguage: true } },
           },
@@ -431,9 +431,17 @@ export class UpiCollectionService {
     const forBusiness = forWhat && payment.businessId
       ? await this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { name: true, contactLanguage: true } })
       : null;
+    // 4 Dec 2026 (live test): a first hire fully covered by the business's ₹499 is a ₹0 request
+    // confirmed by that earlier payment, not money the bank confirmed today: the page says it was
+    // covered by the ₹499 paid on <date>, and no receipt or invoice goes out for it (the ₹499 had its own).
+    const coveredByFirstHire = payment.type === 'placement_fee' && placement && state === 'received'
+      && (payment.confirmedBy === 'first_hire_credit' || ((payment.expectedAmountPaise ?? 0) === 0 && (placement.firstHireCreditPaise ?? 0) > 0))
+      ? await this.firstHireCoverFor(payment.businessId, placement.firstHireCreditPaise ?? 0)
+      : null;
     return {
       forWhat,
       businessName: forBusiness?.name ?? null,
+      coveredByFirstHire,
       // A replacement's salary-upgrade difference (D3) uses the business fee page.
       type: (payment.type === 'activation' ? 'activation' : 'placement_fee') as 'activation' | 'placement_fee',
       upgrade: payment.type === 'replacement_upgrade',
@@ -470,9 +478,29 @@ export class UpiCollectionService {
       stopped,
       stoppedMessage: stopped ? PAYMENT_STOPPED_MESSAGE : null,
       // INF-1: no receipt or invoice token on the public page; both go to the payer by SMS / WhatsApp.
-      sentBySms: state === 'received' && !forWhat ? (placement ? 'receipt_and_invoice' : 'receipt') : null,
+      // A covered ₹0 fee and a ₹499 first hire ("starter") get no placement receipt or invoice (owner, 4 Dec 2026).
+      sentBySms: state === 'received' && !forWhat && !coveredByFirstHire && placement?.firstHirePlan !== 'starter'
+        ? (placement ? 'receipt_and_invoice' : 'receipt')
+        : null,
       // How long a payment-only link for someone else works (Settings, 15 minutes by default).
       paymentOnlyLinkMinutes: payment.type === 'activation' ? await this.paymentOnlyLinkMinutes() : null,
+    };
+  }
+
+  /** The business's ₹499 first-hire payment that covered a ₹0 fee: its amount and when it was paid. */
+  private async firstHireCoverFor(businessId: string | null, creditPaise: number): Promise<{ amountPaise: number; paidAt: Date | null }> {
+    if (!businessId) return { amountPaise: creditPaise, paidAt: null };
+    const [firstHire, business] = await Promise.all([
+      this.prisma.payment.findFirst({
+        where: { businessId, type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] } },
+        orderBy: { confirmedAt: 'asc' },
+        select: { confirmedAt: true, amount: true },
+      }),
+      this.prisma.business.findUnique({ where: { id: businessId }, select: { firstHirePaidAt: true } }),
+    ]);
+    return {
+      amountPaise: creditPaise > 0 ? creditPaise : (firstHire?.amount ?? 0),
+      paidAt: firstHire?.confirmedAt ?? business?.firstHirePaidAt ?? null,
     };
   }
 

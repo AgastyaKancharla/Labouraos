@@ -29,17 +29,22 @@ export default function RegistrationOpen() {
   const open = data && !data.otpRequired ? data : null;
   const nothingDone = open ? !open.steps.consent && !open.steps.selfie && !open.steps.idCheck && !open.steps.payment : false;
 
+  // 4 Dec 2026 (live test): someone on older terms with a step left (e.g. the selfie) reads the updated
+  // terms first; accepting them carries on to that step (P-Reconsent → STEP_SCREEN).
+  const termsFirst = Boolean(open?.reconsent?.needsReconsent);
+
   useEffect(() => {
     if (!open) return;
-    if (open.currentStep === 'complete') navigate(to('P02b-Paid', { token }), { replace: true });
+    if (termsFirst) navigate(to('P-Reconsent', { token }), { replace: true });
+    else if (open.currentStep === 'complete') navigate(to('P02b-Paid', { token }), { replace: true });
     else if (nothingDone) navigate(to(STEP_SCREEN[open.currentStep], { token }), { replace: true });
-  }, [open, nothingDone, navigate, to, token]);
+  }, [open, termsFirst, nothingDone, navigate, to, token]);
 
   if (status.isLoading) return <Loading />;
   if (status.error || !data) return <LinkProblem error={status.error} onRetry={() => void status.refetch()} />;
 
   if (open) {
-    if (open.currentStep === 'complete' || nothingDone) return <Loading />;
+    if (termsFirst || open.currentStep === 'complete' || nothingDone) return <Loading />;
     return <Resume status={open} onContinue={() => navigate(to(STEP_SCREEN[open.currentStep], { token }))} />;
   }
 

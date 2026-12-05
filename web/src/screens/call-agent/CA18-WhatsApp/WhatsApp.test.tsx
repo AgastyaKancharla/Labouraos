@@ -202,7 +202,8 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       expect(await screen.findByText('Ravi Kumar')).toBeInTheDocument();
       expect(screen.getByText('With Deepa Nair')).toBeInTheDocument();
       expect(screen.getByText('Not assigned')).toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: 'Partner leads' })).not.toBeInTheDocument();
+      // 5 Dec: seniors see Partner leads too (the "partner lead waiting" bell opens it).
+      expect(screen.getByRole('tab', { name: 'Partner leads' })).toBeInTheDocument();
       // The sidebar shows how many chats are waiting.
       const navItem = await screen.findByRole('link', { name: /WhatsApp/ });
       await waitFor(() => expect(navItem).toHaveTextContent('3'));

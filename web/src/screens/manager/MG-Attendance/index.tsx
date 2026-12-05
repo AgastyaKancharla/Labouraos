@@ -1,3 +1,4 @@
+import { periodRangeLabel } from '../../../lib/period';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
@@ -165,10 +166,10 @@ export default function ManagerAttendance() {
 
   return (
     <div className="lb-page">
-      <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title="Attendance · today" subtitle="Everyone in your teams: login, production, late minutes and how the day counts." period={period} onPeriodChange={setPeriod} />
+      <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title={`Attendance · ${period.preset === 'today' ? 'today' : periodRangeLabel(period)}`} subtitle="Everyone in your teams: login, production, late minutes and how the day counts." period={period} onPeriodChange={setPeriod} />
       <AttendanceTabs />
       <StatGrid>
-        <StatTile label="At work" value={s ? (s.atWork === null ? s.people : `${s.atWork} / ${s.people}`) : '—'} tone="good" loading={q.isPending} to={to('MG-Attendance-Live')} />
+        <StatTile label="At work today (signed in)" value={s ? (s.atWork === null ? s.people : `${s.atWork} / ${s.people}`) : '—'} tone="good" loading={q.isPending} to={to('MG-Attendance-Live')} />
         <StatTile label="Late logins" value={s?.lateLogins ?? '—'} tone="gold" loading={q.isPending} />
         <StatTile label="Missing" value={s?.missing ?? '—'} tone="red" loading={q.isPending} />
         <StatTile label={single ? 'Production lost today' : 'Production lost in this period'} value={s ? hm(single ? s.lostTodaySeconds : s.lostSeconds) : '—'} tone="orange" loading={q.isPending} />

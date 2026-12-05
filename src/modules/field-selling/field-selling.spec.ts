@@ -297,6 +297,11 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
       .send({ phone: businessPhone, purpose: 'interview_result' }).expect(201);
     await request(server()).post(`/field-selling/interviews/${interviewId}/decision`).set('Authorization', `Bearer ${token}`)
       .send({ ...decisionBody, otpRequestId: staffCode.body.requestId, code: codeOf(staffCode.body.requestId) }).expect(400);
+    // 4 Dec (live test): the 8 PM "result due" reminder was already raised for the agent; the result closes it.
+    const dueFlag = await prisma.reviewFlag.create({ data: {
+      code: `FL-T${Date.now().toString().slice(-7)}`, kind: 'interview_result_due', subjectType: 'interview', subjectId: interviewId,
+      raisedForStaffId: agent.id, status: 'open', details: { interviewId },
+    } });
     const selected = await request(server()).post(`/field-selling/interviews/${interviewId}/decision`).set('Authorization', `Bearer ${token}`)
       .send({ ...decisionBody, otpRequestId: otpSent.body.otpRequestId, code: codeOf(otpSent.body.otpRequestId) });
     // A wrong code consumed nothing; if the mock locked the request, resend and try again.
@@ -311,6 +316,9 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     expect(selectedBody).toMatchObject({ decision: 'selected', placement: { status: 'awaiting_payment', feePaise: fee, gstPaise: calculateGst(fee, policy.gstPercent) } });
     const afterSelect = await prisma.interview.findUniqueOrThrow({ where: { id: interviewId } });
     expect(afterSelect).toMatchObject({ status: 'completed', result: 'selected', resultRecordedByStaffId: agent.id, selectedSalaryPaise: 1700000 });
+    expect(await prisma.reviewFlag.findUniqueOrThrow({ where: { id: dueFlag.id } })).toMatchObject({
+      status: 'resolved', resolvedByStaffId: null, resolution: 'The interview result was recorded (selected)',
+    });
     const view = await request(server()).get(`/screens/field-selling/interviews/${interviewId}`).set('Authorization', `Bearer ${token}`).expect(200);
     expect(view.body.placement).toMatchObject({ status: 'awaiting_payment', agreedSalaryPaise: 1700000 });
     expect(JSON.stringify(view.body)).not.toContain(businessPhone);

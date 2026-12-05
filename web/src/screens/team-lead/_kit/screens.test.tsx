@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -137,6 +137,7 @@ describe('Requests (T-Requests)', () => {
         request({ ref: 'leave.l3', id: 'l3', person: ravi, title: 'Planned leave', canDecide: false, withTeamLead: false, withManager: true, where: 'with_manager', routeReasonText: "Team Lead's own request" }),
       ],
       'GET /requests/decided': [],
+      'GET /requests/leave.l1': { ...request({}), history: [], followUps: null },
       'POST /requests/leave.l1/decide': ({ body }: { body: unknown }) => ({ ...request({}), status: (body as { decision: string }).decision }),
       'POST /requests/hit_removal.h1/decide': {},
       'POST /requests/leave.l1/forward': {},
@@ -213,14 +214,72 @@ describe('One request (T-Req-Sneha) and Decided this week (T-Decided)', () => {
     renderScreen(<RequestDetailScreen />, { portal: 'team-lead', path: '/team-lead/requests/leave.l1', route: '/team-lead/requests/:id', now: NOW });
     expect(await screen.findByText('38 follow-ups')).toBeInTheDocument();
     expect(screen.getByText('Calls planned for Sneha that day')).toBeInTheDocument();
-    const select = screen.getByRole('combobox', { name: /Her work on those days goes to/ });
+    const select = screen.getByRole('combobox', { name: /Their work that day goes to/ });
     expect(within(select).getByRole('option', { name: 'Share between Deepa and Rahul' })).toBeInTheDocument();
-    expect(within(select).getByRole('option', { name: 'Keep for her return' })).toBeInTheDocument();
+    expect(within(select).getByRole('option', { name: 'Keep for their return' })).toBeInTheDocument();
     await userEvent.selectOptions(select, 'ca-4');
     await userEvent.click(screen.getByRole('button', { name: 'Approve leave' }));
     await waitFor(() =>
       expect(api.calls('POST /requests/leave.l1/decide')[0].body).toEqual({ decision: 'approved', followUps: { mode: 'teammate', staffId: 'ca-4' } }),
     );
+  });
+
+  it('5 Dec (M-5): approves only some of the days, sending the dates shown even when a picker is untouched', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /requests/leave.l1': {
+        ...request({ canApprovePart: true, summary: 'Mon 16 – Wed 18 Nov · 3 days', details: { leaveKind: 'casual', fromDate: '2026-11-16', toDate: '2026-11-18', days: 3 } }),
+        history: [],
+      },
+      'GET /attendance/leave/balance': { casual: { left: 3 }, emergency: { left: 2 } },
+      'GET /team-lead/leave': { schedule: [] },
+      'GET /team-lead/agents': { rows: [] },
+      'POST /requests/leave.l1/decide': {},
+    });
+    signInAs('team_lead');
+    renderScreen(<RequestDetailScreen />, { portal: 'team-lead', path: '/team-lead/requests/leave.l1', route: '/team-lead/requests/:id', now: NOW });
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Approve only some of the days/ }));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'To' }), '2026-11-17');
+    await userEvent.type(screen.getByRole('textbox', { name: /Note to Sneha/ }), 'Two others are off on Wednesday');
+    await userEvent.click(screen.getByRole('button', { name: 'Approve Mon 16 Nov – Tue 17 Nov' }));
+    await waitFor(() =>
+      expect(api.calls('POST /requests/leave.l1/decide')[0].body).toEqual({ decision: 'approved', reason: 'Two others are off on Wednesday', fromDate: '2026-11-16', toDate: '2026-11-17' }),
+    );
+  });
+
+  it('5 Dec (S-5): the quick Approve on the Requests list offers the same hand-over choice', async () => {
+    const deepa = { id: 'ca-4', code: 'CA-0010', name: 'Deepa Nair' };
+    const api = mockApi({
+      ...common,
+      'GET /requests/open': [request({})],
+      'GET /requests/decided': [],
+      'GET /requests/leave.l1': { ...request({}), history: [], followUps: { planned: 4, teammates: [deepa], handedOver: { count: 0, returned: 0, to: [] }, openWork: { callTasks: 0, missedCalls: 2, people: 0, signups: 0 } } },
+      'POST /requests/leave.l1/decide': {},
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadRequests />, { portal: 'team-lead', path: '/team-lead/requests', now: NOW });
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve' }));
+    const dialog = await screen.findByRole('dialog');
+    const select = await within(dialog).findByRole('combobox', { name: /Their work that day goes to/ });
+    expect(within(dialog).getByText(/4 follow-ups, 2 missed calls/)).toBeInTheDocument();
+    expect((select as HTMLSelectElement).value).toBe('ca-4');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(api.calls('POST /requests/leave.l1/decide')[0].body).toEqual({ decision: 'approved', followUps: { mode: 'teammate', staffId: 'ca-4' } }));
+  });
+
+  it('5 Dec (M-6): Decided asks for the picked range and works out the average answer time on it', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /requests/decided': [request({ status: 'approved', where: 'decided', canDecide: false, createdAt: '2026-11-10T05:00:00Z', decided: { at: '2026-11-10T09:00:00Z', by: ravi, role: 'team_lead', reason: 'Approved' } })],
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadDecided />, { portal: 'team-lead', path: '/team-lead/requests/decided', now: NOW });
+    expect(await screen.findByText('4 h')).toBeInTheDocument();
+    // Monday 9 Nov to today (Wed 11 Nov), then an earlier start.
+    expect(api.calls('GET /requests/decided')[0].query.get('since')).toBe('2026-11-09');
+    expect(api.calls('GET /requests/decided')[0].query.get('until')).toBe('2026-11-11');
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-01' } });
+    await waitFor(() => expect(api.calls('GET /requests/decided').some((c) => c.query.get('since') === '2026-10-01')).toBe(true));
   });
 
   it('lists who decided what this week, "You" for the Team Lead', async () => {
@@ -450,7 +509,7 @@ describe('Check registrations (T-Verify) and Agents (T-Agents)', () => {
       await waitFor(() => expect(api.calls('POST /team-lead/registrations/p1/check')[0].body).toEqual({ verdict: 'ok', samePerson: true }));
     });
 
-    it('a different date of birth (C): also "I spoke to him" and a reason; the Aadhaar date replaces the typed one', async () => {
+    it('a different date of birth (C): also "I spoke to them" and a reason; the Aadhaar date replaces the typed one', async () => {
       const api = mockApi({
         ...common,
         ...photos,
@@ -461,7 +520,7 @@ describe('Check registrations (T-Verify) and Agents (T-Agents)', () => {
       renderScreen(<TeamLeadVerify />, { portal: 'team-lead', path: '/team-lead/verify', now: NOW });
       expect(await screen.findByText('✗ day, month differ')).toBeInTheDocument();
       expect(screen.getByText(/1 January is often used/)).toBeInTheDocument();
-      expect(screen.getByText(/The date of birth differs: call him first/)).toBeInTheDocument();
+      expect(screen.getByText(/The date of birth differs: call them first/)).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Show photos' }));
       await screen.findByRole('img', { name: 'Selfie of Asha K' });
       const approve = screen.getByTestId('approve-aadhaar');
@@ -668,6 +727,41 @@ describe('Work list (T-Work), 22 Nov', () => {
     await userEvent.click(within(rows[2]!).getByRole('button', { name: 'Remind the agent' }));
     await waitFor(() => expect(api.calls('POST /team-lead/remind')).toHaveLength(1));
     expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', text: expect.stringContaining('BZ-00005') });
+  });
+});
+
+describe('Work list (T-Work): 5 Dec', () => {
+  it('the stuck tile counts the same list as the card, and "Follow-ups overdue" opens the list behind it', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /team-lead/work': {
+        summary: { stuck: 9, followUpsOverdue: 2, interviewsToday: 0, resultsOverdue: 0 },
+        stuck: [],
+        interviews: [],
+        businesses: [],
+        fieldAgents: [],
+        followUpsOverdueList: [
+          { id: 'f1', code: 'FU-00001', kind: 'refund_check', dueAt: '2026-11-09T05:00:00Z', daysLate: 2, agent: sneha, subject: { type: 'job_seeker', id: 'j1', code: 'JS-00003', name: 'Anthony' } },
+          { id: 'f2', code: 'FU-00002', kind: 'exit_call', dueAt: '2026-11-10T05:00:00Z', daysLate: 1, agent: sneha, subject: { type: 'business', id: 'b1', code: 'BZ-00005', name: 'Zoom food court' } },
+        ],
+      },
+      'GET /close-to-refund': { rows: [] },
+      'GET /growth/days-to-first-interview': { total: 0, rows: [] },
+      'GET /growth/shortage-tasks': [],
+      'GET /profile-stuck/list': { rows: [{ kind: 'business', id: 'b5', code: 'BZ-00005', name: 'Zoom food court', step: 'agreement', actions: [], owner: null, ownerId: null, state: 'not_started', reason: null, waitingForTeamLead: false, since: '2026-11-11T05:00:00Z' }] },
+      'POST /team-lead/remind': { ok: true },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadWork />, { portal: 'team-lead', path: '/team-lead/work', now: NOW });
+    expect(await screen.findByText('Stuck registrations (1)')).toBeInTheDocument();
+    const stuckTile = screen.getByRole('button', { name: /Stuck registrations/ });
+    expect(stuckTile).toHaveTextContent('1');
+    await userEvent.click(screen.getByRole('button', { name: /Follow-ups overdue/ }));
+    expect(await screen.findByRole('link', { name: 'JS-00003 · Anthony' })).toHaveAttribute('href', '/team-lead/job-seekers/j1');
+    expect(screen.getByRole('link', { name: 'BZ-00005 · Zoom food court' })).toHaveAttribute('href', '/team-lead/businesses/b1');
+    expect(screen.getAllByText('Refund-check call').length).toBeGreaterThan(0);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Remind the agent' })[0]!);
+    await waitFor(() => expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', jobSeekerId: 'j1' }));
   });
 });
 

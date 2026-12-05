@@ -131,6 +131,8 @@ export interface TodayCounts {
   asOf: string;
   totals: { calls: number; registered: number; paid: number; visits: number; businesses: number; interviews: number };
   agents: Array<{ staff: Brief; calls: number; registered: number; paid: number; visits: number; businesses: number; interviews: number }>;
+  /** 5 Dec: the Team Lead's own work, counted in the totals (older servers leave it out). */
+  lead?: { staff: Brief; calls: number; registered: number; paid: number; visits: number; businesses: number; interviews: number };
 }
 
 export const useTeam = () => useQuery({ queryKey: ['team-lead', 'team'], queryFn: () => api.get<TeamInfo>('/team-lead/team'), staleTime: 60_000 });
