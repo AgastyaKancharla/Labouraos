@@ -139,7 +139,7 @@ describe('Role scope on the shared routes (Manager tree, Team Lead money)', () =
     await app.get<AgreementDocumentStorage>(AGREEMENT_DOCUMENT_STORAGE).put(path, Buffer.from('<html><body><p>The first hire costs ₹499 and later hires 15% of the salary.</p><p>Verified mobile ******1234</p></body></html>', 'utf8'), 'text/html');
     await prisma.businessAgreement.create({
       data: {
-        businessId: rec.bA, version: '1.3', termsHash: 'a'.repeat(64), noBypassMonths: 12, noBypassPenaltyPercent: 0, feePercent: 15, gstPercent: 0,
+        businessId: rec.bA, version: '1.3', termsHash: 'a'.repeat(64), noBypassMonths: 12, noBypassPenaltyPercent: 50, feePercent: 15, gstPercent: 0,
         signedName: 'Owner', signedPhone: '******1234', otpRequestId: `otp-rsa-${tail}`, signedAt: new Date(), documentStoragePath: path,
       },
     });

@@ -27,8 +27,9 @@ export const LEGAL_DOCUMENT_VERSIONS: Record<LegalDocumentKey, string> = {
   job_seeker_terms: '1.3',
   // 1.2 (rev 211, 25 Nov): clauses 3.2–3.4, automatic verification.
   // 1.3 (owner, 1 Dec 2026): the first hire ₹499 or the percentage fee with the guarantee (clauses 7, 8, 10).
-  // 1.4 (owner, 2 Dec 2026): the no-bypass charge is 15% of the first month's salary in total
-  // (bypassPercent = fee percent × (100 + penalty) / 100; the penalty is 0 from 2 Dec).
+  // 1.4 (owner, 2 Dec 2026): the no-bypass charge is one percent of the first month's salary in total
+  // (bypassPercent = fee percent × (100 + penalty) / 100). Owner, 5 Dec 2026: the penalty stays 50%
+  // on top of the fee (15% × 1.5 = 22.5%), from PricingPolicy.noBypassPenaltyPercent.
   business_agreement: '1.4',
   referral_terms: '1.0',
 };

@@ -7,6 +7,7 @@ import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker
 import { ManagerRecordsService } from '../screens-manager/manager-records.service';
 import { TeamLeadRecordsService } from '../screens-team-lead/team-lead-records.service';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
+import { businessCheckRoutes } from '../business/business-check-route';
 
 export type StuckKind = 'job_seeker' | 'business' | 'referral';
 const KINDS: readonly StuckKind[] = ['job_seeker', 'business', 'referral'];
@@ -311,13 +312,16 @@ export class ProfileStuckService {
       ? (business.autoCheckReasons as Array<{ ok?: boolean; detail?: string }>).filter((r) => r && r.ok === false).map((r) => r.detail).filter(Boolean)
       : [];
     if (status === 'pending_tl_check') {
+      // Owner decision 5 Dec 2026: say whose check it is (the Team Lead, else the Manager, else the CEO).
+      const route = (await businessCheckRoutes(this.prisma, [business])).get(business.id);
+      const waitingFor = route ? route.label.replace(/^Waiting for /, '') : "the Team Lead's check";
       return {
         ...base,
         step: 'team_lead_check',
         state: 'in_progress',
         reason: business.autoCheckStatus === 'failed' && failed.length
-          ? `The automatic check did not pass (${failed.join('; ')}): waiting for the Team Lead`
-          : 'Waiting for the Team Lead to approve the verification',
+          ? `The automatic check did not pass (${failed.join('; ')}): waiting for ${waitingFor}`
+          : `Waiting for ${waitingFor}`,
         waitingForTeamLead: true,
         actions: [],
       };

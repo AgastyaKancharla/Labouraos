@@ -334,7 +334,7 @@ function Checklist({ b }: { b: BusinessPage }) {
       <ListRow
         title={t('biz.check.teamLead')}
         leading={<IconTile icon={tl === 'done' ? 'check' : 'shield'} accent={tl === 'done' ? 'green' : 'navy'} size={30} />}
-        trailing={<StatusChip tone={tl === 'done' ? 'green' : tl === 'waiting' ? 'amber' : 'neutral'} label={t(`biz.tl.${tl}` as MessageKey)} />}
+        trailing={<StatusChip tone={tl === 'done' ? 'green' : tl === 'waiting' ? 'amber' : 'neutral'} label={tl === 'waiting' && b.checklist.teamLeadCheck.waitingFor && b.checklist.teamLeadCheck.waitingFor !== 'team_lead' ? t(`biz.tl.waiting_${b.checklist.teamLeadCheck.waitingFor}` as MessageKey) : t(`biz.tl.${tl}` as MessageKey)} />}
         last
         testID="fa08-check-tl"
       />

@@ -14,6 +14,17 @@ beforeEach(() => {
 });
 
 describe('FA08 the one business page', () => {
+  it("5 Dec 2026 (owner): a business waiting for the CEO's or the Manager's check says so (an agent with no Team Lead)", async () => {
+    for (const [waitingFor, text] of [['ceo', /Team Lead check.*CEO's check/], ['manager', /Team Lead check.*Manager's check/], ['team_lead', /Team Lead check.*Today/]] as const) {
+      const page = businessPage({ checklist: { ...businessPage().checklist, teamLeadCheck: { state: 'waiting', at: null, waitingFor, label: null } } });
+      const { route } = routeTable({ '/field-work/businesses/b-1/page': page });
+      const view = await renderWithApp(<BusinessScreen />, { signedInAs: kiran, route });
+      await waitFor(() => screen.getByTestId('fa08-check-tl'));
+      expect(screen.getByTestId('fa08-check-tl')).toHaveTextContent(text);
+      view.unmount();
+    }
+  });
+
   it('my business: checklist with Resend agreement link, each vacancy with its one next step, candidates, visit history, Record a visit and Call owner', async () => {
     const { route, calls } = routeTable({
       '/field-work/businesses/b-1/page': businessPage(),

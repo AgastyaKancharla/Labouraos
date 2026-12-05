@@ -37,6 +37,7 @@ import { FieldVisitService } from '../field-visit/field-visit.service';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { interviewResultOtpPurpose } from '../../common/otp/bound-otp-purposes';
 import { BOOKED_SLOT_MINUTES, PHONE_INTERVIEW_END, PHONE_INTERVIEW_START, inPersonStartWindow, insideInPersonWindow, isInPersonType } from './in-person-window';
+import { joiningDateText } from '../placement/joining-text';
 
 export interface SellingActor {
   id: string;
@@ -821,7 +822,7 @@ export class FieldSellingService {
     const staff = await this.staff(actor);
     const placement = await this.prisma.placement.findFirst({
       where: { OR: [{ id: placementRef }, { code: placementRef }] },
-      include: { business: true, jobSeeker: true },
+      include: { business: true, jobSeeker: true, vacancy: { select: { shiftStartTime: true } } },
     });
     if (!placement) throw new NotFoundException('Placement not found');
     await this.assertActsOnBusiness(actor, placement.business, { kind: 'joining', recordId: placement.id });
@@ -868,11 +869,12 @@ export class FieldSellingService {
       data: { joiningDate, joiningMovedCount: { increment: 1 } },
     });
     const dayText = istDayText(istInstant(newDate, '12:00'));
+    // Owner decision 5 Dec 2026: the job seeker reads the weekday, the date and the shift's start (joining-text.ts).
     // WhatsApp first, SMS as backup (rev 211).
     await this.messaging.sendPreferWhatsApp({
       template: 'joining_confirmed', subjectType: 'job_seeker', subjectId: placement.jobSeekerId,
       relatedType: 'placement', relatedId: placement.id,
-      variables: { candidateName: placement.jobSeeker.name, businessName: placement.business.name, joiningDate: dayText },
+      variables: { candidateName: placement.jobSeeker.name, businessName: placement.business.name, joiningDate: joiningDateText(istInstant(newDate, '12:00'), placement.vacancy?.shiftStartTime ?? null) },
     });
     await this.messaging.sendPreferWhatsApp({
       template: 'joining_date_moved', subjectType: 'business', subjectId: placement.businessId,

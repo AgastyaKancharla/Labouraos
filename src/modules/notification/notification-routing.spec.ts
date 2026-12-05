@@ -141,3 +141,28 @@ describe('who hears about a review flag', () => {
     expect(ids(sources.flagRecipients(flag('bypass_suspected', 'fa1', { ownerRole: 'ceo' }), dir))).toEqual(['ceo', 'mga']);
   });
 });
+
+describe('business check bells (owner decision 5 Dec 2026)', () => {
+  const withOwners = new StaffDirectory([
+    ...dir.rows,
+    row('ceo2', 'ceo'),
+    { ...row('own', 'field_agent', 'ceo'), isOwnerAccount: true },
+    { ...row('ownTl', 'field_agent', 'tla'), isOwnerAccount: true },
+    row('faMgr', 'field_agent', 'mga'),
+  ]);
+  it("a business a CEO or an owner account onboarded rings every CEO (it rang nobody for a CEO before)", () => {
+    expect(ids(sources.flagRecipients(flag('business_auto_check_failed', 'ceo'), withOwners))).toEqual(['ceo', 'ceo2']);
+    expect(ids(sources.flagRecipients(flag('business_auto_check_failed', 'own'), withOwners))).toEqual(['ceo', 'ceo2']);
+    expect(ids(sources.flagRecipients(flag('in_person_onboarding_review', 'own'), withOwners))).toEqual(['ceo', 'ceo2']);
+    // Codex P2: an owner account linked to a Team Lead still rings the CEOs (the check is in the CEO queue).
+    expect(ids(sources.flagRecipients(flag('in_person_onboarding_review', 'ownTl'), withOwners))).toEqual(['ceo', 'ceo2']);
+    expect(ids(sources.flagRecipients(flag('business_auto_check_failed', 'ownTl'), withOwners))).toEqual(['ceo', 'ceo2']);
+  });
+  it("an agent's business still rings his Team Lead (and Manager); no Team Lead → the Manager", () => {
+    expect(ids(sources.flagRecipients(flag('business_auto_check_failed', 'fa1'), withOwners))).toEqual(['mga', 'tla']);
+    expect(ids(sources.flagRecipients(flag('business_auto_check_failed', 'faMgr'), withOwners))).toEqual(['mga']);
+  });
+  it('other flag kinds raised for a CEO are unchanged', () => {
+    expect(sources.flagRecipients(flag('odd_hours_login', 'ceo'), withOwners)).toEqual([]);
+  });
+});

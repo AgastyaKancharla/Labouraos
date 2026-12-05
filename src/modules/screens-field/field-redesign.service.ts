@@ -30,6 +30,7 @@ import { DAY_MS, FieldVisitClock, istDateKey, istDayStart, keyFromDate } from '.
 import { visitNextStep } from '../field-visit/field-visit.service';
 import { handedAwayIds, handedTo, sweepHandovers } from '../field-visit/field-handover.service';
 import { FIELD_REVISIT_EXCLUDE, FOLLOW_UP_KIND_LABELS, FieldWorkExtrasService } from './field-work-extras.service';
+import { businessCheckRoutes } from '../business/business-check-route';
 
 type Actor = { sub: string; role: string };
 
@@ -1019,10 +1020,12 @@ export class FieldRedesignService {
       });
     }
 
+    // Owner decision 5 Dec 2026: while waiting, whose check it is (team_lead / manager / ceo).
+    const checkRoute = business.verificationStatus === 'pending_tl_check' ? (await businessCheckRoutes(this.prisma, [business])).get(business.id) : undefined;
     const teamLeadCheck = business.verificationStatus === 'verified'
       ? { state: 'done', at: business.verifiedAt?.toISOString() ?? null }
       : business.verificationStatus === 'pending_tl_check'
-        ? { state: 'waiting', at: null }
+        ? { state: 'waiting', at: null, waitingFor: checkRoute?.to ?? 'team_lead', label: checkRoute?.label ?? null }
         : { state: 'not_yet', at: null };
     const shownMap = shown;
     const visitRows = visits.map((v) => ({

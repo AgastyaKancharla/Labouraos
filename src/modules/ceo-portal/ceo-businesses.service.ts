@@ -21,6 +21,7 @@ import {
 import { phoneSearchWhere } from '../../common/phone/indian-mobile';
 import { verificationView } from '../business/business-verification-view';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
+import { businessCheckRoutes } from '../business/business-check-route';
 
 export interface ListQuery {
   range: Partial<DateRange>;
@@ -151,6 +152,7 @@ export class CeoBusinessesService {
           pausedAt: true,
           geofenceFlag: true,
           accountAgentId: true,
+          leadCreatedByStaffId: true,
           createdAt: true,
           vacancies: { where: { status: 'open' }, select: { headcount: true } },
           placements: { where: { status: { in: LIVE_PLACEMENT } }, select: { id: true } },
@@ -164,6 +166,8 @@ export class CeoBusinessesService {
       ? await this.prisma.reviewFlag.findMany({ where: { subjectType: 'business', subjectId: { in: ids }, status: 'open' }, select: { subjectId: true, kind: true } })
       : [];
     const names = await this.staffNames(businesses.map((b) => b.accountAgentId));
+    // Owner decision 5 Dec 2026: a business in "Team Lead check" says whose check it waits for.
+    const checkRoutes = await businessCheckRoutes(this.prisma, businesses.filter((b) => b.verificationStatus === 'pending_tl_check'));
     const rows = businesses.map((b) => ({
       id: b.id,
       code: b.code,
@@ -172,6 +176,7 @@ export class CeoBusinessesService {
       type: b.businessType,
       area: b.locality,
       status: b.pausedAt ? 'paused' : (b.verificationStatus ?? 'lead'),
+      checkWaitingFor: checkRoutes.get(b.id)?.label ?? null,
       noDocuments: b.documentsStatus === 'no_documents',
       accountAgent: b.accountAgentId ? (names.get(b.accountAgentId) ?? null) : null,
       openVacancies: b.vacancies.length,
@@ -299,6 +304,13 @@ export class CeoBusinessesService {
       heardFrom: b.heardFrom,
       leadChannel: b.leadChannel,
       status: b.pausedAt ? 'paused' : (b.verificationStatus ?? 'lead'),
+      // Owner decision 5 Dec 2026: whose check a business in "Team Lead check" waits for, and who onboarded it.
+      check: b.verificationStatus === 'pending_tl_check'
+        ? await (async () => {
+            const route = (await businessCheckRoutes(this.prisma, [b])).get(b.id)!;
+            return { to: route.to, name: route.name, label: route.label, onboardedBy: route.onboardedBy ? { name: route.onboardedBy.name, role: route.onboardedBy.role, ownerAccount: route.onboardedBy.ownerAccount } : null };
+          })()
+        : null,
       pausedAt: b.pausedAt?.toISOString() ?? null,
       pauseReason: b.pauseReason,
       // D6 (rev 176): CEO suspension (30–90 days or permanent).
@@ -405,6 +417,7 @@ export class CeoBusinessesService {
     const names = await this.staffNames(
       businesses.flatMap((b) => [b.leadCreatedByStaffId, b.accountAgentId, b.visitAssignments[0]?.suggestedStaffId, b.visitAssignments[0]?.assignedStaffId]),
     );
+    const checkRoutes = await businessCheckRoutes(this.prisma, businesses.filter((b) => b.verificationStatus === 'pending_tl_check'));
     const rows = businesses.map((b) => {
       const assignment = b.visitAssignments[0] ?? null;
       let waitingFor: string;
@@ -429,6 +442,9 @@ export class CeoBusinessesService {
         since: b.createdAt.toISOString(),
         waitingDays: daysSince(b.createdAt, now),
         waitingFor,
+        // Owner decision 5 Dec 2026: "Waiting for the CEO's check" / "… the Team Lead's check (name)".
+        checkWaitingFor: checkRoutes.get(b.id)?.label ?? null,
+        checkTo: checkRoutes.get(b.id)?.to ?? null,
         agreementSigned: b.agreements.length > 0,
         household,
         autoCheck: b.autoCheckStatus ? { status: b.autoCheckStatus, failed, distanceMeters: b.autoCheckDistanceMeters } : null,

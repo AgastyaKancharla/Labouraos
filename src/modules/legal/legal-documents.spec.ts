@@ -201,12 +201,13 @@ describe('Consent ticks (Job Seeker Terms Part B, notice 1.2)', () => {
     expect(consentTicks('business_agreement', 'en').map((t) => t.purpose)).toEqual(['agreement_terms', 'agreement_authority', 'call_recording']);
   });
 
-  it('2 Dec 2026: the no-bypass charge is one percent of the first month\'s salary (15% with no penalty), never "full fee plus"', () => {
-    const numbers = { ...NUMBERS, placementFeePercent: 15, noBypassPenaltyPercent: 0, gstPercent: 0 };
+  it('owner 5 Dec 2026: the no-bypass charge is the fee plus 50% on top — 22.5% of the first month\'s salary — never "full fee plus"', () => {
+    const numbers = { ...NUMBERS, placementFeePercent: 15, noBypassPenaltyPercent: 50, gstPercent: 0 };
     const all = text(renderLegalDocument('business_agreement', 'en', numbers, EMPTY_COMPANY).html);
-    expect(all).toContain("you owe 15% of that person's first month's salary");
-    expect(all).toContain("15% of that person's agreed first month's gross salary");
-    expect(all).toContain('salary ₹15,000 → ₹2,250');
+    expect(all).toContain("you owe 22.5% of that person's first month's salary");
+    expect(all).toContain("22.5% of that person's agreed first month's gross salary");
+    // ₹15,000 × 15% = ₹2,250 fee, + 50% of it = ₹1,125 → ₹3,375.
+    expect(all).toContain('salary ₹15,000 → ₹3,375');
     expect(all).not.toMatch(/full fee plus|full fee \+/);
   });
 });
