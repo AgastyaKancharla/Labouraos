@@ -68,6 +68,8 @@ describe('CEO browser test fixes (5 Dec)', () => {
     expect(introductionOutcome(iv('completed', 'not_selected'))).toBe('not_selected');
     expect(introductionOutcome(iv('completed', 'candidate_no_show'))).toBe('no_show');
     expect(introductionOutcome(iv('completed'))).toBe('waiting_for_result');
+    // Result saved as selected but no placement row (Codex review on #277): still "Selected".
+    expect(introductionOutcome(iv('completed', 'selected'))).toBe('selected');
     expect(introductionOutcome(iv('offered'))).toBe('interview_booked');
     expect(introductionOutcome(iv('confirmed'))).toBe('interview_booked');
     expect(introductionOutcome({ bypassSuspected: false, placed: true, interview: { status: 'completed', result: 'selected' } })).toBe('selected');

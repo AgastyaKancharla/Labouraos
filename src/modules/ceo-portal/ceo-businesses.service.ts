@@ -55,6 +55,8 @@ export function introductionOutcome(input: {
   if (input.bypassSuspected && !input.placed) return 'bypass_suspected';
   if (input.placed) return 'selected';
   if (!interview) return 'shown';
+  // The owner said "selected" even if the placement row is not there (yet): never "waiting for the result".
+  if (interview.result === 'selected') return 'selected';
   if (interview.result === 'not_selected') return 'not_selected';
   if (interview.result === 'no_show' || interview.result === 'candidate_no_show' || interview.status === 'no_show') return 'no_show';
   if (interview.status === 'declined' || interview.status === 'offer_declined' || interview.status === 'offer_rejected') return 'declined';
