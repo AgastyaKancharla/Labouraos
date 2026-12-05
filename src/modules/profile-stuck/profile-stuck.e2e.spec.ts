@@ -124,7 +124,7 @@ describe("GET /profile-stuck — where they're stuck", () => {
   });
 
   it('5 Dec (B7): an app sign-up given to an agent names that agent as the owner, not "No owner yet"', async () => {
-    const app1 = await seeker('app', 7, null);
+    const app1 = await seeker('app', 17, null);
     const tracker = await prisma.signupTracker.create({
       data: { profileKind: 'job_seeker', subjectType: 'job_seeker', subjectId: app1, assignedStaffId: people.caA.id, assignedAt: new Date(), stage: 'B', stageReachedAt: new Date(), lastActivityAt: new Date() },
     });
