@@ -6,6 +6,18 @@ import { RbacGuard } from '../rbac/rbac.guard';
 import { RequireRoles } from '../rbac/roles.decorator';
 import { Public } from '../rbac/public.decorator';
 import { pingRedis } from '../redis/redis-connections';
+import { isTestSetup } from '../customer-auth/customer-otp-test-mode';
+
+/**
+ * What System health's "Mode" tile says. The hosted test site runs NODE_ENV=production too, so
+ * NODE_ENV alone read "Production" there (CEO browser test 5 Dec, NB-27): the setup decides
+ * (LABOURA_SETUP=test → "test", live → "live"), else NODE_ENV as before.
+ */
+export function siteEnvironment(env: NodeJS.ProcessEnv = process.env): string {
+  if (isTestSetup(env)) return 'test';
+  if (env.LABOURA_SETUP?.trim().toLowerCase() === 'live') return 'live';
+  return env.NODE_ENV || 'development';
+}
 
 export interface ComponentStatus {
   name: string;
@@ -163,7 +175,7 @@ export class SystemStatusController {
       timestamp: new Date().toISOString(),
       uptimeSeconds,
       uptimeFormatted: this.formatUptime(uptimeSeconds),
-      environment: process.env.NODE_ENV || 'development',
+      environment: siteEnvironment(),
       version: '0.1.0',
       nodeVersion: process.version,
       components,

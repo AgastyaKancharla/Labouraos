@@ -18,6 +18,9 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { Bars, Kv, htmlTable, humanize, printDocument } from '../_kit/kit';
 
+/** A tile shows whole rupees like the others ("₹1,232.67" per agent read odd; browser test 5 Dec, NB-09). Display only. */
+const wholeRupees = (paise: number) => Math.round(paise / 100) * 100;
+
 /**
  * Reports — design C-Reports.dc.html. Every number comes from real records.
  * With ?week= it shows the company report kept that Monday (the bell's link).
@@ -110,7 +113,7 @@ export default function ReportsScreen() {
         htmlTable(['Number', 'Value'], [
           ['Net revenue', formatINR(d.kpis.netPaise)],
           ['Average fee per placement', d.kpis.averageFeePaise !== null ? formatINR(d.kpis.averageFeePaise) : '—'],
-          ['Revenue per agent', d.kpis.revenuePerAgentPaise !== null ? formatINR(d.kpis.revenuePerAgentPaise) : '—'],
+          ['Revenue per agent', d.kpis.revenuePerAgentPaise !== null ? formatINR(wholeRupees(d.kpis.revenuePerAgentPaise)) : '—'],
           ['Fill rate', `${d.kpis.fillRatePercent}%`],
           ['Time to fill', d.kpis.averageDaysToFill !== null ? `${d.kpis.averageDaysToFill} days` : '—'],
           ['Refunds as % of revenue', `${d.kpis.refundsPercentOfRevenue}%`],
@@ -175,7 +178,7 @@ export default function ReportsScreen() {
             <StatTile label="Could still go back (under guarantee)" value={gt ? formatINR(gt.couldGoBackPaise) : '—'} tone="gold" loading={guarantee.isPending} />
             <StatTile label="Safely earned" value={gt ? formatINR(gt.safelyEarnedPaise) : '—'} tone="cyan" loading={guarantee.isPending} />
             <StatTile label="Average fee per placement" value={k?.averageFeePaise !== null && k?.averageFeePaise !== undefined ? formatINR(k.averageFeePaise) : '—'} tone="royal" loading={loading} />
-            <StatTile label="Revenue per agent" value={k?.revenuePerAgentPaise !== null && k?.revenuePerAgentPaise !== undefined ? formatINR(k.revenuePerAgentPaise) : '—'} tone="navy" loading={loading} />
+            <StatTile label="Revenue per agent" value={k?.revenuePerAgentPaise !== null && k?.revenuePerAgentPaise !== undefined ? formatINR(wholeRupees(k.revenuePerAgentPaise)) : '—'} tone="navy" loading={loading} />
             <StatTile label="Fill rate" value={k ? `${k.fillRatePercent}%` : '—'} tone="good" loading={loading} to={to('C-Vacancies')} />
             <StatTile label="Time to fill" value={k?.averageDaysToFill !== null && k?.averageDaysToFill !== undefined ? `${k.averageDaysToFill} days` : '—'} tone="gold" loading={loading} />
  <StatTile
@@ -196,8 +199,9 @@ export default function ReportsScreen() {
           ) : (
             <>
               <div className="two-col">
-                <Card title="Net revenue by month (₹ lakh)">
-                  <Bars items={d.monthly.map((m) => ({ label: monthName(m.month), value: m.netPaise }))} format={(n) => (n / 1_00_00_000).toFixed(1)} />
+                {/* Rupees (₹3,698, ₹1.2L): "₹ lakh" with one decimal read 0.0 for a month of ₹3,698 (browser test 5 Dec, NB-08). */}
+                <Card title="Net revenue by month">
+                  <Bars items={d.monthly.map((m) => ({ label: monthName(m.month), value: m.netPaise }))} format={(n) => formatINRCompact(n)} />
                 </Card>
                 <Card title={`Funnel · ${label}`}>
                   <Kv rows={funnelRows} />
@@ -242,7 +246,7 @@ export default function ReportsScreen() {
               </Card>
               <div className="three-col">
                 <Card title="Best areas">
-                  <Kv rows={d.bestAreas.map((a, i) => [a.area === 'unknown' ? 'Not recorded' : a.area, `${formatINRCompact(a.revenuePaise)} · ${a.placements}${i === 0 ? ' placements' : ''}`] as [string, string])} />
+                  <Kv rows={d.bestAreas.map((a, i) => [a.area === 'unknown' ? 'Not recorded' : a.area, `${formatINRCompact(a.revenuePaise)} · ${a.placements}${i === 0 ? (a.placements === 1 ? ' placement' : ' placements') : ''}`] as [string, string])} />
                   {d.bestAreas.length === 0 && <p className="ceo-sub">No placement fees in this period.</p>}
                 </Card>
                 <Card title="Trades to recruit">

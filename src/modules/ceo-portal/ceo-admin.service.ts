@@ -62,7 +62,9 @@ const FINANCE_KINDS = ['payment_overdue', 'payment_mismatch', 'payout_name_misma
 /** The policy fields that differ between two versions. */
 export function policyChanges(before: PricingPolicy | null, after: PricingPolicy): { field: string; before: unknown; after: unknown }[] {
   if (!before) return [];
-  const skip = new Set(['id', 'effectiveFrom', 'setByStaffId', 'createdAt']);
+  // setByStaff is the included "who set it" relation, not a rule: it read "setByStaff null → [object Object]"
+  // on Pricing → Recent changes (CEO browser test 5 Dec, NB-18).
+  const skip = new Set(['id', 'effectiveFrom', 'setByStaffId', 'setByStaff', 'createdAt', 'updatedAt']);
   const out: { field: string; before: unknown; after: unknown }[] = [];
   for (const key of Object.keys(after) as (keyof PricingPolicy)[]) {
     if (skip.has(key)) continue;
@@ -97,6 +99,9 @@ const JOB_RUN_NAMES: Record<string, string[]> = Object.fromEntries(
 const JOB_AUDIT_CODES: Record<string, string[]> = Object.fromEntries(
   JOB_CATALOG.map((job) => [job.key, [jobAuditCode(job), jobAuditCode(job).replace(/-/g, '_')]]),
 );
+
+/** Every JobRun name a nightly job (DAILY_JOB_PATTERNS) records its runs under. */
+const NIGHTLY_RUN_NAMES: string[] = Object.keys(DAILY_JOB_PATTERNS).flatMap((key) => JOB_RUN_NAMES[key] ?? []);
 
 function cronTime(pattern: string): string {
   const [m, h] = pattern.split(' ');
@@ -390,7 +395,10 @@ export class CeoAdminService {
       this.prisma.messageLog.groupBy({ by: ['channel', 'status'], where: { createdAt: { gte: dayStart, lte: now } }, _count: { _all: true } }),
       this.prisma.otpSession.count({ where: { lastSentAt: { gte: dayStart, lte: now } } }),
       this.prisma.otpSession.count({ where: { lastSentAt: { gte: dayStart, lte: now }, verified: true } }),
-      this.prisma.jobRun.findMany({ orderBy: { startedAt: 'desc' }, take: 200 }),
+      // Only the nightly jobs' own rows, newest per job: the every-minute jobs write ~1,400 rows a day, so
+      // "the last 200 rows" never reached a nightly run and the table fell back to a hand start of 17 Nov
+      // (CEO browser test 5 Dec, NB-28).
+      this.prisma.jobRun.findMany({ where: { jobName: { in: NIGHTLY_RUN_NAMES } }, orderBy: { startedAt: 'desc' }, distinct: ['jobName'] }),
       this.prisma.auditLog.findMany({ where: { action: 'job.manual_trigger' }, orderBy: { createdAt: 'desc' }, take: 100, select: { entityCode: true, createdAt: true } }),
     ]);
     const templates = await this.prisma.messageLog.groupBy({ by: ['template'], where: { createdAt: { gte: dayStart, lte: now } }, _count: { _all: true } });
