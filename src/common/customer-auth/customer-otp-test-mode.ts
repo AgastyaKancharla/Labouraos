@@ -1,4 +1,5 @@
 import { anyLiveVendor } from '../otp/otp-test-mode';
+import { heldCodeOnScreen } from '../safe-recipients/safe-recipients';
 
 /**
  * Customer OTP test mode (security review, C1). The customer app's OTP answers
@@ -57,8 +58,13 @@ export function assertHumanCheckSafe(env: NodeJS.ProcessEnv = process.env): void
   }
 }
 
-/** What a customer "send OTP" answer adds: the code only in customer OTP test mode. */
-export function customerTestModeFields(code: string | undefined, env: NodeJS.ProcessEnv = process.env) {
-  if (!code || !customerOtpTestModeEnabled(env)) return {};
+/**
+ * What a customer "send OTP" answer adds: the code only in customer OTP test mode, or, for a code
+ * the test site's safety list held (`held`: nothing was sent), on the test setup with
+ * CUSTOMER_OTP_TEST_MODE=on (heldCodeOnScreen).
+ */
+export function customerTestModeFields(code: string | undefined, env: NodeJS.ProcessEnv = process.env, held = false) {
+  if (!code) return {};
+  if (!customerOtpTestModeEnabled(env) && !(held && heldCodeOnScreen('customer', env))) return {};
   return { testModeCode: code, testModeBanner: `Test mode code: ${code}` };
 }
