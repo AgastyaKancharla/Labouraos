@@ -4,7 +4,6 @@ import { useT } from '../../../i18n/I18nProvider';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { readSkipped, useCallNext, usePlaceCall, type CallNextResult, type PlaceCallInput } from './api';
-import { clock12 } from './format';
 
 /**
  * Starting calls from any console screen. Every call goes through the
@@ -30,8 +29,6 @@ export function useCallActions() {
 
   const explainBlocked = (res: CallNextResult) => {
     switch (res.blocked) {
-      case 'outside_calling_hours':
-        return t('ca.blocked.outside_calling_hours', { start: clock12(res.callingHours.start), end: clock12(res.callingHours.end) });
       case 'not_available':
         return t('ca.blocked.not_available');
       case 'nothing_to_call':

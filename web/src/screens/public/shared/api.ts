@@ -305,6 +305,11 @@ export interface PaymentSummary {
     paymentDueAt: string | null;
   } | null;
   pay: PaymentPage | null;
+  /**
+   * 4 Dec 2026: a first hire fully covered by the business's ₹499 (a ₹0 request): the ₹499 and when it
+   * was paid. Not a new payment — no "confirmed by the bank", no receipt or invoice of its own.
+   */
+  coveredByFirstHire?: { amountPaise: number; paidAt: string | null } | null;
   /** Once paid: what went to the payer by SMS / WhatsApp (INF-1: the page itself carries no receipt or invoice link). */
   sentBySms?: 'receipt' | 'receipt_and_invoice' | null;
 }
@@ -361,6 +366,8 @@ export interface OfferDetails {
   /** 4 Dec: the hours this offer gave him to reply (PricingPolicy.offerReplyHours, 48). */
   replyHours?: number;
   awaitingReply: boolean;
+  /** 4 Dec 2026: he said yes after the interview time had passed; his agent calls with a new time. */
+  needsNewTime?: boolean;
   belowGuaranteeFloor: boolean;
   /** 25 Nov (rev 212, B9f): the workplace is the owner's home; how this interview happens. */
   workplaceIsHome?: boolean;
@@ -384,6 +391,10 @@ export interface OwnerResultDetails {
   slotStartsAt: string;
   slotEndsAt: string;
   resultDueAt: string;
+  /** 4 Dec 2026: the deadline while it is still ahead; null once passed (e.g. a link resent after 8 PM). */
+  answerBy?: string | null;
+  /** 4 Dec 2026: the answer-by time has passed — "please answer as soon as possible". */
+  resultOverdue?: boolean;
   vacancySalaryMinPaise: number | null;
   maskedPhone: string;
   awaitingResult: boolean;
@@ -412,7 +423,7 @@ export interface OfferCheckDetails {
 export const interviewApi = {
   offer: (token: string) => api.get<OfferDetails>(`/interviews/reply/${enc(token)}`, PUBLIC),
   reply: (token: string, answer: 'yes' | 'no') =>
-    api.post<{ status: string; booked?: BookedDetails }>(`/interviews/reply/${enc(token)}`, { answer }, PUBLIC),
+    api.post<{ status: string; booked?: BookedDetails; timePassed?: boolean }>(`/interviews/reply/${enc(token)}`, { answer }, PUBLIC),
   ownerResult: (token: string) => api.get<OwnerResultDetails>(`/interviews/result/${enc(token)}`, PUBLIC),
   sendOwnerOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/interviews/result/${enc(token)}/otp`, channel ? { channel } : {}, PUBLIC),
   submitOwnerResult: (

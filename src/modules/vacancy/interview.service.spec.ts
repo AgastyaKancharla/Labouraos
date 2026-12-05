@@ -38,6 +38,7 @@ describe('InterviewService booking', () => {
     createInterviewActionToken: Mock;
     validateInterviewActionToken: Mock;
     consumeInterviewActionToken: Mock;
+    readUsedInterviewActionToken: Mock;
     verifyInterviewOwnerOtp: Mock;
   };
   let reviewFlags: { raise: jest.Mock };
@@ -106,6 +107,7 @@ describe('InterviewService booking', () => {
       createInterviewActionToken: jest.fn().mockReturnValue('single-use-token'),
       validateInterviewActionToken: jest.fn().mockReturnValue({ interviewId: 'interview-id' }),
       consumeInterviewActionToken: jest.fn().mockReturnValue({}),
+      readUsedInterviewActionToken: jest.fn().mockResolvedValue({ interviewId: 'interview-id' }),
       verifyInterviewOwnerOtp: jest.fn().mockResolvedValue({ interviewId: 'interview-id', phone: '+911234567890' }),
     };
     reviewFlags = { raise: jest.fn().mockResolvedValue({ id: 'flag-id' }) };
@@ -141,7 +143,7 @@ describe('InterviewService booking', () => {
 
   it('H3 (rev 176): no booking and no accepted offer while he must accept the updated terms (RECONSENT_REQUIRED); declining still works', async () => {
     legal.status.mockResolvedValue({ documentKey: 'job_seeker_terms', currentVersion: '1.1', acceptedVersion: '1.0', needsReconsent: true });
-    await expect(service.book({ vacancyId: 'vacancy-id', jobSeekerId: 'seeker-id', slotId: 'slot-id' }, 'call-1')).rejects.toThrow('Send him his terms link');
+    await expect(service.book({ vacancyId: 'vacancy-id', jobSeekerId: 'seeker-id', slotId: 'slot-id' }, 'call-1')).rejects.toThrow('Send them their terms link');
     expect(tx.interview.create).not.toHaveBeenCalled();
     prisma.interview.findUnique.mockResolvedValue(liveInterview());
     await expect(service.respondFromLink('single-use-token', 'yes')).rejects.toThrow('accept the updated terms');
@@ -215,7 +217,7 @@ describe('InterviewService booking', () => {
   const liveInterview = () => ({
     id: 'interview-id', code: 'INT-00001', status: 'offered', jobSeekerId: 'seeker-id', businessId: 'business-id',
     vacancyId: 'vacancy-id', offerSentAt: now, replyDueAt: new Date(now.getTime() + 48 * 60 * 60 * 1000),
-    candidateRespondedAt: null, slotStartsAt: slot.startsAt, callRecordId: null, offerMessageLogIds: ['msg-sms', 'msg-whatsapp'],
+    candidateRespondedAt: null, slotStartsAt: slot.startsAt, slotEndsAt: slot.endsAt, callRecordId: null, offerMessageLogIds: ['msg-sms', 'msg-whatsapp'],
     agentAttendanceRequired: true, proposedByStaffId: 'call-1',
     business: { id: 'business-id', name: 'PRIVATE BUSINESS', address: 'PRIVATE ADDRESS', locality: 'Indiranagar', ownerName: 'Owner', additionalContactName: 'Manager', contactName: null },
     jobSeeker: {
@@ -248,6 +250,90 @@ describe('InterviewService booking', () => {
     expect(linkService.consumeInterviewActionToken).toHaveBeenCalledWith('single-use-token', 'candidate_reply');
     expect(prisma.interview.update).toHaveBeenCalledWith(expect.objectContaining({ data: { businessDetailsSentAt: now } }));
     expect(attendance.createInterviewAttendanceAssignment).toHaveBeenCalledWith('business-id', 'interview-id', 'call-1');
+  });
+
+  describe('4 Dec 2026: a Yes after the interview slot has ended', () => {
+    const late = () => ({
+      ...liveInterview(),
+      slotStartsAt: new Date('2026-11-06T04:30:00.000Z'),
+      slotEndsAt: new Date('2026-11-06T05:30:00.000Z'),
+      jobSeeker: { ...liveInterview().jobSeeker, assignedStaffId: null, registeredByStaffId: 'agent-7' },
+    });
+    let followUpTask: { findFirst: jest.Mock; create: jest.Mock };
+    beforeEach(() => {
+      followUpTask = { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn().mockResolvedValue({ id: 'task-1', code: 'FUT-00001' }) };
+      (prisma as unknown as { followUpTask: typeof followUpTask }).followUpTask = followUpTask;
+    });
+
+    it('is recorded as his reply, confirms nothing, sends no business details and gives his agent a task to set a new time', async () => {
+      prisma.interview.findUnique.mockResolvedValue(late());
+      const result = await service.respondFromLink('single-use-token', 'yes');
+      expect(result).toEqual({ id: 'interview-id', status: 'offered', timePassed: true });
+      expect(prisma.interview.updateMany).toHaveBeenCalledWith({
+        where: { id: 'interview-id', status: 'offered', candidateRespondedAt: null },
+        data: { candidateRespondedAt: now, needsNewTimeAt: now, callRecordId: null },
+      });
+      // Not confirmed: no status change, no messages, no attendance visit, no hit.
+      expect(tx.interview.updateMany).not.toHaveBeenCalled();
+      expect(messaging.send).not.toHaveBeenCalled();
+      expect(attendance.createInterviewAttendanceAssignment).not.toHaveBeenCalled();
+      expect(hits.recordHit).not.toHaveBeenCalled();
+      expect(followUpTask.create).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ kind: 'interview_time_change', subjectType: 'job_seeker', subjectId: 'seeker-id', relatedType: 'interview', relatedId: 'interview-id', assignedStaffId: 'agent-7' }),
+      }));
+      expect(linkService.consumeInterviewActionToken).toHaveBeenCalledWith('single-use-token', 'candidate_reply');
+    });
+
+    it('opening the used link again still says the time has passed, until he gets a new time (PR 270 review)', async () => {
+      const { BadRequestException } = await import('@nestjs/common');
+      linkService.validateInterviewActionToken.mockRejectedValue(new BadRequestException('Consent link has already been used'));
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), candidateRespondedAt: now, needsNewTimeAt: now, slotEndsAt: new Date('2026-11-06T05:30:00.000Z') });
+      const details = await service.candidateReplyDetails('single-use-token');
+      expect(linkService.readUsedInterviewActionToken).toHaveBeenCalledWith('single-use-token', 'candidate_reply');
+      expect(details).toMatchObject({ needsNewTime: true, awaitingReply: false });
+      expect(JSON.stringify(details)).not.toContain('PRIVATE');
+
+      // Moved (rescheduled) or cancelled since: the old link is closed again.
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), status: 'rescheduled', candidateRespondedAt: now, needsNewTimeAt: now });
+      await expect(service.candidateReplyDetails('single-use-token')).rejects.toThrow('already been used');
+    });
+
+    it('a used link from an ordinary yes or no stays closed', async () => {
+      const { BadRequestException } = await import('@nestjs/common');
+      linkService.validateInterviewActionToken.mockRejectedValue(new BadRequestException('Consent link has already been used'));
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), status: 'confirmed', candidateRespondedAt: now, needsNewTimeAt: null });
+      await expect(service.candidateReplyDetails('single-use-token')).rejects.toThrow('already been used');
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), status: 'declined', candidateRespondedAt: now, needsNewTimeAt: null });
+      await expect(service.candidateReplyDetails('single-use-token')).rejects.toThrow('already been used');
+      // An expired link is never read as used.
+      linkService.validateInterviewActionToken.mockRejectedValue(new BadRequestException('Consent link has expired'));
+      linkService.readUsedInterviewActionToken.mockClear();
+      await expect(service.candidateReplyDetails('single-use-token')).rejects.toThrow('expired');
+      expect(linkService.readUsedInterviewActionToken).not.toHaveBeenCalled();
+    });
+
+    it('is no reason for a no-reply hit later: the reply sweep leaves answered offers alone', async () => {
+      prisma.interview.findMany.mockResolvedValue([]);
+      await service.processDueReplies(new Date('2026-11-08T10:00:00.000Z'));
+      expect(prisma.interview.findMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: expect.objectContaining({ status: 'offered', candidateRespondedAt: null, needsNewTimeAt: null }),
+      }));
+      expect(hits.recordHit).not.toHaveBeenCalled();
+    });
+
+    it('a Yes while the walk-in window is still open confirms as before', async () => {
+      prisma.interview.findUnique.mockResolvedValue({ ...late(), slotEndsAt: new Date('2026-11-06T12:30:00.000Z') });
+      const result = await service.respondFromLink('single-use-token', 'yes');
+      expect(result.status).toBe('confirmed');
+      expect(followUpTask.create).not.toHaveBeenCalled();
+    });
+
+    it('a No after the slot works as today: declined, a hit', async () => {
+      prisma.interview.findUnique.mockResolvedValue(late());
+      const result = await service.respondFromLink('single-use-token', 'no');
+      expect(result.status).toBe('declined');
+      expect(hits.recordHit).toHaveBeenCalledWith('seeker-id', 'offer_declined', undefined, 'system', undefined, expect.objectContaining({ interviewId: 'interview-id' }));
+    });
   });
 
   it('a No link declines and records one offer_declined hit', async () => {
@@ -490,6 +576,64 @@ describe('InterviewService booking', () => {
     expect(hits.recordHit).not.toHaveBeenCalled();
   });
 
+  describe('4 Dec 2026 (live test): a recorded result closes the "result due" reminders', () => {
+    let resolveAutomatically: jest.Mock;
+    let flagFindMany: jest.Mock;
+    beforeEach(() => {
+      resolveAutomatically = jest.fn().mockResolvedValue(undefined);
+      flagFindMany = jest.fn().mockResolvedValue([{ id: 'flag-due' }, { id: 'flag-overdue' }]);
+      (reviewFlags as unknown as { resolveAutomatically: jest.Mock }).resolveAutomatically = resolveAutomatically;
+      (prisma.reviewFlag as unknown as { findMany: jest.Mock }).findMany = flagFindMany;
+    });
+
+    it('the owner\'s "Selected" on the result link resolves the open result-due and result-overdue flags as the system', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await service.submitOwnerResult('single-use-token', {
+        otpRequestId: 'otp-request-id', otpCode: '123456', result: 'selected',
+        selectedSalaryPaise: 1800000, selectedJoiningDate: '2026-12-07',
+      });
+      expect(flagFindMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { kind: { in: ['interview_result_due', 'interview_result_overdue'] }, subjectType: 'interview', subjectId: 'interview-id', status: 'open' },
+      }));
+      expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (selected)');
+      expect(resolveAutomatically).toHaveBeenCalledWith('flag-overdue', 'The interview result was recorded (selected)');
+    });
+
+    it('a field agent recording the owner\'s "Not selected" in the shop (same applyOwnerResult path) closes them too', async () => {
+      await service.applyOwnerResult('interview-id', { result: 'not_selected', resultReason: 'skills' },
+        { otpRequestId: 'otp-1', recordedByStaffId: 'field-1', reason: 'Owner confirmed in the shop' }, confirmedInterview() as never);
+      expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (not selected)');
+    });
+
+    it('closing the reminders never blocks the result', async () => {
+      resolveAutomatically.mockRejectedValue(new Error('db down'));
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await expect(service.submitOwnerResult('single-use-token', {
+        otpRequestId: 'otp-request-id', otpCode: '123456', result: 'selected',
+        selectedSalaryPaise: 1800000, selectedJoiningDate: '2026-12-07',
+      })).resolves.toMatchObject({ result: 'selected' });
+    });
+
+    it('a result recorded while the sweep runs closes the reminder the sweep just raised', async () => {
+      const interview = confirmedInterview();
+      prisma.interview.findMany.mockResolvedValue([interview]);
+      // Read once at the sweep's start (no result), then again after raising: the owner answered meanwhile.
+      prisma.interview.findUnique.mockResolvedValue({ resultRecordedAt: new Date('2026-11-10T14:31:00.000Z'), result: 'selected' });
+      flagFindMany.mockResolvedValue([{ id: 'flag-due' }]);
+      await service.processResultDeadlines(new Date('2026-11-10T14:31:00.000Z'));
+      expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
+      expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (selected)');
+    });
+
+    it('the sweep does not re-read interviews it raised nothing for', async () => {
+      prisma.interview.findMany.mockResolvedValue([{ ...confirmedInterview(), resultRequestSentAt: new Date('2026-11-10T05:31:00.000Z') }]);
+      prisma.reviewFlag.findFirst.mockResolvedValue({ id: 'already-raised' });
+      await service.processResultDeadlines(new Date('2026-11-10T14:31:00.000Z'));
+      expect(prisma.interview.findUnique).not.toHaveBeenCalled();
+      expect(resolveAutomatically).not.toHaveBeenCalled();
+    });
+  });
+
   it('sends a branch vacancy interview result request and OTP to its branch contact', async () => {
     const interview = confirmedInterview();
     interview.vacancy = { ...vacancy, branchId: 'branch-1' };
@@ -620,6 +764,17 @@ describe('InterviewService booking', () => {
       });
       expect(details.reasons).toContain('skills');
       expect(JSON.stringify(details)).not.toContain('+919876543210');
+    });
+
+    it('4 Dec 2026: gives the answer-by time only while it is ahead; once passed (a link resent after 8 PM) it is overdue', async () => {
+      linkService.validateInterviewActionToken.mockReturnValue({ interviewId: 'interview-id', phone: '+911234568812' });
+      // The clock in these tests is 6 Nov: a deadline on 10 Nov is ahead.
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({
+        answerBy: new Date('2026-11-10T14:30:00.000Z'), resultOverdue: false,
+      });
+      prisma.interview.findUnique.mockResolvedValue({ ...confirmedInterview(), resultDueAt: new Date('2026-11-05T14:30:00.000Z') });
+      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({ answerBy: null, resultOverdue: true });
     });
 
     it('the public owner result never carries the candidate record, only his first name', () => {

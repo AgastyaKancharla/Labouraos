@@ -22,6 +22,9 @@ import { FormAction, Note } from '../_kit/kit';
 import { ServerDownload } from '../_kit/download';
 import { MonthlyPay } from '../_kit/MonthlyPay';
 import { PayrollCorrections } from '../_kit/PayrollCorrections';
+import { SalaryAccountLine, SalaryAccountsCard } from '../_kit/SalaryAccounts';
+import { paidOnField, utrField } from '../_kit/kit';
+import { istDateKey as istDayKey } from '../../../lib/format/date';
 import { PAID_FROM } from '../_kit/labels';
 import { STAFF_ROLE, addMonths, dayMonth, istMonthKey, monthName, paidDaysText, shortTime, type SalarySheet, type SheetRow } from '../_kit/payroll';
 import '../_kit/fin.css';
@@ -130,6 +133,7 @@ function PayslipButton({ month, row }: { month: string; row: SheetRow }) {
 
 function PaidCell({ sheet, r }: { sheet: SalarySheet; r: SheetRow }) {
   const paid = r.line?.status === 'paid';
+  const todayIst = istDayKey(useNow(60_000));
   return (
     <>
       <span className="fin-strong">{formatINR(r.netPaise)}</span>
@@ -141,13 +145,19 @@ function PaidCell({ sheet, r }: { sheet: SalarySheet; r: SheetRow }) {
             variant="success"
             size="compact"
             title={`Pay ${formatINR(r.netPaise)} to ${r.name}`}
-            description={`Send ${r.name}'s ${monthName(sheet.month)} salary from the company account, then record the UTR here. The payslip goes to ${r.name} by itself.`}
+            description={
+              <>
+                Send {r.name}&apos;s {monthName(sheet.month)} salary from the company account, then record the UTR here. The payslip goes to {r.name} by itself.
+                <SalaryAccountLine staffId={r.staffId} />
+              </>
+            }
             confirmLabel="Record payment"
             fields={[
-              { name: 'utr', kind: 'text', label: 'UTR from the bank', required: r.netPaise > 0, placeholder: '12-digit UTR', inputMode: 'numeric' },
+              utrField('utr', 'UTR from the bank', r.netPaise > 0),
               { name: 'paidFrom', kind: 'select', label: 'Paid from', options: ['bank_transfer', 'upi'].map((v) => ({ value: v, label: PAID_FROM[v] })) },
+              paidOnField(todayIst),
             ]}
-            run={(v) => api.post(`/finance/salaries/${sheet.month}/lines/${r.line!.id}/pay`, { utr: v.utr, paidFrom: v.paidFrom })}
+            run={(v) => api.post(`/finance/salaries/${sheet.month}/lines/${r.line!.id}/pay`, { utr: v.utr, paidFrom: v.paidFrom, paidOn: v.paidOn || undefined })}
             success={`${r.name} paid and recorded`}
           />
         )}
@@ -310,6 +320,7 @@ export default function Salaries() {
       </Card>
       <PayrollCorrections canAdd={false} />
       <MonthlyPay months={[...new Set([previous, current, addMonths(current, 1)])]} canEdit={false} />
+      <SalaryAccountsCard />
     </div>
   );
 }

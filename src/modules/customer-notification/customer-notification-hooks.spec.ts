@@ -60,6 +60,17 @@ describe('Customer app notification hooks on existing events', () => {
     ]);
   });
 
+  it('4 Dec 2026: a first hire covered by the ₹499 sends no "Payment received … invoice" notice, only the joining confirmations', async () => {
+    const { hooks, notify } = build({
+      payment: {
+        type: 'placement_fee', status: 'succeeded', confirmedBy: 'first_hire_credit',
+        placement: { id: 'pl-1', businessId: 'bz-1', jobSeekerId: 'js-1', joiningDate: new Date(), vacancy: { branchId: null } },
+      },
+    });
+    await hooks.placementFeePaid('pay-covered');
+    expect(notify.mock.calls.map((c) => c[1])).toEqual(['joining_confirmed', 'joining_confirmed']);
+  });
+
   it('a paid replacement salary-upgrade difference (D3) sends the receipt and the joining confirmation too', async () => {
     const { hooks, notify } = build({
       payment: {

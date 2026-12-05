@@ -23,7 +23,8 @@ const NOTE_MAX = 200;
 /** How many earlier reports Home shows. */
 const RECENT_REPORTS = 10;
 
-export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started';
+/** no_guarantee (4 Dec 2026): a ₹499 first hire ("starter") has no replacement, so nothing to report. */
+export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started' | 'no_guarantee';
 
 function validation(message: string, field: string): CustomerApiError {
   return new CustomerApiError(HttpStatus.BAD_REQUEST, CUSTOMER_ERROR_CODES.VALIDATION, message, { field });
@@ -40,6 +41,7 @@ interface PlacementRow {
   joinedDate: Date | null;
   joiningDate: Date | null;
   rootPlacementId: string | null;
+  firstHirePlan?: string | null;
   vacancy: { tradeSkill: string; branchId: string | null };
   jobSeeker: { name: string | null };
   replacementClaims: {
@@ -98,6 +100,7 @@ export class CustomerWorkersService {
         joinedDate: true,
         joiningDate: true,
         rootPlacementId: true,
+        firstHirePlan: true,
         vacancy: { select: { tradeSkill: true, branchId: true } },
         jobSeeker: { select: { name: true } },
         // Every claim, so both "one waits for the Team Lead" and the staff refile rule (claim-refile.ts) can be checked.
@@ -128,6 +131,10 @@ export class CustomerWorkersService {
   /** Dates and state for one placement, worked out the way the staff claim checks them. */
   private async describe(row: PlacementRow, openReports: Set<string>, windowDays: number, reportDays: number) {
     const today = istDayOf(this.clock.now())!;
+    // 4 Dec 2026: the ₹499 first hire has no guarantee — no last day, no report (the staff claim is refused too).
+    if (row.firstHirePlan === 'starter') {
+      return { neverJoined: false, earliest: null, latest: today, guaranteeLastDay: null, state: 'no_guarantee' as WorkerState };
+    }
     const neverJoined = row.status === 'confirmed' && !row.joinedDate && Boolean(row.joiningDate) && istDayOf(row.joiningDate!)! <= today;
     const start = await this.guaranteeStart(row);
     const startDay = start ? istDayOf(start) : null;
@@ -245,6 +252,7 @@ export class CustomerWorkersService {
     if (d.state === 'not_again') throw notAllowed('Our team already decided about this worker; please call us', 'not_again');
     if (d.state === 'not_started') throw notAllowed('This worker has not started yet', 'not_started');
     if (d.state === 'guarantee_over') throw notAllowed('The free replacement time for this worker is over', 'guarantee_over');
+    if (d.state === 'no_guarantee') throw notAllowed('Your ₹499 first hire has no free replacement', 'no_guarantee');
 
     const leftDay = typeof body?.workerLeftOn === 'string' ? istDayOf(body.workerLeftOn) : null;
     if (!leftDay || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.workerLeftOn).trim())) throw validation('workerLeftOn must be a date (YYYY-MM-DD)', 'workerLeftOn');

@@ -478,7 +478,7 @@ describe('Phase 16 Gate End-to-End Proof', () => {
       .expect(200);
 
     // Finance records correct ₹9,440 credit from bank statement
-    const correctPlacementUtr = `UTR-PLACEMENT-${suffix}`;
+    const correctPlacementUtr = `UTRPLACEMENT${suffix}`;
     const manualCreditRes = await request(app.getHttpServer())
       .post('/payments/bank-credits')
       .set('Authorization', `Bearer ${financeToken}`)

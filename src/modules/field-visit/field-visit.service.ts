@@ -872,7 +872,7 @@ export class FieldVisitService {
     if (interview.business.accountAgentId !== staffId && interview.proposedByStaffId !== staffId && !assigned) {
       throw new ForbiddenException('Only the field agent attending this interview can mark the candidate arrived');
     }
-    if (['cancelled', 'declined', 'no_reply'].includes(interview.status)) {
+    if (['cancelled', 'declined', 'no_reply', 'rescheduled'].includes(interview.status)) {
       throw new BadRequestException('This interview is not going ahead');
     }
     if (interview.candidateArrivedAt) return this.presentArrival(interview);
@@ -909,7 +909,7 @@ export class FieldVisitService {
             },
           })
         : await tx.interview.updateMany({
-            where: { id: interviewId, candidateArrivedAt: null, status: { notIn: ['cancelled', 'declined', 'no_reply', 'offered'] } },
+            where: { id: interviewId, candidateArrivedAt: null, status: { notIn: ['cancelled', 'declined', 'no_reply', 'offered', 'rescheduled'] } },
             data: {
               candidateArrivedAt: now,
               candidateArrivedByStaffId: staffId,

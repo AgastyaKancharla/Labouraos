@@ -635,8 +635,15 @@ describe('Customer app API', () => {
       const first = await auth(http().post(`${API}/me/callback-requests`), session.accessToken).send({ topic: 'signup', preferredFrom: '18:00', preferredTo: '21:00' }).expect(201);
       const second = await auth(http().post(`${API}/me/callback-requests`), session.accessToken).send({ topic: 'payment' }).expect(200);
       expect(second.body.id).toBe(first.body.id);
-      const bad = await auth(http().post(`${API}/me/callback-requests`), session.accessToken).send({ topic: 'signup', preferredFrom: '22:00' }).expect(400);
+      const bad = await auth(http().post(`${API}/me/callback-requests`), session.accessToken).send({ topic: 'signup', preferredFrom: '25:00' }).expect(400);
       expect(bad.body.code).toBe('VALIDATION_FAILED');
+    });
+
+    it('takes a late-night or early-morning time (owner, 5 Dec 2026: no calling window)', async () => {
+      const night = await signIn(newPhone());
+      await auth(http().post(`${API}/me/callback-requests`), night.accessToken).send({ topic: 'signup', preferredFrom: '22:00', preferredTo: '23:30' }).expect(201);
+      const early = await auth(http().post(`${API}/me/callback-requests`), (await signIn(newPhone())).accessToken).send({ topic: 'signup', preferredFrom: '06:00', preferredTo: '08:00' }).expect(201);
+      expect(early.body.status).toBe('open');
     });
   });
 

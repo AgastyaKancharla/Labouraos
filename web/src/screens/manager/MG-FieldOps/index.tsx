@@ -1,3 +1,4 @@
+import { periodRangeLabel } from '../../../lib/period';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -77,7 +78,7 @@ export default function ManagerFieldOps() {
 
   return (
     <div className="lb-page">
-      <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title="Field ops · today" subtitle="Visits, proof checks and requests to assign, for your field agents." period={period} onPeriodChange={setPeriod} />
+      <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title={`Field ops · ${period.preset === 'today' ? 'today' : periodRangeLabel(period)}`} subtitle="Visits, proof checks and requests to assign, for your field agents." period={period} onPeriodChange={setPeriod} />
       <StatGrid>
         <StatTile label="Visits" value={s?.visits ?? '—'} tone="royal" loading={q.isPending} />
         {d?.visitsByTeam.map((t) => (

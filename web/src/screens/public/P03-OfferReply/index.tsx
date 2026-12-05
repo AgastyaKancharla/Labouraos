@@ -22,6 +22,7 @@ export default function OfferReply() {
   const [confirmNo, setConfirmNo] = useState(false);
   const [booked, setBooked] = useState<BookedDetails | null>(null);
   const [declined, setDeclined] = useState(false);
+  const [timePassed, setTimePassed] = useState(false);
 
   if (offer.isLoading) return <Loading />;
   if (offer.error || !offer.data) return <LinkProblem error={offer.error} onRetry={() => void offer.refetch()} />;
@@ -35,13 +36,27 @@ export default function OfferReply() {
           <Row label={t('pub.offer.business')}>
             <strong>{booked.businessName}</strong>
           </Row>
-          <Row label={t('pub.offer.address')}>{[booked.address, booked.area].filter(Boolean).join(', ')}</Row>
+          {/* 4 Dec 2026: the area once — not again when the address already names it. */}
+          <Row label={t('pub.offer.address')}>
+            {[booked.address, booked.area && !booked.address.toLowerCase().includes(booked.area.toLowerCase()) ? booked.area : ''].filter(Boolean).join(', ')}
+          </Row>
           <Row label={t('pub.offer.when')}>
             {t('pub.offer.whenValue', { day: dayLabel(booked.slotStartsAt, language), from: timeLabel(booked.slotStartsAt, language), to: timeLabel(booked.slotEndsAt, language) })}
           </Row>
           {booked.contactPerson && <Row label={t('pub.offer.askFor')}>{booked.contactPerson}</Row>}
         </div>
         <Muted>{t('pub.offer.afterNote')}</Muted>
+      </>
+    );
+  }
+  // 4 Dec 2026 (owner): a yes after the interview time has passed confirms nothing; his agent calls with a new time.
+  if (timePassed || o.needsNewTime) {
+    return (
+      <>
+        <PageTitle emoji="🕒">{t('pub.offer.timePassedTitle')}</PageTitle>
+        <Warn>
+          <span data-testid="time-passed">{t('pub.offer.timePassed')}</span>
+        </Warn>
       </>
     );
   }
@@ -60,6 +75,7 @@ export default function OfferReply() {
     try {
       const result = await interviewApi.reply(token, answer);
       if (answer === 'yes' && result.booked) setBooked(result.booked);
+      else if (answer === 'yes' && result.timePassed) setTimePassed(true);
       else setDeclined(true);
     } catch (e) {
       setError(e);

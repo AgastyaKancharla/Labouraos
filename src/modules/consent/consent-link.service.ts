@@ -2,6 +2,7 @@ import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english
 import {
   ConflictException,
   BadRequestException,
+  ForbiddenException,
   HttpStatus,
   Inject,
   Injectable,
@@ -306,6 +307,32 @@ export class ConsentLinkService {
     return record;
   }
 
+  /**
+   * 5 Dec (PR 270 review): an interview link that was already used, for READING only (never for a
+   * new reply). Revoked or expired links, other purposes and links without a phone open nothing.
+   * The caller decides whether the used link may show anything (e.g. a late "yes" waiting for a
+   * new time).
+   */
+  async readUsedInterviewActionToken(token: string, purpose: InterviewLinkPurpose): Promise<{ interviewId: string }> {
+    let row: Awaited<ReturnType<PublicLinkStoreService['findByTokenAllowingUsed']>>;
+    try {
+      row = await this.publicLinks.findByTokenAllowingUsed(token, this.clock.now());
+    } catch (error) {
+      if (error instanceof NotFoundException) throw new BadRequestException('Invalid consent link token');
+      if (error instanceof BadRequestException && error.message === 'Public link has expired') throw new BadRequestException('Consent link has expired');
+      throw error;
+    }
+    const linkPurpose: Record<InterviewLinkPurpose, string> = {
+      candidate_reply: 'offer_reply',
+      candidate_check: 'interview_candidate_result',
+      owner_result: 'interview_owner_result',
+    };
+    if (row.subjectType !== 'interview' || row.purpose !== linkPurpose[purpose] || !row.phone) {
+      throw new BadRequestException('Invalid interview link token');
+    }
+    return { interviewId: row.subjectId };
+  }
+
   async consumeInterviewActionToken(token: string, purpose: InterviewLinkPurpose): Promise<InterviewActionLinkRecord> {
     const record = await this.validateInterviewActionToken(token, purpose);
     await this.publicLinks.markUsed(token, this.clock.now());
@@ -381,6 +408,33 @@ export class ConsentLinkService {
       expiresAt,
       sentBy,
     };
+  }
+
+  /**
+   * 4 Dec 2026 (live test): a Team Lead (own team), a Manager (own tree) or the CEO may send the
+   * terms link to someone on older terms — the same link and route as the agents' "Send terms link"
+   * (POST /consent/links), audited. Rev 211 still holds for every other link: only agents send
+   * registration links, so anyone already on the current terms (or who never did the first consent
+   * step) is refused here.
+   */
+  async sendTermsLinkAsSenior(jobSeekerId: string, actor: { id: string; role: string }, channel?: LinkSendChannel) {
+    const seeker = await this.prisma.jobSeeker.findUnique({ where: { id: jobSeekerId }, select: { id: true, code: true, city: true } });
+    if (!seeker) throw new NotFoundException(`Job seeker '${jobSeekerId}' not found`);
+    const status = await this.legal.status('job_seeker', seeker.id);
+    if (!status.needsReconsent) {
+      throw new ForbiddenException('Team Leads, Managers and the CEO send only the terms link, to someone who accepted older terms. Other links are sent by the agents.');
+    }
+    const sent = await this.createLink(seeker.id, { channel, sentByStaffId: actor.id });
+    await this.auditService.log({
+      actorId: actor.id,
+      action: 'job_seeker.terms_link_sent',
+      entityType: 'job_seeker',
+      entityCode: seeker.code,
+      city: seeker.city,
+      after: { channel: channel ?? 'whatsapp', sentBy: sent.sentBy, acceptedVersion: status.acceptedVersion, currentVersion: status.currentVersion, byRole: actor.role },
+      reason: 'Send terms link (updated terms)',
+    });
+    return sent;
   }
 
   /**

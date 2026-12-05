@@ -4,7 +4,7 @@ import { refundBasis } from '../placement/chain-refund';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { RECEIVED_STATUSES, sumPaise } from '../ceo-portal/ceo-common';
-import { receivedGstPaise } from '../ceo-portal/ceo-money.service';
+import { isCoveredByFirstHire, receivedGstPaise } from '../ceo-portal/ceo-money.service';
 import { invoicedOnPlacement } from '../placement/placement-invoice';
 
 /** How a payment came in, for the books' "Paid by" column (a ₹499 recorded outside the app says how). */
@@ -315,12 +315,12 @@ export class FinanceTaxService {
     const [received, bypass, out, expenses, salaries, returns, unmatched, matchedLater, setAside] = await Promise.all([
       this.prisma.payment.findMany({
         where: { type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
-        select: { code: true, type: true, amount: true, confirmedAt: true, paidAt: true, bankUtr: true, method: true, invoiceCode: true, invoiceGstPaise: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, firstHirePlan: true, invoiceGstPaise: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
+        select: { code: true, type: true, amount: true, confirmedAt: true, confirmedBy: true, paidAt: true, bankUtr: true, method: true, invoiceCode: true, invoiceGstPaise: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, firstHirePlan: true, invoiceGstPaise: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
       }),
       this.bypassInvoicesIn(month),
       this.prisma.payment.findMany({
         where: { type: { in: OUT_TYPES }, status: { in: RECEIVED_STATUSES }, paidAt: { gte: from, lte: to } },
-        select: { code: true, type: true, amount: true, paidAt: true, bankUtr: true, jobSeeker: { select: { code: true, name: true } }, referral: { select: { code: true, name: true } }, placement: { select: { code: true, invoiceCode: true, business: { select: { name: true } } } } },
+        select: { code: true, type: true, amount: true, paidAt: true, bankUtr: true, refundKind: true, jobSeeker: { select: { code: true, name: true } }, referral: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, business: { select: { name: true } } } } },
       }),
       this.prisma.expense.findMany({ where: { status: 'paid', paidAt: { gte: from, lte: to } }, select: { code: true, category: true, supplier: true, description: true, amountPaise: true, gstPaise: true, paidAt: true, paidFrom: true, paymentReference: true } }),
       this.prisma.payrollLine.findMany({ where: { status: 'paid', paidAt: { gte: from, lte: to } }, select: { staffCode: true, name: true, netPaise: true, paidAt: true, utr: true, paidFrom: true, run: { select: { month: true } } } }),
@@ -337,6 +337,8 @@ export class FinanceTaxService {
     type Row = { at: Date; cells: CsvValue[] };
     const lines: Row[] = [];
     for (const p of received) {
+      // A ₹0 fee covered by the ₹499 first hire is not money in: the ₹499 has its own line (4 Dec 2026).
+      if (isCoveredByFirstHire(p)) continue;
       const at = p.confirmedAt ?? p.paidAt!;
       const isUpgrade = p.type === 'replacement_upgrade';
       // 1 Dec 2026: the business's ₹499 first hire and a first hire adding the guarantee are business money.
@@ -358,8 +360,12 @@ export class FinanceTaxService {
       lines.push({ at: b.at, cells: [istDay(b.at), 'In', 'No-bypass charge', b.business?.name ?? '', b.invoiceCode, rupees(b.payment.amount), rupees(b.gstPaise), rupees(b.payment.tdsReceivable?.amountPaise ?? 0), b.payment.bankUtr ?? '', paidByLabel(b.payment.method)] });
     }
     for (const p of out) {
-      const what = p.type === 'referral_payout' ? 'Referral payout' : p.type === 'joining_reward' ? 'Joining reward' : p.placement ? 'Business refund' : 'Registration refund';
-      const party = p.referral ? `${p.referral.code} ${p.referral.name}` : p.placement ? (p.placement.business?.name ?? p.placement.code) : `${p.jobSeeker?.code ?? ''} ${p.jobSeeker?.name ?? ''}`.trim();
+      // S5 (5 Dec 2026): a business's ₹499 first hire refunded (nobody selected in time) has no
+      // placement and no job seeker: it is the business's refund, with the business as the party.
+      const firstHireRefund = p.type === 'refund' && !p.placement && !p.jobSeeker && (p.refundKind === 'first_hire_unfilled' || Boolean(p.business));
+      const what =
+        p.type === 'referral_payout' ? 'Referral payout' : p.type === 'joining_reward' ? 'Joining reward' : p.type === 'duplicate_refund' ? 'Paid twice · extra refunded' : p.placement ? 'Business refund' : firstHireRefund ? 'Business first-hire refund' : 'Registration refund';
+      const party = p.referral ? `${p.referral.code} ${p.referral.name}` : p.placement ? (p.placement.business?.name ?? p.placement.code) : firstHireRefund ? (p.business?.name ?? '') : `${p.jobSeeker?.code ?? ''} ${p.jobSeeker?.name ?? ''}`.trim();
       lines.push({ at: p.paidAt!, cells: [istDay(p.paidAt!), 'Out', what, party, p.placement?.invoiceCode ? `${p.code} (against ${p.placement.invoiceCode})` : p.code, rupees(-p.amount), '', '', p.bankUtr ?? '', 'UPI'] });
     }
     for (const e of expenses) lines.push({ at: e.paidAt!, cells: [istDay(e.paidAt!), 'Out', `Expense · ${e.category}`, e.supplier, e.code, rupees(-e.amountPaise), rupees(e.gstPaise), '', e.paymentReference ?? '', e.paidFrom ?? ''] });
@@ -373,6 +379,24 @@ export class FinanceTaxService {
       lines.push({ at: c.receivedAt, cells: [istDay(c.receivedAt), 'In', "Held, not Laboura's (set aside)", [c.payerName, c.ignoredReason].filter(Boolean).join(' · '), `Credit ${c.bankUtr}`, rupees(c.amountPaise), '', '', c.bankUtr, 'UPI'] });
     }
     for (const u of unmatched) lines.push({ at: u.receivedAt, cells: [istDay(u.receivedAt), 'In', 'Not matched yet', u.payerName ?? '', '', rupees(u.amountPaise), '', '', u.bankUtr, 'UPI'] });
+    // S4 (5 Dec 2026): the "In" side of money that came in and went back out — a credit returned to
+    // the payer and a duplicate ₹499 (its refund is an "Out" line above) — so the file's net equals
+    // the bank's movement.
+    const [returnedIn, duplicatesIn] = await Promise.all([
+      this.prisma.bankCredit.findMany({ where: { status: 'returned', receivedAt: { gte: from, lte: to } }, select: { bankUtr: true, amountPaise: true, receivedAt: true, payerName: true, returnedUtr: true } }),
+      this.prisma.bankCredit.findMany({
+        where: { status: 'matched', receivedAt: { gte: from, lte: to }, matchedPayment: { type: 'duplicate_refund' } },
+        select: { bankUtr: true, amountPaise: true, receivedAt: true, payerName: true, matchedPayment: { select: { code: true, jobSeeker: { select: { code: true, name: true } } } } },
+      }),
+    ]);
+    for (const c of returnedIn) {
+      lines.push({ at: c.receivedAt, cells: [istDay(c.receivedAt), 'In', 'Unclaimed money (returned to the payer)', c.payerName ?? '', `Credit ${c.bankUtr}`, rupees(c.amountPaise), '', '', c.bankUtr, 'UPI'] });
+    }
+    for (const c of duplicatesIn) {
+      const js = c.matchedPayment?.jobSeeker;
+      const party = js ? `${js.code} ${js.name}`.trim() : (c.payerName ?? '');
+      lines.push({ at: c.receivedAt, cells: [istDay(c.receivedAt), 'In', 'Paid twice (₹499 again, to refund)', party, c.matchedPayment?.code ?? `Credit ${c.bankUtr}`, rupees(c.amountPaise), '', '', c.bankUtr, 'UPI'] });
+    }
     lines.sort((a, b) => a.at.getTime() - b.at.getTime());
     return {
       filename: `books-${month}.csv`,

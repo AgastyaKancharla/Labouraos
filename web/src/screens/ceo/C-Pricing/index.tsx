@@ -77,7 +77,7 @@ export const RULES: Rule[] = [
   { name: 'No-bypass', fields: [{ key: 'noBypassMonths', label: 'Months', kind: 'int' }, { key: 'noBypassPenaltyPercent', label: 'Penalty % on top of the fee', kind: 'int' }], show: (p) => `${n(p, 'noBypassMonths')} months · ${Math.round(n(p, 'placementFeePercent') * (100 + n(p, 'noBypassPenaltyPercent'))) / 100}% of the first month's salary + GST (${n(p, 'noBypassPenaltyPercent') === 0 ? 'the fee itself' : `the fee + ${n(p, 'noBypassPenaltyPercent')}% on top`}) · new agreements only: a signed business keeps the terms it signed` },
   { name: 'Referral payout', fields: [{ key: 'referralPayoutPaise', label: 'Payout', kind: 'paise' }], show: (p) => `${formatINR(n(p, 'referralPayoutPaise'))} when the referred person joins` },
   { name: 'Joining reward', fields: [{ key: 'joiningRewardPaise', label: 'Reward', kind: 'paise' }, { key: 'joiningRewardAfterDays', label: 'After days in the job', kind: 'int' }], show: (p) => (!(n(p, 'joiningRewardPaise') === 0) ? `${formatINR(n(p, 'joiningRewardPaise'))} after ${n(p, 'joiningRewardAfterDays')} days in the job` : 'None (job seeker terms 1.3)') },
-  { name: 'Calling hours', fields: [{ key: 'callingHoursStart', label: 'From', kind: 'time' }, { key: 'callingHoursEnd', label: 'To', kind: 'time' }], show: (p) => `${t12(p.callingHoursStart)} – ${t12(p.callingHoursEnd)}` },
+  // "Calling hours" removed (owner decision, 5 Dec 2026): staff may call at any time of day.
   {
     name: 'Shift and production',
     fields: [
@@ -107,8 +107,8 @@ export const RULES: Rule[] = [
   { name: 'Paid leave', fields: [{ key: 'casualLeavePerMonth', label: 'Casual a month', kind: 'int' }, { key: 'emergencyLeavePerMonth', label: 'Emergency a month', kind: 'int' }], show: (p) => `${n(p, 'casualLeavePerMonth') + n(p, 'emergencyLeavePerMonth')} a month (${n(p, 'casualLeavePerMonth')} casual, ${n(p, 'emergencyLeavePerMonth')} emergency) · carries forward` },
   {
     name: 'Approval limits (Finance)',
-    fields: [{ key: 'financeBusinessRefundLimitPaise', label: 'Business refund up to', kind: 'paise' }, { key: 'financeExpenseLimitPaise', label: 'Expense up to', kind: 'paise' }],
-    show: (p) => `Finance approves refunds up to ${formatINR(n(p, 'financeBusinessRefundLimitPaise'))} and expenses up to ${formatINR(n(p, 'financeExpenseLimitPaise'))}; above that, the CEO`,
+    fields: [{ key: 'financeBusinessRefundLimitPaise', label: 'Business refund up to', kind: 'paise' }, { key: 'financeExpenseLimitPaise', label: 'Expense limit (this and above: the CEO)', kind: 'paise' }],
+    show: (p) => `Finance approves refunds up to ${formatINR(n(p, 'financeBusinessRefundLimitPaise'))} (above that, the CEO) and expenses below ${formatINR(n(p, 'financeExpenseLimitPaise'))} (that amount and above, the CEO)`,
     save: (v) => api.put('/pricing/approval-limits', { businessRefundLimitPaise: v.financeBusinessRefundLimitPaise, expenseLimitPaise: v.financeExpenseLimitPaise }),
   },
 ];

@@ -128,7 +128,7 @@ export function CorrectNameButton({ jobSeekerId, currentName }: { jobSeekerId: s
           </>
         }
       >
-        <p style={{ marginTop: 0 }}>Type the name exactly as it is on his ID. The change and your reason are kept in the audit log.</p>
+        <p style={{ marginTop: 0 }}>Type the name exactly as it is on their ID. The change and your reason are kept in the audit log.</p>
         <TextField label="Full name" value={name} onChange={setName} required />
         <TextField label="Reason" value={reason} onChange={setReason} required />
       </Modal>

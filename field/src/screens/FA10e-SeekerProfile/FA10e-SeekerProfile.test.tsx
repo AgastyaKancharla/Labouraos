@@ -39,6 +39,11 @@ const registration = status({
 function render(p: SeekerPage, params: Record<string, string> = { id: 'js-uuid' }) {
   (useLocalSearchParams as jest.Mock).mockReturnValue(params);
   const table = routeTable({
+    '/job-seekers/js-uuid/hits': [
+      { id: 'h-old', reason: 'no_pickup', recordedAt: '2026-11-20T10:00:00Z', reversedAt: '2026-11-21T10:00:00Z', supersededAt: null },
+      { id: 'h-1', reason: 'no_pickup', recordedAt: '2026-11-23T10:00:00Z', reversedAt: null, supersededAt: null },
+    ],
+    'POST /requests': { ref: 'hit_removal.r1' },
     '/field-work/job-seekers/js-uuid/page': p,
     '/screens/call-registration/job-seekers/js-uuid': registration,
     'POST /consent/links': { expiresAt: '2026-11-24T00:00:00Z' },
@@ -48,6 +53,27 @@ function render(p: SeekerPage, params: Record<string, string> = { id: 'js-uuid' 
 }
 
 describe('FA10e the job seeker profile (Laboura Field lists, 22 Nov evening)', () => {
+  it('5 Dec (M-1): "Ask to remove a hit" sends the hit and the reason to the Team Lead', async () => {
+    const { calls } = await render(page({ hits: 1, status: 'active' }));
+    await waitFor(() => screen.getByTestId('fa10e-hit-ask'));
+    await fireEvent.press(screen.getByTestId('fa10e-hit-ask'));
+    await waitFor(() => screen.getByTestId('fa10e-hit-which-h-1'));
+    // Only the hit that still counts is offered.
+    expect(screen.getByTestId('fa10e-hit-which-h-1')).toHaveTextContent(/No pickup/);
+    expect(screen.queryByTestId('fa10e-hit-which-h-old')).toBeNull();
+    expect(screen.getByTestId('fa10e-hit-send')).toBeDisabled();
+    await fireEvent.changeText(screen.getByTestId('fa10e-hit-reason'), 'He was in hospital that day');
+    await fireEvent.press(screen.getByTestId('fa10e-hit-send'));
+    await waitFor(() => expect(calls).toContainEqual({ method: 'POST', path: '/requests', body: { kind: 'hit_removal', hitId: 'h-1', reason: 'He was in hospital that day' } }));
+    await waitFor(() => screen.getByTestId('fa10e-hit-asked'));
+  });
+
+  it('no "Ask to remove a hit" without a hit', async () => {
+    await render(page());
+    await waitFor(() => screen.getByTestId('fa10e-guarantee'));
+    expect(screen.queryByTestId('fa10e-hit-ask')).toBeNull();
+  });
+
   it('photo and name on top; where he is stuck (Waiting, no resend); steps ✓ / …; details; history', async () => {
     await render(page());
     await waitFor(() => screen.getByTestId('fa10e-top'));
@@ -61,7 +87,7 @@ describe('FA10e the job seeker profile (Laboura Field lists, 22 Nov evening)', (
     expect(screen.getByTestId('fa10e-step-consent')).toHaveTextContent(/^✓Consent/);
     expect(screen.getByTestId('fa10e-step-idCheck')).toHaveTextContent(/^…ID check/);
     expect(screen.getByTestId('fa10e-details')).toHaveTextContent(/Also.*Helper.*Age.*27.*Speaks.*Kannada, Telugu.*Last job.*Cook · Udupi Hotel.*by you/);
-    expect(screen.getByTestId('fa10e-guarantee')).toHaveTextContent(/Starts when he has paid and his ID is verified/);
+    expect(screen.getByTestId('fa10e-guarantee')).toHaveTextContent(/Starts when they have paid and their ID is verified/);
     expect(screen.getByTestId('fa10e-history')).toHaveTextContent(/ID sent for checking.*Consent given.*Registration link sent.*Registered/);
     // No rupee amounts on the profile.
     expect(screen.queryByText(/₹/)).toBeNull();

@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { DateRange, RECEIVED_STATUSES, contains, daysSince, sumPaise } from '../ceo-portal/ceo-common';
+import { assertBankDayOpen, matchWindowEnd } from './money-dates';
+import { assertUtrShape } from '../../common/money/utr-registry';
 import { invoicePath } from '../placement/invoice-link';
 import { invoicedOnPlacement, owedOnPlacement, placementInvoiceAmounts } from '../placement/placement-invoice';
 import { receiptToken } from '../payment/receipt-link';
@@ -65,6 +67,8 @@ export class FinanceBooksService {
     const creditWhere: Prisma.BankCreditWhereInput = {
       AND: [
         { OR: [{ receivedAt: { gte: range.from, lte: range.to } }, { status: 'unmatched' }] },
+        // 5 Dec 2026: a credit voided as typed wrongly is not money in (the audit log keeps it).
+        { NOT: { status: 'void' } },
         ...(filters.search
           ? [
               {
@@ -221,6 +225,9 @@ export class FinanceBooksService {
     const rows = all.filter((r) => {
       if (filters.type === 'placement_fee' && r.for?.type !== 'placement_fee') return false;
       if (filters.type === 'bypass_charge' && r.for?.type !== 'bypass_charge') return false;
+      // S7 (5 Dec 2026): the business's ₹499 first hire and a guarantee added later.
+      if (filters.type === 'first_hire_fee' && r.for?.type !== 'first_hire_fee') return false;
+      if (filters.type === 'guarantee_upgrade' && r.for?.type !== 'guarantee_upgrade') return false;
       if (filters.type === 'activation' && !['activation', 'reactivation'].includes(r.for?.type ?? '')) return false;
       if (!filters.status) return true;
       if (filters.status === 'needs') return MONEY_IN_NEEDS_YOU.includes(r.status);
@@ -252,7 +259,8 @@ export class FinanceBooksService {
           where: {
             status: 'pending',
             type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'bypass_charge', 'first_hire_fee', 'guarantee_upgrade'] },
-            createdAt: { gte: since, lte: new Date(credit.receivedAt.getTime() + 60_000) },
+            // S1 (5 Dec 2026): a credit with a date only is matched to a request made any time that day.
+            createdAt: { gte: since, lte: matchWindowEnd(credit) },
             OR: [{ amount: { gte: credit.amountPaise } }, { expectedAmountPaise: { gte: credit.amountPaise } }],
           },
           take: 500,
@@ -397,8 +405,9 @@ export class FinanceBooksService {
 
   /** "Return the money": unclaimed money goes back to the same UPI ID, with the UTR recorded. */
   async returnCredit(creditId: string, input: { utr?: unknown; reason?: unknown }, actorId: string, now = new Date()) {
-    const utr = typeof input.utr === 'string' ? input.utr.trim() : '';
-    if (!utr) throw new BadRequestException('Type the UTR of the money sent back');
+    const typed = typeof input.utr === 'string' ? input.utr.trim() : '';
+    if (!typed) throw new BadRequestException('Type the UTR of the money sent back');
+    const utr = assertUtrShape(typed);
     const reason = typeof input.reason === 'string' && input.reason.trim() ? input.reason.trim() : 'Nothing matches: returned to the payer';
     await this.assertMoneyRole(actorId);
     const credit = await this.prisma.bankCredit.findUnique({ where: { id: creditId } });
@@ -406,6 +415,8 @@ export class FinanceBooksService {
     if (credit.status !== 'unmatched') throw new BadRequestException(`This credit is ${credit.status}; only an unmatched credit is returned`);
     // A closed month never changes: its credits are not returned from here.
     if (this.locks) await this.locks.assertOpenOn(credit.receivedAt, 'its bank credits');
+    // The money goes out today: a closed bank day would no longer agree with the bank (5 Dec 2026).
+    await assertBankDayOpen(this.prisma, now, 'money returned');
     await assertUtrUnused(this.prisma, utr);
     const claimed = await this.prisma.bankCredit
       .updateMany({
@@ -444,7 +455,7 @@ export class FinanceBooksService {
   private async movements(from: Date, to: Date) {
     const [credits, outs, expenses, returns, salaries] = await Promise.all([
       this.prisma.bankCredit.findMany({
-        where: { receivedAt: { gte: from, lte: to } },
+        where: { receivedAt: { gte: from, lte: to }, NOT: { status: 'void' } },
         include: { matchedPayment: { select: { id: true, code: true, type: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, business: { select: { name: true } } } } } }, tdsReceivable: { select: { id: true } } },
       }),
       this.prisma.payment.findMany({
@@ -533,7 +544,10 @@ export class FinanceBooksService {
     const fromDay = istDay(range.from);
     const toDay = istDay(range.to > now ? now : range.to);
     const lastCloseBefore = await this.prisma.bankDayClose.findFirst({ where: { day: { lt: fromDay } }, orderBy: { day: 'desc' } });
-    const start = lastCloseBefore ? new Date(istDayBounds(lastCloseBefore.day).to.getTime() + 1) : new Date(0);
+    // 5 Dec 2026: the opening balance typed from the statement, where the books start (not ₹0).
+    const ob = await this.openingBalance();
+    const fromClose = Boolean(lastCloseBefore && (!ob || lastCloseBefore.day >= ob.day));
+    const start = fromClose ? new Date(istDayBounds(lastCloseBefore!.day).to.getTime() + 1) : ob ? istDayBounds(ob.day).from : new Date(0);
     const end = istDayBounds(toDay).to;
     const lines = await this.movements(start, end);
     const closes = await this.prisma.bankDayClose.findMany({ where: { day: { gte: fromDay, lte: toDay } } });
@@ -543,10 +557,12 @@ export class FinanceBooksService {
     const closerName = new Map(closers.map((s) => [s.id, s.name]));
     const rangeStart = istDayBounds(fromDay).from;
     const before = lines.filter((l) => new Date(l.at) < rangeStart);
-    let opening = (lastCloseBefore?.bankClosingPaise ?? 0) + sumPaise(before.filter((l) => l.direction === 'credit').map((l) => l.amountPaise)) - sumPaise(before.filter((l) => l.direction === 'debit').map((l) => l.amountPaise));
+    let opening = (fromClose ? lastCloseBefore!.bankClosingPaise : (ob?.amountPaise ?? 0)) + sumPaise(before.filter((l) => l.direction === 'credit').map((l) => l.amountPaise)) - sumPaise(before.filter((l) => l.direction === 'debit').map((l) => l.amountPaise));
     const dayRows: Array<
       ReturnType<typeof bankDay> & {
         day: string;
+        /** 5 Dec 2026: a day before the opening balance — the books start after it; it is never closed. */
+        beforeOpening: boolean;
         unmatched: number;
         closed: null | { bankClosingPaise: number; differencePaise: number; note: string | null; closedBy: string | null; closedAt: string; stale: boolean; booksClosingAtClosePaise: number; differenceNowPaise: number };
       }
@@ -554,12 +570,16 @@ export class FinanceBooksService {
     let cursor = fromDay;
     let guard = 0;
     while (cursor <= toDay && guard < MAX_BANK_DAYS) {
-      const { inPaise, outPaise } = this.sumDay(lines, cursor);
+      // The books start on the opening balance's day with the balance typed from the statement.
+      if (ob && cursor === ob.day) opening = ob.amountPaise;
+      const beforeOpening = Boolean(ob && cursor < ob.day);
+      const { inPaise, outPaise } = beforeOpening ? { inPaise: 0, outPaise: 0 } : this.sumDay(lines, cursor);
       const close = closeBy.get(cursor);
-      const d = bankDay(opening, inPaise, outPaise, close?.bankClosingPaise ?? null);
+      const d = bankDay(beforeOpening ? 0 : opening, inPaise, outPaise, close?.bankClosingPaise ?? null);
       dayRows.push({
         ...d,
         day: cursor,
+        beforeOpening,
         unmatched: lines.filter((l) => istDay(new Date(l.at)) === cursor && l.status === 'unknown').length,
         // A line added to a day after it was closed (e.g. a credit typed in from the
         // statement later) changes our books' closing: the close is marked stale,
@@ -594,16 +614,27 @@ export class FinanceBooksService {
         lastBankClosingPaise: lastClosed?.bankClosingPaise ?? null,
         staleClosedDays: dayRows.filter((r) => r.closed?.stale).map((r) => r.day),
         linesToSort: await this.prisma.bankCredit.count({ where: { status: 'unmatched' } }),
+        openingBalance: ob ? { day: ob.day, amountPaise: ob.amountPaise, note: ob.note, setAt: ob.setAt.toISOString() } : null,
       },
     };
   }
 
-  /** Balance in our books now: the last closed day's bank balance plus everything since. */
+  /** 5 Dec 2026: the one-time opening balance (BankOpeningBalance), or null when not set. */
+  async openingBalance(): Promise<{ day: string; amountPaise: number; note: string | null; setAt: Date; setByStaffId: string } | null> {
+    const model = (this.prisma as unknown as { bankOpeningBalance?: { findUnique: (a: { where: { singleton: string } }) => Promise<{ day: string; amountPaise: number; note: string | null; setAt: Date; setByStaffId: string } | null> } }).bankOpeningBalance;
+    if (!model?.findUnique) return null;
+    return model.findUnique({ where: { singleton: 'bank' } });
+  }
+
+  /** Balance in our books now: the last closed day's bank balance (or the opening balance) plus everything since. */
   async booksBalance(now = new Date()): Promise<number> {
     const last = await this.prisma.bankDayClose.findFirst({ orderBy: { day: 'desc' } });
-    const start = last ? new Date(istDayBounds(last.day).to.getTime() + 1) : new Date(0);
+    const ob = await this.openingBalance();
+    const fromClose = Boolean(last && (!ob || last.day >= ob.day));
+    const start = fromClose ? new Date(istDayBounds(last!.day).to.getTime() + 1) : ob ? istDayBounds(ob.day).from : new Date(0);
+    const base = fromClose ? last!.bankClosingPaise : (ob?.amountPaise ?? 0);
     const lines = await this.movements(start, now);
-    return (last?.bankClosingPaise ?? 0) + sumPaise(lines.filter((l) => l.direction === 'credit').map((l) => l.amountPaise)) - sumPaise(lines.filter((l) => l.direction === 'debit').map((l) => l.amountPaise));
+    return base + sumPaise(lines.filter((l) => l.direction === 'credit').map((l) => l.amountPaise)) - sumPaise(lines.filter((l) => l.direction === 'debit').map((l) => l.amountPaise));
   }
 
   /** Today's movements (Money today: "Money moving today"). */
@@ -613,7 +644,7 @@ export class FinanceBooksService {
   }
 
   /** Close one IST day: every line matched, and the bank's closing balance agrees (or a written reason). */
-  async closeDay(input: { day?: unknown; bankClosingPaise?: unknown; note?: unknown }, actorId: string, now = new Date()) {
+  async closeDay(input: { day?: unknown; bankClosingPaise?: unknown; note?: unknown; confirmEarlierOpen?: unknown }, actorId: string, now = new Date()) {
     await this.assertMoneyRole(actorId);
     if (typeof input.day !== 'string') throw new BadRequestException('day must be yyyy-mm-dd');
     let bounds: { from: Date; to: Date };
@@ -633,8 +664,10 @@ export class FinanceBooksService {
     }
     const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 300) : null;
     if (await this.prisma.bankDayClose.findUnique({ where: { day } })) throw new ConflictException(`${day} is already closed`);
-    const later = await this.prisma.bankDayClose.findFirst({ where: { day: { gt: day } }, select: { day: true } });
-    if (later) throw new BadRequestException(`${later.day} is already closed, so earlier days cannot be closed now`);
+    const ob = await this.openingBalance();
+    if (ob && day < ob.day) throw new BadRequestException(`The books start on ${ob.day} with the opening balance, so ${day} is not closed`);
+    const later = await this.prisma.bankDayClose.findFirst({ where: { day: { gt: day } }, orderBy: { day: 'desc' }, select: { day: true } });
+    if (later) throw new BadRequestException(`${later.day} is already closed, so ${day} cannot be closed now. Reopen the later closed days on Bank first (newest first), then close the days in order.`);
     const unmatched = await this.prisma.bankCredit.count({ where: { status: 'unmatched', receivedAt: { gte: bounds.from, lte: bounds.to } } });
     if (unmatched > 0) throw new BadRequestException(`${unmatched} credit${unmatched === 1 ? '' : 's'} on ${day} still need${unmatched === 1 ? 's' : ''} matching or returning before the day is closed`);
     const view = await this.bank({ from: bounds.from, to: bounds.to }, now);
@@ -642,7 +675,22 @@ export class FinanceBooksService {
     if (!row) throw new BadRequestException('Could not work out that day');
     const differencePaise = bankClosingPaise - row.booksClosingPaise;
     if (differencePaise !== 0 && !note) {
-      throw new BadRequestException(`The bank says ${bankClosingPaise} paise but our books say ${row.booksClosingPaise} paise. Record the missing line (for example bank charges as an expense) or write why they differ.`);
+      throw new BadRequestException(`The bank says ${rupeesText(bankClosingPaise)} but our books say ${rupeesText(row.booksClosingPaise)}. Record the missing line (for example bank charges as an expense) or write why they differ.`);
+    }
+    // S16 (5 Dec 2026): closing a newer day locks every earlier open day until it is reopened.
+    // Never silently: the days are listed and the close needs confirmEarlierOpen.
+    if (input.confirmEarlierOpen !== true) {
+      const open = await this.earlierOpenDays(day, ob?.day ?? null);
+      if (open.days.length) {
+        const shown = open.days.slice(0, 10).join(', ');
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          code: 'earlier_days_open',
+          days: open.days,
+          message: `${open.days.length} earlier day${open.days.length === 1 ? ' is' : 's are'} not closed yet: ${shown}${open.days.length > 10 ? ` and ${open.days.length - 10} more` : ''}${open.capped ? ' (and older days)' : ''}. Close them first, oldest first. Closing ${day} now means they can only be closed after ${day} is reopened.`,
+        });
+      }
     }
     const closed = await this.prisma.bankDayClose.create({
       data: {
@@ -663,11 +711,44 @@ export class FinanceBooksService {
       action: 'bank_day.closed',
       entityType: 'BankDayClose',
       entityCode: day,
-      after: { openingPaise: row.openingPaise, inPaise: row.inPaise, outPaise: row.outPaise, booksClosingPaise: row.booksClosingPaise, bankClosingPaise, differencePaise },
+      after: { openingPaise: row.openingPaise, inPaise: row.inPaise, outPaise: row.outPaise, booksClosingPaise: row.booksClosingPaise, bankClosingPaise, differencePaise, ...(input.confirmEarlierOpen === true ? { earlierDaysLeftOpen: true } : {}) },
       changedFields: ['bankClosingPaise'],
       reason: note,
     });
     return closed;
+  }
+
+  /**
+   * Open (not closed) days before `day`, oldest first: from the day after the last closed day before
+   * it — else the opening balance's day, else the first day with any money in the books — up to the
+   * day before. At most 62 days are looked at (`capped` says there are older ones).
+   */
+  async earlierOpenDays(day: string, openingDay: string | null): Promise<{ days: string[]; capped: boolean }> {
+    const lastClose = await this.prisma.bankDayClose.findFirst({ where: { day: { lt: day } }, orderBy: { day: 'desc' }, select: { day: true } });
+    let startDay: string | null = null;
+    if (lastClose && (!openingDay || lastClose.day >= openingDay)) startDay = nextDay(lastClose.day);
+    else if (openingDay) startDay = openingDay;
+    else {
+      const first = await this.prisma.bankCredit.findFirst({ where: { NOT: { status: 'void' } }, orderBy: { receivedAt: 'asc' }, select: { receivedAt: true } });
+      const firstOut = await this.prisma.payment.findFirst({ where: { type: { in: OUT_TYPES }, status: { in: RECEIVED_STATUSES }, paidAt: { not: null } }, orderBy: { paidAt: 'asc' }, select: { paidAt: true } });
+      const firsts = [first?.receivedAt, firstOut?.paidAt].filter((d): d is Date => Boolean(d)).map((d) => istDay(d));
+      startDay = firsts.length ? firsts.sort()[0] : null;
+    }
+    if (!startDay || startDay >= day) return { days: [], capped: false };
+    const days: string[] = [];
+    let cursor = startDay;
+    let capped = false;
+    // Only the 62 days just before `day` are listed.
+    const earliest = istDay(new Date(istDayBounds(day).from.getTime() - MAX_BANK_DAYS * 86_400_000));
+    if (cursor < earliest) {
+      cursor = earliest;
+      capped = true;
+    }
+    while (cursor < day) {
+      days.push(cursor);
+      cursor = nextDay(cursor);
+    }
+    return { days, capped };
   }
 
   // ------------------------------------------------------------ invoices
@@ -903,4 +984,16 @@ export class FinanceBooksService {
     const staff = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { role: true } });
     if (!staff || !['ceo', 'finance'].includes(staff.role)) throw new ForbiddenException('Only Finance or the CEO handles the books');
   }
+}
+
+/** The IST day after a day key. */
+function nextDay(day: string): string {
+  return istDay(new Date(istDayBounds(day).to.getTime() + 1));
+}
+
+/** "₹12,345.50" for messages (never paise). */
+function rupeesText(paise: number): string {
+  const sign = paise < 0 ? '−' : '';
+  const abs = Math.abs(paise);
+  return `${sign}₹${Math.floor(abs / 100).toLocaleString('en-IN')}${abs % 100 ? `.${String(abs % 100).padStart(2, '0')}` : ''}`;
 }

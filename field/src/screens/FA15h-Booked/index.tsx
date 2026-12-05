@@ -12,6 +12,7 @@ import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { Note, QueryView, StepRow, useParam, useSellingSettings } from '../_selling';
+import { InterviewChangeSection } from '../_selling/InterviewChange';
 
 /**
  * FA15h — Interview booked. What happens next, all automatic: the candidate
@@ -48,7 +49,9 @@ function Booked({ interview: i }: { interview: InterviewView }) {
   const dayShort = day.split(' ')[0];
   return (
     <>
-      <Banner tone="ok" icon="calendar" title={t('fa15h.booked', { when })} testID="booked" />
+      {/* 4 Dec 2026: a moved or cancelled interview says so instead of "booked". */}
+      {i.status === 'rescheduled' || i.status === 'cancelled' ? null : <Banner tone="ok" icon="calendar" title={t('fa15h.booked', { when })} testID="booked" />}
+      <InterviewChangeSection interview={i} />
       <Card title={t('fa15h.next')} icon="calendar" accent="royal">
         <StepRow
           label={i.interviewType === 'phone' ? t('fa15h.phoneCall', { name: i.candidate.firstName }) : t('fa15h.candidateMessages', { name: i.candidate.firstName })}

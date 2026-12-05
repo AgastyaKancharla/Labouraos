@@ -41,6 +41,12 @@ export class CustomerNotificationHooks {
     await this.safely('selection_cancelled', () => this.notifications.notify({ jobSeekerId: placement.jobSeekerId }, 'selection_cancelled', {}, { dedupeKey: `selection_cancelled:${placement.id}` }));
   }
 
+  /** 4 Dec 2026: staff cancelled an interview ("Cancel interview"): both sides hear interview_cancelled. */
+  async interviewCancelled(interview: { id: string; jobSeekerId: string; businessId: string }): Promise<void> {
+    await this.safely('interview_cancelled', () => this.notifications.notify({ jobSeekerId: interview.jobSeekerId }, 'interview_cancelled', {}, { dedupeKey: `interview_cancelled:${interview.id}` }));
+    await this.safely('interview_cancelled', () => this.notifications.notify({ businessId: interview.businessId }, 'interview_cancelled', {}, { dedupeKey: `interview_cancelled:business:${interview.businessId}:${interview.id}` }));
+  }
+
   private async guaranteeDays(): Promise<number | null> {
     const policy = await this.prisma.pricingPolicy.findFirst({
       where: { effectiveFrom: { lte: new Date() } },
@@ -99,12 +105,16 @@ export class CustomerNotificationHooks {
       const placement = payment?.placement;
       // A replacement's salary-upgrade difference (D3) releases the joining like a placement fee.
       if (!payment || !['placement_fee', 'replacement_upgrade'].includes(payment.type) || payment.status !== 'succeeded' || !placement) return;
-      await this.notifications.notify(
-        { businessId: placement.businessId },
-        'fee_paid',
-        {},
-        { dedupeKey: `fee_paid:${paymentId}`, selfAction: payment.confirmedBy === 'gateway' },
-      );
+      // 4 Dec 2026 (live test): a first hire covered by the ₹499 is no new payment and has no invoice of
+      // its own — no "Payment received … your invoice" notice; the joining notices below still go.
+      if (payment.confirmedBy !== 'first_hire_credit') {
+        await this.notifications.notify(
+          { businessId: placement.businessId },
+          'fee_paid',
+          {},
+          { dedupeKey: `fee_paid:${paymentId}`, selfAction: payment.confirmedBy === 'gateway' },
+        );
+      }
       if (placement.joiningDate) {
         await this.notifications.notify({ jobSeekerId: placement.jobSeekerId }, 'joining_confirmed', {}, { dedupeKey: `joining_confirmed:${placement.id}` });
         await this.notifications.notify(

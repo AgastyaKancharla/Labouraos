@@ -5,7 +5,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { ATTENDANCE_ROLES, AttendanceDaysService, DayRow } from '../attendance/attendance-days.service';
 import { AttendanceReportsService } from '../attendance/attendance-reports.service';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
-import { DateRange, DAY_MS, istDayKey, istStartOfMonth, percent, average } from './ceo-common';
+import { DateRange, DAY_MS, istDayKey, istStartOfMonth, percent, average, fieldVacanciesThisWeekWhere } from './ceo-common';
 import { teamLabel } from './ceo-team.service';
 import { calculateHaversineDistanceMeters } from '../../common/geo/geo.util';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
@@ -81,7 +81,7 @@ export class CeoOpsService {
     const todayStart = new Date(now.getTime() - ((now.getTime() + 5.5 * 3600 * 1000) % dayMs));
     const todayEnd = new Date(todayStart.getTime() + dayMs - 1);
     const [interviewsToday, callbacksWaiting] = await Promise.all([
-      this.prisma.interview.count({ where: { slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { not: 'cancelled' } } }),
+      this.prisma.interview.count({ where: { slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled'] } } }),
       this.prisma.callbackTask.count({ where: { status: 'pending' } }),
     ]);
     return { interviewsToday, callbacksWaiting };
@@ -188,7 +188,7 @@ export class CeoOpsService {
         select: { staffId: true, answered: true, durationSec: true },
       }),
       this.prisma.jobSeeker.groupBy({ by: ['registeredByStaffId'], where: { registeredByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
-      this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
+      this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to }, rescheduledFromId: null }, _count: { _all: true } }),
       this.prisma.callbackTask.findMany({
         where: { status: { in: ['pending', 'assigned'] } },
         include: { jobSeeker: { select: { id: true, code: true, name: true } }, assignedToStaff: { select: { id: true, name: true } } },
@@ -319,7 +319,6 @@ export class CeoOpsService {
   async fieldOps(actorId: string, range: DateRange, now: Date) {
     const agents = (await this.people()).filter((p) => p.role === 'field_agent');
     const ids = agents.map((a) => a.id);
-    const weekAgo = new Date(now.getTime() - 7 * DAY_MS);
     const [live, visits, onboarded, vacanciesWeek, shown, interviews, flags, checkIns, assignments] = await Promise.all([
       this.reports.liveBoard({ id: actorId, role: 'ceo' }),
       this.prisma.businessVisit.findMany({
@@ -331,9 +330,9 @@ export class CeoOpsService {
         where: { leadCreatedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } },
         select: { leadCreatedByStaffId: true },
       }),
-      this.prisma.vacancy.count({ where: { createdAt: { gte: weekAgo, lte: now } } }),
+      this.prisma.vacancy.count({ where: fieldVacanciesThisWeekWhere(now) }),
       this.prisma.candidateIntroduction.groupBy({ by: ['shownByStaffId'], where: { shownByStaffId: { in: ids }, shownAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
-      this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
+      this.prisma.interview.groupBy({ by: ['proposedByStaffId'], where: { proposedByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to }, rescheduledFromId: null }, _count: { _all: true } }),
       this.prisma.reviewFlag.findMany({
         where: { status: 'open', raisedForStaffId: { in: ids } },
         select: { id: true, code: true, kind: true, subjectType: true, subjectId: true, raisedForStaffId: true, details: true, raisedAt: true },

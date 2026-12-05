@@ -6,6 +6,7 @@ import { useI18n, type MessageKey } from '@/i18n';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { routes } from '@/navigation/routes';
 import { colors, fonts } from '@/theme';
+import { AskTimeChange } from './AskTimeChange';
 
 const REASON: Record<string, MessageKey> = {
   skills: 'ivResult.reason.skills',
@@ -56,6 +57,16 @@ export function BusinessInterviews({ profileId, interviews }: { profileId: strin
               {iv.state === 'waiting_for_candidate' ? <StatusChip label={t('ivCard.waitingCandidate', { name: c.firstName })} tone="amber" dot /> : null}
               {iv.state === 'upcoming' ? (
                 <Text variant="muted">{t('ivCard.resultLater', { time: formatTimeIst(iv.resultOpensAt) })}</Text>
+              ) : null}
+              {/* 4 Dec 2026: "Ask to change the time" (a request to the account agent). */}
+              {iv.state === 'waiting_for_candidate' || iv.state === 'upcoming' ? (
+                <AskTimeChange
+                  profileId={profileId}
+                  interviewId={iv.id}
+                  canAsk={iv.canAskTimeChange}
+                  requested={iv.timeChangeRequested}
+                  testID={`biz-interview-${iv.id}-ask-time`}
+                />
               ) : null}
               {iv.state === 'result_due' ? (
                 <Button label={t('ivCard.giveResult')} onPress={() => router.push(routes.interviewResult(profileId, iv.id))} testID={`biz-interview-${iv.id}-result`} />

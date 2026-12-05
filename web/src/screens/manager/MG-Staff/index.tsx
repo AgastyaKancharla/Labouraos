@@ -11,7 +11,7 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST, istDateKey } from '../../../lib/format/date';
 import { useT } from '../../../i18n/I18nProvider';
-import { NewTempPasswordButton, SetCallingPhoneButton, ResetSignInButton, TempPasswordModal, type TempPasswordResult } from '../../shared/staffAccess';
+import { NewTempPasswordButton, ReactivateButton, SetCallingPhoneButton, ResetSignInButton, TempPasswordModal, type TempPasswordResult } from '../../shared/staffAccess';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../../ceo/_kit/actions';
@@ -35,16 +35,21 @@ export interface StaffRow {
   joinedOn: string | null;
   /** Staff photo (signed link); initials when none. */
   photoUrl?: string | null;
+  /** 5 Dec: when a person who left was deactivated. */
+  leftOn?: string | null;
 }
 interface StaffResponse {
   manager: { id: string; name: string };
   rows: StaffRow[];
+  /** 5 Dec (S7): people who left; the "Left / inactive" filter shows them with Reactivate. */
+  leftRows?: StaffRow[];
   /** Team Leads (active or not signed in yet) and the Manager themself. */
   reportsToOptions: { id: string; name: string; role: string; team: string | null; notSignedInYet?: boolean }[];
   creatableRoles: string[];
 }
 
 function statusOf(r: StaffRow): { text: string; tone: StatusTone } {
+  if (r.state === 'deactivated') return { text: `Left / inactive${r.leftOn ? ` · ${formatDateTimeIST(r.leftOn).split(',')[0]}` : ''}`, tone: 'muted' };
   if (r.state === 'locked' && r.locked) {
     return { text: r.locked.byManager ? `Locked${r.locked.reason ? ` · ${r.locked.reason}` : ''}` : `Locked · ${r.locked.reason ?? 'wrong passwords'}`, tone: 'danger' };
   }
@@ -77,6 +82,7 @@ export default function StaffAndAccess() {
   const q = useQuery({ queryKey: ['manager', 'staff'], queryFn: () => api.get<StaffResponse>('/manager/staff') });
   const d = q.data;
   const [shown, setShown] = useState<TempPasswordResult | null>(null);
+  const [showLeft, setShowLeft] = useState(false);
 
   // Add a staff member
   const [name, setName] = useState('');
@@ -130,6 +136,14 @@ export default function StaffAndAccess() {
   // 17 Nov: the row's actions sit in "Edit ▾" (Team Lead) and "Access ▾" (sign-in, phones and account); a waiting
   // device stays a button of its own, as it is a request to answer. Same dialogs and API calls as before.
   const actions = (r: StaffRow) => {
+    if (r.state === 'deactivated') {
+      // 5 Dec (S7): bring back someone deactivated by mistake (a temporary password, audited by the server).
+      return (
+        <div className="ceo-actions" onClick={(e) => e.stopPropagation()}>
+          <ReactivateButton id={r.id} name={r.name} />
+        </div>
+      );
+    }
     const isAgent = r.role === 'call_agent' || r.role === 'field_agent';
     const canMove = isAgent && leads.length > 1;
     return (
@@ -186,8 +200,9 @@ export default function StaffAndAccess() {
             label="Deactivate"
             variant="danger"
             title={`Deactivate ${r.name}`}
-            description="For someone who has left. Their records stay; they can never sign in again unless reactivated. Anyone who reports to them must be moved first."
-            run={() => api.post(`/staff/${r.id}/deactivate`)}
+            description="For someone who has left. Their records stay; they can never sign in again unless reactivated (Left / inactive › Reactivate). Anyone who reports to them must be moved first."
+            reason={{ label: 'Why (for example "Left on 5 Dec")', required: true }}
+            run={({ reason }) => api.post(`/staff/${r.id}/deactivate`, { reason })}
             success={`${r.name} is deactivated`}
             confirmLabel="Deactivate"
           />
@@ -209,7 +224,10 @@ export default function StaffAndAccess() {
     <div className="lb-page">
       <TopBar icon="teamAndAccess" iconTone="navy" back={{ to: to('MG-Home'), label: 'Command Center' }} title="Staff & access" subtitle="People in your teams, their devices and accounts." />
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
-        <DataTable columns={columns} rows={d?.rows} rowKey={(r) => r.id} caption="Staff in your teams" loading={q.isPending} error={q.error} onRetry={() => void q.refetch()} download="staff" emptyTitle="Nobody in your teams yet." />
+        <label className="mg-check" style={{ margin: '10px 0' }}>
+          <input type="checkbox" checked={showLeft} onChange={(e) => setShowLeft(e.target.checked)} /> Show people who left (Left / inactive){d?.leftRows ? ` · ${d.leftRows.length}` : ''}
+        </label>
+        <DataTable columns={columns} rows={d ? (showLeft ? [...d.rows, ...(d.leftRows ?? [])] : d.rows) : undefined} rowKey={(r) => r.id} caption="Staff in your teams" loading={q.isPending} error={q.error} onRetry={() => void q.refetch()} download="staff" emptyTitle="Nobody in your teams yet." />
         <div className="ceo-note">
           Changing someone's Team Lead moves their requests, targets and open work to the new Team Lead · both Team Leads are told · you can't see salaries or create a Manager or CEO
         </div>

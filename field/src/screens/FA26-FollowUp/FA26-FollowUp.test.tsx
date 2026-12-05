@@ -57,3 +57,30 @@ describe('FA26 Follow-up task (21 Nov, M4)', () => {
     expect(screen.queryByTestId('fu-call')).toBeNull();
   });
 });
+
+describe('FA26: a request to change an interview time (4 Dec 2026)', () => {
+  it('shows their words, opens the interview to change it, and offers only "Nothing to change" after the call', async () => {
+    searchParams.current = { id: 't-10' };
+    const timeTask = {
+      ...task, id: 't-10', code: 'FT-00010', kind: 'interview_time_change', kindLabel: 'Change the interview time',
+      relatedType: 'interview', relatedId: 'iv-30', answers: ['no_change_needed'], note: 'Owner is away on Monday',
+    };
+    await renderWithApp(<FollowUpScreen />, {
+      signedInAs: kiran,
+      route: (url, init) => {
+        if (url.endsWith('/field-work/follow-ups/t-10')) return { status: 200, body: timeTask };
+        if (url.endsWith('/calls') && init.method === 'POST') return { status: 201, body: { callRecordId: 'c-8' } };
+        if (url.endsWith('/calls/c-8')) return { status: 200, body: { id: 'c-8', answered: true, providerStatus: 'answered' } };
+        return undefined;
+      },
+    });
+    expect(await screen.findByTestId('fu-time-change')).toHaveTextContent(/Change time \(or Cancel interview\)/);
+    expect(screen.getByTestId('fu-time-change-note')).toHaveTextContent(/Owner is away on Monday/);
+    await fireEvent.press(screen.getByTestId('fu-open-interview'));
+    expect(router.push).toHaveBeenLastCalledWith('/businesses/interview/iv-30/booked');
+    await fireEvent.press(screen.getByTestId('fu-call'));
+    await waitFor(() => screen.getByTestId('fu-answer-no_change_needed'));
+    expect(screen.getByTestId('fu-answer-no_change_needed')).toHaveTextContent('Nothing to change');
+    expect(screen.queryByTestId('fu-answer-needs_more_staff')).toBeNull();
+  });
+});

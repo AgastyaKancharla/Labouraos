@@ -1,5 +1,6 @@
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { LegalDocumentService } from '../legal/legal-document.service';
+import { canChange } from '../vacancy/interview-change';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import { agentViewerFor, businessForViewer } from '../business/business-agent-view';
@@ -50,6 +51,7 @@ const STUCK_STATUSES = ['lead', 'consented', 'pending_activation'];
 const STUCK_LIST_LIMIT = 20;
 
 const FOLLOW_UP_PURPOSE: Record<string, string> = {
+  interview_time_change: 'follow_up',
   not_selected_day_7: 'follow_up',
   not_selected_day_30: 'follow_up',
   not_selected_day_90: 'follow_up',
@@ -94,8 +96,6 @@ interface QueueContext {
   now: Date;
   todayStart: Date;
   endOfToday: Date;
-  inCallingHours: boolean;
-  callingHours: { start: string; end: string };
   guaranteeDays: number;
   windowDays: number;
 }
@@ -145,8 +145,6 @@ export class CallWorkService {
       now,
       todayStart,
       endOfToday: new Date(todayStart.getTime() + DAY_MS),
-      inCallingHours: withinClock(istMinuteOfDay(now), policy.callingHoursStart, policy.callingHoursEnd),
-      callingHours: { start: policy.callingHoursStart, end: policy.callingHoursEnd },
       guaranteeDays: policy.jobSeekerGuaranteeDays,
       windowDays: policy.refundPriorityWindowDays,
     };
@@ -277,11 +275,9 @@ export class CallWorkService {
     ctx: QueueContext,
     dueAt: Date,
   ): string | null {
-    if (!ctx.inCallingHours) return 'outside_calling_hours';
+    // No calling window and no lock on the person's best time to call (owner decision, 5 Dec 2026).
     if (dueAt.getTime() > ctx.now.getTime()) return 'due_later';
     if (subject.type === 'job_seeker') {
-      const minute = istMinuteOfDay(ctx.now);
-      if (subject.window && !withinClock(minute, subject.window.start, subject.window.end)) return 'outside_his_window';
       const given = consents.get(subject.id) ?? new Set<string>();
       if (purpose !== 'consent_explain' && !given.has('call_recording')) return 'no_call_consent';
       if (MATCHING_PURPOSES.includes(purpose) && !given.has('job_matching')) return 'no_matching_consent';
@@ -567,12 +563,7 @@ export class CallWorkService {
         daysLeft: refund ? refund.daysLeft : null,
         guaranteeDay: refund ? refund.day : null,
         guaranteeDays: refund ? ctx.guaranteeDays : null,
-        detail: {
-          ...r.detail,
-          ...(lockedReason === 'outside_his_window' && subject.window
-            ? { windowStart: subject.window.start, windowEnd: subject.window.end }
-            : {}),
-        },
+        detail: r.detail,
         call: { purpose: r.purpose, relatedType: r.relatedType, relatedId: r.relatedId },
         callable: lockedReason === null,
         lockedReason,
@@ -747,10 +738,8 @@ export class CallWorkService {
     const next = pickNext(items);
     return {
       now: ctx.now.toISOString(),
-      callingHours: ctx.callingHours,
-      inCallingHours: ctx.inCallingHours,
       attendanceStatus: today.status,
-      canCall: ctx.inCallingHours && available,
+      canCall: available,
       // Whether the phone the calling system rings is set (never the number itself): Home shows "Your calling phone".
       callRoutingPhoneSet: Boolean(me?.callRoutingPhone),
       callNext: next ? { key: next.key, name: next.name, subjectType: next.subjectType, subjectId: next.subjectId } : null,
@@ -923,23 +912,20 @@ export class CallWorkService {
 
   /**
    * "Call next": picks the most urgent person the agent may call now and
-   * places the call through the calling system. Refuses outside calling
-   * hours and when the agent is not Available. `skip` holds people the
-   * agent set aside this session.
+   * places the call through the calling system, at any time of day (owner
+   * decision, 5 Dec 2026). Refuses when the agent is not Available. `skip`
+   * holds people the agent set aside this session.
    */
   async callNext(user: JwtPayload, skip: string[] = []) {
-    const { ctx, items } = await this.queue(user.sub);
-    if (!ctx.inCallingHours) {
-      return { placed: false, blocked: 'outside_calling_hours', callingHours: ctx.callingHours, item: null, callRecordId: null };
-    }
+    const { items } = await this.queue(user.sub);
     // 30 Nov: Save & call next comes straight after the notes; After-call work ends here.
     await this.attendance.endAfterCallNotes(user.sub);
     if (!(await this.attendance.isAvailable(user.sub))) {
-      return { placed: false, blocked: 'not_available', callingHours: ctx.callingHours, item: null, callRecordId: null };
+      return { placed: false, blocked: 'not_available', item: null, callRecordId: null };
     }
     const next = pickNext(items, new Set(skip));
     if (!next) {
-      return { placed: false, blocked: 'nothing_to_call', callingHours: ctx.callingHours, item: null, callRecordId: null };
+      return { placed: false, blocked: 'nothing_to_call', item: null, callRecordId: null };
     }
     try {
       const placed = await this.calls.place(
@@ -952,13 +938,12 @@ export class CallWorkService {
           relatedId: next.call.relatedId ?? undefined,
         },
       );
-      return { placed: true, blocked: null, callingHours: ctx.callingHours, item: next, callRecordId: placed.callRecordId };
+      return { placed: true, blocked: null, item: next, callRecordId: placed.callRecordId };
     } catch (err) {
       return {
         placed: false,
         blocked: 'call_refused',
         message: (err as Error).message,
-        callingHours: ctx.callingHours,
         item: next,
         callRecordId: null,
       };
@@ -1005,10 +990,8 @@ export class CallWorkService {
       onList,
       history,
       contactBlocks,
-      canCallNow: ctx.inCallingHours && available && !contactBlocks.includes('do_not_call'),
+      canCallNow: available && !contactBlocks.includes('do_not_call'),
       attendanceAvailable: available,
-      inCallingHours: ctx.inCallingHours,
-      callingHours: ctx.callingHours,
     };
     if (type === 'job_seeker') return { type, ...base, ...(await this.seekerProfile(id, ctx)) };
     if (type === 'business') return { type, ...base, ...(await this.businessProfile(id, user)) };
@@ -1037,6 +1020,7 @@ export class CallWorkService {
           business: { select: { id: true, name: true } },
           vacancy: { select: { tradeSkill: true, roleTitle: true } },
           placement: { select: { paidAt: true, status: true } },
+          rescheduledTo: { select: { slotStartsAt: true } },
         },
       }),
       this.prisma.followUpTask.findFirst({
@@ -1114,6 +1098,14 @@ export class CallWorkService {
         status: i.status,
         result: i.result,
         feePaid: Boolean(i.placement?.paidAt),
+        // 4 Dec 2026: "Change time" / "Cancel" on the card (the server checks again on the write).
+        canChange: canChange(i, ctx.now),
+        slotEndsAt: i.slotEndsAt.toISOString(),
+        interviewType: i.interviewType,
+        rescheduleCount: i.rescheduleCount,
+        rescheduledTo: i.rescheduledTo?.slotStartsAt.toISOString() ?? null,
+        cancelReason: i.cancelReason,
+        needsNewTime: Boolean(i.needsNewTimeAt),
       })),
     };
   }
@@ -1433,6 +1425,9 @@ export class CallWorkService {
       businessName: task.relatedId ? names.get(task.relatedId) ?? null : null,
       call: { purpose: FOLLOW_UP_PURPOSE[task.kind] ?? 'follow_up', relatedType: 'follow_up_task', relatedId: task.id },
       introducedBusinesses: introduced,
+      // 4 Dec 2026: a time-change request — the interview to change (Change time / Cancel close the task) and the request's words.
+      interviewId: task.kind === 'interview_time_change' && task.relatedType === 'interview' ? task.relatedId : null,
+      note: task.kind === 'interview_time_change' ? task.notes : null,
     };
   }
 

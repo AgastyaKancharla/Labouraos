@@ -1,6 +1,6 @@
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
-import { HIDDEN_AMOUNT_TEXT, isJobSalaryKey, isMoneyKey, seesMoney, stripMoney } from './money-visibility';
+import { HIDDEN_AMOUNT_TEXT, auditRowForViewer, isJobSalaryKey, isMoneyKey, seesMoney, stripManagerMoney, stripMoney } from './money-visibility';
 import {
   collectFullPhoneRecords,
   FULL_PHONE_VIEW_ACTION,
@@ -34,6 +34,13 @@ describe('Managers see no money (money-visibility)', () => {
     }
     const out = stripMoney({ minSalary: 1500000, agreedSalary: 2000000, placementFee: 1000000, amountPaise: 49900 });
     expect(out).toEqual({ minSalary: 1500000, agreedSalary: 2000000 });
+  });
+
+  it('5 Dec 2026 (owner): a Manager also gets no agreed or selected placement salary; the vacancy range stays', () => {
+    const answer = { rows: [{ code: 'PL-1', agreedSalaryPaise: 2000000, vacancy: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 }, agreedSalary: 2000000, selectedSalaryPaise: 2000000, placementFee: 300000 }] };
+    expect(stripManagerMoney(answer)).toEqual({ rows: [{ code: 'PL-1', vacancy: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 } }] });
+    expect(auditRowForViewer({ before: null, after: { agreedSalary: 2000000, status: 'active' } }, 'manager').after).toEqual({ status: 'active' });
+    expect(auditRowForViewer({ before: null, after: { agreedSalary: 2000000, status: 'active' } }, 'team_lead').after).toEqual({ agreedSalary: 2000000, status: 'active' });
   });
 
   it('recognises every money field name used in the code', () => {
@@ -193,5 +200,25 @@ describe('payment receipt link token', () => {
     expect(isValidReceiptToken('pay-1', '')).toBe(false);
     expect(isValidReceiptToken('pay-1', undefined)).toBe(false);
     expect(receiptLink('pay-1')).toBe(`https://app.laboura.in/payments/pay-1/receipt?token=${token}`);
+  });
+});
+
+/**
+ * 5 Dec (CI, PR 273): a temporary password like "YHTX-RS9C" reached a Manager as
+ * "YHTX-₹ (hidden)C" ("RS9" read as "Rs 9"), so the senior could not hand it over.
+ */
+describe('stripMoney keeps one-time credentials whole', () => {
+  it('passes a temporary password through, at any depth, while other text is still hidden', () => {
+    for (const temp of ['YHTX-RS9C', 'RS4A-2RSK', 'K7M4-9KRS', 'ABCD-5/-X']) {
+      const out = stripMoney({ staff: { code: 'CA-00007' }, tempPassword: temp, nested: { tempPassword: temp }, note: 'paid Rs 9' });
+      expect(out.tempPassword).toBe(temp);
+      expect(out.nested.tempPassword).toBe(temp);
+      expect(out.note).toBe(`paid ${HIDDEN_AMOUNT_TEXT}`);
+    }
+  });
+
+  it('only a text value is kept: a money-like key is still dropped and an object value is still walked', () => {
+    const out = stripMoney({ tempPassword: { amountPaise: 100, text: 'Rs 9' } }) as { tempPassword: Record<string, unknown> };
+    expect(out.tempPassword).toEqual({ text: HIDDEN_AMOUNT_TEXT });
   });
 });

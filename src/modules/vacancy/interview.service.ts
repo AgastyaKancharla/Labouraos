@@ -13,6 +13,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
   Inject,
+  Logger,
   Optional,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -39,6 +40,8 @@ import { PlacementService } from '../placement/placement.service';
 import { BUSINESS_SUSPENDED_MESSAGE, businessAccessMessage, businessCandidateAccess, isBusinessSuspended } from '../business/business-candidate-access';
 import { sameIndianMobile } from '../../common/phone/indian-mobile';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
+import { agentForJobSeeker, INTERVIEW_NOT_HAPPENING } from './interview-change';
+import { closeTimeChangeTasks, openTimeChangeTask } from './interview-change-task';
 
 /** The fixed reasons an owner picks for "not selected" (P05). */
 export const NOT_SELECTED_REASONS = ['skills', 'experience', 'communication', 'salary_expectation', 'not_suitable', 'other'] as const;
@@ -89,6 +92,35 @@ export function homeWorkplaceInterviewAllowed(runsFromHome: boolean, earlierInte
   return AWAY_FROM_WORKPLACE_INTERVIEW_TYPES.includes(interviewType ?? '');
 }
 
+/** The variables of the offer message (interview_offer) and of "the time changed" (interview_time_changed). */
+export function interviewOfferVariables(
+  vacancy: {
+    roleTitle: string | null; tradeSkill: string; locality: string | null; shift: string | null;
+    salaryMinPaise: number | null; salaryMaxPaise: number | null;
+    business: { locality: string | null; runsFromHome: boolean };
+  },
+  interviewType: string | null | undefined,
+  startsAt: Date,
+  link: string,
+) {
+  const interviewDay = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' }).format(startsAt);
+  const interviewTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', timeStyle: 'short' }).format(startsAt);
+  const salaryMin = vacancy.salaryMinPaise;
+  if (salaryMin === null) throw new BadRequestException('The vacancy must have a salary range before an offer is sent');
+  const salaryMax = vacancy.salaryMaxPaise ?? salaryMin;
+  return {
+    jobType: vacancy.roleTitle?.trim() || vacancy.tradeSkill,
+    // B9f: the candidate is told before the interview that the workplace is a home.
+    area: `${vacancy.locality || vacancy.business.locality || ''}${vacancy.business.runsFromHome ? " (the workplace is the owner's home)" : ''}${interviewType === 'laboura_office' ? ', interview at the Laboura office' : interviewType === 'phone' ? ', interview by phone' : ''}`,
+    // Item 40 (3 Dec 2026): one figure when the vacancy has one salary, not "₹15,000–₹15,000".
+    salaryRange: salaryMax === salaryMin ? formatINR(salaryMin) : `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
+    shift: vacancy.shift ?? '',
+    interviewDay,
+    interviewTime,
+    link,
+  };
+}
+
 interface MatchForBooking {
   jobSeekerId: string;
   score: number;
@@ -104,6 +136,41 @@ interface MatchForBooking {
 /** 4 Dec 2026: "Resend the result link to the owner" — at most once in this many minutes per interview. */
 export const RESULT_LINK_RESEND_MINUTES = 30;
 export const RESULT_LINK_RESENT_ACTION = 'interview.result_link_resent';
+
+/**
+ * 4 Dec 2026 (live test): the reminders that ask someone to get an interview's result. Once a result
+ * is recorded — by the owner's link, the owner's app, the field agent in the shop with the owner's
+ * code, or the field agent's "Didn't come" — they are answered and close as resolved by the system.
+ */
+export const RESULT_REMINDER_FLAG_KINDS = ['interview_result_due', 'interview_result_overdue'] as const;
+
+const RESULT_LABELS: Record<string, string> = {
+  selected: 'selected', not_selected: 'not selected', candidate_no_show: 'did not come',
+};
+
+/**
+ * 4 Dec 2026 (live test): the booked page read "JP Nagar, 560078, JP Nagar" — the business address
+ * already names the area. The page shows the area only when the address does not already say it.
+ */
+export function addressWithoutArea(address: string | null | undefined, area: string | null | undefined): { address: string; area: string } {
+  const a = (address ?? '').trim();
+  const ar = (area ?? '').trim();
+  return { address: a, area: ar && a.toLowerCase().includes(ar.toLowerCase()) ? '' : ar };
+}
+
+/**
+ * The same for the approved `interview_booked` message, whose text always prints both
+ * ("{{address}}, {{area}}"): a part of the address that is just the area is left out of the
+ * address instead (an address that is only the area keeps it, and the area stays).
+ */
+export function messageAddressAndArea(address: string | null | undefined, area: string | null | undefined): { address: string; area: string } {
+  const a = (address ?? '').trim();
+  const ar = (area ?? '').trim();
+  if (!a || !ar) return { address: a, area: ar };
+  const parts = a.split(',').map((x) => x.trim()).filter(Boolean);
+  const rest = parts.filter((x) => x.toLowerCase() !== ar.toLowerCase());
+  return rest.length && rest.length < parts.length ? { address: rest.join(', '), area: ar } : { address: a, area: ar };
+}
 
 /** 1 Dec: how far ahead a walk-in day can be picked when the vacancy has no slot. */
 const WALK_IN_DAYS_AHEAD = 14;
@@ -202,7 +269,7 @@ export class InterviewService {
     }
     if (vacancy.business.runsFromHome) {
       const earlier = await this.prisma.interview.count({
-        where: { businessId: vacancy.businessId, status: { notIn: ['cancelled', 'declined'] } },
+        where: { businessId: vacancy.businessId, status: { notIn: [...INTERVIEW_NOT_HAPPENING] } },
       });
       if (!homeWorkplaceInterviewAllowed(true, earlier, dto.interviewType)) {
         throw codedError(HttpStatus.BAD_REQUEST, 'HOME_WORKPLACE_FIRST_INTERVIEW', HOME_WORKPLACE_FIRST_INTERVIEW_MESSAGE);
@@ -367,28 +434,7 @@ export class InterviewService {
       replyDueAt,
     );
     const link = publicPageLink('offerReply', replyToken);
-    const interviewDay = new Intl.DateTimeFormat('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      dateStyle: 'medium',
-    }).format(slot.startsAt);
-    const interviewTime = new Intl.DateTimeFormat('en-IN', {
-      timeZone: 'Asia/Kolkata',
-      timeStyle: 'short',
-    }).format(slot.startsAt);
-    const salaryMin = vacancy.salaryMinPaise;
-    if (salaryMin === null) throw new BadRequestException('The vacancy must have a salary range before an offer is sent');
-    const salaryMax = vacancy.salaryMaxPaise ?? salaryMin;
-    const variables = {
-      jobType: vacancy.roleTitle?.trim() || vacancy.tradeSkill,
-      // B9f: the candidate is told before the interview that the workplace is a home.
-      area: `${vacancy.locality || vacancy.business.locality || ''}${vacancy.business.runsFromHome ? " (the workplace is the owner's home)" : ''}${dto.interviewType === 'laboura_office' ? ', interview at the Laboura office' : dto.interviewType === 'phone' ? ', interview by phone' : ''}`,
-      // Item 40 (3 Dec 2026): one figure when the vacancy has one salary, not "₹15,000–₹15,000".
-      salaryRange: salaryMax === salaryMin ? formatINR(salaryMin) : `${formatINR(salaryMin)}–${formatINR(salaryMax)}`,
-      shift: vacancy.shift ?? '',
-      interviewDay,
-      interviewTime,
-      link,
-    };
+    const variables = interviewOfferVariables(vacancy, dto.interviewType, slot.startsAt, link);
 
     // An offer is sent on WhatsApp and by SMS (owner, 3 Dec 2026: WhatsApp is enough while SMS is not
     // set up). It stands when at least one of them went; only when neither went is it cancelled.
@@ -489,6 +535,9 @@ export class InterviewService {
         jobSeeker: { select: { id: true, code: true, name: true } },
         vacancy: { select: { id: true, code: true, tradeSkill: true, roleTitle: true } },
         placement: { select: { id: true, code: true, status: true, paymentDueAt: true, paidAt: true } },
+        // 4 Dec 2026: "Rescheduled to <time>" and the chain it belongs to.
+        rescheduledTo: { select: { id: true, code: true, status: true, slotStartsAt: true, slotEndsAt: true, interviewType: true } },
+        rescheduledFrom: { select: { id: true, code: true, slotStartsAt: true, rescheduleAskedBy: true, rescheduleReason: true } },
       },
       orderBy: { slotStartsAt: 'desc' },
     });
@@ -550,10 +599,24 @@ export class InterviewService {
    * address (those come only after he says yes).
    */
   async candidateReplyDetails(token: string) {
-    const link = await this.validateCandidateReplyLink(token);
+    let interviewId: string;
+    let usedLink = false;
+    try {
+      interviewId = (await this.validateCandidateReplyLink(token)).interviewId;
+    } catch (error) {
+      // 5 Dec (PR 270 review): his late "yes" used the link up; opening it again still shows
+      // "This interview time has passed. We'll call you with a new time." until he is given a
+      // new time or the interview is cancelled. Any other used link stays closed.
+      if (!(error instanceof BadRequestException) || error.message !== 'Consent link has already been used') throw error;
+      interviewId = (await this.consentLinks.readUsedInterviewActionToken(token, 'candidate_reply')).interviewId;
+      usedLink = true;
+    }
     const interview = await this.prisma.interview.findUnique({
-      where: { id: link.interviewId }, include: { business: true, jobSeeker: true, vacancy: true },
+      where: { id: interviewId }, include: { business: true, jobSeeker: true, vacancy: true },
     });
+    if (usedLink && (!interview || interview.status !== 'offered' || !interview.needsNewTimeAt)) {
+      throw new BadRequestException('Consent link has already been used');
+    }
     if (!interview) throw new NotFoundException('Interview not found');
     return {
       firstName: firstNameOf(interview.jobSeeker.name),
@@ -570,6 +633,8 @@ export class InterviewService {
       // sent), for "not replying within 48 hours" when the interview comes before replyDueAt.
       replyHours: Math.round((interview.replyDueAt.getTime() - interview.offerSentAt.getTime()) / 3_600_000),
       awaitingReply: interview.status === 'offered' && !interview.candidateRespondedAt,
+      // 4 Dec 2026: he said yes after the interview time had passed; his agent calls with a new time.
+      needsNewTime: Boolean(interview.needsNewTimeAt),
       /** Saying no to an offer below his guaranteed salary floor is never a hit. */
       belowGuaranteeFloor: await this.offerIsBelowGuaranteeFloor(interview),
       // B9f (rev 212): told before the interview that the workplace is a home, and how this interview happens.
@@ -586,6 +651,9 @@ export class InterviewService {
       where: { id: link.interviewId }, include: { business: true, jobSeeker: true, vacancy: true },
     });
     if (!interview) throw new NotFoundException('Interview not found');
+    // 4 Dec 2026 (live test): a link resent after the 8 PM deadline must not ask for an answer
+    // "by 8:00 PM" (already past): the page gets the deadline only while it is still ahead.
+    const overdue = interview.resultDueAt.getTime() <= this.clock.now().getTime();
     return {
       candidateFirstName: firstNameOf(interview.jobSeeker.name),
       businessName: interview.business.name,
@@ -593,6 +661,8 @@ export class InterviewService {
       slotStartsAt: interview.slotStartsAt,
       slotEndsAt: interview.slotEndsAt,
       resultDueAt: interview.resultDueAt,
+      answerBy: overdue ? null : interview.resultDueAt,
+      resultOverdue: overdue,
       vacancySalaryMinPaise: interview.vacancy.salaryPeriod === 'daily' ? null : interview.vacancy.salaryMinPaise,
       maskedPhone: `******${link.phone.replace(/\D/g, '').slice(-4)}`,
       awaitingResult: interview.status === 'confirmed' && !interview.resultRecordedAt,
@@ -652,7 +722,8 @@ export class InterviewService {
 
   async processDueReplies(now = this.clock.now()) {
     const due = await this.prisma.interview.findMany({
-      where: { status: 'offered', replyDueAt: { lte: now } },
+      // 4 Dec 2026: a "yes" that came after the slot ended is a reply (no no-reply hit): it waits for a new time.
+      where: { status: 'offered', replyDueAt: { lte: now }, candidateRespondedAt: null, needsNewTimeAt: null },
       orderBy: { replyDueAt: 'asc' },
     });
     let processed = 0;
@@ -677,7 +748,7 @@ export class InterviewService {
       const nextStatus = call && offerWentOut ? 'no_reply' : 'cancelled';
       const updated = await this.prisma.$transaction(async (tx) => {
         const changed = await tx.interview.updateMany({
-          where: { id: interview.id, status: 'offered' },
+          where: { id: interview.id, status: 'offered', candidateRespondedAt: null, needsNewTimeAt: null },
           data: {
             status: nextStatus,
             cancelReason: nextStatus === 'cancelled' ? 'offer_not_followed_up' : null,
@@ -716,6 +787,7 @@ export class InterviewService {
     let overdueFlags = 0;
     let closed = 0;
     for (const interview of interviews) {
+      let raisedReminder = false;
       if (!interview.resultRequestSentAt && interview.slotEndsAt.getTime() <= now.getTime()) {
         await this.sendOwnerResultRequest(interview, now, policy.interviewResultCloseHours);
         requestsSent += 1;
@@ -725,7 +797,7 @@ export class InterviewService {
         if (agentId && await this.raiseFlagOnce(
           'interview_result_due', 'interview', interview.id, agentId,
           { businessId: interview.businessId, interviewId: interview.id, action: 'Call the business owner to record the interview result' },
-        )) dueNotices += 1;
+        )) { dueNotices += 1; raisedReminder = true; }
       }
       const escalatesAt = interview.slotEndsAt.getTime() + policy.interviewResultEscalateHours * 60 * 60 * 1000;
       if (!interview.resultRecordedAt && escalatesAt <= now.getTime()) {
@@ -733,8 +805,11 @@ export class InterviewService {
         if (agentId && await this.raiseFlagOnce(
           'interview_result_overdue', 'interview', interview.id, agentId,
           { businessId: interview.businessId, interviewId: interview.id, overdueHours: policy.interviewResultEscalateHours },
-        )) overdueFlags += 1;
+        )) { overdueFlags += 1; raisedReminder = true; }
       }
+      // The list above was read at the start of the sweep: a result recorded since then answers the
+      // reminders just raised, so they close at once instead of staying open.
+      if (raisedReminder) await this.closeResultRemindersIfRecorded(interview.id);
       const closesAt = interview.slotEndsAt.getTime() + policy.interviewResultCloseHours * 60 * 60 * 1000;
       if (!interview.resultRecordedAt && closesAt <= now.getTime()) {
         const changed = await this.prisma.$transaction(async (tx) => {
@@ -939,6 +1014,7 @@ export class InterviewService {
       changedFields: ['status', 'result', 'resultReason', 'resultOtpRequestId', 'resultRecordedAt', 'selectedSalaryPaise', 'selectedJoiningDate'],
       reason: meta.reason,
     });
+    await this.closeResultReminders(interview.id, input.result);
     if (input.result === 'not_selected') {
       await this.raiseMismatchIfNeeded(interview.id, interview.proposedByStaffId);
     }
@@ -1260,6 +1336,38 @@ export class InterviewService {
     }
   }
 
+  /**
+   * 4 Dec 2026 (live test, FL-00070 stayed open): a recorded result closes that interview's open
+   * "result due" / "result overdue" reminders (and so their bells), resolved by the system and
+   * audited. Never blocks the result itself.
+   */
+  async closeResultReminders(interviewId: string, result: string | null): Promise<number> {
+    try {
+      const open = await this.prisma.reviewFlag.findMany({
+        where: { kind: { in: [...RESULT_REMINDER_FLAG_KINDS] }, subjectType: 'interview', subjectId: interviewId, status: 'open' },
+        select: { id: true },
+      });
+      const label = result ? RESULT_LABELS[result] ?? result.replace(/_/g, ' ') : null;
+      const resolution = label ? `The interview result was recorded (${label})` : 'The interview result was recorded';
+      for (const flag of open ?? []) await this.reviewFlags.resolveAutomatically(flag.id, resolution);
+      return open?.length ?? 0;
+    } catch (error) {
+      this.resultReminderLogger.warn(`Closing result reminders for interview ${interviewId} failed: ${(error as Error).message}`);
+      return 0;
+    }
+  }
+
+  private readonly resultReminderLogger = new Logger('InterviewResultReminders');
+
+  private async closeResultRemindersIfRecorded(interviewId: string): Promise<void> {
+    try {
+      const fresh = await this.prisma.interview.findUnique({ where: { id: interviewId }, select: { resultRecordedAt: true, result: true } });
+      if (fresh?.resultRecordedAt) await this.closeResultReminders(interviewId, fresh.result ?? null);
+    } catch (error) {
+      this.resultReminderLogger.warn(`Re-checking interview ${interviewId} for a result failed: ${(error as Error).message}`);
+    }
+  }
+
   private async raiseFlagOnce(
     kind: 'interview_result_due' | 'interview_result_overdue' | 'interview_no_result' | 'interview_result_mismatch',
     subjectType: string,
@@ -1310,6 +1418,11 @@ export class InterviewService {
     if (interview.status !== 'offered' || interview.candidateRespondedAt || now.getTime() > interview.replyDueAt.getTime()) {
       throw new BadRequestException('This interview is no longer awaiting a reply');
     }
+    // 4 Dec 2026 (owner): "yes" after the slot has ended confirms nothing and sends no business details.
+    // It is recorded as his reply (so no no-reply hit later), the interview waits for a new time, and his
+    // agent gets a follow-up task to give one ("Change time"). A yes while the slot (or the walk-in
+    // window) is still open confirms as before; "no" is unchanged.
+    if (accepted && now.getTime() >= interview.slotEndsAt.getTime()) return this.recordYesAfterSlot(interview, callRecordId, now);
     if (accepted) await this.assertTermsCurrent(interview.jobSeekerId);
     // M10 (rev 178): a suspended business interviews no one, replacements included.
     if (accepted && isBusinessSuspended(interview.business, now)) throw new BadRequestException(BUSINESS_SUSPENDED_MESSAGE);
@@ -1356,13 +1469,93 @@ export class InterviewService {
       status,
       booked: {
         businessName: interview.business.name,
-        address: interview.business.address ?? '',
-        area: interview.vacancy.locality ?? interview.business.locality ?? '',
+        ...addressWithoutArea(interview.business.address, interview.vacancy.locality ?? interview.business.locality),
         slotStartsAt: interview.slotStartsAt,
         slotEndsAt: interview.slotEndsAt,
         contactPerson: branch?.contactPersonName || interview.business.additionalContactName || interview.business.ownerName || '',
       },
     };
+  }
+
+  /** A "yes" after the slot ended: recorded, nothing confirmed, a task for his agent to give a new time. */
+  private async recordYesAfterSlot(
+    interview: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
+    callRecordId: string | null,
+    now: Date,
+  ) {
+    const saved = await this.prisma.interview.updateMany({
+      where: { id: interview.id, status: 'offered', candidateRespondedAt: null },
+      data: { candidateRespondedAt: now, needsNewTimeAt: now, callRecordId },
+    });
+    if (saved.count !== 1) throw new BadRequestException('This interview is no longer awaiting a reply');
+    const task = await openTimeChangeTask(this.prisma, this.idService, {
+      interviewId: interview.id,
+      subjectType: 'job_seeker',
+      subjectId: interview.jobSeekerId,
+      assignedStaffId: agentForJobSeeker(interview.jobSeeker, interview.proposedByStaffId),
+      note: 'He said yes after the interview time had passed. Give him a new time (Change time).',
+      now,
+    });
+    await this.auditService.log({
+      actorId: 'system',
+      action: 'interview.yes_after_slot',
+      entityType: 'Interview',
+      entityCode: interview.code,
+      city: interview.business.city,
+      before: { status: 'offered', candidateRespondedAt: null, needsNewTimeAt: null },
+      after: { status: 'offered', candidateRespondedAt: now.toISOString(), needsNewTimeAt: now.toISOString(), followUpTaskCode: task.code },
+      changedFields: ['candidateRespondedAt', 'needsNewTimeAt'],
+      reason: 'The job seeker said yes after the interview time had passed: no hit, waiting for a new time',
+    });
+    return { id: interview.id, status: 'offered', timePassed: true as const };
+  }
+
+  /**
+   * "Cancel interview" → "The job seeker doesn't want it" (4 Dec 2026): not a cancel but his "no" to
+   * the offer — the declined path, a hit under AGENTS.md §6 (not when the offer was below his
+   * guaranteed salary floor, as on the link). Recorded by staff for an offered or booked interview.
+   */
+  async declineForJobSeekerByStaff(interviewId: string, actorId: string, note: string | null) {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId }, include: { business: true, jobSeeker: true, vacancy: true },
+    });
+    if (!interview) throw new NotFoundException('Interview not found');
+    const now = this.clock.now();
+    const changed = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Interview" WHERE "id" = ${interview.id} FOR UPDATE`);
+      const update = await tx.interview.updateMany({
+        where: { id: interview.id, status: { in: ['offered', 'confirmed'] }, resultRecordedAt: null },
+        data: { status: 'declined', candidateRespondedAt: interview.candidateRespondedAt ?? now, cancelledByStaffId: actorId, cancelNote: note },
+      });
+      if (update.count !== 1) return false;
+      await recordStatusChange(tx, {
+        subjectType: 'interview', subjectId: interview.id, fromStatus: interview.status, toStatus: 'declined',
+        changedByStaffId: actorId, reason: 'The job seeker does not want it (recorded by staff)', changedAt: now,
+      });
+      await tx.visitAssignment.updateMany({
+        where: { purpose: 'interview_attendance', relatedType: 'interview', relatedId: interview.id, status: { in: ['pending', 'assigned'] } },
+        data: { status: 'cancelled' },
+      });
+      await closeTimeChangeTasks(tx, interview.id, 'declined', now);
+      return true;
+    });
+    if (!changed) throw new BadRequestException('This interview is no longer offered or booked');
+    const belowGuaranteeFloor = await this.offerIsBelowGuaranteeFloor(interview);
+    if (!belowGuaranteeFloor) {
+      await this.jobSeekerService.recordHit(interview.jobSeekerId, 'offer_declined', note ?? undefined, 'system', undefined, { interviewId: interview.id });
+    }
+    await this.auditService.log({
+      actorId,
+      action: 'interview.declined_by_staff',
+      entityType: 'Interview',
+      entityCode: interview.code,
+      city: interview.business.city,
+      before: { status: interview.status },
+      after: { status: 'declined', hit: !belowGuaranteeFloor },
+      changedFields: ['status'],
+      reason: note ? `The job seeker does not want it: ${note}` : 'The job seeker does not want it',
+    });
+    return { interview, hit: !belowGuaranteeFloor };
   }
 
   private async offerIsBelowGuaranteeFloor(interview: {
@@ -1417,8 +1610,7 @@ export class InterviewService {
       relatedType: 'interview', relatedId: interview.id,
       variables: {
         businessName: interview.business.name,
-        address: interview.business.address ?? '',
-        area: interview.vacancy.locality ?? interview.business.locality ?? '',
+        ...messageAddressAndArea(interview.business.address, interview.vacancy.locality ?? interview.business.locality),
         interviewTime: time,
         contactPerson,
       },
@@ -1447,7 +1639,7 @@ export class InterviewService {
     const now = this.clock.now();
     if (!isValidCandidatePhotoToken(interviewId, token, now) || !this.photoStorage) return null;
     const interview = await this.prisma.interview.findUnique({ where: { id: interviewId }, select: { status: true, jobSeeker: { select: { photoStoragePath: true } } } });
-    if (!interview || ['cancelled', 'declined', 'no_reply'].includes(interview.status) || !interview.jobSeeker.photoStoragePath) return null;
+    if (!interview || ['cancelled', 'declined', 'no_reply', 'rescheduled'].includes(interview.status) || !interview.jobSeeker.photoStoragePath) return null;
     return this.photoStorage.signedUrl(interview.jobSeeker.photoStoragePath, CANDIDATE_PHOTO_LINK_TTL_SECONDS);
   }
 

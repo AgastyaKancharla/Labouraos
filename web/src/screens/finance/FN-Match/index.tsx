@@ -13,6 +13,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { FormAction } from '../_kit/kit';
 import { ReturnMoney } from '../_kit/ReturnMoney';
 import { SetAside } from '../_kit/statement';
+import { CorrectCredit, VoidCredit, VoidedPaymentsCard } from '../_kit/creditFix';
 import '../_kit/fin.css';
 
 /**
@@ -209,8 +210,12 @@ export default function MatchPayment() {
                 <span className="fin-row-actions">
                   <ReturnMoney id={d.credit.id} amountPaise={d.credit.amountPaise} to={d.credit.payerVpaMasked} size="regular" />
                   <SetAside id={d.credit.id} amountPaise={d.credit.amountPaise} size="regular" />
+                  {/* M-1 (5 Dec 2026): typed wrongly? Correct it, or void a line that is not on the statement. */}
+                  <CorrectCredit c={{ id: d.credit.id, amountPaise: d.credit.amountPaise, at: d.credit.at, utr: d.credit.utr, payerName: d.credit.payerName, remark: d.credit.remark }} size="regular" />
+                  <VoidCredit c={{ id: d.credit.id, amountPaise: d.credit.amountPaise, at: d.credit.at, utr: d.credit.utr }} size="regular" />
                 </span>
               </Card>
+              <VoidedPaymentsCard creditId={d.credit.id} onDone={() => navigate(to('FN-MoneyIn'))} />
             </>
           )}
         </>

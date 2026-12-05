@@ -319,6 +319,21 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'common/rbac/service-scoped-routes.e2e.spec.ts',
     proof: 'another agent cannot record a reply on someone else\'s offer call (POST /interviews/:id/call-reply, 403)',
   },
+  'InterviewChangeController.options': {
+    reason: '4 Dec 2026: InterviewChangeService.assertMayChange — a field agent only at his own businesses (403), a Team Lead only his team\'s interviews (403), a Manager only his tree\'s (404); call agents and the CEO any.',
+    test: 'modules/vacancy/interview-change.e2e.spec.ts',
+    proof: "// change options: another field agent's business is refused (403)",
+  },
+  'InterviewChangeController.reschedule': {
+    reason: 'Same scope as the options (assertMayChange), checked again on the write; agents also stop after 2 changes of one chain.',
+    test: 'modules/vacancy/interview-change.e2e.spec.ts',
+    proof: "// Change time: a field agent on another agent's business is refused (403)",
+  },
+  'InterviewChangeController.cancel': {
+    reason: 'Same scope as the options (assertMayChange), checked again on the write.',
+    test: 'modules/vacancy/interview-change.e2e.spec.ts',
+    proof: "// Cancel: a Team Lead of another team is refused (403)",
+  },
   'InterviewController.recordShopCheck': {
     reason: "25 Nov (B6): an agent records the shop answer only on his own answered call to that candidate after the interview, or from his own WhatsApp conversation with him (InterviewService.recordShopCheckByStaff); Team Leads and above may record it.",
     test: 'modules/business/business-auto-verification.e2e.spec.ts',

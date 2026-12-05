@@ -15,6 +15,7 @@ import { PAYMENT_TYPE, paidByLabel } from '../_kit/labels';
 import { PaymentTabs } from '../_kit/tabs';
 import { ActionButton } from '../_kit/actions';
 import { AddFromStatement, UndoSetAside } from '../../finance/_kit/statement';
+import { VoidMatchedCredit } from '../../finance/_kit/creditFix';
 import { api } from '../../../lib/api/client';
 
 /** Payments · money in — design C-Payments.dc.html. */
@@ -96,7 +97,18 @@ export default function PaymentsIn() {
         ),
       csv: forWhom,
     },
-    { key: 'match', header: 'Match', cell: (r) => <StatusPill tone="good">{MATCH[r.confirmedBy ?? ''] ?? 'Matched'}</StatusPill>, csv: (r) => r.confirmedBy },
+    {
+      key: 'match',
+      header: 'Match',
+      cell: (r) => (
+        <>
+          <StatusPill tone="good">{MATCH[r.confirmedBy ?? ''] ?? 'Matched'}</StatusPill>
+          {/* M-1 (5 Dec 2026): only the CEO voids a matched statement credit (there is no undo of a match). */}
+          {r.confirmedBy === 'finance_manual' && <VoidMatchedCredit paymentId={r.id} amountPaise={r.amountPaise} />}
+        </>
+      ),
+      csv: (r) => r.confirmedBy,
+    },
   ];
 
   return (

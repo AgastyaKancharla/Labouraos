@@ -125,6 +125,12 @@ services:
         value: test
       - key: CUSTOMER_OTP_TEST_MODE
         value: "on"
+      # Test setup only: the safety list (DEPLOY.md, "Safety list"). With real WhatsApp / SMS / OTP /
+      # calls, only these numbers get a real message, code or call; everyone else is held and shown on
+      # the CEO's Test messages screen. Comma-separated, +91 and 10 digits or 10 digits. Leave empty
+      # on the live setup (the server refuses to start with it unless LABOURA_SETUP=test).
+      - key: TEST_SAFE_RECIPIENTS
+        sync: false
       - key: JWT_EXPIRES_IN
         value: "15m"
 

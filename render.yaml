@@ -119,6 +119,12 @@ services:
       # Customer app OTP codes shown on screen: off. Turn on only on the test setup.
       - key: CUSTOMER_OTP_TEST_MODE
         value: "off"
+      # Test setup only: the safety list (DEPLOY.md, "Safety list"). With real WhatsApp / SMS / OTP /
+      # calls, only these numbers get a real message, code or call; everyone else is held and shown on
+      # the CEO's Test messages screen. Comma-separated, +91 and 10 digits or 10 digits. Leave empty
+      # on the live setup (the server refuses to start with it unless LABOURA_SETUP=test).
+      - key: TEST_SAFE_RECIPIENTS
+        sync: false
       - key: JWT_EXPIRES_IN
         value: "15m"
 
@@ -385,6 +391,12 @@ services:
           type: web
           name: laboura-api
           envVarKey: EXPO_ACCESS_TOKEN
+      # The worker sends WhatsApp and SMS by itself (reminders, result requests): same safety list.
+      - key: TEST_SAFE_RECIPIENTS
+        fromService:
+          type: web
+          name: laboura-api
+          envVarKey: TEST_SAFE_RECIPIENTS
 
   # Job queue. Paid fixed plan: the free plan's command limit runs out because
   # the worker checks the queue constantly. noeviction is required by BullMQ

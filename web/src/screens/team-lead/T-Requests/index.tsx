@@ -12,7 +12,7 @@ import { api } from '../../../lib/api/client';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { firstName, useOpenRequests, useTeam, waitedFor, type RequestView } from '../_kit/api';
-import { RequestActions, requestNote, RequestTabs, RequestWants, RequestWho } from '../_kit/requests';
+import { averageAnswerHours, RequestActions, requestNote, RequestTabs, RequestWants, RequestWho } from '../_kit/requests';
 
 /** Requests — design T-Requests.dc.html: everything waiting for the Team Lead, and what is with the Manager. */
 export default function TeamLeadRequests() {
@@ -38,10 +38,8 @@ export default function TeamLeadRequests() {
   const mine = rows.filter((r) => r.canDecide);
   const withManager = rows.filter((r) => !r.canDecide && (r.withManager || r.withCeo) && !r.withTeamLead);
   const over24 = mine.filter((r) => r.withManager).length;
-  const myDecisions = (decided.data ?? []).filter((r) => r.decided?.by?.id === session?.staff.id);
-  const avgHours = myDecisions.length
-    ? Math.round(myDecisions.reduce((sum, r) => sum + (new Date(r.decided!.at).getTime() - new Date(r.createdAt).getTime()), 0) / myDecisions.length / 3600000)
-    : null;
+  // This week (Monday to now); Decided shows it for any range.
+  const avgHours = averageAnswerHours(decided.data ?? [], session?.staff.id);
 
   const columns: Column<RequestView>[] = [
     { key: 'who', header: 'Who', cell: (r) => <RequestWho request={r} />, sortValue: (r) => r.person?.name ?? '' },
@@ -66,7 +64,7 @@ export default function TeamLeadRequests() {
   const managerColumns: Column<RequestView>[] = [
     { key: 'who', header: 'Who', cell: (r) => (r.person?.id === session?.staff.id ? <div><div className="tl-strong">{r.person?.name}</div><div className="tl-sub">You</div></div> : <RequestWho request={r} />) },
     { key: 'wants', header: 'Wants', cell: (r) => <RequestWants request={r} /> },
-    { key: 'why', header: "Why it's with her", cell: (r) => <span className="tl-sub">{r.forwarded ? `You sent it · "${r.forwarded.note ?? ''}"` : r.routeReasonText}</span> },
+    { key: 'why', header: "Why it's with them", cell: (r) => <span className="tl-sub">{r.forwarded ? `You sent it · "${r.forwarded.note ?? ''}"` : r.routeReasonText}</span> },
     { key: 'status', header: 'Status', cell: (r) => <StatusPill tone="info">{r.withCeo ? 'With the CEO' : 'With Manager'} · {waitedFor(r.createdAt, now)}</StatusPill> },
   ];
 
@@ -78,7 +76,7 @@ export default function TeamLeadRequests() {
         <StatTile label="Waiting for you" value={open.data ? mine.length : '—'} tone="red" loading={open.isPending} />
         <StatTile label={`Over 24 h · ${manager ? firstName(manager.name) : 'the Manager'} can see it too`} value={open.data ? over24 : '—'} tone="orange" loading={open.isPending} />
         <StatTile label={`With ${mgr}`} value={open.data ? withManager.length : '—'} tone="cyan" loading={open.isPending} />
-        <StatTile label="Your average answer time" value={avgHours === null ? '—' : `${avgHours} h`} tone="royal" loading={decided.isPending} />
+        <StatTile label="Your average answer time · this week" value={avgHours === null ? '—' : `${avgHours} h`} tone="royal" loading={decided.isPending} to={to('T-Decided')} />
       </StatGrid>
       <Card flush>
         <DataTable

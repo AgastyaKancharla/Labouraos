@@ -75,7 +75,7 @@ describe('CEO money screens, 5 Dec 2026', () => {
 
   it('each placement shows the fee and GST of its own signed agreement, not one footnote for all', async () => {
     signInAs('ceo');
-    const base = { jobSeeker: { id: 'j', code: 'JS-1', name: 'Worker' }, business: { id: 'b', code: 'BZ-1', name: 'Shop' }, trade: 'Cook', salaryPaise: 1800000, joinedDate: null, guaranteeDay: null, guaranteeDays: 60, replacementNumber: 0, stage: 'paid_not_joined' };
+    const base = { jobSeeker: { id: 'j', code: 'JS-1', name: 'Worker' }, business: { id: 'b', code: 'BZ-1', name: 'Shop' }, trade: 'Cook', agreedSalaryPaise: 1800000, joinedDate: null, guaranteeDay: null, guaranteeDays: 60, replacementNumber: 0, stage: 'paid_not_joined' };
     mockApi({
       'GET /ceo/placements': {
         rows: [

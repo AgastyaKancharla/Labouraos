@@ -118,7 +118,7 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
             {!s.required && !s.paid
               ? `Earlier agreement: the usual fee with the guarantee`
               : s.plan === 'guarantee'
-                ? `${s.laterHireFeePercent ?? 15}% with the guarantee`
+                ? showMoney ? `${s.laterHireFeePercent ?? 15}% with the guarantee` : 'With the guarantee'
                 : `${showMoney ? rupees(s.firstHireFeePaise) : 'Starter'} · no replacement`}
           </b>
           {s.planLocked && (s.required || s.paid) ? ' · fixed (first person selected)' : ''}
@@ -140,7 +140,8 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
           </>
         ) : null}
         <span>Later hires</span>
-        <span>{`${s.laterHireFeePercent ?? 15}% of the first month's salary${s.gstPercent ? ` + ${s.gstPercent}% GST` : ''}, with the guarantee`}</span>
+        {/* A Manager sees no pricing (4 Dec 2026: no fee percentages, as no rupees). */}
+        <span>{showMoney ? `${s.laterHireFeePercent ?? 15}% of the first month's salary${s.gstPercent ? ` + ${s.gstPercent}% GST` : ''}, with the guarantee` : 'The usual fee, with the guarantee'}</span>
         {fp ? (
           <>
             <span>First person</span>

@@ -23,6 +23,7 @@ import {
   REPEAT_BUSINESS_ANSWERS,
   REPEAT_BUSINESS_CHECK_IN_DAYS,
   RepeatBusinessAnswer,
+  TIME_CHANGE_ANSWERS,
 } from './follow-up.constants';
 import { CompleteFollowUpTaskDto } from './dto/complete-follow-up-task.dto';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
@@ -164,12 +165,17 @@ export class FollowUpService {
    * A missing task is left to completeTask (404).
    */
   async assertMayComplete(taskId: string, actor: { id: string; role: string }) {
-    if (!['team_lead', 'call_agent', 'field_agent'].includes(actor.role)) return;
+    if (!['team_lead', 'call_agent', 'field_agent', 'manager'].includes(actor.role)) return;
     const task = await this.prisma.followUpTask.findUnique({
       where: { id: taskId },
       select: { assignedStaffId: true },
     });
     if (!task) return;
+    if (actor.role === 'manager') {
+      // 5 Dec (least privilege): a Manager completes only his tree's follow-ups, or nobody's; another tree's is 404.
+      if (!task.assignedStaffId || task.assignedStaffId === actor.id || (await this.peopleUnder(actor.id)).includes(task.assignedStaffId)) return;
+      throw new NotFoundException(`FollowUpTask '${taskId}' not found`);
+    }
     if (actor.role !== 'team_lead') {
       if (task.assignedStaffId !== actor.id) {
         throw new ForbiddenException('This follow-up is assigned to someone else');
@@ -224,7 +230,11 @@ export class FollowUpService {
       );
     }
 
-    if (isRepeatBusinessKind(task.kind)) {
+    if (task.kind === 'interview_time_change') {
+      if (!(TIME_CHANGE_ANSWERS as readonly string[]).includes(dto.answer as string)) {
+        throw new BadRequestException('Change the time (or cancel) on the interview itself; this task then closes. Answer no_change_needed when nothing changes.');
+      }
+    } else if (isRepeatBusinessKind(task.kind)) {
       if (!REPEAT_BUSINESS_ANSWERS.includes(dto.answer as RepeatBusinessAnswer)) {
         throw new BadRequestException(
           `Invalid answer '${dto.answer}' for a repeat-business call; use one of ${REPEAT_BUSINESS_ANSWERS.join(', ')}`,

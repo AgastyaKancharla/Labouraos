@@ -474,6 +474,12 @@ Errors: `400 NOT_A_DRAFT` (`status`) · `400 DRAFT_INCOMPLETE` (`missing: [...]`
 `POST /field-selling/interviews/:id/arrival`, `GET /screens/field-selling/placements/:id`,
 `POST /field-selling/placements/:id/owner-says`, Call owner: `POST /field-selling/owner-calls/:id/outcome`.
 
+**Change time / Cancel (4 Dec 2026, `docs/api/phase-15.md`):** FA15h (booked) and FA16 (interview day) show
+"Change time" and "Cancel" when `GET /screens/field-selling/interviews/:id` answers `canChange: true` (his own
+business, offered or booked, no result, slot not over — or `needsNewTime`). They call
+`GET /interviews/:id/change-options`, `POST /interviews/:id/reschedule` and `POST /interviews/:id/cancel`. The view
+also carries `rescheduleCount`, `rescheduledTo` (`id`, `slotStartsAt`) and `cancelReason`.
+
 ---
 
 ## 4. Job seekers tab

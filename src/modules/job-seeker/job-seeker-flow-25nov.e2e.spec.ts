@@ -209,6 +209,12 @@ describe('Job seeker order Consent → Selfie → Payment → ID check (rev 211)
     await flow.afterIdFailed({ jobSeekerId: s.id, verificationId: failed.id, result: 'name_mismatch', now: new Date() });
     await flow.afterIdFailed({ jobSeekerId: s.id, verificationId: failed.id, result: 'name_mismatch', now: new Date() });
     expect(await prisma.messageLog.count({ where: { subjectId: s.id, template: 'id_check_failed_refund', status: { not: 'failed' } } })).toBe(1);
+    // A second failed check for the same ₹499 tells him nothing new (CEO browser test 5 Dec, NB-31).
+    const failedAgain = await prisma.identityVerification.create({
+      data: { jobSeekerId: s.id, method: 'aadhaar_qr', vendor: 'uidai_secure_qr', status: 'failed', nameMatches: false, isAdult: true, failureReason: 'Name on the Aadhaar does not match the registered name' },
+    });
+    await flow.afterIdFailed({ jobSeekerId: s.id, verificationId: failedAgain.id, result: 'name_mismatch', now: new Date() });
+    expect(await prisma.messageLog.count({ where: { subjectId: s.id, template: 'id_check_failed_refund', status: { not: 'failed' } } })).toBe(1);
     const unpaid = await seeker();
     await flow.afterIdFailed({ jobSeekerId: unpaid.id, verificationId: failed.id, result: 'under_18', now: new Date() });
     expect(await prisma.messageLog.count({ where: { subjectId: unpaid.id, template: 'id_check_failed_refund' } })).toBe(0);

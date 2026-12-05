@@ -42,7 +42,7 @@ export function WorkListAside({ currentId }: { currentId?: string }) {
       </div>
       {items.map((item) => (
         <div key={item.key} className={item.subjectId === currentId ? 'lb-ca-current' : undefined}>
-          <PersonRow item={item} callingHours={data.callingHours} />
+          <PersonRow item={item} />
         </div>
       ))}
       {items.length === 0 && <p className="sub">{t('ca.work.emptyFilter')}</p>}

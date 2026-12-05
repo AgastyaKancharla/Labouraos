@@ -84,7 +84,7 @@ describe('FA15g Book interview', () => {
   });
 
   // 4 Dec (live test): times up to 9 PM were offered for an in-person interview.
-  it('in person: only times inside the walk-in hours (the hour ends by 6 PM); a phone interview keeps the calling hours', async () => {
+  it('in person: only times inside the walk-in hours (the hour ends by 6 PM); a phone interview keeps its own 9 AM – 9 PM hours', async () => {
     nowTodayAt('03:00'); // 8:30 AM IST
     (useLocalSearchParams as jest.Mock).mockReturnValue({ vacancyId: 'vac-1', jobSeekerId: 'js-1' });
     const { route } = routeTable({
@@ -99,7 +99,7 @@ describe('FA15g Book interview', () => {
     expect(screen.getByTestId('time-option-10:30')).toBeTruthy();
     expect(screen.getByTestId('time-option-17:00')).toBeTruthy();
     for (const late of ['10:15', '17:15', '18:00', '20:00', '21:00']) expect(screen.queryByTestId(`time-option-${late}`)).toBeNull();
-    // Phone: Laboura calls both, inside the calling hours.
+    // Phone: Laboura calls both, inside the phone interview hours.
     await fireEvent.press(screen.getByTestId('time-option-17:00'));
     await fireEvent.press(screen.getByTestId('type'));
     await fireEvent.press(screen.getByTestId('type-option-phone'));
@@ -136,7 +136,7 @@ describe('FA15g Book interview', () => {
     });
     await renderWithApp(<BookInterviewScreen />, { signedInAs: kiran, route });
     await waitFor(() => screen.getByText('Manjunath → Annapoorna Mess · Cook'));
-    await waitFor(() => expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/has 48 hours to reply/));
+    await waitFor(() => expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/have 48 hours to reply/));
     const today = todayKeyIst();
     await fireEvent.press(screen.getByTestId('date'));
     await fireEvent.press(screen.getByTestId(`date-day-${today}`));
@@ -148,6 +148,6 @@ describe('FA15g Book interview', () => {
     await fireEvent.press(screen.getByTestId('date'));
     if (later.slice(0, 7) !== today.slice(0, 7)) await fireEvent.press(screen.getByLabelText('Next month'));
     await fireEvent.press(screen.getByTestId(`date-day-${later}`));
-    expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/has 48 hours to reply/);
+    expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/have 48 hours to reply/);
   });
 });

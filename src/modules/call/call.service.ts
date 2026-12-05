@@ -8,6 +8,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import { CallRecord } from '@prisma/client';
@@ -31,14 +32,16 @@ import { CallClock } from './call-clock';
 import { isAgentOutcome, isCallPurpose, NO_ANSWER_OUTCOMES, STOP_OUTCOMES } from './call-outcomes';
 import { ContactBlockKind, callsBlocked, liveKeyOf, phoneHash } from './contact-block';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
-import { mapTeleCmiReport, teleCmiKeyMatches, TELECMI_VENDOR } from '../telephony/telecmi';
-import { isWithinClockWindow } from './call-window';
+import { mapTeleCmiReport, teleCmiAgentPhone, teleCmiKeyMatches, TeleCmiReport, TELECMI_VENDOR } from '../telephony/telecmi';
+import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { EditPolicyService, EditActor } from '../../common/edit-policy/edit-policy.service';
 import { AttendanceService } from '../attendance/attendance.service';
 import { CallFollowThroughService } from './call-follow-through.service';
-import { parseClock } from './call-window';
 import { CALL_TEST_OUTCOMES, CallTestOutcome, callTestModeEnabled } from './call-test-mode';
+
+/** A TeleCMI outgoing call still waiting for its report. */
+const TELECMI_OPEN_STATUSES = ['initiated', 'ringing', 'answered'];
 
 /** Security L4: the only keys PATCH /calls/:id takes. */
 const CALL_NOTE_EDIT_KEYS = new Set(['notes', 'agentOutcomeReason', 'reason']);
@@ -69,6 +72,8 @@ export class CallService {
     private readonly attendance: AttendanceService,
     private readonly followThrough: CallFollowThroughService,
     private readonly reviewFlags: ReviewFlagService,
+    // Always provided by CallModule (TelephonyModule exports it); optional only for specs built by hand.
+    @Optional() private readonly inboundRouter?: InboundCallRouter,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -167,16 +172,19 @@ export class CallService {
   /**
    * TeleCMI call reports (21 Nov fixes, src/modules/telephony/telecmi.ts):
    * a missed inbound call goes on the missed-call list (handed out by the
-   * software); an outbound or answered call updates its call record through
-   * applyStatus, like any other status webhook. Repeats are no-ops.
+   * software); an answered inbound call is kept as an inbound call record
+   * (who answered, who called); an outbound call updates its call record
+   * through applyStatus, like any other status webhook. Repeats are no-ops.
    */
   async applyTeleCmiReport(key: string | undefined, payload: Record<string, unknown>) {
     if (!teleCmiKeyMatches(key)) throw new UnauthorizedException('Invalid TeleCMI webhook key');
     if (!process.env.TELECMI_APP_ID) throw new UnauthorizedException('TeleCMI is not set up here (TELECMI_APP_ID)');
     const report = mapTeleCmiReport(payload ?? {}, process.env.TELECMI_APP_ID, this.clock.now());
     if (report.kind === 'ignored') {
-      // The reason only: never the number, the call id or the key (first real reports: see what is dropped).
-      this.logger.warn(`TeleCMI report ignored: ${report.reason}`);
+      // The reason and the field NAMES only: never a value (number, call id) or the key. The names show
+      // the shape of TeleCMI's real reports and live events during the trial (4 Dec).
+      const fields = Object.keys(payload ?? {}).filter((k) => /^[A-Za-z0-9_]{1,40}$/.test(k)).slice(0, 30).join(',');
+      this.logger.warn(`TeleCMI report ignored: ${report.reason} (fields: ${fields})`);
       if (report.reason === 'another app') throw new UnauthorizedException('Report for another TeleCMI app');
       return { ignored: report.reason };
     }
@@ -184,19 +192,155 @@ export class CallService {
       const result = await this.telephony.handleInboundCall({ callId: report.callId, callerPhone: report.callerPhone, timestamp: report.at });
       return { callbackTaskId: result.callbackTaskId, duplicate: result.isDuplicate };
     }
+    if (report.event.direction === 'inbound') return this.recordTeleCmiInbound(report);
     // Only one of our own TeleCMI calls is ever changed (never another vendor's, never a new record),
     // and only forward (applyStatus refuses a step back).
-    const ours = report.callRecordId
-      ? await this.prisma.callRecord.findUnique({ where: { id: report.callRecordId }, select: { provider: true, providerCallId: true } })
-      : await this.prisma.callRecord.findUnique({
-          where: { provider_providerCallId: { provider: report.event.provider, providerCallId: report.event.providerCallId } },
-          select: { provider: true, providerCallId: true },
-        });
+    const select = { provider: true, providerCallId: true } as const;
+    let ours = report.callRecordId ? await this.prisma.callRecord.findUnique({ where: { id: report.callRecordId }, select }) : null;
+    if (!ours) {
+      ours = await this.prisma.callRecord.findUnique({
+        where: { provider_providerCallId: { provider: report.event.provider, providerCallId: report.event.providerCallId } },
+        select,
+      });
+    }
+    // 4 Dec: TeleCMI's documented reports carry neither `custom` nor `request_id`: match by agent + number + time.
+    if (!ours) ours = await this.findTeleCmiOutbound(report);
     if (!ours || ours.provider !== TELECMI_VENDOR) {
       this.logger.warn('TeleCMI report ignored: no matching TeleCMI call');
       return { ignored: 'no matching TeleCMI call' };
     }
     return this.applyStatus({ ...report.event, provider: ours.provider, providerCallId: ours.providerCallId });
+  }
+
+  /** The staff member whose calling phone is set for this TeleCMI agent id in TELECMI_AGENTS (an active one first). */
+  private async staffForTeleCmiAgent(agentId: string | null): Promise<string | null> {
+    const phone = teleCmiAgentPhone(agentId);
+    if (!phone) return null;
+    const rows = await this.prisma.staff.findMany({
+      where: { callRoutingPhone: { not: null } },
+      select: { id: true, status: true, callRoutingPhone: true },
+    });
+    let fallback: string | null = null;
+    for (const row of rows) {
+      let decrypted: string;
+      try {
+        decrypted = decryptCallRoutingPhone(row.callRoutingPhone!);
+      } catch {
+        continue;
+      }
+      if (tenDigits(decrypted) !== phone) continue;
+      if (row.status === 'active') return row.id;
+      fallback ??= row.id;
+    }
+    return fallback;
+  }
+
+  /**
+   * An outgoing TeleCMI report with no id we know: the agent's own TeleCMI call
+   * still open (initiated / ringing / answered), placed in the 2 hours before
+   * the report (10 minutes after, for clock drift), to the number in `to`.
+   *
+   * 5 Dec (PR 271 review): the match must be unique, so a repeated report stays a no-op.
+   * - A report already applied (the same agent's call to that number already closed with this
+   *   report's exact time, which applyStatus saved as startedAt) returns that call: applyStatus
+   *   then changes nothing, and the repeat can never close another open call.
+   * - Two or more open calls by the same agent to the same number in the window: the report is
+   *   refused (logged, no values), never given to the newest.
+   */
+  private async findTeleCmiOutbound(report: Extract<TeleCmiReport, { kind: 'status' }>) {
+    const digits = report.otherPhone ? tenDigits(report.otherPhone) : '';
+    if (digits.length !== 10) return null;
+    const staffId = await this.staffForTeleCmiAgent(report.agentId);
+    if (!staffId) return null;
+    const reportedAt = report.event.startedAt ?? this.clock.now();
+    const at = reportedAt.getTime();
+    const select = { provider: true, providerCallId: true, subjectType: true, subjectId: true } as const;
+    const toThisNumber = async (rows: { provider: string; providerCallId: string; subjectType: string | null; subjectId: string | null }[]) => {
+      const out: { provider: string; providerCallId: string }[] = [];
+      for (const row of rows) {
+        if (!row.subjectType || !row.subjectId) continue;
+        const subject = await this.loadSubject(row.subjectType, row.subjectId);
+        if (subject?.phone && tenDigits(subject.phone) === digits) out.push({ provider: row.provider, providerCallId: row.providerCallId });
+      }
+      return out;
+    };
+    const applied = await toThisNumber(await this.prisma.callRecord.findMany({
+      where: {
+        provider: TELECMI_VENDOR,
+        direction: 'outbound',
+        staffId,
+        providerStatus: { notIn: TELECMI_OPEN_STATUSES },
+        startedAt: reportedAt,
+      },
+      take: 5,
+      select,
+    }));
+    if (applied.length) return applied[0];
+    const candidates = await toThisNumber(await this.prisma.callRecord.findMany({
+      where: {
+        provider: TELECMI_VENDOR,
+        direction: 'outbound',
+        staffId,
+        providerStatus: { in: TELECMI_OPEN_STATUSES },
+        createdAt: { gte: new Date(at - 2 * 60 * 60_000), lte: new Date(at + 10 * 60_000) },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 20,
+      select,
+    }));
+    if (candidates.length > 1) {
+      this.logger.warn(`TeleCMI report ignored: ${candidates.length} open calls by the same agent to the same number (ambiguous)`);
+      return null;
+    }
+    return candidates[0] ?? null;
+  }
+
+  /**
+   * 4 Dec: an answered incoming TeleCMI call becomes an inbound call record:
+   * the agent who answered (`user` → TELECMI_AGENTS → calling phone → staff)
+   * and the caller when he is ours (job seeker, business, partner). Nothing
+   * else moves (no attendance, retries or hits). Its recording is NOT copied
+   * yet: incoming recordings are kept only with a recording consent signal
+   * (RealTelephonyProvider, DPDP), which needs the owner's decision
+   * (docs/testing/telecmi-research-4dec.md). A repeat is a no-op.
+   */
+  private async recordTeleCmiInbound(report: Extract<TeleCmiReport, { kind: 'status' }>) {
+    const { event } = report;
+    const existing = await this.prisma.callRecord.findUnique({
+      where: { provider_providerCallId: { provider: event.provider, providerCallId: event.providerCallId } },
+      select: { id: true, code: true },
+    });
+    if (existing) return { id: existing.id, code: existing.code, unchanged: true };
+    const staffId = await this.staffForTeleCmiAgent(report.agentId);
+    const caller = report.otherPhone && this.inboundRouter ? await this.inboundRouter.identify(report.otherPhone) : null;
+    try {
+      const created = await this.prisma.callRecord.create({
+        data: {
+          code: await this.idService.generateCode('call'),
+          provider: event.provider,
+          providerCallId: event.providerCallId,
+          direction: 'inbound',
+          staffId,
+          subjectType: caller?.type ?? null,
+          subjectId: caller?.id ?? null,
+          providerStatus: event.status,
+          answered: event.answered,
+          startedAt: event.startedAt,
+          answeredAt: event.answeredAt,
+          endedAt: event.endedAt,
+          durationSec: event.durationSec,
+          announcementPlayed: false,
+        },
+      });
+      return { id: created.id, code: created.code, unchanged: false };
+    } catch (err) {
+      if ((err as { code?: string })?.code !== 'P2002') throw err;
+      const again = await this.prisma.callRecord.findUnique({
+        where: { provider_providerCallId: { provider: event.provider, providerCallId: event.providerCallId } },
+        select: { id: true, code: true },
+      });
+      return { id: again?.id ?? null, code: again?.code ?? null, unchanged: true };
+    }
   }
 
   /**
@@ -431,23 +575,9 @@ export class CallService {
 
     await this.assertCanCall(actor, subjectType, subject);
 
-    const now = this.clock.now();
-    const policy = await this.pricing.current();
-    if (!isWithinClockWindow(now, policy.callingHoursStart, policy.callingHoursEnd)) {
-      throw new BadRequestException(
-        `Calls are only placed between ${policy.callingHoursStart} and ${policy.callingHoursEnd} IST`,
-      );
-    }
-    if (
-      subjectType === 'job_seeker' &&
-      subject.windowStart &&
-      subject.windowEnd &&
-      !isWithinClockWindow(now, subject.windowStart, subject.windowEnd)
-    ) {
-      throw new BadRequestException(
-        `This candidate can only be called between ${subject.windowStart} and ${subject.windowEnd} IST`,
-      );
-    }
+    // Owner decision (5 Dec 2026): calls are placed at any time of day. There
+    // is no company calling window and the person's own best time to call is
+    // only shown to the agent — neither refuses a call.
 
     const caller = await this.prisma.staff.findUnique({
       where: { id: actor.id },
@@ -780,7 +910,7 @@ export class CallService {
     return [];
   }
 
-  /** A callback must be in the future and inside the calling hours (IST). */
+  /** A callback must be in the future (any time of day: owner decision, 5 Dec 2026). */
   private async validCallbackTime(value: string | undefined, now: Date): Promise<Date> {
     const when = typeof value === 'string' ? new Date(value) : null;
     if (!when || Number.isNaN(when.getTime())) {
@@ -788,16 +918,6 @@ export class CallService {
     }
     if (when.getTime() <= now.getTime()) {
       throw new BadRequestException('The callback time must be in the future');
-    }
-    const policy = await this.pricing.current();
-    const parts = getCalendarPartsInTimezone(when, 'Asia/Kolkata');
-    const minute = parts.hour * 60 + parts.minute;
-    const start = parseClock(policy.callingHoursStart);
-    const end = parseClock(policy.callingHoursEnd);
-    if (start === null || end === null || minute < start || minute > end) {
-      throw new BadRequestException(
-        `Callbacks can only be set between ${policy.callingHoursStart} and ${policy.callingHoursEnd}`,
-      );
     }
     return when;
   }

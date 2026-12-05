@@ -66,6 +66,7 @@ const FOLLOW_UP_KINDS = [
   'placement_check_in_day_30',
   'refund_check',
   'exit_call',
+  'interview_time_change',
 ] as const;
 
 export function followUpKindLabel(kind: string, t: Translate): string {
@@ -127,17 +128,11 @@ export function stuckLabel(step: string, failures: number, t: Translate): string
   return t(`ca.stuck.${step}` as MessageKey, { count: failures });
 }
 
-export function lockedLabel(item: WorkItem, t: Translate, now: Date, callingHours?: { start: string; end: string }): string | null {
+/** Why a row cannot be called now. Never the time of day: calls at any time (owner decision, 5 Dec 2026). */
+export function lockedLabel(item: WorkItem, t: Translate, now: Date): string | null {
   switch (item.lockedReason) {
     case null:
       return null;
-    case 'outside_calling_hours':
-      return t('ca.locked.outside_calling_hours', { start: clock12(callingHours?.start ?? '09:00'), end: clock12(callingHours?.end ?? '21:00') });
-    case 'outside_his_window':
-      return t('ca.locked.outside_his_window', {
-        start: clock12(String(item.detail.windowStart ?? '09:00')),
-        end: clock12(String(item.detail.windowEnd ?? '21:00')),
-      });
     case 'due_later':
       return t('ca.locked.due_later', { time: whenLabel(item.dueAt, now, t) });
     case 'no_call_consent':

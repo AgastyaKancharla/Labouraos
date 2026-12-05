@@ -10,7 +10,7 @@ import LoginCodes from '../C-LoginCodes';
 import AttendanceLive from '../C-Att-Live';
 import TeamAttendance from '../C-Team-Attendance';
 import AttendancePerson from '../C-Att-Person';
-import TeamLeave from '../C-Team-Leave';
+import TeamLeave, { decisionText } from '../C-Team-Leave';
 import Targets from '../C-Team-Targets';
 import Leaderboard from '../C-Leaderboard';
 import CallCenter from '../C-CallCenter';
@@ -683,6 +683,18 @@ describe('Audit, flags, privacy, system and notifications', () => {
     await waitFor(() => expect(api.calls('POST /review-flags/f1/resolve')[0].body).toEqual({ status: 'resolved', resolution: 'Called both; fee collected' }));
   });
 
+  it('flag kinds and code evidence read as words (browser test 5 Dec, NB-20)', async () => {
+    mockApi({
+      ...common,
+      'GET /ceo/flags': { rows: [{ id: 'f2', code: 'RFL-2', kind: 'odd_hour_login', subjectType: 'staff', subjectId: 's', subject: { code: 'CEO-00001', name: 'Agastya' }, raisedFor: null, details: { window: 'odd_hours' }, severity: 'low', owner: 'CEO', status: 'open', raisedAt: NOW.toISOString(), resolvedBy: null, resolution: null }], total: 1, page: 1, pageSize: 25, summary: { open: 1, high: 0, medium: 0, low: 1, closedThisMonth: 0 }, kinds: ['odd_hour_login', 'aadhaar_duplicate_person'] },
+    });
+    render(<Flags />, '/ceo/flags');
+    expect(await screen.findByText('window: odd hours')).toBeInTheDocument();
+    const kind = screen.getByLabelText('Kind');
+    expect(within(kind).getByRole('option', { name: 'Aadhaar duplicate person' })).toBeInTheDocument();
+    expect(within(kind).queryByRole('option', { name: 'aadhaar_duplicate_person' })).not.toBeInTheDocument();
+  });
+
   it('rev 181 (H2): a possible match with a banned person is decided "same person" or "not the same", never resolved', async () => {
     const api = mockApi({
       ...common,
@@ -726,6 +738,23 @@ describe('Audit, flags, privacy, system and notifications', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Run now' }));
     await userEvent.click(within(await dialog()).getByRole('button', { name: /Run "Follow-up calls created" now/ }));
     await waitFor(() => expect(api.calls('POST /jobs/follow-up/run')).toHaveLength(1));
+  });
+
+  it('system health names the test site in the Mode tile (browser test 5 Dec, NB-27)', async () => {
+    mockApi({
+      ...common,
+      'GET /system/status/details': { status: 'healthy', timestamp: NOW.toISOString(), uptimeFormatted: '3m', environment: 'test', version: '0.1.0', components: [{ name: 'Database', status: 'healthy', latencyMs: 4 }] },
+      'GET /ceo/system': { messages: { sent: 0, delivered: 0, failed: 0, byChannel: [], byTemplate: [] }, otps: { sent: 0, verified: 0 }, jobs: [], intervals: [] },
+    });
+    render(<SystemScreen />, '/ceo/system');
+    expect(await screen.findByText('Test site')).toBeInTheDocument();
+    expect(screen.queryByText('Production')).not.toBeInTheDocument();
+  });
+
+  it('a waiting leave request says who it waits with, in words (browser test 5 Dec, NB-25)', () => {
+    const row = { kind: 'leave' as const, id: 'l1', staff: null, status: 'pending', reason: '', where: 'with_manager', createdAt: NOW.toISOString(), decided: null, canDecide: true };
+    expect(decisionText(row)).toBe('Waiting · with the Manager');
+    expect(decisionText({ ...row, where: 'with_ceo' })).toBe('Waiting · with you');
   });
 
   it('notifications list new and done, filter by type and mark them seen', async () => {

@@ -8,16 +8,17 @@ import { DataTable, useTableDownload, type Column } from '../../../components/Da
 import { StatusPill } from '../../../components/Badge';
 import { Modal } from '../../../components/Modal';
 import { StatGrid, StatTile } from '../../../components/StatTile';
-import { TextField } from '../../../components/fields';
+import { DateField, TextField } from '../../../components/fields';
 import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { formatDateTimeIST } from '../../../lib/format/date';
+import { formatDateTimeIST, istDateKey } from '../../../lib/format/date';
+import { useNow } from '../../../lib/useNow';
 import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { FilterPanel, SearchField, SelectFilter, useDebounced } from '../../ceo/_kit/kit';
-import { FormAction, Note } from '../_kit/kit';
+import { FormAction, Note, paidOnField, utrField, utrWarning, type FormFieldDef } from '../_kit/kit';
 import { MoneyFlagsCard, PAYOUT_FLAG_KINDS, ResolveFlag, useMoneyFlags } from '../_kit/flags';
 import '../_kit/fin.css';
 
@@ -106,14 +107,16 @@ function details(r: PayoutRow): string {
   return `${r.account.method === 'upi' ? 'UPI' : 'Bank'} ${r.account.masked}${r.account.status === 'verified' ? ' (verified)' : ''}`;
 }
 
-const payFields = (r: PayoutRow) => [
+const payFields = (r: PayoutRow, todayIst: string): FormFieldDef[] => [
   { name: 'receiverNameShown', kind: 'text' as const, label: 'Name the UPI app showed', required: true, hint: 'Check it matches before sending', initial: r.account?.verifiedName ?? '' },
-  { name: 'utr', kind: 'text' as const, label: 'UTR from the bank or UPI app', required: true, placeholder: '12-digit UTR', inputMode: 'numeric' as const },
+  utrField('utr', 'UTR from the bank or UPI app'),
+  paidOnField(todayIst),
 ];
 
 function RowActions({ r }: { r: PayoutRow }) {
   // Rev 211: the payout details link, "Send on WhatsApp" (SMS as backup) or "Send by SMS".
   const sendLink = <PayoutLinkButtons r={r} />;
+  const todayIst = istDateKey(useNow(60_000));
   if (r.state === 'ready') {
     return (
       <span className="fin-row-actions">
@@ -133,8 +136,8 @@ function RowActions({ r }: { r: PayoutRow }) {
             </>
           }
           confirmLabel="Record payment"
-          fields={payFields(r)}
-          run={(v) => api.post(`/finance/payouts/${r.id}/pay`, { utr: v.utr, receiverNameShown: v.receiverNameShown })}
+          fields={payFields(r, todayIst)}
+          run={(v) => api.post(`/finance/payouts/${r.id}/pay`, { utr: v.utr, receiverNameShown: v.receiverNameShown, paidOn: v.paidOn || undefined })}
           success={`${r.code} paid and recorded`}
         />
         {r.status === 'approved' && (
@@ -196,12 +199,17 @@ function PayAll({ rows }: { rows: PayoutRow[] }) {
   const total = ready.reduce((s, r) => s + r.amountPaise, 0);
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<Record<string, { utr: string; name: string }>>({});
+  const todayIst = istDateKey(useNow(60_000));
+  const [paidOn, setPaidOn] = useState('');
   const toast = useToast();
   const queryClient = useQueryClient();
+  // S17 (5 Dec 2026): a row is sent only with both its UTR and the name (the name starts as the verified one).
+  const nameOf = (r: PayoutRow) => (entries[r.id]?.name ?? r.account?.verifiedName ?? '').trim();
+  const complete = ready.filter((r) => entries[r.id]?.utr.trim() && nameOf(r));
   const mutation = useMutation({
     mutationFn: () =>
       api.post<{ paid: number; failed: number; results: { id: string; ok: boolean; message?: string }[] }>('/finance/payouts/pay-all', {
-        items: ready.filter((r) => entries[r.id]?.utr.trim()).map((r) => ({ id: r.id, utr: entries[r.id].utr.trim(), receiverNameShown: entries[r.id].name.trim() })),
+        items: complete.map((r) => ({ id: r.id, utr: entries[r.id].utr.trim(), receiverNameShown: nameOf(r), paidOn: paidOn || todayIst })),
       }),
     onSuccess: (res) => {
       if (res.failed) toast.error(`${res.paid} paid · ${res.failed} not recorded: ${res.results.filter((x) => !x.ok).map((x) => x.message).join('; ')}`);
@@ -212,7 +220,7 @@ function PayAll({ rows }: { rows: PayoutRow[] }) {
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.'),
   });
-  const filled = ready.filter((r) => entries[r.id]?.utr.trim() && entries[r.id]?.name.trim()).length;
+  const filled = complete.length;
   const set = (id: string, key: 'utr' | 'name', v: string) => setEntries((old) => ({ ...old, [id]: { utr: old[id]?.utr ?? '', name: old[id]?.name ?? ready.find((r) => r.id === id)?.account?.verifiedName ?? '', [key]: v } }));
   return (
     <>
@@ -236,7 +244,8 @@ function PayAll({ rows }: { rows: PayoutRow[] }) {
           </>
         }
       >
-        <p style={{ marginTop: 0, fontSize: 13.5 }}>Send each one from the company UPI app, then type its UTR and the name the app showed. Rows left empty stay ready.</p>
+        <p style={{ marginTop: 0, fontSize: 13.5 }}>Send each one from the company UPI app, then type its UTR and the name the app showed. Rows without both stay ready.</p>
+        <DateField label="Paid on" value={paidOn || todayIst} onChange={setPaidOn} max={todayIst} required hint="The day the money left the bank, for every row below" />
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {ready.map((r) => (
             <div key={r.id} style={{ borderTop: '1px solid var(--line)', paddingTop: 10 }}>
@@ -245,7 +254,7 @@ function PayAll({ rows }: { rows: PayoutRow[] }) {
               </div>
               <div className="fin-form">
                 <TextField label="Name the UPI app showed" value={entries[r.id]?.name ?? r.account?.verifiedName ?? ''} onChange={(v) => set(r.id, 'name', v)} />
-                <TextField label="UTR" inputMode="numeric" value={entries[r.id]?.utr ?? ''} onChange={(v) => set(r.id, 'utr', v)} />
+                <TextField label="UTR" value={entries[r.id]?.utr ?? ''} onChange={(v) => set(r.id, 'utr', v)} hint={utrWarning(entries[r.id]?.utr ?? '')} />
               </div>
             </div>
           ))}

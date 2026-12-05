@@ -12,8 +12,8 @@ describe('Profile (CA04 / CA04b)', () => {
     const opts2 = { portal: 'call-agent' as const, path: '/call-agent/people/BZ-00013', route: '/call-agent/people/:id', now: NOW };
     mockApi({
       'GET /call-work/people/BZ-00013': {
-        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true, inCallingHours: true,
-        callingHours: { start: '09:00', end: '21:00' }, id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall', maskedPhone: '******0002',
+        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true,
+        id: 'b13', code: 'BZ-00013', name: 'Sri Sai Tea Stall', maskedPhone: '******0002',
         businessType: 'tea_coffee_stall', locality: 'JP Nagar', contactName: 'Murugan S', contactRole: 'owner', verificationStatus: 'lead',
         accountAgent: null, openVacancies: [],
       },
@@ -30,8 +30,8 @@ describe('Profile (CA04 / CA04b)', () => {
     const opts2 = { portal: 'call-agent' as const, path: '/call-agent/people/BZ-00014', route: '/call-agent/people/:id', now: NOW };
     mockApi({
       'GET /call-work/people/BZ-00014': {
-        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true, inCallingHours: true,
-        callingHours: { start: '09:00', end: '21:00' }, id: 'b14', code: 'BZ-00014', name: 'Lakshmi Flowers', maskedPhone: '******0003',
+        type: 'business', onList: null, history: [], canCallNow: true, attendanceAvailable: true,
+        id: 'b14', code: 'BZ-00014', name: 'Lakshmi Flowers', maskedPhone: '******0003',
         businessType: 'other', businessTypeOther: 'Flower shop', locality: 'JP Nagar', contactName: 'Lakshmi', contactRole: 'owner',
         verificationStatus: 'lead', accountAgent: null, openVacancies: [],
       },
@@ -53,7 +53,7 @@ describe('Profile (CA04 / CA04b)', () => {
     signInAs('call_agent');
     renderScreen(<Profile />, opts);
     expect(await screen.findByRole('heading', { level: 2, name: 'Ramesh Gowda' })).toBeInTheDocument();
-    expect(screen.getByText(/day 27 of his 30 days/)).toBeInTheDocument();
+    expect(screen.getByText(/day 27 of their 30 days/)).toBeInTheDocument();
     expect(screen.getByText('Electrician (4 yrs)')).toBeInTheDocument();
     expect(screen.getByText('Paid · day 27 of 30')).toBeInTheDocument();
     expect(screen.getByText('1 of 3')).toBeInTheDocument();
@@ -107,7 +107,7 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(screen.getByTestId('partly-verified-tell')).toHaveTextContent('What to tell him:');
   });
 
-  it('locks Call outside his best time and says why', async () => {
+  it('does not lock Call outside his best time (owner, 5 Dec 2026: calls at any time); his best time is shown', async () => {
     mockApi({
       'GET /call-work/people/JS-00198': seekerProfile({ withinBestTimeNow: false, bestTime: { start: '15:00', end: '18:00' } }),
       'GET /call-work/people/JS-00198/jobs': jobs,
@@ -115,8 +115,9 @@ describe('Profile (CA04 / CA04b)', () => {
     });
     signInAs('call_agent');
     renderScreen(<Profile />, opts);
-    expect(await screen.findByRole('button', { name: '☎ Call Ramesh' })).toBeDisabled();
-    expect(screen.getByText('his time 3 PM – 6 PM')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '☎ Call Ramesh' })).toBeEnabled();
+    expect(screen.getByText('3 PM – 6 PM')).toBeInTheDocument();
+    expect(screen.queryByText(/his time/)).toBeNull();
   });
 
   it('shows the follow-up view: businesses he was introduced to and what happened', async () => {
@@ -136,8 +137,76 @@ describe('Profile (CA04 / CA04b)', () => {
     renderScreen(<Profile />, { ...opts, path: '/call-agent/people/JS-00198?followUp=f1' });
     expect(await screen.findByText(/Green Leaf Café said “not selected”/)).toBeInTheDocument();
     expect(screen.getByText('Not selected (owner, OTP)')).toBeInTheDocument();
-    expect(screen.getByText('He said no · 1 hit')).toBeInTheDocument();
+    expect(screen.getByText('They said no · 1 hit')).toBeInTheDocument();
     expect(screen.getByText('Today · day-30 check')).toBeInTheDocument();
+  });
+
+  it('4 Dec 2026: a live interview has Change time and Cancel; a moved one says "Rescheduled to"', async () => {
+    const api = mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile({
+        introductions: [
+          { interviewId: 'i3', businessId: 'b3', businessName: 'Metro Mart', trade: 'Night guard', slotStartsAt: '2026-11-12T05:00:00Z', offerSentAt: '2026-11-08T05:00:00Z', status: 'confirmed', result: null, feePaid: false, canChange: true },
+          { interviewId: 'i2', businessId: 'b3', businessName: 'Metro Mart', trade: 'Night guard', slotStartsAt: '2026-11-11T05:00:00Z', offerSentAt: '2026-11-07T05:00:00Z', status: 'rescheduled', result: null, feePaid: false, canChange: false, rescheduledTo: '2026-11-12T05:00:00Z' },
+        ],
+      }),
+      'GET /call-work/people/JS-00198/jobs': jobs,
+      'GET /call-work/home': homeData(),
+      'GET /interviews/i3/change-options': {
+        interviewId: 'i3', code: 'INT-00003', canChange: true, blockedReason: null, rescheduleCount: 0, agentLimit: 2, needsSenior: false,
+        types: ['walk_in', 'at_shop', 'laboura_office'], askedBy: ['business_owner', 'job_seeker', 'laboura'],
+        cancelReasons: ['business_filled_elsewhere', 'business_closed_or_unavailable', 'vacancy_changed', 'booked_by_mistake', 'job_seeker_does_not_want'],
+        walkInStart: '10:30', walkInEnd: '18:00', currentType: 'at_shop', slotStartsAt: '2026-11-12T05:00:00Z', needsNewTime: false,
+      },
+      'POST /interviews/i3/reschedule': { interview: { id: 'i4', code: 'INT-00004', slotStartsAt: '2026-11-13T05:30:00Z' }, messageSent: true, callOwner: true, hit: false },
+      'POST /interviews/i3/cancel': { status: 'declined', hit: true },
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts);
+    expect(await screen.findByTestId('live-interviews')).toBeInTheDocument();
+    expect(screen.queryByTestId('iv-change-i2')).toBeNull();
+
+    await userEvent.click(screen.getByTestId('iv-change-i3'));
+    const save = await screen.findByTestId('iv-change-save');
+    expect(save).toBeDisabled();
+    await userEvent.type(screen.getByTestId('iv-change-date'), '2026-11-13');
+    await userEvent.type(screen.getByTestId('iv-change-time'), '11:00');
+    await userEvent.click(screen.getByTestId('iv-asked-business_owner'));
+    await userEvent.type(screen.getByTestId('iv-change-reason'), 'Owner away');
+    await userEvent.click(save);
+    await waitFor(() => expect(api.calls('POST /interviews/i3/reschedule')).toHaveLength(1));
+    expect(api.calls('POST /interviews/i3/reschedule')[0]!.body).toEqual({ date: '2026-11-13', time: '11:00', type: 'at_shop', askedBy: 'business_owner', reason: 'Owner away' });
+    // The owner had been told who comes: no approved template for a moved time, so the agent calls him.
+    expect(await screen.findByText('New time sent. He has to accept it. Call the owner and tell him.')).toBeInTheDocument();
+
+    // "He doesn't want it" is not a cancel: the screen says it is a hit before it is confirmed.
+    await userEvent.click(screen.getByTestId('iv-cancel-i3'));
+    await userEvent.click(await screen.findByTestId('iv-reason-job_seeker_does_not_want'));
+    expect(screen.getByTestId('iv-decline-warning')).toHaveTextContent(/which is a hit/);
+    expect(screen.getByTestId('iv-cancel-save')).toHaveTextContent('Record his no');
+    await userEvent.click(screen.getByTestId('iv-cancel-save'));
+    await waitFor(() => expect(api.calls('POST /interviews/i3/cancel')[0]!.body).toEqual({ reason: 'job_seeker_does_not_want' }));
+    expect(await screen.findByText('Recorded as his no to the offer.')).toBeInTheDocument();
+  });
+
+  it('4 Dec 2026: an agent at the 2-change limit is told a Team Lead must change it', async () => {
+    mockApi({
+      'GET /call-work/people/JS-00198': seekerProfile({
+        introductions: [
+          { interviewId: 'i3', businessId: 'b3', businessName: 'Metro Mart', trade: 'Night guard', slotStartsAt: '2026-11-12T05:00:00Z', offerSentAt: '2026-11-08T05:00:00Z', status: 'offered', result: null, feePaid: false, canChange: true },
+        ],
+      }),
+      'GET /call-work/people/JS-00198/jobs': jobs,
+      'GET /call-work/home': homeData(),
+      'GET /interviews/i3/change-options': {
+        interviewId: 'i3', code: 'INT-00003', canChange: true, blockedReason: null, rescheduleCount: 2, agentLimit: 2, needsSenior: true,
+        types: ['walk_in'], askedBy: ['laboura'], cancelReasons: ['booked_by_mistake'], walkInStart: '10:30', walkInEnd: '18:00', currentType: 'walk_in', slotStartsAt: '2026-11-12T05:00:00Z', needsNewTime: false,
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<Profile />, opts);
+    await userEvent.click(await screen.findByTestId('iv-change-i3'));
+    expect(await screen.findByTestId('iv-change-senior')).toHaveTextContent('Another change needs a Team Lead, Manager or the CEO.');
+    expect(screen.getByTestId('iv-change-save')).toBeDisabled();
   });
 
   it('shows an error with retry', async () => {
@@ -160,7 +229,7 @@ describe('Profile (CA04 / CA04b)', () => {
     });
     signInAs('call_agent');
     renderScreen(<Profile />, opts);
-    expect(await screen.findByText(/the owner of Reddy mess liked him for Electrician, but fa test couldn’t reach him from the shop/)).toBeInTheDocument();
+    expect(await screen.findByText(/the owner of Reddy mess liked them for Electrician, but fa test couldn’t reach them from the shop/)).toBeInTheDocument();
     const book = screen.getByTestId('book-liked');
     expect(book).toHaveTextContent('Book: Electrician at Reddy mess');
     expect(book.getAttribute('href')).toMatch(/\/call-agent\/book\?person=JS-00198&vacancy=vac-9$|vacancy=vac-9/);

@@ -1,11 +1,13 @@
 import type { MessageKey } from './en';
 import { dec2Te } from './dec2.te';
 import { dec4Te } from './dec4.te';
+import { dec4IvTe } from './dec4iv.te';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
   ...dec2Te,
   ...dec4Te,
+  ...dec4IvTe,
   // fixes17
   'shifts.title': 'మీ షిఫ్టులు',
   'shifts.intro': 'మీ వ్యాపారంలో ఉండే షిఫ్టులు. ప్రతి ఖాళీకి ఒక షిఫ్ట్ ఎంచుకోండి, ఉదా: ఉదయం 07:00 – 15:00.',
@@ -784,13 +786,13 @@ export const te: Partial<Record<MessageKey, string>> = {
 
   'help.title': 'సహాయం',
   'help.callMeBack': 'నాకు కాల్ చేయండి',
-  'help.callHours': 'Laboura ఏజెంట్ ఉదయం 9 AM నుంచి రాత్రి 9 PM మధ్య మీకు కాల్ చేస్తారు.',
+  'help.callHours': 'Laboura ఏజెంట్ మీకు తిరిగి కాల్ చేస్తారు.',
   'help.topic': 'మీకు దేనిలో సహాయం కావాలి?',
   'help.whenNow': 'వీలైనంత త్వరగా',
   'help.whenLater': 'నేను ఎంచుకున్న సమయంలో',
   'help.submit': 'నాకు కాల్ చేయండి',
   'help.doneTitle': 'అభ్యర్థన అందింది',
-  'help.doneNow': 'Laboura ఏజెంట్ త్వరలో మీకు కాల్ చేస్తారు (9 AM నుంచి 9 PM వరకు).',
+  'help.doneNow': 'Laboura ఏజెంట్ త్వరలో మీకు కాల్ చేస్తారు.',
   'help.faqTitle': 'తరచుగా అడిగే ప్రశ్నలు',
   'help.faq1q': '₹499 ఎప్పుడు చెల్లించాలి?',
   'help.faq1a': 'చివరగా, మీ అనుమతి, సెల్ఫీ మరియు ID చెక్ తర్వాత. పేమెంట్ నిర్ధారణ అయినప్పుడు మీ 30 రోజులు మొదలవుతాయి.',
@@ -862,7 +864,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'bestTime.12-15': '12 మధ్యాహ్నం నుంచి 3 PM వరకు',
   'bestTime.15-18': '3 PM నుంచి 6 PM వరకు',
   'bestTime.18-21': '6 PM నుంచి 9 PM వరకు',
-  'bestTime.09-21': 'ఎప్పుడైనా (9 AM నుంచి 9 PM)',
+  'bestTime.09-21': 'ఎప్పుడైనా',
   'jobType.live_in': 'పని చోటే ఉండాలి (అక్కడే నివాసం)',
   'jobSeeker.lookingSince': 'మీరు ఎంతకాలంగా పని వెతుకుతున్నారు?',
   'jobSeeker.looking.now': 'ఇప్పుడే మొదలుపెట్టాను',
@@ -914,6 +916,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'error.limitReached': 'ప్రస్తుతానికి మీరు పరిమితికి చేరారు. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.',
   'workers.state.guarantee_over': 'సమయం ముగిసింది',
   'workers.state.not_started': 'ఇంకా మొదలు కాలేదు',
+  'workers.state.no_guarantee': 'ఉచిత మార్పు లేదు (మొదటి నియామకం)',
   'workers.formTitle': '{name} మానేశారు',
   'workers.formIntro': 'నిర్ధారించడానికి మా టీమ్ మీకు కాల్ చేస్తుంది. తర్వాత టీమ్ లీడ్ ఉచిత రీప్లేస్‌మెంట్‌పై నిర్ణయం తీసుకుంటారు. పనివారు మానేసిన {days} రోజుల లోపు మాకు చెప్పండి.',
   'workers.leftOn': 'పనివారు మానేసిన రోజు',

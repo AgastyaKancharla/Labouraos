@@ -51,7 +51,7 @@ describe('FA10c Following the registration', () => {
     expect(screen.getByTestId('step-idCheck')).not.toHaveTextContent(/Photo of his ID card/);
     expect(screen.getByTestId('partly-verified-status')).toHaveTextContent(/the name on it, Manoj Kumar Shetty, is different from the name registered, Manoj Shety/);
     expect(screen.getByTestId('partly-verified-hint')).toHaveTextContent('Likely cause: Looks like a spelling difference');
-    expect(screen.getByTestId('partly-verified-tell')).toHaveTextContent(/^What to tell him: “Your Aadhaar is fine\./);
+    expect(screen.getByTestId('partly-verified-tell')).toHaveTextContent(/^What to tell them: “Your Aadhaar is fine\./);
     expect(screen.queryByTestId('partly-verified-another-id')).toBeNull();
   });
 

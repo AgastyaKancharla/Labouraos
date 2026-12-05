@@ -110,8 +110,17 @@ describe('FollowUpService.assertMayComplete: who completes a follow-up', () => {
     await expect(makeService(task).service.assertMayComplete('task-1', { id: 'agent-c', role: 'field_agent' })).resolves.toBeUndefined();
   });
 
-  it('Managers, the CEO and missing tasks are left to completeTask', async () => {
-    await expect(makeService(task).service.assertMayComplete('task-1', { id: 'manager-1', role: 'manager' })).resolves.toBeUndefined();
+  it("the task's own Manager, the CEO and missing tasks are left to completeTask", async () => {
+    await expect(makeService(task).service.assertMayComplete('task-1', { id: 'manager-2', role: 'manager' })).resolves.toBeUndefined();
     await expect(makeService(null).service.assertMayComplete('nope', { id: 'tl-1', role: 'team_lead' })).resolves.toBeUndefined();
+  });
+});
+
+describe('FollowUpService.assertMayComplete: a Manager only in his tree (5 Dec, least privilege)', () => {
+  it("completes his tree's follow-up or nobody's; another tree's is 404", async () => {
+    await expect(makeService({ assignedStaffId: 'agent-a' }).service.assertMayComplete('task-1', { id: 'manager-1', role: 'manager' })).resolves.toBeUndefined();
+    await expect(makeService({ assignedStaffId: null }).service.assertMayComplete('task-1', { id: 'manager-1', role: 'manager' })).resolves.toBeUndefined();
+    await expect(makeService({ assignedStaffId: 'agent-c' }).service.assertMayComplete('task-1', { id: 'manager-1', role: 'manager' })).rejects.toThrow(NotFoundException);
+    await expect(makeService({ assignedStaffId: 'agent-c' }).service.assertMayComplete('task-1', { id: 'ceo-1', role: 'ceo' })).resolves.toBeUndefined();
   });
 });

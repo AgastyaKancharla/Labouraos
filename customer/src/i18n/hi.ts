@@ -1,11 +1,13 @@
 import type { MessageKey } from './en';
 import { dec2Hi } from './dec2.hi';
 import { dec4Hi } from './dec4.hi';
+import { dec4IvHi } from './dec4iv.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
   ...dec2Hi,
   ...dec4Hi,
+  ...dec4IvHi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
   'shifts.intro': 'आपके business की शिफ्ट। हर वैकेंसी में एक शिफ्ट चुनी जाती है, जैसे सुबह 07:00 – 15:00।',
@@ -784,13 +786,13 @@ export const hi: Partial<Record<MessageKey, string>> = {
 
   'help.title': 'मदद',
   'help.callMeBack': 'मुझे कॉल करें',
-  'help.callHours': 'Laboura का एजेंट आपको सुबह 9 बजे से रात 9 बजे के बीच कॉल करता है।',
+  'help.callHours': 'Laboura का एजेंट आपको वापस कॉल करेगा।',
   'help.topic': 'आपको किस बारे में मदद चाहिए?',
   'help.whenNow': 'जितनी जल्दी हो सके',
   'help.whenLater': 'मेरे चुने समय पर',
   'help.submit': 'मुझे कॉल करें',
   'help.doneTitle': 'अनुरोध मिल गया',
-  'help.doneNow': 'Laboura का एजेंट आपको जल्द कॉल करेगा (सुबह 9 बजे से रात 9 बजे तक)।',
+  'help.doneNow': 'Laboura का एजेंट आपको जल्द कॉल करेगा।',
   'help.faqTitle': 'आम सवाल',
   'help.faq1q': '₹499 कब देने हैं?',
   'help.faq1a': 'सबसे आखिर में, इजाज़त, सेल्फी और ID की जांच के बाद। पेमेंट पक्का होने पर आपके 30 दिन शुरू होते हैं।',
@@ -862,7 +864,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'bestTime.12-15': 'दोपहर 12 से 3 बजे',
   'bestTime.15-18': 'दोपहर 3 से शाम 6 बजे',
   'bestTime.18-21': 'शाम 6 से रात 9 बजे',
-  'bestTime.09-21': 'कभी भी (सुबह 9 से रात 9 बजे)',
+  'bestTime.09-21': 'कभी भी',
   'jobType.live_in': 'काम की जगह पर रहना',
   'jobSeeker.lookingSince': 'आप कितने समय से काम ढूंढ रहे हैं?',
   'jobSeeker.looking.now': 'अभी शुरू किया है',
@@ -914,6 +916,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'error.limitReached': 'अभी की सीमा पूरी हो गई। कृपया बाद में फिर कोशिश करें।',
   'workers.state.guarantee_over': 'समय खत्म',
   'workers.state.not_started': 'अभी शुरू नहीं हुआ',
+  'workers.state.no_guarantee': 'मुफ़्त बदली नहीं (पहली भर्ती)',
   'workers.formTitle': '{name} चले गए',
   'workers.formIntro': 'हमारी टीम पक्का करने के लिए आपको कॉल करेगी। फिर Team Lead मुफ्त रिप्लेसमेंट पर फैसला करेगा। कर्मचारी के जाने के {days} दिन के अंदर हमें बताएं।',
   'workers.leftOn': 'कर्मचारी के जाने का दिन',

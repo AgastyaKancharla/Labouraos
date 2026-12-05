@@ -1,3 +1,4 @@
+import { canChange } from '../vacancy/interview-change';
 import { metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
@@ -166,12 +167,12 @@ export class TeamLeadChecksService {
       }),
       this.prisma.followUpTask.count({ where: { assignedStaffId: { in: people }, status: 'pending', dueAt: { lt: now } } }),
       this.prisma.interview.findMany({
-        where: { slotStartsAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
-        select: { id: true, code: true, slotStartsAt: true, status: true, candidateArrivedAt: true, result: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true, accountAgentId: true } }, vacancy: { select: { tradeSkill: true, roleTitle: true } } },
+        where: { slotStartsAt: { gte: dayStart, lt: new Date(dayStart.getTime() + DAY_MS) }, status: { notIn: ['cancelled', 'declined', 'rescheduled'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
+        select: { id: true, code: true, slotStartsAt: true, slotEndsAt: true, status: true, candidateArrivedAt: true, result: true, resultRecordedAt: true, needsNewTimeAt: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true, accountAgentId: true } }, vacancy: { select: { tradeSkill: true, roleTitle: true } } },
         orderBy: { slotStartsAt: 'asc' },
       }),
       this.prisma.interview.findMany({
-        where: { resultDueAt: { lt: now }, result: null, slotStartsAt: { lt: dayStart }, status: { in: ['confirmed', 'offered', 'no_result'] }, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
+        where: { resultDueAt: { lt: now }, result: null, slotStartsAt: { lt: dayStart }, status: { in: ['confirmed', 'offered', 'no_result'] }, needsNewTimeAt: null, OR: [{ proposedByStaffId: { in: people } }, { business: { accountAgentId: { in: people } } }] },
         select: { id: true, code: true, slotStartsAt: true, status: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true, accountAgentId: true } }, vacancy: { select: { tradeSkill: true, roleTitle: true } } },
         orderBy: { slotStartsAt: 'desc' },
         take: 30,
@@ -179,6 +180,27 @@ export class TeamLeadChecksService {
       this.prisma.business.findMany({ where: { accountAgentId: { in: ids }, anonymisedAt: null }, select: { id: true, code: true, name: true, locality: true, accountAgentId: true }, orderBy: { name: 'asc' }, take: 300 }),
     ]);
     const nameOf = (id: string | null | undefined) => team.find((row) => row.id === id) ?? null;
+    // 5 Dec (Team Lead plan M-3): the follow-ups behind "Follow-ups overdue" (oldest first, 100 at most).
+    const overdueTasks = followUpsOverdue
+      ? await this.prisma.followUpTask.findMany({
+          where: { assignedStaffId: { in: people }, status: 'pending', dueAt: { lt: now } },
+          select: { id: true, code: true, kind: true, subjectType: true, subjectId: true, dueAt: true, assignedStaffId: true },
+          orderBy: { dueAt: 'asc' },
+          take: 100,
+        })
+      : [];
+    const seekerIds = overdueTasks.filter((t) => t.subjectType === 'job_seeker').map((t) => t.subjectId);
+    const businessIds = overdueTasks.filter((t) => t.subjectType === 'business').map((t) => t.subjectId);
+    const [taskSeekers, taskBusinesses] = await Promise.all([
+      seekerIds.length ? this.prisma.jobSeeker.findMany({ where: { id: { in: seekerIds } }, select: { id: true, code: true, name: true } }) : [],
+      businessIds.length ? this.prisma.business.findMany({ where: { id: { in: businessIds } }, select: { id: true, code: true, name: true } }) : [],
+    ]);
+    const subjectOf = (type: string, id: string) => {
+      const found = type === 'job_seeker' ? taskSeekers.find((row) => row.id === id) : type === 'business' ? taskBusinesses.find((row) => row.id === id) : undefined;
+      // A job seeker by first name only, like every Team Lead list; a business by its name.
+      return found ? { type, id: found.id, code: found.code, name: type === 'job_seeker' ? found.name.split(' ')[0] : found.name } : { type, id, code: null, name: null };
+    };
+    const lead = { id: actor.id };
     const interviewRow = (row: (typeof interviewsToday)[number] | (typeof overdue)[number], late: boolean) => ({
       id: row.id,
       code: row.code,
@@ -188,9 +210,20 @@ export class TeamLeadChecksService {
       business: row.business.name,
       fieldAgent: nameOf(row.business.accountAgentId),
       status: late ? 'Owner result overdue' : 'candidateArrivedAt' in row && row.candidateArrivedAt ? 'Arrived' : 'result' in row && row.result ? 'Result in' : 'Booked',
+      // 4 Dec 2026: "Change time" / "Cancel interview" (the server checks his team again on the write).
+      canChange: !late && 'slotEndsAt' in row ? canChange(row, now) : false,
     });
     return {
       summary: { stuck: stuck.length, followUpsOverdue, interviewsToday: interviewsToday.length, resultsOverdue: overdue.length },
+      followUpsOverdueList: overdueTasks.map((task) => ({
+        id: task.id,
+        code: task.code,
+        kind: task.kind,
+        dueAt: task.dueAt.toISOString(),
+        daysLate: Math.floor((now.getTime() - task.dueAt.getTime()) / DAY_MS),
+        agent: task.assignedStaffId === lead.id ? { id: lead.id, name: 'You', code: '', role: 'team_lead' } : nameOf(task.assignedStaffId),
+        subject: subjectOf(task.subjectType, task.subjectId),
+      })),
       stuck: stuck.map((row) => ({
         jobSeeker: { id: row.id, code: row.code, firstName: row.name.split(' ')[0] },
         agent: nameOf(row.assignedStaffId ?? row.registeredByStaffId ?? appAgents.get(row.id)),
@@ -687,8 +720,33 @@ export class TeamLeadChecksService {
       take: 100,
       select: { id: true, staffId: true, shopName: true, outcome: true, visitedAt: true, revisitClosedAt: true, revisitClosedReason: true, revisitClosedNote: true, revisitClosedByStaffId: true, business: { select: { name: true, code: true } } },
     });
+    // 5 Dec (Team Lead plan M-2): flagged visits not checked yet on any of the last 30 days, by day,
+    // so an earlier day stays reachable from the day picker and the badge counts them all.
+    const flaggedVisitIds = [
+      ...new Set(
+        openFlags
+          .map((flag) => (flag.subjectType === 'business_visit' ? flag.subjectId : String((flag.details as Record<string, unknown> | null)?.visitId ?? '')))
+          .filter(Boolean),
+      ),
+    ];
+    const flaggedVisits = flaggedVisitIds.length
+      ? await this.prisma.businessVisit.findMany({
+          where: { id: { in: flaggedVisitIds }, staffId: { in: ids }, visitedAt: { gte: new Date(now.getTime() - 30 * DAY_MS) } },
+          select: { id: true, visitedAt: true, startedAt: true },
+        })
+      : [];
+    const checkedFlagged = flaggedVisits.length
+      ? new Set((await this.prisma.teamLeadCheck.findMany({ where: { subjectType: 'business_visit', subjectId: { in: flaggedVisits.map((v) => v.id) } }, select: { subjectId: true } })).map((c) => c.subjectId))
+      : new Set<string>();
+    const toCheckByDay = new Map<string, number>();
+    for (const visit of flaggedVisits) {
+      if (checkedFlagged.has(visit.id)) continue;
+      const key = istDayKey(visit.visitedAt);
+      toCheckByDay.set(key, (toCheckByDay.get(key) ?? 0) + 1);
+    }
     return {
       date: day,
+      toCheckDays: [...toCheckByDay.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([date, count]) => ({ date, count })),
       closedRevisits: closed.map((v) => ({
         id: v.id,
         agent: team.find((row) => row.id === (v.revisitClosedByStaffId ?? v.staffId)) ?? null,
@@ -703,6 +761,8 @@ export class TeamLeadChecksService {
       summary: {
         visits: rows.length,
         toCheck: rows.filter((row) => row.flags.length && !row.check).length,
+        /** Unchecked flagged visits on every day of the last 30 (the menu badge). */
+        toCheckAllDays: [...toCheckByDay.values()].reduce((sum, n) => sum + n, 0),
         signedUp: new Set(agreements.map((row) => row.businessId)).size,
       },
       rows,

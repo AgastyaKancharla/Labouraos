@@ -76,7 +76,7 @@ export default function Pipeline() {
         <>
           <StatGrid>
             <StatTile label="Registered" value={f?.registered ?? '—'} tone="royal" loading={q.isPending} />
-            <StatTile label="Paid" value={f?.paid ?? '—'} tone="cyan" loading={q.isPending} />
+            <StatTile label="Paid and ID checked" value={f?.paid ?? '—'} tone="cyan" loading={q.isPending} />
             <StatTile label="Interviewed" value={f?.interviewed ?? '—'} tone="navy" loading={q.isPending} />
             <StatTile label="Offered" value={f?.offered ?? '—'} tone="gold" loading={q.isPending} />
             <StatTile label="Placed" value={f?.placed ?? '—'} tone="good" loading={q.isPending} />

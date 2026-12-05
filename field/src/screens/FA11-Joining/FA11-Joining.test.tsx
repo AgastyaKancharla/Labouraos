@@ -30,6 +30,21 @@ describe('FA11 Confirm joining', () => {
     expect(sent).toHaveLength(0);
   });
 
+  it('4 Dec 2026: a ₹499 first hire shows "covered", says there is no guarantee, and offers no "worker left" or 60-day end', async () => {
+    const { route } = routeTable({
+      '/screens/field-selling/placements/pl-1': placement({
+        status: 'active', paidAt: '2026-12-04T18:25:00Z', joinedDate: '2026-12-07T04:30:00Z', coveredByFirstHire: true, noGuarantee: true,
+        comingUp: { dayCheckIn7: '2026-12-14T04:30:00Z', dayCheckIn30: '2027-01-06T04:30:00Z', joiningRewardAfterDays: 30, completesAt: null },
+      }),
+    });
+    await renderWithApp(<JoiningScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByText('Covered by the ₹499 first hire'));
+    expect(screen.queryByText('Confirmed by bank')).toBeNull();
+    expect(screen.getByText(/no guarantee and no free replacement/)).toBeTruthy();
+    expect(screen.queryByText('Placement complete')).toBeNull();
+    expect(screen.queryByText('Worker left?')).toBeNull();
+  });
+
   it('joining moved: pick the new date on the calendar; both are told', async () => {
     const { route } = routeTable({ '/screens/field-selling/placements/pl-1': placement({ status: 'confirmed', paidAt: '2026-11-11T07:00:00Z', ownerCall: answered('business') }) });
     const { queue, sent } = recordingQueue();

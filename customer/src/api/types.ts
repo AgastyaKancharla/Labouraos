@@ -299,6 +299,12 @@ export interface JobSeekerHome {
   /** Exists ONLY once an interview is booked (no-bypass rule). */
   interview: null | {
     status: 'booked';
+    /** 4 Dec 2026: for "Ask to change the time" (older servers send none: no button). */
+    id?: string;
+    /** Offered or booked, no result, still ahead: he may ask his agent for another time. */
+    canAskTimeChange?: boolean;
+    /** He already asked and the request is open. */
+    timeChangeRequested?: boolean;
     startsAt: string;
     trade?: string | null;
     businessName: string;
@@ -307,6 +313,8 @@ export interface JobSeekerHome {
     longitude: number | null;
     replyDueAt: string | null;
   };
+  /** 4 Dec 2026: he said yes after the interview time had passed; his agent calls with a new time. */
+  interviewTimePassed?: boolean;
   refund: null | {
     status: 'due' | 'with_finance' | 'paid' | 'not_eligible';
     dueOn: string | null;
@@ -371,11 +379,22 @@ export interface BusinessInterview {
   state: 'waiting_for_candidate' | 'upcoming' | 'result_due' | 'result_sent';
   result: 'selected' | 'not_selected' | 'candidate_no_show' | null;
   resultReason: string | null;
+  /** 4 Dec 2026: "Ask to change the time" (a request to the account agent; nothing changes until the agent does it). */
+  canAskTimeChange?: boolean;
+  /** The business already asked and the request is open. */
+  timeChangeRequested?: boolean;
   candidate: { firstName: string; age: number | null; trade: string | null; yearsExperience: number | null; languages: string[]; photoUrl: string | null };
 }
 
+/** 4 Dec 2026: the answer to "Ask to change the time". */
+export interface TimeChangeRequestResult {
+  interviewId: string;
+  requested: true;
+  alreadyAsked: boolean;
+}
+
 /** "A worker left" (contract 8.2): a report that brings a call from the team, not the claim itself. */
-export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started';
+export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started' | 'no_guarantee';
 
 export interface PlacedWorker {
   placementId: string;
@@ -535,9 +554,9 @@ export type CallbackTopic = 'registration' | 'payment' | 'interview' | 'refund' 
 export interface CallbackRequest {
   profileId: string | null;
   topic: CallbackTopic;
-  /** "now" = within calling hours, as soon as an agent is free. */
+  /** "now" = as soon as an agent is free (any time of day since 5 Dec 2026). */
   when: 'now' | 'later';
-  /** IST "HH:MM" inside 09:00–21:00, for "later". */
+  /** IST "HH:MM", any time of day, for "later". */
   from?: string | null;
   to?: string | null;
 }

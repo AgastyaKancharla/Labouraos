@@ -231,26 +231,25 @@ describe('Phase 11 Task 4: click to call', () => {
     expect(provider.lastOutbound?.agentPhone).toBe(ROUTING);
     expect(provider.lastOutbound?.customerPhone).toBe(SEEKER_PHONE);
 
-    const policy = await prisma.pricingPolicy.findFirstOrThrow({
-      orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
-    });
-    clock.at = new Date('2026-11-04T16:00:00.000Z');
-    const late = await request(app.getHttpServer())
-      .post('/calls')
-      .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
-      .send(requestBody);
-    expect(late.status).toBe(400);
-    expect(late.body.message).toContain(policy.callingHoursStart);
-    expect(late.body.message).toContain(policy.callingHoursEnd);
+    // Owner decision (5 Dec 2026): calls are placed at any time of day — late at night,
+    // early in the morning, and outside the person's own best time to call.
+    for (const at of ['2026-11-04T18:00:00.000Z' /* 23:30 IST */, '2026-11-04T00:30:00.000Z' /* 06:00 IST */]) {
+      clock.at = new Date(at);
+      const anyTime = await request(app.getHttpServer())
+        .post('/calls')
+        .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
+        .send(requestBody);
+      expect(anyTime.status).toBe(201);
+      callIds.push(anyTime.body.callRecordId);
+    }
 
-    clock.at = new Date('2026-11-04T13:30:00.000Z');
+    clock.at = new Date('2026-11-04T13:30:00.000Z'); // 19:00 IST, after his 10:00–18:00 best time
     const outsideWindow = await request(app.getHttpServer())
       .post('/calls')
       .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
       .send({ subjectType: 'job_seeker', subjectId: earlySeeker.id, purpose: 'follow_up' });
-    expect(outsideWindow.status).toBe(400);
-    expect(outsideWindow.body.message).toContain(earlySeeker.preferredCallWindowStart);
-    expect(outsideWindow.body.message).toContain(earlySeeker.preferredCallWindowEnd);
+    expect(outsideWindow.status).toBe(201);
+    callIds.push(outsideWindow.body.callRecordId);
 
     clock.at = new Date('2026-11-04T08:00:00.000Z');
     const fieldCall = await request(app.getHttpServer())

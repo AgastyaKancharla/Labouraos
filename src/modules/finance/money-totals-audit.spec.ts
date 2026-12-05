@@ -19,7 +19,7 @@ const NOV = { from: new Date('2026-10-31T18:30:00.000Z'), to: new Date('2026-11-
 const firstHireMonth = () => [
   { id: 'p1', code: 'PAY-1', type: 'first_hire_fee', amount: 49900, confirmedAt: new Date('2026-11-02T06:00:00Z'), paidAt: null, bankUtr: 'U1', method: 'upi_direct', jobSeeker: null, business: { name: 'Shop' }, placement: null, tdsReceivable: null },
   // The ₹499 plan's ₹0 request; the placement now shows the full fee and GST because the guarantee was added later.
-  { id: 'p2', code: 'PAY-2', type: 'placement_fee', amount: 0, confirmedAt: new Date('2026-11-05T06:00:00Z'), paidAt: null, bankUtr: null, method: 'upi_direct', jobSeeker: null, business: { name: 'Shop' }, placement: { code: 'PL-1', invoiceCode: 'INV-1', placementFee: 300000, gstAmount: 54000, firstHirePlan: 'guarantee', business: { name: 'Shop' } }, tdsReceivable: null },
+  { id: 'p2', code: 'PAY-2', type: 'placement_fee', amount: 0, confirmedBy: 'first_hire_credit', confirmedAt: new Date('2026-11-05T06:00:00Z'), paidAt: null, bankUtr: null, method: 'upi_direct', jobSeeker: null, business: { name: 'Shop' }, placement: { code: 'PL-1', invoiceCode: 'INV-1', placementFee: 300000, gstAmount: 54000, firstHirePlan: 'guarantee', business: { name: 'Shop' } }, tdsReceivable: null },
   // ₹3,000 fee + ₹540 GST − ₹499.
   { id: 'p3', code: 'PAY-3', type: 'guarantee_upgrade', amount: 304100, confirmedAt: new Date('2026-11-20T06:00:00Z'), paidAt: null, bankUtr: 'U3', method: 'upi_direct', jobSeeker: null, business: { name: 'Shop' }, placement: { code: 'PL-1', invoiceCode: 'INV-1', placementFee: 300000, gstAmount: 54000, firstHirePlan: 'guarantee', business: { name: 'Shop' } }, tdsReceivable: null },
   { id: 'p4', code: 'PAY-4', type: 'placement_fee', amount: 354000, confirmedAt: new Date('2026-11-25T06:00:00Z'), paidAt: null, bankUtr: 'U4', method: 'upi_direct', jobSeeker: null, business: { name: 'Shop' }, placement: { code: 'PL-2', invoiceCode: 'INV-2', placementFee: 300000, gstAmount: 54000, firstHirePlan: null, business: { name: 'Shop' } }, tdsReceivable: null },
@@ -48,7 +48,7 @@ describe('money totals audit: one GST rule for received money', () => {
 });
 
 describe('money totals audit: the books download (books.csv)', () => {
-  it('prints the same GST per line as the money totals: the guarantee line carries it, the ₹0 line does not', async () => {
+  it('prints the same GST per line as the money totals: the guarantee line carries it; the ₹0 covered selection is not a line (4 Dec)', async () => {
     const received = firstHireMonth();
     const prisma = {
       payment: {
@@ -69,7 +69,6 @@ describe('money totals audit: the books download (books.csv)', () => {
     const gstByWhat = lines.map((cells) => [cells[2], cells[5], cells[6]]);
     expect(gstByWhat).toEqual([
       ['First hire ₹499 (business)', '499.00', '0.00'],
-      ['Placement fee', '0.00', '0.00'],
       ['First hire · guarantee added', '3041.00', '540.00'],
       ['Placement fee', '3540.00', '540.00'],
       ['Registration fee', '499.00', '0.00'],
@@ -421,5 +420,23 @@ describe('money totals audit (owner decisions 4 Dec): a business ₹499 refund w
     const out = await new CeoMoneyService(prisma as never, pricing as never).refundsWithCeo(new Date('2026-12-04T06:00:00Z'));
     expect(out.items[0]).toMatchObject({ kind: 'business', subject: { code: 'BZ-1', name: 'Shop', businessId: 'b1' }, check: { eligible: true } });
     expect(out.summary).toMatchObject({ businessCount: 1, businessPaise: 49_900, jobSeekerCount: 0, jobSeekerPaise: 0 });
+  });
+});
+
+describe('4 Dec 2026 (live test): a fee covered by the ₹499 first hire is not money in', () => {
+  it('C-Payments money in leaves the ₹0 covered row out of the list and "Matched to a record"', async () => {
+    const prisma = {
+      payment: { count: jest.fn().mockResolvedValue(0), findMany: jest.fn().mockResolvedValue([]) },
+      bankCredit: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+      reviewFlag: { count: jest.fn().mockResolvedValue(0) },
+      placement: { findMany: jest.fn().mockResolvedValue([]) },
+      bypassCharge: { findMany: jest.fn().mockResolvedValue([]) },
+    };
+    const service = new CeoMoneyService(prisma as never, { current: jest.fn() } as never);
+    await service.moneyIn(NOV, { page: 1, pageSize: 25, skip: 0 });
+    const listWhere = (prisma.payment.count.mock.calls[0][0] as { where: { AND: unknown[] } }).where;
+    expect(listWhere.AND).toContainEqual({ OR: [{ confirmedBy: null }, { confirmedBy: { not: 'first_hire_credit' } }] });
+    // The same filter for the rows and the count, so the count matches what is listed.
+    expect((prisma.payment.findMany.mock.calls[0][0] as { where: unknown }).where).toEqual(listWhere);
   });
 });

@@ -53,13 +53,15 @@ export default function ApprovalLimits() {
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not save the limits'),
   });
   const d = query.data;
-  const money = (value: number | null, set: (v: number | null) => void, label: string, current: number) =>
+  // 5 Dec 2026 (owner, 4 Dec): a refund limit includes the amount ("up to"); the expense limit does
+  // not — ₹10,000 and above needs the CEO, so Finance approves "below" it.
+  const money = (value: number | null, set: (v: number | null) => void, label: string, current: number, words = 'Up to') =>
     isCeo ? (
       <div style={{ maxWidth: 180 }}>
         <MoneyField label={<span className="sr-only">{label}</span>} value={value} onChange={set} />
       </div>
     ) : (
-      <span className="fin-strong">Up to {formatINR(current)}</span>
+      <span className="fin-strong">{words} {formatINR(current)}</span>
     );
   return (
     <div className="lb-page">
@@ -108,8 +110,8 @@ export default function ApprovalLimits() {
                 </tr>
                 <tr>
                   <td>Expense or bill</td>
-                  <td>{money(expense, setExpense, 'Expense limit', d.expenseLimitPaise)}</td>
-                  <td>Above that</td>
+                  <td>{money(expense, setExpense, 'Expense limit', d.expenseLimitPaise, 'Below')}</td>
+                  <td>That amount and above</td>
                   <td>No bill, no payment</td>
                 </tr>
                 <tr>

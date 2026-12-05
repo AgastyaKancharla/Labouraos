@@ -22,6 +22,8 @@ import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { statementEn } from './statement';
+import { interviewChangeEn } from './interviewChange';
+import { hitRemovalEn } from './hitRemoval';
 export const en = {
   "app.name": "Laboura",
   "common.loading": "Loading…",
@@ -75,7 +77,6 @@ export const en = {
   "subtitle.teamLead": "Team Lead",
   "subtitle.finance": "Finance",
   "subtitle.callAgent": "Call Agent Console",
-  "subtitle.callingHours": "calling hours 9 AM – 9 PM",
   "subtitle.public": "Registration",
   "pub.step": "Step {n} of 4 · {label}",
   "pub.error.title": "This link can't be used",
@@ -286,6 +287,7 @@ export const en = {
   "pub.agree.next": "Thank you. Your Laboura agent will take you through the next step to start showing you candidates.",
   "pub.result.title": "How did {name}'s interview go?",
   "pub.result.sub": "Interview {day} at {business} · please answer by {time}",
+  "pub.result.subAsap": "Interview {day} at {business} · please answer as soon as possible",
   "pub.result.selected": "Selected",
   "pub.result.salary": "Monthly salary you'll pay",
   "pub.result.salaryHint": "In rupees. Our fee is worked out from this.",
@@ -338,6 +340,10 @@ export const en = {
   "pub.fee.note": "We confirm the joining date to {name}, and share their full name and joining details with you, as soon as your payment reaches our bank. Their phone number stays hidden until the joining day. Your GST invoice is created automatically.",
   "pub.fee.noteNoGst": "We confirm the joining date to {name}, and share their full name and joining details with you, as soon as your payment reaches our bank. Their phone number stays hidden until the joining day. Your invoice is created automatically.",
   "pub.fee.received": "Payment received · {amount}",
+  "pub.fee.covered": "Covered by your {amount} first-hire payment of {date}",
+  "pub.fee.coveredNoDate": "Covered by your {amount} first-hire payment",
+  "pub.fee.coveredNote": "Nothing more to pay for {name}: the {amount} you paid for your first hire covers this hire. That payment had its own receipt.",
+  "pub.fee.coveredJoiningNote": "We've confirmed the joining date to {name}. Their full name and joining date are shown above. Their phone number stays hidden until the joining day.",
   "pub.fee.receivedNote": "We've confirmed the joining date to {name} and sent you their full name and joining details. Their phone number stays hidden until the joining day.",
   "pub.fee.invoice": "GST invoice",
   "pub.fee.viewInvoice": "View invoice",
@@ -677,6 +683,8 @@ export const en = {
   "screen.P06-DidTheyOffer": "Did they offer you the job?",
   "screen.P07-VacancyConfirm": "Confirm vacancy",
   ...registrationEn,
+  ...interviewChangeEn,
+  ...hitRemovalEn,
   ...bizAutoEn,
   ...staffAccessEn,
   ...referralTermsEn,

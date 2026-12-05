@@ -1,5 +1,5 @@
 import { CeoMoneyService } from './ceo-money.service';
-import { BUSINESS_FEE_TYPES } from './ceo-businesses.service';
+import { BUSINESS_PAID_TYPES } from './ceo-businesses.service';
 import { CeoCommandCenterService } from './ceo-command-center.service';
 import { PlacementService } from '../placement/placement.service';
 
@@ -8,7 +8,7 @@ describe('CEO money, 5 Dec 2026 live check', () => {
   const range = { from: new Date('2026-11-30T18:30:00Z'), to: new Date('2026-12-31T18:29:59Z') };
 
   it('NB-02: "Fees paid" counts the ₹499 first hire and a guarantee added later, not only placement fees', () => {
-    expect(BUSINESS_FEE_TYPES).toEqual(expect.arrayContaining(['placement_fee', 'first_hire_fee', 'guarantee_upgrade', 'replacement_upgrade', 'bypass_charge']));
+    expect(BUSINESS_PAID_TYPES).toEqual(expect.arrayContaining(['placement_fee', 'first_hire_fee', 'guarantee_upgrade', 'replacement_upgrade', 'bypass_charge']));
   });
 
   it('NB-17: the GST ledger lists the ₹499 first-hire and guarantee invoices beside the placement invoices', async () => {

@@ -327,7 +327,7 @@ describe('First login with a temporary password', () => {
 
   it('reactivation gives a temporary password and the account is "Not signed in yet" until set-up', async () => {
     const made = await create('mgr', { name: 'Comeback Agent', role: 'call_agent', reportsToId: staffIds.tl });
-    await post(`/staff/${made.body.staff.id}/deactivate`, {}, tokens.mgr).expect(200);
+    await post(`/staff/${made.body.staff.id}/deactivate`, { reason: 'Left the company' }, tokens.mgr).expect(200);
     const back = await post(`/staff/${made.body.staff.id}/reactivate`, {}, tokens.mgr).expect(200);
     expect(back.headers['cache-control']).toContain('no-store');
     expect(back.body.tempPassword).toMatch(TEMP_FORMAT);

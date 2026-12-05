@@ -51,7 +51,7 @@ describe('Money today (FN-Home)', () => {
     expect(screen.getByText(/nothing matches/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Match' })).toBeInTheDocument();
     expect(screen.getByText('You approve up to ₹15,000 · above goes to the CEO')).toBeInTheDocument();
-    expect(screen.getByText('Up to ₹10,000 with a bill')).toBeInTheDocument();
+    expect(screen.getByText('Below ₹10,000 with a bill (₹10,000 and above: the CEO)')).toBeInTheDocument();
     expect(screen.getByText(/4 refunds are with the CEO/)).toBeInTheDocument();
   });
 
@@ -116,7 +116,7 @@ describe('Payouts (FN-Payouts)', () => {
     await userEvent.type(screen.getByLabelText(/UTR from the bank/), '431212008877');
     await userEvent.click(screen.getByRole('button', { name: 'Record payment' }));
     await waitFor(() => expect(api.calls('POST /finance/payouts/p1/pay')).toHaveLength(1));
-    expect(api.calls('POST /finance/payouts/p1/pay')[0].body).toEqual({ utr: '431212008877', receiverNameShown: 'Raju Kumar' });
+    expect(api.calls('POST /finance/payouts/p1/pay')[0].body).toEqual({ utr: '431212008877', receiverNameShown: 'Raju Kumar', paidOn: '2026-11-09' });
     expect(await screen.findByText('PAY-00101 paid and recorded')).toBeInTheDocument();
   });
 
@@ -142,7 +142,7 @@ describe('Payouts (FN-Payouts)', () => {
     await userEvent.type(within(dialog).getAllByLabelText('UTR')[0], '111122223333');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record 1 payment' }));
     await waitFor(() => expect(api.calls('POST /finance/payouts/pay-all')).toHaveLength(1));
-    expect(api.calls('POST /finance/payouts/pay-all')[0].body).toEqual({ items: [{ id: 'p1', utr: '111122223333', receiverNameShown: 'Raju Kumar' }] });
+    expect(api.calls('POST /finance/payouts/pay-all')[0].body).toEqual({ items: [{ id: 'p1', utr: '111122223333', receiverNameShown: 'Raju Kumar', paidOn: '2026-11-09' }] });
   });
 
   it('says why each refund is owed (ID not verified, first hire unfilled), not always "30-day guarantee"', async () => {
@@ -215,9 +215,9 @@ describe('Expenses & bills (FN-Expenses)', () => {
     signInAs('finance');
     renderScreen(<Expenses />, { portal: 'finance', path: '/finance/expenses', now: NOW });
     expect((await screen.findAllByText('To approve · within your limit')).length).toBe(2);
-    expect(screen.getByText('Approved by CEO (over ₹10,000) · Paid')).toBeInTheDocument();
-    expect(screen.getByText('Waiting for the CEO (over ₹10,000)')).toBeInTheDocument();
-    expect(screen.getByText('Over ₹10,000 · the CEO approves')).toBeInTheDocument();
+    expect(screen.getByText('Approved by CEO (₹10,000 or more) · Paid')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for the CEO (₹10,000 or more)')).toBeInTheDocument();
+    expect(screen.getByText('₹10,000 or more · the CEO approves')).toBeInTheDocument();
     expect(screen.getByText('Attach bill')).toBeInTheDocument();
     expect(screen.getByText('₹20,800')).toBeInTheDocument();
 
@@ -225,7 +225,7 @@ describe('Expenses & bills (FN-Expenses)', () => {
     await userEvent.type(screen.getByLabelText(/^Reference/), 'UPI99');
     await userEvent.click(screen.getByRole('button', { name: 'Approve and record' }));
     await waitFor(() => expect(api.calls('POST /finance/expenses/e1/approve')).toHaveLength(1));
-    expect(api.calls('POST /finance/expenses/e1/approve')[0].body).toEqual({ pay: { paidFrom: 'bank_transfer', reference: 'UPI99' } });
+    expect(api.calls('POST /finance/expenses/e1/approve')[0].body).toEqual({ pay: { paidFrom: 'bank_transfer', reference: 'UPI99', paidAt: '2026-11-09' } });
   });
 
   it('cannot approve a bill-less expense, and adds a bill with the file', async () => {
@@ -406,7 +406,7 @@ describe('Approval limits (FN-Limits)', () => {
     signInAs('finance');
     renderScreen(<ApprovalLimits />, { portal: 'finance', path: '/finance/limits', now: NOW });
     expect(await screen.findByText('Up to ₹15,000')).toBeInTheDocument();
-    expect(screen.getByText('Up to ₹10,000')).toBeInTheDocument();
+    expect(screen.getByText('Below ₹10,000')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save limits' })).toBeNull();
   });
 

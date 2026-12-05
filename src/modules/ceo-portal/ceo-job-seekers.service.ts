@@ -6,6 +6,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { IdService } from '../../common/id/id.service';
 import { PricingService } from '../pricing/pricing.service';
+import { legalStatusOf } from '../legal/legal-status';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import {
   DAY_MS,
@@ -23,6 +24,7 @@ import {
   sumPaise,
 } from './ceo-common';
 import { phoneSearchDigits } from '../../common/phone/indian-mobile';
+import { CLOCK_RUNNING, NO_CLOCK_STATUSES, soonestFirstPages } from './job-seeker-clock';
 import { JOB_SEEKER_CONSENT_PURPOSES, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 
 /** Statuses of a job seeker who registered but has not paid yet. */
@@ -206,13 +208,15 @@ export class CeoJobSeekersService {
         : query.sort === 'newest'
           ? [{ createdAt: 'desc' }]
           : [{ paymentReceivedAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }];
+    // "Soonest first": this page's people, running clocks first (soonest deadline), then no clock (NB-06).
+    const pageIds = query.sort === 'latest' || query.sort === 'newest' ? null : await this.soonestFirstIds(where, query.page);
 
     const [total, seekers, summary, trades] = await Promise.all([
       this.prisma.jobSeeker.count({ where }),
       this.prisma.jobSeeker.findMany({
-        where,
+        where: pageIds ? { id: { in: pageIds } } : where,
         orderBy,
-        skip: query.page.skip,
+        skip: pageIds ? 0 : query.page.skip,
         take: query.page.pageSize,
         include: {
           trades: { select: { trade: true, isPrimary: true } },
@@ -225,9 +229,10 @@ export class CeoJobSeekersService {
       this.prisma.trade.findMany({ where: { active: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }], select: { name: true } }),
     ]);
 
-    const rows: JobSeekerRow[] = seekers.map((s) => {
-      // Rev 211: the 30 days count from guaranteeStartsAt (paid AND ID passed).
-      const counting = s.guaranteeStartsAt && !ENDED_STATUSES.includes(s.status);
+    const ordered = pageIds ? [...seekers].sort((a, b) => pageIds.indexOf(a.id) - pageIds.indexOf(b.id)) : seekers;
+    const rows: JobSeekerRow[] = ordered.map((s) => {
+      // Rev 211: the 30 days count from guaranteeStartsAt (paid AND ID passed); none once ended, refunded or banned.
+      const counting = s.guaranteeStartsAt && !NO_CLOCK_STATUSES.includes(s.status);
       return {
         id: s.id,
         code: s.code,
@@ -253,6 +258,23 @@ export class CeoJobSeekersService {
       };
     });
     return { rows, total, page: query.page.page, pageSize: query.page.pageSize, summary, trades: trades.map((t) => t.name) };
+  }
+
+  /** The ids of one "Soonest first" page: running clocks by deadline, then everyone else, newest first. */
+  private async soonestFirstIds(where: Prisma.JobSeekerWhereInput, page: PageRequest): Promise<string[]> {
+    const clockWhere: Prisma.JobSeekerWhereInput = { AND: [where, CLOCK_RUNNING] };
+    const restWhere: Prisma.JobSeekerWhereInput = { AND: [where, { NOT: CLOCK_RUNNING }] };
+    const counting = await this.prisma.jobSeeker.count({ where: clockWhere });
+    const parts = soonestFirstPages(counting, page.skip, page.pageSize);
+    const [first, rest] = await Promise.all([
+      parts.counting.take
+        ? this.prisma.jobSeeker.findMany({ where: clockWhere, orderBy: [{ guaranteeStartsAt: 'asc' }, { createdAt: 'desc' }], skip: parts.counting.skip, take: parts.counting.take, select: { id: true } })
+        : Promise.resolve([]),
+      parts.rest.take
+        ? this.prisma.jobSeeker.findMany({ where: restWhere, orderBy: [{ createdAt: 'desc' }], skip: parts.rest.skip, take: parts.rest.take, select: { id: true } })
+        : Promise.resolve([]),
+    ]);
+    return [...first, ...rest].map((r) => r.id);
   }
 
   /** The six tiles on the Job Seekers list ("right now", not filtered). */
@@ -295,6 +317,16 @@ export class CeoJobSeekersService {
   }
 
   /** Everything the CEO's job seeker page shows, with its history. */
+  /** Which terms version the job seeker accepted and whether a newer one waits (legalStatusOf). Never blocks the profile. */
+  private async termsOf(jobSeekerId: string): Promise<{ needsReconsent: boolean; acceptedVersion: string | null; currentVersion: string } | null> {
+    try {
+      const status = await legalStatusOf(this.prisma, 'job_seeker', jobSeekerId);
+      return { needsReconsent: status.needsReconsent, acceptedVersion: status.acceptedVersion, currentVersion: status.currentVersion };
+    } catch {
+      return null;
+    }
+  }
+
   async detail(id: string, now: Date = new Date()) {
     const policy = await this.pricing.current();
     const seeker = await this.prisma.jobSeeker.findFirst({
@@ -309,7 +341,12 @@ export class CeoJobSeekersService {
         payments: { orderBy: { createdAt: 'desc' } },
         interviews: {
           orderBy: { offerSentAt: 'desc' },
-          include: { business: { select: { id: true, code: true, name: true, locality: true } }, vacancy: true },
+          include: {
+            business: { select: { id: true, code: true, name: true, locality: true } },
+            vacancy: true,
+            // 4 Dec 2026: "Rescheduled to <time>".
+            rescheduledTo: { select: { code: true, slotStartsAt: true } },
+          },
         },
         placements: { orderBy: { createdAt: 'desc' }, include: { business: { select: { id: true, name: true, code: true } } } },
       },
@@ -380,7 +417,7 @@ export class CeoJobSeekersService {
     events.sort((a, b) => b.at.localeCompare(a.at));
 
     const hitInterviewIds = new Map(seeker.hits.filter((h) => h.interviewId).map((h) => [h.interviewId as string, h]));
-    type Activity = { at: string; business: string | null; businessId: string | null; what: string; status: string; hit: boolean; hitId: string | null };
+    type Activity = { at: string; business: string | null; businessId: string | null; what: string; status: string; hit: boolean; hitId: string | null; rescheduledTo?: string | null; cancelReason?: string | null };
     const activity: Activity[] = [
       ...seeker.interviews.map((i) => {
         const hit = hitInterviewIds.get(i.id);
@@ -392,6 +429,8 @@ export class CeoJobSeekersService {
           status: i.status,
           hit: Boolean(hit && !hit.reversedAt && !hit.supersededAt),
           hitId: hit?.id ?? null,
+          rescheduledTo: i.rescheduledTo ? i.rescheduledTo.slotStartsAt.toISOString() : null,
+          cancelReason: i.cancelReason,
         };
       }),
       ...seeker.hits
@@ -407,6 +446,8 @@ export class CeoJobSeekersService {
       whatsappPhone: seeker.whatsappPhone,
       status: seeker.status,
       refundBeingPaid: seeker.status === 'refunded' && refunds.some((r) => PAYOUT_DUE_STATUSES.includes(r.status)),
+      // 4 Dec 2026: on older terms? The profile offers "Send terms link" (Team Lead, Manager, CEO).
+      terms: await this.termsOf(seeker.id),
       createdAt: seeker.createdAt.toISOString(),
       guarantee: {
         days: policy.jobSeekerGuaranteeDays,

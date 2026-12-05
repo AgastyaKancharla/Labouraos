@@ -61,7 +61,7 @@ export default function Trades() {
   const columns: Column<Row>[] = [
     { key: 'name', header: 'Trade', cell: (r) => <strong>{r.name}</strong>, filter: 'text', filterValue: (r) => r.name, sortValue: (r) => r.name, csv: (r) => r.name },
     { key: 'range', header: 'Typical salary / month', cell: (r) => `${formatINR(r.salaryMinPaise)} – ${formatINR(r.salaryMaxPaise)}`, sortValue: (r) => r.salaryMinPaise, csv: (r) => `${r.salaryMinPaise / 100}-${r.salaryMaxPaise / 100}` },
-    { key: 'level', header: 'Minimum wage level', cell: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, filter: 'select', filterValue: (r) => r.minimumWageLevel, csv: (r) => r.minimumWageLevel, hideOnPhone: true },
+    { key: 'level', header: 'Minimum wage level', cell: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, filter: 'select', filterValue: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, csv: (r) => LEVELS.find((l) => l.value === r.minimumWageLevel)?.label ?? r.minimumWageLevel, hideOnPhone: true },
     { key: 'pool', header: 'Candidates in pool', cell: (r) => r.candidates, sortValue: (r) => r.candidates, csv: (r) => r.candidates, align: 'right' },
     { key: 'open', header: 'Open positions', cell: (r) => r.openVacancies, sortValue: (r) => r.openVacancies, csv: (r) => r.openVacancies, align: 'right' },
     { key: 'status', header: 'Status', cell: (r) => (r.active ? <StatusPill tone="good">On the forms</StatusPill> : <StatusPill tone="muted">Switched off</StatusPill>), filter: 'select', filterValue: (r) => (r.active ? 'On' : 'Off'), csv: (r) => (r.active ? 'on' : 'off') },
@@ -109,7 +109,7 @@ export default function Trades() {
       )}
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} caption="Trades" loading={trades.isPending} error={trades.error} onRetry={() => void trades.refetch()} download="trades" pageSize={50} emptyTitle="No trades yet." />
-        <div className="ceo-note">The salary range shows as a hint on every form; a job seeker's guarantee floor is the lower of his minimum and the top of the range.</div>
+        <div className="ceo-note">The salary range shows as a hint on every form; a job seeker's guarantee floor is the lower of their minimum and the top of the range.</div>
       </div>
       {editing && <TradeForm editing={editing} onClose={() => setEditing(null)} />}
     </div>

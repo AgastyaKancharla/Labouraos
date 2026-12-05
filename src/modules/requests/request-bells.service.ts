@@ -106,6 +106,42 @@ export class RequestBellsService implements OnModuleInit {
     );
   }
 
+  /**
+   * 5 Dec (Team Lead plan M-8 / S-11): when a Manager (or the CEO) overturns a decision, the
+   * person who made it hears about it too, not only the requester: "Your decision was changed".
+   * Any kind (leave, claim, hit removal, day change…); never to the one who overturned it.
+   */
+  async decisionOverturned(
+    input: { ref: string; kindTitle: string; about: string; deciderId: string | null | undefined; overturnedById: string; newStatus: string; reason: string },
+    now: Date = this.notifications.now(),
+  ): Promise<boolean> {
+    try {
+      if (!input.deciderId || input.deciderId === input.overturnedById) return false;
+      const dir = await this.sources.directory();
+      const decider = dir.get(input.deciderId);
+      if (!decider || decider.status !== 'active') return false;
+      const by = dir.get(input.overturnedById);
+      await this.notifications.open(
+        {
+          recipientStaffId: decider.id,
+          kind: 'request_decided',
+          title: `Your decision was changed: ${input.kindTitle.toLowerCase()} · ${input.about} is now ${input.newStatus}`,
+          body: `${by ? `By ${by.name} (${by.code})` : 'Changed'} · "${input.reason}"`,
+          link: notificationLink(decider.role, 'staff_request', { ref: input.ref }) ?? notificationLink(decider.role, 'request_decided'),
+          subjectType: 'request_overturned',
+          subjectId: input.ref,
+          once: true,
+        },
+        now,
+      );
+      return true;
+    } catch (error) {
+      // A bell never blocks the work itself.
+      this.logger.warn(`Overturn bell for ${input.ref} failed: ${(error as Error).message}`);
+      return false;
+    }
+  }
+
   async syncAll(now: Date = this.notifications.now()): Promise<void> {
     const dir = await this.sources.directory();
     const pending = await this.prisma.staffRequest.findMany({ where: { status: 'pending' } });

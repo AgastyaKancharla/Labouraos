@@ -15,6 +15,8 @@ export interface WhatsAppMessageResult {
   /** Meta's error code when it refused the message (131026: the number cannot get WhatsApp). */
   errorCode?: string;
   timestamp: Date;
+  /** The safety list (TEST_SAFE_RECIPIENTS) held it: nothing went to the vendor (src/common/safe-recipients). */
+  heldBySafetyList?: boolean;
 }
 
 export interface WhatsAppProvider {
