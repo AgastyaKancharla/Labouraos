@@ -44,6 +44,27 @@ describe('P05b-PayFee', () => {
     expect(screen.queryByRole('link', { name: 'View invoice' })).not.toBeInTheDocument();
   });
 
+  it('4 Dec 2026: a ₹0 fee covered by the ₹499 first hire says so, with no "confirmed by the bank" and no invoice line', async () => {
+    mockApi({
+      'GET /payments/request/PAY-9-ab/summary': {
+        ...pending, state: 'received', amountPaise: 0, confirmedAt: '2026-12-04T18:25:00Z', pay: null, sentBySms: null,
+        coveredByFirstHire: { amountPaise: 49900, paidAt: '2026-12-02T06:00:00Z' },
+        placement: { ...pending.placement, candidateFirstName: 'Ravi', candidateFullName: 'Ravi K', joiningDate: '2026-12-07', feePercent: 15, gstPercent: 0, gstPaise: 0, placementFeePaise: 49900, firstHireCreditPaise: 49900 },
+      },
+    });
+    render();
+    expect(await screen.findByText(/Covered by your ₹499 first-hire payment of .*2 Dec/)).toBeInTheDocument();
+    expect(screen.getByText('Ravi K')).toBeInTheDocument();
+    expect(screen.queryByText(/Payment received/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Confirmed by the bank')).not.toBeInTheDocument();
+    expect(screen.queryByText('GST invoice')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sent to you on WhatsApp/)).not.toBeInTheDocument();
+    expect(screen.queryByText('₹0')).not.toBeInTheDocument();
+    // No message goes to the owner for a covered hire, so the page never says one was sent.
+    expect(screen.queryByText(/sent you their full name/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Their full name and joining date are shown above/)).toBeInTheDocument();
+  });
+
   it('also serves the ₹499 registration payment link with its QR', async () => {
     mockApi({
       'GET /payments/request/PAY-9-ab/summary': {

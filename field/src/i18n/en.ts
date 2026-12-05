@@ -16,6 +16,7 @@ import { callTest29En } from './callTest29.en';
 import { bizAutoEn } from './bizAuto.en';
 import { leave3DecEn } from './leave3Dec.en';
 import { ivChange4DecEn } from './ivChange4Dec.en';
+import { hitRemoval5DecEn } from './hitRemoval5Dec.en';
 /**
  * English — the only language of Laboura Field (Master Guide rev 193). Keys are grouped by the
  * screen that owns them: `fa03.*` belongs to FA03-Home, and so on. Shared
@@ -43,6 +44,7 @@ export const en = {
   ...callTest29En,
   ...leave3DecEn,
   ...ivChange4DecEn,
+  ...hitRemoval5DecEn,
   'common.appName': 'Laboura Field',
   'common.brand': 'Laboura',
   'common.logoHome': 'Laboura — go to Home',

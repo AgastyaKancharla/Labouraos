@@ -143,7 +143,7 @@ describe('InterviewService booking', () => {
 
   it('H3 (rev 176): no booking and no accepted offer while he must accept the updated terms (RECONSENT_REQUIRED); declining still works', async () => {
     legal.status.mockResolvedValue({ documentKey: 'job_seeker_terms', currentVersion: '1.1', acceptedVersion: '1.0', needsReconsent: true });
-    await expect(service.book({ vacancyId: 'vacancy-id', jobSeekerId: 'seeker-id', slotId: 'slot-id' }, 'call-1')).rejects.toThrow('Send him his terms link');
+    await expect(service.book({ vacancyId: 'vacancy-id', jobSeekerId: 'seeker-id', slotId: 'slot-id' }, 'call-1')).rejects.toThrow('Send them their terms link');
     expect(tx.interview.create).not.toHaveBeenCalled();
     prisma.interview.findUnique.mockResolvedValue(liveInterview());
     await expect(service.respondFromLink('single-use-token', 'yes')).rejects.toThrow('accept the updated terms');
@@ -576,6 +576,64 @@ describe('InterviewService booking', () => {
     expect(hits.recordHit).not.toHaveBeenCalled();
   });
 
+  describe('4 Dec 2026 (live test): a recorded result closes the "result due" reminders', () => {
+    let resolveAutomatically: jest.Mock;
+    let flagFindMany: jest.Mock;
+    beforeEach(() => {
+      resolveAutomatically = jest.fn().mockResolvedValue(undefined);
+      flagFindMany = jest.fn().mockResolvedValue([{ id: 'flag-due' }, { id: 'flag-overdue' }]);
+      (reviewFlags as unknown as { resolveAutomatically: jest.Mock }).resolveAutomatically = resolveAutomatically;
+      (prisma.reviewFlag as unknown as { findMany: jest.Mock }).findMany = flagFindMany;
+    });
+
+    it('the owner\'s "Selected" on the result link resolves the open result-due and result-overdue flags as the system', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await service.submitOwnerResult('single-use-token', {
+        otpRequestId: 'otp-request-id', otpCode: '123456', result: 'selected',
+        selectedSalaryPaise: 1800000, selectedJoiningDate: '2026-12-07',
+      });
+      expect(flagFindMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { kind: { in: ['interview_result_due', 'interview_result_overdue'] }, subjectType: 'interview', subjectId: 'interview-id', status: 'open' },
+      }));
+      expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (selected)');
+      expect(resolveAutomatically).toHaveBeenCalledWith('flag-overdue', 'The interview result was recorded (selected)');
+    });
+
+    it('a field agent recording the owner\'s "Not selected" in the shop (same applyOwnerResult path) closes them too', async () => {
+      await service.applyOwnerResult('interview-id', { result: 'not_selected', resultReason: 'skills' },
+        { otpRequestId: 'otp-1', recordedByStaffId: 'field-1', reason: 'Owner confirmed in the shop' }, confirmedInterview() as never);
+      expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (not selected)');
+    });
+
+    it('closing the reminders never blocks the result', async () => {
+      resolveAutomatically.mockRejectedValue(new Error('db down'));
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await expect(service.submitOwnerResult('single-use-token', {
+        otpRequestId: 'otp-request-id', otpCode: '123456', result: 'selected',
+        selectedSalaryPaise: 1800000, selectedJoiningDate: '2026-12-07',
+      })).resolves.toMatchObject({ result: 'selected' });
+    });
+
+    it('a result recorded while the sweep runs closes the reminder the sweep just raised', async () => {
+      const interview = confirmedInterview();
+      prisma.interview.findMany.mockResolvedValue([interview]);
+      // Read once at the sweep's start (no result), then again after raising: the owner answered meanwhile.
+      prisma.interview.findUnique.mockResolvedValue({ resultRecordedAt: new Date('2026-11-10T14:31:00.000Z'), result: 'selected' });
+      flagFindMany.mockResolvedValue([{ id: 'flag-due' }]);
+      await service.processResultDeadlines(new Date('2026-11-10T14:31:00.000Z'));
+      expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
+      expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (selected)');
+    });
+
+    it('the sweep does not re-read interviews it raised nothing for', async () => {
+      prisma.interview.findMany.mockResolvedValue([{ ...confirmedInterview(), resultRequestSentAt: new Date('2026-11-10T05:31:00.000Z') }]);
+      prisma.reviewFlag.findFirst.mockResolvedValue({ id: 'already-raised' });
+      await service.processResultDeadlines(new Date('2026-11-10T14:31:00.000Z'));
+      expect(prisma.interview.findUnique).not.toHaveBeenCalled();
+      expect(resolveAutomatically).not.toHaveBeenCalled();
+    });
+  });
+
   it('sends a branch vacancy interview result request and OTP to its branch contact', async () => {
     const interview = confirmedInterview();
     interview.vacancy = { ...vacancy, branchId: 'branch-1' };
@@ -706,6 +764,17 @@ describe('InterviewService booking', () => {
       });
       expect(details.reasons).toContain('skills');
       expect(JSON.stringify(details)).not.toContain('+919876543210');
+    });
+
+    it('4 Dec 2026: gives the answer-by time only while it is ahead; once passed (a link resent after 8 PM) it is overdue', async () => {
+      linkService.validateInterviewActionToken.mockReturnValue({ interviewId: 'interview-id', phone: '+911234568812' });
+      // The clock in these tests is 6 Nov: a deadline on 10 Nov is ahead.
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({
+        answerBy: new Date('2026-11-10T14:30:00.000Z'), resultOverdue: false,
+      });
+      prisma.interview.findUnique.mockResolvedValue({ ...confirmedInterview(), resultDueAt: new Date('2026-11-05T14:30:00.000Z') });
+      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({ answerBy: null, resultOverdue: true });
     });
 
     it('the public owner result never carries the candidate record, only his first name', () => {

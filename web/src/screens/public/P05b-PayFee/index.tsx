@@ -29,6 +29,28 @@ export default function PayFee() {
   const s = summary.data;
   const p = s.placement;
 
+  // 4 Dec 2026: a first hire covered by the ₹499 is not money the bank confirmed today.
+  if (s.state === 'received' && s.coveredByFirstHire) {
+    const cover = s.coveredByFirstHire;
+    return (
+      <>
+        <Ok>
+          {cover.paidAt
+            ? t('pub.fee.covered', { amount: rupees(cover.amountPaise), date: dayLabel(cover.paidAt, language) })
+            : t('pub.fee.coveredNoDate', { amount: rupees(cover.amountPaise) })}
+        </Ok>
+        {(p?.candidateFullName || p?.joiningDate) && (
+          <div className="card">
+            {p?.candidateFullName && <Row label={t('legal.fee.fullName')}>{p.candidateFullName}</Row>}
+            {p?.joiningDate && <Row label={t('legal.fee.joining')}>{dayLabel(p.joiningDate, language)}</Row>}
+          </div>
+        )}
+        <Muted>{t('pub.fee.coveredNote', { name: p?.candidateFirstName ?? '', amount: rupees(cover.amountPaise) })}</Muted>
+        {/* No message to the owner goes for a covered hire: the details are on this page (4 Dec 2026). */}
+        {p && <Muted>{t('pub.fee.coveredJoiningNote', { name: p.candidateFirstName ?? '' })}</Muted>}
+      </>
+    );
+  }
   if (s.state === 'received') {
     return (
       <>

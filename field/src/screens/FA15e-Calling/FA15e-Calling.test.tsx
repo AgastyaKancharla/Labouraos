@@ -121,7 +121,7 @@ describe('FA15e Calling the job seeker', () => {
     await waitFor(() => screen.getByTestId('call-missed'));
     await fireEvent.press(screen.getByText('No answer'));
     await waitFor(() => expect(screen.getByTestId('missed-summary')).toHaveTextContent(/“We tried to call you” went to Manjunath on WhatsApp and SMS\./));
-    expect(screen.getByTestId('missed-summary')).toHaveTextContent(/Priya \(his call agent\) will call him .* and tell him about this job\./);
+    expect(screen.getByTestId('missed-summary')).toHaveTextContent(/Priya \(their call agent\) will call them .* and tell them about this job\./);
     expect(screen.getByTestId('next-candidate')).toBeTruthy();
   });
 });

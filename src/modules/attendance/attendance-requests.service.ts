@@ -268,7 +268,7 @@ export class AttendanceRequestsService {
     const now = this.clock.now();
     await this.assertCanDecide(actor, request, now);
     const part =
-      decision === 'approved' && requestKind === 'leave' && (body?.fromDate || body?.toDate)
+      decision === 'approved' && requestKind === 'leave' && (String(body?.fromDate ?? '').trim() || String(body?.toDate ?? '').trim())
         ? await this.partRange(request as LeaveRequest & AnyRequest, body)
         : null;
     if (decision === 'approved' && requestKind === 'leave') {
@@ -550,10 +550,12 @@ export class AttendanceRequestsService {
   }
 
   /** Team Lead: every request from their team, pending or decided in the last 30 days. */
-  async team(actor: Actor) {
+  async team(actor: Actor, decidedSince?: Date) {
     const now = this.clock.now();
     const people = await this.peopleFor(actor);
-    const since = new Date(now.getTime() - 30 * DAY_MS);
+    // The last 30 days, or further back when a Decided list asks for an older range (5 Dec, M-6).
+    const last30 = new Date(now.getTime() - 30 * DAY_MS);
+    const since = decidedSince && decidedSince.getTime() < last30.getTime() ? decidedSince : last30;
     const rows = await this.loadFor(people, {
       OR: [{ status: 'pending' }, { decidedAt: { gte: since } }],
     });
@@ -633,8 +635,9 @@ export class AttendanceRequestsService {
     request: LeaveRequest & AnyRequest,
     body: { fromDate?: string; toDate?: string },
   ): Promise<{ from: Date; to: Date; days: number } | null> {
-    const from = this.parseDate(body.fromDate ?? this.label(request.fromDate), 'fromDate');
-    const to = this.parseDate(body.toDate ?? this.label(request.toDate), 'toDate');
+    // An empty string is "not given" (the asked first / last day), never an invalid date (5 Dec, S2).
+    const from = this.parseDate(String(body.fromDate ?? '').trim() || this.label(request.fromDate), 'fromDate');
+    const to = this.parseDate(String(body.toDate ?? '').trim() || this.label(request.toDate), 'toDate');
     if (to.getTime() < from.getTime()) throw new BadRequestException('toDate is before fromDate');
     if (from.getTime() < request.fromDate.getTime() || to.getTime() > request.toDate.getTime()) {
       throw new BadRequestException('Approve days inside the dates asked for');

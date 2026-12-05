@@ -165,12 +165,17 @@ export class FollowUpService {
    * A missing task is left to completeTask (404).
    */
   async assertMayComplete(taskId: string, actor: { id: string; role: string }) {
-    if (!['team_lead', 'call_agent', 'field_agent'].includes(actor.role)) return;
+    if (!['team_lead', 'call_agent', 'field_agent', 'manager'].includes(actor.role)) return;
     const task = await this.prisma.followUpTask.findUnique({
       where: { id: taskId },
       select: { assignedStaffId: true },
     });
     if (!task) return;
+    if (actor.role === 'manager') {
+      // 5 Dec (least privilege): a Manager completes only his tree's follow-ups, or nobody's; another tree's is 404.
+      if (!task.assignedStaffId || task.assignedStaffId === actor.id || (await this.peopleUnder(actor.id)).includes(task.assignedStaffId)) return;
+      throw new NotFoundException(`FollowUpTask '${taskId}' not found`);
+    }
     if (actor.role !== 'team_lead') {
       if (task.assignedStaffId !== actor.id) {
         throw new ForbiddenException('This follow-up is assigned to someone else');

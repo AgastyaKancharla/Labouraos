@@ -6,6 +6,7 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { FlagEscalationService } from './flag-escalation.service';
 import { RequestsService } from './requests.service';
+import { queryText } from '../../common/http/plain-query';
 
 type Authed = Request & { user: JwtPayload };
 const DECIDERS = ['ceo', 'manager', 'team_lead'] as const;
@@ -41,11 +42,11 @@ export class RequestsController {
     return this.requests.open(this.actor(req));
   }
 
-  /** Decided since Monday (IST), or since ?since=yyyy-mm-dd, by anyone in my scope. */
+  /** Decided since Monday (IST), or since ?since=yyyy-mm-dd (and until ?until=yyyy-mm-dd), by anyone in my scope. */
   @Get('decided')
   @RequireRoles(...DECIDERS)
-  decided(@Req() req: Authed, @Query('since') since?: string) {
-    return this.requests.decided(this.actor(req), since);
+  decided(@Req() req: Authed, @Query('since') since?: string, @Query('until') until?: string) {
+    return this.requests.decided(this.actor(req), queryText(since, 'since'), queryText(until, 'until'));
   }
 
   /** Scoped review flags (T-Flags, MG-Flags). */

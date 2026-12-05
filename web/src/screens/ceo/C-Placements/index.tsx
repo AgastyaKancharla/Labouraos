@@ -22,12 +22,15 @@ interface Row {
   jobSeeker: { id: string; code: string; name: string };
   business: { id: string; code: string; name: string };
   trade: string;
-  salaryPaise: number;
+  /** Hidden from a Manager (owner, 5 Dec): left out of the answer. */
+  agreedSalaryPaise?: number;
   feePaise: number;
   gstPaise: number;
   joinedDate: string | null;
   guaranteeDay: number | null;
   guaranteeDays: number;
+  /** 4 Dec 2026: a ₹499 first hire has no guarantee. */
+  noGuarantee?: boolean;
   replacementNumber: number;
   stage: string;
 }
@@ -64,6 +67,8 @@ export default function PlacementsList() {
   const tile = (value: string) => () => setStage((current) => (current === value ? '' : value));
   const claims = link('C-Claims');
 
+  // 5 Dec (owner): a Manager's answer has no agreed salary, so the column is left out.
+  const rowsHaveSalary = !d || d.rows.some((r) => r.agreedSalaryPaise !== undefined);
   const columns: Column<Row>[] = [
     { key: 'code', header: 'Code', cell: (r) => <span className="code">{r.code}</span>, csv: (r) => r.code },
     {
@@ -78,7 +83,9 @@ export default function PlacementsList() {
       csv: (r) => `${r.jobSeeker.code} ${r.jobSeeker.name}`,
     },
     { key: 'business', header: 'Business', cell: (r) => r.business.name, csv: (r) => r.business.name },
-    { key: 'salary', header: 'Salary', cell: (r) => formatINR(r.salaryPaise), csv: (r) => r.salaryPaise / 100, align: 'right', hideOnPhone: true },
+    ...(rowsHaveSalary
+      ? [{ key: 'salary', header: 'Salary', cell: (r: Row) => (r.agreedSalaryPaise === undefined ? '—' : formatINR(r.agreedSalaryPaise)), csv: (r: Row) => (r.agreedSalaryPaise === undefined ? '' : r.agreedSalaryPaise / 100), align: 'right' as const, hideOnPhone: true }]
+      : []),
     // Money: the CEO only (a Manager's answer has no fee or GST figures).
     ...(ceo
       ? [{ key: 'fee', header: 'Fee + GST', cell: (r: Row) => formatINR(r.feePaise + r.gstPaise), csv: (r: Row) => (r.feePaise + r.gstPaise) / 100, align: 'right' as const }]
@@ -87,7 +94,7 @@ export default function PlacementsList() {
     {
       key: 'guarantee',
       header: 'Guarantee',
-      cell: (r) => (r.guaranteeDay ? `Day ${r.guaranteeDay} of ${r.guaranteeDays}${r.replacementNumber ? ` · replacement ${r.replacementNumber}` : ''}` : '—'),
+      cell: (r) => (r.noGuarantee ? 'No guarantee' : r.guaranteeDay ? `Day ${r.guaranteeDay} of ${r.guaranteeDays}${r.replacementNumber ? ` · replacement ${r.replacementNumber}` : ''}` : '—'),
       csv: (r) => r.guaranteeDay,
       hideOnPhone: true,
     },

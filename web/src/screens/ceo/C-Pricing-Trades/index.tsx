@@ -109,7 +109,7 @@ export default function Trades() {
       )}
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
         <DataTable columns={columns} rows={rows} rowKey={(r) => r.id} caption="Trades" loading={trades.isPending} error={trades.error} onRetry={() => void trades.refetch()} download="trades" pageSize={50} emptyTitle="No trades yet." />
-        <div className="ceo-note">The salary range shows as a hint on every form; a job seeker's guarantee floor is the lower of his minimum and the top of the range.</div>
+        <div className="ceo-note">The salary range shows as a hint on every form; a job seeker's guarantee floor is the lower of their minimum and the top of the range.</div>
       </div>
       {editing && <TradeForm editing={editing} onClose={() => setEditing(null)} />}
     </div>

@@ -89,6 +89,8 @@ describe('Manager portal endpoints', () => {
           preferredCallWindowStart: '09:00',
           preferredCallWindowEnd: '21:00',
           paymentReceivedAt: i === '1' ? new Date() : null,
+          // 5 Dec: "paid" counts when the 30 days start (paid and ID checked), as the agent targets do.
+          guaranteeStartsAt: i === '1' ? new Date() : null,
           status: i === '1' ? 'active' : 'lead',
           ...(i === '2' ? { createdAt: stuckAt } : {}),
         },
@@ -286,6 +288,13 @@ describe('Manager portal endpoints', () => {
     const weekly = await get('mgrA', '/manager/reports/weekly');
     expect(weekly.status).toBe(200);
     expect(weekly.body.teams.map((t: { teamLeadId: string }) => t.teamLeadId)).toEqual([people.tlA.id]);
+  });
+
+  it("5 Dec (S12): one agent's calls for his own Manager only", async () => {
+    const mine = await get('mgrA', `/manager/agents/${people.caA.id}/calls`);
+    expect(mine.status).toBe(200);
+    expect(Array.isArray(mine.body.calls)).toBe(true);
+    expect((await get('mgrA', `/manager/agents/${people.caB.id}/calls`)).status).toBe(403);
   });
 
   it('sidebar count: missed calls waiting with their own call agents (or nobody), never another tree', async () => {

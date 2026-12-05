@@ -8,6 +8,7 @@ import { ActionButton } from '../../ceo/_kit/actions';
 import { CLAIM_REJECTION_CHOICE, CLAIM_REJECTION_HELP } from '../../ceo/_kit/claims';
 import type { RequestDetail, RequestView } from '../../team-lead/_kit/api';
 import { roleTeam } from './kit';
+import { LeaveApproveButton } from '../../team-lead/_kit/leaveDecision';
 
 export type { RequestDetail, RequestView };
 
@@ -189,16 +190,21 @@ export function RequestActions({ request, tree, open = true }: { request: Reques
     <div className="mg-actions">
       {r.canDecide && (
         <>
-          <ActionButton
-            label="Approve"
-            variant="success"
-            title={`Approve: ${r.title.toLowerCase()} · ${who}`}
-            description={`${r.summary}${requestTeam(r, tree) ? ` · ${requestTeam(r, tree)}` : ''}. The Team Lead's list updates too and the person is told.`}
-            reason={{ label: 'Note (optional)', required: false }}
-            confirmLabel="Approve"
-            run={({ reason }) => api.post(`/requests/${encodeURIComponent(r.ref)}/decide`, { decision: 'approved', reason: reason || undefined })}
-            success="Approved · the request is closed for everyone"
-          />
+          {r.kind === 'leave' ? (
+            // 5 Dec (Manager plan S11): the same hand-over choice and unpaid days as the one-request screen.
+            <LeaveApproveButton request={r} extra={requestTeam(r, tree) || undefined} />
+          ) : (
+            <ActionButton
+              label="Approve"
+              variant="success"
+              title={`Approve: ${r.title.toLowerCase()} · ${who}`}
+              description={`${r.summary}${requestTeam(r, tree) ? ` · ${requestTeam(r, tree)}` : ''}. The Team Lead's list updates too and the person is told.`}
+              reason={{ label: 'Note (optional)', required: false }}
+              confirmLabel="Approve"
+              run={({ reason }) => api.post(`/requests/${encodeURIComponent(r.ref)}/decide`, { decision: 'approved', reason: reason || undefined })}
+              success="Approved · the request is closed for everyone"
+            />
+          )}
           <ActionButton
             label="Reject"
             variant="danger"

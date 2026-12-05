@@ -4,7 +4,7 @@ import { refundBasis } from '../placement/chain-refund';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
 import { RECEIVED_STATUSES, sumPaise } from '../ceo-portal/ceo-common';
-import { receivedGstPaise } from '../ceo-portal/ceo-money.service';
+import { isCoveredByFirstHire, receivedGstPaise } from '../ceo-portal/ceo-money.service';
 import { invoicedOnPlacement } from '../placement/placement-invoice';
 
 /** How a payment came in, for the books' "Paid by" column (a ₹499 recorded outside the app says how). */
@@ -315,7 +315,7 @@ export class FinanceTaxService {
     const [received, bypass, out, expenses, salaries, returns, unmatched, matchedLater, setAside] = await Promise.all([
       this.prisma.payment.findMany({
         where: { type: { in: ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade'] }, status: { in: RECEIVED_STATUSES }, OR: [{ confirmedAt: { gte: from, lte: to } }, { confirmedAt: null, paidAt: { gte: from, lte: to } }] },
-        select: { code: true, type: true, amount: true, confirmedAt: true, paidAt: true, bankUtr: true, method: true, invoiceCode: true, invoiceGstPaise: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, firstHirePlan: true, invoiceGstPaise: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
+        select: { code: true, type: true, amount: true, confirmedAt: true, confirmedBy: true, paidAt: true, bankUtr: true, method: true, invoiceCode: true, invoiceGstPaise: true, jobSeeker: { select: { code: true, name: true } }, business: { select: { name: true } }, placement: { select: { code: true, invoiceCode: true, placementFee: true, gstAmount: true, firstHirePlan: true, invoiceGstPaise: true, business: { select: { name: true } } } }, tdsReceivable: { select: { amountPaise: true } } },
       }),
       this.bypassInvoicesIn(month),
       this.prisma.payment.findMany({
@@ -337,6 +337,8 @@ export class FinanceTaxService {
     type Row = { at: Date; cells: CsvValue[] };
     const lines: Row[] = [];
     for (const p of received) {
+      // A ₹0 fee covered by the ₹499 first hire is not money in: the ₹499 has its own line (4 Dec 2026).
+      if (isCoveredByFirstHire(p)) continue;
       const at = p.confirmedAt ?? p.paidAt!;
       const isUpgrade = p.type === 'replacement_upgrade';
       // 1 Dec 2026: the business's ₹499 first hire and a first hire adding the guarantee are business money.

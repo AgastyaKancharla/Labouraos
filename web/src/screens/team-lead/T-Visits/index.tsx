@@ -10,7 +10,8 @@ import { TopBar } from '../../../components/TopBar';
 import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { formatDateIST, formatTimeIST } from '../../../lib/format/date';
+import { formatDateIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
+import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../../ceo/_kit/actions';
 import { humanize } from '../../ceo/_kit/kit';
@@ -46,7 +47,11 @@ interface ClosedRevisit {
   note: string | null;
 }
 interface VisitsBoard {
-  summary: { visits: number; toCheck: number; signedUp: number };
+  date?: string;
+  /** 5 Dec: toCheckAllDays = unchecked flagged visits on any of the last 30 days (older servers leave it out). */
+  summary: { visits: number; toCheck: number; signedUp: number; toCheckAllDays?: number };
+  /** 5 Dec: the days with flagged visits still to check, newest first. */
+  toCheckDays?: Array<{ date: string; count: number }>;
   rows: VisitRow[];
   closedRevisits?: ClosedRevisit[];
 }
@@ -77,11 +82,20 @@ const PURPOSE: Record<string, string> = { verification: 'Owner asked for a visit
 export default function TeamLeadVisits() {
   const to = useScreenPath();
   const team = useTeam();
-  const board = useQuery({ queryKey: ['team-lead', 'visits'], queryFn: () => api.get<VisitsBoard>('/team-lead/visits') });
+  const now = useNow();
+  const today = istDateKey(now);
+  // 5 Dec (M-2): any earlier day, so yesterday's flagged visits can be checked the next morning.
+  const [day, setDay] = useState(today);
+  const isToday = day === today;
+  const board = useQuery({
+    queryKey: ['team-lead', 'visits', day],
+    queryFn: () => api.get<VisitsBoard>('/team-lead/visits', isToday ? undefined : { query: { date: day } }),
+  });
   const assignments = useQuery({ queryKey: ['businesses', 'visit-assignments'], queryFn: () => api.get<Assignment[]>('/businesses/visit-assignments') });
   const fieldAgents = team.data?.members.filter((m) => m.role === 'field_agent') ?? [];
   const mgr = team.data?.manager ? firstName(team.data.manager.name) : 'the Manager';
   const b = board.data;
+  const dayWords = isToday ? 'today' : formatDateIST(`${day}T06:00:00Z`);
 
   const assignColumns: Column<Assignment>[] = [
     { key: 'biz', header: 'Business', cell: (a) => `${a.business.name}${a.business.locality ? ` · ${a.business.locality}` : ''}` },
@@ -135,11 +149,30 @@ export default function TeamLeadVisits() {
     <div className="lb-page">
       <TopBar showSearch={false} back={{ to: to('T-Home'), label: 'My team' }} title="Visit proof" subtitle="Assign visits to your field agents and check every visit really happened." />
       <StatGrid>
-        <StatTile label="Shop visits today" value={b?.summary.visits ?? '—'} tone="royal" loading={board.isPending} />
+        <StatTile label={`Shop visits · ${dayWords}`} value={b?.summary.visits ?? '—'} tone="royal" loading={board.isPending} />
         <StatTile label="Visit requests to assign" value={assignments.data?.length ?? '—'} tone="orange" loading={assignments.isPending} />
-        <StatTile label="Visits to check" value={b?.summary.toCheck ?? '—'} tone="red" loading={board.isPending} />
-        <StatTile label="Businesses signed up today" value={b?.summary.signedUp ?? '—'} tone="good" loading={board.isPending} />
+        <StatTile label={`Visits to check · ${dayWords}`} value={b?.summary.toCheck ?? '—'} tone="red" loading={board.isPending} />
+        <StatTile label="Visits to check · last 30 days" value={b ? (b.summary.toCheckAllDays ?? b.summary.toCheck) : '—'} tone="red" loading={board.isPending} />
+        <StatTile label={`Businesses signed up · ${dayWords}`} value={b?.summary.signedUp ?? '—'} tone="good" loading={board.isPending} />
       </StatGrid>
+      <div className="tl-actions" role="group" aria-label="Day">
+        <label className="field">
+          Day
+          <input type="date" value={day} max={today} onChange={(e) => e.target.value && setDay(e.target.value <= today ? e.target.value : today)} />
+        </label>
+        {!isToday && (
+          <Button size="compact" onClick={() => setDay(today)}>
+            Back to today
+          </Button>
+        )}
+        {(b?.toCheckDays ?? [])
+          .filter((d) => d.date !== day)
+          .map((d) => (
+            <Button key={d.date} size="compact" onClick={() => setDay(d.date)}>
+              {`${d.date === today ? 'Today' : formatDateIST(`${d.date}T06:00:00Z`)}: ${d.count} to check`}
+            </Button>
+          ))}
+      </div>
       <Card title="Visit requests to assign" flush>
         <DataTable columns={assignColumns} rows={assignments.data} rowKey={(a) => a.id} caption="Visit requests to assign" loading={assignments.isPending} error={assignments.error} onRetry={() => void assignments.refetch()} emptyTitle="No visit requests waiting." />
       </Card>
@@ -157,8 +190,8 @@ export default function TeamLeadVisits() {
           emptyTitle="No revisits closed."
         />
       </Card>
-      <Card title="Today's visits and their proof" flush>
-        <DataTable columns={visitColumns} rows={b?.rows} rowKey={(v) => v.id} caption="Today's visits" loading={board.isPending} error={board.error} onRetry={() => void board.refetch()} emptyTitle="No shop visits today yet." />
+      <Card title={isToday ? "Today's visits and their proof" : `Visits on ${dayWords} and their proof`} flush>
+        <DataTable columns={visitColumns} rows={b?.rows} rowKey={(v) => v.id} caption={isToday ? "Today's visits" : `Visits on ${dayWords}`} loading={board.isPending} error={board.error} onRetry={() => void board.refetch()} emptyTitle={isToday ? 'No shop visits today yet.' : 'No shop visits that day.'} />
         <div className="tl-note" style={{ padding: '0 18px 14px' }}>
           Every visit needs a shop photo with the name board before going in, a selfie and GPS · a very short visit or GPS far from the shop is flagged for you
         </div>

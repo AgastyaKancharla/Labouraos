@@ -30,6 +30,7 @@ export const workerLeftEn = {
   'wl.sent': 'Claim {code} reported. It is decided within {hours} hours.',
   'wl.sentRejected': 'Claim {code} recorded but turned down automatically: {reason}',
   'wl.blocked.not_active': 'This placement is not active, so no claim can be reported on it.',
+  'wl.blocked.no_guarantee': 'This first hire is on the first-hire plan with no guarantee, so no replacement claim can be reported.',
   'wl.blocked.not_joined': 'Joining is not recorded yet. A claim can be reported only after the worker joined.',
   'wl.blocked.open_claim': 'Claim {code} is already waiting for a decision (due {due}).',
   'wl.previous': 'Earlier claims on this placement',

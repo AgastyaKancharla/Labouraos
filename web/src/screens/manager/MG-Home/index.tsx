@@ -132,7 +132,7 @@ export default function ManagerHome() {
                             <Link to={to('MG-TL', { id: team.teamLeadId })}>{teamShort(team.team)}</Link>
                           </b>
                           <span>
-                            {team.teamLead} · {team.atWork} of {team.people} at work
+                            {team.teamLead} · {team.atWork} of {team.people} at work today
                           </span>
                         </td>
                         <td>{placed ? `${placed.done}${placed.target !== null ? ` of ${placed.target}` : ''}` : '—'}</td>
@@ -154,7 +154,7 @@ export default function ManagerHome() {
           <div className="two-col">
             <Card icon="attendance" tone="good" title="Attendance today">
               <StatGrid>
-                <StatTile label="At work now" value={o ? `${o.attendanceToday.atWork} / ${o.attendanceToday.people}` : '—'} tone="good" loading={ov.isPending} to={to('MG-Attendance-Live')} />
+                <StatTile label="At work today (signed in)" value={o ? `${o.attendanceToday.atWork} / ${o.attendanceToday.people}` : '—'} tone="good" loading={ov.isPending} to={to('MG-Attendance-Live')} />
                 <StatTile label="Late logins today" value={o?.attendanceToday.lateLogins ?? '—'} tone="gold" loading={ov.isPending} />
                 <StatTile label="On leave" value={o?.attendanceToday.onLeave ?? '—'} tone="cyan" loading={ov.isPending} to={to('MG-Leave')} />
                 <StatTile label="Missing · no leave" value={o?.attendanceToday.missing ?? '—'} tone="red" loading={ov.isPending} />

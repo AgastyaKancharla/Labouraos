@@ -1,4 +1,5 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import * as managerScope from '../../common/rbac/manager-scope';
 import { CallAccessGuard, CallPlaceGuard } from './call-access.guard';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ROLES_METADATA_KEY } from '../../common/rbac/roles.decorator';
@@ -39,11 +40,20 @@ describe('CallAccessGuard', () => {
       switchToHttp: () => ({ getRequest: () => ({ user: { sub, role }, params: { id } }) }),
     } as unknown as ExecutionContext);
 
-  it('the CEO and Managers open any call', async () => {
+  it('the CEO opens any call', async () => {
     for (const id of ['call-a', 'call-b', 'call-system']) {
       await expect(check('ceo', 'ceo-1', id)).resolves.toBe(true);
-      await expect(check('manager', 'mgr-1', id)).resolves.toBe(true);
     }
+  });
+
+  it('5 Dec (least privilege): a Manager opens and acts on his tree\'s calls and nobody\'s; another tree\'s is refused', async () => {
+    const tree = jest.spyOn(managerScope, 'managerTreeIds').mockResolvedValue(['mgr-1', 'tl-a', 'agent-a']);
+    await expect(check('manager', 'mgr-1', 'call-a')).resolves.toBe(true);
+    await expect(check('manager', 'mgr-1', 'call-lead')).resolves.toBe(true);
+    await expect(check('manager', 'mgr-1', 'call-system')).resolves.toBe(true);
+    await expect(check('manager', 'mgr-1', 'call-b')).rejects.toThrow(ForbiddenException);
+    await expect(check('manager', 'mgr-1', 'nope')).resolves.toBe(true);
+    tree.mockRestore();
   });
 
   it('a call or field agent opens only calls they made', async () => {
