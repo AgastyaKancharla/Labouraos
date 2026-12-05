@@ -477,9 +477,25 @@ export class CeoMoneyService {
    */
   async refundsWithCeo(now: Date = new Date()) {
     const policy = await this.pricing.current();
-    const refunds = await this.prisma.payment.findMany({
-      // P2-05 (5 Dec 2026): plus refunds Finance asked the CEO to cancel (their status is unchanged).
-      where: { OR: [{ type: 'refund', status: 'pending', ceoApprovalReason: { not: null } }, { type: { in: ['refund', 'duplicate_refund'] }, status: { in: ['approved', 'failed'] }, ceoApprovalReason: 'cancel_requested' }] },
+    const refundInclude = {
+      placement: {
+        include: {
+          business: { select: { id: true, code: true, name: true } },
+          replacementCandidates: { select: { status: true, rejectionReason: true } },
+          replacementClaims: { orderBy: { reportedAt: 'desc' as const }, take: 1 },
+        },
+      },
+      jobSeeker: { select: { id: true, code: true, name: true, status: true, paymentReceivedAt: true, guaranteeStartsAt: true, hitCount: true } },
+      business: { select: { id: true, code: true, name: true, firstHirePaidAt: true } },
+    };
+    // P2-05 (5 Dec 2026): plus refunds Finance asked the CEO to cancel (their status is unchanged).
+    const cancelRequests = await this.prisma.payment.findMany({
+      where: { type: { in: ['refund', 'duplicate_refund'] }, status: { in: ['approved', 'failed'] }, ceoApprovalReason: 'cancel_requested' },
+      orderBy: { sentToCeoAt: 'asc' },
+      include: refundInclude,
+    });
+    const pendingWithCeo = await this.prisma.payment.findMany({
+      where: { type: 'refund', status: 'pending', ceoApprovalReason: { not: null } },
       orderBy: { sentToCeoAt: 'asc' },
       include: {
         placement: {
@@ -493,6 +509,7 @@ export class CeoMoneyService {
         business: { select: { id: true, code: true, name: true, firstHirePaidAt: true } },
       },
     });
+    const refunds = [...pendingWithCeo, ...cancelRequests];
     // A business refund with no placement (the ₹499 first hire, no one selected in time) is a business refund.
     const firstHireBusinessIds = refunds.filter((r) => !r.placement && !r.jobSeekerId && r.business).map((r) => r.business!.id);
     const selectionsByBusiness = new Map(
