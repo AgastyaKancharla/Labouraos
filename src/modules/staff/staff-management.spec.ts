@@ -634,7 +634,8 @@ describe('Phase 8 Task 9: Staff account management', () => {
 
       const res = await request(app.getHttpServer())
         .post(`/staff/${h.id}/deactivate`)
-        .set('Authorization', auth(manager));
+        .set('Authorization', auth(manager))
+        .send({ reason: 'Left the company' });
       expect(res.status).toBe(200);
       expect(res.body.staff.status).toBe('deactivated');
 
@@ -701,7 +702,8 @@ describe('Phase 8 Task 9: Staff account management', () => {
       const h = await activeHireWithSession();
       await request(app.getHttpServer())
         .post(`/staff/${h.id}/deactivate`)
-        .set('Authorization', auth(manager));
+        .set('Authorization', auth(manager))
+        .send({ reason: 'Left the company' });
 
       const log = await prisma.auditLog.findFirst({
         where: { action: 'staff.deactivated', entityCode: h.code },

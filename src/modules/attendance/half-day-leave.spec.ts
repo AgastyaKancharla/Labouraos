@@ -410,7 +410,7 @@ describe('Half-day leave', () => {
     const asked = await leave(agent, 'casual', '2032-06-16', undefined, '2032-06-18');
     expect(asked.status).toBe(201);
     const ok = await post(lead, `/requests/leave.${asked.body.id}/decide`, { decision: 'approved', reason: 'Cover only on Wed and Thu', fromDate: '', toDate: '2032-06-17' });
-    expect(ok.status).toBe(201);
+    expect(ok.status).toBe(200);
     const row = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: asked.body.id } });
     expect(row).toMatchObject({ status: 'approved', approvedFromDate: new Date('2032-06-16T00:00:00.000Z'), approvedToDate: new Date('2032-06-17T00:00:00.000Z'), approvedDays: 2 });
 
@@ -418,7 +418,7 @@ describe('Half-day leave', () => {
     const second = await leave(other, 'casual', '2032-06-22', undefined, '2032-06-24');
     expect(second.status).toBe(201);
     const late = await post(lead, `/requests/leave.${second.body.id}/decide`, { decision: 'approved', reason: 'Only the end', fromDate: '2032-06-23', toDate: '' });
-    expect(late.status).toBe(201);
+    expect(late.status).toBe(200);
     expect(await prisma.leaveRequest.findUniqueOrThrow({ where: { id: second.body.id } })).toMatchObject({
       approvedFromDate: new Date('2032-06-23T00:00:00.000Z'),
       approvedToDate: new Date('2032-06-24T00:00:00.000Z'),

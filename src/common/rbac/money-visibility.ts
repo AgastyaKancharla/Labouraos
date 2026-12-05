@@ -6,10 +6,11 @@
  * Exception (decided 11 Nov): job-related salary figures are work details, not
  * company money, so a Manager does see them — the salary on a vacancy, the
  * salary a job seeker expects or earned, a trade's usual salary range and the
- * legal minimum wage. Owner decision 5 Dec 2026: the salary agreed or selected
- * for a placement is NOT shown to a Manager (with the public 15% it gives the
- * fee): `agreedSalary`, `agreedSalaryPaise` and `selectedSalaryPaise` are
- * stripped like any money field. The vacancy's offered range stays.
+ * legal minimum wage, and the salary agreed or selected for a placement (agents
+ * and Team Leads keep it). Owner decision 5 Dec 2026: that agreed / selected
+ * salary is NOT shown to a Manager (with the public 15% it gives the fee):
+ * `stripManagerMoney` also removes `agreedSalary`, `agreedSalaryPaise` and
+ * `selectedSalaryPaise`. The vacancy's offered range stays.
  * Company money (fees, payments, refunds, payouts, revenue, pricing, staff
  * salaries) stays hidden.
  *
@@ -67,6 +68,9 @@ export const JOB_SALARY_KEYS: ReadonlySet<string> = new Set([
   'expectedsalary',
   'lastsalarypaise',
   'currentsalarypaise',
+  'selectedsalarypaise',
+  'agreedsalary',
+  'agreedsalarypaise',
   'monthlysalaryinr',
   'salaryrangerupees',
   'guaranteefloorpaise',
@@ -166,6 +170,30 @@ export function stripMoney<T>(data: T, seen = new WeakSet<object>()): T {
   return out as unknown as T;
 }
 
+/** 5 Dec 2026 (owner): placement salaries a Manager never sees (lower-cased keys). */
+export const MANAGER_HIDDEN_SALARY_KEYS: ReadonlySet<string> = new Set(['agreedsalary', 'agreedsalarypaise', 'selectedsalarypaise']);
+
+function withoutPlacementSalary<T>(data: T, seen = new WeakSet<object>()): T {
+  if (Array.isArray(data)) {
+    if (seen.has(data)) return data;
+    seen.add(data);
+    return data.map((item) => withoutPlacementSalary(item, seen)) as unknown as T;
+  }
+  if (!isPlainObject(data) || seen.has(data)) return data;
+  seen.add(data);
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (MANAGER_HIDDEN_SALARY_KEYS.has(key.toLowerCase())) continue;
+    out[key] = withoutPlacementSalary(value, seen);
+  }
+  return out as unknown as T;
+}
+
+/** What a Manager receives: no money (stripMoney) and no agreed / selected placement salary (owner, 5 Dec). */
+export function stripManagerMoney<T>(data: T): T {
+  return withoutPlacementSalary(stripMoney(data));
+}
+
 export function seesMoney(role: string | undefined | null): boolean {
   return !role || !MONEY_BLIND_ROLES.has(role);
 }
@@ -197,10 +225,11 @@ export function auditRowForViewer<T extends { before?: unknown; after?: unknown;
   role: string | undefined | null,
 ): T {
   if (role && AUDIT_MONEY_ROLES.has(role)) return row;
+  const strip = role === 'manager' ? stripManagerMoney : stripMoney;
   return {
     ...row,
-    before: stripMoney(row.before),
-    after: stripMoney(row.after),
+    before: strip(row.before),
+    after: strip(row.after),
     ...(typeof row.reason === 'string' ? { reason: stripMoney(row.reason) } : {}),
   };
 }

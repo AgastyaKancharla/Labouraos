@@ -139,7 +139,7 @@ export default function Teams() {
                   <tr>
                     <th>Team</th>
                     <th>Registrations</th>
-                    <th>Paid</th>
+                    <th>Paid and ID checked</th>
                     <th>Businesses</th>
                     <th>Interviews</th>
                     <th>Placements</th>

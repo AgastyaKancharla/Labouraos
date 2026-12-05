@@ -33,11 +33,20 @@ export function AgentCalls({ staffId }: { staffId: string }) {
     queryKey: ['manager', 'agent-calls', staffId, day],
     queryFn: () => api.get<{ date: string; calls: AgentCall[] }>(`/manager/agents/${encodeURIComponent(staffId)}/calls`, { query: { date: day } }),
   });
+  // Codex (PR 279): the tab opens in the click itself, so a popup blocker lets it through; it gets
+  // the signed link when it arrives, and closes again if the link cannot be made.
   const listen = async (id: string) => {
+    const tab = window.open('', '_blank');
     try {
       const res = await api.get<{ url: string }>(`/calls/${encodeURIComponent(id)}/recording`);
-      window.open(res.url, '_blank', 'noopener');
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = res.url;
+      } else {
+        window.open(res.url, '_blank', 'noopener');
+      }
     } catch (e) {
+      tab?.close();
       toast.error(e instanceof ApiError ? e.message : 'Could not open the recording');
     }
   };

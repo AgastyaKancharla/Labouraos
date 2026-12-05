@@ -67,7 +67,7 @@ export default function ManagerCallCenter() {
     { key: 'conn', header: 'Connected', cell: (r) => r.answered, sortValue: (r) => r.answered, csv: (r) => r.answered },
     { key: 'talk', header: 'Talk time', cell: (r) => hm(r.talkSeconds), sortValue: (r) => r.talkSeconds, csv: (r) => Math.round(r.talkSeconds / 60), hideOnPhone: true },
     { key: 'reg', header: 'Registrations', cell: (r) => r.registered, sortValue: (r) => r.registered, csv: (r) => r.registered },
-    { key: 'paid', header: 'Paid', cell: (r) => r.paid, sortValue: (r) => r.paid, csv: (r) => r.paid, hideOnPhone: true },
+    { key: 'paid', header: 'Paid and ID checked', cell: (r) => r.paid, sortValue: (r) => r.paid, csv: (r) => r.paid, hideOnPhone: true },
     { key: 'now', header: 'Right now', cell: (r) => <StatusPill tone={r.now?.overBreak ? 'danger' : r.now ? liveLabel(r.now.status).tone : 'danger'}>{nowText(r)}</StatusPill>, filter: 'select', filterValue: nowText, csv: nowText },
   ];
 

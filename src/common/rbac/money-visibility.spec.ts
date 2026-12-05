@@ -1,6 +1,6 @@
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
-import { HIDDEN_AMOUNT_TEXT, isJobSalaryKey, isMoneyKey, seesMoney, stripMoney } from './money-visibility';
+import { HIDDEN_AMOUNT_TEXT, auditRowForViewer, isJobSalaryKey, isMoneyKey, seesMoney, stripManagerMoney, stripMoney } from './money-visibility';
 import {
   collectFullPhoneRecords,
   FULL_PHONE_VIEW_ACTION,
@@ -26,15 +26,21 @@ function handlerReturning(data: unknown): CallHandler {
 
 describe('Managers see no money (money-visibility)', () => {
   it('lets job-related salary through but never fees, payments or staff pay', () => {
-    for (const key of ['minSalary', 'maxSalary', 'salaryMinPaise', 'salaryMaxPaise', 'expectedSalary', 'monthlySalaryINR']) {
+    for (const key of ['minSalary', 'maxSalary', 'salaryMinPaise', 'salaryMaxPaise', 'agreedSalary', 'selectedSalaryPaise', 'expectedSalary', 'monthlySalaryINR']) {
       expect(isJobSalaryKey(key)).toBe(true);
     }
-    // 5 Dec 2026 (owner): the agreed / selected salary of a placement is hidden from a Manager.
-    for (const key of ['placementFee', 'placementFeeINR', 'amountPaise', 'activationFeePaise', 'totalAtRiskRupees', 'netPayPaise', 'staffMonthlyPayPaise', 'grossSalaryPaise', 'agreedSalary', 'agreedSalaryPaise', 'selectedSalaryPaise']) {
+    for (const key of ['placementFee', 'placementFeeINR', 'amountPaise', 'activationFeePaise', 'totalAtRiskRupees', 'netPayPaise', 'staffMonthlyPayPaise', 'grossSalaryPaise']) {
       expect(isJobSalaryKey(key)).toBe(false);
     }
-    const out = stripMoney({ minSalary: 1500000, agreedSalary: 2000000, placementFee: 1000000, amountPaise: 49900, vacancy: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 }, agreedSalaryPaise: 2000000, selectedSalaryPaise: 2000000 });
-    expect(out).toEqual({ minSalary: 1500000, vacancy: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 } });
+    const out = stripMoney({ minSalary: 1500000, agreedSalary: 2000000, placementFee: 1000000, amountPaise: 49900 });
+    expect(out).toEqual({ minSalary: 1500000, agreedSalary: 2000000 });
+  });
+
+  it('5 Dec 2026 (owner): a Manager also gets no agreed or selected placement salary; the vacancy range stays', () => {
+    const answer = { rows: [{ code: 'PL-1', agreedSalaryPaise: 2000000, vacancy: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 }, agreedSalary: 2000000, selectedSalaryPaise: 2000000, placementFee: 300000 }] };
+    expect(stripManagerMoney(answer)).toEqual({ rows: [{ code: 'PL-1', vacancy: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 } }] });
+    expect(auditRowForViewer({ before: null, after: { agreedSalary: 2000000, status: 'active' } }, 'manager').after).toEqual({ status: 'active' });
+    expect(auditRowForViewer({ before: null, after: { agreedSalary: 2000000, status: 'active' } }, 'team_lead').after).toEqual({ agreedSalary: 2000000, status: 'active' });
   });
 
   it('recognises every money field name used in the code', () => {

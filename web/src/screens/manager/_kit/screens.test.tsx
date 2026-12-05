@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import Home from '../MG-Home';
 import Plan from '../MG-Plan';
@@ -153,12 +153,20 @@ describe('Agents and one agent', () => {
         date: '2026-11-09',
         calls: [{ id: 'c1', code: 'CL-1', at: '2026-11-09T05:00:00Z', direction: 'outbound', answered: true, durationSec: 125, subject: { type: 'job_seeker', id: 'js1', code: 'JS-00011' }, hasRecording: true }],
       },
+      'GET /calls/c1/recording': { url: 'https://rec.example/c1.mp3' },
     });
     render(<Agent />, '/manager/agents/ca1', '/manager/agents/:id');
     expect(await screen.findByText('Arun P · call agent · Team North')).toBeInTheDocument();
     // 5 Dec (S12): the agent's calls, with Listen when a recording is kept; Full report opens this person.
     expect(await screen.findByText('JS-00011')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Listen' })).toBeInTheDocument();
+    // The tab opens in the click (popup blockers), then gets the signed link.
+    const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    await userEvent.click(screen.getByRole('button', { name: 'Listen' }));
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    await waitFor(() => expect(tab.location.href).toBe('https://rec.example/c1.mp3'));
+    expect(tab.opener).toBeNull();
+    open.mockRestore();
     expect(screen.getByRole('link', { name: 'Full report' })).toHaveAttribute('href', '/manager/attendance/person/ca1');
     expect(screen.getByText('30 of 45')).toBeInTheDocument();
     expect(screen.getByText('Short by 15')).toBeInTheDocument();
