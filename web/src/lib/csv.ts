@@ -56,15 +56,17 @@ export interface ExportLogInfo {
 }
 
 /**
- * Every file a senior saves is audit-logged: who, which file, the filters and the rows (CEO export
- * check 5 Dec 2026, D5). Never blocks or fails the download.
+ * Every file a senior saves is audit-logged (CEO export check 5 Dec 2026, D5). Files the server
+ * makes, 5,000-row list downloads and marked export routes are logged by the server itself
+ * (`serverLogged`); for a file built here from an ordinary answer the screen reports the list it
+ * came from (an API path, else this screen's path), the filters and the rows — never the file name.
+ * Never blocks or fails the download.
  */
-export function logExport(file: string, info: ExportLogInfo = {}): void {
+export function logExport(info: ExportLogInfo = {}): void {
   if (info.serverLogged) return;
   if (!canExportLists(sessionStore.get()?.staff.role)) return;
-  void api
-    .post('/audit-logs/exports', { file: file.slice(0, 160), rows: info.rows, list: info.list, filters: info.filters })
-    .catch(() => undefined);
+  const list = info.list ?? (typeof window !== 'undefined' ? window.location.pathname : '/');
+  void api.post('/audit-logs/exports', { list, rows: info.rows, filters: info.filters }).catch(() => undefined);
 }
 
 /** Data rows in a CSV text (header line not counted). */
@@ -78,7 +80,7 @@ export function rowsText(n: number): string {
 }
 
 export function downloadTextFile(filename: string, content: string, mime = 'text/csv;charset=utf-8', info: ExportLogInfo = {}): void {
-  logExport(filename, { ...info, rows: info.rows ?? (mime.startsWith('text/csv') ? csvRowCount(content) : undefined) });
+  logExport({ ...info, rows: info.rows ?? (mime.startsWith('text/csv') ? csvRowCount(content) : undefined) });
   const blob = new Blob(['﻿', content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

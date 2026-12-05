@@ -331,7 +331,7 @@ export function humanize(code: string | null | undefined): string {
 /** Opens a print window with a simple document — the browser's "Save as PDF" makes the PDF. */
 export function printDocument(title: string, bodyHtml: string, info: ExportLogInfo = {}): boolean {
   // A print/PDF of records is an export too (CEO export check 5 Dec, D5).
-  logExport(`${title}.pdf`.replace(/[^A-Za-z0-9 ._()·–-]/g, ' ').replace(/\s+/g, ' ').trim(), info);
+  logExport(info);
   const w = window.open('', '_blank', 'noopener=no,width=900,height=700');
   if (!w) return false;
   w.document.write(

@@ -48,10 +48,11 @@ describe('export audit (CEO export check 5 Dec, D5)', () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined }));
     downloadTextFile('salary-sheet-2026-11.csv', 'Name,Net\r\nA,1\r\nB,2', undefined, { list: '/finance/salaries', filters: { month: '2026-11' } });
     await vi.waitFor(() => expect(api.calls('POST /audit-logs/exports')).toHaveLength(1));
-    expect(api.calls('POST /audit-logs/exports')[0].body).toEqual({ file: 'salary-sheet-2026-11.csv', rows: 2, list: '/finance/salaries', filters: { month: '2026-11' } });
+    // The list it came from, the filters and the rows — never the file name (Codex on #282).
+    expect(api.calls('POST /audit-logs/exports')[0].body).toEqual({ rows: 2, list: '/finance/salaries', filters: { month: '2026-11' } });
     // A download the server already logged (a 5,000-row list page) is not reported twice.
     downloadTextFile('job-seekers.csv', 'A\r\n1', undefined, { serverLogged: true });
-    logExport('x.csv', { serverLogged: true });
+    logExport({ serverLogged: true });
     await new Promise((r) => setTimeout(r, 10));
     expect(api.calls('POST /audit-logs/exports')).toHaveLength(1);
   });
@@ -59,7 +60,7 @@ describe('export audit (CEO export check 5 Dec, D5)', () => {
   it('nobody below Manager reports (they cannot export lists)', async () => {
     const api = mockApi({ 'POST /audit-logs/exports': { logged: true } });
     signInAs('team_lead');
-    logExport('team.csv', { rows: 3 });
+    logExport({ rows: 3 });
     await new Promise((r) => setTimeout(r, 10));
     expect(api.calls('POST /audit-logs/exports')).toHaveLength(0);
   });

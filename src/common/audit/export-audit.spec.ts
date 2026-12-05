@@ -41,9 +41,9 @@ describe('D5: every list download is audit-logged', () => {
 
   it('the server writes one audit row for a list download: who, which list, filters, rows', async () => {
     const audit = { log: jest.fn().mockResolvedValue(undefined) };
-    const interceptor = new ListExportAuditInterceptor(audit as never);
+    const interceptor = new ListExportAuditInterceptor(audit as never, { getAllAndOverride: () => false } as never);
     const req = { method: 'GET', query: { pageSize: '5000', page: '1', status: 'active', search: 'Ravi' }, originalUrl: '/ceo/job-seekers?pageSize=5000&page=1&status=active&search=Ravi', user: { sub: 'ceo-1', role: 'ceo' } };
-    const context = { getType: () => 'http', switchToHttp: () => ({ getRequest: () => req }) } as never;
+    const context = { getType: () => 'http', getHandler: () => undefined, getClass: () => undefined, switchToHttp: () => ({ getRequest: () => req, getResponse: () => ({ getHeader: () => undefined }) }) } as never;
     await lastValueFrom(interceptor.intercept(context, { handle: () => of({ rows: [{}, {}], total: 2 }) }));
     expect(audit.log).toHaveBeenCalledTimes(1);
     expect(audit.log.mock.calls[0][0]).toMatchObject({
@@ -59,19 +59,51 @@ describe('D5: every list download is audit-logged', () => {
     expect(audit.log).not.toHaveBeenCalled();
   });
 
-  it('a file built on the screen is logged by POST /audit-logs/exports, with its name and rows', async () => {
+  it('a file built on the screen is logged by POST /audit-logs/exports: list, filters, rows — no file name', async () => {
     const audit = { log: jest.fn().mockResolvedValue(undefined) };
     const controller = new AuditController(audit as never, {} as never, {} as never);
     const req = { user: { sub: 'fin-1', role: 'finance' } } as never;
-    await expect(controller.logExport(req, { file: 'salary-sheet-2026-11.csv', rows: 6, list: '/finance/salaries', filters: { month: '2026-11', search: 'Asha' } })).resolves.toEqual({ logged: true });
+    await expect(controller.logExport(req, { list: '/finance/salaries?month=2026-11', rows: 6, filters: { month: '2026-11', search: 'Asha' } })).resolves.toEqual({ logged: true });
     expect(audit.log.mock.calls[0][0]).toMatchObject({
       actorId: 'fin-1',
       action: LIST_EXPORT_ACTION,
-      entityCode: 'salary-sheet-2026-11.csv',
-      after: { file: 'salary-sheet-2026-11.csv', rows: 6, list: '/finance/salaries', filters: { month: '2026-11', search: '(typed text)' } },
+      entityCode: '/finance/salaries',
+      after: { list: '/finance/salaries', rows: 6, filters: { month: '2026-11', search: '(typed text)' }, by: 'screen' },
     });
-    await expect(controller.logExport(req, { file: '<script>' })).rejects.toBeInstanceOf(BadRequestException);
+    // A file name (it could carry a person's name) is never accepted or stored (Codex on #282).
+    await controller.logExport(req, { list: '/ceo/team/salaries', file: 'Lakshmi 8328444057.csv' } as never);
+    expect(JSON.stringify(audit.log.mock.calls[1][0])).not.toContain('Lakshmi');
+    expect(JSON.stringify(audit.log.mock.calls[1][0])).not.toContain('8328444057');
+    await expect(controller.logExport(req, { list: 'Lakshmi.csv' })).rejects.toBeInstanceOf(BadRequestException);
     await expect(controller.logExport(req, {})).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('a file the server makes (attachment / CSV) and a marked export route are logged by the server (Codex on #282)', async () => {
+    const audit = { log: jest.fn().mockResolvedValue(undefined) };
+    const reflector = { getAllAndOverride: jest.fn().mockReturnValue(false) };
+    const interceptor = new ListExportAuditInterceptor(audit as never, reflector as never);
+    const headers: Record<string, string> = { 'Content-Disposition': 'attachment; filename="placements-export-2026-12-05.csv"', 'Content-Type': 'text/csv' };
+    const req = { method: 'GET', query: { from: '2026-12-04T18:30:00.000Z' }, originalUrl: '/placements/export?from=2026-12-04T18:30:00.000Z', user: { sub: 'ceo-1', role: 'ceo' } };
+    const context = {
+      getType: () => 'http',
+      getHandler: () => undefined,
+      getClass: () => undefined,
+      switchToHttp: () => ({ getRequest: () => req, getResponse: () => ({ getHeader: (k: string) => headers[k] }) }),
+    } as never;
+    await lastValueFrom(interceptor.intercept(context, { handle: () => of('Placement Code,Status\nPL-1,Working\nPL-2,Working') }));
+    expect(audit.log.mock.calls[0][0]).toMatchObject({ entityCode: '/placements/export', after: { rows: 2, kind: 'file', filters: { from: '2026-12-04T18:30:00.000Z' } } });
+
+    // The JSON answer of a route marked @AuditedExport() (what the screen turns into a file).
+    delete headers['Content-Disposition'];
+    delete headers['Content-Type'];
+    reflector.getAllAndOverride.mockReturnValue(true);
+    await lastValueFrom(interceptor.intercept(context, { handle: () => of([{}, {}, {}]) }));
+    expect(audit.log.mock.calls[1][0]).toMatchObject({ after: { rows: 3, kind: 'export' } });
+
+    // An ordinary small answer: nothing.
+    reflector.getAllAndOverride.mockReturnValue(false);
+    await lastValueFrom(interceptor.intercept(context, { handle: () => of({ rows: [] }) }));
+    expect(audit.log).toHaveBeenCalledTimes(2);
   });
 
   it('only the CEO, Managers and Finance may report an export (nobody below Manager exports lists)', () => {

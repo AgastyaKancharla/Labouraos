@@ -170,7 +170,7 @@ export default function ReportsScreen() {
       const range = periodToUtcRange(period);
       const rows = await api.get<GovRow[]>('/placements/export', { query: { from: range.fromDate, to: range.toDate } });
       const list = Array.isArray(rows) ? rows : [];
-      downloadTextFile(`placements-export-${period.from}-to-${period.to}.csv`, toCsv(list, GOV_COLUMNS), undefined, { list: '/placements/export', filters: { from: period.from, to: period.to } });
+      downloadTextFile(`placements-export-${period.from}-to-${period.to}.csv`, toCsv(list, GOV_COLUMNS), undefined, { serverLogged: true } /* GET /placements/export is audit-logged by the server */);
       toast.success(`Placement export downloaded · ${rowsText(list.length)}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Export failed');

@@ -270,11 +270,15 @@ describe('Phase 8 Task 4: Regulatory Placement-Data Export', () => {
   });
 
   it('1. GET /placements/export returns CSV by default with Content-Disposition header and expected columns', async () => {
+    const auditBefore = await prisma.auditLog.count({ where: { action: 'list.exported', entityCode: '/placements/export' } });
     const res = await request(app.getHttpServer())
       .get('/placements/export')
       .set('Authorization', `Bearer ${finToken}`);
 
     expect(res.status).toBe(200);
+    // A direct download is audit-logged by the server, not only from the screen (CEO export check 5 Dec, D5).
+    await new Promise((r) => setTimeout(r, 200));
+    expect(await prisma.auditLog.count({ where: { action: 'list.exported', entityCode: '/placements/export' } })).toBe(auditBefore + 1);
     expect(res.headers['content-type']).toContain('text/csv');
     expect(res.headers['content-disposition']).toMatch(/attachment;\s*filename="placements-export-\d{4}-\d{2}-\d{2}\.csv"/);
 
