@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { ButtonLink } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
@@ -117,7 +118,7 @@ export default function ManagerCallCenter() {
             </div>
             <div className="mg-note">Per agent: {d?.rows.filter((r) => r.followUpsOverdue).map((r) => `${r.staff.name} ${r.followUpsOverdue}`).join(' · ') || 'nobody has overdue follow-ups'}</div>
           </Card>
-          <Card title="Missed incoming calls">
+          <Card title="Missed incoming calls" aside={<ButtonLink to={to('T-MissedCalls')}>Give to an agent</ButtonLink>}>
             <div className="scrollx">
               <table>
                 <thead>
