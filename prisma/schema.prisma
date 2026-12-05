@@ -1351,6 +1351,17 @@ model BankCredit {
   returnedByStaffId String?
   // Phase 22 Part B: a credit dated in a closed month is booked in the open month (note says so).
   bookingNote       String?
+  // 5 Dec 2026: typed from a statement that showed a date only (no time); matched by hand to a
+  // request made any time that IST day.
+  receivedDateOnly  Boolean   @default(false)
+  // 5 Dec 2026: a credit typed wrongly is voided with a reason (status "void"). Its UTR is freed
+  // (bankUtr becomes VOID-<id>, the typed UTR is kept in voidedUtr) so the right line can be added.
+  voidedAt               DateTime?
+  voidedByStaffId        String?
+  voidReason             String?
+  voidedUtr              String?
+  // A matched credit voided by the CEO: the payment it was matched to (the payment keeps its confirmation).
+  voidedMatchedPaymentId String?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -2714,6 +2725,38 @@ model ExpenseBudget {
   updatedAt    DateTime @updatedAt
 
   @@unique([month, category])
+}
+
+/// 5 Dec 2026: the company account's balance at the start of one IST day, typed from the
+/// statement once (Finance or the CEO; a change later is the CEO's, with a reason; audited).
+/// Our books start from it instead of ₹0. One row only (singleton = "bank").
+model BankOpeningBalance {
+  id           String   @id @default(uuid())
+  singleton    String   @unique @default("bank")
+  day          String   // IST yyyy-mm-dd: the balance at the start of this day
+  amountPaise  Int
+  note         String?
+  setByStaffId String
+  setAt        DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+/// 5 Dec 2026: where a staff member's salary is sent (UPI ID or bank account), encrypted like
+/// payout accounts (PAYOUT_ACCOUNT_KEY). Finance and the CEO only; the person sees their own masked.
+model StaffSalaryAccount {
+  id                   String   @id @default(uuid())
+  staffId              String   @unique
+  method               String   // upi, bank
+  maskedValue          String
+  upiIdEncrypted       String?
+  bankAccountEncrypted String?
+  ifsc                 String?
+  holderName           String
+  setByStaffId         String
+  setAt                DateTime
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 }
 
 /// Phase 22: one IST day of the bank account closed by Finance — our books

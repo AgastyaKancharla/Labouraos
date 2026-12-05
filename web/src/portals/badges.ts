@@ -19,6 +19,10 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
   },
   'review-flags': async () => (await api.get<unknown[]>('/review-flags', { query: { status: 'open' } })).length,
   'refunds-due': async () => (await api.get<unknown[]>('/refunds/due')).length,
+  // S10 (5 Dec 2026): Finance's Refunds — owed by the rules and not raised yet, plus approved and
+  // waiting to be paid (and failed at the bank); not the ones with the CEO.
+  'finance-refunds-open': async () =>
+    (await api.get<{ rows: { state: string; approval: string }[] }>('/finance/refunds')).rows.filter((r) => r.approval !== 'with_ceo' && ['due', 'to_pay', 'failed'].includes(r.state)).length,
   // Requests waiting for this Team Lead or Manager (GET /requests/waiting, scoped by the reporting line).
   'requests-open': async () => (await api.get<unknown[]>('/requests/waiting')).length,
   // Team Lead sidebar (GET /team-lead/*, Team Leads only).

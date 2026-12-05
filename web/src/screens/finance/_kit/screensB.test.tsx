@@ -130,7 +130,7 @@ describe('Salaries (FN-Salaries)', () => {
     const d = await screen.findByRole('dialog');
     await userEvent.type(within(d).getByLabelText(/UTR from the bank/), '431200001111');
     await userEvent.click(within(d).getByRole('button', { name: 'Record payment' }));
-    await waitFor(() => expect(api.calls('POST /finance/salaries/2026-10/lines/l1/pay')[0]?.body).toEqual({ utr: '431200001111', paidFrom: 'bank_transfer' }));
+    await waitFor(() => expect(api.calls('POST /finance/salaries/2026-10/lines/l1/pay')[0]?.body).toEqual({ utr: '431200001111', paidFrom: 'bank_transfer', paidOn: '2026-11-11' }));
   });
 
   it('blocks sending while someone has no monthly pay or a day is still open', async () => {
@@ -435,7 +435,7 @@ describe('Refunds (FN-Refunds)', () => {
     await userEvent.type(within(d).getByLabelText(/Name the UPI app showed/), 'LAKSHMI BAI');
     await userEvent.type(within(d).getByLabelText(/UTR/), '431200002222');
     await userEvent.click(within(d).getByRole('button', { name: 'Approve and record payment' }));
-    await waitFor(() => expect(api.calls('POST /finance/payouts/pay-new/pay')[0]?.body).toEqual({ utr: '431200002222', receiverNameShown: 'LAKSHMI BAI' }));
+    await waitFor(() => expect(api.calls('POST /finance/payouts/pay-new/pay')[0]?.body).toEqual({ utr: '431200002222', receiverNameShown: 'LAKSHMI BAI', paidOn: '2026-11-11' }));
     expect(api.calls('POST /job-seekers/11111111-1111-1111-1111-111111111111/refund')).toHaveLength(1);
   });
 

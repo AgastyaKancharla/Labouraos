@@ -18,6 +18,8 @@ import { FormAction, Note } from '../_kit/kit';
 import { ReturnMoney } from '../_kit/ReturnMoney';
 import { MoneyFlagsCard, PAYMENT_FLAG_KINDS } from '../_kit/flags';
 import { AddFromStatement, SetAside } from '../_kit/statement';
+import { WrongAmountActions } from '../_kit/wrongAmount';
+import { CorrectCredit, VoidCredit } from '../_kit/creditFix';
 import '../_kit/fin.css';
 
 /**
@@ -95,7 +97,7 @@ function forText(r: MoneyInRow): string {
 function Actions({ r }: { r: MoneyInRow }) {
   const to = useScreenPath();
   const ask =
-    r.for && (r.status === 'less' || r.status === 'wrong_amount') ? (
+    r.for && r.status === 'less' ? (
       <FormAction
         label="Ask the business"
         size="compact"
@@ -122,7 +124,8 @@ function Actions({ r }: { r: MoneyInRow }) {
       </span>
     );
   }
-  if (r.status === 'wrong_amount') return <span className="fin-row-actions">{ask}</span>;
+  // S11 (5 Dec 2026): Match, Correct, Return, Set aside, Void — not only "Ask the business".
+  if (r.status === 'wrong_amount') return <WrongAmountActions r={r} />;
   if (r.status === 'not_matched') {
     return (
       <span className="fin-row-actions">
@@ -131,6 +134,8 @@ function Actions({ r }: { r: MoneyInRow }) {
         </ButtonLink>
         <ReturnMoney id={r.id} amountPaise={r.receivedPaise} to={r.payerVpaMasked} />
         {r.kind === 'bank_credit' && <SetAside id={r.id} amountPaise={r.receivedPaise} />}
+        {r.kind === 'bank_credit' && <CorrectCredit c={{ ...r, amountPaise: r.receivedPaise }} />}
+        {r.kind === 'bank_credit' && <VoidCredit c={{ ...r, amountPaise: r.receivedPaise }} />}
       </span>
     );
   }
