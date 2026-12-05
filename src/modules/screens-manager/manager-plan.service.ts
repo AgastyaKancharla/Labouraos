@@ -378,7 +378,8 @@ export class ManagerPlanService {
   /**
    * The plan for a period that crosses months (null inside one month): for each month the
    * period touches, that month's target × the period's days in it ÷ the month's days, added up
-   * (rounded once at the end), with the work done in the whole period.
+   * (rounded once at the end), with the work done in the whole period. Every month of the range is
+   * added, however long it is (Codex, PR 284: no silent stop at 13 months).
    */
   async periodPlan(tree: ManagerTree, range: DateRange, now: Date, done: WorkCounts) {
     const first = monthWindow(range.from, now);
@@ -387,7 +388,7 @@ export class ManagerPlanService {
     const keys: PlanMetricKey[] = ['placed', 'paid', 'businessesSignedUp', 'registered'];
     const sums: Record<string, number | null> = Object.fromEntries(keys.map((k) => [k, null]));
     const months: string[] = [];
-    for (let idx = first.year * 12 + first.month - 1; idx <= last.year * 12 + last.month - 1 && months.length < 13; idx += 1) {
+    for (let idx = first.year * 12 + first.month - 1; idx <= last.year * 12 + last.month - 1; idx += 1) {
       const m = monthOf(Math.floor(idx / 12), (idx % 12) + 1, now);
       months.push(m.key);
       const from = Math.max(m.from.getTime(), range.from.getTime());

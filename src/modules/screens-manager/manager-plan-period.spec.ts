@@ -23,6 +23,16 @@ describe('ManagerPlanService.periodPlan', () => {
     ]);
   });
 
+  it('a long custom range adds every month (no stop at 13 months)', async () => {
+    const treeTargets = (service as unknown as { treeTargets: jest.Mock }).treeTargets;
+    treeTargets.mockImplementation(async () => ({ targets: { placed: 10, paid: null, businessesSignedUp: null, registered: null }, source: {} }));
+    // 1 Jan 2025 – 31 Mar 2026 (IST): 15 whole months.
+    const out = await service.periodPlan({} as never, { from: new Date('2024-12-31T18:30:00.000Z'), to: new Date('2026-03-31T18:29:59.999Z') }, now, done);
+    expect(out?.months).toHaveLength(15);
+    expect(out?.rows[0]).toMatchObject({ metric: 'placed', target: 150 });
+    treeTargets.mockImplementation(async (_tree: unknown, m: { month: number }) => ({ targets: plan[String(m.month)], source: {} }));
+  });
+
   it('inside one month: nothing extra', async () => {
     expect(await service.periodPlan({} as never, { from: new Date('2026-11-30T18:30:00.000Z'), to: new Date('2026-12-05T18:29:59.999Z') }, now, done)).toBeNull();
   });
