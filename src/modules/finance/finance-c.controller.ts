@@ -39,6 +39,14 @@ export class FinanceCController {
     return this.refunds.askCeoToCancel(req.user.sub, ref, body ?? {});
   }
 
+  /** P2-05: the CEO keeps a refund Finance asked to cancel (the CEO cancels it with Reject instead). */
+  @Post('refunds/:ref/keep')
+  @RequireRoles('ceo')
+  @HttpCode(HttpStatus.OK)
+  keepRefund(@Param('ref') ref: string, @Body() body: { note?: unknown }, @Req() req: AuthedRequest) {
+    return this.refunds.keepRefund(req.user.sub, ref, body ?? {});
+  }
+
   @Post('bank-credits/:id/correct')
   @RequireRoles('ceo', 'finance')
   @HttpCode(HttpStatus.OK)

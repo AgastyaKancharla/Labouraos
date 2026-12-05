@@ -478,7 +478,8 @@ export class CeoMoneyService {
   async refundsWithCeo(now: Date = new Date()) {
     const policy = await this.pricing.current();
     const refunds = await this.prisma.payment.findMany({
-      where: { type: 'refund', status: 'pending', ceoApprovalReason: { not: null } },
+      // P2-05 (5 Dec 2026): plus refunds Finance asked the CEO to cancel (their status is unchanged).
+      where: { OR: [{ type: 'refund', status: 'pending', ceoApprovalReason: { not: null } }, { type: { in: ['refund', 'duplicate_refund'] }, status: { in: ['approved', 'failed'] }, ceoApprovalReason: 'cancel_requested' }] },
       orderBy: { sentToCeoAt: 'asc' },
       include: {
         placement: {

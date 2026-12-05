@@ -3,7 +3,8 @@ import { booksStartDay, firstMovementDay } from './books-start';
 import { BankCreditFixService } from './bank-credit-fix.service';
 import { FinanceBooksService } from './finance-books.service';
 import { FinanceRefundsService } from './finance-refunds.service';
-import { MonthEndService } from './month-end.service';
+import { FinancePayoutsService } from './finance-payouts.service';
+import { MonthEndService, monthMoneyOutPaise } from './month-end.service';
 
 /** Finance phase-2 (record-changing) test fixes, 5 Dec 2026. */
 
@@ -120,30 +121,66 @@ describe('P2-04: credit corrections and voids are on the Month-end review', () =
 });
 
 describe('P2-05: Finance asks the CEO to cancel an approved refund', () => {
-  function setup(over: { status?: string; role?: string; bankUtr?: string | null } = {}) {
-    const payment = { id: '40b2613e-0000-4000-8000-000000000001', code: 'PAY-00018', type: 'refund', status: over.status ?? 'approved', amount: 49_900, bankUtr: over.bankUtr ?? null, approvalNote: null, ceoApprovalReason: null };
+  function setup(over: { status?: string; role?: string; bankUtr?: string | null; type?: string; reason?: string | null } = {}) {
+    const payment = { id: '40b2613e-0000-4000-8000-000000000001', code: 'PAY-00018', type: over.type ?? 'refund', status: over.status ?? 'approved', amount: 49_900, bankUtr: over.bankUtr ?? null, approvalNote: null, ceoApprovalReason: over.reason ?? null };
     const prisma = {
       staff: { findUnique: jest.fn().mockResolvedValue({ id: 'fin', role: over.role ?? 'finance' }) },
       payment: { findUnique: jest.fn().mockResolvedValue(payment), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
-      statusHistory: { create: jest.fn().mockResolvedValue({}) },
     };
     const audit = { log: jest.fn() };
     return { prisma, audit, service: new FinanceRefundsService(prisma as never, {} as never, {} as never, audit as never) };
   }
-  it('puts it with the CEO (pending, sent by Finance) with the reason, audited', async () => {
+  const REF = 'pay-40b2613e-0000-4000-8000-000000000001';
+  it('records the request with the reason and does NOT change the status (Codex on #285), audited', async () => {
     const { service, prisma, audit } = setup();
-    await expect(service.askCeoToCancel('fin', 'pay-40b2613e-0000-4000-8000-000000000001', { reason: 'Raised by mistake' }, NOW)).resolves.toMatchObject({ status: 'pending', withCeo: true });
+    await expect(service.askCeoToCancel('fin', REF, { reason: 'Raised by mistake' }, NOW)).resolves.toMatchObject({ status: 'approved', withCeo: true });
     expect(prisma.payment.updateMany).toHaveBeenCalledWith({
-      where: { id: '40b2613e-0000-4000-8000-000000000001', status: 'approved', bankUtr: null },
-      data: { status: 'pending', ceoApprovalReason: 'sent_by_finance', sentToCeoByStaffId: 'fin', sentToCeoAt: NOW, approvalNote: 'Finance asks the CEO to cancel: Raised by mistake' },
+      where: { id: '40b2613e-0000-4000-8000-000000000001', status: 'approved', bankUtr: null, ceoApprovalReason: null },
+      data: { ceoApprovalReason: 'cancel_requested', sentToCeoByStaffId: 'fin', sentToCeoAt: NOW, approvalNote: 'Finance asks the CEO to cancel: Raised by mistake' },
     });
+    expect(JSON.stringify(prisma.payment.updateMany.mock.calls[0][0].data)).not.toContain('"status"');
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'refund.cancel_requested', reason: 'Raised by mistake' }));
   });
-  it('refuses without a reason, a pending refund, one with a UTR, and other roles', async () => {
-    await expect(setup().service.askCeoToCancel('fin', 'pay-40b2613e-0000-4000-8000-000000000001', {}, NOW)).rejects.toBeInstanceOf(BadRequestException);
-    await expect(setup({ status: 'pending' }).service.askCeoToCancel('fin', 'pay-40b2613e-0000-4000-8000-000000000001', { reason: 'x' }, NOW)).rejects.toBeInstanceOf(ConflictException);
-    await expect(setup({ bankUtr: '431212008877' }).service.askCeoToCancel('fin', 'pay-40b2613e-0000-4000-8000-000000000001', { reason: 'x' }, NOW)).rejects.toBeInstanceOf(ConflictException);
-    await expect(setup({ role: 'manager' }).service.askCeoToCancel('fin', 'pay-40b2613e-0000-4000-8000-000000000001', { reason: 'x' }, NOW)).rejects.toBeInstanceOf(ForbiddenException);
+  it('accepts a paid-twice refund (duplicate_refund)', async () => {
+    await expect(setup({ type: 'duplicate_refund' }).service.askCeoToCancel('fin', REF, { reason: 'x' }, NOW)).resolves.toMatchObject({ withCeo: true });
+  });
+  it('refuses without a reason, a pending refund, one with a UTR, one already with the CEO, and other roles', async () => {
+    await expect(setup().service.askCeoToCancel('fin', REF, {}, NOW)).rejects.toBeInstanceOf(BadRequestException);
+    await expect(setup({ status: 'pending' }).service.askCeoToCancel('fin', REF, { reason: 'x' }, NOW)).rejects.toBeInstanceOf(ConflictException);
+    await expect(setup({ bankUtr: '431212008877' }).service.askCeoToCancel('fin', REF, { reason: 'x' }, NOW)).rejects.toBeInstanceOf(ConflictException);
+    await expect(setup({ reason: 'cancel_requested' }).service.askCeoToCancel('fin', REF, { reason: 'x' }, NOW)).rejects.toBeInstanceOf(ConflictException);
+    await expect(setup({ role: 'manager' }).service.askCeoToCancel('fin', REF, { reason: 'x' }, NOW)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+  it('the CEO keeps the refund: the request is cleared, the status unchanged; only the CEO', async () => {
+    const ceo = setup({ role: 'ceo', reason: 'cancel_requested' });
+    await expect(ceo.service.keepRefund('ceo', REF, { note: 'He did ask' }, NOW)).resolves.toMatchObject({ status: 'approved', withCeo: false });
+    expect(ceo.prisma.payment.updateMany.mock.calls[0][0].data.ceoApprovalReason).toBeNull();
+    expect(ceo.audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'refund.cancel_request_declined' }));
+    await expect(setup({ role: 'finance', reason: 'cancel_requested' }).service.keepRefund('fin', REF, {}, NOW)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(setup({ role: 'ceo' }).service.keepRefund('ceo', REF, {}, NOW)).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+describe('P2-05: a refund with a cancel request is not paid from Payouts', () => {
+  it('pay() refuses and approves nothing; the list says it is with the CEO', async () => {
+    const payment = { id: 'p1', code: 'PAY-00018', type: 'refund', status: 'approved', ceoApprovalReason: 'cancel_requested', jobSeekerId: 'j1', subjectType: 'job_seeker', subjectId: 'j1', payoutAccountId: null, amount: 49_900, outsideRules: false, referralId: null, businessId: null, placement: null, referral: null, jobSeeker: { id: 'j1', code: 'JS-1', name: 'Ravi' }, business: null, createdAt: NOW, payoutFailureReason: null, payoutFailedAt: null };
+    const prisma = { payment: { findUnique: jest.fn().mockResolvedValue(payment), findMany: jest.fn().mockResolvedValue([payment]), groupBy: jest.fn().mockResolvedValue([]) }, payoutAccount: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn(), findUnique: jest.fn() }, bankDayClose: { findFirst: jest.fn().mockResolvedValue(null) } };
+    const payments = { approvePayment: jest.fn(), recordPayout: jest.fn() };
+    const service = new FinancePayoutsService(prisma as never, { log: jest.fn() } as never, { current: jest.fn().mockResolvedValue({ referralTdsYearlyLimitPaise: 2_000_000, financeBusinessRefundLimitPaise: 1_500_000, replacementSearchDays: 15, jobSeekerGuaranteeDays: 30, firstHireRefundDays: 15 }) } as never, payments as never);
+    await expect(service.pay('p1', { utr: '431212008877', receiverNameShown: 'Ravi' }, 'fin', NOW)).rejects.toThrow('asked the CEO to cancel');
+    expect(payments.recordPayout).not.toHaveBeenCalled();
+    const list = await service.list({}, NOW);
+    expect(list.rows[0]).toMatchObject({ state: 'with_ceo', ceoReason: 'cancel_requested' });
+  });
+});
+
+describe('Codex on #285: a credit correction or void is not money out', () => {
+  it('monthMoneyOutPaise leaves credit fixes out', () => {
+    expect(monthMoneyOutPaise([
+      { type: 'refund', what: 'Refund', amountPaise: 49_900 },
+      { type: 'credit_voided', what: 'Statement credit voided', amountPaise: 60_000 },
+      { type: 'credit_corrected', what: 'Statement credit corrected', amountPaise: 49_900 },
+    ])).toBe(49_900);
   });
 });
 

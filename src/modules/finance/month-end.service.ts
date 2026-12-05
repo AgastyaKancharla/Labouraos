@@ -45,7 +45,8 @@ export interface ReviewAction {
  * Laboura's) are actions to review but no money out.
  */
 export function monthMoneyOutPaise(actions: readonly Pick<ReviewAction, 'type' | 'what' | 'amountPaise'>[]): number {
-  return sumPaise(actions.filter((a) => a.type !== 'set_aside' && !(a.type === 'expense' && a.what !== EXPENSE_PAID)).map((a) => a.amountPaise));
+  // Codex on #285: a credit corrected or voided is a change to a record, not money out.
+  return sumPaise(actions.filter((a) => a.type !== 'set_aside' && a.type !== 'credit_corrected' && a.type !== 'credit_voided' && !(a.type === 'expense' && a.what !== EXPENSE_PAID)).map((a) => a.amountPaise));
 }
 
 interface Actor {

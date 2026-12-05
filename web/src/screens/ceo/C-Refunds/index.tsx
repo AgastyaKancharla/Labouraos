@@ -53,6 +53,7 @@ const WHY: Record<string, string> = {
   above_finance_limit: 'above Finance’s limit',
   goodwill: 'outside the rules (goodwill)',
   sent_by_finance: 'sent to you by Finance',
+  cancel_requested: 'Finance asks you to cancel it (already approved)',
 };
 
 function yes(v: boolean | null, label?: string) {
@@ -164,8 +165,19 @@ export default function RefundApprovals() {
                 <span className="ceo-sub">{sub}</span>
                 <Evidence item={item} limit={s?.financeLimitPaise ?? 1500000} />
                 <div className="ceo-actions" style={{ marginTop: 12 }}>
-                  <ActionButton label="Approve" variant="success" title={`Approve ${formatINR(item.amountPaise)}`} description="Finance pays it within 7 days and records the UTR." run={() => api.post(`/payments/${item.id}/approve`)} success={`Refund ${item.code} approved`} />
-                  <ActionButton label="Reject with reason" variant="danger" title="Reject the refund" reason run={({ reason }) => api.post(`/payments/${item.id}/reject-refund`, { reason })} success={`Refund ${item.code} rejected`} />
+                  {item.reason === 'cancel_requested' ? (
+                    // P2-05 (5 Dec 2026): Finance asked to cancel an approved refund. Cancel puts the job seeker
+                    // or placement back; Keep clears the request and the refund carries on unchanged.
+                    <>
+                      <ActionButton label="Cancel the refund" variant="danger" title="Cancel this approved refund" reason run={({ reason }) => api.post(`/finance/refunds/pay-${item.id}/reject`, { reason })} success={`Refund ${item.code} cancelled`} />
+                      <ActionButton label="Keep the refund" variant="success" title="Keep this refund" description="Finance pays it as approved." run={() => api.post(`/finance/refunds/pay-${item.id}/keep`, {})} success={`Refund ${item.code} kept · Finance pays it`} />
+                    </>
+                  ) : (
+                    <>
+                      <ActionButton label="Approve" variant="success" title={`Approve ${formatINR(item.amountPaise)}`} description="Finance pays it within 7 days and records the UTR." run={() => api.post(`/payments/${item.id}/approve`)} success={`Refund ${item.code} approved`} />
+                      <ActionButton label="Reject with reason" variant="danger" title="Reject the refund" reason run={({ reason }) => api.post(`/payments/${item.id}/reject-refund`, { reason })} success={`Refund ${item.code} rejected`} />
+                    </>
+                  )}
                   {open && <ButtonLink to={open}>Open record</ButtonLink>}
                 </div>
               </Card>

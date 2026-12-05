@@ -19,6 +19,7 @@ const CEO_REASON_TEXT: Record<string, string> = {
   above_finance_limit: 'Over your limit · needs the CEO',
   goodwill: 'Outside the rules · needs the CEO',
   sent_by_finance: 'Needs the CEO · sent by you',
+  cancel_requested: 'With the CEO · you asked to cancel it',
 };
 
 const FIRST_HIRE_UNFILLED_REFUND_KIND = 'first_hire_unfilled';
@@ -305,7 +306,9 @@ export class FinanceRefundsService {
       // Same rule as Payouts: a pending business refund over Finance's limit is
       // the CEO's even before anyone sent it (businessRefundNeedsCeo).
       const ceoReason =
-        p.status === 'pending'
+        p.ceoApprovalReason === 'cancel_requested'
+          ? 'cancel_requested'
+          : p.status === 'pending'
           ? (p.ceoApprovalReason ??
             (business ? businessRefundNeedsCeo({ actorRole: 'finance', amountPaise: p.amount, limitPaise: limit, outsideRules: p.outsideRules }) : p.outsideRules ? 'goodwill' : null))
           : null;
@@ -368,8 +371,11 @@ export class FinanceRefundsService {
   /**
    * P2-05 (5 Dec 2026): Finance cannot cancel a refund that is already approved (only the CEO can;
    * a refund before a passed ID check is approved the moment it is raised). "Ask the CEO to cancel"
-   * puts it back with the CEO, with Finance's reason: it leaves Finance's pay list and shows on the
-   * CEO's Refund approvals, where the CEO rejects it (cancelled) or approves it again. Audited.
+   * records the request on the refund (ceoApprovalReason = cancel_requested, who, when, the reason as
+   * its note) WITHOUT changing its status (Codex on #285): it leaves Finance's pay list and shows on
+   * the CEO's Refund approvals. The CEO cancels it there (the usual reject of an approved refund, which
+   * puts the job seeker or placement back) or keeps it (keepRefund: the request is cleared and the
+   * refund carries on unchanged). Audited.
    */
   async askCeoToCancel(actorId: string, ref: string, input: { reason?: unknown }, now = new Date()) {
     const actor = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { id: true, role: true } });
@@ -377,30 +383,62 @@ export class FinanceRefundsService {
     const reason = typeof input.reason === 'string' ? input.reason.trim() : '';
     if (!reason) throw new BadRequestException('Write why the refund should be cancelled');
     if (reason.length > 500) throw new BadRequestException('Keep the reason under 500 characters');
-    const match = /^pay-([0-9a-f-]{36})$/i.exec(ref);
-    if (!match) throw new NotFoundException(`Refund '${ref.slice(0, 60)}' not found`);
-    const payment = await this.prisma.payment.findUnique({ where: { id: match[1] } });
-    if (!payment || payment.type !== 'refund') throw new NotFoundException('Refund not found');
+    const payment = await this.raisedRefund(ref);
     if (!['approved', 'failed'].includes(payment.status)) throw new ConflictException(`Refund ${payment.code} is ${payment.status}: only an approved refund is sent to the CEO to cancel`);
     if (payment.bankUtr) throw new ConflictException(`Refund ${payment.code} already has a UTR recorded; check the bank first`);
+    if (payment.ceoApprovalReason) throw new ConflictException(`Refund ${payment.code} is already with the CEO`);
     const note = `Finance asks the CEO to cancel: ${reason}`;
-    const moved = await this.prisma.payment.updateMany({
-      where: { id: payment.id, status: payment.status, bankUtr: null },
-      data: { status: 'pending', ceoApprovalReason: 'sent_by_finance', sentToCeoByStaffId: actor.id, sentToCeoAt: now, approvalNote: payment.approvalNote ? `${note} · earlier note: ${payment.approvalNote}`.slice(0, 1000) : note },
+    const marked = await this.prisma.payment.updateMany({
+      where: { id: payment.id, status: payment.status, bankUtr: null, ceoApprovalReason: null },
+      data: { ceoApprovalReason: 'cancel_requested', sentToCeoByStaffId: actor.id, sentToCeoAt: now, approvalNote: payment.approvalNote ? `${note} · earlier note: ${payment.approvalNote}`.slice(0, 1000) : note },
     });
-    if (moved.count !== 1) throw new ConflictException(`Refund ${payment.code} changed meanwhile; reload`);
-    await recordStatusChange(this.prisma, { subjectType: 'payment', subjectId: payment.id, fromStatus: payment.status, toStatus: 'pending', changedByStaffId: actor.id, reason: 'cancel_requested', changedAt: now });
+    if (marked.count !== 1) throw new ConflictException(`Refund ${payment.code} changed meanwhile; reload`);
     await this.audit.log({
       actorId: actor.id,
       action: 'refund.cancel_requested',
       entityType: 'payment',
       entityCode: payment.code,
-      before: { status: payment.status, ceoApprovalReason: payment.ceoApprovalReason },
-      after: { status: 'pending', ceoApprovalReason: 'sent_by_finance', amountPaise: payment.amount },
-      changedFields: ['status', 'ceoApprovalReason', 'sentToCeoByStaffId', 'sentToCeoAt', 'approvalNote'],
+      before: { status: payment.status, ceoApprovalReason: null },
+      after: { status: payment.status, ceoApprovalReason: 'cancel_requested', amountPaise: payment.amount },
+      changedFields: ['ceoApprovalReason', 'sentToCeoByStaffId', 'sentToCeoAt', 'approvalNote'],
       reason,
     });
-    return { ref, status: 'pending', withCeo: true };
+    return { ref, status: payment.status, withCeo: true };
+  }
+
+  /** The CEO declines Finance's cancel request: the request is cleared and the refund carries on unchanged. */
+  async keepRefund(actorId: string, ref: string, input: { note?: unknown }, now = new Date()) {
+    const actor = await this.prisma.staff.findUnique({ where: { id: actorId }, select: { id: true, role: true } });
+    if (!actor || actor.role !== 'ceo') throw new ForbiddenException('Only the CEO decides a cancel request');
+    const payment = await this.raisedRefund(ref);
+    if (payment.ceoApprovalReason !== 'cancel_requested') throw new ConflictException(`Refund ${payment.code} has no cancel request`);
+    const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 300) : null;
+    const cleared = await this.prisma.payment.updateMany({
+      where: { id: payment.id, ceoApprovalReason: 'cancel_requested' },
+      data: { ceoApprovalReason: null, approvalNote: `${payment.approvalNote ?? ''} · the CEO kept the refund${note ? `: ${note}` : ''}`.slice(0, 1000) },
+    });
+    if (cleared.count !== 1) throw new ConflictException(`Refund ${payment.code} changed meanwhile; reload`);
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'refund.cancel_request_declined',
+      entityType: 'payment',
+      entityCode: payment.code,
+      before: { status: payment.status, ceoApprovalReason: 'cancel_requested' },
+      after: { status: payment.status, ceoApprovalReason: null, at: now.toISOString() },
+      changedFields: ['ceoApprovalReason', 'approvalNote'],
+      reason: note ?? 'The CEO kept the refund',
+    });
+    return { ref, status: payment.status, withCeo: false };
+  }
+
+  /** A raised refund by its pay-<id> reference (a refund or a paid-twice refund). */
+  private async raisedRefund(ref: string) {
+    const match = /^pay-([0-9a-f-]{36})$/i.exec(ref);
+    if (!match) throw new NotFoundException(`Refund '${ref.slice(0, 60)}' not found`);
+    const payment = await this.prisma.payment.findUnique({ where: { id: match[1] } });
+    // Codex on #285: a paid-twice refund (duplicate_refund) can be asked about too.
+    if (!payment || !['refund', 'duplicate_refund'].includes(payment.type)) throw new NotFoundException('Refund not found');
+    return payment;
   }
 
   /** One refund with every check the system did, ready to pay. `ref` is js-<id>, pl-<id> or pay-<id>. */

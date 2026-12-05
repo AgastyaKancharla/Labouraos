@@ -5,7 +5,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { assertUtrShape, assertUtrUnused, isUniqueViolation, normaliseUtr, utrUsed } from '../../common/money/utr-registry';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
-import { manualCreditDateOnly, manualCreditReceivedAt } from '../payment/payment.service';
+import { PaymentService, manualCreditDateOnly, manualCreditReceivedAt } from '../payment/payment.service';
 import { istDay } from './finance-rules';
 import { relinkToVoidedPayment, waitingForRealLine } from './voided-credit-relink';
 
