@@ -48,7 +48,7 @@ describe('work-credit', () => {
     const by = await paidAndIdCheckedBy(prisma as never, ['a', 'b'], from, to);
     expect(Object.fromEntries(by)).toEqual({ a: 2, b: 2 });
     expect(sumOf(by)).toBe(4);
-    const where = (prisma.jobSeeker.findMany.mock.calls[0][0] as { where: { AND: unknown[] } }).where;
+    const where = ((prisma.jobSeeker.findMany.mock.calls as unknown as unknown[][])[0][0] as { where: { AND: unknown[] } }).where;
     expect(where.AND[1]).toEqual({ paymentReceivedAt: { not: null }, guaranteeStartsAt: { not: null, gte: from, lte: to } });
   });
 
@@ -82,7 +82,7 @@ describe('work-credit', () => {
     const prisma = prismaWith([], [], placements);
     expect((await closedPlacements(prisma as never, ['ca', 'fa'], from, to)).map((p) => p.code)).toEqual(['PL-1', 'PL-2']);
     expect(Object.fromEntries(await placedBy(prisma as never, ['ca', 'fa'], from, to))).toEqual({ ca: 1, fa: 1 });
-    const where = (prisma.placement.findMany.mock.calls[0][0] as { where: { payments: { some: { type: string; status: { in: string[] } } } } }).where;
+    const where = ((prisma.placement.findMany.mock.calls as unknown as unknown[][])[0][0] as { where: { payments: { some: { type: string; status: { in: string[] } } } } }).where;
     expect(where.payments.some).toMatchObject({ type: 'placement_fee', status: { in: ['completed', 'succeeded'] } });
   });
 
