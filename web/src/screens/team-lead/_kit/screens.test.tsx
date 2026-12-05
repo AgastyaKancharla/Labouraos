@@ -12,6 +12,7 @@ import TeamLeadVerify from '../T-Verify';
 import TeamLeadDecided from '../T-Decided';
 import TeamLeadAgents from '../T-Agents';
 import TeamLeadWork from '../T-Work';
+import TeamLeadNotifications from '../T-Notifications';
 import type { RequestView } from './api';
 
 const NOW = new Date('2026-11-11T06:30:00Z');
@@ -235,6 +236,19 @@ describe('One request (T-Req-Sneha) and Decided this week (T-Decided)', () => {
     expect((await screen.findAllByText('You')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Priya (Manager)').length).toBeGreaterThan(0);
     expect(screen.getByText('"Keep 12 this month"')).toBeInTheDocument();
+  });
+
+  it('opens a decided request when its row is clicked (B19, 5 Dec)', async () => {
+    mockApi({
+      ...common,
+      'GET /requests/decided': [request({ status: 'approved', where: 'decided', canDecide: false, decided: { at: '2026-11-11T05:00:00Z', by: ravi, role: 'team_lead', reason: 'Approved' } })],
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadDecided />, { portal: 'team-lead', path: '/team-lead/requests/decided', now: NOW });
+    await screen.findAllByText('You');
+    const row = screen.getAllByRole('row').find((r) => r.textContent?.includes('Emergency leave'))!;
+    await userEvent.click(row);
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
 });
 
@@ -697,5 +711,23 @@ describe('Work list (T-Work): change or cancel an interview, 4 Dec 2026', () => 
     await userEvent.click(screen.getByTestId('iv-cancel-save'));
     await waitFor(() => expect(api.calls('POST /interviews/iv-today/cancel')[0]!.body).toEqual({ reason: 'booked_by_mistake' }));
     expect(await screen.findByText(/Interview cancelled\. No hit\. No message went to the job seeker: call him and tell him\. Call the owner and tell him\./)).toBeInTheDocument();
+  });
+});
+
+describe('Notifications (T-Notifications)', () => {
+  it('types flag bells as "Flags", not "Visits" (B10, 5 Dec)', async () => {
+    const note = (id: string, kind: string, title: string) => ({ id, kind, title, body: null, link: null, subjectType: 'x', subjectId: id, status: 'open', seen: true, createdAt: NOW.toISOString(), seenAt: null, clearedAt: null, clearedReason: null, clearedBy: null });
+    mockApi({
+      ...common,
+      'GET /notifications': { openCount: 2, unseenCount: 0, items: [note('n1', 'review_flag', 'Name check needed'), note('n2', 'signup_visit_request', 'Visit request from Sri Sai')] },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadNotifications />, { portal: 'team-lead', path: '/team-lead/notifications', now: NOW });
+    expect(await screen.findByText('Name check needed')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'Visits');
+    expect(screen.queryByText('Name check needed')).not.toBeInTheDocument();
+    expect(screen.getByText('Visit request from Sri Sai')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Type'), 'Flags');
+    expect(screen.getByText('Name check needed')).toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../../components/Card';
@@ -32,6 +33,7 @@ export function mondayOf(now: Date): string {
  */
 export default function ManagerDecided() {
   const to = useScreenPath();
+  const navigate = useNavigate();
   const now = useNow();
   const { session } = useAuth();
   const me = session?.staff.id;
@@ -116,6 +118,8 @@ export default function ManagerDecided() {
       header: '',
       cell: (r) =>
         r.canOverturn ? (
+          // The row opens the request (B19): clicks in the button and its dialog stay here.
+          <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <ActionButton
             label="Overturn"
             title={`Overturn: ${r.title.toLowerCase()} · ${r.about && r.about.type !== 'staff' ? r.about.code : (r.person?.name ?? '')}`}
@@ -125,6 +129,7 @@ export default function ManagerDecided() {
             run={({ reason }) => api.post(`/requests/${encodeURIComponent(r.ref)}/overturn`, { reason })}
             success="Decision overturned"
           />
+          </span>
         ) : (
           ''
         ),
@@ -156,6 +161,7 @@ export default function ManagerDecided() {
           columns={columns}
           rows={decided.data ? rows : undefined}
           rowKey={(r) => r.ref}
+          onRowClick={(r) => navigate(to('MG-Req-Ravi', { id: r.ref }))}
           caption="Decided this week"
           loading={decided.isPending}
           error={decided.error}

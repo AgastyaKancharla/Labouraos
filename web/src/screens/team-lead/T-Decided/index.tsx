@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
@@ -16,6 +17,7 @@ import { decidedStatusLabel, decidedStatusTone } from '../../../attendance/reque
 /** Decided this week — design T-Decided.dc.html. */
 export default function TeamLeadDecided() {
   const to = useScreenPath();
+  const navigate = useNavigate();
   const now = useNow();
   const { session } = useAuth();
   const team = useTeam();
@@ -68,7 +70,7 @@ export default function TeamLeadDecided() {
       <TopBar icon="requests" iconTone="navy" showSearch={false} back={{ to: to('T-Requests'), label: 'Requests' }} title="Decided this week" subtitle="Every request from your team that was decided, and by whom." />
       <RequestTabs waiting={waiting.data?.length} />
       <Card flush>
-        <DataTable columns={columns} rows={decided.data} rowKey={(r) => r.ref} caption="Decided this week" loading={decided.isPending} error={decided.error} onRetry={() => void decided.refetch()} emptyTitle="Nothing was decided this week." />
+        <DataTable columns={columns} rows={decided.data} rowKey={(r) => r.ref} onRowClick={(r) => navigate(to('T-Req-Sneha', { id: r.ref }))} caption="Decided this week" loading={decided.isPending} error={decided.error} onRetry={() => void decided.refetch()} emptyTitle="Nothing was decided this week." />
         <div className="tl-note" style={{ padding: '0 18px 14px' }}>
           {manager ? firstName(manager.name) : 'The Manager'} can overturn your decisions with a reason · you'll see it here
         </div>
