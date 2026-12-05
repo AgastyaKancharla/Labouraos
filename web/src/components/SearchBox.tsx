@@ -117,7 +117,7 @@ export function SearchBox({ initial = '' }: { initial?: string }) {
               }}
             >
               <span className="lb-search__name">{row.name}</span>
-              <span className="lb-search__meta">{[row.code, row.maskedPhone, row.trade].filter(Boolean).join(' · ')}</span>
+              <span className="lb-search__meta">{[row.code, row.maskedPhone, row.trade && /^[a-z0-9_]+$/.test(row.trade) ? row.trade.replace(/_/g, ' ') : row.trade].filter(Boolean).join(' · ')}</span>
             </li>
           ))}
           {rows.length === 0 && <li className="lb-search__empty">{t('search.noMatch')}</li>}

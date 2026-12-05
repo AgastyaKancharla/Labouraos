@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { ButtonLink } from '../../components/Button';
 import { useAuth } from '../../auth/AuthProvider';
 import { ROLE_HOME } from '../../auth/roles';
@@ -6,6 +7,10 @@ import { useT } from '../../i18n/I18nProvider';
 export function NotFound() {
   const t = useT();
   const { session } = useAuth();
+  // The tab says where you are, not the page you came from (Manager browser test B16, 5 Dec).
+  useEffect(() => {
+    document.title = `${t('error.pageNotFound')} · ${t('app.name')}`;
+  }, [t]);
   return (
     <div className="lb-center">
       <div className="card lb-auth-card">
