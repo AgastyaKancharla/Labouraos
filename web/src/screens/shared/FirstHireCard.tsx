@@ -101,7 +101,16 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
   const pendingQr = qr ?? (s.payment?.status === 'pending' ? s.payment.qrSvg ?? null : null);
 
   return (
-    <Card title="First hire" aside={<StatusPill tone={s.paid ? 'good' : 'warn'}>{s.paid ? (s.paidOutside ? 'Paid outside the software' : 'Paid') : 'Not paid yet'}</StatusPill>}>
+    // CEO check 5 Dec 2026: a business on an earlier agreement is never asked for the ₹499, so the card
+    // does not say "Not paid yet" next to its paid placement fees.
+    <Card
+      title="First hire"
+      aside={
+        <StatusPill tone={s.paid ? 'good' : !s.required ? 'muted' : 'warn'}>
+          {s.paid ? (s.paidOutside ? 'Paid outside the software' : 'Paid') : !s.required ? 'Not asked · earlier agreement' : 'Not paid yet'}
+        </StatusPill>
+      }
+    >
       <div className="kv" data-testid="first-hire-card">
         <span>Plan</span>
         <span>

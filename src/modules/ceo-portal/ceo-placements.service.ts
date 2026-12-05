@@ -84,6 +84,9 @@ export class CeoPlacementsService {
         business: p.business,
         trade: p.vacancy.tradeSkill,
         salaryPaise: p.agreedSalary,
+        // CEO check 5 Dec 2026: each placement's own terms, frozen from its signed agreement (not today's Settings).
+        feePercent: p.feePercentAtCreation,
+        gstPercent: p.gstPercentAtCreation,
         feePaise: p.placementFee,
         gstPaise: p.gstAmount,
         joinedDate: p.joinedDate?.toISOString() ?? null,

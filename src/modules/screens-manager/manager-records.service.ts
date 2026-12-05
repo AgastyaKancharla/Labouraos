@@ -148,7 +148,7 @@ export class ManagerRecordsService {
   async placementListIn(scope: Prisma.PlacementWhereInput, q: ManagerListQuery) {
     const answer = await this.placements.list({ range: q.range, page: q.page, search: q.search, stage: q.stage, trade: q.trade, scope });
     drop(answer, ['summary.feePercent', 'summary.gstPercent', 'replacements.refundsAfterSearchThisMonth']);
-    dropInRows(answer, 'rows', ['paidAt', 'invoiceCode']);
+    dropInRows(answer, 'rows', ['paidAt', 'invoiceCode', 'feePercent', 'gstPercent']);
     return answer;
   }
 

@@ -25,6 +25,9 @@ interface Row {
   salaryPaise: number;
   feePaise: number;
   gstPaise: number;
+  /** CEO check 5 Dec 2026: this placement's own terms, from its signed agreement. */
+  feePercent?: number | null;
+  gstPercent?: number | null;
   joinedDate: string | null;
   guaranteeDay: number | null;
   guaranteeDays: number;
@@ -81,7 +84,7 @@ export default function PlacementsList() {
     { key: 'salary', header: 'Salary', cell: (r) => formatINR(r.salaryPaise), csv: (r) => r.salaryPaise / 100, align: 'right', hideOnPhone: true },
     // Money: the CEO only (a Manager's answer has no fee or GST figures).
     ...(ceo
-      ? [{ key: 'fee', header: 'Fee + GST', cell: (r: Row) => formatINR(r.feePaise + r.gstPaise), csv: (r: Row) => (r.feePaise + r.gstPaise) / 100, align: 'right' as const }]
+      ? [{ key: 'fee', header: 'Fee + GST', cell: (r: Row) => (r.feePercent !== null && r.feePercent !== undefined ? <>{formatINR(r.feePaise + r.gstPaise)}<span className="ceo-sub"> · {r.feePercent}% + {r.gstPercent ?? 0}% GST</span></> : formatINR(r.feePaise + r.gstPaise)), csv: (r: Row) => (r.feePaise + r.gstPaise) / 100, align: 'right' as const }]
       : []),
     { key: 'joined', header: 'Joined', cell: (r) => dateOrDash(r.joinedDate), csv: (r) => r.joinedDate, hideOnPhone: true },
     {
@@ -145,7 +148,7 @@ export default function PlacementsList() {
         caption="Placements"
         download="placements"
         onOpen={(r) => navigate(to('C-Placement', { id: r.id }))}
-        note={ceo ? `Fee is ${s?.feePercent ?? 50}% of the first month's salary + ${s?.gstPercent ?? 18}% GST.` : undefined}
+        note={ceo ? `Each placement's fee and GST are the percentages of its own signed agreement (shown in its row). New agreements signed today: ${s?.feePercent ?? '—'}% of the first month's salary + ${s?.gstPercent ?? '—'}% GST.` : undefined}
       />
       <div className="two-col">
         <Card title="Why people left (this month)">

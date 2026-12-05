@@ -4,6 +4,7 @@ import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import JobSeekersList from '../JobSeekers';
 import JobSeekerDetail from '../C-JobSeeker';
 import PaymentsGst from '../C-Payments-GST';
+import PlacementsList from '../C-Placements';
 
 /** Money bugs from the live CEO test, 5 Dec 2026 (NB-07, NB-16, NB-17). */
 const NOW = new Date('2026-12-05T06:00:00Z');
@@ -70,5 +71,25 @@ describe('CEO money screens, 5 Dec 2026', () => {
     expect(await screen.findByText('INV-00003')).toBeInTheDocument();
     expect(screen.getByText('INV-00002')).toBeInTheDocument();
     expect(screen.getAllByText(/₹499 first hire/).length).toBeGreaterThan(0);
+  });
+
+  it('each placement shows the fee and GST of its own signed agreement, not one footnote for all', async () => {
+    signInAs('ceo');
+    const base = { jobSeeker: { id: 'j', code: 'JS-1', name: 'Worker' }, business: { id: 'b', code: 'BZ-1', name: 'Shop' }, trade: 'Cook', salaryPaise: 1800000, joinedDate: null, guaranteeDay: null, guaranteeDays: 60, replacementNumber: 0, stage: 'paid_not_joined' };
+    mockApi({
+      'GET /ceo/placements': {
+        rows: [
+          { ...base, id: 'pl1', code: 'PL-00001', feePaise: 1250000, gstPaise: 225000, feePercent: 50, gstPercent: 18 },
+          { ...base, id: 'pl2', code: 'PL-00002', feePaise: 270000, gstPaise: 0, feePercent: 15, gstPercent: 0 },
+        ],
+        total: 2, page: 1, pageSize: 25,
+        summary: { working: 0, joinedThisMonth: 0, inReplacementSearch: 0, pausedAfterRejections: 0, cleared: 0, stillWorkingAtDay60Percent: 0, feePercent: 15, gstPercent: 0 },
+        whyLeft: [], replacements: { freeThisMonth: 0, reachDeadlineIn3Days: 0, searchDays: 15 }, facets: { trades: [] },
+      },
+    });
+    renderScreen(<PlacementsList />, { portal: 'ceo', path: '/ceo/placements', now: NOW });
+    expect(await screen.findByText(/50% \+ 18% GST/)).toBeInTheDocument();
+    expect(screen.getByText(/15% \+ 0% GST/)).toBeInTheDocument();
+    expect(screen.getByText(/Each placement's fee and GST are the percentages of its own signed agreement/)).toBeInTheDocument();
   });
 });
