@@ -46,7 +46,10 @@ export default function RolePicker() {
     } finally {
       setBusy(null);
     }
-    router.push(href);
+    // 5 Dec: adding a second profile fills the form from one I already have, as "Welcome back" does
+    // after sign-in (owner, 2 Dec); the form says so and the person checks and changes anything.
+    const source = [...(account?.profiles ?? [])].filter((p) => p.kind !== kind).sort((a, b) => (a.kind === 'business' ? 1 : 0) - (b.kind === 'business' ? 1 : 0))[0];
+    router.push(source ? `${href}?from=${encodeURIComponent(source.id)}` : href);
   };
   const held = new Set((account?.profiles ?? []).map((p) => p.kind));
   const first = held.size === 0;

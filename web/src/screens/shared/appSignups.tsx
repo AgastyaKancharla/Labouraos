@@ -177,7 +177,7 @@ export function FunnelTable({ funnel, caption, note }: { funnel: Funnel | undefi
             <th scope="col">Kind</th>
             {STAGES.map((s) => (
               <th key={s} scope="col" style={{ textAlign: 'right' }}>
-                {s === 'done' ? 'Done' : s}
+                {s === 'done' ? 'Done' : `Stage ${s}`}
               </th>
             ))}
           </tr>
@@ -188,7 +188,9 @@ export function FunnelTable({ funnel, caption, note }: { funnel: Funnel | undefi
               <th scope="row">{KIND_LABEL[k]}</th>
               {STAGES.map((s) => (
                 <td key={s} style={{ textAlign: 'right' }} title={STAGE_LABEL[k][s]}>
-                  {funnel?.[k]?.[s] ?? 0}
+                  {/* Manager browser test B14 (5 Dec): the stage's name for this kind, not only a letter. */}
+                  <div>{funnel?.[k]?.[s] ?? 0}</div>
+                  <div className="sub" style={{ fontSize: 11 }}>{STAGE_LABEL[k][s]}</div>
                 </td>
               ))}
             </tr>

@@ -237,4 +237,36 @@ describe('CEO portal endpoints', () => {
     expect(list.body.total).toBe(1);
     expect(list.body.rows[0]).toMatchObject({ id: seeker.id, guaranteeDaysLeft: 30, kyc: 'none' });
   });
+
+  it('the CEO\'s list matches a phone by digits, but a code-shaped search never reaches the phone (B9, 5 Dec)', async () => {
+    const seeker = await makePaidSeeker(0);
+    const ids = async (search: string) => {
+      const res = await request(server()).get('/ceo/job-seekers').query({ search, pageSize: 100 }).set('Authorization', `Bearer ${tokens.ceo}`).expect(200);
+      return (res.body.rows as { id: string }[]).map((r) => r.id);
+    };
+    const national = seeker.phone.slice(3);
+    expect(await ids(national)).toContain(seeker.id);
+    expect(await ids(`0${national}`)).toContain(seeker.id);
+    expect(await ids(national.slice(-4))).toContain(seeker.id);
+    // The CEO sees full numbers, so his own list keeps its "contains" search (AGENTS.md §7, AC-2).
+    expect(await ids(national.slice(1, 7))).toContain(seeker.id);
+    // A code is never read as phone digits.
+    expect(await ids(`JS-${national.slice(2, 7)}`)).not.toContain(seeker.id);
+  });
+
+  it('shows on the list the hits that count, the same number as the profile (B5, 5 Dec)', async () => {
+    const seeker = await makePaidSeeker(0);
+    const at = new Date();
+    await prisma.jobSeekerHit.createMany({
+      data: [
+        { jobSeekerId: seeker.id, reason: 'offer_declined', recordedBy: 'system', recordedAt: at },
+        { jobSeekerId: seeker.id, reason: 'no_pickup', recordedBy: 'system', recordedAt: at, reversedAt: at },
+        { jobSeekerId: seeker.id, reason: 'no_pickup', recordedBy: 'system', recordedAt: at, supersededAt: at },
+      ],
+    });
+    const list = await request(server()).get('/ceo/job-seekers').query({ search: seeker.code }).set('Authorization', `Bearer ${tokens.ceo}`).expect(200);
+    expect(list.body.rows[0]).toMatchObject({ id: seeker.id, hits: 1 });
+    const profile = await request(server()).get(`/ceo/job-seekers/${seeker.id}`).set('Authorization', `Bearer ${tokens.ceo}`).expect(200);
+    expect(profile.body.hits).toEqual({ count: 1, max: list.body.rows[0].maxHits });
+  });
 });

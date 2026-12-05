@@ -7,7 +7,7 @@ export type DayRulePolicy = Pick<
 >;
 
 export interface DayResult {
-  dayType: 'full' | 'half' | 'off';
+  dayType: 'full' | 'half' | 'off' | 'absent';
   shortfallSeconds: number;
   makeUpSeconds: number;
 }
@@ -25,6 +25,12 @@ export interface DayResult {
  * A day worked on a weekly day off is `off`: no shortfall, and all of its
  * production is make-up time.
  *
+ * A working day with no production at all (signed in, never worked) is
+ * `absent`, like a day with no login: 0 production is not a half day
+ * (Team Lead browser test B11, 5 Dec). Approved leave never reaches here
+ * (a leave day is `leave`), and a day with a half day of leave keeps its rule
+ * below (its working half not worked is `half`).
+ *
  * A day with a half day of leave (owner decision 12 Nov: "the other half is a
  * normal working half day") needs half the production: both lines are halved
  * (4 hours for the full line, 2¼ hours for the half line with the default
@@ -41,6 +47,9 @@ export function classifyDay(
   const production = Math.max(0, Math.floor(productionSeconds));
   if (weeklyOff) {
     return { dayType: 'off', shortfallSeconds: 0, makeUpSeconds: production };
+  }
+  if (production === 0 && !halfDayLeave) {
+    return { dayType: 'absent', shortfallSeconds: 0, makeUpSeconds: 0 };
   }
   const share = halfDayLeave ? 2 : 1;
   const fullLine = Math.round((policy.productionHoursFullDay * 3600) / share);

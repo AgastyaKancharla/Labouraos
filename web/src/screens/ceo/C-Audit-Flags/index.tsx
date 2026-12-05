@@ -59,12 +59,14 @@ export default function Flags() {
   const list = useCeoList<Row, { kinds: string[] }, Summary>('/ceo/flags', { search: q, status, severity, kind });
   const s = list.query.data?.summary;
   const columns: Column<Row>[] = [
-    { key: 'flag', header: 'Flag', cell: (r) => <div><div style={{ fontWeight: 600 }}>{humanize(r.kind)}</div><div className="ceo-cell-sub">{r.code} · {formatDateTimeIST(r.raisedAt)}</div></div>, csv: (r) => `${r.code} ${r.kind}` },
+    { key: 'flag', header: 'Flag', cell: (r) => <div><div style={{ fontWeight: 600 }}>{humanize(r.kind)}</div><div className="ceo-cell-sub">{r.code} · {formatDateTimeIST(r.raisedAt)}</div></div>, csv: (r) => `${r.code} ${humanize(r.kind)}` },
+    // Downloads D7 (5 Dec): when it was raised (India time via the CSV layer), its own column.
+    { key: 'raised', header: 'Raised', cell: () => null, csv: (r) => r.raisedAt, csvOnly: true },
     { key: 'who', header: 'Who / what', cell: (r) => [r.subject.name ?? r.subject.code ?? humanize(r.subjectType), r.raisedFor?.name].filter(Boolean).join(' · '), csv: (r) => `${r.subject.code ?? ''} ${r.subject.name ?? ''} ${r.raisedFor?.name ?? ''}` },
     { key: 'evidence', header: 'Evidence', cell: (r) => (r.kind === POSSIBLE_BAN_KIND ? possibleBanWords(r.details) : evidence(r.details)), csv: (r) => evidence(r.details), hideOnPhone: true },
-    { key: 'sev', header: 'Severity', cell: (r) => <StatusPill tone={SEV[r.severity].tone}>{SEV[r.severity].label}</StatusPill>, csv: (r) => r.severity },
+    { key: 'sev', header: 'Severity', cell: (r) => <StatusPill tone={SEV[r.severity].tone}>{SEV[r.severity].label}</StatusPill>, csv: (r) => SEV[r.severity].label },
     { key: 'owner', header: 'Owner', cell: (r) => r.owner, csv: (r) => r.owner },
-    { key: 'status', header: 'Status', cell: (r) => (r.status === 'open' ? <StatusPill tone="warn">Open</StatusPill> : <span className="ceo-sub">{humanize(r.status)}{r.resolvedBy ? ` by ${r.resolvedBy}` : ''}</span>), csv: (r) => r.status },
+    { key: 'status', header: 'Status', cell: (r) => (r.status === 'open' ? <StatusPill tone="warn">Open</StatusPill> : <span className="ceo-sub">{humanize(r.status)}{r.resolvedBy ? ` by ${r.resolvedBy}` : ''}</span>), csv: (r) => `${humanize(r.status)}${r.resolvedBy ? ` by ${r.resolvedBy}` : ''}` },
     {
       key: 'act',
       header: '',

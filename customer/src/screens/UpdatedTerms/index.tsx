@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
-import { isApiError } from '@/api/errors';
+import { errorText } from '@/api/errorText';
 import { queryKeys } from '@/api/queryClient';
 import type { LegalHomeStatus, OtpProof } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
@@ -47,7 +47,9 @@ export function UpdatedTerms({ profileId, legal }: { profileId: string; legal: L
       await api.acceptTerms(profileId, { purposes: d.consents.filter((c) => ticked[c.purpose]).map((c) => c.purpose), language, otp, textHash: d.hash });
       await queryClient.invalidateQueries({ queryKey: queryKeys.home(profileId) });
     } catch (e) {
-      setProblem(isApiError(e) ? e.message : t('terms.failed'));
+      // In the person's language, never the server's English message (5 Dec).
+      const text = errorText(t, e);
+      setProblem(text === t('common.error') ? t('terms.failed') : text);
       throw e;
     }
   };

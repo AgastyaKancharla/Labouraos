@@ -88,6 +88,25 @@ export function legalMinimumFor(policy: MinimumWagePolicy, zone: number | null |
   return policy[MINIMUM_WAGE_COLUMNS[z][l]];
 }
 
+/**
+ * The one wage check (Team Lead browser test B7, 5 Dec): the LOWEST salary
+ * offered (salary "from", a daily wage times the policy's days a month)
+ * against the legal minimum for the business's zone and the trade's level.
+ * Every place that flags a vacancy uses this; below the minimum only warns
+ * (the owner ticks that he was told, 1 Dec), it never blocks.
+ */
+export function wageCheck(
+  policy: MinimumWagePolicy & { salaryDaysPerMonth: number },
+  zone: number | null | undefined,
+  level: string | null | undefined,
+  salaryMinPaise: number,
+  salaryPeriod: string | null | undefined,
+): { monthlySalaryFromPaise: number; legalMinimumPaise: number; below: boolean } {
+  const monthlySalaryFromPaise = salaryPeriod === 'daily' ? salaryMinPaise * policy.salaryDaysPerMonth : salaryMinPaise;
+  const legalMinimumPaise = legalMinimumFor(policy, zone, level);
+  return { monthlySalaryFromPaise, legalMinimumPaise, below: monthlySalaryFromPaise < legalMinimumPaise };
+}
+
 /** `{ '1': paise, '2': paise, '3': paise }` for one level — what the apps get per trade. */
 export function legalMinimumByZone(policy: MinimumWagePolicy, level: string | null | undefined): Record<'1' | '2' | '3', number> {
   return {

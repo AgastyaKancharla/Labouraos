@@ -17,7 +17,7 @@ import {
   percent,
   sumPaise,
 } from './ceo-common';
-import { phoneSearchDigits } from '../../common/phone/indian-mobile';
+import { phoneSearchWhere } from '../../common/phone/indian-mobile';
 import { verificationView } from '../business/business-verification-view';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 
@@ -36,6 +36,8 @@ export interface ListQuery {
   businessScope?: Prisma.BusinessWhereInput;
   /** Manager portal: only these vacancies (record-scope.ts). The CEO passes none. */
   vacancyScope?: Prisma.VacancyWhereInput;
+  /** The CEO's own list only: digits match anywhere in the phone (he sees full numbers; AC-2). Never for Managers or Team Leads. */
+  phoneContains?: boolean;
 }
 
 const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out', 'replaced', 'completed', 'guarantee_ended'];
@@ -102,14 +104,14 @@ export class CeoBusinessesService {
     const created = dateFilter(q.range);
     if (created) and.push({ createdAt: created });
     if (q.search) {
-      const digits = phoneSearchDigits(q.search);
+      const phoneMatch = phoneSearchWhere(q.search, { contains: q.phoneContains === true });
       and.push({
         OR: [
           { name: contains(q.search) },
           { legalName: contains(q.search) },
           { code: contains(q.search) },
           { gstNumber: contains(q.search) },
-          ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
+          ...(phoneMatch ? [phoneMatch] : []),
         ],
       });
     }
@@ -593,6 +595,8 @@ export class CeoBusinessesService {
       salaryMaxPaise: v.salaryMaxPaise,
       salaryPeriod: v.salaryPeriod,
       belowLegalMinimum: v.belowLegalMinimum,
+      // Below the minimum only warns (1 Dec): the owner was told and ticked, so it can be live (B7, 5 Dec).
+      ownerToldMinimumWage: v.belowLegalMinimum ? v.ownerToldMinimumWage === true : false,
       replacement: Boolean(v.replacementForPlacementId),
       openDays: daysSince(v.createdAt, now),
       // Active, paid job seekers in the same trade (the matching page narrows by distance, salary and shift).

@@ -73,7 +73,9 @@ describe('Interview result in the app (26 Nov)', () => {
       }),
     );
     expect(await screen.findByTestId('iv-result-done')).toHaveTextContent(/Ravi is selected/);
-    expect(screen.getByTestId('iv-result-pay-now')).toBeDisabled();
+    // 5 Dec: no dead "Pay now (coming soon)" button; the fee's payment link goes by SMS / WhatsApp.
+    expect(screen.queryByTestId('iv-result-pay-now')).toBeNull();
+    expect(screen.getByTestId('iv-result-pay-body')).toHaveTextContent(/payment link/);
     expect(results).toEqual([[IV, 'selected', null]]);
     await fireEvent.press(screen.getByTestId('iv-result-home'));
     expect(router.replace).toHaveBeenCalledWith('/home');

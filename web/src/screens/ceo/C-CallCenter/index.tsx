@@ -70,10 +70,10 @@ export default function CallCenterScreen() {
     { key: 'calls', header: 'Calls', cell: (r) => r.calls, sortValue: (r) => r.calls, csv: (r) => r.calls, align: 'right' },
     { key: 'answered', header: 'Answered', cell: (r) => r.answered, sortValue: (r) => r.answered, csv: (r) => r.answered, align: 'right' },
     { key: 'connect', header: 'Connect', cell: (r) => `${r.connectPercent}%`, sortValue: (r) => r.connectPercent, csv: (r) => r.connectPercent, align: 'right' },
-    { key: 'talk', header: 'Talk time', cell: (r) => hm(r.talkSeconds), sortValue: (r) => r.talkSeconds, csv: (r) => Math.round(r.talkSeconds / 60), hideOnPhone: true },
+    { key: 'talk', header: 'Talk time', cell: (r) => hm(r.talkSeconds), sortValue: (r) => r.talkSeconds, csv: (r) => hm(r.talkSeconds), hideOnPhone: true },
     { key: 'reg', header: 'Registered', cell: (r) => r.registered, sortValue: (r) => r.registered, csv: (r) => r.registered, align: 'right' },
     { key: 'int', header: 'Interviews', cell: (r) => r.interviews, sortValue: (r) => r.interviews, csv: (r) => r.interviews, align: 'right', hideOnPhone: true },
-    { key: 'prod', header: 'Production', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => Math.round(r.productionSeconds / 60), hideOnPhone: true },
+    { key: 'prod', header: 'Production', cell: (r) => hm(r.productionSeconds), sortValue: (r) => r.productionSeconds, csv: (r) => hm(r.productionSeconds), hideOnPhone: true },
   ];
   const agentOptions = (d?.agents ?? []).map((a) => ({ value: a.id, label: a.name }));
 

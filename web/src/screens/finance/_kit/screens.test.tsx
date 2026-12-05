@@ -338,6 +338,9 @@ describe('Bank (FN-Bank)', () => {
     expect(await screen.findByText('Matched · UTR 431209990011')).toBeInTheDocument();
     expect(screen.getAllByText('₹3,73,094').length).toBeGreaterThan(0);
     await userEvent.click(screen.getAllByRole('button', { name: 'Close 8 Nov' })[0]);
+    // NB-04 (5 Dec 2026): the statement balance starts empty; Finance types it.
+    expect(screen.getByRole('button', { name: 'Close the day' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Closing balance on the bank statement/), '373094');
     await userEvent.click(screen.getByRole('button', { name: 'Close the day' }));
     await waitFor(() => expect(api.calls('POST /finance/bank/close-day')[0].body).toEqual({ day: '2026-11-08', bankClosingPaise: 37309400 }));
   });

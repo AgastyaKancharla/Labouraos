@@ -53,6 +53,25 @@ describe('Day timeline (owner decision 29 Nov)', () => {
     expect(rows[3]).toMatch(/now$/);
   });
 
+  it('says plainly when a day closed by itself, and why a running Start of day reads 0m (B12, 5 Dec)', async () => {
+    const day = (over: Record<string, unknown>) => ({ ...timeline.days[0], ...over });
+    mockApi({
+      ...bell,
+      'GET /attendance/staff/staff-ca/timeline': {
+        ...timeline,
+        days: [
+          day({ id: 'today', productionSeconds: 0, startOfDaySeconds: 0, segments: [{ status: 'start_of_day', startedAt: '2026-11-28T18:33:00.000Z', endedAt: null, source: 'staff', approved: null }] }),
+          day({ id: 'yesterday', date: '2026-11-28', dayType: 'half', logoutAt: '2026-11-27T20:38:00.000Z', closedReason: 'auto_closed_no_logout' }),
+        ],
+      },
+    });
+    signInAs('team_lead');
+    renderScreen(<StaffTimelineScreen />, { portal: 'team-lead', path: '/team-lead/agents/staff-ca/timeline', route: '/team-lead/agents/:staffId/timeline', now: NOW });
+    expect(await screen.findByText(/in Start of day since 00:03; time before the shift starts is not counted/i)).toBeInTheDocument();
+    const closed = screen.getByText(/no log out, the day was closed by itself at midnight/);
+    expect(closed.textContent).not.toMatch(/\(\s*closed|\)\)/);
+  });
+
   it('refuses more than 31 days before asking the server', async () => {
     const api = mockApi({ ...bell, 'GET /attendance/staff/staff-ca/timeline': timeline });
     signInAs('ceo');

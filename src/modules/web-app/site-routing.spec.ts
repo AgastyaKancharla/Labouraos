@@ -145,6 +145,25 @@ describe('Web addresses (decided 14 Nov): app.laboura.com, field.laboura.com and
       expect((await get(APP, '/ceo/missing.js')).status).toBe(404);
     });
 
+    it('opens the app for every screen address with a dot in it (request refs), in every portal (B2, 5 Dec)', async () => {
+      const refs = ['leave.00000000', 'correction.27b22a1f-0c3d-4e5f-8a9b-0123456789ab', 'device.d1', 'override.o-1'];
+      for (const portal of ['ceo', 'manager', 'team-lead', 'finance', 'call-agent']) {
+        for (const ref of refs) {
+          const url = `/${portal}/requests/${ref}`;
+          const res = await get(APP, url);
+          expect([url, res.status]).toEqual([url, 200]);
+          expect(res.text).toContain('office');
+        }
+      }
+      expect((await get(APP, '/team-lead/job-seekers/JS-T0004.x')).status).toBe(200);
+      // A real missing file still gets 404, whatever the case of its extension.
+      expect((await get(APP, '/team-lead/requests/missing.JS')).status).toBe(404);
+      expect((await get(APP, '/ceo/report.pdf')).status).toBe(404);
+      expect(resolveWebAppFile(web, '/manager/requests/leave.l1')).toEqual({ kind: 'index', absolutePath: path.join(web, 'index.html') });
+      expect(resolveFieldAppFile(field, '/field/visit/v.1')).toEqual({ kind: 'index', absolutePath: path.join(field, 'index.html') });
+      expect(resolveFieldAppFile(field, '/field/missing.css')).toEqual({ kind: 'missing' });
+    });
+
     it('never serves files outside web/dist', async () => {
       const res = await get(APP, '/assets/%2e%2e/%2e%2e/secret.txt', '*/*');
       expect(res.text).not.toContain('TOP-SECRET-CONTENT');

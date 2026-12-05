@@ -19,6 +19,8 @@ interface ListResponse {
   items: ApiNotification[];
 }
 
+// B10 (5 Dec): flag bells (name check, Aadhaar phone, odd-hour login, sign-up call not made, result due) are
+// "Flags", not "Visits"; WhatsApp, missed calls, sign-ins and owners have their own types.
 const TYPE: Record<string, string> = {
   leave_request: 'Leave',
   correction_request: 'Leave',
@@ -28,14 +30,33 @@ const TYPE: Record<string, string> = {
   refund_priority: 'Refunds',
   first_interview_overdue: 'Refunds',
   shortage_task: 'Stuck',
-  review_flag: 'Visits',
+  stuck_work_reminder: 'Stuck',
+  agent_reminder: 'Stuck',
+  review_flag: 'Flags',
+  hit_reversed: 'Flags',
+  hit_reversal_needs_manager: 'Flags',
   in_person_onboarding_review: 'Visits',
+  signup_visit_request: 'Visits',
+  field_visit_assigned: 'Visits',
+  vacancy_details_wrong: 'Owners',
+  business_assigned: 'Owners',
+  whatsapp_waiting: 'WhatsApp and calls',
+  whatsapp_link_failed: 'WhatsApp and calls',
+  referral_lead_waiting: 'WhatsApp and calls',
+  missed_call_waiting: 'WhatsApp and calls',
+  login_code_request: 'Sign-ins',
+  device_approval_request: 'Sign-ins',
+  signed_in_without_code: 'Sign-ins',
+  password_reset: 'Sign-ins',
+  behind_pace: 'Targets',
   break_overrun: 'Attendance',
   agent_idle: 'Attendance',
   start_of_day_long: 'Attendance',
+  day_resumed_again: 'Attendance',
   payment_link_after_id: 'Other',
   system_problem: 'Attendance',
 };
+const TYPES = ['Leave', 'Requests', 'Refunds', 'Stuck', 'Owners', 'Flags', 'Visits', 'Attendance', 'WhatsApp and calls', 'Sign-ins', 'Targets', 'Other'];
 export const typeOf = (kind: string) => TYPE[kind] ?? 'Other';
 
 export default function TeamLeadNotifications() {
@@ -76,7 +97,7 @@ export default function TeamLeadNotifications() {
       <TopBar icon="flags" iconTone="gold" showSearch={false} back={{ to: to('T-Home'), label: 'My team' }} title="Notifications" subtitle="Everything about your team that needs you, newest first." />
       <FilterPanel>
         <SelectFilter label="Status" value={status} onChange={setStatus} options={[{ value: 'all', label: 'All' }, { value: 'open', label: 'New' }, { value: 'cleared', label: 'Done' }]} />
-        <SelectFilter label="Type" value={type} onChange={setType} options={[{ value: '', label: 'All types' }, ...['Leave', 'Requests', 'Refunds', 'Stuck', 'Owners', 'Quality', 'Visits', 'Attendance'].map((v) => ({ value: v, label: v }))]} />
+        <SelectFilter label="Type" value={type} onChange={setType} options={[{ value: '', label: 'All types' }, ...TYPES.map((v) => ({ value: v, label: v }))]} />
         <SearchField value={search} onChange={setSearch} placeholder="Search notifications" />
       </FilterPanel>
       <Card flush>

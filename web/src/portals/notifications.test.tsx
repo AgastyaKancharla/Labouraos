@@ -87,7 +87,7 @@ describe('TopBar bell', () => {
     signInAs('team_lead');
     renderScreen(<TopBar title="Home" />, { portal: 'team-lead', path: '/team-lead' });
 
-    const button = await screen.findByRole('button', { name: 'Notifications, 2 new' });
+    const button = await screen.findByRole('button', { name: 'Notifications, 2 waiting' });
     await userEvent.click(button);
     // 1 Dec (owner): To do first; each item has its button and Done.
     expect(screen.getByRole('tab', { name: 'To do · 2' })).toHaveAttribute('aria-selected', 'true');
@@ -140,7 +140,7 @@ describe('TopBar bell', () => {
       totpSetupOnly: false,
     });
     renderScreen(<TopBar title="Home" />, { portal: 'team-lead', path: '/team-lead' });
-    expect(await screen.findByRole('button', { name: 'Notifications, 3 new' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Notifications, 3 waiting' })).toBeInTheDocument();
     expect(bellCalls).toBe(2);
   });
 });
@@ -213,7 +213,7 @@ describe('Bell redesign (1 Dec, owner)', () => {
     const api = mockApi({ 'GET /notifications/bell': data, 'POST /notifications/seen': { seen: 5, cleared: 0 }, 'POST /notifications/w1/done': {}, 'POST /notifications/i1/done': {} });
     signInAs('team_lead');
     renderScreen(<TopBar title="Home" />, { portal: 'team-lead', path: '/team-lead' });
-    await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 5 new' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications, 5 waiting' }));
     // Three flags of one kind: one row and "and 2 more like it".
     expect(screen.getByText('Login at an odd hour — Kiran')).toBeInTheDocument();
     expect(screen.queryByText('Login at an odd hour — Asha')).toBeNull();

@@ -36,13 +36,21 @@ const TYPE_OF: Record<string, string> = {
   start_of_day_long: 'People',
   system_problem: 'People',
   no_reporting_line: 'People',
+  // S18 (5 Dec): WhatsApp and missed calls waiting were typed "People".
+  whatsapp_waiting: 'WhatsApp and calls',
+  whatsapp_link_failed: 'WhatsApp and calls',
+  referral_lead_waiting: 'WhatsApp and calls',
+  missed_call_waiting: 'WhatsApp and calls',
+  login_code_request: 'Sign-ins',
+  signed_in_without_code: 'Sign-ins',
+  password_reset: 'Sign-ins',
 };
 export function typeOf(kind: string): string {
   if (kind.includes('claim')) return 'Claims';
   if (kind.includes('device')) return 'Devices';
   return TYPE_OF[kind] ?? 'People';
 }
-const TYPES = ['Leave', 'Refunds', 'Claims', 'Quality', 'People', 'Devices'];
+const TYPES = ['Leave', 'Refunds', 'Claims', 'Quality', 'People', 'WhatsApp and calls', 'Sign-ins', 'Devices'];
 
 /**
  * Notifications — design MG-Notifications.dc.html, on GET /notifications (the

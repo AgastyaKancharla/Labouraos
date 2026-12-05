@@ -13,9 +13,10 @@ describe('Interview reply deadline scheduler', () => {
     process.env.PROCESS_ROLE = 'worker';
     const processDueReplies = jest.fn().mockResolvedValue({ processed: 0 });
     const processResultDeadlines = jest.fn().mockResolvedValue({ closed: 0 });
+    const processUnsentConfirmationDetails = jest.fn().mockResolvedValue({ sent: 0, failed: 0, gaveUp: 0 });
     const processPaymentDeadlines = jest.fn().mockResolvedValue({ raised: 0 });
     const job = new InterviewReplyJob(
-      { processDueReplies, processResultDeadlines } as never,
+      { processDueReplies, processResultDeadlines, processUnsentConfirmationDetails } as never,
       { processPaymentDeadlines } as never,
     );
     const upsertJobScheduler = jest.fn().mockResolvedValue(undefined);
@@ -33,8 +34,9 @@ describe('Interview reply deadline scheduler', () => {
     await expect(job.processDueReplies()).resolves.toEqual({ processed: 0 });
     expect(processDueReplies).toHaveBeenCalledTimes(1);
     await expect(job.process()).resolves.toEqual({
-      replies: { processed: 0 }, results: { closed: 0 }, payments: { raised: 0 },
+      replies: { processed: 0 }, details: { sent: 0, failed: 0, gaveUp: 0 }, results: { closed: 0 }, payments: { raised: 0 },
     });
+    expect(processUnsentConfirmationDetails).toHaveBeenCalledTimes(1);
     expect(processPaymentDeadlines).toHaveBeenCalledTimes(1);
     await job.close();
   });
