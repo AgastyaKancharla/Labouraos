@@ -252,9 +252,10 @@ function MoveBusiness({ work, managerName }: { work: Work | undefined; managerNa
           label="Business"
           value={business}
           onChange={setBusiness}
-          options={[{ value: '', label: 'Pick a business' }, ...(work?.businesses ?? []).map((b) => ({ value: b.id, label: `${b.name}${b.locality ? ` · ${b.locality}` : ''} (${b.accountAgent?.name ?? '—'})` }))]}
+          placeholder="Pick a business"
+          options={[...(work?.businesses ?? []).map((b) => ({ value: b.id, label: `${b.name}${b.locality ? ` · ${b.locality}` : ''} (${b.accountAgent?.name ?? '—'})` }))]}
         />
-        <SelectField label="Move to" value={agent} onChange={setAgent} options={[{ value: '', label: 'Pick a field agent' }, ...(work?.fieldAgents ?? []).map((a) => ({ value: a.id, label: a.name }))]} />
+        <SelectField label="Move to" value={agent} onChange={setAgent} placeholder="Pick a field agent" options={(work?.fieldAgents ?? []).map((a) => ({ value: a.id, label: a.name }))} />
         <div>
           <Button variant="primary" onClick={() => move.mutate()} disabled={!business || !agent} loading={move.isPending}>
             Move business

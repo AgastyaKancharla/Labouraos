@@ -94,6 +94,8 @@ export function AppRoutes() {
               <Route key={`${screen.id}:${screen.path}`} path={screen.path} element={<ScreenRoute portal={portal} screen={screen} />} />
             ),
           )}
+          {/* The CEO's staff page is the team page: /ceo/staff (typed or bookmarked) opens it (TL / Manager test, 5 Dec). */}
+          {portal.key === 'ceo' && <Route path="staff" element={<Navigate to="/ceo/team" replace />} />}
           <Route path="*" element={<NotFound />} />
         </Route>
       ))}

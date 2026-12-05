@@ -94,10 +94,11 @@ export default function TeamLeadTargets() {
       });
       return api.put<TeamPlanBoard>('/team-lead/targets', { year: sel.year, month: sel.month, rows });
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       toast.success('Targets saved');
+      // Keep what was typed until the screen has read the saved numbers: no flash of the old ones.
+      await qc.invalidateQueries({ queryKey: ['team-lead'] });
       setDraft({});
-      refresh();
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not save the targets. Try again.'),
   });

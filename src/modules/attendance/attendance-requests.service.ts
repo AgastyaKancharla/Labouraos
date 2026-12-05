@@ -461,9 +461,8 @@ export class AttendanceRequestsService {
       // Its one day was cancelled when the person started work that day (3 Dec test round).
       throw new BadRequestException('This leave was cancelled when the person started work that day');
     }
-    if (request.overturnedAt) {
-      throw new BadRequestException('This decision has already been overturned');
-    }
+    // An overturned decision can be overturned again (back to what it was): the same people may, with
+    // a new reason, and each turn is audited. Nobody turns their own request or their own first decision.
     if (request.staffId === actor.id || request.decidedByStaffId === actor.id) {
       throw new ForbiddenException('You cannot overturn your own request or decision');
     }
@@ -487,7 +486,7 @@ export class AttendanceRequestsService {
       this.refuseOverlap(await this.leave.findOverlap(request.staffId, dates, isLeaveHalf(request.half) ? request.half : null, request.kind, request.id));
     }
     const claimed = await this.prisma.leaveRequest.updateMany({
-      where: { id, status: request.status, overturnedAt: null },
+      where: { id, status: request.status, overturnedAt: request.overturnedAt },
       data: {
         status: next,
         overturnedAt: now,

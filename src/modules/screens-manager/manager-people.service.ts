@@ -386,6 +386,17 @@ export class ManagerPeopleService {
       : [];
     const bossIds = [...new Set(rows.map((r) => r.reportsToId).filter((x): x is string => Boolean(x)))];
     const bosses = bossIds.length ? await this.prisma.staff.findMany({ where: { id: { in: bossIds } }, select: { id: true, name: true, role: true } }) : [];
+    const leavers = await this.tree.leavers(actor.id);
+    // Why each person was deactivated: the newest "staff.deactivated" audit row's reason (the first one found per person).
+    const leftReasons = new Map<string, string>();
+    if (leavers.length) {
+      const audits = await this.prisma.auditLog.findMany({
+        where: { entityType: 'staff', action: 'staff.deactivated', entityCode: { in: leavers.map((p) => p.code) } },
+        orderBy: { createdAt: 'desc' },
+        select: { entityCode: true, reason: true },
+      });
+      for (const a of audits) if (a.entityCode && a.reason && !leftReasons.has(a.entityCode)) leftReasons.set(a.entityCode, a.reason);
+    }
     const order = (p: TreePerson) => `${p.team ?? 'zz'}|${p.role === 'team_lead' ? 0 : 1}|${p.name}`;
     const people = [...tree.people].sort((x, y) => order(x).localeCompare(order(y)));
     return {
@@ -417,7 +428,7 @@ export class ManagerPeopleService {
         };
       }),
       /** 5 Dec (Manager plan S7): people who left, for the "Left / inactive" filter and Reactivate. */
-      leftRows: (await this.tree.leavers(actor.id)).map((p) => ({
+      leftRows: leavers.map((p) => ({
         id: p.id,
         code: p.code,
         name: p.name,
@@ -432,6 +443,8 @@ export class ManagerPeopleService {
         approvedDevices: [],
         joinedOn: null,
         leftOn: p.deactivatedAt ? p.deactivatedAt.toISOString() : null,
+        /** The reason typed when the account was deactivated (from the audit log; null when none was given). */
+        leftReason: leftReasons.get(p.code) ?? null,
       })),
       /** Who a new person can report to: a Team Lead (for agents) or the Manager (for a new Team Lead). */
       // A Team Lead who has not signed in yet can already be chosen (labelled "(not signed in yet)").

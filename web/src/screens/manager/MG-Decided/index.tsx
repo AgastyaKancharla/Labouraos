@@ -118,7 +118,7 @@ export default function ManagerDecided() {
           <ActionButton
             label="Overturn"
             title={`Overturn: ${r.title.toLowerCase()} · ${r.about && r.about.type !== 'staff' ? r.about.code : (r.person?.name ?? '')}`}
-            description={`${byText(r)} ${r.status === 'approved' ? 'approved' : 'rejected'} it. Overturning ${r.status === 'approved' ? 'rejects' : 'approves'} it — the Team Lead, the person and the CEO see your reason in the history.`}
+            description={`${r.overturned ? `${byText(r)} already overturned it once, so it now stands as ${r.status === 'approved' ? 'approved' : 'rejected'}.` : `${byText(r)} ${r.status === 'approved' ? 'approved' : 'rejected'} it.`} Overturning ${r.status === 'approved' ? 'rejects' : 'approves'} it${r.overturned ? ' again' : ''} — the Team Lead, the person and the CEO see your reason in the history.`}
             reason={{ label: 'Why you are overturning it', required: true }}
             confirmLabel="Overturn"
             run={({ reason }) => api.post(`/requests/${encodeURIComponent(r.ref)}/overturn`, { reason })}

@@ -10,6 +10,7 @@ import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { CEO_OWNED_FLAG_KINDS } from '../review-flag/review-flag.constants';
 import { effectiveOwner, FlagOwner, OWNER_LEVEL } from '../review-flag/flag-owner';
 import { AttendanceClock } from '../attendance/attendance-clock';
+import { FlagAbout, flagPlainText, resolveFlagAbout } from './flag-words';
 
 interface Actor {
   id: string;
@@ -52,7 +53,8 @@ export class FlagEscalationService {
     });
     const people = actor.role === 'ceo' ? null : await this.scope.peopleUnder(actor.id);
     const owners = await this.ownerBriefs(rows);
-    return rows.map((row) => this.view(actor, row, people, owners));
+    const about = await this.aboutOf(rows);
+    return rows.map((row) => this.view(actor, row, people, owners, about.get(row.id) ?? null));
   }
 
   async resolve(actor: Actor, id: string, body: { status?: string; resolution?: string }) {
@@ -134,7 +136,18 @@ export class FlagEscalationService {
     });
     if (!found) throw new NotFoundException('Flag not found in your team');
     const people = actor.role === 'ceo' ? null : await this.scope.peopleUnder(actor.id);
-    return this.view(actor, found, people, await this.ownerBriefs([found]));
+    const about = await this.aboutOf([found]);
+    return this.view(actor, found, people, await this.ownerBriefs([found]), about.get(found.id) ?? null);
+  }
+
+  /** Who each flag is about (see resolveFlagAbout): the people are looked up by code or by id. */
+  private aboutOf(rows: ReviewFlag[]): Promise<Map<string, FlagAbout>> {
+    return resolveFlagAbout(rows, async (type, where) => {
+      const select = { id: true, code: true, name: true };
+      if (type === 'job_seeker') return this.prisma.jobSeeker.findMany({ where, select });
+      if (type === 'referral') return this.prisma.referral.findMany({ where, select });
+      return this.prisma.business.findMany({ where, select });
+    });
   }
 
   private async ownerBriefs(rows: ReviewFlag[]) {
@@ -148,6 +161,7 @@ export class FlagEscalationService {
     row: ReviewFlag & { raisedForStaff: { id: string; code: string; name: string; role: string } | null; resolvedByStaff: { id: string; code: string; name: string; role: string } | null },
     people: string[] | null,
     briefs: Map<string, { id: string; code: string; name: string; role: string }>,
+    about: FlagAbout | null = null,
   ) {
     const owner = effectiveOwner(row, row.raisedForStaff?.role ?? null);
     const level = actor.role === 'ceo' ? 3 : actor.role === 'manager' ? 2 : 1;
@@ -169,6 +183,10 @@ export class FlagEscalationService {
       subjectType: row.subjectType,
       subjectId: row.subjectId,
       raisedFor: row.raisedForStaff,
+      /** The job seeker, partner or business the flag is about, with its code (null when it names none). */
+      about,
+      /** One plain sentence on what happened (null: the screen words it from the details). */
+      summary: flagPlainText(row.kind, details, about, row.raisedAt),
       details,
       status: row.status,
       raisedAt: row.raisedAt.toISOString(),

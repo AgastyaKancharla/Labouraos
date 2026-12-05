@@ -201,7 +201,12 @@ export default function TeamLeadVisits() {
 }
 
 function Assign({ assignment, agents }: { assignment: Assignment; agents: Brief[] }) {
-  const [agent, setAgent] = useState(assignment.suggestedStaff?.id ?? '');
+  // The agent already chosen for this visit (the suggestion) is picked at once, also when the team list
+  // or the suggestion arrives after the row; with a single field agent in the team he is the pick.
+  // What the Team Lead picks by hand always wins (TL / Manager test, 5 Dec).
+  const [picked, setPicked] = useState<string | null>(null);
+  const suggested = assignment.suggestedStaff && agents.some((a) => a.id === assignment.suggestedStaff?.id) ? assignment.suggestedStaff.id : null;
+  const agent = picked ?? suggested ?? (agents.length === 1 ? agents[0].id : '');
   const toast = useToast();
   const qc = useQueryClient();
   const assign = useMutation<unknown>({
@@ -221,7 +226,7 @@ function Assign({ assignment, agents }: { assignment: Assignment; agents: Brief[
   });
   return (
     <div className="tl-inline">
-      <select aria-label={`Assign ${assignment.business.name} to`} value={agent} onChange={(e) => setAgent(e.target.value)}>
+      <select aria-label={`Assign ${assignment.business.name} to`} value={agent} onChange={(e) => setPicked(e.target.value)}>
         <option value="">Assign to…</option>
         {agents.map((a) => (
           <option key={a.id} value={a.id}>

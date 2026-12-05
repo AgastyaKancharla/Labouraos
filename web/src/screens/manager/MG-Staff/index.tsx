@@ -37,6 +37,8 @@ export interface StaffRow {
   photoUrl?: string | null;
   /** 5 Dec: when a person who left was deactivated. */
   leftOn?: string | null;
+  /** The reason typed when the account was deactivated (null when none). */
+  leftReason?: string | null;
 }
 interface StaffResponse {
   manager: { id: string; name: string };
@@ -49,7 +51,7 @@ interface StaffResponse {
 }
 
 function statusOf(r: StaffRow): { text: string; tone: StatusTone } {
-  if (r.state === 'deactivated') return { text: `Left / inactive${r.leftOn ? ` · ${formatDateTimeIST(r.leftOn).split(',')[0]}` : ''}`, tone: 'muted' };
+  if (r.state === 'deactivated') return { text: `Left / inactive${r.leftOn ? ` · ${formatDateTimeIST(r.leftOn).split(',')[0]}` : ''}${r.leftReason ? ` · ${r.leftReason}` : ''}`, tone: 'muted' };
   if (r.state === 'locked' && r.locked) {
     return { text: r.locked.byManager ? `Locked${r.locked.reason ? ` · ${r.locked.reason}` : ''}` : `Locked · ${r.locked.reason ?? 'wrong passwords'}`, tone: 'danger' };
   }

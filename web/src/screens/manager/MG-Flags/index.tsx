@@ -24,6 +24,10 @@ interface FlagRow {
   details: Record<string, unknown> | null;
   raisedAt: string;
   staff: { id: string; code: string; name: string; role: string } | null;
+  /** The job seeker, partner or business the flag is about (null when it names none). */
+  about?: { type: 'job_seeker' | 'referral' | 'business'; code: string; name: string | null } | null;
+  /** One plain sentence on what happened, written by the server (older servers leave it out). */
+  summary?: string | null;
   team: string | null;
   isIntern: boolean;
   ownerRole: 'team_lead' | 'manager' | 'ceo';
@@ -37,13 +41,18 @@ interface FlagsResponse {
   rows: FlagRow[];
 }
 
+const ABOUT_BY = { job_seeker: 'Registered by', referral: 'Registered by', business: 'Agent:' } as const;
+const ABOUT_WORDS = { job_seeker: 'Job seeker', referral: 'Referral partner', business: 'Business' } as const;
+
 /** A short "what happened" from the flag's details, without any money (the API strips it). */
-function whatHappened(f: FlagRow): string {
+export function whatHappened(f: Pick<FlagRow, 'kind' | 'title' | 'details' | 'summary'>): string {
   if (f.kind === POSSIBLE_BAN_KIND) return possibleBanWords(f.details);
+  if (f.summary) return f.summary;
   const d = f.details ?? {};
   for (const key of ['message', 'summary', 'reason', 'note', 'text']) {
     const v = d[key];
-    if (typeof v === 'string' && v.trim()) return v;
+    // A raw code word ("too_few_words") is never shown as it is.
+    if (typeof v === 'string' && v.trim()) return /^[a-z0-9]+(_[a-z0-9]+)+$/.test(v.trim()) ? v.trim().replace(/_/g, ' ') : v;
   }
   if (typeof d.durationSeconds === 'number') return `Visit of ${Math.round(d.durationSeconds / 60)} min`;
   return f.title;
@@ -100,8 +109,20 @@ export default function ManagerFlags() {
                       <StatusPill tone={f.goesToCeo ? 'crit' : 'warn'}>{flagWords(f.kind)}</StatusPill>
                     </td>
                     <td className="mg-what">
-                      <b>{f.staff?.name ?? 'No one in particular'}</b>
-                      <span>{f.staff ? roleTeam(f.staff.role, f.team, f.isIntern) : f.subjectType.replace(/_/g, ' ')}</span>
+                      {f.about ? (
+                        <>
+                          <b>
+                            {f.about.code}
+                            {f.about.name ? ` · ${f.about.name}` : ''}
+                          </b>
+                          <span>{f.staff ? `${ABOUT_BY[f.about.type]} ${f.staff.name} · ${roleTeam(f.staff.role, f.team, f.isIntern)}` : ABOUT_WORDS[f.about.type]}</span>
+                        </>
+                      ) : (
+                        <>
+                          <b>{f.staff?.name ?? 'No one in particular'}</b>
+                          <span>{f.staff ? roleTeam(f.staff.role, f.team, f.isIntern) : f.subjectType.replace(/_/g, ' ')}</span>
+                        </>
+                      )}
                     </td>
                     <td style={{ whiteSpace: 'normal', maxWidth: 320 }}>{whatHappened(f)}</td>
                     <td>{raised(f.raisedAt, now)}</td>

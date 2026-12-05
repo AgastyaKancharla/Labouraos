@@ -19,6 +19,10 @@ export interface FlagView {
   title: string;
   subjectType: string;
   raisedFor: Brief | null;
+  /** The job seeker, partner or business the flag is about (null when it names none). */
+  about?: { type: 'job_seeker' | 'referral' | 'business'; code: string; name: string | null } | null;
+  /** One plain sentence on what happened, written by the server (older servers leave it out). */
+  summary?: string | null;
   details: Record<string, unknown>;
   status: string;
   raisedAt: string;
@@ -32,6 +36,7 @@ export interface FlagView {
 
 /** One line on what happened, from the flag's details. */
 export function whatHappened(f: FlagView): string {
+  if (f.summary) return f.summary;
   const d = f.details ?? {};
   const bits: string[] = [];
   for (const key of ['businessCode', 'jobSeekerCode', 'callCode']) if (typeof d[key] === 'string') bits.push(String(d[key]));
@@ -50,7 +55,18 @@ export default function TeamLeadFlags() {
   const mgr = team.data?.manager ? firstName(team.data.manager.name) : 'the Manager';
   const columns: Column<FlagView>[] = [
     { key: 'flag', header: 'Flag', cell: (f) => <div className="tl-strong">{f.title}</div>, filter: 'select', filterValue: (f) => f.title },
-    { key: 'about', header: 'About', cell: (f) => <div><div className="tl-strong">{f.raisedFor?.name ?? '—'}</div><div className="tl-sub">{roleLabel(f.raisedFor?.role)}</div></div> },
+    { key: 'about', header: 'About', cell: (f) =>
+        f.about ? (
+          <div>
+            <div className="tl-strong">
+              {f.about.code}
+              {f.about.name ? ` · ${f.about.name}` : ''}
+            </div>
+            <div className="tl-sub">{f.raisedFor ? `${f.about.type === 'business' ? 'Agent:' : 'Registered by'} ${f.raisedFor.name}` : 'Job seeker'}</div>
+          </div>
+        ) : (
+          <div><div className="tl-strong">{f.raisedFor?.name ?? '—'}</div><div className="tl-sub">{roleLabel(f.raisedFor?.role)}</div></div>
+        ) },
     { key: 'what', header: 'What happened', cell: (f) => <span className="tl-sub">{whatHappened(f)}</span> },
     { key: 'raised', header: 'Raised', cell: (f) => (istDateKey(f.raisedAt) === istDateKey(now) ? 'Today' : formatDateIST(f.raisedAt)), sortValue: (f) => f.raisedAt },
     {

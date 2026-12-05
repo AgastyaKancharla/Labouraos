@@ -191,6 +191,16 @@ describe('Requests and escalation (Team Lead and Manager portals)', () => {
     expect(over.status).toBe(200);
     expect(over.body.status).toBe('rejected');
     expect(over.body.overturned.reason).toBe('Three people off that day');
+
+    // 5 Dec (TL / Manager test): an overturned decision can be overturned once more, with a new reason; each turn is audited.
+    const afterWeek = (await get(managerA, '/requests/decided')).body as View[];
+    expect(afterWeek.find((row) => row.ref === ref)).toMatchObject({ canOverturn: true });
+    expect((await post(managerA, `/requests/${ref}/overturn`, {})).status).toBe(400);
+    const back = await post(managerA, `/requests/${ref}/overturn`, { reason: 'Cover found after all' });
+    expect(back.status).toBe(200);
+    expect(back.body.status).toBe('approved');
+    expect(back.body.overturned.reason).toBe('Cover found after all');
+    expect((await post(managerB, `/requests/${ref}/overturn`, { reason: 'Not mine' })).status).toBe(404);
   });
 
   it('needs a reason to reject, and lets the Team Lead send a request to the Manager with a note', async () => {
