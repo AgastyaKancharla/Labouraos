@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../../components/Card';
 import { PeriodPicker } from '../../../components/PeriodPicker';
@@ -24,6 +25,7 @@ import { decidedStatusLabel, decidedStatusTone } from '../../../attendance/reque
  */
 export default function TeamLeadDecided() {
   const to = useScreenPath();
+  const navigate = useNavigate();
   const now = useNow();
   const { session } = useAuth();
   const team = useTeam();
@@ -87,7 +89,7 @@ export default function TeamLeadDecided() {
         <StatTile label={`Your average answer time · ${range}`} value={avgHours === null ? '—' : `${avgHours} h`} tone="royal" loading={decided.isPending} />
       </StatGrid>
       <Card flush>
-        <DataTable columns={columns} rows={decided.data} rowKey={(r) => r.ref} caption={`Decided · ${range}`} loading={decided.isPending} error={decided.error} onRetry={() => void decided.refetch()} emptyTitle="Nothing was decided on these dates." />
+        <DataTable columns={columns} rows={decided.data} rowKey={(r) => r.ref} onRowClick={(r) => navigate(to('T-Req-Sneha', { id: r.ref }))} caption={`Decided · ${range}`} loading={decided.isPending} error={decided.error} onRetry={() => void decided.refetch()} emptyTitle="Nothing was decided on these dates." />
         <div className="tl-note" style={{ padding: '0 18px 14px' }}>
           {manager ? firstName(manager.name) : 'The Manager'} can overturn your decisions with a reason · you'll see it here
         </div>

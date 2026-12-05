@@ -280,6 +280,8 @@ export function Hits({ count, max = 3 }: { count: number; max?: number }) {
       {Array.from({ length: max }, (_, i) => (
         <span key={i} className={i < count ? 'ceo-hit on' : 'ceo-hit'} />
       ))}
+      {/* The number in words too, the same "1 of 3" the profile shows (B5, 5 Dec): dots alone read as blank. */}
+      <span className="ceo-hits-n" aria-hidden="true">{count} of {max}</span>
     </span>
   );
 }

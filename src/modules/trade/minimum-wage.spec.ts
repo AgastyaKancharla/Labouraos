@@ -6,6 +6,7 @@ import {
   MinimumWagePolicy,
   minimumWageTable,
   NOTIFICATION_22_MAY_2026,
+  wageCheck,
   ZONE_1_CITY_NAMES,
   ZONE_2_CITY_NAMES,
   zoneForAddress,
@@ -123,5 +124,24 @@ describe('legal minimum wage by zone and skill level (rev 193)', () => {
     }
     const docs = readFileSync(join(__dirname, '../../../docs/minimum-wage.md'), 'utf8');
     expect(docs).toContain('https://futurexsolutions.com/minimum-wages-notification-dated-22-may-2026/');
+  });
+});
+
+describe('wageCheck: the one check, the lowest salary offered against trade level + zone (B7, 5 Dec)', () => {
+  const p = { ...policy, salaryDaysPerMonth: 26 };
+  it('flags a skilled trade whose salary "from" is under the figure, whatever the "to"', () => {
+    // Electrician (skilled) ₹24,000–32,000 in Zone 1: ₹24,000 < ₹28,285.47.
+    expect(wageCheck(p, 1, 'skilled', 2400000, 'monthly')).toEqual({ monthlySalaryFromPaise: 2400000, legalMinimumPaise: 2828547, below: true });
+    expect(wageCheck(p, 1, 'skilled', 2900000, 'monthly').below).toBe(false);
+  });
+  it('gives the same answer for the same salary and trade at every business in the same zone', () => {
+    // Kitchen helper (unskilled) ₹12,000 is under the minimum in every zone.
+    for (const zone of [1, 2, 3]) expect(wageCheck(p, zone, 'unskilled', 1200000, 'monthly').below).toBe(true);
+    // An unknown zone counts as Zone 1, an unknown level as unskilled.
+    expect(wageCheck(p, null, null, 1200000, 'monthly')).toEqual(wageCheck(p, 1, 'unskilled', 1200000, 'monthly'));
+  });
+  it('turns a daily wage into a month with the policy\'s days', () => {
+    expect(wageCheck(p, 1, 'unskilled', 90000, 'daily')).toEqual({ monthlySalaryFromPaise: 2340000, legalMinimumPaise: 2337643, below: false });
+    expect(wageCheck(p, 1, 'unskilled', 89000, 'daily').below).toBe(true);
   });
 });

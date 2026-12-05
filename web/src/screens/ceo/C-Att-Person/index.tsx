@@ -104,7 +104,7 @@ export default function AttendancePerson() {
       csv: (d) => d.loginAt,
     },
     { key: 'late', header: 'Late login', cell: (d) => (d.lateMinutes ? formatLateMinutes(d.lateMinutes) : '—'), csv: (d) => d.lateMinutes },
-    { key: 'prod', header: 'Production', cell: (d) => (d.loginAt ? hm(d.productionSeconds) : '—'), sortValue: (d) => d.productionSeconds, csv: (d) => Math.round(d.productionSeconds / 60) },
+    { key: 'prod', header: 'Production', cell: (d) => (d.loginAt ? hm(d.productionSeconds) : '—'), sortValue: (d) => d.productionSeconds, csv: (d) => hm(d.productionSeconds) },
     {
       key: 'breakCount',
       header: 'Breaks',
@@ -113,9 +113,9 @@ export default function AttendancePerson() {
       csv: (d) => d.breakCount ?? 0,
       hideOnPhone: true,
     },
-    { key: 'breaks', header: 'Breaks over', cell: (d) => hm(d.breakOverSeconds), csv: (d) => Math.round(d.breakOverSeconds / 60), hideOnPhone: true },
-    { key: 'startOfDay', header: 'Start of day', cell: (d) => (d.loginAt ? hm(d.startOfDaySeconds ?? 0) : '—'), csv: (d) => Math.round((d.startOfDaySeconds ?? 0) / 60), hideOnPhone: true },
-    { key: 'lost', header: 'Lost', cell: (d) => (d.hoursLostSeconds ? hm(d.hoursLostSeconds) : '—'), csv: (d) => Math.round(d.hoursLostSeconds / 60) },
+    { key: 'breaks', header: 'Breaks over', cell: (d) => hm(d.breakOverSeconds), csv: (d) => hm(d.breakOverSeconds), hideOnPhone: true },
+    { key: 'startOfDay', header: 'Start of day', cell: (d) => (d.loginAt ? hm(d.startOfDaySeconds ?? 0) : '—'), csv: (d) => hm(d.startOfDaySeconds ?? 0), hideOnPhone: true },
+    { key: 'lost', header: 'Lost', cell: (d) => (d.hoursLostSeconds ? hm(d.hoursLostSeconds) : '—'), csv: (d) => hm(d.hoursLostSeconds) },
     { key: 'counts', header: 'Counts as', cell: (d) => <StatusPill tone={d.dayType === 'absent' ? 'danger' : d.change ? 'info' : /short|half/i.test(countsAs(d)) ? 'warn' : 'good'}>{countsAs(d)}</StatusPill>, filter: 'select', filterValue: (d) => countsAs(d).split(' · ')[0], csv: (d) => countsAs(d) },
     {
       key: 'change',

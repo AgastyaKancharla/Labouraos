@@ -57,6 +57,15 @@ describe('Phase 21 Task 3: day rules', () => {
     });
   });
 
+  it('a working day with no production at all is absent, not a half day (B11, 5 Dec)', () => {
+    expect(classifyDay(0, policy)).toEqual({ dayType: 'absent', shortfallSeconds: 0, makeUpSeconds: 0 });
+    expect(classifyDay(-5, policy).dayType).toBe('absent');
+    // One minute of work is still the guide's half day; a day off or a half day of leave keeps its own rule.
+    expect(classifyDay(60, policy).dayType).toBe('half');
+    expect(classifyDay(0, policy, true).dayType).toBe('off');
+    expect(classifyDay(0, policy, false, true).dayType).toBe('half');
+  });
+
   it('deductible shortfall never goes below zero', () => {
     expect(deductibleShortfall(600, 200)).toBe(400);
     expect(deductibleShortfall(200, 600)).toBe(0);

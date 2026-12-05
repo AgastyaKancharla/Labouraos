@@ -1,6 +1,6 @@
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
-import { BadRequestException, ForbiddenException, HttpStatus, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpStatus, Injectable, Logger, NotFoundException, OnApplicationBootstrap, Optional } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { codedError } from '../../common/http/coded-error';
 import { CustomerNotificationHooks } from '../customer-notification/customer-notification-hooks.service';
@@ -16,7 +16,8 @@ import { recordStatusChange } from '../../common/status-history/status-history.h
 import { MessagingService } from '../message/messaging.service';
 import { PricingService } from '../pricing/pricing.service';
 import { tradeNameKey } from '../trade/trade.service';
-import { DEFAULT_MINIMUM_WAGE_ZONE, isMinimumWageZone, legalMinimumFor, MinimumWageLevel, MinimumWageZone } from '../trade/minimum-wage';
+import { DEFAULT_MINIMUM_WAGE_ZONE, isMinimumWageZone, MinimumWageLevel, MinimumWageZone, wageCheck } from '../trade/minimum-wage';
+import { recheckVacancyWageFlags } from './wage-recheck';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { formatINR } from '../../common/money/money';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
@@ -78,7 +79,9 @@ function last4(phone: string): string {
 }
 
 @Injectable()
-export class VacancyConfirmationService {
+export class VacancyConfirmationService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(VacancyConfirmationService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
@@ -105,11 +108,20 @@ export class VacancyConfirmationService {
     });
     const level = (trade?.minimumWageLevel ?? 'unskilled') as MinimumWageLevel;
     const zone = await this.zoneOf(place);
-    const monthlySalaryFromPaise = salaryPeriod === 'daily'
-      ? salaryMinPaise * policy.salaryDaysPerMonth
-      : salaryMinPaise;
-    const legalMinimumPaise = legalMinimumFor(policy, zone, level);
-    return { monthlySalaryFromPaise, legalMinimumPaise, level, zone, below: monthlySalaryFromPaise < legalMinimumPaise };
+    return { ...wageCheck(policy, zone, level, salaryMinPaise, salaryPeriod), level, zone };
+  }
+
+  /**
+   * Once at start-up, outside tests, in the background: vacancies saved by an older rule or another
+   * path get the same wage flag as the one check gives today (B7, 5 Dec). Never blocks anything.
+   */
+  onApplicationBootstrap(): void {
+    if (process.env.NODE_ENV === 'test') return;
+    void this.pricingService.current()
+      .then((policy) => recheckVacancyWageFlags(this.prisma, policy))
+      .catch((error: unknown) => {
+        this.logger.warn(`Vacancy wage recheck failed: ${error instanceof Error ? error.message : String(error)}`);
+      });
   }
 
   private async zoneOf(place: WagePlace): Promise<MinimumWageZone> {

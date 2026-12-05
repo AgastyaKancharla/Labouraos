@@ -9,6 +9,14 @@ describe('reading the search bar', () => {
     expect(parseSearchQuery('PL-00012')).toEqual({ kind: 'id', idType: 'placement', code: 'PL-00012' });
   });
 
+  it('reads a test record\'s code with its T (Manager browser test B13, 5 Dec)', () => {
+    expect(parseSearchQuery('JS-T0004')).toEqual({ kind: 'id', idType: 'job_seeker', code: 'JS-T0004' });
+    expect(parseSearchQuery('js-t1')).toEqual({ kind: 'id', idType: 'job_seeker', code: 'JS-T0001' });
+    expect(parseSearchQuery('BZ T0012')).toEqual({ kind: 'id', idType: 'business', code: 'BZ-T0012' });
+    // A name that starts like a prefix stays a name.
+    expect(parseSearchQuery('Rf Tarun')).toEqual({ kind: 'name', name: 'Rf Tarun' });
+  });
+
   it('reads a mobile number, full or the last 4 digits', () => {
     expect(parseSearchQuery('4412')).toEqual({ kind: 'phone', digits: '4412' });
     expect(parseSearchQuery('98765 43210')).toEqual({ kind: 'phone', digits: '9876543210', full: true });

@@ -6,6 +6,7 @@ import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { NotificationListQuery, NotificationService } from './notification.service';
 import { NotificationSourcesService } from './notification-sources.service';
+import { testSiteNotice } from '../../common/test-site-notice';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
@@ -26,7 +27,8 @@ export class NotificationController {
   @Get('bell')
   async bell(@Req() req: AuthedRequest) {
     await this.sources.syncForReader(req.user.role);
-    return this.notifications.bell(req.user.sub);
+    // B17 (5 Dec): every staff screen of the test setup shows a "TEST SITE" strip that says truly what is real.
+    return { ...(await this.notifications.bell(req.user.sub)), testSite: testSiteNotice() };
   }
 
   /** The Notifications page: all of the caller's notifications, filtered by status and kind. */

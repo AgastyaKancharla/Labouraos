@@ -32,6 +32,8 @@ export interface Column<Row> {
   align?: 'left' | 'right' | 'center';
   /** Hide on phones (below 760 px) to keep the important columns readable. */
   hideOnPhone?: boolean;
+  /** Only in the downloaded file, never on the screen (a date the screen shows inside another cell). */
+  csvOnly?: boolean;
 }
 
 export interface DataTableProps<Row> {
@@ -101,6 +103,7 @@ export function DataTable<Row>({
   const { allowed: canDownload, download: doDownload } = useTableDownload(columns, download);
 
   const filterable = useMemo(() => columns.filter((c) => c.filter), [columns]);
+  const shown = useMemo(() => columns.filter((c) => !c.csvOnly), [columns]);
 
   const selectOptions = useMemo(() => {
     const out: Record<string, string[]> = {};
@@ -203,7 +206,7 @@ export function DataTable<Row>({
             </caption>
             <thead>
               <tr>
-                {columns.map((c) => {
+                {shown.map((c) => {
                   const active = sort?.key === c.key;
                   const ariaSort = active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined;
                   return (
@@ -230,7 +233,7 @@ export function DataTable<Row>({
               {loading &&
                 Array.from({ length: 4 }, (_, i) => (
                   <tr key={`sk-${i}`} aria-hidden="true">
-                    {columns.map((c) => (
+                    {shown.map((c) => (
                       <td key={c.key} className={c.hideOnPhone ? 'lb-hide-phone' : undefined}>
                         <Skeleton width="70%" />
                       </td>
@@ -252,7 +255,7 @@ export function DataTable<Row>({
                     }
                     tabIndex={onRowClick ? 0 : undefined}
                   >
-                    {columns.map((c) => (
+                    {shown.map((c) => (
                       <td
                         key={c.key}
                         className={[c.align ? `lb-align-${c.align}` : '', c.hideOnPhone ? 'lb-hide-phone' : ''].join(' ')}

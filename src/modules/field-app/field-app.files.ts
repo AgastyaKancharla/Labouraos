@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { hasAssetExtension } from '../web-app/web-app.files';
 
 /**
  * Where the built Laboura Field web app (field/dist, from
@@ -46,7 +47,7 @@ export type FieldAppFile =
  * - an existing file inside field/dist (hashed bundles under _expo/static/
  *   and assets/ are cached forever; sw.js, register-sw.js and the manifest
  *   never);
- * - a path that looks like a file (has an extension) but does not exist → 404,
+ * - a path that looks like a file (a real file extension) but does not exist → 404,
  *   so a broken script tag never receives HTML;
  * - anything else is a screen of the app → index.html.
  * Paths that escape field/dist (../) are refused.
@@ -76,7 +77,7 @@ export function resolveFieldAppFile(distDir: string, requestPath: string, prefix
       serviceWorker: relative === 'sw.js',
     };
   }
-  if (relative.startsWith('_expo/') || relative.startsWith('assets/') || path.extname(relative) !== '') {
+  if (relative.startsWith('_expo/') || relative.startsWith('assets/') || hasAssetExtension(relative)) {
     return { kind: 'missing' };
   }
   return { kind: 'index', absolutePath: path.join(distDir, 'index.html') };

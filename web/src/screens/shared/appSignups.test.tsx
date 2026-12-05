@@ -104,7 +104,11 @@ describe('Manager · App sign-ups', () => {
     const { container } = renderScreen(<ManagerAppSignups />, { now: NOW, portal: 'manager', path: '/manager/app-signups' });
     expect(await screen.findByText('75%')).toBeInTheDocument();
     expect(screen.getByText('2 h')).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: 'Open sign-ups by stage' })).toBeInTheDocument();
+    const funnel = screen.getByRole('table', { name: 'Open sign-ups by stage' });
+    // B14 (5 Dec): stages are named, not only "A B C D E".
+    expect(within(funnel).getByRole('columnheader', { name: 'Stage A' })).toBeInTheDocument();
+    expect(within(funnel).getAllByText('Phone verified').length).toBe(3);
+    expect(within(funnel).getByText('Agreement signed')).toBeInTheDocument();
     expect(screen.getByText('App store')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/₹|\*{6}/);
   });
