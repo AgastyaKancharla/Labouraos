@@ -5,6 +5,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { NotificationSourcesService } from '../notification/notification-sources.service';
 import { RECEIVED_STATUSES, sumPaise } from '../ceo-portal/ceo-common';
 import { istDay } from './finance-rules';
+import { booksStartDay } from './books-start';
 import { CsvValue, rupees, toCsv } from './finance-csv';
 import { calendarDaysIn, isMonthKey, monthBounds, monthDays, monthEnded, monthLabel, nextMonth } from './payroll-rules';
 
@@ -24,12 +25,12 @@ export interface ChecklistItem {
 export interface ReviewAction {
   id: string;
   /** bank_credit = money returned; bank_credit_set_aside = credit set aside (separate marks). */
-  subjectType: 'payment' | 'expense' | 'payroll_line' | 'bank_credit' | 'bank_credit_set_aside';
+  subjectType: 'payment' | 'expense' | 'payroll_line' | 'bank_credit' | 'bank_credit_set_aside' | 'bank_credit_fix';
   subjectId: string;
   at: string;
   doneBy: { id: string | null; name: string | null; role: string | null };
   approvedByCeo: boolean;
-  type: 'refund' | 'payout' | 'expense' | 'salary' | 'return' | 'set_aside';
+  type: 'refund' | 'payout' | 'expense' | 'salary' | 'return' | 'set_aside' | 'credit_corrected' | 'credit_voided';
   what: string;
   record: string;
   amountPaise: number;
@@ -44,7 +45,8 @@ export interface ReviewAction {
  * Laboura's) are actions to review but no money out.
  */
 export function monthMoneyOutPaise(actions: readonly Pick<ReviewAction, 'type' | 'what' | 'amountPaise'>[]): number {
-  return sumPaise(actions.filter((a) => a.type !== 'set_aside' && !(a.type === 'expense' && a.what !== EXPENSE_PAID)).map((a) => a.amountPaise));
+  // Codex on #285: a credit corrected or voided is a change to a record, not money out.
+  return sumPaise(actions.filter((a) => a.type !== 'set_aside' && a.type !== 'credit_corrected' && a.type !== 'credit_voided' && !(a.type === 'expense' && a.what !== EXPENSE_PAID)).map((a) => a.amountPaise));
 }
 
 interface Actor {
@@ -88,7 +90,10 @@ export class MonthEndService {
       this.prisma.expense.findMany({ where: { billDate: { gte: from, lte: to }, status: { not: 'rejected' } }, select: { status: true, billPath: true } }),
     ]);
     const closed = new Set(closes.map((c) => c.day));
-    const missingDays = expectedDays.filter((d) => !closed.has(d));
+    // P2-01 (5 Dec 2026): the same first-day rule as Bank and the close guard — days before the opening
+    // balance's day (or, without one, before the first money in our books) need no closing.
+    const start = await booksStartDay(this.prisma);
+    const missingDays = expectedDays.filter((d) => start !== null && d >= start && !closed.has(d));
     const withCeo = openOut.filter((p) => p.status === 'pending' && (p.ceoApprovalReason || p.outsideRules)).length;
     const noBill = expenses.filter((e) => !e.billPath).length;
     const waiting = expenses.filter((e) => ['waiting_finance', 'waiting_ceo', 'approved'].includes(e.status)).length;
@@ -148,7 +153,7 @@ export class MonthEndService {
   /** Every money action in the month, with who did it, the proof and the CEO's mark. */
   async actions(month: string): Promise<ReviewAction[]> {
     const { from, to } = monthBounds(month);
-    const [payments, expenses, lines, returns, marks, setAside] = await Promise.all([
+    const [payments, expenses, lines, returns, marks, setAside, fixes] = await Promise.all([
       this.prisma.payment.findMany({
         where: { type: { in: OUT_TYPES }, status: { in: RECEIVED_STATUSES }, paidAt: { gte: from, lte: to } },
         select: { id: true, code: true, type: true, amount: true, paidAt: true, bankUtr: true, paidByStaffId: true, approvedByStaffId: true, jobSeekerId: true, jobSeeker: { select: { code: true } }, referral: { select: { code: true } }, placement: { select: { code: true } } },
@@ -166,6 +171,13 @@ export class MonthEndService {
         where: { status: 'ignored', OR: [{ ignoredAt: { gte: from, lte: to } }, { ignoredAt: null, receivedAt: { gte: from, lte: to } }] },
         select: { id: true, bankUtr: true, amountPaise: true, receivedAt: true, ignoredAt: true, ignoredByStaffId: true, ignoredReason: true, payerName: true },
       }),
+      // P2-04 (5 Dec 2026): statement credits corrected or voided (typed wrongly) — money-record changes
+      // the CEO checks, with who, why and before/after (from the audit log, which keeps them for ever).
+      this.prisma.auditLog.findMany({
+        where: { action: { in: ['bank_credit.corrected', 'bank_credit.voided'] }, createdAt: { gte: from, lte: to } },
+        select: { id: true, action: true, actorId: true, entityCode: true, before: true, after: true, reason: true, createdAt: true },
+        take: 500,
+      }),
     ]);
     const ids = [
       ...payments.flatMap((p) => [p.paidByStaffId, p.approvedByStaffId]),
@@ -173,6 +185,7 @@ export class MonthEndService {
       ...lines.flatMap((l) => [l.paidByStaffId, l.run.approvedByStaffId]),
       ...returns.map((r) => r.returnedByStaffId),
       ...setAside.map((c) => c.ignoredByStaffId),
+      ...fixes.map((f) => f.actorId),
       ...marks.map((m) => m.byStaffId),
     ].filter((id): id is string => Boolean(id));
     const staff = ids.length ? await this.prisma.staff.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true, name: true, role: true } }) : [];
@@ -264,6 +277,35 @@ export class MonthEndService {
         mark: markBy.get(`bank_credit_set_aside:${c.id}`) ?? null,
       });
     }
+    const rupeesOf = (v: unknown) => (typeof v === 'number' ? `₹${(v / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : null);
+    for (const f of fixes) {
+      const before = (f.before ?? {}) as Record<string, unknown>;
+      const after = (f.after ?? {}) as Record<string, unknown>;
+      const voided = f.action === 'bank_credit.voided';
+      const changes = voided
+        ? []
+        : [
+            before.amountPaise !== after.amountPaise ? `amount ${rupeesOf(before.amountPaise)} → ${rupeesOf(after.amountPaise)}` : null,
+            before.receivedAt !== after.receivedAt && typeof before.receivedAt === 'string' && typeof after.receivedAt === 'string' ? `date ${istDay(new Date(before.receivedAt))} → ${istDay(new Date(after.receivedAt))}` : null,
+            before.bankUtr !== after.bankUtr ? `UTR ${String(before.bankUtr)} → ${String(after.bankUtr)}` : null,
+            after.payerNameChanged ? 'payer name' : null,
+            after.remarkChanged ? 'narration' : null,
+          ].filter(Boolean);
+      out.push({
+        id: `bank_credit_fix:${f.id}`,
+        subjectType: 'bank_credit_fix',
+        subjectId: f.id,
+        at: f.createdAt.toISOString(),
+        doneBy: person(f.actorId),
+        approvedByCeo: isCeo(f.actorId),
+        type: voided ? 'credit_voided' : 'credit_corrected',
+        what: voided ? `Statement credit voided (not on the statement)${after.paymentKeepsConfirmation ? ' · was matched' : ''}` : `Statement credit corrected: ${changes.join(', ') || 'details'}`,
+        record: `Credit ${String(before.bankUtr ?? f.entityCode)}`,
+        amountPaise: typeof (voided ? before.amountPaise : after.amountPaise) === 'number' ? Number(voided ? before.amountPaise : after.amountPaise) : 0,
+        proof: f.reason ? `Why: ${f.reason}` : null,
+        mark: markBy.get(`bank_credit_fix:${f.id}`) ?? null,
+      });
+    }
     return out.sort((a, b) => a.at.localeCompare(b.at));
   }
 
@@ -309,7 +351,7 @@ export class MonthEndService {
     if (actor.role !== 'ceo') throw new ForbiddenException('The CEO reviews the month');
     const subjectType = typeof input.subjectType === 'string' ? input.subjectType : '';
     const subjectId = typeof input.subjectId === 'string' ? input.subjectId : '';
-    if (!['payment', 'expense', 'payroll_line', 'bank_credit', 'bank_credit_set_aside'].includes(subjectType) || !subjectId) throw new BadRequestException('Say which action is marked');
+    if (!['payment', 'expense', 'payroll_line', 'bank_credit', 'bank_credit_set_aside', 'bank_credit_fix'].includes(subjectType) || !subjectId) throw new BadRequestException('Say which action is marked');
     const mark = input.mark === 'ok' || input.mark === 'flagged' ? input.mark : null;
     if (!mark) throw new BadRequestException("mark is 'ok' or 'flagged'");
     const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 300) : null;

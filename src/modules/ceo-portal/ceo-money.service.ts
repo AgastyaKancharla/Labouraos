@@ -351,6 +351,28 @@ export class CeoMoneyService {
     const approverIds = [...new Set(payments.map((p) => p.approvedByStaffId).filter((x): x is string => Boolean(x)))];
     const approvers = approverIds.length ? await this.prisma.staff.findMany({ where: { id: { in: approverIds } }, select: { id: true, name: true, role: true } }) : [];
     const approverById = new Map(approvers.map((a) => [a.id, a]));
+    // C2-02 (5 Dec 2026): the same words as Finance — an approved payout or refund with no payout details
+    // (or flagged, or in the 48-hour wait) is not "ready to pay".
+    const ownerOf = (p: (typeof payments)[number]) =>
+      p.type === 'referral_payout'
+        ? { ownerType: 'referral', ownerId: p.referralId || p.subjectId }
+        : p.jobSeekerId || p.subjectType === 'job_seeker'
+          ? { ownerType: 'job_seeker', ownerId: p.jobSeekerId || p.subjectId }
+          : { ownerType: 'business', ownerId: p.businessId || p.subjectId };
+    const open = payments.filter((p) => p.status === 'approved' && !p.refundPayerLinkId);
+    const accounts = open.length
+      ? await this.prisma.payoutAccount.findMany({ where: { OR: open.map(ownerOf), status: { not: 'superseded' } }, orderBy: { createdAt: 'desc' }, select: { id: true, ownerType: true, ownerId: true, status: true, activeFrom: true } })
+      : [];
+    const payState = (p: (typeof payments)[number]): string | null => {
+      if (p.status !== 'approved') return null;
+      if (p.refundPayerLinkId) return 'other_payer';
+      const o = ownerOf(p);
+      const a = (p.payoutAccountId ? accounts.find((x) => x.id === p.payoutAccountId) : undefined) ?? accounts.find((x) => x.ownerType === o.ownerType && x.ownerId === o.ownerId);
+      if (!a) return 'no_details';
+      if (a.status === 'flagged') return 'flagged';
+      if (a.activeFrom.getTime() > Date.now()) return 'waiting_48h';
+      return 'ready';
+    };
     return {
       rows: payments.map((p) => ({
         id: p.id,
@@ -358,8 +380,9 @@ export class CeoMoneyService {
         type: p.type,
         amountPaise: p.amount,
         status: p.status,
-        withCeo: p.type === 'refund' && p.status === 'pending' && Boolean(p.ceoApprovalReason),
+        withCeo: (p.type === 'refund' && p.status === 'pending' && Boolean(p.ceoApprovalReason)) || p.ceoApprovalReason === 'cancel_requested',
         ceoApprovalReason: p.ceoApprovalReason,
+        payState: payState(p),
         approvedBy: p.approvedByStaffId ? (approverById.get(p.approvedByStaffId) ?? null) : null,
         approvedAt: p.approvedAt?.toISOString() ?? null,
         paidAt: p.paidAt?.toISOString() ?? null,
@@ -537,7 +560,24 @@ export class CeoMoneyService {
    */
   async refundsWithCeo(now: Date = new Date()) {
     const policy = await this.pricing.current();
-    const refunds = await this.prisma.payment.findMany({
+    const refundInclude = {
+      placement: {
+        include: {
+          business: { select: { id: true, code: true, name: true } },
+          replacementCandidates: { select: { status: true, rejectionReason: true } },
+          replacementClaims: { orderBy: { reportedAt: 'desc' as const }, take: 1 },
+        },
+      },
+      jobSeeker: { select: { id: true, code: true, name: true, status: true, paymentReceivedAt: true, guaranteeStartsAt: true, hitCount: true } },
+      business: { select: { id: true, code: true, name: true, firstHirePaidAt: true } },
+    };
+    // P2-05 (5 Dec 2026): plus refunds Finance asked the CEO to cancel (their status is unchanged).
+    const cancelRequests = await this.prisma.payment.findMany({
+      where: { type: { in: ['refund', 'duplicate_refund'] }, status: { in: ['approved', 'failed'] }, ceoApprovalReason: 'cancel_requested' },
+      orderBy: { sentToCeoAt: 'asc' },
+      include: refundInclude,
+    });
+    const pendingWithCeo = await this.prisma.payment.findMany({
       where: { type: 'refund', status: 'pending', ceoApprovalReason: { not: null } },
       orderBy: { sentToCeoAt: 'asc' },
       include: {
@@ -552,6 +592,7 @@ export class CeoMoneyService {
         business: { select: { id: true, code: true, name: true, firstHirePaidAt: true } },
       },
     });
+    const refunds = [...pendingWithCeo, ...cancelRequests];
     // A business refund with no placement (the ₹499 first hire, no one selected in time) is a business refund.
     const firstHireBusinessIds = refunds.filter((r) => !r.placement && !r.jobSeekerId && r.business).map((r) => r.business!.id);
     const selectionsByBusiness = new Map(

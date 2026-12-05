@@ -42,13 +42,45 @@ function words(key: string): string {
 }
 
 /** A short line from the flag's details: its readable text and number fields (ids left out). */
+/** "₹1,234.50" for an amount in paise. */
+function rupeesOf(paise: number): string {
+  return `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+}
+
+/** Plain words for the reasons a payment flag is raised. */
+const REASON_WORDS: Record<string, string> = {
+  amount_mismatch: 'amount does not match',
+  short_possible_tds: 'less than owed (TDS?)',
+  unknown_reference: 'no request has this reference',
+  no_reference: 'no reference in the note',
+  already_succeeded: 'already paid',
+  switched_to_card: 'paid by card instead',
+  set_aside_undone: 'set-aside undone',
+  matched_credit_voided: 'its bank credit was voided',
+};
+
+/**
+ * P2-10 (5 Dec 2026): a flag's evidence in plain words and rupees — never "amount paise: 49900".
+ * An amount paid over what was owed says "₹101 more", not "short by 0".
+ */
 export function flagEvidence(details: unknown): string {
   if (!details || typeof details !== 'object') return '—';
-  const parts = Object.entries(details as Record<string, unknown>)
-    .filter(([k, v]) => (typeof v === 'string' || typeof v === 'number') && !/id$/i.test(k))
-    .slice(0, 3)
-    .map(([k, v]) => `${words(k).toLowerCase()}: ${String(v)}`);
-  return parts.length ? parts.join(' · ') : '—';
+  const d = details as Record<string, unknown>;
+  const num = (k: string) => (typeof d[k] === 'number' ? (d[k] as number) : null);
+  const parts: string[] = [];
+  if (typeof d.reason === 'string') parts.push(REASON_WORDS[d.reason] ?? words(d.reason).toLowerCase());
+  const received = num('amountPaise') ?? num('receivedAmountPaise');
+  const expected = num('expectedAmountPaise');
+  if (received !== null) parts.push(`received ${rupeesOf(received)}`);
+  if (expected !== null) parts.push(`owed ${rupeesOf(expected)}`);
+  if (received !== null && expected !== null && received !== expected) parts.push(received > expected ? `${rupeesOf(received - expected)} more` : `${rupeesOf(expected - received)} less`);
+  else if (num('shortByPaise')) parts.push(`${rupeesOf(num('shortByPaise')!)} less`);
+  for (const [k, v] of Object.entries(d)) {
+    if (parts.length >= 4) break;
+    if (k === 'reason' || /paise$/i.test(k) || /id$/i.test(k)) continue;
+    if (typeof v === 'string' || typeof v === 'number') parts.push(`${words(k).toLowerCase()}: ${String(v)}`);
+  }
+  return parts.length ? parts.slice(0, 4).join(' · ') : '—';
 }
 
 export function useMoneyFlags(kinds: string[]) {

@@ -15,6 +15,7 @@ import { formatDateIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { formatINR } from '../../../lib/format/money';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { useAuth } from '../../../auth/AuthProvider';
 import { FormAction, maxChars, Note, utrWarning } from '../_kit/kit';
 import { approveAndPay, daysLeftText, detailsText, rejectRefund, sendToCeo, type RefundRow } from '../_kit/refunds';
 import { PayoutDetailsLink } from '../_kit/payoutLink';
@@ -55,6 +56,8 @@ export default function RefundDetail() {
   const [utr, setUtr] = useState('');
   const [name, setName] = useState('');
   const todayIst = istDateKey(useNow(60_000));
+  const { session } = useAuth();
+  const isCeo = session?.staff.role === 'ceo';
   const [paidOn, setPaidOn] = useState('');
   const pay = useMutation({
     mutationFn: () => approveAndPay(d!.row!, { utr: utr.trim(), receiverNameShown: name.trim(), paidOn: paidOn || todayIst }),
@@ -173,7 +176,23 @@ export default function RefundDetail() {
                       success="Sent to the CEO"
                     />
                   )}
-                  {row && (
+                  {/* P2-05 (5 Dec 2026): an approved refund is cancelled only by the CEO: Finance asks, with the reason. */}
+                  {row && !isCeo && (row.paymentStatus === 'approved' || row.paymentStatus === 'failed') && (
+                    <FormAction
+                      label="Ask the CEO to cancel"
+                      title="Ask the CEO to cancel this refund"
+                      description="It is already approved, so only the CEO can cancel it. It leaves your pay list and goes to the CEO's Refund approvals with your reason; the CEO cancels it or approves it again."
+                      confirmLabel="Send to the CEO"
+                      fields={[{ name: 'reason', kind: 'text', label: 'Why it should be cancelled', required: true, check: maxChars(500) }]}
+                      run={async (v) => {
+                        const res = await api.post(`/finance/refunds/${encodeURIComponent(row.ref)}/ask-ceo-cancel`, { reason: String(v.reason).trim() });
+                        navigate(to('FN-Refunds'));
+                        return res;
+                      }}
+                      success="Sent to the CEO to cancel"
+                    />
+                  )}
+                  {row && (isCeo || !(row.paymentStatus === 'approved' || row.paymentStatus === 'failed')) && (
                     <FormAction
                       label="Reject"
                       variant="danger"

@@ -65,6 +65,8 @@ interface Response {
     openingBalance?: OpeningBalance | null;
     /** NB-02: the one day that can be closed next (oldest open day overall). */
     nextDayToClose?: string | null;
+    /** P2-01: where the books start (opening balance day, else the first money in the books). */
+    booksStartDay?: string | null;
     /** NB-05: a period over 62 days shows the newest 62, from this day. */
     cutBeforeDay?: string | null;
   };
@@ -75,6 +77,7 @@ function statusOf(l: Line): { tone: 'good' | 'warn' | 'crit' | 'muted'; text: st
   if (l.status === 'matched_tds') return { tone: 'warn', text: 'Matched · TDS recorded' };
   if (l.status === 'returned') return { tone: 'muted', text: 'Returned to payer' };
   if (l.status === 'ignored') return { tone: 'muted', text: 'Set aside' };
+  if (l.status === 'duplicate') return { tone: 'warn', text: 'Paid twice · refund owed' };
   return { tone: 'good', text: l.reference && l.direction === 'debit' ? `Matched · ${l.source === 'expense' ? 'ref' : 'UTR'} ${l.reference}` : 'Matched' };
 }
 
@@ -128,7 +131,7 @@ function ReopenDay({ d }: { d: Day }) {
 }
 
 /** M-5 (5 Dec 2026): the balance on the statement at the start of one day, typed once so the books do not start at ₹0. */
-function OpeningBalanceCard({ ob, today }: { ob: OpeningBalance | null | undefined; today: string }) {
+function OpeningBalanceCard({ ob, today, startDay }: { ob: OpeningBalance | null | undefined; today: string; startDay?: string | null }) {
   if (ob) {
     return (
       <div className="rule" style={{ borderLeftColor: 'var(--line-strong)', fontSize: 12.5 }}>
@@ -146,7 +149,7 @@ function OpeningBalanceCard({ ob, today }: { ob: OpeningBalance | null | undefin
         title="Set the opening balance"
         description="Copy the opening balance from the statement for that day (the closing balance of the day before). It is logged with your name."
         fields={[
-          { name: 'day', kind: 'date', label: 'Books start on', required: true, initial: today, max: today },
+          { name: 'day', kind: 'date', label: 'Books start on', required: true, initial: startDay ?? today, max: today, hint: startDay ? 'The first day with money in our books (change it if the account was used earlier)' : undefined },
           { name: 'amountPaise', kind: 'money', label: 'Balance at the start of that day', required: true },
           { name: 'note', kind: 'text', label: 'Note (optional)', placeholder: 'e.g. from the 30 Nov statement' },
         ]}
@@ -242,7 +245,7 @@ export default function Bank() {
       header: 'Status',
       cell: (r) =>
         r.beforeOpening ? (
-          <StatusPill tone="muted">Before the opening balance</StatusPill>
+          <StatusPill tone="muted">{d?.summary.openingBalance ? 'Before the opening balance' : 'Before the books start'}</StatusPill>
         ) : r.closed?.stale ? (
           <>
             <StatusPill tone="warn">Changed after closing</StatusPill>
@@ -285,7 +288,7 @@ export default function Bank() {
         <StatTile label="Lines to sort out" value={d?.summary.linesToSort ?? '—'} tone="red" loading={loading} to={`${to('FN-MoneyIn')}?status=needs`} />
         <StatTile label="Last day fully matched" value={d?.summary.lastClosedDay ? dayLabel(d.summary.lastClosedDay) : '—'} tone="gold" loading={loading} />
       </StatGrid>
-      {d && <OpeningBalanceCard ob={d.summary.openingBalance} today={istDateKey(now)} />}
+      {d && <OpeningBalanceCard ob={d.summary.openingBalance} today={istDateKey(now)} startDay={d.summary.booksStartDay} />}
       <FilterPanel>
         <SelectFilter
           label="Type"

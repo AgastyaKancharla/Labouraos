@@ -9,7 +9,8 @@ import { formatINR } from './money';
  * - Finance can always send anything to the CEO.
  * The CEO is never limited.
  */
-export type CeoApprovalReason = 'above_finance_limit' | 'goodwill' | 'sent_by_finance';
+/** cancel_requested (5 Dec 2026): Finance asked the CEO to cancel an approved refund; its status is unchanged. */
+export type CeoApprovalReason = 'above_finance_limit' | 'goodwill' | 'sent_by_finance' | 'cancel_requested';
 
 export interface BusinessRefundApprovalInput {
   actorRole: string;
