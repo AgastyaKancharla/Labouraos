@@ -343,7 +343,13 @@ describe('Phase 21 Task 4: leave and corrections', () => {
       where: { staffId: agent.id, date: new Date('2027-05-24T00:00:00.000Z') },
     });
     expect(day).toMatchObject({ dayType: 'leave', leaveKind: 'casual', leaveRequestId: second.body.id });
-    expect((await decide(managerA, 'leave', second.body.id, 'overturn', { reason: 'again' })).status).toBe(400);
+    // 5 Dec: an overturned decision can be overturned once more (back to rejected), with a reason.
+    expect((await decide(managerA, 'leave', second.body.id, 'overturn', {})).status).toBe(400);
+    const back = await decide(managerA, 'leave', second.body.id, 'overturn', { reason: 'Cover not found after all' });
+    expect(back.status).toBe(201);
+    expect(back.body).toMatchObject({ status: 'rejected', overturned: { by: { id: managerA.id }, reason: 'Cover not found after all' } });
+    const audits = await prisma.auditLog.count({ where: { action: 'attendance.leave_overturned', actorId: managerA.id } });
+    expect(audits).toBeGreaterThanOrEqual(2);
   });
 
   it('applies an approved correction, recalculates the day, and sends the third correction in a month to the Manager', async () => {
