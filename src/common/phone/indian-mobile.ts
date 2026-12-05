@@ -143,16 +143,24 @@ export function phoneSearchTerm(
 }
 
 /**
- * The phone part of a list's search box (CEO, Manager and Team Lead lists of
- * job seekers, businesses and partners): a full number in any spelling matches
- * that number exactly, exactly 4 digits match the last 4, and nothing else
- * touches the phone. Never a "contains" match: a code like "JS-00001" or a
- * partial run of digits would otherwise find people whose hidden digits
- * contain it, and the masked digits could be worked out from the results
- * (Security AC-2; Team Lead browser test B9, 5 Dec).
+ * The phone part of a list's search box (job seekers, businesses and
+ * partners). For Managers and Team Leads (and by default): a full number in
+ * any spelling matches that number exactly, exactly 4 digits match the last 4,
+ * and nothing else touches the phone — never a "contains" match, so a code
+ * like "JS-00001" or a partial run of digits cannot find people whose hidden
+ * digits contain it (Security AC-2; Team Lead browser test B9, 5 Dec).
+ * `contains` is only for the CEO's own C-screens, where he sees full numbers
+ * anyway (AGENTS.md §7, AC-2): a search of digits only (no letters, so never a
+ * code) of at least 3 digits matches anywhere in the number.
  */
-export function phoneSearchWhere(query: string): { phone: { in: string[] } } | { phone: { endsWith: string } } | null {
+export function phoneSearchWhere(
+  query: string,
+  options: { contains?: boolean } = {},
+): { phone: { in: string[] } } | { phone: { endsWith: string } } | { phone: { contains: string } } | null {
   const term = phoneSearchTerm(query);
-  if (!term) return null;
-  return term.kind === 'exact' ? { phone: { in: term.values } } : { phone: { endsWith: term.digits } };
+  if (term) return term.kind === 'exact' ? { phone: { in: term.values } } : { phone: { endsWith: term.digits } };
+  if (!options.contains) return null;
+  const q = String(query ?? '').trim();
+  const digits = q.replace(/\D/g, '');
+  return !/[\p{L}]/u.test(q) && digits.length >= 3 ? { phone: { contains: digits } } : null;
 }

@@ -43,6 +43,8 @@ export interface JobSeekerListQuery {
   scope?: Prisma.JobSeekerWhereInput;
   /** 'paid': the date range is when they paid, not when they registered (T-Home "Paid" number). */
   dateField?: string;
+  /** The CEO's own list only: digits match anywhere in the phone (he sees full numbers; AC-2). Never for Managers or Team Leads. */
+  phoneContains?: boolean;
 }
 
 export interface JobSeekerRow {
@@ -123,7 +125,7 @@ export class CeoJobSeekersService {
     if (created) and.push(query.dateField === 'paid' ? { paymentReceivedAt: created } : { createdAt: created });
     if (query.search) {
       const s = query.search;
-      const phoneMatch = phoneSearchWhere(s);
+      const phoneMatch = phoneSearchWhere(s, { contains: query.phoneContains === true });
       and.push({
         OR: [
           { name: contains(s) },

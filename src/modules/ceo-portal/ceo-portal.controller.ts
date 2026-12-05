@@ -108,6 +108,7 @@ export class CeoPortalController {
       trade: cleanOption(q.trade),
       kyc: cleanOption(q.kyc),
       sort: cleanOption(q.sort),
+      phoneContains: true,
     });
   }
 
@@ -158,6 +159,7 @@ export class CeoPortalController {
       agent: cleanOption(q.agent),
       area: cleanOption(q.area),
       type: cleanOption(q.type),
+      phoneContains: true,
     });
   }
 
@@ -275,6 +277,7 @@ export class CeoPortalController {
       type: cleanOption(q.type),
       payout: cleanOption(q.payout),
       checks: cleanOption(q.checks),
+      phoneContains: true,
     });
   }
 

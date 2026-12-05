@@ -177,5 +177,13 @@ describe('Indian mobile numbers: one stored format (+91 and 10 digits)', () => {
         expect([notPhone, phoneSearchWhere(notPhone)]).toEqual([notPhone, null]);
       }
     });
+
+    it('lets only the CEO\'s own list match digits anywhere, and never a code (AC-2)', () => {
+      expect(phoneSearchWhere('43210', { contains: true })).toEqual({ phone: { contains: '43210' } });
+      expect(phoneSearchWhere('3210', { contains: true })).toEqual({ phone: { endsWith: '3210' } });
+      for (const notPhone of ['JS-00001', 'BZ-00013', 'Sri Sai 123', '12']) {
+        expect([notPhone, phoneSearchWhere(notPhone, { contains: true })]).toEqual([notPhone, null]);
+      }
+    });
   });
 });

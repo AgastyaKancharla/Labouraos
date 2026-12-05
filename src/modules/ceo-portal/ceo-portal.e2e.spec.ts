@@ -238,7 +238,7 @@ describe('CEO portal endpoints', () => {
     expect(list.body.rows[0]).toMatchObject({ id: seeker.id, guaranteeDaysLeft: 30, kyc: 'none' });
   });
 
-  it('matches a phone only by the full number or its last 4 digits, never by digits from the middle (B9, 5 Dec)', async () => {
+  it('the CEO\'s list matches a phone by digits, but a code-shaped search never reaches the phone (B9, 5 Dec)', async () => {
     const seeker = await makePaidSeeker(0);
     const ids = async (search: string) => {
       const res = await request(server()).get('/ceo/job-seekers').query({ search, pageSize: 100 }).set('Authorization', `Bearer ${tokens.ceo}`).expect(200);
@@ -248,12 +248,10 @@ describe('CEO portal endpoints', () => {
     expect(await ids(national)).toContain(seeker.id);
     expect(await ids(`0${national}`)).toContain(seeker.id);
     expect(await ids(national.slice(-4))).toContain(seeker.id);
-    // Digits from inside the hidden part, or a code-shaped search, never reach the phone.
-    // (The test seeker's code holds the same timestamp, so skip any run that is also in the code.)
-    const inside = [national.slice(0, 6), national.slice(1, 7), national.slice(0, 8), national.slice(2, 9)].filter((d) => !seeker.code.includes(d));
-    expect(inside.length).toBeGreaterThan(0);
-    for (const digits of inside) expect([digits, await ids(digits)]).toEqual([digits, expect.not.arrayContaining([seeker.id])]);
-    expect(await ids('JS-00001')).not.toContain(seeker.id);
+    // The CEO sees full numbers, so his own list keeps its "contains" search (AGENTS.md §7, AC-2).
+    expect(await ids(national.slice(1, 7))).toContain(seeker.id);
+    // A code is never read as phone digits.
+    expect(await ids(`JS-${national.slice(2, 7)}`)).not.toContain(seeker.id);
   });
 
   it('shows on the list the hits that count, the same number as the profile (B5, 5 Dec)', async () => {

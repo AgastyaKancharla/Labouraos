@@ -36,6 +36,8 @@ export interface ListQuery {
   businessScope?: Prisma.BusinessWhereInput;
   /** Manager portal: only these vacancies (record-scope.ts). The CEO passes none. */
   vacancyScope?: Prisma.VacancyWhereInput;
+  /** The CEO's own list only: digits match anywhere in the phone (he sees full numbers; AC-2). Never for Managers or Team Leads. */
+  phoneContains?: boolean;
 }
 
 const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out', 'replaced', 'completed', 'guarantee_ended'];
@@ -63,7 +65,7 @@ export class CeoBusinessesService {
     const created = dateFilter(q.range);
     if (created) and.push({ createdAt: created });
     if (q.search) {
-      const phoneMatch = phoneSearchWhere(q.search);
+      const phoneMatch = phoneSearchWhere(q.search, { contains: q.phoneContains === true });
       and.push({
         OR: [
           { name: contains(q.search) },

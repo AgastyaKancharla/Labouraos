@@ -606,12 +606,12 @@ export class CeoMoneyService {
   async referrals(
     range: Partial<DateRange>,
     page: PageRequest,
-    filters: { search?: string; type?: string; payout?: string; checks?: string; scope?: Prisma.ReferralWhereInput },
+    filters: { search?: string; type?: string; payout?: string; checks?: string; scope?: Prisma.ReferralWhereInput; phoneContains?: boolean },
   ) {
     const and: Prisma.ReferralWhereInput[] = [{ anonymisedAt: null }];
     if (filters.scope) and.push(filters.scope);
     if (filters.search) {
-      const phoneMatch = phoneSearchWhere(filters.search);
+      const phoneMatch = phoneSearchWhere(filters.search, { contains: filters.phoneContains === true });
       and.push({ OR: [{ name: contains(filters.search) }, { code: contains(filters.search) }, ...(phoneMatch ? [phoneMatch] : [])] });
     }
     if (filters.type) and.push({ type: filters.type });
