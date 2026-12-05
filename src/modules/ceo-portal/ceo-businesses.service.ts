@@ -531,11 +531,18 @@ export class CeoBusinessesService {
         take: q.page.pageSize,
         include: {
           business: { select: { id: true, name: true, locality: true } },
-          _count: { select: { candidateIntroductions: true, interviews: true } },
+          _count: { select: { interviews: true } },
         },
       }),
     ]);
     const pool = await this.poolByTrade();
+    // 5 Dec (browser test N3): "Shown" counts job seekers shown to the owner, once each — the
+    // same number as the vacancy page's "Shown to owner" (an introduction can repeat).
+    const intros = vacancies.length
+      ? await this.prisma.candidateIntroduction.groupBy({ by: ['vacancyId', 'jobSeekerId'], where: { vacancyId: { in: vacancies.map((v) => v.id) } } })
+      : [];
+    const shownBy = new Map<string, number>();
+    for (const row of intros) if (row.vacancyId) shownBy.set(row.vacancyId, (shownBy.get(row.vacancyId) ?? 0) + 1);
     const rows = vacancies.map((v) => ({
       id: v.id,
       code: v.code,
@@ -552,7 +559,7 @@ export class CeoBusinessesService {
       openDays: daysSince(v.createdAt, now),
       // Active, paid job seekers in the same trade (the matching page narrows by distance, salary and shift).
       matches: pool.get(v.tradeSkill.toLowerCase()) ?? 0,
-      shown: v._count.candidateIntroductions,
+      shown: shownBy.get(v.id) ?? 0,
       interviews: v._count.interviews,
       status: v.status,
       createdAt: v.createdAt.toISOString(),
