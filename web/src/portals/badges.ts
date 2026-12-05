@@ -65,13 +65,14 @@ function financeCounts(): Promise<FinanceCounts> {
   return financeCountsInFlight.promise;
 }
 
-export const BADGE_REFRESH_MS = 60_000;
+/** Every 90 seconds (was 60): the badges poll from every screen of every senior (CEO browser test 5 Dec). */
+export const BADGE_REFRESH_MS = 90_000;
 
 export function badgeQueryKey(source: BadgeSource) {
   return ['nav-badge', source] as const;
 }
 
-/** Counts for every badge in a sidebar, refreshed every minute. */
+/** Counts for every badge in a sidebar, refreshed every 90 seconds. */
 export function useNavBadgeCounts(sidebar: SidebarConfig | undefined): Partial<Record<BadgeSource, number>> {
   const sources = Array.from(
     new Set(

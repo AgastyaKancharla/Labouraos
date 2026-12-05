@@ -16,6 +16,15 @@ export const PAYOUT_DUE_STATUSES = ['pending', 'approved', 'processing'];
 export const PAYOUT_TYPES = ['referral_payout', 'joining_reward'];
 export const REFUND_TYPES = ['refund', 'duplicate_refund'];
 
+/**
+ * "Vacancies this week" on Field ops, the Command Center's Field Ops card and its
+ * team card: vacancies field agents captured in the last 7 days (CEO browser test
+ * 5 Dec, NB-24 — Field ops counted every vacancy, 11 against the cards' 4).
+ */
+export function fieldVacanciesThisWeekWhere(now: Date): { createdAt: { gte: Date; lte: Date }; capturedBy: { role: 'field_agent' } } {
+  return { createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS), lte: now }, capturedBy: { role: 'field_agent' } };
+}
+
 export interface DateRange {
   from: Date;
   to: Date;

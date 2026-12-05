@@ -167,6 +167,17 @@ describe('WhatsApp first, SMS as backup (Master Guide rev 211)', () => {
     expect(wa1.channel).toBe('whatsapp');
   });
 
+  it('the same message twice in the evening: the morning sends its SMS once, the other backup is skipped (NB-31)', async () => {
+    const p = person();
+    const a = await messaging.sendPreferWhatsApp({ ...p, template: 'payment_receipt', variables: { link: 'https://x/r/a' } }, ist(20, 40));
+    const b = await messaging.sendPreferWhatsApp({ ...p, template: 'payment_receipt', variables: { link: 'https://x/r/b' } }, ist(20, 45));
+    await messaging.sweepSmsBackups(ist(10, 0, 26));
+    expect(sms.sent.filter((m) => m.phone === p.recipientPhone)).toHaveLength(1);
+    const rows = await prisma.messageLog.findMany({ where: { id: { in: [a.id!, b.id!] } } });
+    expect(rows.map((r) => r.smsBackup).sort()).toEqual([SMS_BACKUP.sent, SMS_BACKUP.skipped].sort());
+    expect(rows.every((r) => r.smsBackupPayload === null)).toBe(true);
+  });
+
   it('the both-channel exceptions go on WhatsApp and SMS together and never get a backup', async () => {
     const p = person();
     const both = await messaging.sendBoth({ ...p, template: 'call_attempt_notice', variables: { candidateName: 'Ravi', trade: 'cook' } });
