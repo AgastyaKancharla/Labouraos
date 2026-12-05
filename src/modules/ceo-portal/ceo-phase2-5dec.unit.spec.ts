@@ -19,6 +19,14 @@ describe('CEO phase 2 fixes, 5 Dec 2026', () => {
   };
 
   describe('C2-30: a ₹499 paid outside the app is the money received, GST inside it', () => {
+    it('GST is 0 until Laboura is GST-registered (Settings rate 0), then the agreement\'s rate', async () => {
+      const { paidOutsideGstPercent } = await import('../first-hire/first-hire.rules');
+      expect(paidOutsideGstPercent(0, 18)).toBe(0);
+      expect(paidOutsideGstPercent(18, 18)).toBe(18);
+      expect(paidOutsideGstPercent(18, null)).toBe(18);
+      expect(paidOutsideGstPercent(null, 18)).toBe(0);
+    });
+
     it('₹499 at 18% is ₹422.88 + ₹76.12; at 0% all fee; never ₹588.82', () => {
       expect(firstHirePaidOutsideAmount(49_900, 18)).toEqual({ feePaise: 42_288, gstPaise: 7_612, amountPaise: 49_900 });
       expect(firstHirePaidOutsideAmount(49_900, 0)).toEqual({ feePaise: 49_900, gstPaise: 0, amountPaise: 49_900 });
@@ -44,7 +52,10 @@ describe('CEO phase 2 fixes, 5 Dec 2026', () => {
         .toEqual({ feePaise: 257_712, gstPaise: 46_388 });
     });
 
-    it('the older paid-outside backfill records ₹499 (not ₹499 + GST) at an 18% agreement', async () => {
+    it.each([
+      ['not GST-registered (Settings GST 0): exactly ₹499, no GST', 0, { invoiceFeePaise: 49_900, invoiceGstPaise: 0 }],
+      ['GST-registered: GST at the agreement\'s 18% inside the ₹499', 18, { invoiceFeePaise: 42_288, invoiceGstPaise: 7_612 }],
+    ])('the older paid-outside backfill records ₹499 (not ₹499 + GST) at an 18% agreement — %s', async (_label, settingsGst, invoice) => {
       const created: Array<Record<string, unknown>> = [];
       const tx = {
         payment: { findFirst: jest.fn().mockResolvedValue(null), create: jest.fn(({ data }) => { created.push(data); return Promise.resolve({ id: 'p', code: data.code, amount: data.amount }); }) },
@@ -58,18 +69,18 @@ describe('CEO phase 2 fixes, 5 Dec 2026', () => {
         },
         auditService: { log: jest.fn() },
         idService: { generateCode: jest.fn((k: string) => Promise.resolve(k === 'invoice' ? 'INV-00005' : 'PAY-00020')) },
-        pricingService: { current: jest.fn().mockResolvedValue({ firstHireFeePaise: 49_900, gstPercent: 0 }) },
+        pricingService: { current: jest.fn().mockResolvedValue({ firstHireFeePaise: 49_900, gstPercent: settingsGst }) },
       });
       expect(await service.recordEarlierPaidOutsideFirstHires()).toBe(1);
-      expect(created[0]).toMatchObject({ amount: 49_900, expectedAmountPaise: 49_900, invoiceFeePaise: 42_288, invoiceGstPaise: 7_612 });
+      expect(created[0]).toMatchObject({ amount: 49_900, expectedAmountPaise: 49_900, ...invoice });
     });
 
-    it('corrects the existing ₹588.82 row to ₹499 (invoice ₹422.88 + ₹76.12), as the System, once', async () => {
+    it('corrects the existing ₹588.82 row to exactly ₹499 with no GST while Laboura is not GST-registered, as the System, once', async () => {
       const row = { id: 'pay5', code: 'PAY-00020', amount: 58_882, invoiceCode: 'INV-00005', invoiceFeePaise: 49_900, invoiceGstPaise: 8_982, confirmedAt: new Date('2026-12-02T09:58:00Z'), paidAt: null, city: 'Bengaluru', bankCredit: null, business: { id: 'b10', code: 'BZ-00010', firstHireFeePaise: 49_900 } };
       const updates: Array<Record<string, unknown>> = [];
       const tx = {
         payment: { updateMany: jest.fn(({ data }) => { updates.push(data); return Promise.resolve({ count: 1 }); }) },
-        placement: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
+        placement: { findMany: jest.fn().mockResolvedValue([{ id: 'pl9', code: 'PL-00009', firstHirePlan: 'starter', placementFee: 49_900, gstAmount: 8_982, firstHireCreditPaise: 58_882 }]), update: jest.fn() },
       };
       const audit = { log: jest.fn() };
       const prisma = {
@@ -80,11 +91,16 @@ describe('CEO phase 2 fixes, 5 Dec 2026', () => {
       };
       const service = placementService({ prisma, auditService: audit, pricingService: { current: jest.fn().mockResolvedValue({ firstHireFeePaise: 49_900, gstPercent: 0 }) } });
       expect(await service.correctPaidOutsideFirstHireAmounts()).toBe(1);
-      expect(updates[0]).toEqual({ amount: 49_900, expectedAmountPaise: 49_900, invoiceFeePaise: 42_288, invoiceGstPaise: 7_612 });
+      expect(updates[0]).toEqual({ amount: 49_900, expectedAmountPaise: 49_900, invoiceFeePaise: 49_900, invoiceGstPaise: 0 });
+      expect(tx.placement.update).toHaveBeenCalledWith({ where: { id: 'pl9' }, data: { firstHireCreditPaise: 49_900, placementFee: 49_900, gstAmount: 0 } });
+      // The placement change is in the audit row too (Codex on #287).
       expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
         actorId: 'system', action: 'payment.first_hire_paid_outside_corrected', entityCode: 'PAY-00020',
-        before: expect.objectContaining({ amountPaise: 58_882 }), after: expect.objectContaining({ amountPaise: 49_900, invoiceGstPaise: 7_612 }),
+        before: expect.objectContaining({ amountPaise: 58_882, placements: [{ id: 'pl9', code: 'PL-00009', firstHireCreditPaise: 58_882, placementFee: 49_900, gstAmount: 8_982 }] }),
+        after: expect.objectContaining({ amountPaise: 49_900, invoiceGstPaise: 0, placements: [{ id: 'pl9', code: 'PL-00009', firstHireCreditPaise: 49_900, placementFee: 49_900, gstAmount: 0 }] }),
+        changedFields: expect.arrayContaining(['amount', 'placement.firstHireCreditPaise']),
       }));
+      tx.placement.findMany.mockResolvedValue([]);
       // Run again: the row is ₹499 now, so nothing changes.
       prisma.payment.findMany.mockResolvedValueOnce([{ ...row, amount: 49_900 }]);
       updates.length = 0;
@@ -96,6 +112,19 @@ describe('CEO phase 2 fixes, 5 Dec 2026', () => {
       prisma.payment.findMany.mockResolvedValueOnce([row]);
       prisma.monthClose.findUnique.mockResolvedValueOnce({ status: 'closed' });
       expect(await service.correctPaidOutsideFirstHireAmounts()).toBe(0);
+    });
+
+    it('once GST-registered, the corrected ₹499 carries the agreement\'s GST inside it (₹422.88 + ₹76.12)', async () => {
+      const row = { id: 'pay5', code: 'PAY-00020', amount: 58_882, invoiceCode: 'INV-00005', invoiceFeePaise: 49_900, invoiceGstPaise: 8_982, confirmedAt: new Date('2026-12-02T09:58:00Z'), paidAt: null, city: 'Bengaluru', bankCredit: null, business: { id: 'b10', code: 'BZ-00010', firstHireFeePaise: 49_900 } };
+      const updates: Array<Record<string, unknown>> = [];
+      const tx = { payment: { updateMany: jest.fn(({ data }) => { updates.push(data); return Promise.resolve({ count: 1 }); }) }, placement: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn() } };
+      const service = placementService({
+        prisma: { payment: { findMany: jest.fn().mockResolvedValue([row]) }, businessAgreement: { findFirst: jest.fn().mockResolvedValue({ gstPercent: 18 }) }, monthClose: { findUnique: jest.fn().mockResolvedValue(null) }, $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)) },
+        auditService: { log: jest.fn() },
+        pricingService: { current: jest.fn().mockResolvedValue({ firstHireFeePaise: 49_900, gstPercent: 18 }) },
+      });
+      expect(await service.correctPaidOutsideFirstHireAmounts()).toBe(1);
+      expect(updates[0]).toEqual({ amount: 49_900, expectedAmountPaise: 49_900, invoiceFeePaise: 42_288, invoiceGstPaise: 7_612 });
     });
 
     it('records a new paid-outside ₹499 as ₹499 too (FirstHireService.recordPaidOutside)', async () => {
@@ -121,7 +150,8 @@ describe('CEO phase 2 fixes, 5 Dec 2026', () => {
         status: jest.fn().mockResolvedValue({}),
       });
       await service.recordPaidOutside('BZ-1', { note: 'cash to Sanket, 2 Dec', method: 'cash' }, { id: 'ceo', role: 'ceo' });
-      expect(created[0]).toMatchObject({ amount: 49_900, expectedAmountPaise: 49_900, invoiceFeePaise: 42_288, invoiceGstPaise: 7_612, method: 'cash' });
+      // Not GST-registered (Settings GST 0): exactly ₹499, no GST, whatever the agreement froze.
+      expect(created[0]).toMatchObject({ amount: 49_900, expectedAmountPaise: 49_900, invoiceFeePaise: 49_900, invoiceGstPaise: 0, method: 'cash' });
     });
   });
 
@@ -248,12 +278,20 @@ describe('CEO phase 2 fixes, 5 Dec 2026', () => {
   it('C2-11: a dry run never becomes the last run; it is shown apart', async () => {
     const real = { jobName: RETENTION_JOB_NAME, details: { executedAt: '2026-12-04T20:30:00Z', dryRun: false, profilesAnonymised: { total: 0 } } };
     const oldDry = { jobName: RETENTION_JOB_NAME, details: { executedAt: '2026-12-05T10:10:00Z', dryRun: true, profilesAnonymised: { total: 0 } } };
-    const prisma = { jobRun: { findMany: jest.fn().mockResolvedValue([oldDry, real]) } };
+    const newDry = { jobName: RETENTION_DRY_RUN_JOB_NAME, createdAt: new Date('2026-12-05T09:00:00Z'), details: { executedAt: '2026-12-05T09:00:00Z', dryRun: true, profilesAnonymised: { total: 0 } } };
+    const older = { ...oldDry, createdAt: new Date('2026-12-05T10:10:00Z') };
+    const prisma = {
+      jobRun: {
+        findFirst: jest.fn(({ where }) => Promise.resolve(where.jobName === RETENTION_DRY_RUN_JOB_NAME ? newDry : where.details ? older : real)),
+      },
+    };
     const service = Object.create(RetentionService.prototype) as RetentionService;
     Object.assign(service, { prisma });
     expect((await service.getLatestSummary())?.executedAt.toISOString()).toBe('2026-12-04T20:30:00.000Z');
+    // The real run is the newest row that is not a dry run, queried directly (no window).
+    expect(prisma.jobRun.findFirst.mock.calls[0][0].where).toEqual({ jobName: RETENTION_JOB_NAME, outcome: 'success', NOT: { details: { path: ['dryRun'], equals: true } } });
+    // The last dry run: its own row, or an older one logged under the nightly name — the newer of the two.
     expect((await service.getLatestDryRun())?.executedAt.toISOString()).toBe('2026-12-05T10:10:00.000Z');
-    expect(prisma.jobRun.findMany.mock.calls[1][0].where.jobName).toEqual({ in: [RETENTION_DRY_RUN_JOB_NAME, RETENTION_JOB_NAME] });
   });
 
   it('C2-07: open result-due reminders whose interview already has a result (or was moved) close, once', async () => {
@@ -272,6 +310,22 @@ describe('CEO phase 2 fixes, 5 Dec 2026', () => {
     expect(reviewFlags.resolveAutomatically).toHaveBeenCalledWith('fl70', 'The interview result was recorded (selected)');
     expect(reviewFlags.resolveAutomatically).toHaveBeenCalledWith('fl71', 'The interview was moved to a new time');
     expect(reviewFlags.resolveAutomatically).not.toHaveBeenCalledWith('fl72', expect.anything());
+  });
+
+  it('C2-07: the cleanup pages through every open reminder (500 at a time), not only the first page', async () => {
+    const page1 = Array.from({ length: 500 }, (_, i) => ({ id: `f${String(i).padStart(4, '0')}`, subjectId: 'i-open' }));
+    const page2 = [{ id: 'f9999', subjectId: 'i-done' }];
+    const reviewFlags = { resolveAutomatically: jest.fn().mockResolvedValue(undefined) };
+    const prisma = {
+      reviewFlag: { findMany: jest.fn().mockResolvedValueOnce(page1).mockResolvedValueOnce(page2) },
+      interview: { findMany: jest.fn(({ where }) => Promise.resolve(where.id.in.includes('i-done') ? [{ id: 'i-done', status: 'completed', result: 'not_selected', resultRecordedAt: new Date() }] : [{ id: 'i-open', status: 'confirmed', result: null, resultRecordedAt: null }])) },
+    };
+    const service = Object.create(InterviewService.prototype) as InterviewService;
+    Object.assign(service, { prisma, reviewFlags, resultReminderLogger: { warn: jest.fn() } });
+    expect(await service.closeAnsweredResultReminders()).toBe(1);
+    expect(prisma.reviewFlag.findMany).toHaveBeenCalledTimes(2);
+    expect(prisma.reviewFlag.findMany.mock.calls[1][0].where.id).toEqual({ gt: 'f0499' });
+    expect(reviewFlags.resolveAutomatically).toHaveBeenCalledWith('f9999', 'The interview result was recorded (not selected)');
   });
 
   it('C2-13: a fee or GST over 100% is refused by the server', async () => {

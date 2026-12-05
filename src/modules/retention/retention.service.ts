@@ -270,26 +270,20 @@ export class RetentionService {
 
   /** The last real (not dry) run. A dry run logged before C2-11 under the same name is skipped. */
   async getLatestSummary(): Promise<RetentionSummary | null> {
-    const rows = await this.prisma.jobRun.findMany({
-      where: {
-        jobName: RETENTION_JOB_NAME,
-        outcome: 'success',
-      },
+    const latest = await this.prisma.jobRun.findFirst({
+      where: { jobName: RETENTION_JOB_NAME, outcome: 'success', NOT: { details: { path: ['dryRun'], equals: true } } },
       orderBy: { createdAt: 'desc' },
-      take: 20,
     });
-    const latest = (rows ?? []).find((r) => r.details && !(r.details as Record<string, unknown>).dryRun);
-    return latest ? this.summaryOf(latest.details as Record<string, unknown>) : null;
+    return latest?.details ? this.summaryOf(latest.details as Record<string, unknown>) : null;
   }
 
-  /** C2-11: the last dry run (shown apart, as "last dry run"). */
+  /** C2-11: the last dry run (shown apart, as "last dry run"): its own row name, or one logged before under the nightly name. */
   async getLatestDryRun(): Promise<RetentionSummary | null> {
-    const rows = await this.prisma.jobRun.findMany({
-      where: { jobName: { in: [RETENTION_DRY_RUN_JOB_NAME, RETENTION_JOB_NAME] }, outcome: 'success' },
-      orderBy: { createdAt: 'desc' },
-      take: 20,
-    });
-    const latest = (rows ?? []).find((r) => r.details && (r.details as Record<string, unknown>).dryRun);
+    const [own, older] = await Promise.all([
+      this.prisma.jobRun.findFirst({ where: { jobName: RETENTION_DRY_RUN_JOB_NAME, outcome: 'success' }, orderBy: { createdAt: 'desc' } }),
+      this.prisma.jobRun.findFirst({ where: { jobName: RETENTION_JOB_NAME, outcome: 'success', details: { path: ['dryRun'], equals: true } }, orderBy: { createdAt: 'desc' } }),
+    ]);
+    const latest = [own, older].filter((r) => r?.details).sort((a, b) => b!.createdAt.getTime() - a!.createdAt.getTime())[0];
     return latest ? this.summaryOf(latest.details as Record<string, unknown>) : null;
   }
 

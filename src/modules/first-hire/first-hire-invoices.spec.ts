@@ -100,11 +100,11 @@ describe('FirstHireService: invoices and a ₹499 paid outside the app', () => {
     const { service, tx, created, audit } = make();
     await service.recordPaidOutside('biz-1', { note: 'Cash at the shop, 26 Nov', method: 'cash' }, { id: 'fin-1', role: 'finance' }, NOW);
     expect(created).toHaveLength(1);
-    // C2-30 (5 Dec): the payment is the ₹499 received; GST at the agreement's rate (18% here) is
-    // inside it (₹422.88 + ₹76.12), never added on top.
+    // C2-30 (5 Dec): the payment is the ₹499 received, never ₹499 + GST; Laboura is not
+    // GST-registered (Settings GST 0), so no GST though the agreement froze 18%.
     expect(created[0]).toMatchObject({
       type: 'first_hire_fee', amount: 49_900, status: 'succeeded', method: 'cash', confirmedBy: 'recorded_outside',
-      confirmedByStaffId: 'fin-1', confirmedAt: NOW, businessId: 'biz-1', invoiceCode: expect.stringMatching(/^INV-/), invoiceFeePaise: 42_288, invoiceGstPaise: 7_612,
+      confirmedByStaffId: 'fin-1', confirmedAt: NOW, businessId: 'biz-1', invoiceCode: expect.stringMatching(/^INV-/), invoiceFeePaise: 49_900, invoiceGstPaise: 0,
     });
     // Only marked paid if it was not already (counted once), and the open in-app request is closed.
     expect(tx.business.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'biz-1', firstHirePaidAt: null } }));

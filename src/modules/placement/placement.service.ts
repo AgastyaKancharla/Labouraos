@@ -76,7 +76,7 @@ import { MessagingService } from '../message/messaging.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { CustomerNotificationService } from '../customer-notification/customer-notification.service';
 import { placementInvoiceAmounts } from './placement-invoice';
-import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FIRST_HIRE_OUTSIDE_CONFIRMED_BY, FirstHirePlan, firstHireFee, firstHirePaidOutsideAmount, firstHireRefundDue, firstHireRequestAmount, gstInside, isFirstHirePlan, splitFirstHireCredit } from '../first-hire/first-hire.rules';
+import { FIRST_HIRE_NO_GUARANTEE_MESSAGE, FIRST_HIRE_OUTSIDE_CONFIRMED_BY, FirstHirePlan, firstHireFee, firstHirePaidOutsideAmount, firstHireRefundDue, firstHireRequestAmount, gstInside, isFirstHirePlan, paidOutsideGstPercent, splitFirstHireCredit } from '../first-hire/first-hire.rules';
 
 export function calculateDaysElapsed(
   startDate: Date,
@@ -1045,7 +1045,7 @@ export class PlacementService {
     for (const business of businesses) {
       const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
       // C2-30 (CEO check 5 Dec 2026): the payment is the ₹499 that was received, GST inside it.
-      const amount = firstHirePaidOutsideAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement?.gstPercent ?? policy.gstPercent);
+      const amount = firstHirePaidOutsideAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, paidOutsideGstPercent(policy.gstPercent, agreement?.gstPercent));
       const paidAt = business.firstHirePaidAt as Date;
       const [code, invoiceCode] = [await this.idService.generateCode('payment'), await this.idService.generateCode('invoice')];
       const payment = await this.prisma.$transaction(async (tx) => {
@@ -1114,8 +1114,10 @@ export class PlacementService {
       if (!business) continue;
       const agreed = business.firstHireFeePaise ?? policy.firstHireFeePaise;
       const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
-      const gstPercent = agreement?.gstPercent ?? policy.gstPercent;
-      const wrong = firstHireRequestAmount(agreed, gstPercent);
+      // What the old code wrote: the ₹499 + GST at the agreement's rate, on top.
+      const wrong = firstHireRequestAmount(agreed, agreement?.gstPercent ?? policy.gstPercent);
+      // What is right: the ₹499 received, GST inside it only once Laboura is GST-registered.
+      const gstPercent = paidOutsideGstPercent(policy.gstPercent, agreement?.gstPercent);
       // Only the exact "₹499 + GST on top" the old code wrote; anything else was typed by a person.
       if (wrong.gstPaise <= 0 || row.amount !== wrong.amountPaise) continue;
       if (row.bankCredit) {
@@ -1130,6 +1132,8 @@ export class PlacementService {
         continue;
       }
       const right = firstHirePaidOutsideAmount(agreed, gstPercent);
+      // Codex on #287: a placement that took the old amount as its credit changes too — audited with it.
+      const placementChanges: Array<{ id: string; code: string; before: Record<string, number | null>; after: Record<string, number | null> }> = [];
       const changed = await this.prisma.$transaction(async (tx) => {
         const updated = await tx.payment.updateMany({
           where: { id: row.id, amount: row.amount, confirmedBy: FIRST_HIRE_OUTSIDE_CONFIRMED_BY },
@@ -1144,7 +1148,7 @@ export class PlacementService {
         // A ₹499 plan placement that took the old amount as its credit is put to the same money.
         const placements = await tx.placement.findMany({
           where: { businessId: business.id, firstHirePlan: { not: null }, firstHireCreditPaise: row.amount },
-          select: { id: true, firstHirePlan: true, placementFee: true, gstAmount: true },
+          select: { id: true, code: true, firstHirePlan: true, placementFee: true, gstAmount: true, firstHireCreditPaise: true },
         });
         for (const placement of placements) {
           const starter = placement.firstHirePlan === 'starter' && placement.placementFee + placement.gstAmount === row.amount;
@@ -1157,15 +1161,21 @@ export class PlacementService {
               gstAmount: starter ? inside.gstPaise : placement.gstAmount,
             },
           });
+          placementChanges.push({
+            id: placement.id,
+            code: placement.code,
+            before: { firstHireCreditPaise: placement.firstHireCreditPaise, placementFee: placement.placementFee, gstAmount: placement.gstAmount },
+            after: { firstHireCreditPaise: right.amountPaise, placementFee: starter ? inside.feePaise : placement.placementFee, gstAmount: starter ? inside.gstPaise : placement.gstAmount },
+          });
         }
         return true;
       });
       if (!changed) continue;
       await this.auditService.log({
         action: 'payment.first_hire_paid_outside_corrected', entityType: 'Payment', entityCode: row.code, actorId: SYSTEM_ACTOR_ID, city: row.city,
-        before: { amountPaise: row.amount, invoiceFeePaise: row.invoiceFeePaise, invoiceGstPaise: row.invoiceGstPaise },
-        after: { amountPaise: right.amountPaise, invoiceFeePaise: row.invoiceCode ? right.feePaise : row.invoiceFeePaise, invoiceGstPaise: row.invoiceCode ? right.gstPaise : row.invoiceGstPaise, businessCode: business.code, invoiceCode: row.invoiceCode },
-        changedFields: ['amount', 'expectedAmountPaise', 'invoiceFeePaise', 'invoiceGstPaise'],
+        before: { amountPaise: row.amount, invoiceFeePaise: row.invoiceFeePaise, invoiceGstPaise: row.invoiceGstPaise, placements: placementChanges.map((p) => ({ id: p.id, code: p.code, ...p.before })) },
+        after: { amountPaise: right.amountPaise, invoiceFeePaise: row.invoiceCode ? right.feePaise : row.invoiceFeePaise, invoiceGstPaise: row.invoiceCode ? right.gstPaise : row.invoiceGstPaise, businessCode: business.code, invoiceCode: row.invoiceCode, placements: placementChanges.map((p) => ({ id: p.id, code: p.code, ...p.after })) },
+        changedFields: ['amount', 'expectedAmountPaise', 'invoiceFeePaise', 'invoiceGstPaise', ...(placementChanges.length ? ['placement.firstHireCreditPaise', 'placement.placementFee', 'placement.gstAmount'] : [])],
         reason: 'C2-30: a ₹499 paid outside the app is the money received (GST inside it), not ₹499 + GST',
       });
       corrected += 1;
@@ -1199,7 +1209,7 @@ export class PlacementService {
       let split: { feePaise: number; gstPaise: number };
       if (row.confirmedBy === FIRST_HIRE_OUTSIDE_CONFIRMED_BY) {
         const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: row.business.id }, orderBy: { signedAt: 'desc' }, select: { gstPercent: true } });
-        split = gstInside(row.amount, agreement?.gstPercent ?? 0);
+        split = gstInside(row.amount, paidOutsideGstPercent((await this.pricingService.current()).gstPercent, agreement?.gstPercent));
       } else {
         split = splitFirstHireCredit(row.amount, row.business.firstHireFeePaise);
       }

@@ -85,6 +85,16 @@ export function firstHirePaidOutsideAmount(firstHireFeePaise: number, gstPercent
   return { ...inside, amountPaise: firstHireFeePaise };
 }
 
+/**
+ * Codex on #287 (C2-30): the GST rate inside a ₹499 paid outside the app. GST is 0 until Laboura
+ * is GST-registered — the Settings GST rate (`PricingPolicy.gstPercent`) is 0 until then (AGENTS.md
+ * §6) — whatever rate an earlier agreement froze; once registered, the signed agreement's rate.
+ */
+export function paidOutsideGstPercent(settingsGstPercent: number | null | undefined, agreementGstPercent: number | null | undefined): number {
+  if (!settingsGstPercent || settingsGstPercent <= 0) return 0;
+  return agreementGstPercent ?? settingsGstPercent;
+}
+
 /** The fee and GST inside an amount that already includes GST at `gstPercent` (paise, rounded once). */
 export function gstInside(amountPaise: number, gstPercent: number): { feePaise: number; gstPaise: number } {
   if (!gstPercent || gstPercent <= 0) return { feePaise: amountPaise, gstPaise: 0 };

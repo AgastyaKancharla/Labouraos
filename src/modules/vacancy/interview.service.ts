@@ -790,39 +790,52 @@ export class InterviewService {
    */
   async closeAnsweredResultReminders(): Promise<number> {
     try {
-      const open = await this.prisma.reviewFlag.findMany({
-        where: { kind: { in: [...RESULT_REMINDER_FLAG_KINDS] }, subjectType: 'interview', status: 'open' },
-        select: { id: true, subjectId: true },
-        take: 500,
-      });
-      if (!open?.length) return 0;
-      const interviews = await this.prisma.interview.findMany({
-        where: { id: { in: [...new Set(open.map((f) => f.subjectId))] } },
-        select: { id: true, status: true, result: true, resultRecordedAt: true },
-      });
-      const byId = new Map(interviews.map((i) => [i.id, i]));
       let closed = 0;
-      for (const flag of open) {
-        const interview = byId.get(flag.subjectId);
-        if (!interview) continue;
-        let resolution: string | null = null;
-        if (interview.resultRecordedAt) {
-          const label = interview.result ? RESULT_LABELS[interview.result] ?? interview.result.replace(/_/g, ' ') : null;
-          resolution = label ? `The interview result was recorded (${label})` : 'The interview result was recorded';
-        } else if (interview.status === 'rescheduled') {
-          resolution = 'The interview was moved to a new time';
-        } else if (interview.status === 'cancelled') {
-          resolution = 'The interview was cancelled';
-        }
-        if (!resolution) continue;
-        await this.reviewFlags.resolveAutomatically(flag.id, resolution);
-        closed += 1;
+      // Codex on #287: every open reminder, page by page (500 at a time, by id), not only the first page.
+      let cursor: string | null = null;
+      for (;;) {
+        const open: Array<{ id: string; subjectId: string }> = (await this.prisma.reviewFlag.findMany({
+          where: { kind: { in: [...RESULT_REMINDER_FLAG_KINDS] }, subjectType: 'interview', status: 'open', ...(cursor ? { id: { gt: cursor } } : {}) },
+          select: { id: true, subjectId: true },
+          orderBy: { id: 'asc' },
+          take: 500,
+        })) ?? [];
+        if (!open.length) break;
+        cursor = open[open.length - 1].id;
+        closed += await this.closeAnsweredPage(open);
+        if (open.length < 500) break;
       }
       return closed;
     } catch (error) {
       this.resultReminderLogger.warn(`Closing answered result reminders failed: ${(error as Error).message}`);
       return 0;
     }
+  }
+
+  private async closeAnsweredPage(open: Array<{ id: string; subjectId: string }>): Promise<number> {
+    const interviews = await this.prisma.interview.findMany({
+      where: { id: { in: [...new Set(open.map((f) => f.subjectId))] } },
+      select: { id: true, status: true, result: true, resultRecordedAt: true },
+    });
+    const byId = new Map(interviews.map((i) => [i.id, i]));
+    let closed = 0;
+    for (const flag of open) {
+      const interview = byId.get(flag.subjectId);
+      if (!interview) continue;
+      let resolution: string | null = null;
+      if (interview.resultRecordedAt) {
+        const label = interview.result ? RESULT_LABELS[interview.result] ?? interview.result.replace(/_/g, ' ') : null;
+        resolution = label ? `The interview result was recorded (${label})` : 'The interview result was recorded';
+      } else if (interview.status === 'rescheduled') {
+        resolution = 'The interview was moved to a new time';
+      } else if (interview.status === 'cancelled') {
+        resolution = 'The interview was cancelled';
+      }
+      if (!resolution) continue;
+      await this.reviewFlags.resolveAutomatically(flag.id, resolution);
+      closed += 1;
+    }
+    return closed;
   }
 
   async processResultDeadlines(now = this.clock.now()) {

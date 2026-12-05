@@ -7,7 +7,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { RefundService } from '../refund/refund.service';
 import { MoneyAtRiskService } from '../target/money-at-risk.service';
 import { CeoMoneyService, MONEY_IN_TYPES, RECEIVED_PAYMENT_SELECT, summariseReceived, withBypassCharges } from './ceo-money.service';
-import { CeoJobSeekersService, ENDED_STATUSES, NOT_PAID_STATUSES, OFFER_STATUSES } from './ceo-job-seekers.service';
+import { CeoJobSeekersService, ENDED_STATUSES } from './ceo-job-seekers.service';
 import { CeoBusinessesService } from './ceo-businesses.service';
 import { jobSeekerFunnel } from './job-seeker-funnel';
 import {
