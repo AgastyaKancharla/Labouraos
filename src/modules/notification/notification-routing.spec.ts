@@ -55,6 +55,15 @@ describe('notification links', () => {
     expect(notificationLink('ceo', 'refund_needs_ceo')).toBe('/ceo/refunds');
   });
 
+  it('5 Dec (Team Lead plan S-10): WhatsApp and partner-lead bells open the inbox; in-person onboarding opens Businesses to check', () => {
+    expect(notificationLink('team_lead', 'whatsapp_waiting', { id: 'w1' })).toBe('/team-lead/whatsapp');
+    expect(notificationLink('manager', 'whatsapp_waiting', { id: 'w1' })).toBe('/manager/whatsapp');
+    expect(notificationLink('team_lead', 'referral_lead_waiting', { id: 'l1' })).toBe('/team-lead/whatsapp?tab=leads');
+    expect(notificationLink('manager', 'referral_lead_waiting', { id: 'l1' })).toBe('/manager/whatsapp?tab=leads');
+    expect(notificationLink('team_lead', 'in_person_onboarding_review', { id: 'b1' })).toBe('/team-lead/checks');
+    expect(notificationLink('manager', 'in_person_onboarding_review', { id: 'b1' })).toBe('/manager/checks');
+  });
+
   it('falls back to the list when the record id is missing, and to nothing for a role without a screen', () => {
     expect(notificationLink('finance', 'refund_ready_to_pay')).toBe('/finance/refunds');
     expect(notificationLink('team_lead', 'leave_request')).toBe('/team-lead/requests');

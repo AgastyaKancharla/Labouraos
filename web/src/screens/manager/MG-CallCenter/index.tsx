@@ -1,6 +1,8 @@
+import { periodRangeLabel } from '../../../lib/period';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { ButtonLink } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { StatGrid, StatTile } from '../../../components/StatTile';
@@ -65,13 +67,13 @@ export default function ManagerCallCenter() {
     { key: 'conn', header: 'Connected', cell: (r) => r.answered, sortValue: (r) => r.answered, csv: (r) => r.answered },
     { key: 'talk', header: 'Talk time', cell: (r) => hm(r.talkSeconds), sortValue: (r) => r.talkSeconds, csv: (r) => Math.round(r.talkSeconds / 60), hideOnPhone: true },
     { key: 'reg', header: 'Registrations', cell: (r) => r.registered, sortValue: (r) => r.registered, csv: (r) => r.registered },
-    { key: 'paid', header: 'Paid', cell: (r) => r.paid, sortValue: (r) => r.paid, csv: (r) => r.paid, hideOnPhone: true },
+    { key: 'paid', header: 'Paid and ID checked', cell: (r) => r.paid, sortValue: (r) => r.paid, csv: (r) => r.paid, hideOnPhone: true },
     { key: 'now', header: 'Right now', cell: (r) => <StatusPill tone={r.now?.overBreak ? 'danger' : r.now ? liveLabel(r.now.status).tone : 'danger'}>{nowText(r)}</StatusPill>, filter: 'select', filterValue: nowText, csv: nowText },
   ];
 
   return (
     <div className="lb-page">
-      <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title="Call center · today" subtitle="Every call agent's work today, live." period={period} onPeriodChange={setPeriod} />
+      <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title={`Call center · ${period.preset === 'today' ? 'today' : periodRangeLabel(period)}`} subtitle="Every call agent's work in the period; who is on a call is live." period={period} onPeriodChange={setPeriod} />
       <StatGrid>
         <StatTile label="On calls now" value={s?.onCallsNow ?? '—'} tone="royal" loading={q.isPending} />
         <StatTile label="Calls" value={s?.calls ?? '—'} tone="navy" loading={q.isPending} />
@@ -92,7 +94,7 @@ export default function ManagerCallCenter() {
       {tab === 'live' ? (
         <div className="panel" style={{ padding: '6px 18px 14px' }}>
           <DataTable columns={columns} rows={d?.rows} rowKey={(r) => r.staff.id} caption="Call agents" loading={q.isPending} error={q.error} onRetry={() => void q.refetch()} download="call-center" emptyTitle="No call agents in your teams yet." onRowClick={(r) => navigate(to('MG-Agent', { id: r.staff.id }))} />
-          <div className="ceo-note">Counts come from the calling company, never typed by agents · recordings open from each call in the agent's history</div>
+          <div className="ceo-note">Counts come from the calling company, never typed by agents · each agent's calls, with recordings when kept, are on the agent's page</div>
         </div>
       ) : (
         <div className="two-col">
@@ -117,7 +119,7 @@ export default function ManagerCallCenter() {
             </div>
             <div className="mg-note">Per agent: {d?.rows.filter((r) => r.followUpsOverdue).map((r) => `${r.staff.name} ${r.followUpsOverdue}`).join(' · ') || 'nobody has overdue follow-ups'}</div>
           </Card>
-          <Card title="Missed incoming calls">
+          <Card title="Missed incoming calls" aside={<ButtonLink to={to('T-MissedCalls')}>Give to an agent</ButtonLink>}>
             <div className="scrollx">
               <table>
                 <thead>

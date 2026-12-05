@@ -634,7 +634,8 @@ describe('Phase 8 Task 9: Staff account management', () => {
 
       const res = await request(app.getHttpServer())
         .post(`/staff/${h.id}/deactivate`)
-        .set('Authorization', auth(manager));
+        .set('Authorization', auth(manager))
+        .send({ reason: 'Left the company' });
       expect(res.status).toBe(200);
       expect(res.body.staff.status).toBe('deactivated');
 
@@ -701,7 +702,8 @@ describe('Phase 8 Task 9: Staff account management', () => {
       const h = await activeHireWithSession();
       await request(app.getHttpServer())
         .post(`/staff/${h.id}/deactivate`)
-        .set('Authorization', auth(manager));
+        .set('Authorization', auth(manager))
+        .send({ reason: 'Left the company' });
 
       const log = await prisma.auditLog.findFirst({
         where: { action: 'staff.deactivated', entityCode: h.code },
@@ -769,6 +771,18 @@ describe('Phase 8 Task 9: Staff account management', () => {
         .set('Authorization', `Bearer ${token}`);
       expect(res.status).toBe(401);
       expect(res.body.message).toBe('Account is not active');
+    });
+
+    it('5 Dec (Manager plan S7): a Manager must say why, and the reason is in the audit row', async () => {
+      const lead = await mkStaff('team_lead', { reportsToId: manager.id });
+      const agent = await mkStaff('call_agent', { teamLeadId: lead.id, reportsToId: lead.id });
+      const none = await request(app.getHttpServer()).post(`/staff/${agent.id}/deactivate`).set('Authorization', auth(manager)).send({});
+      expect(none.status).toBe(400);
+      expect((await prisma.staff.findUniqueOrThrow({ where: { id: agent.id } })).status).not.toBe('deactivated');
+      const ok = await request(app.getHttpServer()).post(`/staff/${agent.id}/deactivate`).set('Authorization', auth(manager)).send({ reason: 'Left on 5 Dec' });
+      expect(ok.status).toBe(200);
+      const log = await prisma.auditLog.findFirst({ where: { action: 'staff.deactivated', entityCode: agent.code }, orderBy: { createdAt: 'desc' } });
+      expect(log?.reason).toBe('Left on 5 Dec');
     });
 
     it('cannot deactivate yourself, an unknown id, and only a CEO can deactivate ceo/manager accounts', async () => {

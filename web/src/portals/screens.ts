@@ -108,6 +108,8 @@ export const managerScreens: readonly ScreenDef[] = [
   // Customer app (proposal 4.4): app sign-ups as counts (no names, no money).
   { id: 'MG-AppSignups', path: 'app-signups', title: 'screen.MG-AppSignups' },
   { id: 'MG-CallCenter', path: 'call-center', title: 'screen.MG-CallCenter' },
+  // 5 Dec (Manager plan M6): the Team Lead's missed-call list, for the Manager's tree, with "Give to".
+  { id: 'T-MissedCalls', path: 'call-center/missed-calls', title: 'screen.T-MissedCalls' },
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
   { id: 'MG-FieldOps', path: 'field-ops', title: 'screen.MG-FieldOps' },

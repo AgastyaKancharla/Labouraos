@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useI18n, type MessageKey } from '@/i18n';
-import { Banner, Button, Card, EmptyState, ErrorState, Icon, IconTile, ListRow, LoadingState, Screen, StatusChip, Text, SendLinkButtons, type SendChannel } from '@/components';
+import { Banner, Button, Card, EmptyState, ErrorState, Icon, IconTile, ListRow, LoadingState, Screen, StatusChip, Text, TextField, SendLinkButtons, type SendChannel } from '@/components';
+import { RadioGroup } from '@/components/form';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
@@ -235,7 +236,61 @@ function Guarantee({ p }: { p: SeekerPage }) {
       <KeyValue label={t('fa10e.hits')} value={String(p.hits)} last={!p.nextInterviewAt} />
       {p.nextInterviewAt ? <KeyValue label={t('fa10e.nextInterview')} value={`${formatDayIst(p.nextInterviewAt)} ${formatTimeIst(p.nextInterviewAt)}`} last /> : null}
       {p.guarantee ? <Text variant="tiny" testID="fa10e-guarantee-line">{seekerGuaranteeLine(p, t)}</Text> : null}
+      {p.hits > 0 ? <AskToRemoveHit jobSeekerId={p.id} /> : null}
     </Card>
+  );
+}
+
+/**
+ * 5 Dec 2026 (Team Lead plan M-1): ask the Team Lead to remove a wrong hit. The request lands in
+ * the Team Lead's Requests with the reason; the server checks the job seeker is the team's.
+ */
+function AskToRemoveHit({ jobSeekerId }: { jobSeekerId: string }) {
+  const { t } = useI18n();
+  const { people } = useEndpoints();
+  const queue = useOfflineQueue();
+  const [open, setOpen] = useState(false);
+  const [hitId, setHitId] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const [sent, setSent] = useState(false);
+  const hits = useQuery({ queryKey: ['seeker-hits', jobSeekerId], queryFn: () => people.seekerHits(jobSeekerId), enabled: open });
+  const live = (hits.data ?? []).filter((h) => !h.reversedAt && !h.supersededAt);
+  const chosen = live.some((h) => h.id === hitId) ? hitId : (live[0]?.id ?? null);
+  const send = useMutation({
+    mutationFn: () => queue.live(() => people.askToRemoveHit(chosen ?? '', reason.trim())),
+    onSuccess: () => {
+      setSent(true);
+      setOpen(false);
+      setReason('');
+    },
+  });
+  if (sent) return <Banner tone="ok" message={t('hitAsk.done')} testID="fa10e-hit-asked" />;
+  if (!open) return <Button label={t('hitAsk.button')} variant="secondary" onPress={() => setOpen(true)} testID="fa10e-hit-ask" />;
+  const label = (reasonKey: string) => {
+    const key = `hitAsk.reason.${reasonKey}` as MessageKey;
+    const words = t(key);
+    return words === key ? reasonKey.replace(/_/g, ' ') : words;
+  };
+  return (
+    <View style={styles.hitAsk} testID="fa10e-hit-form">
+      <Text variant="tiny">{t('hitAsk.note')}</Text>
+      {!hits.data ? (
+        <Text variant="tiny">{t('hitAsk.loading')}</Text>
+      ) : live.length === 0 ? (
+        <Text variant="tiny">{t('hitAsk.none')}</Text>
+      ) : (
+        <RadioGroup
+          label={t('hitAsk.which')}
+          value={chosen}
+          onChange={setHitId}
+          testID="fa10e-hit-which"
+          options={live.map((h) => ({ value: h.id, label: `${formatDayIst(h.recordedAt)} · ${label(h.reason)}` }))}
+        />
+      )}
+      <TextField label={t('hitAsk.reason')} value={reason} onChangeText={setReason} maxLength={300} multiline numberOfLines={2} testID="fa10e-hit-reason" />
+      <Button label={t('hitAsk.send')} disabled={!chosen || !reason.trim()} loading={send.isPending} onPress={() => send.mutate()} testID="fa10e-hit-send" />
+      <ErrorBanner error={send.error} />
+    </View>
   );
 }
 
@@ -291,6 +346,7 @@ function History({ p }: { p: SeekerPage }) {
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.bg },
   flex1: { flex: 1 },
+  hitAsk: { gap: 10, marginTop: 8 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   topText: { flex: 1, minWidth: 0, gap: 2 },
   name: { fontFamily: fonts.display700, fontSize: 20, color: colors.navy, lineHeight: 26 },

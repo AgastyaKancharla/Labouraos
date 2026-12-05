@@ -172,8 +172,9 @@ export class StaffController {
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequirePermission('staff', 'write')
   @RequireRoles('ceo', 'manager')
-  deactivate(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
-    return this.staffService.deactivateStaff(id, req.user);
+  deactivate(@Param('id') id: string, @Body('reason') reason: unknown, @Req() req: AuthenticatedRequest) {
+    // 5 Dec (Manager plan S7): a Manager says why (kept in the audit log); the CEO may.
+    return this.staffService.deactivateStaff(id, req.user, undefined, typeof reason === 'string' ? reason : undefined);
   }
 
   /**

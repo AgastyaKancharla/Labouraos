@@ -83,7 +83,8 @@ export class CeoPlacementsService {
         jobSeeker: p.jobSeeker,
         business: p.business,
         trade: p.vacancy.tradeSkill,
-        salaryPaise: p.agreedSalary,
+        // 5 Dec (owner): the agreed salary is hidden from a Manager (stripMoney; not a job salary key).
+        agreedSalaryPaise: p.agreedSalary,
         feePaise: p.placementFee,
         gstPaise: p.gstAmount,
         joinedDate: p.joinedDate?.toISOString() ?? null,
@@ -197,7 +198,8 @@ export class CeoPlacementsService {
       jobSeeker: { id: p.jobSeeker.id, code: p.jobSeeker.code, name: p.jobSeeker.name },
       business: p.business,
       vacancy: p.vacancy,
-      salaryPaise: p.agreedSalary,
+      // 5 Dec (owner): hidden from a Manager by stripMoney.
+      agreedSalaryPaise: p.agreedSalary,
       feePaise: p.placementFee,
       gstPaise: p.gstAmount,
       /** D3 / M2 (rev 178): a replacement waiting for its salary difference (Manager / CEO may cancel it). */

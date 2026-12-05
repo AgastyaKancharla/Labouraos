@@ -190,6 +190,25 @@ describe('Team Lead portal endpoints', () => {
     expect((await prisma.reviewFlag.findUniqueOrThrow({ where: { id: flag.id } })).status).toBe('dismissed');
   });
 
+  it('5 Dec (M-2): a flagged visit from yesterday stays reachable by date and in the 30-day count until checked', async () => {
+    const yesterday = new Date(shared.at.getTime() - 24 * 3600 * 1000);
+    const visit = await prisma.businessVisit.create({
+      data: { staffId: fielder.id, latitude: 12.9, longitude: 77.6, shopName: 'Old Town Stores', visitedAt: yesterday, startedAt: yesterday, durationSeconds: 40 },
+    });
+    cleanup.visits.push(visit.id);
+    await prisma.reviewFlag.create({ data: { code: `RF-TLY-${stamp}`, kind: 'visit_short', subjectType: 'business_visit', subjectId: visit.id, raisedForStaffId: fielder.id, details: { visitId: visit.id } } });
+    const dayKey = new Date(yesterday.getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+    const today = await get(lead, '/team-lead/visits');
+    expect((today.body.rows as Array<{ id: string }>).some((r) => r.id === visit.id)).toBe(false);
+    expect(today.body.summary.toCheckAllDays).toBeGreaterThanOrEqual(1);
+    expect(today.body.toCheckDays).toEqual(expect.arrayContaining([expect.objectContaining({ date: dayKey })]));
+    const before = today.body.summary.toCheckAllDays as number;
+    const thatDay = await get(lead, `/team-lead/visits?date=${dayKey}`);
+    expect((thatDay.body.rows as Array<{ id: string }>).some((r) => r.id === visit.id)).toBe(true);
+    expect((await post(lead, `/team-lead/visits/${visit.id}/check`, { verdict: 'ok', note: 'Owner confirmed' })).status).toBe(200);
+    expect((await get(lead, '/team-lead/visits')).body.summary.toCheckAllDays).toBe(before - 1);
+  });
+
   it("moves a business between the team's field agents, and refuses an agent outside the team", async () => {
     const business = await prisma.business.create({ data: { code: `BZ-TL-${stamp}`, name: 'Metro Mart', phone: `+9197${stamp.slice(-8)}`, accountAgentId: fielder.id } });
     cleanup.businesses.push(business.id);

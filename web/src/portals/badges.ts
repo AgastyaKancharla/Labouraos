@@ -28,7 +28,11 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
   // Team Lead sidebar (GET /team-lead/*, Team Leads only).
   'calls-to-review': async () => (await api.get<{ summary: { toListen: number } }>('/team-lead/quality')).summary.toListen,
   'registrations-to-check': async () => (await api.get<{ summary: { toCheck: number } }>('/team-lead/registrations')).summary.toCheck,
-  'visit-proof-to-check': async () => (await api.get<{ summary: { toCheck: number } }>('/team-lead/visits')).summary.toCheck,
+  // 5 Dec (M-2): every unchecked flagged visit of the last 30 days, not only today's.
+  'visit-proof-to-check': async () => {
+    const summary = (await api.get<{ summary: { toCheck: number; toCheckAllDays?: number } }>('/team-lead/visits')).summary;
+    return summary.toCheckAllDays ?? summary.toCheck;
+  },
   // Finance sidebar (GET /finance/counts, Finance and CEO only).
   'bank-credits-unmatched': async () => (await financeCounts()).bankCreditsUnmatched,
   'invoices-unpaid': async () => (await financeCounts()).invoicesUnpaid,

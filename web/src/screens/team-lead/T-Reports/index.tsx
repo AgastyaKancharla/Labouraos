@@ -54,7 +54,7 @@ export default function TeamLeadReports() {
     { key: 'day', header: 'Day', cell: (d) => `${day(d.date)}${d.soFar ? ' (so far)' : ''}`, sortValue: (d) => d.date, csv: (d) => d.date },
     { key: 'calls', header: 'Calls', cell: (d) => d.calls, csv: (d) => d.calls },
     { key: 'reg', header: 'Registered', cell: (d) => d.registered, csv: (d) => d.registered },
-    { key: 'paid', header: 'Paid the ₹499 fee', cell: (d) => d.paid, csv: (d) => d.paid },
+    { key: 'paid', header: 'Paid and ID checked', cell: (d) => d.paid, csv: (d) => d.paid },
     { key: 'visits', header: 'Shop visits', cell: (d) => d.visits, csv: (d) => d.visits },
     { key: 'int', header: 'Interviews', cell: (d) => d.interviews, csv: (d) => d.interviews },
     { key: 'work', header: 'At work', cell: (d) => `${d.atWork} of ${d.people}`, csv: (d) => d.atWork },
@@ -63,8 +63,8 @@ export default function TeamLeadReports() {
   const week = (w: Week | undefined, label: string): [string, string][] =>
     w
       ? [
-          ['People placed', String(w.placed)],
-          ['Paid the ₹499 fee', String(w.paid)],
+          ['People placed (joined and fee paid; a ₹499 first hire counts)', String(w.placed)],
+          ['Paid and ID checked', String(w.paid)],
           ['Attendance', w.attendancePercent === null ? '—' : `${w.attendancePercent}%`],
           ['Late logins', String(w.lateLogins)],
           [label, w.best ? `${w.best.staff.name} · ${w.best.paid} paid` : '—'],
