@@ -67,6 +67,8 @@ The money audit of the same day (`docs/audits/money-totals-2026-12-04.md`) was n
 | B20 | ₹499 paid outside before 4 Dec (NB-15) | V Stylish had no payment row, so it was in no money in or revenue figure. | The daily joining-reward job, and the worker at start, give each such business one `first_hire_fee` payment (recorded_outside, dated when it was recorded, with its own invoice, audited as System). It is never made twice. |
 | B21 | GST ledger and placement (NB-17) | First-hire and guarantee invoices were missing from the ledger rows and from PL-00002. | The ledger lists the invoices on payments beside the placement invoices. The placement page lists every invoice behind it. |
 | B22 | "Approve refund early" (NB-07) | It was enabled for a placed job seeker with no 30-day clock. | It is disabled when the person is placed, closed, deactivated or refunded, or has no clock. The server still checks. |
+| B24 | C-Placements footnote | One footnote, "15% + 0% GST", covered every placement, but PL-00001 is on the earlier agreement (50% + 18%). | Each row shows its own frozen terms (`feePercentAtCreation` / `gstPercentAtCreation`). The note gives today's terms as being for new agreements only. A Manager's rows carry no percentages. |
+| B25 | First hire card (BZ-00009 Reddy mess) | It said "Not paid yet" on a business that is on an earlier agreement and is never asked for the ₹499, next to its paid ₹14,750 fee. | The card says "Not asked · earlier agreement". Fees paid now counts every fee (B19). |
 | B23 | Refund approvals note | It fell back to ₹15,000 while loading. | It names Finance's limit in Settings and shows the amount once it has loaded. |
 
 ## Needs a decision (not built)
