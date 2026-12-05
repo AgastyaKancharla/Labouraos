@@ -75,10 +75,20 @@ export function headerWords(header: string): string {
   return capital(parts.map((w, i) => (i > 0 && !/^[A-Z]{2,}$/.test(w) ? w.toLowerCase() : w)).join(' '));
 }
 
-/** Cells starting with = + - @ are prefixed with ' so Excel never runs them as formulas. */
+/** A plain number ("-150", "1234.50"): Excel reads it as a number and never as a formula. */
+const PLAIN_NUMBER = /^-?\d+(\.\d+)?$/;
+
+/**
+ * Cells starting with = + - @ are prefixed with ' so Excel never runs them as formulas. A number
+ * (or text that is only a plain number, like "-150.00") is written as it is, so a negative amount
+ * stays a number Excel can add up (S6, 5 Dec 2026: it used to become the text '-150). Text gets
+ * India times and words for stored codes first (istInCell, wordsInCell).
+ */
 function escapeCell(raw: string | number | null | undefined, header = ''): string {
   if (raw === null || raw === undefined) return '';
-  let s = typeof raw === 'string' ? wordsInCell(istInCell(raw), header) : String(raw);
+  if (typeof raw === 'number') return Number.isFinite(raw) ? String(raw) : '';
+  let s = wordsInCell(istInCell(String(raw)), header);
+  if (PLAIN_NUMBER.test(s)) return s;
   if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   if (/[",\n\r]/.test(s)) s = `"${s.replace(/"/g, '""')}"`;
   return s;

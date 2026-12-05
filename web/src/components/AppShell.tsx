@@ -125,7 +125,7 @@ function Sidebar({ portal, onNavigate }: { portal: PortalDef; onNavigate?: () =>
                     <NavIcon name={item.icon} />
                     {t(item.label)}
                   </span>
-                  {item.badge && count !== undefined && count > 0 && <NavBadge tone={item.badge.tone} count={count} />}
+                  {item.badge && count !== undefined && count > 0 && <NavBadge tone={item.badge.tone} count={count} label={item.badge.hint ? `${count} ${item.badge.hint}` : undefined} />}
                 </NavLink>
               );
             })}

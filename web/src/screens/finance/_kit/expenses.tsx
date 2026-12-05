@@ -9,7 +9,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
-import { FormAction } from './kit';
+import { FormAction, paidOnField, utrWarning, type FormFieldDef } from './kit';
 import { CHANNEL, EXPENSE_CATEGORY, EXPENSE_CATEGORY_OPTIONS, PAID_FROM } from './labels';
 import { openWithToken, postForm } from './upload';
 import './fin.css';
@@ -57,20 +57,22 @@ export function approvalText(r: ExpenseRow, limitPaise: number, viewer: 'finance
     case 'waiting_finance':
       return 'To approve · within your limit';
     case 'waiting_ceo':
-      return `Waiting for the CEO (over ${formatINR(limitPaise)})`;
+      return `Waiting for the CEO (${formatINR(limitPaise)} or more)`;
     case 'approved':
-      return `To pay · approved by ${by(r.approvedBy)}${r.needsCeo ? ` (over ${formatINR(limitPaise)})` : ''}`;
+      return `To pay · approved by ${by(r.approvedBy)}${r.needsCeo ? ` (${formatINR(limitPaise)} or more)` : ''}`;
     case 'paid':
-      return `Approved by ${by(r.approvedBy)}${r.needsCeo ? ` (over ${formatINR(limitPaise)})` : ''} · Paid`;
+      return `Approved by ${by(r.approvedBy)}${r.needsCeo ? ` (${formatINR(limitPaise)} or more)` : ''} · Paid`;
     default:
       return `Rejected by ${by(r.rejectedBy)}${r.rejectionReason ? ` · ${r.rejectionReason}` : ''}`;
   }
 }
 
 const PAID_FROM_OPTIONS = Object.entries(PAID_FROM).map(([value, label]) => ({ value, label }));
-const payFields = [
+/** 5 Dec 2026: a bank / UPI / card reference gets the UTR shape note; "Paid on" defaults to today (IST). */
+const payFields = (todayIst: string): FormFieldDef[] => [
   { name: 'paidFrom', kind: 'select' as const, label: 'Paid from', options: PAID_FROM_OPTIONS, required: true },
-  { name: 'reference', kind: 'text' as const, label: 'Reference (UTR, UPI or card reference, cash voucher)', required: true },
+  { name: 'reference', kind: 'text' as const, label: 'Reference (UTR, UPI or card reference, cash voucher)', required: true, hint: 'From the bank: 6 to 30 letters and numbers (UPI / IMPS: 12 digits) · cash: the voucher number', warn: (v) => { const w = utrWarning(v); return w ? `${w} (Paid in cash? Any voucher number is fine.)` : undefined; } },
+  paidOnField(todayIst, 'paidAt'),
 ];
 
 function AttachBill({ id }: { id: string }) {
@@ -112,6 +114,7 @@ export function BillLink({ r }: { r: ExpenseRow }) {
 }
 
 export function ExpenseActions({ r, role, limitPaise }: { r: ExpenseRow; role: string | undefined; limitPaise: number }) {
+  const todayIst = istDateKey(useNow(60_000));
   const canApprove = r.status === 'waiting_finance' || (r.status === 'waiting_ceo' && role === 'ceo');
   return (
     <span className="fin-row-actions">
@@ -122,9 +125,9 @@ export function ExpenseActions({ r, role, limitPaise }: { r: ExpenseRow; role: s
           size="compact"
           title={`Approve and pay ${formatINR(r.amountPaise)}`}
           description={`${r.supplier} · ${r.description}. ${r.hasBill ? '' : 'Attach the bill first — no bill, no payment.'}`}
-          fields={payFields}
+          fields={payFields(todayIst)}
           confirmLabel="Approve and record"
-          run={(v) => api.post(`/finance/expenses/${r.id}/approve`, { pay: { paidFrom: v.paidFrom, reference: v.reference } })}
+          run={(v) => api.post(`/finance/expenses/${r.id}/approve`, { pay: { paidFrom: v.paidFrom, reference: v.reference, paidAt: v.paidAt || undefined } })}
           success={`${r.code} approved and paid`}
           disabled={!r.hasBill}
         />
@@ -133,7 +136,7 @@ export function ExpenseActions({ r, role, limitPaise }: { r: ExpenseRow; role: s
         <FormAction label="Approve" size="compact" title={`Approve ${formatINR(r.amountPaise)}`} description="Finance then pays it and records the reference." run={() => api.post(`/finance/expenses/${r.id}/approve`, {})} success={`${r.code} approved`} disabled={!r.hasBill} />
       )}
       {r.status === 'approved' && (
-        <FormAction label="Pay and record" variant="success" size="compact" title={`Pay ${formatINR(r.amountPaise)}`} fields={payFields} confirmLabel="Record payment" run={(v) => api.post(`/finance/expenses/${r.id}/pay`, { paidFrom: v.paidFrom, reference: v.reference })} success={`${r.code} paid`} disabled={!r.hasBill} />
+        <FormAction label="Pay and record" variant="success" size="compact" title={`Pay ${formatINR(r.amountPaise)}`} fields={payFields(todayIst)} confirmLabel="Record payment" run={(v) => api.post(`/finance/expenses/${r.id}/pay`, { paidFrom: v.paidFrom, reference: v.reference, paidAt: v.paidAt || undefined })} success={`${r.code} paid`} disabled={!r.hasBill} />
       )}
       {canApprove && (
         <FormAction
@@ -146,7 +149,7 @@ export function ExpenseActions({ r, role, limitPaise }: { r: ExpenseRow; role: s
           success={`${r.code} rejected`}
         />
       )}
-      {r.status === 'waiting_ceo' && role !== 'ceo' && <span className="fin-sub">Over {formatINR(limitPaise)} · the CEO approves</span>}
+      {r.status === 'waiting_ceo' && role !== 'ceo' && <span className="fin-sub">{formatINR(limitPaise)} or more · the CEO approves</span>}
     </span>
   );
 }

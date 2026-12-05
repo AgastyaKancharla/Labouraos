@@ -31,9 +31,12 @@ export function isExpenseCategory(value: unknown): value is ExpenseCategory {
   return typeof value === 'string' && (EXPENSE_CATEGORIES as readonly string[]).includes(value);
 }
 
-/** Expenses above Finance's limit in Settings need the CEO. A missing limit counts as zero. */
+/**
+ * Expenses at or above Finance's limit in Settings need the CEO (owner, 4 Dec 2026: "₹10,000 and
+ * above needs the CEO" — Finance approves below it). A missing limit counts as zero.
+ */
 export function expenseNeedsCeo(amountPaise: number, limitPaise: number | null | undefined): boolean {
-  return amountPaise > safeLimitPaise(limitPaise);
+  return amountPaise >= safeLimitPaise(limitPaise);
 }
 
 /**
@@ -68,7 +71,7 @@ export function checkExpenseApproval(input: {
     return {
       ok: false,
       code: 'needs_ceo',
-      message: `This expense is above Finance's limit of ${rupees(safeLimitPaise(input.limitPaise))}, so the CEO approves it.`,
+      message: `This expense is ${rupees(safeLimitPaise(input.limitPaise))} or more (Finance approves below that), so the CEO approves it.`,
     };
   }
   return { ok: true };

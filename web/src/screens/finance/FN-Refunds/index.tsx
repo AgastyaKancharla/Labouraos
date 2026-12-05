@@ -8,9 +8,11 @@ import { StatGrid, StatTile } from '../../../components/StatTile';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { formatINR } from '../../../lib/format/money';
+import { istDateKey } from '../../../lib/format/date';
+import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { FilterPanel, SearchField, SelectFilter, useDebounced } from '../../ceo/_kit/kit';
-import { FormAction, Note } from '../_kit/kit';
+import { FormAction, Note, paidOnField, utrField } from '../_kit/kit';
 import { approveAndPay, type RefundRow } from '../_kit/refunds';
 import '../_kit/fin.css';
 
@@ -32,6 +34,7 @@ function approvalPill(r: RefundRow) {
 }
 
 function Actions({ r, to }: { r: RefundRow; to: ReturnType<typeof useScreenPath> }) {
+  const todayIst = istDateKey(useNow(60_000));
   const open = (
     <Link className="btn2 lb-btn" to={to('FN-Refund', { id: r.ref })}>
       Open
@@ -51,9 +54,10 @@ function Actions({ r, to }: { r: RefundRow; to: ReturnType<typeof useScreenPath>
           confirmLabel="Approve and record payment"
           fields={[
             { name: 'receiverNameShown', kind: 'text', label: 'Name the UPI app showed', required: true },
-            { name: 'utr', kind: 'text', label: 'UTR from the bank or UPI app', required: true, placeholder: '12-digit UTR', inputMode: 'numeric' },
+            utrField('utr', 'UTR from the bank or UPI app'),
+            paidOnField(todayIst),
           ]}
-          run={(v) => approveAndPay(r, { utr: String(v.utr), receiverNameShown: String(v.receiverNameShown) })}
+          run={(v) => approveAndPay(r, { utr: String(v.utr), receiverNameShown: String(v.receiverNameShown), paidOn: v.paidOn ? String(v.paidOn) : undefined })}
           success={(res) => ((res as { sentToCeo: boolean }).sentToCeo ? 'Sent to the CEO' : 'Refund paid and recorded')}
         />
         {open}
