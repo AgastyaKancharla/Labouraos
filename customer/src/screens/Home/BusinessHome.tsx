@@ -140,7 +140,10 @@ export function BusinessHomeView({ profileId, home, hero, belowHero }: { profile
           const salary = v.salaryMinPaise
             ? `${rupees(v.salaryMinPaise)}${v.salaryMaxPaise ? `–${rupees(v.salaryMaxPaise)}` : ''} ${v.salaryPeriod === 'daily' ? t('form.perDayShort') : t('form.perMonthShort')}`
             : null;
-          const needsOtp = v.status === 'draft' || v.status === 'awaiting_otp';
+          // Only the app's own drafts are confirmed here. A vacancy our team added or changed
+          // (awaiting_otp) is confirmed with the link sent by SMS (5 Dec: the in-app confirm took only drafts).
+          const needsOtp = v.status === 'draft';
+          const bySms = v.status === 'awaiting_otp';
           return (
             <View key={v.id}>
               <ListRow
@@ -148,11 +151,16 @@ export function BusinessHomeView({ profileId, home, hero, belowHero }: { profile
                 title={`${v.roleTitle || v.trade}${v.openings ? ` × ${v.openings}` : ''}`}
                 subtitle={[salary, v.code, v.belowLegalMinimum ? t('bizHome.belowMinimum') : null].filter(Boolean).join(' · ') || undefined}
                 trailing={<StatusChip label={t(`vacancyStatus.${v.status}`)} tone={VACANCY_TONE[v.status]} />}
-                last={i === home.vacancies.length - 1 && !needsOtp}
+                last={i === home.vacancies.length - 1 && !needsOtp && !bySms}
                 testID={`biz-home-vacancy-${v.id}`}
               />
               {needsOtp ? (
                 <Button label={t('bizHome.confirmVacancy')} variant="secondary" onPress={() => router.push(routes.confirmVacancy(v.id))} testID={`biz-home-confirm-${v.id}`} />
+              ) : null}
+              {bySms ? (
+                <Text variant="muted" testID={`biz-home-confirm-sms-${v.id}`}>
+                  {t('bizHome.confirmBySms')}
+                </Text>
               ) : null}
             </View>
           );

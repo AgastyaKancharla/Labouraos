@@ -29,6 +29,9 @@ export default function ReferralLeadScreen() {
   const profileId = activeProfile?.kind === 'referral_partner' ? activeProfile.id : null;
   const leads = useQuery({ queryKey: queryKeys.referralLeads(profileId ?? ''), queryFn: () => api.referralLeads(profileId!), enabled: Boolean(profileId) });
   const options = useQuery({ queryKey: queryKeys.formOptions, queryFn: () => api.formOptions(), staleTime: 60 * 60_000 });
+  // The server takes leads only from a partner who finished registering (terms, selfie, ID, UPI): say so before the form (5 Dec).
+  const home = useQuery({ queryKey: queryKeys.home(profileId ?? ''), queryFn: () => api.home(profileId!), enabled: Boolean(profileId) });
+  const unfinished = home.data?.kind === 'referral_partner' && Object.values(home.data.steps).some((s) => s !== 'done');
   const [kind, setKind] = useState<LeadKind | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -97,11 +100,13 @@ export default function ReferralLeadScreen() {
       {header}
       <Screen>
         {sent ? <Banner tone="ok" title={t('leads.sentTitle')} message={t('leads.sent')} testID="leads-sent" /> : null}
-        {data.open ? (
+        {data.open && unfinished ? (
+          <Banner tone="info" message={t('leads.finishFirst')} testID="leads-finish-first" />
+        ) : data.open ? (
           <Card title={t('leads.formTitle')} accent="gold" emoji="🤝" testID="leads-form">
             <View style={styles.gap}>
               <Text variant="muted">{t('leads.intro')}</Text>
-              <TextField label={kind === 'business' ? t('leads.nameBusiness') : t('leads.name')} value={name} onChangeText={setName} maxLength={80} testID="leads-name" />
+              <TextField label={kind === 'business' ? t('leads.nameBusiness') : t('leads.name')} value={name} onChangeText={setName} maxLength={80} required testID="leads-name" />
               <MobileField label={t('leads.phone')} value={phone} onChange={setPhone} required testID="leads-phone" />
               <RadioGroup
                 label={t('leads.kind')}

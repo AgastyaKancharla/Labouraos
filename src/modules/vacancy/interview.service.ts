@@ -44,6 +44,11 @@ import { agentForJobSeeker, INTERVIEW_NOT_HAPPENING } from './interview-change';
 import { closeTimeChangeTasks, openTimeChangeTask } from './interview-change-task';
 
 /** The fixed reasons an owner picks for "not selected" (P05). */
+/** The two messages that carry a confirmed interview's details (the candidate's and the owner's). */
+const CONFIRMATION_TEMPLATES = ['interview_booked', 'interview_candidate_for_owner'] as const;
+/** How many failed sends of those messages a confirmed interview gets before the sweep stops trying (5 Dec 2026). */
+export const CONFIRMATION_DETAILS_MAX_TRIES = 10;
+
 export const NOT_SELECTED_REASONS = ['skills', 'experience', 'communication', 'salary_expectation', 'not_suitable', 'other'] as const;
 
 function firstNameOf(name: string): string {
@@ -1604,8 +1609,10 @@ export class InterviewService {
       ? await this.prisma.businessBranch.findUnique({ where: { id: interview.vacancy.branchId } })
       : null;
     const contactPerson = branch?.contactPersonName || interview.business.additionalContactName || interview.business.ownerName || '';
+    // 5 Dec 2026: a retry (processUnsentConfirmationDetails) sends only the side not reached yet.
+    const reached = await this.confirmationMessagesReached(interview.id);
     // WhatsApp first, SMS as backup (rev 211).
-    const candidateMessage = await this.messagingService.sendPreferWhatsApp({
+    const candidateMessage = reached.has('interview_booked') ? { status: 'sent' } : await this.messagingService.sendPreferWhatsApp({
       template: 'interview_booked', subjectType: 'job_seeker', subjectId: interview.jobSeekerId,
       relatedType: 'interview', relatedId: interview.id,
       variables: {
@@ -1618,7 +1625,7 @@ export class InterviewService {
     // Item 30 (3 Dec 2026): a Laboura address that works until the end of the interview day (each open
     // makes a fresh 5-minute photo link), not a photo link that died 5 minutes after sending.
     const photoLink = interview.jobSeeker.photoStoragePath && this.photoStorage ? candidatePhotoLink(interview.id, interview.slotStartsAt, now) : '';
-    const ownerMessage = await this.messagingService.sendPreferWhatsApp({
+    const ownerMessage = reached.has('interview_candidate_for_owner') ? { status: 'sent' } : await this.messagingService.sendPreferWhatsApp({
       template: 'interview_candidate_for_owner', subjectType: 'business', subjectId: interview.businessId,
       ...(branch ? { recipientPhone: branch.contactPersonPhone } : {}),
       relatedType: 'interview', relatedId: interview.id,
@@ -1628,6 +1635,50 @@ export class InterviewService {
       throw new ServiceUnavailableException('Interview confirmation details could not be delivered');
     }
     await this.prisma.interview.update({ where: { id: interview.id }, data: { businessDetailsSentAt: now } });
+  }
+
+  /** The confirmation messages of this interview that already went out (sent, delivered or read). */
+  private async confirmationMessagesReached(interviewId: string): Promise<Set<string>> {
+    const rows = await this.prisma.messageLog.findMany({
+      where: { relatedType: 'interview', relatedId: interviewId, template: { in: [...CONFIRMATION_TEMPLATES] }, status: { in: ['sent', 'delivered', 'read'] } },
+      select: { template: true },
+    });
+    return new Set(rows.map((row) => row.template));
+  }
+
+  /**
+   * 5 Dec 2026 (Codex on #281): he said yes, the interview is confirmed, but the business details
+   * (WhatsApp, SMS backup) failed to go out — the yes stands and nothing retried it. The interview
+   * reply sweep tries again, only the side not reached yet, while the interview is still ahead and
+   * at most CONFIRMATION_DETAILS_MAX_TRIES times per message. Until then the app shows
+   * "Accepted — interview details coming".
+   */
+  async processUnsentConfirmationDetails(now = this.clock.now()) {
+    const due = await this.prisma.interview.findMany({
+      where: { status: 'confirmed', businessDetailsSentAt: null, candidateRespondedAt: { not: null }, needsNewTimeAt: null, slotEndsAt: { gt: now } },
+      include: { business: true, jobSeeker: true, vacancy: true },
+      orderBy: { slotStartsAt: 'asc' },
+      take: 50,
+    });
+    let sent = 0;
+    let failed = 0;
+    let gaveUp = 0;
+    for (const interview of due) {
+      const failures = await this.prisma.messageLog.count({
+        where: { relatedType: 'interview', relatedId: interview.id, template: { in: [...CONFIRMATION_TEMPLATES] }, status: 'failed' },
+      });
+      if (failures >= CONFIRMATION_DETAILS_MAX_TRIES * CONFIRMATION_TEMPLATES.length) {
+        gaveUp += 1;
+        continue;
+      }
+      try {
+        await this.sendConfirmationDetails(interview, now);
+        sent += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    return { sent, failed, gaveUp };
   }
 
   /**

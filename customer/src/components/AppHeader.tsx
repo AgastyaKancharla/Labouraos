@@ -63,7 +63,8 @@ export function AppHeader({ title, subtitle, onBack, showAccountActions = false,
               {title}
             </Text>
             {subtitle ? (
-              <Text style={styles.subtitle} numberOfLines={1}>
+              // Two lines: "Job seeker · JS-2005" is longer in Kannada and Malayalam and the code was cut at 360 px (5 Dec).
+              <Text style={styles.subtitle} numberOfLines={2}>
                 {subtitle}
               </Text>
             ) : null}
@@ -130,7 +131,8 @@ export function AppHeader({ title, subtitle, onBack, showAccountActions = false,
               accessibilityRole="menuitem"
               onPress={() => {
                 setMenuOpen(false);
-                void signOut().then(() => router.replace(routes.signIn));
+                // 5 Dec: back to the welcome cards (it has "Already registered? Sign in"); the bare sign-in screen had no way back.
+                void signOut().then(() => router.replace(routes.welcome));
               }}
               style={({ pressed }) => [styles.option, styles.signOut, pressed && styles.pressed]}
               testID="menu-sign-out"

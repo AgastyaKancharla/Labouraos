@@ -110,7 +110,7 @@ export const verifyEn = {
   'id.cardSaving': 'Sending the photo…',
   'id.changeNumber': 'Change the ID or number',
   'id.pendingTitle': 'Sent to a Team Lead.',
-  'id.pendingBody': 'A Laboura Team Lead will compare the photo of your card with your selfie. Come back here later to continue — nothing is charged before the check.',
+  'id.pendingBody': 'A Laboura Team Lead will compare the photo of your card with your selfie. We will tell you when it is checked.',
   'id.pendingOrQr': 'Have your Aadhaar with you? Scan its QR code to continue now.',
   'id.nameMismatch': "The name on the ID doesn't match. A Laboura Team Lead will check it, or you can use another ID below.",
   'id.photoExpired': 'The photo of your ID card expired before a Team Lead could check it. Please take a new photo of the card.',

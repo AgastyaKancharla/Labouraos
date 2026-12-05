@@ -49,14 +49,21 @@ export default function VerifyScreen() {
   });
 
   const finish = useCallback(() => {
-    if (profileId) void client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
+    if (profileId) {
+      void client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
+      // Signing the agreement changes the ₹499 first-hire card on Home (5 Dec: it still said "Sign the agreement").
+      void client.invalidateQueries({ queryKey: queryKeys.firstHire(profileId) });
+    }
     router.replace(routes.home);
   }, [client, profileId]);
 
   // Home shows the new step state when the person comes back by the header's back arrow too.
   useEffect(
     () => () => {
-      if (profileId) void client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
+      if (profileId) {
+        void client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
+        void client.invalidateQueries({ queryKey: queryKeys.firstHire(profileId) });
+      }
     },
     [client, profileId],
   );
