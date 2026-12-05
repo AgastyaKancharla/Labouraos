@@ -1,11 +1,13 @@
 import type { MessageKey } from './en';
 import { dec2Ta } from './dec2.ta';
 import { dec4Ta } from './dec4.ta';
+import { dec4IvTa } from './dec4iv.ta';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
 export const ta: Partial<Record<MessageKey, string>> = {
   ...dec2Ta,
   ...dec4Ta,
+  ...dec4IvTa,
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',
   'shifts.intro': 'உங்கள் கடையில் நடக்கும் ஷிஃப்ட்கள். ஒவ்வொரு காலியிடத்துக்கும் ஒன்றைத் தேர்ந்தெடுக்கவும். எ.கா. காலை 07:00 – 15:00.',
@@ -784,13 +786,13 @@ export const ta: Partial<Record<MessageKey, string>> = {
 
   'help.title': 'உதவி',
   'help.callMeBack': 'என்னைத் திரும்ப அழையுங்கள்',
-  'help.callHours': 'Laboura ஏஜென்ட் காலை 9 AM முதல் இரவு 9 PM வரை உங்களை அழைப்பார்.',
+  'help.callHours': 'Laboura ஏஜென்ட் உங்களைத் திரும்ப அழைப்பார்.',
   'help.topic': 'எதில் உதவி வேண்டும்?',
   'help.whenNow': 'முடிந்தவரை விரைவில்',
   'help.whenLater': 'நான் தேர்ந்தெடுக்கும் நேரத்தில்',
   'help.submit': 'என்னைத் திரும்ப அழையுங்கள்',
   'help.doneTitle': 'கோரிக்கை கிடைத்தது',
-  'help.doneNow': 'Laboura ஏஜென்ட் விரைவில் உங்களை அழைப்பார் (9 AM முதல் 9 PM வரை).',
+  'help.doneNow': 'Laboura ஏஜென்ட் விரைவில் உங்களை அழைப்பார்.',
   'help.faqTitle': 'அடிக்கடி கேட்கப்படும் கேள்விகள்',
   'help.faq1q': '₹499 ஐ எப்போது செலுத்த வேண்டும்?',
   'help.faq1a': 'கடைசியில், உங்கள் ஒப்புதல், செல்ஃபி மற்றும் ID சரிபார்ப்புக்குப் பிறகு. பேமெண்ட் உறுதியானதும் உங்கள் 30 நாட்கள் தொடங்கும்.',
@@ -862,7 +864,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'bestTime.12-15': 'மதியம் 12 முதல் 3 PM வரை',
   'bestTime.15-18': '3 PM முதல் 6 PM வரை',
   'bestTime.18-21': '6 PM முதல் 9 PM வரை',
-  'bestTime.09-21': 'எந்த நேரமும் (9 AM முதல் 9 PM வரை)',
+  'bestTime.09-21': 'எந்த நேரமும்',
   'jobType.live_in': 'வேலை இடத்திலேயே தங்குதல்',
   'jobSeeker.lookingSince': 'எவ்வளவு காலமாக வேலை தேடுகிறீர்கள்?',
   'jobSeeker.looking.now': 'இப்போதுதான் தொடங்கினேன்',

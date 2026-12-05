@@ -5,57 +5,44 @@ import { parseClock } from './call-window';
  * things don't go to plan": the calling system logs it, a WhatsApp goes out
  * and a retry is scheduled).
  *
- * A no-pickup hit needs a morning AND an evening call on the same day, so the
- * retry goes to the other half of the day:
- * - missed in the morning (before 12:00 IST) → this afternoon, at 12:00 or the
- *   start of the person's window, whichever is later;
- * - missed in the afternoon or evening → tomorrow, at the start of the window.
- * Every retry stays inside the calling hours and the person's preferred
- * window. If the two don't overlap, the calling hours are used.
+ * Owner decision (5 Dec 2026): there is no calling window any more (calls may
+ * be placed at any time of day), so a retry is simply due a few hours later:
+ * - missed in the morning (before 12:00 IST) → RETRY_AFTER_MINUTES later, but
+ *   never before 12:00 the same day, so the second try is an afternoon or
+ *   evening call — a no-pickup hit needs a morning AND an evening call on the
+ *   same IST day (morning/evening is decided by the IST time of each call,
+ *   before or after noon; see CallService and the nightly no-pickup job);
+ * - missed at or after noon → RETRY_AFTER_MINUTES later (after a late-evening
+ *   miss that is the next day).
+ * The person's own best time to call is information for the agent only.
  */
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
 const NOON = 12 * 60;
 
-export interface RetryWindows {
-  callingHoursStart: string;
-  callingHoursEnd: string;
-  personWindowStart?: string | null;
-  personWindowEnd?: string | null;
+/** How long after an unanswered call the retry is due. */
+export const RETRY_AFTER_MINUTES = 3 * 60;
+
+/** UTC instant of IST midnight of the IST day containing `at`. */
+function istMidnightUtc(at: Date): number {
+  return Math.floor((at.getTime() + IST_OFFSET_MS) / DAY_MS) * DAY_MS - IST_OFFSET_MS;
 }
 
-function allowedRange(w: RetryWindows): { start: number; end: number } {
-  const cs = parseClock(w.callingHoursStart) ?? 9 * 60;
-  const ce = parseClock(w.callingHoursEnd) ?? 21 * 60;
-  const ps = w.personWindowStart ? parseClock(w.personWindowStart) : null;
-  const pe = w.personWindowEnd ? parseClock(w.personWindowEnd) : null;
-  if (ps === null || pe === null) return { start: cs, end: ce };
-  const start = Math.max(cs, ps);
-  const end = Math.min(ce, pe);
-  return start < end ? { start, end } : { start: cs, end: ce };
+export function nextRetryAt(missedAt: Date): Date {
+  const later = missedAt.getTime() + RETRY_AFTER_MINUTES * MINUTE_MS;
+  const midnight = istMidnightUtc(missedAt);
+  const minuteOfDay = Math.floor((missedAt.getTime() - midnight) / MINUTE_MS);
+  if (minuteOfDay < NOON) return new Date(Math.max(later, midnight + NOON * MINUTE_MS));
+  return new Date(later);
 }
 
-/** UTC instant of `minutes` past midnight IST on the IST day that contains `istDayStartUtc`. */
-function atIstMinutes(istDayStartUtc: number, minutes: number): Date {
-  return new Date(istDayStartUtc + minutes * 60 * 1000);
-}
-
-export function nextRetryAt(missedAt: Date, windows: RetryWindows): Date {
-  const istMs = missedAt.getTime() + IST_OFFSET_MS;
-  const istMidnightAsUtc = Math.floor(istMs / DAY_MS) * DAY_MS - IST_OFFSET_MS;
-  const minuteOfDay = Math.floor((istMs % DAY_MS) / 60000);
-  const { start, end } = allowedRange(windows);
-
-  if (minuteOfDay < NOON) {
-    const candidate = Math.max(NOON, start, minuteOfDay + 1);
-    if (candidate < end) return atIstMinutes(istMidnightAsUtc, candidate);
-  }
-  return atIstMinutes(istMidnightAsUtc + DAY_MS, start);
-}
-
-/** Tomorrow (IST) at the start of the allowed window — for follow-up calls, which are retried the next day. */
-export function nextDayRetryAt(missedAt: Date, windows: RetryWindows): Date {
-  const istMs = missedAt.getTime() + IST_OFFSET_MS;
-  const istMidnightAsUtc = Math.floor(istMs / DAY_MS) * DAY_MS - IST_OFFSET_MS;
-  return atIstMinutes(istMidnightAsUtc + DAY_MS, allowedRange(windows).start);
+/**
+ * Follow-up calls are retried the next day: tomorrow (IST) at the start of the
+ * office day (Settings shiftStart; 09:30 when it cannot be read). This is when
+ * the item becomes due, not a calling window.
+ */
+export function nextDayRetryAt(missedAt: Date, officeDayStart: string): Date {
+  const start = parseClock(officeDayStart) ?? 9 * 60 + 30;
+  return new Date(istMidnightUtc(missedAt) + DAY_MS + start * MINUTE_MS);
 }

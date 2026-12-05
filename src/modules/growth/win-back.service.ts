@@ -37,9 +37,9 @@ interface Eligible {
  * He comes off the list when he pays again (re-registers) or says no on a recorded call.
  *
  * Calling: only people with job alerts (job_updates) and call recording consent still
- * given are listed, and each entry says whether he can be called right now (9 AM–9 PM
- * from the pricing policy, and inside his own preferred window). The call itself goes
- * through the calling system, which enforces the same rules.
+ * given are listed. Everyone listed can be called at any time of day (owner decision,
+ * 5 Dec 2026: no calling window); his own best time to call is shown as information
+ * only. The call itself goes through the calling system.
  */
 @Injectable()
 export class WinBackService {
@@ -124,12 +124,11 @@ export class WinBackService {
   /** The call list. Call agents and the CEO see everyone, a Manager his tree's job seekers, a Team Lead his team's. */
   async list(actor: { id: string; role: string }, options: { callableNow?: boolean } = {}, now: Date = new Date()) {
     const scope = actor.role === 'call_agent' ? null : await staffScopeFor(actor, this.reportingScope, this.prisma);
-    const policy = await this.pricingService.current();
     const entries = await this.prisma.winBackEntry.findMany({
       where: { status: 'open' },
       orderBy: [{ addedAt: 'asc' }, { id: 'asc' }],
     });
-    if (entries.length === 0) return { asOf: now.toISOString(), callingHours: this.hours(policy), total: 0, rows: [] };
+    if (entries.length === 0) return { asOf: now.toISOString(), total: 0, rows: [] };
 
     const seekerWhere: Prisma.JobSeekerWhereInput = { id: { in: entries.map((e) => e.jobSeekerId) } };
     if (scope) seekerWhere.registeredByStaffId = { in: scope };
@@ -151,22 +150,21 @@ export class WinBackService {
       }),
       this.consentingIds(entries.map((e) => e.jobSeekerId)),
     ]);
-    const withinCompanyHours = isWithinClockWindow(now, policy.callingHoursStart, policy.callingHoursEnd);
-
     const rows = entries.flatMap((entry) => {
       const seeker = seekers.find((s) => s.id === entry.jobSeekerId);
       if (!seeker || !consenting.has(seeker.id)) return [];
       // Paid again since: he has re-registered (the daily sweep closes the entry).
       if (seeker.paymentReceivedAt && seeker.paymentReceivedAt > entry.addedAt) return [];
       const vacancy = vacancies.find((v) => v.id === entry.vacancyId) ?? null;
-      const callableNow =
-        withinCompanyHours &&
-        isWithinClockWindow(now, seeker.preferredCallWindowStart, seeker.preferredCallWindowEnd);
+      // Any time of day (owner, 5 Dec 2026); his best time is information only.
+      const callableNow = true;
+      const withinBestTimeNow = isWithinClockWindow(now, seeker.preferredCallWindowStart, seeker.preferredCallWindowEnd);
       return [{
         id: entry.id,
         reason: entry.reason,
         addedAt: entry.addedAt.toISOString(),
         callableNow,
+        withinBestTimeNow,
         jobSeeker: {
           id: seeker.id,
           code: seeker.code,
@@ -193,8 +191,8 @@ export class WinBackService {
       }];
     });
     const filtered = options.callableNow ? rows.filter((row) => row.callableNow) : rows;
-    filtered.sort((a, b) => Number(b.callableNow) - Number(a.callableNow) || a.addedAt.localeCompare(b.addedAt));
-    return { asOf: now.toISOString(), callingHours: this.hours(policy), total: filtered.length, rows: filtered };
+    filtered.sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+    return { asOf: now.toISOString(), total: filtered.length, rows: filtered };
   }
 
   /** He said no on an answered, recorded call: off the list, and not listed again until he pays again. */
@@ -364,9 +362,5 @@ export class WinBackService {
         .filter(([, set]) => WIN_BACK_CALL_CONSENTS.every((purpose) => set.has(purpose)))
         .map(([id]) => id),
     );
-  }
-
-  private hours(policy: { callingHoursStart: string; callingHoursEnd: string }) {
-    return { start: policy.callingHoursStart, end: policy.callingHoursEnd, timeZone: 'Asia/Kolkata' };
   }
 }

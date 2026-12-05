@@ -1,11 +1,13 @@
 import type { MessageKey } from './en';
 import { dec2Kn } from './dec2.kn';
 import { dec4Kn } from './dec4.kn';
+import { dec4IvKn } from './dec4iv.kn';
 
 /** App wording in Kannada (1 Dec). Any key missing here shows in English. */
 export const kn: Partial<Record<MessageKey, string>> = {
   ...dec2Kn,
   ...dec4Kn,
+  ...dec4IvKn,
   'shifts.title': 'ನಿಮ್ಮ ಶಿಫ್ಟ್‌ಗಳು',
   'shifts.intro': 'ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳು. ಪ್ರತಿ ಖಾಲಿ ಹುದ್ದೆಗೆ ಒಂದು ಶಿಫ್ಟ್ ಆರಿಸಿ, ಉದಾ: ಬೆಳಗ್ಗೆ 07:00 – 15:00.',
   'shifts.none': 'ಇನ್ನೂ ಶಿಫ್ಟ್ ಇಲ್ಲ. ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳನ್ನು ಸೇರಿಸಿ.',
@@ -777,13 +779,13 @@ export const kn: Partial<Record<MessageKey, string>> = {
 
   'help.title': 'ಸಹಾಯ',
   'help.callMeBack': 'ನನಗೆ ಕರೆ ಮಾಡಿ',
-  'help.callHours': 'Laboura ಏಜೆಂಟ್ ಬೆಳಗ್ಗೆ 9 AM ಮತ್ತು ರಾತ್ರಿ 9 PM ನಡುವೆ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ.',
+  'help.callHours': 'Laboura ಏಜೆಂಟ್ ನಿಮಗೆ ಮರಳಿ ಕರೆ ಮಾಡುತ್ತಾರೆ.',
   'help.topic': 'ನಿಮಗೆ ಯಾವುದರಲ್ಲಿ ಸಹಾಯ ಬೇಕು?',
   'help.whenNow': 'ಆದಷ್ಟು ಬೇಗ',
   'help.whenLater': 'ನಾನು ಆರಿಸುವ ಸಮಯಕ್ಕೆ',
   'help.submit': 'ನನಗೆ ಕರೆ ಮಾಡಿ',
   'help.doneTitle': 'ಕೋರಿಕೆ ತಲುಪಿದೆ',
-  'help.doneNow': 'Laboura ಏಜೆಂಟ್ ಬೇಗ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ (9 AM ರಿಂದ 9 PM).',
+  'help.doneNow': 'Laboura ಏಜೆಂಟ್ ಬೇಗ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತಾರೆ.',
   'help.faqTitle': 'ಸಾಮಾನ್ಯ ಪ್ರಶ್ನೆಗಳು',
   'help.faq1q': '₹499 ಯಾವಾಗ ಪಾವತಿಸಬೇಕು?',
   'help.faq1a': 'ಕೊನೆಗೆ, ನಿಮ್ಮ ಸಮ್ಮತಿ, ಸೆಲ್ಫಿ ಮತ್ತು ID ಪರಿಶೀಲನೆ ಆದ ಮೇಲೆ. ಪೇಮೆಂಟ್ ಖಚಿತವಾದಾಗ ನಿಮ್ಮ 30 ದಿನಗಳು ಶುರುವಾಗುತ್ತವೆ.',
@@ -855,7 +857,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'bestTime.12-15': 'ಮಧ್ಯಾಹ್ನ 12 ರಿಂದ 3 PM ವರೆಗೆ',
   'bestTime.15-18': '3 PM ರಿಂದ 6 PM ವರೆಗೆ',
   'bestTime.18-21': '6 PM ರಿಂದ 9 PM ವರೆಗೆ',
-  'bestTime.09-21': 'ಯಾವಾಗ ಬೇಕಾದರೂ (9 AM ರಿಂದ 9 PM)',
+  'bestTime.09-21': 'ಯಾವಾಗ ಬೇಕಾದರೂ',
   'jobType.live_in': 'ಕೆಲಸದ ಸ್ಥಳದಲ್ಲೇ ಉಳಿಯುವುದು',
   'jobSeeker.lookingSince': 'ಎಷ್ಟು ಸಮಯದಿಂದ ಕೆಲಸ ಹುಡುಕುತ್ತಿದ್ದೀರಿ?',
   'jobSeeker.looking.now': 'ಈಗ ತಾನೇ ಶುರು ಮಾಡಿದೆ',

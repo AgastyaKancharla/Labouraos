@@ -9,7 +9,10 @@ import { SEEDED_PRICING_POLICY } from '../../test-support/seeded-pricing';
 describe('Job seeker Home: no business before the interview is booked', () => {
   const now = new Date('2026-11-28T06:00:00.000Z');
   const interview = {
+    id: 'iv1',
     status: 'offered',
+    resultRecordedAt: null as Date | null,
+    needsNewTimeAt: null as Date | null,
     slotStartsAt: new Date('2026-11-29T05:30:00.000Z'),
     replyDueAt: new Date('2026-11-30T06:00:00.000Z'),
     businessDetailsSentAt: null as Date | null,
@@ -22,6 +25,7 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     consent: { findFirst: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
     payment: { findFirst: jest.fn().mockResolvedValue(null) },
     interview: { findFirst: jest.fn() },
+    followUpTask: { count: jest.fn().mockResolvedValue(0) },
   };
   const journey = {
     status: jest.fn().mockResolvedValue({
@@ -58,6 +62,47 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     const home = await service.jobSeekerHome(profile);
     expect(home.interview).toEqual(expect.objectContaining({ state: 'booked', businessName: 'Sri Sai Bakery', address: '12, 4th Cross, Jayanagar' }));
     expect(home.nextAction).toBe('go_to_interview');
+  });
+
+  it('4 Dec 2026: an upcoming interview offers "Ask to change the time" and says when he already asked', async () => {
+    prisma.interview.findFirst.mockResolvedValue({ ...interview });
+    let home = await service.jobSeekerHome(profile);
+    expect(home.interview).toEqual(expect.objectContaining({ id: 'iv1', canAskTimeChange: true, timeChangeRequested: false }));
+    prisma.followUpTask.count.mockResolvedValueOnce(1);
+    home = await service.jobSeekerHome(profile);
+    expect(home.interview).toEqual(expect.objectContaining({ timeChangeRequested: true }));
+  });
+
+  it('4 Dec 2026: a yes after the interview time passed waits for a new time (no reply asked, nothing to change from the app)', async () => {
+    prisma.interview.findFirst.mockResolvedValue({ ...interview, slotStartsAt: new Date('2026-11-28T04:30:00.000Z'), needsNewTimeAt: new Date('2026-11-28T05:50:00.000Z') });
+    const home = await service.jobSeekerHome(profile);
+    expect(home.interview).toEqual(expect.objectContaining({ state: 'needs_new_time', replyBy: null, canAskTimeChange: false }));
+    expect(home.nextAction).toBe('none');
+  });
+
+  it('PR 270 review: a late yes stays on Home past the 24 hours after the slot, until the time is changed or it is cancelled', async () => {
+    prisma.interview.findFirst.mockReset();
+    // No upcoming interview (the slot ended 3 days ago) → the waiting-for-a-new-time one is read.
+    prisma.interview.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...interview, slotStartsAt: new Date('2026-11-25T04:30:00.000Z'), needsNewTimeAt: new Date('2026-11-25T08:00:00.000Z') });
+    const home = await service.jobSeekerHome(profile);
+    expect(home.interview).toEqual(expect.objectContaining({ id: 'iv1', state: 'needs_new_time', replyBy: null }));
+    expect(prisma.interview.findFirst).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      where: { jobSeekerId: 'js1', status: 'offered', needsNewTimeAt: { not: null } },
+    }));
+    // A moved (rescheduled) or cancelled interview is no longer 'offered', so it is not found.
+    prisma.interview.findFirst.mockReset();
+    prisma.interview.findFirst.mockResolvedValue(null);
+    expect((await service.jobSeekerHome(profile)).interview).toBeNull();
+  });
+
+  it('an upcoming interview comes first: the waiting one is looked up only when there is none', async () => {
+    prisma.interview.findFirst.mockReset();
+    prisma.interview.findFirst.mockResolvedValue({ ...interview });
+    const home = await service.jobSeekerHome(profile);
+    expect(home.interview).toEqual(expect.objectContaining({ state: 'offered' }));
+    expect(prisma.interview.findFirst).toHaveBeenCalledTimes(1);
   });
 
   it('after day 30 with no forfeit, the refund is due (status only)', async () => {

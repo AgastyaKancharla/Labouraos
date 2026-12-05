@@ -78,3 +78,33 @@ describe('Follow-up answer (CA10b)', () => {
     expect(api.calls('POST /follow-up-tasks/f1/complete')[0]!.body).toEqual({ callRecordId: 'c7', answer: 'working_at_introduced_business', answerBusinessId: 'b1' });
   });
 });
+
+describe('Follow-up answer (CA10b): a request to change an interview time, 4 Dec 2026', () => {
+  it('shows their words with Change time / Cancel, and after the call offers only "Nothing to change"', async () => {
+    const api = mockApi({
+      'GET /call-work/follow-ups/f9': {
+        ...row({ id: 'f9', kind: 'interview_time_change', businessName: null, call: { purpose: 'follow_up', relatedType: 'follow_up_task', relatedId: 'f9' } }),
+        introducedBusinesses: [],
+        interviewId: 'iv-9',
+        note: 'Any day after 2 PM',
+      },
+      'GET /call-work/calls/c9': {
+        id: 'c9', code: 'CR-9', subjectType: 'job_seeker', subjectId: 'js5', purpose: 'follow_up', relatedType: 'follow_up_task', relatedId: 'f9',
+        status: 'answered', answered: true, final: false, startedAt: '2026-11-11T05:58:00Z', answeredAt: '2026-11-11T05:58:20Z', endedAt: null,
+        durationSec: null, recorded: true, agentOutcome: null, noAnswer: null, next: null,
+      },
+      'POST /follow-up-tasks/f9/complete': { ok: true },
+    });
+    signInAs('call_agent');
+    renderScreen(<FollowUpAnswer />, { portal: 'call-agent', path: '/call-agent/follow-ups/f9?call=c9', route: '/call-agent/follow-ups/:id', now: NOW });
+    expect(await screen.findByTestId('fua-time-change')).toHaveTextContent(/asked to change the interview time/);
+    expect(screen.getByTestId('fua-time-change-note')).toHaveTextContent('Any day after 2 PM');
+    expect(screen.getByTestId('iv-change-iv-9')).toBeInTheDocument();
+    expect(screen.getByTestId('iv-cancel-iv-9')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Working at the business we introduced')).toBeNull();
+    await userEvent.click(await screen.findByLabelText('Nothing to change'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save answer' }));
+    await waitFor(() => expect(api.calls('POST /follow-up-tasks/f9/complete')).toHaveLength(1));
+    expect(api.calls('POST /follow-up-tasks/f9/complete')[0]!.body).toEqual({ callRecordId: 'c9', answer: 'no_change_needed' });
+  });
+});

@@ -22,6 +22,7 @@ import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
 import { statementEn } from './statement';
+import { interviewChangeEn } from './interviewChange';
 export const en = {
   "app.name": "Laboura",
   "common.loading": "Loading…",
@@ -75,7 +76,6 @@ export const en = {
   "subtitle.teamLead": "Team Lead",
   "subtitle.finance": "Finance",
   "subtitle.callAgent": "Call Agent Console",
-  "subtitle.callingHours": "calling hours 9 AM – 9 PM",
   "subtitle.public": "Registration",
   "pub.step": "Step {n} of 4 · {label}",
   "pub.error.title": "This link can't be used",
@@ -682,6 +682,7 @@ export const en = {
   "screen.P06-DidTheyOffer": "Did they offer you the job?",
   "screen.P07-VacancyConfirm": "Confirm vacancy",
   ...registrationEn,
+  ...interviewChangeEn,
   ...bizAutoEn,
   ...staffAccessEn,
   ...referralTermsEn,

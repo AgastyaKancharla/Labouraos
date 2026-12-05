@@ -115,6 +115,22 @@ describe('Referral partners: Team Lead reads only their team\'s', () => {
     expect(await found('CEO')).toEqual(['byLead', 'mine', 'old', 'theirs']);
   });
 
+  // 4 Dec role-scope audit, open item: a partner assigned to the team (rev 194) was not found by
+  // the Team Lead's search, which matched only who registered him (own-team.ts personOwners).
+  it("finds a partner assigned to the Team Lead's team in the search bar, and not one assigned elsewhere", async () => {
+    const found = async (key: string) => {
+      const res = await search.search({ sub: staff[key].id, role: staff[key].role, code: key, email: null } as JwtPayload, 'quokka', 'referral');
+      return Object.entries(byName).filter(([, id]) => res.results.some((r) => r.id === id)).map(([name]) => name).sort();
+    };
+    await prisma.referral.update({ where: { id: byName.old }, data: { assignedStaffId: staff.MINE.id } });
+    try {
+      expect(await found('TL')).toEqual(['byLead', 'mine', 'old']);
+      expect(await found('OTHERTL')).toEqual(['theirs']);
+    } finally {
+      await prisma.referral.update({ where: { id: byName.old }, data: { assignedStaffId: null } });
+    }
+  });
+
   it('records the agent who registers a partner', async () => {
     const phone = `+9190${stamp.slice(-6)}77`;
     const created = await referrals.create(

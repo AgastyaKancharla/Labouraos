@@ -84,7 +84,7 @@ export class ScreensFieldService {
       firstOnboardingsBy(this.prisma, staffId, today),
       this.prisma.vacancy.count({ where: { capturedByStaffId: staffId, createdAt: today, status: { not: 'draft' } } }),
       this.prisma.candidateIntroduction.count({ where: { shownByStaffId: staffId, shownAt: today } }),
-      this.prisma.interview.count({ where: { proposedByStaffId: staffId, createdAt: today } }),
+      this.prisma.interview.count({ where: { proposedByStaffId: staffId, createdAt: today, rescheduledFromId: null } }),
     ]);
 
     const mine: Prisma.BusinessWhereInput = { OR: [{ accountAgentId: staffId }, { leadCreatedByStaffId: staffId }] };

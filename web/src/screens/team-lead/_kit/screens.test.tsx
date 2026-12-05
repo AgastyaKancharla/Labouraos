@@ -656,3 +656,46 @@ describe('Work list (T-Work), 22 Nov', () => {
     expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', text: expect.stringContaining('BZ-00005') });
   });
 });
+
+describe('Work list (T-Work): change or cancel an interview, 4 Dec 2026', () => {
+  it("today's interviews that can still change have Change time and Cancel; an overdue one has neither", async () => {
+    const iv = (over: Record<string, unknown>) => ({ at: '2026-11-11T09:00:00Z', jobSeeker: { code: 'JS-00010', firstName: 'Ravi' }, trade: 'Cook', business: 'Metro Mart', fieldAgent: suresh, status: 'Booked', ...over });
+    const api = mockApi({
+      ...common,
+      'GET /team-lead/work': {
+        summary: { stuck: 0, followUpsOverdue: 0, interviewsToday: 1, resultsOverdue: 1 },
+        stuck: [],
+        interviews: [iv({ id: 'iv-today', canChange: true }), iv({ id: 'iv-late', status: 'Owner result overdue', canChange: false })],
+        businesses: [],
+        fieldAgents: [],
+      },
+      'GET /close-to-refund': { rows: [] },
+      'GET /growth/days-to-first-interview': { total: 0, rows: [] },
+      'GET /growth/shortage-tasks': [],
+      'GET /profile-stuck/list': { rows: [] },
+      'GET /interviews/iv-today/change-options': {
+        interviewId: 'iv-today', code: 'INT-00010', canChange: true, blockedReason: null, rescheduleCount: 2, agentLimit: 2, needsSenior: false,
+        types: ['walk_in', 'at_shop', 'laboura_office'], askedBy: ['business_owner', 'job_seeker', 'laboura'],
+        cancelReasons: ['business_filled_elsewhere', 'business_closed_or_unavailable', 'vacancy_changed', 'booked_by_mistake', 'job_seeker_does_not_want'],
+        walkInStart: '10:30', walkInEnd: '18:00', currentType: 'at_shop', slotStartsAt: '2026-11-11T09:00:00Z', needsNewTime: false,
+      },
+      'POST /interviews/iv-today/cancel': { status: 'cancelled', hit: false, callJobSeeker: true, callOwner: true },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadWork />, { portal: 'team-lead', path: '/team-lead/work', now: NOW });
+    expect(await screen.findByTestId('iv-change-iv-today')).toBeInTheDocument();
+    expect(screen.queryByTestId('iv-change-iv-late')).toBeNull();
+    // A Team Lead is past the agents' 2-change limit: the form opens for him.
+    await userEvent.click(screen.getByTestId('iv-change-iv-today'));
+    expect(await screen.findByTestId('iv-change-date')).toBeInTheDocument();
+    expect(screen.queryByTestId('iv-change-senior')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    // Cancel "booked by mistake": no message goes to him, so the screen says who to call.
+    await userEvent.click(screen.getByTestId('iv-cancel-iv-today'));
+    await userEvent.click(await screen.findByTestId('iv-reason-booked_by_mistake'));
+    expect(screen.getByText(/No message goes to the job seeker for this reason/)).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('iv-cancel-save'));
+    await waitFor(() => expect(api.calls('POST /interviews/iv-today/cancel')[0]!.body).toEqual({ reason: 'booked_by_mistake' }));
+    expect(await screen.findByText(/Interview cancelled\. No hit\. No message went to the job seeker: call him and tell him\. Call the owner and tell him\./)).toBeInTheDocument();
+  });
+});

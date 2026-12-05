@@ -6,6 +6,8 @@ export interface SmsSendResult {
   messageId: string;
   status: 'sent' | 'failed';
   error?: string;
+  /** The safety list (TEST_SAFE_RECIPIENTS) held it: nothing went to the vendor (src/common/safe-recipients). */
+  heldBySafetyList?: boolean;
 }
 
 export interface SmsProvider {

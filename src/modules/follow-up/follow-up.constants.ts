@@ -10,6 +10,9 @@ export const FOLLOW_UP_KINDS = [
   'repeat_business_day_61',
   // CEO "Remind the agent" on the close-to-a-refund list (priority call).
   'refund_priority_call',
+  // 4 Dec 2026: the job seeker or the business asked to change an interview's time (or he said yes
+  // after the time had passed). Closed by "Change time" / "Cancel interview" on the interview.
+  'interview_time_change',
 ] as const;
 
 export type FollowUpKind = (typeof FOLLOW_UP_KINDS)[number];
@@ -25,6 +28,9 @@ export const FOLLOW_UP_ANSWERS = [
 ] as const;
 
 export type FollowUpAnswer = (typeof FOLLOW_UP_ANSWERS)[number];
+
+/** A time-change task closed by hand after a call: nothing to change (the interview itself closes it otherwise). */
+export const TIME_CHANGE_ANSWERS = ['no_change_needed'] as const;
 
 /**
  * N4 repeat-business reminders (confirmed 11 Nov): tasks for the business's account

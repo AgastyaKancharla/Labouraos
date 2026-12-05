@@ -307,6 +307,32 @@ export class ConsentLinkService {
     return record;
   }
 
+  /**
+   * 5 Dec (PR 270 review): an interview link that was already used, for READING only (never for a
+   * new reply). Revoked or expired links, other purposes and links without a phone open nothing.
+   * The caller decides whether the used link may show anything (e.g. a late "yes" waiting for a
+   * new time).
+   */
+  async readUsedInterviewActionToken(token: string, purpose: InterviewLinkPurpose): Promise<{ interviewId: string }> {
+    let row: Awaited<ReturnType<PublicLinkStoreService['findByTokenAllowingUsed']>>;
+    try {
+      row = await this.publicLinks.findByTokenAllowingUsed(token, this.clock.now());
+    } catch (error) {
+      if (error instanceof NotFoundException) throw new BadRequestException('Invalid consent link token');
+      if (error instanceof BadRequestException && error.message === 'Public link has expired') throw new BadRequestException('Consent link has expired');
+      throw error;
+    }
+    const linkPurpose: Record<InterviewLinkPurpose, string> = {
+      candidate_reply: 'offer_reply',
+      candidate_check: 'interview_candidate_result',
+      owner_result: 'interview_owner_result',
+    };
+    if (row.subjectType !== 'interview' || row.purpose !== linkPurpose[purpose] || !row.phone) {
+      throw new BadRequestException('Invalid interview link token');
+    }
+    return { interviewId: row.subjectId };
+  }
+
   async consumeInterviewActionToken(token: string, purpose: InterviewLinkPurpose): Promise<InterviewActionLinkRecord> {
     const record = await this.validateInterviewActionToken(token, purpose);
     await this.publicLinks.markUsed(token, this.clock.now());

@@ -241,6 +241,8 @@ export class CeoBusinessesService {
     });
     const latestBySeeker = new Map<string, (typeof interviews)[number]>();
     for (const i of interviews) {
+      // 4 Dec 2026: a time that was changed is the same interview; its latest time stands for it.
+      if (i.status === 'rescheduled') continue;
       const prev = latestBySeeker.get(i.jobSeekerId);
       if (!prev || prev.slotStartsAt < i.slotStartsAt) latestBySeeker.set(i.jobSeekerId, i);
     }
@@ -283,7 +285,7 @@ export class CeoBusinessesService {
         openPositions: b.vacancies.filter((v) => v.status === 'open').reduce((s, v) => s + v.headcount, 0),
         candidatesShown: introCount,
         noBypassMonths: policy.noBypassMonths,
-        interviews: interviews.length,
+        interviews: interviews.filter((i) => i.status !== 'rescheduled').length,
         placements: b.placements.filter((p) => LIVE_PLACEMENT.includes(p.status)).length,
         feesPaidPaise: sumPaise(b.payments.map((p) => p.amount)),
         replacementsUsed: b.placements.filter((p) => p.replacementNumber > 0).length,
@@ -726,6 +728,9 @@ export class CeoBusinessesService {
       jobSeeker: { select: { id: true, code: true, name: true } },
       business: { select: { id: true, code: true, name: true, ownerName: true } },
       vacancy: { select: { id: true, code: true, tradeSkill: true, interviewType: true } },
+      // 4 Dec 2026: a changed time shows "Rescheduled to <time>" and the earlier time it replaced.
+      rescheduledTo: { select: { id: true, code: true, slotStartsAt: true, status: true } },
+      rescheduledFrom: { select: { id: true, code: true, slotStartsAt: true } },
     } satisfies Prisma.InterviewInclude;
     const [inRange, resultsPending, mismatches, awaiting, noShowsWeek] = await Promise.all([
       this.prisma.interview.findMany({
@@ -746,14 +751,14 @@ export class CeoBusinessesService {
         take: 200,
         include,
       }),
-      this.prisma.interview.findMany({ where: scoped({ status: 'offered', replyDueAt: { gte: now } }), orderBy: { replyDueAt: 'asc' }, take: 200, include }),
+      this.prisma.interview.findMany({ where: scoped({ status: 'offered', replyDueAt: { gte: now }, needsNewTimeAt: null }), orderBy: { replyDueAt: 'asc' }, take: 200, include }),
       this.prisma.interview.count({ where: scoped({ status: 'no_show', slotStartsAt: { gte: new Date(now.getTime() - 7 * DAY_MS), lte: now } }) }),
     ]);
     const agentIds = inRange.filter((i) => i.agentAttendanceRequired).map((i) => i.proposedByStaffId);
     const names = await this.staffNames(agentIds);
     const todayStart = new Date(now.getTime() - ((now.getTime() + 5.5 * 3600 * 1000) % DAY_MS));
     const todayEnd = new Date(todayStart.getTime() + DAY_MS - 1);
-    const todays = await this.prisma.interview.count({ where: scoped({ slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { not: 'cancelled' } }) });
+    const todays = await this.prisma.interview.count({ where: scoped({ slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled'] } }) });
     const dueToday = resultsPending.filter((i) => i.resultDueAt >= now && i.resultDueAt <= todayEnd).length;
     const map = (i: (typeof inRange)[number]) => ({
       id: i.id,
@@ -771,12 +776,20 @@ export class CeoBusinessesService {
       status: i.status,
       result: i.result,
       resultDueAt: i.resultDueAt.toISOString(),
-      overdue: !i.result && i.resultDueAt < now,
+      // A moved or cancelled interview, or one waiting for a new time, has no result to wait for.
+      overdue: !i.result && i.resultDueAt < now && !['rescheduled', 'cancelled'].includes(i.status) && !i.needsNewTimeAt,
       resultRequestSentAt: i.resultRequestSentAt?.toISOString() ?? null,
       resultRecordedAt: i.resultRecordedAt?.toISOString() ?? null,
       offerSentAt: i.offerSentAt.toISOString(),
       replyDueAt: i.replyDueAt.toISOString(),
       candidateCheckAnswer: i.candidateCheckAnswer,
+      rescheduledTo: i.rescheduledTo ? { id: i.rescheduledTo.id, code: i.rescheduledTo.code, slotStartsAt: i.rescheduledTo.slotStartsAt.toISOString(), status: i.rescheduledTo.status } : null,
+      rescheduledFrom: i.rescheduledFrom ? { id: i.rescheduledFrom.id, code: i.rescheduledFrom.code, slotStartsAt: i.rescheduledFrom.slotStartsAt.toISOString() } : null,
+      rescheduleAskedBy: i.rescheduleAskedBy,
+      rescheduleReason: i.rescheduleReason,
+      rescheduleCount: i.rescheduleCount,
+      cancelReason: i.cancelReason,
+      needsNewTime: Boolean(i.needsNewTimeAt),
     });
     return {
       summary: {

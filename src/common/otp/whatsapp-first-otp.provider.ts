@@ -9,6 +9,7 @@ import { isNoWhatsApp, markNoWhatsApp } from '../../modules/message/no-whatsapp'
 import { OtpProvider, OtpSendOptions, OtpSendResult } from './otp.interface';
 import { otpTestModeEnabled } from './otp-test-mode';
 import { storeReviewLogin } from './store-review-login';
+import { runWithOutboxSubject } from '../safe-recipients/safe-recipients';
 
 /** Request ids of codes this provider made (WhatsApp first); any other id belongs to the SMS sender. */
 export const WHATSAPP_OTP_PREFIX = 'wa_otp_';
@@ -111,7 +112,7 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
       await this.prisma.otpSession.deleteMany({ where: { requestId } });
       return this.inner.sendOtp(phone, { purpose });
     }
-    return this.result(requestId, now, MAX_RESENDS, code, 'whatsapp');
+    return this.result(requestId, now, MAX_RESENDS, code, 'whatsapp', sent.held);
   }
 
   /**
@@ -138,10 +139,15 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
     return this.result(requestId, now, MAX_RESENDS, undefined, 'whatsapp');
   }
 
-  /** True when WhatsApp took the code; a 131026 refusal marks the number "No WhatsApp". */
-  private async sendOnWhatsApp(requestId: string, phone: string, code: string): Promise<boolean> {
+  /**
+   * Truthy when WhatsApp took the code (`held`: the test site's safety list held it, nothing was
+   * sent); false when it did not. A 131026 refusal marks the number "No WhatsApp".
+   */
+  private async sendOnWhatsApp(requestId: string, phone: string, code: string): Promise<false | { held: boolean }> {
     try {
-      const res = await this.whatsapp.sendTemplateMessage(phone, WHATSAPP_OTP_TEMPLATE, { code });
+      const res = await runWithOutboxSubject({ subjectType: 'otp', subjectId: requestId }, () =>
+        this.whatsapp.sendTemplateMessage(phone, WHATSAPP_OTP_TEMPLATE, { code }),
+      );
       if (res.status !== 'sent') {
         if (isNoWhatsAppError(res.errorCode)) await markNoWhatsApp(this.prisma, phone, { source: 'meta', errorCode: res.errorCode });
         return false;
@@ -149,7 +155,7 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
       if (res.messageId) {
         await this.prisma.otpSession.update({ where: { requestId }, data: { whatsappMessageId: res.messageId } });
       }
-      return true;
+      return { held: res.heldBySafetyList === true };
     } catch (err: unknown) {
       this.logger.warn(`WhatsApp code not sent: ${err instanceof Error ? err.message : String(err)}`);
       return false;
@@ -190,11 +196,12 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
     if (channel !== 'sms' && !(await isNoWhatsApp(this.prisma, phone))) {
       const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
       await this.prisma.otpSession.update({ where: { requestId }, data: { codeHash: whatsappCodeHash(requestId, code) } });
-      if (await this.sendOnWhatsApp(requestId, phone, code)) return this.result(requestId, now, resendsLeft, code, 'whatsapp');
+      const sent = await this.sendOnWhatsApp(requestId, phone, code);
+      if (sent) return this.result(requestId, now, resendsLeft, code, 'whatsapp', sent.held);
     }
     const sms = await this.smsFor(session.smsRequestId, phone, purpose);
     await this.prisma.otpSession.update({ where: { requestId }, data: { smsRequestId: sms.requestId } });
-    return this.result(requestId, now, resendsLeft, sms.testModeCode, 'sms');
+    return this.result(requestId, now, resendsLeft, sms.testModeCode, 'sms', sms.heldBySafetyList === true);
   }
 
   /** The SMS sender's code for this request: a resend of its own request when it is still open, else a fresh one. */
@@ -209,14 +216,23 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
     return this.inner.sendOtp(phone, { purpose });
   }
 
-  private result(requestId: string, sentAt: Date, resendsLeft: number, testCode: string | undefined, sentBy: 'whatsapp' | 'sms'): OtpSendResult {
+  private result(
+    requestId: string,
+    sentAt: Date,
+    resendsLeft: number,
+    testCode: string | undefined,
+    sentBy: 'whatsapp' | 'sms',
+    held = false,
+  ): OtpSendResult {
     return {
       requestId,
       sentBy,
       resendAvailableAt: new Date(sentAt.getTime() + RESEND_WAIT_MS).toISOString(),
       resendsLeft,
       // Test mode only (OTP and SMS pretend, rev 211): the screen shows the code even with a live WhatsApp.
-      ...(testCode && otpTestModeEnabled() ? { testModeCode: testCode } : {}),
+      // A code the test site's safety list held is carried too; the screens show it only under heldCodeOnScreen.
+      ...(testCode && (otpTestModeEnabled() || held) ? { testModeCode: testCode } : {}),
+      ...(held ? { heldBySafetyList: true } : {}),
     };
   }
 

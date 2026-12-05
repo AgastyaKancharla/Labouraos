@@ -303,10 +303,11 @@ describe('Phase 11 Task 6: Calling screens', () => {
     });
 
     it('provides clear message when calling is blocked', async () => {
-      // 1. Outside candidate's preferred window (window is 10:00 - 18:00; fast-forward clock to 19:30 IST = 14:00 UTC)
+      // 1. Outside the candidate's best time to call (10:00 - 18:00; clock at 19:30 IST = 14:00 UTC):
+      // no longer blocked — calls are placed at any time of day (owner decision, 5 Dec 2026).
       clock.currentTime = new Date('2026-11-04T14:00:00.000Z');
 
-      const blockedWindowRes = await request(app.getHttpServer())
+      const outsideWindowRes = await request(app.getHttpServer())
         .post('/calls')
         .set('Authorization', `Bearer ${caToken}`)
         .send({
@@ -314,9 +315,8 @@ describe('Phase 11 Task 6: Calling screens', () => {
           subjectId: testSeekerId,
           purpose: 'follow_up',
         })
-        .expect(400);
-
-      expect(blockedWindowRes.body.message).toContain('can only be called between 10:00 and 18:00 IST');
+        .expect(201);
+      callIds.push(outsideWindowRes.body.callRecordId);
 
       // Reset clock to 12:00 IST
       clock.currentTime = new Date('2026-11-04T06:30:00.000Z');

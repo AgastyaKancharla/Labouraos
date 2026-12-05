@@ -20,12 +20,13 @@ import { BestJobs, feeLabel, Glance, History, ProfileHeader } from '../_lib/Prof
 import { useCallActions } from '../_lib/useCallActions';
 import { TermsUpdateBox } from '../_lib/TermsUpdateBox';
 import { WorkListAside } from '../_lib/WorkListAside';
+import { InterviewChangeButtons, RescheduledTo } from '../../../interviews/InterviewChange';
 
 /**
  * The one full profile — designs CA04-Profile and CA04b-FollowUpProfile.
  * Opened from Home, My follow-ups, search or an incoming call: why the
- * person is on the list, Call (through the calling system, locked outside
- * calling hours and his best time), details or the businesses he was
+ * person is on the list, Call (through the calling system, at any time of
+ * day — his best time is shown, never a lock: owner, 5 Dec 2026), details or the businesses he was
  * introduced to, at a glance, best matching jobs and the history.
  */
 export default function PersonProfile() {
@@ -55,10 +56,8 @@ function isFollowUp(item: WorkItem | null): boolean {
 
 function callBlockReason(profile: Profile, t: ReturnType<typeof useT>): string | null {
   if (profile.contactBlocks?.includes('do_not_call')) return t('ca.locked.do_not_call');
-  if (!profile.inCallingHours) return t('ca.locked.outside_calling_hours', { start: clock12(profile.callingHours.start), end: clock12(profile.callingHours.end) });
   if (!profile.attendanceAvailable) return t('ca.blocked.not_available');
   if (profile.type === 'job_seeker') {
-    if (!profile.withinBestTimeNow) return t('ca.locked.outside_his_window', { start: clock12(profile.bestTime.start), end: clock12(profile.bestTime.end) });
     if (!profile.glance.callRecordingConsent && profile.onList?.call.purpose !== 'consent_explain') return t('ca.locked.no_call_consent');
   }
   return null;
@@ -128,6 +127,7 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
         <p className="sub">{t('ca.profile.callingNote')}</p>
       </div>
 
+      {profile.type === 'job_seeker' && !followUpView && <LiveInterviews profile={profile} />}
       {profile.type === 'job_seeker' && (followUpView ? <FollowUpView profile={profile} /> : <SeekerDetails profile={profile} />)}
       {profile.type === 'business' && <BusinessDetails profile={profile} />}
       {profile.type === 'business' && <FirstHireCard businessId={profile.id} viewer="agent" canChoosePlan={(profile.verificationStatus ?? 'lead') === 'lead'} />}
@@ -175,6 +175,7 @@ function SeekerDetails({ profile }: { profile: SeekerProfile }) {
 function introLabel(i: SeekerProfile['introductions'][number], t: ReturnType<typeof useT>): { text: string; tone: string } {
   if (i.result === 'not_selected') return { text: t('ca.intro.notSelected'), tone: 'tn' };
   if (i.result === 'selected') return { text: t('ca.intro.selected'), tone: 'tg' };
+  if (i.needsNewTime) return { text: t('iv.status.needsNewTime'), tone: 'ta' };
   switch (i.status) {
     case 'declined':
       return { text: t('ca.intro.declined'), tone: 'tr' };
@@ -188,9 +189,41 @@ function introLabel(i: SeekerProfile['introductions'][number], t: ReturnType<typ
       return { text: t('ca.intro.confirmed'), tone: 'tb' };
     case 'cancelled':
       return { text: t('ca.intro.cancelled'), tone: 'tn' };
+    case 'rescheduled':
+      return { text: t('iv.status.rescheduled'), tone: 'tn' };
     default:
       return { text: i.status.replace(/_/g, ' '), tone: 'tn' };
   }
+}
+
+/**
+ * 4 Dec 2026 (owner): his interviews that can still change — offered or booked, no result, the
+ * time not over (or waiting for a new time) — with "Change time" and "Cancel interview".
+ */
+function LiveInterviews({ profile }: { profile: SeekerProfile }) {
+  const t = useT();
+  const live = profile.introductions.filter((i) => i.canChange);
+  if (live.length === 0) return null;
+  return (
+    <div className="card" data-testid="live-interviews">
+      <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
+        <ToneTile icon="interviews" tone="orange" size="sm" />
+        {t('ca.intro.title')}
+      </h2>
+      {live.map((i) => {
+        const label = introLabel(i, t);
+        return (
+          <div className="row" key={i.interviewId} style={{ flexWrap: 'wrap', gap: 6 }}>
+            <span>
+              {i.businessName} · {i.trade} · {t('ca.intro.interview', { date: formatDayMonthIST(i.slotStartsAt) })}
+            </span>
+            <span className={`tag ${label.tone}`}>{label.text}</span>
+            <InterviewChangeButtons interviewId={i.interviewId} />
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 function FollowUpView({ profile }: { profile: SeekerProfile }) {
@@ -215,6 +248,9 @@ function FollowUpView({ profile }: { profile: SeekerProfile }) {
                 {i.businessName} · {i.trade} · {t('ca.intro.interview', { date: formatDayMonthIST(i.slotStartsAt) })}
               </span>
               <span className={`tag ${label.tone}`}>{label.text}</span>
+              {/* 4 Dec 2026: "Rescheduled to <time>", and Change time / Cancel on a live interview. */}
+              {i.status === 'rescheduled' && <RescheduledTo at={i.rescheduledTo} />}
+              {i.canChange && <InterviewChangeButtons interviewId={i.interviewId} />}
             </div>
           );
         })}

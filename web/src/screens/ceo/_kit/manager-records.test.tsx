@@ -188,4 +188,25 @@ describe('CEO Interviews: every row opens its vacancy, and tiles show their rows
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Open VC-1 →' })).toBeNull());
     expect(screen.getAllByRole('link', { name: 'Open VC-2 →' }).length).toBeGreaterThan(0);
   });
+
+  it('4 Dec 2026: a moved interview reads "Rescheduled" with its new time and who asked; a live one has Change time and Cancel (Team Lead too)', async () => {
+    signInAs('team_lead');
+    mockApi({
+      'GET /team-lead/interviews': {
+        summary: { today: 0, inRange: 2, resultsDueToday: 0, resultsOverdue: 0, mismatches: 0, awaitingReply: 1, noShowsThisWeek: 0 },
+        rows: [
+          row('1', { status: 'rescheduled', slotStartsAt: '2027-01-10T05:00:00.000Z', slotEndsAt: '2027-01-10T06:00:00.000Z', type: 'at_shop', rescheduleAskedBy: 'business_owner', rescheduledTo: { id: '2', code: 'IV-2', slotStartsAt: '2027-01-11T05:30:00.000Z', status: 'offered' } }),
+          row('2', { status: 'offered', slotStartsAt: '2027-01-11T05:30:00.000Z', slotEndsAt: '2027-01-11T06:30:00.000Z', type: 'at_shop', rescheduledFrom: { id: '1', code: 'IV-1', slotStartsAt: '2027-01-10T05:00:00.000Z' } }),
+        ],
+        resultsPending: [], mismatches: [], awaitingReply: [],
+      },
+      'GET /team-lead/sections': { sections: [] },
+    });
+    renderScreen(<Interviews />, { portal: 'team-lead', path: '/team-lead/interviews' });
+    expect(await screen.findByTestId('rescheduled-1')).toHaveTextContent(/to .*11 Jan.*owner asked/);
+    expect(screen.getByText(/moved from/)).toBeInTheDocument();
+    expect(screen.queryByTestId('iv-change-1')).toBeNull();
+    expect(screen.getByTestId('iv-change-2')).toBeInTheDocument();
+    expect(screen.getByTestId('iv-cancel-2')).toBeInTheDocument();
+  });
 });

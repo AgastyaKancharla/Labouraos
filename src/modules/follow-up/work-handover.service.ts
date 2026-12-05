@@ -425,7 +425,7 @@ export class WorkHandoverService {
   }
 
   /**
-   * No-shows (every few minutes, inside the calling hours on a working day):
+   * No-shows (every few minutes on a working day):
    * an agent with no login today an hour after their shift start has today's
    * open call items spread across the teammates on shift. An agent on a full
    * day of approved leave today has whatever reached them since the approval

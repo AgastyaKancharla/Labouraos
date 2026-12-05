@@ -8,6 +8,7 @@ import { RequireRoles } from '../common/rbac/roles.decorator';
 import { ProxyCheck, proxyCheckFor } from '../common/http/proxy-check';
 import { smsCodesAvailable } from '../common/otp/sms-availability';
 import { cardPaymentsEnabled } from '../modules/payment/card-payments';
+import { safetyListSummary } from '../common/safe-recipients/safe-recipients';
 
 @Controller('health')
 export class HealthController {
@@ -15,10 +16,12 @@ export class HealthController {
 
   @Get()
   @Public('liveness and readiness probes for the host and monitors')
-  getHealth(): { status: string; upiCollection: string; smsCodes: boolean; cardPayments: boolean } {
+  getHealth(): { status: string; upiCollection: string; smsCodes: boolean; cardPayments: boolean; safetyList?: string } {
     // Cheap liveness probe with NO external dependency checks.
     // Pointed to by Render's healthCheckPath so container boot and deploys never gate on dependency reachability.
     const configured = Boolean(process.env.COMPANY_UPI_VPA?.trim() && process.env.COMPANY_UPI_PAYEE_NAME?.trim());
+    // Test site safety list (TEST_SAFE_RECIPIENTS): "Safety list on: N numbers", only the count; absent when off.
+    const safetyList = safetyListSummary();
     return {
       status: 'ok',
       upiCollection: configured ? 'configured' : 'UPI collection not configured',
@@ -26,6 +29,7 @@ export class HealthController {
       // screens only while SMS is on, and "Pay by card" only while a card gateway is set up.
       smsCodes: smsCodesAvailable(),
       cardPayments: cardPaymentsEnabled(),
+      ...(safetyList ? { safetyList } : {}),
     };
   }
 

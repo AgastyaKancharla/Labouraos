@@ -41,6 +41,12 @@ export class CustomerNotificationHooks {
     await this.safely('selection_cancelled', () => this.notifications.notify({ jobSeekerId: placement.jobSeekerId }, 'selection_cancelled', {}, { dedupeKey: `selection_cancelled:${placement.id}` }));
   }
 
+  /** 4 Dec 2026: staff cancelled an interview ("Cancel interview"): both sides hear interview_cancelled. */
+  async interviewCancelled(interview: { id: string; jobSeekerId: string; businessId: string }): Promise<void> {
+    await this.safely('interview_cancelled', () => this.notifications.notify({ jobSeekerId: interview.jobSeekerId }, 'interview_cancelled', {}, { dedupeKey: `interview_cancelled:${interview.id}` }));
+    await this.safely('interview_cancelled', () => this.notifications.notify({ businessId: interview.businessId }, 'interview_cancelled', {}, { dedupeKey: `interview_cancelled:business:${interview.businessId}:${interview.id}` }));
+  }
+
   private async guaranteeDays(): Promise<number | null> {
     const policy = await this.prisma.pricingPolicy.findFirst({
       where: { effectiveFrom: { lte: new Date() } },

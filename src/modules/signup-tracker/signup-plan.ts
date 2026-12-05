@@ -77,7 +77,7 @@ export function planNext(input: PlanInput, s: SignupSettings, cal: WorkCalendar)
   const reminders = reminderCount(input.profileKind);
   const reminderMinutes = [s.firstReminderMinutes, s.secondReminderMinutes];
   const nextReminder =
-    input.remindersDone < reminders ? reminderAt(input.stoppedAt, reminderMinutes[input.remindersDone], s) : null;
+    input.remindersDone < reminders ? reminderAt(input.stoppedAt, reminderMinutes[input.remindersDone]) : null;
 
   if (!input.callable) {
     // Nobody may call: push and in-app reminders only, then closed when the tries window ends.

@@ -179,6 +179,25 @@ describe('the real API calls', () => {
     expect(calls.map((c) => `${c.method} ${new URL(c.url).pathname.replace('/customer-api/v1', '')}`)).toEqual(['GET /me/profiles/p-3/shifts', 'POST /me/profiles/p-3/shifts', 'DELETE /me/profiles/p-3/shifts/sh-1']);
   });
 
+  it('4 Dec 2026: "Ask to change the time" posts to my own interview; Home reads the request state and a yes after the time', async () => {
+    const { api, calls } = live({
+      'POST /me/profiles/p-1/interviews/iv-9/time-change-request': { status: 201, body: { interviewId: 'iv-9', requested: true, alreadyAsked: false } },
+    });
+    expect(await api.askInterviewTimeChange('p-1', 'iv-9', '  After 2 PM  ')).toEqual({ interviewId: 'iv-9', requested: true, alreadyAsked: false });
+    expect(calls[0].body).toEqual({ text: 'After 2 PM' });
+    await api.askInterviewTimeChange('p-1', 'iv-9');
+    expect(calls[1].body).toEqual({});
+
+    const booked = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, guarantee: { active: true, day: 3 }, interview: { id: 'iv-9', state: 'booked', at: '2026-11-16T05:30:00Z', businessName: 'Test Bakery', address: 'JP Nagar', canAskTimeChange: true, timeChangeRequested: true } });
+    expect(booked.interview).toMatchObject({ id: 'iv-9', canAskTimeChange: true, timeChangeRequested: true });
+    expect(booked.interviewTimePassed).toBe(false);
+    const late = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, guarantee: { active: true, day: 3 }, interview: { id: 'iv-9', state: 'needs_new_time', at: '2026-11-16T05:30:00Z', canAskTimeChange: false } });
+    expect(late.interview).toBeNull();
+    expect(late.interviewTimePassed).toBe(true);
+    const biz = toBusinessHome({ kind: 'business', tracker: {}, visit: {}, vacancies: [], drafts: [], interviews: [{ id: 'iv-1', trade: 'Cook', startsAt: 'a', endsAt: 'b', state: 'upcoming', canAskTimeChange: true, timeChangeRequested: false, candidate: {} }], counts: {} });
+    expect(biz.interviews[0]).toMatchObject({ canAskTimeChange: true, timeChangeRequested: false });
+  });
+
   it('links, home and callback paths name only my own profile ids', async () => {
     const { api, calls } = live({
       'POST /me/profiles/p%201/links': { status: 201, body: { url: 'https://app.test/p/register/t' } },
