@@ -30,6 +30,8 @@ interface Schedules {
   jobs: { key: string; label: string; present: boolean }[];
 }
 const TONE = { healthy: 'good', degraded: 'warn', unhealthy: 'danger' } as const;
+/** The server's setup (LABOURA_SETUP), not NODE_ENV: the test site runs NODE_ENV=production too (browser test 5 Dec). */
+const MODE: Record<string, string> = { test: 'Test site', live: 'Live', production: 'Production', development: 'Development' };
 const WORD = { healthy: 'Running', degraded: 'Slow', unhealthy: 'Down' } as const;
 
 export default function SystemScreen() {
@@ -70,7 +72,7 @@ export default function SystemScreen() {
         <StatTile label="Running slow" value={st ? comps.filter((c) => c.status === 'degraded').length : '—'} tone="gold" loading={status.isPending} />
         <StatTile label="OTPs sent today" value={x?.otps.sent ?? '—'} tone="royal" loading={extras.isPending} />
         <StatTile label="Messages delivered" value={x ? pct(x.messages.delivered, x.messages.sent) : '—'} tone="cyan" loading={extras.isPending} />
-        <StatTile label="Mode" value={st ? humanize(st.environment) : '—'} tone="navy" detail={st ? `Up ${st.uptimeFormatted} · v${st.version}` : undefined} loading={status.isPending} />
+        <StatTile label="Mode" value={st ? (MODE[st.environment] ?? humanize(st.environment)) : '—'} tone="navy" detail={st ? `Up ${st.uptimeFormatted} · v${st.version}` : undefined} loading={status.isPending} />
       </StatGrid>
       {missingSchedules.length > 0 && (
         <Card title="Job schedules missing">

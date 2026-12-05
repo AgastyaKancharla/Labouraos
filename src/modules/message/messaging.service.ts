@@ -21,6 +21,7 @@ import { recordTestOutbox } from './test-outbox';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { isNoWhatsAppError } from '../../common/whatsapp/real-whatsapp.provider';
 import { addWorkingTime, inWorkingHours, isNoWhatsApp, markNoWhatsApp } from './no-whatsapp';
+import { staleSmsBackupReason } from './sms-backup-relevance';
 import { whatsappProblemOf } from './whatsapp-problem';
 import { NotificationService } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
@@ -489,6 +490,11 @@ export class MessagingService {
       await this.prisma.messageLog.update({ where: { id: messageLogId }, data: { smsBackup: SMS_BACKUP.failed, smsBackupPayload: null } });
       return 'failed';
     }
+    // Read his state again: a link for a step he has done since (or an SMS he already got) is not sent (NB-31).
+    if (await this.smsBackupStale(row)) {
+      await this.prisma.messageLog.update({ where: { id: messageLogId }, data: { smsBackup: SMS_BACKUP.skipped, smsBackupPayload: null } });
+      return 'skipped';
+    }
     const sms = await this.send({
       channel: 'sms',
       template: row.template,
@@ -506,6 +512,32 @@ export class MessagingService {
       data: { smsBackup: SMS_BACKUP[outcome === 'sent' ? 'sent' : outcome === 'skipped' ? 'skipped' : 'failed'], smsBackupMessageLogId: sms.id, smsBackupPayload: null },
     });
     return outcome;
+  }
+
+  /** True when the backup of this WhatsApp is no longer wanted (sms-backup-relevance.ts). */
+  private async smsBackupStale(row: MessageLog): Promise<boolean> {
+    const whatsappSentAt = row.sentAt ?? row.createdAt;
+    const [sameSms, jobSeeker, payment] = await Promise.all([
+      this.prisma.messageLog.findFirst({
+        where: {
+          id: { not: row.id },
+          channel: 'sms',
+          template: row.template,
+          subjectType: row.subjectType,
+          subjectId: row.subjectId,
+          status: { in: ['sent', 'delivered', 'read'] },
+          createdAt: { gte: whatsappSentAt },
+        },
+        select: { id: true },
+      }),
+      row.subjectType === 'job_seeker'
+        ? this.prisma.jobSeeker.findUnique({ where: { id: row.subjectId }, select: { paymentReceivedAt: true, guaranteeStartsAt: true } })
+        : Promise.resolve(null),
+      row.relatedType === 'payment' && row.relatedId
+        ? this.prisma.payment.findUnique({ where: { id: row.relatedId }, select: { status: true } })
+        : Promise.resolve(null),
+    ]);
+    return staleSmsBackupReason({ template: row.template, whatsappSentAt, jobSeeker, payment, sameSmsSentSince: Boolean(sameSms) }) !== null;
   }
 
   async list(actor: MessageActor, subjectType: string, subjectId: string) {

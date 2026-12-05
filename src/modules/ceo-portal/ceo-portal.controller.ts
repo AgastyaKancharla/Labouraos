@@ -108,6 +108,8 @@ export class CeoPortalController {
       trade: cleanOption(q.trade),
       kyc: cleanOption(q.kyc),
       sort: cleanOption(q.sort),
+      // ?dateField=paid: the period is the payment day, so unpaid people drop out (CEO browser test 5 Dec, NB-04).
+      dateField: q.dateField === 'paid' ? 'paid' : undefined,
     });
   }
 

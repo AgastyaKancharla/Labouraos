@@ -503,7 +503,7 @@ export class PasswordResetService {
       orderBy: { createdAt: 'asc' },
       include: { staff: { select: staffCard } },
     });
-    await this.audit.log({ actorId: actor.id, action: 'password_reset.pending_listed', entityType: 'password_reset_request', entityCode: 'pending', after: { count: rows.length } });
+    // No audit row for a list read: the sidebar badge polls it (CEO browser test 5 Dec). Revealing a reset code is audited.
     const photos = this.photos ? await this.photos.photosFor(rows.map((r) => r.staff.id)) : new Map<string, { photoUrl: string | null }>();
     return rows.map((r) => ({
       id: r.id,
