@@ -945,7 +945,7 @@ not joined yet), a branch profile only its branch's:
 was turned down and the staff refile rule, `claim-refile.ts`, does not let a
 call agent file it again), `guarantee_over` (more than 7 days after the
 guarantee's last day — staff check the leaving day against the window, then the
-7-day rule), `not_started` (due to join later), `no_guarantee` (5 Dec 2026: the
+7-day rule), `not_started` (due to join later), `no_guarantee` (the
 ₹499 first hire without the guarantee — no free replacement, `guaranteeLastDay`
 null; the business can add the guarantee on the first-hire screen while the
 worker is in the job). The reasons are the staff form's

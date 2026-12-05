@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
-import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
+import { assistedActivationsBy } from '../target/work-credit';
 
-type Reader = Pick<PrismaClient, 'signupTracker' | 'jobSeeker' | 'staff'>;
+type Reader = Pick<PrismaClient, 'signupTracker' | 'jobSeeker' | 'staff' | 'placement'>;
 
 /**
  * "Candidates activated" from app sign-ups (question 13, confirmed 14 Nov):
@@ -16,23 +16,8 @@ type Reader = Pick<PrismaClient, 'signupTracker' | 'jobSeeker' | 'staff'>;
  * decision 14 Nov): their assisted sign-ups stay in the lists, never here.
  */
 export async function assistedActivations(prisma: Reader, staffId: string, from: Date, to: Date): Promise<number> {
-  const counted = await prisma.staff.findFirst({ where: { id: staffId, ...NOT_OWNER_ACCOUNT }, select: { id: true } });
-  if (!counted) return 0;
-  const trackers = await prisma.signupTracker.findMany({
-    where: { profileKind: 'job_seeker', subjectType: 'job_seeker', outcome: 'assisted', assignedStaffId: staffId, subjectId: { not: null }, assignedAt: { not: null } },
-    select: { subjectId: true, assignedAt: true },
-  });
-  if (trackers.length === 0) return 0;
-  const assignedAt = new Map(trackers.map((t) => [t.subjectId!, t.assignedAt!]));
-  const paid = await prisma.jobSeeker.findMany({
-    where: {
-      id: { in: [...assignedAt.keys()] },
-      paymentReceivedAt: { not: null },
-      guaranteeStartsAt: { not: null, gte: from, lte: to },
-      OR: [{ registeredByStaffId: null }, { registeredByStaffId: { not: staffId } }],
-    },
-    select: { id: true, paymentReceivedAt: true },
-  });
-  // The ₹499 must have arrived after the sign-up was given to this agent (his help led to the payment).
-  return paid.filter((s) => s.paymentReceivedAt! > assignedAt.get(s.id)!).length;
+  // 5 Dec 2026: one rule for the agent's target and every team total (work-credit.ts). Only app
+  // sign-ups (no registering agent) count here; a job seeker an agent registered is counted once,
+  // for the agent he belongs to.
+  return (await assistedActivationsBy(prisma, [staffId], from, to)).get(staffId) ?? 0;
 }

@@ -16,7 +16,8 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { Kv, Timeline } from '../../ceo/_kit/kit';
 import { roleLabel } from '../../ceo/_kit/format';
-import { firstName, leaveWorkCount, leaveWorkLine, useTeam, waitedFor, type RequestDetail } from '../_kit/api';
+import { firstName, useTeam, waitedFor, type RequestDetail } from '../_kit/api';
+import { defaultHandover, handoverBody, HandoverSelect, leaveDayLabel, leaveDaysBetween, offersHandover, partDays, unpaidLine } from '../_kit/leaveDecision';
 import { CANCELLED_CAME_TO_WORK, decidedStatusLabel, decidedStatusTone } from '../../../attendance/requestStatus';
 
 /** One request with everything needed to decide — design T-Req-Sneha.dc.html (any kind of request). */
@@ -42,6 +43,10 @@ export default function RequestDetailScreen() {
   const [note, setNote] = useState('');
   // "Her follow-ups that day go to": share | <teammate id> | keep (empty = the first offered choice).
   const [handover, setHandover] = useState('');
+  // 5 Dec (M-5): approve only some of the days, as the Manager can (the rest is rejected with the note).
+  const [part, setPart] = useState(false);
+  const [partFrom, setPartFrom] = useState('');
+  const [partTo, setPartTo] = useState('');
   const detail = useQuery({ queryKey: ['requests', 'one', id], queryFn: () => api.get<RequestDetail>(`/requests/${encodeURIComponent(id)}`) });
   const r = detail.data;
   const personId = r?.person?.id;
@@ -53,23 +58,33 @@ export default function RequestDetailScreen() {
   const mgr = manager ? `${firstName(manager.name)} (Manager)` : 'the Manager';
 
   const fu = r?.followUps;
-  const mates = fu?.teammates ?? [];
   // A half day keeps its follow-ups (the server says when a handover is not needed).
-  const offerHandover = Boolean(isLeave && fu && leaveWorkCount(fu) > 0 && fu.handoverNeeded !== false && r?.status === 'pending');
-  const handoverChoice = handover || (mates.length > 1 ? 'share' : mates.length === 1 ? mates[0].id : 'keep');
-  const followUpsBody =
-    handoverChoice === 'keep' ? { mode: 'keep' } : handoverChoice === 'share' ? { mode: 'share' } : { mode: 'teammate', staffId: handoverChoice };
+  const offerHandover = offersHandover(r);
+  const handoverChoice = handover || defaultHandover(fu);
+  const followUpsBody = handoverBody(handoverChoice);
+  const range = r?.canApprovePart && typeof r.details.fromDate === 'string' && typeof r.details.toDate === 'string' ? leaveDaysBetween(r.details.fromDate, r.details.toDate) : [];
+  const chosen = partDays(range, partFrom, partTo);
+  const partOn = part && range.length > 1;
   const act = useMutation({
-    mutationFn: (action: 'approved' | 'rejected' | 'forward') =>
+    mutationFn: (action: 'approved' | 'rejected' | 'forward' | 'part') =>
       action === 'forward'
         ? api.post(`/requests/${encodeURIComponent(id)}/forward`, { note })
-        : api.post(`/requests/${encodeURIComponent(id)}/decide`, {
-            decision: action,
-            reason: note.trim() || undefined,
-            ...(action === 'approved' && offerHandover ? { followUps: followUpsBody } : {}),
-          }),
+        : action === 'part'
+          ? // The days are sent exactly as shown in the pickers (never an empty string).
+            api.post(`/requests/${encodeURIComponent(id)}/decide`, {
+              decision: 'approved',
+              reason: note.trim(),
+              fromDate: chosen.from,
+              toDate: chosen.to,
+              ...(offerHandover ? { followUps: followUpsBody } : {}),
+            })
+          : api.post(`/requests/${encodeURIComponent(id)}/decide`, {
+              decision: action,
+              reason: note.trim() || undefined,
+              ...(action === 'approved' && offerHandover ? { followUps: followUpsBody } : {}),
+            }),
     onSuccess: (_res, action) => {
-      toast.success(action === 'forward' ? `Sent to ${mgr}` : action === 'approved' ? 'Approved · closed for everyone' : 'Rejected');
+      toast.success(action === 'forward' ? `Sent to ${mgr}` : action === 'approved' ? 'Approved · closed for everyone' : action === 'part' ? 'Those days approved · the rest rejected' : 'Rejected');
       void qc.invalidateQueries();
       navigate(to('T-Requests'));
     },
@@ -108,6 +123,8 @@ export default function RequestDetailScreen() {
   const before: [string, string][] = [];
   if (isLeave) {
     before.push(['Leave left', balance.data ? `Planned ${balance.data.casual.left} · emergency ${balance.data.emergency.left}` : '…']);
+    const unpaid = unpaidLine(r);
+    if (unpaid) before.push(['Unpaid if approved', unpaid]);
     if (d.leaveKind === 'casual') before.push(['Planned leave this month', `${Number(d.casualDaysTakenThisMonth ?? 0)} taken · with this ${Number(d.casualDaysTakenThisMonth ?? 0) + Number(d.casualDaysPendingThisMonth ?? 0) + days} (you decide up to 3)`]);
     else before.push(['Emergency leave', 'Not counted against the 3-day limit']);
     before.push([`Others off on these days`, othersOff.length ? othersOff.join(', ') : 'Nobody']);
@@ -154,25 +171,51 @@ export default function RequestDetailScreen() {
             Note to {who} (needed if you reject)
             <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional when approving" rows={3} />
           </label>
-          {offerHandover && (
-            <label className="field" style={{ marginTop: 12 }}>
-              Her work on those days goes to
-              <select value={handoverChoice} onChange={(e) => setHandover(e.target.value)}>
-                {mates.length > 1 && <option value="share">{`Share between ${mates.map((m) => firstName(m.name)).join(' and ')}`}</option>}
-                {mates.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-                <option value="keep">Keep for her return</option>
-              </select>
-              <span className="tl-sub">{leaveWorkLine(fu)}. It moves on the morning her leave starts; shared means each item goes to whoever has the fewest open items. People and app sign-ups (and follow-ups not done) move back to {who} after the leave.</span>
-            </label>
+          {offerHandover && <HandoverSelect fu={fu ?? null} value={handoverChoice} onChange={setHandover} who={who} days={days} />}
+          {range.length > 1 && (
+            <div style={{ marginTop: 12 }}>
+              <label className="mg-check">
+                <input type="checkbox" checked={part} onChange={(e) => setPart(e.target.checked)} /> Approve only some of the days
+              </label>
+              {part && (
+                <div className="tl-actions">
+                  <label className="field">
+                    From
+                    <select value={chosen.from} onChange={(e) => setPartFrom(e.target.value)}>
+                      {range.map((k) => (
+                        <option key={k} value={k}>
+                          {leaveDayLabel(k)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    To
+                    <select value={chosen.to} onChange={(e) => setPartTo(e.target.value)}>
+                      {range
+                        .filter((k) => k >= chosen.from)
+                        .map((k) => (
+                          <option key={k} value={k}>
+                            {leaveDayLabel(k)}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
+              )}
+              {part && <p className="tl-sub">The other days are rejected with your note. Weekly days off and holidays are not counted as leave.</p>}
+            </div>
           )}
           <div className="tl-actions" style={{ marginTop: 12 }}>
-            <Button variant="success" onClick={() => act.mutate('approved')} loading={act.isPending && act.variables === 'approved'}>
-              Approve{isLeave ? ' leave' : ''}
-            </Button>
+            {partOn ? (
+              <Button variant="success" onClick={() => act.mutate('part')} disabled={!note.trim() || chosen.all} loading={act.isPending && act.variables === 'part'}>
+                Approve {chosen.from === chosen.to ? leaveDayLabel(chosen.from) : `${leaveDayLabel(chosen.from)} – ${leaveDayLabel(chosen.to)}`}
+              </Button>
+            ) : (
+              <Button variant="success" onClick={() => act.mutate('approved')} loading={act.isPending && act.variables === 'approved'}>
+                Approve{isLeave ? ' leave' : ''}
+              </Button>
+            )}
             <Button variant="danger" onClick={() => act.mutate('rejected')} disabled={!note.trim()} loading={act.isPending && act.variables === 'rejected'}>
               Reject
             </Button>
@@ -182,7 +225,7 @@ export default function RequestDetailScreen() {
               </Button>
             )}
           </div>
-          {!note.trim() && <p className="tl-sub">Write a note to reject or to send it to the Manager.</p>}
+          {!note.trim() && <p className="tl-sub">{partOn ? 'Write a note: the days you do not approve are rejected with it.' : 'Write a note to reject or to send it to the Manager.'}</p>}
         </Card>
       ) : (
         <Card icon="approvalLimits" tone="good" title="Decision">

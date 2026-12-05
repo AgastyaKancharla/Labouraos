@@ -177,10 +177,16 @@ export default function TeamLeadHome() {
       <StatGrid>
         <StatTile label="Calls today" value={today.data?.totals.calls ?? '—'} tone="royal" loading={today.isPending} />
         <StatTile label="Registered today" value={today.data?.totals.registered ?? '—'} tone="cyan" loading={today.isPending} />
-        <StatTile label="Paid the ₹499 fee today" value={today.data?.totals.paid ?? '—'} tone="good" loading={today.isPending} />
+        <StatTile label="Paid and ID checked today" value={today.data?.totals.paid ?? '—'} tone="good" loading={today.isPending} />
         <StatTile label="Shop visits today" value={today.data?.totals.visits ?? '—'} tone="orange" loading={today.isPending} />
         <StatTile label="Interviews today" value={today.data?.totals.interviews ?? '—'} tone="gold" loading={today.isPending} />
       </StatGrid>
+      {/* 5 Dec (S-2/S-3): the same rule as Reports, said once under the tiles. */}
+      <p className="tl-note" data-testid="today-rule">
+        Your agents plus your own work
+        {today.data?.lead ? ` (you: ${today.data.lead.calls} calls · ${today.data.lead.registered} registered · ${today.data.lead.paid} paid · ${today.data.lead.interviews} interviews)` : ''}
+        , the same as Reports. Paid = paid the ₹499 and ID checked (his 30 days started), for the agent each job seeker belongs to. Each interview counts once, for the agent who booked it, so the rows add up to the tile.
+      </p>
 
       <BusinessNumbers />
 

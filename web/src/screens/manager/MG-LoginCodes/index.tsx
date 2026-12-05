@@ -1,3 +1,4 @@
+import { periodRangeLabel } from '../../../lib/period';
 import { useState } from 'react';
 import { StaffAvatar } from '../../../components/StaffAvatar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -132,7 +133,7 @@ export default function ManagerLoginCodes() {
       <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title="Login codes" subtitle="Code requests from agents when their Team Lead is away, and password resets (red) for your teams." period={period} onPeriodChange={setPeriod} />
       <StatGrid>
         <StatTile label="Waiting for a code" value={pending.data?.length ?? c?.summary.waiting ?? '—'} tone="gold" loading={pending.isPending} />
-        <StatTile label="Codes given today" value={c?.summary.codesToday ?? '—'} tone="royal" loading={codes.isPending} />
+        <StatTile label={`Codes given · ${period.preset === 'today' ? 'today' : periodRangeLabel(period)}`} value={c?.summary.codesToday ?? '—'} tone="royal" loading={codes.isPending} />
         <StatTile label="Accounts locked" value={c?.summary.locked ?? '—'} tone="red" loading={codes.isPending} to={to('MG-Staff')} />
       </StatGrid>
       <PendingResetCards />

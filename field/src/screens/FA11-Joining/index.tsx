@@ -104,7 +104,7 @@ function Joining({ placement: p }: { placement: PlacementView }) {
           icon="rupee"
           accent={paid ? 'green' : 'gold'}
           label={t('fa11.feePaid', { business: p.business.name })}
-          trailing={<StatusChip label={paid ? t('fa11.byBank') : t('fa11.notPaid')} tone={paid ? 'green' : 'amber'} />}
+          trailing={<StatusChip label={paid ? (p.coveredByFirstHire ? t('fa11.covered') : t('fa11.byBank')) : t('fa11.notPaid')} tone={paid ? 'green' : 'amber'} />}
         />
         <KeyValue icon="calendar" accent="royal" label={t('fa11.joiningDate')} value={p.joiningDate ? formatDayIst(p.joiningDate) : '—'} strong />
         <KeyValue
@@ -156,12 +156,12 @@ function Joining({ placement: p }: { placement: PlacementView }) {
       ) : saved ? (
         <Banner tone={saved === 'sent' ? 'ok' : 'info'} message={saved === 'sent' ? t('fa11.saved') : t('fa03.waitingToSend')} testID="saved" />
       ) : null}
-      {p.joinedDate && p.status === 'active' ? <WorkerLeft placement={p} /> : null}
-      <Text variant="muted">{t('fa11.guaranteeNote')}</Text>
+      {p.joinedDate && p.status === 'active' && !p.noGuarantee ? <WorkerLeft placement={p} /> : null}
+      <Text variant="muted">{t(p.noGuarantee ? 'fa11.noGuaranteeNote' : 'fa11.guaranteeNote')}</Text>
       <Card title={t('fa11.comingUp')} icon="calendar" accent="cyan">
         <StepRow label={t('fa11.day7', { name: p.candidate.firstName })} chip={p.comingUp.dayCheckIn7 ? formatDayIst(p.comingUp.dayCheckIn7).slice(4) : '—'} />
-        <StepRow label={t('fa11.day30')} chip={p.comingUp.dayCheckIn30 ? formatDayIst(p.comingUp.dayCheckIn30).slice(4) : '—'} />
-        <StepRow label={t('fa11.complete')} chip={p.comingUp.completesAt ? formatDayIst(p.comingUp.completesAt).slice(4) : '—'} last />
+        <StepRow label={t('fa11.day30')} chip={p.comingUp.dayCheckIn30 ? formatDayIst(p.comingUp.dayCheckIn30).slice(4) : '—'} last={p.noGuarantee} />
+        {p.noGuarantee ? null : <StepRow label={t('fa11.complete')} chip={p.comingUp.completesAt ? formatDayIst(p.comingUp.completesAt).slice(4) : '—'} last />}
       </Card>
     </>
   );

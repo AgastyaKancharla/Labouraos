@@ -1,3 +1,4 @@
+import { paidAndIdCheckedBy, registeredBy } from '../target/work-credit';
 import { leaveHalvesOf } from '../attendance/leave-units';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -304,8 +305,9 @@ export class ManagerOpsService {
     const [live, calls, registered, paid, followUps, missed] = await Promise.all([
       this.reports.liveBoard(actor),
       this.prisma.callRecord.findMany({ where: { staffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, select: { staffId: true, answered: true, durationSec: true } }),
-      this.prisma.jobSeeker.groupBy({ by: ['registeredByStaffId'], where: { registeredByStaffId: { in: ids }, createdAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
-      this.prisma.jobSeeker.groupBy({ by: ['registeredByStaffId'], where: { registeredByStaffId: { in: ids }, paymentReceivedAt: { gte: range.from, lte: range.to } }, _count: { _all: true } }),
+      // 5 Dec (work-credit.ts): the same rules as Home and the agent targets.
+      registeredBy(this.prisma, ids, range.from, range.to),
+      paidAndIdCheckedBy(this.prisma, ids, range.from, range.to),
       this.prisma.followUpTask.findMany({ where: { assignedStaffId: { in: ids }, status: 'pending', dueAt: { lt: now } }, select: { kind: true, assignedStaffId: true, dueAt: true } }),
       this.prisma.callbackTask.findMany({
         where: { status: { in: ['pending', 'assigned'] }, OR: [{ assignedToStaffId: { in: ids } }, { assignedToStaffId: null }] },
@@ -327,8 +329,8 @@ export class ManagerOpsService {
         answered: answered.length,
         connectPercent: percent(answered.length, mine.length),
         talkSeconds: answered.reduce((s, c) => s + (c.durationSec ?? 0), 0),
-        registered: registered.find((r) => r.registeredByStaffId === a.id)?._count._all ?? 0,
-        paid: paid.find((r) => r.registeredByStaffId === a.id)?._count._all ?? 0,
+        registered: registered.get(a.id) ?? 0,
+        paid: paid.get(a.id) ?? 0,
         followUpsOverdue: followUps.filter((f) => f.assignedStaffId === a.id).length,
       };
     });

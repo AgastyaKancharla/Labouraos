@@ -69,6 +69,19 @@ describe('P05-InterviewResult', () => {
     expect(api.calls('POST /interviews/result/rtok')[0]!.body).toEqual({ otpRequestId: 'rreq', otpCode: '441072', result: 'candidate_no_show' });
   });
 
+  it('4 Dec 2026: a link resent after the 8 PM deadline asks for an answer as soon as possible, never "by 8:00 PM"', async () => {
+    mockApi({ 'GET /interviews/result/rtok': { ...details, answerBy: null, resultOverdue: true } });
+    renderScreen(<InterviewResult />, { portal: 'public', path: '/p/interview-result/rtok', route: '/p/interview-result/:token', now: new Date('2026-11-11T18:31:00Z') });
+    expect(await screen.findByText(/at Sri Sai Hotel · please answer as soon as possible/)).toBeInTheDocument();
+    expect(screen.queryByText(/please answer by/)).not.toBeInTheDocument();
+  });
+
+  it('a page left open past the deadline stops showing it too (an older server without answerBy)', async () => {
+    mockApi({ 'GET /interviews/result/rtok': details });
+    renderScreen(<InterviewResult />, { portal: 'public', path: '/p/interview-result/rtok', route: '/p/interview-result/:token', now: new Date('2026-11-11T15:00:00Z') });
+    expect(await screen.findByText(/please answer as soon as possible/)).toBeInTheDocument();
+  });
+
   it('says when the result is already recorded', async () => {
     mockApi({ 'GET /interviews/result/rtok': { ...details, awaitingResult: false } });
     render();

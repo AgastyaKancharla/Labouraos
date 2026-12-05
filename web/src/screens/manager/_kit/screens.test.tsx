@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import Home from '../MG-Home';
 import Plan from '../MG-Plan';
@@ -149,9 +149,25 @@ describe('Agents and one agent', () => {
       },
       'POST /manager/people/ca1/notes': { id: 'n2' },
       'POST /staff/ca1/reporting-line': { ok: true },
+      'GET /manager/agents/ca1/calls': {
+        date: '2026-11-09',
+        calls: [{ id: 'c1', code: 'CL-1', at: '2026-11-09T05:00:00Z', direction: 'outbound', answered: true, durationSec: 125, subject: { type: 'job_seeker', id: 'js1', code: 'JS-00011' }, hasRecording: true }],
+      },
+      'GET /calls/c1/recording': { url: 'https://rec.example/c1.mp3' },
     });
     render(<Agent />, '/manager/agents/ca1', '/manager/agents/:id');
     expect(await screen.findByText('Arun P · call agent · Team North')).toBeInTheDocument();
+    // 5 Dec (S12): the agent's calls, with Listen when a recording is kept; Full report opens this person.
+    expect(await screen.findByText('JS-00011')).toBeInTheDocument();
+    // The tab opens in the click (popup blockers), then gets the signed link.
+    const tab = { opener: {} as unknown, location: { href: '' }, close: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
+    await userEvent.click(screen.getByRole('button', { name: 'Listen' }));
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    await waitFor(() => expect(tab.location.href).toBe('https://rec.example/c1.mp3'));
+    expect(tab.opener).toBeNull();
+    open.mockRestore();
+    expect(screen.getByRole('link', { name: 'Full report' })).toHaveAttribute('href', '/manager/attendance/person/ca1');
     expect(screen.getByText('30 of 45')).toBeInTheDocument();
     expect(screen.getByText('Short by 15')).toBeInTheDocument();
     expect(screen.getByText('Thu 5')).toBeInTheDocument();
@@ -266,6 +282,33 @@ describe('Staff & access', () => {
     await userEvent.type(within(d).getByLabelText(/Reason/), 'Checked with him');
     await userEvent.click(within(d).getByRole('button', { name: 'Unlock' }));
     await waitFor(() => expect(api.calls('POST /staff/ca9/unlock')[0].body).toEqual({ reason: 'Checked with him' }));
+  });
+
+  it('5 Dec (S7): Deactivate needs a reason; people who left show under "Left / inactive" with Reactivate', async () => {
+    const left = { ...staffResponse.rows[0], id: 'ca7', code: 'CA-7', name: 'Gone Agent', role: 'call_agent', state: 'deactivated', locked: null, pendingDevice: null, approvedDevices: [], leftOn: '2026-11-08T06:00:00Z' };
+    const api = mockApi({
+      ...common,
+      'GET /manager/staff': { ...staffResponse, leftRows: [left] },
+      'POST /staff/tl1/deactivate': { staff: {}, sessionsRevoked: 0 },
+      'POST /staff/ca7/reactivate': { staff: { id: 'ca7', code: 'CA-7', name: 'Gone Agent', role: 'call_agent' }, tempPassword: 'K7M4-Q2PX', tempPasswordExpiresAt: '2026-11-10T12:30:00Z' },
+    });
+    render(<Staff />, '/manager/staff');
+    const row = (await screen.findByText('Ravi Shankar')).closest('tr') as HTMLElement;
+    expect(screen.queryByText('Gone Agent')).toBeNull();
+    await userEvent.click(await menuItem(row, 'Access', 'Deactivate'));
+    const d = await dialog();
+    expect(within(d).getByRole('button', { name: 'Deactivate' })).toBeDisabled();
+    await userEvent.type(within(d).getByLabelText(/Why/), 'Left on 5 Dec');
+    await userEvent.click(within(d).getByRole('button', { name: 'Deactivate' }));
+    await waitFor(() => expect(api.calls('POST /staff/tl1/deactivate')[0].body).toEqual({ reason: 'Left on 5 Dec' }));
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /Show people who left/ }));
+    const goneRow = (await screen.findByText('Gone Agent')).closest('tr') as HTMLElement;
+    expect(within(goneRow).getByText(/Left \/ inactive/)).toBeInTheDocument();
+    await userEvent.click(within(goneRow).getByRole('button', { name: /Reactivate/ }));
+    const r = await dialog();
+    await userEvent.click(within(r).getAllByRole('button', { name: /Reactivate/ }).pop()!);
+    await waitFor(() => expect(api.calls('POST /staff/ca7/reactivate')).toHaveLength(1));
   });
 
   it('adds an intern field agent under a Team Lead (one not signed in yet is offered), with a start date, and shows the temporary password', async () => {

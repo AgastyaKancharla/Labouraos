@@ -160,7 +160,17 @@ export default function ManagerTargets() {
   return (
     <div className="lb-page">
       <TopBar icon="targets" iconTone="gold" back={{ to: to('MG-Home'), label: 'Command Center' }} title="Targets" subtitle="Split the CEO's monthly plan into teams and agents, and see who is delivering." />
-      <Tabs label="Month" value={tab} onChange={setTab} items={options.map((o) => ({ key: o.key, label: monthLong(o.month) }))} />
+      {/* 5 Dec (browser test S17): typed numbers are not dropped silently when the month changes. */}
+      <Tabs
+        label="Month"
+        value={tab}
+        onChange={(next) => {
+          if (next !== tab && dirty && !window.confirm('You have typed targets that are not saved. Change the month and lose them?')) return;
+          setTab(next);
+        }}
+        items={options.map((o) => ({ key: o.key, label: monthLong(o.month) }))}
+      />
+      {dirty && <p className="ceo-sub" role="status">Not saved yet · press Save before changing the month.</p>}
       {q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (

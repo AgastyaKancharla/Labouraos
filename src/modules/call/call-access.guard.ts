@@ -3,11 +3,12 @@ import { Request } from 'express';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { OwnTeam, businessOwners, personOwners } from '../../common/rbac/own-team';
+import { managerTreeIds } from '../../common/rbac/manager-scope';
 
 /**
  * Who may act on one call (/calls/:id, its outcome, notes and recording),
  * checked before the route runs (owner rule, Master Guide 14 Nov):
- * - the CEO and Managers: any call;
+ * - the CEO: any call; a Manager: calls made by his reporting tree or by nobody (403 otherwise, 5 Dec);
  * - a Team Lead: calls made by someone in their own team (OwnTeam);
  * - a call or field agent: only the calls they made themselves.
  * A call made by nobody (system) is for the CEO and Managers only. An unknown
@@ -27,10 +28,17 @@ export class CallAccessGuard implements CanActivate {
     const user = request.user;
     const id = (request.params as Record<string, string | undefined>)?.id;
     if (!user || !id) return false;
-    if (user.role === 'ceo' || user.role === 'manager') return true;
+    if (user.role === 'ceo') return true;
 
     const call = await this.prisma.callRecord.findUnique({ where: { id }, select: { staffId: true } });
     if (!call) return true;
+    if (user.role === 'manager') {
+      // 5 Dec (least privilege, 4 Dec rule; Manager plan 7.1 item 3): a Manager reads and acts on —
+      // notes, outcome, recording — only calls made by his tree, or by nobody. Another tree's call
+      // answers 403, as the 4 Dec role-scope audit fixed for these routes.
+      if (!call.staffId || (await managerTreeIds(this.prisma, user.sub)).includes(call.staffId)) return true;
+      throw new ForbiddenException('Access denied: this call was made outside your teams');
+    }
     if (call.staffId && call.staffId === user.sub) return true;
     if (user.role === 'team_lead' && (await this.team.includes(user.sub, call.staffId))) return true;
     throw new ForbiddenException(

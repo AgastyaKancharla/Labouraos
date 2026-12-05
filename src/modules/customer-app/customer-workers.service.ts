@@ -23,6 +23,7 @@ const NOTE_MAX = 200;
 /** How many earlier reports Home shows. */
 const RECENT_REPORTS = 10;
 
+/** no_guarantee (4 Dec 2026): a ₹499 first hire ("starter") has no replacement, so nothing to report. */
 export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started' | 'no_guarantee';
 
 function validation(message: string, field: string): CustomerApiError {
@@ -40,8 +41,7 @@ interface PlacementRow {
   joinedDate: Date | null;
   joiningDate: Date | null;
   rootPlacementId: string | null;
-  /** The ₹499 first hire ('starter') has no replacement until the guarantee is added (§6, 1 Dec 2026). */
-  firstHirePlan: string | null;
+  firstHirePlan?: string | null;
   vacancy: { tradeSkill: string; branchId: string | null };
   jobSeeker: { name: string | null };
   replacementClaims: {
@@ -131,11 +131,12 @@ export class CustomerWorkersService {
   /** Dates and state for one placement, worked out the way the staff claim checks them. */
   private async describe(row: PlacementRow, openReports: Set<string>, windowDays: number, reportDays: number) {
     const today = istDayOf(this.clock.now())!;
+    // 4 Dec 2026: the ₹499 first hire has no guarantee — no last day, no report (the staff claim is refused too).
+    if (row.firstHirePlan === 'starter') {
+      return { neverJoined: false, earliest: null, latest: today, guaranteeLastDay: null, state: 'no_guarantee' as WorkerState };
+    }
     const neverJoined = row.status === 'confirmed' && !row.joinedDate && Boolean(row.joiningDate) && istDayOf(row.joiningDate!)! <= today;
-    // 5 Dec: a ₹499 first hire without the guarantee has no free replacement (staff refuse its claim,
-    // PlacementService.reportClaim), so the app never promises one: no last day, nothing to report.
-    const noGuarantee = !row.rootPlacementId && row.firstHirePlan === 'starter';
-    const start = noGuarantee ? null : await this.guaranteeStart(row);
+    const start = await this.guaranteeStart(row);
     const startDay = start ? istDayOf(start) : null;
     const ownStart = row.joinedDate ?? (neverJoined ? row.joiningDate : start);
     const earliest = ownStart ? istDayOf(ownStart) : null;
@@ -144,8 +145,7 @@ export class CustomerWorkersService {
     // The call team files the claim as a call agent would; the staff refile rule decides whether it can be filed again.
     const refile = refileRule(row.replacementClaims, 'call_agent', today, reportDays);
     let state: WorkerState = 'can_report';
-    if (noGuarantee) state = 'no_guarantee';
-    else if (openReports.has(row.id)) state = 'reported';
+    if (openReports.has(row.id)) state = 'reported';
     else if (row.replacementClaims.some((c) => c.decision === null)) state = 'claim_open';
     else if (!refile.allowed) state = 'not_again';
     else if (row.status !== 'active' && !neverJoined) state = 'not_started';
@@ -248,11 +248,11 @@ export class CustomerWorkersService {
     if (existing) return { created: false, body: { reportId: existing.id, status: existing.status, reportedAt: existing.createdAt } };
 
     const d = await this.describe(row, new Set(), policy.replacementWindowDays, policy.claimReportDays);
-    if (d.state === 'no_guarantee') throw notAllowed('Your ₹499 first hire has no free replacement', 'no_guarantee');
     if (d.state === 'claim_open') throw notAllowed('Our team is already looking at this worker leaving', 'claim_open');
     if (d.state === 'not_again') throw notAllowed('Our team already decided about this worker; please call us', 'not_again');
     if (d.state === 'not_started') throw notAllowed('This worker has not started yet', 'not_started');
     if (d.state === 'guarantee_over') throw notAllowed('The free replacement time for this worker is over', 'guarantee_over');
+    if (d.state === 'no_guarantee') throw notAllowed('Your ₹499 first hire has no free replacement', 'no_guarantee');
 
     const leftDay = typeof body?.workerLeftOn === 'string' ? istDayOf(body.workerLeftOn) : null;
     if (!leftDay || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.workerLeftOn).trim())) throw validation('workerLeftOn must be a date (YYYY-MM-DD)', 'workerLeftOn');

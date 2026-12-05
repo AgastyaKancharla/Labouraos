@@ -133,6 +133,8 @@ export default function BusinessDetail() {
     );
 
   const statusLabel = BUSINESS_STATUS[d.status]?.label ?? humanize(d.status);
+  // 4 Dec 2026: "1 placement", not "1 placements".
+  const placementsText = `${d.tiles.placements} placement${d.tiles.placements === 1 ? '' : 's'}`;
   const openAgreement = async () => {
     try {
       const html = await api.get<string>(`/businesses/${d.id}/agreement`);
@@ -158,8 +160,8 @@ export default function BusinessDetail() {
         titleBadge={<AppSignupBadgeFor type="business" id={d.id} />}
         subtitle={
           ceo
-            ? `${statusLabel}${d.accountAgent?.name ? ` · ${d.accountAgent.name}'s account` : ''} · ${d.tiles.placements === 1 ? '1 placement' : `${d.tiles.placements} placements`} and ${formatINR(d.tiles.feesPaidPaise ?? 0)} paid since ${formatDateIST(d.createdAt)}.`
-            : `${statusLabel}${d.accountAgent?.name ? ` · ${d.accountAgent.name}'s account` : ''} · ${d.tiles.placements} placements since ${formatDateIST(d.createdAt)}.`
+            ? `${statusLabel}${d.accountAgent?.name ? ` · ${d.accountAgent.name}'s account` : ''} · ${placementsText} and ${formatINR(d.tiles.feesPaidPaise ?? 0)} paid since ${formatDateIST(d.createdAt)}.`
+            : `${statusLabel}${d.accountAgent?.name ? ` · ${d.accountAgent.name}'s account` : ''} · ${placementsText} since ${formatDateIST(d.createdAt)}.`
         }
         actions={
           <div className="ceo-actions">

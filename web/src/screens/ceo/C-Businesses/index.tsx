@@ -131,7 +131,8 @@ export default function BusinessesList() {
         <StatTile label="Signed this month" value={s?.signedThisMonth ?? '—'} tone="good" loading={loading} onClick={tile('signed_this_month')} active={status === 'signed_this_month'} />
         <StatTile label="No documents" value={s?.noDocuments ?? '—'} tone="gold" loading={loading} onClick={tile('no_documents')} active={status === 'no_documents'} />
         <StatTile label="Hired more than once" value={s?.hiredMoreThanOnce ?? '—'} tone="cyan" loading={loading} />
-        <StatTile label="Bypass or pattern flags" value={s?.flags ?? '—'} tone="red" loading={loading} to={flagsScreen ?? undefined} />
+        {/* 5 Dec (Manager browser test S19): bypass flags are the CEO's (AGENTS.md §7); no count for others. */}
+        {ceo && <StatTile label="Bypass or pattern flags" value={s?.flags ?? '—'} tone="red" loading={loading} to={flagsScreen ?? undefined} />}
         <StatTile label="Revisits due this week" value={s?.revisitsDueThisWeek ?? '—'} tone="orange" loading={loading} />
       </StatGrid>
       <FilterPanel>

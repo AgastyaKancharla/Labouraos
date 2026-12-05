@@ -919,6 +919,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'error.limitReached': 'ప్రస్తుతానికి మీరు పరిమితికి చేరారు. దయచేసి తర్వాత మళ్లీ ప్రయత్నించండి.',
   'workers.state.guarantee_over': 'సమయం ముగిసింది',
   'workers.state.not_started': 'ఇంకా మొదలు కాలేదు',
+  'workers.state.no_guarantee': 'ఉచిత మార్పు లేదు (మొదటి నియామకం)',
   'workers.formTitle': '{name} మానేశారు',
   'workers.formIntro': 'నిర్ధారించడానికి మా టీమ్ మీకు కాల్ చేస్తుంది. తర్వాత టీమ్ లీడ్ ఉచిత రీప్లేస్‌మెంట్‌పై నిర్ణయం తీసుకుంటారు. పనివారు మానేసిన {days} రోజుల లోపు మాకు చెప్పండి.',
   'workers.leftOn': 'పనివారు మానేసిన రోజు',

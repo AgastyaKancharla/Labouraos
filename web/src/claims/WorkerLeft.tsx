@@ -29,7 +29,7 @@ export interface WorkerLeftForm {
   leftOnEarliest: string | null;
   leftOnLatest: string;
   canReport: boolean;
-  blocked: 'not_active' | 'not_joined' | 'open_claim' | 'not_again' | null;
+  blocked: 'not_active' | 'not_joined' | 'open_claim' | 'not_again' | 'no_guarantee' | null;
   openClaim: { code: string; reportedAt: string; decisionDueAt: string } | null;
   /** After a rejection: may it be reported again, by whom, until when (owner decision 14 Nov). */
   reportAgain: { allowed: boolean; who: 'anyone' | 'manager_ceo' | 'nobody'; message: string; until: string | null } | null;

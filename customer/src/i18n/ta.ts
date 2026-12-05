@@ -919,6 +919,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'error.limitReached': 'இப்போதைக்கு உங்கள் வரம்பை எட்டிவிட்டீர்கள். பிறகு மீண்டும் முயற்சி செய்யுங்கள்.',
   'workers.state.guarantee_over': 'நேரம் முடிந்தது',
   'workers.state.not_started': 'இன்னும் தொடங்கவில்லை',
+  'workers.state.no_guarantee': 'இலவச மாற்று இல்லை (முதல் நியமனம்)',
   'workers.formTitle': '{name} வேலையை விட்டார்',
   'workers.formIntro': 'உறுதி செய்ய எங்கள் குழு உங்களை அழைக்கும். பிறகு டீம் லீட் இலவச மாற்றை முடிவு செய்வார். ஊழியர் வேலையை விட்ட {days} நாட்களுக்குள் எங்களிடம் சொல்லுங்கள்.',
   'workers.leftOn': 'ஊழியர் வேலையை விட்ட நாள்',

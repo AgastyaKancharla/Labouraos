@@ -18,7 +18,8 @@ export const WORKER_LEFT_ROLES = ['field_agent', 'call_agent', 'team_lead', 'man
  */
 const FORM_COVERED_REASONS = ACCEPT_CLAIM_REASONS.filter((r) => r !== 'never_joined');
 
-export type WorkerLeftBlocked = 'not_active' | 'not_joined' | 'open_claim' | 'not_again';
+/** no_guarantee (4 Dec 2026): a ₹499 first hire has no replacement; the claim would be refused. */
+export type WorkerLeftBlocked = 'not_active' | 'not_joined' | 'open_claim' | 'not_again' | 'no_guarantee';
 
 interface Actor {
   id: string;
@@ -102,6 +103,7 @@ export class WorkerLeftService {
         joiningDate: true,
         rootPlacementId: true,
         businessId: true,
+        firstHirePlan: true,
         jobSeeker: { select: { name: true } },
         business: { select: { id: true, name: true, accountAgentId: true } },
         replacementClaims: {
@@ -152,7 +154,8 @@ export class WorkerLeftService {
     const refile = refileRule(placement.replacementClaims, actor.role, today, policy.claimReportDays);
 
     let blocked: WorkerLeftBlocked | null = null;
-    if (placement.status !== 'active' && !neverJoined) blocked = 'not_active';
+    if (placement.firstHirePlan === 'starter') blocked = 'no_guarantee';
+    else if (placement.status !== 'active' && !neverJoined) blocked = 'not_active';
     else if (!rootJoined && !neverJoined) blocked = 'not_joined';
     else if (openClaim) blocked = 'open_claim';
     else if (!refile.allowed) blocked = 'not_again';

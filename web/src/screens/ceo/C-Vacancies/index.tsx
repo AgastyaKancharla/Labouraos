@@ -18,6 +18,8 @@ interface Row {
   trade: string;
   role: string;
   headcount: number;
+  /** 4 Dec 2026: openings filled (fee paid, worker still in the seat). */
+  filled?: number;
   business: { id: string; name: string; locality: string | null };
   area: string | null;
   salaryMinPaise: number | null;
@@ -93,6 +95,7 @@ export default function VacanciesList() {
           <div style={{ fontWeight: 600 }}>
             {r.role}
             {r.headcount > 1 ? ` × ${r.headcount}` : ''}
+            {r.filled ? <span className="ceo-cell-sub">{` · ${r.filled} of ${r.headcount} filled`}</span> : null}
           </div>
           <div className="ceo-cell-sub">
             {r.business.name}

@@ -694,6 +694,8 @@ export class FieldSellingService {
       changedByStaffId: actor.id, changedAt: now, reason: 'Attending field agent: candidate did not come',
     });
     await this.jobSeekers.recordHit(interview.jobSeekerId, 'interview_no_show', undefined, 'system', undefined, { interviewId });
+    // 4 Dec (live test): "Didn't come" is a recorded result too — the "result due" reminders close.
+    await this.interviews.closeResultReminders?.(interviewId, 'candidate_no_show');
     await this.audit.log({
       actorId: actor.id, action: 'interview.no_show_marked', entityType: 'Interview', entityCode: interview.code,
       city: interview.business.city, after: { status: 'no_show', distanceFromShopMeters: distance }, changedFields: ['status', 'result'],

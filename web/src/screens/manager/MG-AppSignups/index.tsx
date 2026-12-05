@@ -30,7 +30,7 @@ export default function ManagerAppSignups() {
     <div className="lb-page">
       <TopBar
         showSearch={false}
-        back={{ to: to('MG-Pipeline'), label: 'Pipeline' }}
+        back={{ to: to('MG-Home'), label: 'Command Center' }}
         title="App sign-ups"
         subtitle="Job seekers, businesses and referral partners who signed up in the Laboura app, as counts."
         actions={

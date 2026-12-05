@@ -81,7 +81,7 @@ export default function Teams() {
                     <dd>{hm(c.lostThisWeekSeconds)} this week</dd>
                   </div>
                   <div>
-                    <dt>Requests waiting</dt>
+                    <dt>Requests waiting (every kind)</dt>
                     <dd>{c.requestsWaiting}</dd>
                   </div>
                   <div>
@@ -139,7 +139,7 @@ export default function Teams() {
                   <tr>
                     <th>Team</th>
                     <th>Registrations</th>
-                    <th>Paid</th>
+                    <th>Paid and ID checked</th>
                     <th>Businesses</th>
                     <th>Interviews</th>
                     <th>Placements</th>
