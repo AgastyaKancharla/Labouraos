@@ -139,6 +139,22 @@ describe('Manager pipeline lists and profiles', () => {
     await app.close();
   });
 
+  it('5 Dec (B9): a partner whose referred person registered (not paid) shows Registered 1, Paid 0', async () => {
+    const referred = await prisma.jobSeeker.create({
+      data: {
+        code: `JS-MGR-${tail}-REF`, name: 'MgrRec Referred', phone: phone(9), status: 'consented', city: 'Bengaluru', phoneVerified: true,
+        minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00',
+        registeredByStaffId: people.caA.id, referredById: rec.rA,
+      },
+    });
+    try {
+      const rows = (await get('mgrA', '/manager/referrals?pageSize=100').expect(200)).body.rows as Array<{ id: string; referred: number; registered: number; paid: number }>;
+      expect(rows.find((r) => r.id === rec.rA)).toMatchObject({ referred: 1, registered: 1, paid: 0 });
+    } finally {
+      await prisma.jobSeeker.delete({ where: { id: referred.id } });
+    }
+  });
+
   const LISTS = ['/manager/job-seekers', '/manager/businesses', '/manager/vacancies', '/manager/interviews', '/manager/placements', '/manager/referrals'];
 
   it('only a Manager opens them: the CEO, a Team Lead and an agent are refused', async () => {

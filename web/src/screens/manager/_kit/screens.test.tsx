@@ -73,6 +73,16 @@ describe('Manager Command Center', () => {
     expect(api.calls('GET /manager/overview')[0].query.get('fromDate')).toBe('2026-10-31T18:30:00.000Z');
   });
 
+  it('5 Dec (S16): dates across two months show the plan for those dates, each month for its days', async () => {
+    const periodPlan = { months: ['2026-10', '2026-11'], rows: [{ metric: 'placed', label: 'People placed', target: 11, done: 3 }, { metric: 'paid', label: 'Paid and ID checked', target: 110, done: 12 }] };
+    mockApi({ ...common, 'GET /manager/overview': { ...overview, periodPlan }, 'GET /requests/waiting': [], 'GET /manager/staff': { manager: { id: 'm1', code: 'MGR-2', name: 'Priya Sharma' }, rows: [] } });
+    render(<Home />, '/manager');
+    expect(await screen.findByText('Plan for the picked dates · 2 months')).toBeInTheDocument();
+    const row = screen.getAllByRole('row').find((r) => r.textContent?.startsWith('Paid and ID checked'))!;
+    expect(row).toHaveTextContent('Paid and ID checked12110');
+    expect(screen.getByText(/each month's plan for its days/i)).toBeInTheDocument();
+  });
+
   it('shows the error with a retry', async () => {
     mockApi({ ...common, 'GET /manager/overview': apiError(500, 'Internal server error', 'req-mg1'), 'GET /requests/waiting': [], 'GET /manager/staff': { manager: { id: 'm1', code: 'MGR-2', name: 'Priya Sharma' }, rows: [] } });
     render(<Home />, '/manager');
