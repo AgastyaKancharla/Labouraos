@@ -84,6 +84,32 @@ export default function ManagerHome() {
             footnote={`At this speed = where we end on the last day of the month if we keep doing the same amount every day. ${planSourceText(o)}`}
           />
 
+          {o?.periodPlan && (
+            <Card icon="targets" tone="gold" title={`Plan for the picked dates · ${o.periodPlan.months.length} months`}>
+              <div className="scrollx">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>What</th>
+                      <th>Done in these dates</th>
+                      <th>Plan for these dates</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {o.periodPlan.rows.map((r) => (
+                      <tr key={r.metric}>
+                        <td>{r.label}</td>
+                        <td>{r.done}</td>
+                        <td>{r.target === null ? '—' : r.target}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="ceo-sub">Each month's plan for its days in the picked dates, added up. The cards above are for {mShort}, the month the dates end in.</p>
+            </Card>
+          )}
+
           <Card icon="pipeline" tone="cyan" title="How well we turn one step into the next">
             <div className="scrollx">
               <table>

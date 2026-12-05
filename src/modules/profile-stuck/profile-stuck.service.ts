@@ -224,6 +224,21 @@ export class ProfileStuckService {
     throw new ForbiddenException('Not available for this role');
   }
 
+  /**
+   * 5 Dec (Manager browser test B7): an app sign-up has no registering agent; once its sign-up
+   * tracker is given to an agent it is that agent's (as the "My teams" lists count it), so the
+   * profile names that agent instead of "No owner yet".
+   */
+  private async signupAgent(kind: 'job_seeker' | 'referral', id: string): Promise<{ id: string; name: string; code: string } | null> {
+    const tracker = await this.prisma.signupTracker.findFirst({
+      where: { subjectType: kind, subjectId: id, assignedStaffId: { not: null } },
+      orderBy: { updatedAt: 'desc' },
+      select: { assignedStaffId: true },
+    });
+    if (!tracker?.assignedStaffId) return null;
+    return this.prisma.staff.findUnique({ where: { id: tracker.assignedStaffId }, select: { id: true, name: true, code: true } });
+  }
+
   private async jobSeeker(where: Prisma.JobSeekerWhereInput): Promise<StuckView> {
     const seeker = await this.prisma.jobSeeker.findFirst({
       where,
@@ -233,9 +248,10 @@ export class ProfileStuckService {
       },
     });
     if (!seeker) throw new NotFoundException('Job seeker not found');
+    const appAgent = seeker.assignedStaff || seeker.registeredBy ? null : await this.signupAgent('job_seeker', seeker.id);
     const base = {
       kind: 'job_seeker' as const, id: seeker.id, code: seeker.code, name: seeker.name,
-      owner: staffLabel(seeker.assignedStaff ?? seeker.registeredBy), ownerId: seeker.assignedStaffId ?? seeker.registeredByStaffId ?? null,
+      owner: staffLabel(seeker.assignedStaff ?? seeker.registeredBy ?? appAgent), ownerId: seeker.assignedStaffId ?? seeker.registeredByStaffId ?? appAgent?.id ?? null,
     };
     const { steps } = await this.jobSeekers.getRegistrationStatus(seeker.id);
     const paidWaitingForId = seeker.status === PAID_WAITING_ID;
@@ -332,9 +348,10 @@ export class ProfileStuckService {
       },
     });
     if (!referral) throw new NotFoundException('Referral partner not found');
+    const appAgent = referral.assignedStaff || referral.registeredBy ? null : await this.signupAgent('referral', referral.id);
     const base = {
       kind: 'referral' as const, id: referral.id, code: referral.code, name: referral.name,
-      owner: staffLabel(referral.assignedStaff ?? referral.registeredBy), ownerId: referral.assignedStaffId ?? referral.registeredByStaffId ?? null,
+      owner: staffLabel(referral.assignedStaff ?? referral.registeredBy ?? appAgent), ownerId: referral.assignedStaffId ?? referral.registeredByStaffId ?? appAgent?.id ?? null,
     };
     const [terms, account] = await Promise.all([
       this.prisma.consent.findFirst({ where: { subjectType: 'referral', subjectId: referral.id, purpose: 'agreement_terms', granted: true, withdrawnAt: null }, select: { id: true } }),

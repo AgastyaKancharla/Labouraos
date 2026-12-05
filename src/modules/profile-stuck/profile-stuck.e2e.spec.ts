@@ -123,6 +123,22 @@ describe("GET /profile-stuck — where they're stuck", () => {
     expect((await get('caA', 'referral', rec.rNew).expect(200)).body).toMatchObject({ step: 'terms', actions: ['partner_terms_link'] });
   });
 
+  it('5 Dec (B7): an app sign-up given to an agent names that agent as the owner, not "No owner yet"', async () => {
+    const app1 = await seeker('app', 7, null);
+    const tracker = await prisma.signupTracker.create({
+      data: { profileKind: 'job_seeker', subjectType: 'job_seeker', subjectId: app1, assignedStaffId: people.caA.id, assignedAt: new Date(), stage: 'B', stageReachedAt: new Date(), lastActivityAt: new Date() },
+    });
+    try {
+      for (const who of ['tlA', 'mgr']) {
+        expect((await get(who, 'job_seeker', app1).expect(200)).body).toMatchObject({ owner: { code: people.caA.code }, ownerId: people.caA.id });
+      }
+      const profile = await request(app.getHttpServer()).get(`/manager/job-seekers/${app1}`).set('Authorization', `Bearer ${people.mgr.token}`).expect(200);
+      expect(profile.body.assignment).toMatchObject({ section: 'team', assignedTo: { id: people.caA.id } });
+    } finally {
+      await prisma.signupTracker.delete({ where: { id: tracker.id } });
+    }
+  });
+
   it("waiting for the Team Lead's ID check shows that, with no resend button", async () => {
     const res = await get('caA', 'job_seeker', rec.sIdWait).expect(200);
     expect(res.body).toMatchObject({ step: 'id_check', state: 'in_progress', waitingForTeamLead: true, actions: [], reason: expect.stringContaining('Team Lead') });
