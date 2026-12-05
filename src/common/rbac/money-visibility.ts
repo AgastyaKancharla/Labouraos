@@ -5,8 +5,11 @@
  *
  * Exception (decided 11 Nov): job-related salary figures are work details, not
  * company money, so a Manager does see them — the salary on a vacancy, the
- * salary a job seeker expects or earned, a trade's usual salary range, the
- * salary agreed or selected for a placement, and the legal minimum wage.
+ * salary a job seeker expects or earned, a trade's usual salary range and the
+ * legal minimum wage. Owner decision 5 Dec 2026: the salary agreed or selected
+ * for a placement is NOT shown to a Manager (with the public 15% it gives the
+ * fee): `agreedSalary`, `agreedSalaryPaise` and `selectedSalaryPaise` are
+ * stripped like any money field. The vacancy's offered range stays.
  * Company money (fees, payments, refunds, payouts, revenue, pricing, staff
  * salaries) stays hidden.
  *
@@ -64,8 +67,6 @@ export const JOB_SALARY_KEYS: ReadonlySet<string> = new Set([
   'expectedsalary',
   'lastsalarypaise',
   'currentsalarypaise',
-  'selectedsalarypaise',
-  'agreedsalary',
   'monthlysalaryinr',
   'salaryrangerupees',
   'guaranteefloorpaise',

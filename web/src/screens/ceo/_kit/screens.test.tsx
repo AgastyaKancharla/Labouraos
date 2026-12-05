@@ -374,7 +374,7 @@ describe('Detail pages', () => {
         jobSeeker: { id: 'js144', code: 'JS-00144', name: 'Prakash N' },
         business: { id: 'b44', code: 'BZ-00044', name: 'Metro Mart' },
         vacancy: { id: 'v1', code: 'VC-1', tradeSkill: 'Security guard', roleTitle: null },
-        salaryPaise: 1600000,
+        agreedSalaryPaise: 1600000,
         feePaise: 800000,
         gstPaise: 144000,
         paidAt: '2026-10-01T06:00:00Z',

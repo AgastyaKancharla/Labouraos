@@ -13,11 +13,11 @@ import { auditRowForViewer } from '../rbac/money-visibility';
  * money in audit rows.
  */
 describe('Security AC-4: money is stripped from audit rows except for the CEO and Finance', () => {
-  it('unit: keeps job salaries, removes company money and hides rupees in the reason', () => {
+  it('unit: removes company money (and, 5 Dec, the agreed salary of a placement) and hides rupees in the reason', () => {
     const row = { id: 'a1', before: { amountPaise: 99900, status: 'pending' }, after: { amountPaise: 99900, placementFee: 800000, agreedSalary: 1600000, status: 'approved' }, reason: 'Approved payout of ₹999' };
     for (const role of ['team_lead', 'manager', 'call_agent', 'field_agent', undefined]) {
       const out = auditRowForViewer(row, role);
-      expect(out.after).toEqual({ agreedSalary: 1600000, status: 'approved' });
+      expect(out.after).toEqual({ status: 'approved' });
       expect(out.before).toEqual({ status: 'pending' });
       expect(out.reason).not.toContain('999');
     }

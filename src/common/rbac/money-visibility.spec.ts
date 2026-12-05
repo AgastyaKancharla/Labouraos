@@ -26,14 +26,15 @@ function handlerReturning(data: unknown): CallHandler {
 
 describe('Managers see no money (money-visibility)', () => {
   it('lets job-related salary through but never fees, payments or staff pay', () => {
-    for (const key of ['minSalary', 'maxSalary', 'salaryMinPaise', 'salaryMaxPaise', 'agreedSalary', 'selectedSalaryPaise', 'expectedSalary', 'monthlySalaryINR']) {
+    for (const key of ['minSalary', 'maxSalary', 'salaryMinPaise', 'salaryMaxPaise', 'expectedSalary', 'monthlySalaryINR']) {
       expect(isJobSalaryKey(key)).toBe(true);
     }
-    for (const key of ['placementFee', 'placementFeeINR', 'amountPaise', 'activationFeePaise', 'totalAtRiskRupees', 'netPayPaise', 'staffMonthlyPayPaise', 'grossSalaryPaise']) {
+    // 5 Dec 2026 (owner): the agreed / selected salary of a placement is hidden from a Manager.
+    for (const key of ['placementFee', 'placementFeeINR', 'amountPaise', 'activationFeePaise', 'totalAtRiskRupees', 'netPayPaise', 'staffMonthlyPayPaise', 'grossSalaryPaise', 'agreedSalary', 'agreedSalaryPaise', 'selectedSalaryPaise']) {
       expect(isJobSalaryKey(key)).toBe(false);
     }
-    const out = stripMoney({ minSalary: 1500000, agreedSalary: 2000000, placementFee: 1000000, amountPaise: 49900 });
-    expect(out).toEqual({ minSalary: 1500000, agreedSalary: 2000000 });
+    const out = stripMoney({ minSalary: 1500000, agreedSalary: 2000000, placementFee: 1000000, amountPaise: 49900, vacancy: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 }, agreedSalaryPaise: 2000000, selectedSalaryPaise: 2000000 });
+    expect(out).toEqual({ minSalary: 1500000, vacancy: { salaryMinPaise: 1500000, salaryMaxPaise: 1800000 } });
   });
 
   it('recognises every money field name used in the code', () => {
