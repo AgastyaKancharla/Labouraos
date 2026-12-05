@@ -31,7 +31,13 @@ export function ActionButton({
   variant?: ButtonVariant;
   confirmLabel?: string;
   /** Ask for a written reason (required when true). */
-  reason?: boolean | { label: string; required?: boolean };
+  reason?: boolean | {
+    label: string;
+    required?: boolean;
+    /** A message when the text is not acceptable (shown once the box is left; the confirm button stays grey). */
+    validate?: (text: string) => string | null;
+    inputMode?: 'text' | 'numeric' | 'tel';
+  };
   choice?: { label: string; options: SelectOption[]; initial?: string };
   run: (input: { reason: string; choice: string }) => Promise<unknown>;
   success: string | ((result: unknown) => string);
@@ -39,6 +45,7 @@ export function ActionButton({
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
+  const [touched, setTouched] = useState(false);
   const [picked, setPicked] = useState(choice?.initial ?? choice?.options[0]?.value ?? '');
   const toast = useToast();
   const queryClient = useQueryClient();
@@ -56,6 +63,7 @@ export function ActionButton({
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.'),
   });
   const missingReason = Boolean(reasonCfg?.required && !text.trim());
+  const invalidText = text.trim() && reasonCfg?.validate ? reasonCfg.validate(text.trim()) : null;
   return (
     <>
       <Button variant={variant} onClick={() => setOpen(true)} disabled={disabled}>
@@ -71,7 +79,7 @@ export function ActionButton({
             <Button onClick={() => setOpen(false)} disabled={mutation.isPending}>
               Cancel
             </Button>
-            <Button variant={variant === 'secondary' ? 'primary' : variant} onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={missingReason || (choice ? !chosen : false)}>
+            <Button variant={variant === 'secondary' ? 'primary' : variant} onClick={() => mutation.mutate()} loading={mutation.isPending} disabled={missingReason || Boolean(invalidText) || (choice ? !chosen : false)}>
               {confirmLabel ?? title}
             </Button>
           </>
@@ -79,7 +87,17 @@ export function ActionButton({
       >
         {description && <p style={{ marginTop: 0 }}>{description}</p>}
         {choice && <SelectField label={choice.label} value={chosen} onChange={setPicked} options={choice.options} />}
-        {reasonCfg && <TextField label={reasonCfg.label} value={text} onChange={setText} required={reasonCfg.required} />}
+        {reasonCfg && (
+          <TextField
+            label={reasonCfg.label}
+            value={text}
+            onChange={setText}
+            onBlur={() => setTouched(true)}
+            required={reasonCfg.required}
+            inputMode={reasonCfg.inputMode}
+            error={touched && invalidText ? invalidText : undefined}
+          />
+        )}
       </Modal>
     </>
   );
