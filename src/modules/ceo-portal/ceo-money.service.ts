@@ -469,7 +469,16 @@ export class CeoMoneyService {
         };
       })
       .filter((r) => !s || [r.invoiceCode, r.business.name, r.gstin].some((x) => x?.toLowerCase().includes(s)));
-    const rows = [...placementRows, ...paymentRows].sort((a, b) => (b.paidAt ?? '').localeCompare(a.paidAt ?? ''));
+    // Merge the two lists, newest first, keeping the placements in the order the database gave them.
+    const byDateDesc = (a: { paidAt: string | null }, b: { paidAt: string | null }) => (b.paidAt ?? '').localeCompare(a.paidAt ?? '');
+    const sortedPaymentRows = [...paymentRows].sort(byDateDesc);
+    const rows: Array<(typeof placementRows)[number] | (typeof paymentRows)[number]> = [];
+    let pi = 0;
+    for (const row of placementRows) {
+      while (pi < sortedPaymentRows.length && byDateDesc(sortedPaymentRows[pi], row) < 0) rows.push(sortedPaymentRows[pi++]);
+      rows.push(row);
+    }
+    rows.push(...sortedPaymentRows.slice(pi));
     return {
       rows: rows.slice(page.skip, page.skip + page.pageSize),
       total: rows.length,

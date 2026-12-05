@@ -101,13 +101,16 @@ export class ManagerRecordsService {
   // Job seekers ------------------------------------------------------------
 
   async jobSeekersIn(scope: Prisma.JobSeekerWhereInput, q: ManagerListQuery) {
-    return this.seekers.list({ range: q.range, page: q.page, search: q.search, status: q.status, trade: q.trade, kyc: q.kyc, sort: q.sort, scope, dateField: q.dateField });
+    const answer = await this.seekers.list({ range: q.range, page: q.page, search: q.search, status: q.status, trade: q.trade, kyc: q.kyc, sort: q.sort, scope, dateField: q.dateField });
+    // Whether a refund is still being paid is a payment fact (5 Dec 2026): CEO and Finance only.
+    dropInRows(answer, 'rows', ['refundBeingPaid']);
+    return answer;
   }
 
   async jobSeekerIn(scope: Prisma.JobSeekerWhereInput, id: string) {
     await this.assertFound(this.prisma.jobSeeker.count({ where: { AND: [{ OR: [{ id }, { code: id }] }, scope] } }), 'Job seeker', id);
     const detail = await this.seekers.detail(id);
-    drop(detail, ['activation', 'refunds']);
+    drop(detail, ['activation', 'refunds', 'refundBeingPaid']);
     detail.history = detail.history.filter((e) => !e.kind.startsWith('payment_'));
     return detail;
   }
@@ -152,7 +155,7 @@ export class ManagerRecordsService {
   async placementIn(scope: Prisma.PlacementWhereInput, id: string) {
     await this.assertFound(this.prisma.placement.count({ where: { AND: [{ OR: [{ id }, { code: id }] }, scope] } }), 'Placement', id);
     const detail = await this.placements.detail(id);
-    drop(detail, ['paidAt', 'invoiceCode', 'feePayment', 'joiningReward', 'refund', 'referral.payment']);
+    drop(detail, ['paidAt', 'invoiceCode', 'invoices', 'feePayment', 'joiningReward', 'refund', 'referral.payment']);
     // The fee payment (with its invoice) and any refund are money: left out of the timeline too.
     detail.timeline = detail.timeline.filter((e) => e.text !== 'fee_paid' && !e.text.startsWith('refund_'));
     return detail;

@@ -80,7 +80,9 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
     // process may still build the queue on demand to enqueue a manual run.
     if (!runsJobs()) return;
     // Once at start, not waiting on it: older ₹499s recorded outside the app get their payment row.
-    void this.placementService.recordEarlierPaidOutsideFirstHires().catch((error: unknown) => this.logger.error(`Recording earlier paid-outside ₹499s failed: ${String(error)}`));
+    void Promise.resolve()
+      .then(() => this.placementService.recordEarlierPaidOutsideFirstHires())
+      .catch((error: unknown) => this.logger.error(`Recording earlier paid-outside ₹499s failed: ${String(error)}`));
     await startScheduledJob({
       name: JOINING_REWARD_SWEEP,
       handler: this.handle,
