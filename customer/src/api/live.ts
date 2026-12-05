@@ -154,6 +154,8 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
             ? 'ended'
             : 'not_started';
   const interview = w.interview && w.interview.state === 'booked' && w.interview.businessName ? w.interview : null;
+  // An offer waiting for his reply: the time only, never the business (no-bypass) — 5 Dec.
+  const offer = w.interview && w.interview.state === 'offered' && typeof w.interview.at === 'string' ? w.interview : null;
   const refundState: string = w.refund?.state ?? 'none';
   const stopped = w.stopped;
   return {
@@ -171,6 +173,8 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
     stuckReason: typeof stopped === 'string' ? stopped : typeof stopped?.reason === 'string' ? stopped.reason : null,
     idPartlyVerified: w.idCheck?.partlyVerified === true,
     anotherIdRequested: w.idCheck?.partlyVerified === true && w.idCheck?.anotherIdRequested === true,
+    // Another ID (PAN, driving licence, voter ID) sent: a Team Lead checks it by eye.
+    idWaitingForTeamLead: !steps.idCheck && w.idCheck?.waitingForTeamLead === true,
     payment: { status: paid ? 'paid' : payState === 'confirming' ? 'confirming' : 'not_paid', amountPaise },
     guarantee: {
       status,
@@ -192,6 +196,7 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
           replyDueAt: interview.replyBy ?? null,
         }
       : null,
+    offer: offer ? { startsAt: offer.at, replyDueAt: offer.replyBy ?? null } : null,
     refund:
       refundState === 'none'
         ? null
@@ -211,6 +216,8 @@ const VACANCY_STATUS: Record<string, VacancyStatus> = {
   cancelled: 'closed',
   paused: 'closed',
   awaiting_confirmation: 'awaiting_otp',
+  // A staff-needed row from the sign-up form: our team completes it and sends it to the owner to confirm (5 Dec: was shown as "Open").
+  draft: 'being_checked',
   // 25 Nov (rev 211): high salary or more than 5 openings — a Team Lead checks it first.
   pending_tl_check: 'being_checked',
 };
@@ -616,7 +623,11 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       };
     },
 
-    reuseDetails: (profileId) => api.get<ReusableDetails>(`${profilePath(profileId)}/reuse-details`),
+    // The server names a partner profile 'referral' (as everywhere on the wire); the app says referral_partner.
+    reuseDetails: async (profileId) => {
+      const r = await api.get<Omit<ReusableDetails, 'kind'> & { kind: WireKind | ProfileKind }>(`${profilePath(profileId)}/reuse-details`);
+      return { ...r, kind: r.kind === 'referral' || r.kind === 'referral_partner' ? 'referral_partner' : r.kind };
+    },
     firstHire: (profileId) => api.get<FirstHireStatus>(`${profilePath(profileId)}/first-hire`),
     chooseFirstHirePlan: (profileId, plan) => api.post<FirstHireStatus>(`${profilePath(profileId)}/first-hire/plan`, { plan }),
     payFirstHire: (profileId) => api.post<FirstHireStatus>(`${profilePath(profileId)}/first-hire/pay`, {}),

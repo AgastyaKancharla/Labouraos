@@ -945,7 +945,10 @@ not joined yet), a branch profile only its branch's:
 was turned down and the staff refile rule, `claim-refile.ts`, does not let a
 call agent file it again), `guarantee_over` (more than 7 days after the
 guarantee's last day — staff check the leaving day against the window, then the
-7-day rule), `not_started` (due to join later). The reasons are the staff form's
+7-day rule), `not_started` (due to join later), `no_guarantee` (5 Dec 2026: the
+₹499 first hire without the guarantee — no free replacement, `guaranteeLastDay`
+null; the business can add the guarantee on the first-hire screen while the
+worker is in the job). The reasons are the staff form's
 closed list (`placement/claim-reasons.ts`): covered and not covered, or only
 `never_joined` for a paid worker who never came (D2). First name only, never a
 phone number or money.
@@ -956,7 +959,7 @@ report when one is already waiting (one open report per worker, also a partial
 unique index). The day must be from the worker's own joining day to today and not
 after the guarantee's last day, as the staff claim checks it. `404 PROFILE_NOT_FOUND`
 for a worker that is not this business's (or this branch's), not paid for, or not
-found; `409 NOT_ALLOWED` with `reason` `claim_open`, `not_again`, `not_started` or `guarantee_over`;
+found; `409 NOT_ALLOWED` with `reason` `no_guarantee`, `claim_open`, `not_again`, `not_started` or `guarantee_over`;
 `400 VALIDATION_FAILED` with `field`. No fresh OTP: it only asks for a call.
 
 Deleting the account keeps the report (`accountId` set to null): it is the record of when the business told Laboura.

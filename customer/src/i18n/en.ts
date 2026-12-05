@@ -12,6 +12,7 @@ import { verifyEn } from './verify.en';
 import { dec2En } from './dec2.en';
 import { dec3En } from './dec3.en';
 import { dec4En } from './dec4.en';
+import { dec5En } from './dec5.en';
 
 export const en = {
   ...fixes17En,
@@ -20,6 +21,7 @@ export const en = {
   ...dec2En,
   ...dec3En,
   ...dec4En,
+  ...dec5En,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
   'settings.changeLanguage': 'Change language',
@@ -356,7 +358,7 @@ export const en = {
   'jsHome.endsOn': 'Ends on {date}.',
   'jsHome.hitsTitle': 'Hits',
   'jsHome.hits': '{hits} of {max} hits',
-  'jsHome.hitsExplain': 'A hit is recorded if you do not answer our calls for a day, say no to a suitable offer, or miss an interview. Saying no to a suitable offer or missing an interview also ends the refund. 3 hits pause your profile.',
+  'jsHome.hitsExplain': 'A hit is recorded if you do not answer our calls for a day, say no to a suitable offer, do not reply to an offer within 48 hours, or miss an interview. The last three also end the refund. 3 hits pause your profile.',
   'jsHome.placedTitle': 'You got a job',
   'jsHome.placed': 'Congratulations on your new job through Laboura.',
   'jsHome.ended': 'Your 30 days are over.',
@@ -398,7 +400,7 @@ export const en = {
 
   'vacancyStatus.draft': 'Draft',
   'vacancyStatus.awaiting_otp': 'Confirm by OTP',
-  'vacancyStatus.waiting_for_visit': 'Waiting for visit',
+  'vacancyStatus.waiting_for_visit': 'Waiting for approval',
   'vacancyStatus.open': 'Open',
   'vacancyStatus.filled': 'Filled',
   'vacancyStatus.closed': 'Closed',
@@ -452,9 +454,9 @@ export const en = {
   'help.doneNow': 'A Laboura agent will call you soon (9 AM to 9 PM).',
   'help.faqTitle': 'Common questions',
   'help.faq1q': 'When do I pay ₹499?',
-  'help.faq1a': 'Last, after your consent, selfie and ID check. Your 30 days start when the payment is confirmed.',
+  'help.faq1a': 'After your consent and selfie, before the ID check. Your 30 days start when the payment is confirmed and your ID is verified.',
   'help.faq2q': 'When do I get a refund?',
-  'help.faq2a': 'If you are not offered a suitable job in 30 days, and you answered our calls, did not say no to a suitable offer and did not miss an interview. A person approves every refund.',
+  'help.faq2a': 'If you are not offered a suitable job in 30 days, and you answered our calls, did not say no to a suitable offer, replied to offers within 48 hours and did not miss an interview. A person approves every refund.',
   'help.faq3q': 'Why can’t I see the business name?',
   'help.faq3a': 'We share the business name, address and time once your interview is booked.',
   'help.faq4q': 'When does my business see candidates?',

@@ -286,6 +286,8 @@ export interface JobSeekerHome {
   idPartlyVerified?: boolean;
   /** …and the Team Lead asked him for another ID meanwhile. */
   anotherIdRequested?: boolean;
+  /** 5 Dec: he sent another ID (PAN, driving licence, voter ID); a Team Lead checks it. */
+  idWaitingForTeamLead?: boolean;
   payment: { status: 'not_paid' | 'confirming' | 'paid'; amountPaise: number };
   guarantee: {
     /** waiting_id (rev 211): paid, the 30 days start only once his ID check passes. */
@@ -307,6 +309,8 @@ export interface JobSeekerHome {
     longitude: number | null;
     replyDueAt: string | null;
   };
+  /** 5 Dec: an interview offer waiting for his reply — the time only, never the business (no-bypass). */
+  offer?: null | { startsAt: string; replyDueAt: string | null };
   refund: null | {
     status: 'due' | 'with_finance' | 'paid' | 'not_eligible';
     dueOn: string | null;
@@ -375,7 +379,8 @@ export interface BusinessInterview {
 }
 
 /** "A worker left" (contract 8.2): a report that brings a call from the team, not the claim itself. */
-export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started';
+/** no_guarantee (5 Dec): a ₹499 first hire without the guarantee — no free replacement. */
+export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started' | 'no_guarantee';
 
 export interface PlacedWorker {
   placementId: string;

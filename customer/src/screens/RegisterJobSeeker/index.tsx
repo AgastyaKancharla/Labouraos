@@ -183,7 +183,7 @@ export default function RegisterJobSeeker() {
 
         <Card title={t('jobSeeker.sectionYou')} accent="royal">
           <View style={styles.gap}>
-            <TextField label={t('jobSeeker.fullName')} hint={t('jobSeeker.fullNameHint')} value={draft.fullName} onChangeText={(v) => set('fullName', v)} error={err('fullName')} autoComplete="name" testID="js-name" />
+            <TextField label={t('jobSeeker.fullName')} hint={t('jobSeeker.fullNameHint')} value={draft.fullName} onChangeText={(v) => set('fullName', v)} required error={err('fullName')} autoComplete="name" testID="js-name" />
             <RadioGroup
               label={t('jobSeeker.gender')}
               value={draft.gender || null}

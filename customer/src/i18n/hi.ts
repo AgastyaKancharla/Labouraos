@@ -1,11 +1,15 @@
 import type { MessageKey } from './en';
 import { dec2Hi } from './dec2.hi';
+import { dec3Hi } from './dec3.hi';
 import { dec4Hi } from './dec4.hi';
+import { dec5Hi } from './dec5.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
   ...dec2Hi,
+  ...dec3Hi,
   ...dec4Hi,
+  ...dec5Hi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
   'shifts.intro': 'आपके business की शिफ्ट। हर वैकेंसी में एक शिफ्ट चुनी जाती है, जैसे सुबह 07:00 – 15:00।',
@@ -120,7 +124,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'id.cardSaving': 'फोटो भेजी जा रही है…',
   'id.changeNumber': 'ID या नंबर बदलें',
   'id.pendingTitle': 'Team Lead को भेज दिया।',
-  'id.pendingBody': 'Laboura का Team Lead आपके कार्ड की फोटो को आपकी सेल्फी से मिलाएगा। आगे बढ़ने के लिए बाद में यहां लौटें। जांच से पहले कोई पैसा नहीं कटेगा।',
+  'id.pendingBody': 'Laboura का Team Lead आपके कार्ड की फोटो को आपकी सेल्फी से मिलाएगा। जांच पूरी होने पर हम आपको बताएंगे।',
   'id.pendingOrQr': 'आधार आपके पास है? अभी आगे बढ़ने के लिए उसका QR कोड स्कैन करें।',
   'id.nameMismatch': 'ID पर लिखा नाम मेल नहीं खाता। Laboura का Team Lead इसे जांचेगा, या आप नीचे दूसरी ID दे सकते हैं।',
   'id.photoExpired': 'Team Lead के जांचने से पहले आपके ID कार्ड की फोटो की समय-सीमा खत्म हो गई। कृपया कार्ड की नई फोटो लें।',
@@ -356,8 +360,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'ivResult.doneSelected': '{name} चुने गए हैं। जुड़ने के बारे में हमारी टीम आपको कॉल करेगी।',
   'ivResult.doneMore': 'धन्यवाद। हम आने वाले दिनों में आपको और प्रोफाइल भेजेंगे।',
   'ivResult.payTitle': 'Laboura की फीस',
-  'ivResult.payBody': 'ऐप में पेमेंट जल्द आ रहा है। फीस के बारे में हमारी टीम आपको कॉल करेगी।',
-  'ivResult.payNow': 'अभी पेमेंट करें (जल्द आ रहा है)',
+  'ivResult.payBody': 'Laboura फीस का पेमेंट लिंक हमने आपके फ़ोन पर SMS या WhatsApp से भेज दिया है। अगर आपकी पहली भर्ती का पेमेंट इस व्यक्ति को कवर करता है, तो और कुछ नहीं देना है।',
   'ivResult.home': 'होम पर वापस',
 
   // en
@@ -697,7 +700,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'jsHome.endsOn': '{date} को खत्म होगी।',
   'jsHome.hitsTitle': 'हिट',
   'jsHome.hits': '{max} में से {hits} हिट',
-  'jsHome.hitsExplain': 'अगर आप एक दिन हमारी कॉल नहीं उठाते, किसी सही ऑफर को मना करते हैं, या इंटरव्यू छोड़ देते हैं, तो एक हिट गिना जाता है। सही ऑफर को मना करने या इंटरव्यू छोड़ने से रिफंड भी खत्म हो जाता है। 3 हिट होने पर आपकी प्रोफाइल रुक जाती है।',
+  'jsHome.hitsExplain': 'अगर आप एक दिन हमारी कॉल नहीं उठाते, किसी सही ऑफर को मना करते हैं, 48 घंटे में ऑफर का जवाब नहीं देते, या इंटरव्यू छोड़ देते हैं, तो एक हिट गिना जाता है। आखिरी तीन से रिफंड भी खत्म हो जाता है। 3 हिट होने पर आपकी प्रोफाइल रुक जाती है।',
   'jsHome.placedTitle': 'आपको नौकरी मिल गई',
   'jsHome.placed': 'Laboura से नई नौकरी मिलने पर बधाई।',
   'jsHome.ended': 'आपके 30 दिन पूरे हो गए।',
@@ -739,7 +742,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
 
   'vacancyStatus.draft': 'ड्राफ्ट',
   'vacancyStatus.awaiting_otp': 'OTP से पक्का करें',
-  'vacancyStatus.waiting_for_visit': 'विज़िट का इंतज़ार',
+  'vacancyStatus.waiting_for_visit': 'मंज़ूरी का इंतज़ार',
   'vacancyStatus.open': 'खुली',
   'vacancyStatus.filled': 'भर गई',
   'vacancyStatus.closed': 'बंद',
@@ -793,9 +796,9 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'help.doneNow': 'Laboura का एजेंट आपको जल्द कॉल करेगा (सुबह 9 बजे से रात 9 बजे तक)।',
   'help.faqTitle': 'आम सवाल',
   'help.faq1q': '₹499 कब देने हैं?',
-  'help.faq1a': 'सबसे आखिर में, इजाज़त, सेल्फी और ID की जांच के बाद। पेमेंट पक्का होने पर आपके 30 दिन शुरू होते हैं।',
+  'help.faq1a': 'इजाज़त और सेल्फी के बाद, ID जांच से पहले। पेमेंट पक्का होने और आपका ID जांचे जाने पर आपके 30 दिन शुरू होते हैं।',
   'help.faq2q': 'रिफंड कब मिलता है?',
-  'help.faq2a': 'अगर 30 दिन में आपको सही नौकरी का ऑफर नहीं मिला, और आपने हमारी कॉल उठाईं, किसी सही ऑफर को मना नहीं किया और कोई इंटरव्यू नहीं छोड़ा। हर रिफंड को एक व्यक्ति मंज़ूर करता है।',
+  'help.faq2a': 'अगर 30 दिन में आपको सही नौकरी का ऑफर नहीं मिला, और आपने हमारी कॉल उठाईं, किसी सही ऑफर को मना नहीं किया, 48 घंटे में ऑफर का जवाब दिया और कोई इंटरव्यू नहीं छोड़ा। हर रिफंड को एक व्यक्ति मंज़ूर करता है।',
   'help.faq3q': 'मुझे business का नाम क्यों नहीं दिखता?',
   'help.faq3a': 'आपका इंटरव्यू तय होने पर हम business का नाम, पता और समय बताते हैं।',
   'help.faq4q': 'मेरे business को उम्मीदवार कब दिखते हैं?',

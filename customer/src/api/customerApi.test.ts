@@ -84,12 +84,32 @@ describe('the contract mapping (docs/customer-app-api.md)', () => {
     expect(toJobSeekerHome({ kind: 'job_seeker', steps: {}, idCheck: { waitingForTeamLead: true, lastResult: 'pending', anotherIdRequested: true } })).toMatchObject({ idPartlyVerified: false, anotherIdRequested: false });
   });
 
+  it('5 Dec: an offer waiting for his reply shows its time, never the business; another ID waits for a Team Lead', () => {
+    const offered = toJobSeekerHome({ kind: 'job_seeker', steps: { idCheck: true, payment: true }, payment: { state: 'confirmed' }, guarantee: { active: true, day: 4 }, interview: { state: 'offered', at: '2026-12-07T05:30:00Z', replyBy: '2026-12-06T12:00:00Z', businessName: null, address: null }, nextAction: 'reply_to_offer' });
+    expect(offered.interview).toBeNull();
+    expect(offered.offer).toEqual({ startsAt: '2026-12-07T05:30:00Z', replyDueAt: '2026-12-06T12:00:00Z' });
+    expect(JSON.stringify(offered.offer)).not.toMatch(/business/i);
+    const booked = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, interview: { state: 'booked', at: '2026-12-07T05:30:00Z', businessName: 'Test Bakery', address: 'JP Nagar' } });
+    expect(booked.offer).toBeNull();
+    const withTl = toJobSeekerHome({ kind: 'job_seeker', status: 'paid_waiting_id', steps: { payment: true }, currentStep: 'id_check', payment: { state: 'confirmed' }, idCheck: { waitingForTeamLead: true, lastResult: 'pending' } });
+    expect(withTl).toMatchObject({ idWaitingForTeamLead: true, idPartlyVerified: false });
+    expect(toJobSeekerHome({ kind: 'job_seeker', steps: { idCheck: true }, idCheck: { waitingForTeamLead: true } }).idWaitingForTeamLead).toBe(false);
+  });
+
   it('business Home: tracker, drafts first (confirmable), open vacancies wait for the visit until approved', () => {
     const h = toBusinessHome({ kind: 'business', code: 'BZ-1', name: 'Test Bakery', tracker: { phoneVerified: true, agreement: false, visitBooked: true, visitDone: false, approved: false }, visit: { state: 'booked', requestedFor: '2026-11-16T05:30:00Z', agentFirstName: 'Suresh' }, vacancies: [{ code: 'VC-1', trade: 'Baker', headcount: 1, status: 'open', belowLegalMinimum: false }], drafts: [{ id: 'd-1', trade: 'Helper' }], counts: { interviewsUpcoming: 0, placements: 0 } });
     expect(h.tracker).toMatchObject({ agreement: 'not_signed', visit: 'booked', visitAgentFirstName: 'Suresh', approval: 'waiting' });
     expect(h.vacancies.map((v) => [v.id, v.status])).toEqual([
       ['d-1', 'draft'],
       ['VC-1', 'waiting_for_visit'],
+    ]);
+  });
+
+  it('5 Dec: a staff-needed row from sign-up (a server draft) is "being checked", not open; one our team changed waits for the SMS confirmation', () => {
+    const h = toBusinessHome({ kind: 'business', tracker: { agreement: true, approved: true }, vacancies: [{ code: 'VC-2', trade: 'Cook', headcount: 1, status: 'draft' }, { code: 'VC-3', trade: 'Helper', headcount: 1, status: 'awaiting_confirmation' }], drafts: [] });
+    expect(h.vacancies.map((v) => [v.id, v.status])).toEqual([
+      ['VC-2', 'being_checked'],
+      ['VC-3', 'awaiting_otp'],
     ]);
   });
 
@@ -104,6 +124,15 @@ describe('the contract mapping (docs/customer-app-api.md)', () => {
 });
 
 describe('the real API calls', () => {
+  it('5 Dec: "Welcome back" details from a partner profile say referral_partner (the wire says referral)', async () => {
+    const { api, calls } = live({
+      'GET /me/profiles/p-3/reuse-details': { body: { kind: 'referral', name: 'Manju', area: 'JP Nagar', pincode: '560078', latitude: null, longitude: null, businessName: null } },
+    });
+    const details = await api.reuseDetails('p-3');
+    expect(calls[0]).toMatchObject({ method: 'GET' });
+    expect(details).toEqual({ kind: 'referral_partner', name: 'Manju', area: 'JP Nagar', pincode: '560078', latitude: null, longitude: null, businessName: null });
+  });
+
   it('signs in by OTP with the device and language; the contact tick is saved on the account', async () => {
     const { api, calls } = live(
       {

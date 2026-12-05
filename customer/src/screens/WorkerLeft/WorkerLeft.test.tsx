@@ -41,6 +41,16 @@ function answer(over: Partial<WorkersAnswer> = {}): WorkersAnswer {
 const opts = (api: ReturnType<typeof fakeApi>) => ({ api, account: account({ profiles: [bizProfile] }), activeProfileId: 'p-biz' });
 
 describe('A worker left (contract 8.2)', () => {
+  it('5 Dec: a ₹499 first hire without the guarantee shows "No free replacement" and cannot be picked', async () => {
+    const api = fakeApi({ workers: jest.fn(async () => answer({ workers: [worker({ state: 'no_guarantee', guaranteeLastDay: null })] })), reportWorkerLeft: jest.fn() });
+    await renderWithApp(<WorkerLeft />, opts(api));
+    const row = await screen.findByTestId('workers-row-PL-00012');
+    expect(row).toHaveTextContent(/No free replacement \(first hire\)/);
+    expect(row).not.toHaveTextContent(/Free replacement until/);
+    await fireEvent.press(row);
+    expect(screen.queryByTestId('workers-form')).toBeNull();
+  });
+
   it('the owner picks the worker, the day and why; the team will call', async () => {
     const api = fakeApi({
       workers: jest.fn(async () => answer()),

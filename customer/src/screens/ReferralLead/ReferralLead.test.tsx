@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { ReferralLeadsAnswer } from '@/api/types';
-import { account, refProfile } from '@/test/fixtures';
+import { account, refHome, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import ReferralLeadScreen from '.';
 
@@ -15,6 +15,17 @@ const answer = (over: Partial<ReferralLeadsAnswer> = {}): ReferralLeadsAnswer =>
 const opts = (api: ReturnType<typeof fakeApi>) => ({ api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
 
 describe('Send a lead (contract 7.3b)', () => {
+  it('5 Dec: a partner who has not finished registering is told to finish first (the server refuses the lead)', async () => {
+    const api = fakeApi({
+      referralLeads: jest.fn(async () => answer({ leads: [] })),
+      home: jest.fn(async () => refHome({ steps: { terms: 'done', selfie: 'done', idCheck: 'not_started', upi: 'not_started' } })),
+      sendReferralLead: jest.fn(),
+    });
+    await renderWithApp(<ReferralLeadScreen />, opts(api));
+    expect(await screen.findByTestId('leads-finish-first')).toHaveTextContent(/Finish your partner registration first/);
+    expect(screen.queryByTestId('leads-form')).toBeNull();
+  });
+
   it('name, number and the person’s agreement are enough', async () => {
     const api = fakeApi({ referralLeads: jest.fn(async () => answer({ leads: [] })), sendReferralLead: jest.fn(async () => ({ leadId: 'l-3', stage: 'with_team' })) });
     await renderWithApp(<ReferralLeadScreen />, opts(api));
