@@ -730,12 +730,12 @@ export class BusinessVerificationService {
     const business = await this.prisma.business.findUnique({ where: { id: businessId } });
     if (!business) throw new NotFoundException(`Business '${businessId}' not found`);
     await this.assertTeamLeadOwnsBusiness(actor, business.leadCreatedByStaffId, business.accountAgentId);
-    if (business.verificationStatus !== 'pending_tl_check') {
-      throw new BadRequestException('Business must be pending Team Lead review before approval');
-    }
     // Owner decision 5 Dec 2026 (AGENTS.md §7): a Team Lead never approves a business he onboarded himself.
     if (teamLeadOnboardedHimself(business, actor)) {
       throw codedError(HttpStatus.FORBIDDEN, 'TEAM_LEAD_OWN_BUSINESS', TL_OWN_BUSINESS_MESSAGE);
+    }
+    if (business.verificationStatus !== 'pending_tl_check') {
+      throw new BadRequestException('Business must be pending Team Lead review before approval');
     }
     // Owner decision 5 Dec 2026 (C2-15): only a CEO, and only for a check routed to the CEO queue
     // (no Team Lead), may approve without the Team Lead's own steps — with a written reason.

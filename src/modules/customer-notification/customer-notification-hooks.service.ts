@@ -100,6 +100,7 @@ export class CustomerNotificationHooks {
           type: true,
           status: true,
           confirmedBy: true,
+          confirmedAt: true,
           placement: { select: { id: true, businessId: true, jobSeekerId: true, joiningDate: true, vacancy: { select: { branchId: true, shiftStartTime: true } } } },
         },
       });
@@ -117,7 +118,7 @@ export class CustomerNotificationHooks {
         );
       }
       // A joining date already past gets no "confirmed for <date>" notice either (the agent agrees a new date by call).
-      if (placement.joiningDate && !joiningDatePassed(placement.joiningDate, new Date())) {
+      if (placement.joiningDate && !joiningDatePassed(placement.joiningDate, payment.confirmedAt ?? new Date())) {
         // Owner decision 5 Dec 2026: the confirmed (future) joining day, as in the WhatsApp/SMS (joining-text.ts).
         const joiningDay = joiningDateText(placement.joiningDate, placement.vacancy?.shiftStartTime ?? null);
         await this.notifications.notify({ jobSeekerId: placement.jobSeekerId }, 'joining_confirmed', { joiningDay }, { dedupeKey: `joining_confirmed:${placement.id}` });

@@ -51,6 +51,13 @@ describe('a Team Lead approving a business (owner decision 5 Dec 2026)', () => {
     expect(reached()).toBe(false);
   });
 
+  it('is refused whatever state the business is in (the rule comes before the status check)', async () => {
+    const { svc } = service('tl', { ...own, verificationStatus: 'verified' });
+    const err = await svc.approve('b-own', 'tl1').catch((e) => e);
+    expect(err.getStatus()).toBe(403);
+    expect(JSON.stringify(err.getResponse())).toContain('TEAM_LEAD_OWN_BUSINESS');
+  });
+
   it('is allowed on another agent\'s business (the rule lets it through to the usual checks)', async () => {
     const { svc, reached } = service('tl', theirs);
     await expect(svc.approve('b-their', 'tl1')).rejects.toThrow('STOP_AFTER_RULE');

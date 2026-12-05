@@ -36,7 +36,20 @@ export async function joiningRemindersForCallAgent(
   const agentIds = [...new Set(rows.map((p) => p.business.accountAgentId).filter((id): id is string => Boolean(id)))];
   const agents = agentIds.length ? await prisma.staff.findMany({ where: { id: { in: agentIds } }, select: { id: true, role: true } }) : [];
   const fieldAgents = new Set(agents.filter((a) => a.role === 'field_agent').map((a) => a.id));
-  return rows
-    .filter((p) => !p.business.accountAgentId || !fieldAgents.has(p.business.accountAgentId))
+  const mine = rows.filter((p) => !p.business.accountAgentId || !fieldAgents.has(p.business.accountAgentId));
+  // Once he has reached the job seeker today (an answered call about this placement), the row goes.
+  const todayStart = new Date(endOfToday.getTime() - DAY_MS);
+  const called = mine.length
+    ? await prisma.callRecord.findMany({
+        where: {
+          staffId, subjectType: 'job_seeker', purpose: 'follow_up', answered: true,
+          relatedId: { in: mine.map((p) => p.id) }, startedAt: { gte: todayStart },
+        },
+        select: { relatedId: true },
+      })
+    : [];
+  const done = new Set(called.map((c) => c.relatedId));
+  return mine
+    .filter((p) => !done.has(p.id))
     .map((p) => ({ placementId: p.id, jobSeekerId: p.jobSeekerId, businessName: p.business.name }));
 }

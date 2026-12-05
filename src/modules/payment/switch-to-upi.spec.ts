@@ -565,6 +565,25 @@ describe('Phase 16 Task 5: Switch Activation and Placement Fees to UPI', () => {
       expect(prisma.followUpTask.create).toHaveBeenCalledWith({ data: expect.objectContaining({ assignedStaffId: 'field-agent-9' }) });
     });
 
+    it('a repeat delivery makes the task if the first one failed before it, and never a second one', async () => {
+      const placement = { id: 'pl-late', paidAt: new Date('2026-11-09T12:00:00Z'), joiningDate: new Date('2026-11-05T00:00:00Z'), jobSeekerId: 'js-1', businessId: 'biz-1', createdByStaffId: 'call-agent-1' };
+      const replay = async () => {
+        // First read (inside the transaction): already succeeded. Second: the recovery's own read.
+        prisma.payment.findUnique
+          .mockResolvedValueOnce({ id: 'pay-late', code: 'PAY-00004', type: 'placement_fee', status: 'succeeded', confirmedAt: new Date('2026-11-09T12:00:00Z'), placementId: 'pl-late' })
+          .mockResolvedValueOnce({ type: 'placement_fee', placementId: 'pl-late', confirmedAt: new Date('2026-11-09T12:00:00Z') });
+        prisma.placement.findUnique.mockResolvedValueOnce(placement);
+        return paymentService.onPaymentSucceeded('pay-late', { confirmedAt: new Date('2026-11-09T12:00:00Z'), confirmedBy: 'bank_feed', bankUtr: 'UTR1122334455' });
+      };
+      await expect(replay()).resolves.toMatchObject({ alreadyProcessed: true });
+      expect(prisma.followUpTask.create).toHaveBeenCalledTimes(1);
+      // Second repeat: the task exists now, so nothing new.
+      prisma.followUpTask.findFirst.mockResolvedValue({ assignedStaffId: 'call-agent-1' });
+      await replay();
+      expect(prisma.followUpTask.create).toHaveBeenCalledTimes(1);
+      expect(sentTemplates()).not.toContain('joining_confirmed');
+    });
+
     it('a joining today or later stays exactly as it was: the message goes, no task', async () => {
       await pay(paidPlacement(new Date('2026-11-09T00:00:00Z')), new Date('2026-11-09T12:00:00Z'));
       expect(sentTemplates()).toContain('joining_confirmed');

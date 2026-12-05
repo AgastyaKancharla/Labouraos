@@ -5,10 +5,11 @@ const END_OF_TODAY = new Date('2026-12-05T18:30:00.000Z'); // midnight IST, star
 
 const row = (id: string, accountAgentId: string | null) => ({ id, jobSeekerId: `js-${id}`, business: { name: `Biz ${id}`, accountAgentId } });
 
-function prismaWith(placements: unknown[], staff: Array<{ id: string; role: string }> = []) {
+function prismaWith(placements: unknown[], staff: Array<{ id: string; role: string }> = [], calls: Array<{ relatedId: string }> = []) {
   const placementFind = jest.fn().mockResolvedValue(placements);
   const staffFind = jest.fn().mockResolvedValue(staff);
-  return { prisma: { placement: { findMany: placementFind }, staff: { findMany: staffFind } } as never, placementFind, staffFind };
+  const callFind = jest.fn().mockResolvedValue(calls);
+  return { prisma: { placement: { findMany: placementFind }, staff: { findMany: staffFind }, callRecord: { findMany: callFind } } as never, placementFind, staffFind, callFind };
 }
 
 describe('day-before joining reminder on the call agent list (owner decision 5 Dec)', () => {
@@ -38,5 +39,13 @@ describe('day-before joining reminder on the call agent list (owner decision 5 D
   it('an account agent who is not a field agent does not take it away from the call agent', async () => {
     const { prisma } = prismaWith([row('pl-3', 'tl-1')], [{ id: 'tl-1', role: 'team_lead' }]);
     await expect(joiningRemindersForCallAgent(prisma, 'call-agent-1', END_OF_TODAY)).resolves.toHaveLength(1);
+  });
+
+  it('after he has reached the job seeker today (answered call about the placement), the row is gone', async () => {
+    const { prisma, callFind } = prismaWith([row('pl-4', null), row('pl-5', null)], [], [{ relatedId: 'pl-4' }]);
+    const rows = await joiningRemindersForCallAgent(prisma, 'call-agent-1', END_OF_TODAY);
+    expect(rows.map((r) => r.placementId)).toEqual(['pl-5']);
+    const where = callFind.mock.calls[0][0].where;
+    expect(where).toMatchObject({ staffId: 'call-agent-1', answered: true, purpose: 'follow_up', startedAt: { gte: new Date(END_OF_TODAY.getTime() - DAY) } });
   });
 });

@@ -9,7 +9,7 @@ import { joiningDateText } from './joining-text';
  * `joining_confirmed` message ("confirmed for {{joiningDate}}") is not sent with a past date.
  * Instead the agent who owns the placement (the one who created it, else the business's account
  * agent) gets a task to call the job seeker and agree the new date, and the placement history says
- * why no message went. One open task per placement; a repeat payment delivery adds nothing.
+ * why no message went. One task per placement; a repeat payment delivery adds nothing.
  */
 export async function openJoiningDateAgreeTask(
   prisma: PrismaService,
@@ -17,7 +17,8 @@ export async function openJoiningDateAgreeTask(
   input: { placementId: string; jobSeekerId: string; businessId: string; createdByStaffId: string | null; joiningDate: Date; now: Date },
 ): Promise<{ created: boolean; assignedStaffId: string | null }> {
   const existing = await prisma.followUpTask.findFirst({
-    where: { kind: JOINING_DATE_TASK_KIND, relatedType: 'placement', relatedId: input.placementId, status: 'pending' },
+    // Any status: one task per placement, also after it was done, so a repeat delivery never adds a second.
+    where: { kind: JOINING_DATE_TASK_KIND, relatedType: 'placement', relatedId: input.placementId },
     select: { assignedStaffId: true },
   });
   if (existing) return { created: false, assignedStaffId: existing.assignedStaffId };

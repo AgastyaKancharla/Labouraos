@@ -575,6 +575,7 @@ export class PaymentService {
       // A repeat delivery runs the after-payment hooks again (each is idempotent), so work a
       // transient failure left undone the first time (₹499 first hire, guarantee) is recovered.
       if (transition.payment.status === 'succeeded') {
+        await this.ensureJoiningDateTask(paymentId);
         await this.succeededHooks?.succeeded(transition.payment.type, paymentId, transition.payment.confirmedAt ?? confirmedAt);
       }
       return { received: true, alreadyProcessed: true, paymentId };
@@ -670,7 +671,7 @@ export class PaymentService {
         before: { status: 'awaiting_payment', jobSeekerStatus: placement.jobSeeker.status },
         after: { status: 'confirmed', paidAt: confirmedAt.toISOString(), jobSeekerStatus: 'placed', paymentId, invoiceCode },
       });
-      if (placement.joiningDate && joiningDatePassed(placement.joiningDate, confirmedAt)) {
+      if (placement.joiningDate && joiningDatePassed(placement.joiningDate, bookedAt)) {
         // Owner decision 5 Dec 2026: the fee came after the joining date. "confirmed for <past date>" is
         // never sent; the agent calls the job seeker to agree a new date (task + placement history).
         await openJoiningDateAgreeTask(this.prisma, this.idService, {
@@ -702,6 +703,26 @@ export class PaymentService {
     }
     await this.succeededHooks?.succeeded(transition.payment.type, paymentId, confirmedAt);
     return { received: true, status: 'succeeded', paymentId };
+  }
+
+  /**
+   * Recovery for a repeat payment delivery (owner decision 5 Dec 2026): if the first delivery committed the
+   * payment but failed before the "agree a new joining date" task was made, make it now. One task per
+   * placement (openJoiningDateAgreeTask), so a normal repeat adds nothing.
+   */
+  private async ensureJoiningDateTask(paymentId: string): Promise<void> {
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId }, select: { type: true, placementId: true, confirmedAt: true } });
+    if (!payment?.placementId || !['placement_fee', 'replacement_upgrade'].includes(payment.type)) return;
+    const placement = await this.prisma.placement.findUnique({
+      where: { id: payment.placementId },
+      select: { id: true, paidAt: true, joiningDate: true, jobSeekerId: true, businessId: true, createdByStaffId: true },
+    });
+    const paidAt = payment.confirmedAt ?? placement?.paidAt ?? null;
+    if (!placement || !placement.paidAt || !placement.joiningDate || !paidAt || !joiningDatePassed(placement.joiningDate, paidAt)) return;
+    await openJoiningDateAgreeTask(this.prisma, this.idService, {
+      placementId: placement.id, jobSeekerId: placement.jobSeekerId, businessId: placement.businessId,
+      createdByStaffId: placement.createdByStaffId ?? null, joiningDate: placement.joiningDate, now: paidAt,
+    });
   }
 
   async handleBankFeedWebhook(rawBody: Buffer | string | undefined, signature?: string): Promise<BankFeedWebhookResult> {
