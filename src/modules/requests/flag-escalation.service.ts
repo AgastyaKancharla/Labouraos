@@ -10,7 +10,7 @@ import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { CEO_OWNED_FLAG_KINDS } from '../review-flag/review-flag.constants';
 import { effectiveOwner, FlagOwner, OWNER_LEVEL } from '../review-flag/flag-owner';
 import { AttendanceClock } from '../attendance/attendance-clock';
-import { FlagAbout, flagAboutCode, flagPlainText } from './flag-words';
+import { FlagAbout, flagPlainText, resolveFlagAbout } from './flag-words';
 
 interface Actor {
   id: string;
@@ -140,40 +140,14 @@ export class FlagEscalationService {
     return this.view(actor, found, people, await this.ownerBriefs([found]), about.get(found.id) ?? null);
   }
 
-  /**
-   * Who each flag is about: the job seeker, partner or business its details name by code, or else the
-   * one its subject points at (an Aadhaar name check names no code, only subjectType and subjectId).
-   */
-  private async aboutOf(rows: ReviewFlag[]): Promise<Map<string, FlagAbout>> {
-    const SUBJECT_TYPES: FlagAbout['type'][] = ['job_seeker', 'referral', 'business'];
-    const items = rows
-      .map((row) => {
-        const named = flagAboutCode((row.details ?? {}) as Record<string, unknown>);
-        if (named) return { id: row.id, type: named.type, by: 'code' as const, key: named.code };
-        const type = SUBJECT_TYPES.find((t) => t === row.subjectType);
-        return type && row.subjectId ? { id: row.id, type, by: 'id' as const, key: row.subjectId } : null;
-      })
-      .filter((x): x is NonNullable<typeof x> => x !== null);
-    const keys = (type: FlagAbout['type'], by: 'code' | 'id') => [...new Set(items.filter((x) => x.type === type && x.by === by).map((x) => x.key))];
-    const find = async (type: FlagAbout['type']) => {
-      const codes = keys(type, 'code');
-      const ids = keys(type, 'id');
-      if (!codes.length && !ids.length) return [] as Array<{ id: string; code: string; name: string }>;
-      const where = { OR: [...(codes.length ? [{ code: { in: codes } }] : []), ...(ids.length ? [{ id: { in: ids } }] : [])] };
+  /** Who each flag is about (see resolveFlagAbout): the people are looked up by code or by id. */
+  private aboutOf(rows: ReviewFlag[]): Promise<Map<string, FlagAbout>> {
+    return resolveFlagAbout(rows, async (type, where) => {
       const select = { id: true, code: true, name: true };
       if (type === 'job_seeker') return this.prisma.jobSeeker.findMany({ where, select });
       if (type === 'referral') return this.prisma.referral.findMany({ where, select });
       return this.prisma.business.findMany({ where, select });
-    };
-    const [js, rf, bz] = await Promise.all([find('job_seeker'), find('referral'), find('business')]);
-    const found = { job_seeker: js, referral: rf, business: bz };
-    const out = new Map<string, FlagAbout>();
-    for (const item of items) {
-      const hit = found[item.type].find((r) => (item.by === 'code' ? r.code === item.key : r.id === item.key));
-      if (hit) out.set(item.id, { type: item.type, code: hit.code, name: hit.name });
-      else if (item.by === 'code') out.set(item.id, { type: item.type, code: item.key, name: null });
-    }
-    return out;
+    });
   }
 
   private async ownerBriefs(rows: ReviewFlag[]) {

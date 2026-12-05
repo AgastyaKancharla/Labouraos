@@ -1,4 +1,4 @@
-import { flagAboutCode, flagPlainText } from './flag-words';
+import { flagAboutCode, flagPlainText, resolveFlagAbout } from './flag-words';
 
 const at = new Date('2026-12-05T17:40:00Z'); // 11:10 PM in India
 
@@ -31,5 +31,25 @@ describe('flags in plain words (TL / Manager test, 5 Dec 2026)', () => {
 
   it('other flags are left to the screen', () => {
     expect(flagPlainText('visit_short', {}, null, at)).toBeNull();
+  });
+});
+
+describe('flag "about" from the subject (an Aadhaar name check has no code in its details)', () => {
+  it('looks the person up by subjectType and subjectId, and by code when the details name one', async () => {
+    const people = [
+      { id: 'j2', code: 'JS-T0002', name: 'TEST Sita' },
+      { id: 'j6', code: 'JS-T0006', name: 'TEST Naresh' },
+    ];
+    const about = await resolveFlagAbout(
+      [
+        { id: 'f1', subjectType: 'job_seeker', subjectId: 'j2', details: { reason: 'too_few_words' } },
+        { id: 'f2', subjectType: 'job_seeker', subjectId: 'j6', details: { jobSeekerCode: 'JS-T0006' } },
+        { id: 'f3', subjectType: 'staff', subjectId: 's1', details: {} },
+      ],
+      async (type) => (type === 'job_seeker' ? people : []),
+    );
+    expect(about.get('f1')).toEqual({ type: 'job_seeker', code: 'JS-T0002', name: 'TEST Sita' });
+    expect(about.get('f2')).toEqual({ type: 'job_seeker', code: 'JS-T0006', name: 'TEST Naresh' });
+    expect(about.has('f3')).toBe(false);
   });
 });
