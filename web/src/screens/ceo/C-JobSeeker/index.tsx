@@ -225,16 +225,22 @@ export default function JobSeekerDetail() {
           <div className="ceo-actions">
             <AssignmentLine assignment={d.assignment} kind="job_seeker" id={d.id} name={d.name} />
             {!teamLead && <Button onClick={() => void exportRecord()}>Export record</Button>}
-            {!teamLead && <ActionButton
+            {/* 5 Dec (Team Lead plan M-1): the Team Lead reverses a wrong hit for his own team (AGENTS.md §6);
+                the server checks the team, and a third removal on one job seeker goes to the Manager. */}
+            <ActionButton
               label="Reverse a hit"
               title="Reverse a hit"
-              description="Only when the hit was recorded wrongly. The Manager is told, and the reason is kept in the audit log."
+              description={
+                teamLead
+                  ? 'Only when the hit was recorded wrongly. The Manager and the CEO are told, and your reason is kept in the audit log. A third hit removal on one job seeker goes to the Manager.'
+                  : 'Only when the hit was recorded wrongly. The CEO and the Manager are told, and the reason is kept in the audit log.'
+              }
               disabled={liveHits.length === 0}
               choice={{ label: 'Which hit', options: liveHits.map((h) => ({ value: h.id, label: `${formatDateIST(h.at)} · ${ACTIVITY[h.reason] ?? humanize(h.reason)}` })) }}
               reason
               run={({ reason, choice }) => api.post(`/job-seeker-hits/${choice}/reverse`, { reversalReason: reason })}
               success="Hit reversed"
-            />}
+            />
             {ceo && (
               <ActionButton
                 label="Approve refund early"

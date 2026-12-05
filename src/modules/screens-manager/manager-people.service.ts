@@ -59,20 +59,30 @@ export class ManagerPeopleService {
     };
   }
 
-  private async requestStats(leadId: string, now: Date) {
+  /**
+   * A Team Lead's requests: 5 Dec (Manager plan S10) "Requests waiting" counts every kind waiting
+   * with the Team Lead — leave, corrections, hit removals and day changes routed to them, their
+   * agents' new devices, and replacement claims on their team's businesses — not only leave.
+   */
+  private async requestStats(leadId: string, now: Date, teamIds: string[] = []) {
     const since = new Date(now.getTime() - 30 * DAY_MS);
-    const [pendingLeave, pendingCorrections, decidedLeave, decidedCorrections, claims] = await Promise.all([
+    const agents = teamIds.filter((id) => id !== leadId);
+    const [pendingLeave, pendingCorrections, decidedLeave, decidedCorrections, claims, staffRequests, devices, openClaims] = await Promise.all([
       this.prisma.leaveRequest.count({ where: { status: 'pending', routedToStaffId: leadId } }),
       this.prisma.attendanceCorrection.count({ where: { status: 'pending', routedToStaffId: leadId } }),
       this.prisma.leaveRequest.findMany({ where: { decidedByStaffId: leadId, decidedAt: { gte: since } }, select: { createdAt: true, decidedAt: true } }),
       this.prisma.attendanceCorrection.findMany({ where: { decidedByStaffId: leadId, decidedAt: { gte: since } }, select: { createdAt: true, decidedAt: true } }),
       this.prisma.replacementClaim.findMany({ where: { decidedByStaffId: leadId, decidedAt: { gte: since } }, select: { decidedAt: true, decisionDueAt: true, reportedAt: true } }),
+      this.prisma.staffRequest.count({ where: { status: 'pending', routedToRole: 'team_lead', routedToStaffId: leadId, forwardedAt: null } }),
+      agents.length ? this.prisma.staffDevice.count({ where: { status: 'pending', staffId: { in: agents } } }) : 0,
+      teamIds.length ? this.prisma.replacementClaim.count({ where: { decision: null, placement: { business: { accountAgentId: { in: teamIds } } } } }) : 0,
     ]);
     const hours = [...decidedLeave, ...decidedCorrections].map((r) => Math.round(((r.decidedAt as Date).getTime() - r.createdAt.getTime()) / 3_600_000));
     const onTime = claims.filter((c) => (c.decidedAt as Date).getTime() <= c.decisionDueAt.getTime()).length;
     const late = claims.filter((c) => (c.decidedAt as Date).getTime() > c.decisionDueAt.getTime());
     return {
-      waiting: pendingLeave + pendingCorrections,
+      waiting: pendingLeave + pendingCorrections + staffRequests + devices + openClaims,
+      waitingByKind: { leave: pendingLeave, corrections: pendingCorrections, otherRequests: staffRequests, devices, claims: openClaims },
       averageAnswerHours: average(hours),
       claimsDecided: claims.length,
       claimsOnTime: onTime,
@@ -96,7 +106,7 @@ export class ManagerPeopleService {
         this.plan.teamTargets(lead.id, tracked, m),
         this.plan.attendanceTotals(ids, m.from, now, now),
         this.plan.attendanceTotals(ids, week.from, week.to, now),
-        this.requestStats(lead.id, now),
+        this.requestStats(lead.id, now, ids),
         this.prisma.reviewFlag.count({ where: { status: 'open', raisedForStaffId: { in: ids } } }),
       ]);
       const placed = forecast(counts.placed, targets.placed, m);
@@ -156,7 +166,7 @@ export class ManagerPeopleService {
       this.plan.teamTargets(lead.id, this.tree.trackedTeamIds(tree, lead.id), m),
       this.plan.attendanceTotals(ids, m.from, now, now),
       this.plan.attendanceTotals(ids, week.from, week.to, now),
-      this.requestStats(lead.id, now),
+      this.requestStats(lead.id, now, ids),
       this.plan.attendanceTotals([lead.id], m.from, now, now),
       this.prisma.loginCodeRequest.groupBy({ by: ['status'], where: { revealedByStaffId: lead.id, revealedAt: { gte: m.from, lte: now } }, _count: { _all: true } }),
       this.prisma.visitAssignment.groupBy({ by: ['status'], where: { assignedByStaffId: lead.id, createdAt: { gte: m.from, lte: now } }, _count: { _all: true } }),
@@ -174,7 +184,8 @@ export class ManagerPeopleService {
         pace: main.pace,
         lateLogins: aAtt.lateLogins,
         lateMinutes: aAtt.lateMinutes,
-        leaveLeft: bal.casual.left,
+        // 5 Dec (Manager plan S4): planned + emergency, as on Agents and the Agent screen.
+        leaveLeft: bal.casual.left + bal.emergency.left,
       });
     }
     const deciders = leaveRows.map((l) => l.decidedByStaffId).filter((x): x is string => Boolean(x));
@@ -243,6 +254,45 @@ export class ManagerPeopleService {
   }
 
   /** MG-Agent: one agent's targets and pace, this month's attendance, work quality and coaching notes. */
+  /**
+   * 5 Dec (Manager browser test S12): one agent's calls on a day (default today), newest first,
+   * 200 at most — time, in or out, answered, length, who (code only) and whether a recording is
+   * kept (it opens through GET /calls/:id/recording, audited there). Only an agent in his tree.
+   */
+  async agentCalls(actor: Actor, staffId: string, now: Date, dayText?: string) {
+    const tree = await this.tree.load(actor.id);
+    const a = await this.tree.person(tree, staffId);
+    const day = dayText && /^\d{4}-\d{2}-\d{2}$/.test(dayText) ? dayText : istDayKey(now);
+    const from = istStartOfDay(day);
+    const rows = await this.prisma.callRecord.findMany({
+      where: { staffId: a.id, createdAt: { gte: from, lt: new Date(from.getTime() + DAY_MS) } },
+      select: { id: true, code: true, createdAt: true, direction: true, answered: true, durationSec: true, subjectType: true, subjectId: true, recordingStoragePath: true, recordingDeletedAt: true },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    const ids = (type: string) => rows.filter((r) => r.subjectType === type && r.subjectId).map((r) => r.subjectId!);
+    const [seekers, businesses, partners] = await Promise.all([
+      ids('job_seeker').length ? this.prisma.jobSeeker.findMany({ where: { id: { in: ids('job_seeker') } }, select: { id: true, code: true } }) : [],
+      ids('business').length ? this.prisma.business.findMany({ where: { id: { in: ids('business') } }, select: { id: true, code: true } }) : [],
+      ids('referral').length ? this.prisma.referral.findMany({ where: { id: { in: ids('referral') } }, select: { id: true, code: true } }) : [],
+    ]);
+    const codeOf = (type: string | null, id: string | null) =>
+      (type === 'job_seeker' ? seekers : type === 'business' ? businesses : type === 'referral' ? partners : []).find((r) => r.id === id)?.code ?? null;
+    return {
+      date: day,
+      calls: rows.map((r) => ({
+        id: r.id,
+        code: r.code,
+        at: r.createdAt.toISOString(),
+        direction: r.direction,
+        answered: r.answered,
+        durationSec: r.durationSec,
+        subject: r.subjectType ? { type: r.subjectType, id: r.subjectId, code: codeOf(r.subjectType, r.subjectId) } : null,
+        hasRecording: Boolean(r.recordingStoragePath && !r.recordingDeletedAt),
+      })),
+    };
+  }
+
   async agent(actor: Actor, staffId: string, now: Date) {
     const tree = await this.tree.load(actor.id);
     const a = await this.tree.person(tree, staffId);
@@ -265,14 +315,14 @@ export class ManagerPeopleService {
     const targets =
       a.role === 'call_agent'
         ? [
-            { key: 'paid', label: 'Paid the registration fee', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
+            { key: 'paid', label: 'Paid and ID checked', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
             { key: 'vacancies', label: 'Vacancies captured', ...forecast(c.vacancies, t?.vacanciesCaptured ?? null, m) },
             { key: 'registered', label: 'Job seekers registered', ...forecast(c.registered, null, m) },
             { key: 'answered', label: 'Calls answered', ...forecast(answered.length, null, m) },
           ]
         : [
             { key: 'placed', label: 'Placements closed', ...forecast(c.placed, t?.placementsClosed ?? null, m) },
-            { key: 'paid', label: 'Paid the registration fee', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
+            { key: 'paid', label: 'Paid and ID checked', ...forecast(c.paid, t?.candidatesActivated ?? null, m) },
             { key: 'businesses', label: 'Businesses signed up', ...forecast(c.businessesSignedUp, null, m) },
             { key: 'vacancies', label: 'Vacancies captured', ...forecast(c.vacancies, t?.vacanciesCaptured ?? null, m) },
           ];
@@ -366,6 +416,23 @@ export class ManagerPeopleService {
           joinedOn: r?.joinedOn ? r.joinedOn.toISOString().slice(0, 10) : null,
         };
       }),
+      /** 5 Dec (Manager plan S7): people who left, for the "Left / inactive" filter and Reactivate. */
+      leftRows: (await this.tree.leavers(actor.id)).map((p) => ({
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        role: p.role,
+        isIntern: p.isIntern,
+        team: tree.people.find((x) => x.id === (p.teamLeadId ?? p.reportsToId))?.team ?? null,
+        teamLeadId: p.teamLeadId,
+        reportsTo: null,
+        state: 'deactivated',
+        locked: null,
+        pendingDevice: null,
+        approvedDevices: [],
+        joinedOn: null,
+        leftOn: p.deactivatedAt ? p.deactivatedAt.toISOString() : null,
+      })),
       /** Who a new person can report to: a Team Lead (for agents) or the Manager (for a new Team Lead). */
       // A Team Lead who has not signed in yet can already be chosen (labelled "(not signed in yet)").
       reportsToOptions: [
@@ -439,10 +506,10 @@ export class ManagerPeopleService {
   async loginCodes(actor: Actor, range: DateRange, now: Date) {
     const tree = await this.tree.load(actor.id);
     const ids = tree.ids.length ? tree.ids : ['00000000-0000-0000-0000-000000000000'];
-    const dayStart = istStartOfDay(istDayKey(now));
+    // 5 Dec (browser test S15): "Codes given" follows the picked period (the field keeps its old name).
     const [waiting, codesToday, locked, given] = await Promise.all([
       this.prisma.loginCodeRequest.count({ where: { staffId: { in: ids }, status: 'pending', expiresAt: { gt: now } } }),
-      this.prisma.loginCodeRequest.count({ where: { staffId: { in: ids }, revealedAt: { gte: dayStart, lte: now } } }),
+      this.prisma.loginCodeRequest.count({ where: { staffId: { in: ids }, revealedAt: { gte: range.from, lte: range.to.getTime() > now.getTime() ? now : range.to } } }),
       this.prisma.staff.count({ where: { id: { in: ids }, OR: [{ lockedUntil: { gt: now } }, { lockedByStaffId: { not: null } }] } }),
       this.prisma.loginCodeRequest.findMany({
         where: { staffId: { in: ids }, revealedAt: { gte: range.from, lte: range.to } },

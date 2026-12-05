@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
@@ -23,11 +24,31 @@ import { InterviewChangeButtons } from '../../../interviews/InterviewChange';
 interface Work {
   summary: { stuck: number; followUpsOverdue: number; interviewsToday: number; resultsOverdue: number };
   stuck: Array<{ jobSeeker: { id: string; code: string; firstName: string }; agent: Brief | null; where: string; hours: number }>;
+  /** 5 Dec (M-3): the follow-ups behind "Follow-ups overdue", oldest first (older servers leave it out). */
+  followUpsOverdueList?: OverdueFollowUp[];
   /** 4 Dec 2026: canChange — Change time / Cancel interview (the server checks his team again). */
   interviews: Array<{ id: string; at: string; jobSeeker: { code: string; firstName: string }; trade: string | null; business: string; fieldAgent: Brief | null; status: string; canChange?: boolean }>;
   businesses: Array<{ id: string; code: string; name: string; locality: string | null; accountAgent: Brief | null }>;
   fieldAgents: Brief[];
 }
+interface OverdueFollowUp {
+  id: string;
+  code: string;
+  kind: string;
+  dueAt: string;
+  daysLate: number;
+  agent: Brief | null;
+  subject: { type: string; id: string; code: string | null; name: string | null };
+}
+const FOLLOW_UP_KIND: Record<string, string> = {
+  not_selected_day_7: 'Not selected · day 7 call',
+  not_selected_day_30: 'Not selected · day 30 call',
+  not_selected_day_90: 'Not selected · day 90 call',
+  placement_check_in_day_7: 'Placement check-in · day 7',
+  placement_check_in_day_30: 'Placement check-in · day 30',
+  refund_check: 'Refund-check call',
+  exit_call: 'Exit call (worker left)',
+};
 interface Refund {
   rows: Array<{ kind: string; id: string; code: string; name: string | null; trade: string | null; daysLeft: number; agent: { id: string; name: string } | null }>;
 }
@@ -52,6 +73,37 @@ export default function TeamLeadWork() {
   const n2 = useQuery({ queryKey: ['growth', 'days-to-first-interview'], queryFn: () => api.get<N2>('/growth/days-to-first-interview') });
   const n3 = useQuery({ queryKey: ['growth', 'shortage-tasks'], queryFn: () => api.get<Shortage[]>('/growth/shortage-tasks') });
   const w = work.data;
+  const [showFollowUps, setShowFollowUps] = useState(false);
+  const followUpColumns: Column<OverdueFollowUp>[] = [
+    { key: 'due', header: 'Was due', cell: (r) => `${formatDateIST(r.dueAt)} · ${r.daysLate === 0 ? 'today' : `${r.daysLate} day${r.daysLate === 1 ? '' : 's'} late`}`, sortValue: (r) => r.dueAt },
+    {
+      key: 'who',
+      header: 'Who',
+      cell: (r) =>
+        r.subject.code ? (
+          <Link to={to(r.subject.type === 'business' ? 'C-Business' : 'C-JobSeeker', { id: r.subject.id })}>
+            {r.subject.code} · {r.subject.name}
+          </Link>
+        ) : (
+          '—'
+        ),
+    },
+    { key: 'kind', header: 'Call', cell: (r) => FOLLOW_UP_KIND[r.kind] ?? r.kind.replace(/_/g, ' '), filter: 'select', filterValue: (r) => FOLLOW_UP_KIND[r.kind] ?? r.kind },
+    { key: 'agent', header: 'Agent', cell: (r) => r.agent?.name ?? '—', filter: 'select', filterValue: (r) => r.agent?.name ?? '—' },
+    {
+      key: 'act',
+      header: '',
+      cell: (r) =>
+        r.agent && r.agent.name !== 'You' ? (
+          <Remind
+            staffId={r.agent.id}
+            jobSeekerId={r.subject.type === 'job_seeker' ? r.subject.id : undefined}
+            name={r.agent.name}
+            text={`Overdue follow-up: ${FOLLOW_UP_KIND[r.kind] ?? r.kind.replace(/_/g, ' ')}${r.subject.code ? ` · ${r.subject.code}` : ''} — call today`}
+          />
+        ) : null,
+    },
+  ];
   const mgr = team.data?.manager ? firstName(team.data.manager.name) : 'the Manager';
 
   const refundColumns: Column<Refund['rows'][number]>[] = [
@@ -80,11 +132,42 @@ export default function TeamLeadWork() {
     <div className="lb-page">
       <TopBar showSearch={false} back={{ to: to('T-Home'), label: 'My team' }} title="Work list" subtitle="What is stuck or due today in your team's work." />
       <StatGrid>
-        <StatTile label="Registrations stuck over 24 h" value={w?.summary.stuck ?? '—'} tone="orange" loading={work.isPending} />
-        <StatTile label="Follow-ups overdue" value={w?.summary.followUpsOverdue ?? '—'} tone="red" loading={work.isPending} />
+        {/* 5 Dec (S-8): the same list as the "Stuck registrations" card below (job seekers, businesses, partners). */}
+        <StatTile
+          label="Stuck registrations"
+          value={stuck.data ? stuck.data.rows.length : '—'}
+          tone="orange"
+          loading={stuck.isPending}
+          onClick={() => document.getElementById('tl-work-stuck')?.scrollIntoView({ behavior: 'smooth' })}
+        />
+        <StatTile
+          label="Follow-ups overdue"
+          value={w?.summary.followUpsOverdue ?? '—'}
+          tone="red"
+          loading={work.isPending}
+          active={showFollowUps}
+          onClick={() => setShowFollowUps((v) => !v)}
+        />
         <StatTile label="Interviews today" value={w?.summary.interviewsToday ?? '—'} tone="royal" loading={work.isPending} />
         <StatTile label="Owner results overdue" value={w?.summary.resultsOverdue ?? '—'} tone="gold" loading={work.isPending} />
       </StatGrid>
+      {showFollowUps && (
+        <Card title={`Follow-ups overdue${w ? ` (${w.summary.followUpsOverdue})` : ''}`} flush>
+          <DataTable
+            columns={followUpColumns}
+            rows={w?.followUpsOverdueList}
+            rowKey={(r) => r.id}
+            caption="Follow-ups overdue"
+            loading={work.isPending}
+            error={work.error}
+            onRetry={() => void work.refetch()}
+            emptyTitle="No follow-up is overdue."
+          />
+          {w && w.summary.followUpsOverdue > (w.followUpsOverdueList?.length ?? 0) && (
+            <div className="tl-note" style={{ padding: '0 18px 14px' }}>The oldest {w.followUpsOverdueList?.length ?? 0} are shown.</div>
+          )}
+        </Card>
+      )}
       <Card title="Close to a refund · call these first" flush>
         <DataTable columns={refundColumns} rows={refund.data?.rows} rowKey={(r) => r.id} caption="Close to a refund" loading={refund.isPending} error={refund.error} onRetry={() => void refund.refetch()} emptyTitle="Nobody in your team is close to a refund." />
         <div className="tl-note" style={{ padding: '0 18px 14px' }}>Refund due within 15 days and no suitable offer yet · these come first in your agents' Call next and matching</div>
@@ -104,6 +187,7 @@ export default function TeamLeadWork() {
       )}
       {/* 22 Nov: every stuck job seeker, business and partner of the team (GET /profile-stuck/list), with the
           agent each belongs to (assigned, else registered) and the profile box's buttons. */}
+      <div id="tl-work-stuck" />
       <Card title={`Stuck registrations${stuck.data ? ` (${stuck.data.rows.length})` : ''}`}>
         {stuck.error ? <ErrorState error={stuck.error} onRetry={() => void stuck.refetch()} /> : null}
         <StuckList

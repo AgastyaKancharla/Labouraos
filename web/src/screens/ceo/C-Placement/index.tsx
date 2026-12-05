@@ -31,7 +31,8 @@ interface Detail {
   jobSeeker: { id: string; code: string; name: string };
   business: { id: string; code: string; name: string };
   vacancy: { id: string; code: string; tradeSkill: string; roleTitle: string | null };
-  salaryPaise: number;
+  /** Hidden from a Manager (owner, 5 Dec). */
+  agreedSalaryPaise?: number;
   /** Money (fee, GST, payments, refund) is the CEO's only: a Manager's answer leaves it out. */
   feePaise: number;
   gstPaise: number;
@@ -178,7 +179,7 @@ export default function PlacementDetail() {
             rows={[
               ['Candidate', <Link to={to('C-JobSeeker', { id: d.jobSeeker.id })}>{`${d.jobSeeker.name} · ${d.jobSeeker.code}`}</Link>],
               ['Business', <Link to={to('C-Business', { id: d.business.id })}>{`${d.business.name} · ${d.business.code}`}</Link>],
-              ['Role / salary', `${d.vacancy.roleTitle ?? d.vacancy.tradeSkill} · ${formatINR(d.salaryPaise)}`],
+              d.agreedSalaryPaise === undefined ? ['Role', `${d.vacancy.roleTitle ?? d.vacancy.tradeSkill}`] : ['Role / salary', `${d.vacancy.roleTitle ?? d.vacancy.tradeSkill} · ${formatINR(d.agreedSalaryPaise)}`],
               ...(ceo
                 ? ([
                     [

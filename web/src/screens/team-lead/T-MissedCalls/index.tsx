@@ -12,7 +12,7 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
-import { useScreenPath } from '../../../portals/PortalContext';
+import { usePortal, useScreenPath } from '../../../portals/PortalContext';
 
 export interface MissedCallRow {
   id: string;
@@ -67,6 +67,8 @@ const CALLER_KIND: Record<string, string> = { job_seeker: 'Job seeker', business
  */
 export default function TeamLeadMissedCalls() {
   const to = useScreenPath();
+  // 5 Dec (Manager plan M6): the Manager opens the same list for his tree (the server keeps it to his teams).
+  const isManager = usePortal().key === 'manager';
   const now = useNow(30_000);
   const q = useQuery({ queryKey: KEY, queryFn: () => api.get<MissedCalls>('/telephony/missed-calls'), refetchInterval: 30_000 });
   const d = q.data;
@@ -114,7 +116,7 @@ export default function TeamLeadMissedCalls() {
     <div className="lb-page">
       <TopBar
         showSearch={false}
-        back={{ to: to('T-Home'), label: 'My team' }}
+        back={isManager ? { to: to('MG-CallCenter'), label: 'Call center' } : { to: to('T-Home'), label: 'My team' }}
         title="Missed calls"
         subtitle={`Calls nobody answered. The software gives each one out; aim for the first call back within ${target} minutes.`}
       />

@@ -116,7 +116,20 @@ export interface SeekerPage {
 
 const enc = encodeURIComponent;
 
+/** One hit on a job seeker (GET /job-seekers/:id/hits). */
+export interface SeekerHit {
+  id: string;
+  reason: string;
+  recordedAt: string;
+  reversedAt: string | null;
+  supersededAt: string | null;
+}
+
 export const peopleApi = (api: ApiClient) => ({
+  /** 5 Dec: the job seeker's hits, to pick one to ask to remove. */
+  seekerHits: (jobSeekerId: string) => api.get<SeekerHit[]>(`/job-seekers/${enc(jobSeekerId)}/hits`),
+  /** 5 Dec: ask the Team Lead to remove a wrong hit (a request in the Team Lead's list). */
+  askToRemoveHit: (hitId: string, reason: string) => api.post<{ ref?: string }>('/requests', { kind: 'hit_removal', hitId, reason }),
   seekerPage: (ref: string) => api.get<SeekerPage>(`/field-work/job-seekers/${enc(ref)}/page`),
   /** "Send payment link": a new ₹499 request sent to his phone (POST /job-seekers/:id/resend-payment, the office's button). */
   sendPaymentLink: (jobSeekerId: string, channel?: 'whatsapp' | 'sms') =>

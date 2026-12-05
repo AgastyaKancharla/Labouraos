@@ -146,7 +146,7 @@ describe('Manager portal: pipeline lists and profiles', () => {
     signInAs('manager');
     const api = mockApi({
       'GET /manager/placements': {
-        rows: [{ id: 'p1', code: 'PL-00001', jobSeeker: { id: 'js1', code: 'JS-00011', name: 'Ravi Kumar' }, business: { id: 'b1', code: 'BZ-00001', name: 'Udupi Grand' }, trade: 'Cook', salaryPaise: 1800000, joinedDate: null, guaranteeDay: null, guaranteeDays: 60, replacementNumber: 0, stage: 'working' }],
+        rows: [{ id: 'p1', code: 'PL-00001', jobSeeker: { id: 'js1', code: 'JS-00011', name: 'Ravi Kumar' }, business: { id: 'b1', code: 'BZ-00001', name: 'Udupi Grand' }, trade: 'Cook', joinedDate: null, guaranteeDay: null, guaranteeDays: 60, replacementNumber: 0, stage: 'working' }],
         total: 1, page: 1, pageSize: 25,
         summary: { working: 1, joinedThisMonth: 0, inReplacementSearch: 0, pausedAfterRejections: 0, cleared: 0, stillWorkingAtDay60Percent: 0 },
         whyLeft: [], replacements: { freeThisMonth: 0, reachDeadlineIn3Days: 0, searchDays: 15 }, facets: { trades: ['Cook'] },
@@ -157,6 +157,8 @@ describe('Manager portal: pipeline lists and profiles', () => {
     expect(screen.queryByText('Fee + GST')).toBeNull();
     expect(screen.queryByText(/GST/)).toBeNull();
     expect(screen.queryByText(/refundable/)).toBeNull();
+    // 5 Dec (owner): no agreed salary for a Manager (the server strips it; no Salary column).
+    expect(screen.queryByRole('columnheader', { name: 'Salary' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /Working now/ }));
     await waitFor(() => expect(api.calls('GET /manager/placements').at(-1)!.query.get('stage')).toBe('working'));
   });

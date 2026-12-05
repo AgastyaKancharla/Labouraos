@@ -13,15 +13,10 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../../ceo/_kit/actions';
 import { roleTeam, teamShort } from '../_kit/kit';
 import { RequestTabs, firstName, requestTeam, treeIndex, useTree, useWaiting, type RequestView } from '../_kit/requests';
+import { mondayOf } from '../../../lib/period';
 import { decidedStatusLabel, decidedStatusTone } from '../../../attendance/requestStatus';
 
-/** Monday of this week (IST), as yyyy-mm-dd — what "Decided this week" starts from. */
-export function mondayOf(now: Date): string {
-  const key = istDateKey(now);
-  const day = new Date(`${key}T00:00:00.000Z`);
-  const back = (day.getUTCDay() + 6) % 7;
-  return new Date(day.getTime() - back * 86_400_000).toISOString().slice(0, 10);
-}
+export { mondayOf };
 
 /**
  * Decided this week — design MG-Decided.dc.html, on GET /requests/decided:

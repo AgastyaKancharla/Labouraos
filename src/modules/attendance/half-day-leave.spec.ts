@@ -403,6 +403,29 @@ describe('Half-day leave', () => {
     expect(await dayRow(agent, '2032-06-11')).toMatchObject({ leaveHalf: 'first', dayType: 'leave' });
   });
 
+  it('5 Dec (Manager plan S2): a part approval with an empty From or To means the first / last asked day, never an invalid date', async () => {
+    at(2032, 6, 1, 10);
+    const agent = await make('call_agent', 'HDPE', lead.id, MAY_10);
+    // Wed 16 – Fri 18 June 2032, planned leave (2 days approved stays inside the Team Lead's 3).
+    const asked = await leave(agent, 'casual', '2032-06-16', undefined, '2032-06-18');
+    expect(asked.status).toBe(201);
+    const ok = await post(lead, `/requests/leave.${asked.body.id}/decide`, { decision: 'approved', reason: 'Cover only on Wed and Thu', fromDate: '', toDate: '2032-06-17' });
+    expect(ok.status).toBe(200);
+    const row = await prisma.leaveRequest.findUniqueOrThrow({ where: { id: asked.body.id } });
+    expect(row).toMatchObject({ status: 'approved', approvedFromDate: new Date('2032-06-16T00:00:00.000Z'), approvedToDate: new Date('2032-06-17T00:00:00.000Z'), approvedDays: 2 });
+
+    const other = await make('call_agent', 'HDPF', lead.id, MAY_10);
+    const second = await leave(other, 'casual', '2032-06-22', undefined, '2032-06-24');
+    expect(second.status).toBe(201);
+    const late = await post(lead, `/requests/leave.${second.body.id}/decide`, { decision: 'approved', reason: 'Only the end', fromDate: '2032-06-23', toDate: '' });
+    expect(late.status).toBe(200);
+    expect(await prisma.leaveRequest.findUniqueOrThrow({ where: { id: second.body.id } })).toMatchObject({
+      approvedFromDate: new Date('2032-06-23T00:00:00.000Z'),
+      approvedToDate: new Date('2032-06-24T00:00:00.000Z'),
+      approvedDays: 2,
+    });
+  });
+
   it('overturns a half day both ways: a rejection becomes an approval, and an approval a rejection', async () => {
     at(2032, 6, 1, 10);
     const agent = await make('call_agent', 'HDOT', lead.id, MAY_10);

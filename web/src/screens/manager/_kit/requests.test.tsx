@@ -126,6 +126,7 @@ describe('Requests (MG-Requests)', () => {
       'GET /requests/waiting': [ravi, sneha, vikram, claim],
       'GET /requests/open': [ravi, sneha, vikram, claim, view({ ref: 'leave.l9', id: 'l9', withCeo: true, canDecide: false })],
       'GET /manager/staff': staff,
+      'GET /requests/leave.l1': { ...ravi, history: [], followUps: null },
       'POST /requests/leave.l1/decide': ravi,
     });
     const { container } = render(<Requests />, '/manager/requests');
@@ -323,7 +324,7 @@ describe('One request (MG-Req-*)', () => {
     const api = mockApi({ ...common, 'GET /requests/leave.l3': detail, 'GET /manager/staff': staff, 'GET /manager/leave': leave, 'GET /manager/agents': agents, 'POST /requests/leave.l3/decide': vikram, 'GET /requests/waiting': [], 'GET /requests/open': [] });
     render(<RequestDetail />, '/manager/requests/leave.l3', '/manager/requests/:id');
     expect(await screen.findByText('12 follow-ups')).toBeInTheDocument();
-    const select = screen.getByLabelText(/Their follow-ups on those days go to/);
+    const select = screen.getByLabelText(/Their work on those days goes to/);
     expect(select).toHaveValue('share');
     await userEvent.selectOptions(select, 'ca7');
     await userEvent.click(screen.getByRole('button', { name: 'Approve leave' }));
@@ -384,5 +385,15 @@ describe('Rejecting a replacement claim says why (owner decision 14 Nov)', () =>
       ]),
     ).toBe('RC-1 rejected (wrong date or detail): “Wrong date” · RC-0 rejected (reported too late): “Auto-rejected: Reported 9 days after worker left”');
     expect(previousClaimsText([])).toBe('');
+  });
+});
+
+describe('5 Dec (browser test B1): a request over 48 h is also with the CEO', () => {
+  it('counts it under "Gone to the CEO" even while the Manager can still decide it', async () => {
+    const late = view({ ref: 'correction.c9', kind: 'correction', id: 'c9', title: 'Attendance correction', withManager: true, withCeo: true, canDecide: true, whyWithYou: 'forwarded', createdAt: hoursAgo(130) });
+    mockApi({ ...common, 'GET /requests/waiting': [late], 'GET /requests/open': [late], 'GET /manager/staff': staff });
+    render(<Requests />, '/manager/requests');
+    const tile = (await screen.findByText('Gone to the CEO (over 48 h)')).closest('div')!.parentElement!;
+    await waitFor(() => expect(tile).toHaveTextContent('1'));
   });
 });

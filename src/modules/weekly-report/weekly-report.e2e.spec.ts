@@ -78,6 +78,8 @@ describe('Monday weekly report', () => {
           status: i === 1 ? 'active' : 'lead',
           createdAt: new Date('2031-03-04T06:00:00Z'),
           paymentReceivedAt: i === 1 ? new Date('2031-03-05T06:00:00Z') : null,
+          // 5 Dec: "paid" counts when the 30 days start (paid and ID checked).
+          guaranteeStartsAt: i === 1 ? new Date('2031-03-05T06:00:00Z') : null,
         },
       });
       seekerIds.push(s.id);

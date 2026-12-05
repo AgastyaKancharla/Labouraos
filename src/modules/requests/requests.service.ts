@@ -243,8 +243,12 @@ export class RequestsService {
     return rows.filter((row) => row.canDecide && row.whyWithYou);
   }
 
-  /** Decided since Monday (IST) — or since `sinceText` — in the caller's scope, by anyone. */
-  async decided(actor: Actor, sinceText?: string): Promise<RequestView[]> {
+  /**
+   * Decided since Monday (IST) — or since `sinceText` — in the caller's scope, by anyone.
+   * 5 Dec (Team Lead plan M-6): `untilText` (an IST day, inclusive) closes the range, so a
+   * Team Lead can look at last week or last month; a range is at most 366 days.
+   */
+  async decided(actor: Actor, sinceText?: string, untilText?: string): Promise<RequestView[]> {
     this.assertDecider(actor);
     const ctx = await this.context(actor);
     let since = startOfWeekIst(ctx.now);
@@ -252,6 +256,16 @@ export class RequestsService {
       const parsed = new Date(/^\d{4}-\d{2}-\d{2}$/.test(sinceText) ? `${sinceText}T00:00:00+05:30` : sinceText);
       if (Number.isNaN(parsed.getTime())) throw new BadRequestException('since must be a date');
       since = parsed;
+    }
+    let until: Date | null = null;
+    if (untilText) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(untilText)) throw new BadRequestException('until must look like 2026-11-20');
+      until = new Date(new Date(`${untilText}T00:00:00+05:30`).getTime() + 24 * 60 * 60 * 1000);
+      if (Number.isNaN(until.getTime())) throw new BadRequestException('until must be a date');
+      if (until.getTime() <= since.getTime()) throw new BadRequestException('until is before since');
+    }
+    if ((until ?? ctx.now).getTime() - since.getTime() > 366 * 24 * 60 * 60 * 1000) {
+      throw new BadRequestException('Pick at most a year at a time');
     }
     ctx.since = since;
     const rows = [
@@ -261,7 +275,7 @@ export class RequestsService {
       ...(await this.staffRequestRows(actor, ctx, 'decided')),
     ];
     return rows
-      .filter((row) => row.decided && new Date(row.decided.at).getTime() >= since.getTime())
+      .filter((row) => row.decided && new Date(row.decided.at).getTime() >= since.getTime() && (!until || new Date(row.decided.at).getTime() < until.getTime()))
       .sort((a, b) => (b.decided?.at ?? '').localeCompare(a.decided?.at ?? ''));
   }
 
@@ -302,7 +316,11 @@ export class RequestsService {
     if (!decision) throw new BadRequestException('decision is approved or rejected');
     const note = String(body?.reason ?? '').trim();
     if (decision === 'rejected' && !note) throw new BadRequestException('A reason is needed to reject');
-    const part = Boolean(body?.fromDate || body?.toDate);
+    // 5 Dec (Manager plan S2): an empty From or To means "the first / last asked day", never an
+    // invalid date; one given alone stands for both ends' missing side.
+    const partFrom = String(body?.fromDate ?? '').trim();
+    const partTo = String(body?.toDate ?? '').trim();
+    const part = Boolean(partFrom || partTo);
     if (part && (kind !== 'leave' || decision !== 'approved')) {
       throw new BadRequestException('Only a leave approval can be for part of the dates');
     }
@@ -334,7 +352,7 @@ export class RequestsService {
     if (handover) {
       const leave = await this.prisma.leaveRequest.findUniqueOrThrow({ where: { id } });
       const days = part
-        ? { fromDate: new Date(`${String(body.fromDate ?? body.toDate)}T00:00:00.000Z`), toDate: new Date(`${String(body.toDate ?? body.fromDate)}T00:00:00.000Z`) }
+        ? { fromDate: new Date(`${partFrom || leave.fromDate.toISOString().slice(0, 10)}T00:00:00.000Z`), toDate: new Date(`${partTo || leave.toDate.toISOString().slice(0, 10)}T00:00:00.000Z`) }
         : leave;
       await this.handovers.validate(leave.staffId, days, handover);
     }
@@ -342,7 +360,7 @@ export class RequestsService {
     if (kind === 'leave' || kind === 'correction') {
       await this.attendanceRequests.decide(actor, kind, id, decision, {
         reason,
-        ...(part ? { fromDate: body.fromDate, toDate: body.toDate } : {}),
+        ...(part ? { fromDate: partFrom || undefined, toDate: partTo || undefined } : {}),
       });
       if (handover) {
         await this.handovers.handOver(actor.id, id, handover, this.clock.now());
@@ -467,7 +485,18 @@ export class RequestsService {
     } else {
       await this.overturnStaffRequest(actor, id, reason);
     }
-    return this.one(actor, kind, id);
+    const after = await this.one(actor, kind, id);
+    // The person whose decision was changed (usually the Team Lead) hears about it too.
+    await this.bells.decisionOverturned({
+      ref: view.ref,
+      kindTitle: view.title,
+      about: view.about && view.about.type !== 'staff' ? view.about.code : (view.person?.name ?? 'someone'),
+      deciderId: view.decided?.by?.id,
+      overturnedById: actor.id,
+      newStatus: after.status,
+      reason,
+    });
+    return after;
   }
 
   /**
@@ -971,7 +1000,7 @@ export class RequestsService {
     which: 'pending' | 'decided' | 'all',
     only?: { kind: 'leave' | 'correction'; id: string },
   ): Promise<RequestView[]> {
-    const team = (await this.attendanceRequests.team(actor)) as AttendanceView[];
+    const team = (await this.attendanceRequests.team(actor, which === 'decided' ? ctx.since : undefined)) as AttendanceView[];
     const waiting = new Map(((await this.attendanceRequests.waiting(actor)) as AttendanceView[]).map((row) => [`${row.kind}.${row.id}`, row]));
     // A Team Lead's own requests sit with the Manager: shown in "With the Manager".
     const mine = actor.role === 'team_lead' ? ((await this.attendanceRequests.mine(actor)) as AttendanceView[]) : [];

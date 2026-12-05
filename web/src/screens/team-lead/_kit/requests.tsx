@@ -7,9 +7,10 @@ import { CLAIM_REJECTION_CHOICE, CLAIM_REJECTION_HELP } from '../../ceo/_kit/cla
 import { roleLabel } from '../../ceo/_kit/format';
 import type { RequestView } from './api';
 import { firstName } from './api';
+import { LeaveApproveButton, unpaidLine } from './leaveDecision';
 import './tl.css';
 
-/** "Waiting for you (6) | Decided this week" — the two Requests tabs. */
+/** "Waiting for you (6) | Decided" — the two Requests tabs. */
 export function RequestTabs({ waiting }: { waiting?: number }) {
   const to = useScreenPath();
   return (
@@ -17,7 +18,7 @@ export function RequestTabs({ waiting }: { waiting?: number }) {
       label="Requests"
       items={[
         { to: to('T-Requests'), label: `Waiting for you${waiting === undefined ? '' : ` (${waiting})`}`, end: true },
-        { to: to('T-Decided'), label: 'Decided this week' },
+        { to: to('T-Decided'), label: 'Decided' },
       ]}
     />
   );
@@ -68,16 +69,21 @@ export function RequestActions({ request, managerName, compact }: { request: Req
   const who = request.about && request.about.type !== 'staff' ? `${request.about.code}` : (request.person?.name ?? '');
   return (
     <div className="tl-actions">
-      <ActionButton
-        label="Approve"
-        variant="success"
-        title={`Approve: ${request.title.toLowerCase()} · ${who}`}
-        description={approveDescription(request)}
-        reason={{ label: 'Note (optional)', required: false }}
-        confirmLabel="Approve"
-        run={({ reason }) => api.post(`/requests/${request.ref}/decide`, { decision: 'approved', reason: reason || undefined })}
-        success="Approved · the request is closed for everyone"
-      />
+      {request.kind === 'leave' ? (
+        // 5 Dec (S-5): the same hand-over choice as the one-request screen.
+        <LeaveApproveButton request={request} />
+      ) : (
+        <ActionButton
+          label="Approve"
+          variant="success"
+          title={`Approve: ${request.title.toLowerCase()} · ${who}`}
+          description={approveDescription(request)}
+          reason={{ label: 'Note (optional)', required: false }}
+          confirmLabel="Approve"
+          run={({ reason }) => api.post(`/requests/${request.ref}/decide`, { decision: 'approved', reason: reason || undefined })}
+          success="Approved · the request is closed for everyone"
+        />
+      )}
       <ActionButton
         label="Reject"
         variant="danger"
@@ -111,15 +117,8 @@ export function RequestActions({ request, managerName, compact }: { request: Req
 
 /** 29 Nov: the approve box says when leave goes beyond the balance and is unpaid. */
 export function approveDescription(request: RequestView): string {
-  if (request.kind !== 'leave') return request.summary;
-  const unpaid = Number(request.details.unpaidIfApproved ?? 0);
-  const left = request.details.leaveLeftDays;
-  if (!unpaid || left === null || left === undefined) return request.summary;
-  const days = Number(request.details.days ?? 0);
-  const kind = request.details.leaveKind === 'emergency' ? 'emergency' : 'planned';
-  const dayWord = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
-  const split = unpaid >= days ? (days === 1 ? 'This day is unpaid' : `All ${dayWord(days)} are unpaid`) : `${dayWord(unpaid)} of ${dayWord(days)} unpaid`;
-  return `${request.summary} · ${split} — ${dayWord(Number(left))} of ${kind} leave left`;
+  const unpaid = unpaidLine(request);
+  return unpaid ? `${request.summary} · ${unpaid}` : request.summary;
 }
 
 /** The plain line under "You can decide" / "Waiting 26 h — now also with Priya". */
@@ -134,4 +133,11 @@ export function requestNote(request: RequestView, managerName: string | undefine
   if (request.kind === 'device') return "Agents' devices are approved by you";
   if (request.kind === 'hit_removal') return `You can decide · ${request.alert ?? ''}`;
   return 'You can decide';
+}
+
+/** Average hours from asking to the caller's own decision, or null when they decided none. */
+export function averageAnswerHours(rows: RequestView[], me: string | undefined): number | null {
+  const mine = rows.filter((r) => r.decided?.by?.id === me && r.decided?.at);
+  if (!mine.length) return null;
+  return Math.round(mine.reduce((sum, r) => sum + (new Date(r.decided!.at).getTime() - new Date(r.createdAt).getTime()), 0) / mine.length / 3600000);
 }

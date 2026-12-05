@@ -56,7 +56,8 @@ export default function ManagerRequests() {
   const rows = waiting.data ?? [];
   const over24 = rows.filter((r) => r.whyWithYou && OVER_24H.includes(r.whyWithYou)).length;
   const withAlert = rows.filter((r) => r.alert).length;
-  const goneToCeo = (open.data ?? []).filter((r) => r.withCeo && !r.canDecide).length;
+  // 5 Dec (browser test B1): over 48 h it is also with the CEO, even while the Manager can still decide it.
+  const goneToCeo = (open.data ?? []).filter((r) => r.withCeo).length;
 
   const needle = search.trim().toLowerCase();
   const kinds = TYPE_OPTIONS.find((o) => o.value === type)?.kinds;

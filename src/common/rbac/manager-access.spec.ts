@@ -428,6 +428,7 @@ describe('Access matches the Master Guide (Managers, CEO, audit, receipts)', () 
       await request(server())
         .post(`/staff/${inside.id}/deactivate`)
         .set('Authorization', `Bearer ${mgr}`)
+        .send({ reason: 'Left the company' })
         .expect(200);
       await request(server())
         .post(`/staff/${inside.id}/reactivate`)

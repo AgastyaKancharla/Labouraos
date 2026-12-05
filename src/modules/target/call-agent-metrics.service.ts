@@ -1,6 +1,7 @@
 import { OwnTeam } from '../../common/rbac/own-team';
 import { LIVE_REFUND_STATUSES } from '../../common/money/current-guarantee-refund';
 import { assistedActivations } from '../signup-tracker/signup-credit';
+import { creditedTo, paidAndIdCheckedIn } from './work-credit';
 import {
   BadRequestException,
   ForbiddenException,
@@ -157,16 +158,10 @@ export class CallAgentMetricsService {
     // 4. Metric 1: Candidates Activated
     // Job seekers with registeredByStaffId = this agent whose 30 days started within the period
     // (rev 211: paid AND ID passed; the credit counts when the ID check passes, not at payment).
+    // 5 Dec 2026 (work-credit.ts): a job seeker given to this agent with Assign counts for him, and
+    // one he registered but was given to someone else counts for that agent — never for both.
     const registeredActivations = await this.prisma.jobSeeker.count({
-      where: {
-        registeredByStaffId: effectiveStaffId,
-        paymentReceivedAt: { not: null },
-        guaranteeStartsAt: {
-          not: null,
-          gte: startUtc,
-          lte: endUtc,
-        },
-      },
+      where: { AND: [creditedTo([effectiveStaffId]), paidAndIdCheckedIn({ gte: startUtc, lte: endUtc })] },
     });
     // Customer app (question 13): app sign-ups this agent helped finish, with a
     // connected call or GPS visit on record. Self-finished app sign-ups credit nobody.
