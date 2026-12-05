@@ -67,6 +67,8 @@ const FOLLOW_UP_KINDS = [
   'refund_check',
   'exit_call',
   'interview_time_change',
+  'joining_tomorrow',
+  'joining_date_agree',
 ] as const;
 
 export function followUpKindLabel(kind: string, t: Translate): string {
@@ -169,6 +171,8 @@ export function whyText(item: WorkItem, t: Translate): string {
     case 'refund_check':
       return t('ca.why.refund_check');
     case 'follow_up':
+      if (d.followUpKind === 'joining_date_agree') return t('ca.why.joining_date_agree', { business: String(d.businessName ?? '') });
+      if (d.followUpKind === 'joining_tomorrow') return t('ca.why.joining_tomorrow', { business: String(d.businessName ?? '') });
       return d.businessName
         ? t('ca.why.follow_up', { business: String(d.businessName), kind: followUpKindLabel(String(d.followUpKind), t) })
         : t('ca.why.follow_up_plain', { kind: followUpKindLabel(String(d.followUpKind), t) });

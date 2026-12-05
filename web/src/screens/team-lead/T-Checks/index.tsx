@@ -64,6 +64,8 @@ interface BusinessRow {
   checkBy?: { to: 'team_lead' | 'manager' | 'ceo'; name: string | null; label: string };
   /** Who onboarded it (the account agent, else the lead's creator); null when nobody did. */
   onboardedBy?: { name: string; role: string; ownerAccount: boolean } | null;
+  /** 5 Dec 2026: a Team Lead never approves a business he onboarded himself (server refuses too). */
+  approveRefusedReason?: string | null;
   /** The check is the viewer's own (the CEO for the CEO queue). */
   waitingForYou?: boolean;
   /** C2-15 (owner, 5 Dec): the CEO may approve a check routed to the CEO with a written reason. */
@@ -279,7 +281,11 @@ function BusinessCard({ row, link, ceo }: { row: BusinessRow; link: string | nul
       </div>
       {row.canDecide ? (
         <span className="ceo-actions" style={{ marginTop: 10 }}>
-          <ActionButton label="Approve" variant="success" title="Approve the business" description="The business is verified and candidates can be shown." disabled={blocked} run={() => api.post(`/businesses/${row.id}/verification/approve`, {})} success={`${row.name} is verified`} />
+          {row.approveRefusedReason ? (
+            <span className="ceo-sub" data-testid="own-business-note">{row.approveRefusedReason}</span>
+          ) : (
+            <ActionButton label="Approve" variant="success" title="Approve the business" description="The business is verified and candidates can be shown." disabled={blocked} run={() => api.post(`/businesses/${row.id}/verification/approve`, {})} success={`${row.name} is verified`} />
+          )}
           {row.ceoOverride && blocked && <CeoOverrideApprove businessId={row.id} businessName={row.name} checks={row.ceoOverride.checks} minReason={row.ceoOverride.minReason} />}
           <ActionButton label="Reject" variant="danger" title="Reject the business" reason run={({ reason }) => api.post(`/businesses/${row.id}/verification/reject`, { reason })} success={`${row.name} rejected`} />
           {!row.smallBusiness && !row.visit && (

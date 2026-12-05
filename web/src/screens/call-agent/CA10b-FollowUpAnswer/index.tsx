@@ -25,10 +25,12 @@ import { InterviewChangeButtons } from '../../../interviews/InterviewChange';
  * call was answered, and the call is attached to the answer automatically.
  * "Working at the business we introduced" raises the bypass flag.
  */
-type Answer = 'working_at_introduced_business' | 'working_elsewhere' | 'not_working' | 'no_change_needed';
+type Answer = 'working_at_introduced_business' | 'working_elsewhere' | 'not_working' | 'no_change_needed' | 'new_date_agreed';
 
 /** 4 Dec 2026: a time-change request closes by Change time / Cancel on the interview; by hand only "nothing to change". */
 const TIME_CHANGE_ANSWERS = ['no_change_needed'] as const;
+/** 5 Dec 2026: the fee was paid after the joining date; he calls the job seeker and agrees a new one. */
+const JOINING_DATE_ANSWERS = ['new_date_agreed'] as const;
 const FOLLOW_UP_ANSWERS = ['working_at_introduced_business', 'working_elsewhere', 'not_working'] as const;
 
 /** 4 Dec 2026: what they asked, and Change time / Cancel interview on the interview itself. */
@@ -154,7 +156,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
           <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="h2" style={{ marginBottom: 8 }}>{timeChange ? t('iv.fu.ask') : t('ca.fua.ask')}</legend>
             <div className="lb-ca-options">
-              {(timeChange ? TIME_CHANGE_ANSWERS : FOLLOW_UP_ANSWERS).map((a) => (
+              {(timeChange ? TIME_CHANGE_ANSWERS : task.kind === 'joining_date_agree' ? JOINING_DATE_ANSWERS : FOLLOW_UP_ANSWERS).map((a) => (
                 <label key={a} className={`opt${answer === a ? ' on' : ''}`}>
                   <input type="radio" name="answer" value={a} checked={answer === a} onChange={() => setAnswer(a)} />
                   {t(`ca.fua.answer.${a}`)}

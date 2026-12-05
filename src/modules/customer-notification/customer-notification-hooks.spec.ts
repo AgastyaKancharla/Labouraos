@@ -71,6 +71,30 @@ describe('Customer app notification hooks on existing events', () => {
     expect(notify.mock.calls.map((c) => c[1])).toEqual(['joining_confirmed', 'joining_confirmed']);
   });
 
+  it('5 Dec 2026: a joining date already past gets no "joining confirmed" notice (the agent agrees a new date); the receipt still goes', async () => {
+    const { hooks, notify } = build({
+      payment: {
+        type: 'placement_fee', status: 'succeeded', confirmedBy: 'bank_feed', confirmedAt: new Date(),
+        placement: { id: 'pl-late', businessId: 'bz-1', jobSeekerId: 'js-1', joiningDate: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000), vacancy: { branchId: null } },
+      },
+    });
+    await hooks.placementFeePaid('pay-late');
+    expect(notify.mock.calls.map((c) => c[1])).toEqual(['fee_paid']);
+  });
+
+  it('the past-date check uses the payment\'s confirmed time, like the WhatsApp message (a late bank-feed event)', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const { hooks, notify } = build({
+      payment: {
+        type: 'placement_fee', status: 'succeeded', confirmedBy: 'bank_feed', confirmedAt: new Date(Date.now() - 5 * day),
+        placement: { id: 'pl-lateevent', businessId: 'bz-1', jobSeekerId: 'js-1', joiningDate: new Date(Date.now() - 3 * day), vacancy: { branchId: null } },
+      },
+    });
+    await hooks.placementFeePaid('pay-lateevent');
+    // Paid 5 days ago, joining was 3 days ago: still a future date at payment time, so both notices go.
+    expect(notify.mock.calls.map((c) => c[1])).toEqual(['fee_paid', 'joining_confirmed', 'joining_confirmed']);
+  });
+
   it('a paid replacement salary-upgrade difference (D3) sends the receipt and the joining confirmation too', async () => {
     const { hooks, notify } = build({
       payment: {

@@ -1,9 +1,9 @@
-import { FollowUpAnswer, RepeatBusinessAnswer, TIME_CHANGE_ANSWERS } from '../follow-up.constants';
+import { FollowUpAnswer, JOINING_DATE_ANSWERS, RepeatBusinessAnswer, TIME_CHANGE_ANSWERS } from '../follow-up.constants';
 
 export class CompleteFollowUpTaskDto {
   callRecordId!: string;
   /** A repeat-business task takes one of REPEAT_BUSINESS_ANSWERS, a time-change task TIME_CHANGE_ANSWERS; every other task one of FOLLOW_UP_ANSWERS. */
-  answer!: FollowUpAnswer | RepeatBusinessAnswer | (typeof TIME_CHANGE_ANSWERS)[number];
+  answer!: FollowUpAnswer | RepeatBusinessAnswer | (typeof TIME_CHANGE_ANSWERS)[number] | (typeof JOINING_DATE_ANSWERS)[number];
   answerBusinessId?: string;
   notes?: string;
   /**

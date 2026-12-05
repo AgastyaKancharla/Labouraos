@@ -173,4 +173,17 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     expect(screen.queryByRole('button', { name: 'Approve with a reason (CEO)' })).toBeNull();
     expect(screen.queryByTestId('ceo-calling-phone-hint')).toBeNull();
   });
+  it('5 Dec (owner): a Team Lead has no Approve button on a business he onboarded himself, but keeps it on another agent\'s', async () => {
+    const mine = { ...failed, id: 'b7', code: 'BZ-00007', name: 'My Own Cafe', approveRefusedReason: 'You onboarded this business yourself, so you cannot approve it. Your Manager checks it.' };
+    const theirs = { ...failed, id: 'b8', code: 'BZ-00008', name: 'Agent Dhaba', approveRefusedReason: null };
+    mockApi({
+      'GET /team-lead/business-checks': { businesses: [mine, theirs], vacancies: [] },
+      'GET /team-lead/businesses/b7/owner-photos': photos,
+      'GET /team-lead/businesses/b8/owner-photos': photos,
+    });
+    renderScreen(<BusinessChecks />, { portal: 'team-lead', path: '/team-lead/checks' });
+    await screen.findByText('My Own Cafe');
+    expect(screen.getAllByRole('button', { name: 'Approve' })).toHaveLength(1);
+    expect(screen.getByTestId('own-business-note')).toHaveTextContent('you cannot approve it');
+  });
 });

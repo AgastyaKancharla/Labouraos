@@ -53,6 +53,7 @@ export const ivChange4DecEn = {
   'ivc.fuHint': 'They asked to change the interview time. Call them, then use Change time (or Cancel interview) on the interview: this task closes itself. If nothing needs to change, answer "Nothing to change" after the call.',
   'ivc.fuOpen': 'Open the interview',
   'fu.answer.no_change_needed': 'Nothing to change',
+  'fu.answer.new_date_agreed': 'New joining date agreed',
   'ivc.status.rescheduled': 'Moved',
   'ivc.status.cancelled': 'Cancelled',
 } as const;

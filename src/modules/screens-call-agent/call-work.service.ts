@@ -28,6 +28,7 @@ import { SignupFactsService } from '../signup-tracker/signup-facts.service';
 import { scriptHintKey } from '../signup-tracker/signup-stage';
 import { CALL_TASK_KIND_SIGNUP_HELP } from '../../common/customer-auth/customer-app.constants';
 import { CallWorkClock, DAY_MS, istDayStart, istMinuteOfDay } from './call-work-clock';
+import { joiningRemindersForCallAgent } from './joining-reminder';
 import { liveBlocks } from '../call/contact-block';
 import { tenDigits } from '../telephony/inbound-call-router.service';
 import {
@@ -446,6 +447,20 @@ export class CallWorkService {
           businessName: f.relatedId ? businessFor.get(f.relatedId) ?? null : null,
           missed: f.dueAt < ctx.todayStart ? 1 : 0,
         },
+      });
+    }
+    // 5 Dec: joining tomorrow and no field agent owns it: the call agent who created the placement reminds him.
+    for (const j of await joiningRemindersForCallAgent(this.prisma, staffId, ctx.endOfToday)) {
+      raw.push({
+        kind: 'follow_up',
+        key: `joining_tomorrow:${j.placementId}`,
+        type: 'job_seeker',
+        id: j.jobSeekerId,
+        dueAt: ctx.todayStart,
+        purpose: 'follow_up', // not 'joining_confirmation': that purpose is the on-the-day call that records the joining
+        relatedType: 'placement',
+        relatedId: j.placementId,
+        detail: { followUpKind: 'joining_tomorrow', businessName: j.businessName, missed: 0 },
       });
     }
     for (const s of mine) {

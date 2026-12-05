@@ -13,6 +13,8 @@ export const FOLLOW_UP_KINDS = [
   // 4 Dec 2026: the job seeker or the business asked to change an interview's time (or he said yes
   // after the time had passed). Closed by "Change time" / "Cancel interview" on the interview.
   'interview_time_change',
+  // 5 Dec 2026: the fee was paid after the joining date; call the job seeker and agree a new date.
+  'joining_date_agree',
 ] as const;
 
 export type FollowUpKind = (typeof FOLLOW_UP_KINDS)[number];
@@ -31,6 +33,10 @@ export type FollowUpAnswer = (typeof FOLLOW_UP_ANSWERS)[number];
 
 /** A time-change task closed by hand after a call: nothing to change (the interview itself closes it otherwise). */
 export const TIME_CHANGE_ANSWERS = ['no_change_needed'] as const;
+
+/** Follow-up task kind opened when the fee is paid after the joining date (joining-date-task.ts), and its one answer. */
+export const JOINING_DATE_TASK_KIND = 'joining_date_agree';
+export const JOINING_DATE_ANSWERS = ['new_date_agreed'] as const;
 
 /**
  * N4 repeat-business reminders (confirmed 11 Nov): tasks for the business's account

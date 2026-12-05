@@ -24,6 +24,7 @@ import {
   REPEAT_BUSINESS_CHECK_IN_DAYS,
   RepeatBusinessAnswer,
   TIME_CHANGE_ANSWERS,
+  JOINING_DATE_ANSWERS,
 } from './follow-up.constants';
 import { CompleteFollowUpTaskDto } from './dto/complete-follow-up-task.dto';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
@@ -233,6 +234,10 @@ export class FollowUpService {
     if (task.kind === 'interview_time_change') {
       if (!(TIME_CHANGE_ANSWERS as readonly string[]).includes(dto.answer as string)) {
         throw new BadRequestException('Change the time (or cancel) on the interview itself; this task then closes. Answer no_change_needed when nothing changes.');
+      }
+    } else if (task.kind === 'joining_date_agree') {
+      if (!(JOINING_DATE_ANSWERS as readonly string[]).includes(dto.answer as string)) {
+        throw new BadRequestException(`Invalid answer '${dto.answer}' for a joining date call; use new_date_agreed once the new joining date is agreed`);
       }
     } else if (isRepeatBusinessKind(task.kind)) {
       if (!REPEAT_BUSINESS_ANSWERS.includes(dto.answer as RepeatBusinessAnswer)) {
