@@ -24,7 +24,7 @@ import { ActionButton, CorrectNameButton } from '../_kit/actions';
 import { useAuth } from '../../../auth/AuthProvider';
 import { BanButton, LegalAcceptanceCard } from '../_kit/legal';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
-import { SEEKER_STATUS, guaranteePill } from '../_kit/labels';
+import { SEEKER_STATUS, guaranteePill, seekerStatusOf } from '../_kit/labels';
 import { AadhaarCheckCard } from '../_kit/AadhaarCheck';
 import { PartlyVerifiedBox, type PartlyVerified } from '../../shared/PartlyVerifiedBox';
 
@@ -35,6 +35,7 @@ interface Detail {
   name: string;
   phone: string;
   status: string;
+  refundBeingPaid?: boolean;
   createdAt: string;
   /** 4 Dec 2026: the terms version accepted; needsReconsent → "Send terms link" (Team Lead, Manager, CEO). */
   terms?: { needsReconsent: boolean; acceptedVersion: string | null; currentVersion: string } | null;
@@ -189,7 +190,7 @@ export default function JobSeekerDetail() {
   const primary = d.profile.trades[0]?.trade ?? 'No trade';
   const g = d.guarantee;
   const day = g.paidAt && g.daysLeft !== null ? Math.min(g.days, g.days - g.daysLeft) : null;
-  const statusLabel = SEEKER_STATUS[d.status]?.label ?? d.status;
+  const statusLabel = seekerStatusOf(d.status, d.refundBeingPaid).label;
   const subtitle =
     g.daysLeft !== null
       ? `${primary} · ${statusLabel.toLowerCase()} · ${g.daysLeft} days left on the ${g.days}-day guarantee${
@@ -247,7 +248,8 @@ export default function JobSeekerDetail() {
                 title="Approve the ₹499 refund"
                 variant="primary"
                 description="The software checks the refund rules first (30 days over, no suitable offer turned down, refund-check call recorded). If they are not met, it tells you why."
-                disabled={!activation || refundsActive.length > 0}
+                // CEO check 5 Dec 2026 (NB-07): not for someone placed, closed, deactivated or refunded, or with no 30-day clock.
+                disabled={!activation || refundsActive.length > 0 || ['placed', 'closed', 'deactivated', 'refunded'].includes(d.status) || !(g.startsAt ?? null) || g.daysLeft === null}
                 reason={{ label: 'Note (optional)' }}
                 run={({ reason }) => api.post(`/job-seekers/${d.id}/refund`, reason ? { reason } : {})}
                 success="Refund approved — Finance pays it and records the UTR"
@@ -381,7 +383,7 @@ export default function JobSeekerDetail() {
                     ),
                   ]
                 : ['Registration fee', d.registration.paymentAt ? <StatusPill tone="good">Confirmed {formatDateIST(d.registration.paymentAt)}</StatusPill> : <StatusPill tone="muted">Not yet</StatusPill>],
-              ['Status', <StatusPill tone={SEEKER_STATUS[d.status]?.tone ?? 'muted'}>{statusLabel}</StatusPill>],
+              ['Status', <StatusPill tone={seekerStatusOf(d.status, d.refundBeingPaid).tone}>{statusLabel}</StatusPill>],
               ['Guarantee', guaranteePill(g.daysLeft)],
             ]}
           />

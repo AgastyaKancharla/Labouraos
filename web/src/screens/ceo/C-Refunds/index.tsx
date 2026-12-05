@@ -174,7 +174,7 @@ export default function RefundApprovals() {
         </div>
       )}
       <div className="rule" style={{ borderLeftColor: 'var(--royal)', fontSize: 12.5 }}>
-        Only these come to you: refunds above {formatINR(s?.financeLimitPaise ?? 1500000)}, refunds outside the rules, and cases Finance sends you. Finance approves and pays everything else within its limits, and you
+        Only these come to you: refunds above {s ? `Finance's limit in Settings (${formatINR(s.financeLimitPaise)})` : "Finance's limit in Settings"}, refunds outside the rules, and cases Finance sends you. Finance approves and pays everything else within its limits, and you
         check it all in the month-end review. Finance always pays and records the UTR; refunds are paid within 7 days of approval.
       </div>
     </div>

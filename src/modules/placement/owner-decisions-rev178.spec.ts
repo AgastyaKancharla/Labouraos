@@ -127,7 +127,8 @@ describe('M2 (rev 178): an unpaid salary difference cancels the replacement', ()
     expect(prisma.vacancy.updateMany).toHaveBeenCalledWith({ where: { id: 'vac-up', status: 'filled' }, data: { status: 'open' } });
     expect(prisma.replacementCandidate.updateMany).toHaveBeenCalledWith({ where: { interviewId: 'int-up', status: 'accepted' }, data: { status: 'cancelled' } });
     expect(prisma.jobSeeker.update).not.toHaveBeenCalled(); // never placed by an unpaid difference
-    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'placement.replacement_upgrade_cancelled', actorId: 'ceo', after: expect.objectContaining({ automatic: true }) }));
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'placement.replacement_upgrade_cancelled', actorId: 'system', // the daily job: the System, never the CEO (5 Dec 2026)
+      after: expect.objectContaining({ automatic: true }) }));
     expect(notifications.notify).toHaveBeenCalledWith({ businessId: 'bz-1' }, 'replacement_cancelled', {}, expect.anything());
     // WhatsApp first, SMS as backup (rev 211).
     expect(messaging.send).toHaveBeenCalledWith(expect.objectContaining({ channel: 'whatsapp', template: 'replacement_upgrade_cancelled', subjectId: 'bz-1' }));

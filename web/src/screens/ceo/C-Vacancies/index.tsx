@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { formatDays } from '../../../lib/format/date';
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/Card';
 import type { Column } from '../../../components/DataTable';
@@ -132,7 +133,7 @@ export default function VacanciesList() {
         <StatTile label={`Open · ${s?.openPositions ?? 0} positions`} value={s?.open ?? '—'} tone="gold" loading={loading} onClick={tile('open')} active={tileKey === 'open|'} />
         <StatTile label="Open more than 15 days" value={s?.openOver15Days ?? '—'} tone="orange" loading={loading} onClick={tile('open', 'over_15')} active={tileKey === 'open|over_15'} />
         <StatTile label="Replacements" value={s?.replacements ?? '—'} tone="royal" loading={loading} onClick={tile('replacement')} active={tileKey === 'replacement|'} />
-        <StatTile label="Average time to fill" value={s?.averageDaysToFill !== null && s?.averageDaysToFill !== undefined ? `${s.averageDaysToFill} days` : '—'} tone="cyan" loading={loading} />
+        <StatTile label="Average time to fill" value={s?.averageDaysToFill !== null && s?.averageDaysToFill !== undefined ? formatDays(s.averageDaysToFill) : '—'} tone="cyan" loading={loading} />
         <StatTile label="Fill rate (this month)" value={s ? `${s.fillRatePercent}%` : '—'} tone="good" loading={loading} />
         <StatTile label="Below legal minimum wage" value={s?.belowLegalMinimum ?? '—'} tone="red" loading={loading} onClick={tile('below_minimum')} active={tileKey === 'below_minimum|'} />
       </StatGrid>

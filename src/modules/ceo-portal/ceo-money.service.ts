@@ -244,7 +244,7 @@ export class CeoMoneyService {
           : []),
       ],
     };
-    const [total, payments, totals, unmatched, mismatches, duplicates, unpaid, setAside] = await Promise.all([
+    const [total, payments, totals, unmatched, unmatchedCount, mismatches, duplicates, unpaid, setAside] = await Promise.all([
       this.prisma.payment.count({ where }),
       this.prisma.payment.findMany({
         where,
@@ -259,6 +259,8 @@ export class CeoMoneyService {
       }),
       this.totals(range),
       this.prisma.bankCredit.findMany({ where: { status: 'unmatched' }, orderBy: { receivedAt: 'desc' }, take: 50 }),
+      // The tile counts every unmatched credit; the list under it shows the latest 50 (screen test 4 Dec).
+      this.prisma.bankCredit.count({ where: { status: 'unmatched' } }),
       this.prisma.reviewFlag.count({ where: { kind: 'payment_mismatch', status: 'open' } }),
       this.prisma.payment.count({ where: { type: 'duplicate_refund', status: { in: ['pending', 'approved'] } } }),
       this.prisma.placement.findMany({
@@ -294,7 +296,7 @@ export class CeoMoneyService {
       summary: {
         receivedInclGstPaise: totals.receivedInclGstPaise,
         matched: total,
-        unmatchedCredits: unmatched.length,
+        unmatchedCredits: unmatchedCount,
         amountMismatches: mismatches,
         duplicatesToRefund: duplicates,
       },
@@ -392,13 +394,13 @@ export class CeoMoneyService {
         ...(search ? [{ OR: [{ invoiceCode: contains(search) }, { business: { name: contains(search) } }, { business: { gstNumber: contains(search) } }] }] : []),
       ],
     };
-    const [total, placements, all, refunded, bypassPaid, paymentInvoices] = await Promise.all([
-      this.prisma.placement.count({ where }),
+    const [placements, all, refunded, bypassPaid, paymentInvoices] = await Promise.all([
+      // CEO check 5 Dec 2026 (NB-17): the ledger lists the payment invoices too (below), so both are
+      // read for the period and paged together (a few hundred invoices a month at most).
       this.prisma.placement.findMany({
         where,
         orderBy: { paidAt: 'desc' },
-        skip: page.skip,
-        take: page.pageSize,
+        take: 5000,
         include: { business: { select: { id: true, code: true, name: true, gstNumber: true, billingEmail: true } }, payments: { where: { type: 'refund' }, select: { status: true } } },
       }),
       this.prisma.placement.findMany({ where: { paidAt: { gte: range.from, lte: range.to }, invoiceCode: { not: null } }, select: { gstAmount: true, invoiceGstPaise: true } }),
@@ -417,7 +419,11 @@ export class CeoMoneyService {
       // Owner, 4 Dec 2026: the business ₹499 and a guarantee added later are invoices of their own.
       this.prisma.payment.findMany({
         where: { invoiceCode: { not: null }, status: { in: RECEIVED_STATUSES }, ...this.receivedAtFilter(range) },
-        select: { invoiceGstPaise: true },
+        select: {
+          id: true, code: true, type: true, amount: true, invoiceCode: true, invoiceFeePaise: true, invoiceGstPaise: true, confirmedAt: true, paidAt: true, placementId: true,
+          business: { select: { id: true, code: true, name: true, gstNumber: true } },
+          placement: { select: { business: { select: { id: true, code: true, name: true, gstNumber: true } } } },
+        },
       }),
     ]);
     // What each invoice printed when issued (adding the guarantee never rewrites an invoice).
@@ -434,20 +440,63 @@ export class CeoMoneyService {
         return basis.feePaise > 0 ? Math.min(r.amount, basis.feePaise) : 0;
       }),
     );
+    const placementRows = placements.map((p) => ({
+      id: p.id,
+      kind: 'placement' as const,
+      code: p.code,
+      placementId: p.id as string | null,
+      invoiceCode: p.invoiceCode,
+      business: { id: p.business.id, code: p.business.code, name: p.business.name },
+      gstin: p.business.gstNumber,
+      ...invoicedOnPlacement(p),
+      paidAt: p.paidAt?.toISOString() ?? null,
+      // A refunded fee: no credit note exists yet (none is issued until the CA answers, owner 11 Nov),
+      // so the row says refunded with the GST still owed — never "credit note".
+      status: p.payments.some((x) => RECEIVED_STATUSES.includes(x.status)) ? ('refunded' as const) : ('paid' as const),
+    }));
+    // The business ₹499 first hire and a guarantee added later: invoices on their own payments (owner, 4 Dec).
+    const s = search?.toLowerCase();
+    const firstHireBusinessIds = paymentInvoices.filter((p) => p.type === 'first_hire_fee' && p.business).map((p) => p.business!.id);
+    const firstHireRefunded = new Set(
+      firstHireBusinessIds.length
+        ? ((await this.prisma.payment.findMany({ where: { type: 'refund', refundKind: 'first_hire_unfilled', businessId: { in: firstHireBusinessIds }, status: { in: RECEIVED_STATUSES } }, select: { businessId: true } })) ?? []).map((r) => r.businessId)
+        : [],
+    );
+    const paymentRows = paymentInvoices
+      .map((p) => {
+        const business = p.business ?? p.placement?.business ?? null;
+        const feePaise = p.invoiceFeePaise ?? p.amount - (p.invoiceGstPaise ?? 0);
+        const gstPaise = p.invoiceGstPaise ?? 0;
+        return {
+          id: p.id,
+          kind: 'payment' as const,
+          code: p.code,
+          placementId: p.placementId,
+          invoiceCode: p.invoiceCode,
+          business: business ? { id: business.id, code: business.code, name: business.name } : { id: '', code: '', name: '' },
+          gstin: business?.gstNumber ?? null,
+          feePaise,
+          gstPaise,
+          totalPaise: feePaise + gstPaise,
+          paidAt: (p.confirmedAt ?? p.paidAt)?.toISOString() ?? null,
+          status: p.type === 'first_hire_fee' && p.business && firstHireRefunded.has(p.business.id) ? ('refunded' as const) : ('paid' as const),
+          what: p.type === 'guarantee_upgrade' ? 'Guarantee added' : '₹499 first hire',
+        };
+      })
+      .filter((r) => !s || [r.invoiceCode, r.business.name, r.gstin].some((x) => x?.toLowerCase().includes(s)));
+    // Merge the two lists, newest first, keeping the placements in the order the database gave them.
+    const byDateDesc = (a: { paidAt: string | null }, b: { paidAt: string | null }) => (b.paidAt ?? '').localeCompare(a.paidAt ?? '');
+    const sortedPaymentRows = [...paymentRows].sort(byDateDesc);
+    const rows: Array<(typeof placementRows)[number] | (typeof paymentRows)[number]> = [];
+    let pi = 0;
+    for (const row of placementRows) {
+      while (pi < sortedPaymentRows.length && byDateDesc(sortedPaymentRows[pi], row) < 0) rows.push(sortedPaymentRows[pi++]);
+      rows.push(row);
+    }
+    rows.push(...sortedPaymentRows.slice(pi));
     return {
-      rows: placements.map((p) => ({
-        id: p.id,
-        code: p.code,
-        invoiceCode: p.invoiceCode,
-        business: { id: p.business.id, code: p.business.code, name: p.business.name },
-        gstin: p.business.gstNumber,
-        ...invoicedOnPlacement(p),
-        paidAt: p.paidAt?.toISOString() ?? null,
-        // A refunded fee: no credit note exists yet (none is issued until the CA answers, owner 11 Nov),
-        // so the row says refunded with the GST still owed — never "credit note".
-        status: p.payments.some((x) => RECEIVED_STATUSES.includes(x.status)) ? ('refunded' as const) : ('paid' as const),
-      })),
-      total,
+      rows: rows.slice(page.skip, page.skip + page.pageSize),
+      total: rows.length,
       page: page.page,
       pageSize: page.pageSize,
       summary: {
@@ -464,7 +513,7 @@ export class CeoMoneyService {
         /** Business refunds paid in the period: fee only, no credit note yet (waits for the CA). */
         creditNotes: refunded.length,
         refundedFeePaise: refundedFee,
-        invoices: all.length,
+        invoices: all.length + paymentInvoices.length,
         due: gstDueDates(range.to),
       },
     };

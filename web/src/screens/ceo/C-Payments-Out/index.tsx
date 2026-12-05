@@ -126,7 +126,7 @@ export default function PaymentsOut() {
         caption="Money out"
         download="payments-money-out"
         emptyTitle="Nothing owed or paid in this period."
-        note="Money goes out as owed → approved → paid. Finance approves and pays refunds within its limits (₹499 job seeker refunds, business refunds up to ₹15,000); above that or outside the rules, you approve first. Payouts and rewards are paid by Finance every day once due, with the UTR recorded."
+        note="Money goes out as owed → approved → paid. Finance approves and pays refunds within its limits (₹499 job seeker refunds, business refunds up to its limit in Settings); above that or outside the rules, you approve first. Payouts and rewards are paid by Finance every day once due, with the UTR recorded."
       />
     </div>
   );

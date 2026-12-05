@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -514,8 +515,8 @@ export class FirstHireService {
     return Boolean(other);
   }
 
+  /** A bank confirmation or a job: the System, never the first CEO account (CEO check 5 Dec 2026). */
   private async systemActorId(): Promise<string | null> {
-    const staff = await this.prisma.staff.findFirst({ where: { role: 'ceo', status: 'active' }, orderBy: { createdAt: 'asc' }, select: { id: true } });
-    return staff?.id ?? null;
+    return SYSTEM_ACTOR_ID;
   }
 }

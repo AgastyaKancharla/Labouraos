@@ -10,7 +10,7 @@ import { StatGrid, StatTile } from '../../../components/StatTile';
 import { Tabs } from '../../../components/Tabs';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
-import { formatDateIST } from '../../../lib/format/date';
+import { formatDateIST, istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
@@ -140,7 +140,7 @@ export default function MonthEndReview() {
   const locked = r?.status === 'closed';
   const columns = useMemo<Column<Action>[]>(
     () => [
-      { key: 'date', header: 'Date', cell: (a) => formatDateIST(a.at).replace(/ \d{4}$/, ''), csv: (a) => a.at.slice(0, 10), sortValue: (a) => a.at },
+      { key: 'date', header: 'Date', cell: (a) => formatDateIST(a.at).replace(/ \d{4}$/, ''), csv: (a) => istDateKey(a.at), sortValue: (a) => a.at },
       { key: 'by', header: 'Done by', cell: doneByText, csv: doneByText },
       { key: 'what', header: 'What', cell: (a) => <>{a.what}{a.approvedByCeo && a.doneBy.role !== 'ceo' && <span className="fin-sub">Approved by the CEO</span>}</>, csv: (a) => a.what },
       { key: 'record', header: 'Record', cell: (a) => `${a.record} · ${formatINR(a.amountPaise)}`, csv: (a) => `${a.record} · ${a.amountPaise / 100}` },
