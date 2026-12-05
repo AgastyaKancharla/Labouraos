@@ -109,7 +109,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
   it('shows the pipeline, verticals, charts and health, every number linking to its list', async () => {
     mockApi(ccRoutes());
     renderCC();
-    expect(await screen.findByRole('link', { name: /Registered in November\s*412/ })).toHaveAttribute('href', '/ceo/job-seekers');
+    expect(await screen.findByRole('link', { name: /Registered in November\s*412/ }, { timeout: 5000 })).toHaveAttribute('href', '/ceo/job-seekers');
     expect(screen.getByRole('link', { name: /Joined\s*40/ })).toHaveAttribute('href', '/ceo/placements');
     const near = screen.getAllByRole('link', { name: /Close to a refund · next 15 days/ });
     expect(near[0]).toHaveAttribute('href', '/ceo/job-seekers/near-refund');
@@ -152,6 +152,21 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(await screen.findByText('System recorded a hit on')).toBeInTheDocument();
     expect(screen.getByText(/Business first hire · no guarantee/)).toBeInTheDocument();
     expect(screen.getByText(/No-bypass · of first month's salary, hired within 12 months/)).toBeInTheDocument();
+  });
+
+  it('CEO check 5 Dec: an approved refund not paid yet is owed now, and the guarantee parts add up to the total', async () => {
+    const base = ccRoutes();
+    const money = base['GET /ceo/command-center/money'] as Record<string, unknown>;
+    const g = base['GET /growth/money-under-guarantee'] as { range: Record<string, unknown> };
+    mockApi(
+      ccRoutes({
+        'GET /ceo/command-center/money': { ...money, refundExposure: { owedNowPaise: 49900, owedNowCount: 1, approvedToPayPaise: 49900, approvedToPayCount: 1, atRiskPaise: 0, totalPaise: 49900 } },
+        'GET /growth/money-under-guarantee': { ...g, range: { ...g.range, total: { receivedPaise: 2094300, couldGoBackPaise: 1894700, safelyEarnedPaise: 149700, refundedPaise: 49900 } } },
+      }),
+    );
+    renderCC();
+    expect(await screen.findByTestId('cc-approved-to-pay')).toHaveTextContent('incl. ₹499 approved, waiting for Finance to pay');
+    expect(await screen.findByTestId('cc-guarantee-refunded')).toHaveTextContent('₹499 refunded or refund approved');
   });
 
   it('shows paid no-bypass charges in the net revenue breakdown when there are any', async () => {

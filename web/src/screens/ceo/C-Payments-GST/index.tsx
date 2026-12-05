@@ -18,6 +18,10 @@ import { PaymentTabs } from '../_kit/tabs';
 /** Payments · GST & invoices — design C-Payments-GST.dc.html. */
 interface Row {
   id: string;
+  /** CEO check 5 Dec 2026: 'payment' = an invoice on its own payment (₹499 first hire, guarantee added). */
+  kind?: 'placement' | 'payment';
+  placementId?: string | null;
+  what?: string;
   code: string;
   invoiceCode: string;
   business: { id: string; code: string; name: string };
@@ -58,7 +62,7 @@ export default function PaymentsGst() {
 
   const columns: Column<Row>[] = [
     { key: 'inv', header: 'Invoice', cell: (r) => <span className="code">{r.invoiceCode}</span>, csv: (r) => r.invoiceCode },
-    { key: 'biz', header: 'Business', cell: (r) => r.business.name, csv: (r) => r.business.name },
+    { key: 'biz', header: 'Business', cell: (r) => (r.what ? <>{r.business.name}<span className="ceo-sub"> · {r.what}</span></> : r.business.name), csv: (r) => (r.what ? `${r.business.name} · ${r.what}` : r.business.name) },
     { key: 'gstin', header: 'GSTIN', cell: (r) => (r.gstin ? `${r.gstin.slice(0, 7)}…` : '—'), csv: (r) => r.gstin, hideOnPhone: true },
     { key: 'fee', header: 'Fee', cell: (r) => formatINR(r.feePaise), csv: (r) => r.feePaise / 100, align: 'right' },
     { key: 'gst', header: 'GST', cell: (r) => formatINR(r.gstPaise), csv: (r) => r.gstPaise / 100, align: 'right' },
@@ -134,9 +138,9 @@ export default function PaymentsGst() {
         rowKey={(r) => r.id}
         caption="GST invoices"
         download="gst-ledger"
-        onOpen={(r) => navigate(to('C-Placement', { id: r.id }))}
+        onOpen={(r) => (r.kind === 'payment' ? (r.placementId ? navigate(to('C-Placement', { id: r.placementId })) : r.business.id ? navigate(to('C-Business', { id: r.business.id })) : undefined) : navigate(to('C-Placement', { id: r.id })))}
         emptyTitle="No invoices in this period."
-        note="Invoices are created automatically when a placement fee is paid and emailed to the business's billing email. ₹499 activation fees carry no GST (decided). A business refund returns the fee only: its GST stays owed until the CA answers, as on Finance's Tax page. Filing dates to be confirmed with the CA."
+        note="Invoices are created automatically when a placement fee, a business ₹499 first hire or a guarantee added later is paid and emailed to the business's billing email. ₹499 activation fees carry no GST (decided). A business refund returns the fee only: its GST stays owed until the CA answers, as on Finance's Tax page. Filing dates to be confirmed with the CA."
       />
       <div className="ceo-actions">
         <Button onClick={() => void allInvoices()} loading={printing}>

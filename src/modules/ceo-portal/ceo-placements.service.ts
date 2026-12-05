@@ -164,6 +164,18 @@ export class CeoPlacementsService {
       this.prisma.followUpTask.findMany({ where: { relatedType: 'placement', relatedId: p.id }, orderBy: { dueAt: 'asc' }, select: { kind: true, status: true, dueAt: true, completedAt: true, answer: true } }),
     ]);
     const fee = p.payments.find((x) => x.type === 'placement_fee');
+    // CEO check 5 Dec 2026 (NB-17): every invoice behind this placement — its own, a guarantee added
+    // later, and the business ₹499 first hire it used (an invoice on that payment).
+    const firstHirePayment = p.firstHirePlan
+      ? await this.prisma.payment.findFirst({ where: { businessId: p.businessId, type: 'first_hire_fee', status: { in: ['succeeded', 'completed'] }, invoiceCode: { not: null } }, select: { invoiceCode: true, amount: true, confirmedAt: true, paidAt: true } })
+      : null;
+    const invoices = [
+      ...(firstHirePayment ? [{ code: firstHirePayment.invoiceCode as string, what: '₹499 first hire', amountPaise: firstHirePayment.amount, at: (firstHirePayment.confirmedAt ?? firstHirePayment.paidAt)?.toISOString() ?? null }] : []),
+      ...(p.invoiceCode ? [{ code: p.invoiceCode, what: 'Placement fee', amountPaise: p.invoiceFeePaise !== null && p.invoiceFeePaise !== undefined ? p.invoiceFeePaise + (p.invoiceGstPaise ?? 0) : p.placementFee + p.gstAmount, at: p.paidAt?.toISOString() ?? null }] : []),
+      ...p.payments
+        .filter((x) => x.type === 'guarantee_upgrade' && x.invoiceCode && ['succeeded', 'completed'].includes(x.status))
+        .map((x) => ({ code: x.invoiceCode as string, what: 'Guarantee added', amountPaise: x.amount, at: (x.confirmedAt ?? x.paidAt)?.toISOString() ?? null })),
+    ];
     const referral = p.payments.find((x) => x.type === 'referral_payout');
     const reward = p.payments.find((x) => x.type === 'joining_reward');
     const refund = [...p.payments].reverse().find((x) => x.type === 'refund');
@@ -204,6 +216,7 @@ export class CeoPlacementsService {
       salaryDifferencePaise: p.salaryUpgradeDifferencePaise ?? null,
       paidAt: p.paidAt?.toISOString() ?? null,
       invoiceCode: p.invoiceCode,
+      invoices,
       feePayment: fee ? { code: fee.code, status: fee.status, amountPaise: fee.amount } : null,
       joinedDate: p.joinedDate?.toISOString() ?? null,
       joiningCallsAnswered: Boolean(p.joiningWorkerCallId && p.joiningBusinessCallId),

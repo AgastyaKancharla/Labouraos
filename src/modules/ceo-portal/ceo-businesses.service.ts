@@ -39,6 +39,13 @@ export interface ListQuery {
   vacancyScope?: Prisma.VacancyWhereInput;
 }
 
+/**
+ * "Fees paid" on the Businesses list and the business page (CEO check 5 Dec 2026, NB-02): every fee
+ * the business paid us — the ₹499 first hire (also one recorded as paid outside the app), a
+ * guarantee added later, placement fees, salary differences and no-bypass charges, GST included.
+ */
+export const BUSINESS_FEE_TYPES = ['placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'bypass_charge'];
+
 const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out', 'replaced', 'completed', 'guarantee_ended'];
 
 @Injectable()
@@ -113,7 +120,7 @@ export class CeoBusinessesService {
           createdAt: true,
           vacancies: { where: { status: 'open' }, select: { headcount: true } },
           placements: { where: { status: { in: LIVE_PLACEMENT } }, select: { id: true } },
-          payments: { where: { type: 'placement_fee', status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
+          payments: { where: { type: { in: BUSINESS_FEE_TYPES }, status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
           visits: { orderBy: { visitedAt: 'desc' }, take: 1, select: { visitedAt: true } },
         },
       }),
@@ -201,7 +208,7 @@ export class CeoBusinessesService {
         agreements: { orderBy: { signedAt: 'desc' } },
         vacancies: { orderBy: { createdAt: 'desc' }, include: { _count: { select: { interviews: true, candidateIntroductions: true } } } },
         placements: { orderBy: { createdAt: 'desc' }, include: { jobSeeker: { select: { id: true, code: true, name: true } } } },
-        payments: { where: { type: 'placement_fee', status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
+        payments: { where: { type: { in: BUSINESS_FEE_TYPES }, status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
         visits: { orderBy: { visitedAt: 'desc' }, take: 10, include: { staff: { select: { name: true } } } },
         ownerPhotos: { select: { kind: true, takenAt: true, takenVia: true, locationStatus: true } },
         candidateIntroductions: {

@@ -228,7 +228,8 @@ export default function JobSeekerDetail() {
                 title="Approve the ₹499 refund"
                 variant="primary"
                 description="The software checks the refund rules first (30 days over, no suitable offer turned down, refund-check call recorded). If they are not met, it tells you why."
-                disabled={!activation || refundsActive.length > 0}
+                // CEO check 5 Dec 2026 (NB-07): not for someone placed, closed, deactivated or refunded, or with no 30-day clock.
+                disabled={!activation || refundsActive.length > 0 || ['placed', 'closed', 'deactivated', 'refunded'].includes(d.status) || !(g.startsAt ?? null) || g.daysLeft === null}
                 reason={{ label: 'Note (optional)' }}
                 run={({ reason }) => api.post(`/job-seekers/${d.id}/refund`, reason ? { reason } : {})}
                 success="Refund approved — Finance pays it and records the UTR"

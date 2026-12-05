@@ -66,17 +66,21 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
     return job.id;
   }
 
-  async process(now = new Date()): Promise<{ queued: number; firstHireRefunds: number }> {
+  async process(now = new Date()): Promise<{ queued: number; firstHireRefunds: number; firstHiresRecorded: number }> {
+    // CEO check 5 Dec 2026: an older ₹499 recorded as paid outside the app gets its payment row first.
+    const firstHiresRecorded = await this.placementService.recordEarlierPaidOutsideFirstHires(now);
     const queued = await this.placementService.queueJoiningRewards(now);
     // 1 Dec 2026: the ₹499 first hire refunded when no one was selected in 15 days (daily, same run).
     const firstHireRefunds = await this.placementService.queueFirstHireRefunds(now);
-    return { queued, firstHireRefunds };
+    return { queued, firstHireRefunds, firstHiresRecorded };
   }
 
   async onModuleInit(): Promise<void> {
     // Only the worker process runs jobs and registers schedulers. The web
     // process may still build the queue on demand to enqueue a manual run.
     if (!runsJobs()) return;
+    // Once at start, not waiting on it: older ₹499s recorded outside the app get their payment row.
+    void this.placementService.recordEarlierPaidOutsideFirstHires().catch((error: unknown) => this.logger.error(`Recording earlier paid-outside ₹499s failed: ${String(error)}`));
     await startScheduledJob({
       name: JOINING_REWARD_SWEEP,
       handler: this.handle,
