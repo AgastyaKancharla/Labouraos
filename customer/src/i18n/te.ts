@@ -3,6 +3,7 @@ import { dec2Te } from './dec2.te';
 import { dec3Te } from './dec3.te';
 import { dec4Te } from './dec4.te';
 import { dec5Te } from './dec5.te';
+import { dec6Te } from './dec6.te';
 import { dec4IvTe } from './dec4iv.te';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
@@ -11,6 +12,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   ...dec3Te,
   ...dec4Te,
   ...dec5Te,
+  ...dec6Te,
   ...dec4IvTe,
   // fixes17
   'shifts.title': 'మీ షిఫ్టులు',

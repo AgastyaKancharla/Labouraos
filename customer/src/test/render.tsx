@@ -21,7 +21,7 @@ const unexpected = (name: string) =>
 export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<CustomerApi> {
   const names: (keyof CustomerApi)[] = [
     'config', 'sendSignInOtp', 'verifySignInOtp', 'signInWithGoogle', 'signInWithApple', 'signOut', 'me', 'updateMe', 'setLastProfile',
-    'sendPhoneOtp', 'verifyPhoneOtp', 'sendStepUp', 'startSignup', 'formOptions', 'ageCheck', 'registerJobSeeker', 'registerBusiness',
+    'sendPhoneOtp', 'verifyPhoneOtp', 'sendStepUp', 'verifyStepUp', 'profileDetails', 'updateProfileDetails', 'sendPhoneChangeOtp', 'verifyPhoneChange', 'startSignup', 'formOptions', 'ageCheck', 'registerJobSeeker', 'registerBusiness',
     'registerReferralPartner', 'sheetLink', 'interviewResultLink', 'askInterviewTimeChange', 'home', 'shifts', 'addShift', 'removeShift', 'createVacancy', 'confirmVacancy', 'workers', 'reportWorkerLeft', 'firstHire', 'chooseFirstHirePlan', 'payFirstHire', 'addFirstHireGuarantee', 'reuseDetails', 'referralLeads', 'sendReferralLead', 'requestCallback', 'deletionInfo', 'requestDeletion',
   ];
   const api = Object.fromEntries(names.map((n) => [n, unexpected(n)])) as unknown as jest.Mocked<CustomerApi>;

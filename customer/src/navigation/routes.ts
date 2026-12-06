@@ -40,6 +40,10 @@ export const routes = {
   privacy: '/privacy',
   deleteAccount: '/delete-account',
   settings: '/settings',
+  /** 6 Dec 2026: see and change a profile's own details (the active profile when no id). */
+  editDetails: (profileId: string) => `/edit-details?profileId=${encodeURIComponent(profileId)}`,
+  /** 6 Dec 2026: change the sign-in mobile number (a code to the old number, then to the new one). */
+  changePhone: '/change-phone',
   /** Agent C's inbox screen (customer/src/push/). */
   inbox: '/inbox',
 } as const;

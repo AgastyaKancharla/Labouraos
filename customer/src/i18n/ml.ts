@@ -3,6 +3,7 @@ import { dec2Ml } from './dec2.ml';
 import { dec3Ml } from './dec3.ml';
 import { dec4Ml } from './dec4.ml';
 import { dec5Ml } from './dec5.ml';
+import { dec6Ml } from './dec6.ml';
 import { dec4IvMl } from './dec4iv.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
@@ -11,6 +12,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec3Ml,
   ...dec4Ml,
   ...dec5Ml,
+  ...dec6Ml,
   ...dec4IvMl,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",

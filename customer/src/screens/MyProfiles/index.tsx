@@ -68,6 +68,22 @@ export default function MyProfiles() {
             />
           ))}
         </Card>
+        {/* 6 Dec 2026: each profile's own details (the row itself still switches the profile). */}
+        {profiles.length > 0 ? (
+          <Card title={t('profiles.detailsTitle')} testID="profiles-details">
+            <View style={styles.buttons}>
+              {profiles.map((p) => (
+                <Button
+                  key={p.id}
+                  label={t('profiles.editOne', { name: `${p.displayName}${p.code ? ` · ${p.code}` : ''}` })}
+                  variant="secondary"
+                  onPress={() => router.push(routes.editDetails(p.id))}
+                  testID={`profile-edit-${p.id}`}
+                />
+              ))}
+            </View>
+          </Card>
+        ) : null}
         <Button label={t('profiles.addAnother')} variant="secondary" onPress={() => router.push(routes.role)} testID="profiles-add" />
         {/* 2 Dec: the app language can be changed here too. */}
         <Button label={`${t('settings.changeLanguage')} · ${currentLanguage}`} variant="secondary" onPress={() => router.push(routes.changeLanguage)} testID="profiles-language" />
@@ -78,6 +94,7 @@ export default function MyProfiles() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  buttons: { gap: 10 },
   picture: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontSize: 22, lineHeight: 28 },
 });
