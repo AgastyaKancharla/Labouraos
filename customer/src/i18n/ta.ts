@@ -4,6 +4,7 @@ import { dec3Ta } from './dec3.ta';
 import { dec4Ta } from './dec4.ta';
 import { dec5Ta } from './dec5.ta';
 import { dec6Ta } from './dec6.ta';
+import { dec6v3bTa } from './dec6v3b.ta';
 import { dec4IvTa } from './dec4iv.ta';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
@@ -13,6 +14,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   ...dec4Ta,
   ...dec5Ta,
   ...dec6Ta,
+  ...dec6v3bTa,
   ...dec4IvTa,
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',

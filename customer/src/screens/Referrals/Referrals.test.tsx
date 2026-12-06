@@ -9,7 +9,7 @@ jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
 describe('My referrals (v3, 6 Dec 2026)', () => {
   it('a tracker per person, what happens next, the ₹150 once joined, and filters', async () => {
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     const api = fakeApi({ referrals: jest.fn(async () => referralTracks()) });
     await renderWithApp(<Referrals />, { api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
     expect(await screen.findByTestId('ref-track-r-1')).toHaveTextContent(/Suma/);
