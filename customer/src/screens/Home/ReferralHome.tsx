@@ -20,7 +20,8 @@ import { useSecureSheet } from '../shared/useSecureSheet';
 
 const STAGE_TONE: Record<ReferralPerson['stage'], Tone> = { registered: 'neutral', paid: 'cyan', interview: 'amber', joined: 'green', closed: 'neutral' };
 /** Near the yearly limit where tax may be deducted (CA to confirm). */
-const TAX_NOTE_FROM_PAISE = 1_500_000;
+/** Shown once the year's total crosses ₹20,000 (the text's own amount; TDS on commission, 2025–26). */
+const TAX_NOTE_FROM_PAISE = 2_000_000;
 
 export function whatsappUrl(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;

@@ -273,7 +273,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'welcome.staffTitle': 'ಸಿಬ್ಬಂದಿ ನೇಮಿಸಿ',
   'welcome.staffBody': 'ನಿಮಗೆ ಯಾರು ಬೇಕು ಎಂದು ಹೇಳಿ. ನಾವು ಪರಿಶೀಲಿಸಿದ ಕ್ಯಾಂಡಿಡೇಟ್‌ಗಳನ್ನು ಕಳುಹಿಸುತ್ತೇವೆ.',
   'welcome.referTitle': 'ರೆಫರ್ ಮಾಡಿ, ಗಳಿಸಿ',
-  'welcome.referBody': 'ನೀವು ರೆಫರ್ ಮಾಡಿದವರು ಕೆಲಸಕ್ಕೆ ಸೇರಿದರೆ ₹150.',
+  'welcome.referBody': 'ನೀವು ರೆಫರ್ ಮಾಡಿದವರು ಕೆಲಸಕ್ಕೆ ಸೇರಿದರೆ {amount}.',
   'nav.home': 'ಹೋಮ್',
   'nav.messages': 'ಮೆಸೇಜ್',
   'nav.profiles': 'ಪ್ರೊಫೈಲ್',
@@ -435,7 +435,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'role.business': 'ನನಗೆ ಸಿಬ್ಬಂದಿ ಬೇಕು',
   'role.businessBody': 'ನಿಮಗೆ ಯಾರು ಬೇಕು ಎಂದು ಹೇಳಿ. ನಾವು ಪರಿಶೀಲಿಸಿದ ಕ್ಯಾಂಡಿಡೇಟ್‌ಗಳನ್ನು ಕಳುಹಿಸುತ್ತೇವೆ.',
   'role.referral': 'ನಾನು ಜನರನ್ನು ರೆಫರ್ ಮಾಡಿ ಗಳಿಸುತ್ತೇನೆ',
-  'role.referralBody': 'ನೀವು ರೆಫರ್ ಮಾಡಿದವರು ಕೆಲಸಕ್ಕೆ ಸೇರಿದರೆ ₹150 ಗಳಿಸಿ.',
+  'role.referralBody': 'ನೀವು ರೆಫರ್ ಮಾಡಿದವರು ಕೆಲಸಕ್ಕೆ ಸೇರಿದರೆ {amount} ಗಳಿಸಿ.',
   'role.alreadyAdded': 'ಈಗಾಗಲೇ ಸೇರಿಸಿದ್ದೀರಿ',
 
   'profiles.title': 'ನನ್ನ ಪ್ರೊಫೈಲ್‌ಗಳು',

@@ -22,6 +22,7 @@ const en = {
   'settings.promotions': 'Offers and promotions',
   'settings.promotionsHelp': 'Only if you want them. You can turn this off any time.',
   'settings.quiet': 'Notifications between 9 PM and 9 AM wait until 9 AM, except sign-in codes and receipts for something you just did. At most 3 a day.',
+  'settings.quietReal': 'Notifications between {from} and {to} wait until {to}, except sign-in codes and receipts for something you just did. At most {cap} a day.',
   'settings.saveError': 'Could not save. Please try again.',
   'prompt.title': 'Get updates from Laboura',
   'prompt.body': 'We will tell you when your payment is received, when you get an interview offer and when your status changes. Between 9 PM and 9 AM, notifications wait until 9 AM, except sign-in codes and receipts for something you just did.',

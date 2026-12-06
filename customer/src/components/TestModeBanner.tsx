@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { onTestModeBanner } from '@/api/testMode';
+import { useOptionalI18n } from '@/i18n';
 import { colors, radius } from '@/theme';
 import { Text } from './Text';
 
@@ -16,6 +17,10 @@ export const TEST_BANNER_SECONDS = 45;
 export function TestModeBanner() {
   const [banner, setBanner] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
+  // App v3: in the person's language (English when drawn outside the language provider).
+  const i18n = useOptionalI18n();
+  const note = i18n ? i18n.t('testMode.note') : 'Test mode: nothing is sent, so the code is shown here.';
+  const close = i18n ? i18n.t('common.close') : 'Close';
   useEffect(() => onTestModeBanner(setBanner), []);
   // 2 Dec (click-through test): the strip covered the header's language, bell and menu buttons until
   // closed. It now closes itself after TEST_BANNER_SECONDS, long enough to read the code.
@@ -30,9 +35,9 @@ export function TestModeBanner() {
       <View style={styles.box} testID="test-mode-banner" accessibilityRole="alert">
         <View style={styles.text}>
           <Text variant="bodyStrong">{banner}</Text>
-          <Text variant="small">Test mode: nothing is sent, so the code is shown here.</Text>
+          <Text variant="small">{note}</Text>
         </View>
-        <Pressable onPress={() => setBanner(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={12}>
+        <Pressable onPress={() => setBanner(null)} accessibilityRole="button" accessibilityLabel={close} hitSlop={12}>
           <Text variant="bodyStrong">×</Text>
         </Pressable>
       </View>

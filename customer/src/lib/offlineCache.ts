@@ -1,4 +1,5 @@
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
+import type { MessageKey } from '@/i18n';
 
 /**
  * App v3 (6 Dec 2026): the last Home and My jobs answers are kept on the phone,
@@ -55,14 +56,21 @@ export function saveCached<T>(key: string, data: T, now: number = Date.now()): v
   }
 }
 
-/** Sign-out: no one else on this phone sees the last screens. */
+/** Sign-out: no one else on this phone sees the last screens (every saved copy, also from earlier app runs). */
 export function clearCached(): void {
-  for (const key of memory.keys()) {
-    try {
-      fileFor(key)?.delete();
-    } catch {
-      // nothing to delete
-    }
-  }
   memory.clear();
+  try {
+    const dir = new Directory(Paths.cache);
+    for (const entry of dir.list()) {
+      if (entry instanceof File && entry.name.startsWith(PREFIX)) entry.delete();
+    }
+  } catch {
+    // No files (tests, web): memory was enough.
+  }
+}
+
+/** "10 min" / "3 hours": how long ago the saved copy was made, for "No internet. Showing what you saw … ago." */
+export function offlineAgo(savedAt: number, now: number, t: (key: MessageKey, params?: Record<string, string | number>) => string): string {
+  const minutes = Math.max(1, Math.round((now - savedAt) / 60_000));
+  return minutes < 60 ? t('offline.minutes', { count: minutes }) : t('offline.hours', { count: Math.round(minutes / 60) });
 }

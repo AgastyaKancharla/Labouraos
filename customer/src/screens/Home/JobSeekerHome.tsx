@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import type { JobSeekerHome } from '@/api/types';
-import { useAuth } from '@/auth/AuthProvider';
 import { Banner, Button, Card, HeroCard, heroText, ProgressBar, StepList, Text, type StepItem } from '@/components';
 import { formatDateKey } from '@/components/form';
 import { useI18n } from '@/i18n';
@@ -26,7 +25,6 @@ export function directionsUrl(i: NonNullable<JobSeekerHome['interview']>): strin
  */
 export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profileId: string; home: JobSeekerHome; hero: HeroInfo; belowHero?: ReactNode }) {
   const { t } = useI18n();
-  const { account } = useAuth();
   const g = home.guarantee;
   // Rev 211: paid but the ID check is still to do → registration is not finished yet.
   const waitingId = g.status === 'waiting_id';
@@ -34,7 +32,6 @@ export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profil
   // While the bank confirms the ₹499 he can already do the ID check: keep the steps and Continue on Home.
   const idWhileConfirming = home.payment.status === 'confirming' && home.steps.idCheck !== 'done';
   const showSteps = !registrationDone || idWhileConfirming;
-  const hasPartner = (account?.profiles ?? []).some((p) => p.kind === 'referral_partner');
   // Each step has its own colour and drawn icon (Master Guide: colour-coded steps).
   const steps: StepItem[] = [
     { key: 'phone', label: t('jsHome.stepPhone'), state: home.steps.phone, icon: 'phone', accent: 'royal' },
@@ -184,7 +181,8 @@ export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profil
             <Text variant="bodyStrong" color={colors.crit} testID="js-home-offer-reply-by">
               {t('jsHome.replyBy', { day: formatDayIst(home.offer.replyDueAt), time: formatTimeIst(home.offer.replyDueAt) })}
             </Text>
-            <Text variant="muted">{t('jsHome.offerBody')}</Text>
+            <Text variant="muted">{t('jsHome.offerBodyApp')}</Text>
+            <Button label={t('next.jsOfferButton')} onPress={() => router.replace(routes.jobs)} testID="js-home-offer-reply" />
           </View>
         </Card>
       ) : null}
@@ -226,9 +224,6 @@ export function JobSeekerHomeView({ profileId, home, hero, belowHero }: { profil
         </Card>
       ) : null}
 
-      {!hasPartner && registrationDone ? (
-        <Button label={t('jsHome.referFriend')} variant="secondary" onPress={() => router.push(routes.registerReferral)} testID="js-home-refer" />
-      ) : null}
     </View>
   );
 }
