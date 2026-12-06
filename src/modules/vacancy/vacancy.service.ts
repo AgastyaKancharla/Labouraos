@@ -71,6 +71,9 @@ export const VACANCY_SALARY_PERIODS = ['monthly', 'daily'] as const;
 /** M2: a change to any of these runs the legal minimum wage check again. */
 const MINIMUM_WAGE_FIELDS = ['tradeSkill', 'salaryMinPaise', 'salaryMaxPaise', 'salaryPeriod', 'headcount'];
 
+/** The reason recorded for an owner's edit in the app (the staff edit asks a typed reason instead). */
+export const OWNER_EDIT_REASON = 'Changed by the owner in the Laboura app';
+
 /** Statuses a vacancy can be closed from (POST /vacancies/:id/close). */
 // pending_tl_check (25 Nov, B4): confirmed, waiting for the Team Lead's vacancy check.
 export const CLOSABLE_VACANCY_STATUSES = ['open', 'draft', 'awaiting_confirmation', 'pending_tl_check'];
@@ -102,9 +105,20 @@ export class VacancyService {
     return { shift: shiftLabel(shift), businessShiftId: shift.id, shiftStartTime: shift.startTime, shiftEndTime: shift.endTime };
   }
 
-  async update(id: string, dto: Record<string, unknown>, actor: EditActor | string) {
+  /**
+   * `options.ownerAccountId` (customer app v3, owner 6 Dec 2026): the business owner edits his own
+   * vacancy in the Laboura app. The caller (CustomerHiringService) has already checked that the
+   * vacancy is his; here every rule of the staff edit applies the same (M2: a confirmed vacancy goes
+   * back to "waiting for the owner", the minimum wage check runs again, the edit/confirm lock), except
+   * the staff edit permission. No staff id is written (status history has none; the audit row names
+   * `customer:<account>`).
+   */
+  async update(id: string, dto: Record<string, unknown>, actor: EditActor | string, options: { ownerAccountId?: string } = {}) {
+    const ownerAccountId = options.ownerAccountId ?? null;
     let editActor: EditActor;
-    if (typeof actor === 'string') {
+    if (ownerAccountId) {
+      editActor = { id: `customer:${ownerAccountId}`, role: 'business_owner' };
+    } else if (typeof actor === 'string') {
       const staff = await this.prisma.staff.findUnique({
         where: { id: actor },
         select: { id: true, role: true, teamLeadId: true },
@@ -147,13 +161,17 @@ export class VacancyService {
       throw new BadRequestException('tradeSkill is required');
     }
 
-    const { record, diff } = await this.editPolicyService.assertCanEdit({
-      actor: editActor,
-      entityType: 'vacancy',
-      entityId: id,
-      updates,
-      reason,
-    });
+    const { record, diff } = ownerAccountId
+      ? await this.ownerEditCheck(id, updates, reason)
+      : await this.editPolicyService.assertCanEdit({
+          actor: editActor,
+          entityType: 'vacancy',
+          entityId: id,
+          updates,
+          reason,
+        });
+    // Status history and trade suggestions name a staff member, never a customer account.
+    const historyStaffId = ownerAccountId ? null : editActor.id;
 
     if (!diff || !diff.hasChange) {
       return record;
@@ -236,12 +254,12 @@ export class VacancyService {
           subjectId: row.id,
           fromStatus,
           toStatus: 'awaiting_confirmation',
-          changedByStaffId: editActor.id,
-          reason: 'details_changed_owner_must_confirm_again',
+          changedByStaffId: historyStaffId,
+          reason: ownerAccountId ? 'details_changed_by_owner_in_app' : 'details_changed_owner_must_confirm_again',
         });
       }
-      if (typeof data.tradeSkill === 'string') {
-        await this.tradeService.recordSuggestion(tx, data.tradeSkill, editActor.id, 'vacancy', row.id);
+      if (typeof data.tradeSkill === 'string' && historyStaffId) {
+        await this.tradeService.recordSuggestion(tx, data.tradeSkill, historyStaffId, 'vacancy', row.id);
       }
       return row;
     });
@@ -271,6 +289,61 @@ export class VacancyService {
     }
 
     return updated;
+  }
+
+  /** The owner's edit in the app: the same load and diff as the staff edit, without the staff permission check. */
+  private async ownerEditCheck(id: string, updates: Record<string, unknown>, reason: string | undefined) {
+    const record = await this.editPolicyService.loadEntity('vacancy', id);
+    const diff = this.editPolicyService.diffAndValidateReason(record, updates, reason ?? OWNER_EDIT_REASON, 'vacancy');
+    return { record, diff };
+  }
+
+  /**
+   * Customer app v3 (owner, 6 Dec 2026): the business owner closes his own vacancy in the app, with a
+   * reason. The caller has checked the vacancy is his. Refused (409 VACANCY_NOT_CLOSABLE) when it is
+   * not open/draft/waiting, or while a hire is in progress on it (a selected person's fee is unpaid,
+   * or a paid person has not joined yet): those go through his agent. Writes no staff id.
+   * Upcoming interviews are cancelled by the caller (InterviewChangeService.cancelForOwner).
+   */
+  async closeByOwner(vacancyId: string, ownerAccountId: string, reason: string) {
+    const result = await this.prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ status: string; code: string; city: string }[]>(
+        Prisma.sql`SELECT "status", "code", "city" FROM "Vacancy" WHERE "id" = ${vacancyId} FOR UPDATE`,
+      );
+      if (!locked) throw new NotFoundException('Vacancy not found');
+      if (!CLOSABLE_VACANCY_STATUSES.includes(locked.status)) {
+        throw codedError(HttpStatus.CONFLICT, 'VACANCY_NOT_CLOSABLE', 'This vacancy is already closed or filled', { why: 'status', status: locked.status });
+      }
+      const hiring = await tx.placement.count({
+        where: { vacancyId, OR: [{ status: 'awaiting_payment' }, { status: 'confirmed', joinedDate: null }] },
+      });
+      if (hiring > 0) {
+        throw codedError(HttpStatus.CONFLICT, 'VACANCY_NOT_CLOSABLE', 'Someone selected for this vacancy has not joined yet. Ask us to close it.', { why: 'hire_in_progress' });
+      }
+      const changed = await tx.vacancy.updateMany({ where: { id: vacancyId, status: locked.status }, data: { status: 'cancelled' } });
+      if (changed.count !== 1) throw new ConflictException('This vacancy changed meanwhile. Open it again.');
+      await recordStatusChange(tx, {
+        subjectType: 'vacancy',
+        subjectId: vacancyId,
+        fromStatus: locked.status,
+        toStatus: 'cancelled',
+        changedByStaffId: null,
+        reason: `owner_closed_in_app:${reason}`,
+      });
+      return locked;
+    });
+    await this.auditService.log({
+      actorId: `customer:${ownerAccountId}`,
+      action: 'vacancy.closed_by_owner',
+      entityType: 'vacancy',
+      entityCode: result.code,
+      before: { status: result.status },
+      after: { status: 'cancelled' },
+      changedFields: ['status'],
+      reason: `Closed by the owner in the Laboura app: ${reason}`,
+      city: result.city ?? 'Bengaluru',
+    });
+    return this.prisma.vacancy.findUniqueOrThrow({ where: { id: vacancyId } });
   }
 
   /**

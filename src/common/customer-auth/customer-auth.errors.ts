@@ -50,6 +50,12 @@ export const CUSTOMER_ERROR_CODES = {
   SMS_NOT_AVAILABLE: 'SMS_NOT_AVAILABLE',
   /** "Edit my details" (owner, 6 Dec 2026): this field is locked (ID checked, ₹499 paid, agreement signed, owner only). */
   FIELD_LOCKED: 'FIELD_LOCKED',
+  /** Customer app v3 (owner, 6 Dec 2026): not one of this business's vacancies (404, same as one that does not exist). */
+  VACANCY_NOT_FOUND: 'VACANCY_NOT_FOUND',
+  /** The owner's "Close vacancy": already closed or filled, or someone selected has not joined yet (409, `why`). */
+  VACANCY_NOT_CLOSABLE: 'VACANCY_NOT_CLOSABLE',
+  /** Customer app v3 (6 Dec 2026): saying "no" to an offer counts as a hit; send again with confirmHit: true (409). */
+  CONFIRM_HIT: 'CONFIRM_HIT',
 } as const;
 
 export type CustomerErrorCode = (typeof CUSTOMER_ERROR_CODES)[keyof typeof CUSTOMER_ERROR_CODES];

@@ -25,6 +25,15 @@ import { MessageModule } from '../message/message.module';
 import { TradeModule } from '../trade/trade.module';
 import { CustomerProfileDetailsService } from './customer-profile-details.service';
 import { CustomerPhoneChangeService } from './customer-phone-change.service';
+import { CustomerHiringController } from './customer-hiring.controller';
+import { CustomerHiringService } from './customer-hiring.service';
+import { NotificationModule } from '../notification/notification.module';
+// Customer app v3 (6 Dec 2026): job seeker journey, payments, partner referrals and earnings.
+import { CustomerJourneyController } from './customer-journey.controller';
+import { CustomerJourneyService } from './customer-journey.service';
+import { CustomerPaymentsService } from './customer-payments.service';
+import { CustomerPartnerController } from './customer-partner.controller';
+import { CustomerPartnerService } from './customer-partner.service';
 
 /**
  * Customer app: self-registration, link issuing, Home status, vacancy drafts,
@@ -33,8 +42,9 @@ import { CustomerPhoneChangeService } from './customer-phone-change.service';
  * business, referral, consent and vacancy services. Agent A owns this folder.
  */
 @Module({
-  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule],
-  controllers: [CustomerAppController],
-  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService],
+  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule],
+  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController],
+  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
+    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService],
 })
 export class CustomerAppModule {}

@@ -69,6 +69,8 @@ export const CUSTOMER_EVENTS = {
   joining_moved: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   joining_day_check: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   hit_recorded: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
+  /** Customer app v3 (owner, 6 Dec 2026): "How is your new job?" on day 7 and day 30 after joining (in-app and push only). */
+  job_checkin: { category: 'job_updates', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: ['day'] },
   guarantee_countdown: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: ['daysLeft'] },
   refund_approved: { category: 'service', priority: 'normal', businessOwnersOnly: true, audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   refund_paid: { category: 'service', priority: 'normal', businessOwnersOnly: true, audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
@@ -84,6 +86,8 @@ export const CUSTOMER_EVENTS = {
   selected_pay_fee: { category: 'service', priority: 'urgent', audience: ['business'], deepLink: '/home', vars: ['hours'] },
   claim_decided: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
   replacement_found: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** Customer app v3 (owner, 6 Dec 2026): 9 AM on a day with interviews, once per business (the times are in the app). */
+  interviews_today: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: ['count'] },
 
   // --- Referral partner journey ---
   referral_registered: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: ['firstName'] },
