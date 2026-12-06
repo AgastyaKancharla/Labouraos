@@ -24,6 +24,7 @@ import type {
   VacancySummary,
   LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
 } from './types';
+import type { BusinessPartnerApi } from './v3b';
 
 /**
  * Everything the screens can ask the server. Two implementations:
@@ -32,7 +33,7 @@ import type {
  * EXPO_PUBLIC_API_MODE. Token refresh and the installation header happen in
  * the HTTP client, never in screens.
  */
-export interface CustomerApi {
+export interface CustomerApi extends BusinessPartnerApi {
   /** GET /config: is Google on, its client ids, OTP test mode. */
   config(): Promise<AppConfig>;
 

@@ -58,10 +58,11 @@ describe('Payout details in the app', () => {
     await waitFor(() => expect(steps.submitPayout).toHaveBeenCalledWith(TOKEN, expect.any(String), '654321', { method: 'bank', accountNumber: '123456784321', ifsc: 'HDFC0001234' }));
   });
 
-  it('a partner is sent to their own steps, and a branch manager cannot add the business refund details', async () => {
+  it('6 Dec (v3): a partner changes his UPI ID here, told about the 48-hour wait; a branch manager cannot add the business refund details', async () => {
     const first = await renderPayout(refProfile);
-    expect(await screen.findByTestId('payout-partner')).toBeTruthy();
-    expect(first.api.payoutLink).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('payout-form')).toBeTruthy();
+    expect(screen.getByTestId('payout-partner-rule')).toHaveTextContent(/48 hours/);
+    expect(first.api.payoutLink).toHaveBeenCalledWith('p-ref');
     first.unmount();
     const branch = await renderPayout({ ...bizProfile, businessRole: 'manager', branchName: 'Jayanagar' } as ProfileSummary);
     expect(await screen.findByTestId('payout-owner-only')).toBeTruthy();

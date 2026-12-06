@@ -4,6 +4,7 @@ import { dec3Ml } from './dec3.ml';
 import { dec4Ml } from './dec4.ml';
 import { dec5Ml } from './dec5.ml';
 import { dec6Ml } from './dec6.ml';
+import { dec6v3bMl } from './dec6v3b.ml';
 import { dec4IvMl } from './dec4iv.ml';
 import { appv3Ml } from './appv3.ml';
 
@@ -14,6 +15,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec4Ml,
   ...dec5Ml,
   ...dec6Ml,
+  ...dec6v3bMl,
   ...dec4IvMl,
   ...appv3Ml,
   // fixes17

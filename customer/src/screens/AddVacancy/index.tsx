@@ -254,7 +254,7 @@ export default function AddVacancy() {
 const ADD_SHIFT = '__add__';
 
 /** The vacancy's shift: one of the business's own shifts, or add one here (17 Nov). */
-function ShiftPicker({ profileId, value, onChange, error }: { profileId: string; value: string; onChange: (id: string) => void; error: string | null }) {
+export function ShiftPicker({ profileId, value, onChange, error }: { profileId: string; value: string; onChange: (id: string) => void; error: string | null }) {
   const { t } = useI18n();
   const shifts = useShifts(profileId);
   const list = shifts.data ?? [];

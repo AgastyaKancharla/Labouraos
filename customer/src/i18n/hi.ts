@@ -4,6 +4,7 @@ import { dec3Hi } from './dec3.hi';
 import { dec4Hi } from './dec4.hi';
 import { dec5Hi } from './dec5.hi';
 import { dec6Hi } from './dec6.hi';
+import { dec6v3bHi } from './dec6v3b.hi';
 import { dec4IvHi } from './dec4iv.hi';
 import { appv3Hi } from './appv3.hi';
 
@@ -14,6 +15,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...dec4Hi,
   ...dec5Hi,
   ...dec6Hi,
+  ...dec6v3bHi,
   ...dec4IvHi,
   ...appv3Hi,
   // fixes17

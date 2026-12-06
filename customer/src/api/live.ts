@@ -3,6 +3,7 @@ import type { SessionStore } from '@/auth/session';
 import type { ApiClient } from './client';
 import type { CustomerApi } from './customerApi';
 import { isApiError } from './errors';
+import { liveBusinessPartnerApi } from './v3b';
 import type { BusinessInterview,
   Trade,
   BusinessShift,
@@ -859,5 +860,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       await api.post('/me/deletion', { refundLossAcknowledged: acceptGuaranteeLoss });
       return { status: 'requested' };
     },
+
+    // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).
+    ...liveBusinessPartnerApi({ api, profilePath, verifyStepUp }),
   };
 }
