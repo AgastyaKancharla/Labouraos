@@ -32,6 +32,8 @@ export const DAILY_JOB_PATTERNS = {
   shortageTasks: '15 6 * * *',
   /** N5: the win-back call list is ready before the working day starts. */
   winBack: '30 6 * * *',
+  /** Customer app v3 (6 Dec 2026): 9 AM, when the app's quiet hours end — "interviews today" to each business. */
+  businessInterviewDay: '0 9 * * *',
 } as const;
 
 export type DailyJobName = keyof typeof DAILY_JOB_PATTERNS;

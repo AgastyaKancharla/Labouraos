@@ -317,6 +317,31 @@ export class InterviewChangeService {
       };
     }
 
+    return this.cancelLoaded(interview, actor.id, actor.id, reason, note, now);
+  }
+
+  /**
+   * Customer app v3 (owner, 6 Dec 2026): the business owner closed the vacancy in the app, so its
+   * offered or booked interviews (no result, slot not over) are cancelled the usual way: no hit,
+   * he is freed, both sides told. The caller checked the vacancy is the owner's; an interview that
+   * cannot change any more (its slot is over, a result is in) is left as it is (`skipped`).
+   */
+  async cancelForOwner(ownerAccountId: string, interviewId: string, reason: 'business_filled_elsewhere' | 'vacancy_changed') {
+    const interview = await this.load(interviewId);
+    const now = this.clock.now();
+    if (changeBlockedReason(interview, now)) return { id: interview.id, code: interview.code, status: interview.status, skipped: true };
+    try {
+      return { ...(await this.cancelLoaded(interview, `customer:${ownerAccountId}`, null, reason, null, now)), skipped: false };
+    } catch (error) {
+      // It changed meanwhile (a result, the slot started): leave it, the agent sees it.
+      if ((error as { getStatus?: () => number }).getStatus?.() === HttpStatus.CONFLICT) {
+        return { id: interview.id, code: interview.code, status: interview.status, skipped: true };
+      }
+      throw error;
+    }
+  }
+
+  private async cancelLoaded(interview: LoadedInterview, auditActorId: string, staffId: string | null, reason: CancelReason, note: string | null, now: Date) {
     const changed = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Interview" WHERE "id" = ${interview.id} FOR UPDATE`);
       const current = await tx.interview.findUnique({ where: { id: interview.id } });
@@ -325,12 +350,12 @@ export class InterviewChangeService {
       if (blocked) throw codedError(HttpStatus.CONFLICT, 'INTERVIEW_NOT_CHANGEABLE', blocked);
       const update = await tx.interview.updateMany({
         where: { id: current.id, status: current.status, resultRecordedAt: null },
-        data: { status: 'cancelled', cancelReason: reason, cancelNote: note, cancelledAt: now, cancelledByStaffId: actor.id },
+        data: { status: 'cancelled', cancelReason: reason, cancelNote: note, cancelledAt: now, cancelledByStaffId: staffId },
       });
       if (update.count !== 1) throw codedError(HttpStatus.CONFLICT, 'INTERVIEW_NOT_CHANGEABLE', 'This interview changed meanwhile. Open it again.');
       await recordStatusChange(tx, {
         subjectType: 'interview', subjectId: current.id, fromStatus: current.status, toStatus: 'cancelled',
-        changedByStaffId: actor.id, reason, changedAt: now,
+        changedByStaffId: staffId, reason, changedAt: now,
       });
       await tx.visitAssignment.updateMany({
         where: { purpose: 'interview_attendance', relatedType: 'interview', relatedId: current.id, status: { in: ['pending', 'assigned'] } },
@@ -356,7 +381,7 @@ export class InterviewChangeService {
     }
     const callOwner = Boolean(interview.businessDetailsSentAt);
     await this.audit.log({
-      actorId: actor.id,
+      actorId: auditActorId,
       action: 'interview.cancelled',
       entityType: 'Interview',
       entityCode: interview.code,

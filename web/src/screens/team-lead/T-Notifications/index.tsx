@@ -39,6 +39,7 @@ const TYPE: Record<string, string> = {
   signup_visit_request: 'Visits',
   field_visit_assigned: 'Visits',
   vacancy_details_wrong: 'Owners',
+  vacancy_owner_changed: 'Owners',
   business_assigned: 'Owners',
   whatsapp_waiting: 'WhatsApp and calls',
   whatsapp_link_failed: 'WhatsApp and calls',

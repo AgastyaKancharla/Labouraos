@@ -116,6 +116,9 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   replacement_found: {
     en: { title: 'Replacement found', body: 'Laboura found a replacement candidate for you. Open Laboura.' },
   },
+  interviews_today: {
+    en: { title: 'Interviews today', body: '{count} candidate interviews at your business today. Open Laboura for the times.' },
+  },
   referral_registered: {
     en: { title: 'New referral', body: '{firstName} registered with your link.' },
   },
