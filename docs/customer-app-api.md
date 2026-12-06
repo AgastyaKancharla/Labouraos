@@ -1591,5 +1591,8 @@ one open request per account (`{ "requested": true, "alreadyOpen": true }`). The
 it is him and changes the number with the staff edit (OTP on the new number). **Staff edits follow through:** when a
 job seeker's, partner's or business's number is changed by staff, the app account on the old number with an active
 profile on that record (a business: owner level, no branch) moves to the new number too and all its sessions end;
+the account's OTHER records and branch contacts on the old number move with it in the same transaction (so none of
+its profiles is revoked; each moved record's old number gets `phone_number_changed`; a record whose move would clash
+with another record, or a banned new number, is skipped and logged as `customer.phone_follow_record_skipped`);
 if another app account already has the new number it is left alone (`customer.phone_follow_skipped`).
 

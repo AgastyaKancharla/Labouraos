@@ -168,7 +168,7 @@ export class ReferralService {
       // M3: the old number is told.
       await sendPhoneChangedNotice(this.messaging, { subjectType: 'referral', subjectId: updated.id, code: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone });
       // 6 Dec 2026: the partner's Laboura app account on the old number moves with the record (lost old SIM).
-      await moveCustomerAccountWithRecord(this.prisma, this.auditService, { subjectType: 'referral', subjectId: updated.id, subjectCode: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone, actorId: editActor.id, now: this.customerClock?.now() ?? new Date() });
+      await moveCustomerAccountWithRecord(this.prisma, this.auditService, { subjectType: 'referral', subjectId: updated.id, subjectCode: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone, actorId: editActor.id, now: this.customerClock?.now() ?? new Date(), messaging: this.messaging });
     }
 
     await this.editPolicyService.logEdit({

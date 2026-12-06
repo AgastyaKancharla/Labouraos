@@ -1666,7 +1666,7 @@ export class JobSeekerService {
       // M3: the old number is told.
       await sendPhoneChangedNotice(this.messagingService, { subjectType: 'job_seeker', subjectId: updated.id, code: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone });
       // 6 Dec 2026: his Laboura app account on the old number moves with the record (lost old SIM).
-      await moveCustomerAccountWithRecord(this.prisma, this.auditService, { subjectType: 'job_seeker', subjectId: updated.id, subjectCode: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone, actorId: editActor.id, now });
+      await moveCustomerAccountWithRecord(this.prisma, this.auditService, { subjectType: 'job_seeker', subjectId: updated.id, subjectCode: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone, actorId: editActor.id, now, messaging: this.messagingService });
     }
 
     let guaranteeFloorPaise = updated.guaranteeFloorPaise;

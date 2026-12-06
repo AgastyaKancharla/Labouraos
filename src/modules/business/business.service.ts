@@ -224,7 +224,7 @@ export class BusinessService {
       // M3: the old number is told.
       await sendPhoneChangedNotice(this.messaging, { subjectType: 'business', subjectId: updated.id, code: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone });
       // 6 Dec 2026: the owner's Laboura app account on the old number moves with the record (lost old SIM).
-      await moveCustomerAccountWithRecord(this.prisma, this.auditService, { subjectType: 'business', subjectId: updated.id, subjectCode: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone, actorId: editActor.id, now: this.clock.now() });
+      await moveCustomerAccountWithRecord(this.prisma, this.auditService, { subjectType: 'business', subjectId: updated.id, subjectCode: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone, actorId: editActor.id, now: this.clock.now(), messaging: this.messaging });
     }
 
     await this.editPolicyService.logEdit({
