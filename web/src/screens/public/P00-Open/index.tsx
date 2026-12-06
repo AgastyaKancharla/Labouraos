@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useT } from '../../../i18n/I18nProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { registrationApi, type RegistrationOpen } from '../shared/api';
+import { registrationApi } from '../shared/api';
 import { registrationSession, STEP_SCREEN, useRegistrationStatus, useRegistrationToken } from '../shared/registration';
-import { ActionError, LinkProblem, Loading, Muted, OtpBlock, PageTitle, Row, Warn } from '../shared/ui';
+import { ActionError, LinkProblem, Loading, Muted, NoSmartphoneHint, OtpBlock, PageTitle, Row, Warn } from '../shared/ui';
 
 /**
  * P00-Open (the SMS link) and P02r-Resume (the same link opened again).
@@ -27,8 +27,6 @@ export default function RegistrationOpen() {
 
   const data = status.data;
   const open = data && !data.otpRequired ? data : null;
-  const nothingDone = open ? !open.steps.consent && !open.steps.selfie && !open.steps.idCheck && !open.steps.payment : false;
-
   // 4 Dec 2026 (live test): someone on older terms with a step left (e.g. the selfie) reads the updated
   // terms first; accepting them carries on to that step (P-Reconsent → STEP_SCREEN).
   const termsFirst = Boolean(open?.reconsent?.needsReconsent);
@@ -37,16 +35,14 @@ export default function RegistrationOpen() {
     if (!open) return;
     if (termsFirst) navigate(to('P-Reconsent', { token }), { replace: true });
     else if (open.currentStep === 'complete') navigate(to('P02b-Paid', { token }), { replace: true });
-    else if (nothingDone) navigate(to(STEP_SCREEN[open.currentStep], { token }), { replace: true });
-  }, [open, termsFirst, nothingDone, navigate, to, token]);
+    // 7 Dec: after the code he goes straight to the step where he stopped (the progress already showed before the code).
+    else navigate(to(STEP_SCREEN[open.currentStep], { token }), { replace: true });
+  }, [open, termsFirst, navigate, to, token]);
 
   if (status.isLoading) return <Loading />;
   if (status.error || !data) return <LinkProblem error={status.error} onRetry={() => void status.refetch()} />;
 
-  if (open) {
-    if (termsFirst || open.currentStep === 'complete' || nothingDone) return <Loading />;
-    return <Resume status={open} onContinue={() => navigate(to(STEP_SCREEN[open.currentStep], { token }))} />;
-  }
+  if (open) return <Loading />;
 
   const verify = async () => {
     if (!requestId || code.length !== 6) return;
@@ -72,21 +68,30 @@ export default function RegistrationOpen() {
     [t('pub.open.step4'), t('pub.open.min1')],
   ];
 
+  // 7 Dec: someone coming back sees which steps are done and which are left before asking for the code.
+  const progress = data.otpRequired ? data.progress : undefined;
+  const doneCount = progress ? [progress.consent, progress.selfie, progress.payment, progress.idCheck].filter(Boolean).length : 0;
+  const returning = doneCount > 0;
+  const tag = (isDone: boolean) => (isDone ? <span className="tag tg">{t('pub.resume.done')}</span> : <span className="tag tn">{t('pub.resume.toDo')}</span>);
+
   return (
     <>
-      <PageTitle emoji="👋">{t('pub.open.title')}</PageTitle>
-      <Muted>{t('pub.open.intro')}</Muted>
+      <PageTitle emoji="👋">{returning ? t('pub.open.welcomeBack') : t('pub.open.title')}</PageTitle>
+      <Muted>{returning ? t('pub.open.progressIntro', { done: doneCount }) : t('pub.open.intro')}</Muted>
       {data.otpRequired && data.termsUpdateDue ? (
         <Warn>{t('pub.open.termsUpdated')}</Warn>
       ) : (
         data.otpRequired && data.registrationComplete && <Warn>{t('pub.open.alreadyComplete')}</Warn>
       )}
       <div className="card lb-pub-steps">
-        {steps.map(([label, time]) => (
-          <Row key={label} label={label}>
-            <span className="sub">{time}</span>
-          </Row>
-        ))}
+        {steps.map(([label, time], index) => {
+          const isDone = progress ? [progress.consent, progress.selfie, progress.payment, progress.idCheck][index] : false;
+          return (
+            <Row key={label} label={label}>
+              {returning ? tag(Boolean(isDone)) : <span className="sub">{time}</span>}
+            </Row>
+          );
+        })}
       </div>
       <OtpBlock
         maskedPhone={data.maskedPhone}
@@ -96,7 +101,7 @@ export default function RegistrationOpen() {
         code={code}
         onCode={setCode}
         invalid={Boolean(verifyError)}
-        hint={t('pub.open.noSmartphone')}
+        hint={<NoSmartphoneHint text={t('pub.open.noSmartphone')} />}
       />
       <ActionError error={verifyError} />
       {requestId && (
@@ -104,44 +109,6 @@ export default function RegistrationOpen() {
           {t('common.continue')}
         </button>
       )}
-    </>
-  );
-}
-
-function Resume({ status, onContinue }: { status: RegistrationOpen; onContinue: () => void }) {
-  const t = useT();
-  const done = [status.steps.consent, status.steps.selfie, status.steps.payment, status.steps.idCheck].filter(Boolean).length;
-  const paymentTag =
-    status.payment.state === 'failed'
-      ? { cls: 'tag ta', text: t('pub.resume.lastTryFailed') }
-      : status.payment.state === 'confirming'
-        ? { cls: 'tag ta', text: t('pub.resume.confirming') }
-        : status.payment.state === 'pending'
-          ? { cls: 'tag ta', text: t('pub.resume.notPaidYet') }
-          : { cls: 'tag tn', text: t('pub.resume.toDo') };
-  const tag = (isDone: boolean) => (isDone ? <span className="tag tg">{t('pub.resume.done')}</span> : <span className="tag tn">{t('pub.resume.toDo')}</span>);
-  const nextLabel: Record<string, string> = {
-    consent: t('pub.resume.continueConsent'),
-    selfie: t('pub.resume.continueSelfie'),
-    id_check: t('pub.resume.continueId'),
-    payment: t('pub.resume.continuePayment'),
-  };
-  return (
-    <>
-      <PageTitle emoji="👋">{t('pub.resume.title', { name: status.firstName })}</PageTitle>
-      <Muted>{t('pub.resume.intro', { done })}</Muted>
-      <div className="card lb-pub-steps">
-        <Row label={t('pub.open.step1')}>{tag(status.steps.consent)}</Row>
-        <Row label={t('pub.resume.selfie')}>{tag(status.steps.selfie)}</Row>
-        {/* Rev 211: Consent → Selfie → Payment → ID check. */}
-        <Row label={t('pub.open.step3')}>
-          {status.steps.payment ? <span className="tag tg">{t('pub.resume.done')}</span> : <span className={paymentTag.cls}>{paymentTag.text}</span>}
-        </Row>
-        <Row label={t('pub.resume.id')}>{tag(status.steps.idCheck)}</Row>
-      </div>
-      <button type="button" className="btn bp full" onClick={onContinue}>
-        {nextLabel[status.currentStep] ?? t('common.continue')}
-      </button>
     </>
   );
 }

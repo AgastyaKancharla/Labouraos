@@ -31,6 +31,7 @@ export default function PartnerTermsPage() {
     enabled: Boolean(status && requestId),
     retry: false,
   });
+  const [read, setRead] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreeRecording, setAgreeRecording] = useState(false);
   const [agreeIdCheck, setAgreeIdCheck] = useState(false);
@@ -77,7 +78,7 @@ export default function PartnerTermsPage() {
       </div>
       {d.summaryHtml ? (
         // Referral Partner Terms v1.0 (rev 176): "In short", then the full terms.
-        <LegalSummary summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml ?? null} version={d.version} />
+        <LegalSummary summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml ?? null} version={d.version} onRead={() => setRead(true)} />
       ) : d.termsHtml && (
         <details className="card lb-pub-terms">
           <summary>{t('partner.terms.readFull')}</summary>
@@ -85,10 +86,10 @@ export default function PartnerTermsPage() {
           <div dangerouslySetInnerHTML={{ __html: d.termsHtml }} />
         </details>
       )}
-      <Choice checked={agreeTerms} onChange={setAgreeTerms} title={t('partner.terms.agreeTerms')} />
-      <Choice checked={agreeRecording} onChange={setAgreeRecording} title={t('partner.terms.agreeRecording')} description={t('pub.consent.recordText')} />
+      <Choice checked={agreeTerms} onChange={setAgreeTerms} title={t('partner.terms.agreeTerms')} disabled={Boolean(d.summaryHtml) && !read} />
+      <Choice checked={agreeRecording} onChange={setAgreeRecording} title={t('partner.terms.agreeRecording')} description={t('pub.consent.recordText')} disabled={Boolean(d.summaryHtml) && !read} />
       {/* S2: the separate ID-check consent for partners. */}
-      <Choice checked={agreeIdCheck} onChange={setAgreeIdCheck} title={t('legal.partner.idCheck')} />
+      <Choice checked={agreeIdCheck} onChange={setAgreeIdCheck} title={t('legal.partner.idCheck')} disabled={Boolean(d.summaryHtml) && !read} />
       {!(agreeTerms && agreeRecording && agreeIdCheck) && <span className="sub">{t('legal.updated.needAll')}</span>}
       <ActionError error={error} />
       <button type="button" className="btn bp full" disabled={!agreeTerms || !agreeRecording || !agreeIdCheck || saving} aria-busy={saving || undefined} onClick={() => void submit()}>

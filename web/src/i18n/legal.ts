@@ -7,6 +7,7 @@ export const legalEn = {
   'screen.P-PartnerReconsent': 'Updated terms',
   'legal.inShort': 'In short',
   'legal.readFull': 'Read the full terms',
+  'legal.scrollToTick': 'Scroll down and read to the end of the terms to unlock the boxes below.',
   'legal.version': 'Version {version}',
   'legal.loading': 'Loading the terms…',
   'legal.footer.grievance': 'Grievance Officer: {contact}',

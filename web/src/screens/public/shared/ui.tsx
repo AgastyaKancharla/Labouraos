@@ -206,6 +206,23 @@ const MAX_RESENDS = 3;
  * the sixth digit submits it — signing or confirming in the same step, with no
  * second button. `submitting` shows that the code is being checked.
  */
+/**
+ * "No smartphone?" kept out of the way: a small tap opens the line (7 Dec, owner). Most people have a
+ * phone, so the page does not spend its first screen on it.
+ */
+export function NoSmartphoneHint({ text }: { text: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="sub">
+      <button type="button" className="lb-linkbtn" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        {t('pub.open.noSmartphoneTitle')}
+      </button>
+      {open && <span> {text}</span>}
+    </span>
+  );
+}
+
 export function OtpBlock({
   maskedPhone,
   send,

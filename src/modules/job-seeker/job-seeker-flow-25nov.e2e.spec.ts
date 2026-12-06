@@ -133,10 +133,9 @@ describe('Job seeker order Consent → Selfie → Payment → ID check (rev 211)
     expect(waiting).toMatchObject({ status: 'paid_waiting_id', guaranteeStartsAt: null });
     expect(waiting.paymentReceivedAt?.getTime()).toBe(paidAt.getTime());
     expect(await prisma.statusHistory.count({ where: { subjectId: s.id, toStatus: 'paid_waiting_id', reason: 'paid_waiting_for_id' } })).toBe(1);
-    // "Payment received, only your ID check is left" with his link, once for this payment.
-    const received = await prisma.messageLog.findMany({ where: { subjectId: s.id, template: 'payment_received_id_left', relatedId: payment.id, status: { not: 'failed' } } });
-    expect(received).toHaveLength(1);
-    expect(received[0].channel).toBe('whatsapp');
+    // 7 Dec: no "payment received" message the moment he pays (he is on his link); only after 5 idle minutes.
+    expect(await prisma.messageLog.count({ where: { subjectId: s.id, template: 'payment_received_id_left' } })).toBe(0);
+    void payment;
 
     const idAt = new Date();
     await passedId(s.id, idAt);
@@ -190,15 +189,46 @@ describe('Job seeker order Consent → Selfie → Payment → ID check (rev 211)
     for (const purpose of JOB_SEEKER_REQUIRED_CONSENT_PURPOSES) {
       await app.get(ConsentService).grant({ subjectType: 'job_seeker', subjectId: s.id, purpose, noticeVersion: DEFAULT_NOTICE_VERSION, language: 'en', method: 'sms_link' });
     }
-    await flow.afterSelfie({ jobSeekerId: s.id, now: new Date() });
-    await flow.afterSelfie({ jobSeekerId: s.id, now: new Date() });
+    // The moment his selfie is saved nothing goes (he is on his link); the 5-minute sweep sends it after 5 idle minutes.
+    await prisma.jobSeeker.update({ where: { id: s.id }, data: { photoTakenAt: new Date(Date.now() - 6 * 60 * 1000) } });
+    expect(await prisma.messageLog.count({ where: { subjectId: s.id, template: 'details_saved_pay_next' } })).toBe(0);
+    const daytime = new Date();
+    daytime.setUTCHours(6, 0, 0, 0); // 11:30 AM IST, outside the quiet hours
+    const idle = new Date(daytime.getTime() + 10 * 60 * 1000);
+    await prisma.jobSeeker.update({ where: { id: s.id }, data: { photoTakenAt: new Date(idle.getTime() - 6 * 60 * 1000) } });
+    await flow.sendProgressReminders(idle);
+    await flow.sendProgressReminders(idle);
     const rows = await prisma.messageLog.findMany({ where: { subjectId: s.id, template: 'details_saved_pay_next', status: { not: 'failed' } } });
     expect(rows).toHaveLength(1);
     expect(await prisma.publicLink.count({ where: { subjectId: s.id, purpose: 'registration' } })).toBe(1);
     // Without full consent nothing goes.
     const partial = await seeker();
-    await flow.afterSelfie({ jobSeekerId: partial.id, now: new Date() });
+    await prisma.jobSeeker.update({ where: { id: partial.id }, data: { photoTakenAt: new Date(idle.getTime() - 6 * 60 * 1000) } });
+    await flow.sendProgressReminders(idle);
     expect(await prisma.messageLog.count({ where: { subjectId: partial.id, template: 'details_saved_pay_next' } })).toBe(0);
+  });
+
+  it('paid, ID not passed: "payment received, only your ID check is left" goes only after 5 idle minutes, once, by day', async () => {
+    const { seeker: s, payment } = await paidWaiting(1 / 24);
+    const daytime = new Date();
+    daytime.setUTCHours(6, 0, 0, 0); // 11:30 AM IST
+    // Just paid (3 minutes): he is still on his link, nothing goes.
+    await prisma.jobSeeker.update({ where: { id: s.id }, data: { paymentReceivedAt: new Date(daytime.getTime() - 3 * 60 * 1000) } });
+    await flow.sendProgressReminders(daytime);
+    expect(await prisma.messageLog.count({ where: { subjectId: s.id, template: 'payment_received_id_left' } })).toBe(0);
+    // 6 idle minutes by day: once, with his link.
+    await prisma.jobSeeker.update({ where: { id: s.id }, data: { paymentReceivedAt: new Date(daytime.getTime() - 6 * 60 * 1000) } });
+    await flow.sendProgressReminders(daytime);
+    await flow.sendProgressReminders(daytime);
+    const received = await prisma.messageLog.findMany({ where: { subjectId: s.id, template: 'payment_received_id_left', relatedId: payment.id, status: { not: 'failed' } } });
+    expect(received).toHaveLength(1);
+    // At night nothing goes.
+    const { seeker: night, payment: nightPayment } = await paidWaiting(1 / 24);
+    const midnight = new Date();
+    midnight.setUTCHours(19, 0, 0, 0); // 12:30 AM IST
+    await prisma.jobSeeker.update({ where: { id: night.id }, data: { paymentReceivedAt: new Date(midnight.getTime() - 6 * 60 * 1000) } });
+    expect(await flow.sendProgressReminders(midnight)).toMatchObject({ sent: 0, quietHours: true });
+    expect(await prisma.messageLog.count({ where: { subjectId: night.id, template: 'payment_received_id_left', relatedId: nightPayment.id } })).toBe(0);
   });
 
   it('a failed ID check of a paid job seeker tells him what went wrong and how to ask for a refund (never before payment)', async () => {

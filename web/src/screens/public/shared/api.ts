@@ -29,6 +29,8 @@ export interface RegistrationLocked {
   registrationClosed?: boolean;
   /** 3 Dec: he agreed to older terms; "updated terms" shows before the code. Optional for older servers. */
   termsUpdateDue?: boolean;
+  /** 7 Dec: which steps are done, shown before the code (nothing else about him). Optional for older servers. */
+  progress?: { consent: boolean; selfie: boolean; payment: boolean; idCheck: boolean };
 }
 
 export interface RegistrationOpen {

@@ -24,7 +24,9 @@ describe('P00-Open / P02r-Resume', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send code to ******2345' }));
     expect(api.calls('POST /consent/send-otp')[0]!.body).toEqual({ token: TOKEN });
     expect(screen.getByText('Code sent to ******2345')).toBeInTheDocument();
-    expect(screen.getByText(/No smartphone\?/)).toBeInTheDocument();
+    // "No smartphone?" is a small tap (7 Dec): the line opens when he taps it.
+    await userEvent.click(screen.getByRole('button', { name: 'No smartphone?' }));
+    expect(screen.getByText(/Open this link on a family member/)).toBeInTheDocument();
     const continueButton = screen.getByRole('button', { name: 'Continue' });
     expect(continueButton).toBeDisabled();
     expect(screen.getByRole('button', { name: /Send again in/ })).toBeDisabled();
@@ -74,22 +76,31 @@ describe('P00-Open / P02r-Resume', () => {
     expect(screen.queryByRole('button', { name: 'Continue to the selfie' })).not.toBeInTheDocument();
   });
 
-  it('opening the link again shows the finished steps and carries on (P02r)', async () => {
-    verifiedInThisTab();
-    mockApi({
-      [`GET /registration/${TOKEN}/status`]: openStatus({
+  // 7 Dec (owner): a returning person sees which steps are done BEFORE the code, and after the code goes
+  // straight to the step where he stopped (no second summary page).
+  it('opening the link again shows the finished steps before the code, then goes straight to the step he stopped at', async () => {
+    const api = mockApi({
+      [`GET /registration/${TOKEN}/status`]: { ...locked, progress: { consent: true, selfie: true, payment: false, idCheck: true } },
+      'POST /consent/send-otp': { requestId: 'req-1', phone: '******2345' },
+      [`POST /registration/${TOKEN}/verify-otp`]: openStatus({
         currentStep: 'payment',
         steps: { consent: true, selfie: true, idCheck: true, payment: false },
-        payment: { state: 'failed', amountPaise: 49900, upiReference: null, confirmedAt: null, guaranteeEndsAt: null, paymentId: null },
       }),
     });
     render();
-    expect(await screen.findByRole('heading', { name: 'Welcome back, Kavya' })).toBeInTheDocument();
-    expect(screen.getByText('You’ve already done 3 of 4 steps. You won’t be asked again.'.replace(/’/g, "'"))).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Welcome back' })).toBeInTheDocument();
+    expect(screen.getByText("3 of 4 steps done. You won't be asked again.")).toBeInTheDocument();
     expect(screen.getAllByText('Done')).toHaveLength(3);
-    expect(screen.getByText("Last try didn't go through")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Continue to payment' }));
+    expect(screen.getAllByText('To do')).toHaveLength(1);
+    expect(screen.queryByText(/come back to this link/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Kavya/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Send code to ******2345' }));
+    await userEvent.click(screen.getAllByRole('textbox')[0]!);
+    await userEvent.paste('123456');
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(api.calls(`POST /registration/${TOKEN}/verify-otp`)).toHaveLength(1);
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Welcome back, Kavya' })).not.toBeInTheDocument();
   });
 
   it('explains an expired link and offers no retry for it', async () => {
