@@ -260,6 +260,7 @@ describe('Security Fix: Fail-Closed Incoming Webhooks & Secret Enforcement', () 
         const controller = new PaymentController(
           { simulateMockWebhook: jest.fn() } as unknown as PaymentService,
           {} as unknown as UpiCollectionService,
+          {} as never,
         );
         await expect(controller.simulateWebhook({ gatewayReference: 'test' })).rejects.toThrow(
           NotFoundException,
