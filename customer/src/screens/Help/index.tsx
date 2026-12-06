@@ -10,7 +10,7 @@ import { RadioGroup, SelectField, TimeField, formatClock } from '@/components/fo
 import { useI18n, type MessageKey } from '@/i18n';
 import type { Accent } from '@/theme';
 
-const TOPICS: CallbackTopic[] = ['registration', 'payment', 'interview', 'refund', 'business', 'referral', 'other'];
+const TOPICS: CallbackTopic[] = ['registration', 'payment', 'interview', 'refund', 'business', 'referral', 'profile_change', 'other'];
 /** Each short answer gets its own colour and drawn icon (the words carry the meaning). */
 const FAQ: [MessageKey, MessageKey, IconName, Accent][] = [
   ['help.faq1q', 'help.faq1a', 'rupee', 'good'],

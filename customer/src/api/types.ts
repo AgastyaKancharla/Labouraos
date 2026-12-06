@@ -105,7 +105,8 @@ export interface OtpProof {
   code: string;
 }
 
-export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms';
+/** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
+export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';
 
 export interface OtpSent {
   requestId: string;
@@ -556,7 +557,8 @@ export interface VacancyDraft {
 
 // ---------------------------------------------------------------- help, privacy
 
-export type CallbackTopic = 'registration' | 'payment' | 'interview' | 'refund' | 'business' | 'referral' | 'other';
+/** profile_change (6 Dec 2026): "Ask us to change" a detail the app cannot change any more. */
+export type CallbackTopic = 'registration' | 'payment' | 'interview' | 'refund' | 'business' | 'referral' | 'profile_change' | 'other';
 
 export interface CallbackRequest {
   profileId: string | null;
@@ -566,6 +568,8 @@ export interface CallbackRequest {
   /** IST "HH:MM", any time of day, for "later". */
   from?: string | null;
   to?: string | null;
+  /** A short note for the agent (200 characters, no numbers): "Wants to change: Full name, Date of birth". */
+  note?: string | null;
 }
 
 /** What the law makes Laboura keep after a deletion (GET /me/deletion). */
@@ -633,4 +637,36 @@ export interface ReusableDetails {
   latitude: number | null;
   longitude: number | null;
   businessName: string | null;
+}
+
+// ---------------------------------------------------------------- my details (6 Dec 2026)
+
+/**
+ * Why a detail cannot be changed in the app (the server decides; the app only shows it):
+ * id_verified / id_checking — checked from (or being checked against) his ID;
+ * paid — a job seeker's job preferences after the ₹499 (they decide a suitable offer);
+ * agreement_signed — a business's checked details after the agreement;
+ * owner_only — a business manager / branch profile: only the owner changes them.
+ */
+export type DetailsLockReason = 'id_verified' | 'id_checking' | 'paid' | 'agreement_signed' | 'owner_only';
+
+/** One detail's value. Field names are the registration body's (docs/customer-app-api.md). */
+export type DetailsValue = string | number | boolean | string[] | TradeYears[] | null;
+
+/** GET /me/profiles/:id/details. `values` keys = the wire names (name, dateOfBirth, locality…); only keys the server sends are shown. */
+export interface ProfileDetails {
+  profileId: string;
+  kind: ProfileKind;
+  code: string | null;
+  /** False for a business manager / branch profile (everything is locked owner_only). */
+  canEdit: boolean;
+  values: Record<string, DetailsValue>;
+  locked: Partial<Record<string, DetailsLockReason>>;
+}
+
+/** "I don't have my old number" (6 Dec 2026): the new number is proven by a code; an agent calls it and changes the number. */
+export interface PhoneChangeRequest {
+  requested: boolean;
+  /** A request was already open for this account (the same "an agent will call" answer). */
+  alreadyOpen: boolean;
 }

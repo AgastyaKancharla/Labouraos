@@ -22,7 +22,7 @@ import type {
   StepUpPurpose,
   VacancyDraft,
   VacancySummary,
-  LegalDocumentView, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
+  LegalDocumentView, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
 } from './types';
 
 /**
@@ -54,6 +54,22 @@ export interface CustomerApi {
   verifyPhoneOtp(input: { phone: string; requestId: string; code: string }): Promise<PhoneVerified>;
   /** A fresh OTP to the verified mobile for a sensitive action (or a registration). */
   sendStepUp(purpose: StepUpPurpose, resendOf?: string): Promise<OtpSent>;
+  /** Checks a step-up code on this session (POST /auth/step-up/verify); the protected call follows. */
+  verifyStepUp(purpose: StepUpPurpose, otp: OtpProof): Promise<void>;
+
+  // My details and my mobile number (6 Dec 2026)
+  /** The profile's own details, with what is locked and why. */
+  profileDetails(profileId: string): Promise<ProfileDetails>;
+  /** Only the changed details; answers the details after the save. */
+  updateProfileDetails(profileId: string, changes: Record<string, DetailsValue>): Promise<ProfileDetails>;
+  /** A code to the NEW number; needs a fresh step-up change_phone (code to the current number) first. */
+  sendPhoneChangeOtp(newPhone: string, resendOf?: string): Promise<OtpSent>;
+  /** The new number's code: the account (and my own records) move to the new number. */
+  verifyPhoneChange(input: { newPhone: string; requestId: string; code: string }): Promise<CustomerAccount>;
+  /** Old SIM lost: a code to the NEW number, no step-up (POST /me/phone-change/lost-old/send). */
+  sendLostOldPhoneOtp(newPhone: string, resendOf?: string): Promise<OtpSent>;
+  /** Old SIM lost: the new number's code; nothing changes yet, an agent calls the new number. */
+  requestLostOldPhoneChange(input: { newPhone: string; requestId: string; code: string }): Promise<PhoneChangeRequest>;
 
   // Registration
   /** The role picker: starts a sign-up (tracker stage A). Answers the existing profile id when I already have that kind. */

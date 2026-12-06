@@ -3,6 +3,7 @@ import { dec2Kn } from './dec2.kn';
 import { dec3Kn } from './dec3.kn';
 import { dec4Kn } from './dec4.kn';
 import { dec5Kn } from './dec5.kn';
+import { dec6Kn } from './dec6.kn';
 import { dec4IvKn } from './dec4iv.kn';
 
 /** App wording in Kannada (1 Dec). Any key missing here shows in English. */
@@ -11,6 +12,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   ...dec3Kn,
   ...dec4Kn,
   ...dec5Kn,
+  ...dec6Kn,
   ...dec4IvKn,
   'shifts.title': 'ನಿಮ್ಮ ಶಿಫ್ಟ್‌ಗಳು',
   'shifts.intro': 'ನಿಮ್ಮ ಬಿಸಿನೆಸ್‌ನ ಶಿಫ್ಟ್‌ಗಳು. ಪ್ರತಿ ಖಾಲಿ ಹುದ್ದೆಗೆ ಒಂದು ಶಿಫ್ಟ್ ಆರಿಸಿ, ಉದಾ: ಬೆಳಗ್ಗೆ 07:00 – 15:00.',

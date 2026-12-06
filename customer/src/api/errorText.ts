@@ -24,6 +24,7 @@ const CODE_KEYS: Record<string, MessageKey> = {
   NOT_IMPLEMENTED: 'error.notYet',
   STEP_UP_REQUIRED: 'error.stepUp',
   LIMIT_REACHED: 'error.limitReached',
+  FIELD_LOCKED: 'details.lockedError',
 };
 
 /**

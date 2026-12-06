@@ -24,7 +24,7 @@ import type { BusinessInterview,
   StepState,
   VacancyStatus,
   VacancySummary,
-  LegalDocumentView, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
+  LegalDocumentView, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 
 /**
  * The real API: docs/customer-app-api.md (Agent A, merged in PR #140), under
@@ -129,6 +129,60 @@ const toOtp = (w: WireOtp): OtpSent => ({
   resendsLeft: w.resendsLeft ?? null,
   ...(w.testModeCode ? { testModeBanner: `Test mode code: ${w.testModeCode}` } : {}),
 });
+
+// ------------------------------------------------------------ my details (6 Dec 2026)
+
+const LOCK_REASONS: DetailsLockReason[] = ['id_verified', 'id_checking', 'paid', 'agreement_signed', 'owner_only'];
+
+/** A trade row as the server sends it back: the registration's { trade, yearsExperience } (older names read too). */
+function toTradeYears(row: unknown): TradeYears | null {
+  if (!row || typeof row !== 'object') return null;
+  const r = row as Record<string, unknown>;
+  const trade = [r.trade, r.name, r.tradeSkill].find((v): v is string => typeof v === 'string' && v.trim().length > 0);
+  if (!trade) return null;
+  const years = [r.yearsExperience, r.years].find((v): v is number => typeof v === 'number');
+  return { trade, years: years ?? 0 };
+}
+
+/** GET /me/profiles/:id/details → the app's model (kind 'referral' → 'referral_partner'; trades as TradeYears). */
+export function toDetails(w: {
+  profileId?: string;
+  kind: WireKind | ProfileKind;
+  code?: string | null;
+  canEdit?: boolean;
+  values?: Record<string, unknown>;
+  locked?: Record<string, unknown>;
+}, profileId: string): ProfileDetails {
+  const values: Record<string, DetailsValue> = {};
+  for (const [key, value] of Object.entries(w.values ?? {})) {
+    if (key === 'trades') values.trades = Array.isArray(value) ? value.map(toTradeYears).filter((t): t is TradeYears => t !== null) : [];
+    else if (value === undefined) continue;
+    else values[key] = value as DetailsValue;
+  }
+  const locked: Partial<Record<string, DetailsLockReason>> = {};
+  for (const [key, reason] of Object.entries(w.locked ?? {})) {
+    if (typeof reason === 'string' && (LOCK_REASONS as string[]).includes(reason)) locked[key] = reason as DetailsLockReason;
+  }
+  return {
+    profileId: w.profileId ?? profileId,
+    kind: w.kind === 'referral' || w.kind === 'referral_partner' ? 'referral_partner' : w.kind,
+    code: w.code ?? null,
+    canEdit: w.canEdit !== false,
+    values,
+    locked,
+  };
+}
+
+/** The changed details → the PATCH body (trades back to the registration's { trade, yearsExperience }). */
+export function toDetailsPatch(changes: Record<string, DetailsValue>): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(changes)) {
+    if (key === 'trades' && Array.isArray(value)) {
+      body.trades = (value as TradeYears[]).map((t) => ({ trade: t.trade === 'other' ? (t.otherName ?? '') : t.trade, yearsExperience: t.years }));
+    } else body[key] = value;
+  }
+  return body;
+}
 
 // ------------------------------------------------------------ homes
 
@@ -343,6 +397,7 @@ const TOPIC: Record<CallbackTopic, string> = {
   refund: 'refund',
   business: 'vacancy',
   referral: 'payout',
+  profile_change: 'profile_change',
   other: 'other',
 };
 const KEPT: KeptItem[] = ['payments', 'invoices', 'refunds', 'payouts'];
@@ -453,6 +508,24 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       };
     },
     sendStepUp: async (purpose, resendOf) => toOtp(await api.post<WireOtp>('/auth/step-up/send', { purpose, ...(resendOf ? { requestId: resendOf } : {}) })),
+    verifyStepUp: async (purpose, otp) => {
+      await verifyStepUp(purpose, otp.requestId, otp.code);
+    },
+
+    profileDetails: async (profileId) => toDetails(await api.get<Parameters<typeof toDetails>[0]>(`${profilePath(profileId)}/details`), profileId),
+    updateProfileDetails: async (profileId, changes) =>
+      toDetails(await api.patch<Parameters<typeof toDetails>[0]>(`${profilePath(profileId)}/details`, toDetailsPatch(changes)), profileId),
+    sendPhoneChangeOtp: async (newPhone, resendOf) => toOtp(await api.post<WireOtp>('/me/phone-change/send', { newPhone, ...(resendOf ? { requestId: resendOf } : {}) })),
+    verifyPhoneChange: async ({ newPhone, requestId, code }) => {
+      const w = await api.post<{ account: WireAccount }>('/me/phone-change/verify', { newPhone, requestId, code });
+      return toAccount(w.account);
+    },
+    sendLostOldPhoneOtp: async (newPhone, resendOf) =>
+      toOtp(await api.post<WireOtp>('/me/phone-change/lost-old/send', { newPhone, ...(resendOf ? { requestId: resendOf } : {}) })),
+    requestLostOldPhoneChange: async ({ newPhone, requestId, code }) => {
+      const r = await api.post<{ requested?: boolean; alreadyOpen?: boolean }>('/me/phone-change/lost-old/verify', { newPhone, requestId, code });
+      return { requested: r.requested !== false, alreadyOpen: r.alreadyOpen === true };
+    },
 
     startSignup: async (kind) => {
       try {
@@ -661,6 +734,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       api.post<{ id: string }>('/me/callback-requests', {
         ...(r.profileId ? { profileId: r.profileId } : {}),
         topic: TOPIC[r.topic],
+        ...(r.note?.trim() ? { note: r.note.trim().slice(0, 200) } : {}),
         ...(r.when === 'later' && r.from && r.to ? { preferredFrom: r.from, preferredTo: r.to } : {}),
       }),
     deletionInfo: async () => {

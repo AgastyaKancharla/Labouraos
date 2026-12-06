@@ -16,6 +16,9 @@ import type {
   ProfileKind,
   ProfileSummary,
   ReferralHome,
+  DetailsLockReason,
+  DetailsValue,
+  ProfileDetails,
   VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
 
@@ -53,6 +56,12 @@ interface State {
   firstHire?: Record<string, { plan: 'starter' | 'guarantee'; paymentAt: number | null; paidAt: number | null }>;
   /** Business profile id → the contact's name from sign-up (the pretend agreement fills it in). */
   ownerNames?: Record<string, string>;
+  /** Profile id → my details as saved (6 Dec 2026), wire names. */
+  details?: Record<string, Record<string, DetailsValue>>;
+  /** A fresh step-up checked on this pretend session (change_phone). */
+  stepUp?: string | null;
+  /** "I don't have my old number": a request is open for an agent. */
+  lostOldOpen?: boolean;
   /** Draft id → owner told about the legal minimum. */
   seq: number;
 }
@@ -318,6 +327,56 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
   };
   const existing = (kind: ProfileKind) => account().profiles.find((p) => p.kind === kind);
 
+  // ---- My details (6 Dec 2026): the same locks as the server decides them.
+  const JS_IDENTITY = ['name', 'dateOfBirth', 'gender'];
+  const JS_MATCHING = ['trades', 'minSalary', 'maxSalary', 'salaryPeriod', 'travelDistanceKm', 'shiftPreference', 'jobType', 'availableFrom', 'locality', 'pincode', 'latitude', 'longitude'];
+  const BIZ_CHECKED = ['name', 'legalName', 'ownerName', 'businessType', 'shopNumber', 'street', 'landmark', 'locality', 'pincode', 'latitude', 'longitude', 'address', 'runsFromHome', 'mapsLink'];
+  const detailsValues = (profileId: string): Record<string, DetailsValue> => {
+    state.details ??= {};
+    const saved = state.details[profileId];
+    if (saved) return saved;
+    const profile = account().profiles.find((p) => p.id === profileId);
+    const home = state.homes[profileId];
+    if (!profile || !home) throw fail(404, 'PROFILE_NOT_FOUND', 'Not found');
+    const values: Record<string, DetailsValue> =
+      profile.kind === 'job_seeker'
+        ? { name: profile.displayName, dateOfBirth: '1996-05-10', gender: 'male', messageLanguage: 'en', locality: 'BTM Layout', pincode: '560076', latitude: null, longitude: null, travelDistanceKm: 10, trades: [{ trade: 'Cook', years: 3 }], availableFrom: new Date().toISOString().slice(0, 10), minSalary: 1_800_000, maxSalary: 2_200_000, salaryPeriod: 'monthly', shiftPreference: 'day', jobType: 'full_time', spokenLanguages: ['Kannada'] }
+        : profile.kind === 'business'
+          ? { name: profile.displayName, legalName: '', ownerName: state.ownerNames?.[profileId] ?? '', businessType: 'restaurant_hotel', shopNumber: '', street: '', landmark: '', locality: 'BTM Layout', pincode: '560076', latitude: null, longitude: null, openingTime: '08:00', closingTime: '22:00', employeeCountBand: '6-20', billingName: '', billingAddress: '', billingEmail: '' }
+          : { name: profile.displayName, language: 'en', individualRole: 'shop_staff', partnerBusinessType: null, partnerBusinessName: null, locality: 'BTM Layout', pincode: '560076', latitude: null, longitude: null };
+    state.details[profileId] = values;
+    return values;
+  };
+  const detailsView = (profileId: string): ProfileDetails => {
+    const values = detailsValues(profileId);
+    const profile = account().profiles.find((p) => p.id === profileId)!;
+    const home = state.homes[profileId];
+    const locked: Partial<Record<string, DetailsLockReason>> = {};
+    let canEdit = true;
+    if (home?.kind === 'job_seeker') {
+      const idReason: DetailsLockReason | null = home.steps.idCheck === 'done' ? 'id_verified' : home.idWaitingForTeamLead || home.idPartlyVerified ? 'id_checking' : null;
+      if (idReason) for (const k of JS_IDENTITY) locked[k] = idReason;
+      if (home.payment.status !== 'not_paid') for (const k of JS_MATCHING) locked[k] = 'paid';
+    } else if (home?.kind === 'referral_partner') {
+      if (home.steps.idCheck === 'done') locked.name = 'id_verified';
+    } else if (home?.kind === 'business') {
+      canEdit = (profile.businessRole ?? 'owner') === 'owner' && !profile.branchName;
+      if (!canEdit) for (const k of Object.keys(values)) locked[k] = 'owner_only';
+      else if (home.tracker.agreement === 'signed') for (const k of BIZ_CHECKED) locked[k] = 'agreement_signed';
+    }
+    for (const k of Object.keys(locked)) if (!(k in values)) delete locked[k];
+    return { profileId, kind: profile.kind, code: profile.code, canEdit, values: JSON.parse(JSON.stringify(values)) as Record<string, DetailsValue>, locked };
+  };
+  /** The new number's checks (the same for a change and for "lost old number"). */
+  const checkNewPhone = (acc: CustomerAccount, newPhone: string) => {
+    if (!/^[6-9]\d{9}$/.test(newPhone)) throw fail(400, 'PHONE_INVALID', 'Invalid phone');
+    if (acc.phone ? acc.phone === newPhone : acc.phoneLast4 === newPhone.slice(-4)) throw fail(400, 'VALIDATION_FAILED', 'This is already your number', { field: 'newPhone' });
+    const other = state.accountsByPhone?.[newPhone];
+    // Pretend: a number ending 9999 (or another pretend account's) is in use.
+    if ((other && other.id !== acc.id) || newPhone.endsWith('9999')) throw fail(409, 'PHONE_IN_USE', "This number can't be used for your account. Call Laboura for help.");
+  };
+  const same = (a: DetailsValue | undefined, b: DetailsValue | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
   return {
     config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true }),
 
@@ -382,6 +441,84 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         return otpSent(purpose, next());
       }),
 
+    verifyStepUp: (purpose, otp) =>
+      wait(() => {
+        account();
+        checkOtp(otp);
+        state.stepUp = purpose;
+      }),
+
+    profileDetails: (profileId) => wait(() => detailsView(profileId)),
+    updateProfileDetails: (profileId, changes) =>
+      wait(() => {
+        const before = detailsView(profileId);
+        const values = detailsValues(profileId);
+        for (const [key, value] of Object.entries(changes)) {
+          if (!(key in before.values)) throw fail(400, 'VALIDATION_FAILED', `${key} cannot be changed here`, { field: key });
+          const reason = before.locked[key];
+          if (reason && !same(before.values[key], value)) throw fail(409, 'FIELD_LOCKED', `${key} is locked`, { field: key, reason });
+        }
+        if (typeof changes.dateOfBirth === 'string') {
+          const [y, m, d] = changes.dateOfBirth.split('-').map(Number);
+          const now = new Date();
+          let age = now.getUTCFullYear() - y;
+          if (now.getUTCMonth() + 1 < m || (now.getUTCMonth() + 1 === m && now.getUTCDate() < d)) age -= 1;
+          if (age < 18) throw fail(422, 'UNDER_18', 'You must be 18 or older');
+        }
+        if (typeof changes.name === 'string' && changes.name.trim().length < 2) throw fail(400, 'VALIDATION_FAILED', 'name is too short', { field: 'name' });
+        Object.assign(values, changes);
+        // Names show at once on My profiles and Home.
+        const profile = account().profiles.find((p) => p.id === profileId)!;
+        const home = state.homes[profileId];
+        if (typeof changes.name === 'string') {
+          const name = changes.name.trim();
+          if (profile.kind === 'job_seeker') {
+            profile.displayName = name.split(/\s+/)[0] ?? name;
+            if (home?.kind === 'job_seeker') home.firstName = profile.displayName;
+          } else {
+            profile.displayName = name;
+            if (home && home.kind !== 'job_seeker') home.name = name;
+          }
+        }
+        return detailsView(profileId);
+      }),
+    sendPhoneChangeOtp: (newPhone) =>
+      wait(() => {
+        const acc = account();
+        if (state.stepUp !== 'change_phone') throw fail(403, 'STEP_UP_REQUIRED', 'Confirm with a fresh code sent to your mobile', { purpose: 'change_phone' });
+        checkNewPhone(acc, newPhone);
+        state.pendingPhone = newPhone;
+        return otpSent('change-phone', next());
+      }),
+    verifyPhoneChange: ({ newPhone, code }) =>
+      wait(() => {
+        const acc = account();
+        if (state.stepUp !== 'change_phone') throw fail(403, 'STEP_UP_REQUIRED', 'Confirm with a fresh code sent to your mobile', { purpose: 'change_phone' });
+        checkOtp({ code });
+        state.accountsByPhone ??= {};
+        for (const [phone, known] of Object.entries(state.accountsByPhone)) if (known.id === acc.id) delete state.accountsByPhone[phone];
+        acc.phone = newPhone;
+        acc.phoneLast4 = newPhone.slice(-4);
+        acc.phoneVerified = true;
+        state.accountsByPhone[newPhone] = acc;
+        state.stepUp = null;
+        return snapshot();
+      }),
+    sendLostOldPhoneOtp: (newPhone) =>
+      wait(() => {
+        checkNewPhone(account(), newPhone);
+        state.pendingPhone = newPhone;
+        return otpSent('lost-old', next());
+      }),
+    requestLostOldPhoneChange: ({ code }) =>
+      wait(() => {
+        account();
+        checkOtp({ code });
+        const alreadyOpen = state.lostOldOpen === true;
+        state.lostOldOpen = true;
+        return { requested: true, alreadyOpen };
+      }),
+
     startSignup: (kind) => wait(() => ({ existingProfileId: kind === 'business' ? null : (existing(kind)?.id ?? null) })),
     formOptions: () => wait(options),
     ageCheck: (dateOfBirth) =>
@@ -399,7 +536,17 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         if (found) return { profile: found, existing: true };
         const firstName = form.fullName.trim().split(/\s+/)[0] ?? form.fullName;
         const code = `JS-${2000 + next()}`;
-        return { profile: addProfile('job_seeker', firstName, jobSeekerHome(firstName, code), code), existing: false };
+        const added = addProfile('job_seeker', firstName, jobSeekerHome(firstName, code), code);
+        state.details = {
+          ...state.details,
+          [added.id]: {
+            name: form.fullName, dateOfBirth: form.dateOfBirth, gender: form.gender, messageLanguage: form.messageLanguage, locality: form.area, pincode: form.pincode,
+            latitude: form.pin?.latitude ?? null, longitude: form.pin?.longitude ?? null, travelDistanceKm: form.travelKm,
+            trades: (form.trades ?? []).map((t) => ({ trade: t.trade === 'other' ? (t.otherName ?? '') : t.trade, years: t.years })), availableFrom: form.availableFrom,
+            minSalary: form.salaryMinPaise, maxSalary: form.salaryMaxPaise, salaryPeriod: form.salaryPeriod, shiftPreference: form.shift, jobType: form.jobType, spokenLanguages: form.languagesSpoken ?? [],
+          },
+        };
+        return { profile: added, existing: false };
       }),
     registerBusiness: (form, otp) =>
       wait(() => {
@@ -429,6 +576,15 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         };
         const added = addProfile('business', form.boardName, home, code);
         if (contactName) state.ownerNames = { ...state.ownerNames, [added.id]: contactName };
+        state.details = {
+          ...state.details,
+          [added.id]: {
+            name: form.boardName, legalName: form.legalName, ownerName: form.contactRole === 'owner' ? (contactName ?? '') : '', contactPersonName: contactName ?? '', businessType: form.businessType,
+            shopNumber: form.shopNumber, street: form.street, landmark: form.landmark, locality: form.area, pincode: form.pincode,
+            latitude: form.pin?.latitude ?? null, longitude: form.pin?.longitude ?? null, openingTime: form.openingTime, closingTime: form.closingTime,
+            employeeCountBand: form.employeeBand, billingName: '', billingAddress: '', billingEmail: form.billingEmail,
+          },
+        };
         return { profile: added, existing: false };
       }),
     registerReferralPartner: (form, otp) =>
@@ -450,7 +606,16 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
           money: { rewardPaise: 15_000, duePaise: 0, approvedPaise: 0, paidPaise: 0, yearTotalPaise: 0, payouts: [] },
           documents: [],
         };
-        return { profile: addProfile('referral_partner', form.name, home, code), existing: false };
+        const added = addProfile('referral_partner', form.name, home, code);
+        state.details = {
+          ...state.details,
+          [added.id]: {
+            name: form.name, language: form.messageLanguage, individualRole: form.partnerType === 'individual' ? (form.individualKind ?? null) : null,
+            partnerBusinessType: form.partnerType === 'business' ? (form.businessType ?? null) : null, partnerBusinessName: form.partnerType === 'business' ? (form.businessName ?? null) : null,
+            locality: form.area, pincode: form.pincode, latitude: form.pin?.latitude ?? null, longitude: form.pin?.longitude ?? null,
+          },
+        };
+        return { profile: added, existing: false };
       }),
     // The steps themselves run on the pretend link endpoints (src/verify/mockSteps.ts), which report
     // each finished step back here (onMockProgress below) — opening the steps changes nothing by itself.

@@ -3,6 +3,7 @@ import { dec2Hi } from './dec2.hi';
 import { dec3Hi } from './dec3.hi';
 import { dec4Hi } from './dec4.hi';
 import { dec5Hi } from './dec5.hi';
+import { dec6Hi } from './dec6.hi';
 import { dec4IvHi } from './dec4iv.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
@@ -11,6 +12,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...dec3Hi,
   ...dec4Hi,
   ...dec5Hi,
+  ...dec6Hi,
   ...dec4IvHi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
