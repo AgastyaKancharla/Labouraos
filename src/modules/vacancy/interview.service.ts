@@ -595,6 +595,29 @@ export class InterviewService {
     return result;
   }
 
+  /**
+   * Customer app v3 (owner, 6 Dec 2026): the job seeker answers his offer inside the Laboura app.
+   * Exactly the rules of the offer link page (P03): the 48-hour window, "yes after the slot ended",
+   * re-consent, a suspended business, the hit on "no" (not when below his guaranteed floor). The
+   * caller (CustomerJourneyService) has already checked that this interview is his own.
+   */
+  async respondFromApp(interviewId: string, accepted: boolean, reason: string | null) {
+    return this.applyCandidateReply(interviewId, accepted, null, reason);
+  }
+
+  /** Whether saying "no" to this offer would be a hit (false when it is below his guaranteed floor). */
+  async declineWouldBeHit(interviewId: string): Promise<boolean> {
+    const interview = await this.prisma.interview.findUnique({
+      where: { id: interviewId },
+      select: {
+        vacancy: { select: { salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true } },
+        jobSeeker: { select: { guaranteeFloorPaise: true, minSalary: true, salaryPeriod: true } },
+      },
+    });
+    if (!interview) throw new NotFoundException('Interview not found');
+    return !(await this.offerIsBelowGuaranteeFloor(interview));
+  }
+
   async validateCandidateReplyLink(token: string) {
     return this.consentLinks.validateInterviewActionToken(token, 'candidate_reply');
   }
