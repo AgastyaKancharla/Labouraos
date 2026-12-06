@@ -43,7 +43,8 @@ export async function moveCustomerAccountWithRecord(
     ? { status: 'active', jobSeekerId: input.subjectId }
     : input.subjectType === 'referral'
       ? { status: 'active', referralId: input.subjectId }
-      : { status: 'active', businessId: input.subjectId, branchId: null };
+      // Only the owner's account follows a business's number (owner-only rule, Codex #291).
+      : { status: 'active', businessId: input.subjectId, branchId: null, role: 'owner' };
   const account = await prisma.customerAccount.findFirst({
     where: { phone: { in: oldValues }, status: { in: ['active', 'deletion_requested'] }, profiles: { some: profileWhere } },
     select: { id: true },
@@ -157,6 +158,7 @@ async function otherRecords(
   const profiles = await prisma.customerProfile.findMany({
     where: { accountId, status: 'active' },
     select: {
+      role: true,
       jobSeeker: { select: { id: true, code: true, phone: true } },
       referral: { select: { id: true, code: true, phone: true } },
       business: { select: { id: true, code: true, phone: true } },
@@ -165,6 +167,7 @@ async function otherRecords(
   });
   const seen = new Set<string>([`${input.subjectType}:${input.subjectId}`]);
   const candidates: OtherRecord[] = [];
+  const notOwner: OtherRecord[] = [];
   const branchIds = new Set<string>();
   for (const p of profiles) {
     if (p.branch) {
@@ -175,14 +178,17 @@ async function otherRecords(
     for (const [type, row] of rows) {
       if (!row || !sameIndianMobile(row.phone, input.oldPhone) || seen.has(`${type}:${row.id}`)) continue;
       seen.add(`${type}:${row.id}`);
-      candidates.push({ type, id: row.id, code: row.code });
+      // A business's own number moves only with its owner (Codex #291); a manager's is left and logged.
+      if (type === 'business' && p.role !== 'owner') notOwner.push({ type, id: row.id, code: row.code });
+      else candidates.push({ type, id: row.id, code: row.code });
     }
   }
-  if (!candidates.length) return { move: [], skipped: [], branchIds: [...branchIds] };
+  const skippedNotOwner = notOwner.map((row) => ({ ...row, reason: 'business_number_owner_only' }));
+  if (!candidates.length) return { move: [], skipped: skippedNotOwner, branchIds: [...branchIds] };
   const newValues = mobileLookupValues(input.newPhone);
   const banned = Boolean(await findBan(prisma, { phone: input.newPhone }));
   const move: OtherRecord[] = [];
-  const skipped: Array<OtherRecord & { reason: string }> = [];
+  const skipped: Array<OtherRecord & { reason: string }> = [...skippedNotOwner];
   for (const row of candidates) {
     if (banned) {
       skipped.push({ ...row, reason: 'new_number_banned' });

@@ -65,6 +65,12 @@ export const REFERRAL_DETAIL_FIELDS = [
 ] as const;
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** No ID check passed or waiting, checked in the write itself (Codex #291: a check landing meanwhile wins). */
+const NO_ID_CHECK = { none: { status: { in: ['verified', 'pending'] } } };
+
+/** The row changed under us (a payment or an ID check landed between the read and the write). */
+class LockedMeanwhile extends Error {}
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 function invalid(field: string, message: string): CustomerApiError {
@@ -373,9 +379,17 @@ export class CustomerProfileDetailsService {
     const current = await this.load(profile);
     const actorId = `customer:${accountId}`;
     let changed: string[];
-    if (current.kind === 'job_seeker') changed = await this.updateJobSeeker(profile.jobSeekerId as string, current, body, actorId);
-    else if (current.kind === 'referral') changed = await this.updateReferral(profile.referralId as string, current, body);
-    else changed = await this.updateBusiness(profile.businessId as string, current, body);
+    try {
+      if (current.kind === 'job_seeker') changed = await this.updateJobSeeker(profile.jobSeekerId as string, current, body, actorId);
+      else if (current.kind === 'referral') changed = await this.updateReferral(profile.referralId as string, current, body);
+      else changed = await this.updateBusiness(profile.businessId as string, current, body);
+    } catch (error) {
+      if (!(error instanceof LockedMeanwhile)) throw error;
+      // Read again and name the field that is locked now.
+      const fresh = await this.load(profile);
+      const field = Object.keys(body ?? {}).find((key) => fresh.locked[key] && canon(body[key]) !== canon(fresh.values[key])) ?? Object.keys(body ?? {})[0];
+      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.FIELD_LOCKED, 'This detail cannot be changed in the app. Ask us to change it.', { field, reason: fresh.locked[field] ?? 'paid' });
+    }
     if (!changed.length) return current;
     await this.audit.log({
       actorId,
@@ -435,8 +449,13 @@ export class CustomerProfileDetailsService {
     await this.prisma.$transaction(async (tx) => {
       // Locked against a payment landing meanwhile: matching fields change only while unpaid.
       const matchingChange = real.some((key) => JOB_SEEKER_MATCHING_FIELDS.includes(key));
+      const identityChange = real.some((key) => JOB_SEEKER_IDENTITY_FIELDS.includes(key));
       const updated = await tx.jobSeeker.updateMany({
-        where: matchingChange ? { id, paymentReceivedAt: null } : { id },
+        where: {
+          id,
+          ...(matchingChange ? { paymentReceivedAt: null } : {}),
+          ...(identityChange ? { identityVerifications: NO_ID_CHECK } : {}),
+        },
         data: {
           name: pick('name', cur.name as string),
           dateOfBirth: real.includes('dateOfBirth') ? new Date(`${v.dateOfBirth as string}T00:00:00.000Z`) : undefined,
@@ -454,9 +473,7 @@ export class CustomerProfileDetailsService {
           jobType: pick('jobType', cur.jobType as string | null),
         },
       });
-      if (updated.count !== 1) {
-        throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.FIELD_LOCKED, 'This detail cannot be changed in the app. Ask us to change it.', { field: real[0], reason: 'paid' });
-      }
+      if (updated.count !== 1) throw new LockedMeanwhile();
       if (real.includes('trades')) {
         const rows = v.trades as Trade[];
         await tx.jobSeekerTrade.deleteMany({ where: { jobSeekerId: id } });
@@ -510,8 +527,8 @@ export class CustomerProfileDetailsService {
     const real = changed.filter((key) => key !== 'language' || v.language !== cur.language);
     if (!real.length) return [];
     const pick = <T>(key: string, fallback: T): T => (real.includes(key) ? (v[key] as T) : fallback);
-    await this.prisma.referral.update({
-      where: { id },
+    const updated = await this.prisma.referral.updateMany({
+      where: real.includes('name') ? { id, identityVerifications: NO_ID_CHECK } : { id },
       data: {
         name: pick('name', cur.name as string),
         language: pick('language', cur.language as string | null),
@@ -524,6 +541,7 @@ export class CustomerProfileDetailsService {
         longitude: pick('longitude', cur.longitude as number | null),
       },
     });
+    if (updated.count !== 1) throw new LockedMeanwhile();
     return real;
   }
 

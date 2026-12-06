@@ -8,7 +8,7 @@ describe('CustomerPhoneChangeService', () => {
   const NEW = '+919876543210';
   const ctx = { ip: '1.2.3.4', installationId: 'inst-1' };
 
-  function setup(opts: { taken?: 'account' | 'jobSeeker' | 'referral' | 'business'; banned?: boolean; status?: string; stepUp?: boolean; openRequest?: boolean } = {}) {
+  function setup(opts: { taken?: 'account' | 'jobSeeker' | 'referral' | 'business'; banned?: boolean; status?: string; stepUp?: boolean; openRequest?: boolean; businessRole?: string } = {}) {
     const tx = {
       customerAccount: { update: jest.fn(async () => ({})) },
       customerIdentity: { updateMany: jest.fn(async () => ({ count: 1 })) },
@@ -17,6 +17,11 @@ describe('CustomerPhoneChangeService', () => {
       business: { update: jest.fn(async () => ({})), updateMany: jest.fn(async () => ({ count: 1 })) },
       businessBranch: { updateMany: jest.fn(async () => ({ count: 0 })) },
       customerSession: { updateMany: jest.fn(async () => ({ count: 2 })) },
+      $executeRaw: jest.fn(async () => 1),
+      callbackTask: {
+        findFirst: jest.fn(async () => (opts.openRequest ? { id: 'cb-1' } : null)),
+        create: jest.fn(async () => ({ id: 'cb-new' })),
+      },
     };
     const found = (kind: string) => jest.fn(async () => (opts.taken === kind ? { id: 'someone-else' } : null));
     const prisma = {
@@ -30,17 +35,14 @@ describe('CustomerPhoneChangeService', () => {
       permanentBan: { findFirst: jest.fn(async () => (opts.banned ? { id: 'ban-1' } : null)), findMany: jest.fn(async () => (opts.banned ? [{ id: 'ban-1' }] : [])) },
       customerProfile: {
         findMany: jest.fn(async () => [
-          { id: 'p-js', jobSeekerId: 'js-1', jobSeeker: { id: 'js-1', code: 'JS-00013', phone: OLD }, referral: null, business: null, branch: null },
-          { id: 'p-rf', jobSeeker: null, referral: { id: 'rf-1', code: 'RF-00002', phone: '8328444057' }, business: null, branch: null },
-          { id: 'p-bz', jobSeeker: null, referral: null, business: { id: 'b-1', code: 'BZ-00013', phone: OLD, additionalContactPhone: OLD }, branch: null },
+          { id: 'p-js', role: 'self', jobSeekerId: 'js-1', jobSeeker: { id: 'js-1', code: 'JS-00013', phone: OLD }, referral: null, business: null, branch: null },
+          { id: 'p-rf', role: 'self', jobSeeker: null, referral: { id: 'rf-1', code: 'RF-00002', phone: '8328444057' }, business: null, branch: null },
+          { id: 'p-bz', role: opts.businessRole ?? 'owner', jobSeeker: null, referral: null, business: { id: 'b-1', code: 'BZ-00013', phone: OLD, additionalContactPhone: OLD }, branch: null },
           // A business this person was invited to keeps its own number.
-          { id: 'p-other', jobSeeker: null, referral: null, business: { id: 'b-2', code: 'BZ-00020', phone: '+919000000001', additionalContactPhone: null }, branch: null },
+          { id: 'p-other', role: 'manager', jobSeeker: null, referral: null, business: { id: 'b-2', code: 'BZ-00020', phone: '+919000000001', additionalContactPhone: null }, branch: null },
         ]),
       },
-      callbackTask: {
-        findFirst: jest.fn(async () => (opts.openRequest ? { id: 'cb-1' } : null)),
-        create: jest.fn(async () => ({ id: 'cb-new' })),
-      },
+      callbackTask: tx.callbackTask,
       $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
     };
     const signIn = {
@@ -132,6 +134,13 @@ describe('CustomerPhoneChangeService', () => {
     expect(accounts.me).toHaveBeenCalledWith('acc-1');
   });
 
+  it("a manager whose number is the business's contact number cannot move it (owner only, Codex #291)", async () => {
+    const { service, prisma } = setup({ businessRole: 'manager' });
+    const error = await errorOf(service.verify('acc-1', 'sess-1', { newPhone: NEW, requestId: 'req-new', code: '123456' }, ctx));
+    expect(error).toMatchObject({ status: 409, code: 'NOT_ALLOWED' });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it('a wrong code changes nothing and keeps the step-up', async () => {
     const { service, signIn, prisma } = setup();
     signIn.checkChangePhoneCode.mockRejectedValueOnce(new CustomerApiError(400, 'OTP_INVALID', 'Wrong code'));
@@ -171,7 +180,7 @@ describe('CustomerPhoneChangeService', () => {
           status: 'pending',
         },
       });
-      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
       expect(tx.customerAccount.update).not.toHaveBeenCalled();
       const row = (audit.log.mock.calls[0] as unknown as [Record<string, unknown>])[0];
       expect(row).toMatchObject({ action: 'customer.phone_change_requested', entityCode: 'acc-1' });
@@ -184,6 +193,15 @@ describe('CustomerPhoneChangeService', () => {
       expect(prisma.callbackTask.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { callId: { startsWith: 'phone-change:acc-1:' }, status: { in: ['pending', 'assigned'] } } }));
       expect(prisma.callbackTask.create).not.toHaveBeenCalled();
       expect(signIn.checkChangePhoneCode).not.toHaveBeenCalled();
+    });
+
+    it('two codes verified at once make one request: the open check runs again under the per-account lock (Codex #291)', async () => {
+      const { service, tx } = setup();
+      // Free at the first look, taken by the time this request holds the lock.
+      tx.callbackTask.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'cb-raced' });
+      await expect(service.lostOldVerify('acc-1', { newPhone: NEW, requestId: 'req-b', code: '123456' }, ctx)).resolves.toEqual({ requested: true, alreadyOpen: true });
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(tx.callbackTask.create).not.toHaveBeenCalled();
     });
 
     it('the same code sent twice is already on the list', async () => {

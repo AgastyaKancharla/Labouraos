@@ -36,7 +36,7 @@ describe('CustomerProfileDetailsService', () => {
           code: 'RF-00002', name: 'Suresh', type: 'individual', language: 'en', individualRole: 'auto_driver', partnerBusinessType: null,
           partnerBusinessName: null, locality: 'BTM', pincode: '560076', latitude: null, longitude: null, identityVerifications: [], ...opts.referral,
         })),
-        update: jest.fn(async () => ({})),
+        updateMany: jest.fn(async () => ({ count: 1 })),
       },
       business: {
         findUnique: jest.fn(async () => ({
@@ -98,7 +98,7 @@ describe('CustomerProfileDetailsService', () => {
     it('changes his name before the ID check, audited with the field names only', async () => {
       const { service, tx, audit } = setup();
       await service.update('acc-1', 'p-1', { name: '  Ravi   Kumar  Gowda ' });
-      expect(tx.jobSeeker.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'js-1' }, data: expect.objectContaining({ name: 'Ravi Kumar Gowda' }) }));
+      expect(tx.jobSeeker.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'js-1', identityVerifications: { none: { status: { in: ['verified', 'pending'] } } } }, data: expect.objectContaining({ name: 'Ravi Kumar Gowda' }) }));
       expect(audit.log).toHaveBeenCalledTimes(1);
       const row = (audit.log.mock.calls[0] as unknown as [Record<string, unknown>])[0];
       expect(row).toMatchObject({ actorId: 'customer:acc-1', action: 'customer.profile_updated', entityType: 'job_seeker', entityCode: 'JS-00013', changedFields: ['name'] });
@@ -151,6 +151,19 @@ describe('CustomerProfileDetailsService', () => {
       const { service, tx } = setup();
       tx.jobSeeker.updateMany.mockResolvedValueOnce({ count: 0 });
       await expect(errorOf(service.update('acc-1', 'p-1', { travelDistanceKm: 8 }))).resolves.toMatchObject({ status: 409, code: 'FIELD_LOCKED', reason: 'paid' });
+    });
+
+    it('an ID check landing between the read and the write still wins (Codex #291)', async () => {
+      const { service, tx, prisma } = setup();
+      tx.jobSeeker.updateMany.mockResolvedValueOnce({ count: 0 });
+      // The first read is unlocked; the read after the refused write sees the waiting check.
+      prisma.jobSeeker.findUnique
+        .mockResolvedValueOnce(seekerRow())
+        .mockResolvedValueOnce(seekerRow({ identityVerifications: [{ status: 'pending' }] }));
+      await expect(errorOf(service.update('acc-1', 'p-1', { name: 'Someone Else' }))).resolves.toMatchObject({ status: 409, code: 'FIELD_LOCKED', field: 'name', reason: 'id_checking' });
+      expect(tx.jobSeeker.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'js-1', identityVerifications: { none: { status: { in: ['verified', 'pending'] } } } },
+      }));
     });
 
     it('checks the values like the registration form', async () => {
@@ -211,7 +224,17 @@ describe('CustomerProfileDetailsService', () => {
       expect(details.locked).toEqual({ name: 'id_verified' });
       await expect(errorOf(service.update('acc-1', 'p-1', { name: 'Other Name' }))).resolves.toMatchObject({ status: 409, reason: 'id_verified' });
       await service.update('acc-1', 'p-1', { locality: 'Jayanagar', pincode: '560041' });
-      expect(prisma.referral.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'rf-1' }, data: expect.objectContaining({ locality: 'Jayanagar', pincode: '560041', name: 'Suresh' }) }));
+      expect(prisma.referral.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'rf-1' }, data: expect.objectContaining({ locality: 'Jayanagar', pincode: '560041', name: 'Suresh' }) }));
+    });
+
+    it("the partner's name is written only while no ID check passed or waits", async () => {
+      const { service, prisma } = setup({ profile: partner });
+      await service.update('acc-1', 'p-1', { name: 'Suresh Kumar' });
+      expect(prisma.referral.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'rf-1', identityVerifications: { none: { status: { in: ['verified', 'pending'] } } } } }));
+      prisma.referral.updateMany.mockResolvedValueOnce({ count: 0 });
+      prisma.referral.findUnique.mockResolvedValueOnce({ code: 'RF-00002', name: 'Suresh', type: 'individual', language: 'en', individualRole: 'auto_driver', partnerBusinessType: null, partnerBusinessName: null, locality: 'BTM', pincode: '560076', latitude: null, longitude: null, identityVerifications: [] } as never);
+      prisma.referral.findUnique.mockResolvedValueOnce({ code: 'RF-00002', name: 'Suresh', type: 'individual', language: 'en', individualRole: 'auto_driver', partnerBusinessType: null, partnerBusinessName: null, locality: 'BTM', pincode: '560076', latitude: null, longitude: null, identityVerifications: [{ status: 'verified' }] } as never);
+      await expect(errorOf(service.update('acc-1', 'p-1', { name: 'Other Name' }))).resolves.toMatchObject({ status: 409, reason: 'id_verified' });
     });
 
     it('a business detail on an individual partner is refused; the type itself never changes', async () => {

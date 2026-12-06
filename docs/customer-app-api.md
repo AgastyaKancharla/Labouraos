@@ -1556,7 +1556,8 @@ through the team ("Ask us to change" = `POST /me/callback-requests` with topic `
 
 `PATCH` takes any subset. A key not listed → `400 VALIDATION_FAILED` (`field`); a value equal to the saved one is
 ignored (the app may send the whole form back, read-only values included); a locked key with another value →
-`409 FIELD_LOCKED` (`field`, `reason`); otherwise the registration form's checks (`400` with `field`). Answer: the
+`409 FIELD_LOCKED` (`field`, `reason`; the ID and payment locks are checked again in the write itself, so a
+check or payment landing meanwhile wins); otherwise the registration form's checks (`400` with `field`). Answer: the
 `GET` answer after the save.
 
 ### 21.2 Change my mobile (I have my old number)
@@ -1574,7 +1575,9 @@ ignored (the app may send the whole form back, read-only values included); a loc
 3. `verify { "newPhone", "requestId", "code" }` → `200 { "account": <GET /me> }`. In one transaction: the account phone
    and its phone sign-in, every record of this account on the old number (job seeker, partner, business, branch
    contact) move to the new number; the account's OTHER sessions end (this one stays). Then the old number's
-   registration links are revoked and the old number gets `phone_number_changed` per record. The step-up lasts
+   registration links are revoked and the old number gets `phone_number_changed` per record. A business's own number
+   moves only with its owner: a manager or supervisor whose number is the business's contact number gets
+   `409 NOT_ALLOWED` ("ask us to change it"). The step-up lasts
    5 minutes: steps 2–3 inside it. A deletion request open → `409 DELETION_PENDING`.
 
 ### 21.3 "I don't have my old number" (lost SIM)
@@ -1587,10 +1590,10 @@ ignored (the app may send the whole form back, read-only values included); a loc
 `send` is like 21.2 step 2 without the step-up. `verify { "newPhone", "requestId", "code" }` checks the code and
 swaps **nothing**: the new number goes on the missed-call list (`CallbackTask`, `callId`
 `phone-change:<accountId>:<requestId>`, `callerName` "Change of mobile (old SIM lost) · <codes>") → `{ "requested": true }`;
-one open request per account (`{ "requested": true, "alreadyOpen": true }`). The agent calls the new number, checks
+one open request per account, checked under a per-account lock (`{ "requested": true, "alreadyOpen": true }`). The agent calls the new number, checks
 it is him and changes the number with the staff edit (OTP on the new number). **Staff edits follow through:** when a
 job seeker's, partner's or business's number is changed by staff, the app account on the old number with an active
-profile on that record (a business: owner level, no branch) moves to the new number too and all its sessions end;
+profile on that record (a business: its owner's profile, no branch) moves to the new number too and all its sessions end;
 the account's OTHER records and branch contacts on the old number move with it in the same transaction (so none of
 its profiles is revoked; each moved record's old number gets `phone_number_changed`; a record whose move would clash
 with another record, or a banned new number, is skipped and logged as `customer.phone_follow_record_skipped`);

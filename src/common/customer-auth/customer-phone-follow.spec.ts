@@ -7,7 +7,7 @@ describe('moveCustomerAccountWithRecord', () => {
   const NEW = '+919876543210';
   const input = { subjectType: 'job_seeker' as const, subjectId: 'js-1', subjectCode: 'JS-00013', oldPhone: OLD, newPhone: NEW, actorId: 'staff-ca-1', now: NOW };
 
-  type Profile = { jobSeeker?: unknown; referral?: unknown; business?: unknown; branch?: unknown };
+  type Profile = { role?: string; jobSeeker?: unknown; referral?: unknown; business?: unknown; branch?: unknown };
   function setup(opts: { account?: boolean; other?: boolean; profiles?: Profile[]; clash?: 'referral' | 'business'; banned?: boolean } = {}) {
     const tx = {
       customerAccount: { update: jest.fn(async () => ({})) },
@@ -68,10 +68,10 @@ describe('moveCustomerAccountWithRecord', () => {
     expect((audit.log.mock.calls[0] as unknown as [Record<string, unknown>])[0]).toMatchObject({ action: 'customer.phone_follow_skipped', after: expect.objectContaining({ reason: 'new_number_has_another_app_account' }) });
   });
 
-  it('a business follows only an owner-level profile (not a branch), a partner its own record', async () => {
+  it("a business follows only its owner's profile (not a manager's or a branch's), a partner its own record", async () => {
     const business = setup();
     await moveCustomerAccountWithRecord(business.prisma as never, business.audit as never, { ...input, subjectType: 'business', subjectId: 'b-1', subjectCode: 'BZ-00013' });
-    expect(business.findFirst.mock.calls[0][0]).toMatchObject({ where: { profiles: { some: { status: 'active', businessId: 'b-1', branchId: null } } } });
+    expect(business.findFirst.mock.calls[0][0]).toMatchObject({ where: { profiles: { some: { status: 'active', businessId: 'b-1', branchId: null, role: 'owner' } } } });
     const partner = setup();
     await moveCustomerAccountWithRecord(partner.prisma as never, partner.audit as never, { ...input, subjectType: 'referral', subjectId: 'rf-1', subjectCode: 'RF-00002' });
     expect(partner.findFirst.mock.calls[0][0]).toMatchObject({ where: { profiles: { some: { status: 'active', referralId: 'rf-1' } } } });
@@ -86,7 +86,9 @@ describe('moveCustomerAccountWithRecord', () => {
       profiles: [
         { jobSeeker: { id: 'js-1', code: 'JS-00013', phone: NEW }, referral: null, business: null, branch: null },
         { jobSeeker: null, referral: { id: 'rf-1', code: 'RF-00002', phone: '8328444057' }, business: null, branch: null },
-        { jobSeeker: null, referral: null, business: { id: 'b-1', code: 'BZ-00013', phone: OLD }, branch: null },
+        { role: 'owner', jobSeeker: null, referral: null, business: { id: 'b-1', code: 'BZ-00013', phone: OLD }, branch: null },
+        // A business where he is only the manager on the same number: its number stays (owner only), logged.
+        { role: 'manager', jobSeeker: null, referral: null, business: { id: 'b-4', code: 'BZ-00040', phone: OLD }, branch: null },
         // Another business's branch where he is the contact.
         { jobSeeker: null, referral: null, business: { id: 'b-3', code: 'BZ-00030', phone: '+919000000003' }, branch: { id: 'br-1', contactPersonPhone: OLD } },
         // A business he was invited to keeps its own number.
@@ -104,6 +106,7 @@ describe('moveCustomerAccountWithRecord', () => {
     expect(messaging.sendPreferWhatsApp).toHaveBeenCalledTimes(2);
     expect((messaging.sendPreferWhatsApp.mock.calls as unknown as Array<[Record<string, unknown>]>).map((c) => [c[0].subjectType, c[0].recipientPhone])).toEqual([['referral', OLD], ['business', OLD]]);
     expect((audit.log.mock.calls[0] as unknown as [Record<string, unknown>])[0]).toMatchObject({ after: expect.objectContaining({ otherRecordsMoved: ['RF-00002', 'BZ-00013'], branches: 1 }) });
+    expect((audit.log.mock.calls as unknown as Array<[Record<string, unknown>]>).map((c) => c[0])).toContainEqual(expect.objectContaining({ action: 'customer.phone_follow_record_skipped', entityCode: 'BZ-00040', after: expect.objectContaining({ reason: 'business_number_owner_only' }) }));
   });
 
   it('skips (and logs) another record whose move would clash or whose new number is banned; the account still moves', async () => {

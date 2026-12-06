@@ -17,6 +17,9 @@ type Body = Record<string, unknown>;
 /** One answer for every number that cannot be used (another account or record, a ban): no oracle. */
 export const PHONE_CHANGE_IN_USE_MESSAGE = "This number can't be used for your account. Call Laboura for help.";
 
+/** A non-owner whose number is the business's contact number (Codex #291): only the owner moves it. */
+export const BUSINESS_NUMBER_OWNER_ONLY_MESSAGE = "Your number is also your business's contact number, and only the owner can change that. Ask us to change it.";
+
 function phoneInUse(): CustomerApiError {
   return new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.PHONE_IN_USE, PHONE_CHANGE_IN_USE_MESSAGE);
 }
@@ -135,11 +138,11 @@ export class CustomerPhoneChangeService {
     const newPhone = this.newPhone(body?.newPhone);
     await this.assertUsable(accountId, oldPhone, newPhone);
     const prefix = CustomerPhoneChangeService.lostOldCallId(accountId, '');
-    const open = await this.prisma.callbackTask.findFirst({
+    const openRequest = () => this.prisma.callbackTask.findFirst({
       where: { callId: { startsWith: prefix }, status: { in: ['pending', 'assigned'] } },
       select: { id: true },
     });
-    if (open) return { requested: true, alreadyOpen: true };
+    if (await openRequest()) return { requested: true, alreadyOpen: true };
     await this.signIn.checkChangePhoneCode(accountId, newPhone, body?.requestId, body?.code, ctx);
     const profiles = await this.prisma.customerProfile.findMany({
       where: { accountId, status: 'active' },
@@ -149,21 +152,34 @@ export class CustomerPhoneChangeService {
     const codes = [...new Set(profiles.map((p) => p.jobSeeker?.code ?? p.referral?.code ?? p.business?.code).filter((c): c is string => Boolean(c)))];
     const jobSeekerId = profiles.find((p) => p.jobSeekerId)?.jobSeekerId ?? null;
     const callId = CustomerPhoneChangeService.lostOldCallId(accountId, String(body?.requestId));
+    let created: boolean;
     try {
-      await this.prisma.callbackTask.create({
-        data: {
-          callId,
-          phone: newPhone,
-          jobSeekerId,
-          callerName: `Change of mobile (old SIM lost)${codes.length ? ` · ${codes.join(', ')}` : ''}`.slice(0, 190),
-          status: 'pending',
-        },
+      // One open request per account, even for two codes verified at once (Codex #291): the open
+      // check and the new row run under one per-account lock.
+      created = await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`phone-change-lost-old:${accountId}`}))`);
+        const open = await tx.callbackTask.findFirst({
+          where: { callId: { startsWith: prefix }, status: { in: ['pending', 'assigned'] } },
+          select: { id: true },
+        });
+        if (open) return false;
+        await tx.callbackTask.create({
+          data: {
+            callId,
+            phone: newPhone,
+            jobSeekerId,
+            callerName: `Change of mobile (old SIM lost)${codes.length ? ` · ${codes.join(', ')}` : ''}`.slice(0, 190),
+            status: 'pending',
+          },
+        });
+        return true;
       });
     } catch (error) {
       // The same code sent twice: already on the list.
       if (!isUniqueViolation(error)) throw error;
-      return { requested: true, alreadyOpen: true };
+      created = false;
     }
+    if (!created) return { requested: true, alreadyOpen: true };
     await this.audit.log({
       actorId: `customer:${accountId}`,
       action: 'customer.phone_change_requested',
@@ -190,6 +206,7 @@ export class CustomerPhoneChangeService {
       where: { accountId, status: 'active' },
       select: {
         id: true,
+        role: true,
         jobSeeker: { select: { id: true, code: true, phone: true } },
         referral: { select: { id: true, code: true, phone: true } },
         business: { select: { id: true, code: true, phone: true, additionalContactPhone: true } },
@@ -199,7 +216,14 @@ export class CustomerPhoneChangeService {
     // Only records that carry the old number move (a business someone was invited to keeps its own number).
     const jobSeekers = uniqueById(profiles.map((p) => p.jobSeeker).filter((r): r is NonNullable<typeof r> => Boolean(r && sameIndianMobile(r.phone, oldPhone))));
     const referrals = uniqueById(profiles.map((p) => p.referral).filter((r): r is NonNullable<typeof r> => Boolean(r && sameIndianMobile(r.phone, oldPhone))));
-    const businesses = uniqueById(profiles.filter((p) => !p.branch).map((p) => p.business).filter((r): r is NonNullable<typeof r> => Boolean(r && sameIndianMobile(r.phone, oldPhone))));
+    // A business's own number moves only with its owner (owner-only rule for business details, Codex #291).
+    // A manager or supervisor whose number is the business's contact number cannot move it here: refused,
+    // rather than leaving that profile cut off (stillMine) after the swap. The team changes it.
+    const onBusinessNumber = profiles.filter((p) => !p.branch && p.business && sameIndianMobile(p.business.phone, oldPhone));
+    if (onBusinessNumber.some((p) => p.role !== 'owner')) {
+      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.NOT_ALLOWED, BUSINESS_NUMBER_OWNER_ONLY_MESSAGE);
+    }
+    const businesses = uniqueById(onBusinessNumber.map((p) => p.business).filter((r): r is NonNullable<typeof r> => Boolean(r)));
     const branchIds = [...new Set(profiles.map((p) => p.branch).filter((b): b is NonNullable<typeof b> => Boolean(b && sameIndianMobile(b.contactPersonPhone, oldPhone))).map((b) => b.id))];
     const oldValues = mobileLookupValues(oldPhone);
 
