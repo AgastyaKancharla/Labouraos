@@ -111,6 +111,7 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `APPLE_TOKEN_INVALID` | 401 | Apple sign-in token not valid for Laboura |
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
 | `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), or too many links in an hour (10 per profile) |
+| `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `id_verified`, `id_checking`, `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
 | `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
 
 Plain `429` without a code: more than 300 requests a minute from one internet
@@ -339,7 +340,8 @@ token (no more notifications to it).
 
 Sensitive actions always need a fresh OTP to the account's verified mobile
 (proposal 3, point 5): `delete_account`, `payout_details`, `sign_agreement`,
-`interview_result`, `confirm_vacancy`, `accept_terms` (re-consent, §7.4). Registering a profile (§5) also needs a
+`interview_result`, `confirm_vacancy`, `accept_terms` (re-consent, §7.4), `change_phone` (§21.2: the
+code goes to the CURRENT number before a new number is set). Registering a profile (§5) also needs a
 fresh OTP (purpose `register`), because the existing job seeker, business and
 referral services require an OTP-verified mobile for every registration (guide,
 Forms); for `register` the app sends the code in the registration body instead
@@ -1138,7 +1140,8 @@ Events (`kind`, placeholders, category; all `service` unless said):
 { "profileId": "uuid", "topic": "signup", "note": "UPI failed", "preferredFrom": "18:00", "preferredTo": "21:00" }
 ```
 
-`topic`: `signup`, `payment`, `interview`, `refund`, `payout`, `vacancy`, `other`
+`topic`: `signup`, `payment`, `interview`, `refund`, `payout`, `vacancy`, `profile_change` ("Ask us to change" a
+locked detail, §21; the note names the fields, never their values; the call agent's list shows "Change of details"), `other`
 (and `worker_left`, made only by "a worker left", §8.2 — not sent by the app here).
 Times are IST inside 09:00 to 21:00. → `201 { "id": "uuid", "status": "open", "createdAt": "…" }`.
 One open request per account (a `worker_left` one does not count): a second answers `200` with the open one.
@@ -1509,3 +1512,90 @@ only **asks**.
   the business's upcoming interview cards (with optional words); an open request shows "You asked
   to change the time. Our team will call you."; `needs_new_time` shows "This interview time has
   passed. We'll call you with a new time." without naming the business.
+
+## 21. Edit my details and change my mobile (owner, 6 Dec 2026)
+
+Decisions (AGENTS.md §6 "Customer self-service edits"): what was checked is locked and changed
+through the team ("Ask us to change" = `POST /me/callback-requests` with topic `profile_change` and
+`note` "Wants to change: <field labels in English>", no values). Audited: `customer.profile_updated`
+(field names only), `customer.phone_changed`, `customer.phone_change_requested`,
+`customer.phone_changed_by_staff`, `customer.phone_follow_skipped` (never a number).
+
+### 21.1 `GET` / `PATCH /me/profiles/:profileId/details`
+
+| Method and path | Auth | Status |
+| --- | --- | --- |
+| `GET /me/profiles/:profileId/details` | 🔒 | A |
+| `PATCH /me/profiles/:profileId/details` | 🔒 | A |
+
+```json
+{ "profileId": "uuid", "kind": "job_seeker", "code": "JS-00013", "canEdit": true,
+  "values": { "name": "…", "dateOfBirth": "1995-04-02", "trades": [{ "trade": "Cook", "yearsExperience": 3 }], "…": "…" },
+  "locked": { "name": "id_verified", "minSalary": "paid" } }
+```
+
+`values` use the registration body's names (§5); dates `YYYY-MM-DD`, money in paise:
+- **job_seeker:** `name`, `dateOfBirth`, `gender`, `messageLanguage`, `locality`, `pincode`, `latitude`, `longitude`,
+  `travelDistanceKm`, `trades` (`[{ trade, yearsExperience }]`, primary first), `availableFrom`, `minSalary`, `maxSalary`,
+  `salaryPeriod`, `shiftPreference`, `jobType`, `spokenLanguages`. `name`/`dateOfBirth`/`gender` lock `id_verified`
+  (an ID check passed) or `id_checking` (one waiting, also for a Team Lead); the matching fields (`trades`, salary,
+  `salaryPeriod`, `travelDistanceKm`, `shiftPreference`, `jobType`, `availableFrom`, `locality`, `pincode`, `latitude`,
+  `longitude`) lock `paid` once the ₹499 is paid. `messageLanguage` (stored as English, rev 193) and `spokenLanguages`
+  always change. A date of birth under 18 → `422 UNDER_18`. New trades or salary before payment work the guarantee
+  floor out again.
+- **business:** `name`, `legalName`, `ownerName`, `contactPersonName`, `businessType`, `shopNumber`, `street`, `landmark`,
+  `locality`, `pincode`, `latitude`, `longitude`, `address`, `openingTime`, `closingTime`, `workingDays`,
+  `employeeCountBand`, `billingName`, `billingAddress`, `billingEmail`. Only an `owner` profile without a branch edits
+  (`canEdit`); others get every field `owner_only`. Name, legal and owner name, type and address/location lock
+  `agreement_signed` once the agreement is signed (or the business is past `lead`). No GST / licence / PAN / FSSAI /
+  Udyam / shop-establishment number and no Maps link here (team only); a household type is refused. An address change
+  moves the minimum-wage zone unless staff set it.
+- **referral:** `name`, `language`, `individualRole` (individual partners), `partnerBusinessType`, `partnerBusinessName`
+  (business partners), `locality`, `pincode`, `latitude`, `longitude`; `values.type` is shown, never changed. `name`
+  locks like the job seeker's. UPI stays on its own screen (48-hour rule).
+
+`PATCH` takes any subset. A key not listed → `400 VALIDATION_FAILED` (`field`); a value equal to the saved one is
+ignored (the app may send the whole form back, read-only values included); a locked key with another value →
+`409 FIELD_LOCKED` (`field`, `reason`; the ID and payment locks are checked again in the write itself, so a
+check or payment landing meanwhile wins); otherwise the registration form's checks (`400` with `field`). Answer: the
+`GET` answer after the save.
+
+### 21.2 Change my mobile (I have my old number)
+
+| Method and path | Auth | Status |
+| --- | --- | --- |
+| `POST /me/phone-change/send` | 🔒 + step-up `change_phone` (not used up) | A |
+| `POST /me/phone-change/verify` | 🔒 + step-up `change_phone` (used up) | A |
+
+1. `POST /auth/step-up/send { "purpose": "change_phone" }` (code to the CURRENT number), then `verify`.
+2. `send { "newPhone": "98765 43210", "requestId"?, "humanCheckToken"?, "channel"? }` → the sign-in send answer; a code
+   to the NEW number (purpose `customer_change_phone`, the usual customer limits). The current number → `400`
+   (`field: newPhone`); a number on another account, another job seeker / partner / business, or banned → one generic
+   `409 PHONE_IN_USE` "This number can't be used for your account. Call Laboura for help.".
+3. `verify { "newPhone", "requestId", "code" }` → `200 { "account": <GET /me> }`. In one transaction: the account phone
+   and its phone sign-in, every record of this account on the old number (job seeker, partner, business, branch
+   contact) move to the new number; the account's OTHER sessions end (this one stays). Then the old number's
+   registration links are revoked and the old number gets `phone_number_changed` per record. A business's own number
+   moves only with its owner: a manager or supervisor whose number is the business's contact number gets
+   `409 NOT_ALLOWED` ("ask us to change it"). The step-up lasts
+   5 minutes: steps 2–3 inside it. A deletion request open → `409 DELETION_PENDING`.
+
+### 21.3 "I don't have my old number" (lost SIM)
+
+| Method and path | Auth | Status |
+| --- | --- | --- |
+| `POST /me/phone-change/lost-old/send` | 🔒 (no step-up) | A |
+| `POST /me/phone-change/lost-old/verify` | 🔒 | A |
+
+`send` is like 21.2 step 2 without the step-up. `verify { "newPhone", "requestId", "code" }` checks the code and
+swaps **nothing**: the new number goes on the missed-call list (`CallbackTask`, `callId`
+`phone-change:<accountId>:<requestId>`, `callerName` "Change of mobile (old SIM lost) · <codes>") → `{ "requested": true }`;
+one open request per account, checked under a per-account lock (`{ "requested": true, "alreadyOpen": true }`). The agent calls the new number, checks
+it is him and changes the number with the staff edit (OTP on the new number). **Staff edits follow through:** when a
+job seeker's, partner's or business's number is changed by staff, the app account on the old number with an active
+profile on that record (a business: its owner's profile, no branch) moves to the new number too and all its sessions end;
+the account's OTHER records and branch contacts on the old number move with it in the same transaction (so none of
+its profiles is revoked; each moved record's old number gets `phone_number_changed`; a record whose move would clash
+with another record, or a banned new number, is skipped and logged as `customer.phone_follow_record_skipped`);
+if another app account already has the new number it is left alone (`customer.phone_follow_skipped`).
+

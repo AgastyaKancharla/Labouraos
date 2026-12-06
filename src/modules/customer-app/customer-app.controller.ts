@@ -13,6 +13,8 @@ import { CustomerReferralLeadsService } from './customer-referral-leads.service'
 import { CustomerFirstHireService } from './customer-first-hire.service';
 import { CustomerReuseService } from './customer-reuse.service';
 import { CustomerInterviewChangeService } from './customer-interview-change.service';
+import { CustomerProfileDetailsService } from './customer-profile-details.service';
+import { CustomerPhoneChangeService } from './customer-phone-change.service';
 
 type Body_ = Record<string, unknown>;
 
@@ -33,7 +35,55 @@ export class CustomerAppController {
     private readonly firstHire: CustomerFirstHireService,
     private readonly reuse: CustomerReuseService,
     private readonly interviewChanges: CustomerInterviewChangeService,
+    private readonly profileDetails: CustomerProfileDetailsService,
+    private readonly phoneChange: CustomerPhoneChangeService,
   ) {}
+
+  /** "Edit my details" (owner, 6 Dec 2026): the profile's own details and which are locked, and why. */
+  @Get('me/profiles/:profileId/details')
+  @CustomerRoute()
+  details(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.profileDetails.details(me.accountId, profileId);
+  }
+
+  /** Change some of them (locked ones: 409 FIELD_LOCKED; the same value sent back is ignored). */
+  @Patch('me/profiles/:profileId/details')
+  @CustomerRoute()
+  updateDetails(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string, @Body() body: Body_) {
+    return this.profileDetails.update(me.accountId, profileId, body ?? {});
+  }
+
+  /** Change my mobile (owner, 6 Dec 2026): after a step-up `change_phone` on the current number, a code to the new one. */
+  @Post('me/phone-change/send')
+  @CustomerRoute()
+  @HttpCode(200)
+  sendPhoneChange(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_, @Req() req: Request) {
+    return this.phoneChange.send(me.accountId, me.sessionId, body ?? {}, requestContext(req));
+  }
+
+  /** "I don't have my old number" (6 Dec 2026): no step-up; a code to the new number. */
+  @Post('me/phone-change/lost-old/send')
+  @CustomerRoute()
+  @HttpCode(200)
+  sendLostOldPhoneChange(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_, @Req() req: Request) {
+    return this.phoneChange.lostOldSend(me.accountId, body ?? {}, requestContext(req));
+  }
+
+  /** The new number proved: an agent calls it to check and change the number (nothing is swapped here). */
+  @Post('me/phone-change/lost-old/verify')
+  @CustomerRoute()
+  @HttpCode(200)
+  verifyLostOldPhoneChange(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_, @Req() req: Request) {
+    return this.phoneChange.lostOldVerify(me.accountId, body ?? {}, requestContext(req));
+  }
+
+  /** The new number's code: the account and its records move to the new number. */
+  @Post('me/phone-change/verify')
+  @CustomerRoute()
+  @HttpCode(200)
+  verifyPhoneChange(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_, @Req() req: Request) {
+    return this.phoneChange.verify(me.accountId, me.sessionId, body ?? {}, requestContext(req));
+  }
 
   /** "Welcome back: shall we use the same details?" — name and place from one of my own profiles (2 Dec 2026). */
   @Get('me/profiles/:profileId/reuse-details')

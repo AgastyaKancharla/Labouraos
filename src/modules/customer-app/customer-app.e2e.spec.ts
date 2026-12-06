@@ -629,6 +629,68 @@ describe('Customer app API', () => {
     });
   });
 
+  describe('edit my details and change my mobile (owner, 6 Dec 2026)', () => {
+    it('shows and changes my own details; a key not on the list is refused', async () => {
+      const phone = newPhone();
+      await agentJobSeeker(phone, { gender: 'male', locality: 'JP Nagar', pincode: '560078' });
+      const session = await signIn(phone);
+      const profileId = session.linked[0].profileId;
+      const details = await auth(http().get(`${API}/me/profiles/${profileId}/details`), session.accessToken).expect(200);
+      expect(details.body).toEqual(expect.objectContaining({ kind: 'job_seeker', canEdit: true, locked: {} }));
+      expect(details.body.values.name).toBe('Ravi Kumar Test');
+      const saved = await auth(http().patch(`${API}/me/profiles/${profileId}/details`), session.accessToken).send({ name: 'Ravi Kumar Gowda', pincode: '560076' }).expect(200);
+      expect(saved.body.values).toEqual(expect.objectContaining({ name: 'Ravi Kumar Gowda', pincode: '560076' }));
+      const bad = await auth(http().patch(`${API}/me/profiles/${profileId}/details`), session.accessToken).send({ status: 'active' }).expect(400);
+      expect(bad.body).toEqual(expect.objectContaining({ code: 'VALIDATION_FAILED', field: 'status' }));
+      const young = await auth(http().patch(`${API}/me/profiles/${profileId}/details`), session.accessToken).send({ dateOfBirth: '2012-01-01' }).expect(422);
+      expect(young.body.code).toBe('UNDER_18');
+      // Another account never opens it.
+      const other = await signIn(newPhone());
+      await auth(http().get(`${API}/me/profiles/${profileId}/details`), other.accessToken).expect(404);
+    });
+
+    it('changes the mobile after a code to the old number and one to the new number; the record moves too', async () => {
+      const oldPhone = newPhone();
+      const seeker = await agentJobSeeker(oldPhone);
+      const session = await signIn(oldPhone);
+      const target = newPhone();
+      const noStepUp = await auth(http().post(`${API}/me/phone-change/send`), session.accessToken).send({ newPhone: target, humanCheckToken: HUMAN }).expect(403);
+      expect(noStepUp.body).toEqual(expect.objectContaining({ code: 'STEP_UP_REQUIRED', purpose: 'change_phone' }));
+      await stepUp(session.accessToken, 'change_phone');
+      const same = await auth(http().post(`${API}/me/phone-change/send`), session.accessToken).send({ newPhone: oldPhone, humanCheckToken: HUMAN }).expect(400);
+      expect(same.body.field).toBe('newPhone');
+      const sent = await auth(http().post(`${API}/me/phone-change/send`), session.accessToken).send({ newPhone: target, humanCheckToken: HUMAN }).expect(200);
+      const code = otp.getCode(sent.body.requestId)!;
+      const done = await auth(http().post(`${API}/me/phone-change/verify`), session.accessToken).send({ newPhone: target, requestId: sent.body.requestId, code }).expect(200);
+      expect(done.body.account.phone).toBe(`+91${target}`);
+      expect(done.body.account.profiles).toHaveLength(1);
+      expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seeker.id } })).phone).toBe(`+91${target}`);
+      // A number already on another account gets the generic answer.
+      const taken = newPhone();
+      await signIn(taken);
+      await stepUp(session.accessToken, 'change_phone');
+      const inUse = await auth(http().post(`${API}/me/phone-change/send`), session.accessToken).send({ newPhone: taken, humanCheckToken: HUMAN }).expect(409);
+      expect(inUse.body.code).toBe('PHONE_IN_USE');
+    });
+
+    it('old SIM lost: the new number passes a code and goes on the missed-call list, nothing is swapped', async () => {
+      const oldPhone = newPhone();
+      await agentJobSeeker(oldPhone);
+      const session = await signIn(oldPhone);
+      const target = newPhone();
+      const sent = await auth(http().post(`${API}/me/phone-change/lost-old/send`), session.accessToken).send({ newPhone: target, humanCheckToken: HUMAN }).expect(200);
+      const code = otp.getCode(sent.body.requestId)!;
+      const asked = await auth(http().post(`${API}/me/phone-change/lost-old/verify`), session.accessToken).send({ newPhone: target, requestId: sent.body.requestId, code }).expect(200);
+      expect(asked.body).toEqual({ requested: true });
+      const task = await prisma.callbackTask.findFirstOrThrow({ where: { callId: `phone-change:${session.account.id}:${sent.body.requestId}` } });
+      expect(task).toEqual(expect.objectContaining({ phone: `+91${target}`, status: 'pending' }));
+      const again = await auth(http().post(`${API}/me/phone-change/lost-old/verify`), session.accessToken).send({ newPhone: target, requestId: sent.body.requestId, code }).expect(200);
+      expect(again.body).toEqual({ requested: true, alreadyOpen: true });
+      expect((await prisma.customerAccount.findUniqueOrThrow({ where: { id: session.account.id } })).phone).toBe(`+91${oldPhone}`);
+      await prisma.callbackTask.deleteMany({ where: { callId: { startsWith: `phone-change:${session.account.id}:` } } });
+    });
+  });
+
   describe('call me back', () => {
     it('keeps one open request per account', async () => {
       const session = await signIn(newPhone());

@@ -87,6 +87,8 @@ export function reasonTag(item: WorkItem, t: Translate, now: Date): { text: stri
     case 'close_to_refund':
       return { text: t('ca.reason.day', { day: item.guaranteeDay ?? 0, days: item.guaranteeDays ?? 30 }), tone: 'tr' };
     case 'callback':
+      // 6 Dec 2026: "Ask us to change" a locked detail in the Laboura app.
+      if (d.appTopic === 'profile_change') return { text: t('ca.reason.profileChange', { time: whenShort(item.dueAt, now, t) }), tone: 'tc' };
       return { text: t('ca.reason.callback', { time: whenShort(item.dueAt, now, t) }), tone: 'tc' };
     case 'missed_call': {
       const count = Number(d.count ?? 1);
@@ -162,6 +164,7 @@ export function whyText(item: WorkItem, t: Translate): string {
     case 'close_to_refund':
       return t('ca.why.close_to_refund', { day: item.guaranteeDay ?? 0, days: item.guaranteeDays ?? 30 });
     case 'callback':
+      if (d.appTopic === 'profile_change') return t('ca.why.profileChange', { note: String(d.appNote ?? '').replace(/^Wants to change:\s*/i, '') || t('ca.why.profileChangeSome') });
       return t('ca.why.callback', { time: time12(item.dueAt) });
     case 'missed_call':
       return t('ca.why.missed_call', { time: time12(item.dueAt) });

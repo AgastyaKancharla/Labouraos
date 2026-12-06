@@ -23,7 +23,7 @@ import { legalCopyLink } from '../legal/legal-copy-link';
 /** Languages people commonly speak in Bengaluru: suggestions; the form also takes others. */
 const SPOKEN_LANGUAGE_SUGGESTIONS = ['Kannada', 'Hindi', 'English', 'Tamil', 'Telugu', 'Malayalam', 'Marathi', 'Bengali', 'Odia', 'Urdu'];
 const REFERRAL_INDIVIDUAL_ROLES = ['auto_driver', 'shop_staff', 'shop_owner', 'security_guard', 'existing_worker', 'other'];
-const CALLBACK_TOPICS = ['signup', 'payment', 'interview', 'refund', 'payout', 'vacancy', 'other'];
+const CALLBACK_TOPICS = ['signup', 'payment', 'interview', 'refund', 'payout', 'vacancy', 'profile_change', 'other'];
 
 /**
  * What the app's registration and vacancy forms need to show (Agent B's ask):
