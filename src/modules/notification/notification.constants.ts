@@ -89,6 +89,8 @@ export const NOTIFICATION_KINDS = [
   'field_work_handed_over',
   // Item 19 (3 Dec 2026): the owner pressed "Details are wrong" on the vacancy confirm page (for the agent and the account agent).
   'vacancy_details_wrong',
+  // Customer app v3 (owner, 6 Dec 2026): the owner edited or closed his vacancy in the app (agent and account agent; for info).
+  'vacancy_owner_changed',
   // Item 34 (3 Dec 2026): WhatsApp stopped for everyone (payment, template, token, account, limit): the CEO and Finance.
   'whatsapp_problem',
 ] as const;
@@ -99,7 +101,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * Kinds that tell someone something rather than ask them to do something.
  * Reading them is the work: marking one as seen clears it.
  */
-export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started'];
+export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed'];
 
 /**
  * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
@@ -273,6 +275,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   field_agreement_signed: { field_agent: '' },
   field_work_handed_over: { field_agent: '' },
   vacancy_details_wrong: { call_agent: '', field_agent: '', team_lead: 'work', manager: 'pipeline', ceo: 'vacancies' },
+  vacancy_owner_changed: { call_agent: '', field_agent: '', team_lead: 'work', manager: 'pipeline', ceo: 'vacancies' },
   whatsapp_problem: { ceo: '', finance: '' },
 };
 

@@ -11,6 +11,7 @@ import { CustomerPushKick } from './customer-push-kick';
 import { CustomerPushSenderService } from './customer-push-sender.service';
 import { CustomerRemindersService } from './customer-reminders.service';
 import { createCustomerPushProvider, CUSTOMER_PUSH_PROVIDER } from './push-provider';
+import { InterviewDayService } from './interview-day.service';
 
 /**
  * Customer app notifications: inbox, push tokens, settings and quiet hours,
@@ -35,9 +36,10 @@ import { createCustomerPushProvider, CUSTOMER_PUSH_PROVIDER } from './push-provi
     CustomerInboxService,
     CustomerPushKick,
     CustomerPushSenderService,
+    InterviewDayService,
     CustomerRemindersService,
     { provide: CUSTOMER_PUSH_PROVIDER, useFactory: () => createCustomerPushProvider() },
   ],
-  exports: [CustomerNotificationService, CustomerNotificationHooks, CustomerPushSenderService, CustomerRemindersService, CUSTOMER_PUSH_PROVIDER],
+  exports: [CustomerNotificationService, CustomerNotificationHooks, CustomerPushSenderService, CustomerRemindersService, CUSTOMER_PUSH_PROVIDER, InterviewDayService],
 })
 export class CustomerNotificationModule {}

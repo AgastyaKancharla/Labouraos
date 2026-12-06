@@ -86,6 +86,8 @@ export const CUSTOMER_EVENTS = {
   selected_pay_fee: { category: 'service', priority: 'urgent', audience: ['business'], deepLink: '/home', vars: ['hours'] },
   claim_decided: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
   replacement_found: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: [] },
+  /** Customer app v3 (owner, 6 Dec 2026): 9 AM on a day with interviews, once per business (the times are in the app). */
+  interviews_today: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: ['count'] },
 
   // --- Referral partner journey ---
   referral_registered: { category: 'service', priority: 'normal', audience: ['referral'], deepLink: '/home', vars: ['firstName'] },

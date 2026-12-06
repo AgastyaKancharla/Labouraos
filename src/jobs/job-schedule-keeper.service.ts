@@ -18,6 +18,7 @@ import { RetentionCleanupJob } from './retention-cleanup.job';
 import { FollowUpJob } from './follow-up.job';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
+import { BusinessInterviewDayJob } from './business-interview-day.job';
 import { WhatsAppInboxJob } from './whatsapp-inbox.job';
 import { WeeklyReportJob } from './weekly-report.job';
 import { InterviewReplyJob } from './interview-reply.job';
@@ -119,6 +120,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
     signupTracker: SignupTrackerJob,
     whatsappInbox: WhatsAppInboxJob,
     callWorkSweep: CallWorkSweepJob,
+    businessInterviewDay: BusinessInterviewDayJob,
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly alerts?: AlertService,
   ) {
@@ -141,6 +143,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
       signupTracker: { schedule: () => signupTracker.schedule(), run: () => signupTracker.process() },
       whatsappInbox: { schedule: () => whatsappInbox.schedule(), run: () => whatsappInbox.process() },
       callWorkSweep: { schedule: () => callWorkSweep.schedule(), run: () => callWorkSweep.process() },
+      businessInterviewDay: { schedule: () => businessInterviewDay.schedule(), run: () => businessInterviewDay.process() },
     };
   }
 

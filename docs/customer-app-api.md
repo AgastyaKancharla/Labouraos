@@ -1600,7 +1600,67 @@ with another record, or a banned new number, is skipped and logged as `customer.
 if another app account already has the new number it is left alone (`customer.phone_follow_skipped`).
 
 
-## 22. Customer app v3: My jobs, Payments, partner referrals and earnings (owner, 6 Dec 2026)
+## 22. Business: Hiring tab, vacancy page, owner edit / confirm / close, My staff, Team (customer app v3, owner 6 Dec 2026)
+
+Routes in `CustomerHiringController` (`src/modules/customer-app/customer-hiring.{controller,service}.ts`). Business
+profiles only (a job seeker or partner profile → `400 PROFILE_KIND_MISMATCH`); a branch profile sees only its branch's
+vacancies, interviews and staff. Candidates are never shown with a surname or phone number (first name, age, trade,
+years, languages only); the job salary is shown, never a fee. Owner-only actions (`assertBusinessOwner`: role `owner`,
+no branch) answer `403 NOT_ALLOWED` to anyone else.
+
+**`GET /me/profiles/:pid/hiring`** →
+`{ vacancies: [{ id, code, trade, role, openings, filled, salaryMinPaise, salaryMaxPaise, salaryPeriod, status,
+startDate: 'YYYY-MM-DD'|null, counts: { shown, interviews, selected, joined } }], interviewsToday, staffUnderGuarantee }`
+— newest first (100 at most). `shown` = shortlist introductions, `selected` = placements not cancelled, `filled`
+= placements that hold a seat.
+
+**`GET /me/profiles/:pid/vacancies/:vid[?pastBefore=<time>]`** (id or VC code; another business's → `404
+VACANCY_NOT_FOUND`) → `{ id, code, trade, role, openings, filled, experienceYears, salaryMinPaise, salaryMaxPaise,
+salaryPeriod, shift: { id, name, startTime, endTime }|null, startDate, description, status, belowLegalMinimum,
+legalMinimumPaise, canEdit, canClose, canConfirm, pipeline: [...], interviews: { upcoming: [...], past: [...],
+pastNextBefore } }`.
+- `pipeline[]`: `{ candidate: { firstName, age, trade, yearsExperience, languages, photoUrl }, shownAt, stage, interview:
+  { id, startsAt, state, result, reason }|null, placement: { joinedOn, joiningOn, salaryPaise }|null }`; `stage` ∈
+  `shown | interview_booked | came | did_not_come | selected | not_selected | fee_paid | joined | left`, furthest first.
+- `interviews.upcoming/past[]`: the Home `BusinessInterview` card shape; `state` adds `cancelled` and `did_not_come`
+  for history. Past interviews are kept for good (50 per page; pass `pastNextBefore` as `pastBefore`).
+- `canConfirm`: the vacancy waits for confirmation and the signed-in number is the vacancy's contact person.
+
+**`PATCH /me/profiles/:pid/vacancies/:vid`** (owner) — `{ openings?, salaryMinPaise?, salaryMaxPaise?, salaryPeriod?,
+shiftId?, startDate?: 'YYYY-MM-DD', experienceYears?, description?, ownerToldMinimumWage? }`; any other key → `400
+VALIDATION {field}`. Runs `VacancyService.update` with every staff-edit rule (M2: past the draft it goes back to
+`awaiting_confirmation` with a new confirmation round, the minimum-wage check runs again — `409
+BELOW_MINIMUM_WAGE_TICK_REQUIRED {legalMinimumPaise}` until `ownerToldMinimumWage: true` —, M2-R1 lock, M2-R3), with
+the owner instead of the staff permission (audit actor `customer:<account>`, no staff id in status history). Answer:
+the vacancy page + `ownerMustConfirmAgain`. The vacancy's agent and account agent get a `vacancy_owner_changed` bell.
+
+**`POST /me/profiles/:pid/vacancies/:vid/confirm`** — the contact person confirms the current round after a fresh
+step-up `confirm_vacancy` (`POST /auth/step-up/send|verify`); `{ ownerToldMinimumWage? }`. Not waiting → `409
+VALIDATION`; not the contact person → `403 NOT_ALLOWED` (checked before the code is used). Same lock and round checks as
+the confirmation link. Answer: the vacancy page.
+
+**`POST /me/profiles/:pid/vacancies/:vid/close`** (owner) — `{ reason: 'filled_elsewhere'|'not_needed'|'other', note? }`.
+Closes it (`cancelled`) from open / draft / awaiting confirmation / waiting for the Team Lead's check; `409
+VACANCY_NOT_CLOSABLE {why: 'status'|'hire_in_progress'}` when already closed or filled, or while a selected person's fee
+is unpaid or a paid person has not joined. Its offered and booked interviews with no result are cancelled the usual way
+(`InterviewChangeService.cancelForOwner`: no hit, he is freed, both told; reason `business_filled_elsewhere` or
+`vacancy_changed`). The agents get a `vacancy_owner_changed` bell. Answer: the vacancy page + `interviewsCancelled`.
+
+**`GET /me/profiles/:pid/staff`** → `{ staff: [{ placementId, placementCode, firstName, trade, vacancyCode, joinedOn,
+joiningOn, salaryPaise, state: 'fee_due'|'joining_soon'|'working'|'left'|'replaced'|'completed'|'other', guarantee: {
+plan: 'starter'|'guarantee', day, of: 60, endsOn, replacementsLeft, ended }|null, canReportLeft }] }` — every placement
+(not cancelled), newest first. A ₹499 first hire (`starter`) has no guarantee days. `canReportLeft` follows
+`CUSTOMER_WORKER_LEFT_REPORTS` and the workers-list rules (section 8.2).
+
+**`GET /me/profiles/:pid/team`** (owner) → `{ members: [{ profileId, firstName, role, branchName, since, isMe,
+canRemove }] }`. **`DELETE /me/profiles/:pid/team/:memberProfileId`** (owner): revokes that member's access to the
+business (`CustomerProfile.status = 'revoked'`); never the owner or himself (`403 NOT_ALLOWED`); audited
+`customer.business_member_removed` (the role only). Answer: the team list.
+
+**9 AM "interviews today"** (`BusinessInterviewDayJob`, daily 9:00 IST, `InterviewDayService`): each business with
+booked interviews that IST day gets one in-app message + push `interviews_today` ("{count} candidate interviews at your
+business today. Open Laboura for the times."), once per business per day (dedupe key), no WhatsApp or SMS.
+## 23. Customer app v3: My jobs, Payments, partner referrals and earnings (owner, 6 Dec 2026)
 
 Read-only over the existing records, plus the offer answer and the partner's payout change.
 Every route: `@CustomerRoute()`, the caller's own profile only (`scope.profile`). Money in paise.

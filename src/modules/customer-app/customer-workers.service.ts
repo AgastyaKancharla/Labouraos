@@ -26,6 +26,23 @@ const RECENT_REPORTS = 10;
 /** no_guarantee (4 Dec 2026): a ₹499 first hire ("starter") has no replacement, so nothing to report. */
 export type WorkerState = 'can_report' | 'reported' | 'claim_open' | 'not_again' | 'guarantee_over' | 'not_started' | 'no_guarantee';
 
+/** Whole IST days from one YYYY-MM-DD to another. */
+function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}
+
+/** A placement's status as the business reads it ("My staff"). */
+export type StaffState = 'fee_due' | 'joining_soon' | 'working' | 'left' | 'replaced' | 'completed' | 'other';
+export function staffState(status: string, joinedDate: Date | null): StaffState {
+  if (status === 'awaiting_payment') return 'fee_due';
+  if (status === 'confirmed') return joinedDate ? 'working' : 'joining_soon';
+  if (status === 'active') return 'working';
+  if (status === 'dropped_out') return 'left';
+  if (status === 'replaced') return 'replaced';
+  if (status === 'completed' || status.startsWith('guarantee')) return 'completed';
+  return 'other';
+}
+
 function validation(message: string, field: string): CustomerApiError {
   return new CustomerApiError(HttpStatus.BAD_REQUEST, CUSTOMER_ERROR_CODES.VALIDATION, message, { field });
 }
@@ -230,6 +247,95 @@ export class CustomerWorkersService {
    * Saves the report and asks the call team to call (a "Call me back" with
    * topic worker_left, unless one is already open for this account).
    */
+  /**
+   * Customer app v3 "My staff" (owner, 6 Dec 2026): every person hired through Laboura for the
+   * business (a branch profile: its branch's), newest first, with the 60-day guarantee as the
+   * claim checks count it. First name and trade only, never a phone number; the agreed job salary
+   * is shown (a job salary, not a fee). "Report left" follows the CUSTOMER_WORKER_LEFT_REPORTS switch
+   * and the same rules as the workers list.
+   */
+  async staff(profile: ScopedProfile) {
+    const policy = await this.pricing.current();
+    const today = istDayOf(this.clock.now())!;
+    const rows = await this.prisma.placement.findMany({
+      where: {
+        businessId: profile.businessId!,
+        status: { notIn: ['cancelled'] },
+        ...(profile.branchId ? { vacancy: { branchId: profile.branchId } } : {}),
+      },
+      orderBy: [{ createdAt: 'desc' }],
+      take: 100,
+      select: {
+        id: true,
+        code: true,
+        status: true,
+        joinedDate: true,
+        joiningDate: true,
+        rootPlacementId: true,
+        firstHirePlan: true,
+        agreedSalary: true,
+        guaranteeEndedReason: true,
+        vacancy: { select: { code: true, tradeSkill: true, branchId: true } },
+        jobSeeker: { select: { name: true } },
+        replacementClaims: {
+          select: { code: true, workerLeftOn: true, reportedAt: true, decision: true, decisionReason: true, rejectionCode: true, decidedByStaffId: true, overruledByStaffId: true },
+          orderBy: { reportedAt: 'desc' },
+          take: 20,
+        },
+      },
+    });
+    const open = await this.prisma.customerWorkerLeftReport.findMany({
+      where: { placementId: { in: rows.map((r) => r.id) }, status: 'open' },
+      select: { placementId: true },
+    });
+    const openIds = new Set(open.map((r) => r.placementId));
+    const reportsOpen = workerLeftReportsOpen();
+    const staff = [];
+    for (const row of rows) {
+      const starter = row.firstHirePlan === 'starter';
+      let guarantee: { plan: 'starter' | 'guarantee'; day: number | null; of: number; endsOn: string | null; replacementsLeft: number | null; ended: boolean } | null = null;
+      let state: WorkerState | null = null;
+      if (starter) {
+        guarantee = { plan: 'starter', day: null, of: policy.replacementWindowDays, endsOn: null, replacementsLeft: null, ended: false };
+      } else if (REPORTABLE_STATUSES.includes(row.status)) {
+        const d = await this.describe(row, openIds, policy.replacementWindowDays, policy.claimReportDays);
+        state = d.state;
+        const start = await this.guaranteeStart(row);
+        const startDay = start ? istDayOf(start) : null;
+        const rootId = row.rootPlacementId ?? row.id;
+        const [root, used] = await Promise.all([
+          row.rootPlacementId
+            ? this.prisma.placement.findUnique({ where: { id: row.rootPlacementId }, select: { guaranteeEndedReason: true } })
+            : { guaranteeEndedReason: row.guaranteeEndedReason },
+          this.prisma.placement.count({ where: { rootPlacementId: rootId, replacementNumber: { gt: 0 }, countsAsReplacement: true } }),
+        ]);
+        const ended = Boolean(root?.guaranteeEndedReason);
+        guarantee = {
+          plan: 'guarantee',
+          day: startDay ? Math.min(daysBetween(startDay, today) + 1, policy.replacementWindowDays) : null,
+          of: policy.replacementWindowDays,
+          endsOn: startDay ? addDays(startDay, policy.replacementWindowDays) : null,
+          replacementsLeft: ended ? 0 : Math.max(0, policy.maxFreeReplacements - used),
+          ended,
+        };
+      }
+      staff.push({
+        placementId: row.id,
+        placementCode: row.code,
+        firstName: firstName(row.jobSeeker.name),
+        trade: row.vacancy.tradeSkill,
+        vacancyCode: row.vacancy.code,
+        joinedOn: row.joinedDate ? istDayOf(row.joinedDate) : null,
+        joiningOn: row.joiningDate ? istDayOf(row.joiningDate) : null,
+        salaryPaise: row.agreedSalary || null,
+        state: staffState(row.status, row.joinedDate),
+        guarantee,
+        canReportLeft: reportsOpen && state === 'can_report',
+      });
+    }
+    return staff;
+  }
+
   async reportLeft(accountId: string, profileId: string, placementId: string, body: Body) {
     // Off until the office side shows the report and counts its time for the 7-day rule.
     if (!workerLeftReportsOpen()) {
