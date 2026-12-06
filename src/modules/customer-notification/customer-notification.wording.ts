@@ -74,6 +74,9 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   joining_day_check: {
     en: { title: 'Joining day', body: 'Today is the joining day. Tell us in Laboura if it happened.' },
   },
+  job_checkin: {
+    en: { title: 'How is your new job?', body: 'Day {day} in your new job. Is everything going well? Tap if you need help.' },
+  },
   hit_recorded: {
     en: { title: 'A hit was recorded', body: 'Open Laboura to see why, and how to ask for a review.' },
   },

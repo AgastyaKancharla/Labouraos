@@ -112,12 +112,19 @@ export class CustomerRequestsService {
     }
     if (purpose === 'payout_details') {
       // 3 Dec 2026 (item 28): where Laboura sends a job seeker's refund or reward, or a business's
-      // refund. Partners add theirs in their own steps; for a business only the owner, not a branch
-      // manager. The page asks for a code to the number on record before it saves anything.
-      if (profile.kind === 'referral') throw validation('Partners add payout details in their own steps', { field: 'purpose' });
+      // refund; for a business only the owner, not a branch manager. The page asks for a code to the
+      // number on record before it saves anything. Customer app v3 (owner, 6 Dec 2026): a partner
+      // changes his UPI ID or bank account here too, once his ID check passed (his first ones come
+      // in his own steps); a change waits 48 hours before it is used (payout rule, §6).
+      if (profile.kind === 'referral') {
+        const identity = await this.prisma.referralIdentityVerification.findFirst({
+          where: { referralId: profile.referralId! }, orderBy: { createdAt: 'desc' }, select: { status: true },
+        });
+        if (identity?.status !== 'verified') throw validation('Finish your partner registration first: your payout details come in its steps', { field: 'purpose' });
+      }
       if (profile.kind === 'business') this.scope.assertBusinessOwner(profile);
-      const ownerType = profile.kind === 'job_seeker' ? 'job_seeker' : 'business';
-      const link = await this.payouts.createPageLinkForCustomer(ownerType, (profile.jobSeekerId ?? profile.businessId)!, issuedTo, this.clock.now());
+      const ownerType = profile.kind === 'job_seeker' ? 'job_seeker' : profile.kind === 'referral' ? 'referral' : 'business';
+      const link = await this.payouts.createPageLinkForCustomer(ownerType, (profile.jobSeekerId ?? profile.referralId ?? profile.businessId)!, issuedTo, this.clock.now());
       return { url: publicPageLink('payoutDetails', link.token), purpose, expiresAt: link.expiresAt };
     }
     throw validation('purpose must be registration, referral_registration, business_agreement, interview_result or payout_details', { field: 'purpose' });

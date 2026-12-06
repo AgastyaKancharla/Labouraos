@@ -1660,3 +1660,69 @@ business (`CustomerProfile.status = 'revoked'`); never the owner or himself (`40
 **9 AM "interviews today"** (`BusinessInterviewDayJob`, daily 9:00 IST, `InterviewDayService`): each business with
 booked interviews that IST day gets one in-app message + push `interviews_today` ("{count} candidate interviews at your
 business today. Open Laboura for the times."), once per business per day (dedupe key), no WhatsApp or SMS.
+## 23. Customer app v3: My jobs, Payments, partner referrals and earnings (owner, 6 Dec 2026)
+
+Read-only over the existing records, plus the offer answer and the partner's payout change.
+Every route: `@CustomerRoute()`, the caller's own profile only (`scope.profile`). Money in paise.
+Code: `customer-journey.service.ts`, `customer-payments.service.ts`, `customer-partner.service.ts`
+(controllers `customer-journey.controller.ts`, `customer-partner.controller.ts`).
+
+### `GET /me/profiles/:profileId/journey` (job seeker)
+```
+{ guarantee: { day, of: 30, startsAt, endsAt } | null,
+  counts: { shared, offers, interviews, hits, hitsMax: 3 },
+  entries: [{ id, kind, at, trade, area?, salaryMinPaise?, salaryMaxPaise?, salaryPeriod?, startsAt?,
+    replyDueAt?, businessName?, address?, latitude?, longitude?, result?, resultReason?,
+    selectedSalaryPaise?, joiningDate?, hit?, interviewId?, canReply?, needsNewTime?,
+    canAskTimeChange?, timeChangeRequested?, cancelReason?, newStartsAt? }],
+  hits: [{ id, reason: 'no_pickup'|'offer_declined'|'offer_no_reply'|'interview_no_show', at, interviewId?, reversed }] }
+```
+`kind`: `shared` (profile sent to a business: trade and area only), `offer`, `offer_declined`,
+`offer_no_reply`, `interview_booked`, `interview_done` (`result` selected / not_selected),
+`interview_missed`, `interview_cancelled`, `interview_rescheduled` (`newStartsAt`), `joined`. Newest first,
+the last 100 of each source. **No-bypass:** `businessName`, `address` and the pin only once the interview
+was booked (its details sent); never on `shared`, an offer, a declined offer or one not answered.
+`hit` = a live (not reversed) hit on that interview. `offered` rows with `needsNewTime` are a "yes" after
+the slot ended (his agent gives a new time).
+
+### `POST /me/profiles/:profileId/interviews/:interviewId/reply` (job seeker)
+Body `{ answer: 'yes'|'no', reason?, confirmHit? }`. The same service and rules as the offer link (P03):
+48 hours, "yes after the slot ended", `RECONSENT_REQUIRED`, a suspended business, business details sent
+on yes. `no` that would be a hit (not below his guaranteed floor) without `confirmHit: true` → `409
+CONFIRM_HIT { hitsNow, hitsMax }`, nothing saved. Not his interview → 404; no longer waiting for a reply
+→ `409 NOT_ALLOWED`. Answer: the journey. Audited `customer.offer_replied` (no personal data).
+
+### `GET /me/profiles/:profileId/payments` (job seeker; business owner, no branch — else 403)
+```
+{ due: [{ id, kind, amountPaise, label, payPageToken? }],
+  paid: [{ id, kind, amountPaise, paidAt, method, referenceLast4?, receiptUrl, invoiceUrl? }],
+  refunds: [{ id, amountPaise, status: 'due'|'approved'|'paid', paidAt?, referenceLast4? }],
+  payoutDetails: { type: 'upi'|'bank', masked, activeFrom } | null }
+```
+`kind`: job_seeker_fee, first_hire, placement_fee, guarantee_upgrade, replacement_upgrade. The pay page is
+`/p/fee/<payPageToken>` (only for a request that has a page token, INF-1). Receipt and invoice links are the
+signed, expiring links (AC-5); the invoice copy only for a placement fee or salary difference. A partner's
+money out is on Earnings.
+
+### `GET /me/profiles/:profileId/referrals` (partner)
+`[{ id, firstName, kind: 'job_seeker'|'lead', leadFor?: 'job'|'staff', referredAt, stage:
+'lead_sent'|'registered'|'paid'|'interview'|'joined'|'not_joined', next?, earning?: { amountPaise, status:
+'due'|'approved'|'paid', paidAt?, referenceLast4? } }]`. First names only (a business lead: its shop name).
+A lead that became a registration shows once, as the person. `next`: `team_will_call`,
+`waiting_for_payment`, `finding_interview`, `waiting_for_job`.
+
+### `GET /me/profiles/:profileId/earnings` (partner)
+`{ rewardPaise, duePaise, approvedPaise, paidThisYearPaise, lines: [{ firstName, joinedOn, amountPaise,
+status, paidAt?, referenceLast4? }], payoutDetails: { type, masked } | null, changePendingUntil? }`.
+`rewardPaise` = `PricingPolicy.referralPayoutPaise` (₹150); the year is the Indian financial year.
+**Changing payout details:** `POST /me/profiles/:id/links` with purpose `payout_details` now works for a
+partner whose ID check passed (before that: 400, his first details come in his own steps); the page asks a
+code to his number and a change is used only after the 48-hour wait (`changePendingUntil`).
+
+### Reminders (in-app inbox + push only; no new WhatsApp or SMS template)
+`CustomerRemindersService`, run by the 5-minute notification sweep: `interview_reminder_tomorrow` from
+7 PM IST for a booked interview the next IST day, `interview_reminder_soon` about 2 hours before, and the new
+`job_checkin` ("How is your new job?", category `job_updates`, var `day`) on day 7 and day 30 after the
+joining day (from 10 AM IST, placements confirmed or active). Each once (dedupe key per interview /
+placement and kind); quiet hours, switches and the daily cap apply. Push data carries `interviewId` /
+`placementId`.

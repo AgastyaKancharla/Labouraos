@@ -54,6 +54,8 @@ export const CUSTOMER_ERROR_CODES = {
   VACANCY_NOT_FOUND: 'VACANCY_NOT_FOUND',
   /** The owner's "Close vacancy": already closed or filled, or someone selected has not joined yet (409, `why`). */
   VACANCY_NOT_CLOSABLE: 'VACANCY_NOT_CLOSABLE',
+  /** Customer app v3 (6 Dec 2026): saying "no" to an offer counts as a hit; send again with confirmHit: true (409). */
+  CONFIRM_HIT: 'CONFIRM_HIT',
 } as const;
 
 export type CustomerErrorCode = (typeof CUSTOMER_ERROR_CODES)[keyof typeof CUSTOMER_ERROR_CODES];

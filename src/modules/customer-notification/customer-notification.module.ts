@@ -9,6 +9,7 @@ import { CustomerNotificationService } from './customer-notification.service';
 import { CustomerNotificationSettingsService } from './customer-notification-settings.service';
 import { CustomerPushKick } from './customer-push-kick';
 import { CustomerPushSenderService } from './customer-push-sender.service';
+import { CustomerRemindersService } from './customer-reminders.service';
 import { createCustomerPushProvider, CUSTOMER_PUSH_PROVIDER } from './push-provider';
 import { InterviewDayService } from './interview-day.service';
 
@@ -36,8 +37,9 @@ import { InterviewDayService } from './interview-day.service';
     CustomerPushKick,
     CustomerPushSenderService,
     InterviewDayService,
+    CustomerRemindersService,
     { provide: CUSTOMER_PUSH_PROVIDER, useFactory: () => createCustomerPushProvider() },
   ],
-  exports: [CustomerNotificationService, CustomerNotificationHooks, CustomerPushSenderService, CUSTOMER_PUSH_PROVIDER, InterviewDayService],
+  exports: [CustomerNotificationService, CustomerNotificationHooks, CustomerPushSenderService, CustomerRemindersService, CUSTOMER_PUSH_PROVIDER, InterviewDayService],
 })
 export class CustomerNotificationModule {}
