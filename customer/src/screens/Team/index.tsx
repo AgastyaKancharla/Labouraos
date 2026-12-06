@@ -80,7 +80,7 @@ export default function Team() {
                 title={m.isMe ? `${m.firstName} (${t('teamTab.you')})` : m.firstName}
                 subtitle={[role(m.role), m.branchName, m.since ? t('teamTab.since', { day: formatDayIst(m.since) }) : null].filter(Boolean).join(' · ')}
                 trailing={
-                  isOwner && !m.isMe && m.role !== 'owner' ? (
+                  isOwner && m.canRemove ? (
                     <Button
                       label={t('teamTab.remove')}
                       variant="secondary"

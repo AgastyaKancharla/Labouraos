@@ -281,7 +281,8 @@ export default function VacancyViewScreen() {
   return frame(
     <Screen onRefresh={() => void view.refetch()} refreshing={view.isRefetching}>
       {notice ? <Banner tone="ok" message={notice} testID="vacancy-notice" /> : null}
-      {v.status === 'awaiting_otp' && v.canEdit ? (
+      {v.status === 'awaiting_otp' && !v.canConfirm && v.canEdit ? <Banner tone="info" message={t('bizHome.confirmBySms')} testID="vacancy-confirm-by-sms" /> : null}
+      {v.status === 'awaiting_otp' && v.canConfirm ? (
         <Card title={t('vacView.confirmTitle')} accent="gold" testID="vacancy-confirm">
           <View style={styles.gap}>
             <Text variant="muted">{t('vacView.confirmWhy')}</Text>

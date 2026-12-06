@@ -31,6 +31,7 @@ export const vacancyView = (over: Partial<VacancyView> = {}): VacancyView => ({
   status: 'open',
   legalMinimumPaise: 2_337_600,
   canEdit: true,
+  canConfirm: true,
   canClose: true,
   pipeline: [
     { key: 'p-1', candidate: { firstName: 'Ravi', age: 27, trade: 'Housekeeping', years: 3, languages: ['Kannada'], photoUrl: null }, shownAt: '2026-12-01T05:00:00Z', stage: 'joined', interview: { id: 'iv-1', startsAt: '2026-12-02T06:30:00Z', state: 'result_sent', result: 'selected', reason: null }, placement: { joinedOn: '2026-12-04', salaryPaise: 1_800_000 } },
@@ -52,8 +53,8 @@ export const staffMembers = (): StaffMember[] => [
 ];
 
 export const teamMembers = (): TeamMember[] => [
-  { profileId: 'p-biz', firstName: 'Murugan', role: 'owner', branchName: null, since: '2026-11-01T05:00:00Z', isMe: true },
-  { profileId: 'p-m2', firstName: 'Prakash', role: 'manager', branchName: null, since: '2026-11-20T05:00:00Z', isMe: false },
+  { profileId: 'p-biz', firstName: 'Murugan', role: 'owner', branchName: null, since: '2026-11-01T05:00:00Z', isMe: true, canRemove: false },
+  { profileId: 'p-m2', firstName: 'Prakash', role: 'manager', branchName: null, since: '2026-11-20T05:00:00Z', isMe: false, canRemove: true },
 ];
 
 export const referralTracks = (): ReferralTrack[] => [

@@ -64,6 +64,8 @@ export interface VacancyView {
   legalMinimumPaise: number | null;
   canEdit: boolean;
   canClose: boolean;
+  /** Only the vacancy's contact person confirms a changed vacancy with a code (server canConfirm). */
+  canConfirm: boolean;
   pipeline: PipelineItem[];
   upcoming: BusinessInterview[];
   past: BusinessInterview[];
@@ -103,6 +105,8 @@ export interface TeamMember {
   branchName: string | null;
   since: string | null;
   isMe: boolean;
+  /** The owner may remove this person (never himself or another owner). */
+  canRemove: boolean;
 }
 
 export type ReferralStage = 'lead_sent' | 'registered' | 'paid' | 'interview' | 'joined' | 'not_joined';
@@ -250,6 +254,7 @@ export function toVacancyView(w: any): VacancyView {
     legalMinimumPaise: num(w.legalMinimumPaise),
     canEdit: w.canEdit === true,
     canClose: w.canClose === true,
+    canConfirm: w.canConfirm === undefined ? w.canEdit === true : w.canConfirm === true,
     pipeline: (w.pipeline ?? []).map(
       (p: any, i: number): PipelineItem => ({
         key: String(p.interview?.id ?? p.id ?? `${p.candidate?.firstName ?? 'c'}-${i}`),
@@ -284,7 +289,7 @@ export function toStaff(w: any): StaffMember[] {
     joinedOn: str(s.joinedOn)?.slice(0, 10) ?? null,
     salaryPaise: num(s.salaryPaise),
     state: s.state ?? '',
-    guarantee: s.guarantee
+    guarantee: s.guarantee && s.guarantee.ended !== true
       ? {
           plan: s.guarantee.plan === 'guarantee' ? 'guarantee' : 'starter',
           day: num(s.guarantee.day),
@@ -298,7 +303,7 @@ export function toStaff(w: any): StaffMember[] {
 }
 
 export function toTeam(w: any): TeamMember[] {
-  const rows: any[] = Array.isArray(w) ? w : (w?.team ?? []);
+  const rows: any[] = Array.isArray(w) ? w : (w?.members ?? w?.team ?? []);
   return rows.map((m) => ({
     profileId: String(m.profileId),
     firstName: m.firstName ?? '',
@@ -306,6 +311,7 @@ export function toTeam(w: any): TeamMember[] {
     branchName: str(m.branchName),
     since: str(m.since),
     isMe: m.isMe === true,
+    canRemove: m.canRemove === undefined ? m.isMe !== true && m.role !== 'owner' : m.canRemove === true,
   }));
 }
 
@@ -356,7 +362,7 @@ export function vacancyEditBody(c: VacancyEdit): Record<string, unknown> {
   if (c.salaryPeriod !== undefined) body.salaryPeriod = c.salaryPeriod;
   if (c.shiftId !== undefined) body.shiftId = c.shiftId;
   if (c.startDate !== undefined) body.startDate = c.startDate;
-  if (c.experienceYears !== undefined) body.experience = c.experienceYears;
+  if (c.experienceYears !== undefined) body.experienceYears = c.experienceYears;
   if (c.description !== undefined) body.description = c.description;
   if (c.ownerToldMinimumWage !== undefined) body.ownerToldMinimumWage = c.ownerToldMinimumWage;
   return body;
@@ -473,6 +479,7 @@ export function mockBusinessPartnerApi(ctx: MockCtx): BusinessPartnerApi {
       status: b.status,
       legalMinimumPaise: 2_340_000,
       canEdit: ctx.businessRole(p) === 'owner',
+      canConfirm: ctx.businessRole(p) === 'owner',
       canClose: ctx.businessRole(p) === 'owner',
       pipeline:
         i === 0
@@ -588,9 +595,9 @@ export function mockBusinessPartnerApi(ctx: MockCtx): BusinessPartnerApi {
         business(p);
         const me = ctx.myProfileId() ?? p;
         teams[p] ??= [
-          { profileId: me, firstName: 'You', role: 'owner', branchName: null, since: at(-30, 10), isMe: true },
-          { profileId: 'p-team-2', firstName: 'Prakash', role: 'manager', branchName: null, since: at(-12, 10), isMe: false },
-          { profileId: 'p-team-3', firstName: 'Lakshmi', role: 'supervisor', branchName: 'Jayanagar', since: at(-3, 10), isMe: false },
+          { profileId: me, firstName: 'You', role: 'owner', branchName: null, since: at(-30, 10), isMe: true, canRemove: false },
+          { profileId: 'p-team-2', firstName: 'Prakash', role: 'manager', branchName: null, since: at(-12, 10), isMe: false, canRemove: true },
+          { profileId: 'p-team-3', firstName: 'Lakshmi', role: 'supervisor', branchName: 'Jayanagar', since: at(-3, 10), isMe: false, canRemove: true },
         ];
         return copy(teams[p]);
       }),

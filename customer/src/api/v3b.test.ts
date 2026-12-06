@@ -1,7 +1,7 @@
 import type { ApiClient } from './client';
 import { ApiError } from './errors';
 import { MOCK_OTP, mockCustomerApi } from './mock';
-import { liveBusinessPartnerApi, toEarnings, toReferrals, toVacancyView, vacancyEditBody } from './v3b';
+import { liveBusinessPartnerApi, toEarnings, toReferrals, toStaff, toTeam, toVacancyView, vacancyEditBody } from './v3b';
 
 function fakeClient(answers: Record<string, unknown>) {
   const calls: { method: string; path: string; body?: unknown }[] = [];
@@ -78,7 +78,7 @@ describe('v3 business and partner API (live)', () => {
     const verifyStepUp = jest.fn(async () => undefined);
     const api = liveBusinessPartnerApi({ api: client, profilePath, verifyStepUp });
     await api.editVacancy('p1', 'v1', { openings: 3, experienceYears: 2, salaryMaxPaise: null });
-    expect(calls[0].body).toEqual({ openings: 3, experience: 2, salaryMaxPaise: null });
+    expect(calls[0].body).toEqual({ openings: 3, experienceYears: 2, salaryMaxPaise: null });
     const confirmed = await api.confirmVacancyEdit('p1', 'v1', { otp: { requestId: 'r1', code: '123456' }, ownerToldMinimumWage: false });
     expect(verifyStepUp).toHaveBeenCalledWith('confirm_vacancy', 'r1', '123456');
     expect(calls[1].body).toEqual({ ownerToldMinimumWage: false });
@@ -97,6 +97,16 @@ describe('v3 business and partner API (live)', () => {
     expect(toReferrals([{ id: 'r', stage: 'weird', kind: 'other' }])[0]).toMatchObject({ stage: 'registered', kind: 'job_seeker' });
     expect(toEarnings({ payoutDetails: { masked: 5 } }).payoutDetails).toBeNull();
     expect(vacancyEditBody({})).toEqual({});
+  });
+
+  it('reads the server answers as #293 sends them (staff and members wrapped, canConfirm, an ended guarantee)', () => {
+    expect(toTeam({ members: [{ profileId: 'a', firstName: 'Ravi', role: 'manager', isMe: false, canRemove: true }] })[0]).toMatchObject({ profileId: 'a', canRemove: true });
+    expect(toTeam({ members: [{ profileId: 'b', role: 'owner', isMe: false }] })[0].canRemove).toBe(false);
+    expect(toStaff({ staff: [{ placementId: 'p', guarantee: { plan: 'guarantee', day: 61, of: 60, ended: true } }] })[0].guarantee).toBeNull();
+    expect(toStaff({ staff: [{ placementId: 'p', guarantee: { plan: 'guarantee', day: 5, of: 60, ended: false } }] })[0].guarantee).toMatchObject({ day: 5 });
+    // Only the vacancy's contact person confirms; an older answer without the flag falls back to canEdit.
+    expect(toVacancyView({ id: 'x', canEdit: true, canConfirm: false }).canConfirm).toBe(false);
+    expect(toVacancyView({ id: 'x', canEdit: true }).canConfirm).toBe(true);
   });
 });
 

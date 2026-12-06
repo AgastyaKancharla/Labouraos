@@ -99,6 +99,13 @@ describe("A vacancy's own page (v3, 6 Dec 2026)", () => {
     expect(screen.queryByTestId('vacancy-close-open')).toBeNull();
   });
 
+  it('a changed vacancy waits for its contact person: someone else is told to use the SMS link, no code box', async () => {
+    const api = fakeApi({ vacancyView: jest.fn(async () => vacancyView({ status: 'awaiting_otp', canConfirm: false })) });
+    await renderWithApp(<VacancyViewScreen />, opts(api));
+    expect(await screen.findByTestId('vacancy-confirm-by-sms')).toHaveTextContent(/link we sent you by SMS/);
+    expect(screen.queryByTestId('vacancy-confirm')).toBeNull();
+  });
+
   it('editChanges sends only what changed', () => {
     const v = vacancyView();
     expect(editChanges(v, { openings: 2, salaryMinPaise: 2_400_000, salaryMaxPaise: 2_600_000, salaryPeriod: 'monthly', shiftId: 'sh-1', startDate: '2099-12-04', experience: '1', description: '', ownerTold: false })).toEqual({});
