@@ -276,7 +276,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'welcome.staffTitle': 'సిబ్బందిని తీసుకోండి',
   'welcome.staffBody': 'మీకు ఎవరు కావాలో చెప్పండి. చెక్ చేసిన అభ్యర్థులను పంపుతాం.',
   'welcome.referTitle': 'రెఫర్ చేసి సంపాదించండి',
-  'welcome.referBody': 'మీరు రెఫర్ చేసిన వ్యక్తి ఉద్యోగంలో చేరితే ₹150.',
+  'welcome.referBody': 'మీరు రెఫర్ చేసిన వ్యక్తి ఉద్యోగంలో చేరితే {amount}.',
   'nav.home': 'హోమ్',
   'nav.messages': 'మెసేజ్‌లు',
   'nav.profiles': 'ప్రొఫైల్స్',
@@ -440,7 +440,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'role.business': 'నాకు సిబ్బంది కావాలి',
   'role.businessBody': 'మీకు ఎవరు కావాలో చెప్పండి. చెక్ చేసిన అభ్యర్థులను పంపుతాం.',
   'role.referral': 'నేను వారిని రెఫర్ చేసి సంపాదిస్తాను',
-  'role.referralBody': 'మీరు రెఫర్ చేసిన వ్యక్తి ఉద్యోగంలో చేరితే ₹150 సంపాదించండి.',
+  'role.referralBody': 'మీరు రెఫర్ చేసిన వ్యక్తి ఉద్యోగంలో చేరితే {amount} సంపాదించండి.',
   'role.alreadyAdded': 'ఇప్పటికే చేర్చారు',
 
   'profiles.title': 'నా ప్రొఫైల్స్',

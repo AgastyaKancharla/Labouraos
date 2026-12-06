@@ -8,6 +8,8 @@ import { AppHeader, Icon, Screen, StatusChip, Text } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { accents, colors, fonts, radius, shadow, type Accent } from '@/theme';
+import { rupees } from '@/lib/money';
+import { useReferralReward } from '@/lib/useReferralReward';
 
 /** Each card gets its own colourful treatment from the palette (left bar, picture circle, arrow). */
 const ROLES: { kind: ProfileKind; title: MessageKey; body: MessageKey; emoji: string; href: string; accent: Accent }[] = [
@@ -24,6 +26,7 @@ const ROLES: { kind: ProfileKind; title: MessageKey; body: MessageKey; emoji: st
  */
 export default function RolePicker() {
   const { t } = useI18n();
+  const reward = useReferralReward();
   const api = useCustomerApi();
   const { account, refreshAccount, setActiveProfileId } = useAuth();
   const [busy, setBusy] = useState<ProfileKind | null>(null);
@@ -66,7 +69,7 @@ export default function RolePicker() {
               key={role.kind}
               accessibilityRole="button"
               accessibilityState={{ disabled: already }}
-              accessibilityLabel={`${t(role.title)}. ${t(role.body)}`}
+              accessibilityLabel={`${t(role.title)}. ${t(role.body, { amount: rupees(reward) })}`}
               disabled={already || busy !== null}
               onPress={() => void pick(role.kind, role.href)}
               style={({ pressed }) => [styles.card, pressed && styles.pressed, already && styles.off]}
@@ -80,7 +83,7 @@ export default function RolePicker() {
               </View>
               <View style={styles.text}>
                 <Text style={styles.title}>{t(role.title)}</Text>
-                <Text variant="muted">{t(role.body)}</Text>
+                <Text variant="muted">{t(role.body, { amount: rupees(reward) })}</Text>
                 {already ? <StatusChip label={t('role.alreadyAdded')} tone="green" icon="check" /> : null}
               </View>
               {already ? null : (

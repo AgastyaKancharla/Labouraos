@@ -8,6 +8,8 @@ import { Icon, Text, type IconName } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { accents, colors, fonts, shadow, type Accent } from '@/theme';
+import { REFERRAL_REWARD_PAISE } from '@/api/live';
+import { rupees } from '@/lib/money';
 
 const logo = require('../../../assets/logo-mark.png');
 /** The LABOURA wordmark in the logo's own lettering (Agastya, 2 Dec: "keep the exact font"). */
@@ -64,7 +66,7 @@ export default function Welcome() {
                 key={c.kind}
                 onPress={() => start(c.kind)}
                 accessibilityRole="button"
-                accessibilityLabel={`${t(c.a11y)}. ${t(c.body)}`}
+                accessibilityLabel={`${t(c.a11y)}. ${t(c.body, { amount: rupees(REFERRAL_REWARD_PAISE) })}`}
                 style={({ pressed }) => [styles.card, pressed && styles.pressed]}
                 testID={`welcome-card-${c.kind}`}
               >
@@ -74,7 +76,7 @@ export default function Welcome() {
                 </View>
                 <View style={styles.cardText}>
                   <Text style={styles.cardTitle}>{t(c.title)}</Text>
-                  <Text style={styles.cardBody}>{t(c.body)}</Text>
+                  <Text style={styles.cardBody}>{t(c.body, { amount: rupees(REFERRAL_REWARD_PAISE) })}</Text>
                 </View>
                 <View style={[styles.go, { backgroundColor: a.raw }]}>
                   <Icon name="chevron-right" size={18} color={a.on} />

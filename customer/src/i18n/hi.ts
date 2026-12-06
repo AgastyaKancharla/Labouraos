@@ -276,7 +276,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'welcome.staffTitle': 'स्टाफ रखें',
   'welcome.staffBody': 'बताइए आपको कौन चाहिए। हम जांचे हुए उम्मीदवार भेजते हैं।',
   'welcome.referTitle': 'रेफर करें और कमाएं',
-  'welcome.referBody': 'आपका भेजा व्यक्ति नौकरी में जुड़े तो ₹150।',
+  'welcome.referBody': 'आपका भेजा व्यक्ति नौकरी में जुड़े तो {amount}।',
   'nav.home': 'होम',
   'nav.messages': 'मैसेज',
   'nav.profiles': 'प्रोफाइल',
@@ -440,7 +440,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'role.business': 'मुझे स्टाफ चाहिए',
   'role.businessBody': 'बताइए आपको कौन चाहिए। हम जांचे हुए उम्मीदवार भेजते हैं।',
   'role.referral': 'मैं लोगों को रेफर करके कमाना चाहता/चाहती हूं',
-  'role.referralBody': 'आपका भेजा व्यक्ति नौकरी में जुड़े तो ₹150 कमाएं।',
+  'role.referralBody': 'आपका भेजा व्यक्ति नौकरी में जुड़े तो {amount} कमाएं।',
   'role.alreadyAdded': 'पहले ही जोड़ी है',
 
   'profiles.title': 'मेरी प्रोफाइल',

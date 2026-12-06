@@ -64,6 +64,11 @@ export function I18nProvider({ children, storage = secureStorage, initialLanguag
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
+/** The app's words where a screen may also be drawn outside the provider (the test-mode strip): null there. */
+export function useOptionalI18n(): I18nValue | null {
+  return useContext(I18nContext);
+}
+
 export function useI18n(): I18nValue {
   const value = useContext(I18nContext);
   if (!value) throw new Error('useI18n must be used inside <I18nProvider>');

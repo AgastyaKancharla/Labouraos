@@ -98,7 +98,7 @@ export const en = {
   'role.business': 'I need staff',
   'role.businessBody': 'Tell us who you need. We send checked candidates.',
   'role.referral': 'I refer people and earn',
-  'role.referralBody': 'Earn ₹150 when someone you refer joins a job.',
+  'role.referralBody': 'Earn {amount} when someone you refer joins a job.',
   'role.alreadyAdded': 'Already added',
 
   'profiles.title': 'My profiles',

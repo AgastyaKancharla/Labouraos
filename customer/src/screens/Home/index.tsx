@@ -1,37 +1,47 @@
 import { useEffect } from 'react';
-import { AppState, Pressable, StyleSheet, View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { AppState, StyleSheet, View } from 'react-native';
+import { Redirect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
+import type { ProfileHome } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { AdSlot, AppHeader, BottomBar, ErrorState, LoadingState, QuickActions, Screen, SwooshCurve, Text, type QuickAction } from '@/components';
+import { Banner, ErrorState, LoadingState, SwooshCurve, TabScreen } from '@/components';
 import { useI18n } from '@/i18n';
+import { offlineAgo } from '@/lib/offlineCache';
+import { useOfflineCopy } from '@/lib/useOfflineQuery';
+import { useNow } from '@/lib/useNow';
 import { routes } from '@/navigation/routes';
-import { colors, fonts, radius } from '@/theme';
+import { colors } from '@/theme';
 import { BusinessHomeView } from './BusinessHome';
+import { HelpfulCard } from './HelpfulCard';
 import { JobSeekerHomeView } from './JobSeekerHome';
+import { NextStepCard } from './NextStepCard';
 import { ReferralHomeView } from './ReferralHome';
+import { WhatsHappening } from './WhatsHappening';
 import { UpdatedTerms } from '../UpdatedTerms';
 
 /**
- * Home for the profile picked on "My profiles" (remembered on the phone).
- * Each kind has its own status view (proposal section 9, phase 1). It
- * refreshes when the person comes back to the app — after the secure sheet,
- * or after the phone's browser in the fallback — and on pull-down.
+ * Home for the profile picked in Me → My profiles (remembered on the phone).
+ * It refreshes when the person comes back to the app and on pull-down.
  *
- * Version 2: the navy header carries on behind the hero card and ends in the
- * swoosh curve; under the hero sit quick actions and (test app only) the ad
- * space; a bottom bar replaces the text links, with a round button in the
- * middle for a business's or referral partner's main action.
+ * App v3 (6 Dec 2026, research doc "Navigation and Home"): Home shows status
+ * and the next action, not shortcuts. Top to bottom: the role's status card
+ * (hero), the ONE next step with its deadline, the role's live cards, what's
+ * happening (latest 3, "See all"), one helpful card. The four quick buttons,
+ * the profiles pill, the ad space and the second Refer button are gone: the
+ * role's tab bar and Me carry them. The last answer is kept on the phone, so
+ * Home opens without internet ("Updated 10 min ago").
  */
 export default function Home() {
   const { t } = useI18n();
   const api = useCustomerApi();
-  const { account, activeProfile } = useAuth();
+  const { activeProfile } = useAuth();
   const profileId = activeProfile?.id ?? '';
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId });
   const { refetch } = home;
+  const { data, offlineSince } = useOfflineCopy<ProfileHome>(profileId ? `home-${profileId}` : null, home);
+  const now = useNow();
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -42,84 +52,38 @@ export default function Home() {
 
   if (!activeProfile) return <Redirect href={routes.role} />;
 
-  const count = account?.profiles.length ?? 0;
   const roleLine = `${t(`kind.${activeProfile.kind}`)}${activeProfile.code ? ` · ${activeProfile.code}` : ''}`;
   const hero = { eyebrow: roleLine, title: activeProfile.displayName };
-  const kind = activeProfile.kind;
-  const hasPartner = (account?.profiles ?? []).some((p) => p.kind === 'referral_partner');
-  const quick: QuickAction[] = [
-    kind === 'business'
-      ? { key: 'add-vacancy', label: t('quick.addVacancy'), icon: 'plus', accent: 'royal', onPress: () => router.push(routes.addVacancy) }
-      : kind === 'referral_partner'
-        ? { key: 'send-lead', label: t('quick.sendLead'), icon: 'users', accent: 'orange', onPress: () => router.push(routes.referralLead) }
-        : { key: 'refer', label: t('quick.refer'), icon: 'users', accent: 'orange', onPress: () => router.push(hasPartner ? routes.profiles : routes.registerReferral) },
-    { key: 'messages', label: t('quick.messages'), icon: 'chat', accent: 'royal', onPress: () => router.push(routes.inbox) },
-    { key: 'help', label: t('quick.help'), icon: 'help', accent: 'good', onPress: () => router.push(routes.help) },
-    { key: 'settings', label: t('quick.settings'), icon: 'shield', accent: 'navy', onPress: () => router.push(routes.settings) },
-  ];
-  const belowHero = (
-    <>
-      <QuickActions actions={quick} testID="home-quick" />
-      <AdSlot testID="home-ad" />
-    </>
-  );
-  const centre =
-    kind === 'business'
-      ? { label: t('nav.addVacancy'), icon: 'plus' as const, onPress: () => router.push(routes.addVacancy), testID: 'home-bar-add-vacancy' }
-      : kind === 'referral_partner'
-        ? { label: t('nav.sendLead'), icon: 'share' as const, onPress: () => router.push(routes.referralLead), testID: 'home-bar-send-lead' }
-        : undefined;
-  const showData = !!home.data;
+  const blocked = !!data?.legal?.needsReconsent;
+  const belowHero = data && !blocked ? <NextStepCard profileId={profileId} home={data} /> : null;
   return (
-    <View style={styles.flex} testID="home">
-      <AppHeader title={activeProfile.displayName} subtitle={roleLine} showAccountActions flat />
-      <Screen onRefresh={() => void refetch()} refreshing={home.isRefetching} hasBottomBar>
-        <View style={[styles.tail, showData && styles.tailOverlap]}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push(routes.profiles)}
-            style={({ pressed }) => [styles.switcher, pressed && styles.pressed]}
-            testID="home-switch-profile"
-          >
-            <Text style={styles.switcherText}>{count > 1 ? t('home.switchProfile', { count }) : t('home.addProfile')}</Text>
-          </Pressable>
-          <SwooshCurve />
+    <TabScreen tab="home" title={activeProfile.displayName} subtitle={roleLine} flat onRefresh={() => void refetch()} refreshing={home.isRefetching} testID="home">
+      <View style={[styles.tail, !!data && styles.tailOverlap]}>
+        <SwooshCurve />
+      </View>
+      {offlineSince !== null ? (
+        <Banner tone="warn" message={t('offline.updated', { when: offlineAgo(offlineSince, now, t) })} testID="home-offline" />
+      ) : null}
+      {home.isLoading && !data ? <LoadingState /> : null}
+      {home.isError && !data ? <ErrorState error={home.error} onRetry={() => void refetch()} /> : null}
+      {/* Legal documents v1.1 (rev 176): an older version accepted → this blocks Home until accepted. */}
+      {blocked && data?.legal ? <UpdatedTerms profileId={profileId} legal={data.legal} /> : null}
+      {!blocked && data?.kind === 'job_seeker' ? <JobSeekerHomeView profileId={profileId} home={data} hero={hero} belowHero={belowHero} /> : null}
+      {!blocked && data?.kind === 'business' ? <BusinessHomeView profileId={profileId} home={data} hero={hero} belowHero={belowHero} /> : null}
+      {!blocked && data?.kind === 'referral_partner' ? <ReferralHomeView profileId={profileId} home={data} hero={hero} belowHero={belowHero} /> : null}
+      {!blocked && data ? (
+        <View style={styles.gap}>
+          <WhatsHappening profileId={profileId} home={data} />
+          <HelpfulCard home={data} />
         </View>
-        {home.isLoading ? <LoadingState /> : null}
-        {home.isError ? <ErrorState error={home.error} onRetry={() => void refetch()} /> : null}
-        {/* Legal documents v1.1 (rev 176): an older version accepted → this blocks Home until accepted. */}
-        {home.data?.legal?.needsReconsent ? <UpdatedTerms profileId={profileId} legal={home.data.legal} /> : null}
-        {!home.data?.legal?.needsReconsent && home.data?.kind === 'job_seeker' ? <JobSeekerHomeView profileId={profileId} home={home.data} hero={hero} belowHero={belowHero} /> : null}
-        {!home.data?.legal?.needsReconsent && home.data?.kind === 'business' ? <BusinessHomeView profileId={profileId} home={home.data} hero={hero} belowHero={belowHero} /> : null}
-        {!home.data?.legal?.needsReconsent && home.data?.kind === 'referral_partner' ? <ReferralHomeView profileId={profileId} home={home.data} hero={hero} belowHero={belowHero} /> : null}
-      </Screen>
-      <BottomBar
-        testID="home-bar"
-        centre={centre}
-        items={[
-          { key: 'home', label: t('nav.home'), icon: 'home', active: true, onPress: () => void refetch() },
-          { key: 'messages', label: t('nav.messages'), icon: 'chat', onPress: () => router.push(routes.inbox) },
-          { key: 'profiles', label: t('nav.profiles'), icon: 'user', onPress: () => router.push(routes.profiles) },
-          { key: 'help', label: t('nav.help'), icon: 'help', onPress: () => router.push(routes.help) },
-        ]}
-      />
-    </View>
+      ) : null}
+    </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   // The navy carries on from the header behind the top of the hero card.
   tail: { backgroundColor: colors.navy, marginHorizontal: -16, marginTop: -16, paddingHorizontal: 16, paddingTop: 2, paddingBottom: 40 },
-  tailOverlap: { height: 124, marginBottom: -74 },
-  switcher: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    alignSelf: 'flex-start',
-    justifyContent: 'center',
-  },
-  switcherText: { fontFamily: fonts.body700, color: colors.white },
-  pressed: { opacity: 0.7 },
+  tailOverlap: { height: 84, marginBottom: -74 },
+  gap: { gap: 12, marginTop: 12 },
 });

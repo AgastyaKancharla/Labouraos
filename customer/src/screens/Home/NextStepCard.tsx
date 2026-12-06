@@ -4,6 +4,7 @@ import type { ProfileHome } from '@/api/types';
 import { Button, Card, Text } from '@/components';
 import { useI18n } from '@/i18n';
 import { countdown } from '@/lib/countdown';
+import { useNow } from '@/lib/useNow';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { ReadAloudButton } from '@/lib/readAloud';
 import { colors } from '@/theme';
@@ -14,8 +15,10 @@ import { nextStepFor } from './nextStep';
  * and one big button. Replaces the four quick buttons that repeated the tab
  * bar. A speaker button reads it aloud.
  */
-export function NextStepCard({ profileId, home, now = Date.now() }: { profileId: string; home: ProfileHome; now?: number }) {
+export function NextStepCard({ profileId, home, now: nowProp }: { profileId: string; home: ProfileHome; now?: number }) {
   const { t } = useI18n();
+  const ticking = useNow();
+  const now = nowProp ?? ticking;
   const next = nextStepFor(home, profileId, t);
   const left = countdown(next.deadline, now);
   const by = next.deadline ? t('next.by', { day: formatDayIst(next.deadline), time: formatTimeIst(next.deadline) }) : null;

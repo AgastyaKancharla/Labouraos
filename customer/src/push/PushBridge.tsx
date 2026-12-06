@@ -58,13 +58,14 @@ export function PushBridge({ api = defaultPushApi(), storage = secureStorage }: 
       if (handled.current.has(id)) return;
       handled.current.add(id);
       const data = (response.notification.request.content.data ?? {}) as Record<string, unknown>;
-      const target = targetFor(data);
+      const role = account?.profiles.find((p) => p.id === data.profileId)?.kind ?? null;
+      const target = targetFor(data, role);
       if (target.profileId && profileIds.split(',').includes(target.profileId)) setActiveProfileId(target.profileId);
       if (typeof data.messageId === 'string') void api.markRead(data.messageId).catch(() => undefined);
       void queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY });
       router.push(target.route);
     },
-    [api, profileIds, queryClient, setActiveProfileId],
+    [account, api, profileIds, queryClient, setActiveProfileId],
   );
 
   // Permission and token, once signed in with a verified mobile.
