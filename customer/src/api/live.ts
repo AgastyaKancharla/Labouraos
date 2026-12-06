@@ -25,7 +25,7 @@ import type { BusinessInterview,
   StepState,
   VacancyStatus,
   VacancySummary,
-  LegalDocumentView, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
+  LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 
 /**
  * The real API: docs/customer-app-api.md (Agent A, merged in PR #140), under
@@ -403,6 +403,103 @@ const TOPIC: Record<CallbackTopic, string> = {
 };
 const KEPT: KeptItem[] = ['payments', 'invoices', 'refunds', 'payouts'];
 
+// ------------------------------------------------------------ app v3 (6 Dec 2026)
+
+const JOURNEY_KINDS: JourneyEntry['kind'][] = [
+  'shared', 'offer', 'offer_declined', 'offer_no_reply', 'interview_booked', 'interview_done',
+  'interview_missed', 'interview_cancelled', 'interview_rescheduled', 'joined',
+];
+const HIT_REASONS: JourneyHit['reason'][] = ['no_pickup', 'offer_declined', 'offer_no_reply', 'interview_no_show'];
+
+type WireJourneyEntry = Partial<JourneyEntry> & { id: string; kind: string; at: string };
+interface WireJourney {
+  guarantee?: Journey['guarantee'];
+  counts?: Partial<Journey['counts']>;
+  entries?: WireJourneyEntry[];
+  hits?: (Partial<JourneyHit> & { id: string; reason: string; at: string })[];
+}
+
+/** GET …/journey → the app's Journey (unknown kinds are left out; a missing field is null/false). */
+export function toJourney(w: WireJourney): Journey {
+  const entries = (w.entries ?? [])
+    .filter((e) => (JOURNEY_KINDS as string[]).includes(e.kind))
+    .map((e): JourneyEntry => ({
+      id: e.id,
+      kind: e.kind as JourneyEntry['kind'],
+      at: e.at,
+      trade: e.trade ?? null,
+      area: e.area ?? null,
+      salaryMinPaise: e.salaryMinPaise ?? null,
+      salaryMaxPaise: e.salaryMaxPaise ?? null,
+      salaryPeriod: e.salaryPeriod ?? null,
+      startsAt: e.startsAt ?? null,
+      replyDueAt: e.replyDueAt ?? null,
+      // No-bypass: a business name is only ever kept from a booked interview on.
+      businessName: e.kind === 'shared' || e.kind === 'offer' || e.kind === 'offer_declined' || e.kind === 'offer_no_reply' ? null : (e.businessName ?? null),
+      address: e.kind === 'shared' || e.kind === 'offer' || e.kind === 'offer_declined' || e.kind === 'offer_no_reply' ? null : (e.address ?? null),
+      latitude: e.latitude ?? null,
+      longitude: e.longitude ?? null,
+      result: e.result ?? null,
+      resultReason: e.resultReason ?? null,
+      selectedSalaryPaise: e.selectedSalaryPaise ?? null,
+      joiningDate: e.joiningDate ?? null,
+      hit: e.hit === true,
+      interviewId: e.interviewId ?? null,
+      canReply: e.canReply === true,
+      canAskTimeChange: e.canAskTimeChange === true,
+      timeChangeRequested: e.timeChangeRequested === true,
+      cancelReason: e.cancelReason ?? null,
+      newStartsAt: e.newStartsAt ?? null,
+    }));
+  const hits = (w.hits ?? [])
+    .filter((h) => (HIT_REASONS as string[]).includes(h.reason))
+    .map((h): JourneyHit => ({ id: h.id, reason: h.reason as JourneyHit['reason'], at: h.at, interviewId: h.interviewId ?? null, reversed: h.reversed === true }));
+  const c = w.counts ?? {};
+  return {
+    guarantee: w.guarantee ?? null,
+    counts: { shared: c.shared ?? 0, offers: c.offers ?? 0, interviews: c.interviews ?? 0, hits: c.hits ?? 0, hitsMax: c.hitsMax ?? 3 },
+    entries,
+    hits,
+  };
+}
+
+/** GET …/payments → PaymentsView (missing lists are empty). */
+export function toPayments(w: Partial<PaymentsView>): PaymentsView {
+  return {
+    due: (w.due ?? []).map((d) => ({ ...d, payPageToken: d.payPageToken ?? null })),
+    paid: (w.paid ?? []).map((p) => ({ ...p, method: p.method ?? null, referenceLast4: p.referenceLast4 ?? null, receiptUrl: p.receiptUrl ?? null, invoiceUrl: p.invoiceUrl ?? null })),
+    refunds: (w.refunds ?? []).map((r) => ({ ...r, dueBy: r.dueBy ?? null, paidAt: r.paidAt ?? null, referenceLast4: r.referenceLast4 ?? null })),
+    payoutDetails: w.payoutDetails ?? null,
+  };
+}
+
+const TOPIC_FROM_WIRE: Record<string, CallbackTopic> = {
+  signup: 'registration',
+  payment: 'payment',
+  interview: 'interview',
+  refund: 'refund',
+  vacancy: 'business',
+  payout: 'referral',
+  profile_change: 'profile_change',
+  other: 'other',
+};
+const CALLBACK_STATUSES: CallbackRequestItem['status'][] = ['open', 'assigned', 'done', 'cancelled'];
+
+/** GET /me/callback-requests (a list, or { items }) → the app's requests; worker_left and unknown topics read as "other". */
+export function toCallbackRequests(w: unknown): CallbackRequestItem[] {
+  const rows = (Array.isArray(w) ? w : ((w as { items?: unknown[] } | null)?.items ?? [])) as Record<string, unknown>[];
+  return rows.map((r) => ({
+    id: String(r.id),
+    topic: TOPIC_FROM_WIRE[String(r.topic)] ?? 'other',
+    status: (CALLBACK_STATUSES as string[]).includes(String(r.status)) ? (r.status as CallbackRequestItem['status']) : 'open',
+    preferredFrom: (r.preferredFrom as string | null | undefined) ?? null,
+    preferredTo: (r.preferredTo as string | null | undefined) ?? null,
+    createdAt: String(r.createdAt),
+    doneAt: (r.doneAt as string | null | undefined) ?? null,
+  }));
+}
+
+
 // ------------------------------------------------------------ refresh
 
 /** POST /auth/refresh with the saved refresh token; true when new tokens are stored. */
@@ -730,6 +827,18 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
     referralLeads: (profileId) => api.get<ReferralLeadsAnswer>(`${profilePath(profileId)}/referral-leads`),
     sendReferralLead: (profileId, input) => api.post<{ leadId: string; stage: string }>(`${profilePath(profileId)}/referral-leads`, input),
+
+    journey: async (profileId) => toJourney(await api.get<WireJourney>(`${profilePath(profileId)}/journey`)),
+    replyToOffer: async (profileId, interviewId, reply) =>
+      toJourney(
+        await api.post<WireJourney>(`${profilePath(profileId)}/interviews/${enc(interviewId)}/reply`, {
+          answer: reply.answer,
+          ...(reply.reason?.trim() ? { reason: reply.reason.trim().slice(0, 200) } : {}),
+          ...(reply.confirmHit ? { confirmHit: true } : {}),
+        }),
+      ),
+    payments: async (profileId) => toPayments(await api.get<Partial<PaymentsView>>(`${profilePath(profileId)}/payments`)),
+    callbackRequests: async () => toCallbackRequests(await api.get<unknown>('/me/callback-requests')),
 
     requestCallback: (r) =>
       api.post<{ id: string }>('/me/callback-requests', {

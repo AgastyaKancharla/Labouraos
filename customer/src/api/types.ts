@@ -670,3 +670,103 @@ export interface PhoneChangeRequest {
   /** A request was already open for this account (the same "an agent will call" answer). */
   alreadyOpen: boolean;
 }
+
+// ---------------------------------------------------------------- app v3 (6 Dec 2026)
+
+/**
+ * One step of a job seeker's journey (GET /me/profiles/:id/journey). The
+ * business is named ONLY from interview_booked on (no-bypass): a profile
+ * share, an offer, a declined offer and an offer left without a reply carry
+ * the trade and area only.
+ */
+export type JourneyKind =
+  | 'shared'
+  | 'offer'
+  | 'offer_declined'
+  | 'offer_no_reply'
+  | 'interview_booked'
+  | 'interview_done'
+  | 'interview_missed'
+  | 'interview_cancelled'
+  | 'interview_rescheduled'
+  | 'joined';
+
+export interface JourneyEntry {
+  id: string;
+  kind: JourneyKind;
+  /** When it happened (ISO). */
+  at: string;
+  trade: string | null;
+  area: string | null;
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: SalaryPeriod | null;
+  startsAt: string | null;
+  replyDueAt: string | null;
+  businessName: string | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  result: 'selected' | 'not_selected' | null;
+  resultReason: string | null;
+  selectedSalaryPaise: number | null;
+  joiningDate: string | null;
+  /** This step counted as a hit (declined, no reply, missed). */
+  hit: boolean;
+  interviewId: string | null;
+  /** An offer still open for his Yes / No. */
+  canReply: boolean;
+  canAskTimeChange: boolean;
+  timeChangeRequested: boolean;
+  cancelReason: string | null;
+  /** interview_rescheduled: the new time offered. */
+  newStartsAt: string | null;
+}
+
+export type HitReason = 'no_pickup' | 'offer_declined' | 'offer_no_reply' | 'interview_no_show';
+
+export interface JourneyHit {
+  id: string;
+  reason: HitReason;
+  at: string;
+  interviewId: string | null;
+  /** Reversed by a Team Lead (it no longer counts). */
+  reversed: boolean;
+}
+
+export interface Journey {
+  guarantee: { day: number; of: number; startsAt: string; endsAt: string } | null;
+  counts: { shared: number; offers: number; interviews: number; hits: number; hitsMax: number };
+  /** Newest first. */
+  entries: JourneyEntry[];
+  hits: JourneyHit[];
+}
+
+/** His answer to an offer in the app (POST …/interviews/:id/reply); "no" needs confirmHit after the warning. */
+export interface OfferReply {
+  answer: 'yes' | 'no';
+  reason?: string | null;
+  confirmHit?: boolean;
+}
+
+export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'placement_fee' | 'guarantee_upgrade' | 'replacement_upgrade' | 'refund';
+
+/** GET /me/profiles/:id/payments: what is due, what was paid (receipts, invoices), refunds and where money is sent. */
+export interface PaymentsView {
+  due: { id: string; kind: PaymentKind | string; amountPaise: number; label: string; payPageToken: string | null }[];
+  paid: { id: string; kind: PaymentKind | string; amountPaise: number; paidAt: string; method: string | null; referenceLast4: string | null; receiptUrl: string | null; invoiceUrl: string | null }[];
+  refunds: { id: string; amountPaise: number; status: string; dueBy: string | null; paidAt: string | null; referenceLast4: string | null }[];
+  /** Where refunds and payouts go (masked), or none saved yet. */
+  payoutDetails: { type: 'upi' | 'bank'; masked: string } | null;
+}
+
+/** A call-back request I made (GET /me/callback-requests), for Help → My requests. */
+export interface CallbackRequestItem {
+  id: string;
+  topic: CallbackTopic;
+  status: 'open' | 'assigned' | 'done' | 'cancelled';
+  preferredFrom: string | null;
+  preferredTo: string | null;
+  createdAt: string;
+  doneAt: string | null;
+}

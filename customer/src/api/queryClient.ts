@@ -35,4 +35,10 @@ export const queryKeys = {
   firstHire: (profileId: string) => ['first-hire', profileId] as const,
   /** A partner's leads (contract 7.3b). */
   referralLeads: (profileId: string) => ['referral-leads', profileId] as const,
+  /** App v3: a job seeker's journey (My jobs). */
+  journey: (profileId: string) => ['journey', profileId] as const,
+  /** App v3: money due, paid, refunds (Payments). */
+  payments: (profileId: string) => ['payments', profileId] as const,
+  /** App v3: my call-back requests (Help → My requests). */
+  callbackRequests: ['callback-requests'] as const,
 };

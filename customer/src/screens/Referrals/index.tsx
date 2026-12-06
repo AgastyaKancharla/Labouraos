@@ -13,7 +13,7 @@ import { formatDayIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { colors } from '@/theme';
 import type { Tone } from '@/theme';
-import { V3bTabShell } from '../v3bShell';
+import { TabScreen } from '@/components/TabScreen';
 
 /** The five steps on each person's tracker (a lead's first step is "Lead sent"). */
 const STEPS = ['shared', 'registered', 'paid', 'interview', 'joined'] as const;
@@ -111,7 +111,7 @@ export default function Referrals() {
   const list = (refs.data ?? []).filter((r) => inFilter(r, filter));
 
   return (
-    <V3bTabShell tab="referrals" title={t('refTrack.title')} onRefresh={() => void refs.refetch()} refreshing={refs.isRefetching} testID="referrals">
+    <TabScreen tab="referrals" title={t('refTrack.title')} onRefresh={() => void refs.refetch()} refreshing={refs.isRefetching} testID="referrals">
       {!profileId ? <EmptyState message={t('v3b.partnerOnly')} /> : null}
       {profileId && refs.isLoading ? <LoadingState /> : null}
       {profileId && refs.isError ? <ErrorState error={refs.error} onRetry={() => void refs.refetch()} /> : null}
@@ -138,7 +138,7 @@ export default function Referrals() {
           ))}
         </Card>
       ) : null}
-    </V3bTabShell>
+    </TabScreen>
   );
 }
 

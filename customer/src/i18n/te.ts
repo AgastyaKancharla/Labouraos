@@ -6,6 +6,7 @@ import { dec5Te } from './dec5.te';
 import { dec6Te } from './dec6.te';
 import { dec6v3bTe } from './dec6v3b.te';
 import { dec4IvTe } from './dec4iv.te';
+import { appv3Te } from './appv3.te';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
@@ -16,6 +17,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   ...dec6Te,
   ...dec6v3bTe,
   ...dec4IvTe,
+  ...appv3Te,
   // fixes17
   'shifts.title': 'మీ షిఫ్టులు',
   'shifts.intro': 'మీ వ్యాపారంలో ఉండే షిఫ్టులు. ప్రతి ఖాళీకి ఒక షిఫ్ట్ ఎంచుకోండి, ఉదా: ఉదయం 07:00 – 15:00.',

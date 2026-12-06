@@ -70,6 +70,20 @@ jest.mock('expo-notifications', () => ({
   PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
 }));
 
+// App v3 (6 Dec 2026): read-aloud on the main cards.
+jest.mock('expo-speech', () => ({
+  speak: jest.fn(),
+  stop: jest.fn(async () => undefined),
+  isSpeakingAsync: jest.fn(async () => false),
+}));
+
+// The bell's unread count (every main screen's header) reads the pretend inbox in tests, never the network.
+jest.mock('@/push/pushApi', () => {
+  const actual = jest.requireActual('@/push/pushApi');
+  const pretend = actual.mockPushApi();
+  return { ...actual, defaultPushApi: () => pretend };
+});
+
 jest.mock('expo-constants', () => {
   const constants = { expoConfig: { version: '0.1.0', extra: { eas: { projectId: 'test-project-id' } } }, easConfig: { projectId: 'test-project-id' } };
   return { __esModule: true, default: constants, ...constants };

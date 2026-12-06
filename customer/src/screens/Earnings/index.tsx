@@ -12,7 +12,7 @@ import { useI18n } from '@/i18n';
 import { formatDayIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
-import { V3bTabShell } from '../v3bShell';
+import { TabScreen } from '@/components/TabScreen';
 
 /** TDS on commission starts above ₹20,000 a year (194H); the note shows a little before that. */
 export const TAX_LIMIT_PAISE = 2_000_000;
@@ -35,7 +35,7 @@ export default function Earnings() {
   const e = earnings.data;
 
   return (
-    <V3bTabShell tab="earnings" title={t('earn.title')} onRefresh={() => void earnings.refetch()} refreshing={earnings.isRefetching} testID="earnings">
+    <TabScreen tab="earnings" title={t('earn.title')} onRefresh={() => void earnings.refetch()} refreshing={earnings.isRefetching} testID="earnings">
       {!profileId ? <EmptyState message={t('v3b.partnerOnly')} /> : null}
       {profileId && earnings.isLoading ? <LoadingState /> : null}
       {profileId && earnings.isError ? <ErrorState error={earnings.error} onRetry={() => void earnings.refetch()} /> : null}
@@ -80,7 +80,7 @@ export default function Earnings() {
           </Card>
         </>
       ) : null}
-    </V3bTabShell>
+    </TabScreen>
   );
 }
 

@@ -19,6 +19,9 @@ describe('My staff (v3, 6 Dec 2026)', () => {
     expect(screen.getByTestId('staff-starter-pl-2')).toHaveTextContent(/no free replacement/);
     await fireEvent.press(screen.getByTestId('staff-worker-left-open'));
     expect(router.push).toHaveBeenCalledWith('/workers');
+    // The owner's Team (who else uses the app for this business) opens from here too.
+    await fireEvent.press(screen.getByTestId('staff-team-open'));
+    expect(router.push).toHaveBeenCalledWith('/team');
   });
 
   it('nobody hired yet, and no report button when none can be reported', async () => {

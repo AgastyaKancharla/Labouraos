@@ -10,7 +10,7 @@ import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { colors } from '@/theme';
-import { V3bTabShell } from '../v3bShell';
+import { TabScreen } from '@/components/TabScreen';
 
 function GuaranteeLine({ s }: { s: StaffMember }) {
   const { t } = useI18n();
@@ -49,7 +49,7 @@ export default function Staff() {
   const canReport = list.some((s) => s.canReportLeft);
 
   return (
-    <V3bTabShell tab="staff" title={t('staffTab.title')} onRefresh={() => void staff.refetch()} refreshing={staff.isRefetching} testID="staff">
+    <TabScreen tab="staff" title={t('staffTab.title')} onRefresh={() => void staff.refetch()} refreshing={staff.isRefetching} testID="staff">
       {!profileId ? <EmptyState message={t('v3b.businessOnly')} /> : null}
       {profileId && staff.isLoading ? <LoadingState /> : null}
       {profileId && staff.isError ? <ErrorState error={staff.error} onRetry={() => void staff.refetch()} /> : null}
@@ -86,9 +86,13 @@ export default function Staff() {
               <Button label={t('staffTab.workerLeft')} variant="secondary" onPress={() => router.push(routes.workers)} testID="staff-worker-left-open" />
             </Card>
           ) : null}
+          <Card title={t('teamTab.title')} accent="navy" testID="staff-team">
+            <Text variant="muted">{t('teamTab.intro')}</Text>
+            <Button label={t('teamTab.title')} variant="secondary" onPress={() => router.push(routes.team)} testID="staff-team-open" />
+          </Card>
         </>
       ) : null}
-    </V3bTabShell>
+    </TabScreen>
   );
 }
 

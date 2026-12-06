@@ -46,4 +46,30 @@ export const routes = {
   changePhone: '/change-phone',
   /** Agent C's inbox screen (customer/src/push/). */
   inbox: '/inbox',
+  /** Inbox opened on one filter (app v3, 6 Dec 2026). */
+  inboxFilter: (filter: 'all' | 'jobs' | 'payments' | 'updates') => `/inbox?filter=${filter}`,
+  /** Help opened on one topic, from a "Problem with this?" button (app v3). */
+  helpTopic: (topic: string) => `/help?topic=${encodeURIComponent(topic)}`,
+
+  // ---- App v3 (6 Dec 2026): the tabs of each role (src/navigation/tabs.ts).
+  /** Job seeker tab: My jobs — the whole journey (offers, interviews, hits). */
+  jobs: '/jobs',
+  /** Job seeker tab (and Me → Money for businesses and partners): payments, receipts, refunds. */
+  payments: '/payments',
+  /** Every role's last tab: the profile page (details, profiles, money, settings, help, privacy). */
+  me: '/me',
+  /** My call-back requests and their status (Help → My requests). */
+  requests: '/requests',
+  /** Business tab: Hiring — the vacancies (screens by agent A2). */
+  hiring: '/hiring',
+  /** Business: one vacancy's page (A2). */
+  vacancyView: (vacancyId: string) => `/vacancy/view?vacancyId=${encodeURIComponent(vacancyId)}`,
+  /** Business tab: My staff (A2). */
+  staff: '/staff',
+  /** Business owner: who uses the app for the business (A2). */
+  team: '/team',
+  /** Partner tab: My referrals (A2). */
+  referrals: '/referrals',
+  /** Partner tab: Earnings (A2). */
+  earnings: '/earnings',
 } as const;

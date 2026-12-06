@@ -31,11 +31,7 @@ function when(iso: string, language: Language): string {
   }).format(new Date(iso));
 }
 
-/** Unread count for a badge on the bell (the header may use it). */
-export function useUnreadCount(api: PushApi = defaultPushApi()): number {
-  const { data } = useQuery({ queryKey: [...INBOX_QUERY_KEY, 'unread'], queryFn: () => api.inbox(null, 1), staleTime: 60_000 });
-  return data?.unreadCount ?? 0;
-}
+export { useUnreadCount } from './unread';
 
 export function InboxScreen({ api = defaultPushApi() }: { api?: PushApi }) {
   const { language } = useI18n();

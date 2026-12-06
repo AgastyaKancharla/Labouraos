@@ -5,6 +5,7 @@ import { isApiError } from '@/api/errors';
 import { sessionStore as appSessionStore } from '@/api/index';
 import type { AuthResult, CustomerAccount, ProfileSummary } from '@/api/types';
 import { clearAllDrafts } from '@/lib/drafts';
+import { clearCached } from '@/lib/offlineCache';
 import { secureStorage, type KeyValueStore } from '@/lib/storage';
 import type { SessionStore, SignedOutReason } from './session';
 
@@ -122,6 +123,8 @@ export function AuthProvider({ children, store = appSessionStore, storage = secu
     async (reason: SignedOutReason = 'signed_out') => {
       if (reason === 'signed_out') await api.signOut().catch(() => undefined);
       await clearAllDrafts(storage);
+      // App v3: the offline copies of Home and My jobs go too.
+      clearCached();
       await storage.removeItem(ACTIVE_PROFILE_KEY);
       setActiveId(null);
       await store.clear(reason);

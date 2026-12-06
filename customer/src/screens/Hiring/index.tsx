@@ -10,9 +10,8 @@ import { formatDateKey } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
-import { v3bRoutes } from '@/navigation/v3bRoutes';
 import type { Tone } from '@/theme';
-import { V3bTabShell } from '../v3bShell';
+import { TabScreen } from '@/components/TabScreen';
 
 export const VACANCY_TONE: Record<VacancyStatus, Tone> = {
   draft: 'neutral',
@@ -48,7 +47,7 @@ function VacancyRow({ v, last }: { v: HiringVacancy; last: boolean }) {
         .filter(Boolean)
         .join(' · ')}
       trailing={<StatusChip label={t(`vacancyStatus.${v.status}`)} tone={VACANCY_TONE[v.status]} />}
-      onPress={() => router.push(v3bRoutes.vacancyView(v.id))}
+      onPress={() => router.push(routes.vacancyView(v.id))}
       last={last}
       testID={`hiring-row-${v.code ?? v.id}`}
     />
@@ -70,7 +69,7 @@ export default function Hiring() {
   const done = (data?.vacancies ?? []).filter((v) => v.status === 'closed' || v.status === 'filled');
 
   return (
-    <V3bTabShell tab="hiring" title={t('hiringTab.title')} onRefresh={() => void hiring.refetch()} refreshing={hiring.isRefetching} testID="hiring">
+    <TabScreen tab="hiring" title={t('hiringTab.title')} onRefresh={() => void hiring.refetch()} refreshing={hiring.isRefetching} testID="hiring">
       {!profileId ? <EmptyState message={t('v3b.businessOnly')} /> : null}
       {profileId && hiring.isLoading ? <LoadingState /> : null}
       {profileId && hiring.isError ? <ErrorState error={hiring.error} onRetry={() => void hiring.refetch()} /> : null}
@@ -93,7 +92,7 @@ export default function Hiring() {
           </Card>
         </>
       ) : null}
-    </V3bTabShell>
+    </TabScreen>
   );
 }
 
