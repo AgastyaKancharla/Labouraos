@@ -20,7 +20,7 @@ import { CustomerHomeService } from './customer-home.service';
 
 type Body = Record<string, unknown>;
 
-const CALLBACK_TOPICS = ['signup', 'payment', 'interview', 'refund', 'payout', 'vacancy', 'other'] as const;
+const CALLBACK_TOPICS = ['signup', 'payment', 'interview', 'refund', 'payout', 'vacancy', 'profile_change', 'other'] as const;
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;
 /** Fields of the agent's vacancy form a business may write in the app. */
 import { BusinessShiftService } from '../business/business-shift.service';

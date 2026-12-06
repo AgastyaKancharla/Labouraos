@@ -20,6 +20,8 @@ import { assertNoRawAadhaar, HEARD_FROM_VALUES } from '../job-seeker/job-seeker.
 import { EditPolicyService, EditActor, pickEditableFields } from '../../common/edit-policy/edit-policy.service';
 import { mobileLookupValues, requireIndianMobile } from '../../common/phone/indian-mobile';
 import { sendPhoneChangedNotice } from '../../common/phone/phone-change-notice';
+import { moveCustomerAccountWithRecord } from '../../common/customer-auth/customer-phone-follow';
+import { CustomerAuthClock } from '../../common/customer-auth/customer-auth.clock';
 import { MessagingService } from '../message/messaging.service';
 import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 
@@ -43,7 +45,7 @@ export const ALLOWED_REFERRAL_UPDATE_FIELDS: ReadonlySet<string> = new Set([
   'heardFrom',
 ]);
 
-const INDIVIDUAL_ROLES = ['auto_driver', 'shop_staff', 'shop_owner', 'security_guard', 'existing_worker', 'other'];
+export const INDIVIDUAL_ROLES = ['auto_driver', 'shop_staff', 'shop_owner', 'security_guard', 'existing_worker', 'other'];
 
 function validateReferralValues(updates: Record<string, unknown>) {
   if ('name' in updates && (typeof updates.name !== 'string' || !updates.name.trim())) {
@@ -69,6 +71,7 @@ export class ReferralService {
     private readonly otpService: OtpService,
     private readonly editPolicyService: EditPolicyService,
     @Optional() private readonly messaging?: MessagingService,
+    @Optional() private readonly customerClock?: CustomerAuthClock,
   ) {}
 
   async update(id: string, dto: Record<string, unknown>, actor: EditActor | string) {
@@ -164,6 +167,8 @@ export class ReferralService {
       });
       // M3: the old number is told.
       await sendPhoneChangedNotice(this.messaging, { subjectType: 'referral', subjectId: updated.id, code: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone });
+      // 6 Dec 2026: the partner's Laboura app account on the old number moves with the record (lost old SIM).
+      await moveCustomerAccountWithRecord(this.prisma, this.auditService, { subjectType: 'referral', subjectId: updated.id, subjectCode: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone, actorId: editActor.id, now: this.customerClock?.now() ?? new Date() });
     }
 
     await this.editPolicyService.logEdit({

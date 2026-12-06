@@ -46,6 +46,7 @@ export const callAgentEn = {
   'ca.reason.offerReply': 'Offer reply by {time}',
   'ca.reason.offerReplyBeforeInterview': 'Offer reply before the interview {time}',
   'ca.reason.callback': 'Callback {time}',
+  'ca.reason.profileChange': 'Change of details {time}',
   'ca.reason.missedCall': 'Called us {time}',
   'ca.reason.missedCallMany': 'Called us {count}× · last {time}',
   'ca.reason.retry': 'Try again {time}',
@@ -171,6 +172,8 @@ export const callAgentEn = {
 
   'ca.why.close_to_refund': 'day {day} of their {days} days. If they aren’t offered a suitable job by day {days}, they can ask for their ₹499 back.',
   'ca.why.callback': 'asked to be called back at {time}.',
+  'ca.why.profileChange': 'asked in the Laboura app to change details that are locked there: {note}. Check who is calling, then change them on the profile (Edit).',
+  'ca.why.profileChangeSome': 'some details',
   'ca.why.missed_call': 'called Laboura at {time} and wasn’t reached.',
   'ca.why.retry': 'the last call wasn’t answered; the calling system set this retry.',
   'ca.why.likedJob': 'the owner of {business} liked them for {trade}, but {by} couldn’t reach them from the shop. Tell them about the job; if they want it, book the interview.',

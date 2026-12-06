@@ -88,6 +88,7 @@ export { ID_WAITING_FOR_TEAM_LEAD } from './id-payment-gate';
 import { PublicLinkStoreService } from '../../common/public-link-store.service';
 import { MessagingService } from '../message/messaging.service';
 import { sendPhoneChangedNotice } from '../../common/phone/phone-change-notice';
+import { moveCustomerAccountWithRecord } from '../../common/customer-auth/customer-phone-follow';
 import { publicPageLink } from '../../common/public-pages';
 import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import {
@@ -173,7 +174,8 @@ export class JobSeekerService {
     return this.pricingService.current();
   }
 
-  private async recalculateGuaranteeFloor(
+  /** Before payment only (frozen once paid). Also used by the app's "Edit my details" (6 Dec 2026). */
+  async recalculateGuaranteeFloor(
     jobSeekerId: string,
     actorId: string,
   ): Promise<{ guaranteeFloorPaise: number | null } | null> {
@@ -1663,6 +1665,8 @@ export class JobSeekerService {
       });
       // M3: the old number is told.
       await sendPhoneChangedNotice(this.messagingService, { subjectType: 'job_seeker', subjectId: updated.id, code: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone });
+      // 6 Dec 2026: his Laboura app account on the old number moves with the record (lost old SIM).
+      await moveCustomerAccountWithRecord(this.prisma, this.auditService, { subjectType: 'job_seeker', subjectId: updated.id, subjectCode: updated.code, oldPhone: record.phone as string, newPhone: phoneChange.phone, actorId: editActor.id, now });
     }
 
     let guaranteeFloorPaise = updated.guaranteeFloorPaise;

@@ -28,6 +28,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export const OTP_PURPOSE_SIGN_IN = 'customer_sign_in';
 /** Adding a mobile to a Google or Apple account: bound to that account. */
 export const OTP_PURPOSE_ADD_PHONE = 'customer_add_phone';
+/** The NEW number when a signed-in person changes their mobile (owner, 6 Dec 2026): bound to that account. */
+export const OTP_PURPOSE_CHANGE_PHONE = 'customer_change_phone';
 /** A fresh code for one sensitive action, bound to the account: customer_step_up:<action>. */
 export function stepUpOtpPurpose(action: string): string {
   return `customer_step_up:${action}`;
@@ -386,8 +388,9 @@ export class CustomerSignInService {
 
     if (!other) {
       if (me.phone) {
-        // Changing a verified mobile is done by an agent (guide: the old number or an agent verifies the new one).
-        throw bad(CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This account already has a verified mobile. Call Laboura to change it.', HttpStatus.FORBIDDEN);
+        // Changing a verified mobile has its own flow (POST /me/phone-change/*, owner 6 Dec 2026):
+        // a code to the old number, then one to the new number. Without the old number, an agent changes it.
+        throw bad(CUSTOMER_ERROR_CODES.NOT_ALLOWED, 'This account already has a verified mobile. Change it from Settings → Mobile number.', HttpStatus.FORBIDDEN);
       }
       await this.prisma.$transaction([
         this.prisma.customerAccount.update({ where: { id: accountId }, data: { phone, phoneVerifiedAt: now } }),
@@ -647,6 +650,30 @@ export class CustomerSignInService {
     const now = this.clock.now();
     await this.prisma.customerSession.update({ where: { id: sessionId }, data: { stepUpAt: now, stepUpPurpose: purpose } });
     return { purpose, validUntil: new Date(now.getTime() + CUSTOMER_STEP_UP_MINUTES * 60_000) };
+  }
+
+  /** A fresh step-up for this action is on the session (not used up), or 403 STEP_UP_REQUIRED. */
+  async assertFreshStepUp(sessionId: string, purpose: CustomerStepUpPurpose): Promise<void> {
+    const now = this.clock.now();
+    const session = await this.prisma.customerSession.findFirst({
+      where: { id: sessionId, revokedAt: null, stepUpPurpose: purpose, stepUpAt: { gte: new Date(now.getTime() - CUSTOMER_STEP_UP_MINUTES * 60_000) } },
+      select: { id: true },
+    });
+    if (!session) {
+      throw bad(CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, 'Confirm with a fresh code sent to your mobile', HttpStatus.FORBIDDEN, { purpose });
+    }
+  }
+
+  // ─── Changing the mobile (owner, 6 Dec 2026) ─────────────────────────
+
+  /** Sends a code to the NEW number (purpose customer_change_phone), with every customer OTP limit. */
+  sendChangePhoneCode(accountId: string, newPhone: string, body: { requestId?: unknown; humanCheckToken?: unknown; channel?: unknown }, ctx: RequestContext) {
+    return this.send(newPhone, OTP_PURPOSE_CHANGE_PHONE, body ?? {}, this.caller(newPhone, ctx), accountId);
+  }
+
+  /** Checks (and uses up) the code sent to the NEW number for this account. */
+  async checkChangePhoneCode(accountId: string, newPhone: string, requestId: unknown, code: unknown, ctx: RequestContext): Promise<void> {
+    await this.checkCode(newPhone, requestId, code, this.caller(newPhone, ctx), OTP_PURPOSE_CHANGE_PHONE, accountId, true);
   }
 
   /** Uses up a fresh step-up for this action, or answers 403 STEP_UP_REQUIRED. */

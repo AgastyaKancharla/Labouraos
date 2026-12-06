@@ -48,6 +48,8 @@ export const CUSTOMER_ERROR_CODES = {
   RECONSENT_REQUIRED: 'RECONSENT_REQUIRED',
   /** "Send by SMS" while SMS is off (SMS_PROVIDER_MODE=off, production): the code goes on WhatsApp only (409). */
   SMS_NOT_AVAILABLE: 'SMS_NOT_AVAILABLE',
+  /** "Edit my details" (owner, 6 Dec 2026): this field is locked (ID checked, ₹499 paid, agreement signed, owner only). */
+  FIELD_LOCKED: 'FIELD_LOCKED',
 } as const;
 
 export type CustomerErrorCode = (typeof CUSTOMER_ERROR_CODES)[keyof typeof CUSTOMER_ERROR_CODES];

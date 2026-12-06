@@ -21,6 +21,10 @@ import { CustomerReuseService } from './customer-reuse.service';
 import { CustomerInterviewChangeService } from './customer-interview-change.service';
 import { FirstHireModule } from '../first-hire/first-hire.module';
 import { PayoutAccountModule } from '../payout-account/payout-account.module';
+import { MessageModule } from '../message/message.module';
+import { TradeModule } from '../trade/trade.module';
+import { CustomerProfileDetailsService } from './customer-profile-details.service';
+import { CustomerPhoneChangeService } from './customer-phone-change.service';
 
 /**
  * Customer app: self-registration, link issuing, Home status, vacancy drafts,
@@ -29,8 +33,8 @@ import { PayoutAccountModule } from '../payout-account/payout-account.module';
  * business, referral, consent and vacancy services. Agent A owns this folder.
  */
 @Module({
-  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule],
+  imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule],
   controllers: [CustomerAppController],
-  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService],
+  providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService],
 })
 export class CustomerAppModule {}

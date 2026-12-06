@@ -345,6 +345,7 @@ export class CallWorkService {
 
     const signups = await this.signupDetails(tasks);
     const liked = await this.likedJobs(tasks);
+    const appRequests = await this.appRequests(tasks);
     for (const t of tasks) {
       const signup = t.kind === CALL_TASK_KIND_SIGNUP_HELP ? signups.get(t.id) : undefined;
       if (signup) {
@@ -373,7 +374,7 @@ export class CallWorkService {
         purpose: job ? 'offer' : 'general',
         relatedType: job ? 'vacancy' : null,
         relatedId: job ? job.vacancyId : null,
-        detail: job ? { taskId: t.id, ...job } : { taskId: t.id },
+        detail: job ? { taskId: t.id, ...job } : { taskId: t.id, ...(appRequests.get(t.id) ?? {}) },
       });
     }
     // Missed calls (21 Nov fixes): repeat calls from one number are one row; an unknown
@@ -597,6 +598,20 @@ export class CallWorkService {
    * 1 Dec: retries whose missed call was a field agent's in-shop call about a vacancy (the owner
    * liked him): the job, the business and who called, keyed by task id.
    */
+  /**
+   * A "Call me back" from the Laboura app says what it is about (6 Dec 2026): e.g. "Ask us to
+   * change" on a locked detail (topic `profile_change`, note "Wants to change: Name, Date of birth").
+   */
+  private async appRequests(tasks: Array<{ id: string; kind: string }>) {
+    const out = new Map<string, { appTopic: string; appNote: string | null }>();
+    const ids = tasks.filter((t) => t.kind === 'callback').map((t) => t.id);
+    const requests = (this.prisma as { customerCallbackRequest?: PrismaService['customerCallbackRequest'] }).customerCallbackRequest;
+    if (!ids.length || !requests) return out;
+    const rows = await requests.findMany({ where: { callTaskId: { in: ids } }, select: { callTaskId: true, topic: true, note: true } });
+    for (const row of rows) if (row.callTaskId) out.set(row.callTaskId, { appTopic: row.topic, appNote: row.note });
+    return out;
+  }
+
   private async likedJobs(tasks: Array<{ id: string; kind: string; sourceCallRecordId: string | null }>) {
     const out = new Map<string, { likedVacancyId: string; vacancyId: string; likedTrade: string; likedBusiness: string; likedByName: string | null }>();
     const ids = tasks.filter((t) => t.kind === 'retry' && t.sourceCallRecordId).map((t) => t.sourceCallRecordId!);
