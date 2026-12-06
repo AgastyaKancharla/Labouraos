@@ -21,6 +21,7 @@ import type {
   ProfileDetails,
   VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
+import { mockBusinessPartnerApi } from './v3b';
 
 /**
  * Pretend data (EXPO_PUBLIC_API_MODE=mock): every screen works with no
@@ -836,5 +837,15 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         state.account = null;
         return { status: 'requested' as const };
       }),
+
+    // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).
+    ...mockBusinessPartnerApi({
+      wait,
+      fail,
+      checkOtp,
+      home: (profileId) => state.homes[profileId],
+      myProfileId: () => state.account?.lastProfileId ?? null,
+      businessRole: (profileId) => state.account?.profiles.find((p) => p.id === profileId)?.businessRole ?? 'owner',
+    }),
   };
 }

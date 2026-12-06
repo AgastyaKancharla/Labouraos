@@ -29,7 +29,8 @@ export default function PayoutScreen() {
   const { activeProfile } = useAuth();
   const isPartner = activeProfile?.kind === 'referral_partner';
   const isBranchOrStaff = activeProfile?.kind === 'business' && ((activeProfile.businessRole ?? 'owner') !== 'owner' || Boolean(activeProfile.branchName));
-  const profileId = activeProfile && !isPartner && !isBranchOrStaff ? activeProfile.id : null;
+  // 6 Dec 2026 (v3): a referral partner changes his UPI ID here too; the server keeps the 48-hour wait.
+  const profileId = activeProfile && !isBranchOrStaff ? activeProfile.id : null;
 
   const link = useQuery({
     queryKey: ['payout', 'link', profileId],
@@ -63,8 +64,7 @@ export default function PayoutScreen() {
   const payout: PartnerPayout = method === 'upi' ? { method: 'upi', upiId: cleanUpi } : { method: 'bank', accountNumber: account, ifsc: cleanIfsc };
 
   let body;
-  if (isPartner) body = <Banner tone="info" message={t('payout.partner')} testID="payout-partner" />;
-  else if (isBranchOrStaff) body = <Banner tone="info" message={t('payout.ownerOnly')} testID="payout-owner-only" />;
+  if (isBranchOrStaff) body = <Banner tone="info" message={t('payout.ownerOnly')} testID="payout-owner-only" />;
   else if (!profileId || link.isLoading || details.isLoading) body = <LoadingState label={t('payout.loading')} />;
   else if (link.isError || details.isError || !token || !details.data) {
     body = (
@@ -93,6 +93,7 @@ export default function PayoutScreen() {
     body = (
       <View style={styles.gap} testID="payout-form">
         <Text variant="muted">{t('payout.intro')}</Text>
+        {isPartner ? <Banner tone="info" message={t('earn.changeRule')} testID="payout-partner-rule" /> : null}
         <Card>
           <View style={styles.gap}>
             <RadioGroup

@@ -14,6 +14,7 @@ import { dec3En } from './dec3.en';
 import { dec4En } from './dec4.en';
 import { dec5En } from './dec5.en';
 import { dec6En } from './dec6.en';
+import { dec6v3bEn } from './dec6v3b.en';
 import { dec4IvEn } from './dec4iv.en';
 
 export const en = {
@@ -25,6 +26,7 @@ export const en = {
   ...dec4En,
   ...dec5En,
   ...dec6En,
+  ...dec6v3bEn,
   ...dec4IvEn,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
