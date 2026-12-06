@@ -78,13 +78,49 @@ describe('Change mobile number (6 Dec 2026)', () => {
     expect(screen.getByTestId('phone-old-send')).toBeTruthy();
   });
 
-  it('"I don\'t have my old number" asks an agent to call', async () => {
-    const api = fakeApi({ requestCallback: async () => ({ id: 'cb-1' }) });
+  it('"I don\'t have my old number": the same-number SIM tip, then the new number and its code; an agent calls it', async () => {
+    const api = fakeApi({
+      sendLostOldPhoneOtp: async () => ({ requestId: 'lost-1' }),
+      requestLostOldPhoneChange: async () => ({ requested: true, alreadyOpen: false }),
+    });
     await renderWithApp(<ChangePhone />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
-    await fireEvent.press(await screen.findByTestId('phone-lost-send'));
-    await waitFor(() =>
-      expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-js', topic: 'profile_change', when: 'now', from: null, to: null, note: 'Wants to change: mobile number (lost old number)' }),
-    );
-    expect(await screen.findByTestId('phone-lost-sent')).toBeTruthy();
+    await fireEvent.press(await screen.findByTestId('phone-lost-open'));
+    expect(screen.getByTestId('phone-lost-tip')).toHaveTextContent(/SAME number/);
+    // No code to the old number is asked for.
+    expect(screen.queryByTestId('phone-old-send')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('phone-lost-number'), '9811112222');
+    await fireEvent.press(screen.getByTestId('phone-lost-send'));
+    await waitFor(() => expect(api.sendLostOldPhoneOtp).toHaveBeenCalledWith('9811112222', undefined));
+    expect(api.sendStepUp).not.toHaveBeenCalled();
+    await fireEvent.changeText(await screen.findByTestId('phone-lost-code'), '654321');
+    await waitFor(() => expect(api.requestLostOldPhoneChange).toHaveBeenCalledWith({ newPhone: '9811112222', requestId: 'lost-1', code: '654321' }));
+    expect(await screen.findByTestId('phone-lost-done')).toHaveTextContent(/An agent will call you on your new number/);
+    expect(api.requestCallback).not.toHaveBeenCalled();
+  });
+
+  it('lost old number: a request already open gets the same answer; an unusable number gets the plain one', async () => {
+    const api = fakeApi({
+      sendLostOldPhoneOtp: jest.fn(async (phone: string) => {
+        if (phone.endsWith('9999')) throw fail(409, 'PHONE_IN_USE');
+        return { requestId: 'lost-2' };
+      }),
+      requestLostOldPhoneChange: async () => ({ requested: true, alreadyOpen: true }),
+    });
+    await renderWithApp(<ChangePhone />, { api, account: account({ profiles: [jsProfile] }) });
+    await fireEvent.press(await screen.findByTestId('phone-lost-open'));
+    await fireEvent.changeText(screen.getByTestId('phone-lost-number'), '9811119999');
+    await fireEvent.press(screen.getByTestId('phone-lost-send'));
+    expect(await screen.findByTestId('phone-lost-error')).toHaveTextContent(/can't be used for your account/);
+    await fireEvent.changeText(screen.getByTestId('phone-lost-number'), '9811112222');
+    await fireEvent.press(screen.getByTestId('phone-lost-send'));
+    await fireEvent.changeText(await screen.findByTestId('phone-lost-code'), '654321');
+    expect(await screen.findByTestId('phone-lost-done')).toBeTruthy();
+  });
+
+  it('lost old number: Back returns to the code on the current number', async () => {
+    await renderWithApp(<ChangePhone />, { account: account({ profiles: [jsProfile] }) });
+    await fireEvent.press(await screen.findByTestId('phone-lost-open'));
+    await fireEvent.press(screen.getByTestId('phone-lost-back'));
+    expect(await screen.findByTestId('phone-old-send')).toBeTruthy();
   });
 });

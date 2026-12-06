@@ -60,6 +60,8 @@ describe('my details on the wire (6 Dec 2026)', () => {
       'POST /me/phone-change/send': { requestId: 'chg-1', testModeCode: '111111' },
       'POST /me/phone-change/verify': { account: { id: 'acc-1', phone: '+919811112222', phoneVerified: true, profiles: [] } },
       'POST /me/callback-requests': { id: 'cb-1' },
+      'POST /me/phone-change/lost-old/send': { requestId: 'lost-1' },
+      'POST /me/phone-change/lost-old/verify': { requested: true, alreadyOpen: true },
     });
     expect((await api.profileDetails('p-1')).values.name).toBe('Ravi Kumar');
     expect((await api.updateProfileDetails('p-1', { gender: 'male' })).values.gender).toBe('male');
@@ -68,6 +70,8 @@ describe('my details on the wire (6 Dec 2026)', () => {
     const account = await api.verifyPhoneChange({ newPhone: '9811112222', requestId: 'chg-1', code: '111111' });
     expect(account.phoneLast4).toBe('2222');
     await api.requestCallback({ profileId: 'p-1', topic: 'profile_change', when: 'now', note: 'Wants to change: Full name' });
+    expect((await api.sendLostOldPhoneOtp('9811113333')).requestId).toBe('lost-1');
+    expect(await api.requestLostOldPhoneChange({ newPhone: '9811113333', requestId: 'lost-1', code: '222222' })).toEqual({ requested: true, alreadyOpen: true });
     expect(calls.map((c) => [c.method, new URL(c.url).pathname.replace('/customer-api/v1', ''), c.body])).toEqual([
       ['GET', '/me/profiles/p-1/details', undefined],
       ['PATCH', '/me/profiles/p-1/details', { gender: 'male' }],
@@ -75,6 +79,8 @@ describe('my details on the wire (6 Dec 2026)', () => {
       ['POST', '/me/phone-change/send', { newPhone: '9811112222' }],
       ['POST', '/me/phone-change/verify', { newPhone: '9811112222', requestId: 'chg-1', code: '111111' }],
       ['POST', '/me/callback-requests', { profileId: 'p-1', topic: 'profile_change', note: 'Wants to change: Full name' }],
+      ['POST', '/me/phone-change/lost-old/send', { newPhone: '9811113333' }],
+      ['POST', '/me/phone-change/lost-old/verify', { newPhone: '9811113333', requestId: 'lost-1', code: '222222' }],
     ]);
   });
 
@@ -117,5 +123,18 @@ describe('pretend data: my details and my number', () => {
     const account = await api.verifyPhoneChange({ newPhone: '9811112222', requestId: code.requestId, code: MOCK_OTP });
     expect(account.phoneLast4).toBe('2222');
     await expect(api.sendPhoneChangeOtp('9811113333')).rejects.toMatchObject({ code: 'STEP_UP_REQUIRED' });
+  });
+
+  it('old SIM lost: no step-up, the new number\'s code makes one request (a second says alreadyOpen)', async () => {
+    const api = mockCustomerApi({ latencyMs: 0 });
+    const sent = await api.sendSignInOtp('9876500003');
+    await api.verifySignInOtp({ phone: '9876500003', requestId: sent.requestId, code: MOCK_OTP, contactConsent: false });
+    await expect(api.sendLostOldPhoneOtp('9811119999')).rejects.toMatchObject({ code: 'PHONE_IN_USE' });
+    const code = await api.sendLostOldPhoneOtp('9811114444');
+    await expect(api.requestLostOldPhoneChange({ newPhone: '9811114444', requestId: code.requestId, code: '000000' })).rejects.toMatchObject({ code: 'OTP_INVALID' });
+    expect(await api.requestLostOldPhoneChange({ newPhone: '9811114444', requestId: code.requestId, code: MOCK_OTP })).toEqual({ requested: true, alreadyOpen: false });
+    expect(await api.requestLostOldPhoneChange({ newPhone: '9811114444', requestId: code.requestId, code: MOCK_OTP })).toEqual({ requested: true, alreadyOpen: true });
+    // Nothing changed yet: an agent changes it after the call.
+    expect((await api.me()).phoneLast4).toBe('0003');
   });
 });

@@ -1,4 +1,4 @@
-/** Words added on 6 Dec 2026: My details (see and change a profile's details, locks, "Ask us to change") and Change mobile number. */
+/** Words added on 6 Dec 2026: My details (see and change a profile's details, locks, "Ask us to change") and Change mobile number (also with the old SIM lost). */
 export const dec6En = {
   "settings.myDetails": "My details",
   "settings.myDetailsBody": "See and change the details of {profile}: name, address, work and more.",
@@ -65,6 +65,14 @@ export const dec6En = {
   "phone.doneTitle": "Number changed",
   "phone.done": "Your mobile number now ends in {last4}. Use it to sign in from now on.",
   "phone.lostOld": "I don't have my old number",
-  "phone.lostBody": "No problem. Ask us to call you: an agent will check it is you and change your number.",
-  "phone.lostSent": "Thank you. Our team will contact you to check it is you and change your number.",
+  "phone.lostBody": "Your old SIM is lost or broken, so you can't get a code on it? Tell us your new number.",
+  "phone.lostOpen": "Use my new number",
+  "phone.lostTipTitle": "Lost or broken SIM?",
+  "phone.lostTip": "Your mobile company can give you a new SIM with the SAME number. Then nothing needs changing.",
+  "phone.lostNewTitle": "Your new number",
+  "phone.lostNewIntro": "We send a code to your new number to check it is yours.",
+  "phone.lostVerify": "Send my request",
+  "phone.lostBack": "Back",
+  "phone.lostDoneTitle": "Request sent",
+  "phone.lostDone": "Done. An agent will call you on your new number to check it is you and change it.",
 } as const;

@@ -60,6 +60,8 @@ interface State {
   details?: Record<string, Record<string, DetailsValue>>;
   /** A fresh step-up checked on this pretend session (change_phone). */
   stepUp?: string | null;
+  /** "I don't have my old number": a request is open for an agent. */
+  lostOldOpen?: boolean;
   /** Draft id → owner told about the legal minimum. */
   seq: number;
 }
@@ -365,6 +367,14 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
     for (const k of Object.keys(locked)) if (!(k in values)) delete locked[k];
     return { profileId, kind: profile.kind, code: profile.code, canEdit, values: JSON.parse(JSON.stringify(values)) as Record<string, DetailsValue>, locked };
   };
+  /** The new number's checks (the same for a change and for "lost old number"). */
+  const checkNewPhone = (acc: CustomerAccount, newPhone: string) => {
+    if (!/^[6-9]\d{9}$/.test(newPhone)) throw fail(400, 'PHONE_INVALID', 'Invalid phone');
+    if (acc.phone ? acc.phone === newPhone : acc.phoneLast4 === newPhone.slice(-4)) throw fail(400, 'VALIDATION_FAILED', 'This is already your number', { field: 'newPhone' });
+    const other = state.accountsByPhone?.[newPhone];
+    // Pretend: a number ending 9999 (or another pretend account's) is in use.
+    if ((other && other.id !== acc.id) || newPhone.endsWith('9999')) throw fail(409, 'PHONE_IN_USE', "This number can't be used for your account. Call Laboura for help.");
+  };
   const same = (a: DetailsValue | undefined, b: DetailsValue | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
   return {
@@ -476,11 +486,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
       wait(() => {
         const acc = account();
         if (state.stepUp !== 'change_phone') throw fail(403, 'STEP_UP_REQUIRED', 'Confirm with a fresh code sent to your mobile', { purpose: 'change_phone' });
-        if (!/^[6-9]\d{9}$/.test(newPhone)) throw fail(400, 'PHONE_INVALID', 'Invalid phone');
-        if (acc.phone ? acc.phone === newPhone : acc.phoneLast4 === newPhone.slice(-4)) throw fail(400, 'VALIDATION_FAILED', 'This is already your number', { field: 'newPhone' });
-        const other = state.accountsByPhone?.[newPhone];
-        // Pretend: a number ending 9999 (or another pretend account's) is in use.
-        if ((other && other.id !== acc.id) || newPhone.endsWith('9999')) throw fail(409, 'PHONE_IN_USE', "This number can't be used for your account. Call Laboura for help.");
+        checkNewPhone(acc, newPhone);
         state.pendingPhone = newPhone;
         return otpSent('change-phone', next());
       }),
@@ -497,6 +503,20 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         state.accountsByPhone[newPhone] = acc;
         state.stepUp = null;
         return snapshot();
+      }),
+    sendLostOldPhoneOtp: (newPhone) =>
+      wait(() => {
+        checkNewPhone(account(), newPhone);
+        state.pendingPhone = newPhone;
+        return otpSent('lost-old', next());
+      }),
+    requestLostOldPhoneChange: ({ code }) =>
+      wait(() => {
+        account();
+        checkOtp({ code });
+        const alreadyOpen = state.lostOldOpen === true;
+        state.lostOldOpen = true;
+        return { requested: true, alreadyOpen };
       }),
 
     startSignup: (kind) => wait(() => ({ existingProfileId: kind === 'business' ? null : (existing(kind)?.id ?? null) })),

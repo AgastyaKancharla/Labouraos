@@ -12,25 +12,25 @@ import { isMobile } from '@/lib/validate';
 import { routes } from '@/navigation/routes';
 import { OtpCodeCard } from '../shared/OtpCodeCard';
 
-type Step = 'old' | 'new' | 'done';
+type Step = 'old' | 'new' | 'done' | 'lost' | 'lostDone';
 
 /**
  * Change my mobile number (owner, 6 Dec 2026). The number signs me in and
  * gets my codes, so two codes: first one to the CURRENT number (step-up
  * change_phone), then one to the NEW number; the server moves the account and
  * my own records to it and tells the old number. Without the old SIM: "I
- * don't have my old number" asks an agent to call (callback profile_change).
+ * don't have my old number" — first the tip that the mobile company gives a
+ * new SIM with the same number; else a code to the NEW number proves it, and
+ * an agent calls that number to check it is him and changes it (lost-old).
  */
 export default function ChangePhone() {
   const { t } = useI18n();
   const api = useCustomerApi();
-  const { account, activeProfile, refreshAccount } = useAuth();
+  const { account, refreshAccount } = useAuth();
   const [step, setStep] = useState<Step>('old');
   const [notice, setNotice] = useState<string | null>(null);
   const [newPhone, setNewPhone] = useState('');
   const [doneLast4, setDoneLast4] = useState('');
-  const [lost, setLost] = useState<'idle' | 'sending' | 'sent'>('idle');
-  const [lostError, setLostError] = useState<string | null>(null);
   const last4 = account?.phoneLast4 ?? '';
 
   /** The new number's errors in the person's words (never "who has it"). */
@@ -51,26 +51,45 @@ export default function ChangePhone() {
     }
   };
 
-  const askLost = async () => {
-    setLost('sending');
-    setLostError(null);
-    try {
-      await api.requestCallback({ profileId: activeProfile?.id ?? null, topic: 'profile_change', when: 'now', from: null, to: null, note: 'Wants to change: mobile number (lost old number)' });
-      setLost('sent');
-    } catch (e) {
-      setLost('idle');
-      setLostError(errorText(t, e));
-    }
-  };
+  const sameNumber = () => (!isMobile(newPhone) ? t('otp.invalidMobile') : account?.phone && account.phone === newPhone ? t('phone.sameNumber') : null);
 
   return (
     <View style={styles.flex} testID="change-phone">
       <AppHeader title={t('phone.title')} onBack={() => router.back()} showAccountActions />
       <Screen>
-        {step === 'done' ? (
+        {step === 'done' || step === 'lostDone' ? (
           <>
-            <Banner tone="ok" title={t('phone.doneTitle')} message={t('phone.done', { last4: doneLast4 })} testID="phone-done" />
+            {step === 'done' ? (
+              <Banner tone="ok" title={t('phone.doneTitle')} message={t('phone.done', { last4: doneLast4 })} testID="phone-done" />
+            ) : (
+              <Banner tone="ok" title={t('phone.lostDoneTitle')} message={t('phone.lostDone')} testID="phone-lost-done" />
+            )}
             <Button label={t('common.continue')} onPress={() => router.replace(routes.settings)} testID="phone-done-close" />
+          </>
+        ) : step === 'lost' ? (
+          <>
+            <Banner tone="info" title={t('phone.lostTipTitle')} message={t('phone.lostTip')} testID="phone-lost-tip" />
+            <Card key="lost" title={t('phone.lostNewTitle')} accent="gold">
+              <Text variant="muted">{t('phone.lostNewIntro')}</Text>
+              <OtpCodeCard
+                testID="phone-lost"
+                send={(resendOf) => api.sendLostOldPhoneOtp(newPhone, resendOf)}
+                beforeSend={sameNumber}
+                submit={async (otp) => {
+                  await api.requestLostOldPhoneChange({ newPhone, requestId: otp.requestId, code: otp.code });
+                  // A request already open gets the same answer: an agent will call.
+                  setStep('lostDone');
+                }}
+                describeError={describe}
+                sendLabel={t('phone.sendNew')}
+                submitLabel={t('phone.lostVerify')}
+                sentText={t('phone.sentNew', { last4: newPhone.slice(-4) })}
+                onChangeNumber={() => undefined}
+              >
+                <MobileField label={t('phone.newNumber')} value={newPhone} onChange={setNewPhone} required testID="phone-lost-number" />
+              </OtpCodeCard>
+            </Card>
+            <Button label={t('phone.lostBack')} variant="secondary" onPress={() => setStep('old')} testID="phone-lost-back" />
           </>
         ) : (
           <>
@@ -103,7 +122,7 @@ export default function ChangePhone() {
                       throw e;
                     }
                   }}
-                  beforeSend={() => (!isMobile(newPhone) ? t('otp.invalidMobile') : account?.phone && account.phone === newPhone ? t('phone.sameNumber') : null)}
+                  beforeSend={sameNumber}
                   submit={async (otp) => {
                     try {
                       await api.verifyPhoneChange({ newPhone, requestId: otp.requestId, code: otp.code });
@@ -125,16 +144,19 @@ export default function ChangePhone() {
                 </OtpCodeCard>
               </Card>
             )}
-            <Card title={t('phone.lostOld')} accent="gold" testID="phone-lost">
-              {lost === 'sent' ? (
-                <Banner tone="ok" message={t('phone.lostSent')} testID="phone-lost-sent" />
-              ) : (
-                <View style={styles.gap}>
-                  <Text variant="muted">{t('phone.lostBody')}</Text>
-                  {lostError ? <Banner tone="error" message={lostError} testID="phone-lost-error" /> : null}
-                  <Button label={t('details.askSend')} variant="secondary" loading={lost === 'sending'} onPress={() => void askLost()} testID="phone-lost-send" />
-                </View>
-              )}
+            <Card title={t('phone.lostOld')} accent="gold" testID="phone-lost-card">
+              <View style={styles.gap}>
+                <Text variant="muted">{t('phone.lostBody')}</Text>
+                <Button
+                  label={t('phone.lostOpen')}
+                  variant="secondary"
+                  onPress={() => {
+                    setNotice(null);
+                    setStep('lost');
+                  }}
+                  testID="phone-lost-open"
+                />
+              </View>
             </Card>
           </>
         )}

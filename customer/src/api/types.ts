@@ -663,3 +663,10 @@ export interface ProfileDetails {
   values: Record<string, DetailsValue>;
   locked: Partial<Record<string, DetailsLockReason>>;
 }
+
+/** "I don't have my old number" (6 Dec 2026): the new number is proven by a code; an agent calls it and changes the number. */
+export interface PhoneChangeRequest {
+  requested: boolean;
+  /** A request was already open for this account (the same "an agent will call" answer). */
+  alreadyOpen: boolean;
+}

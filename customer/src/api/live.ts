@@ -520,6 +520,12 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       const w = await api.post<{ account: WireAccount }>('/me/phone-change/verify', { newPhone, requestId, code });
       return toAccount(w.account);
     },
+    sendLostOldPhoneOtp: async (newPhone, resendOf) =>
+      toOtp(await api.post<WireOtp>('/me/phone-change/lost-old/send', { newPhone, ...(resendOf ? { requestId: resendOf } : {}) })),
+    requestLostOldPhoneChange: async ({ newPhone, requestId, code }) => {
+      const r = await api.post<{ requested?: boolean; alreadyOpen?: boolean }>('/me/phone-change/lost-old/verify', { newPhone, requestId, code });
+      return { requested: r.requested !== false, alreadyOpen: r.alreadyOpen === true };
+    },
 
     startSignup: async (kind) => {
       try {
