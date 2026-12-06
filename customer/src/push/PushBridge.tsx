@@ -24,10 +24,11 @@ import { targetFor } from './deepLinks';
 import { defaultPushApi, type PushApi } from './pushApi';
 import { askPermission, currentPermission, ensureAndroidChannels, registerDevice } from './registration';
 import { pushText } from './strings';
+import { INBOX_QUERY_KEY } from './unread';
 
 export const PROMPT_LATER_KEY = 'laboura_push_prompt_later';
 const ASK_AGAIN_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
-export const INBOX_QUERY_KEY = ['push', 'inbox'] as const;
+export { INBOX_QUERY_KEY };
 
 // While the app is open a push still shows as a banner (promotions stay silent).
 Notifications.setNotificationHandler({

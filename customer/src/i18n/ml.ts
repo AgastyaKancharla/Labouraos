@@ -5,6 +5,7 @@ import { dec4Ml } from './dec4.ml';
 import { dec5Ml } from './dec5.ml';
 import { dec6Ml } from './dec6.ml';
 import { dec4IvMl } from './dec4iv.ml';
+import { appv3Ml } from './appv3.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
@@ -14,6 +15,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec5Ml,
   ...dec6Ml,
   ...dec4IvMl,
+  ...appv3Ml,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
   'shifts.intro': "നിങ്ങളുടെ സ്ഥാപനത്തിലെ ഷിഫ്റ്റുകൾ. ഓരോ ഒഴിവിനും ഒന്ന് തിരഞ്ഞെടുക്കും, ഉദാ: രാവിലെ 07:00 – 15:00.",

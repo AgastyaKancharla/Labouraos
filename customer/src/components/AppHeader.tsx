@@ -1,11 +1,10 @@
-import { useState } from 'react';
-import { Image, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAuth } from '@/auth/AuthProvider';
-import { LANGUAGES, useI18n, type MessageKey } from '@/i18n';
+import { LANGUAGES, useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
-import { colors, fonts, radius, touch } from '@/theme';
+import { useUnreadCount } from '@/push/unread';
+import { colors, fonts } from '@/theme';
 import { Icon } from './Icon';
 import { SwooshCurve } from './SwooshCurve';
 import { Text } from './Text';
@@ -17,7 +16,7 @@ interface Props {
   subtitle?: string;
   /** Shows a back arrow instead of the logo. */
   onBack?: () => void;
-  /** Bell (inbox) and menu — only once signed in with a verified phone. */
+  /** Language chip and the bell (inbox, with the unread count) — only once signed in with a verified phone. */
   showAccountActions?: boolean;
   /**
    * Leave the bottom flat so the screen can carry the navy on (Home draws the
@@ -26,27 +25,18 @@ interface Props {
   flat?: boolean;
 }
 
-const MENU: { key: MessageKey; href: string; testID: string }[] = [
-  { key: 'menu.language', href: routes.changeLanguage, testID: 'menu-language' },
-  { key: 'menu.profiles', href: routes.profiles, testID: 'menu-profiles' },
-  { key: 'menu.help', href: routes.help, testID: 'menu-help' },
-  { key: 'menu.privacy', href: routes.privacy, testID: 'menu-privacy' },
-  { key: 'menu.settings', href: routes.settings, testID: 'menu-settings' },
-];
-
 /**
  * Version 2: the navy Laboura header with the swoosh curve at its foot.
  * The blue Laboura header (copied from Laboura Field's TopBar and adapted):
  * logo or back arrow, title, and for signed-in
- * customers the inbox bell and a menu (My profiles, Help, Privacy, Settings,
- * Sign out). Followed by the colour swoosh.
+ * customers the language chip and the inbox bell with its unread count.
+ * App v3 (6 Dec 2026): no menu any more — My profiles, Help, Privacy,
+ * Settings and Sign out live in the Me tab. Followed by the colour swoosh.
  */
 export function AppHeader({ title, subtitle, onBack, showAccountActions = false, flat = false }: Props) {
   const insets = useSafeAreaInsets();
   const { t, language } = useI18n();
-  const { signOut } = useAuth();
   const languageLabel = LANGUAGES.find((l) => l.code === language)?.label ?? 'EN';
-  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <View>
       <View style={[styles.bar, { paddingTop: insets.top + 10 }, !flat && styles.barCurve]}>
@@ -85,68 +75,49 @@ export function AppHeader({ title, subtitle, onBack, showAccountActions = false,
                 <Icon name="globe" size={18} color={colors.white} />
                 <Text style={styles.languageText}>{languageLabel}</Text>
               </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('menu.inbox')}
-                onPress={() => router.push(routes.inbox)}
-                style={styles.iconButton}
-                hitSlop={6}
-                testID="header-inbox"
-              >
-                <Icon name="bell" size={22} color={colors.white} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('menu.open')}
-                onPress={() => setMenuOpen(true)}
-                style={styles.iconButton}
-                hitSlop={6}
-                testID="header-menu"
-              >
-                <Icon name="menu" size={22} color={colors.white} />
-              </Pressable>
+              <Bell />
             </>
           ) : null}
         </View>
         {flat ? null : <SwooshCurve />}
       </View>
-      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)} statusBarTranslucent navigationBarTranslucent>
-        <Pressable style={styles.backdrop} onPress={() => setMenuOpen(false)} accessibilityLabel={t('common.close')}>
-          <View style={[styles.sheet, { paddingBottom: 32 + insets.bottom }]} accessibilityRole="menu">
-            {MENU.map((item) => (
-              <Pressable
-                key={item.href}
-                accessibilityRole="menuitem"
-                onPress={() => {
-                  setMenuOpen(false);
-                  router.push(item.href);
-                }}
-                style={({ pressed }) => [styles.option, pressed && styles.pressed]}
-                testID={item.testID}
-              >
-                <Text style={styles.optionText}>{t(item.key)}</Text>
-              </Pressable>
-            ))}
-            <Pressable
-              accessibilityRole="menuitem"
-              onPress={() => {
-                setMenuOpen(false);
-                // 5 Dec: back to the welcome cards (it has "Already registered? Sign in"); the bare sign-in screen had no way back.
-                void signOut().then(() => router.replace(routes.welcome));
-              }}
-              style={({ pressed }) => [styles.option, styles.signOut, pressed && styles.pressed]}
-              testID="menu-sign-out"
-            >
-              <Text style={[styles.optionText, styles.signOutText]}>{t('menu.signOut')}</Text>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
     </View>
   );
 }
 
+/** The inbox bell with the unread count (app v3; the count was there but never shown). */
+function Bell() {
+  const { t } = useI18n();
+  const unread = useUnreadCount();
+  const label = unread > 0 ? `${t('menu.inbox')} · ${t('tabs.unread', { count: unread })}` : t('menu.inbox');
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => router.push(routes.inbox)} style={styles.iconButton} hitSlop={6} testID="header-inbox">
+      <Icon name="bell" size={22} color={colors.white} />
+      {unread > 0 ? (
+        <View style={styles.badge} testID="header-inbox-badge">
+          <Text style={styles.badgeText}>{unread > 9 ? '9+' : String(unread)}</Text>
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  badge: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    backgroundColor: colors.tomato,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: colors.navy,
+  },
+  badgeText: { color: colors.white, fontSize: 11, lineHeight: 13, fontWeight: '700' },
   languageChip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -175,24 +146,4 @@ const styles = StyleSheet.create({
   subtitle: { fontFamily: fonts.body500, fontSize: 12.5, color: colors.navAccent },
   right: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   iconButton: { minWidth: 44, minHeight: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' },
-  backdrop: { flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.sheet,
-    borderTopRightRadius: radius.sheet,
-    padding: 16,
-    paddingBottom: 32,
-    gap: 8,
-  },
-  option: {
-    minHeight: touch.min + 4,
-    justifyContent: 'center',
-    paddingHorizontal: 16,
-    borderRadius: radius.lg,
-    backgroundColor: colors.neutral100,
-  },
-  optionText: { fontFamily: fonts.body600, fontSize: 17, color: colors.ink },
-  signOut: { backgroundColor: colors.tomato100 },
-  signOutText: { color: colors.tomato },
-  pressed: { opacity: 0.7 },
 });

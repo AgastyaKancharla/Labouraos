@@ -20,3 +20,4 @@ export { AdSlot } from './AdSlot';
 export { BottomBar, type BarItem } from './BottomBar';
 export { QuickActions, type QuickAction } from './QuickActions';
 export { SwooshCurve } from './SwooshCurve';
+export { TabBar, TabScreen, type TabScreenProps } from './TabScreen';
