@@ -4,7 +4,13 @@
  * the message is about (docs/customer-app-api.md section 9). Only screens in
  * this list can be opened: a push can never send the app to an arbitrary
  * address.
+ *
+ * App v3 (6 Dec 2026): a message opens the exact screen it is about, by the
+ * role of its profile — an offer or interview opens My jobs (job seeker) or
+ * Hiring (business), a payment opens Payments (Earnings for a partner), a
+ * vacancy opens that vacancy, a referral opens My referrals — not Home.
  */
+import type { ProfileKind } from '@/api/types';
 import { routes } from '@/navigation/routes';
 
 export interface NotificationTarget {
@@ -19,9 +25,64 @@ const ALLOWED: Record<string, string> = {
   '/inbox': routes.inbox,
   '/settings': routes.settings,
   '/help': routes.help,
+  '/jobs': routes.jobs,
+  '/payments': routes.payments,
+  '/hiring': routes.hiring,
+  '/staff': routes.staff,
+  '/referrals': routes.referrals,
+  '/earnings': routes.earnings,
+  '/me': routes.me,
 };
 
-/** Event kind → route, for messages that carry no (or an unknown) deepLink. */
+/** What a message is about (also the inbox filters). */
+export type MessageTopic = 'jobs' | 'payments' | 'referrals' | 'vacancy' | 'staff' | 'updates';
+
+export function topicOf(kind: string | null | undefined): MessageTopic {
+  const k = (kind ?? '').toLowerCase();
+  if (!k) return 'updates';
+  if (k.startsWith('referral_') || k.startsWith('payout_')) return 'referrals';
+  if (k.startsWith('vacancy_')) return 'vacancy';
+  if (k.startsWith('claim_') || k.startsWith('replacement_') || k === 'worker_left') return 'staff';
+  if (k.startsWith('payment_') || k.startsWith('refund_') || k === 'fee_paid' || k.endsWith('_paid') || k === 'selected_pay_fee' || k.includes('receipt') || k.includes('invoice')) return 'payments';
+  if (
+    k.startsWith('interview_') ||
+    k.startsWith('offer_') ||
+    k.startsWith('joining_') ||
+    k.startsWith('hit_') ||
+    k === 'job_match' ||
+    k === 'candidates_shared' ||
+    k === 'guarantee_started' ||
+    k === 'guarantee_countdown' ||
+    k === 'new_job_check'
+  ) {
+    return 'jobs';
+  }
+  return 'updates';
+}
+
+function routeFor(topic: MessageTopic, role: ProfileKind | null, data: Record<string, unknown> | null | undefined): string | null {
+  switch (topic) {
+    case 'jobs':
+      if (role === 'job_seeker') return typeof data?.interviewId === 'string' ? `${routes.jobs}?entry=${encodeURIComponent(data.interviewId)}` : routes.jobs;
+      if (role === 'business') return routes.hiring;
+      return role ? routes.home : null;
+    case 'payments':
+      if (role === 'referral_partner') return routes.earnings;
+      return role ? routes.payments : null;
+    case 'referrals':
+      if (role === 'referral_partner') return routes.referrals;
+      return role ? routes.payments : null;
+    case 'vacancy':
+      if (role !== 'business') return role ? routes.home : null;
+      return typeof data?.vacancyId === 'string' ? routes.vacancyView(data.vacancyId) : routes.hiring;
+    case 'staff':
+      return role === 'business' ? routes.staff : role ? routes.home : null;
+    default:
+      return null;
+  }
+}
+
+/** Event kind → route, for messages that carry no (or an unknown) deepLink and whose role is not known. */
 const BY_KIND: Record<string, string> = {
   promotion: routes.inbox,
   vacancy_confirmed: routes.home,
@@ -36,10 +97,17 @@ const BY_KIND: Record<string, string> = {
   signup_reminder: routes.home,
 };
 
-export function targetFor(data: Record<string, unknown> | null | undefined): NotificationTarget {
+/**
+ * @param role the kind of profile the message is about (from the account's
+ * profiles), when known: then the message opens its own screen.
+ */
+export function targetFor(data: Record<string, unknown> | null | undefined, role: ProfileKind | null = null): NotificationTarget {
   const deepLink = typeof data?.deepLink === 'string' ? data.deepLink : null;
   const kind = typeof data?.kind === 'string' ? data.kind : null;
   const profileId = typeof data?.profileId === 'string' && data.profileId ? data.profileId : null;
-  const route = (deepLink && ALLOWED[deepLink]) || (kind && BY_KIND[kind]) || routes.inbox;
+  // A specific screen beats the server's generic /home.
+  const specific = kind ? routeFor(topicOf(kind), role, data) : null;
+  const linked = deepLink && ALLOWED[deepLink];
+  const route = (linked && linked !== routes.home ? linked : null) || specific || linked || (kind && BY_KIND[kind]) || routes.inbox;
   return { route, profileId };
 }

@@ -5,6 +5,7 @@ import { dec4Hi } from './dec4.hi';
 import { dec5Hi } from './dec5.hi';
 import { dec6Hi } from './dec6.hi';
 import { dec4IvHi } from './dec4iv.hi';
+import { appv3Hi } from './appv3.hi';
 
 /** App wording in Hindi (1 Dec). Any key missing here shows in English. */
 export const hi: Partial<Record<MessageKey, string>> = {
@@ -14,6 +15,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...dec5Hi,
   ...dec6Hi,
   ...dec4IvHi,
+  ...appv3Hi,
   // fixes17
   'shifts.title': 'आपकी शिफ्ट',
   'shifts.intro': 'आपके business की शिफ्ट। हर वैकेंसी में एक शिफ्ट चुनी जाती है, जैसे सुबह 07:00 – 15:00।',
@@ -274,7 +276,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'welcome.staffTitle': 'स्टाफ रखें',
   'welcome.staffBody': 'बताइए आपको कौन चाहिए। हम जांचे हुए उम्मीदवार भेजते हैं।',
   'welcome.referTitle': 'रेफर करें और कमाएं',
-  'welcome.referBody': 'आपका भेजा व्यक्ति नौकरी में जुड़े तो ₹150।',
+  'welcome.referBody': 'आपका भेजा व्यक्ति नौकरी में जुड़े तो {amount}।',
   'nav.home': 'होम',
   'nav.messages': 'मैसेज',
   'nav.profiles': 'प्रोफाइल',
@@ -438,7 +440,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'role.business': 'मुझे स्टाफ चाहिए',
   'role.businessBody': 'बताइए आपको कौन चाहिए। हम जांचे हुए उम्मीदवार भेजते हैं।',
   'role.referral': 'मैं लोगों को रेफर करके कमाना चाहता/चाहती हूं',
-  'role.referralBody': 'आपका भेजा व्यक्ति नौकरी में जुड़े तो ₹150 कमाएं।',
+  'role.referralBody': 'आपका भेजा व्यक्ति नौकरी में जुड़े तो {amount} कमाएं।',
   'role.alreadyAdded': 'पहले ही जोड़ी है',
 
   'profiles.title': 'मेरी प्रोफाइल',

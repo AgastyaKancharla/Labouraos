@@ -5,6 +5,7 @@ import { dec4Ml } from './dec4.ml';
 import { dec5Ml } from './dec5.ml';
 import { dec6Ml } from './dec6.ml';
 import { dec4IvMl } from './dec4iv.ml';
+import { appv3Ml } from './appv3.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
@@ -14,6 +15,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec5Ml,
   ...dec6Ml,
   ...dec4IvMl,
+  ...appv3Ml,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
   'shifts.intro': "നിങ്ങളുടെ സ്ഥാപനത്തിലെ ഷിഫ്റ്റുകൾ. ഓരോ ഒഴിവിനും ഒന്ന് തിരഞ്ഞെടുക്കും, ഉദാ: രാവിലെ 07:00 – 15:00.",
@@ -274,7 +276,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'welcome.staffTitle': "ജോലിക്കാരെ എടുക്കുക",
   'welcome.staffBody': "നിങ്ങൾക്ക് ആരെയാണ് വേണ്ടതെന്ന് പറയുക. ഞങ്ങൾ പരിശോധിച്ച ഉദ്യോഗാർത്ഥികളെ അയയ്ക്കും.",
   'welcome.referTitle': "റഫർ ചെയ്ത് സമ്പാദിക്കുക",
-  'welcome.referBody': "നിങ്ങൾ റഫർ ചെയ്ത ആൾ ജോലിയിൽ ചേരുമ്പോൾ ₹150.",
+  'welcome.referBody': "നിങ്ങൾ റഫർ ചെയ്ത ആൾ ജോലിയിൽ ചേരുമ്പോൾ {amount}.",
   'nav.home': "ഹോം",
   'nav.messages': "മെസേജുകൾ",
   'nav.profiles': "പ്രൊഫൈൽ",
@@ -438,7 +440,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'role.business': "എനിക്ക് ജോലിക്കാരെ വേണം",
   'role.businessBody': "നിങ്ങൾക്ക് ആരെയാണ് വേണ്ടതെന്ന് പറയുക. ഞങ്ങൾ പരിശോധിച്ച ഉദ്യോഗാർത്ഥികളെ അയയ്ക്കും.",
   'role.referral': "ഞാൻ ആളുകളെ റഫർ ചെയ്ത് സമ്പാദിക്കുന്നു",
-  'role.referralBody': "നിങ്ങൾ റഫർ ചെയ്ത ആൾ ജോലിയിൽ ചേരുമ്പോൾ ₹150 നേടുക.",
+  'role.referralBody': "നിങ്ങൾ റഫർ ചെയ്ത ആൾ ജോലിയിൽ ചേരുമ്പോൾ {amount} നേടുക.",
   'role.alreadyAdded': "ഇതിനകം ചേർത്തു",
 
   'profiles.title': "എന്റെ പ്രൊഫൈലുകൾ",

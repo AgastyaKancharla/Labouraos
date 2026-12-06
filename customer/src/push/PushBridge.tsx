@@ -24,10 +24,11 @@ import { targetFor } from './deepLinks';
 import { defaultPushApi, type PushApi } from './pushApi';
 import { askPermission, currentPermission, ensureAndroidChannels, registerDevice } from './registration';
 import { pushText } from './strings';
+import { INBOX_QUERY_KEY } from './unread';
 
 export const PROMPT_LATER_KEY = 'laboura_push_prompt_later';
 const ASK_AGAIN_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
-export const INBOX_QUERY_KEY = ['push', 'inbox'] as const;
+export { INBOX_QUERY_KEY };
 
 // While the app is open a push still shows as a banner (promotions stay silent).
 Notifications.setNotificationHandler({
@@ -57,13 +58,14 @@ export function PushBridge({ api = defaultPushApi(), storage = secureStorage }: 
       if (handled.current.has(id)) return;
       handled.current.add(id);
       const data = (response.notification.request.content.data ?? {}) as Record<string, unknown>;
-      const target = targetFor(data);
+      const role = account?.profiles.find((p) => p.id === data.profileId)?.kind ?? null;
+      const target = targetFor(data, role);
       if (target.profileId && profileIds.split(',').includes(target.profileId)) setActiveProfileId(target.profileId);
       if (typeof data.messageId === 'string') void api.markRead(data.messageId).catch(() => undefined);
       void queryClient.invalidateQueries({ queryKey: INBOX_QUERY_KEY });
       router.push(target.route);
     },
-    [api, profileIds, queryClient, setActiveProfileId],
+    [account, api, profileIds, queryClient, setActiveProfileId],
   );
 
   // Permission and token, once signed in with a verified mobile.

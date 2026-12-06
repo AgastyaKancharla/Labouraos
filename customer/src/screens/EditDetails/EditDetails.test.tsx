@@ -3,7 +3,7 @@ import { router, searchParams } from '@/test/expo-router-mock';
 import type { ProfileDetails } from '@/api/types';
 import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
-import Settings from '../Settings';
+import Me from '../Me';
 import MyProfiles from '../MyProfiles';
 import EditDetails from '.';
 import { askNote, changesOf, draftFrom } from './fields';
@@ -148,12 +148,12 @@ describe('My details (6 Dec 2026)', () => {
 });
 
 describe('where My details opens', () => {
-  it('Settings: My details for the profile on Home, and the mobile number with Change', async () => {
-    await renderWithApp(<Settings />, { account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
-    expect(await screen.findByTestId('settings-mobile-number')).toHaveTextContent(/ending 4321/);
-    await fireEvent.press(screen.getByTestId('settings-details-open'));
+  it('Me (app v3): My details for the profile on Home, and the mobile number with Change', async () => {
+    await renderWithApp(<Me />, { account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    expect(await screen.findByTestId('me-mobile')).toHaveTextContent(/ending 4321/);
+    await fireEvent.press(screen.getByTestId('me-details'));
     expect(router.push).toHaveBeenCalledWith('/edit-details?profileId=p-js');
-    await fireEvent.press(screen.getByTestId('settings-mobile-change'));
+    await fireEvent.press(screen.getByTestId('me-mobile-change'));
     expect(router.push).toHaveBeenCalledWith('/change-phone');
   });
 

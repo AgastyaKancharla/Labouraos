@@ -5,6 +5,7 @@ import { dec4Ta } from './dec4.ta';
 import { dec5Ta } from './dec5.ta';
 import { dec6Ta } from './dec6.ta';
 import { dec4IvTa } from './dec4iv.ta';
+import { appv3Ta } from './appv3.ta';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
 export const ta: Partial<Record<MessageKey, string>> = {
@@ -14,6 +15,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   ...dec5Ta,
   ...dec6Ta,
   ...dec4IvTa,
+  ...appv3Ta,
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',
   'shifts.intro': 'உங்கள் கடையில் நடக்கும் ஷிஃப்ட்கள். ஒவ்வொரு காலியிடத்துக்கும் ஒன்றைத் தேர்ந்தெடுக்கவும். எ.கா. காலை 07:00 – 15:00.',
@@ -274,7 +276,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'welcome.staffTitle': 'ஆட்களை எடுங்கள்',
   'welcome.staffBody': 'யார் தேவை என்று சொல்லுங்கள். சரிபார்க்கப்பட்ட நபர்களை அனுப்புகிறோம்.',
   'welcome.referTitle': 'பரிந்துரைத்து சம்பாதியுங்கள்',
-  'welcome.referBody': 'நீங்கள் பரிந்துரைத்தவர் வேலையில் சேர்ந்தால் ₹150.',
+  'welcome.referBody': 'நீங்கள் பரிந்துரைத்தவர் வேலையில் சேர்ந்தால் {amount}.',
   'nav.home': 'முகப்பு',
   'nav.messages': 'செய்திகள்',
   'nav.profiles': 'ப்ரொஃபைல்',
@@ -438,7 +440,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   'role.business': 'எனக்கு ஆட்கள் வேண்டும்',
   'role.businessBody': 'யார் தேவை என்று சொல்லுங்கள். சரிபார்க்கப்பட்ட நபர்களை அனுப்புகிறோம்.',
   'role.referral': 'நான் ஆட்களைப் பரிந்துரைத்து சம்பாதிக்கிறேன்',
-  'role.referralBody': 'நீங்கள் பரிந்துரைத்தவர் வேலையில் சேர்ந்தால் ₹150 சம்பாதியுங்கள்.',
+  'role.referralBody': 'நீங்கள் பரிந்துரைத்தவர் வேலையில் சேர்ந்தால் {amount} சம்பாதியுங்கள்.',
   'role.alreadyAdded': 'ஏற்கனவே சேர்க்கப்பட்டது',
 
   'profiles.title': 'என் ப்ரொஃபைல்கள்',

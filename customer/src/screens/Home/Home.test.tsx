@@ -424,11 +424,50 @@ describe('Referral partner Home', () => {
 });
 
 describe('Home and profiles', () => {
-  it('shows the remembered profile and links to My profiles', async () => {
+  it('shows the remembered profile; app v3: the Me tab (which holds My profiles) replaces the profiles pill', async () => {
     await renderHome(refHome(), [jsProfile, refProfile], 'p-ref');
     expect(await screen.findByTestId('ref-home')).toBeTruthy();
-    expect(screen.getByTestId('home-switch-profile')).toHaveTextContent('My profiles (2) ▸');
-    await fireEvent.press(screen.getByTestId('home-switch-profile'));
-    expect(router.push).toHaveBeenCalledWith('/profiles');
+    expect(screen.queryByTestId('home-switch-profile')).toBeNull();
+    await fireEvent.press(screen.getByTestId('tab-bar-me'));
+    expect(router.replace).toHaveBeenCalledWith('/me');
+  });
+});
+
+describe('Home, app v3 (6 Dec 2026)', () => {
+  it('no quick buttons, ad space or profiles pill; the role tab bar is there', async () => {
+    await renderHome(jsHome());
+    expect(await screen.findByTestId('js-home')).toBeTruthy();
+    expect(screen.queryByTestId('home-quick')).toBeNull();
+    expect(screen.queryByTestId('home-ad')).toBeNull();
+    expect(screen.queryByTestId('js-home-refer')).toBeNull();
+    expect(screen.getByTestId('tab-bar-jobs')).toBeTruthy();
+    expect(screen.getByTestId('tab-bar-payments')).toBeTruthy();
+    expect(screen.queryByTestId('tab-bar-centre')).toBeNull();
+  });
+
+  it('job seeker with an offer: the next step is to reply, by its deadline, in My jobs', async () => {
+    await renderHome(runningJsHome({ offer: { startsAt: '2099-01-02T06:00:00Z', replyDueAt: '2099-01-01T12:00:00Z' } }));
+    const card = await screen.findByTestId('next-step-js-offer');
+    expect(card).toHaveTextContent(/Reply to your interview offer/);
+    expect(screen.getByTestId('next-step-deadline')).toHaveTextContent(/By /);
+    await fireEvent.press(screen.getByTestId('next-step-button'));
+    expect(router.push).toHaveBeenCalledWith('/jobs');
+  });
+
+  it('job seeker not finished: the next step is the first step left; safety card below', async () => {
+    await renderHome(jsHome());
+    expect(await screen.findByTestId('next-step-js-finish')).toHaveTextContent(/Consent/);
+    expect(screen.getByTestId('home-safety')).toHaveTextContent(/never asks for money except the ₹499/);
+  });
+
+  it('business with a result due: the next step is to give it', async () => {
+    const due = {
+      id: 'iv-9', state: 'result_due' as const, startsAt: '2026-12-05T06:00:00Z', endsAt: '2026-12-05T07:00:00Z', trade: 'Cook', vacancyCode: 'VC-0007', result: null, resultReason: null,
+      candidate: { firstName: 'Ravi', age: 24, trade: 'Cook', yearsExperience: 2, languages: [], photoUrl: null },
+    };
+    await renderHome(bizHome({ tracker: { ...bizHome().tracker, agreement: 'signed' }, interviews: [due as never] }), [bizProfile]);
+    expect(await screen.findByTestId('next-step-biz-result')).toHaveTextContent(/Give the result for Ravi's interview/);
+    expect(screen.getByTestId('tab-bar-centre')).toBeTruthy();
+    expect(screen.getByTestId('tab-bar-hiring')).toBeTruthy();
   });
 });

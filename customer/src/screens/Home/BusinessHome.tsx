@@ -12,7 +12,6 @@ import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import type { Accent, Tone } from '@/theme';
 import type { HeroInfo } from './hero';
-import { ShiftsCard } from '../shared/Shifts';
 import { BusinessInterviews } from './BusinessInterviews';
 import { FirstHireCard } from './FirstHireCard';
 
@@ -179,7 +178,6 @@ export function BusinessHomeView({ profileId, home, hero, belowHero }: { profile
         </Card>
       ) : null}
 
-      <ShiftsCard profileId={profileId} />
 
     </View>
   );

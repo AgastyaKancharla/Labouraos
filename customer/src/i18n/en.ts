@@ -15,6 +15,7 @@ import { dec4En } from './dec4.en';
 import { dec5En } from './dec5.en';
 import { dec6En } from './dec6.en';
 import { dec4IvEn } from './dec4iv.en';
+import { appv3En } from './appv3.en';
 
 export const en = {
   ...fixes17En,
@@ -26,6 +27,7 @@ export const en = {
   ...dec5En,
   ...dec6En,
   ...dec4IvEn,
+  ...appv3En,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
   'settings.changeLanguage': 'Change language',
@@ -96,7 +98,7 @@ export const en = {
   'role.business': 'I need staff',
   'role.businessBody': 'Tell us who you need. We send checked candidates.',
   'role.referral': 'I refer people and earn',
-  'role.referralBody': 'Earn ₹150 when someone you refer joins a job.',
+  'role.referralBody': 'Earn {amount} when someone you refer joins a job.',
   'role.alreadyAdded': 'Already added',
 
   'profiles.title': 'My profiles',

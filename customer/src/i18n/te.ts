@@ -5,6 +5,7 @@ import { dec4Te } from './dec4.te';
 import { dec5Te } from './dec5.te';
 import { dec6Te } from './dec6.te';
 import { dec4IvTe } from './dec4iv.te';
+import { appv3Te } from './appv3.te';
 
 /** App wording in Telugu (1 Dec). Any key missing here shows in English. */
 export const te: Partial<Record<MessageKey, string>> = {
@@ -14,6 +15,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   ...dec5Te,
   ...dec6Te,
   ...dec4IvTe,
+  ...appv3Te,
   // fixes17
   'shifts.title': 'మీ షిఫ్టులు',
   'shifts.intro': 'మీ వ్యాపారంలో ఉండే షిఫ్టులు. ప్రతి ఖాళీకి ఒక షిఫ్ట్ ఎంచుకోండి, ఉదా: ఉదయం 07:00 – 15:00.',
@@ -274,7 +276,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'welcome.staffTitle': 'సిబ్బందిని తీసుకోండి',
   'welcome.staffBody': 'మీకు ఎవరు కావాలో చెప్పండి. చెక్ చేసిన అభ్యర్థులను పంపుతాం.',
   'welcome.referTitle': 'రెఫర్ చేసి సంపాదించండి',
-  'welcome.referBody': 'మీరు రెఫర్ చేసిన వ్యక్తి ఉద్యోగంలో చేరితే ₹150.',
+  'welcome.referBody': 'మీరు రెఫర్ చేసిన వ్యక్తి ఉద్యోగంలో చేరితే {amount}.',
   'nav.home': 'హోమ్',
   'nav.messages': 'మెసేజ్‌లు',
   'nav.profiles': 'ప్రొఫైల్స్',
@@ -438,7 +440,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'role.business': 'నాకు సిబ్బంది కావాలి',
   'role.businessBody': 'మీకు ఎవరు కావాలో చెప్పండి. చెక్ చేసిన అభ్యర్థులను పంపుతాం.',
   'role.referral': 'నేను వారిని రెఫర్ చేసి సంపాదిస్తాను',
-  'role.referralBody': 'మీరు రెఫర్ చేసిన వ్యక్తి ఉద్యోగంలో చేరితే ₹150 సంపాదించండి.',
+  'role.referralBody': 'మీరు రెఫర్ చేసిన వ్యక్తి ఉద్యోగంలో చేరితే {amount} సంపాదించండి.',
   'role.alreadyAdded': 'ఇప్పటికే చేర్చారు',
 
   'profiles.title': 'నా ప్రొఫైల్స్',

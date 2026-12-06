@@ -22,7 +22,7 @@ import type {
   StepUpPurpose,
   VacancyDraft,
   VacancySummary,
-  LegalDocumentView, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
+  LegalDocumentView, Journey, OfferReply, PaymentsView, CallbackRequestItem, ProfileDetails, DetailsValue, PhoneChangeRequest, WorkersAnswer, LeadKind, ReferralLeadsAnswer, FirstHirePlan, FirstHireStatus, ReusableDetails, SignedCopy, TimeChangeRequestResult,
 } from './types';
 
 /**
@@ -127,6 +127,16 @@ export interface CustomerApi {
   referralLeads(profileId: string): Promise<ReferralLeadsAnswer>;
   /** Name and mobile are enough; who they are and the area are optional (Agastya, 21 Nov). */
   sendReferralLead(profileId: string, input: { name: string; phone: string; personAgreed: boolean; kind?: LeadKind; area?: string }): Promise<{ leadId: string; stage: string }>;
+
+  // App v3 (6 Dec 2026)
+  /** A job seeker's whole journey: profile shared, offers, interviews, results, hits (GET …/journey). */
+  journey(profileId: string): Promise<Journey>;
+  /** Yes / No to an offer in the app (the link page's rules). "no" without confirmHit → 409 CONFIRM_HIT. Answers the journey after. */
+  replyToOffer(profileId: string, interviewId: string, reply: OfferReply): Promise<Journey>;
+  /** Money due, paid (receipts, invoices), refunds and the saved payout details (GET …/payments). */
+  payments(profileId: string): Promise<PaymentsView>;
+  /** My call-back requests, newest first (Help → My requests). */
+  callbackRequests(): Promise<CallbackRequestItem[]>;
 
   // Help and privacy
   requestCallback(request: CallbackRequest): Promise<{ id: string }>;

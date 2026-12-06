@@ -6,7 +6,7 @@ export const v2En = {
   'welcome.staffTitle': 'Hire staff',
   'welcome.staffBody': 'Tell us who you need. We send checked candidates.',
   'welcome.referTitle': 'Refer and earn',
-  'welcome.referBody': '₹150 when someone you refer joins a job.',
+  'welcome.referBody': '{amount} when someone you refer joins a job.',
   'nav.home': 'Home',
   'nav.messages': 'Messages',
   'nav.profiles': 'Profiles',

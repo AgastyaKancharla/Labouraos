@@ -19,6 +19,7 @@ import type {
   DetailsLockReason,
   DetailsValue,
   ProfileDetails,
+  Journey, JourneyEntry, PaymentsView, CallbackRequestItem, CallbackTopic,
   VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
 
@@ -62,6 +63,12 @@ interface State {
   stepUp?: string | null;
   /** "I don't have my old number": a request is open for an agent. */
   lostOldOpen?: boolean;
+  /** App v3: job seeker profile id → his pretend journey (made when his 30 days start). */
+  journeys?: Record<string, Journey>;
+  /** App v3: my call-back requests (Help → My requests). */
+  callbacks?: CallbackRequestItem[];
+  /** App v3: payout details saved through the payout link (Payments shows them masked). */
+  payoutSaved?: Record<string, boolean>;
   /** Draft id → owner told about the legal minimum. */
   seq: number;
 }
@@ -326,6 +333,88 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
     return [{ kind: 'job_seeker' as const, code: 'JS-1234' }];
   };
   const existing = (kind: ProfileKind) => account().profiles.find((p) => p.kind === kind);
+
+
+  // ---- App v3 (6 Dec 2026): the job seeker's journey, payments and my requests.
+  const hour = 3_600_000;
+  const pretendEntry = (over: Partial<JourneyEntry> & Pick<JourneyEntry, 'id' | 'kind' | 'at'>): JourneyEntry => ({
+    trade: 'Cook', area: 'JP Nagar', salaryMinPaise: 1_800_000, salaryMaxPaise: 2_200_000, salaryPeriod: 'monthly', startsAt: null, replyDueAt: null,
+    businessName: null, address: null, latitude: null, longitude: null, result: null, resultReason: null, selectedSalaryPaise: null, joiningDate: null,
+    hit: false, interviewId: null, canReply: false, canAskTimeChange: false, timeChangeRequested: false, cancelReason: null, newStartsAt: null,
+    ...over,
+  });
+  const journeyOf = (profileId: string): Journey => {
+    const home = state.homes[profileId];
+    if (!home || home.kind !== 'job_seeker') throw fail(400, 'PROFILE_KIND_MISMATCH', 'Not a job seeker');
+    state.journeys ??= {};
+    const g = home.guarantee;
+    const empty: Journey = { guarantee: null, counts: { shared: 0, offers: 0, interviews: 0, hits: g.hits, hitsMax: g.maxHits }, entries: [], hits: [] };
+    if (g.status !== 'running' && g.status !== 'placed') return state.journeys[profileId] ?? empty;
+    if (!state.journeys[profileId]) {
+      // The pretend team shares his profile and makes him an offer as soon as his 30 days start.
+      const now = Date.now();
+      const tomorrow = new Date(now + 24 * hour);
+      tomorrow.setHours(11, 0, 0, 0);
+      state.journeys[profileId] = {
+        guarantee: null,
+        counts: { shared: 0, offers: 0, interviews: 0, hits: 0, hitsMax: g.maxHits },
+        entries: [
+          pretendEntry({ id: `je-${next()}`, kind: 'offer', at: new Date(now - 2 * hour).toISOString(), startsAt: tomorrow.toISOString(), replyDueAt: new Date(now + 46 * hour).toISOString(), interviewId: `jiv-${profileId}`, canReply: true }),
+          pretendEntry({ id: `je-${next()}`, kind: 'shared', at: new Date(now - 26 * hour).toISOString() }),
+          pretendEntry({ id: `je-${next()}`, kind: 'shared', at: new Date(now - 50 * hour).toISOString(), area: 'BTM Layout' }),
+        ],
+        hits: [],
+      };
+    }
+    const j = state.journeys[profileId];
+    const day = g.day ?? 1;
+    const startsAt = new Date(Date.now() - (day - 1) * 86_400_000);
+    j.guarantee = g.status === 'running' ? { day, of: g.totalDays, startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + g.totalDays * 86_400_000).toISOString() } : null;
+    j.counts = {
+      shared: j.entries.filter((e) => e.kind === 'shared').length,
+      offers: j.entries.filter((e) => e.kind !== 'shared' && e.kind !== 'joined').length,
+      interviews: j.entries.filter((e) => e.kind.startsWith('interview_')).length,
+      hits: g.hits,
+      hitsMax: g.maxHits,
+    };
+    return JSON.parse(JSON.stringify(j)) as Journey;
+  };
+  const answerOffer = (profileId: string, interviewId: string, answer: 'yes' | 'no', confirmHit: boolean): Journey => {
+    const home = state.homes[profileId];
+    journeyOf(profileId);
+    const j = state.journeys?.[profileId];
+    const entry = j?.entries.find((e) => e.interviewId === interviewId && e.kind === 'offer');
+    if (!home || home.kind !== 'job_seeker' || !j || !entry || !entry.canReply) throw fail(409, 'NOT_ALLOWED', 'This offer can no longer be answered');
+    if (answer === 'no' && !confirmHit) throw fail(409, 'CONFIRM_HIT', 'Saying no counts as a hit', { hitsNow: home.guarantee.hits, hitsMax: home.guarantee.maxHits });
+    if (answer === 'yes') {
+      Object.assign(entry, { kind: 'interview_booked', canReply: false, canAskTimeChange: true, businessName: 'Sri Sai Tea Stall', address: '24, 15th Cross, JP Nagar 6th Phase', latitude: 12.9063, longitude: 77.5857, at: new Date().toISOString() });
+      home.interview = { status: 'booked', id: interviewId, canAskTimeChange: true, timeChangeRequested: false, startsAt: entry.startsAt as string, trade: entry.trade, businessName: 'Sri Sai Tea Stall', address: '24, 15th Cross, JP Nagar 6th Phase', latitude: 12.9063, longitude: 77.5857, replyDueAt: null };
+    } else {
+      Object.assign(entry, { kind: 'offer_declined', canReply: false, hit: true, at: new Date().toISOString() });
+      home.guarantee.hits += 1;
+      j.hits.unshift({ id: `hit-${next()}`, reason: 'offer_declined', at: new Date().toISOString(), interviewId, reversed: false });
+    }
+    home.offer = null;
+    return journeyOf(profileId);
+  };
+  const paymentsOf = (profileId: string): PaymentsView => {
+    const home = state.homes[profileId];
+    if (!home) throw fail(404, 'PROFILE_NOT_FOUND', 'Not found');
+    const view: PaymentsView = { due: [], paid: [], refunds: [], payoutDetails: null };
+    if (home.kind === 'job_seeker') {
+      if (home.payment.status === 'paid') {
+        view.paid.push({ id: `pay-${profileId}`, kind: 'job_seeker_fee', amountPaise: home.payment.amountPaise, paidAt: new Date(Date.now() - 86_400_000).toISOString(), method: 'upi', referenceLast4: '4821', receiptUrl: MOCK_SHEET_URL, invoiceUrl: null });
+      }
+      if (home.refund) {
+        view.refunds.push({ id: `ref-${profileId}`, amountPaise: home.refund.amountPaise, status: home.refund.status, dueBy: home.refund.dueOn, paidAt: null, referenceLast4: home.refund.upiRef ? home.refund.upiRef.slice(-4) : null });
+      }
+    } else if (home.kind === 'business') {
+      const fh = state.firstHire?.[profileId];
+      if (fh?.paidAt) view.paid.push({ id: `fh-${profileId}`, kind: 'first_hire', amountPaise: 49_900, paidAt: new Date(fh.paidAt).toISOString(), method: 'upi', referenceLast4: '7310', receiptUrl: MOCK_SHEET_URL, invoiceUrl: MOCK_SHEET_URL });
+    }
+    if (state.payoutSaved?.[profileId]) view.payoutDetails = { type: 'upi', masked: 'ra••••@okaxis' };
+    return view;
+  };
 
   // ---- My details (6 Dec 2026): the same locks as the server decides them.
   const JS_IDENTITY = ['name', 'dateOfBirth', 'gender'];
@@ -633,7 +722,9 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
       wait(() => {
         const home = state.homes[profileId];
         if (!home) throw fail(404, 'PROFILE_NOT_FOUND', 'Not found');
-        if (home.kind === 'referral_partner') throw fail(400, 'VALIDATION_FAILED', 'Partners add payout details in their own steps');
+        // App v3 (6 Dec 2026): a partner changes his UPI here too (the server keeps the 48-hour wait).
+        state.payoutSaved ??= {};
+        state.payoutSaved[profileId] = true;
         return { url: `https://app.laboura.com/p/payout/mockpayout${profileId.replace(/[^A-Za-z0-9]/g, '').padEnd(12, '0')}` };
       }),
     interviewResultLink: (profileId, interviewId) =>
@@ -803,7 +894,19 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         return { ...vacancy };
       }),
 
-    requestCallback: () => wait(() => ({ id: `cb-${next()}` })),
+    journey: (profileId) => wait(() => journeyOf(profileId)),
+    replyToOffer: (profileId, interviewId, reply) => wait(() => answerOffer(profileId, interviewId, reply.answer, reply.confirmHit === true)),
+    payments: (profileId) => wait(() => paymentsOf(profileId)),
+    callbackRequests: () => wait(() => [...(state.callbacks ?? [])]),
+    requestCallback: (request) =>
+      wait(() => {
+        state.callbacks ??= [];
+        const open = state.callbacks.find((c) => c.status === 'open' || c.status === 'assigned');
+        if (open) return { id: open.id };
+        const item: CallbackRequestItem = { id: `cb-${next()}`, topic: request.topic as CallbackTopic, status: 'open', preferredFrom: request.from ?? null, preferredTo: request.to ?? null, createdAt: new Date().toISOString(), doneAt: null };
+        state.callbacks.unshift(item);
+        return { id: item.id };
+      }),
     deletionInfo: () =>
       wait(() => ({
         guaranteeRunning: Object.values(state.homes).some((h) => h.kind === 'job_seeker' && (h.guarantee.status === 'running' || h.payment.status === 'confirming')),

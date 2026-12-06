@@ -30,12 +30,14 @@ describe('changing the language from inside the app (2 Dec)', () => {
     expect(router.push).toHaveBeenCalledWith('/language?change=1');
   });
 
-  it('the header menu offers Language', async () => {
+  // App v3 (6 Dec 2026): the menu is gone (its items live in the Me tab, which also offers Language);
+  // the header keeps the language chip and the bell.
+  it('the header has no menu; the bell opens Messages', async () => {
     const { AppHeader } = require('@/components');
     await renderWithApp(<AppHeader title="Asha" showAccountActions />);
-    await act(async () => fireEvent.press(screen.getByTestId('header-menu')));
-    await act(async () => fireEvent.press(screen.getByTestId('menu-language')));
-    expect(router.push).toHaveBeenCalledWith('/language?change=1');
+    expect(screen.queryByTestId('header-menu')).toBeNull();
+    await act(async () => fireEvent.press(screen.getByTestId('header-inbox')));
+    expect(router.push).toHaveBeenCalledWith('/inbox');
   });
 
   it('picking a language while changing goes back to where the person was', async () => {

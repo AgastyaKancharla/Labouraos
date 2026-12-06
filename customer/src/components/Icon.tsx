@@ -5,7 +5,7 @@ export type IconName =
   | 'search' | 'camera' | 'plus' | 'chevron-right' | 'wifi-off' | 'location'
   | 'bell' | 'menu' | 'back' | 'check' | 'share' | 'copy' | 'phone' | 'user' | 'lock'
   | 'doc' | 'id-card' | 'rupee' | 'briefcase' | 'calendar' | 'clock' | 'refund' | 'users'
-  | 'store' | 'link' | 'help' | 'globe' | 'info' | 'shield' | 'chat' | 'trash' | 'star' | 'home';
+  | 'store' | 'link' | 'help' | 'globe' | 'info' | 'shield' | 'chat' | 'trash' | 'star' | 'home' | 'speaker';
 
 interface Props {
   name: IconName;
@@ -33,6 +33,12 @@ export function Icon({ name, size = 16, color = colors.soft }: Props) {
           <Rect x={3} y={7} width={18} height={13} rx={2} {...common} />
           <Path d="M8 7l2-3h4l2 3" {...common} />
           <Circle cx={12} cy={13.5} r={3.5} {...common} />
+        </>
+      ) : null}
+      {name === 'speaker' ? (
+        <>
+          <Path d="M4 9v6h4l5 4V5L8 9z" {...common} />
+          <Path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" {...common} />
         </>
       ) : null}
       {name === 'plus' ? <Path d="M12 5v14M5 12h14" {...common} /> : null}
