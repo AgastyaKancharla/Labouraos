@@ -145,7 +145,7 @@ export class PayoutAccountService {
    * the WhatsApp link (name check, waiting time for new or changed details).
    */
   async createPageLinkForCustomer(
-    ownerType: 'job_seeker' | 'business',
+    ownerType: 'job_seeker' | 'business' | 'referral',
     ownerId: string,
     issuedTo: string,
     now = new Date(),
@@ -157,6 +157,12 @@ export class PayoutAccountService {
       if (!js) throw new NotFoundException(`JobSeeker '${ownerId}' not found`);
       ownerName = js.name;
       phone = js.phone;
+    } else if (ownerType === 'referral') {
+      // Customer app v3 (6 Dec 2026): a partner changes his payout details from the app.
+      const partner = await this.prisma.referral.findUnique({ where: { id: ownerId }, select: { name: true, phone: true } });
+      if (!partner) throw new NotFoundException(`Referral '${ownerId}' not found`);
+      ownerName = partner.name;
+      phone = partner.phone;
     } else {
       const biz = await this.prisma.business.findUnique({ where: { id: ownerId }, select: { name: true, ownerName: true, phone: true } });
       if (!biz) throw new NotFoundException(`Business '${ownerId}' not found`);

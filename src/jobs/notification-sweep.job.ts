@@ -9,6 +9,7 @@ import { DAYS_TO_FIRST_INTERVIEW_ALERT_DAYS } from '../modules/growth/growth.con
 import { NotificationService } from '../modules/notification/notification.service';
 import { NotificationSourcesService } from '../modules/notification/notification-sources.service';
 import { RefundPriorityService } from '../modules/refund-priority/refund-priority.service';
+import { CustomerRemindersService } from '../modules/customer-notification/customer-reminders.service';
 import { INTERVAL_JOB_MS } from './job-schedules';
 import { runsJobs } from '../common/process/process-role';
 
@@ -37,6 +38,8 @@ export class NotificationSweepJob implements OnModuleInit, OnModuleDestroy {
     private readonly refundPriority: RefundPriorityService,
     /** Records a JobRun row for every scheduled run (optional only for unit tests). */
     @Optional() private readonly prisma?: PrismaService,
+    /** Customer app v3 (6 Dec 2026): interview reminders and the day-7 / day-30 job check-in. */
+    @Optional() private readonly customerReminders?: CustomerRemindersService,
   ) {}
 
   getQueue(): Queue {
@@ -66,7 +69,10 @@ export class NotificationSweepJob implements OnModuleInit, OnModuleDestroy {
     const firstInterview = await this.sources.safely('first interview', () => this.syncFirstInterview(now));
     // Task 7: someone entering the close-to-refund window gets on the bells; leaving it clears them.
     const refundPriority = await this.sources.safely('refund priority', () => this.refundPriority.syncBells(now));
-    return { attendance, sources, firstInterview, refundPriority };
+    const customerReminders = this.customerReminders
+      ? await this.sources.safely('customer reminders', () => this.customerReminders!.sweep(now))
+      : null;
+    return { attendance, sources, firstInterview, refundPriority, customerReminders };
   }
 
   /**
