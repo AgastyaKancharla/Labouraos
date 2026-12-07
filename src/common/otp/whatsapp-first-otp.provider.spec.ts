@@ -5,7 +5,7 @@ import { phoneHash } from '../../modules/call/contact-block';
 import { isNoWhatsApp, markNoWhatsApp } from '../../modules/message/no-whatsapp';
 import { MockOtpProvider } from './mock-otp.provider';
 import { WHATSAPP_OTP_PREFIX, WhatsAppFirstOtpProvider, whatsappCodeHash } from './whatsapp-first-otp.provider';
-import { whatsappIsLive } from './otp.module';
+import { codesOnWhatsApp, whatsappIsLive } from './otp.module';
 
 class CodeWhatsApp implements WhatsAppProvider {
   sent: Array<{ phone: string; template: string; code: string; id: string }> = [];
@@ -80,6 +80,12 @@ describe('Codes WhatsApp first, "Send by SMS" after 30 seconds (Master Guide rev
     expect(whatsappIsLive({})).toBe(false);
     expect(whatsappIsLive({ WHATSAPP_PROVIDER_MODE: 'mock' })).toBe(false);
     expect(whatsappIsLive({ WHATSAPP_PROVIDER_MODE: 'meta' })).toBe(true);
+    // 7 Dec 2026: on the test setup with codes on screen, codes stay off WhatsApp; other messages are real.
+    expect(codesOnWhatsApp({ WHATSAPP_PROVIDER_MODE: 'meta' })).toBe(true);
+    expect(codesOnWhatsApp({ WHATSAPP_PROVIDER_MODE: 'meta', LABOURA_SETUP: 'test', CUSTOMER_OTP_TEST_MODE: 'on' })).toBe(false);
+    expect(codesOnWhatsApp({ WHATSAPP_PROVIDER_MODE: 'meta', LABOURA_SETUP: 'live', CUSTOMER_OTP_TEST_MODE: 'on' })).toBe(true);
+    expect(codesOnWhatsApp({ WHATSAPP_PROVIDER_MODE: 'meta', LABOURA_SETUP: 'test', CUSTOMER_OTP_TEST_MODE: 'on', OTP_PROVIDER_MODE: 'real' })).toBe(true);
+    expect(codesOnWhatsApp({ WHATSAPP_PROVIDER_MODE: 'mock', LABOURA_SETUP: 'test', CUSTOMER_OTP_TEST_MODE: 'on' })).toBe(false);
   });
 
   it('sends our own code on WhatsApp (Authentication template), stores only its HMAC, and accepts it once', async () => {
