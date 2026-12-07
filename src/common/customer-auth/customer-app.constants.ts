@@ -91,9 +91,12 @@ export function workerLeftReportsOpen(): boolean {
  * look like a phone number (8–15 digits, with an optional leading +, spaces or dashes) or an email
  * is treated as unset (null), so the app never shows a broken contact.
  */
+/** Read by name so the setting-names check sees them. */
+const SUPPORT_SETTINGS = { phone: 'SUPPORT_PHONE', email: 'SUPPORT_EMAIL' } as const;
+
 export function supportContact(env: NodeJS.ProcessEnv = process.env): { phone: string | null; email: string | null } {
-  const phone = env.SUPPORT_PHONE?.trim() ?? '';
-  const email = env.SUPPORT_EMAIL?.trim() ?? '';
+  const phone = env[SUPPORT_SETTINGS.phone]?.trim() ?? '';
+  const email = env[SUPPORT_SETTINGS.email]?.trim() ?? '';
   const digits = phone.replace(/[\s-]/g, '');
   return {
     phone: /^\+?\d{8,15}$/.test(digits) ? phone.replace(/\s+/g, ' ') : null,
