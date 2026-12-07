@@ -42,9 +42,59 @@ import {
  * - TELECMI_WEBHOOK_KEY.
  */
 export const TELECMI_CLICK_TO_CALL_URL = 'https://piopiy.telecmi.com/v1/adminConnect';
+/**
+ * 7 Dec: an account on TeleCMI's newer "chub" platform (dashboard at connle.telecmi.com/chub_app) uses another
+ * click-to-call address and other field names (doc.telecmi.com/chub/docs/click-to-call-admin): POST with
+ * `user_id`, `secret`, `to` (with 91), `extra_params`, and `webrtc: true` for an agent taking the call in the browser, or `followme: true` + `webrtc: false` to ring the
+ * agent's own mobile first (field agents). Chosen by TELECMI_PLATFORM=chub; unset keeps the India address above.
+ */
+export const TELECMI_CHUB_CLICK_TO_CALL_URL = 'https://rest.telecmi.com/v2/webrtc/click2call';
 /** Recording download (doc.telecmi.com/chub-india/docs/play-record): GET with appid, token (app secret) and file. */
 export const TELECMI_PLAY_URL = 'https://piopiy.telecmi.com/v1/play';
 export const TELECMI_VENDOR = 'telecmi';
+/** chub platform: one user's details, including the browser-phone password (doc.telecmi.com/chub/docs/agent-agent-info). */
+export const TELECMI_CHUB_USER_GET_URL = 'https://rest.telecmi.com/v2/user/get';
+/** TeleCMI's regional phone server the browser phone signs in to (India); TELECMI_SBC overrides. */
+export const TELECMI_DEFAULT_SBC = 'sbcind.telecmi.com';
+
+/** What the browser phone needs to sign in as one agent. Handed only to that agent's own signed-in session. */
+export interface TeleCmiBrowserLogin {
+  userId: string;
+  password: string;
+  sbc: string;
+}
+
+/**
+ * 7 Dec: office staff take calls in the browser (TeleCMI's WebRTC "piopiy" phone). The phone signs in with the agent's
+ * TeleCMI user id and password; the password is fetched here from TeleCMI with the app secret at the moment it is needed,
+ * so it is never stored by us. Null when TeleCMI does not answer with a password.
+ */
+export async function fetchTeleCmiBrowserLogin(
+  agentId: string,
+  options: { appId?: string; secret?: string; sbc?: string; fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+): Promise<TeleCmiBrowserLogin | null> {
+  const appId = options.appId ?? process.env.TELECMI_APP_ID;
+  const secret = options.secret ?? process.env.TELECMI_SECRET;
+  if (!appId || !secret || !agentId) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
+  try {
+    const res = await (options.fetchImpl ?? fetch)(TELECMI_CHUB_USER_GET_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appid: Number(appId), secret, id: agentId }),
+      signal: controller.signal,
+    });
+    const body = (await res.json().catch(() => ({}))) as { code?: number; agent?: { agent_id?: string; password?: string } };
+    const password = body.agent?.password;
+    if (!res.ok || (body.code !== undefined && body.code !== 200) || typeof password !== 'string' || !password) return null;
+    return { userId: body.agent?.agent_id || agentId, password, sbc: options.sbc ?? process.env.TELECMI_SBC ?? TELECMI_DEFAULT_SBC };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 /**
  * A TeleCMI recording is passed around (job queue, logs) as `telecmi-file:<filename>`,
  * never as the download address: that address carries the app secret in its query,
@@ -109,6 +159,8 @@ export interface TeleCmiOptions {
   agents?: Map<string, string>;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  /** 'chub' for the newer platform's click-to-call; anything else keeps the India address. */
+  platform?: string;
 }
 
 export class TeleCmiTelephonyProvider implements TelephonyProvider {
@@ -119,6 +171,7 @@ export class TeleCmiTelephonyProvider implements TelephonyProvider {
   private readonly agents: Map<string, string>;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
+  private readonly chub: boolean;
 
   constructor(prisma: PrismaService, audit: AuditService, options: TeleCmiOptions = {}) {
     this.inbound = new RealTelephonyProvider(prisma, audit, { vendor: TELECMI_VENDOR });
@@ -126,6 +179,7 @@ export class TeleCmiTelephonyProvider implements TelephonyProvider {
     this.agents = options.agents ?? teleCmiAgentMap();
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.timeoutMs = options.timeoutMs ?? 10_000;
+    this.chub = (options.platform ?? process.env.TELECMI_PLATFORM ?? '').toLowerCase() === 'chub';
   }
 
   handleInboundCall(event: InboundCallEvent): Promise<InboundCallResult> {
@@ -140,16 +194,30 @@ export class TeleCmiTelephonyProvider implements TelephonyProvider {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
-      const res = await this.fetchImpl(TELECMI_CLICK_TO_CALL_URL, {
+      const callRecordId = params.metadata?.callRecordId ?? '';
+      const res = await this.fetchImpl(this.chub ? TELECMI_CHUB_CLICK_TO_CALL_URL : TELECMI_CLICK_TO_CALL_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          agent_id: agentId,
-          token: this.secret,
-          to: tenDigits(params.customerPhone),
-          // Echoed back so the call report finds our call (to confirm with TeleCMI: see DEPLOY.md).
-          custom: params.metadata?.callRecordId ?? '',
-        }),
+        body: JSON.stringify(
+          this.chub
+            ? {
+                user_id: agentId,
+                secret: this.secret,
+                to: Number(`91${tenDigits(params.customerPhone)}`),
+                extra_params: { custom: callRecordId },
+                // 7 Dec (owner): office agents take the call in the browser (webrtc), nothing rings on their phone; only field
+                // agents have their own mobile rung first (follow-me) and then the person.
+                webrtc: params.ringMode !== 'mobile',
+                followme: params.ringMode === 'mobile',
+              }
+            : {
+                agent_id: agentId,
+                token: this.secret,
+                to: tenDigits(params.customerPhone),
+                // Echoed back so the call report finds our call (to confirm with TeleCMI: see DEPLOY.md).
+                custom: callRecordId,
+              },
+        ),
         signal: controller.signal,
       });
       const body = (await res.json().catch(() => ({}))) as { code?: number; msg?: string; request_id?: string };

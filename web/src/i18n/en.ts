@@ -3,6 +3,7 @@
 import { aadhaarQrEn } from './aadhaarQr';
 import { payslipEn } from '../screens/call-agent/CA14g-Payslip/i18n';
 import { attendanceEn } from '../attendance/i18n';
+import { phoneEn } from '../phone/i18n';
 import { workerLeftEn } from '../claims/i18n';
 import { registrationEn } from './registration';
 import { staffAccessEn } from './staffAccess';
@@ -96,7 +97,9 @@ export const en = {
   "pub.otp.resend": "Send the code again",
   "pub.otp.resendIn": "Send again in {seconds} s",
   "pub.open.title": "Complete your registration",
-  "pub.open.intro": "4 short steps. Each one is saved as soon as you finish it, so you can stop and come back to this link within 48 hours.",
+  "pub.open.intro": "4 short steps.",
+  "pub.open.welcomeBack": "Welcome back",
+  "pub.open.progressIntro": "{done} of 4 steps done. You won't be asked again.",
   "pub.open.alreadyComplete": "Your registration is already complete. Type the code to see the details.",
   "pub.open.termsUpdated": "We have updated our terms. Type the code to read and accept them; your registration stays as it is.",
   "pub.open.step1": "1. Your permission",
@@ -106,7 +109,8 @@ export const en = {
   "pub.open.min1": "1 min",
   "pub.open.min2": "2 min",
   "pub.open.sec30": "30 sec",
-  "pub.open.noSmartphone": "No smartphone? Open this link on a family member's, neighbour's or your Laboura agent's phone. The code still comes to your number, and you type it yourself.",
+  "pub.open.noSmartphoneTitle": "No smartphone?",
+  "pub.open.noSmartphone": "Open this link on a family member's, neighbour's or your Laboura agent's phone. The code still comes to your number, and you type it yourself.",
   "pub.resume.title": "Welcome back, {name}",
   "pub.resume.intro": "You've already done {done} of 4 steps. You won't be asked again.",
   "pub.resume.selfie": "2. Selfie",
@@ -702,6 +706,7 @@ export const en = {
   ...visit22En,
   ...payslipEn,
   ...attendanceEn,
+  ...phoneEn,
   ...workerLeftEn,
   ...consoleListsEn,
   ...statementEn,

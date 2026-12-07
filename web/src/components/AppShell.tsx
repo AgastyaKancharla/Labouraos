@@ -21,6 +21,7 @@ import { NavIcon, UiIcon } from './Icon';
 import { UnfinishedRegistrationBanner } from '../screens/call-agent/_registration/UnfinishedRegistrationBanner';
 import { IncomingCallWatcher } from '../screens/call-agent/_lib/IncomingCallWatcher';
 import { AttendanceProvider } from '../attendance/AttendanceProvider';
+import { BrowserPhone } from '../phone/BrowserPhone';
 import { StatusBanner } from '../attendance/StatusBanner';
 import { StatusMenu } from '../attendance/StatusMenu';
 import type { PortalKey } from '../portals';
@@ -30,6 +31,7 @@ import type { PortalKey } from '../portals';
  * Leads, Managers and Finance (owner decision 12 Nov). The CEO does not.
  */
 const OFFICE_ATTENDANCE_PORTALS: readonly PortalKey[] = ['team-lead', 'manager', 'finance'];
+const BROWSER_PHONE_PORTALS: readonly PortalKey[] = ['call-agent', 'team-lead', 'manager', 'ceo'];
 
 /**
  * The frame around every screen. Three variants, one per design family:
@@ -350,7 +352,11 @@ export function AppShell({ portal, children }: { portal: PortalDef; children: Re
   else body = <PortalShell portal={portal}>{children}</PortalShell>;
   return (
     <PortalContext.Provider value={portal}>
-      <FamilyContext.Provider value={portal.family}>{body}</FamilyContext.Provider>
+      <FamilyContext.Provider value={portal.family}>
+        {body}
+        {/* 7 Dec: office staff take calls in the browser (Finance and the public pages place none). */}
+        {BROWSER_PHONE_PORTALS.includes(portal.key) && <BrowserPhone />}
+      </FamilyContext.Provider>
     </PortalContext.Provider>
   );
 }

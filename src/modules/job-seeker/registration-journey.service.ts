@@ -25,6 +25,8 @@ export interface JourneyLocked {
   registrationClosed: boolean;
   /** 3 Dec (bug 5 of 2 Dec): he agreed to older terms; the page says "updated terms" before the code. */
   termsUpdateDue: boolean;
+  /** 7 Dec: which of the four steps are done, shown before the code. Nothing else about him. */
+  progress: { consent: boolean; selfie: boolean; payment: boolean; idCheck: boolean };
 }
 
 /** payPageToken (INF-1): opens his ₹499 pay page while it waits for money; the UPI reference no longer does. */
@@ -65,8 +67,33 @@ export class RegistrationJourneyService {
         // 4 Dec 2026 (live test): also before payment (consent given, the selfie still to do) — the
         // re-consent check itself applies only to someone who did the first consent step.
         termsUpdateDue: this.legal ? Boolean((await this.legal.status('job_seeker', seeker.id)).needsReconsent) : false,
+        // 7 Dec: the four done / to-do flags show before the code (a returning person sees where he stopped).
+        // Nothing personal: no name, no ID details, no payment amount; the link itself is the secret.
+        progress: (await this.computeStatus(seeker)).status.steps,
       };
     }
+    const { status, latestPayment } = await this.computeStatus(seeker);
+    // Accepted an older terms / notice version: "We've updated our terms" comes first (rev 176).
+    const legalStatus = status.currentStep !== 'consent' && this.legal ? await this.legal.status('job_seeker', seeker.id) : null;
+    // Item 12 (3 Dec 2026): once he has agreed to the terms, his own printable copy (signed link, 7 days).
+    const acceptanceId = this.legal ? await this.legal.latestAcceptanceId('job_seeker', seeker.id, 'job_seeker_terms') : null;
+    return {
+      termsCopyUrl: acceptanceId ? legalCopyLink(acceptanceId) : null,
+      ...status,
+      receiptToken: status.payment.paymentId ? receiptToken(status.payment.paymentId) : null,
+      payPageToken: latestPayment && latestPayment.status === 'pending' && status.payment.upiReference
+        ? await ensurePayPageToken(this.prisma, latestPayment.id)
+        : null,
+      reconsent: legalStatus?.needsReconsent ? legalStatus : null,
+    };
+  }
+
+  /** The step flags and payment state of one job seeker (shared by the locked and the opened page). */
+  private async computeStatus(seeker: {
+    id: string; name: string; code: string; phone: string; messageLanguage: string | null; photoStoragePath: string | null;
+    paymentReceivedAt: Date | null; guaranteeStartsAt: Date | null; status: string; termsAcceptedAt: Date | null;
+    guaranteeFloorPaise: number | null; dateOfBirth: Date | null;
+  }) {
     const [policy, consents, latestVerification, latestPayment, under18Stop, anyVerified] = await Promise.all([
       this.pricing.current(),
       this.prisma.consent.findMany({
@@ -108,18 +135,6 @@ export class RegistrationJourneyService {
       under18Stop: Boolean(under18Stop),
       anyVerifiedCheck: Boolean(anyVerified),
     });
-    // Accepted an older terms / notice version: "We've updated our terms" comes first (rev 176).
-    const legalStatus = status.currentStep !== 'consent' && this.legal ? await this.legal.status('job_seeker', seeker.id) : null;
-    // Item 12 (3 Dec 2026): once he has agreed to the terms, his own printable copy (signed link, 7 days).
-    const acceptanceId = this.legal ? await this.legal.latestAcceptanceId('job_seeker', seeker.id, 'job_seeker_terms') : null;
-    return {
-      termsCopyUrl: acceptanceId ? legalCopyLink(acceptanceId) : null,
-      ...status,
-      receiptToken: status.payment.paymentId ? receiptToken(status.payment.paymentId) : null,
-      payPageToken: latestPayment && latestPayment.status === 'pending' && status.payment.upiReference
-        ? await ensurePayPageToken(this.prisma, latestPayment.id)
-        : null,
-      reconsent: legalStatus?.needsReconsent ? legalStatus : null,
-    };
+    return { status, latestPayment };
   }
 }

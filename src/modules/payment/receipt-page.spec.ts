@@ -12,4 +12,26 @@ describe('Receipt page opened from the SMS link', () => {
     expect(pending).toContain('Not received yet');
     expect(pending).not.toContain('Received by the bank');
   });
+
+  // 7 Dec: a proper receipt with who paid, how, the company and "Print or save as PDF".
+  it('shows who paid, what for, how, the bank reference tail, the company details and a print button', () => {
+    const html = renderReceiptPage({
+      paymentCode: 'PAY-00021', amountPaise: 49900, status: 'succeeded', confirmedAt: new Date('2026-12-06T18:55:00Z'), type: 'activation',
+      payerName: 'Anil <b>Kumar</b>', payerCode: 'JS-00015', payerPhoneMasked: '******3531', method: 'upi_direct', bankReferenceLast4: '0021',
+      company: { legalName: 'LABOURA Private Limited', registeredOffice: 'JP Nagar, Bengaluru', cin: 'U00000KA2026PTC000000', gstin: null, supportLine: 'Questions: 9000000000' },
+    });
+    expect(html).toContain('Receipt no.');
+    expect(html).toContain('PAY-00021');
+    expect(html).toContain('JS-00015');
+    expect(html).toContain('******3531');
+    expect(html).toContain('UPI');
+    expect(html).toContain('…0021');
+    expect(html).toContain('LABOURA Private Limited');
+    expect(html).toContain('CIN U00000KA2026PTC000000');
+    expect(html).not.toContain('GSTIN');
+    expect(html).toContain('Print or save as PDF');
+    // Nothing typed by a person is let through as markup.
+    expect(html).toContain('Anil &lt;b&gt;Kumar&lt;/b&gt;');
+    expect(html).not.toContain('<b>Kumar</b>');
+  });
 });

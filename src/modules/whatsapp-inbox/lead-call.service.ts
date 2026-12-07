@@ -150,6 +150,7 @@ export class LeadCallService {
       customerPhone,
       recordCall: true,
       ringAgentFirst: true,
+      ringMode: 'browser', // only call agents use this list: the call comes to the browser
       announcement: CALL_ANNOUNCEMENT,
       metadata: { callRecordId: created.id },
     });

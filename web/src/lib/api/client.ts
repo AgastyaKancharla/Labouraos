@@ -50,6 +50,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
   // A poll while nobody uses the page does not keep the session's idle clock alive (21 Nov).
   if (token && method === 'GET' && isBackgroundNow()) headers[BACKGROUND_HEADER] = '1';
 
+  // TeleCMI rings the browser while the server is still answering this request, so announce before sending (not after).
+  if (!retried) announceCallPlaced(method, path);
   let response: Response;
   try {
     response = await fetch(buildUrl(path, query), {
@@ -96,6 +98,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
   }
   announceTestMode(parsed);
   return parsed as T;
+}
+
+/** The browser phone (src/phone) answers the agent's side of a call this tab just asked for, and nothing else. Sent as the request starts: the ring can arrive before the reply does. */
+export const CALL_PLACED_EVENT = 'laboura:call-placed';
+const CALL_PLACING_PATHS = ['/calls', '/call-work/call-next'];
+function announceCallPlaced(method: string, path: string): void {
+  if (method !== 'POST' || typeof window === 'undefined') return;
+  if (CALL_PLACING_PATHS.includes(path.split('?')[0] ?? '')) window.dispatchEvent(new CustomEvent(CALL_PLACED_EVENT));
 }
 
 /**

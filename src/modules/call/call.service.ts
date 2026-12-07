@@ -9,6 +9,7 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { CallRecord } from '@prisma/client';
@@ -32,7 +33,16 @@ import { CallClock } from './call-clock';
 import { isAgentOutcome, isCallPurpose, NO_ANSWER_OUTCOMES, STOP_OUTCOMES } from './call-outcomes';
 import { ContactBlockKind, callsBlocked, liveKeyOf, phoneHash } from './contact-block';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
-import { mapTeleCmiReport, teleCmiAgentPhone, teleCmiKeyMatches, TeleCmiReport, TELECMI_VENDOR } from '../telephony/telecmi';
+import {
+  fetchTeleCmiBrowserLogin,
+  mapTeleCmiReport,
+  teleCmiAgentMap,
+  teleCmiAgentPhone,
+  teleCmiKeyMatches,
+  TeleCmiBrowserLogin,
+  TeleCmiReport,
+  TELECMI_VENDOR,
+} from '../telephony/telecmi';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { EditPolicyService, EditActor } from '../../common/edit-policy/edit-policy.service';
@@ -632,9 +642,19 @@ export class CallService {
       customerPhone: normaliseIndianMobile(subject.phone),
       recordCall: true,
       ringAgentFirst: true,
+      // Office staff take the call in the browser; only field agents have their mobile rung first.
+      ringMode: actor.role === 'field_agent' ? 'mobile' : 'browser',
       announcement: CALL_ANNOUNCEMENT,
       metadata: { callRecordId: created.id },
     });
+
+    // 7 Dec: the calling system refused the call (e.g. TeleCMI "authentication failed"): say so at once. Before this the
+    // screen stayed on "Calling..." for ever and the "call not made" flag was closed although no call was placed.
+    if (result.status === 'failed') {
+      await this.prisma.callRecord.update({ where: { id: created.id }, data: { providerStatus: 'failed' } });
+      this.logger.warn(`Call ${created.code} was refused by the calling system: ${result.error ?? 'no reason given'}`);
+      throw new ServiceUnavailableException('The call could not be placed: the calling system refused it. Nothing was dialled. Tell your Team Lead.');
+    }
 
     // A call was really placed: the Team Lead's "app sign-up call not made" flag for him closes,
     // whatever the call's outcome turns out to be (21 Nov fixes).
@@ -1164,4 +1184,26 @@ export class CallService {
     }
     return [];
   }
+
+  /**
+   * 7 Dec: the browser phone's sign-in for the staff member asking (never for anyone else). Office staff (call agent, Team
+   * Lead, Manager, CEO) take calls in the browser; field agents call from their mobile and get nothing here.
+   * `{ enabled: false }` when the calling system is not TeleCMI's chub platform (the mock keeps working as before).
+   */
+  async browserPhoneLogin(actor: { id: string; role: string }): Promise<{ enabled: false } | ({ enabled: true } & TeleCmiBrowserLogin)> {
+    if (actor.role === 'field_agent') return { enabled: false };
+    if (this.telephony.getCapacity().vendor !== TELECMI_VENDOR || (process.env.TELECMI_PLATFORM ?? '').toLowerCase() !== 'chub') {
+      return { enabled: false };
+    }
+    const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
+    if (!caller?.callRoutingPhone) {
+      throw new BadRequestException('Your calling phone is not set yet: ask your Team Lead, a Manager or the CEO to set it on Team & Access.');
+    }
+    const agentId = teleCmiAgentMap().get(tenDigits(decryptCallRoutingPhone(caller.callRoutingPhone)));
+    if (!agentId) throw new BadRequestException('No TeleCMI user is set for your calling phone yet: tell your Team Lead.');
+    const login = await fetchTeleCmiBrowserLogin(agentId);
+    if (!login) throw new ServiceUnavailableException('The browser phone could not be started: the calling system did not answer. Tell your Team Lead.');
+    return { enabled: true, ...login };
+  }
+
 }

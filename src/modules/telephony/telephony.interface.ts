@@ -31,6 +31,12 @@ export interface OutboundCallParams {
   recordCall?: boolean;
   /** Dial the agent's routing number before the subject. */
   ringAgentFirst?: boolean;
+  /**
+   * How the agent takes the call. 'browser' (office call agents, Team Lead, Manager, CEO): the call comes to the agent's
+   * calling screen in the browser and nothing rings on a personal phone. 'mobile' (field agents): the agent's own mobile
+   * rings first, then the person. Not given = 'browser'.
+   */
+  ringMode?: 'browser' | 'mobile';
   announcement?: string;
   metadata?: Record<string, string>;
 }
