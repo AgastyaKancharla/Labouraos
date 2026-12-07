@@ -84,3 +84,22 @@ export function referralLeadsOpen(): boolean {
 export function workerLeftReportsOpen(): boolean {
   return process.env.CUSTOMER_WORKER_LEFT_REPORTS?.trim().toLowerCase() === 'on';
 }
+
+/**
+ * "Contact Laboura" in the app (owner, 7 Dec 2026): the support phone number and email the app
+ * shows, from SUPPORT_PHONE / SUPPORT_EMAIL on the server. Checked loosely: a value that does not
+ * look like a phone number (8–15 digits, with an optional leading +, spaces or dashes) or an email
+ * is treated as unset (null), so the app never shows a broken contact.
+ */
+/** Read by name so the setting-names check sees them. */
+const SUPPORT_SETTINGS = { phone: 'SUPPORT_PHONE', email: 'SUPPORT_EMAIL' } as const;
+
+export function supportContact(env: NodeJS.ProcessEnv = process.env): { phone: string | null; email: string | null } {
+  const phone = env[SUPPORT_SETTINGS.phone]?.trim() ?? '';
+  const email = env[SUPPORT_SETTINGS.email]?.trim() ?? '';
+  const digits = phone.replace(/[\s-]/g, '');
+  return {
+    phone: /^\+?\d{8,15}$/.test(digits) ? phone.replace(/\s+/g, ' ') : null,
+    email: email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,
+  };
+}

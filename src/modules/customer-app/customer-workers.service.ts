@@ -10,6 +10,7 @@ import { addDays, istDayOf } from '../placement/claim-dates';
 import { refileRule } from '../placement/claim-refile';
 import { workerLeftReportsOpen } from '../../common/customer-auth/customer-app.constants';
 import { firstName } from '../customer-account/customer-account.service';
+import { customerClaimView } from './customer-claim-state';
 
 type Body = Record<string, unknown>;
 
@@ -272,23 +273,29 @@ export class CustomerWorkersService {
         joinedDate: true,
         joiningDate: true,
         rootPlacementId: true,
+        replacementNumber: true,
         firstHirePlan: true,
         agreedSalary: true,
         guaranteeEndedReason: true,
         vacancy: { select: { code: true, tradeSkill: true, branchId: true } },
         jobSeeker: { select: { name: true } },
         replacementClaims: {
-          select: { code: true, workerLeftOn: true, reportedAt: true, decision: true, decisionReason: true, rejectionCode: true, decidedByStaffId: true, overruledByStaffId: true },
+          select: {
+            code: true, workerLeftOn: true, reportedAt: true, decision: true, decisionReason: true, rejectionCode: true, decidedByStaffId: true,
+            overruledByStaffId: true, decisionDueAt: true, searchPausedAt: true, searchPausedSeconds: true,
+          },
           orderBy: { reportedAt: 'desc' },
           take: 20,
         },
+        replacementCandidates: { select: { status: true } },
       },
     });
     const open = await this.prisma.customerWorkerLeftReport.findMany({
       where: { placementId: { in: rows.map((r) => r.id) }, status: 'open' },
-      select: { placementId: true },
+      select: { placementId: true, createdAt: true, claimId: true },
     });
     const openIds = new Set(open.map((r) => r.placementId));
+    const claims = await this.claimFacts(profile.businessId!, rows);
     const reportsOpen = workerLeftReportsOpen();
     const staff = [];
     for (const row of rows) {
@@ -331,9 +338,65 @@ export class CustomerWorkersService {
         state: staffState(row.status, row.joinedDate),
         guarantee,
         canReportLeft: reportsOpen && state === 'can_report',
+        // 7 Dec 2026: where "a worker left" stands (customer-claim-state.ts); null when nothing was reported.
+        claim: customerClaimView({
+          claim: row.replacementClaims[0] ?? null,
+          openReportAt: open.find((r) => r.placementId === row.id && !r.claimId)?.createdAt ?? null,
+          candidateStatuses: row.replacementCandidates.map((c) => c.status),
+          replacement: claims.nextOf(row),
+          guaranteeEndedReason: claims.endedReasonOf(row),
+          refundStatus: claims.refundOf(row),
+          refundRejected: claims.refundRejected(row),
+          business: claims.business,
+          searchDays: policy.replacementSearchDays,
+          now: this.clock.now(),
+        }),
       });
     }
     return staff;
+  }
+
+  /**
+   * What the claim view needs besides the placement rows (customer-claim-state.ts), read in a few
+   * queries for the whole list: the next placement of each chain, the chain's end reason, refunds
+   * (paid, raised, or decided "not owed") and the business's suspension.
+   */
+  private async claimFacts(
+    businessId: string,
+    rows: Array<{ id: string; rootPlacementId: string | null; replacementNumber: number; guaranteeEndedReason: string | null; replacementClaims: unknown[] }>,
+  ) {
+    const claimed = rows.filter((r) => r.replacementClaims.length > 0);
+    const rootOf = (r: { id: string; rootPlacementId: string | null }) => r.rootPlacementId ?? r.id;
+    const rootIds = [...new Set(claimed.map(rootOf))];
+    const ids = [...new Set([...claimed.map((r) => r.id), ...rootIds])];
+    const [chain, refunds, rejections, business] = claimed.length
+      ? await Promise.all([
+          this.prisma.placement.findMany({
+            where: { businessId, OR: [{ rootPlacementId: { in: rootIds } }, { id: { in: rootIds } }], status: { not: 'cancelled' } },
+            select: { id: true, rootPlacementId: true, replacementNumber: true, status: true, joinedDate: true, guaranteeEndedReason: true },
+          }),
+          this.prisma.payment.findMany({
+            where: { type: 'refund', placementId: { in: ids }, status: { notIn: ['rejected', 'cancelled'] } },
+            orderBy: { createdAt: 'desc' },
+            select: { placementId: true, status: true },
+          }),
+          this.prisma.refundRejection.findMany({ where: { kind: 'business', placementId: { in: ids } }, select: { placementId: true } }),
+          this.prisma.business.findUnique({ where: { id: businessId }, select: { suspendedAt: true, suspendedUntil: true } }),
+        ])
+      : [[], [], [], null];
+    const rejected = new Set(rejections.map((r) => r.placementId));
+    return {
+      business,
+      nextOf: (row: { id: string; rootPlacementId: string | null; replacementNumber: number }) =>
+        chain
+          .filter((p) => (p.rootPlacementId ?? p.id) === rootOf(row) && p.id !== row.id && p.replacementNumber > row.replacementNumber)
+          .sort((a, b) => a.replacementNumber - b.replacementNumber)[0] ?? null,
+      endedReasonOf: (row: { id: string; rootPlacementId: string | null; guaranteeEndedReason: string | null }) =>
+        chain.find((p) => p.id === rootOf(row))?.guaranteeEndedReason ?? row.guaranteeEndedReason,
+      refundOf: (row: { id: string; rootPlacementId: string | null }) =>
+        refunds.find((p) => p.placementId === row.id || p.placementId === rootOf(row))?.status ?? null,
+      refundRejected: (row: { id: string; rootPlacementId: string | null }) => rejected.has(row.id) || rejected.has(rootOf(row)),
+    };
   }
 
   async reportLeft(accountId: string, profileId: string, placementId: string, body: Body) {

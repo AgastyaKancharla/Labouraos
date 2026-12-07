@@ -649,6 +649,17 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/signup-tracker/signup-tracker.e2e.spec.ts',
     proof: "post(`/signup-tracker/visit-requests/${va1.id}/assign`).set('Authorization', `Bearer ${token(lead2)}`)",
   },
+  // ---------------------------------------------------------------- Change of details from the Laboura app (7 Dec 2026)
+  'CustomerDetailChangeController.list': {
+    reason: "A Team Lead sees a person's pending detail changes only for his own team's records, a Manager only inside his tree (CustomerDetailChangeService.assertMayDecide); anything else is 404.",
+    test: 'modules/customer-app/customer-detail-change.spec.ts',
+    proof: "// detail changes list: another team's Team Lead gets 404",
+  },
+  'CustomerDetailChangeController.decide': {
+    reason: "A Team Lead approves or rejects only his own team's records, a Manager only inside his tree (CustomerDetailChangeService.assertMayDecide); anything else is 404 before any write.",
+    test: 'modules/customer-app/customer-detail-change.spec.ts',
+    proof: "// detail changes decide: another team's Team Lead gets 404",
+  },
 };
 
 /**

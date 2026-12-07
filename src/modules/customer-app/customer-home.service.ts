@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { TIME_CHANGE_TASK_KIND } from '../vacancy/interview-change';
 import { customerMayAskTimeChange } from './customer-interview-change.service';
+import { customerInterviewType } from './customer-interview-type';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
 import { isBusinessSuspended } from '../business/business-candidate-access';
@@ -148,6 +149,8 @@ export class CustomerHomeService {
           canAskTimeChange: customerMayAskTimeChange(interview, now) && !interview.needsNewTimeAt,
           timeChangeRequested: timeChangeAsked > 0,
           at: interview.slotStartsAt,
+          // 7 Dec 2026: in person or by phone (customer-interview-type.ts).
+          interviewType: customerInterviewType(interview.interviewType, interview.vacancy.interviewType),
           replyBy: interview.status === 'offered' && !interview.needsNewTimeAt ? interview.replyDueAt : null,
           area: booked ? (interview.vacancy.locality ?? null) : null,
           businessName: booked ? interview.business.name : null,
@@ -269,7 +272,8 @@ export class CustomerHomeService {
         take: 20,
         select: {
           id: true, status: true, slotStartsAt: true, slotEndsAt: true, result: true, resultReason: true, resultRecordedAt: true, needsNewTimeAt: true,
-          vacancy: { select: { code: true, tradeSkill: true } },
+          interviewType: true,
+          vacancy: { select: { code: true, tradeSkill: true, interviewType: true } },
           jobSeeker: {
             select: {
               name: true, dateOfBirth: true, photoStoragePath: true,
@@ -316,6 +320,7 @@ export class CustomerHomeService {
         trade: iv.vacancy.tradeSkill,
         startsAt: iv.slotStartsAt,
         endsAt: iv.slotEndsAt,
+        interviewType: customerInterviewType(iv.interviewType, iv.vacancy.interviewType),
         resultOpensAt: opensAt,
         state,
         result: recorded ? iv.result : null,
@@ -474,8 +479,9 @@ export class CustomerHomeService {
   private async jobSeekerHomeInterview(jobSeekerId: string, now: Date) {
     const select = {
       id: true, status: true, slotStartsAt: true, replyDueAt: true, businessDetailsSentAt: true, resultRecordedAt: true, needsNewTimeAt: true,
+      interviewType: true,
       business: { select: { name: true, address: true, latitude: true, longitude: true } },
-      vacancy: { select: { locality: true } },
+      vacancy: { select: { locality: true, interviewType: true } },
     } as const;
     const upcoming = await this.prisma.interview.findFirst({
       where: { jobSeekerId, status: { in: ['offered', 'confirmed'] }, slotEndsAt: { gte: new Date(now.getTime() - DAY_MS) } },

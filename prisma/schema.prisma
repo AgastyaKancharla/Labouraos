@@ -3712,6 +3712,37 @@ model CustomerDeletionRequest {
   @@index([accountId])
 }
 
+/// "Change of details" waiting for the Laboura team (owner, 7 Dec 2026): a job seeker's or referral
+/// partner's name, date of birth or gender changed in the Laboura app after an ID check passed or is
+/// waiting, that does not match what the ID check recorded (or there is nothing to compare). It is not
+/// applied until a Team Lead (own team), a Manager or the CEO approves it; a "Change of details" call
+/// task (CustomerCallbackRequest, topic profile_change) goes to the call team. The requested value is
+/// personal data and lives only here (never in notes, audit or logs); deleted on anonymisation. One
+/// pending row per person and field (partial unique index in the migration).
+model CustomerPendingDetailChange {
+  id                String    @id @default(uuid())
+  /// job_seeker, referral
+  subjectType       String
+  subjectId         String
+  profileId         String?
+  accountId         String?
+  /// name, dateOfBirth (YYYY-MM-DD), gender
+  field             String
+  requestedValue    String
+  /// pending, approved, rejected, replaced (a newer request or a matching edit for the same field)
+  status            String    @default("pending")
+  requestedAt       DateTime
+  decidedAt         DateTime?
+  decidedByStaffId  String?
+  decisionReason    String?
+  callbackRequestId String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([subjectType, subjectId, status])
+  @@index([status, requestedAt])
+}
+
 /// "Call me back" from the app. The back office turns it into a call task.
 model CustomerCallbackRequest {
   id               String          @id @default(uuid())

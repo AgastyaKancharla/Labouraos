@@ -280,6 +280,14 @@ export class AnonymisationService {
       if (details.length) changedFields.push('idCheckDetails');
       if (photoDeleteFailed) changedFields.push('idPhotoDeleteRetry');
 
+      // 7 Dec 2026: name / date of birth / gender changes asked in the app and kept for the team hold the
+      // requested values: they go too (the audit rows never had them).
+      // (Older test doubles of the client have no such delegate.)
+      if ((this.prisma as Partial<PrismaService>).customerPendingDetailChange) {
+        const removed = await this.prisma.customerPendingDetailChange.deleteMany({ where: { subjectType, subjectId: id } });
+        if (removed?.count) changedFields.push('pendingDetailChanges');
+      }
+
       // The verification rows stay (that a check happened, its result and time) without any part of the ID number.
       const idWipe = { last4: null, vendorReference: null, under18LiftReason: null };
       if (subjectType === 'job_seeker') await this.prisma.identityVerification.updateMany({ where: { jobSeekerId: id }, data: idWipe });

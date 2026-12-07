@@ -3,6 +3,7 @@ import { CUSTOMER_API_PREFIX } from '../../common/customer-auth/customer-app.con
 import { CurrentCustomer, CustomerRoute } from '../../common/customer-auth/customer-auth.decorators';
 import { CustomerPrincipal } from '../../common/customer-auth/customer-auth.guard';
 import { CustomerHiringService } from './customer-hiring.service';
+import { CustomerAgreementService } from './customer-agreement.service';
 
 type Body_ = Record<string, unknown>;
 
@@ -14,7 +15,17 @@ type Body_ = Record<string, unknown>;
  */
 @Controller(CUSTOMER_API_PREFIX)
 export class CustomerHiringController {
-  constructor(private readonly hiring: CustomerHiringService) {}
+  constructor(
+    private readonly hiring: CustomerHiringService,
+    private readonly agreements: CustomerAgreementService,
+  ) {}
+
+  /** The owner's signed agreement: date, version, the numbers that bind him and a signed link to the copy (7 Dec 2026). */
+  @Get('me/profiles/:profileId/agreement')
+  @CustomerRoute()
+  agreement(@CurrentCustomer() me: CustomerPrincipal, @Param('profileId') profileId: string) {
+    return this.agreements.agreement(me.accountId, profileId);
+  }
 
   @Get('me/profiles/:profileId/hiring')
   @CustomerRoute()

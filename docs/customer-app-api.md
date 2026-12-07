@@ -111,7 +111,7 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `APPLE_TOKEN_INVALID` | 401 | Apple sign-in token not valid for Laboura |
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
 | `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), or too many links in an hour (10 per profile) |
-| `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `id_verified`, `id_checking`, `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
+| `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
 | `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
 
 Plain `429` without a code: more than 300 requests a minute from one internet
@@ -141,7 +141,8 @@ Response:
   "sessionDays": 90,
   "referralLeads": false,
   "workerLeftReports": false,
-  "smsCodes": true
+  "smsCodes": true,
+  "support": { "phone": "+91 80 4567 8900", "email": "help@laboura.com" }
 }
 ```
 
@@ -155,6 +156,9 @@ the partners' "Send a lead" form (§7.3b) is switched on (`CUSTOMER_REFERRAL_LEA
 `workerLeftReports`: the businesses' "a worker left" report (§8.2, `CUSTOMER_WORKER_LEFT_REPORTS=on`).
 `smsCodes`: a code may be asked for by SMS (`channel: "sms"`); false while SMS is off on the
 server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 SMS_NOT_AVAILABLE`.
+`support` (owner, 7 Dec 2026): "Contact Laboura" — `SUPPORT_PHONE` / `SUPPORT_EMAIL` on the server; each is `null` when
+unset or when it does not look like a phone number (8–15 digits, optional leading `+`, spaces or dashes) or an email,
+and the app then hides that way of contact.
 
 ---
 
@@ -695,7 +699,12 @@ The answer depends on the profile kind (`kind`).
 - `interview`: `null` until an interview is **booked**. Then
   `{ "at": "…", "businessName": "…", "address": "…", "latitude": …, "longitude": …, "replyBy": "…", "state": "booked" }`.
   **The business name and address never appear before an interview is booked**
-  (no-bypass rule).
+  (no-bypass rule). `interviewType` (7 Dec 2026): `'in_person' | 'phone' | null` — see "Interview type" below.
+- **Interview type** (owner, 7 Dec 2026; `customer-interview-type.ts`), on the job seeker Home `interview`, every
+  interview entry of `/journey` (§23) and every business interview card (Home `interviews[]`, vacancy page
+  `interviews.upcoming/past[]`, §22): from `Interview.interviewType` — `phone` and `in_shop_call` (the call from the
+  shop is the interview) → `phone`; `at_shop`, `walk_in`, `laboura_office` → `in_person`; an older booking with no
+  type → `in_person` when the vacancy is walk-in, else `null` (not known; the app shows no type).
 - `refund.state`: `none`, `not_owed`, `due` (`dueOn` set), `with_finance`, `paid`
   (`paidAt`, `reference` = UPI reference). Status only; refunds are released by a person.
 - `nextAction`: `open_registration_link`, `wait_for_id_check`, `pay`, `wait_for_payment_confirmation`,
@@ -1531,16 +1540,26 @@ through the team ("Ask us to change" = `POST /me/callback-requests` with topic `
 ```json
 { "profileId": "uuid", "kind": "job_seeker", "code": "JS-00013", "canEdit": true,
   "values": { "name": "…", "dateOfBirth": "1995-04-02", "trades": [{ "trade": "Cook", "yearsExperience": 3 }], "…": "…" },
-  "locked": { "name": "id_verified", "minSalary": "paid" } }
+  "locked": { "minSalary": "paid" },
+  "pending": { "name": { "requestedAt": "2026-12-07T09:30:00.000Z" } } }
 ```
+
+**Changed 7 Dec 2026 (owner):** `name`, `dateOfBirth` and `gender` (job seeker) and a partner's `name` are no longer
+locked by an ID check (`id_verified` / `id_checking` are not sent for them any more). A new value that matches what the
+ID check recorded (name after case / spaces / dots, date of birth and gender exactly) is saved at once. Any other value,
+or one with nothing to compare, is **not** saved: `PATCH` answers `200` with the usual `GET` shape, the field keeps its
+old value in `values` and appears in `pending` (`{ <field>: { requestedAt } }`, never the requested value); the Laboura
+team gets a "Change of details" call task (§21.4). `pending` is `{}` when nothing waits. A newer request for the same
+field replaces the older one; a matching edit clears it. Under 18 → `422 UNDER_18` as before.
 
 `values` use the registration body's names (§5); dates `YYYY-MM-DD`, money in paise:
 - **job_seeker:** `name`, `dateOfBirth`, `gender`, `messageLanguage`, `locality`, `pincode`, `latitude`, `longitude`,
   `travelDistanceKm`, `trades` (`[{ trade, yearsExperience }]`, primary first), `availableFrom`, `minSalary`, `maxSalary`,
-  `salaryPeriod`, `shiftPreference`, `jobType`, `spokenLanguages`. `name`/`dateOfBirth`/`gender` lock `id_verified`
-  (an ID check passed) or `id_checking` (one waiting, also for a Team Lead); the matching fields (`trades`, salary,
-  `salaryPeriod`, `travelDistanceKm`, `shiftPreference`, `jobType`, `availableFrom`, `locality`, `pincode`, `latitude`,
-  `longitude`) lock `paid` once the ₹499 is paid. `messageLanguage` (stored as English, rev 193) and `spokenLanguages`
+  `salaryPeriod`, `shiftPreference`, `jobType`, `spokenLanguages`. `name`/`dateOfBirth`/`gender` never lock (7 Dec 2026):
+  after an ID check passed or is waiting, a value that differs from the ID check waits for the team (`pending`, above).
+  Only `minSalary`, `maxSalary`, `salaryPeriod` and `availableFrom` lock `paid` once the ₹499 is paid; `trades`,
+  `travelDistanceKm`, `shiftPreference`, `jobType`, `locality`, `pincode`, `latitude`, `longitude` stay editable after
+  payment. `messageLanguage` (stored as English, rev 193) and `spokenLanguages`
   always change. A date of birth under 18 → `422 UNDER_18`. New trades or salary before payment work the guarantee
   floor out again.
 - **business:** `name`, `legalName`, `ownerName`, `contactPersonName`, `businessType`, `shopNumber`, `street`, `landmark`,
@@ -1552,13 +1571,28 @@ through the team ("Ask us to change" = `POST /me/callback-requests` with topic `
   moves the minimum-wage zone unless staff set it.
 - **referral:** `name`, `language`, `individualRole` (individual partners), `partnerBusinessType`, `partnerBusinessName`
   (business partners), `locality`, `pincode`, `latitude`, `longitude`; `values.type` is shown, never changed. `name`
-  locks like the job seeker's. UPI stays on its own screen (48-hour rule).
+  follows the same ID-check rule as the job seeker's (matching: applied; otherwise `pending`). UPI stays on its own screen (48-hour rule).
 
 `PATCH` takes any subset. A key not listed → `400 VALIDATION_FAILED` (`field`); a value equal to the saved one is
 ignored (the app may send the whole form back, read-only values included); a locked key with another value →
 `409 FIELD_LOCKED` (`field`, `reason`; the ID and payment locks are checked again in the write itself, so a
 check or payment landing meanwhile wins); otherwise the registration form's checks (`400` with `field`). Answer: the
 `GET` answer after the save.
+
+### 21.4 Staff: decide a "Change of details" (owner, 7 Dec 2026)
+
+| Method and path | Auth | Roles |
+| --- | --- | --- |
+| `GET /identity/:subjects/:id/detail-changes` | staff | `team_lead` (own team), `manager` (own tree), `ceo` |
+| `POST /identity/:subjects/:id/detail-changes/:changeId/decision` | staff | same |
+
+`:subjects` is `job-seekers` or `referrals`. Another team's or tree's record, or any other role: `404`/`403`. `GET` →
+`{ subjectType, code, idCheck: { name, dateOfBirth, gender } | null, changes: [{ id, field, requestedValue, status,
+requestedAt, decidedAt, decidedByStaffId, decisionReason }] }` (newest first; `status` `pending` | `approved` | `rejected` |
+`replaced`). `POST { decision: "approve" | "reject", reason? }` (`reason` up to 300 characters, no ID or phone numbers)
+→ the same list. Approve writes the value after the edit checks (valid name, real date, 18+, gender up to 30 characters)
+run again; a change already decided → `409`. Audit `customer.profile_change_requested` (by the person),
+`customer.profile_change_approved` / `_rejected` hold the field name only. The values are deleted when the person's data is anonymised.
 
 ### 21.2 Change my mobile (I have my old number)
 
@@ -1622,8 +1656,8 @@ pastNextBefore } }`.
 - `pipeline[]`: `{ candidate: { firstName, age, trade, yearsExperience, languages, photoUrl }, shownAt, stage, interview:
   { id, startsAt, state, result, reason }|null, placement: { joinedOn, joiningOn, salaryPaise }|null }`; `stage` ∈
   `shown | interview_booked | came | did_not_come | selected | not_selected | fee_paid | joined | left`, furthest first.
-- `interviews.upcoming/past[]`: the Home `BusinessInterview` card shape; `state` adds `cancelled` and `did_not_come`
-  for history. Past interviews are kept for good (50 per page; pass `pastNextBefore` as `pastBefore`).
+- `interviews.upcoming/past[]`: the Home `BusinessInterview` card shape (with `interviewType`, §7.1); `state` adds
+  `cancelled` and `did_not_come` for history. Past interviews are kept for good (50 per page; pass `pastNextBefore` as `pastBefore`).
 - `canConfirm`: the vacancy waits for confirmation and the signed-in number is the vacancy's contact person.
 
 **`PATCH /me/profiles/:pid/vacancies/:vid`** (owner) — `{ openings?, salaryMinPaise?, salaryMaxPaise?, salaryPeriod?,
@@ -1648,9 +1682,41 @@ is unpaid or a paid person has not joined. Its offered and booked interviews wit
 
 **`GET /me/profiles/:pid/staff`** → `{ staff: [{ placementId, placementCode, firstName, trade, vacancyCode, joinedOn,
 joiningOn, salaryPaise, state: 'fee_due'|'joining_soon'|'working'|'left'|'replaced'|'completed'|'other', guarantee: {
-plan: 'starter'|'guarantee', day, of: 60, endsOn, replacementsLeft, ended }|null, canReportLeft }] }` — every placement
+plan: 'starter'|'guarantee', day, of: 60, endsOn, replacementsLeft, ended }|null, canReportLeft, claim }] }` — every placement
 (not cancelled), newest first. A ₹499 first hire (`starter`) has no guarantee days. `canReportLeft` follows
 `CUSTOMER_WORKER_LEFT_REPORTS` and the workers-list rules (section 8.2).
+
+`claim` (owner, 7 Dec 2026; read-only, `customer-claim-state.ts`): `{ state, reportedAt, decisionDueAt, replacementDueAt } | null`
+— `null` when nothing was reported for that person. From the latest `ReplacementClaim` on the placement (else an open
+in-app "worker left" report), its replacement candidates, the next placement of the guarantee chain and the refund:
+
+| `state` | from the records |
+| --- | --- |
+| `reported` | an open `CustomerWorkerLeftReport` with no claim filed yet (the call team calls first) |
+| `checking` | claim `decision` null — waiting for the Team Lead / Manager (`decisionDueAt` = the claim's `decisionDueAt`, 48 h) |
+| `rejected` | claim `decision` = `rejected` |
+| `accepted` | `accepted`, no replacement picked, the 15 days not over |
+| `replacing` | `accepted` and a replacement candidate `accepted`, or the next placement in the chain exists (awaiting payment / confirmed, not joined) |
+| `replaced` | the next placement in the chain joined (`joinedDate`, or `active` / `completed` / later) |
+| `ended` | the chain's `guaranteeEndedReason` is set (not `refunded`: second replacement left, two replacements rejected), or Finance / the CEO decided no refund is owed (`RefundRejection`) |
+| `refund_due` | `accepted`, no replacement, and `replacementDueAt` passed (clock paused while the business is suspended, M10; a refund due before the pause stays due, M3); or a refund payment raised and not yet paid |
+| `refunded` | the refund payment on the placement or its root is `succeeded` / `completed` |
+
+`replacementDueAt` = the claim's `reportedAt` + `replacementSearchDays` (15) + the time the clock stood still
+(`claim-clock.ts`, as the refund screens count it), for `checking`, `accepted` and `refund_due`; `null` otherwise.
+`reportedAt` is the claim's report time (`reported`: when the business told us in the app). All times UTC.
+
+**`GET /me/profiles/:pid/agreement`** (owner, no branch; a manager / supervisor / branch profile → `403 NOT_ALLOWED`; a job
+seeker or partner profile → `400 PROFILE_KIND_MISMATCH`; owner 7 Dec 2026, `customer-agreement.service.ts`) →
+`{ signedAt, version, summary: { firstHireFeePaise, placementFeePercent, gstPercent, guaranteeDays, freeReplacements,
+replacementRefundDays, claimReportDays, bypassMonths, bypassPenaltyPercent }, signedCopyUrl }`; all `null` before the
+agreement is signed. The numbers frozen with the signed agreement are used, never today's Settings for them:
+`placementFeePercent`, `gstPercent`, `bypassMonths`, `bypassPenaltyPercent` (`BusinessAgreement`) and `firstHireFeePaise`
+(`Business.firstHireFeePaise`, frozen on signing 1.3; `null` for an agreement with no ₹499 first hire). `guaranteeDays`
+(60), `freeReplacements` (2), `replacementRefundDays` (15) and `claimReportDays` (7) are not frozen on any record — the
+claim and refund rules apply today's Settings for them, so those are shown. `signedCopyUrl`: a fresh signed link
+(7 days, `legal-copy-link.ts`, the same page as "My documents" `copyUrl`) to the exact text he accepted; `null` when the
+signing kept no acceptance record.
 
 **`GET /me/profiles/:pid/team`** (owner) → `{ members: [{ profileId, firstName, role, branchName, since, isMe,
 canRemove }] }`. **`DELETE /me/profiles/:pid/team/:memberProfileId`** (owner): revokes that member's access to the
@@ -1671,7 +1737,7 @@ Code: `customer-journey.service.ts`, `customer-payments.service.ts`, `customer-p
 ```
 { guarantee: { day, of: 30, startsAt, endsAt } | null,
   counts: { shared, offers, interviews, hits, hitsMax: 3 },
-  entries: [{ id, kind, at, trade, area?, salaryMinPaise?, salaryMaxPaise?, salaryPeriod?, startsAt?,
+  entries: [{ id, kind, at, trade, area?, salaryMinPaise?, salaryMaxPaise?, salaryPeriod?, startsAt?, interviewType?,
     replyDueAt?, businessName?, address?, latitude?, longitude?, result?, resultReason?,
     selectedSalaryPaise?, joiningDate?, hit?, interviewId?, canReply?, needsNewTime?,
     canAskTimeChange?, timeChangeRequested?, cancelReason?, newStartsAt? }],
@@ -1682,6 +1748,7 @@ Code: `customer-journey.service.ts`, `customer-payments.service.ts`, `customer-p
 `interview_missed`, `interview_cancelled`, `interview_rescheduled` (`newStartsAt`), `joined`. Newest first,
 the last 100 of each source. **No-bypass:** `businessName`, `address` and the pin only once the interview
 was booked (its details sent); never on `shared`, an offer, a declined offer or one not answered.
+`interviewType` (interview entries): `'in_person' | 'phone' | null` (§7.1, 7 Dec 2026).
 `hit` = a live (not reversed) hit on that interview. `offered` rows with `needsNewTime` are a "yes" after
 the slot ended (his agent gives a new time).
 

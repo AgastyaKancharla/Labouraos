@@ -9,7 +9,7 @@ import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { CustomerSignInService } from './customer-sign-in.service';
 import { appleClientIds, googleClientIds } from './google-id-token.verifier';
 import { requestContext } from './customer-request-context';
-import { referralLeadsOpen, workerLeftReportsOpen } from '../../common/customer-auth/customer-app.constants';
+import { referralLeadsOpen, supportContact, workerLeftReportsOpen } from '../../common/customer-auth/customer-app.constants';
 
 type Body_ = Record<string, unknown>;
 
@@ -45,6 +45,8 @@ export class CustomerAuthController {
       referralLeads: referralLeadsOpen(),
       /** Businesses' "a worker left" report (CUSTOMER_WORKER_LEFT_REPORTS=on once the office uses the reports). */
       workerLeftReports: workerLeftReportsOpen(),
+      /** "Contact Laboura" (owner, 7 Dec 2026): SUPPORT_PHONE / SUPPORT_EMAIL, null when unset or not valid. */
+      support: supportContact(),
     };
   }
 

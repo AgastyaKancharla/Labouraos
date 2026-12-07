@@ -17,7 +17,8 @@ describe('Job seeker Home: no business before the interview is booked', () => {
     replyDueAt: new Date('2026-11-30T06:00:00.000Z'),
     businessDetailsSentAt: null as Date | null,
     business: { name: 'Sri Sai Bakery', address: '12, 4th Cross, Jayanagar', latitude: 12.93, longitude: 77.58 },
-    vacancy: { locality: 'Jayanagar' },
+    interviewType: 'phone' as string | null,
+    vacancy: { locality: 'Jayanagar', interviewType: 'scheduled' as string | null },
   };
   const prisma = {
     jobSeeker: { findUniqueOrThrow: jest.fn().mockResolvedValue({ code: 'JS-00001', name: 'Ravi Kumar', status: 'active', hitCount: 1, paymentReceivedAt: new Date('2026-11-20T06:00:00.000Z'), guaranteeStartsAt: new Date('2026-11-20T06:00:00.000Z') }) },
@@ -68,7 +69,7 @@ describe('Job seeker Home: no business before the interview is booked', () => {
   it('a booked interview shows the business and address', async () => {
     prisma.interview.findFirst.mockResolvedValue({ ...interview, status: 'confirmed', businessDetailsSentAt: new Date('2026-11-28T05:00:00.000Z') });
     const home = await service.jobSeekerHome(profile);
-    expect(home.interview).toEqual(expect.objectContaining({ state: 'booked', businessName: 'Sri Sai Bakery', address: '12, 4th Cross, Jayanagar' }));
+    expect(home.interview).toEqual(expect.objectContaining({ state: 'booked', businessName: 'Sri Sai Bakery', address: '12, 4th Cross, Jayanagar', interviewType: 'phone' }));
     expect(home.nextAction).toBe('go_to_interview');
   });
 
