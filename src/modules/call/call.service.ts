@@ -9,6 +9,7 @@ import {
   Logger,
   NotFoundException,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { CallRecord } from '@prisma/client';
@@ -635,6 +636,14 @@ export class CallService {
       announcement: CALL_ANNOUNCEMENT,
       metadata: { callRecordId: created.id },
     });
+
+    // 7 Dec: the calling system refused the call (e.g. TeleCMI "authentication failed"): say so at once. Before this the
+    // screen stayed on "Calling..." for ever and the "call not made" flag was closed although no call was placed.
+    if (result.status === 'failed') {
+      await this.prisma.callRecord.update({ where: { id: created.id }, data: { providerStatus: 'failed' } });
+      this.logger.warn(`Call ${created.code} was refused by the calling system: ${result.error ?? 'no reason given'}`);
+      throw new ServiceUnavailableException('The call could not be placed: the calling system refused it. Nothing was dialled. Tell your Team Lead.');
+    }
 
     // A call was really placed: the Team Lead's "app sign-up call not made" flag for him closes,
     // whatever the call's outcome turns out to be (21 Nov fixes).
