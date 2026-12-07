@@ -18,6 +18,8 @@ import { areaFromLocation } from '@/lib/areaFromLocation';
 import { rupees } from '@/lib/money';
 import { businessTypeChoices, shiftChoices, spokenLanguageChoices } from '../shared/choices';
 import { colors } from '@/theme';
+import { ageOn } from '@/lib/validate';
+import { JobSeekerDetails, type DetailGroup, type DetailRow } from './JobSeekerDetails';
 import {
   OTHER_TRADE, askNote, changesOf, draftFrom, lockOf, validateDraft, visibleFields,
   type ChoiceSet, type DetailsErrors, type Draft, type FieldSpec, type TradeRow,
@@ -123,6 +125,10 @@ export default function EditDetails() {
   const [ask, setAsk] = useState<string[]>([]);
   const [askState, setAskState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [askError, setAskError] = useState<string | null>(null);
+  const [editing, setEditing] = useState<DetailRow | null>(null);
+  const [salaryAsk, setSalaryAsk] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId && activeProfile?.kind === 'job_seeker', retry: false });
+  const idChecked = home.data?.kind === 'job_seeker' && home.data.steps.idCheck === 'done';
   const today = todayKeyIst();
 
   const header = <AppHeader title={t('details.title')} onBack={() => router.back()} showAccountActions />;
@@ -160,17 +166,18 @@ export default function EditDetails() {
   const editableCount = fields.length - lockedFields.length;
   const areas = options.data?.areas ?? [];
 
-  const save = async () => {
+  const save = async (): Promise<boolean> => {
+    let ok = false;
     setTried(true);
     setMessage(null);
     if (Object.keys(validateDraft(data, draft, today)).length > 0) {
       setMessage({ tone: 'error', text: t('form.fixMarked') });
-      return;
+      return false;
     }
     const changes = changesOf(data, draft);
     if (Object.keys(changes).length === 0) {
       setMessage({ tone: 'info', text: t('details.noChanges') });
-      return;
+      return false;
     }
     setBusy(true);
     try {
@@ -179,7 +186,9 @@ export default function EditDetails() {
       setEdited(null);
       setTried(false);
       setServerErrors({});
-      setMessage({ tone: 'ok', text: t('details.saved') });
+      const waiting = Object.keys(changes).some((k) => saved.pending?.[k]);
+      setMessage({ tone: 'ok', text: waiting ? t('edit.sentToTeam') : t('details.saved') });
+      ok = true;
       // Names and places show at once on My profiles and Home.
       await Promise.all([refreshAccount(), queryClient.invalidateQueries({ queryKey: queryKeys.homes })]);
     } catch (e) {
@@ -199,6 +208,29 @@ export default function EditDetails() {
       }
     } finally {
       setBusy(false);
+    }
+    return ok;
+  };
+
+  const closeSheet = () => {
+    setEditing(null);
+    setEdited(null);
+    setTried(false);
+    setServerErrors({});
+    setMessage(null);
+  };
+  const saveOne = async () => {
+    if (await save()) setEditing(null);
+  };
+  const askSalary = async () => {
+    setSalaryAsk('sending');
+    setAskError(null);
+    try {
+      await api.requestCallback({ profileId, topic: 'profile_change', when: 'now', from: null, to: null, note: askNote(data, ['minSalary', 'maxSalary', 'availableFrom']) });
+      setSalaryAsk('sent');
+    } catch (e) {
+      setSalaryAsk('idle');
+      setAskError(errorText(t, e));
     }
   };
 
@@ -374,6 +406,83 @@ export default function EditDetails() {
       </View>
     );
   };
+
+  // Job seeker: the dashboard with a pencil per row (7 Dec 2026).
+  if (data.kind === 'job_seeker') {
+    const v = base ?? draft;
+    const has = (key: string) => fields.some((f) => f.key === key);
+    const spec = (key: string) => fields.find((f) => f.key === key);
+    const word = (key: string) => (spec(key) ? shown(spec(key)!, v[key], t, options.data) : '');
+    const row = (id: string, label: MessageKey, keys: string[], value: string, sheetTitle?: MessageKey): DetailRow | null => {
+      const present = keys.filter((k) => has(k));
+      if (present.length === 0) return null;
+      return {
+        id,
+        label,
+        value,
+        keys: present,
+        sheetTitle: sheetTitle ?? 'edit.titleOne',
+        pending: present.some((k) => Boolean(data.pending?.[k])),
+        locked: !data.canEdit || present.every((k) => Boolean(lockOf(data, k))),
+      };
+    };
+    const rows = (list: (DetailRow | null)[]) => list.filter((r): r is DetailRow => r !== null);
+    const dob = typeof v.dateOfBirth === 'string' && v.dateOfBirth ? `${formatDateKey(v.dateOfBirth)} · ${t('edit.years', { count: ageOn(v.dateOfBirth, today) })}` : word('dateOfBirth');
+    const area = [typeof v.locality === 'string' ? v.locality : '', typeof v.pincode === 'string' ? v.pincode : ''].filter(Boolean).join(' · ') || t('details.notGiven');
+    const groups: DetailGroup[] = [
+      {
+        id: 'about',
+        title: 'jobSeeker.sectionYou',
+        note: 'edit.fromAadhaar',
+        foot: 'edit.idFoot',
+        rows: rows([
+          row('name', 'jobSeeker.fullName', ['name'], word('name'), 'edit.titleName'),
+          row('dob', 'jobSeeker.dob', ['dateOfBirth'], dob),
+          row('gender', 'jobSeeker.gender', ['gender'], word('gender')),
+          row('languages', 'jobSeeker.languagesSpoken', ['spokenLanguages'], word('spokenLanguages')),
+        ]),
+      },
+      {
+        id: 'where',
+        title: 'jobSeeker.sectionWhere',
+        rows: rows([row('area', 'edit.areaPin', ['locality', 'pincode', 'pin'], area), row('travel', 'jobSeeker.travel', ['travelDistanceKm'], word('travelDistanceKm'))]),
+      },
+      {
+        id: 'work',
+        title: 'jobSeeker.sectionWork',
+        rows: rows([row('trades', 'edit.trades', ['trades'], word('trades')), row('shift', 'form.shift', ['shiftPreference'], word('shiftPreference')), row('jobType', 'jobSeeker.jobType', ['jobType'], word('jobType'))]),
+      },
+    ];
+    const salaryLocked = ['minSalary', 'maxSalary', 'availableFrom'].some((k) => has(k) && Boolean(lockOf(data, k)));
+    const salaryRows = rows([
+      row('salary', 'edit.salaryTitle', ['salaryPeriod', 'minSalary', 'maxSalary'], [word('minSalary'), word('maxSalary')].filter(Boolean).join(' – ')),
+      row('start', 'jobSeeker.availableFrom', ['availableFrom'], word('availableFrom')),
+    ]);
+    return (
+      <View style={styles.flex} testID="edit-details">
+        {header}
+        <Screen>
+          {message && !editing ? <Banner tone={message.tone === 'ok' ? 'ok' : message.tone === 'error' ? 'error' : 'info'} message={message.text} testID="details-message" /> : null}
+          <JobSeekerDetails
+            data={data}
+            groups={groups}
+            salary={{ locked: salaryLocked, lowest: word('minSalary'), highest: word('maxSalary'), start: word('availableFrom'), rows: salaryRows }}
+            fields={fields}
+            editing={editing}
+            onEdit={(r) => (r ? (setMessage(null), setEditing(r)) : closeSheet())}
+            renderField={(f) => (!data.canEdit || lockOf(data, f.key) ? readOnly(f) : editor(f))}
+            idChecked={idChecked}
+            onSave={() => void saveOne()}
+            saving={busy}
+            message={message}
+            onAskSalary={() => void askSalary()}
+            askState={salaryAsk}
+            askError={askError}
+          />
+        </Screen>
+      </View>
+    );
+  }
 
   const sections: { title: MessageKey; fields: FieldSpec[] }[] = [];
   for (const f of fields) {
