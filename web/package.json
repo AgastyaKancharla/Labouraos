@@ -16,6 +16,7 @@
   "dependencies": {
     "@tanstack/react-query": "5.105.0",
     "pdfjs-dist": "6.4.299",
+    "piopiyjs": "^0.15.0",
     "qrcode-generator": "2.0.4",
     "react": "19.2.9",
     "react-dom": "19.2.9",

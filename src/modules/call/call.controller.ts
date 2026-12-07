@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
   Param,
   Patch,
@@ -42,6 +43,15 @@ export class CallController {
   @Public('webhook: TeleCMI signs nothing, so the sender is checked by the secret key in the URL and the app id')
   applyTeleCmi(@Query('key') key: string | undefined, @Body() body: Record<string, unknown>) {
     return this.calls.applyTeleCmiReport(key, body);
+  }
+
+  /** The browser phone's own sign-in (office staff only, only their own TeleCMI user, never cached). */
+  @Get('telephony/browser-phone')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  @Header('Cache-Control', 'no-store')
+  browserPhone(@Req() req: AuthenticatedRequest) {
+    return this.calls.browserPhoneLogin({ id: req.user.sub, role: req.user.role });
   }
 
   @Get('calls/:id/recording')
