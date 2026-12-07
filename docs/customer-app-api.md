@@ -560,6 +560,8 @@ Households are hidden in v1 (C24). → `201`
 { "profileId": "uuid", "kind": "business", "code": "BZ-00456", "verificationStatus": "lead", "next": "agreement" }
 ```
 
+**Changed 8 Dec 2026.** `businessTypeOther` (string, up to 80 characters) is accepted and stored when `businessType` is `other`; with other staff rows it is required (the business service checks that). It is ignored for any other type.
+
 **Changed 25 Nov (Master Guide rev 211, automatic business verification).** Two optional
 fields are accepted: `runsFromHome` (boolean — the business runs from the owner's home, so
 the second owner photo on the agreement page is the owner holding the FSSAI licence) and

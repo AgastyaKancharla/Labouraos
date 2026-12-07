@@ -42,7 +42,7 @@ const BUSINESS_FIELDS = [
   'contactWhatsAppPhone', 'contactLanguage', 'gstNumber', 'businessType', 'employeeCount', 'employeeCountBand',
   'yearsInOperationBand', 'yearsInOperation', 'hiringFrequency', 'openingTime', 'closingTime', 'workingDays',
   'shopNumber', 'street', 'landmark', 'pincode', 'licenceNumber', 'shopEstablishmentNumber', 'udyamNumber', 'pan',
-  'fssaiNumber', 'noDocuments', 'billingName', 'billingAddress', 'billingEmail', 'latitude', 'longitude',
+  'fssaiNumber', 'noDocuments', 'businessTypeOther', 'billingName', 'billingAddress', 'billingEmail', 'latitude', 'longitude',
   'staffNeededRows', 'staffNeeded',
   // 25 Nov (rev 211): a home business and the Google Maps link proof (optional; docs/customer-app-api.md).
   'runsFromHome', 'mapsLink',
