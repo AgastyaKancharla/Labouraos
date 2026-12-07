@@ -23,16 +23,29 @@ describe('Sign in', () => {
     expect(screen.queryByTestId('sign-in-google')).toBeNull();
     expect(screen.queryByTestId('sign-in-apple')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('phone-otp-mobile'), '9876543210');
+    await fireEvent.press(screen.getByTestId('phone-otp-consent'));
     await fireEvent.press(screen.getByTestId('phone-otp-send'));
     expect(api.sendSignInOtp).toHaveBeenCalledWith('9876543210', undefined);
   });
 });
 
 describe('Mobile number + OTP sign-in', () => {
+  it('"Send OTP" stays greyed out until the "Laboura may call me" box is ticked (owner, 7 Dec 2026)', async () => {
+    const api = fakeApi({ sendSignInOtp: otpSent });
+    await renderWithApp(<SignIn />, { api });
+    await fireEvent.changeText(screen.getByTestId('phone-otp-mobile'), '9876543210');
+    expect(screen.getByTestId('phone-otp-send')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('phone-otp-send'));
+    expect(api.sendSignInOtp).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('phone-otp-consent'));
+    expect(screen.getByTestId('phone-otp-send')).toBeEnabled();
+  });
+
   it('refuses a number that is not 10 digits starting 6–9', async () => {
     const api = fakeApi();
     await renderWithApp(<SignInPhone />, { api });
     await fireEvent.changeText(screen.getByTestId('phone-otp-mobile'), '12345');
+    await fireEvent.press(screen.getByTestId('phone-otp-consent'));
     await fireEvent.press(screen.getByTestId('phone-otp-send'));
     expect(screen.getByTestId('phone-otp-error')).toHaveTextContent('Enter a 10-digit mobile number.');
     expect(api.sendSignInOtp).not.toHaveBeenCalled();
@@ -67,6 +80,7 @@ describe('Mobile number + OTP sign-in', () => {
     });
     await renderWithApp(<SignInPhone />, { api });
     await fireEvent.changeText(screen.getByTestId('phone-otp-mobile'), '9876543210');
+    await fireEvent.press(screen.getByTestId('phone-otp-consent'));
     await fireEvent.press(screen.getByTestId('phone-otp-send'));
     await fireEvent.changeText(await screen.findByTestId('phone-otp-code'), '000000');
     expect(await screen.findByTestId('phone-otp-error')).toHaveTextContent('That code is not right. 2 tries left.');
@@ -77,6 +91,7 @@ describe('Mobile number + OTP sign-in', () => {
     const api = fakeApi({ sendSignInOtp: async () => ({ requestId: 'r', resendAvailableAt: new Date(Date.now() - 1000).toISOString(), resendsLeft: 3 }) });
     await renderWithApp(<SignInPhone />, { api });
     await fireEvent.changeText(screen.getByTestId('phone-otp-mobile'), '9876543210');
+    await fireEvent.press(screen.getByTestId('phone-otp-consent'));
     await fireEvent.press(screen.getByTestId('phone-otp-send'));
     for (let i = 0; i < 3; i += 1) {
       await fireEvent.press(await screen.findByTestId('phone-otp-resend'));
@@ -96,6 +111,7 @@ describe('After Google: the mobile number comes before any profile', () => {
     });
     const { store } = await renderWithApp(<VerifyPhone />, { api, account: account({ phoneVerified: false, signInMethods: ['google'] }) });
     await fireEvent.changeText(await screen.findByTestId('verify-otp-mobile'), '9123456780');
+    await fireEvent.press(screen.getByTestId('verify-otp-consent'));
     await fireEvent.press(screen.getByTestId('verify-otp-send'));
     await fireEvent.changeText(await screen.findByTestId('verify-otp-code'), '123456');
     await screen.findByTestId('verify-phone-done');
@@ -130,8 +146,9 @@ describe('After Google: the mobile number comes before any profile', () => {
     await renderWithApp(<VerifyPhone />, { api, account: account({ name: 'Asha K', phoneVerified: false, signInMethods: ['google'] }) });
     expect(await screen.findByText('Hello Asha')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('verify-otp-mobile'), '9123456780');
+    await fireEvent.press(screen.getByTestId('verify-otp-consent'));
     await fireEvent.press(screen.getByTestId('verify-otp-send'));
-    expect(api.sendPhoneOtp).toHaveBeenCalledWith({ phone: '9123456780', contactConsent: false, resendOf: undefined });
+    expect(api.sendPhoneOtp).toHaveBeenCalledWith({ phone: '9123456780', contactConsent: true, resendOf: undefined });
     await fireEvent.changeText(await screen.findByTestId('verify-otp-code'), '123456');
     expect(await screen.findByTestId('verify-phone-found-JS-1234')).toHaveTextContent(/We found your registration JS-1234/);
     await fireEvent.press(screen.getByTestId('verify-phone-continue'));
