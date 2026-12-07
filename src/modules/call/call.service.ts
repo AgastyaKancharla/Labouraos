@@ -636,7 +636,8 @@ export class CallService {
         relatedId: input.relatedId ?? null,
         providerStatus: 'initiated',
         answered: false,
-        announcementPlayed: true,
+        // 7 Dec: saved as played only when the calling system really plays the notice (see result.consentAnnounced below).
+        announcementPlayed: false,
       },
     });
 
@@ -664,11 +665,12 @@ export class CallService {
     // whatever the call's outcome turns out to be (21 Nov fixes).
     await this.closeNotAttemptedFlags(subjectType, subject.id, created.code);
 
-    if (result.callId && result.callId !== created.providerCallId) {
-      await this.prisma.callRecord.update({
-        where: { id: created.id },
-        data: { providerCallId: result.callId },
-      });
+    const newCallId = result.callId && result.callId !== created.providerCallId ? result.callId : undefined;
+    if (newCallId !== undefined) {
+      await this.prisma.callRecord.update({ where: { id: created.id }, data: { providerCallId: newCallId } });
+    }
+    if (result.consentAnnounced) {
+      await this.prisma.callRecord.update({ where: { id: created.id }, data: { announcementPlayed: true } });
     }
 
     return { callRecordId: created.id };

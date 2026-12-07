@@ -225,7 +225,8 @@ export class TeleCmiTelephonyProvider implements TelephonyProvider {
         this.logger.warn(`TeleCMI click to call refused: ${res.status} ${body.msg ?? ''}`);
         return failed(`TeleCMI refused the call (${res.status}${body.msg ? `: ${body.msg}` : ''})`);
       }
-      return { callId: body.request_id, status: 'initiated', recordingEnabled: params.recordCall ?? true, consentAnnounced: Boolean(params.announcement) };
+      // 7 Dec: TeleCMI's click-to-call has no announcement setting, so nothing is played to the person yet.
+      return { callId: body.request_id, status: 'initiated', recordingEnabled: params.recordCall ?? true, consentAnnounced: false };
     } catch (err) {
       this.logger.warn(`TeleCMI click to call failed: ${(err as Error).message}`);
       return failed('TeleCMI could not be reached');
@@ -306,6 +307,13 @@ export function mapTeleCmiReport(
   if (!Number.isFinite(timeMs) || timeMs <= 0) return { kind: 'ignored', reason: 'no report time' };
   const at = new Date(timeMs);
   if (Math.abs(at.getTime() - now.getTime()) > TELECMI_REPORT_MAX_SKEW_MS) return { kind: 'ignored', reason: 'report time out of range' };
+  // 7 Dec (test calls): TeleCMI sends one report per leg. `leg: "a"` is the first leg of an outgoing call, the
+  // calling agent's own phone or browser; `leg: "b"` is the person we called. The agent's leg says "answered" the
+  // moment the agent's browser connects, so it must never decide whether the PERSON answered (TeleCMI's own call
+  // log said "No Answer" for calls we had saved as answered). Only the person's leg decides answered / talk time.
+  const leg = str(payload.leg)?.toLowerCase() ?? null;
+  const agentLeg = direction === 'outbound' && leg === 'a';
+  if (agentLeg && status === 'answered') return { kind: 'ignored', reason: 'agent leg (the person\'s leg decides)' };
   const answered = status === 'answered';
   const seconds = Number(payload.answeredsec);
   const duration = Number.isFinite(seconds) && seconds >= 0 ? Math.trunc(seconds) : answered ? null : 0;
