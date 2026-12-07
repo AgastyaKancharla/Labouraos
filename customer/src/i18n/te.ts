@@ -9,6 +9,7 @@ import { dec4IvTe } from './dec4iv.te';
 import { appv3Te } from './appv3.te';
 import { dec7sharedTe } from './dec7shared.te';
 import { dec7wizTe } from './dec7wiz.te';
+import { wizbizTe } from './wizbiz.te';
 import { dec7jsTe } from './dec7js.te';
 import { bpTe } from './bp.te';
 
@@ -24,6 +25,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   ...appv3Te,
   ...dec7sharedTe,
   ...dec7wizTe,
+  ...wizbizTe,
   ...dec7jsTe,
   ...bpTe,
   // fixes17
