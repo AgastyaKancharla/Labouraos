@@ -25,7 +25,7 @@ describe('Help (app v3)', () => {
       callbackRequests: async () => [{ id: 'r1', topic: 'profile_change', status: 'assigned', preferredFrom: null, preferredTo: null, createdAt: '2026-12-05T06:00:00Z', doneAt: null }],
     });
     await renderWithApp(<Help />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
-    expect(await screen.findByTestId('help-call')).toHaveTextContent(/+91 80 1234 5678/);
+    expect(await screen.findByTestId('help-call')).toHaveTextContent(/\+91 80 1234 5678/);
     expect(screen.getByTestId('help-email')).toHaveTextContent(/hello@laboura.test/);
     expect(await screen.findByTestId('help-request-r1')).toHaveTextContent(/Agent will call/);
     expect(screen.queryByTestId('help-submit')).toBeNull();
