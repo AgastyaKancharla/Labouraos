@@ -7,7 +7,8 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useToast } from '../../../components/Toast';
 import { api, type QueryValue } from '../../../lib/api/client';
 import { canExportLists, downloadTextFile, logExport, rowsText, toCsv, type ExportLogInfo } from '../../../lib/csv';
-import { formatDateIST, formatDateTimeIST } from '../../../lib/format/date';
+import { formatDateIST, formatDayMonthIST, formatTimeIST } from '../../../lib/format/date';
+import { ActivityTimeline, type TimelineTone } from '../../../components/ActivityTimeline';
 import { customPeriod, periodFor, periodToUtcRange, type Period } from '../../../lib/period';
 import { useClock } from '../../../lib/useNow';
 import { useRollingPeriod } from '../../../lib/useRollingPeriod';
@@ -265,19 +266,22 @@ export interface TimelineEvent {
   aside?: ReactNode;
 }
 
+/** The same single timeline as the call agent's History: day headings, a line through the dots, newest first. */
 export function Timeline({ events, empty = 'Nothing recorded yet.' }: { events: readonly TimelineEvent[]; empty?: string }) {
-  if (!events.length) return <p className="ceo-sub">{empty}</p>;
+  const now = Date.now();
+  const sorted = [...events].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  const toneFor = (tone?: string): TimelineTone => (!tone ? 'info' : tone.includes('gold') ? 'gold' : tone.includes('good') ? 'good' : tone.includes('bad') || tone.includes('red') ? 'bad' : 'info');
   return (
-    <div className="tl">
-      {events.map((e, i) => (
-        <div key={i}>
-          <span className="ceo-tl-time">{formatDateTimeIST(e.at)}</span>
-          <i style={e.tone ? { background: e.tone } : undefined} />
-          <span>{e.text}</span>
-          <span className="ceo-sub">{e.aside}</span>
-        </div>
-      ))}
-    </div>
+    <ActivityTimeline
+      events={sorted.map((e, i) => ({ key: `${e.at}-${i}`, at: e.at, tone: toneFor(e.tone), glyph: '•', title: e.text, detail: e.aside || undefined }))}
+      labels={{ today: 'Today', yesterday: 'Yesterday', showEarlier: (n) => `Show earlier (${n})`, empty }}
+      dayKey={formatDateIST}
+      dayLabel={formatDayMonthIST}
+      timeLabel={formatTimeIST}
+      todayKey={formatDateIST(now)}
+      yesterdayKey={formatDateIST(now - 24 * 60 * 60 * 1000)}
+      firstCount={12}
+    />
   );
 }
 
