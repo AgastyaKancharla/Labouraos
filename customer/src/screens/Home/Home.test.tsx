@@ -1,11 +1,11 @@
 import { Linking } from 'react-native';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import type { ProfileHome } from '@/api/types';
 import { openSecureSheet } from '@/sheet/openSheet';
 import { account, bizHome, bizProfile, jsHome, jsProfile, refHome, refProfile, runningJsHome } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
+import { hiringAnswer, referralTracks, staffMembers } from '@/test/v3bFixtures';
 import Home from './index';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
@@ -241,199 +241,148 @@ describe('4 Dec 2026: "Ask to change the time"', () => {
     expect(screen.queryByTestId('js-home-interview')).toBeNull();
   });
 
-  it('business: each upcoming interview card can ask the account agent; a result-due card cannot', async () => {
-    const candidate = { firstName: 'Ravi', age: 24, trade: 'Cook', yearsExperience: 3, languages: [], photoUrl: null };
+  it('business: an upcoming interview opens the candidate sheet, which can ask the account agent for another time; a result-due one cannot', async () => {
+    const candidate = { firstName: 'Ravi', age: 24, trade: 'Cook', yearsExperience: 3, languages: ['Kannada'], photoUrl: null };
     const base = { vacancyCode: 'V-1', trade: 'Cook', endsAt: '2026-11-26T07:30:00Z', result: null, resultReason: null, candidate };
-    const home = bizHome({
+    const home = liveHome({
       interviews: [
-        { ...base, id: 'iv-1', startsAt: '2026-11-27T05:30:00Z', resultOpensAt: '2026-11-27T06:30:00Z', state: 'upcoming', canAskTimeChange: true, timeChangeRequested: false },
+        { ...base, id: 'iv-1', startsAt: new Date(Date.now() + 3_600_000).toISOString(), endsAt: new Date(Date.now() + 7_200_000).toISOString(), resultOpensAt: new Date(Date.now() + 7_200_000).toISOString(), state: 'upcoming', canAskTimeChange: true, timeChangeRequested: false },
         { ...base, id: 'iv-2', startsAt: '2026-11-26T06:30:00Z', resultOpensAt: '2026-11-26T07:30:00Z', state: 'result_due', canAskTimeChange: false },
       ],
     });
-    const api = fakeApi({
-      home: async () => home,
+    const api = bizApi(home, {
       askInterviewTimeChange: jest.fn(async (_p: string, interviewId: string) => ({ interviewId, requested: true as const, alreadyAsked: false })),
     });
     await renderWithApp(<Home />, { api, account: account({ profiles: [bizProfile] }), activeProfileId: 'p-biz' });
-    await fireEvent.press(await screen.findByTestId('biz-interview-iv-1-ask-time'));
-    await fireEvent.press(screen.getByTestId('biz-interview-iv-1-ask-time-send'));
+    await fireEvent.press(await screen.findByTestId('biz-home-iv-iv-1'));
+    await fireEvent.press(await screen.findByTestId('biz-cand-ask-time'));
+    await fireEvent.press(screen.getByTestId('biz-cand-ask-time-send'));
     await waitFor(() => expect(api.askInterviewTimeChange).toHaveBeenCalledWith('p-biz', 'iv-1', ''));
-    expect(await screen.findByTestId('biz-interview-iv-1-ask-time-asked')).toBeTruthy();
-    expect(screen.queryByTestId('biz-interview-iv-2-ask-time')).toBeNull();
+    expect(await screen.findByTestId('biz-cand-ask-time-asked')).toBeTruthy();
   });
 });
 
-describe('Business Home', () => {
-  it('tracker, agreement button, "candidates after the visit", vacancies with states', async () => {
+/** A business that is up and running: signed, approved, a live vacancy. */
+const liveHome = (over: Partial<ReturnType<typeof bizHome>> = {}) =>
+  bizHome({
+    tracker: { phoneVerified: true, agreement: 'signed', visit: 'done', visitAt: null, visitAgentFirstName: null, approval: 'approved' },
+    vacancies: [{ id: 'v-2', code: 'VC-0007', trade: 'Cook', roleTitle: null, openings: 1, salaryMinPaise: 2_400_000, salaryMaxPaise: null, salaryPeriod: 'monthly', status: 'open', belowLegalMinimum: false }],
+    ...over,
+  });
+
+function bizApi(home: ReturnType<typeof bizHome>, extra: Partial<Parameters<typeof fakeApi>[0]> = {}) {
+  return fakeApi({
+    home: async () => home,
+    hiring: jest.fn(async () => hiringAnswer()),
+    staff: jest.fn(async () => staffMembers()),
+    firstHire: jest.fn(async () => { throw new Error('none'); }),
+    ...extra,
+  });
+}
+
+describe('Business Home (redesign, 7 Dec 2026)', () => {
+  it('getting started: the steps, one button for the next one (sign the agreement), Talk to Laboura with the ID', async () => {
     await renderHome(bizHome(), [bizProfile]);
-    expect(await screen.findByTestId('biz-step-phone-done')).toBeTruthy();
-    expect(screen.getByTestId('biz-step-agreement-not_started')).toBeTruthy();
-    expect(screen.getByTestId('biz-step-visit-in_progress')).toBeTruthy();
-    expect(screen.getByTestId('biz-home-visit-requested')).toHaveTextContent(/will call you to book a visit/);
-    expect(screen.getByTestId('biz-home-after-visit')).toBeTruthy();
-    expect(screen.getByTestId('biz-home-vacancy-v-1')).toHaveTextContent(/Cook × 2/);
-    expect(screen.getByTestId('biz-home-vacancy-v-1')).toHaveTextContent(/below legal minimum/);
-    expect(screen.getByTestId('biz-home-vacancy-v-2')).toHaveTextContent(/Waiting for approval/);
-    await fireEvent.press(screen.getByTestId('biz-home-confirm-v-1'));
-    expect(router.push).toHaveBeenCalledWith('/vacancy/new?vacancyId=v-1');
-    expect(screen.queryByTestId('biz-home-confirm-v-2')).toBeNull();
-    await fireEvent.press(screen.getByTestId('biz-home-sign'));
+    expect(await screen.findByTestId('biz-start-steps')).toHaveTextContent(/Sign the agreement/);
+    expect(screen.getByTestId('biz-start-steps')).toHaveTextContent(/We check your business/);
+    await fireEvent.press(screen.getByTestId('biz-start-action'));
     expect(router.push).toHaveBeenCalledWith('/verify/business_agreement?profileId=p-biz');
+    expect(screen.getByTestId('talk-code')).toHaveTextContent(/BZ-0318/);
   });
 
-  it('5 Dec: a vacancy our team added or changed is confirmed by the SMS link, not by the in-app draft confirm', async () => {
-    const home = bizHome();
-    if (home.kind !== 'business') throw new Error('fixture');
-    await renderHome({ ...home, vacancies: [{ id: 'VC-9', code: 'VC-9', trade: 'Helper', openings: 1, status: 'awaiting_otp', belowLegalMinimum: false }] }, [bizProfile]);
-    expect(await screen.findByTestId('biz-home-confirm-sms-VC-9')).toHaveTextContent(/link we sent you by SMS/);
-    expect(screen.queryByTestId('biz-home-confirm-VC-9')).toBeNull();
+  it('getting started: a drafted vacancy is confirmed by code', async () => {
+    const home = bizHome({ tracker: { ...bizHome().tracker, agreement: 'signed' }, vacancies: [bizHome().vacancies[0]!] });
+    await renderHome(home, [bizProfile]);
+    await fireEvent.press(await screen.findByTestId('biz-start-action'));
+    expect(router.push).toHaveBeenCalledWith('/vacancy/new?vacancyId=v-1');
   });
 
-  it('visit booked with the agent first name; verified hides the waiting banner; never a phone number', async () => {
-    await renderHome(
-      bizHome({ tracker: { phoneVerified: true, agreement: 'signed', visit: 'done', visitAt: '2026-11-16T05:30:00Z', visitAgentFirstName: 'Kiran', approval: 'approved' }, counts: { interviewsUpcoming: 2, placements: 1, workersPlaced: 1 } }),
-      [bizProfile],
-    );
-    expect(await screen.findByTestId('biz-step-verified-done')).toBeTruthy();
-    expect(screen.queryByTestId('biz-home-after-visit')).toBeNull();
-    expect(screen.queryByTestId('biz-home-sign')).toBeNull();
-    expect(allText()).not.toMatch(/\d{10}/);
-    expect(screen.getByTestId('biz-stat-interviews')).toHaveTextContent(/2.*Interviews coming up/);
-    expect(screen.getByTestId('biz-stat-placements')).toHaveTextContent(/1.*People hired/);
-    expect(screen.getByTestId('biz-hero-agreement-green')).toBeTruthy();
-    expect(screen.getByTestId('biz-hero-approval-green')).toBeTruthy();
-    // A worker placed, but the report is switched off on the server: no card.
-    expect(screen.queryByTestId('biz-home-workers')).toBeNull();
-  });
-
-  it('"Report a worker left" shows when a worker is placed and the server switched it on (contract 8.2)', async () => {
-    const api = fakeApi({
-      home: async () => bizHome({ counts: { interviewsUpcoming: 0, placements: 1, workersPlaced: 1 } }),
-      config: async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, workerLeftReports: true }),
-    });
+  it('running: the pipeline numbers come from Hiring, staff strip by first name, Hire more opens add vacancy', async () => {
+    const api = bizApi(liveHome());
     await renderWithApp(<Home />, { api, account: account({ profiles: [bizProfile] }), activeProfileId: 'p-biz' });
-    expect(await screen.findByTestId('biz-home-workers')).toHaveTextContent(/Did a worker leave\?/);
+    await screen.findByTestId('biz-pl-shown');
+    await waitFor(() => expect(screen.getByTestId('biz-pl-shown')).toHaveTextContent(/4/));
+    expect(screen.getByTestId('biz-pl-interviews')).toHaveTextContent(/2/);
+    expect(screen.getByTestId('biz-pl-hired')).toHaveTextContent(/1/);
+    await waitFor(() => expect(screen.getByTestId('biz-home-staff')).toHaveTextContent(/Ravi/));
+    expect(screen.getByTestId('biz-home-staff')).toHaveTextContent(/Day 18 of 60|day 18 of 60/);
+    await fireEvent.press(screen.getByTestId('biz-home-hire-more'));
+    expect(router.push).toHaveBeenCalledWith('/vacancy/new');
   });
 
-  it('no worker placed yet: no "Report a worker left"', async () => {
-    await renderHome(bizHome(), [bizProfile]);
-    expect(await screen.findByTestId('biz-home-hero')).toBeTruthy();
-    expect(screen.queryByTestId('biz-home-workers')).toBeNull();
-  });
-
-  it('hero chips colour agreement / visit / approval; stat tiles royal / cyan / green', async () => {
-    await renderHome(bizHome(), [bizProfile]);
-    expect(await screen.findByTestId('biz-home-hero')).toHaveTextContent(/Business/);
-    expect(screen.getByTestId('biz-hero-agreement-amber')).toHaveTextContent('Sign the agreement');
-    expect(screen.getByTestId('biz-hero-agreement-amber').props.accessibilityLabel).toBe('Agreement signed: Not started');
-    expect(screen.getByTestId('biz-hero-visit-amber')).toHaveTextContent('Verification visit: In progress');
-    expect(screen.getByTestId('biz-hero-approval-neutral')).toHaveTextContent('Laboura approval: Not started');
-    expect(screen.getByTestId('biz-stat-vacancies')).toHaveTextContent(/2.*Vacancies/);
-    expect(screen.getByTestId('biz-stat-vacancies-bar-royal')).toBeTruthy();
-    expect(screen.getByTestId('biz-stat-interviews-bar-cyan')).toBeTruthy();
-    expect(screen.getByTestId('biz-stat-placements-bar-good')).toBeTruthy();
-  });
-
-  it('26 Nov: interview cards — who and when, "Give the result" once due, the result once sent; never a surname or phone', async () => {
-    const candidate = { firstName: 'Ravi', age: 24, trade: 'Cook', yearsExperience: 3, languages: ['Kannada', 'Hindi'], photoUrl: null };
-    const base = { vacancyCode: 'V-1', trade: 'Cook', endsAt: '2026-11-26T07:30:00Z', result: null, resultReason: null, candidate };
-    await renderHome(
-      bizHome({
-        interviews: [
-          { ...base, id: 'iv-1', startsAt: '2026-11-26T06:30:00Z', resultOpensAt: '2026-11-26T07:30:00Z', state: 'result_due' },
-          { ...base, id: 'iv-2', startsAt: '2026-11-27T05:30:00Z', resultOpensAt: '2026-11-27T06:30:00Z', state: 'upcoming', candidate: { ...candidate, firstName: 'Manjunath' } },
-          { ...base, id: 'iv-3', startsAt: '2026-11-28T05:30:00Z', resultOpensAt: '2026-11-28T06:30:00Z', state: 'waiting_for_candidate', candidate: { ...candidate, firstName: 'Suresh' } },
-          { ...base, id: 'iv-4', startsAt: '2026-11-25T05:30:00Z', resultOpensAt: '2026-11-25T06:30:00Z', state: 'result_sent', result: 'not_selected', resultReason: 'experience', candidate: { ...candidate, firstName: 'Anil' } },
-        ],
-      }),
-      [bizProfile],
-    );
-    const cards = await screen.findByTestId('biz-interviews');
-    expect(cards).toHaveTextContent(/Ravi shortlisted/);
-    expect(cards).toHaveTextContent(/24 yrs · Cook · 3 yrs experience/);
-    expect(cards).toHaveTextContent(/Speaks Kannada, Hindi/);
-    expect(screen.getByTestId('biz-interview-iv-1-when')).toHaveTextContent('Cook interview · Thu 26 Nov, 12:00 PM');
-    expect(screen.getByTestId('biz-interview-upcoming')).toHaveTextContent(/You can give the result from 12:00 PM/);
-    expect(screen.getByTestId('biz-interview-waiting_for_candidate')).toHaveTextContent(/Waiting for Suresh to confirm/);
-    expect(screen.getByTestId('biz-interview-result_sent')).toHaveTextContent(/Not selected \(Experience\)/);
+  it('a result is due: "Did you hire Ravi?" with Selected / Not selected that open the result with the choice picked; never a surname or phone', async () => {
+    const due = {
+      id: 'iv-9', state: 'result_due' as const, startsAt: '2026-12-05T06:00:00Z', endsAt: '2026-12-05T07:00:00Z', resultOpensAt: '2026-12-05T07:00:00Z', trade: 'Cook', vacancyCode: 'VC-0007', result: null, resultReason: null,
+      candidate: { firstName: 'Ravi', age: 24, trade: 'Cook', yearsExperience: 2, languages: ['Kannada'], photoUrl: null },
+    };
+    const api = bizApi(liveHome({ interviews: [due as never] }));
+    await renderWithApp(<Home />, { api, account: account({ profiles: [bizProfile] }), activeProfileId: 'p-biz' });
+    expect(await screen.findByTestId('biz-home-action')).toHaveTextContent(/Did you hire Ravi\?/);
+    expect(screen.getByTestId('biz-home-iv-iv-9')).toHaveTextContent(/Ravi, 24/);
+    expect(screen.getByTestId('biz-home-iv-iv-9')).toHaveTextContent(/Cook · 2 yrs · Kannada/);
     expect(allText()).not.toMatch(/\d{10}/);
-    await fireEvent.press(screen.getByTestId('biz-interview-iv-1-result'));
-    expect(router.push).toHaveBeenCalledWith('/interview-result?profileId=p-biz&interviewId=iv-1');
-    expect(screen.queryByTestId('biz-interview-iv-2-result')).toBeNull();
+    await fireEvent.press(screen.getByTestId('biz-home-selected'));
+    expect(router.push).toHaveBeenCalledWith('/interview-result?profileId=p-biz&interviewId=iv-9&pick=selected');
+    await fireEvent.press(screen.getByTestId('biz-home-not-selected'));
+    expect(router.push).toHaveBeenCalledWith('/interview-result?profileId=p-biz&interviewId=iv-9&pick=not_selected');
+    // The candidate sheet offers all three results (the slot is over).
+    await fireEvent.press(screen.getByTestId('biz-home-iv-iv-9'));
+    await fireEvent.press(await screen.findByTestId('biz-cand-no-show'));
+    expect(router.push).toHaveBeenCalledWith('/interview-result?profileId=p-biz&interviewId=iv-9&pick=no_show');
   });
 
-  it('rev 211: a shop with no visit is verified once the agreement is signed and approved', async () => {
-    await renderHome(bizHome({ tracker: { phoneVerified: true, agreement: 'signed', visit: 'not_booked', visitAt: null, visitAgentFirstName: null, approval: 'approved' } }), [bizProfile]);
-    expect(await screen.findByTestId('biz-step-verified-done')).toBeTruthy();
-    expect(screen.queryByTestId('biz-step-visit-not_started')).toBeNull();
-  });
-
-  it('booked visit says who comes and when', async () => {
-    await renderHome(bizHome({ tracker: { phoneVerified: true, agreement: 'signed', visit: 'booked', visitAt: '2026-11-16T05:30:00Z', visitAgentFirstName: 'Kiran', approval: 'waiting' } }), [bizProfile]);
-    expect(await screen.findByTestId('biz-home-visit-booked')).toHaveTextContent('Kiran from Laboura visits on Mon 16 Nov, 11:00 AM.');
+  it('paused by Laboura: says so with the date and that staff and payments carry on', async () => {
+    const api = bizApi(liveHome({ suspension: { permanent: false, until: '2026-12-20T05:00:00Z', reason: null } as never }));
+    await renderWithApp(<Home />, { api, account: account({ profiles: [bizProfile] }), activeProfileId: 'p-biz' });
+    expect(await screen.findByTestId('biz-paused')).toHaveTextContent(/Your account is paused until/);
+    expect(screen.getByTestId('biz-paused')).toHaveTextContent(/Your staff, guarantees and payments carry on/);
   });
 });
 
-describe('Referral partner Home', () => {
-  it('share link, QR, WhatsApp text and copy', async () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await renderHome(refHome(), [refProfile]);
-    expect(await screen.findByTestId('ref-home-link')).toHaveTextContent('https://app.test/r/RF-0042');
-    expect(screen.getByTestId('qr-code').props.accessibilityLabel).toBe('https://app.test/r/RF-0042');
-    await fireEvent.press(screen.getByTestId('ref-home-whatsapp'));
-    expect(openURL).toHaveBeenCalledWith(`https://wa.me/?text=${encodeURIComponent('Looking for a job in Bengaluru? Register with Laboura: https://app.test/r/RF-0042')}`);
-    await fireEvent.press(screen.getByTestId('ref-home-copy'));
-    expect(Clipboard.setStringAsync).toHaveBeenCalledWith('https://app.test/r/RF-0042');
-    expect(await screen.findByText('Link copied')).toBeTruthy();
-  });
+describe('Referral partner Home (redesign, 7 Dec 2026)', () => {
+  const partnerApi = (home = refHome(), extra: Partial<Parameters<typeof fakeApi>[0]> = {}) =>
+    fakeApi({ home: async () => home, referrals: jest.fn(async () => referralTracks()), ...extra });
 
-  it('people referred by first name and stage only; money due / approved / paid; signed papers', async () => {
-    const { api } = await renderHome(refHome(), [refProfile]);
-    expect(await screen.findByTestId('ref-home-person-r-1')).toHaveTextContent(/Suma.*Joined/);
-    expect(screen.getByTestId('ref-home-person-r-2')).toHaveTextContent(/Mohan.*Registered/);
-    expect(allText()).not.toMatch(/\d{10}/);
-    expect(screen.getByTestId('ref-home-due')).toHaveTextContent(/₹200/);
-    expect(screen.getByTestId('ref-home-paid')).toHaveTextContent(/₹200/);
-    expect(screen.getByTestId('ref-home-referred-count')).toHaveTextContent(/2.*People you referred/);
-    expect(screen.getByTestId('ref-home-referred-count-bar-cyan')).toBeTruthy();
-    expect(screen.getByTestId('ref-home-due-bar-gold')).toBeTruthy();
-    expect(screen.getByTestId('ref-home-paid-bar-good')).toBeTruthy();
-    expect(screen.getByTestId('ref-home-share-accent-gold')).toBeTruthy();
-    expect(screen.getByTestId('ref-home-payout-po-1')).toHaveTextContent(/UPI ref UPI-TEST-1/);
-    await fireEvent.press(screen.getByTestId('ref-home-doc-consent'));
-    await waitFor(() => expect(api.sheetLink).toHaveBeenCalledWith('p-ref', 'document', 'doc-consent'));
-  });
-
-  it('"Send a lead" shows only when the server switched it on (contract 7.3b)', async () => {
-    await renderHome(refHome(), [refProfile]);
-    expect(await screen.findByTestId('ref-home-link')).toBeTruthy();
-    expect(screen.queryByTestId('ref-home-lead')).toBeNull();
-    const api = fakeApi({
-      home: async () => refHome(),
-      config: async () => ({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, referralLeads: true }),
-    });
-    screen.unmount();
+  it('earned = paid + on the way, from the server; the people funnel; first names only', async () => {
+    const api = partnerApi();
     await renderWithApp(<Home />, { api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
-    expect(await screen.findByTestId('ref-home-lead')).toHaveTextContent(/Know someone\?/);
+    expect(await screen.findByTestId('partner-home-earned')).toHaveTextContent(/₹400/);
+    expect(screen.getByTestId('partner-home-paid')).toHaveTextContent(/₹200/);
+    expect(screen.getByTestId('partner-home-on-the-way')).toHaveTextContent(/₹200/);
+    await waitFor(() => expect(screen.getByTestId('partner-funnel-joined')).toHaveTextContent(/1/));
+    expect(screen.getByTestId('talk-code')).toHaveTextContent(/RF-0042/);
   });
 
-  it('paused: says so, and hides the share link', async () => {
-    await renderHome(refHome({ paused: true, pausedReason: null }), [refProfile]);
-    expect(await screen.findByTestId('ref-home-paused')).toHaveTextContent(/Money you already earned is still paid/);
-    expect(screen.queryByTestId('ref-home-share')).toBeNull();
+  it('do this now: someone who has not paid; WhatsApp opens with a reminder and no phone number', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await renderWithApp(<Home />, { api: partnerApi(), account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('partner-home-nudge')).toHaveTextContent(/Mohan signed up but hasn't paid/);
+    await fireEvent.press(screen.getByTestId('partner-home-remind'));
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https:\/\/wa\.me\/\?text=Hi%20Mohan/));
+    expect(decodeURIComponent(open.mock.calls[0][0])).not.toMatch(/\d{10}/);
+    await fireEvent.press(screen.getByTestId('partner-home-share'));
+    expect(router.push).toHaveBeenCalledWith('/referral-lead');
+    open.mockRestore();
   });
 
-  it('unfinished: steps and Continue', async () => {
-    await renderHome(refHome({ steps: { terms: 'done', selfie: 'not_started', idCheck: 'not_started', upi: 'not_started' }, shareLink: null }), [refProfile]);
-    expect(await screen.findByTestId('ref-step-upi-not_started')).toBeTruthy();
-    expect(screen.getByTestId('ref-home-continue')).toBeTruthy();
+  it('paused: says so, hides the nudge and the share card', async () => {
+    await renderWithApp(<Home />, { api: partnerApi(refHome({ paused: true, pausedReason: null })), account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('partner-paused')).toHaveTextContent(/New referrals are paused/);
+    expect(screen.queryByTestId('partner-home-share')).toBeNull();
+    expect(screen.queryByTestId('partner-home-nudge')).toBeNull();
+  });
+
+  it('unfinished: the steps (terms, selfie, ID check, UPI) with a button for the next one', async () => {
+    const home = refHome({ steps: { terms: 'done', selfie: 'not_started', idCheck: 'not_started', upi: 'not_started' } });
+    await renderWithApp(<Home />, { api: partnerApi(home), account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
+    expect(await screen.findByTestId('partner-start')).toBeTruthy();
   });
 });
 
 describe('Home and profiles', () => {
   it('shows the remembered profile; app v3: the Me tab (which holds My profiles) replaces the profiles pill', async () => {
     await renderHome(refHome(), [jsProfile, refProfile], 'p-ref');
-    expect(await screen.findByTestId('ref-home')).toBeTruthy();
+    expect(await screen.findByTestId('partner-home')).toBeTruthy();
     expect(screen.queryByTestId('home-switch-profile')).toBeNull();
     await fireEvent.press(screen.getByTestId('tab-bar-me'));
     expect(router.replace).toHaveBeenCalledWith('/me');
@@ -506,14 +455,17 @@ describe('Home, app v3 (6 Dec 2026)', () => {
     expect(await screen.findByTestId('hits-sheet')).toBeTruthy();
   });
 
-  it('business with a result due: the next step is to give it', async () => {
+  it('business with a result due: the one action on Home is to give it; the business tab bar has the round + Vacancy', async () => {
     const due = {
-      id: 'iv-9', state: 'result_due' as const, startsAt: '2026-12-05T06:00:00Z', endsAt: '2026-12-05T07:00:00Z', trade: 'Cook', vacancyCode: 'VC-0007', result: null, resultReason: null,
+      id: 'iv-9', state: 'result_due' as const, startsAt: '2026-12-05T06:00:00Z', endsAt: '2026-12-05T07:00:00Z', resultOpensAt: '2026-12-05T07:00:00Z', trade: 'Cook', vacancyCode: 'VC-0007', result: null, resultReason: null,
       candidate: { firstName: 'Ravi', age: 24, trade: 'Cook', yearsExperience: 2, languages: [], photoUrl: null },
     };
-    await renderHome(bizHome({ tracker: { ...bizHome().tracker, agreement: 'signed' }, interviews: [due as never] }), [bizProfile]);
-    expect(await screen.findByTestId('next-step-biz-result')).toHaveTextContent(/Give the result for Ravi's interview/);
+    const api = bizApi(liveHome({ interviews: [due as never] }));
+    await renderWithApp(<Home />, { api, account: account({ profiles: [bizProfile] }), activeProfileId: 'p-biz' });
+    expect(await screen.findByTestId('biz-home-action')).toHaveTextContent(/Did you hire Ravi\?/);
     expect(screen.getByTestId('tab-bar-centre')).toBeTruthy();
     expect(screen.getByTestId('tab-bar-hiring')).toBeTruthy();
+    expect(screen.getByTestId('tab-bar-staff')).toBeTruthy();
+    expect(screen.getByTestId('tab-bar-me')).toHaveTextContent(/Profile/);
   });
 });

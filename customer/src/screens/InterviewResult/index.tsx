@@ -36,7 +36,9 @@ export default function InterviewResultScreen() {
   const api = useCustomerApi();
   const steps = useStepsApi();
   const client = useQueryClient();
-  const params = useLocalSearchParams<{ profileId?: string; interviewId?: string }>();
+  const params = useLocalSearchParams<{ profileId?: string; interviewId?: string; pick?: string }>();
+  // Redesign (7 Dec 2026): "Selected" / "Not selected" / "Didn't come" tapped on the candidate sheet or Home arrive picked.
+  const pick = params.pick === 'selected' || params.pick === 'not_selected' || params.pick === 'no_show' ? params.pick : null;
   const profileId = params.profileId ?? null;
   const interviewId = params.interviewId ?? null;
 
@@ -57,8 +59,8 @@ export default function InterviewResultScreen() {
     retry: false,
   });
 
-  const [happened, setHappened] = useState<Happened | null>(null);
-  const [decision, setDecision] = useState<Decision | null>(null);
+  const [happened, setHappened] = useState<Happened | null>(pick === 'no_show' ? 'no' : pick ? 'yes' : null);
+  const [decision, setDecision] = useState<Decision | null>(pick === 'selected' || pick === 'not_selected' ? pick : null);
   const [reason, setReason] = useState<string | null>(null);
   const [typedSalary, setSalary] = useState<number | null | undefined>(undefined);
   const [joining, setJoining] = useState('');
@@ -79,7 +81,7 @@ export default function InterviewResultScreen() {
   );
 
   const input: InterviewResultInput | null =
-    happened === 'no'
+    happened === 'no' && d && openedAt >= Date.parse(d.slotEndsAt)
       ? { result: 'candidate_no_show' }
       : happened === 'yes' && decision === 'not_selected' && reason
         ? { result: 'not_selected', resultReason: reason }
@@ -115,6 +117,7 @@ export default function InterviewResultScreen() {
             <View style={styles.gap}>
               {/* The server sends the fee's payment link at once (SMS / WhatsApp); a ₹499 first hire covers the first person. No dead "coming soon" button (5 Dec). */}
               <Text variant="muted" testID="iv-result-pay-body">{t('ivResult.payBody')}</Text>
+              <Button label={t('bp.sel.seeFee')} onPress={() => router.replace(routes.bizSelected())} testID="iv-result-see-fee" />
             </View>
           </Card>
         ) : null}

@@ -52,9 +52,10 @@ export default function Team() {
 
   const list = team.data ?? [];
   const others = list.filter((m) => !m.isMe);
+  const branches = [...new Set(list.map((m) => m.branchName).filter((b): b is string => Boolean(b)))];
   return (
     <View style={styles.flex} testID="team">
-      <AppHeader title={t('teamTab.title')} onBack={() => (asking ? setAsking(null) : router.back())} showAccountActions />
+      <AppHeader title={t('bp.team.title')} subtitle={t('bp.team.subtitle')} onBack={() => (asking ? setAsking(null) : router.back())} showAccountActions />
       <Screen onRefresh={() => void team.refetch()} refreshing={team.isRefetching}>
         {!profileId ? <EmptyState message={t('v3b.businessOnly')} /> : null}
         {profileId && team.isLoading ? <LoadingState /> : null}
@@ -78,7 +79,7 @@ export default function Team() {
                 key={m.profileId}
                 leading={<IconTile icon="user" accent={m.isMe ? 'royal' : 'navy'} size={34} round />}
                 title={m.isMe ? `${m.firstName} (${t('teamTab.you')})` : m.firstName}
-                subtitle={[role(m.role), m.branchName, m.since ? t('teamTab.since', { day: formatDayIst(m.since) }) : null].filter(Boolean).join(' · ')}
+                subtitle={[role(m.role), m.branchName ?? (m.role === 'owner' ? t('bp.team.allBranches') : null), m.since ? t('teamTab.since', { day: formatDayIst(m.since) }) : null].filter(Boolean).join(' · ')}
                 trailing={
                   isOwner && m.canRemove ? (
                     <Button
@@ -101,6 +102,21 @@ export default function Team() {
             {!isOwner && others.length > 0 ? <Text variant="small" testID="team-owner-only">{t('teamTab.ownerOnly')}</Text> : null}
           </Card>
         ) : null}
+        {branches.length > 0 ? (
+          <Card title={t('bp.team.branches')} testID="team-branches">
+            {branches.map((b, i) => (
+              <ListRow
+                key={b}
+                leading={<IconTile icon="store" accent="cyan" size={34} round />}
+                title={b}
+                subtitle={t('bp.team.branchPeople', { count: list.filter((m) => m.branchName === b).length })}
+                last={i === branches.length - 1}
+                testID={`team-branch-${i}`}
+              />
+            ))}
+          </Card>
+        ) : null}
+        {team.data ? <Text variant="muted" testID="team-foot">{t('bp.team.foot')}</Text> : null}
       </Screen>
     </View>
   );

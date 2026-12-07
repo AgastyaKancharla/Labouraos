@@ -15,7 +15,7 @@ describe('Earnings (v3, 6 Dec 2026)', () => {
     await renderWithApp(<Earnings />, { api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
     expect(await screen.findByTestId('earn-due')).toHaveTextContent(/₹150/);
     expect(screen.getByTestId('earn-paid')).toHaveTextContent(/₹300/);
-    expect(screen.getByTestId('earn-line-0')).toHaveTextContent(/Suma · ₹150/);
+    expect(screen.getByTestId('earn-line-0')).toHaveTextContent(/Suma joined a job.*₹150/);
     expect(screen.getByTestId('earn-line-0')).toHaveTextContent(/UPI ref …4821/);
     expect(screen.getByTestId('earn-line-1')).toHaveTextContent(/Due/);
     expect(screen.getByTestId('earn-payout-masked')).toHaveTextContent('te••@okaxis');
