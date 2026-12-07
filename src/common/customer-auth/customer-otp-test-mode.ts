@@ -1,4 +1,4 @@
-import { anyLiveVendor } from '../otp/otp-test-mode';
+import { CODE_DELIVERY_VENDOR_SETTINGS, vendorModeOf } from '../otp/otp-test-mode';
 import { heldCodeOnScreen } from '../safe-recipients/safe-recipients';
 
 /**
@@ -6,7 +6,10 @@ import { heldCodeOnScreen } from '../safe-recipients/safe-recipients';
  * carry the code (`testModeCode`) ONLY when all of these hold:
  *   - CUSTOMER_OTP_TEST_MODE is exactly `on` (default off; the staff OTP_TEST_MODE does not count);
  *   - the setup is explicitly marked as the test setup: LABOURA_SETUP=test;
- *   - the OTP sender is the mock one, and no vendor is live in production.
+ *   - the OTP sender is the mock one, and (in production) no vendor that delivers codes
+ *     (OTP, SMS) is live. A live WhatsApp, telephony or payment vendor does not hide the
+ *     code: the code never goes through them, so the test site can keep calls or payments
+ *     real and still show the code on screen (7 Dec 2026).
  *
  * The server refuses to start when CUSTOMER_OTP_TEST_MODE=on on any setup not
  * marked LABOURA_SETUP=test (assertCustomerOtpTestModeSafe), so the live setup
@@ -27,7 +30,7 @@ export function customerOtpTestModeEnabled(env: NodeJS.ProcessEnv = process.env)
   if (!customerOtpTestModeRequested(env) || !isTestSetup(env)) return false;
   const otpMode = env.OTP_PROVIDER_MODE?.trim().toLowerCase();
   if (otpMode && otpMode !== 'mock' && otpMode !== 'undefined') return false;
-  if (env.NODE_ENV === 'production' && anyLiveVendor(env)) return false;
+  if (env.NODE_ENV === 'production' && CODE_DELIVERY_VENDOR_SETTINGS.some((key) => vendorModeOf(env, key) !== 'mock')) return false;
   return true;
 }
 

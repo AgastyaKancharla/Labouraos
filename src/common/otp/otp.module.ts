@@ -18,6 +18,21 @@ export function whatsappIsLive(env: NodeJS.ProcessEnv = process.env): boolean {
   return Boolean(raw) && raw !== 'undefined' && raw !== 'mock';
 }
 
+/**
+ * Codes go on WhatsApp first only while WhatsApp is live, except on the test setup while codes
+ * are shown on screen (LABOURA_SETUP=test, OTP_PROVIDER_MODE mock, CUSTOMER_OTP_TEST_MODE=on):
+ * there the code stays on screen and every other WhatsApp message (registration, payment links)
+ * still goes out for real (owner, 7 Dec 2026: the WhatsApp code template is still with Meta).
+ */
+export function codesOnWhatsApp(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (!whatsappIsLive(env)) return false;
+  const otpRaw = env.OTP_PROVIDER_MODE?.trim().toLowerCase();
+  const otpMock = !otpRaw || otpRaw === 'undefined' || otpRaw === 'mock';
+  const testSetup = env.LABOURA_SETUP?.trim().toLowerCase() === 'test';
+  const codesOnScreen = env.CUSTOMER_OTP_TEST_MODE?.trim().toLowerCase() === 'on';
+  return !(testSetup && otpMock && codesOnScreen);
+}
+
 @Global()
 @Module({
   imports: [AuditModule, PrismaModule],
@@ -45,8 +60,9 @@ export function whatsappIsLive(env: NodeJS.ProcessEnv = process.env): boolean {
         } else {
           throw new Error(`Unsupported OTP provider: ${providerName}`);
         }
-        // Rev 211: with a live WhatsApp, codes go on WhatsApp first and the SMS sender is the backup.
-        return whatsappIsLive() && whatsapp ? new WhatsAppFirstOtpProvider(sms, whatsapp, prisma) : sms;
+        // Rev 211: with a live WhatsApp, codes go on WhatsApp first and the SMS sender is the backup
+        // (not on the test setup while codes are shown on screen: codesOnWhatsApp).
+        return codesOnWhatsApp() && whatsapp ? new WhatsAppFirstOtpProvider(sms, whatsapp, prisma) : sms;
       },
     },
     OtpService,
