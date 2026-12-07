@@ -25,6 +25,8 @@ export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<Custo
     'registerReferralPartner', 'sheetLink', 'interviewResultLink', 'askInterviewTimeChange', 'home', 'shifts', 'addShift', 'removeShift', 'createVacancy', 'confirmVacancy', 'workers', 'reportWorkerLeft', 'firstHire', 'chooseFirstHirePlan', 'payFirstHire', 'addFirstHireGuarantee', 'reuseDetails', 'referralLeads', 'sendReferralLead', 'journey', 'replyToOffer', 'payments', 'callbackRequests', 'requestCallback', 'deletionInfo', 'requestDeletion',
     // v3 business and partner screens (src/api/v3b.ts)
     'hiring', 'vacancyView', 'editVacancy', 'confirmVacancyEdit', 'closeVacancy', 'staff', 'team', 'removeTeamMember', 'referrals', 'earnings',
+    // Redesign (7 Dec 2026): the business's signed agreement and its numbers
+    'agreement',
   ];
   const api = Object.fromEntries(names.map((n) => [n, unexpected(n)])) as unknown as jest.Mocked<CustomerApi>;
   // Harmless defaults most screens touch.

@@ -48,8 +48,8 @@ export const vacancyView = (over: Partial<VacancyView> = {}): VacancyView => ({
 });
 
 export const staffMembers = (): StaffMember[] => [
-  { placementId: 'pl-1', firstName: 'Ravi', trade: 'Housekeeping', vacancyCode: 'VC-00018', joinedOn: '2026-12-04', salaryPaise: 1_800_000, state: 'working', guarantee: { plan: 'guarantee', day: 18, of: 60, endsOn: '2027-02-02', replacementsLeft: 2 }, canReportLeft: true },
-  { placementId: 'pl-2', firstName: 'Meena', trade: 'Cleaner', vacancyCode: 'VC-00009', joinedOn: '2026-11-20', salaryPaise: 1_500_000, state: 'working', guarantee: { plan: 'starter', day: null, of: 60, endsOn: null, replacementsLeft: null }, canReportLeft: false },
+  { placementId: 'pl-1', placementCode: 'PL-00001', joiningOn: null, guaranteeEnded: false, claim: null, firstName: 'Ravi', trade: 'Housekeeping', vacancyCode: 'VC-00018', joinedOn: '2026-12-04', salaryPaise: 1_800_000, state: 'working', guarantee: { plan: 'guarantee', day: 18, of: 60, endsOn: '2027-02-02', replacementsLeft: 2 }, canReportLeft: true },
+  { placementId: 'pl-2', placementCode: 'PL-00002', joiningOn: null, guaranteeEnded: false, claim: null, firstName: 'Meena', trade: 'Cleaner', vacancyCode: 'VC-00009', joinedOn: '2026-11-20', salaryPaise: 1_500_000, state: 'working', guarantee: { plan: 'starter', day: null, of: 60, endsOn: null, replacementsLeft: null }, canReportLeft: false },
 ];
 
 export const teamMembers = (): TeamMember[] => [

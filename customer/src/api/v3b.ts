@@ -86,16 +86,60 @@ export interface VacancyEdit {
 export type CloseReason = 'filled_elsewhere' | 'not_needed' | 'other';
 export const CLOSE_REASONS: CloseReason[] = ['filled_elsewhere', 'not_needed', 'other'];
 
+/**
+ * A replacement claim on a worker who left (redesign, 7 Dec 2026: the server adds `claim` to each staff
+ * item). `state` is the server's word for where the claim is; the app reads it loosely and shows the
+ * dates it is given. Null / absent: no claim.
+ */
+export interface StaffClaim {
+  state: string;
+  reportedAt: string | null;
+  decisionDueAt: string | null;
+  replacementDueAt: string | null;
+}
+
 export interface StaffMember {
   placementId: string;
+  /** PL- code; matches the first hire's `firstPlacement.code` (Add guarantee). */
+  placementCode: string | null;
   firstName: string;
   trade: string;
   vacancyCode: string | null;
   joinedOn: string | null;
+  /** The agreed joining day while he has not joined yet. */
+  joiningOn: string | null;
   salaryPaise: number | null;
+  /** fee_due, joining_soon, working, left, replaced, completed (anything else: other). */
   state: string;
   guarantee: { plan: 'starter' | 'guarantee'; day: number | null; of: number; endsOn: string | null; replacementsLeft: number | null } | null;
+  /** The server said the guarantee has ended (the bar is gone). */
+  guaranteeEnded: boolean;
   canReportLeft: boolean;
+  claim: StaffClaim | null;
+}
+
+/**
+ * GET /me/profiles/:pid/agreement (redesign, 7 Dec 2026): the business's signed agreement and the
+ * numbers frozen with it. Every number on "My agreement" comes from here, never from the app.
+ */
+export interface AgreementSummary {
+  firstHireFeePaise: number | null;
+  placementFeePercent: number | null;
+  gstPercent: number | null;
+  guaranteeDays: number | null;
+  freeReplacements: number | null;
+  replacementRefundDays: number | null;
+  claimReportDays: number | null;
+  bypassMonths: number | null;
+  bypassPenaltyPercent: number | null;
+}
+
+export interface BusinessAgreement {
+  signedAt: string | null;
+  version: string | null;
+  summary: AgreementSummary;
+  /** A signed link to the printable signed copy; null hides Download. */
+  signedCopyUrl: string | null;
 }
 
 export interface TeamMember {
@@ -155,6 +199,8 @@ export interface BusinessPartnerApi {
   removeTeamMember(profileId: string, memberProfileId: string): Promise<void>;
   referrals(profileId: string): Promise<ReferralTrack[]>;
   earnings(profileId: string): Promise<EarningsAnswer>;
+  /** The signed agreement and its frozen numbers (null: not signed yet / not there). */
+  agreement(profileId: string): Promise<BusinessAgreement | null>;
 }
 
 export const v3bQueryKeys = {
@@ -164,6 +210,7 @@ export const v3bQueryKeys = {
   team: (profileId: string) => ['team', profileId] as const,
   referrals: (profileId: string) => ['referrals', profileId] as const,
   earnings: (profileId: string) => ['earnings', profileId] as const,
+  agreement: (profileId: string) => ['agreement', profileId] as const,
 };
 
 // ------------------------------------------------------------ wire → app
@@ -283,10 +330,12 @@ export function toStaff(w: any): StaffMember[] {
   const rows: any[] = Array.isArray(w) ? w : (w?.staff ?? []);
   return rows.map((s) => ({
     placementId: String(s.placementId),
+    placementCode: str(s.placementCode),
     firstName: s.firstName ?? '',
     trade: s.trade ?? '',
     vacancyCode: s.vacancyCode ?? null,
     joinedOn: str(s.joinedOn)?.slice(0, 10) ?? null,
+    joiningOn: str(s.joiningOn)?.slice(0, 10) ?? null,
     salaryPaise: num(s.salaryPaise),
     state: s.state ?? '',
     guarantee: s.guarantee && s.guarantee.ended !== true
@@ -298,8 +347,38 @@ export function toStaff(w: any): StaffMember[] {
           replacementsLeft: num(s.guarantee.replacementsLeft),
         }
       : null,
+    guaranteeEnded: s.guarantee?.ended === true,
     canReportLeft: s.canReportLeft === true,
+    claim: toClaim(s.claim),
   }));
+}
+
+/** The staff item's claim (null or absent → null; a claim without a state is not shown). */
+export function toClaim(c: any): StaffClaim | null {
+  if (!c || typeof c !== 'object' || !str(c.state)) return null;
+  return { state: String(c.state), reportedAt: str(c.reportedAt), decisionDueAt: str(c.decisionDueAt), replacementDueAt: str(c.replacementDueAt) };
+}
+
+/** GET …/agreement → the signed agreement (missing numbers stay null: the app then leaves that point out). */
+export function toAgreement(w: any): BusinessAgreement | null {
+  if (!w || typeof w !== 'object') return null;
+  const s = w.summary ?? {};
+  return {
+    signedAt: str(w.signedAt),
+    version: str(w.version),
+    summary: {
+      firstHireFeePaise: num(s.firstHireFeePaise),
+      placementFeePercent: num(s.placementFeePercent),
+      gstPercent: num(s.gstPercent),
+      guaranteeDays: num(s.guaranteeDays),
+      freeReplacements: num(s.freeReplacements),
+      replacementRefundDays: num(s.replacementRefundDays),
+      claimReportDays: num(s.claimReportDays),
+      bypassMonths: num(s.bypassMonths),
+      bypassPenaltyPercent: num(s.bypassPenaltyPercent),
+    },
+    signedCopyUrl: str(w.signedCopyUrl),
+  };
 }
 
 export function toTeam(w: any): TeamMember[] {
@@ -395,6 +474,15 @@ export function liveBusinessPartnerApi(ctx: {
     },
     referrals: async (p) => toReferrals(await api.get(`${profilePath(p)}/referrals`)),
     earnings: async (p) => toEarnings(await api.get(`${profilePath(p)}/earnings`)),
+    agreement: async (p) => {
+      try {
+        return toAgreement(await api.get(`${profilePath(p)}/agreement`));
+      } catch (e) {
+        // Not signed yet (or an older server without the route): the screen says so.
+        if ((e as { status?: number } | null)?.status === 404) return null;
+        throw e;
+      }
+    },
   };
 }
 
@@ -585,9 +673,10 @@ export function mockBusinessPartnerApi(ctx: MockCtx): BusinessPartnerApi {
     staff: (p) =>
       ctx.wait(() => {
         business(p);
+        const base = { placementCode: null, joiningOn: null, guaranteeEnded: false, claim: null };
         return [
-          { placementId: 'pl-mock-1', firstName: 'Ravi', trade: 'Cook', vacancyCode: 'VC-00101', joinedOn: dayKey(-8), salaryPaise: 2_000_000, state: 'working', guarantee: { plan: 'guarantee', day: 9, of: 60, endsOn: dayKey(51), replacementsLeft: 2 }, canReportLeft: true },
-          { placementId: 'pl-mock-2', firstName: 'Meena', trade: 'Cleaner', vacancyCode: 'VC-00095', joinedOn: dayKey(-75), salaryPaise: 1_500_000, state: 'working', guarantee: null, canReportLeft: false },
+          { ...base, placementId: 'pl-mock-1', placementCode: 'PL-00101', firstName: 'Ravi', trade: 'Cook', vacancyCode: 'VC-00101', joinedOn: dayKey(-8), salaryPaise: 2_000_000, state: 'working', guarantee: { plan: 'guarantee', day: 9, of: 60, endsOn: dayKey(51), replacementsLeft: 2 }, canReportLeft: true },
+          { ...base, placementId: 'pl-mock-2', placementCode: 'PL-00095', firstName: 'Meena', trade: 'Cleaner', vacancyCode: 'VC-00095', joinedOn: dayKey(-75), salaryPaise: 1_500_000, state: 'completed', guarantee: null, guaranteeEnded: true, canReportLeft: false },
         ] satisfies StaffMember[];
       }),
     team: (p) =>
@@ -647,6 +736,18 @@ export function mockBusinessPartnerApi(ctx: MockCtx): BusinessPartnerApi {
           payoutDetails: home.steps.upi === 'done' || fromHome.length === 0 ? { type: 'upi', masked: 'ra••••@okaxis' } : null,
           changePendingUntil: null,
         } satisfies EarningsAnswer;
+      }),
+    agreement: (p) =>
+      ctx.wait(() => {
+        const home = business(p);
+        if (home.tracker.agreement !== 'signed') return null;
+        // Pretend numbers for local development only (the real ones are frozen with the signed text).
+        return {
+          signedAt: at(-4, 11),
+          version: '1.4',
+          summary: { firstHireFeePaise: 49_900, placementFeePercent: 15, gstPercent: 0, guaranteeDays: 60, freeReplacements: 2, replacementRefundDays: 15, claimReportDays: 7, bypassMonths: 12, bypassPenaltyPercent: 50 },
+          signedCopyUrl: null,
+        } satisfies BusinessAgreement;
       }),
   };
 }
