@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionStore } from '../../auth/session';
 import { apiError, fakeJwt, mockApi, signInAs } from '../../test/utils';
-import { api, buildUrl } from './client';
+import { api, buildUrl, CALL_PLACED_EVENT } from './client';
 import { ApiError } from './errors';
 
 describe('API client', () => {
@@ -73,5 +73,26 @@ describe('API client', () => {
     const token = fakeJwt({ scope: 'totp_setup' });
     await api.post('/staff/2fa/setup', {}, { token });
     expect(((m.fetch.mock.calls[0][1] as RequestInit).headers as Record<string, string>).Authorization).toBe(`Bearer ${token}`);
+  });
+
+  it('announces a call being placed as the request starts, before the reply (the phone rings first)', async () => {
+    signInAs('call_agent');
+    let announcedBeforeReply = false;
+    const seen: string[] = [];
+    const onPlaced = () => seen.push('placed');
+    window.addEventListener(CALL_PLACED_EVENT, onPlaced);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async () => {
+        announcedBeforeReply = seen.length === 1;
+        return new Response(JSON.stringify({ callRecordId: 'c1' }), { status: 201, headers: { 'Content-Type': 'application/json' } });
+      }),
+    );
+    await api.post('/calls', { subjectType: 'job_seeker', subjectId: 'x', purpose: 'general' });
+    await api.get('/calls');
+    await api.post('/other', {});
+    window.removeEventListener(CALL_PLACED_EVENT, onPlaced);
+    expect(announcedBeforeReply).toBe(true);
+    expect(seen).toEqual(['placed']);
   });
 });
