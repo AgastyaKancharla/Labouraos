@@ -6,14 +6,13 @@ import { useI18n } from '@/i18n';
 import { countdown } from '@/lib/countdown';
 import { useNow } from '@/lib/useNow';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
-import { ReadAloudButton } from '@/lib/readAloud';
 import { colors } from '@/theme';
 import { nextStepFor } from './nextStep';
 
 /**
  * App v3 (6 Dec 2026): Home's top card — the one thing to do next, by when,
  * and one big button. Replaces the four quick buttons that repeated the tab
- * bar. A speaker button reads it aloud.
+ * bar. (Read-aloud was removed in the 7 Dec 2026 redesign.)
  */
 export function NextStepCard({ profileId, home, now: nowProp }: { profileId: string; home: ProfileHome; now?: number }) {
   const { t } = useI18n();
@@ -22,7 +21,6 @@ export function NextStepCard({ profileId, home, now: nowProp }: { profileId: str
   const next = nextStepFor(home, profileId, t);
   const left = countdown(next.deadline, now);
   const by = next.deadline ? t('next.by', { day: formatDayIst(next.deadline), time: formatTimeIst(next.deadline) }) : null;
-  const spoken = [next.title, next.body, by].filter(Boolean).join('. ');
   const shareLink = home.kind === 'referral_partner' ? home.shareLink : null;
   const shareMessage = home.kind === 'referral_partner' && shareLink ? home.shareText || t('refHome.shareText', { link: shareLink }) : '';
   return (
@@ -37,7 +35,6 @@ export function NextStepCard({ profileId, home, now: nowProp }: { profileId: str
             {left ? `${by} · ${t(left.key, left.params)}` : by}
           </Text>
         ) : null}
-        <ReadAloudButton text={spoken} testID="next-step-listen" />
         {next.button ? (
           <Button
             label={next.button.label}
