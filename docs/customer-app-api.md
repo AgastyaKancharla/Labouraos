@@ -1681,6 +1681,18 @@ in-app "worker left" report), its replacement candidates, the next placement of 
 (`claim-clock.ts`, as the refund screens count it), for `checking`, `accepted` and `refund_due`; `null` otherwise.
 `reportedAt` is the claim's report time (`reported`: when the business told us in the app). All times UTC.
 
+**`GET /me/profiles/:pid/agreement`** (owner, no branch; a manager / supervisor / branch profile → `403 NOT_ALLOWED`; a job
+seeker or partner profile → `400 PROFILE_KIND_MISMATCH`; owner 7 Dec 2026, `customer-agreement.service.ts`) →
+`{ signedAt, version, summary: { firstHireFeePaise, placementFeePercent, gstPercent, guaranteeDays, freeReplacements,
+replacementRefundDays, claimReportDays, bypassMonths, bypassPenaltyPercent }, signedCopyUrl }`; all `null` before the
+agreement is signed. The numbers frozen with the signed agreement are used, never today's Settings for them:
+`placementFeePercent`, `gstPercent`, `bypassMonths`, `bypassPenaltyPercent` (`BusinessAgreement`) and `firstHireFeePaise`
+(`Business.firstHireFeePaise`, frozen on signing 1.3; `null` for an agreement with no ₹499 first hire). `guaranteeDays`
+(60), `freeReplacements` (2), `replacementRefundDays` (15) and `claimReportDays` (7) are not frozen on any record — the
+claim and refund rules apply today's Settings for them, so those are shown. `signedCopyUrl`: a fresh signed link
+(7 days, `legal-copy-link.ts`, the same page as "My documents" `copyUrl`) to the exact text he accepted; `null` when the
+signing kept no acceptance record.
+
 **`GET /me/profiles/:pid/team`** (owner) → `{ members: [{ profileId, firstName, role, branchName, since, isMe,
 canRemove }] }`. **`DELETE /me/profiles/:pid/team/:memberProfileId`** (owner): revokes that member's access to the
 business (`CustomerProfile.status = 'revoked'`); never the owner or himself (`403 NOT_ALLOWED`); audited
