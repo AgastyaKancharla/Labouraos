@@ -1,157 +1,157 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
-import { queryKeys } from '@/api/queryClient';
-import type { ProfileHome } from '@/api/types';
-import { v3bQueryKeys, type ReferralStage, type ReferralTrack } from '@/api/v3b';
+import { v3bQueryKeys, type ReferralTrack } from '@/api/v3b';
 import { useAuth } from '@/auth/AuthProvider';
-import { Button, Card, EmptyState, ErrorState, LoadingState, StatusChip, Text } from '@/components';
-import { Segmented } from '@/components/form';
+import { Card, EmptyState, ErrorState, LoadingState, StatusChip, Text } from '@/components';
+import { TabScreen } from '@/components/TabScreen';
 import { useI18n, type MessageKey } from '@/i18n';
 import { formatDayIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
-import { colors } from '@/theme';
-import type { Tone } from '@/theme';
-import { TabScreen } from '@/components/TabScreen';
+import { colors, fonts, type Tone } from '@/theme';
+import { ChipRow, FilterChip, kitStyles } from '../bp/kit';
+import { needsNudge } from '../partner/PartnerHome';
+import { shareOnWhatsApp } from '../partner/share';
 
-/** The five steps on each person's tracker (a lead's first step is "Lead sent"). */
-const STEPS = ['shared', 'registered', 'paid', 'interview', 'joined'] as const;
-const STEP_INDEX: Record<ReferralStage, number> = { lead_sent: 0, registered: 1, paid: 2, interview: 3, joined: 4, not_joined: -1 };
-const STAGE_TONE: Record<ReferralStage, Tone> = { lead_sent: 'neutral', registered: 'cyan', paid: 'blue', interview: 'amber', joined: 'green', not_joined: 'neutral' };
+type Filter = 'all' | 'nudge' | 'progress' | 'joined';
+const FILTERS: Filter[] = ['all', 'nudge', 'progress', 'joined'];
+const STEPS: { key: string; label: MessageKey }[] = [
+  { key: 'registered', label: 'bp.people.signedUp' },
+  { key: 'paid', label: 'bp.people.paid' },
+  { key: 'interview', label: 'bp.people.interview' },
+  { key: 'joined', label: 'bp.people.joined' },
+];
 
-type Filter = 'all' | 'progress' | 'joined' | 'not_joined';
+/** How many of the 4 steps (Signed up › Paid › Interview › Joined) a person has reached. */
+export function stepsReached(r: ReferralTrack): number {
+  return { lead_sent: 0, registered: 1, paid: 2, interview: 3, joined: 4, not_joined: 3 }[r.stage];
+}
 
-export function inFilter(r: ReferralTrack, f: Filter): boolean {
+export function filterMatch(r: ReferralTrack, f: Filter): boolean {
   if (f === 'all') return true;
+  if (f === 'nudge') return needsNudge(r);
   if (f === 'joined') return r.stage === 'joined';
-  if (f === 'not_joined') return r.stage === 'not_joined';
-  return r.stage !== 'joined' && r.stage !== 'not_joined';
+  return !needsNudge(r) && r.stage !== 'joined' && r.stage !== 'not_joined';
 }
 
-/** WhatsApp with a ready reminder; no Laboura number is ever put in it. */
-export function remindUrl(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+function chipFor(t: ReturnType<typeof useI18n>['t'], r: ReferralTrack): { label: string; tone: Tone } {
+  if (r.stage === 'joined') {
+    if (!r.earning) return { label: t('bp.people.joined'), tone: 'green' };
+    const amount = rupees(r.earning.amountPaise);
+    return r.earning.status === 'paid' ? { label: t('bp.people.joinedPaid', { amount }), tone: 'green' } : { label: t('bp.people.joinedOnTheWay', { amount }), tone: 'green' };
+  }
+  if (r.stage === 'not_joined') return { label: t('bp.people.notJoined'), tone: 'neutral' };
+  if (r.stage === 'lead_sent') return { label: t('bp.people.lead'), tone: 'neutral' };
+  if (needsNudge(r)) return { label: t('bp.people.notPaid'), tone: 'amber' };
+  if (r.stage === 'interview') return { label: t('bp.people.interview'), tone: 'cyan' };
+  if (r.stage === 'paid') return { label: t('bp.people.paid'), tone: 'blue' };
+  return { label: t('bp.people.signedUp'), tone: 'neutral' };
 }
 
-function Tracker({ r }: { r: ReferralTrack }) {
+const NEXT: Record<string, MessageKey> = {
+  team_will_call: 'bp.people.next.team_will_call',
+  waiting_for_payment: 'bp.people.next.waiting_for_payment',
+  finding_interview: 'bp.people.next.finding_interview',
+  waiting_for_job: 'bp.people.next.waiting_for_job',
+};
+
+function Person({ r }: { r: ReferralTrack }) {
   const { t } = useI18n();
-  const reached = STEP_INDEX[r.stage];
+  const chip = chipFor(t, r);
+  const reached = stepsReached(r);
+  const lead = r.kind === 'lead' || r.stage === 'lead_sent';
   return (
-    <View style={styles.track} accessibilityLabel={t(`refTrack.stage.${r.stage}`)} testID={`ref-track-steps-${r.id}`}>
-      {STEPS.map((step, i) => {
-        const done = reached >= i;
-        const label = i === 0 && r.kind === 'lead' ? t('refTrack.stage.lead_sent') : t(`refTrack.step.${step}`);
-        return (
-          <View key={step} style={styles.step}>
-            <View style={[styles.dot, done ? styles.dotOn : null, r.stage === 'not_joined' ? styles.dotOff : null]} />
-            <Text variant="small" style={done ? styles.stepOn : styles.stepOff} numberOfLines={2}>
-              {label}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-function Row({ r, reward }: { r: ReferralTrack; reward: number }) {
-  const { t } = useI18n();
-  const nextKey = r.next ? (`refTrack.next.${r.next}` as MessageKey) : null;
-  const next = nextKey && t(nextKey) !== nextKey ? t(nextKey) : null;
-  const inProgress = r.stage !== 'joined' && r.stage !== 'not_joined' && r.kind !== 'lead';
-  return (
-    <View style={styles.row} testID={`ref-track-${r.id}`}>
-      <View style={styles.rowHead}>
-        <View style={styles.flex}>
-          <Text variant="bodyStrong">
+    <Card testID={`ref-row-${r.id}`}>
+      <View style={kitStyles.gap}>
+        <View style={kitStyles.row}>
+          <Text variant="bodyStrong" style={kitStyles.flex}>
             {r.firstName}
-            {r.kind === 'business' ? ` · ${t('refTrack.business')}` : r.kind === 'lead' ? ` · ${t('refTrack.lead')}` : ''}
           </Text>
-          {r.referredAt ? <Text variant="muted">{t('refTrack.referredOn', { day: formatDayIst(r.referredAt) })}</Text> : null}
+          <StatusChip label={chip.label} tone={chip.tone} />
         </View>
-        <StatusChip label={t(`refTrack.stage.${r.stage}`)} tone={STAGE_TONE[r.stage]} />
+        {lead ? (
+          <Text variant="muted">{t('bp.people.leadSub')}</Text>
+        ) : (
+          <View style={styles.track} accessible accessibilityLabel={t('bp.people.reached', { count: reached, total: STEPS.length })}>
+            {STEPS.map((s, i) => (
+              <View key={s.key} style={styles.part}>
+                <View style={[styles.bar, i < reached && (r.stage === 'not_joined' ? styles.barGrey : styles.barOn)]} />
+                <Text style={[styles.partText, i < reached && styles.partTextOn]}>{t(s.label)}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        {needsNudge(r) ? (
+          <View style={kitStyles.row}>
+            <Text variant="muted" style={kitStyles.flex}>
+              {t('bp.people.next.waiting_for_payment')}
+            </Text>
+            <Pressable onPress={() => void shareOnWhatsApp(t('bp.phome.reminderText', { name: r.firstName }))} accessibilityRole="button" style={styles.link} testID={`ref-remind-${r.id}`}>
+              <Text style={styles.linkText}>{t('bp.people.remind')}</Text>
+            </Pressable>
+          </View>
+        ) : r.next && NEXT[r.next] && !lead ? (
+          <Text variant="muted">{t(NEXT[r.next]!)}</Text>
+        ) : null}
+        {r.referredAt ? <Text variant="tiny">{t('bp.people.since', { day: formatDayIst(r.referredAt) })}</Text> : null}
       </View>
-      {r.stage !== 'not_joined' ? <Tracker r={r} /> : null}
-      {next ? <Text variant="small">{next}</Text> : null}
-      {r.earning ? (
-        <Text variant="small" testID={`ref-track-earning-${r.id}`}>
-          {r.earning.status === 'paid' ? t('refTrack.earnedPaid', { amount: rupees(r.earning.amountPaise) }) : t('refTrack.earned', { amount: rupees(r.earning.amountPaise) })}
-        </Text>
-      ) : r.stage !== 'not_joined' && r.kind === 'job_seeker' ? (
-        <Text variant="small">{t('refTrack.earned', { amount: rupees(reward) })}</Text>
-      ) : null}
-      {inProgress ? (
-        <Button
-          label={t('refTrack.remind')}
-          variant="secondary"
-          onPress={() => void Linking.openURL(remindUrl(t('refTrack.remindText', { name: r.firstName })))}
-          testID={`ref-track-remind-${r.id}`}
-        />
-      ) : null}
-    </View>
+    </Card>
   );
 }
 
 /**
- * v3 (6 Dec 2026), partner tab "My referrals": every person sent, with a five-step tracker
- * (shared → registered → paid → interview → joined), what happens next, the ₹150 (the server's
- * amount) once joined, a filter, and a ready WhatsApp reminder for people still on the way.
+ * Redesign (7 Dec 2026), partner tab "My people": everyone the partner referred and every lead he
+ * sent, by first name only, with the 4-step tracker Signed up › Paid › Interview › Joined, filters,
+ * and a WhatsApp reminder for someone who has not paid (he picks the person in WhatsApp).
  */
 export default function Referrals() {
   const { t } = useI18n();
   const api = useCustomerApi();
-  const client = useQueryClient();
   const { activeProfile } = useAuth();
   const profileId = activeProfile?.kind === 'referral_partner' ? activeProfile.id : null;
-  const refs = useQuery({ queryKey: v3bQueryKeys.referrals(profileId ?? ''), queryFn: () => api.referrals(profileId!), enabled: Boolean(profileId) });
+  const query = useQuery({ queryKey: v3bQueryKeys.referrals(profileId ?? ''), queryFn: () => api.referrals(profileId!), enabled: Boolean(profileId) });
   const [filter, setFilter] = useState<Filter>('all');
-  const home = profileId ? client.getQueryData<ProfileHome>(queryKeys.home(profileId)) : undefined;
-  const reward = home?.kind === 'referral_partner' && home.money.rewardPaise ? home.money.rewardPaise : 15_000;
-  const list = (refs.data ?? []).filter((r) => inFilter(r, filter));
+  const list = query.data ?? [];
+  const rows = list.filter((r) => filterMatch(r, filter));
 
   return (
-    <TabScreen tab="referrals" title={t('refTrack.title')} onRefresh={() => void refs.refetch()} refreshing={refs.isRefetching} testID="referrals">
+    <TabScreen tab="referrals" title={t('bp.tab.myPeople')} onRefresh={() => void query.refetch()} refreshing={query.isRefetching} testID="referrals">
       {!profileId ? <EmptyState message={t('v3b.partnerOnly')} /> : null}
-      {profileId && refs.isLoading ? <LoadingState /> : null}
-      {profileId && refs.isError ? <ErrorState error={refs.error} onRetry={() => void refs.refetch()} /> : null}
-      {refs.data ? (
-        <Card title={t('refTrack.title')} accent="orange" testID="referrals-list">
-          <Text variant="muted">{t('refTrack.intro', { amount: rupees(reward) })}</Text>
-          <Segmented
-            value={filter}
-            options={[
-              { value: 'all', label: t('refTrack.filterAll') },
-              { value: 'progress', label: t('refTrack.filterProgress') },
-              { value: 'joined', label: t('refTrack.filterJoined') },
-              { value: 'not_joined', label: t('refTrack.filterNotJoined') },
-            ]}
-            onChange={setFilter}
-            testID="referrals-filter"
-          />
-          {refs.data.length === 0 ? <EmptyState compact emoji="🤝" message={t('refTrack.none')} /> : null}
-          {refs.data.length > 0 && list.length === 0 ? <EmptyState compact emoji="🔍" message={t('refTrack.noneHere')} /> : null}
-          {list.map((r, i) => (
-            <View key={r.id} style={i > 0 ? styles.divider : null}>
-              <Row r={r} reward={reward} />
-            </View>
+      {profileId && query.isLoading ? <LoadingState /> : null}
+      {profileId && query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
+      {query.data ? (
+        <View style={kitStyles.gap} testID="referrals-list">
+          <Text variant="muted">{t('bp.people.count', { count: list.length })}</Text>
+          <ChipRow>
+            {FILTERS.map((f) => (
+              <FilterChip
+                key={f}
+                label={t(`bp.people.filter.${f}` as MessageKey, { count: list.filter((r) => filterMatch(r, f)).length })}
+                selected={filter === f}
+                onPress={() => setFilter(f)}
+                testID={`referrals-filter-${f}`}
+              />
+            ))}
+          </ChipRow>
+          {rows.length === 0 ? <EmptyState compact emoji="👋" message={t('refHome.noneYet')} /> : null}
+          {rows.map((r) => (
+            <Person key={r.id} r={r} />
           ))}
-        </Card>
+        </View>
       ) : null}
     </TabScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  row: { paddingVertical: 12, gap: 8 },
-  rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   track: { flexDirection: 'row', gap: 4 },
-  step: { flex: 1, alignItems: 'center', gap: 4 },
-  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
-  dotOn: { backgroundColor: colors.blue, borderColor: colors.blue },
-  dotOff: { opacity: 0.5 },
-  stepOn: { color: colors.navy, textAlign: 'center' },
-  stepOff: { color: colors.soft, textAlign: 'center' },
+  part: { flex: 1, gap: 4 },
+  bar: { height: 6, borderRadius: 3, backgroundColor: colors.navy100 },
+  barOn: { backgroundColor: colors.green },
+  barGrey: { backgroundColor: colors.faint },
+  partText: { fontFamily: fonts.body500, fontSize: 11, color: colors.faint },
+  partTextOn: { color: colors.ink },
+  link: { minHeight: 44, justifyContent: 'center' },
+  linkText: { fontFamily: fonts.body700, fontSize: 14, color: colors.blue },
 });
