@@ -682,6 +682,8 @@ export class CallService {
    * (calling candidates from the shop is the whole point of the visit).
    */
   private async mayPlaceCallNow(actor: CallActor): Promise<boolean> {
+    // The CEO has no attendance day or status, so he is never "Available": he may call any time.
+    if (actor.role === 'ceo') return true;
     if (await this.attendance.isAvailable(actor.id)) return true;
     if (actor.role !== 'field_agent') return false;
     const today = await this.attendance.today(actor.id);

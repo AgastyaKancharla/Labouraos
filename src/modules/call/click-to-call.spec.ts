@@ -311,4 +311,45 @@ describe('Phase 11 Task 4: click to call', () => {
     expect(recorded.status).toBe(201);
     expect(recorded.body).toEqual({ callRecordId: placed.body.callRecordId, agentOutcome: 'interested' });
   }, 120000);
+
+  it('lets the CEO place a call without an Available attendance day (he has none)', async () => {
+    const ceo = await makeStaff('ceo');
+    await request(app.getHttpServer())
+      .put(`/staff/${ceo.id}/call-routing-phone`)
+      .set('Authorization', `Bearer ${tokenFor(ceo)}`)
+      .send({ phone: '+919800077711' })
+      .expect(200);
+    const seeker = await prisma.jobSeeker.create({
+      data: {
+        code: `JS-CEO-${Date.now()}`,
+        name: 'CEO Call Candidate',
+        phone: '+919800066655',
+        trades: { create: { trade: 'Electrician', isPrimary: true } },
+        minSalary: 1000000,
+        maxSalary: 2000000,
+        preferredCallWindowStart: '10:00',
+        preferredCallWindowEnd: '18:00',
+        status: 'active',
+      },
+    });
+    seekerIds.push(seeker.id);
+    await prisma.consent.create({
+      data: {
+        subjectType: 'job_seeker',
+        subjectId: seeker.id,
+        purpose: 'call_recording',
+        noticeVersion: 'click-to-call-test',
+        granted: true,
+        language: 'en',
+        method: 'sms_link',
+        grantedAt: new Date(),
+      },
+    });
+    const placed = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${tokenFor(ceo)}`)
+      .send({ subjectType: 'job_seeker', subjectId: seeker.id, purpose: 'general' });
+    expect(placed.status).toBe(201);
+    callIds.push(placed.body.callRecordId);
+  }, 120000);
 });
