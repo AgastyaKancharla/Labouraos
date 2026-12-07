@@ -163,6 +163,17 @@ describe('push: PushBridge', () => {
 });
 
 describe('push: InboxScreen', () => {
+  it('groups Today and Earlier, calls the last filter Account and explains where updates come', async () => {
+    const api = fakePushApi({
+      inbox: jest.fn(async () => ({ items: [message({ id: 'm-new', createdAt: new Date().toISOString(), title: 'Just now' }), message({ id: 'm-old', title: 'Old news' })], nextCursor: null, unreadCount: 2 })),
+    });
+    await renderWithApp(<InboxScreen api={api} />, { account: account({ profiles: [jsProfile] }) });
+    expect(await screen.findByTestId('inbox-section-today')).toHaveTextContent('Today');
+    expect(screen.getByTestId('inbox-section-earlier')).toHaveTextContent('Earlier');
+    expect(screen.getByTestId('inbox-filter-updates')).toHaveTextContent('Account');
+    expect(screen.getByTestId('inbox-footer')).toHaveTextContent(/WhatsApp/);
+  });
+
   it('lists messages with the unread count, and opens one', async () => {
     const api = fakePushApi({
       inbox: jest.fn(async () => ({ items: [message(), message({ id: 'm-2', readAt: '2026-11-20T06:00:00.000Z', title: 'Older' })], nextCursor: null, unreadCount: 1 })),

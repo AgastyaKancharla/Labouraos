@@ -6,6 +6,7 @@ import { formatDateKey } from '@/components/form';
 import { useI18n, type MessageKey } from '@/i18n';
 import { formatDayIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
+import { useNow } from '@/lib/useNow';
 import { routes } from '@/navigation/routes';
 import { colors, fonts, radius } from '@/theme';
 
@@ -41,8 +42,9 @@ export function JobSeekerMoney({ data, js }: { data: PaymentsView; js: JobSeeker
   const { t } = useI18n();
   const amount = rupees(js?.payment.amountPaise || data.paid.find((p) => p.kind === 'job_seeker_fee')?.amountPaise || 0);
   const g = js?.guarantee;
+  const now = useNow();
   const activeFrom = data.payoutDetails?.activeFrom;
-  const waiting = Boolean(activeFrom) && new Date(activeFrom as string).getTime() > Date.now();
+  const waiting = Boolean(activeFrom) && new Date(activeFrom as string).getTime() > now;
   return (
     <View style={styles.gap}>
       <Text variant="h2" style={styles.head}>{t('jsPay.history')}</Text>

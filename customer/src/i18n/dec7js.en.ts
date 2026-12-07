@@ -226,4 +226,9 @@ export const dec7jsEn = {
   'help.writeWord': 'Write',
   'help.fraudNote': 'Laboura messages come only in this app and from our WhatsApp number. We never ask you to pay anyone for a job.',
   'help.noContact': 'Our phone and email are not set up yet. Please try again later.',
+  // Messages
+  'inbox.filter.account': 'Account',
+  'inbox.today': 'Today',
+  'inbox.earlier': 'Earlier',
+  'inbox.footer': 'Every update comes here and as a phone notification. Offers and interview details also come on WhatsApp.',
 };
