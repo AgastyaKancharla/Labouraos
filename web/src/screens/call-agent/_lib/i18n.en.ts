@@ -288,7 +288,6 @@ export const callAgentEn = {
   'ca.call.overBar': 'Call over · {time} · recorded',
   'ca.call.confirmed': 'Answered — confirmed by the calling system',
   'ca.call.ended': 'Call ended',
-  'ca.call.heard': 'They heard: “This call is recorded for quality and service.”',
   'ca.call.what': 'What did they say?',
   'ca.call.callbackDate': 'If “Call me back”: date',
   'ca.call.callbackTime': 'Time',
