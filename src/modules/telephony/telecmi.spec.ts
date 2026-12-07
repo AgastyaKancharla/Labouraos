@@ -63,6 +63,8 @@ describe('TeleCMI calling company', () => {
         otherPhone: '9100000000',
         event: { providerCallId: '760df326-7f03-4b5d-b573-278dec867f13', recordingUrl: 'telecmi-file:157018440105699392452463833_1111113.mp3' },
       });
+      // 8 Dec: a JSON true (not the text "true") counts too.
+      expect(mapTeleCmiReport({ ...sample, record: true }, '1111113', new Date(1570184401056))).toMatchObject({ event: { recordingUrl: 'telecmi-file:157018440105699392452463833_1111113.mp3' } });
       // No recording when it is off, the call was not answered or the name is not a plain file name.
       expect(mapTeleCmiReport({ ...sample, record: 'false' }, '1111113', new Date(1570184401056))).toMatchObject({ event: { recordingUrl: null } });
       expect(mapTeleCmiReport({ ...sample, status: 'missed' }, '1111113', new Date(1570184401056))).toMatchObject({ event: { recordingUrl: null } });
