@@ -11,6 +11,7 @@ import { dec7sharedMl } from './dec7shared.ml';
 import { dec7wizMl } from './dec7wiz.ml';
 import { wizrefMl } from './wizref.ml';
 import { wizjsMl } from './wizjs.ml';
+import { wizbizMl } from './wizbiz.ml';
 import { dec7jsMl } from './dec7js.ml';
 import { bpMl } from './bp.ml';
 
@@ -28,6 +29,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec7wizMl,
   ...wizrefMl,
   ...wizjsMl,
+  ...wizbizMl,
   ...dec7jsMl,
   ...bpMl,
   // fixes17

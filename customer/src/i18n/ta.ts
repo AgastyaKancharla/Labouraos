@@ -11,6 +11,7 @@ import { dec7sharedTa } from './dec7shared.ta';
 import { dec7wizTa } from './dec7wiz.ta';
 import { wizrefTa } from './wizref.ta';
 import { wizjsTa } from './wizjs.ta';
+import { wizbizTa } from './wizbiz.ta';
 import { dec7jsTa } from './dec7js.ta';
 import { bpTa } from './bp.ta';
 
@@ -28,6 +29,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   ...dec7wizTa,
   ...wizrefTa,
   ...wizjsTa,
+  ...wizbizTa,
   ...dec7jsTa,
   ...bpTa,
   // fixes17

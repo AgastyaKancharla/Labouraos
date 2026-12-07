@@ -11,6 +11,7 @@ import { dec7sharedHi } from './dec7shared.hi';
 import { dec7wizHi } from './dec7wiz.hi';
 import { wizrefHi } from './wizref.hi';
 import { wizjsHi } from './wizjs.hi';
+import { wizbizHi } from './wizbiz.hi';
 import { dec7jsHi } from './dec7js.hi';
 import { bpHi } from './bp.hi';
 
@@ -28,6 +29,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...dec7wizHi,
   ...wizrefHi,
   ...wizjsHi,
+  ...wizbizHi,
   ...dec7jsHi,
   ...bpHi,
   // fixes17

@@ -11,6 +11,7 @@ import { dec7sharedKn } from './dec7shared.kn';
 import { dec7wizKn } from './dec7wiz.kn';
 import { wizrefKn } from './wizref.kn';
 import { wizjsKn } from './wizjs.kn';
+import { wizbizKn } from './wizbiz.kn';
 import { dec7jsKn } from './dec7js.kn';
 import { bpKn } from './bp.kn';
 
@@ -28,6 +29,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   ...dec7wizKn,
   ...wizrefKn,
   ...wizjsKn,
+  ...wizbizKn,
   ...dec7jsKn,
   ...bpKn,
   'shifts.title': 'ನಿಮ್ಮ ಶಿಫ್ಟ್‌ಗಳು',

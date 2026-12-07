@@ -21,6 +21,7 @@ import { dec7sharedEn } from './dec7shared.en';
 import { dec7wizEn } from './dec7wiz.en';
 import { wizrefEn } from './wizref.en';
 import { wizjsEn } from './wizjs.en';
+import { wizbizEn } from './wizbiz.en';
 import { dec7jsEn } from './dec7js.en';
 import { bpEn } from './bp.en';
 
@@ -40,6 +41,7 @@ export const en = {
   ...dec7wizEn,
   ...wizrefEn,
   ...wizjsEn,
+  ...wizbizEn,
   ...dec7jsEn,
   ...bpEn,
   'common.brand': 'Laboura',

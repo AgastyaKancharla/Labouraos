@@ -11,6 +11,7 @@ import { dec7sharedTe } from './dec7shared.te';
 import { dec7wizTe } from './dec7wiz.te';
 import { wizrefTe } from './wizref.te';
 import { wizjsTe } from './wizjs.te';
+import { wizbizTe } from './wizbiz.te';
 import { dec7jsTe } from './dec7js.te';
 import { bpTe } from './bp.te';
 
@@ -28,6 +29,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   ...dec7wizTe,
   ...wizrefTe,
   ...wizjsTe,
+  ...wizbizTe,
   ...dec7jsTe,
   ...bpTe,
   // fixes17
