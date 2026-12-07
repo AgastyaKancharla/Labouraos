@@ -633,6 +633,8 @@ export class CallService {
       customerPhone: normaliseIndianMobile(subject.phone),
       recordCall: true,
       ringAgentFirst: true,
+      // Office staff take the call in the browser; only field agents have their mobile rung first.
+      ringMode: actor.role === 'field_agent' ? 'mobile' : 'browser',
       announcement: CALL_ANNOUNCEMENT,
       metadata: { callRecordId: created.id },
     });

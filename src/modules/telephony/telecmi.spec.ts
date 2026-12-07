@@ -167,16 +167,26 @@ describe('TeleCMI calling company', () => {
       expect(provider.getCapacity().vendor).toBe('telecmi');
     });
 
-    it('on the newer chub platform (TELECMI_PLATFORM=chub): its own address and field names, agent mobile first', async () => {
+    it('on the newer chub platform (TELECMI_PLATFORM=chub): its own address and field names; a field agent has the mobile rung first', async () => {
       const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ code: 200, msg: 'Call initiated', request_id: 'req-2' }) });
       const provider = new TeleCmiTelephonyProvider({} as never, {} as never, { secret: 'app-secret', agents, fetchImpl: fetchImpl as never, platform: 'chub' });
-      const result = await provider.initiateOutboundCall({ agentPhone: '+919812300001', customerPhone: '+919900011122', recordCall: true, metadata: { callRecordId: 'cr-2' } });
+      const result = await provider.initiateOutboundCall({ agentPhone: '+919812300001', customerPhone: '+919900011122', recordCall: true, ringMode: 'mobile', metadata: { callRecordId: 'cr-2' } });
       expect(result).toMatchObject({ callId: 'req-2', status: 'initiated' });
       const [url, init] = fetchImpl.mock.calls[0];
       expect(url).toBe(TELECMI_CHUB_CLICK_TO_CALL_URL);
       expect(JSON.parse(init.body)).toEqual({
         user_id: '101_1111112', secret: 'app-secret', to: 919900011122, extra_params: { custom: 'cr-2' }, webrtc: false, followme: true,
       });
+    });
+
+    it('on chub, office staff take the call in the browser: nothing rings on a personal phone (also the default)', async () => {
+      const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ code: 200, msg: 'Call initiated', request_id: 'req-3' }) });
+      const provider = new TeleCmiTelephonyProvider({} as never, {} as never, { secret: 'app-secret', agents, fetchImpl: fetchImpl as never, platform: 'chub' });
+      await provider.initiateOutboundCall({ agentPhone: '+919812300001', customerPhone: '+919900011122', recordCall: true, ringMode: 'browser', metadata: { callRecordId: 'cr-3' } });
+      await provider.initiateOutboundCall({ agentPhone: '+919812300001', customerPhone: '+919900011122', recordCall: true, metadata: { callRecordId: 'cr-4' } });
+      for (const call of fetchImpl.mock.calls) {
+        expect(JSON.parse(call[1].body)).toMatchObject({ webrtc: true, followme: false });
+      }
     });
 
     it('says why when the agent has no TeleCMI id, the secret is missing or TeleCMI refuses', async () => {
