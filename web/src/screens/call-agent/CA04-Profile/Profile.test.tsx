@@ -59,7 +59,8 @@ describe('Profile (CA04 / CA04b)', () => {
     expect(screen.getByText('1 of 3')).toBeInTheDocument();
     expect(screen.getByText('10 AM – 7 PM')).toBeInTheDocument();
     expect(await screen.findByText('Electrician · HSR Layout')).toBeInTheDocument();
-    expect(screen.getByText(/Call answered · 3 min · you/)).toBeInTheDocument();
+    expect(screen.getByText('Call answered')).toBeInTheDocument();
+    expect(screen.getByText(/3 min · you/)).toBeInTheDocument();
     expect(screen.getByText('₹499 confirmed by the bank')).toBeInTheDocument();
     expect(screen.getByText(/Editing is locked/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '☎ Call Ramesh' }));

@@ -16,6 +16,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { ResendResultLink } from '../../../components/ResendResultLink';
 import { AskToRemoveHit } from '../../../hits/AskToRemoveHit';
 import { clock12, salaryRange, time12 } from './format';
+import { ActivityTimeline, type ActivityEvent } from '../../../components/ActivityTimeline';
 
 function initials(name: string): string {
   return name
@@ -272,30 +273,119 @@ function ShopCheck({ interviewId }: { interviewId: string }) {
   );
 }
 
+/** "28 s", "3 min", "1 min 5 s": the real talk time, not rounded up to a minute. */
+function talkTime(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r === 0 ? `${m} min` : `${m} min ${r} s`;
+}
+
+const MESSAGE_AFTER_CALL_MS = 10 * 60 * 1000;
+
+/** Newest-first history rows → timeline events; the "call attempt notice" messages sit under the missed call that caused them. */
+export function historyEvents(rows: HistoryRow[], t: ReturnType<typeof useT>): { events: ActivityEvent[]; calls: number; answered: number; messages: number } {
+  const ordered = [...rows].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  const missedBefore = new Map<number, number>(); // message index → missed-call index
+  let calls = 0;
+  let answered = 0;
+  let messages = 0;
+  // Oldest to newest: a notice belongs to the closest missed call before it (within 10 minutes).
+  let lastMissed = -1;
+  for (let i = ordered.length - 1; i >= 0; i--) {
+    const row = ordered[i]!;
+    if (row.kind === 'call') {
+      calls++;
+      if (row.answered) answered++;
+      lastMissed = !row.answered && row.direction !== 'inbound' ? i : -1;
+    } else if (row.kind === 'message') {
+      messages++;
+      if (lastMissed >= 0 && row.template === 'call_attempt_notice') {
+        const gap = new Date(row.at).getTime() - new Date(ordered[lastMissed]!.at).getTime();
+        if (gap >= 0 && gap <= MESSAGE_AFTER_CALL_MS) missedBefore.set(i, lastMissed);
+      }
+    }
+  }
+  const subs = new Map<number, string[]>();
+  for (const [msg, call] of missedBefore) {
+    const row = ordered[msg]!;
+    const list = subs.get(call) ?? [];
+    list.unshift(t('ca.history.noticeSent', { channel: row.channel === 'whatsapp' ? 'WhatsApp' : 'SMS' }));
+    subs.set(call, list);
+  }
+  const events: ActivityEvent[] = [];
+  ordered.forEach((row, i) => {
+    if (missedBefore.has(i)) return;
+    const by = row.by === 'you' ? t('ca.you') : (row.by as string | null) ?? '';
+    const base = { key: `${row.kind}-${row.at}-${i}`, at: row.at };
+    switch (row.kind) {
+      case 'call':
+        if (row.direction === 'inbound') events.push({ ...base, tone: 'info', glyph: '☎', title: t('ca.history.inbound') });
+        else if (row.answered)
+          events.push({
+            ...base,
+            tone: 'good',
+            glyph: '☎',
+            title: t('ca.history.callAnsweredTitle'),
+            detail: [talkTime(Number(row.durationSec ?? 0)), by, row.note ? `“${row.note as string}”` : ''].filter(Boolean).join(' · '),
+          });
+        else events.push({ ...base, tone: 'bad', glyph: '☎', title: t('ca.history.callMissed'), sub: subs.get(i) });
+        break;
+      case 'message':
+        events.push({ ...base, tone: 'info', glyph: '✉', title: t('ca.history.message', { channel: row.channel === 'whatsapp' ? 'WhatsApp' : 'SMS', template: String(row.template).replace(/_/g, ' ') }) });
+        break;
+      case 'offer':
+        events.push({
+          ...base,
+          tone: 'gold',
+          glyph: '★',
+          title: t('ca.history.offer', { business: String(row.businessName), status: String(row.result ?? row.status).replace(/_/g, ' ') }),
+          actions: (
+            <>
+              {row.shopCheckPending === true && typeof row.interviewId === 'string' && <ShopCheck interviewId={row.interviewId} />}
+              {row.resultLinkResendable === true && typeof row.interviewId === 'string' && <ResendResultLink interviewId={row.interviewId} />}
+            </>
+          ),
+        });
+        break;
+      case 'payment_confirmed':
+        events.push({ ...base, tone: 'good', glyph: '₹', title: t('ca.history.paid') });
+        break;
+      case 'registered':
+        events.push({ ...base, tone: 'good', glyph: '✓', title: t('ca.history.registered', { by: (row.by as string | null) ?? '—' }) });
+        break;
+      default:
+        events.push({ ...base, tone: 'plain', glyph: '•', title: historyText(row, t) });
+    }
+  });
+  return { events, calls, answered, messages };
+}
+
 export function History({ rows }: { rows: HistoryRow[] }) {
   const t = useT();
   const now = useNow();
-  const today = formatDateIST(now);
+  const { events, calls, answered, messages } = historyEvents(rows, t);
+  const yesterday = new Date(new Date(now).getTime() - 24 * 60 * 60 * 1000);
+  const summary = events.length
+    ? [calls ? t('ca.history.sumCalls', { n: calls, a: answered }) : '', messages ? t('ca.history.sumMessages', { n: messages }) : ''].filter(Boolean).join(' · ')
+    : undefined;
   return (
     <div className="card">
       <h2 className="h2 lb-h-tile" style={{ marginBottom: 6 }}>
         <ToneTile icon="auditLog" tone="navy" size="sm" />
         {t('ca.history.title')}
       </h2>
-      {rows.length === 0 && <p className="sub">{t('ca.history.none')}</p>}
-      {rows.map((row, i) => {
-        const when = formatDateIST(row.at) === today ? `${t('ca.today')} ${time12(row.at)}` : `${formatDayMonthIST(row.at)} ${time12(row.at)}`;
-        return (
-          <div className="row" key={`${row.kind}-${row.at}-${i}`} style={{ justifyContent: 'flex-start' }}>
-            <span className="sub" style={{ minWidth: 110 }}>
-              {when}
-            </span>
-            <span>{historyText(row, t)}</span>
-            {row.kind === 'offer' && row.shopCheckPending === true && typeof row.interviewId === 'string' && <ShopCheck interviewId={row.interviewId} />}
-            {row.kind === 'offer' && row.resultLinkResendable === true && typeof row.interviewId === 'string' && <ResendResultLink interviewId={row.interviewId} />}
-          </div>
-        );
-      })}
+      <ActivityTimeline
+        events={events}
+        summary={summary}
+        labels={{ today: t('ca.today'), yesterday: t('ca.history.yesterday'), showEarlier: (n) => t('ca.history.showEarlier', { n }), empty: t('ca.history.none') }}
+        dayKey={formatDateIST}
+        dayLabel={formatDayMonthIST}
+        timeLabel={time12}
+        todayKey={formatDateIST(now)}
+        yesterdayKey={formatDateIST(yesterday)}
+      />
     </div>
   );
 }
