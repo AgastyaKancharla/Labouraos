@@ -103,6 +103,7 @@ export function UpdatedTerms({ profileId, legal }: { profileId: string; legal: L
               />
             </>
           )}
+          <Text variant="muted" testID="terms-until">{t('terms.until')}</Text>
         </>
       ) : null}
       {problem ? <Banner tone="error" message={problem} testID="terms-problem" /> : null}

@@ -231,4 +231,5 @@ export const dec7jsEn = {
   'inbox.today': 'Today',
   'inbox.earlier': 'Earlier',
   'inbox.footer': 'Every update comes here and as a phone notification. Offers and interview details also come on WhatsApp.',
+  'terms.until': "Until then you can't pay, check your ID, book interviews or accept offers.",
 };
