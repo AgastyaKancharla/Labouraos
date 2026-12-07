@@ -1,0 +1,21 @@
+/** 7 Dec 2026: referral partner registration, step by step. */
+export const wizrefEn = {
+  'wizref.stepYou': 'About you',
+  'wizref.stepWhat': 'What you do',
+  'wizref.stepWhere': 'Where you are',
+  'wizref.stepCheck': 'Check and save',
+  'wizref.earnTitle': 'Earn {amount} per person',
+  'wizref.nameQ': 'What is your name?',
+  'wizref.whatSub': 'Helps us know who you meet every day.',
+  'wizref.bizQ': 'What kind of business is it?',
+  'wizref.whereQ': 'Where are you based?',
+  'wizref.whereSub': 'We tell you about jobs near you to share.',
+  'wizref.typeIt': 'or type it',
+  'wizref.checkQ': 'Last check',
+  'wizref.waSame': 'Same as my mobile',
+  'wizref.waOther': 'A different number',
+  'wizref.sumName': 'Name',
+  'wizref.sumWhere': 'Where',
+  'wizref.change': 'Change {what}',
+  'wizref.nextTitle': 'What happens next',
+};
