@@ -1,10 +1,10 @@
-import { BadRequestException, ForbiddenException, HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, HttpStatus, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { IdService } from '../../common/id/id.service';
 import { codedError } from '../../common/http/coded-error';
-import { mobileLookupValues, normaliseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { mobileLookupValues, normaliseIndianMobile, parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
 import { TELEPHONY_PROVIDER, TelephonyProvider } from '../telephony/telephony.interface';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { CALL_ANNOUNCEMENT } from '../call/call-announcement';
@@ -12,6 +12,9 @@ import { PricingService } from '../pricing/pricing.service';
 import { AttendanceService } from '../attendance/attendance.service';
 import { MessagingService } from '../message/messaging.service';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
+
+/** Who may use the Call tab's dial pad: office staff (field agents call from their mobile). */
+export const DIAL_ROLES: readonly string[] = ['call_agent', 'team_lead', 'manager', 'ceo'];
 
 export interface LeadCallActor {
   id: string;
@@ -118,6 +121,37 @@ export class LeadCallService {
     if (records.length > 0) {
       throw codedError(HttpStatus.CONFLICT, 'USE_RECORD_CALL', 'Use Call on their record.', { subjectType: records[0].type, subjectId: records[0].id });
     }
+    return this.placeToNumber(actor, customerPhone, related);
+  }
+
+  /**
+   * 7 Dec: the Call tab's dial pad. Anyone who calls from the office may dial any number. A number that is on a person's,
+   * business's or partner's record is NOT dialled here: the answer says whose it is and the screen calls through that
+   * record (call-recording consent and the access rules stay where they are). A number with no record is dialled and
+   * the call is kept as a call to an unknown number; the answer carries a 30-minute reference so the agent can add the
+   * person's details after the call without the number ever reaching the browser.
+   */
+  async dial(actor: LeadCallActor, phone: string, now: Date) {
+    if (!DIAL_ROLES.includes(actor.role)) throw new ForbiddenException('Calls from the dial pad are placed by office staff');
+    // Only a real Indian mobile number is dialled from the pad (anything else is refused before any lookup).
+    const customerPhone = parseIndianMobile(phone);
+    if (!customerPhone) throw new BadRequestException('Type a 10-digit mobile number');
+    if (await this.doNotCallOnNumber(customerPhone)) {
+      throw codedError(HttpStatus.FORBIDDEN, 'DO_NOT_CALL', 'This number asked not to be called (do not call). A Team Lead can lift it.');
+    }
+    const records = await this.subjectsOnNumber(customerPhone);
+    if (records.length > 0) {
+      return { known: true as const, subjectType: records[0].type, subjectId: records[0].id, matches: records.length };
+    }
+    const placed = await this.placeToNumber(actor, customerPhone, null);
+    return { known: false as const, ...placed, prefill: issueRegistrationPrefill(customerPhone, actor.id, now) };
+  }
+
+  private async placeToNumber(
+    actor: LeadCallActor,
+    customerPhone: string,
+    related: { type: 'whatsapp_conversation' | 'referral_lead'; id: string } | null,
+  ) {
     // Any time of day (owner decision, 5 Dec 2026): no calling window.
     const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
     if (!caller?.callRoutingPhone) {
@@ -138,11 +172,12 @@ export class LeadCallService {
         subjectType: null,
         subjectId: null,
         purpose: 'general',
-        relatedType: related.type,
-        relatedId: related.id,
+        relatedType: related?.type ?? null,
+        relatedId: related?.id ?? null,
         providerStatus: 'initiated',
         answered: false,
-        announcementPlayed: true,
+        // 7 Dec: saved as played only when the calling system really plays the notice.
+        announcementPlayed: false,
       },
     });
     const result = await this.telephony.initiateOutboundCall({
@@ -150,18 +185,26 @@ export class LeadCallService {
       customerPhone,
       recordCall: true,
       ringAgentFirst: true,
-      ringMode: 'browser', // only call agents use this list: the call comes to the browser
+      ringMode: 'browser', // office staff: the call comes to the browser
       announcement: CALL_ANNOUNCEMENT,
       metadata: { callRecordId: created.id },
     });
-    if (result.callId && result.callId !== created.providerCallId) {
-      await this.prisma.callRecord.update({ where: { id: created.id }, data: { providerCallId: result.callId } });
+    if (result.status === 'failed') {
+      await this.prisma.callRecord.update({ where: { id: created.id }, data: { providerStatus: 'failed' } });
+      throw new ServiceUnavailableException('The call could not be placed: the calling system refused it. Nothing was dialled. Tell your Team Lead.');
+    }
+    const newCallId = result.callId && result.callId !== created.providerCallId ? result.callId : undefined;
+    if (newCallId !== undefined) {
+      await this.prisma.callRecord.update({ where: { id: created.id }, data: { providerCallId: newCallId } });
+    }
+    if (result.consentAnnounced) {
+      await this.prisma.callRecord.update({ where: { id: created.id }, data: { announcementPlayed: true } });
     }
     await this.audit.log({
       actorId: actor.id,
-      action: `${related.type}.call_placed`,
-      entityType: related.type,
-      entityCode: related.id,
+      action: related ? `${related.type}.call_placed` : 'call.dialed_unknown_number',
+      entityType: related ? related.type : 'call_record',
+      entityCode: related ? related.id : code,
       after: { callRecordId: created.id, phoneLast4: phoneLast4(customerPhone) },
     });
     return { callRecordId: created.id, callCode: code };

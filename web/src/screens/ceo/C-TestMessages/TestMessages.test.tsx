@@ -48,7 +48,7 @@ describe('C-TestMessages (test site only, 4 Dec 2026)', () => {
     expect(await screen.findByTestId('safety-list-on')).toHaveTextContent('Safety list on: 2 numbers');
     expect(screen.getAllByTestId('test-message-held')).toHaveLength(2);
     expect(screen.getAllByTestId('test-message-held')[0]).toHaveTextContent('held: not on the safety list');
-    expect(screen.getByText('Call')).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByText('Call')).toBeInTheDocument();
     expect(screen.queryByTestId('test-message-link')).toBeNull();
   });
 

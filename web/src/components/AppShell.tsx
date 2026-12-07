@@ -353,9 +353,8 @@ export function AppShell({ portal, children }: { portal: PortalDef; children: Re
   return (
     <PortalContext.Provider value={portal}>
       <FamilyContext.Provider value={portal.family}>
-        {body}
-        {/* 7 Dec: office staff take calls in the browser (Finance and the public pages place none). */}
-        {BROWSER_PHONE_PORTALS.includes(portal.key) && <BrowserPhone />}
+        {/* 7 Dec: office staff take calls in the browser (Finance and the public pages place none). The phone wraps the page so the Call tab can use it. */}
+        {BROWSER_PHONE_PORTALS.includes(portal.key) ? <BrowserPhone>{body}</BrowserPhone> : body}
       </FamilyContext.Provider>
     </PortalContext.Provider>
   );
