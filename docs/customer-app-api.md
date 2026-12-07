@@ -1657,9 +1657,29 @@ is unpaid or a paid person has not joined. Its offered and booked interviews wit
 
 **`GET /me/profiles/:pid/staff`** → `{ staff: [{ placementId, placementCode, firstName, trade, vacancyCode, joinedOn,
 joiningOn, salaryPaise, state: 'fee_due'|'joining_soon'|'working'|'left'|'replaced'|'completed'|'other', guarantee: {
-plan: 'starter'|'guarantee', day, of: 60, endsOn, replacementsLeft, ended }|null, canReportLeft }] }` — every placement
+plan: 'starter'|'guarantee', day, of: 60, endsOn, replacementsLeft, ended }|null, canReportLeft, claim }] }` — every placement
 (not cancelled), newest first. A ₹499 first hire (`starter`) has no guarantee days. `canReportLeft` follows
 `CUSTOMER_WORKER_LEFT_REPORTS` and the workers-list rules (section 8.2).
+
+`claim` (owner, 7 Dec 2026; read-only, `customer-claim-state.ts`): `{ state, reportedAt, decisionDueAt, replacementDueAt } | null`
+— `null` when nothing was reported for that person. From the latest `ReplacementClaim` on the placement (else an open
+in-app "worker left" report), its replacement candidates, the next placement of the guarantee chain and the refund:
+
+| `state` | from the records |
+| --- | --- |
+| `reported` | an open `CustomerWorkerLeftReport` with no claim filed yet (the call team calls first) |
+| `checking` | claim `decision` null — waiting for the Team Lead / Manager (`decisionDueAt` = the claim's `decisionDueAt`, 48 h) |
+| `rejected` | claim `decision` = `rejected` |
+| `accepted` | `accepted`, no replacement picked, the 15 days not over |
+| `replacing` | `accepted` and a replacement candidate `accepted`, or the next placement in the chain exists (awaiting payment / confirmed, not joined) |
+| `replaced` | the next placement in the chain joined (`joinedDate`, or `active` / `completed` / later) |
+| `ended` | the chain's `guaranteeEndedReason` is set (not `refunded`: second replacement left, two replacements rejected), or Finance / the CEO decided no refund is owed (`RefundRejection`) |
+| `refund_due` | `accepted`, no replacement, and `replacementDueAt` passed (clock paused while the business is suspended, M10; a refund due before the pause stays due, M3); or a refund payment raised and not yet paid |
+| `refunded` | the refund payment on the placement or its root is `succeeded` / `completed` |
+
+`replacementDueAt` = the claim's `reportedAt` + `replacementSearchDays` (15) + the time the clock stood still
+(`claim-clock.ts`, as the refund screens count it), for `checking`, `accepted` and `refund_due`; `null` otherwise.
+`reportedAt` is the claim's report time (`reported`: when the business told us in the app). All times UTC.
 
 **`GET /me/profiles/:pid/team`** (owner) → `{ members: [{ profileId, firstName, role, branchName, since, isMe,
 canRemove }] }`. **`DELETE /me/profiles/:pid/team/:memberProfileId`** (owner): revokes that member's access to the
