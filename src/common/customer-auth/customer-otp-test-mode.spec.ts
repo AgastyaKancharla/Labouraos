@@ -15,7 +15,14 @@ describe('Customer OTP test mode', () => {
     expect(customerOtpTestModeEnabled({ ...base, CUSTOMER_OTP_TEST_MODE: 'on', LABOURA_SETUP: 'live' })).toBe(false);
     expect(customerOtpTestModeEnabled({ ...base, CUSTOMER_OTP_TEST_MODE: 'on' })).toBe(false);
     expect(customerOtpTestModeEnabled({ ...base, CUSTOMER_OTP_TEST_MODE: 'on', LABOURA_SETUP: 'test', OTP_PROVIDER_MODE: 'real' })).toBe(false);
-    expect(customerOtpTestModeEnabled({ NODE_ENV: 'production', CUSTOMER_OTP_TEST_MODE: 'on', LABOURA_SETUP: 'test', PAYMENT_PROVIDER_MODE: 'real' })).toBe(false);
+    expect(customerOtpTestModeEnabled({ NODE_ENV: 'production', CUSTOMER_OTP_TEST_MODE: 'on', LABOURA_SETUP: 'test', SMS_PROVIDER_MODE: 'real' })).toBe(false);
+  });
+
+  it('stays on while telephony, payments or WhatsApp are real: they never carry the code (7 Dec)', () => {
+    const prod = { NODE_ENV: 'production', CUSTOMER_OTP_TEST_MODE: 'on', LABOURA_SETUP: 'test', OTP_PROVIDER_MODE: 'mock' } as NodeJS.ProcessEnv;
+    expect(customerOtpTestModeEnabled({ ...prod, TELEPHONY_PROVIDER_MODE: 'telecmi' })).toBe(true);
+    expect(customerOtpTestModeEnabled({ ...prod, PAYMENT_PROVIDER_MODE: 'real' })).toBe(true);
+    expect(customerOtpTestModeEnabled({ ...prod, WHATSAPP_PROVIDER_MODE: 'meta' })).toBe(true);
   });
 
   it('refuses to start with the flag on outside the test setup', () => {

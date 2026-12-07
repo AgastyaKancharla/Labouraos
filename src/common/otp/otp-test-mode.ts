@@ -34,21 +34,28 @@ export const VENDOR_MODE_SETTINGS = [
  */
 export const CODE_HIDING_VENDOR_SETTINGS = VENDOR_MODE_SETTINGS.filter((key) => key !== 'WHATSAPP_PROVIDER_MODE');
 
-function modeOf(env: NodeJS.ProcessEnv, key: string): string {
+/**
+ * The vendors that deliver the code itself (OTP sender, SMS). Only these decide whether the
+ * customer app may show the code on the test site (WhatsApp is exempt, rev 211; telephony and
+ * payment never carry a code).
+ */
+export const CODE_DELIVERY_VENDOR_SETTINGS = ['OTP_PROVIDER_MODE', 'SMS_PROVIDER_MODE'] as const;
+
+export function vendorModeOf(env: NodeJS.ProcessEnv, key: string): string {
   const raw = env[key]?.trim().toLowerCase();
   return raw && raw !== 'undefined' ? raw : 'mock';
 }
 
 /** True when any vendor is set to something other than mock. */
 export function anyLiveVendor(env: NodeJS.ProcessEnv = process.env): boolean {
-  return VENDOR_MODE_SETTINGS.some((key) => modeOf(env, key) !== 'mock');
+  return VENDOR_MODE_SETTINGS.some((key) => vendorModeOf(env, key) !== 'mock');
 }
 
 export function otpTestModeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  if (modeOf(env, 'OTP_PROVIDER_MODE') !== 'mock') return false;
+  if (vendorModeOf(env, 'OTP_PROVIDER_MODE') !== 'mock') return false;
   const setting = env.OTP_TEST_MODE?.trim().toLowerCase();
   if (setting === 'off') return false;
-  if (env.NODE_ENV === 'production' && CODE_HIDING_VENDOR_SETTINGS.some((key) => modeOf(env, key) !== 'mock')) return false;
+  if (env.NODE_ENV === 'production' && CODE_HIDING_VENDOR_SETTINGS.some((key) => vendorModeOf(env, key) !== 'mock')) return false;
   if (env.NODE_ENV === 'test' && setting !== 'on') return false;
   return true;
 }
