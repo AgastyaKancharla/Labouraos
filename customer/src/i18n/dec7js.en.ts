@@ -220,4 +220,10 @@ export const dec7jsEn = {
   'jsPay.usableFrom': 'Usable from {date}',
   'payout.titleRefund': 'Where should we send your refund?',
   'payout.introRefund': 'Only used if your refund is due. It must be in your own name: it is checked against your name before any money is sent. A change is used after a 48-hour wait.',
+  // Help
+  'help.ownTeam': 'We answer calls and emails ourselves.',
+  'help.callWord': 'Call',
+  'help.writeWord': 'Write',
+  'help.fraudNote': 'Laboura messages come only in this app and from our WhatsApp number. We never ask you to pay anyone for a job.',
+  'help.noContact': 'Our phone and email are not set up yet. Please try again later.',
 };

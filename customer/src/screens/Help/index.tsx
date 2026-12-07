@@ -1,19 +1,24 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
-import { errorText } from '@/api/errorText';
-import type { CallbackTopic, ProfileKind } from '@/api/types';
+import { queryKeys } from '@/api/queryClient';
+import type { CallbackRequestItem, ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { AppHeader, Banner, Button, Card, IconTile, Screen, Text, type IconName } from '@/components';
-import { RadioGroup, SelectField, TimeField, formatClock } from '@/components/form';
+import { AppHeader, Icon, IconTile, Screen, StatusChip, Text, type IconName } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { useReferralReward } from '@/lib/useReferralReward';
 import { routes } from '@/navigation/routes';
-import type { Accent } from '@/theme';
+import { formatDayIst } from '@/lib/format';
+import { colors, fonts, radius, type Accent } from '@/theme';
+import { ContactSheet, type ContactTopic } from '../shared/ContactSheet';
+import { callUrl, openUrl, useSupport } from '../shared/useSupport';
 
-const TOPICS: CallbackTopic[] = ['registration', 'payment', 'interview', 'refund', 'business', 'referral', 'profile_change', 'other'];
+/** "Problem with this?" buttons send the older call-back topic names: they pick the Contact sheet's topic. */
+const CONTACT_TOPIC: Record<string, ContactTopic> = { registration: 'details', payment: 'payment', interview: 'interview', refund: 'payment', business: 'vacancy', referral: 'referral', profile_change: 'details', other: 'other' };
+const STATUS_TONE: Record<CallbackRequestItem['status'], 'amber' | 'cyan' | 'green' | 'neutral'> = { open: 'amber', assigned: 'cyan', done: 'green', cancelled: 'neutral' };
 type Faq = [MessageKey, MessageKey, IconName, Accent];
 /**
  * Each short answer gets its own colour and drawn icon (the words carry the
@@ -46,97 +51,116 @@ const FAQ_BY_KIND: Record<ProfileKind | 'none', Faq[]> = {
   ],
 };
 /**
- * Help with "Call me back" (proposal section 6, idea 2): turns a confused
- * person into a call task for an agent instead of a lost sign-up. Any time of
- * day may be asked for (owner decision, 5 Dec 2026: no calling window).
+ * Help (7 Dec 2026 redesign, prototype Help): Call us and Email us (our own team answers; no call-back
+ * request), My requests (the last few, with their status), quick answers for the role, and the
+ * fraud note. Phone and email come from GET /config `support`; one that is not set is hidden.
  */
 export default function Help() {
   const { t } = useI18n();
   const api = useCustomerApi();
   const { activeProfile } = useAuth();
+  const support = useSupport();
   const reward = useReferralReward();
-  // "Problem with this?" buttons open Help on their topic (app v3).
+  // "Problem with this?" buttons open Help on their topic (app v3): the Contact sheet opens on it.
   const params = useLocalSearchParams<{ topic?: string }>();
-  const startTopic = (TOPICS as string[]).includes(params.topic ?? '') ? (params.topic as CallbackTopic) : '';
-  const [topic, setTopic] = useState<CallbackTopic | ''>(startTopic);
+  const startTopic = params.topic ? CONTACT_TOPIC[params.topic] : undefined;
+  const [sheet, setSheet] = useState<{ topic?: ContactTopic } | null>(startTopic ? { topic: startTopic } : null);
+  const [open, setOpen] = useState<string | null>(null);
   const faq = FAQ_BY_KIND[activeProfile?.kind ?? 'none'];
-  const [when, setWhen] = useState<'now' | 'later'>('now');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
-
-  const submit = async () => {
-    if (!topic || (when === 'later' && (!from || !to || to <= from))) {
-      setProblem(t('form.fixMarked'));
-      return;
-    }
-    setBusy(true);
-    setProblem(null);
-    try {
-      await api.requestCallback({ profileId: activeProfile?.id ?? null, topic, when, from: when === 'later' ? from : null, to: when === 'later' ? to : null });
-      setDone(true);
-    } catch (e) {
-      setProblem(errorText(t, e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const requests = useQuery({ queryKey: queryKeys.callbackRequests, queryFn: () => api.callbackRequests(), retry: false });
+  const items = (requests.data ?? []).slice(0, 3);
 
   return (
     <View style={styles.flex} testID="help">
       <AppHeader title={t('help.title')} onBack={() => router.back()} showAccountActions />
       <Screen>
-        <Card title={t('help.callMeBack')} accent="royal" emoji="📞">
-          {done ? (
-            <Banner
-              tone="ok"
-              title={t('help.doneTitle')}
-              message={when === 'later' ? t('help.doneLater', { from: formatClock(from), to: formatClock(to) }) : t('help.doneNow')}
-              testID="help-done"
-            />
-          ) : (
-            <View style={styles.gap}>
-              <Text variant="muted">{t('help.callHours')}</Text>
-              <SelectField label={t('help.topic')} value={topic} choices={TOPICS.map((v) => ({ value: v, label: t(`topic.${v}`) }))} onChange={setTopic} required testID="help-topic" />
-              <RadioGroup
-                value={when}
-                onChange={setWhen}
-                options={[
-                  { value: 'now', label: t('help.whenNow') },
-                  { value: 'later', label: t('help.whenLater') },
-                ]}
-                testID="help-when"
-              />
-              {when === 'later' ? (
-                <>
-                  <TimeField label={t('help.from')} value={from} onChange={setFrom} from="00:00" to="23:00" step={30} required testID="help-from" />
-                  <TimeField label={t('help.to')} value={to} onChange={setTo} from="00:30" to="23:30" step={30} required testID="help-to" />
-                </>
-              ) : null}
-              {problem ? <Banner tone="error" message={problem} testID="help-problem" /> : null}
-              <Button label={t('help.submit')} onPress={() => void submit()} loading={busy} testID="help-submit" />
-            </View>
-          )}
-        </Card>
-        <Button label={t('requests.title')} variant="secondary" onPress={() => router.push(routes.requests)} testID="help-requests" />
-        <Card title={t('help.faqTitle')} accent="gold" emoji="💬" testID={`help-faq-${activeProfile?.kind ?? 'none'}`}>
-          <View style={styles.gap}>
-            {faq.map(([q, a, icon, accent]) => (
-              <View key={q} style={styles.faqRow}>
-                <IconTile icon={icon} accent={accent} size={32} round />
-                <View style={styles.faq}>
-                  <Text variant="bodyStrong">{t(q, { amount: rupees(reward) })}</Text>
-                  <Text>{t(a, { amount: rupees(reward) })}</Text>
-                </View>
+        <Text variant="muted">{t('help.ownTeam')}</Text>
+        <View style={styles.card} testID="help-contact">
+          {support.phone ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`${t('talk.call')}, ${support.phone}`} onPress={() => openUrl(callUrl(support.phone!))} style={styles.contact} testID="help-call">
+              <View style={styles.contactIcon}>
+                <Icon name="phone" size={20} color={colors.blue} />
               </View>
-            ))}
-          </View>
-        </Card>
+              <View style={styles.flex}>
+                <Text variant="bodyStrong">{t('talk.call')}</Text>
+                <Text variant="muted">{support.phone}</Text>
+              </View>
+              <Text style={styles.link}>{t('help.callWord')}</Text>
+            </Pressable>
+          ) : null}
+          {support.email ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={`${t('talk.email')}, ${support.email}`} onPress={() => setSheet({})} style={styles.contact} testID="help-email">
+              <View style={styles.contactIcon}>
+                <Icon name="mail" size={20} color={colors.blue} />
+              </View>
+              <View style={styles.flex}>
+                <Text variant="bodyStrong">{t('talk.email')}</Text>
+                <Text variant="muted">{support.email}</Text>
+              </View>
+              <Text style={styles.link}>{t('help.writeWord')}</Text>
+            </Pressable>
+          ) : null}
+          {!support.phone && !support.email ? <Text variant="muted" style={styles.pad}>{t('help.noContact')}</Text> : null}
+        </View>
+
+        <View style={styles.card} testID="help-requests-card">
+          <Text variant="h2" style={styles.pad}>{t('requests.title')}</Text>
+          {items.length === 0 ? (
+            <Text variant="muted" style={styles.pad} testID="help-requests-none">{t('requests.none')}</Text>
+          ) : (
+            items.map((r) => (
+              <View key={r.id} style={styles.reqRow} testID={`help-request-${r.id}`}>
+                <View style={styles.flex}>
+                  <Text variant="bodyStrong">{t(`topic.${r.topic}`)}</Text>
+                  <Text variant="muted">{formatDayIst(r.createdAt)}</Text>
+                </View>
+                <StatusChip label={t(`requests.status.${r.status}`)} tone={STATUS_TONE[r.status]} />
+              </View>
+            ))
+          )}
+          <Pressable accessibilityRole="button" onPress={() => router.push(routes.requests)} style={styles.seeAll} testID="help-requests">
+            <Text style={styles.link}>{t('jsh.seeAll')} ›</Text>
+          </Pressable>
+        </View>
+
+        <View style={styles.card} testID={`help-faq-${activeProfile?.kind ?? 'none'}`}>
+          <Text variant="h2" style={styles.pad}>{t('help.faqTitle')}</Text>
+          {faq.map(([q, a, icon, accent]) => {
+            const on = open === q;
+            return (
+              <View key={q} style={styles.faqBlock}>
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => setOpen(on ? null : q)} style={styles.faqRow} testID={`help-faq-q-${q}`}>
+                  <IconTile icon={icon} accent={accent} size={32} round />
+                  <Text variant="bodyStrong" style={styles.flex}>{t(q, { amount: rupees(reward) })}</Text>
+                  <Text style={styles.link}>{on ? '⌃' : '›'}</Text>
+                </Pressable>
+                {on ? <Text style={styles.answer}>{t(a, { amount: rupees(reward) })}</Text> : null}
+              </View>
+            );
+          })}
+        </View>
+
+        <Text variant="small" style={styles.fraud} testID="help-fraud">
+          {t('help.fraudNote')}{' '}
+          <Text style={styles.link} onPress={() => setSheet({ topic: 'fraud' })} accessibilityRole="link">{t('contact.topic.fraud')}</Text>
+        </Text>
       </Screen>
+      <ContactSheet visible={Boolean(sheet)} topic={sheet?.topic} onClose={() => setSheet(null)} code={activeProfile?.code ?? ''} />
     </View>
   );
 }
 
-const styles = StyleSheet.create({ flex: { flex: 1 }, gap: { gap: 14 }, faqRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 }, faq: { flex: 1, gap: 4 } });
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, overflow: 'hidden', paddingVertical: 6 },
+  pad: { paddingHorizontal: 16, paddingVertical: 10 },
+  contact: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 64 },
+  contactIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.blue100, alignItems: 'center', justifyContent: 'center' },
+  link: { color: colors.blue, fontFamily: fonts.body700 },
+  reqRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, minHeight: 56 },
+  seeAll: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16 },
+  faqBlock: { paddingHorizontal: 16 },
+  faqRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
+  answer: { paddingLeft: 44, paddingBottom: 12 },
+  fraud: { color: colors.soft, paddingHorizontal: 4 },
+});
