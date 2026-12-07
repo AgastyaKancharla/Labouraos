@@ -6,6 +6,7 @@ import type { BusinessInterview } from '@/api/types';
 import { v3bQueryKeys } from '@/api/v3b';
 import { Button, Icon, StatusChip, Text } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
+import { useNow } from '@/lib/useNow';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { routes } from '@/navigation/routes';
 import { colors, radius } from '@/theme';
@@ -50,7 +51,7 @@ export function BizCandidate({
   profileId,
   interview,
   candidate,
-  now = Date.now(),
+  now: nowProp,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -60,6 +61,8 @@ export function BizCandidate({
   now?: number;
 }) {
   const { t } = useI18n();
+  const tick = useNow();
+  const now = nowProp ?? tick;
   const api = useCustomerApi();
   const agreement = useQuery({ queryKey: v3bQueryKeys.agreement(profileId), queryFn: () => api.agreement(profileId), enabled: visible && Boolean(profileId), staleTime: 10 * 60_000 });
   const c: CandidateInfo | null =

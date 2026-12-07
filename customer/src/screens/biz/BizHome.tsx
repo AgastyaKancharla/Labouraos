@@ -8,6 +8,7 @@ import type { BusinessHome, BusinessInterview, FirstHireStatus } from '@/api/typ
 import { v3bQueryKeys, type HiringAnswer, type StaffMember } from '@/api/v3b';
 import { Button, Card, StatusChip, TabScreen, Text } from '@/components';
 import { useI18n } from '@/i18n';
+import { useNow } from '@/lib/useNow';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
@@ -81,7 +82,7 @@ export function BizHome({ profileId, home, onRefresh, refreshing, notice }: { pr
   const staff = useQuery({ queryKey: v3bQueryKeys.staff(profileId), queryFn: () => api.staff(profileId) });
   const firstHire = useQuery({ queryKey: queryKeys.firstHire(profileId), queryFn: () => api.firstHire(profileId), retry: false, staleTime: 60_000 });
   const [open, setOpen] = useState<BusinessInterview | null>(null);
-  const now = Date.now();
+  const now = useNow();
   const p = pipelineOf(hiring.data);
   const verified = home.tracker.approval === 'approved';
   const due = home.interviews.filter((iv) => iv.state === 'result_due');

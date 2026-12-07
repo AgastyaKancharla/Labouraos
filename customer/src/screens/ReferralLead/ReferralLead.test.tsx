@@ -12,11 +12,15 @@ const answer = (over: Partial<ReferralLeadsAnswer> = {}): ReferralLeadsAnswer =>
   ...over,
 });
 
+const cfg = { googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: true };
+const on = jest.fn(async () => ({ ...cfg, referralLeads: true }));
+
 const opts = (api: ReturnType<typeof fakeApi>) => ({ api, account: account({ profiles: [refProfile] }), activeProfileId: 'p-ref' });
 
 describe('Send a lead (contract 7.3b)', () => {
   it('5 Dec: a partner who has not finished registering is told to finish first (the server refuses the lead)', async () => {
     const api = fakeApi({
+      config: on,
       referralLeads: jest.fn(async () => answer({ leads: [] })),
       home: jest.fn(async () => refHome({ steps: { terms: 'done', selfie: 'done', idCheck: 'not_started', upi: 'not_started' } })),
       sendReferralLead: jest.fn(),
@@ -27,7 +31,7 @@ describe('Send a lead (contract 7.3b)', () => {
   });
 
   it('name, number and the person’s agreement are enough', async () => {
-    const api = fakeApi({ referralLeads: jest.fn(async () => answer({ leads: [] })), sendReferralLead: jest.fn(async () => ({ leadId: 'l-3', stage: 'with_team' })) });
+    const api = fakeApi({ config: on, referralLeads: jest.fn(async () => answer({ leads: [] })), sendReferralLead: jest.fn(async () => ({ leadId: 'l-3', stage: 'with_team' })) });
     await renderWithApp(<ReferralLeadScreen />, opts(api));
     await waitFor(() => screen.getByTestId('leads-form'));
     await fireEvent.changeText(screen.getByTestId('leads-name'), 'Kiran');
@@ -39,7 +43,7 @@ describe('Send a lead (contract 7.3b)', () => {
   });
 
   it('with who they are and the area too; then our team calls them', async () => {
-    const api = fakeApi({ referralLeads: jest.fn(async () => answer()), sendReferralLead: jest.fn(async () => ({ leadId: 'l-2', stage: 'with_team' })) });
+    const api = fakeApi({ config: on, referralLeads: jest.fn(async () => answer()), sendReferralLead: jest.fn(async () => ({ leadId: 'l-2', stage: 'with_team' })) });
     await renderWithApp(<ReferralLeadScreen />, opts(api));
     await waitFor(() => screen.getByTestId('leads-form'));
     expect(screen.getByTestId('leads-row-l-1')).toHaveTextContent(/Suma.*Needs a job.*Registered/);
@@ -60,8 +64,17 @@ describe('Send a lead (contract 7.3b)', () => {
     expect(api.sendReferralLead).toHaveBeenCalledWith('p-ref', { name: 'Manju Nath', phone: '9876543210', personAgreed: true, kind: 'job_seeker', area: 'BTM Layout' });
   });
 
+  it('config.referralLeads off: only the sharing part, no form and no list', async () => {
+    const api = fakeApi({ config: jest.fn(async () => cfg), home: jest.fn(async () => refHome()), referralLeads: jest.fn(async () => answer()) });
+    await renderWithApp(<ReferralLeadScreen />, opts(api));
+    expect(await screen.findByTestId('ref-share')).toBeTruthy();
+    expect(screen.queryByTestId('leads-form')).toBeNull();
+    expect(screen.queryByTestId('leads-list')).toBeNull();
+    expect(api.referralLeads).not.toHaveBeenCalled();
+  });
+
   it('switched off on the server: no form, the list still shows', async () => {
-    const api = fakeApi({ referralLeads: jest.fn(async () => answer({ open: false })) });
+    const api = fakeApi({ config: on, referralLeads: jest.fn(async () => answer({ open: false })) });
     await renderWithApp(<ReferralLeadScreen />, opts(api));
     await waitFor(() => screen.getByTestId('leads-closed'));
     expect(screen.queryByTestId('leads-form')).toBeNull();
