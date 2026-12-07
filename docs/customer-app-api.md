@@ -141,7 +141,8 @@ Response:
   "sessionDays": 90,
   "referralLeads": false,
   "workerLeftReports": false,
-  "smsCodes": true
+  "smsCodes": true,
+  "support": { "phone": "+91 80 4567 8900", "email": "help@laboura.com" }
 }
 ```
 
@@ -155,6 +156,9 @@ the partners' "Send a lead" form (§7.3b) is switched on (`CUSTOMER_REFERRAL_LEA
 `workerLeftReports`: the businesses' "a worker left" report (§8.2, `CUSTOMER_WORKER_LEFT_REPORTS=on`).
 `smsCodes`: a code may be asked for by SMS (`channel: "sms"`); false while SMS is off on the
 server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 SMS_NOT_AVAILABLE`.
+`support` (owner, 7 Dec 2026): "Contact Laboura" — `SUPPORT_PHONE` / `SUPPORT_EMAIL` on the server; each is `null` when
+unset or when it does not look like a phone number (8–15 digits, optional leading `+`, spaces or dashes) or an email,
+and the app then hides that way of contact.
 
 ---
 
