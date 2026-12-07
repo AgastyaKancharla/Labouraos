@@ -1,6 +1,6 @@
 import {
   TeleCmiTelephonyProvider,
-  TELECMI_CLICK_TO_CALL_URL,
+  TELECMI_CLICK_TO_CALL_URL, TELECMI_CHUB_CLICK_TO_CALL_URL,
   mapTeleCmiReport,
   plausiblePhone,
   safeTeleCmiFilename,
@@ -165,6 +165,18 @@ describe('TeleCMI calling company', () => {
       expect(url).toBe(TELECMI_CLICK_TO_CALL_URL);
       expect(JSON.parse(init.body)).toEqual({ agent_id: '101_1111112', token: 'app-secret', to: '9900011122', custom: 'cr-1' });
       expect(provider.getCapacity().vendor).toBe('telecmi');
+    });
+
+    it('on the newer chub platform (TELECMI_PLATFORM=chub): its own address and field names, agent mobile first', async () => {
+      const fetchImpl = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ code: 200, msg: 'Call initiated', request_id: 'req-2' }) });
+      const provider = new TeleCmiTelephonyProvider({} as never, {} as never, { secret: 'app-secret', agents, fetchImpl: fetchImpl as never, platform: 'chub' });
+      const result = await provider.initiateOutboundCall({ agentPhone: '+919812300001', customerPhone: '+919900011122', recordCall: true, metadata: { callRecordId: 'cr-2' } });
+      expect(result).toMatchObject({ callId: 'req-2', status: 'initiated' });
+      const [url, init] = fetchImpl.mock.calls[0];
+      expect(url).toBe(TELECMI_CHUB_CLICK_TO_CALL_URL);
+      expect(JSON.parse(init.body)).toEqual({
+        user_id: '101_1111112', secret: 'app-secret', to: 919900011122, extra_params: { custom: 'cr-2' }, webrtc: false, followme: true,
+      });
     });
 
     it('says why when the agent has no TeleCMI id, the secret is missing or TeleCMI refuses', async () => {
