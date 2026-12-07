@@ -15,8 +15,7 @@ import { colors, fonts, radius } from '@/theme';
 import { clearDraft, useDraft } from '@/lib/drafts';
 import { RegisterOtpStep } from '../shared/RegisterOtpStep';
 import { businessTypeChoices, contactRoleChoices, heardFromChoices } from '../shared/choices';
-import { emptyBusiness, emptyStaffRow, toBusinessForm, validateBusiness, type BusinessErrors } from './form';
-import { BUSINESS_TYPE_EMOJI, TRADE_EMOJI } from './emojis';
+import { BUSINESS_TYPE_OTHER_MAX, OTHER_STAFF_TRADE, emptyBusiness, emptyStaffRow, staffTradeName, toBusinessForm, validateBusiness, type BusinessErrors } from './form';
 import { FieldError, StaffRoleCard } from './StaffRoleCard';
 import { fill, usePrefill } from '@/lib/prefill';
 
@@ -136,10 +135,10 @@ export default function RegisterBusiness() {
   const docsAdded = [draft.gstin, draft.fssai, draft.shopEstablishment, draft.udyamOrTradeLicence, draft.pan].filter((v) => v.trim()).length;
   const summary: { key: string; step: number; label: string; value: string }[] = [
     { key: 'you', step: 0, label: t('wizbiz.sumYou'), value: [draft.contactName.trim(), draft.contactRole ? t(`contactRole.${draft.contactRole}`) : ''].filter(Boolean).join(' · ') },
-    { key: 'business', step: 1, label: t('business.sectionBusiness'), value: [draft.boardName.trim(), draft.businessType ? t(`bizType.${draft.businessType}`) : ''].filter(Boolean).join(' · ') },
+    { key: 'business', step: 1, label: t('business.sectionBusiness'), value: [draft.boardName.trim(), draft.businessType === 'other' && (draft.businessTypeOther ?? '').trim() ? (draft.businessTypeOther ?? '').trim() : draft.businessType ? t(`bizType.${draft.businessType}`) : ''].filter(Boolean).join(' · ') },
     { key: 'size', step: 2, label: t('wizbiz.sumSize'), value: peopleLine },
     { key: 'address', step: 3, label: t('business.sectionAddress'), value: [draft.shopNumber.trim(), draft.street.trim(), `${draft.area} ${draft.pincode}`.trim()].filter(Boolean).join(', ') },
-    { key: 'staff', step: 4, label: t('business.sectionStaff'), value: draft.staffNeeded.filter((r) => r.trade).map((r) => `${r.trade} × ${r.count ?? 1}`).join(' · ') },
+    { key: 'staff', step: 4, label: t('business.sectionStaff'), value: draft.staffNeeded.filter((r) => r.trade).map((r) => `${staffTradeName(r) || t('wizbiz.tradeOther')} × ${r.count ?? 1}`).join(' · ') },
     { key: 'papers', step: 5, label: t('wizbiz.sumPapers'), value: draft.noDocuments ? t('business.noDocuments') : docsAdded > 0 ? t('wizbiz.sumPapersAdded', { n: docsAdded }) : t('wizbiz.sumPapersNone') },
   ];
 
@@ -174,10 +173,20 @@ export default function RegisterBusiness() {
               values={draft.businessType ? [draft.businessType] : []}
               onChange={(v) => set('businessType', (v[0] ?? '') as typeof draft.businessType)}
               max={1}
-              options={businessTypeChoices(t).map((c) => ({ value: c.value, label: c.label, emoji: BUSINESS_TYPE_EMOJI[c.value] }))}
+              options={businessTypeChoices(t).map((c) => ({ value: c.value, label: c.label }))}
               testID="biz-type"
             />
             <FieldError message={err('businessType')} testID="biz-type-error" />
+            {draft.businessType === 'other' ? (
+              <TextField
+                label={t('wizbiz.typeOtherLabel')}
+                value={draft.businessTypeOther ?? ''}
+                onChangeText={(v) => set('businessTypeOther', v.slice(0, BUSINESS_TYPE_OTHER_MAX))}
+                error={err('businessTypeOther')}
+                required
+                testID="biz-type-other-name"
+              />
+            ) : null}
             <TextField label={t('business.boardName')} value={draft.boardName} onChangeText={(v) => set('boardName', v)} error={err('boardName')} required testID="biz-board-name" />
             {legalOpen ? (
               <TextField label={t('business.legalName')} value={draft.legalName} onChangeText={(v) => set('legalName', v)} hint={t('business.legalNameHint')} testID="biz-legal-name" />
@@ -276,7 +285,7 @@ export default function RegisterBusiness() {
             <TileGrid
               values={pickedTrades}
               onChange={pickTrades}
-              options={trades.map((tr) => ({ value: tr.name, label: tr.name, emoji: TRADE_EMOJI[tr.name] }))}
+              options={[...trades.map((tr) => ({ value: tr.name, label: tr.name })), { value: OTHER_STAFF_TRADE, label: t('wizbiz.tradeOther') }]}
               testID="biz-staff-tiles"
             />
             {errors.staff || Object.keys(errors).some((k) => k.startsWith('staffTrade')) ? <FieldError message={t('wizbiz.pickJob')} testID="biz-staff-error" /> : null}

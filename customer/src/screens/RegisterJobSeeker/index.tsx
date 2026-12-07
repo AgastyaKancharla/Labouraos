@@ -19,7 +19,7 @@ import { rupees } from '@/lib/money';
 import { ageOn } from '@/lib/validate';
 import { RegisterOtpStep } from '../shared/RegisterOtpStep';
 import { heardFromChoices, shiftChoices, spokenLanguageChoices } from '../shared/choices';
-import { MAX_TRADES, OTHER_TRADE, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, tradeEmoji, validateJobSeeker } from './form';
+import { MAX_TRADES, OTHER_TRADE, checkAge, emptyJobSeeker, salaryHint, toJobSeekerForm, validateJobSeeker } from './form';
 import { fill, usePrefill } from '@/lib/prefill';
 
 /**
@@ -32,7 +32,6 @@ import { fill, usePrefill } from '@/lib/prefill';
 const STEP_KEYS = ['age', 'work', 'you', 'lang', 'where', 'when', 'pay', 'check'] as const;
 const LAST = STEP_KEYS.length - 1;
 const TRAVEL_KM = ['2', '5', '10', '15', '20', '30'];
-const SHIFT_EMOJI: Record<string, string> = { day: '☀️', night: '🌙', rotational: '🔄' };
 
 export default function RegisterJobSeeker() {
   const { t } = useI18n();
@@ -162,8 +161,8 @@ export default function RegisterJobSeeker() {
 
   const areaChoices: Choice[] = areas.map((a) => ({ value: a.name, label: a.name }));
   const tradeOptions: Opt[] = [
-    ...trades.map((tr) => ({ value: tr.name, label: tr.name, emoji: tradeEmoji(tr.name) })),
-    { value: OTHER_TRADE, label: t('wizjs.somethingElse'), emoji: '➕' },
+    ...trades.map((tr) => ({ value: tr.name, label: tr.name })),
+    { value: OTHER_TRADE, label: t('wizjs.somethingElse') },
   ];
   const pickedTrades = draft.trades.map((r) => r.trade).filter(Boolean);
   const pickTrades = (values: string[]) =>
@@ -187,7 +186,7 @@ export default function RegisterJobSeeker() {
     { value: 'today', label: t('wizjs.today') },
     { value: 'tomorrow', label: t('wizjs.tomorrow') },
     { value: 'week', label: t('wizjs.inAWeek') },
-    { value: 'pick', label: t('form.pickDate'), emoji: '📅' },
+    { value: 'pick', label: t('form.pickDate') },
   ];
   const pickWhen = (value: string) => {
     if (value === 'pick') return setWhenPick(true);
@@ -386,7 +385,7 @@ export default function RegisterJobSeeker() {
           <ChoicePills
             values={draft.shift ? [draft.shift] : []}
             onChange={(v) => set('shift', v[0] as typeof draft.shift)}
-            options={shiftChoices(t).map((c) => ({ value: c.value, label: c.label, emoji: SHIFT_EMOJI[c.value] }))}
+            options={shiftChoices(t).map((c) => ({ value: c.value, label: c.label }))}
             testID="js-shift"
           />
           {errors.shift ? <Text variant="small" style={styles.errorText} testID="js-shift-error">{t(errors.shift as Parameters<typeof t>[0])}</Text> : null}

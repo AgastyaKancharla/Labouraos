@@ -719,6 +719,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
           name: f.boardName,
           legalName: f.legalName,
           businessType: f.businessType,
+          ...(f.businessType === 'other' && f.businessTypeOther ? { businessTypeOther: f.businessTypeOther } : {}),
           employeeCountBand: f.employeeBand,
           ...(f.yearsBand ? { yearsInOperationBand: f.yearsBand } : {}),
           shopNumber: f.shopNumber,

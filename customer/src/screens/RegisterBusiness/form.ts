@@ -3,8 +3,15 @@ import type { MessageKey } from '@/i18n';
 import { isEmail, isGstin, isPincode } from '@/lib/validate';
 import { experienceYears } from '../shared/choices';
 
+/** The job picker's "Other": the job's own name is typed in `otherName`. */
+export const OTHER_STAFF_TRADE = '__other__';
+/** The longest typed "what kind of business" the server keeps. */
+export const BUSINESS_TYPE_OTHER_MAX = 80;
+
 export interface StaffRow {
   trade: string;
+  /** Typed when `trade` is OTHER_STAFF_TRADE (an older saved draft has none). */
+  otherName?: string;
   count: number | null;
   salaryMinPaise: number | null;
   salaryMaxPaise: number | null;
@@ -20,6 +27,8 @@ export interface BusinessDraft {
   boardName: string;
   legalName: string;
   businessType: '' | BusinessType;
+  /** Typed when the business type is "other" (an older saved draft has none). */
+  businessTypeOther?: string;
   employeeBand: '' | EmployeeBand;
   yearsBand: '' | YearsBand;
   openingTime: string;
@@ -43,7 +52,10 @@ export interface BusinessDraft {
   heardFrom: HeardFrom;
 }
 
-export const emptyStaffRow = (): StaffRow => ({ trade: '', count: 1, salaryMinPaise: null, salaryMaxPaise: null, shift: 'day', startDate: '', experience: '' });
+/** The job's name as the server gets it: the typed word for "Other". */
+export const staffTradeName = (row: Pick<StaffRow, 'trade' | 'otherName'>): string => (row.trade === OTHER_STAFF_TRADE ? (row.otherName ?? '').trim() : row.trade);
+
+export const emptyStaffRow = (): StaffRow => ({ trade: '', otherName: '', count: 1, salaryMinPaise: null, salaryMaxPaise: null, shift: 'day', startDate: '', experience: '' });
 
 export const emptyBusiness = (): BusinessDraft => ({
   contactName: '',
@@ -51,6 +63,7 @@ export const emptyBusiness = (): BusinessDraft => ({
   boardName: '',
   legalName: '',
   businessType: '',
+  businessTypeOther: '',
   employeeBand: '',
   yearsBand: '',
   openingTime: '',
@@ -83,6 +96,7 @@ export function validateBusiness(d: BusinessDraft): BusinessErrors {
   if (!d.contactRole) e.contactRole = 'form.required';
   if (d.boardName.trim().length < 2) e.boardName = 'form.required';
   if (!d.businessType) e.businessType = 'form.required';
+  if (d.businessType === 'other' && (d.businessTypeOther ?? '').trim().length < 2) e.businessTypeOther = 'form.required';
   if (!d.employeeBand) e.employeeBand = 'form.required';
   if (d.visitDate && !d.visitTime) e.visitTime = 'form.required';
   if (d.street.trim().length < 2) e.street = 'form.required';
@@ -93,6 +107,7 @@ export function validateBusiness(d: BusinessDraft): BusinessErrors {
   if (d.staffNeeded.length === 0) e.staff = 'business.staffNeeded';
   d.staffNeeded.forEach((row, i) => {
     if (!row.trade) e[`staffTrade${i}`] = 'form.required';
+    else if (row.trade === OTHER_STAFF_TRADE && (row.otherName ?? '').trim().length < 2) e[`staffOther${i}`] = 'form.required';
     if (!row.count || row.count < 1) e[`staffCount${i}`] = 'form.required';
     // The agent form needs the full row: salary range, shift and start date.
     if (!row.salaryMinPaise) e[`staffMin${i}`] = 'form.required';
@@ -130,6 +145,7 @@ export function toBusinessForm(d: BusinessDraft, areas: Area[] = []): BusinessFo
     boardName: d.boardName.trim(),
     legalName: d.legalName.trim() || d.boardName.trim(),
     businessType: d.businessType as BusinessType,
+    ...(d.businessType === 'other' ? { businessTypeOther: (d.businessTypeOther ?? '').trim().slice(0, BUSINESS_TYPE_OTHER_MAX) } : {}),
     employeeBand: d.employeeBand as EmployeeBand,
     yearsBand: d.yearsBand || null,
     openingTime: d.openingTime || null,
@@ -143,7 +159,7 @@ export function toBusinessForm(d: BusinessDraft, areas: Area[] = []): BusinessFo
     documents: docs,
     noDocuments: d.noDocuments,
     staffNeeded: d.staffNeeded.map((row) => ({
-      trade: row.trade,
+      trade: staffTradeName(row),
       count: row.count ?? 1,
       salaryMinPaise: row.salaryMinPaise ?? 0,
       salaryMaxPaise: row.salaryMaxPaise ?? 0,

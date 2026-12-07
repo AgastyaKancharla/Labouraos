@@ -21,11 +21,6 @@ import { businessTypeChoices } from '../shared/choices';
 import { emptyReferral, toReferralForm, validateReferral, type ReferralErrors } from './form';
 import { fill, usePrefill } from '@/lib/prefill';
 
-const KIND_EMOJI = { auto_driver: '🛺', shop_staff: '🧑‍💼', shop_owner: '🏪', security_guard: '🛡️', existing_worker: '👷', other: '➕' } as const;
-const BIZ_EMOJI: Record<string, string> = {
-  restaurant_hotel: '🍽️', bakery: '🥐', retail_shop: '🏪', supermarket: '🛒', apartment_society: '🏢', office: '💼', factory: '🏭',
-  warehouse: '📦', hospital_clinic: '🏥', construction: '🏗️', security_agency: '🛡️', salon: '💇', other: '➕',
-};
 const STEP_FIELDS = [['name', 'partnerType'], ['individualKind', 'businessType', 'businessName'], ['area', 'pincode'], ['whatsappPhone']];
 
 /**
@@ -110,8 +105,8 @@ export default function RegisterReferral() {
     );
   }
 
-  const kindOpts: Opt[] = (['auto_driver', 'shop_staff', 'shop_owner', 'security_guard', 'existing_worker', 'other'] as const).map((v) => ({ value: v, label: t(`refKind.${v}`), emoji: KIND_EMOJI[v] }));
-  const bizOpts: Opt[] = businessTypeChoices(t).map((c) => ({ value: c.value, label: c.label, emoji: BIZ_EMOJI[c.value] }));
+  const kindOpts: Opt[] = (['auto_driver', 'shop_staff', 'shop_owner', 'security_guard', 'existing_worker', 'other'] as const).map((v) => ({ value: v, label: t(`refKind.${v}`) }));
+  const bizOpts: Opt[] = businessTypeChoices(t).map((c) => ({ value: c.value, label: c.label }));
   const kindLabel = kindOpts.find((o) => o.value === draft.individualKind)?.label ?? '';
   const bizLabel = bizOpts.find((o) => o.value === draft.businessType)?.label ?? '';
   const last4 = account?.phoneLast4 ?? '';

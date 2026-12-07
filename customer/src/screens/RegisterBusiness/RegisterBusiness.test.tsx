@@ -4,7 +4,7 @@ import { ApiError } from '@/api/errors';
 import { todayKeyIst } from '@/components/form';
 import { account, bizProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
-import { emptyBusiness, toBusinessForm, validateBusiness } from './form';
+import { OTHER_STAFF_TRADE, emptyBusiness, emptyStaffRow, toBusinessForm, validateBusiness } from './form';
 import RegisterBusiness from './index';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
@@ -75,6 +75,41 @@ describe('business form rules', () => {
     await fillYou();
     expect(screen.queryByTestId('biz-type-household')).toBeNull();
     expect(screen.getByTestId('biz-type-bakery')).toBeTruthy();
+  });
+});
+
+describe('"Other" on the pickers (8 Dec: no pictures; Other opens a typing box)', () => {
+  it('needs the typed kind of business when the type is other, and sends it only then', () => {
+    expect(validateBusiness({ ...emptyBusiness(), businessType: 'other' }).businessTypeOther).toBe('form.required');
+    expect(validateBusiness({ ...emptyBusiness(), businessType: 'other', businessTypeOther: 'Tuition centre' }).businessTypeOther).toBeUndefined();
+    expect(toBusinessForm({ ...emptyBusiness(), businessType: 'other', businessTypeOther: ' Tuition centre ' }).businessTypeOther).toBe('Tuition centre');
+    expect(toBusinessForm({ ...emptyBusiness(), businessType: 'bakery', businessTypeOther: 'left over' }).businessTypeOther).toBeUndefined();
+  });
+
+  it('needs a typed job name for the Other job, and sends that word as the job', () => {
+    const row = { ...emptyStaffRow(), trade: OTHER_STAFF_TRADE };
+    expect(validateBusiness({ ...emptyBusiness(), staffNeeded: [row] }).staffOther0).toBe('form.required');
+    const named = { ...row, otherName: ' Tailor ', salaryMinPaise: 1, salaryMaxPaise: 2, startDate: '2026-12-09', experience: '0' };
+    expect(validateBusiness({ ...emptyBusiness(), staffNeeded: [named] }).staffOther0).toBeUndefined();
+    expect(toBusinessForm({ ...emptyBusiness(), staffNeeded: [named] }).staffNeeded[0]?.trade).toBe('Tailor');
+  });
+
+  it('shows the box only after Other is tapped, on the business type and on the job picker', async () => {
+    await renderWithApp(<RegisterBusiness />, { account: account() });
+    await fillYou();
+    expect(screen.queryByTestId('biz-type-other-name')).toBeNull();
+    await fireEvent.press(screen.getByTestId('biz-type-other'));
+    expect(screen.getByTestId('biz-type-other-name')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('biz-type-other-name'), 'Tuition centre');
+    await fireEvent.changeText(screen.getByTestId('biz-board-name'), 'Bright Minds');
+    await next();
+    await fireEvent.press(screen.getByTestId('biz-employees-1-5'));
+    await next();
+    await fillWhere();
+    await next();
+    expect(screen.queryByTestId('biz-staff-other-0')).toBeNull();
+    await fireEvent.press(screen.getByTestId(`biz-staff-tiles-${OTHER_STAFF_TRADE}`));
+    expect(screen.getByTestId('biz-staff-other-0')).toBeTruthy();
   });
 });
 
