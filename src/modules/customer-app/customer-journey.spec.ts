@@ -9,7 +9,7 @@ describe('CustomerJourneyService', () => {
   const pricing = { current: jest.fn(async () => ({ jobSeekerGuaranteeDays: 30 })) };
   const HOUR = 60 * 60 * 1000;
 
-  const vacancy = { tradeSkill: 'Housekeeping', roleTitle: null, locality: 'JP Nagar', salaryMinPaise: 1700000, salaryMaxPaise: 1900000, salaryPeriod: 'monthly' };
+  const vacancy = { tradeSkill: 'Housekeeping', roleTitle: null, locality: 'JP Nagar', salaryMinPaise: 1700000, salaryMaxPaise: 1900000, salaryPeriod: 'monthly', interviewType: 'walk_in' };
   const business = { name: 'Sri Sai Tea Stall', address: '12, 8th Phase', locality: 'JP Nagar', latitude: 12.9, longitude: 77.58 };
 
   function interview(over: Record<string, unknown> = {}) {
@@ -19,7 +19,7 @@ describe('CustomerJourneyService', () => {
       offerSentAt: new Date(NOW.getTime() - 2 * HOUR), replyDueAt: new Date(NOW.getTime() + 20 * HOUR),
       candidateRespondedAt: null, businessDetailsSentAt: null, needsNewTimeAt: null, resultRecordedAt: null,
       result: null, resultReason: null, selectedSalaryPaise: null, selectedJoiningDate: null,
-      cancelReason: null, cancelledAt: null, rescheduledAt: null, updatedAt: NOW, rescheduledTo: null,
+      cancelReason: null, cancelledAt: null, rescheduledAt: null, updatedAt: NOW, rescheduledTo: null, interviewType: null,
       vacancy, business,
       ...over,
     };
@@ -93,14 +93,15 @@ describe('CustomerJourneyService', () => {
     it('a booked interview (details sent) names the business; one confirmed without details does not', async () => {
       const { service } = setup({
         interviews: [
-          interview({ id: 'iv-1', status: 'confirmed', businessDetailsSentAt: NOW, candidateRespondedAt: NOW }),
+          interview({ id: 'iv-1', status: 'confirmed', businessDetailsSentAt: NOW, candidateRespondedAt: NOW, interviewType: 'phone' }),
           interview({ id: 'iv-2', status: 'confirmed', businessDetailsSentAt: null, candidateRespondedAt: new Date(NOW.getTime() - HOUR) }),
         ],
       });
       const out = await service.journey('acc-1', 'p-1');
       const [a, b] = out.entries;
-      expect(a).toMatchObject({ kind: 'interview_booked', businessName: 'Sri Sai Tea Stall', address: '12, 8th Phase', canAskTimeChange: true });
-      expect(b).toMatchObject({ kind: 'interview_booked', businessName: null, address: null });
+      expect(a).toMatchObject({ kind: 'interview_booked', businessName: 'Sri Sai Tea Stall', address: '12, 8th Phase', canAskTimeChange: true, interviewType: 'phone' });
+      // 7 Dec 2026: an older booking with no type on a walk-in vacancy is in person.
+      expect(b).toMatchObject({ kind: 'interview_booked', businessName: null, address: null, interviewType: 'in_person' });
     });
 
     it('declined / no reply / no-show carry the hit (a reversed hit does not count); declined never names the business', async () => {

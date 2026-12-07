@@ -9,6 +9,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { InterviewService } from '../vacancy/interview.service';
 import { TIME_CHANGE_TASK_KIND } from '../vacancy/interview-change';
 import { customerMayAskTimeChange } from './customer-interview-change.service';
+import { CustomerInterviewType, customerInterviewType } from './customer-interview-type';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A job seeker is paused after this many hits (guide, Hits); the Home card uses the same number. */
@@ -38,6 +39,8 @@ export interface JourneyEntry {
   salaryMaxPaise?: number | null;
   salaryPeriod?: string | null;
   startsAt?: Date;
+  /** 7 Dec 2026: in person or by phone (customer-interview-type.ts); interview entries only. */
+  interviewType?: CustomerInterviewType | null;
   replyDueAt?: Date | null;
   businessName?: string | null;
   address?: string | null;
@@ -133,8 +136,9 @@ export class CustomerJourneyService {
           cancelledAt: true,
           rescheduledAt: true,
           updatedAt: true,
+          interviewType: true,
           rescheduledTo: { select: { slotStartsAt: true } },
-          vacancy: { select: { tradeSkill: true, roleTitle: true, locality: true, salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true } },
+          vacancy: { select: { tradeSkill: true, roleTitle: true, locality: true, salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true, interviewType: true } },
           business: { select: { name: true, address: true, locality: true, latitude: true, longitude: true } },
         },
       }),
@@ -193,6 +197,7 @@ export class CustomerJourneyService {
         salaryMaxPaise: iv.vacancy.salaryMaxPaise ?? iv.vacancy.salaryMinPaise,
         salaryPeriod: iv.vacancy.salaryPeriod ?? 'monthly',
         startsAt: iv.slotStartsAt,
+        interviewType: customerInterviewType(iv.interviewType, iv.vacancy.interviewType),
         // No-bypass: the business only once the interview was booked and its details sent.
         businessName: booked ? iv.business.name : null,
         address: booked ? iv.business.address : null,

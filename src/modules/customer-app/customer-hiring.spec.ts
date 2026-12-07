@@ -23,7 +23,7 @@ describe('CustomerHiringService (business: hiring, vacancy page, owner actions, 
     return {
       id: 'iv-1', status: 'confirmed', slotStartsAt: new Date('2026-12-06T08:00:00.000Z'), slotEndsAt: new Date('2026-12-06T09:00:00.000Z'),
       result: null, resultReason: null, resultRecordedAt: null, needsNewTimeAt: null, candidateArrivedAt: null, cancelledAt: null, cancelReason: null,
-      jobSeekerId: 'js-1', vacancy: { code: 'VC-00018', tradeSkill: 'Housekeeping' }, jobSeeker: jobSeeker(), ...extra,
+      jobSeekerId: 'js-1', interviewType: 'at_shop', vacancy: { code: 'VC-00018', tradeSkill: 'Housekeeping', interviewType: 'scheduled' }, jobSeeker: jobSeeker(), ...extra,
     };
   }
 
@@ -126,7 +126,7 @@ describe('CustomerHiringService (business: hiring, vacancy page, owner actions, 
     const byName = Object.fromEntries(page.pipeline.map((p) => [p.candidate.firstName, p.stage]));
     expect(byName).toEqual({ Ravi: 'interview_booked', Prakash: 'shown', Suma: 'fee_paid' });
     expect(page.pipeline[0]!.stage).toBe('fee_paid');
-    expect(page.interviews.upcoming[0]).toMatchObject({ id: 'iv-1', state: 'upcoming', candidate: { firstName: 'Ravi', trade: 'Housekeeping' } });
+    expect(page.interviews.upcoming[0]).toMatchObject({ id: 'iv-1', state: 'upcoming', interviewType: 'in_person', candidate: { firstName: 'Ravi', trade: 'Housekeeping' } });
     expect(page.interviews.past[0]).toMatchObject({ id: 'iv-2', state: 'result_sent', result: 'selected' });
     expect(JSON.stringify(page)).not.toMatch(/Kumar|Devi|Rao|98765/);
   });

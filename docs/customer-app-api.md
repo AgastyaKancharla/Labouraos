@@ -699,7 +699,12 @@ The answer depends on the profile kind (`kind`).
 - `interview`: `null` until an interview is **booked**. Then
   `{ "at": "…", "businessName": "…", "address": "…", "latitude": …, "longitude": …, "replyBy": "…", "state": "booked" }`.
   **The business name and address never appear before an interview is booked**
-  (no-bypass rule).
+  (no-bypass rule). `interviewType` (7 Dec 2026): `'in_person' | 'phone' | null` — see "Interview type" below.
+- **Interview type** (owner, 7 Dec 2026; `customer-interview-type.ts`), on the job seeker Home `interview`, every
+  interview entry of `/journey` (§23) and every business interview card (Home `interviews[]`, vacancy page
+  `interviews.upcoming/past[]`, §22): from `Interview.interviewType` — `phone` and `in_shop_call` (the call from the
+  shop is the interview) → `phone`; `at_shop`, `walk_in`, `laboura_office` → `in_person`; an older booking with no
+  type → `in_person` when the vacancy is walk-in, else `null` (not known; the app shows no type).
 - `refund.state`: `none`, `not_owed`, `due` (`dueOn` set), `with_finance`, `paid`
   (`paidAt`, `reference` = UPI reference). Status only; refunds are released by a person.
 - `nextAction`: `open_registration_link`, `wait_for_id_check`, `pay`, `wait_for_payment_confirmation`,
@@ -1626,8 +1631,8 @@ pastNextBefore } }`.
 - `pipeline[]`: `{ candidate: { firstName, age, trade, yearsExperience, languages, photoUrl }, shownAt, stage, interview:
   { id, startsAt, state, result, reason }|null, placement: { joinedOn, joiningOn, salaryPaise }|null }`; `stage` ∈
   `shown | interview_booked | came | did_not_come | selected | not_selected | fee_paid | joined | left`, furthest first.
-- `interviews.upcoming/past[]`: the Home `BusinessInterview` card shape; `state` adds `cancelled` and `did_not_come`
-  for history. Past interviews are kept for good (50 per page; pass `pastNextBefore` as `pastBefore`).
+- `interviews.upcoming/past[]`: the Home `BusinessInterview` card shape (with `interviewType`, §7.1); `state` adds
+  `cancelled` and `did_not_come` for history. Past interviews are kept for good (50 per page; pass `pastNextBefore` as `pastBefore`).
 - `canConfirm`: the vacancy waits for confirmation and the signed-in number is the vacancy's contact person.
 
 **`PATCH /me/profiles/:pid/vacancies/:vid`** (owner) — `{ openings?, salaryMinPaise?, salaryMaxPaise?, salaryPeriod?,
@@ -1675,7 +1680,7 @@ Code: `customer-journey.service.ts`, `customer-payments.service.ts`, `customer-p
 ```
 { guarantee: { day, of: 30, startsAt, endsAt } | null,
   counts: { shared, offers, interviews, hits, hitsMax: 3 },
-  entries: [{ id, kind, at, trade, area?, salaryMinPaise?, salaryMaxPaise?, salaryPeriod?, startsAt?,
+  entries: [{ id, kind, at, trade, area?, salaryMinPaise?, salaryMaxPaise?, salaryPeriod?, startsAt?, interviewType?,
     replyDueAt?, businessName?, address?, latitude?, longitude?, result?, resultReason?,
     selectedSalaryPaise?, joiningDate?, hit?, interviewId?, canReply?, needsNewTime?,
     canAskTimeChange?, timeChangeRequested?, cancelReason?, newStartsAt? }],
@@ -1686,6 +1691,7 @@ Code: `customer-journey.service.ts`, `customer-payments.service.ts`, `customer-p
 `interview_missed`, `interview_cancelled`, `interview_rescheduled` (`newStartsAt`), `joined`. Newest first,
 the last 100 of each source. **No-bypass:** `businessName`, `address` and the pin only once the interview
 was booked (its details sent); never on `shared`, an offer, a declined offer or one not answered.
+`interviewType` (interview entries): `'in_person' | 'phone' | null` (§7.1, 7 Dec 2026).
 `hit` = a live (not reversed) hit on that interview. `offered` rows with `needsNewTime` are a "yes" after
 the slot ended (his agent gives a new time).
 

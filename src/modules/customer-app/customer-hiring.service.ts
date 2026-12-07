@@ -17,6 +17,7 @@ import { candidateAge, interviewResultOpensAt } from '../vacancy/interview-resul
 import { VacancyConfirmationService } from '../vacancy/vacancy-confirmation.service';
 import { VacancyService } from '../vacancy/vacancy.service';
 import { customerMayAskTimeChange } from './customer-interview-change.service';
+import { customerInterviewType } from './customer-interview-type';
 import { CustomerWorkersService } from './customer-workers.service';
 
 type Body = Record<string, unknown>;
@@ -64,8 +65,8 @@ const FILLED_PLACEMENT = ['confirmed', 'active', 'completed', 'guarantee_ended']
 
 const INTERVIEW_SELECT = {
   id: true, status: true, slotStartsAt: true, slotEndsAt: true, result: true, resultReason: true, resultRecordedAt: true,
-  needsNewTimeAt: true, candidateArrivedAt: true, cancelledAt: true, cancelReason: true, jobSeekerId: true,
-  vacancy: { select: { code: true, tradeSkill: true } },
+  needsNewTimeAt: true, candidateArrivedAt: true, cancelledAt: true, cancelReason: true, jobSeekerId: true, interviewType: true,
+  vacancy: { select: { code: true, tradeSkill: true, interviewType: true } },
   jobSeeker: {
     select: {
       name: true, dateOfBirth: true, photoStoragePath: true,
@@ -371,6 +372,7 @@ export class CustomerHiringService {
       trade: iv.vacancy.tradeSkill,
       startsAt: iv.slotStartsAt,
       endsAt: iv.slotEndsAt,
+      interviewType: customerInterviewType(iv.interviewType, iv.vacancy.interviewType),
       resultOpensAt: opensAt,
       state: interviewState(iv, now),
       result: recorded ? iv.result : null,
