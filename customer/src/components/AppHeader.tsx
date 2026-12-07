@@ -23,6 +23,8 @@ interface Props {
    * curve itself, under its hero card). Default: the swoosh curve.
    */
   flat?: boolean;
+  /** 7 Dec 2026 redesign: a headset button that opens "Contact Laboura" (job seeker Home). */
+  onContact?: () => void;
 }
 
 /**
@@ -33,7 +35,7 @@ interface Props {
  * App v3 (6 Dec 2026): no menu any more — My profiles, Help, Privacy,
  * Settings and Sign out live in the Me tab. Followed by the colour swoosh.
  */
-export function AppHeader({ title, subtitle, onBack, showAccountActions = false, flat = false }: Props) {
+export function AppHeader({ title, subtitle, onBack, showAccountActions = false, flat = false, onContact }: Props) {
   const insets = useSafeAreaInsets();
   const { t, language } = useI18n();
   const languageLabel = LANGUAGES.find((l) => l.code === language)?.label ?? 'EN';
@@ -75,6 +77,11 @@ export function AppHeader({ title, subtitle, onBack, showAccountActions = false,
                 <Icon name="globe" size={18} color={colors.white} />
                 <Text style={styles.languageText}>{languageLabel}</Text>
               </Pressable>
+              {onContact ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={t('contact.title')} onPress={onContact} style={styles.iconButton} hitSlop={6} testID="header-contact">
+                  <Icon name="headset" size={22} color={colors.white} />
+                </Pressable>
+              ) : null}
               <Bell />
             </>
           ) : null}

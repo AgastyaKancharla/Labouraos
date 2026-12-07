@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -20,6 +20,7 @@ import { NextStepCard } from './NextStepCard';
 import { ReferralHomeView } from './ReferralHome';
 import { WhatsHappening } from './WhatsHappening';
 import { UpdatedTerms } from '../UpdatedTerms';
+import { ContactSheet } from '../shared/ContactSheet';
 
 /**
  * Home for the profile picked in Me → My profiles (remembered on the phone).
@@ -42,6 +43,7 @@ export default function Home() {
   const { refetch } = home;
   const { data, offlineSince } = useOfflineCopy<ProfileHome>(profileId ? `home-${profileId}` : null, home);
   const now = useNow();
+  const [contact, setContact] = useState(false);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
@@ -55,12 +57,27 @@ export default function Home() {
   const roleLine = `${t(`kind.${activeProfile.kind}`)}${activeProfile.code ? ` · ${activeProfile.code}` : ''}`;
   const hero = { eyebrow: roleLine, title: activeProfile.displayName };
   const blocked = !!data?.legal?.needsReconsent;
-  const belowHero = data && !blocked ? <NextStepCard profileId={profileId} home={data} /> : null;
+  // 7 Dec 2026 redesign: the job seeker's Home draws its own navy top, "now" card and help card.
+  const jobSeeker = activeProfile.kind === 'job_seeker';
+  const code = (data && 'code' in data ? data.code : null) ?? activeProfile.code ?? '';
+  const belowHero = data && !blocked && !jobSeeker ? <NextStepCard profileId={profileId} home={data} /> : null;
+  const title = jobSeeker && data?.kind === 'job_seeker' && data.firstName ? t('jsh.hi', { name: data.firstName }) : jobSeeker ? t('jsh.hi', { name: activeProfile.displayName }) : activeProfile.displayName;
   return (
-    <TabScreen tab="home" title={activeProfile.displayName} subtitle={roleLine} flat onRefresh={() => void refetch()} refreshing={home.isRefetching} testID="home">
-      <View style={[styles.tail, !!data && styles.tailOverlap]}>
-        <SwooshCurve />
-      </View>
+    <TabScreen
+      tab="home"
+      title={title}
+      subtitle={jobSeeker ? (code || undefined) : roleLine}
+      flat
+      onRefresh={() => void refetch()}
+      refreshing={home.isRefetching}
+      onContact={jobSeeker ? () => setContact(true) : undefined}
+      testID="home"
+    >
+      {jobSeeker && data && !blocked ? null : (
+        <View style={[styles.tail, !!data && styles.tailOverlap]}>
+          <SwooshCurve />
+        </View>
+      )}
       {offlineSince !== null ? (
         <Banner tone="warn" message={t('offline.updated', { when: offlineAgo(offlineSince, now, t) })} testID="home-offline" />
       ) : null}
@@ -68,15 +85,16 @@ export default function Home() {
       {home.isError && !data ? <ErrorState error={home.error} onRetry={() => void refetch()} /> : null}
       {/* Legal documents v1.1 (rev 176): an older version accepted → this blocks Home until accepted. */}
       {blocked && data?.legal ? <UpdatedTerms profileId={profileId} legal={data.legal} /> : null}
-      {!blocked && data?.kind === 'job_seeker' ? <JobSeekerHomeView profileId={profileId} home={data} hero={hero} belowHero={belowHero} /> : null}
+      {!blocked && data?.kind === 'job_seeker' ? <JobSeekerHomeView profileId={profileId} home={data} code={code} /> : null}
       {!blocked && data?.kind === 'business' ? <BusinessHomeView profileId={profileId} home={data} hero={hero} belowHero={belowHero} /> : null}
       {!blocked && data?.kind === 'referral_partner' ? <ReferralHomeView profileId={profileId} home={data} hero={hero} belowHero={belowHero} /> : null}
-      {!blocked && data ? (
+      {!blocked && data && !jobSeeker ? (
         <View style={styles.gap}>
           <WhatsHappening profileId={profileId} home={data} />
           <HelpfulCard home={data} />
         </View>
       ) : null}
+      {jobSeeker ? <ContactSheet visible={contact} onClose={() => setContact(false)} code={code} /> : null}
     </TabScreen>
   );
 }

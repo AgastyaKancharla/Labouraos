@@ -45,10 +45,11 @@ describe('Job seeker Home', () => {
     expect(openSecureSheet).not.toHaveBeenCalled();
   });
 
-  it('colourful Home: blue hero card with name and next step; each step its own colour, done ticks, next step highlighted', async () => {
+  it('7 Dec redesign: "Hi, Ravi" and the ID in the header; navy top says what to finish; each step its own colour, done ticks', async () => {
     await renderHome(jsHome());
     const hero = await screen.findByTestId('js-home-hero');
-    expect(hero).toHaveTextContent(/Job seeker · JS-1234/);
+    expect(screen.getByText('Hi, Ravi')).toBeTruthy();
+    expect(screen.getAllByText('JS-1234').length).toBeGreaterThan(0);
     expect(within(hero).getByTestId('js-home-hero-next')).toHaveTextContent(/Finish your registration/);
     const tile = (key: string, accent: string) => screen.getByTestId(`js-step-${key}-tile-${accent}`, { includeHiddenElements: true });
     expect(tile('phone', 'royal')).toBeTruthy();
@@ -115,8 +116,14 @@ describe('Job seeker Home', () => {
 
   it('guarantee running: day X of 30 and hits so far', async () => {
     await renderHome(runningJsHome());
-    expect(await screen.findByTestId('js-home-running')).toHaveTextContent(/Day 12 of 30/);
-    expect(screen.getByTestId('js-home-hits')).toHaveTextContent(/1 of 3 hits/);
+    const running = await screen.findByTestId('js-home-running');
+    expect(screen.getByTestId('js-home-ring').props.accessibilityLabel).toBe('Day 12 of 30');
+    expect(running).toHaveTextContent(/Your job guarantee is on.*Job offer by Wed 2 Dec 2026, or full refund/);
+    expect(screen.getByTestId('js-home-stat-left')).toHaveTextContent(/18.*Days left/);
+    expect(screen.getByTestId('js-home-hits')).toHaveTextContent(/Hits 1 of 3/);
+    expect(screen.getByTestId('hit-slot-1-used')).toBeTruthy();
+    expect(screen.getByTestId('hit-slot-3-free')).toBeTruthy();
+    expect(screen.getByTestId('talk-to-laboura')).toBeTruthy();
   });
 
   it('no interview booked: no business name anywhere (no-bypass)', async () => {
@@ -143,8 +150,8 @@ describe('Job seeker Home', () => {
       }),
     );
     const card = await screen.findByTestId('js-home-interview');
-    expect(within(card).getByTestId('js-home-interview-business')).toHaveTextContent('Test Tiffins');
-    expect(within(card).getByText('Mon 16 Nov, 11:00 AM')).toBeTruthy();
+    expect(within(card).getByTestId('js-home-interview-business')).toHaveTextContent('Interview at Test Tiffins');
+    expect(card).toHaveTextContent(/Mon 16 Nov · 11:00 AM.*Cook · 1st Main, JP Nagar/);
     await fireEvent.press(within(card).getByTestId('js-home-directions'));
     expect(openURL).toHaveBeenCalledWith('https://www.google.com/maps/dir/?api=1&destination=12.9%2C77.58');
   });
@@ -152,8 +159,8 @@ describe('Job seeker Home', () => {
   it('5 Dec: an offer waiting for his reply — the time and reply-by, never a business name', async () => {
     await renderHome(runningJsHome({ offer: { startsAt: '2026-11-16T05:30:00Z', replyDueAt: '2026-11-15T05:30:00Z' } }));
     const card = await screen.findByTestId('js-home-offer');
-    expect(card).toHaveTextContent(/Interview offer/);
-    expect(card).toHaveTextContent(/Interview on Mon 16 Nov, 11:00 AM/);
+    expect(card).toHaveTextContent(/New job offer/);
+    expect(card).toHaveTextContent(/Interview Mon 16 Nov, 11:00 AM/);
     expect(screen.getByTestId('js-home-offer-reply-by')).toHaveTextContent(/Reply to the offer by Sun 15 Nov, 11:00 AM/);
     expect(screen.queryByTestId('js-home-interview')).toBeNull();
     expect(allText()).not.toMatch(/Test Tiffins|Annapoorna/);
@@ -445,19 +452,58 @@ describe('Home, app v3 (6 Dec 2026)', () => {
     expect(screen.queryByTestId('tab-bar-centre')).toBeNull();
   });
 
-  it('job seeker with an offer: the next step is to reply, by its deadline, in My jobs', async () => {
-    await renderHome(runningJsHome({ offer: { startsAt: '2099-01-02T06:00:00Z', replyDueAt: '2099-01-01T12:00:00Z' } }));
-    const card = await screen.findByTestId('next-step-js-offer');
-    expect(card).toHaveTextContent(/Reply to your interview offer/);
-    expect(screen.getByTestId('next-step-deadline')).toHaveTextContent(/By /);
-    await fireEvent.press(screen.getByTestId('next-step-button'));
-    expect(router.push).toHaveBeenCalledWith('/jobs');
+  it('job seeker with an offer: "See the offer" opens the offer sheet from My jobs\' journey (Yes / No there)', async () => {
+    const offer = { id: 'e-1', kind: 'offer' as const, at: '2026-12-05T06:00:00Z', trade: 'Cook', area: 'JP Nagar', salaryMinPaise: 1_800_000, salaryMaxPaise: 2_000_000, salaryPeriod: 'monthly' as const, startsAt: '2099-01-02T06:00:00Z', replyDueAt: '2099-01-01T12:00:00Z', businessName: null, address: null, latitude: null, longitude: null, result: null, resultReason: null, selectedSalaryPaise: null, joiningDate: null, hit: false, interviewId: 'iv-1', canReply: true, canAskTimeChange: false, timeChangeRequested: false, cancelReason: null, newStartsAt: null };
+    const api = fakeApi({
+      home: async () => runningJsHome({ offer: { startsAt: '2099-01-02T06:00:00Z', replyDueAt: '2099-01-01T12:00:00Z' } }),
+      journey: async () => ({ guarantee: null, counts: { shared: 0, offers: 1, interviews: 0, hits: 1, hitsMax: 3 }, entries: [offer], hits: [] }),
+      profileDetails: async () => { throw new Error('not needed'); },
+    });
+    await renderWithApp(<Home />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    expect(await screen.findByTestId('js-home-offer')).toHaveTextContent(/New job offer/);
+    await waitFor(() => expect(screen.getByTestId('js-home-stat-offers')).toHaveTextContent(/1/));
+    await fireEvent.press(screen.getByTestId('js-home-offer-reply'));
+    expect(await screen.findByTestId('offer-sheet')).toHaveTextContent(/Cook.*₹18,000 – ₹20,000\/month.*JP Nagar/);
   });
 
-  it('job seeker not finished: the next step is the first step left; safety card below', async () => {
+  it('job seeker not finished: the steps card with Continue, "How Laboura works" and Talk to Laboura; no tips yet', async () => {
     await renderHome(jsHome());
-    expect(await screen.findByTestId('next-step-js-finish')).toHaveTextContent(/Consent/);
-    expect(screen.getByTestId('home-safety')).toHaveTextContent(/never asks for money except the ₹499/);
+    expect(await screen.findByTestId('js-home-steps')).toHaveTextContent(/Consent/);
+    expect(screen.getByTestId('js-home-how')).toHaveTextContent(/We match you/);
+    expect(screen.getByTestId('talk-to-laboura')).toBeTruthy();
+    expect(screen.queryByTestId('js-home-tips')).toBeNull();
+  });
+
+  it('paid, waiting for the ID: "One step left" and "Check my ID now"', async () => {
+    await renderHome(jsHome({ steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'not_started', payment: 'done' }, payment: { status: 'paid', amountPaise: 49_900 }, guarantee: { status: 'waiting_id', day: null, totalDays: 30, endsOn: null, hits: 0, maxHits: 3 } }));
+    expect(await screen.findByTestId('js-home-waiting-id')).toHaveTextContent(/One step left.*after your government ID is verified/);
+    expect(screen.getByTestId('js-home-continue')).toHaveTextContent('Check my ID now');
+  });
+
+  it('ID could not be verified: Try again opens the ID step; the ₹499 can be asked back once paid', async () => {
+    await renderHome(jsHome({ steps: { phone: 'done', profile: 'done', consent: 'done', selfie: 'done', idCheck: 'in_progress', payment: 'done' }, payment: { status: 'paid', amountPaise: 49_900 }, guarantee: { status: 'waiting_id', day: null, totalDays: 30, endsOn: null, hits: 0, maxHits: 3 }, idCheckResult: 'failed' }));
+    expect(await screen.findByTestId('js-home-id-failed')).toHaveTextContent(/We couldn't verify your ID.*ask for your ₹499 back/);
+    await fireEvent.press(screen.getByTestId('js-home-id-retry'));
+    expect(router.push).toHaveBeenCalledWith('/verify/registration?profileId=p-js');
+  });
+
+  it('waiting for an offer: "We\'re looking for" from my details, with Change', async () => {
+    const api = fakeApi({
+      home: async () => runningJsHome(),
+      journey: async () => ({ guarantee: null, counts: { shared: 1, offers: 0, interviews: 0, hits: 0, hitsMax: 3 }, entries: [], hits: [] }),
+      profileDetails: async () => ({ profileId: 'p-js', kind: 'job_seeker', code: 'JS-1234', canEdit: true, locked: {}, values: { trades: [{ trade: 'Housekeeping', years: 2 }], minSalary: 1_600_000, maxSalary: 1_800_000, salaryPeriod: 'monthly', travelDistanceKm: 5, shiftPreference: 'day' } }),
+    });
+    await renderWithApp(<Home />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    expect(await screen.findByTestId('js-home-looking-for')).toHaveTextContent(/Housekeeping · ₹16,000–18,000\/month · within 5 km · Day shift/);
+    await fireEvent.press(screen.getByTestId('js-home-looking-change'));
+    expect(router.push).toHaveBeenCalledWith('/edit-details?profileId=p-js');
+  });
+
+  it('after 3 hits: "stopped after 3 hits", Pay again and See hits', async () => {
+    await renderHome(runningJsHome({ guarantee: { status: 'deactivated', day: null, totalDays: 30, endsOn: null, hits: 3, maxHits: 3 } }));
+    expect(await screen.findByTestId('js-home-deactivated')).toHaveTextContent(/Your registration stopped after 3 hits/);
+    await fireEvent.press(screen.getByTestId('js-home-see-hits'));
+    expect(await screen.findByTestId('hits-sheet')).toBeTruthy();
   });
 
   it('business with a result due: the next step is to give it', async () => {

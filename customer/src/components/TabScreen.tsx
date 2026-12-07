@@ -71,6 +71,8 @@ export interface TabScreenProps {
   /** Render children as they are, without the scrolling page body. */
   bare?: boolean;
   testID?: string;
+  /** The header's headset button ("Contact Laboura"), 7 Dec 2026. */
+  onContact?: () => void;
 }
 
 /**
@@ -78,10 +80,10 @@ export interface TabScreenProps {
  * count), the page, and the role's tab bar. Every tab screen uses it:
  *   <TabScreen tab="hiring" title={t('tabs.hiring')} onRefresh={refetch} refreshing={isRefetching}>…</TabScreen>
  */
-export function TabScreen({ tab, title, subtitle, children, onRefresh, refreshing = false, flat = false, bare = false, testID }: TabScreenProps) {
+export function TabScreen({ tab, title, subtitle, children, onRefresh, refreshing = false, flat = false, bare = false, testID, onContact }: TabScreenProps) {
   return (
     <View style={styles.flex} testID={testID}>
-      <AppHeader title={title} subtitle={subtitle} showAccountActions flat={flat} />
+      <AppHeader title={title} subtitle={subtitle} showAccountActions flat={flat} onContact={onContact} />
       {bare ? (
         <View style={styles.flex}>{children}</View>
       ) : (
