@@ -14,7 +14,14 @@ declare module 'piopiyjs' {
     terminate(): void;
     mute(): void;
     unMute(): void;
-    on(event: string, handler: (data: { code?: number; status?: string }) => void): void;
+    hold(): void;
+    unHold(): void;
+    sendDtmf(tone: string): void;
+    transfer(target: string): void;
+    merge(): void;
+    cancel(): void;
+    getCallId?(): string;
+    on(event: string, handler: (data: { code?: number; status?: string; state?: string }) => void): void;
     removeAllListeners?(event?: string): void;
   }
 }
