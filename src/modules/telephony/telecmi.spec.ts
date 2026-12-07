@@ -85,6 +85,25 @@ describe('TeleCMI calling company', () => {
       expect(report).toMatchObject({ kind: 'status', event: { status: 'no_answer', answered: false, durationSec: 0, providerCallId: 'deb1' } });
     });
 
+    it('7 Dec: the agent\'s own leg (leg a) never says the PERSON answered; the person\'s leg (leg b) decides', () => {
+      const base = { type: 'cdr', appid: 7, to: 9100000000, cmiuuid: 'c1', user: '103_7', time: 1570184401056, direction: 'outbound', answeredsec: 28 };
+      const now = new Date(1570184401056);
+      // Agent's browser connected and stayed 28 s while the person's phone rang unanswered: leg a "answered" is ignored.
+      expect(mapTeleCmiReport({ ...base, leg: 'a', status: 'answered', hangup_reason: 'sent_bye' }, '7', now)).toMatchObject({ kind: 'ignored' });
+      // The person's leg says missed: the call is no answer, 0 s of talk.
+      expect(mapTeleCmiReport({ ...base, leg: 'b', status: 'missed', answeredsec: undefined, hangup_reason: 'recv_cancel' }, '7', now)).toMatchObject({
+        kind: 'status',
+        event: { status: 'no_answer', answered: false, durationSec: 0 },
+      });
+      // When the person did answer, leg b carries the real talk time.
+      expect(mapTeleCmiReport({ ...base, leg: 'b', status: 'answered', answeredsec: 15 }, '7', now)).toMatchObject({
+        kind: 'status',
+        event: { status: 'completed', answered: true, durationSec: 15 },
+      });
+      // The agent never picked up (leg a missed): no answer too.
+      expect(mapTeleCmiReport({ ...base, leg: 'a', status: 'missed', answeredsec: undefined }, '7', now)).toMatchObject({ kind: 'status', event: { answered: false } });
+    });
+
     it('refuses everything without our app id, old or future reports (more than 24 h away) and junk numbers', () => {
       const missed = { appid: 7, type: 'cdr', direction: 'inbound', cmiuuid: 'x1', status: 'missed', from: 9110000000, time: 1570114018000 };
       expect(mapTeleCmiReport(missed, undefined, new Date(1570114018000))).toEqual({ kind: 'ignored', reason: 'app id not set' });
