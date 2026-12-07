@@ -20,6 +20,7 @@ import { appv3En } from './appv3.en';
 import { dec7sharedEn } from './dec7shared.en';
 import { dec7wizEn } from './dec7wiz.en';
 import { wizrefEn } from './wizref.en';
+import { wizjsEn } from './wizjs.en';
 import { dec7jsEn } from './dec7js.en';
 import { bpEn } from './bp.en';
 
@@ -38,6 +39,7 @@ export const en = {
   ...dec7sharedEn,
   ...dec7wizEn,
   ...wizrefEn,
+  ...wizjsEn,
   ...dec7jsEn,
   ...bpEn,
   'common.brand': 'Laboura',
