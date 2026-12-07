@@ -639,3 +639,8 @@ Format:
 **Symptom:** `/manager/job-seekers/:id` answered 404 for another Manager's tree, but `GET /job-seekers/:id`, `/businesses`, `/placements/export`, `/search` and `/calls/:id/recording` gave the same Manager every record (role-scope audit, 4 Dec 2026).
 **Cause:** `RBAC_MATRIX.manager` is `scope: 'all'` on the record resources, so `RbacGuard` returned before any check; only the `/manager/*` services applied the rev 182 tree rule (`record-scope.ts`).
 **Fix:** `src/common/rbac/manager-scope.ts` (`managerRecordWheres` = `scopeWheres` over the Manager and everyone under him). `RbacGuard.checkManagerRecords` refuses (404) a Manager's read of a named record outside it, and the list, export, search and call services filter by it. A new shared route that lists records must add the Manager branch next to its Team Lead branch.
+
+## redis-connection-budget fails with "read ECONNRESET" in CI (7 Dec 2026)
+**Symptom:** `redis-connection-budget.spec.ts` (PROCESS_ROLE=all) failed with `read ECONNRESET` on almost every run from #291 on; it passed locally and on branches without #291.
+**Cause:** `redis-connections.spec.ts` simulated a dropped connection with `CLIENT KILL TYPE normal SKIPME yes`, which kills every client of every Jest worker on the shared CI Redis, not just its own. Jest runs spec files in parallel; once new specs shifted the timing, the kill landed while the budget spec's app was running.
+**Fix:** kill only this process's connections, by id (`CLIENT LIST` filtered by `:<pid>:` in the name, then `CLIENT KILL ID`), as `job-queue.spec.ts` already did. A spec must never kill or flush Redis state it does not own.

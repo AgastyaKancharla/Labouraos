@@ -187,8 +187,17 @@ describe('Redis connections: one shared connection, reconnects by itself, counte
       const client = sharedRedis();
       await pingRedis(3000);
       // Redis drops every connection of this process (like a Key Value restart or a reset).
-      const killed = await admin.call('CLIENT', 'KILL', 'TYPE', 'normal', 'SKIPME', 'yes');
-      expect(Number(killed)).toBeGreaterThanOrEqual(1);
+      // Only this process's: Jest runs other spec files at the same time against the same
+      // Redis, and `CLIENT KILL TYPE normal` cut their connections too (redis-connection-budget
+      // failed with "read ECONNRESET" whenever the two overlapped).
+      const list = (await admin.client('LIST')) as string;
+      const ids = list
+        .split('\n')
+        .filter((line) => (/name=(\S+)/.exec(line)?.[1] ?? '').includes(`:${process.pid}:`))
+        .map((line) => /id=(\d+)/.exec(line)?.[1])
+        .filter(Boolean) as string[];
+      expect(ids.length).toBeGreaterThanOrEqual(1);
+      for (const id of ids) await admin.call('CLIENT', 'KILL', 'ID', id);
       expect(await waitFor(() => client.status === 'ready')).toBe(true);
       await expect(pingRedis(3000)).resolves.toBeUndefined();
       expect(sharedRedis()).toBe(client); // the same connection, reconnected
