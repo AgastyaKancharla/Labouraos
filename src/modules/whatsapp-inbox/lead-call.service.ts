@@ -158,7 +158,8 @@ export class LeadCallService {
       throw new BadRequestException('Set the phone the calling system rings before placing a call: Home → "Your calling phone"');
     }
     const agentPhone = normaliseIndianMobile(decryptCallRoutingPhone(caller.callRoutingPhone));
-    if (!(await this.attendance.isAvailable(actor.id))) {
+    // The CEO has no attendance day or status, so he may call any time.
+    if (actor.role !== 'ceo' && !(await this.attendance.isAvailable(actor.id))) {
       throw new BadRequestException('Calls are placed only while you are Available');
     }
     const code = await this.ids.generateCode('call');
