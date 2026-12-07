@@ -327,7 +327,9 @@ export function mapTeleCmiReport(
   const custom = str(payload.custom) ?? str((payload.extra_params as Record<string, unknown> | undefined)?.callRecordId);
   const other = str(direction === 'outbound' ? payload.to : payload.from);
   // TeleCMI sends `record: "true"` and the file name; the file is fetched later through the play API.
-  const file = answered && str(payload.record) === 'true' ? safeTeleCmiFilename(payload.filename) : null;
+  // 8 Dec: the flag may arrive as the text "true" or as a JSON true; `str` drops booleans, which lost every real recording.
+  const recordOn = payload.record === true || str(payload.record) === 'true';
+  const file = answered && recordOn ? safeTeleCmiFilename(payload.filename) : null;
   return {
     kind: 'status',
     callRecordId: direction === 'outbound' ? custom : null,
