@@ -13,13 +13,13 @@ import { useOfflineCopy } from '@/lib/useOfflineQuery';
 import { useNow } from '@/lib/useNow';
 import { routes } from '@/navigation/routes';
 import { colors } from '@/theme';
-import { BusinessHomeView } from './BusinessHome';
 import { HelpfulCard } from './HelpfulCard';
 import { JobSeekerHomeView } from './JobSeekerHome';
 import { NextStepCard } from './NextStepCard';
-import { ReferralHomeView } from './ReferralHome';
 import { WhatsHappening } from './WhatsHappening';
 import { UpdatedTerms } from '../UpdatedTerms';
+import { BizHomeSwitch } from '../biz/BizHomeSwitch';
+import { PartnerHomeSwitch } from '../partner/PartnerHomeSwitch';
 
 /**
  * Home for the profile picked in Me → My profiles (remembered on the phone).
@@ -52,6 +52,16 @@ export default function Home() {
 
   if (!activeProfile) return <Redirect href={routes.role} />;
 
+  // Redesign (7 Dec 2026): the business and the referral partner have their own Home screens.
+  const offline =
+    offlineSince !== null ? <Banner tone="warn" message={t('offline.updated', { when: offlineAgo(offlineSince, now, t) })} testID="home-offline" /> : null;
+  if (data && !data.legal?.needsReconsent && data.kind === 'business') {
+    return <BizHomeSwitch profileId={profileId} home={data} onRefresh={() => void refetch()} refreshing={home.isRefetching} notice={offline} />;
+  }
+  if (data && !data.legal?.needsReconsent && data.kind === 'referral_partner') {
+    return <PartnerHomeSwitch profileId={profileId} home={data} onRefresh={() => void refetch()} refreshing={home.isRefetching} notice={offline} />;
+  }
+
   const roleLine = `${t(`kind.${activeProfile.kind}`)}${activeProfile.code ? ` · ${activeProfile.code}` : ''}`;
   const hero = { eyebrow: roleLine, title: activeProfile.displayName };
   const blocked = !!data?.legal?.needsReconsent;
@@ -69,8 +79,6 @@ export default function Home() {
       {/* Legal documents v1.1 (rev 176): an older version accepted → this blocks Home until accepted. */}
       {blocked && data?.legal ? <UpdatedTerms profileId={profileId} legal={data.legal} /> : null}
       {!blocked && data?.kind === 'job_seeker' ? <JobSeekerHomeView profileId={profileId} home={data} hero={hero} belowHero={belowHero} /> : null}
-      {!blocked && data?.kind === 'business' ? <BusinessHomeView profileId={profileId} home={data} hero={hero} belowHero={belowHero} /> : null}
-      {!blocked && data?.kind === 'referral_partner' ? <ReferralHomeView profileId={profileId} home={data} hero={hero} belowHero={belowHero} /> : null}
       {!blocked && data ? (
         <View style={styles.gap}>
           <WhatsHappening profileId={profileId} home={data} />

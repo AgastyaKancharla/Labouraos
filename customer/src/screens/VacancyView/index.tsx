@@ -1,22 +1,23 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
 import { errorText } from '@/api/errorText';
 import { isApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queryClient';
-import type { OtpProof, SalaryPeriod } from '@/api/types';
+import type { BusinessInterview, OtpProof, SalaryPeriod } from '@/api/types';
 import { CLOSE_REASONS, v3bQueryKeys, type CloseReason, type PipelineItem, type PipelineStage, type VacancyEdit, type VacancyView as View3 } from '@/api/v3b';
 import { useAuth } from '@/auth/AuthProvider';
-import { AppHeader, Banner, Button, Card, EmptyState, ErrorState, IconTile, ListRow, LoadingState, Screen, StatusChip, Text, TextField } from '@/components';
+import { AppHeader, Banner, Button, Card, EmptyState, ErrorState, ListRow, LoadingState, Screen, StatusChip, Text, TextField } from '@/components';
 import { Checkbox, DateField, MoneyField, NumberField, RadioGroup, Segmented, SelectField, addDays, formatDateKey, todayKeyIst } from '@/components/form';
 import { useI18n, type MessageKey } from '@/i18n';
 import { formatDayIst, formatShiftTime, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
-import type { Tone } from '@/theme';
+import { colors, type Tone } from '@/theme';
 import { ShiftPicker } from '../AddVacancy';
-import { BusinessInterviews } from '../Home/BusinessInterviews';
+import { Avatar, ChipRow, FilterChip, SegBar } from '../bp/kit';
+import { BizCandidate, resultLabel } from '../biz/BizCandidate';
 import { VACANCY_TONE, salaryLine } from '../Hiring';
 import { OtpCodeCard } from '../shared/OtpCodeCard';
 import { EXPERIENCE_NEEDED, experienceChoices, experienceYears } from '../shared/choices';
@@ -34,6 +35,22 @@ const STAGE_TONE: Record<PipelineStage, Tone> = {
 };
 
 type T = ReturnType<typeof useI18n>['t'];
+
+/** Redesign (7 Dec 2026): the vacancy page's filters and each person's bar (shown · interview · result · joined). */
+type PipeFilter = 'all' | 'interview' | 'hired' | 'not_selected';
+const PIPE_FILTERS: PipeFilter[] = ['all', 'interview', 'hired', 'not_selected'];
+export function filterOf(stage: PipelineStage): PipeFilter | null {
+  if (stage === 'interview_booked' || stage === 'came') return 'interview';
+  if (stage === 'selected' || stage === 'fee_paid' || stage === 'joined' || stage === 'left') return 'hired';
+  if (stage === 'not_selected' || stage === 'did_not_come') return 'not_selected';
+  return null;
+}
+export function progressOf(stage: PipelineStage): number {
+  if (stage === 'shown') return 1;
+  if (stage === 'interview_booked' || stage === 'came') return 2;
+  if (stage === 'joined' || stage === 'left') return 4;
+  return 3;
+}
 
 /** The experience choice value for a number of years ('0', '1', '2', '3', '5'). */
 function experienceValue(years: number | null): string {
@@ -127,6 +144,8 @@ export default function VacancyViewScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [tickFor, setTickFor] = useState<number | null>(null);
   const [ownerTold, setOwnerTold] = useState(false);
+  const [filter, setFilter] = useState<PipeFilter>('all');
+  const [openCand, setOpenCand] = useState<{ p: PipelineItem; iv: BusinessInterview | null } | null>(null);
 
   const refreshAll = async (next: View3) => {
     client.setQueryData(key, next);
@@ -273,10 +292,17 @@ export default function VacancyViewScreen() {
   }
 
   const isOpenish = v.status !== 'closed' && v.status !== 'filled';
-  const actionNeeded = v.past.filter((iv) => iv.state === 'result_due');
-  const pastDone = v.past.filter((iv) => iv.state !== 'result_due');
   const shift = v.shiftName ? `${v.shiftName}${v.shiftStart && v.shiftEnd ? ` · ${formatShiftTime(v.shiftStart)}–${formatShiftTime(v.shiftEnd)}` : ''}` : null;
   const experience = v.experienceYears !== null ? t(`experience.${experienceValue(v.experienceYears)}` as MessageKey) : null;
+  const pastDone = v.past.filter((iv) => iv.state !== 'result_due');
+  const counts: Record<PipeFilter, number> = {
+    all: v.pipeline.length,
+    interview: v.pipeline.filter((p) => filterOf(p.stage) === 'interview').length,
+    hired: v.pipeline.filter((p) => filterOf(p.stage) === 'hired').length,
+    not_selected: v.pipeline.filter((p) => filterOf(p.stage) === 'not_selected').length,
+  };
+  const shownRows = v.pipeline.filter((p) => filter === 'all' || filterOf(p.stage) === filter);
+  const interviewOf = (id: string | undefined) => (id ? [...v.upcoming, ...v.past].find((iv) => iv.id === id) ?? null : null);
 
   return frame(
     <Screen onRefresh={() => void view.refetch()} refreshing={view.isRefetching}>
@@ -323,77 +349,117 @@ export default function VacancyViewScreen() {
         </Card>
       ) : null}
 
-      <Card title={t('vacView.details')} accent="royal" testID="vacancy-details">
-        <View style={styles.row}>
-          <StatusChip label={t(`vacancyStatus.${v.status}`)} tone={VACANCY_TONE[v.status]} testID="vacancy-status" />
-        </View>
-        <ListRow title={t('vacView.openings')} subtitle={t('hiringTab.filled', { filled: v.filled, openings: v.openings })} />
-        {salaryLine(t, v) ? <ListRow title={t('vacView.salary')} subtitle={salaryLine(t, v) ?? ''} /> : null}
-        {shift ? <ListRow title={t('vacView.shift')} subtitle={shift} /> : null}
-        {v.startDate ? <ListRow title={t('vacView.start')} subtitle={formatDateKey(v.startDate)} /> : null}
-        {experience ? <ListRow title={t('vacView.experience')} subtitle={experience} /> : null}
-        {v.description ? <ListRow title={t('vacView.description')} subtitle={v.description} /> : null}
-        <View style={styles.actions}>
+      <Card testID="vacancy-details">
+        <View style={styles.gap}>
+          <View style={styles.headRow}>
+            <Text variant="muted" style={styles.flex}>
+              {v.code ?? ''}
+            </Text>
+            <StatusChip label={t(`vacancyStatus.${v.status}`)} tone={VACANCY_TONE[v.status]} testID="vacancy-status" />
+          </View>
+          <Text variant="h1">{`${v.trade}${v.role ? ` · ${v.role}` : ''}`}</Text>
+          <Text variant="bodyStrong">{t('hiringTab.filled', { filled: v.filled, openings: v.openings })}</Text>
+          <Text variant="muted">
+            {[salaryLine(t, v), shift, v.startDate ? t('bp.vac.start', { day: formatDateKey(v.startDate) }) : null, experience].filter(Boolean).join(' · ')}
+          </Text>
+          {v.description ? <Text variant="muted">{v.description}</Text> : null}
           {!isOpenish ? <Text variant="muted" testID="vacancy-closed-note">{t('vacView.closedNote')}</Text> : null}
           {isOpenish && !v.canEdit && !v.canClose ? <Text variant="muted" testID="vacancy-owner-only">{t('vacView.ownerOnly')}</Text> : null}
-          {isOpenish && v.canEdit ? <Button label={t('vacView.edit')} variant="secondary" onPress={startEdit} testID="vacancy-edit-open" /> : null}
-          {isOpenish && v.canClose ? (
-            <Button
-              label={t('vacView.close')}
-              variant="secondary"
-              onPress={() => {
-                setReason(null);
-                setNote('');
-                setProblem(null);
-                setMode('close');
-              }}
-              testID="vacancy-close-open"
-            />
+          {isOpenish && (v.canEdit || v.canClose) ? (
+            <View style={styles.pair}>
+              {v.canEdit ? <Button label={t('vacView.edit')} variant="secondary" style={styles.flex} onPress={startEdit} testID="vacancy-edit-open" /> : null}
+              {v.canClose ? (
+                <Button
+                  label={t('vacView.close')}
+                  variant="secondary"
+                  style={styles.flex}
+                  onPress={() => {
+                    setReason(null);
+                    setNote('');
+                    setProblem(null);
+                    setMode('close');
+                  }}
+                  testID="vacancy-close-open"
+                />
+              ) : null}
+            </View>
           ) : null}
         </View>
       </Card>
 
-      <Card title={t('vacView.pipeline')} accent="cyan" testID="vacancy-pipeline">
-        <Text variant="muted">{t('vacView.pipelineIntro')}</Text>
-        {v.pipeline.length === 0 ? <EmptyState compact emoji="🧑‍🍳" message={t('vacView.pipelineNone')} /> : null}
-        {v.pipeline.map((p, i) => (
-          <ListRow
-            key={p.key}
-            leading={<IconTile icon="user" accent={p.stage === 'joined' ? 'good' : 'navy'} size={34} round />}
-            title={candidateLine(t, p)}
-            subtitle={pipelineSubtitle(t, p)}
-            trailing={<StatusChip label={t(`pipeline.${p.stage}`)} tone={STAGE_TONE[p.stage]} />}
-            last={i === v.pipeline.length - 1}
-            testID={`vacancy-pipeline-${p.key}`}
-          />
+      <ChipRow>
+        {PIPE_FILTERS.map((f) => (
+          <FilterChip key={f} label={t(`bp.vac.filter.${f}` as MessageKey, { count: counts[f] })} selected={filter === f} onPress={() => setFilter(f)} testID={`vacancy-filter-${f}`} />
         ))}
-      </Card>
+      </ChipRow>
 
-      {[...actionNeeded, ...v.upcoming].length > 0 ? (
-        <BusinessInterviews profileId={profileId} interviews={[...actionNeeded, ...v.upcoming]} />
-      ) : (
-        <Card title={t('vacView.upcoming')} accent="cyan" testID="vacancy-upcoming-none">
-          <Text variant="muted">{t('vacView.noUpcoming')}</Text>
-        </Card>
-      )}
-
-      <Card title={t('vacView.past')} accent="navy" testID="vacancy-past">
-        {pastDone.length === 0 ? <Text variant="muted">{t('vacView.noPast')}</Text> : null}
-        {pastDone.map((iv, i) => {
-          const label = iv.result === 'selected' ? t('pipeline.selected') : iv.result === 'candidate_no_show' ? t('pipeline.did_not_come') : iv.result === 'not_selected' ? t('pipeline.not_selected') : t('vacancyStatus.closed');
-          const tone: Tone = iv.result === 'selected' ? 'green' : iv.result === 'candidate_no_show' ? 'tomato' : 'neutral';
+      <View style={styles.gap} testID="vacancy-pipeline">
+        {v.pipeline.length === 0 ? (
+          <Card>
+            <EmptyState compact emoji="🧑‍🍳" message={t('vacView.pipelineNone')} />
+          </Card>
+        ) : null}
+        {shownRows.map((p) => {
+          const iv = interviewOf(p.interview?.id);
+          const due = iv?.state === 'result_due';
           return (
-            <ListRow
-              key={iv.id}
-              title={iv.candidate.firstName}
-              subtitle={`${formatDayIst(iv.startsAt)}, ${formatTimeIst(iv.startsAt)}`}
-              trailing={<StatusChip label={label} tone={tone} />}
-              last={i === pastDone.length - 1}
-              testID={`vacancy-past-${iv.id}`}
-            />
+            <Pressable
+              key={p.key}
+              onPress={() => setOpenCand({ p, iv })}
+              accessibilityRole="button"
+              accessibilityLabel={`${candidateLine(t, p)}. ${t(`pipeline.${p.stage}`)}`}
+              testID={`vacancy-pipeline-${p.key}`}
+            >
+              <Card compact>
+                <View style={styles.gap}>
+                  <View style={styles.headRow}>
+                    <Avatar name={p.candidate.firstName} photoUrl={p.candidate.photoUrl} size={40} tone={p.stage === 'joined' ? 'green' : 'blue'} />
+                    <View style={styles.flex}>
+                      <Text variant="bodyStrong">{candidateLine(t, p)}</Text>
+                      <Text variant="muted">{pipelineSubtitle(t, p)}</Text>
+                    </View>
+                    {due ? null : <StatusChip label={t(`pipeline.${p.stage}`)} tone={STAGE_TONE[p.stage]} />}
+                  </View>
+                  <SegBar parts={4} filled={progressOf(p.stage)} color={p.stage === 'not_selected' || p.stage === 'did_not_come' ? colors.faint : colors.blue} label={t('bp.vac.bars')} />
+                  {due && iv ? (
+                    <Button label={t('ivCard.giveResult')} onPress={() => setOpenCand({ p, iv })} testID={`vacancy-give-result-${p.key}`} />
+                  ) : null}
+                </View>
+              </Card>
+            </Pressable>
           );
         })}
+        <Text variant="tiny">{t('bp.vac.barsHint')}</Text>
+      </View>
+
+      {v.upcoming.length === 0 && !v.past.some((iv) => iv.state === 'result_due') ? (
+        <Text variant="muted" testID="vacancy-upcoming-none">
+          {t('vacView.noUpcoming')}
+        </Text>
+      ) : null}
+
+      <Card title={t('vacView.past')} testID="vacancy-past">
+        {pastDone.length === 0 ? <Text variant="muted">{t('vacView.noPast')}</Text> : null}
+        {pastDone.map((iv, i) => (
+          <ListRow
+            key={iv.id}
+            title={iv.candidate.firstName}
+            subtitle={`${formatDayIst(iv.startsAt)}, ${formatTimeIst(iv.startsAt)} · ${resultLabel(t, iv)}`}
+            last={i === pastDone.length - 1}
+            testID={`vacancy-past-${iv.id}`}
+          />
+        ))}
+        <Text variant="tiny" style={styles.top}>
+          {t('bp.vac.keptForGood')}
+        </Text>
       </Card>
+      <BizCandidate
+        visible={openCand !== null}
+        onClose={() => setOpenCand(null)}
+        profileId={profileId}
+        interview={openCand?.iv ?? null}
+        candidate={openCand ? openCand.p.candidate : null}
+      />
     </Screen>,
   );
 }
@@ -401,6 +467,7 @@ export default function VacancyViewScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   gap: { gap: 12 },
-  row: { flexDirection: 'row', marginBottom: 4 },
-  actions: { gap: 10, marginTop: 10 },
+  headRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  pair: { flexDirection: 'row', gap: 10 },
+  top: { marginTop: 8 },
 });
