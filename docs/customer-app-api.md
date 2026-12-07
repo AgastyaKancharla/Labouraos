@@ -111,7 +111,7 @@ also carry `code: "VALIDATION_FAILED"` and, when known, `field`.
 | `APPLE_TOKEN_INVALID` | 401 | Apple sign-in token not valid for Laboura |
 | `APPLE_NOT_CONFIGURED` | 503 | Sign in with Apple is not switched on: hide the button (see `GET /config`) |
 | `LIMIT_REACHED` | 409 / 429 | Too many open vacancy drafts (20), or too many links in an hour (10 per profile) |
-| `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `id_verified`, `id_checking`, `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
+| `FIELD_LOCKED` | 409 | "Edit my details" (§21): this detail is locked (`field`, `reason`: `paid`, `agreement_signed`, `owner_only`). Show why and offer "Ask us to change" (callback topic `profile_change`) |
 | `SMS_NOT_AVAILABLE` | 409 | A code was asked for by SMS (`channel: "sms"`) while SMS is off on the server (`SMS_PROVIDER_MODE=off`, production: WhatsApp only). `GET /config` says `smsCodes: false`: offer no "Send by SMS" |
 
 Plain `429` without a code: more than 300 requests a minute from one internet
@@ -1540,16 +1540,26 @@ through the team ("Ask us to change" = `POST /me/callback-requests` with topic `
 ```json
 { "profileId": "uuid", "kind": "job_seeker", "code": "JS-00013", "canEdit": true,
   "values": { "name": "…", "dateOfBirth": "1995-04-02", "trades": [{ "trade": "Cook", "yearsExperience": 3 }], "…": "…" },
-  "locked": { "name": "id_verified", "minSalary": "paid" } }
+  "locked": { "minSalary": "paid" },
+  "pending": { "name": { "requestedAt": "2026-12-07T09:30:00.000Z" } } }
 ```
+
+**Changed 7 Dec 2026 (owner):** `name`, `dateOfBirth` and `gender` (job seeker) and a partner's `name` are no longer
+locked by an ID check (`id_verified` / `id_checking` are not sent for them any more). A new value that matches what the
+ID check recorded (name after case / spaces / dots, date of birth and gender exactly) is saved at once. Any other value,
+or one with nothing to compare, is **not** saved: `PATCH` answers `200` with the usual `GET` shape, the field keeps its
+old value in `values` and appears in `pending` (`{ <field>: { requestedAt } }`, never the requested value); the Laboura
+team gets a "Change of details" call task (§21.4). `pending` is `{}` when nothing waits. A newer request for the same
+field replaces the older one; a matching edit clears it. Under 18 → `422 UNDER_18` as before.
 
 `values` use the registration body's names (§5); dates `YYYY-MM-DD`, money in paise:
 - **job_seeker:** `name`, `dateOfBirth`, `gender`, `messageLanguage`, `locality`, `pincode`, `latitude`, `longitude`,
   `travelDistanceKm`, `trades` (`[{ trade, yearsExperience }]`, primary first), `availableFrom`, `minSalary`, `maxSalary`,
-  `salaryPeriod`, `shiftPreference`, `jobType`, `spokenLanguages`. `name`/`dateOfBirth`/`gender` lock `id_verified`
-  (an ID check passed) or `id_checking` (one waiting, also for a Team Lead); the matching fields (`trades`, salary,
-  `salaryPeriod`, `travelDistanceKm`, `shiftPreference`, `jobType`, `availableFrom`, `locality`, `pincode`, `latitude`,
-  `longitude`) lock `paid` once the ₹499 is paid. `messageLanguage` (stored as English, rev 193) and `spokenLanguages`
+  `salaryPeriod`, `shiftPreference`, `jobType`, `spokenLanguages`. `name`/`dateOfBirth`/`gender` never lock (7 Dec 2026):
+  after an ID check passed or is waiting, a value that differs from the ID check waits for the team (`pending`, above).
+  Only `minSalary`, `maxSalary`, `salaryPeriod` and `availableFrom` lock `paid` once the ₹499 is paid; `trades`,
+  `travelDistanceKm`, `shiftPreference`, `jobType`, `locality`, `pincode`, `latitude`, `longitude` stay editable after
+  payment. `messageLanguage` (stored as English, rev 193) and `spokenLanguages`
   always change. A date of birth under 18 → `422 UNDER_18`. New trades or salary before payment work the guarantee
   floor out again.
 - **business:** `name`, `legalName`, `ownerName`, `contactPersonName`, `businessType`, `shopNumber`, `street`, `landmark`,
@@ -1561,13 +1571,28 @@ through the team ("Ask us to change" = `POST /me/callback-requests` with topic `
   moves the minimum-wage zone unless staff set it.
 - **referral:** `name`, `language`, `individualRole` (individual partners), `partnerBusinessType`, `partnerBusinessName`
   (business partners), `locality`, `pincode`, `latitude`, `longitude`; `values.type` is shown, never changed. `name`
-  locks like the job seeker's. UPI stays on its own screen (48-hour rule).
+  follows the same ID-check rule as the job seeker's (matching: applied; otherwise `pending`). UPI stays on its own screen (48-hour rule).
 
 `PATCH` takes any subset. A key not listed → `400 VALIDATION_FAILED` (`field`); a value equal to the saved one is
 ignored (the app may send the whole form back, read-only values included); a locked key with another value →
 `409 FIELD_LOCKED` (`field`, `reason`; the ID and payment locks are checked again in the write itself, so a
 check or payment landing meanwhile wins); otherwise the registration form's checks (`400` with `field`). Answer: the
 `GET` answer after the save.
+
+### 21.4 Staff: decide a "Change of details" (owner, 7 Dec 2026)
+
+| Method and path | Auth | Roles |
+| --- | --- | --- |
+| `GET /identity/:subjects/:id/detail-changes` | staff | `team_lead` (own team), `manager` (own tree), `ceo` |
+| `POST /identity/:subjects/:id/detail-changes/:changeId/decision` | staff | same |
+
+`:subjects` is `job-seekers` or `referrals`. Another team's or tree's record, or any other role: `404`/`403`. `GET` →
+`{ subjectType, code, idCheck: { name, dateOfBirth, gender } | null, changes: [{ id, field, requestedValue, status,
+requestedAt, decidedAt, decidedByStaffId, decisionReason }] }` (newest first; `status` `pending` | `approved` | `rejected` |
+`replaced`). `POST { decision: "approve" | "reject", reason? }` (`reason` up to 300 characters, no ID or phone numbers)
+→ the same list. Approve writes the value after the edit checks (valid name, real date, 18+, gender up to 30 characters)
+run again; a change already decided → `409`. Audit `customer.profile_change_requested` (by the person),
+`customer.profile_change_approved` / `_rejected` hold the field name only. The values are deleted when the person's data is anonymised.
 
 ### 21.2 Change my mobile (I have my old number)
 
