@@ -10,7 +10,7 @@ import { ActionError, Choice, isOtpExpired, LinkProblem, Loading, Muted, PageTit
 
 /**
  * P01-Consent: Job Seeker Terms (v1.2, rev 211) — "In short" first, the full
- * terms behind "Read the full terms", then the six itemised ticks word for
+ * terms open in a scrolling box (the ticks unlock at its end, 7 Dec), then the six itemised ticks word for
  * word from Part B (notice 1.2, served by the server). The five required ones
  * are never pre-ticked — she ticks each herself; promotions is optional.
  * Saved the moment she taps "I agree — continue".
@@ -23,6 +23,8 @@ export default function Consent() {
   const to = useScreenPath();
   const queryClient = useQueryClient();
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  // 7 Dec: the ticks stay locked until the full terms have been scrolled to the end.
+  const [read, setRead] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const doc = useLegalDocument('job_seeker_terms', Boolean(status));
@@ -71,7 +73,7 @@ export default function Consent() {
       <StepsBar current={1} label={t('pub.consent.stepLabel')} />
       <PageTitle emoji="🤝">{t('pub.consent.title')}</PageTitle>
       <Muted>{t('pub.consent.intro')}</Muted>
-      <LegalSummary summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} />
+      <LegalSummary summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} onRead={toAsk.length > 0 ? () => setRead(true) : undefined} />
       {doc.data.consentNotice && <ConsentNotice text={doc.data.consentNotice} />}
       {someGiven && <Muted>{t('pub.consent.givenNote')}</Muted>}
       {PURPOSES.map((p) =>
@@ -91,6 +93,7 @@ export default function Consent() {
             onChange={(checked) => setTicked((prev) => ({ ...prev, [p.id]: checked }))}
             title={p.title}
             description={p.text}
+            disabled={!read}
           />
         ),
       )}

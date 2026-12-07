@@ -6,7 +6,7 @@ import { isApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { partnerApi, type PartnerOpen } from '../shared/api';
 import { PARTNER_STEP_SCREEN, partnerSession, partnerStepsDone, usePartnerStatus, usePartnerToken } from '../shared/partner';
-import { ActionError, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row } from '../shared/ui';
+import { ActionError, LinkProblem, Loading, Muted, NoSmartphoneHint, Ok, OtpBlock, PageTitle, Row } from '../shared/ui';
 
 /**
  * The referral partner's SMS link (/p/partner/:token), opened the first time
@@ -98,7 +98,7 @@ export default function PartnerOpenPage() {
         code={code}
         onCode={setCode}
         invalid={Boolean(verifyError)}
-        hint={t('partner.open.noSmartphone')}
+        hint={<NoSmartphoneHint text={t('partner.open.noSmartphone')} />}
       />
       <ActionError error={verifyError} />
       {requestId && (

@@ -31,6 +31,10 @@ import { PaymentReceiptGuard } from './payment-receipt.guard';
 import { Public } from '../../common/rbac/public.decorator';
 import { publicPageLink, wantsHtml } from '../../common/public-pages';
 import { renderReceiptPage } from './receipt-page';
+import { PRINTABLE_PAGE_CSP } from '../../common/printable-page';
+import { legalCompanyFrom } from '../legal/legal-document.service';
+import { PricingService } from '../pricing/pricing.service';
+import { maskPublicPhone } from '../job-seeker/registration-journey';
 import { mockPaymentToolsAllowed } from './payment-mode';
 import { assertUtrShape } from '../../common/money/utr-registry';
 
@@ -40,6 +44,7 @@ export class PaymentController {
   constructor(
     private readonly paymentService: PaymentService,
     private readonly upiCollectionService: UpiCollectionService,
+    private readonly pricing: PricingService,
   ) {}
 
   @Get('request/:token')
@@ -81,9 +86,26 @@ export class PaymentController {
     if (wantsHtml(accept)) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.setHeader('Cache-Control', 'private, no-store');
+      // The print button's own script is allowed by its hash; nothing else runs on this page.
+      res.setHeader('Content-Security-Policy', PRINTABLE_PAGE_CSP);
+      const company = legalCompanyFrom(await this.pricing.current());
+      const payer = payment.jobSeeker ?? payment.business ?? null;
+      const payerPhone = payment.jobSeeker?.phone ?? null;
       return renderReceiptPage({
         paymentCode: payment.code, amountPaise: payment.amount, status: payment.status,
         confirmedAt: payment.confirmedAt, type: payment.type,
+        payerName: payer && 'name' in payer ? payer.name : null,
+        payerCode: payer && 'code' in payer ? payer.code : null,
+        payerPhoneMasked: payerPhone ? maskPublicPhone(payerPhone) : null,
+        method: payment.method,
+        bankReferenceLast4: payment.bankUtr ? payment.bankUtr.slice(-4) : null,
+        company: {
+          legalName: company.legalName,
+          registeredOffice: company.registeredOffice,
+          cin: company.cin,
+          gstin: company.gstin,
+          supportLine: company.grievanceOfficerPhone ? `Questions: ${company.grievanceOfficerPhone}` : null,
+        },
       });
     }
     return {

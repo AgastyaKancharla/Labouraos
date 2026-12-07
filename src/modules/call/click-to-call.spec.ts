@@ -228,6 +228,22 @@ describe('Phase 11 Task 4: click to call', () => {
     expect(provider.lastOutbound?.ringAgentFirst).toBe(true);
     expect(provider.lastOutbound?.recordCall).toBe(true);
     expect(provider.lastOutbound?.announcement).toBe(CALL_ANNOUNCEMENT);
+
+    // 7 Dec: when the calling system refuses the call, the agent is told at once and the record is marked failed
+    // (it used to stay on "Calling..." for ever).
+    const spy = jest.spyOn(provider, 'initiateOutboundCall').mockResolvedValueOnce({
+      callId: '', status: 'failed', recordingEnabled: false, consentAnnounced: false, error: 'TeleCMI refused the call (200: authentication failed)',
+    });
+    const refused = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
+      .send(requestBody);
+    spy.mockRestore();
+    expect(refused.status).toBe(503);
+    expect(refused.body.message).toContain('Nothing was dialled');
+    const failedRows = await prisma.callRecord.findMany({ where: { staffId: callAgent.id, providerStatus: 'failed' } });
+    expect(failedRows).toHaveLength(1);
+    callIds.push(failedRows[0]!.id);
     expect(provider.lastOutbound?.agentPhone).toBe(ROUTING);
     expect(provider.lastOutbound?.customerPhone).toBe(SEEKER_PHONE);
 

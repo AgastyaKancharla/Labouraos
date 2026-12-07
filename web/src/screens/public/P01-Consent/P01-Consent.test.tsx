@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { apiError, mockApi, renderScreen } from '../../../test/utils';
 import { legalDocument, openStatus, TOKEN, verifiedInThisTab } from '../shared/testData';
@@ -16,9 +16,10 @@ describe('P01-Consent', () => {
     });
     render();
     expect(await screen.findByRole('heading', { name: 'Your permission' })).toBeInTheDocument();
-    // Job Seeker Terms v1.1: "In short" first, the full text behind "Read the full terms" (rev 176).
+    // Job Seeker Terms: "In short" first, then the full text open in a scrolling box (7 Dec; no tap needed).
     expect(screen.getByTestId('legal-in-short')).toHaveTextContent('₹499');
-    expect(screen.getByText('Read the full terms')).toBeInTheDocument();
+    expect(screen.getByTestId('legal-full')).toBeInTheDocument();
+    expect(screen.queryByText('Read the full terms')).not.toBeInTheDocument();
     expect(api.calls('GET /legal/documents/job_seeker_terms')[0]!.query.get('lang')).toBe('en');
     expect(screen.getByText('Step 1 of 4 · Consent')).toBeInTheDocument();
     // Notice 1.3 (rev 211): the line above the ticks, word for word.
@@ -45,6 +46,37 @@ describe('P01-Consent', () => {
       textHash: 'abc',
     });
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+  });
+
+  // 7 Dec (owner): the boxes stay locked until the full terms have been scrolled to the end.
+  it('locks the ticks until the full terms are scrolled to the end', async () => {
+    verifiedInThisTab();
+    // jsdom has no layout: make the terms box tall so it has to be scrolled.
+    const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2000);
+    const clientHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    try {
+      mockApi({
+        [`GET /registration/${TOKEN}/status`]: openStatus(),
+        'GET /legal/documents/job_seeker_terms': legalDocument(),
+      });
+      render();
+      expect(await screen.findByRole('heading', { name: 'Your permission' })).toBeInTheDocument();
+      expect(screen.getByTestId('terms-scroll-hint')).toBeInTheDocument();
+      screen.getAllByRole('checkbox').forEach((box) => expect(box).toBeDisabled());
+      const terms = screen.getByTestId('legal-full');
+      // Scrolled part of the way: still locked.
+      terms.scrollTop = 500;
+      fireEvent.scroll(terms);
+      screen.getAllByRole('checkbox').forEach((box) => expect(box).toBeDisabled());
+      // Scrolled to the end: unlocked.
+      terms.scrollTop = 1600;
+      fireEvent.scroll(terms);
+      await waitFor(() => screen.getAllByRole('checkbox').forEach((box) => expect(box).toBeEnabled()));
+      expect(screen.queryByTestId('terms-scroll-hint')).not.toBeInTheDocument();
+    } finally {
+      scrollHeight.mockRestore();
+      clientHeight.mockRestore();
+    }
   });
 
   it('an item he already gave on an earlier link is shown as given and not asked again; only the rest is sent (17 Nov)', async () => {

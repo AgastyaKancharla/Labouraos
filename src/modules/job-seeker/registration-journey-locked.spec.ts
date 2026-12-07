@@ -13,12 +13,16 @@ describe('Registration status without the code: paymentConfirmed', () => {
     paymentReceivedAt: null, guaranteeStartsAt: null, termsAcceptedAt: null, guaranteeFloorPaise: null, dateOfBirth: null, status: 'lead',
     ...over,
   });
-  const service = (row: Record<string, unknown>) =>
-    new RegistrationJourneyService(
-      { jobSeeker: { findUnique: jest.fn().mockResolvedValue(row) } } as unknown as PrismaService,
-      {} as PricingService,
-      {} as ConsentClock,
-    );
+  // The locked answer now also lists the finished steps, so it reads the same few tables as the opened one.
+  const db = (row: Record<string, unknown>) => ({
+    jobSeeker: { findUnique: jest.fn().mockResolvedValue(row) },
+    consent: { findMany: jest.fn().mockResolvedValue([]) },
+    identityVerification: { findFirst: jest.fn().mockResolvedValue(null) },
+    payment: { findFirst: jest.fn().mockResolvedValue(null) },
+  }) as unknown as PrismaService;
+  const pricing = { current: jest.fn().mockResolvedValue({ activationFeePaise: 49900, jobSeekerGuaranteeDays: 30, adultMinimumAge: 18 }) } as unknown as PricingService;
+  const clock = { now: () => new Date('2026-12-06T10:00:00Z') } as unknown as ConsentClock;
+  const service = (row: Record<string, unknown>) => new RegistrationJourneyService(db(row), pricing, clock);
   const paid = new Date('2026-11-29T06:30:00Z');
 
   it('paid, waiting for the ID check: payment confirmed, not complete', async () => {
@@ -44,9 +48,9 @@ describe('Registration status without the code: paymentConfirmed', () => {
     const row = seeker({ paymentReceivedAt: paid, guaranteeStartsAt: paid, status: 'active', termsAcceptedAt: paid });
     const make = (needs: boolean) =>
       new RegistrationJourneyService(
-        { jobSeeker: { findUnique: jest.fn().mockResolvedValue(row) } } as unknown as PrismaService,
-        {} as PricingService,
-        {} as ConsentClock,
+        db(row),
+        pricing,
+        clock,
         legal(needs) as never,
       );
     expect(await make(true).status('js1', false)).toMatchObject({ registrationComplete: true, termsUpdateDue: true });
@@ -57,9 +61,9 @@ describe('Registration status without the code: paymentConfirmed', () => {
   it('4 Dec 2026: consent given under older terms with the selfie still to do (not paid yet) is told too', async () => {
     const row = seeker({ status: 'lead', termsAcceptedAt: null });
     const svc = new RegistrationJourneyService(
-      { jobSeeker: { findUnique: jest.fn().mockResolvedValue(row) } } as unknown as PrismaService,
-      {} as PricingService,
-      {} as ConsentClock,
+      db(row),
+      pricing,
+      clock,
       { status: jest.fn().mockResolvedValue({ needsReconsent: true }) } as never,
     );
     expect(await svc.status('js1', false)).toMatchObject({ termsUpdateDue: true, registrationComplete: false });
