@@ -1,37 +1,47 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { api } from '../lib/api/client';
-import { LegalFooter } from '../screens/public/shared/legal';
-import { Link, NavLink, useLocation } from 'react-router-dom';
-import { useAuth } from '../auth/AuthProvider';
-import { MANAGEMENT_ROLES, ROLE_LABEL } from '../auth/roles';
-import { useT } from '../i18n/I18nProvider';
-import { formatDayMonthIST } from '../lib/format/date';
-import { useNow } from '../lib/useNow';
-import { useNavBadgeCounts } from '../portals/badges';
-import { screenPath, type PortalDef } from '../portals';
-import { PortalContext } from '../portals/PortalContext';
-import { usePortalNotifications } from '../portals/notifications';
-import { TestSiteStrip } from './TestSiteStrip';
-import { NotificationBell } from './NotificationBell';
-import { usePhoneLayout } from '../lib/usePhoneLayout';
-import { NavBadge } from './Badge';
-import { FamilyContext } from './family';
-import { NavIcon, UiIcon } from './Icon';
-import { UnfinishedRegistrationBanner } from '../screens/call-agent/_registration/UnfinishedRegistrationBanner';
-import { IncomingCallWatcher } from '../screens/call-agent/_lib/IncomingCallWatcher';
-import { AttendanceProvider } from '../attendance/AttendanceProvider';
-import { BrowserPhone } from '../phone/BrowserPhone';
-import { StatusBanner } from '../attendance/StatusBanner';
-import { StatusMenu } from '../attendance/StatusMenu';
-import type { PortalKey } from '../portals';
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../lib/api/client";
+import { LegalFooter } from "../screens/public/shared/legal";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { useAuth } from "../auth/AuthProvider";
+import { MANAGEMENT_ROLES, ROLE_LABEL } from "../auth/roles";
+import { useT } from "../i18n/I18nProvider";
+import { formatDayMonthIST } from "../lib/format/date";
+import { useNow } from "../lib/useNow";
+import { useNavBadgeCounts } from "../portals/badges";
+import { screenPath, type PortalDef } from "../portals";
+import { PortalContext } from "../portals/PortalContext";
+import { usePortalNotifications } from "../portals/notifications";
+import { TestSiteStrip } from "./TestSiteStrip";
+import { NotificationBell } from "./NotificationBell";
+import { usePhoneLayout } from "../lib/usePhoneLayout";
+import { NavBadge } from "./Badge";
+import { FamilyContext } from "./family";
+import { NavIcon, UiIcon } from "./Icon";
+import { UnfinishedRegistrationBanner } from "../screens/call-agent/_registration/UnfinishedRegistrationBanner";
+import { IncomingCallWatcher } from "../screens/call-agent/_lib/IncomingCallWatcher";
+import { AttendanceProvider } from "../attendance/AttendanceProvider";
+import { CallTabRedirect } from "../phone/CallTabRedirect";
+import { BrowserPhone } from "../phone/BrowserPhone";
+import { StatusBanner } from "../attendance/StatusBanner";
+import { StatusMenu } from "../attendance/StatusMenu";
+import type { PortalKey } from "../portals";
 
 /**
  * Portals whose people mark attendance in the web app: call agents, and Team
  * Leads, Managers and Finance (owner decision 12 Nov). The CEO does not.
  */
-const OFFICE_ATTENDANCE_PORTALS: readonly PortalKey[] = ['team-lead', 'manager', 'finance'];
-const BROWSER_PHONE_PORTALS: readonly PortalKey[] = ['call-agent', 'team-lead', 'manager', 'ceo'];
+const OFFICE_ATTENDANCE_PORTALS: readonly PortalKey[] = [
+  "team-lead",
+  "manager",
+  "finance",
+];
+const BROWSER_PHONE_PORTALS: readonly PortalKey[] = [
+  "call-agent",
+  "team-lead",
+  "manager",
+  "ceo",
+];
 
 /**
  * The frame around every screen. Three variants, one per design family:
@@ -59,14 +69,14 @@ function initials(name: string): string {
     .filter(Boolean)
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
-    .join('');
+    .join("");
 }
 
 function SkipLink() {
   const t = useT();
   return (
     <a className="skip-link" href="#main">
-      {t('common.skipToContent')}
+      {t("common.skipToContent")}
     </a>
   );
 }
@@ -76,10 +86,14 @@ function SkipLink() {
  * test mode. Only asked when the sidebar has such an item and the CEO is signed in.
  */
 function useTestModeNav(portal: PortalDef, role: string | undefined): boolean {
-  const wanted = role === 'ceo' && Boolean(portal.sidebar?.sections.some((s) => s.items.some((i) => i.testOnly)));
+  const wanted =
+    role === "ceo" &&
+    Boolean(
+      portal.sidebar?.sections.some((s) => s.items.some((i) => i.testOnly)),
+    );
   const status = useQuery({
-    queryKey: ['ceo', 'test-messages', 'status'],
-    queryFn: () => api.get<{ enabled: boolean }>('/ceo/test-messages/status'),
+    queryKey: ["ceo", "test-messages", "status"],
+    queryFn: () => api.get<{ enabled: boolean }>("/ceo/test-messages/status"),
     enabled: wanted,
     staleTime: 10 * 60_000,
     retry: false,
@@ -87,7 +101,13 @@ function useTestModeNav(portal: PortalDef, role: string | undefined): boolean {
   return wanted && status.data?.enabled === true;
 }
 
-function Sidebar({ portal, onNavigate }: { portal: PortalDef; onNavigate?: () => void }) {
+function Sidebar({
+  portal,
+  onNavigate,
+}: {
+  portal: PortalDef;
+  onNavigate?: () => void;
+}) {
   const t = useT();
   const { session, signOut } = useAuth();
   const counts = useNavBadgeCounts(portal.sidebar);
@@ -98,7 +118,13 @@ function Sidebar({ portal, onNavigate }: { portal: PortalDef; onNavigate?: () =>
 
   return (
     <div className="lb-sidebar">
-      <Link to={portal.root} className="lb-sidebar__brand" title={t('error.goHome')} data-testid="logo-home" onClick={onNavigate}>
+      <Link
+        to={portal.root}
+        className="lb-sidebar__brand"
+        title={t("error.goHome")}
+        data-testid="logo-home"
+        onClick={onNavigate}
+      >
         <img src={LOGO_SRC} alt="" width={40} height={40} />
         <div>
           <span className="lb-sidebar__name">LABOURA</span>
@@ -106,31 +132,51 @@ function Sidebar({ portal, onNavigate }: { portal: PortalDef; onNavigate?: () =>
         </div>
       </Link>
       <div className="swoosh lb-sidebar__swoosh" />
-      <nav aria-label={t('common.mainNav')} className="lb-sidebar__nav">
+      <nav aria-label={t("common.mainNav")} className="lb-sidebar__nav">
         {portal.sidebar.sections.map((section) => (
-          <div key={section.label} role="group" aria-labelledby={`nav-${section.label}`}>
+          <div
+            key={section.label}
+            role="group"
+            aria-labelledby={`nav-${section.label}`}
+          >
             <div className="nav-label" id={`nav-${section.label}`}>
               {t(section.label)}
             </div>
-            {section.items.filter((item) => !item.testOnly || testMode).map((item) => {
-              const to = screenPath(portal, item.screen);
-              const count = item.badge ? counts[item.badge.source] : undefined;
-              return (
-                <NavLink
-                  key={item.screen}
-                  to={to}
-                  end={to === portal.root}
-                  className={({ isActive }) => (isActive ? 'nav-item active' : 'nav-item')}
-                  onClick={onNavigate}
-                >
-                  <span className="lb-nav-item__main">
-                    <NavIcon name={item.icon} />
-                    {t(item.label)}
-                  </span>
-                  {item.badge && count !== undefined && count > 0 && <NavBadge tone={item.badge.tone} count={count} label={item.badge.hint ? `${count} ${item.badge.hint}` : undefined} />}
-                </NavLink>
-              );
-            })}
+            {section.items
+              .filter((item) => !item.testOnly || testMode)
+              .map((item) => {
+                const to = screenPath(portal, item.screen);
+                const count = item.badge
+                  ? counts[item.badge.source]
+                  : undefined;
+                return (
+                  <NavLink
+                    key={item.screen}
+                    to={to}
+                    end={to === portal.root}
+                    className={({ isActive }) =>
+                      isActive ? "nav-item active" : "nav-item"
+                    }
+                    onClick={onNavigate}
+                  >
+                    <span className="lb-nav-item__main">
+                      <NavIcon name={item.icon} />
+                      {t(item.label)}
+                    </span>
+                    {item.badge && count !== undefined && count > 0 && (
+                      <NavBadge
+                        tone={item.badge.tone}
+                        count={count}
+                        label={
+                          item.badge.hint
+                            ? `${count} ${item.badge.hint}`
+                            : undefined
+                        }
+                      />
+                    )}
+                  </NavLink>
+                );
+              })}
           </div>
         ))}
       </nav>
@@ -143,11 +189,15 @@ function Sidebar({ portal, onNavigate }: { portal: PortalDef; onNavigate?: () =>
             <span className="lb-sidebar__person">{staff.name}</span>
             <span className="lb-sidebar__role">
               {ROLE_LABEL[staff.role]}
-              {management ? ` · ${t('common.twoFactorOn')}` : ''}
+              {management ? ` · ${t("common.twoFactorOn")}` : ""}
             </span>
           </div>
-          <button type="button" className="lb-logout" onClick={() => void signOut()}>
-            {t('common.logout')}
+          <button
+            type="button"
+            className="lb-logout"
+            onClick={() => void signOut()}
+          >
+            {t("common.logout")}
           </button>
         </div>
       )}
@@ -169,7 +219,9 @@ function MobileBell({ portal }: { portal: PortalDef }) {
 
 function MobileBellInner({ portal }: { portal: PortalDef }) {
   const bell = usePortalNotifications(portal.key);
-  const notificationsScreen = portal.screens.find((s) => s.path === 'notifications');
+  const notificationsScreen = portal.screens.find(
+    (s) => s.path === "notifications",
+  );
   return (
     <div className="lb-mobilebar__bell">
       <NotificationBell
@@ -178,13 +230,23 @@ function MobileBellInner({ portal }: { portal: PortalDef }) {
         onOpen={bell.onOpen}
         onDone={bell.onDone}
         totals={bell.totals}
-        allPath={notificationsScreen ? `${portal.root}/${notificationsScreen.path}` : undefined}
+        allPath={
+          notificationsScreen
+            ? `${portal.root}/${notificationsScreen.path}`
+            : undefined
+        }
       />
     </div>
   );
 }
 
-function PortalShell({ portal, children }: { portal: PortalDef; children: ReactNode }) {
+function PortalShell({
+  portal,
+  children,
+}: {
+  portal: PortalDef;
+  children: ReactNode;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -194,13 +256,13 @@ function PortalShell({ portal, children }: { portal: PortalDef; children: ReactN
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         setOpen(false);
         menuButton.current?.focus();
       }
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   return (
@@ -211,23 +273,37 @@ function PortalShell({ portal, children }: { portal: PortalDef; children: ReactN
           ref={menuButton}
           type="button"
           className="lb-mobilebar__menu"
-          aria-label={open ? t('common.closeMenu') : t('common.openMenu')}
+          aria-label={open ? t("common.closeMenu") : t("common.openMenu")}
           aria-expanded={open}
           aria-controls="lb-sidebar"
           onClick={() => setOpen((o) => !o)}
         >
-          <UiIcon name={open ? 'close' : 'menu'} size={20} />
+          <UiIcon name={open ? "close" : "menu"} size={20} />
         </button>
-        <Link to={portal.root} className="lb-mobilebar__home" title={t('error.goHome')} data-testid="logo-home-phone">
+        <Link
+          to={portal.root}
+          className="lb-mobilebar__home"
+          title={t("error.goHome")}
+          data-testid="logo-home-phone"
+        >
           <img src={LOGO_SRC} alt="" width={28} height={28} />
           <span className="lb-mobilebar__name">LABOURA</span>
         </Link>
         <MobileBell portal={portal} />
       </div>
-      <aside id="lb-sidebar" className={open ? 'lb-shell__side is-open' : 'lb-shell__side'}>
+      <aside
+        id="lb-sidebar"
+        className={open ? "lb-shell__side is-open" : "lb-shell__side"}
+      >
         <Sidebar portal={portal} onNavigate={() => setOpen(false)} />
       </aside>
-      {open && <div className="lb-shell__scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
+      {open && (
+        <div
+          className="lb-shell__scrim"
+          onClick={() => setOpen(false)}
+          aria-hidden="true"
+        />
+      )}
       <main id="main" className="lb-shell__main" tabIndex={-1}>
         <div className="swoosh lb-shell__swoosh" />
         <div className="lb-shell__content">
@@ -240,7 +316,13 @@ function PortalShell({ portal, children }: { portal: PortalDef; children: ReactN
   );
 }
 
-function ConsoleShell({ portal, children }: { portal: PortalDef; children: ReactNode }) {
+function ConsoleShell({
+  portal,
+  children,
+}: {
+  portal: PortalDef;
+  children: ReactNode;
+}) {
   const t = useT();
   const now = useNow(60_000);
   const [open, setOpen] = useState(false);
@@ -251,22 +333,31 @@ function ConsoleShell({ portal, children }: { portal: PortalDef; children: React
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if (e.key === "Escape") {
         setOpen(false);
         menuButton.current?.focus();
       }
     };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
   return (
     <div className="console lb-console lb-console--side">
       <SkipLink />
-      <aside id="lb-sidebar" className={open ? 'lb-shell__side is-open' : 'lb-shell__side'}>
+      <aside
+        id="lb-sidebar"
+        className={open ? "lb-shell__side is-open" : "lb-shell__side"}
+      >
         <Sidebar portal={portal} onNavigate={() => setOpen(false)} />
       </aside>
-      {open && <div className="lb-shell__scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
+      {open && (
+        <div
+          className="lb-shell__scrim"
+          onClick={() => setOpen(false)}
+          aria-hidden="true"
+        />
+      )}
       <div className="lb-console__body">
         <header className="hdr lb-console__hdr">
           <div className="lb-console__brand">
@@ -274,21 +365,29 @@ function ConsoleShell({ portal, children }: { portal: PortalDef; children: React
               ref={menuButton}
               type="button"
               className="lb-console__menu"
-              aria-label={open ? t('common.closeMenu') : t('common.openMenu')}
+              aria-label={open ? t("common.closeMenu") : t("common.openMenu")}
               aria-expanded={open}
               aria-controls="lb-sidebar"
               onClick={() => setOpen((o) => !o)}
             >
-              <UiIcon name={open ? 'close' : 'menu'} size={20} />
+              <UiIcon name={open ? "close" : "menu"} size={20} />
             </button>
-            <Link to={portal.root} className="lb-console__home lb-console__phonelogo" title={t('error.goHome')} data-testid="logo-home-phone">
-              <img src={LOGO_SRC} alt={t('error.goHome')} width={28} height={28} />
+            <Link
+              to={portal.root}
+              className="lb-console__home lb-console__phonelogo"
+              title={t("error.goHome")}
+              data-testid="logo-home-phone"
+            >
+              <img
+                src={LOGO_SRC}
+                alt={t("error.goHome")}
+                width={28}
+                height={28}
+              />
             </Link>
             <div>
-              <span className="t">{t('subtitle.callAgent')}</span>
-              <span className="s">
-                {formatDayMonthIST(now)}
-              </span>
+              <span className="t">{t("subtitle.callAgent")}</span>
+              <span className="s">{formatDayMonthIST(now)}</span>
             </div>
           </div>
           <div className="lb-console__right">
@@ -299,11 +398,11 @@ function ConsoleShell({ portal, children }: { portal: PortalDef; children: React
         <main id="main" className="wrap lb-console__main" tabIndex={-1}>
           <TestSiteStrip portal={portal.key} />
           <StatusBanner />
-          {portal.key === 'call-agent' && <UnfinishedRegistrationBanner />}
+          {portal.key === "call-agent" && <UnfinishedRegistrationBanner />}
           {children}
         </main>
       </div>
-      {portal.key === 'call-agent' && <IncomingCallWatcher />}
+      {portal.key === "call-agent" && <IncomingCallWatcher />}
     </div>
   );
 }
@@ -318,8 +417,8 @@ function PublicShell({ children }: { children: ReactNode }) {
           <div className="lb-console__brand">
             <img src={LOGO_SRC} alt="" width={30} height={30} />
             <div>
-              <span className="t">{t('app.name')}</span>
-              <span className="s">{t('subtitle.public')}</span>
+              <span className="t">{t("app.name")}</span>
+              <span className="s">{t("subtitle.public")}</span>
             </div>
           </div>
         </header>
@@ -334,10 +433,16 @@ function PublicShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function AppShell({ portal, children }: { portal: PortalDef; children: ReactNode }) {
+export function AppShell({
+  portal,
+  children,
+}: {
+  portal: PortalDef;
+  children: ReactNode;
+}) {
   let body: ReactNode;
-  if (portal.key === 'public') body = <PublicShell>{children}</PublicShell>;
-  else if (portal.family === 'console')
+  if (portal.key === "public") body = <PublicShell>{children}</PublicShell>;
+  else if (portal.family === "console")
     body = (
       <AttendanceProvider audience="agent">
         <ConsoleShell portal={portal}>{children}</ConsoleShell>
@@ -354,7 +459,14 @@ export function AppShell({ portal, children }: { portal: PortalDef; children: Re
     <PortalContext.Provider value={portal}>
       <FamilyContext.Provider value={portal.family}>
         {/* 7 Dec: office staff take calls in the browser (Finance and the public pages place none). The phone wraps the page so the Call tab can use it. */}
-        {BROWSER_PHONE_PORTALS.includes(portal.key) ? <BrowserPhone>{body}</BrowserPhone> : body}
+        {BROWSER_PHONE_PORTALS.includes(portal.key) ? (
+          <BrowserPhone>
+            <CallTabRedirect />
+            {body}
+          </BrowserPhone>
+        ) : (
+          body
+        )}
       </FamilyContext.Provider>
     </PortalContext.Provider>
   );

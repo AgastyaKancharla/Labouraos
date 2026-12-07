@@ -89,8 +89,8 @@ describe('T-Checks (rev 211–212): every business and vacancy the automatic che
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Call now' }));
     await waitFor(() => expect(api.calls('POST /calls')[0]?.body).toEqual({ subjectType: 'business', subjectId: 'b3', purpose: 'verification' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Pretend: owner answered' }));
-    await waitFor(() => expect(api.calls('POST /calls/call-9/test-mode')[0]?.body).toEqual({ outcome: 'answered' }));
+    // 7 Dec: placing a call takes the Team Lead to the Call tab (the test router has only this page, so leaving it shows the stand-in).
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
 
   it('1 Dec (owner): an owner whose ID matches other owners or job seekers shows a same-ID warning', async () => {
