@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
@@ -52,13 +52,15 @@ export function ContactSheet({ visible, onClose, code, topic: startTopic }: { vi
   const topics = TOPICS_BY_KIND[activeProfile?.kind ?? 'none'];
   const [topic, setTopic] = useState<ContactTopic>(startTopic ?? topics[0]);
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
+  // Each opening starts on its own topic (state reset while rendering, not in an effect).
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
     if (visible) {
       setTopic(startTopic ?? topics[0]);
       setCopied(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, startTopic]);
+  }
   const shownTopics = topics.includes(topic) ? topics : [topic, ...topics];
 
   return (
