@@ -1,0 +1,22 @@
+.ct-grid { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ct-left, .ct-right { display: grid; gap: 12px; }
+.ct-h { margin: 0 0 8px; font-size: 16px; }
+.ct-dial { display: grid; gap: 12px; padding: 16px; }
+.ct-number { height: 44px; padding: 0 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 20px; letter-spacing: .04em; width: 100%; box-sizing: border-box; }
+.ct-keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ct-key { height: 54px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; font-size: 22px; cursor: pointer; }
+.ct-key:hover { background: #f1f5f9; }
+.ct-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ct-call { flex: 1; min-height: 44px; font-weight: 700; }
+.ct-help { margin: 0; color: #475569; font-size: 13px; }
+.ct-note { padding: 12px 14px; display: grid; gap: 8px; border-color: #fcd34d; background: #fffbeb; }
+.ct-note p { margin: 0; }
+.ct-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.ct-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+.ct-dir { width: 22px; text-align: center; color: #64748b; }
+.ct-who { display: grid; flex: 1; min-width: 0; }
+.ct-sub { color: #64748b; font-size: 12px; }
+.ct-people { display: grid; gap: 8px; }
+.ct-today { padding: 12px 14px; }
+.ct-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+@media (max-width: 860px) { .ct-grid { grid-template-columns: minmax(0, 1fr); } }

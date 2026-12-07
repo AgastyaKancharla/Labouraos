@@ -1,0 +1,27 @@
+.lb-live { background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
+.lb-live__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.lb-live__eyebrow { font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: #16a34a; font-weight: 700; }
+.lb-live__title { margin: 2px 0 0; font-size: 20px; }
+.lb-live__clock { font-size: 26px; font-variant-numeric: tabular-nums; font-weight: 700; }
+.lb-live__chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.lb-live__chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #e2e8f0; }
+.lb-live__chip--warn { background: #fef3c7; color: #92400e; }
+.lb-live__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.lb-live__btn { min-height: 52px; border-radius: 12px; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 600; cursor: pointer; }
+.lb-live__btn:hover:not(:disabled) { background: #eef2f7; }
+.lb-live__btn[aria-pressed='true'] { background: #dbeafe; border-color: #3b82f6; }
+.lb-live__btn:disabled { opacity: .5; cursor: not-allowed; }
+.lb-live__btn--end { background: #dc2626; color: #fff; border-color: #b91c1c; }
+.lb-live__btn--end:hover:not(:disabled) { background: #b91c1c; }
+.lb-live__row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.lb-live__transfer { border: 1px solid #fcd34d; background: #fffbeb; border-radius: 12px; padding: 10px 12px; display: grid; gap: 8px; }
+.lb-live__sheet { border-top: 1px solid #e2e8f0; padding-top: 12px; display: grid; gap: 10px; }
+.lb-live__sub { margin: 0; font-size: 14px; }
+.lb-live__help { margin: 0; color: #475569; font-size: 13px; }
+.lb-live__error { margin: 0; color: #b91c1c; font-size: 13px; }
+.lb-live__keys { display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; }
+.lb-live__key { height: 52px; border-radius: 12px; border: 1px solid #cbd5e1; background: #fff; font-size: 20px; cursor: pointer; }
+.lb-live__people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.lb-live__person { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+.lb-live__input { height: 38px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 160px; }
+@media (max-width: 640px) { .lb-live__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

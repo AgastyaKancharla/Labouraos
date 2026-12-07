@@ -4,6 +4,7 @@ import { aadhaarQrEn } from './aadhaarQr';
 import { payslipEn } from '../screens/call-agent/CA14g-Payslip/i18n';
 import { attendanceEn } from '../attendance/i18n';
 import { phoneEn } from '../phone/i18n';
+import { callTabEn } from '../screens/call-agent/CA19-Call/i18n';
 import { workerLeftEn } from '../claims/i18n';
 import { registrationEn } from './registration';
 import { staffAccessEn } from './staffAccess';
@@ -707,6 +708,7 @@ export const en = {
   ...payslipEn,
   ...attendanceEn,
   ...phoneEn,
+  ...callTabEn,
   ...workerLeftEn,
   ...consoleListsEn,
   ...statementEn,

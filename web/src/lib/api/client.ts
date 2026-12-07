@@ -97,12 +97,20 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
     throw error;
   }
   announceTestMode(parsed);
+  announceCallCreated(method, path, parsed);
   return parsed as T;
 }
 
 /** The browser phone (src/phone) answers the agent's side of a call this tab just asked for, and nothing else. Sent as the request starts: the ring can arrive before the reply does. */
 export const CALL_PLACED_EVENT = 'laboura:call-placed';
-const CALL_PLACING_PATHS = ['/calls', '/call-work/call-next'];
+/** Sent when the reply to a call request arrives: the call record's id, so the phone can say who the call is with. */
+export const CALL_CREATED_EVENT = 'laboura:call-created';
+const CALL_PLACING_PATHS = ['/calls', '/call-work/call-next', '/call-tab/dial'];
+function announceCallCreated(method: string, path: string, body: unknown): void {
+  if (method !== 'POST' || typeof window === 'undefined' || !CALL_PLACING_PATHS.includes(path.split('?')[0] ?? '')) return;
+  const id = (body as { callRecordId?: unknown } | null)?.callRecordId;
+  if (typeof id === 'string') window.dispatchEvent(new CustomEvent(CALL_CREATED_EVENT, { detail: { callRecordId: id } }));
+}
 function announceCallPlaced(method: string, path: string): void {
   if (method !== 'POST' || typeof window === 'undefined') return;
   if (CALL_PLACING_PATHS.includes(path.split('?')[0] ?? '')) window.dispatchEvent(new CustomEvent(CALL_PLACED_EVENT));

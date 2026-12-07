@@ -12,7 +12,7 @@ vi.mock('../lib/api/client', async (orig) => {
 });
 
 class FakePhone implements PhoneEngine {
-  handlers = new Map<string, (d: { code?: number }) => void>();
+  handlers = new Map<string, (d: { code?: number; state?: string }) => void>();
   login = vi.fn();
   logout = vi.fn();
   answer = vi.fn();
@@ -20,11 +20,17 @@ class FakePhone implements PhoneEngine {
   terminate = vi.fn();
   mute = vi.fn();
   unMute = vi.fn();
-  on(event: string, handler: (d: { code?: number }) => void) {
+  hold = vi.fn();
+  unHold = vi.fn();
+  sendDtmf = vi.fn();
+  transfer = vi.fn();
+  merge = vi.fn();
+  cancel = vi.fn();
+  on(event: string, handler: (d: { code?: number; state?: string }) => void) {
     this.handlers.set(event, handler);
   }
-  fire(event: string) {
-    act(() => this.handlers.get(event)?.({ code: 200 }));
+  fire(event: string, state?: string) {
+    act(() => this.handlers.get(event)?.({ code: 200, state }));
   }
 }
 
