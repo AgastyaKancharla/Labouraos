@@ -33,7 +33,16 @@ import { CallClock } from './call-clock';
 import { isAgentOutcome, isCallPurpose, NO_ANSWER_OUTCOMES, STOP_OUTCOMES } from './call-outcomes';
 import { ContactBlockKind, callsBlocked, liveKeyOf, phoneHash } from './contact-block';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
-import { mapTeleCmiReport, teleCmiAgentPhone, teleCmiKeyMatches, TeleCmiReport, TELECMI_VENDOR } from '../telephony/telecmi';
+import {
+  fetchTeleCmiBrowserLogin,
+  mapTeleCmiReport,
+  teleCmiAgentMap,
+  teleCmiAgentPhone,
+  teleCmiKeyMatches,
+  TeleCmiBrowserLogin,
+  TeleCmiReport,
+  TELECMI_VENDOR,
+} from '../telephony/telecmi';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { EditPolicyService, EditActor } from '../../common/edit-policy/edit-policy.service';
@@ -1175,4 +1184,26 @@ export class CallService {
     }
     return [];
   }
+
+  /**
+   * 7 Dec: the browser phone's sign-in for the staff member asking (never for anyone else). Office staff (call agent, Team
+   * Lead, Manager, CEO) take calls in the browser; field agents call from their mobile and get nothing here.
+   * `{ enabled: false }` when the calling system is not TeleCMI's chub platform (the mock keeps working as before).
+   */
+  async browserPhoneLogin(actor: { id: string; role: string }): Promise<{ enabled: false } | ({ enabled: true } & TeleCmiBrowserLogin)> {
+    if (actor.role === 'field_agent') return { enabled: false };
+    if (this.telephony.getCapacity().vendor !== TELECMI_VENDOR || (process.env.TELECMI_PLATFORM ?? '').toLowerCase() !== 'chub') {
+      return { enabled: false };
+    }
+    const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
+    if (!caller?.callRoutingPhone) {
+      throw new BadRequestException('Your calling phone is not set yet: ask your Team Lead, a Manager or the CEO to set it on Team & Access.');
+    }
+    const agentId = teleCmiAgentMap().get(tenDigits(decryptCallRoutingPhone(caller.callRoutingPhone)));
+    if (!agentId) throw new BadRequestException('No TeleCMI user is set for your calling phone yet: tell your Team Lead.');
+    const login = await fetchTeleCmiBrowserLogin(agentId);
+    if (!login) throw new ServiceUnavailableException('The browser phone could not be started: the calling system did not answer. Tell your Team Lead.');
+    return { enabled: true, ...login };
+  }
+
 }

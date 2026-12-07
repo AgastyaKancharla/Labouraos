@@ -1,0 +1,32 @@
+.lb-phone {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.18);
+  font-size: 14px;
+}
+.lb-phone__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex: none;
+}
+.lb-phone--ready .lb-phone__dot { background: #16a34a; }
+.lb-phone--live .lb-phone__dot { background: #16a34a; animation: lb-phone-pulse 1.2s ease-in-out infinite; }
+.lb-phone--ringing .lb-phone__dot { background: #f59e0b; animation: lb-phone-pulse 0.8s ease-in-out infinite; }
+.lb-phone--problem { border-color: #dc2626; }
+.lb-phone--problem .lb-phone__dot { background: #dc2626; }
+@keyframes lb-phone-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .lb-phone__dot { animation: none !important; }
+}

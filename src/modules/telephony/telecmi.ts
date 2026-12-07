@@ -52,6 +52,49 @@ export const TELECMI_CHUB_CLICK_TO_CALL_URL = 'https://rest.telecmi.com/v2/webrt
 /** Recording download (doc.telecmi.com/chub-india/docs/play-record): GET with appid, token (app secret) and file. */
 export const TELECMI_PLAY_URL = 'https://piopiy.telecmi.com/v1/play';
 export const TELECMI_VENDOR = 'telecmi';
+/** chub platform: one user's details, including the browser-phone password (doc.telecmi.com/chub/docs/agent-agent-info). */
+export const TELECMI_CHUB_USER_GET_URL = 'https://rest.telecmi.com/v2/user/get';
+/** TeleCMI's regional phone server the browser phone signs in to (India); TELECMI_SBC overrides. */
+export const TELECMI_DEFAULT_SBC = 'sbcind.telecmi.com';
+
+/** What the browser phone needs to sign in as one agent. Handed only to that agent's own signed-in session. */
+export interface TeleCmiBrowserLogin {
+  userId: string;
+  password: string;
+  sbc: string;
+}
+
+/**
+ * 7 Dec: office staff take calls in the browser (TeleCMI's WebRTC "piopiy" phone). The phone signs in with the agent's
+ * TeleCMI user id and password; the password is fetched here from TeleCMI with the app secret at the moment it is needed,
+ * so it is never stored by us. Null when TeleCMI does not answer with a password.
+ */
+export async function fetchTeleCmiBrowserLogin(
+  agentId: string,
+  options: { appId?: string; secret?: string; sbc?: string; fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+): Promise<TeleCmiBrowserLogin | null> {
+  const appId = options.appId ?? process.env.TELECMI_APP_ID;
+  const secret = options.secret ?? process.env.TELECMI_SECRET;
+  if (!appId || !secret || !agentId) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
+  try {
+    const res = await (options.fetchImpl ?? fetch)(TELECMI_CHUB_USER_GET_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appid: Number(appId), secret, id: agentId }),
+      signal: controller.signal,
+    });
+    const body = (await res.json().catch(() => ({}))) as { code?: number; agent?: { agent_id?: string; password?: string } };
+    const password = body.agent?.password;
+    if (!res.ok || (body.code !== undefined && body.code !== 200) || typeof password !== 'string' || !password) return null;
+    return { userId: body.agent?.agent_id || agentId, password, sbc: options.sbc ?? process.env.TELECMI_SBC ?? TELECMI_DEFAULT_SBC };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 /**
  * A TeleCMI recording is passed around (job queue, logs) as `telecmi-file:<filename>`,
  * never as the download address: that address carries the app secret in its query,

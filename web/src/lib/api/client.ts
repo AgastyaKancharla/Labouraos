@@ -95,7 +95,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
     throw error;
   }
   announceTestMode(parsed);
+  announceCallPlaced(method, path);
   return parsed as T;
+}
+
+/** The browser phone (src/phone) answers the agent's side of a call this tab just asked for, and nothing else. */
+export const CALL_PLACED_EVENT = 'laboura:call-placed';
+const CALL_PLACING_PATHS = ['/calls', '/call-work/call-next'];
+function announceCallPlaced(method: string, path: string): void {
+  if (method !== 'POST' || typeof window === 'undefined') return;
+  if (CALL_PLACING_PATHS.includes(path.split('?')[0] ?? '')) window.dispatchEvent(new CustomEvent(CALL_PLACED_EVENT));
 }
 
 /**
