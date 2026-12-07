@@ -45,8 +45,8 @@ export const TELECMI_CLICK_TO_CALL_URL = 'https://piopiy.telecmi.com/v1/adminCon
 /**
  * 7 Dec: an account on TeleCMI's newer "chub" platform (dashboard at connle.telecmi.com/chub_app) uses another
  * click-to-call address and other field names (doc.telecmi.com/chub/docs/click-to-call-admin): POST with
- * `user_id`, `secret`, `to` (with 91), `extra_params`, and `followme: true` + `webrtc: false` to ring the
- * agent's own mobile first. Chosen by TELECMI_PLATFORM=chub; unset keeps the India address above.
+ * `user_id`, `secret`, `to` (with 91), `extra_params`, and `webrtc: true` for an agent taking the call in the browser, or `followme: true` + `webrtc: false` to ring the
+ * agent's own mobile first (field agents). Chosen by TELECMI_PLATFORM=chub; unset keeps the India address above.
  */
 export const TELECMI_CHUB_CLICK_TO_CALL_URL = 'https://rest.telecmi.com/v2/webrtc/click2call';
 /** Recording download (doc.telecmi.com/chub-india/docs/play-record): GET with appid, token (app secret) and file. */
@@ -162,9 +162,10 @@ export class TeleCmiTelephonyProvider implements TelephonyProvider {
                 secret: this.secret,
                 to: Number(`91${tenDigits(params.customerPhone)}`),
                 extra_params: { custom: callRecordId },
-                // Ring the agent's own mobile first, then the person.
-                webrtc: false,
-                followme: true,
+                // 7 Dec (owner): office agents take the call in the browser (webrtc), nothing rings on their phone; only field
+                // agents have their own mobile rung first (follow-me) and then the person.
+                webrtc: params.ringMode !== 'mobile',
+                followme: params.ringMode === 'mobile',
               }
             : {
                 agent_id: agentId,
