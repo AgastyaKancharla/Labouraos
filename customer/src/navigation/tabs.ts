@@ -26,7 +26,7 @@ export interface CentreDef {
 }
 
 const HOME: TabDef = { key: 'home', label: 'nav.home', icon: 'home', route: routes.home };
-const ME: TabDef = { key: 'me', label: 'tabs.me', icon: 'user', route: routes.me };
+const ME: TabDef = { key: 'me', label: 'tabs.profile', icon: 'user', route: routes.me };
 
 const TABS: Record<ProfileKind, TabDef[]> = {
   job_seeker: [

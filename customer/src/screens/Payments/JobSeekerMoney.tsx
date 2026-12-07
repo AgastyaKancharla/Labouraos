@@ -41,6 +41,8 @@ export function JobSeekerMoney({ data, js }: { data: PaymentsView; js: JobSeeker
   const { t } = useI18n();
   const amount = rupees(js?.payment.amountPaise || data.paid.find((p) => p.kind === 'job_seeker_fee')?.amountPaise || 0);
   const g = js?.guarantee;
+  const activeFrom = data.payoutDetails?.activeFrom;
+  const waiting = Boolean(activeFrom) && new Date(activeFrom as string).getTime() > Date.now();
   return (
     <View style={styles.gap}>
       <Text variant="h2" style={styles.head}>{t('jsPay.history')}</Text>
@@ -129,6 +131,7 @@ export function JobSeekerMoney({ data, js }: { data: PaymentsView; js: JobSeeker
           <Text variant="bodyStrong" testID="payments-payout-saved">
             {data.payoutDetails ? `${data.payoutDetails.type === 'upi' ? 'UPI' : t('pay.bank')} · ${data.payoutDetails.masked}` : t('jsPay.refundAccountNone')}
           </Text>
+          {waiting ? <Text variant="small" style={styles.body} testID="payments-payout-waiting">{t('jsPay.usableFrom', { date: formatDayIst(data.payoutDetails!.activeFrom as string) })}</Text> : null}
         </View>
         <Text style={styles.link} testID="payments-payout-change">{data.payoutDetails ? t('jsPay.change') : t('jsPay.add')}</Text>
       </Pressable>

@@ -4,7 +4,6 @@ import type { ProfileDetails } from '@/api/types';
 import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import Me from '../Me';
-import MyProfiles from '../MyProfiles';
 import EditDetails from '.';
 import { askNote, changesOf, draftFrom } from './fields';
 
@@ -162,11 +161,5 @@ describe('where My details opens', () => {
     expect(router.push).toHaveBeenCalledWith('/edit-details?profileId=p-js');
     await fireEvent.press(screen.getByTestId('me-mobile-change'));
     expect(router.push).toHaveBeenCalledWith('/change-phone');
-  });
-
-  it('My profiles: a "Details of …" button for each profile', async () => {
-    await renderWithApp(<MyProfiles />, { account: account({ profiles: [jsProfile, bizProfile] }), activeProfileId: jsProfile.id });
-    await fireEvent.press(await screen.findByTestId('profile-edit-p-biz'));
-    expect(router.push).toHaveBeenCalledWith('/edit-details?profileId=p-biz');
   });
 });

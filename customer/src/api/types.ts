@@ -782,7 +782,7 @@ export interface PaymentsView {
   paid: { id: string; kind: PaymentKind | string; amountPaise: number; paidAt: string; method: string | null; referenceLast4: string | null; receiptUrl: string | null; invoiceUrl: string | null; /** The payment's Laboura code (PAY-…), when the server sends it. */ code?: string | null }[];
   refunds: { id: string; amountPaise: number; status: string; dueBy: string | null; paidAt: string | null; referenceLast4: string | null }[];
   /** Where refunds and payouts go (masked), or none saved yet. */
-  payoutDetails: { type: 'upi' | 'bank'; masked: string } | null;
+  payoutDetails: { type: 'upi' | 'bank'; masked: string; /** After the 48-hour wait the new details are used from here. */ activeFrom?: string | null } | null;
 }
 
 /** A call-back request I made (GET /me/callback-requests), for Help → My requests. */

@@ -203,4 +203,21 @@ export const dec7jsEn = {
   'edit.newOffers': 'New offers use your new details. Offers already sent stay as they are.',
   'edit.saveAtOnce': 'Area, trades, shift and other details save at once.',
   'details.saveOne': 'Save',
+  // Profile tab
+  'tabs.profile': 'Profile',
+  'me.section.help': 'Help',
+  'me.notifications': 'Notifications',
+  'me.paymentsReceipts': 'Payments and receipts',
+  // My profiles
+  'profiles.usingNow': 'Using now',
+  'profiles.another': 'Use Laboura another way',
+  'profiles.needStaff': 'I need staff for my business',
+  'profiles.needStaffBody': 'Add a business profile · verified staff',
+  'profiles.wantRefer': 'I want to refer people',
+  'profiles.wantReferBody': 'Become a referral partner · {amount} per joining',
+  'profiles.wantJob': "I'm looking for a job",
+  'profiles.wantJobBody': 'Add a job seeker profile · job offer or your money back',
+  'jsPay.usableFrom': 'Usable from {date}',
+  'payout.titleRefund': 'Where should we send your refund?',
+  'payout.introRefund': 'Only used if your refund is due. It must be in your own name: it is checked against your name before any money is sent. A change is used after a 48-hour wait.',
 };

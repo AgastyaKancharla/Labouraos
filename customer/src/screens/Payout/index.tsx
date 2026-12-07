@@ -27,6 +27,7 @@ export default function PayoutScreen() {
   const api = useCustomerApi();
   const steps = useStepsApi();
   const { activeProfile } = useAuth();
+  const isJobSeeker = activeProfile?.kind === 'job_seeker';
   const isPartner = activeProfile?.kind === 'referral_partner';
   const isBranchOrStaff = activeProfile?.kind === 'business' && ((activeProfile.businessRole ?? 'owner') !== 'owner' || Boolean(activeProfile.branchName));
   // 6 Dec 2026 (v3): a referral partner changes his UPI ID here too; the server keeps the 48-hour wait.
@@ -92,7 +93,7 @@ export default function PayoutScreen() {
     const phone = details.data.maskedPhone;
     body = (
       <View style={styles.gap} testID="payout-form">
-        <Text variant="muted">{t('payout.intro')}</Text>
+        <Text variant="muted">{isJobSeeker ? t('payout.introRefund') : t('payout.intro')}</Text>
         {isPartner ? <Banner tone="info" message={t('earn.changeRule')} testID="payout-partner-rule" /> : null}
         <Card>
           <View style={styles.gap}>
@@ -176,7 +177,7 @@ export default function PayoutScreen() {
 
   return (
     <View style={styles.flex} testID="payout">
-      <AppHeader title={t('payout.title')} onBack={() => router.back()} />
+      <AppHeader title={isJobSeeker ? t('payout.titleRefund') : t('payout.title')} onBack={() => router.back()} />
       <Screen>{body}</Screen>
     </View>
   );
