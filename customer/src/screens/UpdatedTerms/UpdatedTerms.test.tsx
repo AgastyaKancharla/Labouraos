@@ -29,6 +29,7 @@ describe('We have updated our terms (legal documents v1.1)', () => {
       account: account({ profiles: [jsProfile] }),
     });
     expect(await screen.findByTestId('terms-in-short')).toHaveTextContent(/You pay ₹499 once/);
+    expect(screen.getByTestId('terms-until')).toHaveTextContent(/can't pay, check your ID, book interviews or accept offers/);
     expect(screen.getByText(/You accepted version 1.0/)).toBeTruthy();
     expect(screen.queryByTestId('terms-full')).toBeNull();
     await fireEvent.press(screen.getByTestId('terms-read-full'));

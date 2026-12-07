@@ -3,7 +3,7 @@ import { createMemoryStore } from '@/lib/storage';
 import { createApiClient } from './client';
 import { errorText } from './errorText';
 import { ApiError } from './errors';
-import { liveCustomerApi, refreshSession, toAccount, toBusinessHome, toJobSeekerHome, toReferralHome } from './live';
+import { liveCustomerApi, refreshSession, toAccount, toBusinessHome, toDetails, toJobSeekerHome, toJourney, toReferralHome, toSupport } from './live';
 import { waitFor } from '@testing-library/react-native';
 import { mockLinkToken, mockStepsApi } from '@/verify/mockSteps';
 import { MOCK_OTP, mockCustomerApi } from './mock';
@@ -87,7 +87,7 @@ describe('the contract mapping (docs/customer-app-api.md)', () => {
   it('5 Dec: an offer waiting for his reply shows its time, never the business; another ID waits for a Team Lead', () => {
     const offered = toJobSeekerHome({ kind: 'job_seeker', steps: { idCheck: true, payment: true }, payment: { state: 'confirmed' }, guarantee: { active: true, day: 4 }, interview: { state: 'offered', at: '2026-12-07T05:30:00Z', replyBy: '2026-12-06T12:00:00Z', businessName: null, address: null }, nextAction: 'reply_to_offer' });
     expect(offered.interview).toBeNull();
-    expect(offered.offer).toEqual({ startsAt: '2026-12-07T05:30:00Z', replyDueAt: '2026-12-06T12:00:00Z' });
+    expect(offered.offer).toEqual({ startsAt: '2026-12-07T05:30:00Z', replyDueAt: '2026-12-06T12:00:00Z', interviewType: null });
     expect(JSON.stringify(offered.offer)).not.toMatch(/business/i);
     expect(offered.interviewAccepted).toBeNull();
     const booked = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, interview: { state: 'booked', at: '2026-12-07T05:30:00Z', businessName: 'Test Bakery', address: 'JP Nagar' } });
@@ -96,7 +96,7 @@ describe('the contract mapping (docs/customer-app-api.md)', () => {
     for (const state of ['accepted', 'offered']) {
       const yes = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, interview: { state, at: '2026-12-07T05:30:00Z', replyBy: null, businessName: null } });
       expect(yes.offer).toBeNull();
-      expect(yes.interviewAccepted).toEqual({ startsAt: '2026-12-07T05:30:00Z' });
+      expect(yes.interviewAccepted).toEqual({ startsAt: '2026-12-07T05:30:00Z', interviewType: null });
     }
     const withTl = toJobSeekerHome({ kind: 'job_seeker', status: 'paid_waiting_id', steps: { payment: true }, currentStep: 'id_check', payment: { state: 'confirmed' }, idCheck: { waitingForTeamLead: true, lastResult: 'pending' } });
     expect(withTl).toMatchObject({ idWaitingForTeamLead: true, idPartlyVerified: false });
@@ -368,5 +368,17 @@ describe('Sign in with Apple (contract 3.2)', () => {
     expect(calls[0].body).toMatchObject({ idToken: 'a.b.c', nonce: 'raw-nonce', name: 'Asha Rao', device: { installationId: 'install-uuid' } });
     expect(calls[0].body).not.toHaveProperty('identityToken');
     expect(calls[0].body).not.toHaveProperty('fullName');
+  });
+});
+
+describe('7 Dec 2026 redesign fields', () => {
+  it('support phone/email from /config (blank = null), interview type, the last ID result', () => {
+    expect(toSupport({ phone: ' +91 80 1234 5678 ', email: '' })).toEqual({ phone: '+91 80 1234 5678', email: null });
+    expect(toSupport(undefined)).toEqual({ phone: null, email: null });
+    const home = toJobSeekerHome({ kind: 'job_seeker', steps: {}, payment: { state: 'confirmed' }, idCheck: { lastResult: 'failed' }, interview: { state: 'booked', at: '2026-12-07T05:30:00Z', businessName: 'B', address: 'A', interviewType: 'phone' } });
+    expect(home.interview?.interviewType).toBe('phone');
+    expect(home.idCheckResult).toBe('failed');
+    expect(toJourney({ entries: [{ id: 'e', kind: 'offer', at: 'x', interviewType: 'walk' as never }] }).entries[0].interviewType).toBeNull();
+    expect(toDetails({ kind: 'job_seeker', values: {}, pending: { name: { requestedAt: '2026-12-07T05:00:00Z' } } }, 'p').pending).toEqual({ name: { requestedAt: '2026-12-07T05:00:00Z' } });
   });
 });

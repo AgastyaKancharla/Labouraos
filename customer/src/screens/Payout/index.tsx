@@ -27,9 +27,11 @@ export default function PayoutScreen() {
   const api = useCustomerApi();
   const steps = useStepsApi();
   const { activeProfile } = useAuth();
+  const isJobSeeker = activeProfile?.kind === 'job_seeker';
   const isPartner = activeProfile?.kind === 'referral_partner';
   const isBranchOrStaff = activeProfile?.kind === 'business' && ((activeProfile.businessRole ?? 'owner') !== 'owner' || Boolean(activeProfile.branchName));
-  const profileId = activeProfile && !isPartner && !isBranchOrStaff ? activeProfile.id : null;
+  // 6 Dec 2026 (v3): a referral partner changes his UPI ID here too; the server keeps the 48-hour wait.
+  const profileId = activeProfile && !isBranchOrStaff ? activeProfile.id : null;
 
   const link = useQuery({
     queryKey: ['payout', 'link', profileId],
@@ -63,8 +65,7 @@ export default function PayoutScreen() {
   const payout: PartnerPayout = method === 'upi' ? { method: 'upi', upiId: cleanUpi } : { method: 'bank', accountNumber: account, ifsc: cleanIfsc };
 
   let body;
-  if (isPartner) body = <Banner tone="info" message={t('payout.partner')} testID="payout-partner" />;
-  else if (isBranchOrStaff) body = <Banner tone="info" message={t('payout.ownerOnly')} testID="payout-owner-only" />;
+  if (isBranchOrStaff) body = <Banner tone="info" message={t('payout.ownerOnly')} testID="payout-owner-only" />;
   else if (!profileId || link.isLoading || details.isLoading) body = <LoadingState label={t('payout.loading')} />;
   else if (link.isError || details.isError || !token || !details.data) {
     body = (
@@ -92,7 +93,8 @@ export default function PayoutScreen() {
     const phone = details.data.maskedPhone;
     body = (
       <View style={styles.gap} testID="payout-form">
-        <Text variant="muted">{t('payout.intro')}</Text>
+        <Text variant="muted">{isJobSeeker ? t('payout.introRefund') : t('payout.intro')}</Text>
+        {isPartner ? <Banner tone="info" message={t('earn.changeRule')} testID="payout-partner-rule" /> : null}
         <Card>
           <View style={styles.gap}>
             <RadioGroup
@@ -175,7 +177,7 @@ export default function PayoutScreen() {
 
   return (
     <View style={styles.flex} testID="payout">
-      <AppHeader title={t('payout.title')} onBack={() => router.back()} />
+      <AppHeader title={isJobSeeker ? t('payout.titleRefund') : t('payout.title')} onBack={() => router.back()} />
       <Screen>{body}</Screen>
     </View>
   );

@@ -4,7 +4,6 @@ import type { ProfileDetails } from '@/api/types';
 import { account, bizProfile, jsProfile, refProfile } from '@/test/fixtures';
 import { fakeApi, renderWithApp } from '@/test/render';
 import Me from '../Me';
-import MyProfiles from '../MyProfiles';
 import EditDetails from '.';
 import { askNote, changesOf, draftFrom } from './fields';
 
@@ -29,58 +28,64 @@ const jsDetails = (over: Partial<ProfileDetails> = {}): ProfileDetails => ({
   ...over,
 });
 
-describe('My details (6 Dec 2026)', () => {
-  it('before the ID check and the ₹499 everything can be changed; Save sends only what changed and refreshes the account', async () => {
+describe('My details (6 Dec 2026, dashboard 7 Dec 2026)', () => {
+  it('a pencil per row opens a sheet for that detail; Save sends only what changed and refreshes the account', async () => {
     const api = fakeApi({
       profileDetails: async () => jsDetails(),
       updateProfileDetails: async (_id, changes) => jsDetails({ values: { ...jsDetails().values, ...changes } }),
     });
     searchParams.current = { profileId: 'p-js' };
     await renderWithApp(<EditDetails />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
-    const name = await screen.findByTestId('details-name');
-    expect(name.props.value).toBe('Ravi Kumar');
-    expect(screen.queryByTestId('details-ask')).toBeNull();
+    expect(await screen.findByTestId('details-row-name-value')).toHaveTextContent('Ravi Kumar');
+    expect(screen.getByTestId('details-row-dob-value')).toHaveTextContent(/10 May 1996/);
+    expect(screen.getByTestId('details-row-area-value')).toHaveTextContent('BTM Layout · 560076');
+    expect(screen.getByTestId('details-row-trades-value')).toHaveTextContent('Cook · 4 years');
+    await fireEvent.press(screen.getByTestId('details-edit-area'));
     // Nothing changed yet.
-    await fireEvent.press(screen.getByTestId('details-save'));
+    await fireEvent.press(await screen.findByTestId('details-save'));
     expect(await screen.findByTestId('details-message')).toHaveTextContent(/Nothing has changed/);
     expect(api.updateProfileDetails).not.toHaveBeenCalled();
-
-    await fireEvent.changeText(name, 'Ravi Kumar S');
-    await fireEvent.changeText(screen.getByTestId('details-pincode'), '560078');
     const meCalls = api.me.mock.calls.length;
+    await fireEvent.changeText(screen.getByTestId('details-pincode'), '560078');
     await fireEvent.press(screen.getByTestId('details-save'));
-    await waitFor(() => expect(api.updateProfileDetails).toHaveBeenCalledWith('p-js', { name: 'Ravi Kumar S', pincode: '560078' }));
-    expect(await screen.findByTestId('details-message')).toHaveTextContent(/Saved/);
+    await waitFor(() => expect(api.updateProfileDetails).toHaveBeenCalledWith('p-js', { pincode: '560078' }));
     await waitFor(() => expect(api.me.mock.calls.length).toBeGreaterThan(meCalls));
+    expect(await screen.findByTestId('details-row-area-value')).toHaveTextContent('BTM Layout · 560078');
   });
 
-  it('checked details show why they are locked; "Ask us to change" sends a callback naming them in English', async () => {
+  it('a new name that waits for the team shows "Checking new name" while the old name stays', async () => {
     const api = fakeApi({
-      profileDetails: async () =>
-        jsDetails({ locked: { name: 'id_verified', dateOfBirth: 'id_verified', gender: 'id_verified', minSalary: 'paid', maxSalary: 'paid', trades: 'paid' } }),
+      profileDetails: async () => jsDetails(),
+      updateProfileDetails: async () => jsDetails({ pending: { name: { requestedAt: '2026-12-07T05:00:00Z' } } }),
+      home: async () => ({ kind: 'job_seeker', steps: { idCheck: 'done' } }) as never,
+    });
+    await renderWithApp(<EditDetails />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    await fireEvent.press(await screen.findByTestId('details-edit-name'));
+    expect(await screen.findByTestId('details-sheet-note')).toHaveTextContent(/If the new name matches it, it changes at once/);
+    await fireEvent.changeText(screen.getByTestId('details-name'), 'Ravi K Kumar');
+    await fireEvent.press(screen.getByTestId('details-save'));
+    expect(await screen.findByTestId('details-row-name-pending')).toHaveTextContent('Checking new name');
+    expect(screen.getByTestId('details-row-name-value')).toHaveTextContent('Ravi Kumar');
+    expect(screen.getByTestId('details-message')).toHaveTextContent(/Laboura team checks/);
+  });
+
+  it('a locked salary and start date show as fixed; "Ask us" sends a callback naming them in English', async () => {
+    const api = fakeApi({
+      profileDetails: async () => jsDetails({ locked: { minSalary: 'paid', maxSalary: 'paid', availableFrom: 'paid', salaryPeriod: 'paid' } }),
       requestCallback: async () => ({ id: 'cb-1' }),
     });
     await renderWithApp(<EditDetails />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
-    expect(await screen.findByTestId('details-name-value')).toHaveTextContent('Ravi Kumar');
-    expect(screen.queryByTestId('details-name')).toBeNull();
-    expect(screen.getByTestId('details-name-why')).toHaveTextContent(/Checked from your ID/);
-    expect(screen.getByTestId('details-minSalary-why')).toHaveTextContent(/₹499/);
-    expect(screen.getByTestId('details-trades-value')).toHaveTextContent('Cook · 4 years');
-    // Still editable: the area.
-    expect(screen.getByTestId('details-pincode')).toBeTruthy();
-
-    await fireEvent.press(screen.getByTestId('details-ask-send'));
-    expect(await screen.findByTestId('details-ask-error')).toHaveTextContent(/Tick at least one/);
-    await fireEvent.press(screen.getByTestId('details-ask-name'));
-    await fireEvent.press(screen.getByTestId('details-ask-dateOfBirth'));
-    await fireEvent.press(screen.getByTestId('details-ask-send'));
+    expect(await screen.findByTestId('details-salary-locked')).toHaveTextContent(/₹18,000/);
+    expect(screen.getByText('Fixed for your 30 days')).toBeTruthy();
+    expect(screen.queryByTestId('details-edit-salary')).toBeNull();
+    await fireEvent.press(screen.getByTestId('details-salary-ask'));
     await waitFor(() =>
-      expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-js', topic: 'profile_change', when: 'now', from: null, to: null, note: 'Wants to change: Full name, Date of birth' }),
+      expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-js', topic: 'profile_change', when: 'now', from: null, to: null, note: 'Wants to change: Available from, Lowest salary, Highest salary' }),
     );
-    expect(await screen.findByTestId('details-ask-sent')).toBeTruthy();
+    expect(await screen.findByTestId('details-salary-ask-sent')).toBeTruthy();
   });
 
-  it('a field locked meanwhile (409 FIELD_LOCKED): the reason shows and the form reloads', async () => {
+  it('a field locked meanwhile (409 FIELD_LOCKED): the reason shows and the detail reloads', async () => {
     let locked = false;
     const api = fakeApi({
       profileDetails: async () => (locked ? jsDetails({ locked: { name: 'id_checking', dateOfBirth: 'id_checking', gender: 'id_checking' } }) : jsDetails()),
@@ -91,6 +96,7 @@ describe('My details (6 Dec 2026)', () => {
       },
     });
     await renderWithApp(<EditDetails />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    await fireEvent.press(await screen.findByTestId('details-edit-name'));
     await fireEvent.changeText(await screen.findByTestId('details-name'), 'Someone Else');
     await fireEvent.press(screen.getByTestId('details-save'));
     expect(await screen.findByTestId('details-message')).toHaveTextContent(/can't be changed in the app/);
@@ -100,7 +106,7 @@ describe('My details (6 Dec 2026)', () => {
   it('under 18 is refused in the app before anything is sent', async () => {
     const api = fakeApi({ profileDetails: async () => jsDetails(), updateProfileDetails: jest.fn() });
     await renderWithApp(<EditDetails />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
-    await screen.findByTestId('details-name');
+    await screen.findByTestId('details-dashboard');
     const d = jsDetails();
     const draft = { ...draftFrom(d), dateOfBirth: '2015-01-01' };
     const { validateDraft } = jest.requireActual('./fields');
@@ -155,11 +161,5 @@ describe('where My details opens', () => {
     expect(router.push).toHaveBeenCalledWith('/edit-details?profileId=p-js');
     await fireEvent.press(screen.getByTestId('me-mobile-change'));
     expect(router.push).toHaveBeenCalledWith('/change-phone');
-  });
-
-  it('My profiles: a "Details of …" button for each profile', async () => {
-    await renderWithApp(<MyProfiles />, { account: account({ profiles: [jsProfile, bizProfile] }), activeProfileId: jsProfile.id });
-    await fireEvent.press(await screen.findByTestId('profile-edit-p-biz'));
-    expect(router.push).toHaveBeenCalledWith('/edit-details?profileId=p-biz');
   });
 });

@@ -56,6 +56,8 @@ export const routes = {
   jobs: '/jobs',
   /** Job seeker tab (and Me → Money for businesses and partners): payments, receipts, refunds. */
   payments: '/payments',
+  /** 7 Dec 2026: one payment's receipt (Download PDF, Share). */
+  receipt: (paymentId: string) => `/receipt?paymentId=${encodeURIComponent(paymentId)}`,
   /** Every role's last tab: the profile page (details, profiles, money, settings, help, privacy). */
   me: '/me',
   /** My call-back requests and their status (Help → My requests). */
@@ -72,4 +74,17 @@ export const routes = {
   referrals: '/referrals',
   /** Partner tab: Earnings (A2). */
   earnings: '/earnings',
+
+  // ---- Redesign (7 Dec 2026): business and referral partner screens.
+  /** The owner's interview result with a choice already picked (from the candidate sheet / Home). */
+  interviewResultPick: (profileId: string, interviewId: string, pick: 'selected' | 'not_selected' | 'no_show') =>
+    `/interview-result?profileId=${encodeURIComponent(profileId)}&interviewId=${encodeURIComponent(interviewId)}&pick=${pick}`,
+  /** Business: someone is selected — the fee to pay (all fees due when no placement is given). */
+  bizSelected: (placementId?: string) => (placementId ? `/biz/selected?placementId=${encodeURIComponent(placementId)}` : '/biz/selected'),
+  /** Business: payments due, receipts and invoices. */
+  bizPayments: '/biz/payments',
+  /** Business tab: Profile. */
+  bizProfile: '/biz/profile',
+  /** Business: my signed agreement "in short". */
+  bizAgreement: '/biz/agreement',
 } as const;

@@ -14,8 +14,16 @@ import { dec3En } from './dec3.en';
 import { dec4En } from './dec4.en';
 import { dec5En } from './dec5.en';
 import { dec6En } from './dec6.en';
+import { dec6v3bEn } from './dec6v3b.en';
 import { dec4IvEn } from './dec4iv.en';
 import { appv3En } from './appv3.en';
+import { dec7sharedEn } from './dec7shared.en';
+import { dec7wizEn } from './dec7wiz.en';
+import { wizrefEn } from './wizref.en';
+import { wizjsEn } from './wizjs.en';
+import { wizbizEn } from './wizbiz.en';
+import { dec7jsEn } from './dec7js.en';
+import { bpEn } from './bp.en';
 
 export const en = {
   ...fixes17En,
@@ -26,8 +34,16 @@ export const en = {
   ...dec4En,
   ...dec5En,
   ...dec6En,
+  ...dec6v3bEn,
   ...dec4IvEn,
   ...appv3En,
+  ...dec7sharedEn,
+  ...dec7wizEn,
+  ...wizrefEn,
+  ...wizjsEn,
+  ...wizbizEn,
+  ...dec7jsEn,
+  ...bpEn,
   'common.brand': 'Laboura',
   'settings.language': 'Language',
   'settings.changeLanguage': 'Change language',

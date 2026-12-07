@@ -26,7 +26,7 @@ export interface CentreDef {
 }
 
 const HOME: TabDef = { key: 'home', label: 'nav.home', icon: 'home', route: routes.home };
-const ME: TabDef = { key: 'me', label: 'tabs.me', icon: 'user', route: routes.me };
+const ME: TabDef = { key: 'me', label: 'tabs.profile', icon: 'user', route: routes.me };
 
 const TABS: Record<ProfileKind, TabDef[]> = {
   job_seeker: [
@@ -35,22 +35,24 @@ const TABS: Record<ProfileKind, TabDef[]> = {
     { key: 'payments', label: 'tabs.payments', icon: 'rupee', route: routes.payments },
     ME,
   ],
+  // Redesign (7 Dec 2026): Home, Hiring, + Vacancy, My staff, Profile (the business's own profile page).
   business: [
     HOME,
     { key: 'hiring', label: 'tabs.hiring', icon: 'briefcase', route: routes.hiring },
     { key: 'staff', label: 'tabs.staff', icon: 'users', route: routes.staff },
-    ME,
+    { key: 'me', label: 'bp.tab.profile', icon: 'user', route: routes.bizProfile },
   ],
+  // Redesign (7 Dec 2026): Home, My people, Share, Earnings, Profile.
   referral_partner: [
     HOME,
-    { key: 'referrals', label: 'tabs.referrals', icon: 'users', route: routes.referrals },
+    { key: 'referrals', label: 'bp.tab.myPeople', icon: 'users', route: routes.referrals },
     { key: 'earnings', label: 'tabs.earnings', icon: 'rupee', route: routes.earnings },
-    ME,
+    { ...ME, label: 'bp.tab.profile' },
   ],
 };
 
 const CENTRE: Partial<Record<ProfileKind, CentreDef>> = {
-  business: { key: 'add-vacancy', label: 'nav.addVacancy', icon: 'plus' },
+  business: { key: 'add-vacancy', label: 'bp.tab.vacancy', icon: 'plus' },
   referral_partner: { key: 'share', label: 'tabs.share', icon: 'share' },
 };
 

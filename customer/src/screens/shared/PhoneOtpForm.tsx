@@ -19,8 +19,8 @@ interface Props {
  * Apple account must verify before a profile.
  *
  * The tick (proposal 4.5, C7): "Laboura may call, SMS or WhatsApp me to help
- * me finish registering." Optional; without it only in-app and push
- * reminders are used. It is saved on the account (PATCH /me contactMe).
+ * me finish registering." Owner, 7 Dec 2026: required — "Send OTP" stays greyed
+ * out until it is ticked. It is saved on the account (PATCH /me contactMe).
  */
 export function PhoneOtpForm({ send, verify, testID = 'phone-otp' }: Props) {
   const { t } = useI18n();
@@ -43,6 +43,7 @@ export function PhoneOtpForm({ send, verify, testID = 'phone-otp' }: Props) {
         }}
         submit={({ requestId, code }) => verify({ phone, requestId, code, contactConsent })}
         onChangeNumber={() => setLocked(false)}
+        sendDisabled={!contactConsent}
       >
         <Checkbox label={t('otp.contactConsent')} checked={contactConsent} onChange={setContactConsent} testID={`${testID}-consent`} />
       </OtpCodeCard>

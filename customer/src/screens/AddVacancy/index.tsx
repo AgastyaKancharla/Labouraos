@@ -17,6 +17,7 @@ import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { experienceChoices } from '../shared/choices';
 import { OtpCodeCard } from '../shared/OtpCodeCard';
+import { Tracker } from '../bp/kit';
 import { AddShiftForm, useShifts } from '../shared/Shifts';
 import { belowLegalMinimum, emptyVacancy, toVacancyDraft, validateVacancy, type VacancyErrors } from './form';
 import { legalMinimumOf } from '@/api/types';
@@ -56,7 +57,7 @@ export default function AddVacancy() {
   const today = todayKeyIst();
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }));
   const failure = (e: unknown) => setProblem(errorText(t, e));
-  const header = <AppHeader title={t('vacancy.title')} onBack={() => router.back()} />;
+  const header = <AppHeader title={t('bp.addv.title')} subtitle={step === 'form' ? t('bp.addv.subtitle') : undefined} onBack={() => router.back()} />;
   const profileId = activeProfile?.kind === 'business' ? activeProfile.id : null;
 
   if (!profileId) {
@@ -203,8 +204,7 @@ export default function AddVacancy() {
     <View style={styles.flex} testID="vacancy-form">
       {header}
       <Screen>
-        <Text variant="muted">{t('form.autosaved')}</Text>
-        <Card accent="orange">
+        <Card>
           <View style={styles.gap}>
             <SelectField label={t('vacancy.trade')} value={form.trade} choices={tradeChoices} onChange={(v) => set('trade', v)} required error={err('trade')} testID="vacancy-trade" />
             <TextField label={t('vacancy.roleTitle')} value={form.roleTitle} onChangeText={(v) => set('roleTitle', v)} testID="vacancy-role" />
@@ -245,7 +245,20 @@ export default function AddVacancy() {
         <Text variant="muted">{t('vacancy.employerNote')}</Text>
         {Object.keys(errors).length > 0 ? <Banner tone="error" message={t('form.fixMarked')} testID="vacancy-errors" /> : null}
         {problem ? <Banner tone="error" message={problem} /> : null}
-        <Button label={t('vacancy.saveDraft')} onPress={() => void saveDraft()} loading={busy} testID="vacancy-save" />
+        <Button label={t('bp.addv.send')} onPress={() => void saveDraft()} loading={busy} testID="vacancy-save" />
+        <View style={styles.gap} testID="vacancy-then">
+          <Text variant="label">{t('bp.addv.then')}</Text>
+          <Card>
+            <Tracker
+              testID="vacancy-then-step"
+              steps={[
+                { key: 'confirm', label: t('bp.addv.t1'), sub: t('bp.addv.t1Sub'), state: 'todo' },
+                { key: 'check', label: t('bp.addv.t2'), sub: t('bp.addv.t2Sub'), state: 'todo' },
+                { key: 'find', label: t('bp.addv.t3'), sub: t('bp.addv.t3Sub'), state: 'todo' },
+              ]}
+            />
+          </Card>
+        </View>
       </Screen>
     </View>
   );
@@ -254,7 +267,7 @@ export default function AddVacancy() {
 const ADD_SHIFT = '__add__';
 
 /** The vacancy's shift: one of the business's own shifts, or add one here (17 Nov). */
-function ShiftPicker({ profileId, value, onChange, error }: { profileId: string; value: string; onChange: (id: string) => void; error: string | null }) {
+export function ShiftPicker({ profileId, value, onChange, error }: { profileId: string; value: string; onChange: (id: string) => void; error: string | null }) {
   const { t } = useI18n();
   const shifts = useShifts(profileId);
   const list = shifts.data ?? [];

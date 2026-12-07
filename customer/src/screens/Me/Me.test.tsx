@@ -30,6 +30,15 @@ describe('Me (app v3)', () => {
     expect(api.signOut).toHaveBeenCalled();
   });
 
+  it('the page is called Profile; a language is applied in place from the 3-column grid', async () => {
+    const api = fakeApi({ home: async () => runningJsHome(), profileDetails: async () => details({}) });
+    await renderWithApp(<Me />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
+    expect((await screen.findAllByText('Profile')).length).toBeGreaterThan(0);
+    expect(screen.getByTestId('me-language-hi')).toHaveTextContent('हिन्दी');
+    await fireEvent.press(screen.getByTestId('me-language-kn'));
+    await waitFor(() => expect(screen.getByTestId('me-language-kn').props.accessibilityState.selected).toBe(true));
+  });
+
   it('business owner: Team and shifts live here, Payments opens as a page', async () => {
     const api = fakeApi({ home: async () => bizHome(), shifts: async () => [] });
     await renderWithApp(<Me />, { api, account: account({ profiles: [bizProfile] }), activeProfileId: bizProfile.id });

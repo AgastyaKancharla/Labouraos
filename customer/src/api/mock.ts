@@ -22,6 +22,7 @@ import type {
   Journey, JourneyEntry, PaymentsView, CallbackRequestItem, CallbackTopic,
   VacancySummary, PlacedWorker, WorkerLeftReport, WorkersAnswer, ReferralLead, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
 import { MOCK_SHEET_URL } from './mockLinks';
+import { mockBusinessPartnerApi } from './v3b';
 
 /**
  * Pretend data (EXPO_PUBLIC_API_MODE=mock): every screen works with no
@@ -467,7 +468,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
   const same = (a: DetailsValue | undefined, b: DetailsValue | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
   return {
-    config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true }),
+    config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true, support: { phone: null, email: null } }),
 
     sendSignInOtp: (phone) =>
       wait(() => {
@@ -939,5 +940,15 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         state.account = null;
         return { status: 'requested' as const };
       }),
+
+    // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).
+    ...mockBusinessPartnerApi({
+      wait,
+      fail,
+      checkOtp,
+      home: (profileId) => state.homes[profileId],
+      myProfileId: () => state.account?.lastProfileId ?? null,
+      businessRole: (profileId) => state.account?.profiles.find((p) => p.id === profileId)?.businessRole ?? 'owner',
+    }),
   };
 }

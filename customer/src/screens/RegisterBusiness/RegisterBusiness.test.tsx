@@ -17,6 +17,41 @@ async function choose(testID: string, value: string) {
   await fireEvent.press(screen.getByTestId(`${testID}-option-${value}`));
 }
 
+const next = () => fireEvent.press(screen.getByTestId('biz-form-next'));
+
+async function fillYou() {
+  await fireEvent.changeText(await screen.findByTestId('biz-contact-name'), 'Shankar');
+  await fireEvent.press(screen.getByTestId('biz-contact-role-owner'));
+  await next();
+}
+
+async function fillWhere() {
+  await fireEvent.changeText(screen.getByTestId('biz-street'), '1st Main');
+  await choose('biz-area', 'JP Nagar');
+}
+
+/** Steps 1 to 4 filled in; the staff step is open. */
+async function toStaffStep() {
+  await fillYou();
+  await fireEvent.press(screen.getByTestId('biz-type-restaurant_hotel'));
+  await fireEvent.changeText(screen.getByTestId('biz-board-name'), 'Test Tiffins');
+  await next();
+  await fireEvent.press(screen.getByTestId('biz-employees-1-5'));
+  await next();
+  await fillWhere();
+  await next();
+}
+
+/** A Cook card: 2 people, 2 years, 18,000 to 22,000, starting today. */
+async function fillCook() {
+  await fireEvent.press(screen.getByTestId('biz-staff-tiles-Cook'));
+  await fireEvent.press(screen.getByTestId('biz-staff-count-0-plus'));
+  await fireEvent.press(screen.getByTestId('biz-staff-experience-0-2'));
+  await fireEvent.changeText(screen.getByTestId('biz-staff-min-0'), '18000');
+  await fireEvent.changeText(screen.getByTestId('biz-staff-max-0'), '22000');
+  await fireEvent.press(screen.getByTestId('biz-staff-startpills-0-today'));
+}
+
 describe('business form rules', () => {
   it('needs the contact person, business, address and at least one staff row; documents are optional', () => {
     const errors = validateBusiness(emptyBusiness());
@@ -37,20 +72,78 @@ describe('business form rules', () => {
 
   it('never offers "household" (open question, kept hidden)', async () => {
     await renderWithApp(<RegisterBusiness />, { account: account() });
-    await fireEvent.press(await screen.findByTestId('biz-type'));
-    expect(screen.queryByTestId('biz-type-option-household')).toBeNull();
-    expect(screen.getByTestId('biz-type-option-bakery')).toBeTruthy();
+    await fillYou();
+    expect(screen.queryByTestId('biz-type-household')).toBeNull();
+    expect(screen.getByTestId('biz-type-bakery')).toBeTruthy();
   });
 });
 
-describe('Register a business', () => {
-  it('shows what is missing and sends nothing', async () => {
+describe('Register a business, step by step', () => {
+  it('stays on a step with something missing, shows it in red, and sends nothing', async () => {
     const api = fakeApi();
     await renderWithApp(<RegisterBusiness />, { api, account: account() });
-    await fireEvent.press(await screen.findByTestId('biz-submit'));
+    expect(await screen.findByText('Step 1 of 7 · About you')).toBeTruthy();
+    await next();
     expect(screen.getByTestId('biz-errors')).toBeTruthy();
     expect(screen.getByTestId('biz-contact-role-error')).toBeTruthy();
+    expect(screen.getByText('Step 1 of 7 · About you')).toBeTruthy();
     expect(api.registerBusiness).not.toHaveBeenCalled();
+  });
+
+  it('picks one kind of business, shows the legal name only behind the link, and needs a job on the staff step', async () => {
+    await renderWithApp(<RegisterBusiness />, { account: account() });
+    await fillYou();
+    expect(screen.queryByTestId('biz-legal-name')).toBeNull();
+    await fireEvent.press(screen.getByTestId('biz-type-bakery'));
+    await fireEvent.press(screen.getByTestId('biz-type-factory'));
+    expect(screen.getByTestId('biz-type-factory').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByTestId('biz-type-bakery').props.accessibilityState.checked).toBe(false);
+    await fireEvent.press(screen.getByTestId('biz-legal-show'));
+    expect(screen.getByTestId('biz-legal-name')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('biz-type-factory'));
+    await next();
+    expect(screen.getByTestId('biz-type-error')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('biz-type-factory'));
+    expect(screen.queryByTestId('biz-type-error')).toBeNull();
+    await fireEvent.changeText(screen.getByTestId('biz-board-name'), 'Test Tiffins');
+    await next();
+    await fireEvent.press(screen.getByTestId('biz-employees-6-20'));
+    await next();
+    await fillWhere();
+    await next();
+    await next();
+    expect(screen.getByTestId('biz-staff-error')).toBeTruthy();
+    expect(screen.getByText('Step 5 of 7 · Staff you need')).toBeTruthy();
+  });
+
+  it('gives each picked job its own card, and removes it with the link or by tapping the tile again', async () => {
+    await renderWithApp(<RegisterBusiness />, { account: account() });
+    await toStaffStep();
+    await fireEvent.press(screen.getByTestId('biz-staff-tiles-Cook'));
+    await fireEvent.press(screen.getByTestId('biz-staff-tiles-Kitchen helper'));
+    expect(screen.getByTestId('biz-staff-card-0')).toBeTruthy();
+    expect(screen.getByTestId('biz-staff-card-1')).toBeTruthy();
+    expect(screen.getByTestId('biz-staff-range-0')).toHaveTextContent(/Usual pay for Cook in Bengaluru: ₹16,000 to ₹26,000 a month/);
+    await fireEvent.press(screen.getByTestId('biz-staff-remove-0'));
+    expect(screen.queryByTestId('biz-staff-card-1')).toBeNull();
+    expect(screen.getByTestId('biz-staff-card-0')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('biz-staff-tiles-Kitchen helper'));
+    expect(screen.queryByTestId('biz-staff-card-0')).toBeNull();
+  });
+
+  it('papers can be skipped, and the last step jumps back to a step with a pencil', async () => {
+    await renderWithApp(<RegisterBusiness />, { account: account() });
+    await toStaffStep();
+    await fillCook();
+    await next();
+    expect(screen.getByText('Step 6 of 7 · Papers (optional)')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('biz-form-skip'));
+    expect(screen.getByText('Step 7 of 7 · Check and save')).toBeTruthy();
+    expect(screen.getByTestId('biz-check-you')).toHaveTextContent(/Shankar · Owner/);
+    expect(screen.getByTestId('biz-check-staff')).toHaveTextContent(/Cook × 2/);
+    await fireEvent.press(screen.getByTestId('biz-check-edit-address'));
+    expect(screen.getByText('Step 4 of 7 · Shop address')).toBeTruthy();
+    expect(screen.getByTestId('biz-street')).toBeTruthy();
   });
 
   it('confirms with a fresh OTP, sends staff rows as draft vacancies, then offers the agreement', async () => {
@@ -67,22 +160,14 @@ describe('Register a business', () => {
     });
     await renderWithApp(<RegisterBusiness />, { api, account: account() });
     api.me = jest.fn(async () => account({ profiles: [bizProfile] }));
-    await fireEvent.changeText(await screen.findByTestId('biz-contact-name'), 'Shankar');
-    await choose('biz-contact-role', 'owner');
-    await fireEvent.changeText(screen.getByTestId('biz-board-name'), 'Test Tiffins');
-    await choose('biz-type', 'restaurant_hotel');
-    await choose('biz-employees', '1-5');
-    await fireEvent.changeText(screen.getByTestId('biz-street'), '1st Main');
-    await choose('biz-area', 'JP Nagar');
-    await choose('biz-staff-trade-0', 'Cook');
-    await fireEvent.changeText(screen.getByTestId('biz-staff-count-0'), '2');
-    await choose('biz-staff-experience-0', '2');
-    await fireEvent.changeText(screen.getByTestId('biz-staff-min-0'), '18000');
-    await fireEvent.changeText(screen.getByTestId('biz-staff-max-0'), '22000');
-    await fireEvent.press(screen.getByTestId('biz-staff-start-0'));
-    await fireEvent.press(screen.getByTestId(`biz-staff-start-0-day-${todayKeyIst()}`));
+    await toStaffStep();
+    await fillCook();
+    await next();
     await fireEvent.changeText(screen.getByTestId('biz-gstin'), '29abcde1234f1z5');
-    await fireEvent.press(screen.getByTestId('biz-submit'));
+    await next();
+    expect(screen.getByText('Step 7 of 7 · Check and save')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('biz-heard-referral_partner'));
+    await next();
     await fireEvent.press(await screen.findByTestId('biz-register-otp-send'));
     await fireEvent.changeText(await screen.findByTestId('biz-register-otp-code'), '111111');
     expect(await screen.findByTestId('biz-register-otp-error')).toHaveTextContent('That code is not right. 4 tries left.');
@@ -99,11 +184,22 @@ describe('Register a business', () => {
         area: 'JP Nagar',
         pincode: '560078',
         documents: { gstin: '29ABCDE1234F1Z5' },
+        heardFrom: 'referral_partner',
         staffNeeded: [expect.objectContaining({ trade: 'Cook', count: 2, salaryMinPaise: 1_800_000, salaryMaxPaise: 2_200_000, startDate: todayKeyIst(), experienceYears: 2 })],
         visitPreferredAt: null,
       }),
     );
     // 1 Dec: saved → straight into the app; Home offers "Sign the agreement".
     await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/home'));
+  });
+
+  it('can pick a start date from the calendar', async () => {
+    await renderWithApp(<RegisterBusiness />, { account: account() });
+    await toStaffStep();
+    await fireEvent.press(screen.getByTestId('biz-staff-tiles-Cook'));
+    await fireEvent.press(screen.getByTestId('biz-staff-startpills-0-pick'));
+    await fireEvent.press(screen.getByTestId('biz-staff-start-0'));
+    await fireEvent.press(screen.getByTestId(`biz-staff-start-0-day-${todayKeyIst()}`));
+    expect(screen.getByTestId('biz-staff-start-0-value')).toBeTruthy();
   });
 });

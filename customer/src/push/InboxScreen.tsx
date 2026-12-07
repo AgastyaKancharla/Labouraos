@@ -16,6 +16,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { AppHeader, Button, Card, EmptyState, ErrorState, IconTile, LoadingState, Screen, StatusChip, Text } from '@/components';
 import { useAuth } from '@/auth/AuthProvider';
 import { useI18n, type Language, type MessageKey } from '@/i18n';
+import { useNow } from '@/lib/useNow';
 import { routes } from '@/navigation/routes';
 import { accents, colors, space } from '@/theme';
 import { targetFor, topicOf } from './deepLinks';
@@ -39,12 +40,15 @@ function when(iso: string, language: Language): string {
 
 export { useUnreadCount } from './unread';
 
+/** The IST calendar day of an instant ("2026-12-07"), for "Today" and "Earlier". */
+const istDay = (iso: string | number | Date) => new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 10);
+
 export type InboxFilter = 'all' | 'jobs' | 'payments' | 'updates';
 const FILTERS: { key: InboxFilter; label: MessageKey }[] = [
   { key: 'all', label: 'inbox.filter.all' },
   { key: 'jobs', label: 'inbox.filter.jobs' },
   { key: 'payments', label: 'inbox.filter.payments' },
-  { key: 'updates', label: 'inbox.filter.updates' },
+  { key: 'updates', label: 'inbox.filter.account' },
 ];
 
 /** Which filter a message belongs to (staff and vacancy news count as jobs, referral money as payments). */
@@ -73,6 +77,8 @@ export function InboxScreen({ api = defaultPushApi() }: { api?: PushApi }) {
   const t = (key: Parameters<typeof pushText>[1], params?: Record<string, string | number>) => pushText(language, key, params);
   const params = useLocalSearchParams<{ filter?: string }>();
   const [filter, setFilter] = useState<InboxFilter>(FILTERS.some((f) => f.key === params.filter) ? (params.filter as InboxFilter) : 'all');
+  const now = useNow();
+  const today = istDay(now);
   const many = (account?.profiles.length ?? 0) > 1;
   const profileName = (id: string | null) => (id ? (account?.profiles.find((p) => p.id === id)?.displayName ?? null) : null);
 
@@ -139,7 +145,15 @@ export function InboxScreen({ api = defaultPushApi() }: { api?: PushApi }) {
               {rows.map(({ message, more }, index) => {
                 const look = notificationStyle(message.kind);
                 const about = many ? profileName(message.profileId) : null;
+                const isToday = istDay(message.createdAt) === today;
+                const showSection = index === 0 || isToday !== (istDay(rows[index - 1].message.createdAt) === today);
                 return (
+                  <View key={message.id}>
+                  {showSection ? (
+                    <Text variant="label" style={styles.section} testID={isToday ? 'inbox-section-today' : 'inbox-section-earlier'}>
+                      {tr(isToday ? 'inbox.today' : 'inbox.earlier')}
+                    </Text>
+                  ) : null}
                   <Pressable
                     key={message.id}
                     accessibilityRole="button"
@@ -168,6 +182,7 @@ export function InboxScreen({ api = defaultPushApi() }: { api?: PushApi }) {
                       <StatusChip label={t('inbox.new')} tone="blue" />
                     ) : null}
                   </Pressable>
+                  </View>
                 );
               })}
             </Card>
@@ -176,6 +191,9 @@ export function InboxScreen({ api = defaultPushApi() }: { api?: PushApi }) {
             ) : null}
           </View>
         )}
+        <Text variant="small" color={colors.faint} testID="inbox-footer">
+          {tr('inbox.footer')}
+        </Text>
         <Button label={t('settings.title')} variant="secondary" onPress={() => router.push(routes.settings)} testID="inbox-settings" />
       </Screen>
     </View>
@@ -232,6 +250,7 @@ export function NotificationSettingsCard({ api = defaultPushApi() }: { api?: Pus
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   list: { gap: space.md },
+  section: { marginTop: space.sm },
   toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingVertical: space.md },
   bar: { width: 4, alignSelf: 'stretch', borderRadius: 2, marginLeft: -10 },

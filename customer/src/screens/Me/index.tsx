@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -6,14 +7,14 @@ import { useCustomerApi } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { ProfileDetails, ProfileHome, ProfileKind } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { Button, Card, ListRow, ProgressBar, StatusChip, TabScreen, Text } from '@/components';
+import { Button, Card, Icon, ListRow, ProgressBar, StatusChip, TabScreen, Text } from '@/components';
 import type { IconName } from '@/components/Icon';
 import { IconTile } from '@/components/IconTile';
-import { useI18n, type MessageKey } from '@/i18n';
+import { LANGUAGES, useI18n, type MessageKey } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { useReferralReward } from '@/lib/useReferralReward';
 import { routes } from '@/navigation/routes';
-import { colors, fonts } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 import { ShiftsCard } from '../shared/Shifts';
 
 interface Badge {
@@ -76,7 +77,6 @@ export default function Me() {
   const { t } = useI18n();
   const api = useCustomerApi();
   const { account, activeProfile, signOut } = useAuth();
-  const reward = useReferralReward();
   const profileId = activeProfile?.id ?? '';
   const kind = activeProfile?.kind ?? null;
   const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId });
@@ -89,21 +89,19 @@ export default function Me() {
   const profiles = account?.profiles ?? [];
   const initial = (activeProfile?.displayName ?? '?').trim().charAt(0).toUpperCase() || '?';
 
+  const { language, setLanguage } = useI18n();
+  const reward = useReferralReward();
   return (
-    <TabScreen tab="me" title={t('tabs.me')} onRefresh={() => void home.refetch()} refreshing={home.isRefetching} testID="me">
-      <Card testID="me-card">
-        <View style={styles.who}>
-          <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            <Text style={styles.avatarText}>{initial}</Text>
-          </View>
-          <View style={styles.whoText}>
-            <Text variant="h2" testID="me-name">
-              {activeProfile?.displayName ?? account?.name ?? ''}
-            </Text>
-            {activeProfile ? <Text variant="muted">{`${t(`kind.${activeProfile.kind}`)}${activeProfile.code ? ` · ${activeProfile.code}` : ''}`}</Text> : null}
-            {account?.phoneLast4 ? <Text variant="muted" testID="me-mobile">{t('me.mobileEnding', { last4: account.phoneLast4 })}</Text> : null}
-          </View>
+    <TabScreen tab="me" title={t('tabs.profile')} onRefresh={() => void home.refetch()} refreshing={home.isRefetching} testID="me">
+      <View style={styles.hero} testID="me-card">
+        <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text style={styles.avatarText}>{initial}</Text>
         </View>
+        <Text style={styles.name} testID="me-name">
+          {activeProfile?.displayName ?? account?.name ?? ''}
+        </Text>
+        {activeProfile ? <Text style={styles.sub}>{`${t(`kind.${activeProfile.kind}`)}${activeProfile.code ? ` · ${activeProfile.code}` : ''}`}</Text> : null}
+        {account?.phoneLast4 ? <Text style={styles.sub} testID="me-mobile">{t('me.mobileEnding', { last4: account.phoneLast4 })}</Text> : null}
         {badges.length ? (
           <View style={styles.badges} testID="me-badges">
             {badges.map((b) => (
@@ -111,7 +109,7 @@ export default function Me() {
             ))}
           </View>
         ) : null}
-      </Card>
+      </View>
 
       {strength.total > 0 ? (
         <Card title={t('me.strength.title')} accent="gold" testID="me-strength">
@@ -132,7 +130,7 @@ export default function Me() {
         </Card>
       ) : null}
 
-      <Card title={t('me.section.account')} testID="me-account">
+      <Group title={t('me.section.account')} testID="me-account">
         {activeProfile ? <Row icon="user" title={t('settings.myDetails')} subtitle={t('me.detailsBody')} onPress={() => router.push(routes.editDetails(profileId))} testID="me-details" /> : null}
         <Row icon="phone" title={t('settings.mobile')} subtitle={account?.phoneLast4 ? t('me.mobileEnding', { last4: account.phoneLast4 }) : undefined} onPress={() => router.push(routes.changePhone)} testID="me-mobile-change" />
         <Row
@@ -143,35 +141,61 @@ export default function Me() {
           last
           testID="me-profiles"
         />
-      </Card>
+      </Group>
 
-      <Card title={t('me.section.money')} testID="me-money">
-        {kind === 'referral_partner' ? (
-          <Row icon="rupee" title={t('tabs.earnings')} subtitle={t('me.earningsBody')} onPress={() => router.replace(routes.earnings)} testID="me-earnings" />
-        ) : kind === 'job_seeker' || isOwner ? (
-          <Row icon="rupee" title={t('tabs.payments')} subtitle={t('me.paymentsBody')} onPress={() => (kind === 'job_seeker' ? router.replace(routes.payments) : router.push(routes.payments))} testID="me-payments" />
-        ) : null}
-        {canAddPayout ? <Row icon="refund" title={t('payout.menu')} subtitle={t('payout.menuBody')} onPress={() => router.push(routes.payout)} testID="me-payout" /> : null}
-        {kind !== 'referral_partner' && !hasPartner ? (
-          <Row icon="users" title={t('me.refer', { amount: rupees(reward) })} subtitle={t('me.referBody', { amount: rupees(reward) })} onPress={() => router.push(routes.registerReferral)} last testID="me-refer" />
-        ) : null}
-      </Card>
+      {kind === 'referral_partner' || kind === 'job_seeker' || isOwner || canAddPayout ? (
+        <Group title={t('me.section.money')} testID="me-money">
+          {kind === 'referral_partner' ? (
+            <Row icon="rupee" title={t('tabs.earnings')} subtitle={t('me.earningsBody')} onPress={() => router.replace(routes.earnings)} last={!canAddPayout} testID="me-earnings" />
+          ) : kind === 'job_seeker' || isOwner ? (
+            <Row icon="rupee" title={t('me.paymentsReceipts')} subtitle={t('me.paymentsBody')} onPress={() => (kind === 'job_seeker' ? router.replace(routes.payments) : router.push(routes.payments))} last={!canAddPayout} testID="me-payments" />
+          ) : null}
+          {canAddPayout ? <Row icon="refund" title={t('payout.menu')} subtitle={t('payout.menuBody')} onPress={() => router.push(routes.payout)} last testID="me-payout" /> : null}
+        </Group>
+      ) : null}
 
       {kind === 'business' ? (
         <>
-          <Card title={t('me.section.business')} testID="me-business">
+          <Group title={t('me.section.business')} testID="me-business">
             <Row icon="users" title={t('me.team')} subtitle={t('me.teamBody')} onPress={() => router.push(routes.team)} last testID="me-team" />
-          </Card>
+          </Group>
           <ShiftsCard profileId={profileId} />
         </>
       ) : null}
 
-      <Card title={t('me.section.more')} testID="me-more">
-        <Row icon="info" title={t('settings.title')} subtitle={t('me.settingsBody')} onPress={() => router.push(routes.settings)} testID="me-settings" />
+      <View testID="me-language">
+        <Text style={styles.lbl}>{t('settings.language')}</Text>
+        <View style={styles.langGrid}>
+          {LANGUAGES.map((l) => (
+            <Pressable
+              key={l.code}
+              accessibilityRole="button"
+              accessibilityState={{ selected: l.code === language }}
+              accessibilityLabel={l.english}
+              onPress={() => void setLanguage(l.code)}
+              style={[styles.lang, l.code === language && styles.langOn]}
+              testID={`me-language-${l.code}`}
+            >
+              <Text style={[styles.langText, l.code === language && styles.langTextOn]}>{l.name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      </View>
+
+      <Group title={t('me.section.help')} testID="me-more">
         <Row icon="help" title={t('menu.help')} subtitle={t('me.helpBody')} onPress={() => router.push(routes.help)} testID="me-help" />
         <Row icon="chat" title={t('requests.title')} subtitle={t('me.requestsBody')} onPress={() => router.push(routes.requests)} testID="me-requests" />
+        <Row icon="bell" title={t('me.notifications')} onPress={() => router.push(routes.settings)} testID="me-settings" />
         <Row icon="shield" title={t('me.privacy')} subtitle={t('me.privacyBody')} onPress={() => router.push(routes.privacy)} last testID="me-privacy" />
-      </Card>
+      </Group>
+
+      {kind !== 'referral_partner' && !hasPartner ? (
+        <Pressable accessibilityRole="button" onPress={() => router.push(routes.registerReferral)} style={styles.refer} testID="me-refer">
+          <Icon name="users" size={22} color={colors.navy} />
+          <Text style={styles.referText}>{t('me.refer', { amount: rupees(reward) })}</Text>
+          <Text style={styles.referText}>›</Text>
+        </Pressable>
+      ) : null}
 
       <Text variant="muted" style={styles.center} testID="me-version">
         {t('settings.version', { version: Constants.expoConfig?.version ?? '—' })}
@@ -181,12 +205,32 @@ export default function Me() {
   );
 }
 
+/** A labelled white group of rows (prototype Profile `.lbl` + `.grp`). */
+function Group({ title, children, testID }: { title: string; children: ReactNode; testID?: string }) {
+  return (
+    <View testID={testID}>
+      <Text style={styles.lbl}>{title}</Text>
+      <View style={styles.group}>{children}</View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  who: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  whoText: { flex: 1, gap: 2 },
-  avatar: { width: 60, height: 60, borderRadius: 30, backgroundColor: colors.blue100, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: fonts.display700, fontSize: 26, color: colors.navy },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  hero: { backgroundColor: colors.navy, borderRadius: radius.card, padding: 20, alignItems: 'center', gap: 4 },
+  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.blue100, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  avatarText: { fontFamily: fonts.display700, fontSize: 28, color: colors.navy },
+  name: { fontFamily: fonts.display700, fontSize: 20, color: colors.white, textAlign: 'center' },
+  sub: { color: colors.navSoft, fontSize: 14 },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 10 },
   gap: { gap: 10 },
   center: { textAlign: 'center' },
+  lbl: { fontFamily: fonts.body700, fontSize: 13, color: colors.faint, marginHorizontal: 6, marginBottom: 8 },
+  group: { backgroundColor: colors.surface, borderRadius: radius.card, overflow: 'hidden', paddingHorizontal: 4 },
+  langGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  lang: { width: '31.5%', minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+  langOn: { backgroundColor: colors.navy, borderColor: colors.navy },
+  langText: { fontFamily: fonts.body700, fontSize: 16, color: colors.ink },
+  langTextOn: { color: colors.white },
+  refer: { minHeight: 56, borderRadius: 16, backgroundColor: colors.gold, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
+  referText: { flex: 1, fontFamily: fonts.body700, color: colors.navy },
 });

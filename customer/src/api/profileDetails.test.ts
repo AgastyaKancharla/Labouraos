@@ -36,6 +36,7 @@ describe('my details on the wire (6 Dec 2026)', () => {
     const d = toDetails(wireJsDetails, 'p-1');
     expect(d).toEqual({
       profileId: 'p-1',
+      pending: {},
       kind: 'job_seeker',
       code: 'JS-01234',
       canEdit: true,

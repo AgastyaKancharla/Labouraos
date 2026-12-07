@@ -4,8 +4,16 @@ import { dec3Ml } from './dec3.ml';
 import { dec4Ml } from './dec4.ml';
 import { dec5Ml } from './dec5.ml';
 import { dec6Ml } from './dec6.ml';
+import { dec6v3bMl } from './dec6v3b.ml';
 import { dec4IvMl } from './dec4iv.ml';
 import { appv3Ml } from './appv3.ml';
+import { dec7sharedMl } from './dec7shared.ml';
+import { dec7wizMl } from './dec7wiz.ml';
+import { wizrefMl } from './wizref.ml';
+import { wizjsMl } from './wizjs.ml';
+import { wizbizMl } from './wizbiz.ml';
+import { dec7jsMl } from './dec7js.ml';
+import { bpMl } from './bp.ml';
 
 /** App wording in Malayalam (1 Dec). Any key missing here shows in English. */
 export const ml: Partial<Record<MessageKey, string>> = {
@@ -14,8 +22,16 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec4Ml,
   ...dec5Ml,
   ...dec6Ml,
+  ...dec6v3bMl,
   ...dec4IvMl,
   ...appv3Ml,
+  ...dec7sharedMl,
+  ...dec7wizMl,
+  ...wizrefMl,
+  ...wizjsMl,
+  ...wizbizMl,
+  ...dec7jsMl,
+  ...bpMl,
   // fixes17
   'shifts.title': "നിങ്ങളുടെ ഷിഫ്റ്റുകൾ",
   'shifts.intro': "നിങ്ങളുടെ സ്ഥാപനത്തിലെ ഷിഫ്റ്റുകൾ. ഓരോ ഒഴിവിനും ഒന്ന് തിരഞ്ഞെടുക്കും, ഉദാ: രാവിലെ 07:00 – 15:00.",

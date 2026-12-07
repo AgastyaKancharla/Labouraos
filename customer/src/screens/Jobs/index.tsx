@@ -1,37 +1,28 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useCustomerApi } from '@/api/ApiProvider';
-import { isApiError } from '@/api/errors';
 import { errorText } from '@/api/errorText';
 import { queryKeys } from '@/api/queryClient';
-import type { Journey, JourneyEntry, JourneyHit } from '@/api/types';
+import type { Journey, JourneyEntry, ProfileHome } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
-import { Banner, Button, Card, EmptyState, ErrorState, IconTile, LoadingState, StatGrid, StatTile, StatusChip, TabScreen, Text } from '@/components';
-import { RadioGroup } from '@/components/form';
+import { Banner, Button, Card, EmptyState, ErrorState, Icon, LoadingState, StatusChip, TabScreen, Text } from '@/components';
 import { useI18n, type MessageKey } from '@/i18n';
 import { countdown } from '@/lib/countdown';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { offlineAgo } from '@/lib/offlineCache';
-import { ReadAloudButton } from '@/lib/readAloud';
 import { useOfflineCopy } from '@/lib/useOfflineQuery';
 import { useNow } from '@/lib/useNow';
 import { routes } from '@/navigation/routes';
-import { colors } from '@/theme';
+import { colors, fonts, radius, shadow } from '@/theme';
 import { AskTimeChange } from '../Home/AskTimeChange';
-import { journeyLook, journeyTitle } from './journeyText';
+import { HIT_LONG, HitsSheet } from './HitsSheet';
+import { hitBody, interviewWhen, OfferSheet, salaryRange, useOfferReply } from './OfferSheet';
+import { journeyTitle } from './journeyText';
 
-const DECLINE_REASONS = ['salary', 'distance', 'timing', 'found_job', 'other'] as const;
-type DeclineReason = (typeof DECLINE_REASONS)[number];
-
-const HIT_REASON: Record<JourneyHit['reason'], MessageKey> = {
-  no_pickup: 'jobs.hit.no_pickup',
-  offer_declined: 'jobs.hit.offer_declined',
-  offer_no_reply: 'jobs.hit.offer_no_reply',
-  interview_no_show: 'jobs.hit.interview_no_show',
-};
+type Filter = 'all' | 'offers' | 'interviews' | 'results';
 
 /** Google Maps directions to a booked interview. */
 export function journeyDirections(e: JourneyEntry): string | null {
@@ -40,122 +31,135 @@ export function journeyDirections(e: JourneyEntry): string | null {
   return null;
 }
 
-function salaryLine(e: JourneyEntry, t: (key: MessageKey, params?: Record<string, string | number>) => string): string | null {
-  if (!e.salaryMinPaise && !e.salaryMaxPaise) return null;
-  const per = e.salaryPeriod === 'daily' ? t('form.perDayShort') : t('form.perMonthShort');
-  const range = e.salaryMinPaise && e.salaryMaxPaise && e.salaryMaxPaise !== e.salaryMinPaise ? `${rupees(e.salaryMinPaise)} – ${rupees(e.salaryMaxPaise)}` : rupees((e.salaryMinPaise || e.salaryMaxPaise) as number);
-  return `${range}${per}`;
-}
+const isOpenOffer = (e: JourneyEntry) => e.kind === 'offer' && e.canReply;
+const isUpcoming = (e: JourneyEntry, now: number) => e.kind === 'interview_booked' && !!e.startsAt && new Date(e.startsAt).getTime() > now - 3 * 3_600_000;
+const sameIstDay = (a: string, now: number) => formatDayIst(a) === formatDayIst(now);
 
-/** Yes / No to an open offer. No shows the hit warning first, then why, then sends with confirmHit. */
-function OfferReplyBox({ profileId, entry, hits, hitsMax }: { profileId: string; entry: JourneyEntry; hits: number; hitsMax: number }) {
+/** Offer → Interview → Result, the step he is on filled. */
+function Progress({ at }: { at: 0 | 1 | 2 }) {
   const { t } = useI18n();
-  const api = useCustomerApi();
-  const client = useQueryClient();
-  const [declining, setDeclining] = useState(false);
-  const [reason, setReason] = useState<DeclineReason | null>(null);
-  const reply = useMutation({
-    mutationFn: (answer: 'yes' | 'no') =>
-      api.replyToOffer(profileId, entry.interviewId as string, answer === 'yes' ? { answer } : { answer, reason: reason ? t(`jobs.decline.${reason}`) : null, confirmHit: true }),
-    onSuccess: (journey: Journey) => {
-      client.setQueryData(queryKeys.journey(profileId), journey);
-      void client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
-      setDeclining(false);
-    },
-    onError: (err) => {
-      // The server asks to confirm the hit (e.g. it counted differently): show the warning.
-      if (isApiError(err) && err.code === 'CONFIRM_HIT') setDeclining(true);
-    },
-  });
-  if (!entry.interviewId) return null;
-  const error = reply.error && !(isApiError(reply.error) && reply.error.code === 'CONFIRM_HIT') ? errorText(t, reply.error) : null;
+  const labels: MessageKey[] = ['jobs2.stepOffer', 'jobs2.stepInterview', 'jobs2.stepResult'];
   return (
-    <View style={styles.gap}>
-      {error ? <Banner tone="error" message={error} testID="jobs-reply-error" /> : null}
-      {!declining ? (
-        <View style={styles.row}>
-          <View style={styles.flex}>
-            <Button label={t('jobs.yes')} onPress={() => reply.mutate('yes')} loading={reply.isPending && reply.variables === 'yes'} testID={`jobs-yes-${entry.id}`} />
-          </View>
-          <View style={styles.flex}>
-            <Button label={t('jobs.no')} variant="secondary" onPress={() => setDeclining(true)} disabled={reply.isPending} testID={`jobs-no-${entry.id}`} />
-          </View>
+    <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {labels.map((l, i) => (
+        <View key={l} style={styles.progressStep}>
+          <View style={[styles.progressBar, i <= at && styles.progressOn]} />
+          <Text variant="tiny" color={i <= at ? colors.blue : colors.faint}>
+            {t(l)}
+          </Text>
         </View>
-      ) : (
-        <View style={styles.gap} testID={`jobs-decline-${entry.id}`}>
-          <Banner tone="warn" title={t('jobs.noWarnTitle')} message={t('jobs.noWarn', { now: hits + 1, max: hitsMax })} testID="jobs-hit-warning" />
-          <RadioGroup
-            label={t('jobs.whyNo')}
-            value={reason}
-            options={DECLINE_REASONS.map((r) => ({ value: r, label: t(`jobs.decline.${r}`) }))}
-            onChange={setReason}
-            testID="jobs-decline-reason"
-          />
-          <Button label={t('jobs.noConfirm')} variant="danger" onPress={() => reply.mutate('no')} disabled={!reason} loading={reply.isPending} testID="jobs-no-confirm" />
-          <Button label={t('jobs.noBack')} variant="secondary" onPress={() => setDeclining(false)} testID="jobs-no-back" />
-        </View>
-      )}
+      ))}
     </View>
   );
 }
 
-function EntryCard({ profileId, e, journey, now }: { profileId: string; e: JourneyEntry; journey: Journey; now: number }) {
+function OfferCard({ profileId, e, refundPaise, now, onOpen }: { profileId: string; e: JourneyEntry; refundPaise: number | null; now: number; onOpen: () => void }) {
   const { t } = useI18n();
-  const look = journeyLook(e);
-  const title = journeyTitle(e, t);
-  const salary = salaryLine(e, t);
-  const when = e.startsAt ? t('jsHome.interviewAt', { day: formatDayIst(e.startsAt), time: formatTimeIst(e.startsAt) }) : null;
-  const replyLeft = countdown(e.replyDueAt, now);
-  const startsLeft = countdown(e.startsAt, now);
-  const directions = e.kind === 'interview_booked' ? journeyDirections(e) : null;
-  const spoken = [title, when, salary, e.kind === 'offer' && e.replyDueAt ? t('jsHome.replyBy', { day: formatDayIst(e.replyDueAt), time: formatTimeIst(e.replyDueAt) }) : null].filter(Boolean).join('. ');
+  const { reply, confirm, setConfirm, error } = useOfferReply(profileId, e);
+  const left = countdown(e.replyDueAt, now);
+  const salary = salaryRange(e, t);
+  const when = interviewWhen(e, t);
   return (
-    <Card testID={`jobs-entry-${e.kind}-${e.id}`}>
-      <View style={styles.entryHead}>
-        <IconTile icon={look.icon} accent={look.accent} size={38} round />
-        <View style={styles.flex}>
-          <Text variant="bodyStrong">{title}</Text>
-          <Text variant="muted">{formatDayIst(e.at)}</Text>
+    <View style={[styles.card, styles.offerCard]} testID={`jobs-entry-offer-${e.id}`}>
+      <View style={styles.cardHead}>
+        <Text style={styles.eyebrowGold}>{t('jobs2.newOffer')}</Text>
+        {left ? (
+          <Text style={styles.dueText} testID={`jobs-reply-by-${e.id}`}>
+            {t('offer.replyIn', { left: t(left.key, left.params) })}
+          </Text>
+        ) : null}
+      </View>
+      <Text variant="h2" accessibilityLabel={journeyTitle(e, t)}>
+        {e.trade ?? t('jobs.aJob')}
+      </Text>
+      {salary ? <Text variant="bodyStrong">{salary}</Text> : null}
+      {e.area ? <Text variant="muted">{e.area}</Text> : null}
+      {when ? <Text>{t('jobs2.interviewOn', { when })}</Text> : null}
+      <Progress at={0} />
+      {confirm ? (
+        <View style={styles.gap} testID="jobs-hit-warning">
+          <Banner tone="warn" title={t('offer.hitTitle')} message={hitBody(t, confirm, refundPaise)} />
+          <View style={styles.row}>
+            <Button label={t('offer.goBack')} variant="secondary" onPress={() => setConfirm(null)} style={styles.flex} testID="jobs-no-back" />
+            <Button label={t('offer.noAnyway')} variant="danger" loading={reply.isPending} onPress={() => reply.mutate({ answer: 'no', confirmHit: true })} style={styles.flex} testID="jobs-no-confirm" />
+          </View>
         </View>
-        {e.hit ? <StatusChip label={t('jobs.hitChip')} tone="tomato" testID={`jobs-hit-chip-${e.id}`} /> : null}
+      ) : e.interviewId ? (
+        <View style={styles.row}>
+          <Button label={t('offer.yes')} loading={reply.isPending && reply.variables?.answer === 'yes'} disabled={reply.isPending} onPress={() => reply.mutate({ answer: 'yes' })} style={styles.grow} testID={`jobs-yes-${e.id}`} />
+          <Button label={t('offer.no')} variant="secondary" loading={reply.isPending && reply.variables?.answer === 'no'} disabled={reply.isPending} onPress={() => reply.mutate({ answer: 'no' })} style={styles.flex} testID={`jobs-no-${e.id}`} />
+        </View>
+      ) : null}
+      {error ? <Banner tone="error" message={errorText(t, error)} testID="jobs-reply-error" /> : null}
+      <View style={styles.footRow}>
+        <Text variant="muted" style={styles.flex}>
+          {t('offer.afterYes')}
+        </Text>
+        <Pressable accessibilityRole="button" onPress={onOpen} style={styles.link} testID={`jobs-open-offer-${e.id}`}>
+          <Text style={styles.linkText}>{t('offer.open')}</Text>
+        </Pressable>
       </View>
-      <View style={styles.gap}>
-        {when && e.kind !== 'interview_rescheduled' ? <Text variant="bodyStrong">{startsLeft && (e.kind === 'offer' || e.kind === 'interview_booked') ? `${when} · ${t(startsLeft.key, startsLeft.params)}` : when}</Text> : null}
-        {e.kind === 'interview_rescheduled' && e.newStartsAt ? <Text variant="bodyStrong">{t('jobs.newTime', { day: formatDayIst(e.newStartsAt), time: formatTimeIst(e.newStartsAt) })}</Text> : null}
-        {salary && (e.kind === 'offer' || e.kind === 'shared') ? <Text>{salary}</Text> : null}
-        {e.address && e.kind === 'interview_booked' ? <Text>{e.address}</Text> : null}
-        {e.kind === 'offer' && e.replyDueAt ? (
-          <Text variant="bodyStrong" color={colors.crit} testID={`jobs-reply-by-${e.id}`}>
-            {`${t('jsHome.replyBy', { day: formatDayIst(e.replyDueAt), time: formatTimeIst(e.replyDueAt) })}${replyLeft ? ` · ${t(replyLeft.key, replyLeft.params)}` : ''}`}
-          </Text>
-        ) : null}
-        {e.kind === 'offer' ? <Text variant="muted">{t('jobs.offerNote')}</Text> : null}
-        {e.kind === 'interview_done' && e.result === 'selected' ? (
-          <Text testID={`jobs-selected-${e.id}`}>
-            {[e.selectedSalaryPaise ? t('jobs.salary', { amount: rupees(e.selectedSalaryPaise) }) : null, e.joiningDate ? t('jobs.joining', { day: formatDayIst(e.joiningDate) }) : null].filter(Boolean).join(' · ')}
-          </Text>
-        ) : null}
-        {e.kind === 'interview_done' && e.result === 'not_selected' && e.resultReason ? <Text variant="muted">{t('jobs.reason', { reason: e.resultReason })}</Text> : null}
-        {e.kind === 'interview_cancelled' && e.cancelReason ? <Text variant="muted">{t('jobs.reason', { reason: e.cancelReason })}</Text> : null}
-        {e.hit ? <Text variant="muted">{t('jobs.hitCounted')}</Text> : null}
-        {e.kind === 'offer' || e.kind === 'interview_booked' ? <ReadAloudButton text={spoken} testID={`jobs-listen-${e.id}`} /> : null}
-        {e.kind === 'offer' && e.canReply ? <OfferReplyBox profileId={profileId} entry={e} hits={journey.counts.hits} hitsMax={journey.counts.hitsMax} /> : null}
-        {directions ? <Button label={t('jsHome.directions')} variant="secondary" onPress={() => void Linking.openURL(directions)} testID={`jobs-directions-${e.id}`} /> : null}
-        {e.kind === 'interview_booked' ? (
-          <AskTimeChange profileId={profileId} interviewId={e.interviewId ?? undefined} canAsk={e.canAskTimeChange} requested={e.timeChangeRequested} testID={`jobs-ask-time-${e.id}`} />
-        ) : null}
+    </View>
+  );
+}
+
+function InterviewCard({ profileId, e, now }: { profileId: string; e: JourneyEntry; now: number }) {
+  const { t } = useI18n();
+  const today = e.startsAt ? sameIstDay(e.startsAt, now) : false;
+  const phone = e.interviewType === 'phone';
+  const directions = phone ? null : journeyDirections(e);
+  return (
+    <View style={[styles.card, styles.interviewCard]} testID={`jobs-entry-interview_booked-${e.id}`}>
+      <View style={styles.cardHead}>
+        <Text style={styles.eyebrowBlue}>{today ? t('jobs2.interviewToday') : t('jobs2.interviewLabel')}</Text>
+        {e.startsAt ? <Text style={styles.timeBig}>{today ? formatTimeIst(e.startsAt) : `${formatDayIst(e.startsAt)} · ${formatTimeIst(e.startsAt)}`}</Text> : null}
       </View>
-    </Card>
+      <Text variant="h2">{e.businessName ?? e.trade ?? ''}</Text>
+      <Text variant="muted">{[phone ? t('jobs2.phoneInterview') : null, e.trade, e.address].filter(Boolean).join(' · ')}</Text>
+      {phone && e.startsAt ? <Text>{t('jobs2.phoneNote', { time: formatTimeIst(e.startsAt) })}</Text> : null}
+      <Progress at={1} />
+      {directions ? (
+        <Button label={t('jsHome.directions')} icon={<Icon name="navigate" size={18} color={colors.white} />} onPress={() => void Linking.openURL(directions)} testID={`jobs-directions-${e.id}`} />
+      ) : null}
+      <AskTimeChange profileId={profileId} interviewId={e.interviewId ?? undefined} canAsk={e.canAskTimeChange} requested={e.timeChangeRequested} label={t('jobs2.changeTime')} testID={`jobs-ask-time-${e.id}`} />
+    </View>
+  );
+}
+
+function EarlierRow({ e, running, last }: { e: JourneyEntry; running: boolean; last: boolean }) {
+  const { t } = useI18n();
+  const extra: string[] = [];
+  if (e.kind === 'interview_done' && e.result === 'selected') {
+    if (e.selectedSalaryPaise) extra.push(t('jobs.salary', { amount: rupees(e.selectedSalaryPaise) }));
+    if (e.joiningDate) extra.push(t('jobs.joining', { day: formatDayIst(e.joiningDate) }));
+  }
+  if (e.kind === 'interview_done' && e.result === 'not_selected') {
+    if (e.resultReason) extra.push(e.resultReason);
+    extra.push(running ? t('jobs2.notSelected') : t('jobs2.notAHit'));
+  }
+  if (e.kind === 'interview_cancelled' && e.cancelReason) extra.push(t('jobs.reason', { reason: e.cancelReason }));
+  if (e.kind === 'interview_rescheduled' && e.newStartsAt) extra.push(t('jobs.newTime', { day: formatDayIst(e.newStartsAt), time: formatTimeIst(e.newStartsAt) }));
+  if (e.kind === 'offer' && !e.canReply && e.startsAt) extra.push(t('jobs2.interviewOn', { when: interviewWhen(e, t) ?? '' }));
+  if (e.hit) extra.push(t('jobs.hitCounted'));
+  const dot = e.hit ? colors.orangeRaw : e.kind === 'joined' || e.result === 'selected' ? colors.green : e.kind === 'interview_booked' ? colors.blue : '#8A97B3';
+  return (
+    <View style={[styles.earlier, !last && styles.earlierLine]} testID={`jobs-entry-${e.kind}-${e.id}`}>
+      <View style={[styles.dot, { backgroundColor: dot }]} />
+      <View style={styles.flex}>
+        <Text variant="bodyStrong">{journeyTitle(e, t)}</Text>
+        <Text variant="muted">{[formatDayIst(e.at), ...extra].join(' · ')}</Text>
+      </View>
+      {e.hit ? <StatusChip label={t('jobs.hitChip')} tone="tomato" testID={`jobs-hit-chip-${e.id}`} /> : null}
+    </View>
   );
 }
 
 /**
- * App v3 (6 Dec 2026): My jobs — everything that happened since he paid,
- * newest first: profile shared (trade and area only), offers with Yes / No,
- * interviews booked (business, address, directions), went or missed, the
- * result, joined; then his hits with dates and "Think this is wrong? Ask us".
- * The counts on top show the promise being kept (day X of 30). No business
- * name before an interview is booked (no-bypass).
+ * My jobs (7 Dec 2026 redesign, prototype JsJobs): the 30 days and the counts on top with the hits
+ * (a tap opens "Your hits"), filters, then what needs him now — open offers (Yes / No, the offer
+ * sheet) and upcoming interviews (Directions, Change time) — and everything earlier as a list.
+ * Business name and address only from a booked interview on (no-bypass; the server sends none
+ * before). The 30-day dates and every count are the server's (journey).
  */
 export default function Jobs() {
   const { t } = useI18n();
@@ -164,12 +168,36 @@ export default function Jobs() {
   const profileId = activeProfile?.kind === 'job_seeker' ? activeProfile.id : '';
   const params = useLocalSearchParams<{ entry?: string }>();
   const query = useQuery({ queryKey: queryKeys.journey(profileId), queryFn: () => api.journey(profileId), enabled: !!profileId });
+  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId });
   const { data, offlineSince } = useOfflineCopy<Journey>(profileId ? `journey-${profileId}` : null, query);
   const now = useNow();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [hitsOpen, setHitsOpen] = useState(false);
+  const [offer, setOffer] = useState<JourneyEntry | null>(null);
+  const homeData = home.data as ProfileHome | undefined;
+  const refundPaise = homeData?.kind === 'job_seeker' ? homeData.payment.amountPaise : null;
   const g = data?.guarantee ?? null;
   const entries = data ? [...data.entries] : [];
   // A message opened the app on one step: put it first.
   if (params.entry) entries.sort((a, b) => Number(b.interviewId === params.entry || b.id === params.entry) - Number(a.interviewId === params.entry || a.id === params.entry));
+  const offers = entries.filter(isOpenOffer);
+  const interviews = entries.filter((e) => isUpcoming(e, now));
+  const active = new Set([...offers, ...interviews].map((e) => e.id));
+  const earlier = entries.filter((e) => !active.has(e.id));
+  const results = earlier.filter((e) => ['interview_done', 'interview_missed', 'joined', 'offer_declined', 'offer_no_reply', 'interview_cancelled'].includes(e.kind));
+  const show = {
+    offers: filter === 'all' || filter === 'offers',
+    interviews: filter === 'all' || filter === 'interviews',
+    earlier: filter === 'all' ? earlier : filter === 'results' ? results : [],
+  };
+  const filters: { key: Filter; label: string }[] = [
+    { key: 'all', label: t('jobs2.filter.all') },
+    { key: 'offers', label: t('jobs2.filter.offers', { count: offers.length }) },
+    { key: 'interviews', label: t('jobs2.filter.interviews', { count: interviews.length }) },
+    { key: 'results', label: t('jobs2.filter.results') },
+  ];
+  const nothingShown = (show.offers ? offers.length : 0) + (show.interviews ? interviews.length : 0) + show.earlier.length === 0;
+
   return (
     <TabScreen tab="jobs" title={t('tabs.jobs')} onRefresh={() => void query.refetch()} refreshing={query.isRefetching} testID="jobs">
       {!profileId ? <EmptyState emoji="🧑‍🍳" message={t('jobs.notJobSeeker')} /> : null}
@@ -178,23 +206,68 @@ export default function Jobs() {
       {query.isError && !data ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {data ? (
         <>
-          <Card title={g ? t('jobs.dayOf', { day: g.day, of: g.of }) : t('jobs.summary')} accent="royal" testID="jobs-counts">
-            {g ? <Text variant="muted">{t('jsHome.endsOn', { date: formatDayIst(g.endsAt) })}</Text> : null}
-            <StatGrid>
-              <StatTile label={t('jobs.count.shared')} value={data.counts.shared} accent="cyan" icon="share" testID="jobs-count-shared" />
-              <StatTile label={t('jobs.count.offers')} value={data.counts.offers} accent="gold" icon="briefcase" testID="jobs-count-offers" />
-              <StatTile label={t('jobs.count.interviews')} value={data.counts.interviews} accent="royal" icon="calendar" testID="jobs-count-interviews" />
-              <StatTile label={t('jobs.count.hits')} value={`${data.counts.hits}/${data.counts.hitsMax}`} accent="orange" icon="clock" testID="jobs-count-hits" />
-            </StatGrid>
-          </Card>
+          <View style={styles.summary} testID="jobs-counts">
+            <Text style={styles.summaryTitle}>{g ? t('jobs.dayOf', { day: g.day, of: g.of }) : t('jobs.summary')}</Text>
+            {g ? <Text style={styles.summarySub}>{t('jobs2.offerBy', { date: formatDayIst(g.endsAt) })}</Text> : null}
+            <View style={styles.stats}>
+              {(
+                [
+                  ['shared', data.counts.shared, 'jobs.count.shared'],
+                  ['offers', data.counts.offers, 'jobs.count.offers'],
+                  ['interviews', data.counts.interviews, 'jobs.count.interviews'],
+                ] as const
+              ).map(([key, value, label]) => (
+                <View key={key} style={styles.stat} testID={`jobs-count-${key}`}>
+                  <Text style={styles.statValue}>{value}</Text>
+                  <Text style={styles.statLabel}>{t(label)}</Text>
+                </View>
+              ))}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${t('jobs.count.hits')} ${data.counts.hits}/${data.counts.hitsMax}`}
+                onPress={() => setHitsOpen(true)}
+                style={[styles.stat, styles.hitStat, data.counts.hits > 0 && styles.hitStatOn]}
+                testID="jobs-count-hits"
+              >
+                <Text style={[styles.statValue, data.counts.hits > 0 && styles.hitValue]}>{`${data.counts.hits}/${data.counts.hitsMax}`}</Text>
+                <Text style={styles.statLabel}>{`${t('jobs.count.hits')} ›`}</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.filters} accessibilityRole="tablist" testID="jobs-filters">
+            {filters.map((f) => (
+              <Pressable key={f.key} accessibilityRole="tab" accessibilityState={{ selected: filter === f.key }} onPress={() => setFilter(f.key)} style={[styles.filter, filter === f.key && styles.filterOn]} testID={`jobs-filter-${f.key}`}>
+                <Text style={filter === f.key ? styles.filterTextOn : styles.filterText}>{f.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+
           {entries.length === 0 ? (
             <Card testID="jobs-empty">
               <EmptyState compact emoji="🔍" message={g ? t('jobs.emptyRunning') : t('jobs.emptyNotStarted')} />
               {!g ? <Button label={t('jsHome.continue')} onPress={() => router.replace(routes.home)} testID="jobs-empty-home" /> : null}
             </Card>
-          ) : (
-            entries.map((e) => <EntryCard key={e.id} profileId={profileId} e={e} journey={data} now={now} />)
-          )}
+          ) : nothingShown ? (
+            <Text variant="muted" testID="jobs-filter-empty">
+              {t('jobs2.filterEmpty')}
+            </Text>
+          ) : null}
+
+          {show.offers ? offers.map((e) => <OfferCard key={e.id} profileId={profileId} e={e} refundPaise={refundPaise} now={now} onOpen={() => setOffer(e)} />) : null}
+          {show.interviews ? interviews.map((e) => <InterviewCard key={e.id} profileId={profileId} e={e} now={now} />) : null}
+
+          {show.earlier.length ? (
+            <View style={styles.gap}>
+              <Text variant="label">{t('jobs2.earlier')}</Text>
+              <View style={styles.card}>
+                {show.earlier.map((e, i) => (
+                  <EarlierRow key={e.id} e={e} running={!!g} last={i === show.earlier.length - 1} />
+                ))}
+              </View>
+            </View>
+          ) : null}
+
           <Card title={t('jobs.hitsTitle')} accent="orange" testID="jobs-hits">
             {data.hits.length === 0 ? (
               <Text variant="muted" testID="jobs-hits-none">
@@ -205,17 +278,27 @@ export default function Jobs() {
                 {data.hits.map((h) => (
                   <View key={h.id} style={styles.hitRow} testID={`jobs-hit-${h.id}`}>
                     <View style={styles.flex}>
-                      <Text variant={h.reversed ? 'muted' : 'bodyStrong'}>{t(HIT_REASON[h.reason])}</Text>
+                      <Text variant={h.reversed ? 'muted' : 'bodyStrong'}>{t(HIT_LONG[h.reason])}</Text>
                       <Text variant="muted">{formatDayIst(h.at)}</Text>
                     </View>
                     {h.reversed ? <StatusChip label={t('jobs.hitReversed')} tone="green" /> : null}
                   </View>
                 ))}
-                <Button label={t('jobs.hitWrong')} variant="secondary" onPress={() => router.push(routes.helpTopic('interview'))} testID="jobs-hit-wrong" />
+                <Button label={t('jobs.hitWrong')} variant="secondary" onPress={() => setHitsOpen(true)} testID="jobs-hit-wrong" />
               </View>
             )}
-            <Text variant="muted">{t('jsHome.hitsExplain', { max: data.counts.hitsMax })}</Text>
           </Card>
+
+          <HitsSheet
+            visible={hitsOpen}
+            onClose={() => setHitsOpen(false)}
+            hits={data.hits}
+            count={data.counts.hits}
+            max={data.counts.hitsMax}
+            amountPaise={refundPaise}
+            code={activeProfile?.code ?? ''}
+          />
+          <OfferSheet visible={!!offer} onClose={() => setOffer(null)} profileId={profileId} entry={offer} refundPaise={refundPaise} />
         </>
       ) : null}
     </TabScreen>
@@ -226,6 +309,39 @@ const styles = StyleSheet.create({
   gap: { gap: 10 },
   row: { flexDirection: 'row', gap: 10 },
   flex: { flex: 1 },
-  entryHead: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 },
+  grow: { flex: 2 },
+  summary: { backgroundColor: colors.navy, borderRadius: radius.card, padding: 16, gap: 4, ...shadow.hero },
+  summaryTitle: { fontFamily: fonts.display700, fontSize: 20, color: colors.white },
+  summarySub: { fontFamily: fonts.body400, fontSize: 14, color: '#BFD0F0' },
+  stats: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  stat: { flex: 1, minHeight: 44, backgroundColor: '#0E3D8C', borderRadius: 14, paddingVertical: 10, paddingHorizontal: 10 },
+  hitStat: { borderWidth: 1.5, borderColor: 'transparent' },
+  hitStatOn: { borderColor: colors.orangeRaw },
+  statValue: { fontFamily: fonts.display700, fontSize: 20, color: colors.white },
+  hitValue: { color: '#FFB27A' },
+  statLabel: { fontFamily: fonts.body400, fontSize: 12, color: '#BFD0F0' },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  filter: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, justifyContent: 'center' },
+  filterOn: { backgroundColor: colors.navy, borderColor: colors.navy },
+  filterText: { color: colors.ink, fontFamily: fonts.body500 },
+  filterTextOn: { color: colors.white, fontFamily: fonts.body600 },
+  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 16, gap: 8, ...shadow.card },
+  offerCard: { borderWidth: 2, borderColor: colors.goldRaw },
+  interviewCard: { borderWidth: 2, borderColor: colors.blue },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  eyebrowGold: { fontFamily: fonts.body700, fontSize: 12, letterSpacing: 0.6, color: colors.amber },
+  eyebrowBlue: { fontFamily: fonts.body700, fontSize: 12, letterSpacing: 0.6, color: colors.blue },
+  dueText: { fontFamily: fonts.body600, fontSize: 13, color: colors.crit },
+  timeBig: { fontFamily: fonts.display700, fontSize: 16, color: colors.navy },
+  progress: { flexDirection: 'row', gap: 6, marginVertical: 4 },
+  progressStep: { flex: 1, gap: 4 },
+  progressBar: { height: 5, borderRadius: 3, backgroundColor: colors.border },
+  progressOn: { backgroundColor: colors.blue },
+  footRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  link: { minHeight: 44, justifyContent: 'center' },
+  linkText: { fontFamily: fonts.body600, color: colors.blue },
+  earlier: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 10 },
+  earlierLine: { borderBottomWidth: 1, borderBottomColor: colors.border },
+  dot: { width: 12, height: 12, borderRadius: 6, marginTop: 5 },
   hitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

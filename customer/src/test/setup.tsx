@@ -28,6 +28,9 @@ jest.mock('expo-linear-gradient', () => {
   return { LinearGradient: View };
 });
 
+// 7 Dec 2026: the receipt PDF (print to a file, then the share sheet).
+jest.mock('expo-print', () => ({ printToFileAsync: jest.fn(async () => ({ uri: 'file:///receipt.pdf', numberOfPages: 1 })) }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => undefined) }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
 jest.mock('expo-web-browser', () => ({
@@ -68,13 +71,6 @@ jest.mock('expo-notifications', () => ({
   dismissAllNotificationsAsync: jest.fn(async () => undefined),
   AndroidImportance: { DEFAULT: 3, HIGH: 4, MAX: 5, LOW: 2, MIN: 1 },
   PermissionStatus: { GRANTED: 'granted', DENIED: 'denied', UNDETERMINED: 'undetermined' },
-}));
-
-// App v3 (6 Dec 2026): read-aloud on the main cards.
-jest.mock('expo-speech', () => ({
-  speak: jest.fn(),
-  stop: jest.fn(async () => undefined),
-  isSpeakingAsync: jest.fn(async () => false),
 }));
 
 // The bell's unread count (every main screen's header) reads the pretend inbox in tests, never the network.

@@ -27,6 +27,8 @@ interface Props {
   /** "Change number" (mobile forms only). */
   onChangeNumber?: () => void;
   disabled?: boolean;
+  /** Only the first Send is greyed out (e.g. until the "Laboura may call me" box is ticked). */
+  sendDisabled?: boolean;
   /**
    * One button (Master Guide rev 193): the send button is the only button,
    * and typing the sixth digit submits — no separate confirm button. Used
@@ -45,7 +47,7 @@ interface Props {
  * Resend unlocks after 30 seconds, at most 3 times. Errors in the person's
  * language from the contract's codes.
  */
-export function OtpCodeCard({ send, submit, sendLabel, submitLabel, submitVariant = 'primary', sentText, beforeSend, children, onChangeNumber, disabled, codeSubmits, describeError, testID }: Props) {
+export function OtpCodeCard({ send, submit, sendLabel, submitLabel, submitVariant = 'primary', sentText, beforeSend, children, onChangeNumber, disabled, sendDisabled, codeSubmits, describeError, testID }: Props) {
   const { t } = useI18n();
   const [sent, setSent] = useState<OtpSent | null>(null);
   const [code, setCode] = useState('');
@@ -106,7 +108,7 @@ export function OtpCodeCard({ send, submit, sendLabel, submitLabel, submitVarian
       {!sent ? (
         <>
           {children}
-          <Button label={sendLabel} onPress={() => void doSend(false)} loading={busy === 'send'} disabled={disabled} testID={`${testID}-send`} />
+          <Button label={sendLabel} onPress={() => void doSend(false)} loading={busy === 'send'} disabled={disabled || sendDisabled} testID={`${testID}-send`} />
         </>
       ) : (
         <>

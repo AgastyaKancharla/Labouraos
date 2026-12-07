@@ -48,16 +48,23 @@ describe('Role picker', () => {
 });
 
 describe('My profiles', () => {
-  it('lists every profile, switches Home to the one tapped, and offers "+ Add another"', async () => {
+  it('lists every profile, a pencil on the current one, switches Home to the one tapped, and offers other ways to use Laboura', async () => {
     const api = fakeApi();
-    const { storage } = await renderWithApp(<MyProfiles />, { api, account: account({ profiles: [jsProfile, refProfile] }) });
-    expect(await screen.findByText('Ravi · JS-1234')).toBeTruthy();
-    expect(screen.getByText('Test Partner · RF-0042')).toBeTruthy();
+    api.startSignup.mockResolvedValue({ existingProfileId: null });
+    const { storage } = await renderWithApp(<MyProfiles />, { api, account: account({ profiles: [jsProfile, refProfile] }), activeProfileId: jsProfile.id });
+    expect(await screen.findByText('Ravi · Job seeker')).toBeTruthy();
+    expect(screen.getByText('Test Partner · Referral partner')).toBeTruthy();
+    expect(screen.getByText('Using now')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('profile-edit-p-js'));
+    expect(router.push).toHaveBeenCalledWith('/edit-details?profileId=p-js');
+    expect(screen.queryByTestId('profile-edit-p-ref')).toBeNull();
+    // Already a job seeker and a partner: only "I need staff" is offered.
+    expect(screen.queryByTestId('profiles-add-referral_partner')).toBeNull();
+    await fireEvent.press(screen.getByTestId('profiles-add-business'));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(expect.stringContaining('/register/business')));
     await fireEvent.press(screen.getByTestId('profile-p-ref'));
     expect(router.replace).toHaveBeenCalledWith('/home');
     expect(await storage.getItem('laboura_active_profile')).toBe('p-ref');
     expect(api.setLastProfile).toHaveBeenCalledWith('p-ref');
-    await fireEvent.press(screen.getByTestId('profiles-add'));
-    expect(router.push).toHaveBeenCalledWith('/role');
   });
 });

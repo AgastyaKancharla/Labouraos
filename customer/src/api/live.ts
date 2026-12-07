@@ -3,6 +3,7 @@ import type { SessionStore } from '@/auth/session';
 import type { ApiClient } from './client';
 import type { CustomerApi } from './customerApi';
 import { isApiError } from './errors';
+import { liveBusinessPartnerApi } from './v3b';
 import type { BusinessInterview,
   Trade,
   BusinessShift,
@@ -24,7 +25,7 @@ import type { BusinessInterview,
   StepState,
   VacancyStatus,
   VacancySummary,
-  LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult } from './types';
+  LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact } from './types';
 
 /**
  * The real API: docs/customer-app-api.md (Agent A, merged in PR #140), under
@@ -152,6 +153,7 @@ export function toDetails(w: {
   canEdit?: boolean;
   values?: Record<string, unknown>;
   locked?: Record<string, unknown>;
+  pending?: Record<string, unknown> | null;
 }, profileId: string): ProfileDetails {
   const values: Record<string, DetailsValue> = {};
   for (const [key, value] of Object.entries(w.values ?? {})) {
@@ -163,6 +165,12 @@ export function toDetails(w: {
   for (const [key, reason] of Object.entries(w.locked ?? {})) {
     if (typeof reason === 'string' && (LOCK_REASONS as string[]).includes(reason)) locked[key] = reason as DetailsLockReason;
   }
+  const pending: NonNullable<ProfileDetails['pending']> = {};
+  for (const [key, value] of Object.entries(w.pending ?? {})) {
+    if (!value) continue;
+    const at = (value as { requestedAt?: unknown }).requestedAt;
+    pending[key] = { requestedAt: typeof at === 'string' ? at : null };
+  }
   return {
     profileId: w.profileId ?? profileId,
     kind: w.kind === 'referral' || w.kind === 'referral_partner' ? 'referral_partner' : w.kind,
@@ -170,6 +178,7 @@ export function toDetails(w: {
     canEdit: w.canEdit !== false,
     values,
     locked,
+    pending,
   };
 }
 
@@ -185,6 +194,18 @@ export function toDetailsPatch(changes: Record<string, DetailsValue>): Record<st
 }
 
 // ------------------------------------------------------------ homes
+
+/** GET /config `support` (7 Dec 2026): blank or missing values are null (the app hides them). */
+export function toSupport(w: { phone?: unknown; email?: unknown } | null | undefined): SupportContact {
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  return { phone: text(w?.phone), email: text(w?.email) };
+}
+
+/** 7 Dec 2026: walk-in or phone (anything else, or nothing: not said). */
+export function interviewTypeOf(v: unknown): InterviewType | null {
+  return v === 'in_person' || v === 'phone' ? v : null;
+}
+const ID_RESULTS = ['none', 'verified', 'pending', 'name_mismatch', 'under_18', 'photo_expired', 'failed'];
 
 /* Wire home shapes are read loosely: the contract lets fields be added at any time (1.1). */
 export function toJobSeekerHome(w: any): JobSeekerHome {
@@ -255,10 +276,12 @@ export function toJobSeekerHome(w: any): JobSeekerHome {
           latitude: interview.latitude ?? null,
           longitude: interview.longitude ?? null,
           replyDueAt: interview.replyBy ?? null,
+          interviewType: interviewTypeOf(interview.interviewType),
         }
       : null,
-    offer: offer ? { startsAt: offer.at, replyDueAt: offer.replyBy } : null,
-    interviewAccepted: accepted ? { startsAt: accepted.at } : null,
+    offer: offer ? { startsAt: offer.at, replyDueAt: offer.replyBy, interviewType: interviewTypeOf(offer.interviewType) } : null,
+    interviewAccepted: accepted ? { startsAt: accepted.at, interviewType: interviewTypeOf(accepted.interviewType) } : null,
+    idCheckResult: ID_RESULTS.includes(w.idCheck?.lastResult) ? w.idCheck.lastResult : undefined,
     // 4 Dec 2026: he said yes after the interview time had passed (no business is named).
     interviewTimePassed: w.interview?.state === 'needs_new_time',
     refund:
@@ -449,6 +472,7 @@ export function toJourney(w: WireJourney): Journey {
       timeChangeRequested: e.timeChangeRequested === true,
       cancelReason: e.cancelReason ?? null,
       newStartsAt: e.newStartsAt ?? null,
+      interviewType: interviewTypeOf(e.interviewType),
     }));
   const hits = (w.hits ?? [])
     .filter((h) => (HIT_REASONS as string[]).includes(h.reason))
@@ -466,7 +490,7 @@ export function toJourney(w: WireJourney): Journey {
 export function toPayments(w: Partial<PaymentsView>): PaymentsView {
   return {
     due: (w.due ?? []).map((d) => ({ ...d, payPageToken: d.payPageToken ?? null })),
-    paid: (w.paid ?? []).map((p) => ({ ...p, method: p.method ?? null, referenceLast4: p.referenceLast4 ?? null, receiptUrl: p.receiptUrl ?? null, invoiceUrl: p.invoiceUrl ?? null })),
+    paid: (w.paid ?? []).map((p) => ({ ...p, code: p.code ?? null, method: p.method ?? null, referenceLast4: p.referenceLast4 ?? null, receiptUrl: p.receiptUrl ?? null, invoiceUrl: p.invoiceUrl ?? null })),
     refunds: (w.refunds ?? []).map((r) => ({ ...r, dueBy: r.dueBy ?? null, paidAt: r.paidAt ?? null, referenceLast4: r.referenceLast4 ?? null })),
     payoutDetails: w.payoutDetails ?? null,
   };
@@ -555,7 +579,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; smsCodes?: boolean }>('/config', { auth: false });
+      const c = await api.get<{ googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -565,6 +589,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         referralLeads: c.referralLeads === true,
         workerLeftReports: c.workerLeftReports === true,
         smsCodes: c.smsCodes !== false,
+        support: toSupport(c.support),
       };
       return result;
     },
@@ -859,5 +884,8 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
       await api.post('/me/deletion', { refundLossAcknowledged: acceptGuaranteeLoss });
       return { status: 'requested' };
     },
+
+    // v3 (6 Dec 2026): business and partner screens (src/api/v3b.ts).
+    ...liveBusinessPartnerApi({ api, profilePath, verifyStepUp }),
   };
 }

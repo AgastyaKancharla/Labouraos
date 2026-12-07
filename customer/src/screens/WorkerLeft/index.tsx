@@ -12,6 +12,9 @@ import { AppHeader, Banner, Button, Card, EmptyState, ErrorState, IconTile, List
 import { DateField, RadioGroup, formatDateKey } from '@/components/form';
 import { useI18n, type MessageKey } from '@/i18n';
 import type { Tone } from '@/theme';
+import { v3bQueryKeys } from '@/api/v3b';
+import { Tracker, kitStyles } from '../bp/kit';
+import { claimSteps } from '../biz/claim';
 
 const STATE_TONE: Record<WorkerState, Tone> = {
   can_report: 'green',
@@ -51,6 +54,9 @@ export default function WorkerLeft() {
   const { activeProfile } = useAuth();
   const profileId = activeProfile?.kind === 'business' ? activeProfile.id : null;
   const workers = useQuery({ queryKey: queryKeys.workers(profileId ?? ''), queryFn: () => api.workers(profileId!), enabled: Boolean(profileId) });
+  // Redesign (7 Dec 2026): the claim tracker comes from My staff (`claim` on each staff item; null or absent: none yet).
+  const staff = useQuery({ queryKey: v3bQueryKeys.staff(profileId ?? ''), queryFn: () => api.staff(profileId!), enabled: Boolean(profileId), retry: false });
+  const agreement = useQuery({ queryKey: v3bQueryKeys.agreement(profileId ?? ''), queryFn: () => api.agreement(profileId!), enabled: Boolean(profileId), retry: false });
   const [picked, setPicked] = useState<PlacedWorker | null>(null);
   const [leftOn, setLeftOn] = useState('');
   const [reason, setReason] = useState<string | null>(null);
@@ -82,6 +88,7 @@ export default function WorkerLeft() {
       setPicked(null);
       await client.invalidateQueries({ queryKey: queryKeys.workers(profileId) });
       await client.invalidateQueries({ queryKey: queryKeys.home(profileId) });
+      await client.invalidateQueries({ queryKey: v3bQueryKeys.staff(profileId) });
     } catch (e) {
       setProblem(isApiError(e) && e.code === 'PROFILE_NOT_FOUND' ? t('workers.notFound') : errorText(t, e));
     } finally {
@@ -89,7 +96,7 @@ export default function WorkerLeft() {
     }
   };
 
-  const header = <AppHeader title={t('workers.title')} onBack={() => (picked ? setPicked(null) : router.back())} showAccountActions />;
+  const header = <AppHeader title={t('workers.title')} subtitle={workers.data ? t('bp.left.within', { days: workers.data.reportWithinDays }) : undefined} onBack={() => (picked ? setPicked(null) : router.back())} showAccountActions />;
   if (!profileId) {
     return (
       <View style={styles.flex} testID="workers">
@@ -117,6 +124,8 @@ export default function WorkerLeft() {
     );
   }
   const data = workers.data;
+  const claims = (staff.data ?? []).filter((m) => m.claim).map((m) => ({ name: m.firstName, claim: m.claim, placementId: m.placementId }));
+  const refundDays = agreement.data?.summary.replacementRefundDays ?? null;
   const reasons = picked?.neverJoined
     ? data.reasons.neverJoined.map((r) => ({ value: r, label: reasonLabel(t, r), tone: 'ok' as const }))
     : [
@@ -184,6 +193,21 @@ export default function WorkerLeft() {
             ))}
           </Card>
         )}
+
+        {claims.map(({ name, claim, placementId }) => (
+          <Card key={placementId} title={t('bp.left.claimTitle', { name })} testID={`workers-claim-${placementId}`}>
+            <Tracker steps={claimSteps(t, claim, name)} testID={`workers-claim-step-${placementId}`} />
+          </Card>
+        ))}
+        {claims.length === 0 && data.open ? (
+          <View style={kitStyles.gap6} testID="workers-after">
+            <Text variant="label">{t('bp.left.after')}</Text>
+            <Card>
+              <Tracker steps={claimSteps(t, null, picked?.workerFirstName ?? t('bp.left.theWorker'))} testID="workers-after-step" />
+            </Card>
+          </View>
+        ) : null}
+        {refundDays !== null ? <Text variant="muted" testID="workers-refund-note">{t('bp.left.refund', { days: refundDays })}</Text> : null}
 
         {data.reports.length > 0 ? (
           <Card title={t('workers.reportsTitle')} accent="gold" emoji="📋" testID="workers-reports">
