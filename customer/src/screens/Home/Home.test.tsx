@@ -243,10 +243,11 @@ describe('4 Dec 2026: "Ask to change the time"', () => {
 
   it('business: an upcoming interview opens the candidate sheet, which can ask the account agent for another time; a result-due one cannot', async () => {
     const candidate = { firstName: 'Ravi', age: 24, trade: 'Cook', yearsExperience: 3, languages: ['Kannada'], photoUrl: null };
+    // Starts a minute from now, so it is still "today" in IST even late at night (an hour ahead is tomorrow after 11 pm).
     const base = { vacancyCode: 'V-1', trade: 'Cook', endsAt: '2026-11-26T07:30:00Z', result: null, resultReason: null, candidate };
     const home = liveHome({
       interviews: [
-        { ...base, id: 'iv-1', startsAt: new Date(Date.now() + 3_600_000).toISOString(), endsAt: new Date(Date.now() + 7_200_000).toISOString(), resultOpensAt: new Date(Date.now() + 7_200_000).toISOString(), state: 'upcoming', canAskTimeChange: true, timeChangeRequested: false },
+        { ...base, id: 'iv-1', startsAt: new Date(Date.now() + 60_000).toISOString(), endsAt: new Date(Date.now() + 120_000).toISOString(), resultOpensAt: new Date(Date.now() + 120_000).toISOString(), state: 'upcoming', canAskTimeChange: true, timeChangeRequested: false },
         { ...base, id: 'iv-2', startsAt: '2026-11-26T06:30:00Z', resultOpensAt: '2026-11-26T07:30:00Z', state: 'result_due', canAskTimeChange: false },
       ],
     });
