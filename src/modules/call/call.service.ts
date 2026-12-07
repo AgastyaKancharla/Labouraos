@@ -190,6 +190,10 @@ export class CallService {
     if (!teleCmiKeyMatches(key)) throw new UnauthorizedException('Invalid TeleCMI webhook key');
     if (!process.env.TELECMI_APP_ID) throw new UnauthorizedException('TeleCMI is not set up here (TELECMI_APP_ID)');
     const report = mapTeleCmiReport(payload ?? {}, process.env.TELECMI_APP_ID, this.clock.now());
+    // 7 Dec: the owner's test calls were saved with another status/length than TeleCMI's own call log (answered vs
+    // "No Answer"; 41 s vs 28 s). Until the real report shape is known, keep one line per report: the field NAMES and
+    // the harmless status/length values only (never a number, call id, name or the key).
+    this.logger.log(`TeleCMI report: ${teleCmiReportShape(payload ?? {})} -> ${report.kind}`);
     if (report.kind === 'ignored') {
       // The reason and the field NAMES only: never a value (number, call id) or the key. The names show
       // the shape of TeleCMI's real reports and live events during the trial (4 Dec).
@@ -1206,4 +1210,21 @@ export class CallService {
     return { enabled: true, ...login };
   }
 
+}
+
+/** Field names plus the values that cannot identify anyone (a status word or a number of seconds). */
+export function teleCmiReportShape(payload: Record<string, unknown>): string {
+  return Object.entries(payload)
+    .filter(([k]) => /^[A-Za-z0-9_]{1,40}$/.test(k))
+    .slice(0, 40)
+    .map(([k, v]) => {
+      const harmless =
+        /(sec|dur|time|wait|bill|ring|talk)/i.test(k) && typeof v === 'number' && Number.isFinite(v)
+          ? String(v)
+          : /^(type|direction|status|reason|cause|hangup\w*|leg|result|record|answered|missed\w*|call_?type)$/i.test(k) && typeof v === 'string' && /^[A-Za-z_ ]{1,30}$/.test(v)
+            ? v
+            : null;
+      return harmless === null ? k : `${k}=${harmless}`;
+    })
+    .join(',');
 }
