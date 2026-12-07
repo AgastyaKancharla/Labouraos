@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import type { PublicLanguage } from './api';
@@ -75,8 +75,23 @@ export function useLegalDocument(key: LegalDocumentKey, enabled = true) {
   });
 }
 
-/** The "In short" box and the full text behind "Read the full terms". */
-export function LegalSummary({ summaryHtml, bodyHtml, version }: { summaryHtml: string | null; bodyHtml: string | null; version?: string | null }) {
+/**
+ * The "In short" box and the full terms.
+ * 7 Dec (owner): where the page has boxes to tick, it passes `onRead`: the full terms then show open in a
+ * scrolling box (not behind a tap) and `onRead` is called once the person has scrolled to the end. The page
+ * keeps its ticks locked until then. Terms that fit without scrolling count as read at once.
+ */
+export function LegalSummary({
+  summaryHtml,
+  bodyHtml,
+  version,
+  onRead,
+}: {
+  summaryHtml: string | null;
+  bodyHtml: string | null;
+  version?: string | null;
+  onRead?: () => void;
+}) {
   const { t } = useI18n();
   return (
     <>
@@ -86,13 +101,58 @@ export function LegalSummary({ summaryHtml, bodyHtml, version }: { summaryHtml: 
           <div dangerouslySetInnerHTML={{ __html: summaryHtml }} />
         </div>
       )}
-      {bodyHtml && (
-        <details className="card lb-pub-terms" data-testid="legal-full">
-          <summary>{t('legal.readFull')}</summary>
-          <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
-        </details>
-      )}
+      {bodyHtml &&
+        (onRead ? (
+          <ScrollTerms bodyHtml={bodyHtml} onRead={onRead} />
+        ) : (
+          <details className="card lb-pub-terms" data-testid="legal-full">
+            <summary>{t('legal.readFull')}</summary>
+            <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+          </details>
+        ))}
       {version && <Muted>{t('legal.version', { version })}</Muted>}
+    </>
+  );
+}
+
+/** The full terms, open, in a box that scrolls; tells the page when the end has been reached. */
+function ScrollTerms({ bodyHtml, onRead }: { bodyHtml: string; onRead: () => void }) {
+  const { t } = useI18n();
+  const box = useRef<HTMLDivElement>(null);
+  const [read, setRead] = useState(false);
+  const onReadRef = useRef(onRead);
+  onReadRef.current = onRead;
+  const check = useCallback(() => {
+    const el = box.current;
+    if (!el) return;
+    // Within a few pixels of the bottom (or nothing to scroll): read.
+    if (el.scrollHeight - el.scrollTop - el.clientHeight <= 8) {
+      setRead(true);
+      onReadRef.current();
+    }
+  }, []);
+  useEffect(() => {
+    check();
+  }, [bodyHtml, check]);
+  return (
+    <>
+      <div
+        ref={box}
+        className="card lb-pub-terms"
+        data-testid="legal-full"
+        role="region"
+        aria-label={t('legal.readFull')}
+        tabIndex={0}
+        onScroll={check}
+      >
+        {/* Rendered by the server from its own versioned template; no user text in it. */}
+        <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+      </div>
+      {!read && (
+        <span className="sub" data-testid="terms-scroll-hint">
+          {t('legal.scrollToTick')}
+        </span>
+      )}
     </>
   );
 }
@@ -134,6 +194,7 @@ export function ReconsentForm({
   const { t } = useI18n();
   const doc = useLegalDocument(documentKey);
   const [ticked, setTicked] = useState<Record<string, boolean>>({});
+  const [read, setRead] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   if (doc.isLoading) return <Loading />;
@@ -155,7 +216,7 @@ export function ReconsentForm({
     <>
       <PageTitle emoji="📜">{t('legal.updated.title')}</PageTitle>
       <Muted>{acceptedVersion ? t('legal.updated.intro', { old: acceptedVersion, version: d.version }) : t('legal.updated.introNew', { version: d.version })}</Muted>
-      <LegalSummary summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml} version={d.version} />
+      <LegalSummary summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml} version={d.version} onRead={() => setRead(true)} />
       {d.consentNotice && <ConsentNotice text={d.consentNotice} />}
       <strong>{t('legal.updated.ticks')}</strong>
       {d.consents.map((c) => (
@@ -165,6 +226,7 @@ export function ReconsentForm({
           onChange={(checked) => setTicked((prev) => ({ ...prev, [c.purpose]: checked }))}
           title={c.title}
           description={c.description}
+          disabled={!read}
         />
       ))}
       {!allRequired && <span className="sub">{t('legal.updated.needAll')}</span>}

@@ -45,6 +45,15 @@ export const ID_CHECK_REMINDER_GAP_MS = 20 * 60 * 60 * 1000;
 /** Tries (sent or failed) per payment, so a number WhatsApp and SMS both refuse is not tried forever. */
 const ID_CHECK_REMINDER_TRIES_MAX = 6;
 
+/**
+ * "Details saved, pay next" and "Payment received, only your ID check is left" no longer go the moment
+ * a step finishes (he is on his link, the page already shows the next step: 7 Dec owner decision).
+ * They go only when he has made no progress for this long: the 5-minute sweep sends them.
+ */
+export const PROGRESS_IDLE_MS = 5 * 60 * 1000;
+/** Older than this the daily ID check reminders (or his agent) own the follow-up, never a late progress message. */
+export const PROGRESS_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 /** The status history reason kept when an approved other ID starts the 30 days (codes only). */
 export const GUARANTEE_AFTER_OTHER_ID_REASON = 'guarantee_started_after_other_id';
 
@@ -98,9 +107,14 @@ export class JobSeekerFlowService implements OnModuleInit {
     this.hooks?.onApproved('job_seeker', (event) => this.afterOtherIdApproved(event));
     this.hooks?.onAnotherIdRequested((event) => this.afterAnotherIdRequested(event));
     this.events?.onIdPassed((event) => this.afterIdPassed(event.jobSeekerId, event.actor, event.now).then(() => undefined));
-    this.events?.onPaid((event) => this.afterPaid(event));
     this.events?.onIdFailed((event) => this.afterIdFailed(event));
-    this.events?.onSelfieSaved((event) => this.afterSelfie(event));
+    // Paid after his ID already passed: "Your 30 days have started" still goes at once (the news that matters).
+    // "Payment received, only your ID check is left" does not: the sweep sends it after 5 idle minutes.
+    this.events?.onPaid(async (event) => {
+      if (event.guaranteeStarted) await this.afterPaid(event);
+    });
+    // 7 Dec: no message while he is on his link; the sweep sends "details saved" / "payment received" after 5 idle minutes.
+    this.sources?.registerRequestSource('registration progress reminders', (now) => this.sendProgressReminders(now));
   }
 
   /** A fresh registration link that resumes at his first unfinished step (the earlier one keeps working). */
@@ -128,20 +142,20 @@ export class JobSeekerFlowService implements OnModuleInit {
 
   // ------------------------------------------------------------------ consent + selfie
 
-  async afterSelfie(event: JobSeekerSelfieSavedEvent): Promise<void> {
+  async afterSelfie(event: JobSeekerSelfieSavedEvent): Promise<boolean> {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: event.jobSeekerId },
       select: { id: true, code: true, name: true, status: true, paymentReceivedAt: true, dateOfBirth: true, anonymisedAt: true },
     });
-    if (!seeker || seeker.anonymisedAt || seeker.paymentReceivedAt || seeker.status === 'banned') return;
+    if (!seeker || seeker.anonymisedAt || seeker.paymentReceivedAt || seeker.status === 'banned') return false;
     const policy = await this.pricing.current();
     // Under 18 by his typed date of birth stops at consent, before payment: never "pay next".
-    if (seeker.dateOfBirth && policy.adultMinimumAge && calculateAge(seeker.dateOfBirth, event.now) < policy.adultMinimumAge) return;
-    if (this.consents && !(await this.consents.hasAllRequired('job_seeker', seeker.id))) return;
-    if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.detailsSaved, null)) return;
-    if (await this.messaging.messagingBlocked('job_seeker', seeker.id, FLOW_TEMPLATES.detailsSaved)) return;
+    if (seeker.dateOfBirth && policy.adultMinimumAge && calculateAge(seeker.dateOfBirth, event.now) < policy.adultMinimumAge) return false;
+    if (this.consents && !(await this.consents.hasAllRequired('job_seeker', seeker.id))) return false;
+    if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.detailsSaved, null)) return false;
+    if (await this.messaging.messagingBlocked('job_seeker', seeker.id, FLOW_TEMPLATES.detailsSaved)) return false;
     const link = await this.continueLink(seeker.id, 'details_saved_message');
-    if (!link) return;
+    if (!link) return false;
     await this.messaging.sendPreferWhatsApp({
       template: FLOW_TEMPLATES.detailsSaved,
       subjectType: 'job_seeker',
@@ -149,25 +163,26 @@ export class JobSeekerFlowService implements OnModuleInit {
       variables: { firstName: firstName(seeker.name), code: seeker.code, amount: formatINR(policy.activationFeePaise), link, days: String(policy.jobSeekerGuaranteeDays) },
       contactAttempt: false,
     });
+    return true;
   }
 
   // ------------------------------------------------------------------ payment
 
-  async afterPaid(event: JobSeekerPaidEvent): Promise<void> {
+  async afterPaid(event: JobSeekerPaidEvent): Promise<boolean> {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: event.jobSeekerId },
       select: { id: true, code: true, name: true, status: true, guaranteeStartsAt: true, anonymisedAt: true },
     });
-    if (!seeker || seeker.anonymisedAt) return;
+    if (!seeker || seeker.anonymisedAt) return false;
     if (seeker.status === 'active' && seeker.guaranteeStartsAt) {
       await this.sendGuaranteeStarted(seeker, seeker.guaranteeStartsAt, event.paymentId);
-      return;
+      return false;
     }
-    if (seeker.status !== PAID_WAITING_ID) return;
-    if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.paymentReceived, event.paymentId)) return;
-    if (await this.messaging.messagingBlocked('job_seeker', seeker.id, FLOW_TEMPLATES.paymentReceived)) return;
+    if (seeker.status !== PAID_WAITING_ID) return false;
+    if (await this.alreadySent(seeker.id, FLOW_TEMPLATES.paymentReceived, event.paymentId)) return false;
+    if (await this.messaging.messagingBlocked('job_seeker', seeker.id, FLOW_TEMPLATES.paymentReceived)) return false;
     const link = await this.continueLink(seeker.id, 'payment_received_message');
-    if (!link) return;
+    if (!link) return false;
     const policy = await this.pricing.current();
     await this.messaging.sendPreferWhatsApp({
       template: FLOW_TEMPLATES.paymentReceived,
@@ -178,6 +193,7 @@ export class JobSeekerFlowService implements OnModuleInit {
       variables: { firstName: firstName(seeker.name), code: seeker.code, link, days: String(policy.jobSeekerGuaranteeDays) },
       contactAttempt: false,
     });
+    return true;
   }
 
   // ------------------------------------------------------------------ ID passed
@@ -350,6 +366,62 @@ export class JobSeekerFlowService implements OnModuleInit {
   }
 
   // ------------------------------------------------------------------ reminders
+
+  /**
+   * 7 Dec: the two "where you are" messages go only when he has stopped. Between 9 AM and 9 PM (the same
+   * quiet hours as the other reminders), for a job seeker with no progress for 5 minutes:
+   * - details saved (consent and selfie done) but not paid: "Your details are saved, next pay ₹499";
+   * - paid, ID check not passed: "Payment received, only your ID check is left" (nothing while another ID
+   *   waits for the Team Lead or after an under-18 stop: nothing for him to do).
+   * Each goes once (the same once-only guards as before). A job seeker who carried on straight away
+   * (the usual case) never gets them. The sweep runs every 5 minutes, so it is 5 to 10 minutes.
+   */
+  async sendProgressReminders(now: Date): Promise<{ sent: number; quietHours?: true }> {
+    if (inQuietHours(now)) return { sent: 0, quietHours: true };
+    const idleBefore = new Date(now.getTime() - PROGRESS_IDLE_MS);
+    const since = new Date(now.getTime() - PROGRESS_WINDOW_MS);
+    let sent = 0;
+    const unpaid = await this.prisma.jobSeeker.findMany({
+      where: { paymentReceivedAt: null, anonymisedAt: null, photoTakenAt: { gte: since, lte: idleBefore } },
+      select: { id: true },
+      orderBy: { photoTakenAt: 'asc' },
+      take: 500,
+    });
+    for (const seeker of unpaid) {
+      try {
+        if (await this.afterSelfie({ jobSeekerId: seeker.id, now })) sent += 1;
+      } catch (error) {
+        this.logger.warn(`Details saved reminder for ${seeker.id} failed: ${(error as Error).message}`);
+      }
+    }
+    const paid = await this.prisma.jobSeeker.findMany({
+      where: { status: PAID_WAITING_ID, guaranteeStartsAt: null, anonymisedAt: null, paymentReceivedAt: { gte: since, lte: idleBefore } },
+      select: { id: true },
+      orderBy: { paymentReceivedAt: 'asc' },
+      take: 500,
+    });
+    for (const seeker of paid) {
+      try {
+        const [payment, latestId, stop] = await Promise.all([
+          this.prisma.payment.findFirst({
+            where: { jobSeekerId: seeker.id, type: { in: ['activation', 'reactivation'] }, status: { in: ['succeeded', 'completed'] } },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            select: { id: true },
+          }),
+          this.prisma.identityVerification.findFirst({ where: { jobSeekerId: seeker.id }, orderBy: { createdAt: 'desc' }, select: { status: true } }),
+          this.prisma.identityVerification.findFirst({
+            where: { jobSeekerId: seeker.id, method: 'aadhaar_qr', vendor: 'uidai_secure_qr', isAdult: false, under18LiftedAt: null },
+            select: { id: true },
+          }),
+        ]);
+        if (!payment || stop || latestId?.status === 'pending') continue;
+        if (await this.afterPaid({ jobSeekerId: seeker.id, paymentId: payment.id, guaranteeStarted: false, now })) sent += 1;
+      } catch (error) {
+        this.logger.warn(`Payment received reminder for ${seeker.id} failed: ${(error as Error).message}`);
+      }
+    }
+    return { sent };
+  }
 
   /**
    * Paid but no ID check (rev 211, A4): one reminder a day for 3 days ("id_check_reminder" with his

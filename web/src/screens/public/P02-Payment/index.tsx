@@ -39,6 +39,7 @@ export default function Payment() {
   const navigate = useNavigate();
   const to = useScreenPath();
   const queryClient = useQueryClient();
+  const [read, setRead] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [otherOpen, setOtherOpen] = useState(false);
@@ -160,10 +161,10 @@ export default function Payment() {
           <span>{t('pub.pay.rules')}</span>
         </div>
       </div>
-      {legal.data && <LegalSummary summaryHtml={legal.data.summaryHtml} bodyHtml={legal.data.bodyHtml} version={legal.data.version} />}
+      {legal.data && <LegalSummary summaryHtml={legal.data.summaryHtml} bodyHtml={legal.data.bodyHtml} version={legal.data.version} onRead={() => setRead(true)} />}
       <Choice
         checked={accepted}
-        disabled={accepting}
+        disabled={accepting || (Boolean(legal.data?.bodyHtml) && !read)}
         onChange={(checked) => {
           // Once agreed it is recorded; the box stays ticked.
           if (checked && !accepted) void accept();

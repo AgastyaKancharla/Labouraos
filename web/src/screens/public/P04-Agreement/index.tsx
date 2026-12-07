@@ -32,6 +32,7 @@ export default function Agreement() {
   const signedQuery = useQuery({ queryKey: ['agreement-signed', token], queryFn: () => agreementApi.signed(token), enabled: used, retry: false });
   const [signed, setSigned] = useState<SignedAgreement | null>(null);
   const [name, setName] = useState('');
+  const [read, setRead] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreeAuthority, setAgreeAuthority] = useState(false);
   const [agreeRecording, setAgreeRecording] = useState(false);
@@ -137,7 +138,7 @@ export default function Agreement() {
       </div>
       {d.agreementSummaryHtml ? (
         // v1.1 (rev 176): the "In short" box, then the full agreement behind "Read the full terms".
-        <LegalSummary summaryHtml={d.agreementSummaryHtml} bodyHtml={d.agreementBodyHtml ?? null} version={d.version} />
+        <LegalSummary summaryHtml={d.agreementSummaryHtml} bodyHtml={d.agreementBodyHtml ?? null} version={d.version} onRead={() => setRead(true)} />
       ) : (
         <details className="card lb-pub-terms">
           <summary>{t('pub.agree.readFull')}</summary>
@@ -154,9 +155,9 @@ export default function Agreement() {
         required
         error={showMissing && name.trim().length < 2 ? t('pub.agree.missingName') : undefined}
       />
-      <Choice checked={agreeTerms} onChange={setAgreeTerms} title={t('pub.agree.agreeTerms')} missing={showMissing} />
-      <Choice checked={agreeAuthority} onChange={setAgreeAuthority} title={t('legal.agree.authority')} missing={showMissing} />
-      <Choice checked={agreeRecording} onChange={setAgreeRecording} title={t('pub.agree.agreeRecording')} missing={showMissing} />
+      <Choice checked={agreeTerms} onChange={setAgreeTerms} title={t('pub.agree.agreeTerms')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
+      <Choice checked={agreeAuthority} onChange={setAgreeAuthority} title={t('legal.agree.authority')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
+      <Choice checked={agreeRecording} onChange={setAgreeRecording} title={t('pub.agree.agreeRecording')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
       <OtpBlock
         maskedPhone={d.maskedPhone}
         send={(channel) => agreementApi.sendOtp(token, channel)}
