@@ -5,7 +5,9 @@ export type IconName =
   | 'search' | 'camera' | 'plus' | 'chevron-right' | 'wifi-off' | 'location'
   | 'bell' | 'menu' | 'back' | 'check' | 'share' | 'copy' | 'phone' | 'user' | 'lock'
   | 'doc' | 'id-card' | 'rupee' | 'briefcase' | 'calendar' | 'clock' | 'refund' | 'users'
-  | 'store' | 'link' | 'help' | 'globe' | 'info' | 'shield' | 'chat' | 'trash' | 'star' | 'home' | 'speaker';
+  | 'store' | 'link' | 'help' | 'globe' | 'info' | 'shield' | 'chat' | 'trash' | 'star' | 'home' | 'speaker'
+  // 7 Dec 2026 (app redesign): contact, edit, directions, download.
+  | 'mail' | 'headset' | 'pencil' | 'navigate' | 'download';
 
 interface Props {
   name: IconName;
@@ -189,6 +191,22 @@ export function Icon({ name, size = 16, color = colors.soft }: Props) {
           <Path d="M10 11v5M14 11v5" {...common} />
         </>
       ) : null}
+      {name === 'mail' ? (
+        <>
+          <Rect x={3} y={5} width={18} height={14} rx={2} {...common} />
+          <Path d="m3 7 9 6 9-6" {...common} />
+        </>
+      ) : null}
+      {name === 'headset' ? (
+        <>
+          <Path d="M4 14v-2a8 8 0 0 1 16 0v2" {...common} />
+          <Rect x={2.5} y={13} width={4.5} height={7} rx={1.5} {...common} />
+          <Rect x={17} y={13} width={4.5} height={7} rx={1.5} {...common} />
+        </>
+      ) : null}
+      {name === 'pencil' ? <Path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" {...common} /> : null}
+      {name === 'navigate' ? <Path d="M3 11l18-8-8 18-2-8z" {...common} /> : null}
+      {name === 'download' ? <Path d="M12 4v11M7 10l5 5 5-5M5 20h14" {...common} /> : null}
       {name === 'star' ? <Path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" {...common} /> : null}
     </Svg>
   );

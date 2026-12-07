@@ -97,7 +97,21 @@ export interface AppConfig {
    * The app has no "Send by SMS" today, so nothing reads it yet.
    */
   smsCodes?: boolean;
+  /**
+   * 7 Dec 2026 (app redesign): how people reach Laboura (GET /config `support`). Either may be null
+   * (not set on the server): the app then hides that way of contact.
+   */
+  support?: SupportContact | null;
 }
+
+/** Laboura's own phone number and email for "Talk to Laboura" (null = not set, hide it). */
+export interface SupportContact {
+  phone: string | null;
+  email: string | null;
+}
+
+/** Walk-in at the business, or a call on his phone (7 Dec 2026; null/absent = not said). */
+export type InterviewType = 'in_person' | 'phone';
 
 /** A fresh OTP the person typed, sent inside the request it protects. */
 export interface OtpProof {
@@ -315,11 +329,15 @@ export interface JobSeekerHome {
     latitude: number | null;
     longitude: number | null;
     replyDueAt: string | null;
+    /** 7 Dec 2026: walk-in or phone interview (absent on older servers). */
+    interviewType?: InterviewType | null;
   };
   /** 5 Dec: an interview offer waiting for his reply — the time only, never the business (no-bypass). */
-  offer?: null | { startsAt: string; replyDueAt: string };
+  offer?: null | { startsAt: string; replyDueAt: string; interviewType?: InterviewType | null };
   /** 5 Dec: he said yes; the business details are on their way (time only, never the business). */
-  interviewAccepted?: null | { startsAt: string };
+  interviewAccepted?: null | { startsAt: string; interviewType?: InterviewType | null };
+  /** 7 Dec 2026: the last ID check's result (home `idCheck.lastResult`), for "We couldn't verify your ID". */
+  idCheckResult?: 'none' | 'verified' | 'pending' | 'name_mismatch' | 'under_18' | 'photo_expired' | 'failed';
   /** 4 Dec 2026: he said yes after the interview time had passed; his agent calls with a new time. */
   interviewTimePassed?: boolean;
   refund: null | {
@@ -662,6 +680,11 @@ export interface ProfileDetails {
   canEdit: boolean;
   values: Record<string, DetailsValue>;
   locked: Partial<Record<string, DetailsLockReason>>;
+  /**
+   * 7 Dec 2026: a change saved but waiting for the Laboura team (a new name that does not match his
+   * Aadhaar): the old value stays in `values` until it is checked. Absent on older servers.
+   */
+  pending?: Partial<Record<string, { requestedAt: string | null }>>;
 }
 
 /** "I don't have my old number" (6 Dec 2026): the new number is proven by a code; an agent calls it and changes the number. */
@@ -721,6 +744,8 @@ export interface JourneyEntry {
   cancelReason: string | null;
   /** interview_rescheduled: the new time offered. */
   newStartsAt: string | null;
+  /** 7 Dec 2026: walk-in or phone interview (null when the server does not say). */
+  interviewType?: InterviewType | null;
 }
 
 export type HitReason = 'no_pickup' | 'offer_declined' | 'offer_no_reply' | 'interview_no_show';
@@ -754,7 +779,7 @@ export type PaymentKind = 'job_seeker_fee' | 'first_hire' | 'placement_fee' | 'g
 /** GET /me/profiles/:id/payments: what is due, what was paid (receipts, invoices), refunds and where money is sent. */
 export interface PaymentsView {
   due: { id: string; kind: PaymentKind | string; amountPaise: number; label: string; payPageToken: string | null }[];
-  paid: { id: string; kind: PaymentKind | string; amountPaise: number; paidAt: string; method: string | null; referenceLast4: string | null; receiptUrl: string | null; invoiceUrl: string | null }[];
+  paid: { id: string; kind: PaymentKind | string; amountPaise: number; paidAt: string; method: string | null; referenceLast4: string | null; receiptUrl: string | null; invoiceUrl: string | null; /** The payment's Laboura code (PAY-…), when the server sends it. */ code?: string | null }[];
   refunds: { id: string; amountPaise: number; status: string; dueBy: string | null; paidAt: string | null; referenceLast4: string | null }[];
   /** Where refunds and payouts go (masked), or none saved yet. */
   payoutDetails: { type: 'upi' | 'bank'; masked: string } | null;
