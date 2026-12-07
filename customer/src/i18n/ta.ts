@@ -8,6 +8,7 @@ import { dec6v3bTa } from './dec6v3b.ta';
 import { dec4IvTa } from './dec4iv.ta';
 import { appv3Ta } from './appv3.ta';
 import { dec7sharedTa } from './dec7shared.ta';
+import { dec7jsTa } from './dec7js.ta';
 
 /** App wording in Tamil (1 Dec). Any key missing here shows in English. */
 export const ta: Partial<Record<MessageKey, string>> = {
@@ -20,6 +21,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   ...dec4IvTa,
   ...appv3Ta,
   ...dec7sharedTa,
+  ...dec7jsTa,
   // fixes17
   'shifts.title': 'உங்கள் ஷிஃப்ட்கள்',
   'shifts.intro': 'உங்கள் கடையில் நடக்கும் ஷிஃப்ட்கள். ஒவ்வொரு காலியிடத்துக்கும் ஒன்றைத் தேர்ந்தெடுக்கவும். எ.கா. காலை 07:00 – 15:00.',

@@ -46,17 +46,12 @@ describe('Delete my account', () => {
   });
 });
 
-describe('Help: Call me back', () => {
-  it('asks for a topic, then sends the request for the profile on Home', async () => {
-    const api = fakeApi({ requestCallback: async () => ({ id: 'cb-1' }) });
+describe('Help (7 Dec 2026)', () => {
+  it('has no call-back request: Call us and Email us instead', async () => {
+    const api = fakeApi({ callbackRequests: async () => [] });
     await renderWithApp(<Help />, { api, account: account({ profiles: [jsProfile] }) });
-    await fireEvent.press(await screen.findByTestId('help-submit'));
-    expect(screen.getByTestId('help-problem')).toBeTruthy();
-    expect(api.requestCallback).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('help-topic'));
-    await fireEvent.press(screen.getByTestId('help-topic-option-payment'));
-    await fireEvent.press(screen.getByTestId('help-submit'));
-    await waitFor(() => expect(api.requestCallback).toHaveBeenCalledWith({ profileId: 'p-js', topic: 'payment', when: 'now', from: null, to: null }));
-    expect(await screen.findByTestId('help-done')).toHaveTextContent(/call you soon/);
+    expect(await screen.findByTestId('help-faq-job_seeker')).toBeTruthy();
+    expect(screen.queryByTestId('help-submit')).toBeNull();
+    expect(screen.queryByTestId('help-topic')).toBeNull();
   });
 });
