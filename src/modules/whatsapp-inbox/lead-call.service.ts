@@ -193,14 +193,12 @@ export class LeadCallService {
       await this.prisma.callRecord.update({ where: { id: created.id }, data: { providerStatus: 'failed' } });
       throw new ServiceUnavailableException('The call could not be placed: the calling system refused it. Nothing was dialled. Tell your Team Lead.');
     }
-    if ((result.callId && result.callId !== created.providerCallId) || result.consentAnnounced) {
-      await this.prisma.callRecord.update({
-        where: { id: created.id },
-        data: {
-          ...(result.callId && result.callId !== created.providerCallId ? { providerCallId: result.callId } : {}),
-          ...(result.consentAnnounced ? { announcementPlayed: true } : {}),
-        },
-      });
+    const newCallId = result.callId && result.callId !== created.providerCallId ? result.callId : undefined;
+    if (newCallId !== undefined) {
+      await this.prisma.callRecord.update({ where: { id: created.id }, data: { providerCallId: newCallId } });
+    }
+    if (result.consentAnnounced) {
+      await this.prisma.callRecord.update({ where: { id: created.id }, data: { announcementPlayed: true } });
     }
     await this.audit.log({
       actorId: actor.id,
