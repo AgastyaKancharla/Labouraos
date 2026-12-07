@@ -28,6 +28,9 @@ jest.mock('expo-linear-gradient', () => {
   return { LinearGradient: View };
 });
 
+// 7 Dec 2026: the receipt PDF (print to a file, then the share sheet).
+jest.mock('expo-print', () => ({ printToFileAsync: jest.fn(async () => ({ uri: 'file:///receipt.pdf', numberOfPages: 1 })) }));
+jest.mock('expo-sharing', () => ({ isAvailableAsync: jest.fn(async () => true), shareAsync: jest.fn(async () => undefined) }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
 
 jest.mock('expo-web-browser', () => ({

@@ -13,6 +13,7 @@ import { formatDayIst } from '@/lib/format';
 import { rupees } from '@/lib/money';
 import { routes } from '@/navigation/routes';
 import { openSecureSheet } from '@/sheet/openSheet';
+import { JobSeekerMoney, PaidHero } from './JobSeekerMoney';
 
 const KIND_LABEL: Record<string, MessageKey> = {
   job_seeker_fee: 'pay.kind.job_seeker_fee',
@@ -66,6 +67,8 @@ export default function Payments() {
   const isJobSeeker = activeProfile?.kind === 'job_seeker';
   const query = useQuery({ queryKey: queryKeys.payments(profileId), queryFn: () => api.payments(profileId), enabled: !!profileId });
   const data: PaymentsView | undefined = query.data;
+  const home = useQuery({ queryKey: queryKeys.home(profileId), queryFn: () => api.home(profileId), enabled: !!profileId && isJobSeeker });
+  const js = home.data?.kind === 'job_seeker' ? home.data : undefined;
 
   const pay = async (due: PaymentsView['due'][number]) => {
     if (due.kind === 'job_seeker_fee') return router.push(routes.verify('registration', profileId));
@@ -82,6 +85,7 @@ export default function Payments() {
       {query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {data ? (
         <>
+          {isJobSeeker ? <PaidHero data={data} js={js} /> : null}
           {data.due.length ? (
             <Card title={t('pay.dueTitle')} accent="orange" testID="payments-due">
               <View style={styles.gap}>
@@ -96,6 +100,10 @@ export default function Payments() {
             </Card>
           ) : null}
 
+          {isJobSeeker ? <JobSeekerMoney data={data} js={js} /> : null}
+
+          {!isJobSeeker ? (
+          <>
           <Card title={t('pay.paidTitle')} accent="good" testID="payments-paid">
             {data.paid.length === 0 ? (
               <EmptyState compact emoji="🧾" message={t('pay.paidNone')} />
@@ -140,13 +148,15 @@ export default function Payments() {
             </Card>
           ) : null}
 
-          {isJobSeeker || (activeProfile?.kind === 'business' && (activeProfile.businessRole ?? 'owner') === 'owner') ? (
+          {activeProfile?.kind === 'business' && (activeProfile.businessRole ?? 'owner') === 'owner' ? (
             <Card title={t('payout.menu')} accent="navy" testID="payments-payout">
               <View style={styles.gap}>
                 <Text testID="payments-payout-saved">{data.payoutDetails ? t('pay.payoutSaved', { type: data.payoutDetails.type === 'upi' ? 'UPI' : t('pay.bank'), masked: data.payoutDetails.masked }) : t('pay.payoutNone')}</Text>
                 <Button label={t('payout.open')} variant="secondary" onPress={() => router.push(routes.payout)} testID="payments-payout-change" />
               </View>
             </Card>
+          ) : null}
+          </>
           ) : null}
         </>
       ) : null}

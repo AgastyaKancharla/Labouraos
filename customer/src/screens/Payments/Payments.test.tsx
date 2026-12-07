@@ -18,11 +18,14 @@ const view = (over: Partial<PaymentsView> = {}): PaymentsView => ({
 describe('Payments (app v3)', () => {
   it('job seeker: paid with receipt, refund with its date, payout details masked, as a tab', async () => {
     await renderWithApp(<Payments />, { api: fakeApi({ payments: async () => view() }), account: account({ profiles: [jsProfile] }), activeProfileId: jsProfile.id });
-    expect(await screen.findByTestId('payments-paid-pay-1')).toHaveTextContent(/₹499 · Registration fee/);
+    expect(await screen.findByTestId('payments-paid-pay-1')).toHaveTextContent(/Registration fee/);
+    expect(screen.getByTestId('payments-paid-pay-1')).toHaveTextContent(/₹499/);
     expect(screen.getByTestId('payments-paid-pay-1')).toHaveTextContent(/ref. ending 4821/);
-    expect(screen.getByTestId('payments-receipt-pay-1')).toBeTruthy();
+    expect(screen.getByTestId('payments-hero')).toHaveTextContent('₹499 paid');
+    await fireEvent.press(screen.getByTestId('payments-paid-pay-1'));
+    expect(router.push).toHaveBeenCalledWith('/receipt?paymentId=pay-1');
     expect(screen.getByTestId('payments-refund-rf-1')).toHaveTextContent(/Expected by/);
-    expect(screen.getByTestId('payments-payout-saved')).toHaveTextContent('UPI: ra•••@okaxis');
+    expect(screen.getByTestId('payments-payout-saved')).toHaveTextContent('UPI · ra•••@okaxis');
     expect(screen.getByTestId('tab-bar-payments')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('payments-payout-change'));
     expect(router.push).toHaveBeenCalledWith('/payout');

@@ -56,6 +56,8 @@ export const routes = {
   jobs: '/jobs',
   /** Job seeker tab (and Me → Money for businesses and partners): payments, receipts, refunds. */
   payments: '/payments',
+  /** 7 Dec 2026: one payment's receipt (Download PDF, Share). */
+  receipt: (paymentId: string) => `/receipt?paymentId=${encodeURIComponent(paymentId)}`,
   /** Every role's last tab: the profile page (details, profiles, money, settings, help, privacy). */
   me: '/me',
   /** My call-back requests and their status (Help → My requests). */
