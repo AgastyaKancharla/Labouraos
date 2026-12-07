@@ -15,7 +15,6 @@ import { routes } from '@/navigation/routes';
 import { colors } from '@/theme';
 import { HelpfulCard } from './HelpfulCard';
 import { JobSeekerHomeView } from './JobSeekerHome';
-import { NextStepCard } from './NextStepCard';
 import { WhatsHappening } from './WhatsHappening';
 import { UpdatedTerms } from '../UpdatedTerms';
 import { ContactSheet } from '../shared/ContactSheet';
