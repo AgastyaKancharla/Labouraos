@@ -14,13 +14,15 @@ import { OTHER_BUSINESS_TYPE } from '../business/business-types';
 import { isHouseholdBusiness } from '../business/business-paths';
 import { ZONE_ADDRESS_FIELDS, zoneForBusiness } from '../trade/minimum-wage';
 import { INDIVIDUAL_ROLES } from '../referral/referral.service';
+import { CustomerDetailChangeService, IdentityField, matchesIdCheck } from './customer-detail-change.service';
 
 /**
- * Why a field cannot be changed in the app (owner, 6 Dec 2026):
- * - id_verified / id_checking: the ID check passed or is waiting (Aadhaar is the source; staff correct it)
- * - paid: the ₹499 is paid, so what makes an offer suitable goes through his agent
+ * Why a field cannot be changed in the app (owner, 6 Dec 2026; 7 Dec 2026 for the job seeker and partner):
+ * - paid: the ₹499 is paid, so his salary range and period and "available from" are fixed for his 30 days
  * - agreement_signed: the business agreement names it (or the business is past `lead`)
  * - owner_only: only the business owner changes the business's details
+ * - id_verified / id_checking: no longer given (7 Dec 2026: name, date of birth and gender stay editable;
+ *   a change that does not match the ID check waits for the Laboura team, see `pending`)
  */
 export type DetailsLockReason = 'id_verified' | 'id_checking' | 'paid' | 'agreement_signed' | 'owner_only';
 export type DetailsKind = 'job_seeker' | 'business' | 'referral';
@@ -32,6 +34,10 @@ export interface ProfileDetails {
   canEdit: boolean;
   values: Record<string, unknown>;
   locked: Record<string, DetailsLockReason>;
+  /** 7 Dec 2026: changes waiting for the Laboura team (they did not match the ID check): field → when asked. */
+  pending: Record<string, { requestedAt: Date }>;
+  /** 7 Dec 2026: fields whose change is applied only if it matches the ID check (one passed or is waiting). */
+  checkedAgainstId: string[];
 }
 
 type Body = Record<string, unknown>;
@@ -41,12 +47,13 @@ export const JOB_SEEKER_DETAIL_FIELDS = [
   'name', 'dateOfBirth', 'gender', 'messageLanguage', 'locality', 'pincode', 'latitude', 'longitude', 'travelDistanceKm',
   'trades', 'availableFrom', 'minSalary', 'maxSalary', 'salaryPeriod', 'shiftPreference', 'jobType', 'spokenLanguages',
 ] as const;
-const JOB_SEEKER_IDENTITY_FIELDS = ['name', 'dateOfBirth', 'gender'];
-/** What makes an offer suitable (§6): locked once the ₹499 is paid. */
-const JOB_SEEKER_MATCHING_FIELDS = [
-  'trades', 'minSalary', 'maxSalary', 'salaryPeriod', 'travelDistanceKm', 'shiftPreference', 'jobType', 'availableFrom',
-  'locality', 'pincode', 'latitude', 'longitude',
-];
+const JOB_SEEKER_IDENTITY_FIELDS: IdentityField[] = ['name', 'dateOfBirth', 'gender'];
+const REFERRAL_IDENTITY_FIELDS: IdentityField[] = ['name'];
+/**
+ * Owner, 7 Dec 2026: still locked once the ₹499 is paid ("fixed for your 30 days"). His trades, travel
+ * distance, shift, job type, area, pin code and map pin change after payment too (new offers use them).
+ */
+const JOB_SEEKER_PAID_LOCKED_FIELDS = ['minSalary', 'maxSalary', 'salaryPeriod', 'availableFrom'];
 
 /** Never a GST, licence, PAN, FSSAI, Udyam or shop-establishment number (team only; AC-6), nor the Maps proof. */
 export const BUSINESS_DETAIL_FIELDS = [
@@ -71,6 +78,12 @@ const NO_ID_CHECK = { none: { status: { in: ['verified', 'pending'] } } };
 
 /** The row changed under us (a payment or an ID check landed between the read and the write). */
 class LockedMeanwhile extends Error {}
+
+/** What an update did: written now, or kept for the Laboura team. */
+interface UpdateOutcome {
+  applied: string[];
+  pending: string[];
+}
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 function invalid(field: string, message: string): CustomerApiError {
@@ -197,6 +210,7 @@ export class CustomerProfileDetailsService {
     private readonly clock: CustomerAuthClock,
     private readonly pricing: PricingService,
     private readonly audit: AuditService,
+    private readonly detailChanges: CustomerDetailChangeService,
     @Optional() private readonly jobSeekers?: JobSeekerService,
     @Optional() private readonly tradeService?: TradeService,
   ) {}
@@ -217,10 +231,9 @@ export class CustomerProfileDetailsService {
     return new CustomerApiError(HttpStatus.NOT_FOUND, CUSTOMER_ERROR_CODES.PROFILE_NOT_FOUND, 'Profile not found');
   }
 
-  private identityLock(statuses: string[]): DetailsLockReason | null {
-    if (statuses.includes('verified')) return 'id_verified';
-    if (statuses.includes('pending')) return 'id_checking';
-    return null;
+  /** An ID check passed or is waiting: name, date of birth and gender are checked against it. */
+  private hasIdCheck(statuses: string[]): boolean {
+    return statuses.includes('verified') || statuses.includes('pending');
   }
 
   private async loadJobSeeker(profile: ScopedProfile, id: string): Promise<ProfileDetails> {
@@ -237,9 +250,8 @@ export class CustomerProfileDetailsService {
     });
     if (!row) throw this.notFound();
     const locked: Record<string, DetailsLockReason> = {};
-    const idLock = this.identityLock(row.identityVerifications.map((v) => v.status));
-    if (idLock) for (const field of JOB_SEEKER_IDENTITY_FIELDS) locked[field] = idLock;
-    if (row.paymentReceivedAt) for (const field of JOB_SEEKER_MATCHING_FIELDS) locked[field] = 'paid';
+    if (row.paymentReceivedAt) for (const field of JOB_SEEKER_PAID_LOCKED_FIELDS) locked[field] = 'paid';
+    const checked = this.hasIdCheck(row.identityVerifications.map((v) => v.status));
     const sortedTrades = [...row.trades].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.createdAt.getTime() - b.createdAt.getTime());
     return {
       profileId: profile.id,
@@ -266,6 +278,8 @@ export class CustomerProfileDetailsService {
         spokenLanguages: [...row.languages].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()).map((l) => l.language),
       },
       locked,
+      pending: await this.detailChanges.pendingFor('job_seeker', id),
+      checkedAgainstId: checked ? [...JOB_SEEKER_IDENTITY_FIELDS] : [],
     };
   }
 
@@ -279,8 +293,7 @@ export class CustomerProfileDetailsService {
     });
     if (!row) throw this.notFound();
     const locked: Record<string, DetailsLockReason> = {};
-    const idLock = this.identityLock(row.identityVerifications.map((v) => v.status));
-    if (idLock) locked.name = idLock;
+    const checked = this.hasIdCheck(row.identityVerifications.map((v) => v.status));
     return {
       profileId: profile.id,
       kind: 'referral',
@@ -299,6 +312,8 @@ export class CustomerProfileDetailsService {
         longitude: row.longitude,
       },
       locked,
+      pending: await this.detailChanges.pendingFor('referral', id),
+      checkedAgainstId: checked ? [...REFERRAL_IDENTITY_FIELDS] : [],
     };
   }
 
@@ -351,6 +366,8 @@ export class CustomerProfileDetailsService {
         billingEmail: row.billingEmail,
       },
       locked,
+      pending: {},
+      checkedAgainstId: [],
     };
   }
 
@@ -376,39 +393,72 @@ export class CustomerProfileDetailsService {
 
   async update(accountId: string, profileId: string, body: Body): Promise<ProfileDetails> {
     const profile = await this.scope.profile(accountId, profileId);
-    const current = await this.load(profile);
+    let current = await this.load(profile);
     const actorId = `customer:${accountId}`;
-    let changed: string[];
-    try {
-      if (current.kind === 'job_seeker') changed = await this.updateJobSeeker(profile.jobSeekerId as string, current, body, actorId);
-      else if (current.kind === 'referral') changed = await this.updateReferral(profile.referralId as string, current, body);
-      else changed = await this.updateBusiness(profile.businessId as string, current, body);
-    } catch (error) {
-      if (!(error instanceof LockedMeanwhile)) throw error;
-      // Read again and name the field that is locked now.
-      const fresh = await this.load(profile);
-      const field = Object.keys(body ?? {}).find((key) => fresh.locked[key] && canon(body[key]) !== canon(fresh.values[key])) ?? Object.keys(body ?? {})[0];
-      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.FIELD_LOCKED, 'This detail cannot be changed in the app. Ask us to change it.', { field, reason: fresh.locked[field] ?? 'paid' });
+    const who = { accountId, profileId: profile.id };
+    let outcome: UpdateOutcome = { applied: [], pending: [] };
+    // A second try when an ID check or a payment landed between the read and the write: read again
+    // and decide again (a name then goes through the ID-check comparison; a salary is then locked).
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        if (current.kind === 'job_seeker') outcome = await this.updateJobSeeker(profile.jobSeekerId as string, current, body, actorId, who);
+        else if (current.kind === 'referral') outcome = await this.updateReferral(profile.referralId as string, current, body, who);
+        else outcome = { applied: await this.updateBusiness(profile.businessId as string, current, body), pending: [] };
+        break;
+      } catch (error) {
+        if (!(error instanceof LockedMeanwhile)) throw error;
+        const fresh = await this.load(profile);
+        if (attempt === 0) {
+          current = fresh;
+          continue;
+        }
+        // Name the field that is locked now.
+        const field = Object.keys(body ?? {}).find((key) => fresh.locked[key] && canon(body[key]) !== canon(fresh.values[key])) ?? Object.keys(body ?? {})[0];
+        throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.FIELD_LOCKED, 'This detail cannot be changed in the app. Ask us to change it.', { field, reason: fresh.locked[field] ?? 'paid' });
+      }
     }
-    if (!changed.length) return current;
-    await this.audit.log({
-      actorId,
-      action: 'customer.profile_updated',
-      entityType: current.kind,
-      entityCode: current.code,
-      // Names only: personal data never goes into the audit log (§6).
-      changedFields: changed,
-      after: { fields: changed, via: 'laboura_app' },
-      reason: 'Changed by the person in the Laboura app (Edit my details)',
-    });
+    if (!outcome.applied.length && !outcome.pending.length) return current;
+    if (outcome.applied.length) {
+      await this.audit.log({
+        actorId,
+        action: 'customer.profile_updated',
+        entityType: current.kind,
+        entityCode: current.code,
+        // Names only: personal data never goes into the audit log (§6).
+        changedFields: outcome.applied,
+        after: { fields: outcome.applied, via: 'laboura_app' },
+        reason: 'Changed by the person in the Laboura app (Edit my details)',
+      });
+    }
     return this.load(profile);
+  }
+
+  /**
+   * Owner, 7 Dec 2026: name, date of birth and gender after an ID check passed or is waiting. A value
+   * that matches what the ID check recorded is applied; any other (or nothing to compare) waits for the
+   * Laboura team. Before any ID check they are applied as before. Returns the keys kept for the team.
+   */
+  private async identityToTeam(
+    kind: 'job_seeker' | 'referral',
+    id: string,
+    current: ProfileDetails,
+    values: Record<string, unknown>,
+    keys: string[],
+  ): Promise<IdentityField[]> {
+    const identity = keys.filter((key) => current.checkedAgainstId.includes(key)) as IdentityField[];
+    if (!identity.length) return [];
+    const recorded = await this.detailChanges.idCheckValues(kind, id);
+    return identity.filter((field) => !matchesIdCheck(field, String(values[field]), recorded));
   }
 
   // ─── Job seeker ───────────────────────────────────────────────────────
 
-  private async updateJobSeeker(id: string, current: ProfileDetails, body: Body, actorId: string): Promise<string[]> {
+  private async updateJobSeeker(
+    id: string, current: ProfileDetails, body: Body, actorId: string, who: { accountId: string; profileId: string },
+  ): Promise<UpdateOutcome> {
+    const none: UpdateOutcome = { applied: [], pending: [] };
     const changed = this.changedKeys(current, body, JOB_SEEKER_DETAIL_FIELDS);
-    if (!changed.length) return [];
+    if (!changed.length) return none;
     const has = (key: string) => changed.includes(key);
     const v: Record<string, unknown> = {};
     if (has('dateOfBirth')) {
@@ -441,20 +491,26 @@ export class CustomerProfileDetailsService {
     if (has('jobType')) v.jobType = oneOf('jobType', body.jobType, JOB_TYPES, true);
     if (has('spokenLanguages')) v.spokenLanguages = textList('spokenLanguages', body.spokenLanguages, { min: 1, max: 10 });
     // English only (rev 193): the language is stored as English, so asking for another is no change.
-    const real = changed.filter((key) => key !== 'messageLanguage' || v.messageLanguage !== current.values.messageLanguage);
-    if (!real.length) return [];
+    const wanted = changed.filter((key) => key !== 'messageLanguage' || v.messageLanguage !== current.values.messageLanguage);
+    if (!wanted.length) return none;
+    // 7 Dec 2026: a name, date of birth or gender that does not match the ID check waits for the team.
+    const toTeam = await this.identityToTeam('job_seeker', id, current, v, wanted);
+    const real = wanted.filter((key) => !toTeam.includes(key as IdentityField));
     const pick = <T>(key: string, fallback: T): T => (real.includes(key) ? (v[key] as T) : fallback);
     const cur = current.values;
 
-    await this.prisma.$transaction(async (tx) => {
-      // Locked against a payment landing meanwhile: matching fields change only while unpaid.
-      const matchingChange = real.some((key) => JOB_SEEKER_MATCHING_FIELDS.includes(key));
-      const identityChange = real.some((key) => JOB_SEEKER_IDENTITY_FIELDS.includes(key));
+    if (real.length) await this.prisma.$transaction(async (tx) => {
+      // Locked against a payment landing meanwhile: the salary range and period and "available from" change only while unpaid.
+      const paidLockedChange = real.some((key) => JOB_SEEKER_PAID_LOCKED_FIELDS.includes(key));
+      // Before any ID check the identity fields are written only while there is still none (Codex #291: a
+      // check landing meanwhile wins, and the update is decided again); after one, only matching values get here.
+      const identityChange = real.some((key) => (JOB_SEEKER_IDENTITY_FIELDS as string[]).includes(key));
+      const uncheckedIdentity = identityChange && !current.checkedAgainstId.length;
       const updated = await tx.jobSeeker.updateMany({
         where: {
           id,
-          ...(matchingChange ? { paymentReceivedAt: null } : {}),
-          ...(identityChange ? { identityVerifications: NO_ID_CHECK } : {}),
+          ...(paidLockedChange ? { paymentReceivedAt: null } : {}),
+          ...(uncheckedIdentity ? { identityVerifications: NO_ID_CHECK } : {}),
         },
         data: {
           name: pick('name', cur.name as string),
@@ -474,6 +530,8 @@ export class CustomerProfileDetailsService {
         },
       });
       if (updated.count !== 1) throw new LockedMeanwhile();
+      // A value written now replaces one that was waiting for the team.
+      if (identityChange) await this.detailChanges.closeFor(tx, 'job_seeker', id, real.filter((key) => (JOB_SEEKER_IDENTITY_FIELDS as string[]).includes(key)));
       if (real.includes('trades')) {
         const rows = v.trades as Trade[];
         await tx.jobSeekerTrade.deleteMany({ where: { jobSeekerId: id } });
@@ -494,14 +552,20 @@ export class CustomerProfileDetailsService {
     if (this.jobSeekers && real.some((key) => ['minSalary', 'salaryPeriod', 'trades'].includes(key))) {
       await this.jobSeekers.recalculateGuaranteeFloor(id, actorId);
     }
-    return real;
+    const pending = await this.detailChanges.request(
+      { type: 'job_seeker', id, code: current.code },
+      who,
+      toTeam.map((field) => ({ field, value: String(v[field]) })),
+    );
+    return { applied: real, pending };
   }
 
   // ─── Referral partner ─────────────────────────────────────────────────
 
-  private async updateReferral(id: string, current: ProfileDetails, body: Body): Promise<string[]> {
+  private async updateReferral(id: string, current: ProfileDetails, body: Body, who: { accountId: string; profileId: string }): Promise<UpdateOutcome> {
+    const none: UpdateOutcome = { applied: [], pending: [] };
     const changed = this.changedKeys(current, body, REFERRAL_DETAIL_FIELDS);
-    if (!changed.length) return [];
+    if (!changed.length) return none;
     const has = (key: string) => changed.includes(key);
     const type = current.values.type as string;
     const cur = current.values;
@@ -524,11 +588,27 @@ export class CustomerProfileDetailsService {
     if (has('pincode')) v.pincode = pincode('pincode', body.pincode, false);
     if (has('latitude')) v.latitude = coordinate('latitude', body.latitude, 90, false);
     if (has('longitude')) v.longitude = coordinate('longitude', body.longitude, 180, false);
-    const real = changed.filter((key) => key !== 'language' || v.language !== cur.language);
-    if (!real.length) return [];
+    const wanted = changed.filter((key) => key !== 'language' || v.language !== cur.language);
+    if (!wanted.length) return none;
+    // 7 Dec 2026: a name that does not match the ID check waits for the team.
+    const toTeam = await this.identityToTeam('referral', id, current, v, wanted);
+    const real = wanted.filter((key) => !toTeam.includes(key as IdentityField));
     const pick = <T>(key: string, fallback: T): T => (real.includes(key) ? (v[key] as T) : fallback);
+    if (real.length) await this.writeReferral(id, current, real, pick);
+    const pending = await this.detailChanges.request(
+      { type: 'referral', id, code: current.code },
+      who,
+      toTeam.map((field) => ({ field, value: String(v[field]) })),
+    );
+    return { applied: real, pending };
+  }
+
+  private async writeReferral(id: string, current: ProfileDetails, real: string[], pick: <T>(key: string, fallback: T) => T): Promise<void> {
+    const cur = current.values;
+    // Before any ID check the name is written only while there is still none (a check landing meanwhile wins).
+    const uncheckedName = real.includes('name') && !current.checkedAgainstId.length;
     const updated = await this.prisma.referral.updateMany({
-      where: real.includes('name') ? { id, identityVerifications: NO_ID_CHECK } : { id },
+      where: uncheckedName ? { id, identityVerifications: NO_ID_CHECK } : { id },
       data: {
         name: pick('name', cur.name as string),
         language: pick('language', cur.language as string | null),
@@ -542,7 +622,7 @@ export class CustomerProfileDetailsService {
       },
     });
     if (updated.count !== 1) throw new LockedMeanwhile();
-    return real;
+    if (real.includes('name')) await this.detailChanges.closeFor(this.prisma, 'referral', id, ['name']);
   }
 
   // ─── Business (owner only) ────────────────────────────────────────────

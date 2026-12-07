@@ -27,6 +27,8 @@ import { CustomerProfileDetailsService } from './customer-profile-details.servic
 import { CustomerPhoneChangeService } from './customer-phone-change.service';
 import { CustomerHiringController } from './customer-hiring.controller';
 import { CustomerAgreementService } from './customer-agreement.service';
+import { CustomerDetailChangeController } from './customer-detail-change.controller';
+import { CustomerDetailChangeService } from './customer-detail-change.service';
 import { CustomerHiringService } from './customer-hiring.service';
 import { NotificationModule } from '../notification/notification.module';
 // Customer app v3 (6 Dec 2026): job seeker journey, payments, partner referrals and earnings.
@@ -44,8 +46,8 @@ import { CustomerPartnerService } from './customer-partner.service';
  */
 @Module({
   imports: [PrismaModule, CustomerAccountModule, JobSeekerModule, BusinessModule, ReferralModule, ConsentModule, PricingModule, VacancyModule, LegalModule, FirstHireModule, PayoutAccountModule, MessageModule, TradeModule, NotificationModule],
-  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController],
+  controllers: [CustomerAppController, CustomerHiringController, CustomerJourneyController, CustomerPartnerController, CustomerDetailChangeController],
   providers: [CustomerRegistrationService, CustomerHomeService, CustomerRequestsService, CustomerOptionsService, CustomerWorkersService, CustomerReferralLeadsService, CustomerFirstHireService, CustomerReuseService, RegistrationJourneyService, CustomerInterviewChangeService, CustomerProfileDetailsService, CustomerPhoneChangeService, CustomerHiringService,
-    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService],
+    CustomerJourneyService, CustomerPaymentsService, CustomerPartnerService, CustomerAgreementService, CustomerDetailChangeService],
 })
 export class CustomerAppModule {}
