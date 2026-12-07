@@ -9,6 +9,8 @@ import { ConsentModule } from '../consent/consent.module';
 import { TelephonyModule } from '../telephony/telephony.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { AttendanceModule } from '../attendance/attendance.module';
+import { CallTabController } from './call-tab.controller';
+import { CallTabService } from './call-tab.service';
 import { LeadCallService } from './lead-call.service';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
@@ -24,8 +26,8 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
  */
 @Module({
   imports: [PrismaModule, AuditModule, WhatsAppModule, MessageModule, NotificationModule, ReportingScopeModule, ConsentModule, TelephonyModule, PricingModule, AttendanceModule],
-  controllers: [WhatsAppWebhookController, WhatsAppInboxController],
-  providers: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, LeadCallService],
+  controllers: [WhatsAppWebhookController, WhatsAppInboxController, CallTabController],
+  providers: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, LeadCallService, CallTabService],
   exports: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, LeadCallService],
 })
 export class WhatsAppInboxModule {}
