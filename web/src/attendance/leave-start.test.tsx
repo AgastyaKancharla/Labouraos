@@ -32,7 +32,7 @@ describe('starting work on a day of approved leave', () => {
     expect(within(dialog).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     // The screen behind says so too, and never offers "Sign in again".
     expect(screen.getByTestId('att-on-leave')).toHaveTextContent(BODY);
-    expect(screen.queryByRole('button', { name: 'Sign in again' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign out and sign in again' })).not.toBeInTheDocument();
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Start work and cancel today’s leave' }));
     await waitFor(() => expect(api.calls('POST /attendance/login')).toHaveLength(1));
