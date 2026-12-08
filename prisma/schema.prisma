@@ -4117,3 +4117,25 @@ model RegistrationDraft {
   @@unique([staffId, kind])
   @@index([updatedAt])
 }
+
+/// 8 Dec 2026 (owner): a field agent's call from the phone's own dial pad (no phone-system call record, no
+/// recording). Only what the agent says: whether he made the call and how it went. It is a note and never
+/// a hit: only the phone system can report a no-pickup or a declined offer.
+model FieldDialpadCall {
+  id          String    @id @default(uuid())
+  staffId     String
+  jobSeekerId String
+  vacancyId   String
+  startedAt   DateTime
+  /// null until the agent answers "Did you make the call?"
+  madeCall    Boolean?
+  /// interested, not_interested, call_back_later (only when madeCall is true)
+  outcome     String?
+  note        String?
+  resultAt    DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([staffId, startedAt])
+  @@index([jobSeekerId])
+}

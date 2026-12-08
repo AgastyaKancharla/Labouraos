@@ -104,6 +104,18 @@ export class FieldSellingController {
     return this.selling.callCandidate(actorOf(req), body);
   }
 
+  @Post('field-selling/dialpad-calls')
+  @RequireRoles(...SELLERS)
+  startDialpadCall(@Req() req: Req, @Body() body: { vacancyId?: string; jobSeekerId?: string }) {
+    return this.selling.startDialpadCall(actorOf(req), body);
+  }
+
+  @Post('field-selling/dialpad-calls/:id/result')
+  @RequireRoles(...SELLERS)
+  dialpadResult(@Req() req: Req, @Param('id') id: string, @Body() body: { madeCall?: boolean; outcome?: string; note?: string }) {
+    return this.selling.recordDialpadResult(actorOf(req), id, body);
+  }
+
   @Get('field-selling/calls/:id/missed')
   @RequireRoles(...SELLERS)
   missedCall(@Req() req: Req, @Param('id') id: string) {
