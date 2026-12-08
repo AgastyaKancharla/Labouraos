@@ -31,7 +31,7 @@ founders are members.
 1. Fly dashboard, organisation `laboura-232`, **Tokens**, create an **organization token**
    (it must be allowed to create apps).
 2. GitHub, repository **Settings > Environments > New environment**, name it
-   `production`. Under "Required reviewers" add both founders: every production
+   `productionnew`. Under "Required reviewers" add both founders: every production
    run then waits for an approval click.
 3. Inside that environment, **Add secret**: name `FLY_API_TOKEN`, value = the token.
 
@@ -44,7 +44,7 @@ starts Redis. It is safe to run again.
 
 1. Supabase, project `Laboura Production`, **Connect**, copy the **Session pooler**
    address (port 5432) and add `?sslmode=require` at the end. Put it into the same
-   `production` GitHub environment as a secret named `PRODUCTION_DIRECT_URL`.
+   `productionnew` GitHub environment as a secret named `PRODUCTION_DIRECT_URL`.
 2. Run **Database tables (production, Supabase Mumbai)** from the Actions tab. It stops
    at once if the address is not for the `Laboura Production` project, then runs
    `prisma migrate deploy` (migrations only, no test data).
@@ -54,7 +54,7 @@ extra step.
 
 ## Step 4. The secret values, into GitHub
 
-In the same `production` environment add a secret named `FLY_PROD_SECRETS`. Its value is
+In the same `productionnew` environment add a secret named `FLY_PROD_SECRETS`. Its value is
 one line per setting, `NAME=value`, for these names (the same ones `render.production.yaml`
 marks `sync: false`):
 
