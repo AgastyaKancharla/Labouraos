@@ -40,6 +40,18 @@ founders are members.
 Run the workflow **Fly setup (first time only)**. It creates the two apps in Mumbai and
 starts Redis. It is safe to run again.
 
+## Step 3b. The database tables (can be done before Fly is ready)
+
+1. Supabase, project `Laboura Production`, **Connect**, copy the **Session pooler**
+   address (port 5432) and add `?sslmode=require` at the end. Put it into the same
+   `production` GitHub environment as a secret named `PRODUCTION_DIRECT_URL`.
+2. Run **Database tables (production, Supabase Mumbai)** from the Actions tab. It stops
+   at once if the address is not for the `Laboura Production` project, then runs
+   `prisma migrate deploy` (migrations only, no test data).
+
+The Fly release step runs the same command at every deploy, so later changes need no
+extra step.
+
 ## Step 4. The secret values, into GitHub
 
 In the same `production` environment add a secret named `FLY_PROD_SECRETS`. Its value is
