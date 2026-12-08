@@ -57,6 +57,13 @@ const AGENT_PHONE_ROLES = new Set(['call_agent', 'field_agent', 'team_lead', 'ma
 /** Roles that receive full phone numbers; every such answer is audit-logged. */
 const FULL_PHONE_ROLES = new Set(['ceo']);
 
+/**
+ * Set on a request whose answer hands a field agent the one number he is about to dial from the phone's
+ * own dial pad (owner decision 8 Dec 2026, AGENTS.md §7). Nothing else is in that answer, and every
+ * showing is audited by the route itself (last 4 digits only).
+ */
+export const DIALPAD_NUMBER_ANSWER = '__labouraDialpadNumberAnswer';
+
 export const FULL_PHONE_VIEW_ACTION = 'pii.full_phone_viewed';
 export const FULL_PHONE_VIEW_ENTITY = 'full_phone_view';
 /** Upper bound on record references kept in one audit row. */
@@ -311,6 +318,9 @@ export class PiiMaskingInterceptor implements NestInterceptor {
         let out: unknown;
         if (role === 'finance') {
           out = maskPii(data);
+        } else if (role === 'field_agent' && (request as unknown as Record<string, unknown>)[DIALPAD_NUMBER_ANSWER]) {
+          omitCallRoutingPhone(data);
+          out = data;
         } else if (role && AGENT_PHONE_ROLES.has(role)) {
           out = maskAgentPhones(data);
         } else {

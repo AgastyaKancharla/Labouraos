@@ -400,7 +400,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     const token = tokenFor(agent);
     const otherToken = tokenFor(otherAgent);
     const policy = await app.get(PricingService).current();
-    const businessPhone = `+916${String(100000000 + Number.parseInt(suffix.slice(-6), 16)).slice(-9)}`;
+    const businessPhone = `+915${String(100000000 + Number.parseInt(suffix.slice(-6), 16)).slice(-9)}`;
     const business = await prisma.business.create({
       data: {
         code: `BZ-FD-${suffix}`, name: `Dialpad Mess ${suffix}`, phone: businessPhone, ownerName: 'Shankar',
@@ -441,6 +441,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     expect(shown).not.toBeNull();
     expect(JSON.stringify(shown)).not.toContain(seeker.phone);
 
+    // POST /field-selling/dialpad-calls/:id/result: another field agent is refused (404)
     // Someone else cannot save the result; "made the call" needs how it went.
     await request(server()).post(`/field-selling/dialpad-calls/${dialpadCallId}/result`).set('Authorization', `Bearer ${otherToken}`)
       .send({ madeCall: false }).expect(404);

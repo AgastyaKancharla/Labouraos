@@ -4,7 +4,7 @@ import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
-import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
+import { DIALPAD_NUMBER_ANSWER, PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { BookBody, FieldSellingService } from './field-selling.service';
 import { FieldSellingScreensService } from './field-selling-screens.service';
 
@@ -107,6 +107,8 @@ export class FieldSellingController {
   @Post('field-selling/dialpad-calls')
   @RequireRoles(...SELLERS)
   startDialpadCall(@Req() req: Req, @Body() body: { vacancyId?: string; jobSeekerId?: string }) {
+    // The one answer that carries the number itself: the agent dials it from the phone (audited in the service).
+    (req as unknown as Record<string, unknown>)[DIALPAD_NUMBER_ANSWER] = true;
     return this.selling.startDialpadCall(actorOf(req), body);
   }
 
