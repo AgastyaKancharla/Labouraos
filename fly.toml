@@ -1,0 +1,25 @@
+# fly.toml app configuration file generated for labouraos on 2026-12-08T07:34:13Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'labouraos'
+primary_region = 'iad'
+
+[build]
+[deploy]
+  release_command = 'npx prisma migrate deploy'
+  seed_command = 'ts-node prisma/seed.ts'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+[[vm]]
+  memory = '256mb'
+  cpu_kind = 'shared'
+  cpus = 1
