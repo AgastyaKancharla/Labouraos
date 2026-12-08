@@ -23,12 +23,12 @@ a chat: they go straight into GitHub's secret boxes.
 
 ## Step 1. The Fly organisation (done in the Fly dashboard)
 
-Create an organisation named `laboura` with its own billing (the company's card). Both
+Create an organisation with its own billing (the company's card). Ours is `laboura-232` (Fly chose that name; it is only a label, the apps are called `laboura-prod` and `laboura-prod-redis`). Both
 founders are members.
 
 ## Step 2. A Fly token, into GitHub
 
-1. Fly dashboard, organisation `laboura`, **Tokens**, create an **organization token**
+1. Fly dashboard, organisation `laboura-232`, **Tokens**, create an **organization token**
    (it must be allowed to create apps).
 2. GitHub, repository **Settings > Environments > New environment**, name it
    `production`. Under "Required reviewers" add both founders: every production
