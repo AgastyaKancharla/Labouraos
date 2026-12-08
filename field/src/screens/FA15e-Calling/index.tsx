@@ -7,13 +7,13 @@ import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
 import type { CandidateCard } from '@/api/endpoints';
 import { useAuth } from '@/auth/AuthProvider';
-import { Banner, Button, Icon, Screen, Text, TextField } from '@/components';
+import { Banner, Button, Icon, Screen, TextField } from '@/components';
 import { RadioGroup } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
 import { withArticle } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
-import { colors, fonts } from '@/theme';
+import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { ErrorBanner, formatRupees, Note, QueryView, Script, SHIFT_KEYS, useParam } from '../_selling';
 
