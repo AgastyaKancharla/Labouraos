@@ -1,0 +1,51 @@
+name: Deploy to production (Fly, Mumbai)
+
+# Production is deployed BY HAND only, never automatically. Every change goes to the
+# test server first (main deploys there), is tested, and then the SAME commit is
+# deployed here. The "production" environment can require an approval click.
+# Run it from the Actions tab: "Deploy to production" > Run workflow.
+# deploy/fly/README.md, "Releasing a change".
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "The commit to release (leave empty for the latest main)"
+        required: false
+        default: ""
+
+concurrency:
+  group: fly-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.commit || 'main' }}
+          fetch-depth: 0
+
+      - name: Only commits that are on main can be released
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor HEAD origin/main \
+            || { echo "This commit is not on main. Refusing to deploy it."; exit 1; }
+          echo "Releasing $(git rev-parse --short HEAD): $(git log -1 --format=%s)"
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      # The release command (npm run migrate:deploy) updates the database tables first;
+      # if it fails, the release stops and the running version stays as it is.
+      - name: Deploy
+        run: flyctl deploy --config fly.production.toml --app laboura-prod --remote-only --yes
+
+      - name: Show the machines
+        run: flyctl status -a laboura-prod

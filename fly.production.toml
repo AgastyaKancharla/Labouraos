@@ -1,0 +1,87 @@
+# Laboura PRODUCTION on Fly.io, Mumbai (bom): https://app.laboura.in
+# deploy/fly/README.md explains every step, in order.
+#
+# One Fly app, two processes (so both share the same secrets, typed once):
+#   web    the website, the staff pages and the API
+#   worker the background jobs (WhatsApp sending, reminders, payment checks)
+# The job queue (Redis) is a separate Fly app: fly.redis.toml.
+#
+# Everything is in India: Fly's Mumbai region here, Supabase Mumbai for the
+# database and the files. No secret value is ever written in this file;
+# secrets are set with `fly secrets set` (deploy/fly/README.md, step 5).
+
+app = "laboura-prod"
+primary_region = "bom"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8080"
+  # The live setup: customer codes never show on screen, no pretend SMS,
+  # no mock human check, UIDAI certificates pinned.
+  LABOURA_SETUP = "live"
+  # Cloudflare in front of Fly's own proxy. Check with /health/proxy-check
+  # before go-live (docs/PRODUCTION_SETUP.md, Part H).
+  TRUST_PROXY_HOPS = "2"
+  WORKER_HEARTBEAT_CHECK = "true"
+  PUBLIC_APP_URL = "https://app.laboura.in"
+  FIELD_HOST = "field.laboura.in"
+  # Job queue: the Redis app on Fly's private network (no TLS inside it).
+  REDIS_HOST = "laboura-prod-redis.internal"
+  REDIS_PORT = "6379"
+  REDIS_TLS = "false"
+  JWT_EXPIRES_IN = "15m"
+  CUSTOMER_OTP_TEST_MODE = "off"
+  CUSTOMER_OTP_DAILY_LIMIT = "3000"
+  HUMAN_CHECK_PROVIDER_MODE = "none"
+  CANDIDATE_PHOTO_STORAGE_MODE = "supabase"
+  BUSINESS_PHOTO_STORAGE_MODE = "supabase"
+  AGREEMENT_STORAGE_MODE = "supabase"
+  RECORDING_STORAGE_MODE = "supabase"
+  CLOUDFLARE_ACCESS_ENFORCED = "true"
+  # WhatsApp only (SMS off). Codes go on WhatsApp once Meta verifies the business.
+  SMS_PROVIDER_MODE = "off"
+  OTP_PROVIDER_MODE = "mock"
+  WHATSAPP_PROVIDER_MODE = "meta"
+  # UPI goes straight to the bank account; no card gateway yet.
+  PAYMENT_PROVIDER_MODE = "mock"
+  CARD_PAYMENTS_ENABLED = "false"
+  TELEPHONY_PROVIDER_MODE = "telecmi"
+  CUSTOMER_PUSH_PROVIDER_MODE = "mock"
+
+[processes]
+  web = "env PROCESS_ROLE=web npm run start:prod"
+  worker = "env PROCESS_ROLE=worker npm run start:worker"
+
+# Creates and updates the database tables (migrations only, never test data).
+# Runs once per release, before the new version starts. A failure stops the release.
+[deploy]
+  release_command = "npm run migrate:deploy"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  processes = ["web"]
+  # Production never sleeps and never drops to zero machines.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "15s"
+    timeout = "5s"
+    grace_period = "40s"
+
+[[vm]]
+  processes = ["web"]
+  size = "shared-cpu-1x"
+  memory = "1gb"
+
+[[vm]]
+  processes = ["worker"]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -1,0 +1,56 @@
+name: Database tables (production, Supabase Mumbai)
+
+# Creates and updates the tables in the PRODUCTION database (Supabase project
+# "Laboura Production", Mumbai). Migrations only: never the test-data seed.
+# Safe to run again: only migrations not yet applied are run.
+# Needs the GitHub secret PRODUCTION_DIRECT_URL (environment "production"):
+# the SESSION pooler address, port 5432, from Supabase > Connect, with
+# ?sslmode=require at the end. deploy/fly/README.md, step 3b.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: fly-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      PRODUCTION_DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Refuse to run against any database but Laboura Production
+        run: |
+          test -n "$PRODUCTION_DIRECT_URL" || { echo "PRODUCTION_DIRECT_URL is empty"; exit 1; }
+          case "$PRODUCTION_DIRECT_URL" in
+            *fztqamrrfxxmvmzojycn*) echo "Address is for the Laboura Production project." ;;
+            *) echo "This address is not for the Laboura Production project. Stopping."; exit 1 ;;
+          esac
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - run: npm ci --include=dev --no-audit --no-fund
+
+      - name: Apply the migrations
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+        run: npx prisma migrate deploy
+
+      - name: Check
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+          DIRECT_URL: ${{ secrets.PRODUCTION_DIRECT_URL }}
+        run: npx prisma migrate status
