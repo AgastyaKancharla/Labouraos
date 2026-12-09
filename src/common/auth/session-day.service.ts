@@ -80,7 +80,8 @@ export class SessionDayService {
       select: { status: true },
     });
     if (device?.status !== 'approved') return null;
-    if (staff.role === 'ceo') {
+    if (staff.role === 'ceo' || staff.role === 'quality_auditor') {
+      // The CEO and the Quality Auditor mark no attendance: their day is the IST day they signed in.
       if (istDay(session.createdAt) !== istDay(now)) return null;
     } else {
       const day = await this.prisma.attendanceDay.findFirst({

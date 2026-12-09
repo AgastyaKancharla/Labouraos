@@ -11,4 +11,4 @@ export const SELF_APPROVED_DEVICE_ROLES = ['ceo'] as const;
 export const CEO_APPROVED_DEVICE_ROLES = ['manager', 'finance', 'hr'] as const;
 
 /** Roles a Manager may approve devices for: anyone below Manager. */
-export const BELOW_MANAGER_ROLES = ['team_lead', 'call_agent', 'field_agent'] as const;
+export const BELOW_MANAGER_ROLES = ['team_lead', 'call_agent', 'field_agent', 'quality_auditor'] as const;

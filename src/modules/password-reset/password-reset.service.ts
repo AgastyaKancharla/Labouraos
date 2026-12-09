@@ -44,7 +44,7 @@ export const RESET_CODE_INVALID = 'The reset code is not right, or your senior h
 export const RESET_REQUESTED_MESSAGE =
   'If that staff code belongs to an active account, your request is now with your seniors. Ask your senior to call you back with the reset code.';
 
-const BELOW_MANAGER = ['team_lead', 'call_agent', 'field_agent'];
+const BELOW_MANAGER = ['team_lead', 'call_agent', 'field_agent', 'quality_auditor'];
 const OPEN = ['pending', 'revealed'];
 
 export interface ResetActor {

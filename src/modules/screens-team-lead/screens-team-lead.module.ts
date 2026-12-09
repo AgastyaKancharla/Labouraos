@@ -18,6 +18,7 @@ import { TeamLeadChecksService } from './team-lead-checks.service';
 import { TeamLeadQualityService } from './team-lead-quality.service';
 import { TeamLeadController } from './team-lead.controller';
 import { ManagerQualityController } from './manager-quality.controller';
+import { QualityAuditorController } from './quality-auditor.controller';
 import { TeamLeadScreensService } from './team-lead-screens.service';
 import { IdCheckPhotoModule } from '../aadhaar-qr/id-check-photo.module';
 import { CeoPortalModule } from '../ceo-portal/ceo-portal.module';
@@ -30,7 +31,7 @@ import { TeamLeadTargetsService } from './team-lead-targets.service';
 
 @Module({
   imports: [PrismaModule, AuditModule, AttendanceModule, JobSeekerModule, NotificationModule, ReviewFlagModule, ReportingScopeModule, TargetModule, StaffPhotoModule, IdCheckPhotoModule, CeoPortalModule, ScreensManagerModule, RefundPriorityModule, CompanyPlanModule, QualityFeedbackModule],
-  controllers: [TeamLeadController, TeamLeadRecordsController, ManagerQualityController],
+  controllers: [TeamLeadController, TeamLeadRecordsController, ManagerQualityController, QualityAuditorController],
   providers: [
     TeamLeadScreensService,
     TeamLeadChecksService,

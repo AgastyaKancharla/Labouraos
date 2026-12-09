@@ -194,6 +194,7 @@ export const STAFF_ROLES = [
   'call_agent',
   'field_agent',
   'hr',
+  'quality_auditor',
 ] as const;
 
 /** Web app portal roots (the browser URL is the root itself, e.g. app.laboura.com/ceo). Field agents use the Laboura Field app. */
@@ -205,6 +206,7 @@ const PORTAL_ROOT: Record<string, string | null> = {
   hr: '/hr',
   call_agent: '/call-agent',
   field_agent: null,
+  quality_auditor: '/quality',
 };
 
 type LinkTable = Partial<Record<string, string>>;

@@ -914,10 +914,10 @@ export class AuthService {
         await this.auditAttempt(staff.id, staff.code, 'auth.login.refused', {
           reason: 'device_pending',
         });
-        // A Team Lead's device is approved by a Manager or the CEO; a Manager's
+        // A Team Lead's or Quality Auditor's device is approved by a Manager or the CEO; a Manager's
         // or Finance's by the CEO (StaffDeviceService.assertCanDecide).
         throw new UnauthorizedException(
-          staff.role === 'team_lead'
+          staff.role === 'team_lead' || staff.role === 'quality_auditor'
             ? 'This device is waiting for approval by a Manager or the CEO'
             : 'This device is waiting for approval by the CEO',
         );

@@ -8,6 +8,12 @@ import type { BadgeSource, SidebarConfig } from './types';
  * fetcher shows no badge. Add one when the endpoint exists — each fetcher
  * returns the count to show (0 hides the badge).
  */
+/** The call-quality board's URL for the signed-in role (the Quality Auditor's is under /quality, 9 Dec 2026). */
+function qualityBoardUrl(role: string | undefined): string {
+  if (role === 'quality_auditor') return '/quality/board';
+  return role === 'manager' ? '/manager/quality' : '/team-lead/quality';
+}
+
 const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
   // Login code requests plus red password reset requests waiting for this senior.
   'login-codes': async () => {
@@ -28,7 +34,7 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
   // Team Lead sidebar (GET /team-lead/*, Team Leads only).
   // Audits left this week (target minus done, never below 0), for the Team Lead's team or the Manager's tree. Nothing is picked for them.
   'calls-to-review': async () =>
-    (await api.get<{ summary: { auditsLeft: number } }>(sessionStore.get()?.staff.role === 'manager' ? '/manager/quality' : '/team-lead/quality')).summary.auditsLeft,
+    (await api.get<{ summary: { auditsLeft: number } }>(qualityBoardUrl(sessionStore.get()?.staff.role))).summary.auditsLeft,
   'registrations-to-check': async () => (await api.get<{ summary: { toCheck: number } }>('/team-lead/registrations')).summary.toCheck,
   // 5 Dec (M-2): every unchecked flagged visit of the last 30 days, not only today's.
   'visit-proof-to-check': async () => {
