@@ -35,3 +35,7 @@ CREATE TABLE "CompanyStatutory" (
 
 -- CreateIndex
 CREATE INDEX "StatutoryRate_kind_effectiveFromMonth_idx" ON "StatutoryRate"("kind", "effectiveFromMonth");
+
+-- Row level security on, no policies: the Supabase Data API exposes nothing; the app reads through Prisma.
+ALTER TABLE "StatutoryRate" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "CompanyStatutory" ENABLE ROW LEVEL SECURITY;
