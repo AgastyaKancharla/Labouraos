@@ -194,8 +194,18 @@ export function stripManagerMoney<T>(data: T): T {
   return withoutPlacementSalary(stripMoney(data));
 }
 
+/**
+ * Roles whose answers are not run through the money strip: the roles the code
+ * knows (each limits money by its own route rules). Any other role string —
+ * a future or unknown role — is money-blind by default, so adding a role can
+ * never leak money by omission. A request with no role (public route) is unchanged.
+ */
+export const MONEY_KNOWN_ROLES: ReadonlySet<string> = new Set(['ceo', 'finance', 'team_lead', 'call_agent', 'field_agent']);
+
 export function seesMoney(role: string | undefined | null): boolean {
-  return !role || !MONEY_BLIND_ROLES.has(role);
+  if (!role) return true;
+  if (MONEY_BLIND_ROLES.has(role)) return false;
+  return MONEY_KNOWN_ROLES.has(role);
 }
 
 /**
