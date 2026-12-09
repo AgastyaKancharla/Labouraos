@@ -127,7 +127,7 @@ describe('Web addresses (decided 14 Nov): app.laboura.com, field.laboura.com and
     });
 
     it('lists the web app roots the server answers', () => {
-      expect([...WEB_APP_ROOTS]).toEqual(['login', 'ceo', 'manager', 'team-lead', 'finance', 'call-agent', 'p', 'field-app']);
+      expect([...WEB_APP_ROOTS]).toEqual(['login', 'ceo', 'manager', 'team-lead', 'finance', 'hr', 'call-agent', 'p', 'field-app']);
     });
 
     it('serves hashed assets with a long cache, and the icons', async () => {

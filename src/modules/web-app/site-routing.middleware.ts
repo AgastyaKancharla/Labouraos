@@ -12,7 +12,7 @@ import { resolveWebAppFile, resolveWebDistDir, type WebAppFile } from './web-app
  * roots in web/src/portals/index.ts (web/src/portals/roots.test.ts checks the
  * web side).
  */
-export const WEB_APP_ROOTS = ['login', 'ceo', 'manager', 'team-lead', 'finance', 'call-agent', 'p', 'field-app'] as const;
+export const WEB_APP_ROOTS = ['login', 'ceo', 'manager', 'team-lead', 'finance', 'hr', 'call-agent', 'p', 'field-app'] as const;
 
 /** Of those, the ones anyone may open (public job seeker pages, invites): no Cloudflare Access. */
 const PUBLIC_WEB_ROOTS = new Set<string>(['p']);

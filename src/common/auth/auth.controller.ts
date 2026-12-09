@@ -19,7 +19,7 @@ import { JwtPayload } from './jwt-payload.interface';
 import { Public } from '../rbac/public.decorator';
 import { RbacGuard } from '../rbac/rbac.guard';
 import { RequireRoles } from '../rbac/roles.decorator';
-import { ALL_STAFF_ROLES } from '../rbac/rbac.types';
+import { SIGNED_IN_STAFF_ROLES } from '../rbac/rbac.types';
 import { LiveEventsService } from '../live/live-events.service';
 import { requestedApp } from './staff-app';
 import { fieldAppAddress } from '../../modules/web-app/site-hosts';
@@ -101,7 +101,7 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RbacGuard)
-  @RequireRoles(...ALL_STAFF_ROLES)
+  @RequireRoles(...SIGNED_IN_STAFF_ROLES)
   refresh(@Req() req: AuthenticatedRequest) {
     return this.authService.refresh(req.user);
   }
@@ -140,7 +140,7 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RbacGuard)
-  @RequireRoles(...ALL_STAFF_ROLES)
+  @RequireRoles(...SIGNED_IN_STAFF_ROLES)
   async logout(@Req() req: AuthenticatedRequest) {
     const result = await this.authService.logout(req.user);
     // The signed-out session's live stream closes now (LiveController).

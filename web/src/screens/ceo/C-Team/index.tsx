@@ -88,6 +88,7 @@ const ROLE_OPTIONS = [
   { value: 'team_lead', label: 'Team Lead' },
   { value: 'manager', label: 'Manager' },
   { value: 'finance', label: 'Finance' },
+  { value: 'hr', label: 'HR' },
   { value: 'ceo', label: 'Co-founder (CEO-level)' },
 ];
 
@@ -98,7 +99,7 @@ const TITLE_LABEL: Record<string, string> = { ceo: 'CEO', founder: 'Founder', co
 export function bossRoleFor(role: string): string | null {
   if (role === 'call_agent' || role === 'field_agent') return 'team_lead';
   if (role === 'team_lead') return 'manager';
-  if (role === 'manager' || role === 'finance') return 'ceo';
+  if (role === 'manager' || role === 'finance' || role === 'hr') return 'ceo';
   return null;
 }
 
@@ -185,7 +186,7 @@ export default function Team() {
       // account). Each item opens the same dialog and calls the same API as the button it replaces.
       cell: (r) => {
         const active = r.state !== 'deactivated';
-        const canMove = Boolean(bossRoleFor(r.role)) && r.role !== 'manager' && r.role !== 'finance' && active;
+        const canMove = Boolean(bossRoleFor(r.role)) && r.role !== 'manager' && r.role !== 'finance' && r.role !== 'hr' && active;
         const canTitle = r.role === 'ceo' && active;
         const canOwner = isAgentRole(r.role) && active;
         const canLanguages = languages.loaded && active;

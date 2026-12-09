@@ -25,8 +25,8 @@ const UNKNOWN_ROLES = ['quality_auditor', 'intern', 'auditor', 'CEO', 'Ceo ', 'c
 describe('default-deny phone and money masking', () => {
   const body = { phone: FULL, whatsappPhone: FULL, feePaise: 49900, name: 'A' };
 
-  it('knows the six staff roles', () => {
-    expect(KNOWN_ROLES.sort()).toEqual(['call_agent', 'ceo', 'field_agent', 'finance', 'manager', 'team_lead']);
+  it('knows the seven staff roles', () => {
+    expect(KNOWN_ROLES.sort()).toEqual(['call_agent', 'ceo', 'field_agent', 'finance', 'hr', 'manager', 'team_lead']);
   });
 
   it.each(UNKNOWN_ROLES)('unknown role %p gets masked phones and no money', async (role) => {
@@ -47,6 +47,13 @@ describe('default-deny phone and money masking', () => {
     const out = await run('ceo', body);
     expect(out.phone).toBe(FULL);
     expect(out.feePaise).toBe(49900);
+  });
+
+  it('HR gets masked phones and no money (it is a known role, but not a money role)', async () => {
+    const out = await run('hr', body);
+    expect(out.phone).toMatch(/3210$/);
+    expect(out.feePaise).toBeUndefined();
+    expect(seesMoney('hr')).toBe(false);
   });
 
   it('existing roles keep what they saw: agents and Team Leads keep money fields, Manager does not', async () => {

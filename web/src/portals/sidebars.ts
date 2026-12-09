@@ -214,6 +214,18 @@ export const callAgentSidebar: SidebarConfig = {
   ],
 };
 
+export const hrSidebar: SidebarConfig = {
+  subtitle: 'subtitle.hr',
+  sections: [
+    {
+      label: 'navSection.hrPeople',
+      items: [
+        { screen: 'HR-Home', label: 'nav.hrToday', icon: 'teamAndAccess' },
+      ],
+    },
+  ],
+};
+
 export const financeSidebar: SidebarConfig = {
   subtitle: "subtitle.finance",
   sections: [

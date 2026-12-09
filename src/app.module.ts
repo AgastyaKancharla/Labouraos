@@ -53,6 +53,7 @@ import { LiveModule } from './common/live/live.module';
 import { ScreensCallAgentModule } from './modules/screens-call-agent/screens-call-agent.module';
 import { ScreensManagerModule } from './modules/screens-manager/screens-manager.module';
 import { FinanceModule } from './modules/finance/finance.module';
+import { HrModule } from './modules/hr/hr.module';
 import { FieldVisitModule } from './modules/field-visit/field-visit.module';
 import { ScreensFieldModule } from './modules/screens-field/screens-field.module';
 import { MapsLinkModule } from './modules/maps-link/maps-link.module';
@@ -78,6 +79,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CeoPortalModule,
     DataRequestModule,
     FinanceModule,
+    HrModule,
     AreaModule,
     ObservabilityModule,
     PrismaModule,
