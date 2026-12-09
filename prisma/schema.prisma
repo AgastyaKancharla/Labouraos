@@ -2907,6 +2907,45 @@ model StaffSalary {
   @@index([staffId, effectiveFromMonth])
 }
 
+/// HR wave 1 (9 Dec 2026): a statutory rate set (PF, ESI, professional tax, labour welfare fund)
+/// from a month onwards. Rates are settings with an effective date, never literals in code; every
+/// change is a new row (history kept) and the latest row on or before a month applies. The CA
+/// confirms each set before the CEO switches that deduction on (CompanyStatutory).
+model StatutoryRate {
+  id                 String   @id @default(uuid())
+  /// pf, esi, pt, lwf
+  kind               String
+  /// IST yyyy-mm the set applies from.
+  effectiveFromMonth String
+  /// The numbers for the kind (validated in statutory-rules.ts): basis points, paise, slabs, months.
+  params             Json
+  note               String?
+  setByStaffId       String
+  createdAt          DateTime @default(now())
+
+  @@index([kind, effectiveFromMonth])
+}
+
+/// HR wave 1: the company's statutory switches and registration numbers (one row, id "company").
+/// Every switch is off until the CEO turns it on, so payroll deducts nothing by default
+/// ("added after company registration"). Registration numbers are the company's, not a person's.
+model CompanyStatutory {
+  id                      String   @id @default("company")
+  pfEnabled               Boolean  @default(false)
+  esiEnabled              Boolean  @default(false)
+  ptEnabled               Boolean  @default(false)
+  lwfEnabled              Boolean  @default(false)
+  pfCode                  String?
+  esiCode                 String?
+  ptRegistrationNo        String?
+  lwfNo                   String?
+  tan                     String?
+  shopsEstablishmentNo    String?
+  updatedByStaffId        String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
 /// Phase 22 Part B: one month's salary sheet, worked out from attendance.
 /// Finance prepares it and sends the total to the CEO (with_ceo); the CEO
 /// approves it (approved) or sends it back (returned); Finance pays each
