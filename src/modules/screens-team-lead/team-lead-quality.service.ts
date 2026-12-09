@@ -7,6 +7,8 @@ import { AttendanceClock } from '../attendance/attendance-clock';
 import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
 import { Actor, Member, TeamLeadScreensService } from './team-lead-screens.service';
 import { TeamLeadChecksService } from './team-lead-checks.service';
+import { weekStartKey } from './quality-periods';
+import { loadQualitySettings } from './quality-settings';
 import {
   AUDIT_TYPE_LABELS,
   AuditType,
@@ -17,7 +19,6 @@ import {
   QualityAuditKind,
   QualitySettings,
   auditTypeOf,
-  qualitySettingsFrom,
   QUALITY_DEAD_CALL_SEC,
   QUALITY_MEDIUM_CALL_SEC,
   QUALITY_SHORT_CALL_SEC,
@@ -113,19 +114,13 @@ export class TeamLeadQualityService {
   ) {}
 
   /** The quality settings in force (CEO settings, or the defaults in quality.ts). */
-  async settings(now: Date = this.clock.now()): Promise<QualitySettings> {
-    const policy = await this.prisma.pricingPolicy.findFirst({
-      where: { effectiveFrom: { lte: now } },
-      orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
-      select: { qualityReviewFlagHours: true, qualityThreadOpenDays: true, qualityTlAuditsPerAgentWeek: true, qualityAuditorAuditsPerAgentWeek: true, qualityManagerAuditsPerAgentMonth: true },
-    });
-    return qualitySettingsFrom(policy);
+  settings(now: Date = this.clock.now()): Promise<QualitySettings> {
+    return loadQualitySettings(this.prisma, now);
   }
 
   /** The Monday (IST day key) of the week a day key is in. */
   private weekStartKey(dayKey: string): string {
-    const weekday = (new Date(`${dayKey}T00:00:00.000Z`).getUTCDay() + 6) % 7; // Monday = 0
-    return istDayKey(new Date(istStartOfDay(dayKey).getTime() - weekday * DAY_MS));
+    return weekStartKey(dayKey);
   }
 
   /** Who the actor audits. Team Lead: his agents. Manager: everyone in his tree except himself. Anyone else: refused. */
