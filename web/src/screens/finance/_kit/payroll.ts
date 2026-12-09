@@ -29,6 +29,10 @@ export interface SheetRow {
   pfPaise: number;
   esiPaise: number;
   professionalTaxPaise: number;
+  lwfPaise?: number;
+  employerPfPaise?: number;
+  employerEsiPaise?: number;
+  employerLwfPaise?: number;
   deductionsPaise: number;
   correctionPaise: number;
   correctionNote: string | null;
@@ -66,7 +70,7 @@ export interface SalarySheet {
   totals: { people: number; grossPaise: number; deductionsPaise: number; lossOfPayAndShortfallPaise: number; correctionsPaise: number; carryForwardPaise?: number; netPaise: number; paidCount: number; paidPaise: number; unpaidCount: number };
   missingSalary: { staffId: string; staffCode: string; name: string }[];
   openDays: { name: string; days: string[] }[];
-  statutory: { lines: { key: string; label: string; paise: number }[]; note: string };
+  statutory: { lines: { key: string; label: string; paise: number; deducting?: boolean }[]; employer?: { pfPaise: number; esiPaise: number; lwfPaise: number }; note: string };
   rows: SheetRow[];
 }
 

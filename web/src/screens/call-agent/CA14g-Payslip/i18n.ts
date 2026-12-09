@@ -29,6 +29,8 @@ export const payslipEn = {
   'payslip.pf': 'Provident fund (PF)',
   'payslip.esi': 'ESI',
   'payslip.pt': 'Professional tax',
+  'payslip.lwf': 'Labour welfare fund (LWF)',
+  'payslip.employer': 'Paid by the company on top (not taken from your pay)',
   'payslip.afterRegistration': 'from registration',
   'payslip.lop': 'Loss of pay · {days} days',
   'payslip.lopOne': 'Loss of pay · 1 day',

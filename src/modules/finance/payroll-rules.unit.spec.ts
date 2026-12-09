@@ -14,6 +14,7 @@ import {
   salaryDaysFor,
   staffWorkingDays,
 } from './payroll-rules';
+import { PROPOSED_DEFAULTS, StatutoryConfig } from './statutory-rules';
 
 /** Payroll rules (Phase 22 Part B; owner decisions 11 Nov) — pure, integer paise, half days. */
 describe('payroll rules', () => {
@@ -368,5 +369,41 @@ describe('payroll rules', () => {
     expect(filingDates('2026-10')).toEqual({ gstr1: '2026-11-11', gstr3b: '2026-11-20', tdsPay: '2026-11-07', tdsReturn: '2027-01-31' });
     expect(filingDates('2026-12').gstr1).toBe('2027-01-11');
     expect(filingDates('2027-02').tdsReturn).toBe('2027-05-31');
+  });
+  describe('statutory deductions inside computePay (HR wave 1b)', () => {
+    const all: StatutoryConfig = { pf: PROPOSED_DEFAULTS.pf, esi: PROPOSED_DEFAULTS.esi, pt: PROPOSED_DEFAULTS.pt, lwf: PROPOSED_DEFAULTS.lwf };
+    const base = { monthlyPaise: 2000000, salaryDays: 26, employedWorkingDays: 26, notEmployedWorkingDays: 0, lossOfPayHalfDays: 0, shortfallMinutes: 0, fullDayMinutes: 480, month: '2027-01' };
+
+    it('is unchanged without rates, with all kinds off, or with no month given', () => {
+      expect(computePay(base).netPaise).toBe(2000000);
+      expect(computePay({ ...base, statutory: { pf: null, esi: null, pt: null, lwf: null } }).deductionsPaise).toBe(0);
+      expect(computePay({ ...base, month: undefined }).deductionsPaise).toBe(0);
+    });
+
+    it('deducts on the pay earned after loss of pay, and adds to the deductions and the net', () => {
+      // ₹20,000, 2 absent days: earned ₹20,000 − ₹1,538.46 = ₹18,461.54.
+      const p = computePay({ ...base, lossOfPayHalfDays: 4, statutory: all });
+      expect(p.lossOfPayPaise).toBe(153846);
+      expect(p.pfWagesPaise).toBe(Math.round((2000000 - 153846) / 2));
+      expect(p.esiWagesPaise).toBe(2000000 - 153846);
+      expect(p.deductionsPaise).toBe(p.lossOfPayPaise + p.pfPaise + p.esiPaise + p.professionalTaxPaise + p.lwfPaise);
+      expect(p.netPaise).toBe(2000000 - p.deductionsPaise);
+    });
+
+    it('never takes net below zero, and never takes statutory off a correction', () => {
+      const tiny = computePay({ ...base, monthlyPaise: 2000000, lossOfPayHalfDays: 51, statutory: all });
+      expect(tiny.netPaise).toBeGreaterThanOrEqual(0);
+      const withBack = computePay({ ...base, statutory: all, correctionPaise: 50000 });
+      const without = computePay({ ...base, statutory: all });
+      expect(withBack.pfPaise).toBe(without.pfPaise);
+      expect(withBack.netPaise).toBe(without.netPaise + 50000);
+    });
+
+    it('a part-month joiner pays PF and ESI on what was earned', () => {
+      const p = computePay({ ...base, employedWorkingDays: 13, notEmployedWorkingDays: 13, statutory: all });
+      expect(p.earnedPaise).toBe(1000000);
+      expect(p.esiWagesPaise).toBe(1000000);
+      expect(p.esiPaise).toBe(7500);
+    });
   });
 });

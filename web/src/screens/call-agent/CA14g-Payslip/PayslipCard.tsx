@@ -16,6 +16,8 @@ export interface Payslip {
   grossPaise: number;
   deductions: { key: string; label: string; paise: number; note: string | null }[];
   deductionsPaise: number;
+  /** The company's own PF, ESI and LWF shares: not taken from the person (HR wave 1). */
+  employerContributions?: { key: string; label: string; paise: number }[];
   correction?: { paise: number; note: string | null } | null;
   carryForwardPaise?: number;
   netPaise: number;
@@ -24,7 +26,7 @@ export interface Payslip {
 }
 
 const EARN_KEY: Record<string, 'payslip.basic' | 'payslip.hra' | 'payslip.special'> = { basic: 'payslip.basic', hra: 'payslip.hra', special: 'payslip.special' };
-const STAT_KEY: Record<string, 'payslip.pf' | 'payslip.esi' | 'payslip.pt'> = { pf: 'payslip.pf', esi: 'payslip.esi', professional_tax: 'payslip.pt' };
+const STAT_KEY: Record<string, 'payslip.pf' | 'payslip.esi' | 'payslip.pt' | 'payslip.lwf'> = { pf: 'payslip.pf', esi: 'payslip.esi', professional_tax: 'payslip.pt', lwf: 'payslip.lwf' };
 
 function hm(minutes: number): string {
   return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
@@ -133,6 +135,17 @@ export function PayslipCard({ slip }: { slip: Payslip }) {
             <strong>{t('payslip.total')}</strong>
             <strong>{formatINR(slip.deductionsPaise)}</strong>
           </div>
+          {(slip.employerContributions?.length ?? 0) > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <div className="lbl" style={{ marginBottom: 4 }}>{t('payslip.employer')}</div>
+              {slip.employerContributions?.map((e) => (
+                <div className="row" key={e.key}>
+                  <span>{e.label}</span>
+                  <span>{formatINR(e.paise)}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {slip.correction && slip.correction.paise !== 0 && (
             <div className="row" title={slip.correction.note ?? undefined}>
               <span>{t('payslip.correction')}</span>
@@ -156,7 +169,7 @@ export function PayslipCard({ slip }: { slip: Payslip }) {
           {formatINR(slip.netPaise)} · {slip.netInWords}
         </span>
       </div>
-      <div className="warn lb-payslip__note">{t('payslip.note')}</div>
+      <div className="warn lb-payslip__note">{slip.note || t('payslip.note')}</div>
     </article>
   );
 }
