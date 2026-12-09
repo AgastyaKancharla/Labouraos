@@ -247,6 +247,9 @@ export const callAgentScreens: readonly ScreenDef[] = [
   { id: 'CA-MyJobSeekers', path: 'my/job-seekers', title: 'screen.CA-MyJobSeekers' },
   { id: 'CA-MyBusinesses', path: 'my/businesses', title: 'screen.CA-MyBusinesses' },
   { id: 'CA-MyPartners', path: 'my/referral-partners', title: 'screen.CA-MyPartners' },
+  // No design file: "My quality", the reviews of the agent's own calls (audit feedback to agents, 9 Dec 2026).
+  { id: 'CA-MyQuality', path: 'quality', title: 'screen.CA-MyQuality' },
+  { id: 'CA-QualityReview', path: 'quality/:id', title: 'screen.CA-QualityReview' },
 ];
 
 export const publicScreens: readonly ScreenDef[] = [

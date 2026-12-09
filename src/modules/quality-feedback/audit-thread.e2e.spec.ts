@@ -226,6 +226,19 @@ describe('The chat on an audit (audit feedback PR 3b)', () => {
     expect((await get(lead, `/quality/audits/${a.id}/messages`)).status).toBe(200);
   });
 
+  it('a field agent reads and writes in the chat of his own audit through the same /me/quality door', async () => {
+    shared.at = START;
+    const c = await call(fielder);
+    const a = await audit(lead, c);
+    expect((await post(fielder, `/me/quality/${a.id}/messages`, { text: 'I was at the shop, the line was bad' })).status).toBe(201);
+    const mine = await get(fielder, `/me/quality/${a.id}`);
+    expect(mine.status).toBe(200);
+    expect(mine.body.thread.messages).toHaveLength(1);
+    expect(mine.body.call.canPlay).toBe(false); // Laboura Field has no player yet
+    expect((await get(lead, `/quality/audits/${a.id}/messages`)).body.messages).toHaveLength(1);
+    expect((await post(agent, `/me/quality/${a.id}/messages`, { text: 'not mine' })).status).toBe(404);
+  });
+
   it("an auditor of the call keeps access after the agent moves to another team, and the new Team Lead gets it", async () => {
     const { a } = await fresh(agentB);
     await prisma.staff.update({ where: { id: agentB.id }, data: { teamLeadId: otherLead.id, reportsToId: otherLead.id } });
