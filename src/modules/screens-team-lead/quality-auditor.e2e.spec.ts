@@ -236,7 +236,7 @@ describe('Quality Auditor console', () => {
     const saved = await post(auditor, `/quality/calls/${c.id}/audit`, body);
     expect(saved.status).toBe(200);
     expect(saved.body).toMatchObject({ score: 0, criticalFail: true });
-    const row = await prisma.callQualityScore.findUniqueOrThrow({ where: { callRecordId: c.id } });
+    const row = await prisma.callQualityScore.findFirstOrThrow({ where: { callRecordId: c.id } });
     expect(row).toMatchObject({ staffId: agent.id, scoredByStaffId: auditor.id, formVersion: 2 });
     expect(await prisma.auditLog.count({ where: { action: 'quality_auditor.call_audited', actorId: auditor.id, entityCode: c.code } })).toBe(1);
     const flag = await prisma.reviewFlag.findUniqueOrThrow({ where: { id: saved.body.flagId } });
@@ -246,7 +246,7 @@ describe('Quality Auditor console', () => {
     const again = await post(auditor, `/quality/calls/${c.id}/audit`, { ...body, reason: 'Heard the notice at 1:10, fail stays for the missing close' });
     expect(again.status).toBe(200);
     expect(again.body.flagId).toBe(saved.body.flagId);
-    expect((await prisma.callQualityScore.findUniqueOrThrow({ where: { callRecordId: c.id } })).scoredByStaffId).toBe(auditor.id);
+    expect((await prisma.callQualityScore.findFirstOrThrow({ where: { callRecordId: c.id } })).scoredByStaffId).toBe(auditor.id);
     const changed = await prisma.auditLog.findFirstOrThrow({ where: { action: 'quality_auditor.call_audit_changed', actorId: auditor.id, entityCode: c.code } });
     expect(changed.before).toMatchObject({ formVersion: 2, score: 0 });
     // bad input
@@ -260,21 +260,30 @@ describe('Quality Auditor console', () => {
     expect(await prisma.callQualityScore.count({ where: { callRecordId: { in: [none.id, interview.id, plain.id] } } })).toBe(0);
   });
 
-  it('he can read, but not change, an audit someone else wrote', async () => {
+  it('he can read an audit someone else wrote and add his own beside it, but never change theirs', async () => {
     const c = await call(fieldAgent);
-    await prisma.callQualityScore.create({ data: { callRecordId: c.id, staffId: fieldAgent.id, scoredByStaffId: lead2.id, checks: [], score: 91, formVersion: 2, answers: allYes(), createdAt: shared.at } });
+    const theirs = await prisma.callQualityScore.create({ data: { callRecordId: c.id, staffId: fieldAgent.id, scoredByStaffId: lead2.id, checks: [], score: 91, formVersion: 2, answers: allYes(), createdAt: shared.at } });
     const detail = await get(auditor, `/quality/calls/${c.id}`);
     expect(detail.status).toBe(200);
-    expect(detail.body.audit).toMatchObject({ score: 91, byMe: false, auditedBy: { id: lead2.id, role: 'team_lead' } });
-    expect(detail.body.canAudit).toBe(false);
-    expect(detail.body.cannotAuditReason).toContain('Already audited');
-    expect((await post(auditor, `/quality/calls/${c.id}/audit`, { answers: allYes(), reason: 'I disagree' })).status).toBe(409);
-    expect((await prisma.callQualityScore.findUniqueOrThrow({ where: { callRecordId: c.id } })).score).toBe(91);
-    // and nobody else can change his: the Team Lead is refused on a call audited by the auditor
+    // several audits per call (9 Dec 2026): theirs is shown, read-only; he has none of his own yet
+    expect(detail.body.audit).toBeNull();
+    expect(detail.body.audits).toHaveLength(1);
+    expect(detail.body.audits[0]).toMatchObject({ score: 91, byMe: false, canEdit: false, auditedBy: { id: lead2.id, role: 'team_lead' } });
+    expect(detail.body.canAudit).toBe(true);
+    // naming their audit to change it is refused, and it stays as it was
+    expect((await post(auditor, `/quality/calls/${c.id}/audit`, { auditId: theirs.id, answers: allYes(), reason: 'I disagree' })).status).toBe(409);
+    expect((await prisma.callQualityScore.findUniqueOrThrow({ where: { id: theirs.id } })).score).toBe(91);
+    // his own audit is saved beside theirs
+    expect((await post(auditor, `/quality/calls/${c.id}/audit`, { answers: allYes() })).status).toBe(200);
+    expect(await prisma.callQualityScore.count({ where: { callRecordId: c.id } })).toBe(2);
+    expect((await prisma.callQualityScore.findUniqueOrThrow({ where: { id: theirs.id } })).scoredByStaffId).toBe(lead2.id);
+    // and nobody else can change his: the Team Lead and the Manager are refused when they name the auditor's audit
     const mine = await call(agent);
     expect((await post(auditor, `/quality/calls/${mine.id}/audit`, { answers: allYes() })).status).toBe(200);
-    expect((await post(lead, `/team-lead/quality/calls/${mine.id}/audit`, { answers: allYes(), reason: 'x' })).status).toBe(409);
-    expect((await post(manager, `/manager/quality/calls/${mine.id}/audit`, { answers: allYes(), reason: 'x' })).status).toBe(409);
+    const hisAudit = await prisma.callQualityScore.findFirstOrThrow({ where: { callRecordId: mine.id, scoredByStaffId: auditor.id } });
+    expect((await post(lead, `/team-lead/quality/calls/${mine.id}/audit`, { auditId: hisAudit.id, answers: allYes(), reason: 'x' })).status).toBe(409);
+    expect((await post(manager, `/manager/quality/calls/${mine.id}/audit`, { auditId: hisAudit.id, answers: allYes(), reason: 'x' })).status).toBe(409);
+    expect((await prisma.callQualityScore.findUniqueOrThrow({ where: { id: hisAudit.id } })).scoredByStaffId).toBe(auditor.id);
   });
 
   it('counts his audits per person per IST week: Sunday 23:59 is last week, Monday 00:01 is this week', async () => {
