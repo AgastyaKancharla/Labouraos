@@ -88,6 +88,8 @@ const ROLE_OPTIONS = [
   { value: 'team_lead', label: 'Team Lead' },
   { value: 'manager', label: 'Manager' },
   { value: 'finance', label: 'Finance' },
+  // 9 Dec 2026: audits recorded calls of one Manager's teams; one per Manager, only the CEO creates the account.
+  { value: 'quality_auditor', label: 'Quality Auditor' },
   { value: 'ceo', label: 'Co-founder (CEO-level)' },
 ];
 
@@ -97,7 +99,7 @@ const TITLE_LABEL: Record<string, string> = { ceo: 'CEO', founder: 'Founder', co
 
 export function bossRoleFor(role: string): string | null {
   if (role === 'call_agent' || role === 'field_agent') return 'team_lead';
-  if (role === 'team_lead') return 'manager';
+  if (role === 'team_lead' || role === 'quality_auditor') return 'manager';
   if (role === 'manager' || role === 'finance') return 'ceo';
   return null;
 }

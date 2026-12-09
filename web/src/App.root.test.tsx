@@ -12,7 +12,7 @@ import { mockApi, signInAs } from './test/utils';
  * these first segments with the app (WEB_APP_ROOTS in
  * src/modules/web-app/site-routing.middleware.ts); everything else is the API.
  */
-const SERVER_WEB_ROOTS = ['login', 'ceo', 'manager', 'team-lead', 'finance', 'call-agent', 'p', 'field-app'];
+const SERVER_WEB_ROOTS = ['login', 'ceo', 'manager', 'team-lead', 'finance', 'call-agent', 'quality', 'p', 'field-app'];
 
 const firstSegment = (path: string) => path.replace(/^\/+/, '').split('/')[0];
 
@@ -20,7 +20,7 @@ describe('the web app at the site root', () => {
   afterEach(() => window.history.pushState({}, '', '/'));
 
   it('puts every portal at a clean address the server serves', () => {
-    expect(PORTALS.map((p) => p.root)).toEqual(['/ceo', '/manager', '/team-lead', '/finance', '/call-agent', '/p']);
+    expect(PORTALS.map((p) => p.root)).toEqual(['/ceo', '/manager', '/team-lead', '/finance', '/quality', '/call-agent', '/p']);
     for (const portal of PORTALS) expect(SERVER_WEB_ROOTS).toContain(firstSegment(portal.root));
     for (const home of Object.values(ROLE_HOME)) expect(SERVER_WEB_ROOTS).toContain(firstSegment(home));
     // /field-agent stays the old console on the server; the web app's notice for field agents is /field-app.

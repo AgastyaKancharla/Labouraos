@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 export interface StaffBrief {
@@ -126,11 +126,31 @@ export class ReportingScopeService {
     return { id: reportsToId, bossRole: target.role };
   }
 
+  /**
+   * One quality auditor per Manager (owner, 9 Dec 2026): a second active auditor under the same Manager is a 409.
+   * `exceptStaffId` is the auditor being moved or reactivated. A database index backs it (migration
+   * 20261224100000), so two requests at once cannot both pass.
+   */
+  async assertNoOtherQualityAuditor(managerId: string, exceptStaffId?: string): Promise<void> {
+    const other = await this.prisma.staff.findFirst({
+      where: {
+        role: 'quality_auditor',
+        reportsToId: managerId,
+        status: { not: 'deactivated' },
+        ...(exceptStaffId ? { id: { not: exceptStaffId } } : {}),
+      },
+      select: { code: true, name: true },
+    });
+    if (other) {
+      throw new ConflictException(`This Manager already has a quality auditor (${other.name}, ${other.code}). Only one per Manager.`);
+    }
+  }
+
   private expectedRole(role: string): string {
     if (AGENT_ROLES.includes(role)) {
       return 'team_lead';
     }
-    if (role === 'team_lead') {
+    if (role === 'team_lead' || role === 'quality_auditor') {
       return 'manager';
     }
     return 'ceo';
@@ -144,6 +164,9 @@ export class ReportingScopeService {
     }
     if (role === 'team_lead') {
       return 'A Team Lead must report to a Manager (active or not signed in yet)';
+    }
+    if (role === 'quality_auditor') {
+      return 'A Quality Auditor must report to a Manager (active or not signed in yet)';
     }
     return 'A Manager or Finance must report to the CEO';
   }

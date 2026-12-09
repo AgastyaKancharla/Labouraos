@@ -1,5 +1,5 @@
 /** Staff roles as the API spells them (JwtPayload.role). */
-export const STAFF_ROLES = ['ceo', 'manager', 'team_lead', 'finance', 'call_agent', 'field_agent'] as const;
+export const STAFF_ROLES = ['ceo', 'manager', 'team_lead', 'finance', 'call_agent', 'field_agent', 'quality_auditor'] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
 export function isStaffRole(value: unknown): value is StaffRole {
@@ -14,7 +14,7 @@ export const MANAGEMENT_ROLES: readonly StaffRole[] = ['ceo', 'manager', 'financ
  * code (Master Guide rev 174–175): CEO, Manager, Finance and Team Lead. Kept
  * apart from MANAGEMENT_ROLES on purpose: a Team Lead is not management.
  */
-export const AUTHENTICATOR_ROLES: readonly StaffRole[] = ['ceo', 'manager', 'finance', 'team_lead'];
+export const AUTHENTICATOR_ROLES: readonly StaffRole[] = ['ceo', 'manager', 'finance', 'team_lead', 'quality_auditor'];
 
 /** Where each role lands after signing in. */
 export const ROLE_HOME: Record<StaffRole, string> = {
@@ -25,6 +25,8 @@ export const ROLE_HOME: Record<StaffRole, string> = {
   call_agent: '/call-agent',
   // Field agents use the Laboura Field phone app; this page points them to it.
   field_agent: '/field-app',
+  // 9 Dec 2026: the Quality Auditor's console (audit queue, his own audits). Only the CEO creates the account.
+  quality_auditor: '/quality',
 };
 
 export const ROLE_LABEL: Record<StaffRole, string> = {
@@ -34,6 +36,7 @@ export const ROLE_LABEL: Record<StaffRole, string> = {
   finance: 'Finance',
   call_agent: 'Call agent',
   field_agent: 'Field agent',
+  quality_auditor: 'Quality Auditor',
 };
 
 /**

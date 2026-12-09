@@ -1,6 +1,7 @@
 import { coversPieceAt } from '../field-visit/field-handover.service';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { managerCallWhere, managerTreeIds } from '../../common/rbac/manager-scope';
+import { qualityAuditorScopeIds } from '../../common/rbac/quality-scope';
 import {
   BadRequestException,
   ForbiddenException,
@@ -1070,6 +1071,10 @@ export class CallService {
     }
     if (actor.role === 'manager') {
       return this.managerOwnsCall(actor, row);
+    }
+    // Quality Auditor (9 Dec 2026): the calls of the agents and Team Leads under his own Manager, only to audit them.
+    if (actor.role === 'quality_auditor') {
+      return Boolean(row.staffId) && (await qualityAuditorScopeIds(this.prisma, actor.id)).includes(row.staffId as string);
     }
     // Owner decision, 9 Dec 2026: a call agent may play his own call once a Team Lead or Manager has audited it.
     if (actor.role === 'call_agent') {

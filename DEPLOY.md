@@ -13,7 +13,7 @@ Read each step to the end before you start clicking. Keep a password manager (or
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| **Web service** `laboura-api` | Render, Singapore | The API, the webhooks, the office web app (login and portals at `app.laboura.com/login`, `/ceo`, `/manager`, `/team-lead`, `/finance`, `/call-agent`, public pages at `/p/...`) and Laboura Field (`field.laboura.com`, and `/field` on the Render address) |
+| **Web service** `laboura-api` | Render, Singapore | The API, the webhooks, the office web app (login and portals at `app.laboura.com/login`, `/ceo`, `/manager`, `/team-lead`, `/finance`, `/call-agent`, `/quality`, public pages at `/p/...`) and Laboura Field (`field.laboura.com`, and `/field` on the Render address) |
 | **Background worker** `laboura-worker` | Render, Singapore | Every scheduled job: the midnight no-pickup check, payment deadlines, day-60 completions, refunds due, follow-up tasks, data clean-up |
 | **Job queue** `laboura-redis` | **Render Key Value**, Singapore | The queue the worker reads. It sits on Render's private network, so only the two services above can reach it |
 | **Database** | Supabase, Singapore | Every record (PostgreSQL) |
@@ -275,9 +275,9 @@ Up to here the system may hold only made-up test data. Tick every line before a 
 > [!WARNING]
 > **Cloudflare Access must be on before real data.**
 >
-> In `render.yaml`, `CLOUDFLARE_ACCESS_ENFORCED` is `"false"`. That is acceptable **only** while testing with made-up data. **`CLOUDFLARE_ACCESS_ENFORCED` MUST be set to `"true"` before any real candidate, worker or business data is entered into this system.** While it is `false`, the office web app (`/login`, `/ceo`, `/manager`, `/team-lead`, `/finance`, `/call-agent`) is not behind Cloudflare's identity check.
+> In `render.yaml`, `CLOUDFLARE_ACCESS_ENFORCED` is `"false"`. That is acceptable **only** while testing with made-up data. **`CLOUDFLARE_ACCESS_ENFORCED` MUST be set to `"true"` before any real candidate, worker or business data is entered into this system.** While it is `false`, the office web app (`/login`, `/ceo`, `/manager`, `/team-lead`, `/finance`, `/call-agent`, `/quality`) is not behind Cloudflare's identity check.
 >
-> 1. In **Cloudflare Zero Trust** (`one.dash.cloudflare.com`), open **Access**, then **Applications**, and add a self-hosted application for `app.laboura.com` covering `/login*`, `/ceo*`, `/manager*`, `/team-lead*`, `/finance*`, and `/call-agent*`. Leave out `/p/*` (job seekers and businesses open those), `field.laboura.com` and `/field*` (field agents use them from their phones).
+> 1. In **Cloudflare Zero Trust** (`one.dash.cloudflare.com`), open **Access**, then **Applications**, and add a self-hosted application for `app.laboura.com` covering `/login*`, `/ceo*`, `/manager*`, `/team-lead*`, `/finance*`, `/call-agent*`, and `/quality*`. Leave out `/p/*` (job seekers and businesses open those), `field.laboura.com` and `/field*` (field agents use them from their phones).
 > 2. Add a policy that lets in only Laboura's staff email addresses.
 > 3. Copy the application's **Audience (AUD) tag**.
 > 4. Ask Claude to change `CLOUDFLARE_ACCESS_ENFORCED` to `"true"` in `render.yaml` (a value written in that file is put back on every sync, so changing it only in the dashboard does not last).
@@ -498,7 +498,7 @@ The free setup is for made-up data only. Before real data, move to the paid setu
 
 | Address | What opens there |
 | --- | --- |
-| `https://app.laboura.com` | One login page (`/login`) for the CEO, Managers, Team Leads, Finance and call agents, each landing in their own portal: `/ceo`, `/manager`, `/team-lead`, `/finance`, `/call-agent`. Also the public pages for job seekers and businesses (`/p/...`) and the API. |
+| `https://app.laboura.com` | One login page (`/login`) for the CEO, Managers, Team Leads, Finance, Quality Auditors and call agents, each landing in their own portal: `/ceo`, `/manager`, `/team-lead`, `/finance`, `/quality`, `/call-agent`. Also the public pages for job seekers and businesses (`/p/...`) and the API. |
 | `https://field.laboura.com` | Laboura Field, the installable app for field agents. |
 
 Both point at the same Render web service (`laboura-api`, or `laboura-test` on the free tier). Render gives both a free HTTPS certificate. The Render test address (`https://laboura-test.onrender.com`) keeps working too: the portals at its root and Laboura Field at `/field`.

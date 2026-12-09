@@ -33,6 +33,7 @@ export const TEST_STAFF: Record<StaffRole, StaffIdentity> = {
   finance: { id: 'staff-fin', code: 'FIN-0001', name: 'Nisha Rao', role: 'finance', email: 'fin@laboura.test' },
   call_agent: { id: 'staff-ca', code: 'CA-0042', name: 'Deepa Nair', role: 'call_agent', email: null },
   field_agent: { id: 'staff-fa', code: 'FA-0007', name: 'Kiran Kumar', role: 'field_agent', email: null },
+  quality_auditor: { id: 'staff-qa', code: 'QA-0001', name: 'Meera Joshi', role: 'quality_auditor', email: null },
 };
 
 export function signInAs(role: StaffRole): StaffIdentity {

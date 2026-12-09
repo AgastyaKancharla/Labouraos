@@ -18,6 +18,7 @@ const FOR_KEY: Record<StaffRole, MessageKey> = {
   finance: 'auth.wrongPortal.for.finance',
   call_agent: 'auth.wrongPortal.for.call_agent',
   field_agent: 'auth.wrongPortal.for.field_agent',
+  quality_auditor: 'auth.wrongPortal.for.quality_auditor',
 };
 
 const IN_KEY: Record<StaffRole, MessageKey> = {
@@ -27,6 +28,7 @@ const IN_KEY: Record<StaffRole, MessageKey> = {
   finance: 'auth.wrongPortal.in.finance',
   call_agent: 'auth.wrongPortal.in.call_agent',
   field_agent: 'auth.wrongPortal.in.field_agent',
+  quality_auditor: 'auth.wrongPortal.in.quality_auditor',
 };
 
 function wrongPortalFrom(state: unknown): { found: boolean; forRole: StaffRole | null } {

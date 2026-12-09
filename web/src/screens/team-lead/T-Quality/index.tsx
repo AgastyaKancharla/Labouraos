@@ -25,11 +25,16 @@ import type { Brief } from '../_kit/api';
  * Nothing is picked for the auditor: he chooses calls from the list with filters (9 Dec 2026). The same console
  * serves the Manager (MG-Quality, `/manager/quality`, his whole tree incl. Team Leads); only the API base differs.
  */
+export type QualityBase = '/team-lead' | '/manager' | '/quality';
+/** The quality routes under a base: the Team Lead's and Manager's are `<base>/quality/...`, the Auditor's are `/quality/...`. */
+export const qualityRoot = (base: string): string => (base === '/quality' ? '/quality' : `${base}/quality`);
+const boardUrl = (base: string): string => (base === '/quality' ? '/quality/board' : `${base}/quality`);
 export interface QualityConsoleProps {
-  /** API base: `/team-lead` or `/manager`. */
-  base: '/team-lead' | '/manager';
-  homeScreen: string;
-  homeLabel: string;
+  /** API base: `/team-lead` or `/manager` (their `/quality` routes), or `/quality` for the Quality Auditor (9 Dec 2026). */
+  base: QualityBase;
+  /** The Quality Auditor's board is the console's home, so there is no back link. */
+  homeScreen?: string;
+  homeLabel?: string;
   title: string;
   subtitle: string;
   /** Who gets a critical fail: shown in the saved message. */
@@ -177,7 +182,8 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: today, to: today });
   const [agentId, setAgentId] = useState<string | null>(null);
   const [callId, setCallId] = useState<string | null>(null);
-  const key = base === '/manager' ? 'manager' : 'team-lead';
+  const key = base === '/manager' ? 'manager' : base === '/quality' ? 'quality' : 'team-lead';
+  const wide = base !== '/team-lead';
 
   const range = (() => {
     if (preset === 'custom') return custom;
@@ -187,12 +193,12 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
     if (preset === 'last_week') return { from: keyOf(new Date(monday.getTime() - 7 * DAY)), to: keyOf(new Date(monday.getTime() - DAY)) };
     return { from: keyOf(monday), to: today };
   })();
-  const board = useQuery({ queryKey: [key, 'quality', range.from, range.to], queryFn: () => api.get<Board>(`${base}/quality?from=${range.from}&to=${range.to}`) });
+  const board = useQuery({ queryKey: [key, 'quality', range.from, range.to], queryFn: () => api.get<Board>(`${boardUrl(base)}?from=${range.from}&to=${range.to}`) });
   const b = board.data;
 
   return (
     <div className="lb-page">
-      <TopBar showSearch={false} back={{ to: to(homeScreen), label: homeLabel }} title={title} subtitle={subtitle} />
+      <TopBar showSearch={false} back={homeScreen ? { to: to(homeScreen), label: homeLabel ?? '' } : undefined} title={title} subtitle={subtitle} />
       <Card flush>
         <div className="tq-filters">
           <label>
@@ -219,13 +225,13 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
         </div>
       </Card>
       <StatGrid>
-        <StatTile label={base === '/manager' ? 'People in your teams' : 'Agents in team'} value={b?.summary.agents ?? '—'} tone="royal" loading={board.isPending} />
+        <StatTile label={wide ? 'People in your teams' : 'Agents in team'} value={b?.summary.agents ?? '—'} tone="royal" loading={board.isPending} />
         <StatTile label="Calls" value={b ? `${b.summary.calls}` : '—'} detail={b ? `in ${b.summary.in} · out ${b.summary.out}` : undefined} tone="royal" loading={board.isPending} />
         <StatTile label={`Your audits this ${b?.summary.targetPeriod ?? 'week'}`} value={b ? `${b.summary.auditsDone} of ${b.summary.auditsTarget}` : '—'} detail={b ? `${b.summary.auditsLeft} left · ${b.summary.perAgentTarget} per person each ${b.summary.targetPeriod}` : undefined} tone="gold" loading={board.isPending} />
         <StatTile label="Score" value={b?.summary.teamScore == null ? '—' : `${b.summary.teamScore} / 100`} tone="good" loading={board.isPending} />
         <StatTile label="Critical fails" value={b?.summary.criticalFails ?? '—'} tone="red" loading={board.isPending} />
       </StatGrid>
-      {board.error && !b ? <AgentsTable b={undefined} manager={base === '/manager'} error={board.error} onRetry={() => void board.refetch()} open={() => undefined} /> : <AgentsTable b={b} manager={base === '/manager'} open={(id) => { setAgentId(id); setCallId(null); }} />}
+      {board.error && !b ? <AgentsTable b={undefined} manager={wide} error={board.error} onRetry={() => void board.refetch()} open={() => undefined} /> : <AgentsTable b={b} manager={wide} open={(id) => { setAgentId(id); setCallId(null); }} />}
       {b && b.criticalFailList.length > 0 && (
         <Card title="Critical fails this month">
           <ul className="tl-note" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
@@ -274,13 +280,13 @@ function AgentsTable({ b, manager, open, error, onRetry }: { b: Board | undefine
   );
 }
 
-const FILTERS: Array<{ key: string; label: string; options: Array<[string, string]> }> = [
+export const FILTERS: Array<{ key: string; label: string; options: Array<[string, string]> }> = [
   { key: 'direction', label: 'Direction', options: [['inbound', 'In'], ['outbound', 'Out']] },
   { key: 'answered', label: 'Answered', options: [['yes', 'Answered'], ['no', 'Unanswered']] },
   { key: 'outcome', label: 'Outcome', options: ['interested', 'accepted_offer', 'rejected_offer', 'callback_requested', 'not_interested', 'working_now', 'wrong_number', 'do_not_call', 'busy', 'switched_off', 'other'].map((o) => [o, humanize(o)] as [string, string]) },
   { key: 'len', label: 'Length', options: [['dead', 'Dead (answered, under 10 s)'], ['short', 'Short (10 s to 1 min)'], ['medium', 'Medium (1 to 5 min)'], ['long', 'Long (over 5 min)']] },
   { key: 'type', label: 'Call type', options: [['job_seeker', 'Job seeker'], ['business', 'Business'], ['referral', 'Partner']] },
-  { key: 'audited', label: 'Audit', options: [['audited', 'Audited'], ['not_audited', 'Not audited'], ['critical_fail', 'Critical fail']] },
+  { key: 'audited', label: 'Audit', options: [['audited', 'Audited'], ['not_audited', 'Not audited'], ['critical_fail', 'Critical fail'], ['by_me', 'Audited by me'], ['not_by_me', 'Not audited by me']] },
   { key: 'recording', label: 'Recording', options: [['yes', 'Has recording'], ['no', 'No recording']] },
 ];
 
@@ -290,7 +296,7 @@ function AgentPage({ base, agentId, range, form, onOpen, onClose }: { base: stri
   const [page, setPage] = useState(1);
   const query = new URLSearchParams({ from: range.from, to: range.to, page: String(page) });
   for (const [k, v] of Object.entries(filters)) if (v) query.set(k, v);
-  const list = useQuery({ queryKey: [base, 'quality', 'agent', agentId, query.toString()], queryFn: () => api.get<CallList>(`${base}/quality/agents/${agentId}/calls?${query.toString()}`) });
+  const list = useQuery({ queryKey: [base, 'quality', 'agent', agentId, query.toString()], queryFn: () => api.get<CallList>(`${qualityRoot(base)}/agents/${agentId}/calls?${query.toString()}`) });
   const d = list.data;
   const when = (iso: string) => (istDateKey(iso) === istDateKey(now) ? `Today ${formatTimeIST(iso)}` : `${formatDateIST(iso)} ${formatTimeIST(iso)}`);
   const columns: Column<CallListRow>[] = [
@@ -354,16 +360,16 @@ function AgentPage({ base, agentId, range, form, onOpen, onClose }: { base: stri
   );
 }
 
-function CallPanel({ base, flagGoesTo, callId, onClose }: { base: string; flagGoesTo: string; callId: string; onClose: () => void }) {
+export function CallPanel({ base, flagGoesTo, callId, onClose }: { base: string; flagGoesTo: string; callId: string; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const detail = useQuery({ queryKey: [base, 'quality', 'call', callId], queryFn: () => api.get<Detail>(`${base}/quality/calls/${callId}`) });
+  const detail = useQuery({ queryKey: [base, 'quality', 'call', callId], queryFn: () => api.get<Detail>(`${qualityRoot(base)}/calls/${callId}`) });
   const d = detail.data;
   if (detail.error) {
     return <Card title="Call"><p className="tl-sub">{detail.error instanceof ApiError ? detail.error.message : 'Could not open the call.'}</p><Button onClick={onClose}>Close</Button></Card>;
   }
   if (!d) return <Card title="Call"><p className="tl-sub">Loading…</p></Card>;
-  return <CallAudit d={d} base={base} flagGoesTo={flagGoesTo} toast={toast} onSaved={() => { void qc.invalidateQueries({ queryKey: [base === '/manager' ? 'manager' : 'team-lead'] }); void qc.invalidateQueries({ queryKey: [base] }); onClose(); }} onClose={onClose} />;
+  return <CallAudit d={d} base={base} flagGoesTo={flagGoesTo} toast={toast} onSaved={() => { void qc.invalidateQueries({ queryKey: [base === '/manager' ? 'manager' : base === '/quality' ? 'quality' : 'team-lead'] }); void qc.invalidateQueries({ queryKey: [base] }); void qc.invalidateQueries({ queryKey: ['quality'] }); onClose(); }} onClose={onClose} />;
 }
 
 /** The recording: nothing is fetched until the Team Lead presses play; an expired link asks again on the next press. */
@@ -396,7 +402,7 @@ function CallAudit({ d, base, flagGoesTo, toast, onSaved, onClose }: { d: Detail
   const needsNote = live.fail || (live.score !== null && live.score < form.passMark);
   const save = useMutation({
     mutationFn: () =>
-      api.post<{ score: number; criticalFail: boolean }>(`${base}/quality/calls/${call.id}/audit`, {
+      api.post<{ score: number; criticalFail: boolean }>(`${qualityRoot(base)}/calls/${call.id}/audit`, {
         answers,
         criticalFails: fails,
         criticalNotes: Object.fromEntries(fails.map((k) => [k, failNotes[k] ?? ''])),

@@ -4,7 +4,8 @@ export type Role =
   | 'team_lead'
   | 'call_agent'
   | 'field_agent'
-  | 'finance';
+  | 'finance'
+  | 'quality_auditor';
 
 export type Resource =
   | 'job_seeker'
@@ -105,6 +106,21 @@ export const RBAC_MATRIX: Record<Role, Record<Resource, Record<Action, Permissio
     staff: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
     target: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
   },
+  // Quality Auditor (9 Dec 2026): listens to and scores calls of the agents and Team Leads under his Manager,
+  // and nothing else. Every resource is denied; his /quality routes and the recording route name the role themselves
+  // and work out his scope from the reporting line. Default-deny: a new row here must not allow anything.
+  quality_auditor: {
+    job_seeker: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    referral: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    business: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    vacancy: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    placement: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    payment: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    pricing: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    trade: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    staff: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    target: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+  },
 };
 
 /** Every staff role, for routes any logged-in staff member may use. */
@@ -116,3 +132,11 @@ export const ALL_STAFF_ROLES: readonly Role[] = [
   'field_agent',
   'finance',
 ];
+
+/**
+ * Every role that can hold a signed-in session: the six staff roles plus the Quality Auditor. Only for the routes
+ * every signed-in person needs (token check, refresh, log out, own sessions, the live stream, the bell, own photo).
+ * ALL_STAFF_ROLES stays the six operational roles on purpose, so the Quality Auditor is refused by every route that
+ * uses it (search, OTP, call work …): a new role starts with no access and gets each route by name.
+ */
+export const SESSION_ROLES: readonly Role[] = [...ALL_STAFF_ROLES, 'quality_auditor'];

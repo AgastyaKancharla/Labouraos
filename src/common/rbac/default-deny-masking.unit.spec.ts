@@ -20,13 +20,34 @@ async function run(role: string | undefined, body: unknown): Promise<Record<stri
 }
 
 const KNOWN_ROLES = Array.from(new Set<string>([...ALL_STAFF_ROLES, ...Object.keys(RBAC_MATRIX)]));
-const UNKNOWN_ROLES = ['quality_auditor', 'intern', 'auditor', 'CEO', 'Ceo ', 'ceo ', 'admin', 'superuser', 'viewer', 'customer', 'future_role'];
+const UNKNOWN_ROLES = ['intern', 'auditor', 'CEO', 'Ceo ', 'ceo ', 'admin', 'superuser', 'viewer', 'customer', 'future_role'];
 
 describe('default-deny phone and money masking', () => {
   const body = { phone: FULL, whatsappPhone: FULL, feePaise: 49900, name: 'A' };
 
-  it('knows the six staff roles', () => {
-    expect(KNOWN_ROLES.sort()).toEqual(['call_agent', 'ceo', 'field_agent', 'finance', 'manager', 'team_lead']);
+  it('knows the six staff roles and the Quality Auditor', () => {
+    expect(KNOWN_ROLES.sort()).toEqual(['call_agent', 'ceo', 'field_agent', 'finance', 'manager', 'quality_auditor', 'team_lead']);
+  });
+
+  it('the Quality Auditor is a known role with every resource denied, masked phones and no money', async () => {
+    for (const grant of Object.values(RBAC_MATRIX.quality_auditor)) {
+      expect([grant.read.allowed, grant.write.allowed]).toEqual([false, false]);
+    }
+    const out = await run('quality_auditor', body);
+    expect(JSON.stringify(out)).not.toContain('9876543210');
+    expect(out.phone).toMatch(/3210$/);
+    expect(out.feePaise).toBeUndefined();
+    expect(seesMoney('quality_auditor')).toBe(false);
+  });
+
+  it('every role in the matrix except the CEO is masked, and only the money-known roles see money', async () => {
+    for (const role of Object.keys(RBAC_MATRIX).filter((r) => r !== 'ceo')) {
+      const out = await run(role, body);
+      expect([role, JSON.stringify(out).includes('9876543210')]).toEqual([role, false]);
+    }
+    for (const role of Object.keys(RBAC_MATRIX)) {
+      expect([role, seesMoney(role)]).toEqual([role, ['manager', 'quality_auditor'].includes(role) ? false : true]);
+    }
   });
 
   it.each(UNKNOWN_ROLES)('unknown role %p gets masked phones and no money', async (role) => {

@@ -62,6 +62,21 @@ export const ceoSidebar: SidebarConfig = {
   ],
 };
 
+/** 9 Dec 2026: the Quality Auditor's sidebar: his queue, his board and his own audits. Nothing else is open to him. */
+export const qualitySidebar: SidebarConfig = {
+  subtitle: 'subtitle.qualityAuditor',
+  sections: [
+    {
+      label: 'navSection.quality',
+      items: [
+        { screen: 'Q-Home', label: 'screen.Q-Home', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
+        { screen: 'Q-Queue', label: 'nav.auditQueue', icon: 'workList' },
+        { screen: 'Q-History', label: 'nav.myAudits', icon: 'reports' },
+      ],
+    },
+  ],
+};
+
 export const managerSidebar: SidebarConfig = {
   subtitle: "subtitle.manager",
   sections: [

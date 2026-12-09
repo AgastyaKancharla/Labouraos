@@ -132,6 +132,13 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'CA14h-Correction', path: 'my-attendance/correction', title: 'screen.CA14h-Correction' },
 ];
 
+/** 9 Dec 2026: the Quality Auditor's console. No attendance, no pipeline, no money; recorded calls of one Manager's teams only. */
+export const qualityScreens: readonly ScreenDef[] = [
+  { id: 'Q-Home', path: '', title: 'screen.Q-Home' },
+  { id: 'Q-Queue', path: 'queue', title: 'screen.Q-Queue' },
+  { id: 'Q-History', path: 'history', title: 'screen.Q-History' },
+];
+
 export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-Home', path: '', title: 'screen.T-Home' },
   { id: 'T-Targets', path: 'targets', title: 'screen.T-Targets' },
