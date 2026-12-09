@@ -124,7 +124,12 @@ describe('Redis connection budget per PROCESS_ROLE (whole app)', () => {
       try {
         // Use Redis the way the site does: the readiness checks (several at
         // once, as monitors do), the CEO's schedule view and a manual run.
-        await Promise.all([1, 2, 3, 4, 5].map(() => request(app.getHttpServer()).get('/health/ready')));
+        // Listen once and call the address: given the server object, supertest
+        // closes it after the first answer and resets the other four in flight
+        // (the intermittent "read ECONNRESET" in CI).
+        await app.listen(0, '127.0.0.1');
+        const address = await app.getUrl();
+        await Promise.all([1, 2, 3, 4, 5].map(() => request(address).get('/health/ready')));
         await app.get(JobScheduleKeeper).status();
         await jobQueue.queue().getJobCounts();
         if (role !== 'web') {
