@@ -312,7 +312,7 @@ export class ReferralLeadService {
     if (!row || row.status !== 'open' || (row.assignedStaffId && row.assignedStaffId !== actor.id)) throw new NotFoundException('Lead not found');
     const done = await this.prisma.referralLead.updateMany({
       where: { id, assignedStaffId: null, status: 'open' },
-      data: { assignedStaffId: actor.id, assignedAt: this.now() },
+      data: { assignedStaffId: actor.id, assignedAt: this.now(), assignmentReason: 'taken' },
     });
     if (done.count === 0) throw codedError(HttpStatus.CONFLICT, 'ALREADY_TAKEN', 'Another agent already has it.');
     const lead = await this.prisma.referralLead.findUnique({ where: { id }, select: { customerLeadId: true } });
@@ -328,7 +328,7 @@ export class ReferralLeadService {
     if (!target) throw new BadRequestException('Pick an active call agent');
     const team = await this.teamIds(actor);
     if (team && !team.includes(target.id)) throw new ForbiddenException('That agent is not in your team');
-    await this.prisma.referralLead.update({ where: { id: lead.id }, data: { assignedStaffId: target.id, assignedAt: this.now() } });
+    await this.prisma.referralLead.update({ where: { id: lead.id }, data: { assignedStaffId: target.id, assignedAt: this.now(), assignmentReason: 'manual', escalatedAt: null, escalatedFromStaffId: null } });
     await markAppLeadContacted(this.prisma, lead.customerLeadId);
     await this.audit.log({
       actorId: actor.id,

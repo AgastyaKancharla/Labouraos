@@ -433,6 +433,11 @@ export const sellingApi = (api: ApiClient) => ({
     api.post<{ count: number }>(`/vacancies/${enc(vacancyId)}/introductions/in-person`, { jobSeekerIds }),
   callCandidate: (vacancyId: string, jobSeekerId: string) => api.post<{ callRecordId: string }>('/field-selling/calls', { vacancyId, jobSeekerId }),
   call: (id: string) => api.get<CallStatus>(`/calls/${enc(id)}`),
+  /** 8 Dec: Call opens the phone's dial pad; the agent then says whether he called and how it went (a note, never a hit). */
+  startDialpadCall: (vacancyId: string, jobSeekerId: string) =>
+    api.post<{ dialpadCallId: string; phone: string; firstName: string }>('/field-selling/dialpad-calls', { vacancyId, jobSeekerId }),
+  dialpadResult: (id: string, body: { madeCall: boolean; outcome?: string; note?: string }) =>
+    api.post<{ dialpadCallId: string; madeCall: boolean; outcome: string | null }>(`/field-selling/dialpad-calls/${enc(id)}/result`, body),
   /** 1 Dec: after an unanswered call about a liked job — the messages sent and who calls him next. */
   missedCall: (id: string) => api.get<MissedCall>(`/field-selling/calls/${enc(id)}/missed`),
   /** Test server only: pretend what the phone system would report for this call. */

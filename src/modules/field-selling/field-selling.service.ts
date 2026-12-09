@@ -24,6 +24,8 @@ import { normaliseIndianMobile, phoneLast4 } from '../../common/phone/indian-mob
 import { ConsentClock } from '../consent/consent-clock';
 import { PricingService } from '../pricing/pricing.service';
 import { CallService } from '../call/call.service';
+import { callsBlocked } from '../call/contact-block';
+import { ConsentService } from '../consent/consent.service';
 import { CALL_ANNOUNCEMENT } from '../call/call-announcement';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
 import { MessagingService } from '../message/messaging.service';
@@ -57,6 +59,8 @@ export const OWNER_CALL_OUTCOMES = ['needs_staff', 'happy', 'callback', 'complai
 
 /** Field agents only: selling in the shop happens in Laboura Field (owner decision 14 Nov). */
 const SELLING_ROLES = ['field_agent'];
+/** How a dial-pad call went, as the agent says it (a note, never a hit). */
+export const DIALPAD_OUTCOMES = ['interested', 'not_interested', 'call_back_later'] as const;
 /** An in-shop phone talk gets a 30-minute slot; a booked interview at the shop or by phone one hour. */
 const IN_SHOP_SLOT_MINUTES = 30;
 const PHONE_SLOT_MINUTES = 30;
@@ -137,6 +141,7 @@ export class FieldSellingService {
     private readonly fieldVisits: FieldVisitService,
     @Inject(TELEPHONY_PROVIDER) private readonly telephony: TelephonyProvider,
     private readonly legal: LegalDocumentService,
+    private readonly consents: ConsentService,
   ) {}
 
   // ---------------------------------------------------------------- access
@@ -392,6 +397,76 @@ export class FieldSellingService {
       changedFields: ['status', 'interviewType'], reason: reason ?? 'Candidate answered on the in-shop call',
     });
     return { interviewId: interview.id, status, hit: answer === 'no' };
+  }
+
+  // ------------------------------------------- calling from the phone's own dial pad
+
+  /**
+   * 8 Dec (owner): the field agent taps Call, the phone's dial pad opens with the number filled in, and
+   * when he is back in the app he says whether he made the call and how it went. No phone-system call
+   * record exists, so nothing here can be a hit, a no-pickup or a declined offer (only the phone system
+   * reports those). The number is shown to the agent (owner decision 8 Dec) and every showing is audited,
+   * with the last 4 digits only.
+   */
+  async startDialpadCall(actor: SellingActor, body: { vacancyId?: string; jobSeekerId?: string }) {
+    if (!body?.vacancyId || !body?.jobSeekerId) throw new BadRequestException('vacancyId and jobSeekerId are required');
+    const vacancy = await this.vacancyFor(actor, body.vacancyId);
+    this.assertCandidatesAllowed(vacancy);
+    const seeker = await this.prisma.jobSeeker.findFirst({
+      where: body.jobSeekerId.startsWith('JS-') ? { code: body.jobSeekerId } : { id: body.jobSeekerId },
+      select: { id: true, code: true, name: true, phone: true },
+    });
+    if (!seeker) throw new NotFoundException('Job seeker not found');
+    if (!(await this.suitableJob(seeker.id, vacancy.id))) {
+      throw new BadRequestException('This job seeker no longer suits the vacancy on every count');
+    }
+    if (await callsBlocked(this.prisma, { subjectType: 'job_seeker', subjectId: seeker.id })) {
+      throw new ForbiddenException('This person asked not to be called (do not call). A Team Lead can lift it.');
+    }
+    if (!(await this.consents.hasConsent('job_seeker', seeker.id, 'job_matching'))) {
+      throw new ForbiddenException('Consent for job_matching is required before calling a job seeker about job opportunities');
+    }
+    const now = this.clock.now();
+    const row = await this.prisma.fieldDialpadCall.create({
+      data: { staffId: actor.id, jobSeekerId: seeker.id, vacancyId: vacancy.id, startedAt: now },
+    });
+    await this.audit.log({
+      actorId: actor.id, action: 'field_dialpad.number_shown', entityType: 'JobSeeker', entityCode: seeker.code,
+      city: vacancy.city, after: { phoneLast4: phoneLast4(seeker.phone), vacancyId: vacancy.id, dialpadCallId: row.id },
+      changedFields: [], reason: 'Field agent opened the phone dial pad to call about a vacancy',
+    });
+    return { dialpadCallId: row.id, phone: seeker.phone, firstName: firstName(seeker.name) };
+  }
+
+  /** "Did you make the call?" — No closes it; Yes needs how it went. A note only, never a hit. */
+  async recordDialpadResult(
+    actor: SellingActor,
+    id: string,
+    body: { madeCall?: boolean; outcome?: string; note?: string },
+  ) {
+    if (typeof body?.madeCall !== 'boolean') throw new BadRequestException('madeCall must be true or false');
+    const row = await this.prisma.fieldDialpadCall.findUnique({ where: { id } });
+    if (!row || row.staffId !== actor.id) throw new NotFoundException('Call not found');
+    if (row.madeCall !== null) return { dialpadCallId: row.id, madeCall: row.madeCall, outcome: row.outcome };
+    let outcome: string | null = null;
+    if (body.madeCall) {
+      if (!(DIALPAD_OUTCOMES as readonly string[]).includes(body.outcome ?? '')) {
+        throw new BadRequestException('Pick how it went: interested, not interested or call back later');
+      }
+      outcome = body.outcome as string;
+    }
+    const note = body.note?.trim().slice(0, 500) || null;
+    const now = this.clock.now();
+    await this.prisma.fieldDialpadCall.update({
+      where: { id: row.id },
+      data: { madeCall: body.madeCall, outcome, note, resultAt: now },
+    });
+    await this.audit.log({
+      actorId: actor.id, action: 'field_dialpad.result_saved', entityType: 'FieldDialpadCall', entityCode: row.id,
+      after: { madeCall: body.madeCall, outcome, hasNote: Boolean(note) }, changedFields: ['madeCall', 'outcome'],
+      reason: 'Field agent said how the dial-pad call went',
+    });
+    return { dialpadCallId: row.id, madeCall: body.madeCall, outcome };
   }
 
   /** FA15e → FA15f: the agent hands his phone to the owner — the same recorded call. */

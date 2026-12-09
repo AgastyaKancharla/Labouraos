@@ -24,6 +24,7 @@ import { MatchingService } from '../vacancy/matching.service';
 import { InboundCallRouter } from '../telephony/inbound-call-router.service';
 import { TargetOverviewService } from '../target/target-overview.service';
 import { LeaderboardService } from '../target/leaderboard.service';
+import { loadAgentWaiting } from '../whatsapp-inbox/agent-waiting';
 import { SignupFactsService } from '../signup-tracker/signup-facts.service';
 import { scriptHintKey } from '../signup-tracker/signup-stage';
 import { CALL_TASK_KIND_SIGNUP_HELP } from '../../common/customer-auth/customer-app.constants';
@@ -754,13 +755,15 @@ export class CallWorkService {
   async home(user: JwtPayload) {
     const staffId = user.sub;
     const { ctx, items, stuck, newCallers } = await this.queue(staffId);
-    const [numbers, team, today, month, done, me] = await Promise.all([
+    const [numbers, team, today, month, done, me, whatsapp] = await Promise.all([
       this.todaysNumbers([staffId], ctx),
       this.teamAverages(staffId, ctx),
       this.attendance.today(staffId),
       this.monthTargets(user),
       this.doneToday(staffId, ctx),
       this.prisma.staff.findUnique({ where: { id: staffId }, select: { callRoutingPhone: true } }),
+      // 9 Dec 2026: WhatsApp and partner leads waiting for this agent, and those given to him while he was off shift.
+      loadAgentWaiting(this.prisma, staffId, ctx.now),
     ]);
     const policy = await this.pricing.current();
     const mine = numbers.get(staffId) ?? emptyNumbers();
@@ -787,6 +790,7 @@ export class CallWorkService {
       month,
       stuck,
       newCallers,
+      whatsapp,
       // Counts only: agents see their own people near a refund, without rupees (Phase 21 Task 7).
       nearRefund: {
         count: items.filter((i) => i.priority).length,
@@ -1345,6 +1349,7 @@ export class CallWorkService {
       endedAt: call.endedAt?.toISOString() ?? null,
       durationSec: call.durationSec,
       recorded: call.announcementPlayed,
+      direction: call.direction,
       agentOutcome: call.agentOutcome,
       noAnswer,
       next,

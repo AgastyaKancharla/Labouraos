@@ -42,3 +42,17 @@
   .tl-attn > :last-child { grid-column: 3; }
   .tl-photos { grid-template-columns: 1fr 1fr; }
 }
+
+/* T-Quality (9 Dec 2026): audit form, filters, call list */
+.tq-filters { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 18px; align-items: flex-end; }
+.tq-filters label { display: grid; gap: 4px; font-size: 12px; color: var(--text-faint); }
+.tq-form { display: grid; gap: 14px; margin-top: 12px; }
+.tq-group h4 { margin: 0 0 6px; font-size: 13px; color: var(--navy); }
+.tq-q { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.tq-q .tq-help { display: block; font-size: 11.5px; color: var(--text-faint); }
+.tq-opts { display: flex; gap: 4px; flex-wrap: wrap; }
+.tq-opts label { display: flex; gap: 4px; align-items: center; font-size: 12px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.tq-crit { border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; gap: 8px; }
+.tq-notice { background: #fff7e0; border: 1px solid #f0d58a; border-radius: 8px; padding: 8px 12px; font-size: 13px; }
+.tq-fail { color: var(--danger, #b3261e); font-weight: 700; }
+@media (max-width: 760px) { .tq-q { grid-template-columns: 1fr; } }

@@ -26,4 +26,10 @@ describe('error words (17 Nov)', () => {
     expect(top.code).toBe('PROFILE_EXISTS');
     expect(top.field('profileId')).toBe('p-1');
   });
+
+  it('9 Dec: a code WhatsApp did not take is said plainly, never "sent by SMS"', () => {
+    const err = apiErrorFromBody(409, { statusCode: 409, code: 'CODE_NOT_DELIVERED', message: 'x' });
+    expect(errorText(t, err)).toBe('Code not received on WhatsApp. Check the number has WhatsApp, then try again or ask your Team Lead.');
+    expect(translate('en', 'signIn.mobileWhy')).not.toMatch(/sms/i);
+  });
 });

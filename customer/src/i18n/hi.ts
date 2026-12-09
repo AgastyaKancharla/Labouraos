@@ -79,7 +79,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'verr.invalid': 'यह स्टेप खुल नहीं पाया। वापस जाएं और अपने स्टेप फिर से खोलें।',
   'verr.offline': 'अभी इंटरनेट नहीं है। कनेक्शन देखें और फिर कोशिश करें।',
   'verr.server': 'हमारी तरफ से कुछ गड़बड़ हो गई। एक मिनट बाद फिर कोशिश करें।',
-  'verr.code': 'यह कोड गलत है या खत्म हो गया है। SMS देखें, या नया कोड मंगाएं।',
+  'verr.code': 'यह कोड गलत है या खत्म हो गया है। WhatsApp देखें, या नया कोड मंगाएं।',
   'verr.tooMany': 'बहुत बार कोशिश हो गई। थोड़ा रुकें और फिर कोशिश करें।',
   'verr.generic': 'यह नहीं हो पाया। कृपया फिर कोशिश करें।',
   'verify.reconsent': 'हमने अपनी शर्तें बदली हैं। पहले होम स्क्रीन पर उन्हें मानें, फिर यहां लौटें।',
@@ -425,7 +425,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   'signIn.google.no_play_services': 'Google साइन इन के लिए इस फोन में Google Play services चाहिए। कृपया अपना मोबाइल नंबर इस्तेमाल करें।',
   'signIn.google.not_in_this_build': 'Google साइन इन सिर्फ इंस्टॉल किए हुए Laboura ऐप में चलता है। कृपया अपना मोबाइल नंबर इस्तेमाल करें।',
   'signIn.mobileTitle': 'मोबाइल नंबर',
-  'signIn.mobileWhy': 'यह नंबर आपका है, यह जांचने के लिए हम SMS से 6 अंकों का कोड भेजते हैं।',
+  'signIn.mobileWhy': 'यह नंबर आपका है, यह जांचने के लिए हम WhatsApp से 6 अंकों का कोड भेजते हैं।',
 
   'otp.mobile': 'मोबाइल नंबर',
   'otp.invalidMobile': '10 अंकों का मोबाइल नंबर डालें।',
@@ -863,7 +863,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
 
   'error.phoneInUse': 'इस मोबाइल नंबर पर पहले से दूसरा Laboura अकाउंट है। कृपया कॉल बैक मांगें, हम इसे ठीक कर देंगे।',
   'error.phoneNotVerified': 'कृपया पहले अपना मोबाइल नंबर जांचें।',
-  'error.otpInvalid': 'यह कोड सही नहीं है। SMS देखें और फिर कोशिश करें।',
+  'error.otpInvalid': 'यह कोड सही नहीं है। WhatsApp देखें और फिर कोशिश करें।',
   'error.otpInvalidLeft': 'यह कोड सही नहीं है। {left} कोशिश बाकी हैं।',
   'error.otpExpired': 'यह कोड खत्म हो गया है। नया कोड मंगाएं।',
   'error.otpLimit': 'बहुत बार कोशिश हो गई। कृपया थोड़ा रुककर फिर कोशिश करें।',

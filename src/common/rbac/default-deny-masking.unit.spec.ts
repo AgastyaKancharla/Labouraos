@@ -1,0 +1,88 @@
+import { CallHandler, ExecutionContext } from '@nestjs/common';
+import { lastValueFrom, of } from 'rxjs';
+import { PiiMaskingInterceptor } from './pii-masking.interceptor';
+import { ALL_STAFF_ROLES, RBAC_MATRIX } from './rbac.types';
+import { seesMoney } from './money-visibility';
+
+/**
+ * Default-deny (security, 9 Dec 2026): phone numbers and money are masked for every role that is not
+ * explicitly allowed, so a role added later (or one nobody has heard of) can never receive them by omission.
+ * Full numbers: the CEO only. Money: the roles the code knows (except Manager, who is money-blind).
+ */
+const FULL = '+919876543210';
+
+async function run(role: string | undefined, body: unknown): Promise<Record<string, unknown>> {
+  const interceptor = new PiiMaskingInterceptor();
+  const req: Record<string, unknown> = role === undefined ? {} : { user: { role, sub: 'x' } };
+  const context = { switchToHttp: () => ({ getRequest: () => req }) } as unknown as ExecutionContext;
+  const next: CallHandler = { handle: () => of(JSON.parse(JSON.stringify(body))) };
+  return (await lastValueFrom(await interceptor.intercept(context, next))) as Record<string, unknown>;
+}
+
+const KNOWN_ROLES = Array.from(new Set<string>([...ALL_STAFF_ROLES, ...Object.keys(RBAC_MATRIX)]));
+const UNKNOWN_ROLES = ['quality_auditor', 'intern', 'auditor', 'CEO', 'Ceo ', 'ceo ', 'admin', 'superuser', 'viewer', 'customer', 'future_role'];
+
+describe('default-deny phone and money masking', () => {
+  const body = { phone: FULL, whatsappPhone: FULL, feePaise: 49900, name: 'A' };
+
+  it('knows the six staff roles', () => {
+    expect(KNOWN_ROLES.sort()).toEqual(['call_agent', 'ceo', 'field_agent', 'finance', 'manager', 'team_lead']);
+  });
+
+  it.each(UNKNOWN_ROLES)('unknown role %p gets masked phones and no money', async (role) => {
+    const out = await run(role, body);
+    expect(JSON.stringify(out)).not.toContain(FULL);
+    expect(JSON.stringify(out)).not.toContain('9876543210');
+    expect(out.phone).toMatch(/3210$/);
+    expect(out.feePaise).toBeUndefined();
+    expect(seesMoney(role)).toBe(false);
+  });
+
+  it.each(KNOWN_ROLES.filter((r) => r !== 'ceo'))('known role %p never gets a full phone number', async (role) => {
+    const out = await run(role, body);
+    expect(JSON.stringify(out)).not.toContain('9876543210');
+  });
+
+  it('only the CEO gets the full number', async () => {
+    const out = await run('ceo', body);
+    expect(out.phone).toBe(FULL);
+    expect(out.feePaise).toBe(49900);
+  });
+
+  it('existing roles keep what they saw: agents and Team Leads keep money fields, Manager does not', async () => {
+    for (const role of ['call_agent', 'field_agent', 'team_lead', 'finance', 'ceo']) {
+      expect(seesMoney(role)).toBe(true);
+    }
+    expect(seesMoney('manager')).toBe(false);
+    expect(seesMoney(undefined)).toBe(true);
+  });
+});
+
+/**
+ * Audit feedback to agents (9 Dec 2026): the call-quality answers (call lists with the "Audited" badge, one call with
+ * every audit, an agent's own reviews) carry only the last 4 digits of the person's number, for every role but the
+ * CEO and for any role nobody has heard of. The routes' own e2e specs prove the real answers; this proves the
+ * interceptor holds for the shape they send even if a future field carries a full number.
+ */
+describe('default-deny masking on the call quality answers', () => {
+  const quality = {
+    rows: [{ id: 'c1', phoneLast4: '3210', audits: [{ id: 'a1', auditLabel: 'Team Lead audit', score: 90 }] }],
+    call: { id: 'c1', phoneLast4: '3210', contactPhone: FULL, with: 'JS-00001 · Suresh' },
+    reviews: [{ id: 'a1', callerPhone: FULL, thread: [{ text: 'Thanks' }] }],
+    // PR 3b: the audit's chat as the thread routes send it
+    chat: { auditId: 'a1', open: true, canPost: true, unread: 1, messages: [{ id: 'm1', kind: 'message', text: 'Thanks', by: { name: 'Anil', role: 'manager' }, mine: false, phone: FULL }] },
+  };
+  const flat = (value: unknown) => JSON.stringify(value);
+
+  it.each([...UNKNOWN_ROLES, ...KNOWN_ROLES.filter((r) => r !== 'ceo')])('role %p never gets a full number from a call quality answer', async (role) => {
+    const out = await run(role, quality);
+    expect(flat(out)).not.toContain('9876543210');
+    // Finance sees none of a number; every other role keeps the last 4.
+    if (role === 'finance') expect(flat(out)).not.toContain('3210');
+    else expect(flat(out)).toContain('3210');
+  });
+
+  it('the CEO is the only one who gets the full number', async () => {
+    expect(flat(await run('ceo', quality))).toContain(FULL);
+  });
+});

@@ -71,7 +71,7 @@ describe('Call agent attendance (CA14, CA14b, CA14c, CA14d)', () => {
     renderScreen(<Attendance />, path);
     expect(await screen.findByText('Good morning, Deepa')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start my day' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Sign in again' }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: 'Sign out and sign in again' }).length).toBeGreaterThanOrEqual(1);
   });
 
   it('the open day: status banner, tiles, the status select, the timeline and End my day (CA14b)', async () => {

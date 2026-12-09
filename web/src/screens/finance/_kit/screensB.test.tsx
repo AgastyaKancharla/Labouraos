@@ -297,6 +297,21 @@ describe('Tax (FN-Tax)', () => {
   });
 });
 
+describe('Month-end pack for the CA (FN-Reports)', () => {
+  it('picks the month before this one, downloads a sheet for it and the invoice ZIP', async () => {
+    const api = mockApi({ ...common, 'GET /finance/reports': { period: { from: '2026-10-31T18:30:00Z', to: '2026-11-11T06:30:00Z', month: '2026-11' }, profit: { revenue: { activationPaise: 0, activationCount: 0, placementFeePaise: 0, placementCount: 0, refundsPaise: 0, refundsCount: 0, netRevenuePaise: 0, gstCollectedPaise: 0 }, expenses: { billsPaise: 0, payoutsPaise: 0, salariesPaise: 0, salaryMonthsPending: [], totalPaise: 0 }, profitPaise: 0 }, cashFlow: { startPaise: 0, moneyInPaise: 0, moneyOutPaise: 0, out: { refundsAndPayoutsPaise: 0, expensesPaise: 0, salariesPaise: 0, returnedPaise: 0 }, endPaise: 0, daysClosed: 0, days: 1, note: '' } }, 'GET /finance/ca-pack/refunds.csv': 'Refund date\n' });
+    signInAs('finance');
+    renderScreen(<Reports />, { portal: 'finance', path: '/finance/reports', now: NOW });
+    expect(await screen.findByText('Month-end pack for the CA')).toBeInTheDocument();
+    expect(screen.getByLabelText('Month for the pack')).toHaveValue('2026-10');
+    const sheets = screen.getByRole('table', { name: 'Sheets for the CA' });
+    expect(within(sheets).getAllByRole('button', { name: 'Download' })).toHaveLength(4);
+    await userEvent.click(within(sheets).getAllByRole('button', { name: 'Download' })[2]);
+    await waitFor(() => expect(api.calls('GET /finance/ca-pack/refunds.csv')[0]?.query.get('month')).toBe('2026-10'));
+    expect(screen.getByRole('button', { name: 'Download all invoices (ZIP of PDFs)' })).toBeInTheDocument();
+  });
+});
+
 describe('Reports (FN-Reports)', () => {
   it('shows profit and loss and cash flow, and downloads the files for the CA', async () => {
     const api = mockApi({

@@ -56,7 +56,7 @@ export class CallController {
 
   @Get('calls/:id/recording')
   @UseGuards(JwtAuthGuard, RbacGuard, CallAccessGuard)
-  @RequireRoles('team_lead', 'manager', 'ceo')
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
   recording(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.calls.recordingLink({ id: req.user.sub, role: req.user.role }, id);
   }

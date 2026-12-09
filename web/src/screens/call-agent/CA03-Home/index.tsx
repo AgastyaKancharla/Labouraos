@@ -19,6 +19,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
 import { useNow } from '../../../lib/useNow';
 import { PersonRow } from '../_lib/PersonRow';
+import { MyQualityCard } from '../_quality/MyQualityCard';
+import { HomeSections } from './HomeSections';
 
 /**
  * Call agent Home — designs CA03-Home and CallAgentConsole. Call next (one
@@ -85,6 +87,10 @@ export default function CallAgentHome() {
       {data?.callRoutingPhoneSet === false && <CallRoutingPhoneCard isSet={false} onSaved={() => void home.refetch()} />}
 
       {home.error && <ErrorState error={home.error} onRetry={() => void home.refetch()} />}
+
+      <MyQualityCard />
+
+      {data && <HomeSections data={data} />}
 
       <div className="card lb-ca-stats" aria-label={t('ca.stat.title')}>
         {!data ? (

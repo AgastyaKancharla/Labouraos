@@ -116,6 +116,7 @@ export const managerSidebar: SidebarConfig = {
       label: 'navSection.admin',
       items: [
         { screen: 'MG-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
+        { screen: 'MG-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
         { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
         { screen: 'MG-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
         { screen: 'MG-Staff', label: 'nav.staffAndAccess', icon: 'teamAndAccess' },
@@ -205,6 +206,8 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA11-Targets', label: 'screen.CA11-Targets', icon: 'targets' },
+        // 9 Dec 2026: the reviews of his own calls; the badge counts new reviews and unread messages.
+        { screen: 'CA-MyQuality', label: 'screen.CA-MyQuality', icon: 'listenToCalls', badge: { tone: 'gold', source: 'my-quality-new', hint: 'New reviews and unread messages' } },
         { screen: 'CA14b-AttendanceActive', label: 'screen.CA14b-AttendanceActive', icon: 'attendance' },
       ],
     },

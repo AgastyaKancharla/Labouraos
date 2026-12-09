@@ -13,9 +13,51 @@ export function isStaleBuildError(error: unknown): boolean {
   return /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|ChunkLoadError|Unable to preload CSS/i.test(message);
 }
 
-/** Reloads the page for a stale build unless it already did so in the last minute. Returns whether it reloads. */
-export function reloadForNewVersion(error: unknown, now: number = Date.now(), reload: () => void = () => window.location.reload()): boolean {
-  if (!isStaleBuildError(error)) return false;
+/**
+ * 9 Dec 2026: a live call must never be dropped by a reload. While the phone is ringing or live (`setCallInProgress(true)`,
+ * from the phone provider) a stale-screen error does not reload: it is remembered, the bar says "A new version is ready. It
+ * loads after this call.", and the page reloads once the call has ended. Only a real stale-screen error waits like this, so
+ * a call that ends with nothing wrong never reloads the page.
+ */
+let callInProgress = false;
+let waitingReload: (() => void) | null = null;
+const listeners = new Set<() => void>();
+const tell = () => listeners.forEach((l) => l());
+
+export function isCallInProgress(): boolean {
+  return callInProgress;
+}
+
+/** True while a new version is waiting for the call to end. */
+export function isNewVersionWaiting(): boolean {
+  return waitingReload !== null;
+}
+
+export function subscribeNewVersionWaiting(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
+/** The phone says whether a call is ringing or live. When it ends, a reload that waited for it runs. */
+export function setCallInProgress(active: boolean): void {
+  if (callInProgress === active) return;
+  callInProgress = active;
+  if (!active && waitingReload) {
+    const run = waitingReload;
+    waitingReload = null;
+    tell();
+    run();
+  }
+}
+
+/** Forgets everything (tests). */
+export function resetStaleBuildForTests(): void {
+  callInProgress = false;
+  waitingReload = null;
+  listeners.clear();
+}
+
+function reloadOncePerMinute(now: number, reload: () => void): boolean {
   let last = 0;
   try {
     last = Number(window.sessionStorage.getItem(KEY) ?? 0) || 0;
@@ -27,6 +69,20 @@ export function reloadForNewVersion(error: unknown, now: number = Date.now(), re
   }
   reload();
   return true;
+}
+
+/**
+ * Reloads the page for a stale build unless it already did so in the last minute. Returns whether the error is handled
+ * (the page reloads now, or after the call that is running). During a call nothing reloads until the call ends.
+ */
+export function reloadForNewVersion(error: unknown, now: number = Date.now(), reload: () => void = () => window.location.reload()): boolean {
+  if (!isStaleBuildError(error)) return false;
+  if (callInProgress) {
+    waitingReload = () => void reloadOncePerMinute(Date.now(), reload);
+    tell();
+    return true;
+  }
+  return reloadOncePerMinute(now, reload);
 }
 
 /** Wraps a screen loader: a stale-build failure reloads the page (and waits) instead of crashing the screen. */

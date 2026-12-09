@@ -26,7 +26,7 @@ import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { LeadCallService, issueRegistrationPrefill } from './lead-call.service';
 import { WhatsAppEventsService } from './whatsapp-events.service';
 import { OwnTeam } from '../../common/rbac/own-team';
-import { LeadAgent, loadLeadAgents, ownAgentsOf, pickLeadAgent } from './lead-assignment';
+import { LeadAgent, OWNER_ESCALATION_SECONDS, loadLeadAgents, ownAgentsOf, pickLeadAgent } from './lead-assignment';
 import { PricingService } from '../pricing/pricing.service';
 import { InboundWhatsAppMessage, ParsedWhatsAppWebhook } from './meta-webhook';
 import { markAppLeadContacted, pickUpAppLeads } from '../referral/referral-lead-sync';
@@ -53,6 +53,9 @@ export const CONVERSATION_SUBJECT = 'whatsapp_conversation';
 export const WAITING_NOTIFICATION_KIND = 'whatsapp_waiting' as const;
 export const LINK_FAILED_NOTIFICATION_KIND = 'whatsapp_link_failed' as const;
 export const LEAD_WAITING_NOTIFICATION_KIND = 'referral_lead_waiting' as const;
+/** 9 Dec 2026: an owner-assigned item waited 2 working hours untouched: the Team Lead gets this bell once and the item stays with its owner (kind names kept from the first version, which moved it). */
+export const ESCALATED_NOTIFICATION_KIND = 'whatsapp_escalated' as const;
+export const LEAD_ESCALATED_NOTIFICATION_KIND = 'referral_lead_escalated' as const;
 export const REFERRAL_LEAD_SUBJECT = 'referral_lead';
 /** "Send on WhatsApp": live links one person may get in 24 hours. */
 export const WHATSAPP_LINKS_PER_DAY = 3;
@@ -180,6 +183,11 @@ export class WhatsAppInboxService {
           waitingWorkSeconds: keepsWaiting ? conversation.waitingWorkSeconds : 0,
           teamLeadAlertedAt: keepsWaiting ? conversation.teamLeadAlertedAt : null,
           managerAlertedAt: keepsWaiting ? conversation.managerAlertedAt : null,
+          // A fresh wait starts a fresh 2-hour owner clock and gives the item back to its owner.
+          ownerWaitSeconds: keepsWaiting ? conversation.ownerWaitSeconds : 0,
+          ownerWaitCountedAt: keepsWaiting ? conversation.ownerWaitCountedAt : null,
+          escalatedAt: keepsWaiting ? conversation.escalatedAt : null,
+          escalatedFromStaffId: keepsWaiting ? conversation.escalatedFromStaffId : null,
           subjectType: !conversation.subjectId && subject ? subject.type : conversation.subjectType,
           subjectId: !conversation.subjectId && subject ? subject.id : conversation.subjectId,
           // A new message after closing opens the lead again.
@@ -241,29 +249,48 @@ export class WhatsAppInboxService {
   }
 
   /**
-   * Hands the conversation to an agent (rev 202, like missed calls): the
-   * person's own agent if on shift, else the on-shift agent with the fewest
-   * open items. A conversation already with an agent who is on shift stays.
-   * With nobody on shift it waits for the next shift and, on an inbound
-   * message, the person gets the "an agent will call you when our next shift starts" reply.
+   * Hands the conversation to an agent (rev 202, like missed calls; owner
+   * decision 9 Dec 2026): the person's own agent KEEPS it, on shift or not
+   * (it shows in their dashboard when they sign in). Only when the own agent
+   * is gone (not an active call agent) or on a leave day does it go to the
+   * on-shift agent with the fewest open items (that item only). With nobody
+   * on shift and no own agent it still goes to the active call agent with the
+   * fewest open items; it stays unassigned only with no call agent at all.
+   * When the agent it lands with is not on shift, an inbound message gets the
+   * "an agent will call you when our next shift starts" reply.
    */
   private async assign(conversation: WhatsAppConversation, now: Date, options: { allowAutoReply: boolean; agents?: LeadAgent[] }) {
     const agents = options.agents ?? (await this.leadAgentsAt(now));
     const current = conversation.assignedStaffId ? agents.find((a) => a.id === conversation.assignedStaffId) : undefined;
     if (current?.onShift) return conversation;
+    // A Team Lead's choice ("manual") or an agent's own "take" stays while that agent is working that day.
+    if (current && !current.onLeave && (conversation.assignmentReason === 'manual' || conversation.assignmentReason === 'taken')) return conversation;
     const own = await ownAgentsOf(this.prisma, conversation.subjectType, conversation.subjectId);
-    const pick = pickLeadAgent(agents, [...own, conversation.assignedStaffId]);
+    const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(conversation.escalatedFromStaffId), keepId: conversation.assignedStaffId });
     if (pick) {
-      const updated = await this.prisma.whatsAppConversation.update({
-        where: { id: conversation.id },
-        data: { assignedStaffId: pick.staffId, assignedAt: now, assignmentReason: pick.reason },
-      });
-      const agent = agents.find((a) => a.id === pick.staffId);
-      if (agent) {
-        agent.openItems += conversation.assignedStaffId === pick.staffId ? 0 : 1;
-        agent.lastAssignedAt = now;
+      const picked = agents.find((a) => a.id === pick.staffId);
+      let result = conversation;
+      if (conversation.assignedStaffId !== pick.staffId) {
+        result = await this.prisma.whatsAppConversation.update({
+          where: { id: conversation.id },
+          data: {
+            assignedStaffId: pick.staffId,
+            assignedAt: now,
+            assignmentReason: pick.reason,
+            // A new holder starts a new owner clock.
+            ownerWaitSeconds: 0,
+            ownerWaitCountedAt: now,
+          },
+        });
+        if (picked) {
+          picked.openItems += 1;
+          picked.lastAssignedAt = now;
+        }
       }
-      return updated;
+      if (picked && !picked.onShift && options.allowAutoReply && (!result.autoReplyAt || now.getTime() - result.autoReplyAt.getTime() >= AUTO_REPLY_GAP_MS)) {
+        await this.sendAutoReply(result, now);
+      }
+      return result;
     }
     if (options.allowAutoReply && (!conversation.autoReplyAt || now.getTime() - conversation.autoReplyAt.getTime() >= AUTO_REPLY_GAP_MS)) {
       await this.sendAutoReply(conversation, now);
@@ -315,6 +342,7 @@ export class WhatsAppInboxService {
     let leadsAssigned = 0;
     let teamLeadBells = 0;
     let managerBells = 0;
+    let escalated = 0;
 
     const open = await this.prisma.whatsAppConversation.findMany({
       where: { status: 'open' },
@@ -354,6 +382,8 @@ export class WhatsAppInboxService {
             managerAlertedAt: bells.manager ? now : conversation.managerAlertedAt,
           },
         });
+        // 9 Dec 2026: an owner-assigned message untouched for 2 working hours rings the Team Lead once; it never moves by itself.
+        if (await this.ownerClockAndEscalate('conversation', conversation, agents, now)) escalated += 1;
       }
     }
 
@@ -372,7 +402,7 @@ export class WhatsAppInboxService {
       if (!pick) continue;
       const done = await this.prisma.referralLead.updateMany({
         where: { id: lead.id, assignedStaffId: null, status: 'open' },
-        data: { assignedStaffId: pick.staffId, assignedAt: now },
+        data: { assignedStaffId: pick.staffId, assignedAt: now, assignmentReason: pick.reason, ownerWaitSeconds: 0, ownerWaitCountedAt: now },
       });
       if (done.count > 0) {
         leadsAssigned += 1;
@@ -385,7 +415,75 @@ export class WhatsAppInboxService {
       }
     }
     const leadFollowUp = await this.followUpLeads(agents, anyOnShift, now);
-    return { open: open.length, matched, assigned, leadsAssigned, appLeadsPicked, leadsMoved: leadFollowUp.moved, leadBells: leadFollowUp.bells, teamLeadBells, managerBells, anyOnShift };
+    escalated += leadFollowUp.escalated;
+    return { open: open.length, matched, assigned, leadsAssigned, appLeadsPicked, escalated, leadsMoved: leadFollowUp.moved, leadBells: leadFollowUp.bells, teamLeadBells, managerBells, anyOnShift };
+  }
+
+  /**
+   * Owner decision 9 Dec 2026: an item that went to its owner (reason own_agent) is NEVER moved by the
+   * sweep. When it is still untouched (no agent reply, or no first call for a partner's lead) after 2
+   * working hours of the owner's shift time, the owner's Team Lead gets one info bell and the item is
+   * marked "waiting too long" (`escalatedAt`; `escalatedFromStaffId` stays empty) so the Team Lead
+   * overview shows it and he can reassign it by hand. The clock counts only while the holder's shift
+   * hours run (signed in or not, never on a leave day). Returns true when the bell went out.
+   */
+  private async ownerClockAndEscalate(
+    kind: 'conversation' | 'lead',
+    item: {
+      id: string;
+      assignedStaffId: string | null;
+      assignedAt: Date | null;
+      assignmentReason: string | null;
+      escalatedAt: Date | null;
+      ownerWaitSeconds: number;
+      ownerWaitCountedAt: Date | null;
+      waitingSince?: Date | null;
+      createdAt?: Date;
+      name?: string;
+    },
+    agents: LeadAgent[],
+    now: Date,
+  ): Promise<boolean> {
+    if (item.assignmentReason !== 'own_agent' || !item.assignedStaffId || item.escalatedAt) return false;
+    const holder = agents.find((a) => a.id === item.assignedStaffId);
+    const started = Math.max(item.assignedAt?.getTime() ?? 0, (kind === 'conversation' ? item.waitingSince : item.createdAt)?.getTime() ?? 0);
+    const from = (item.ownerWaitCountedAt ?? new Date(started)).getTime();
+    const step = holder?.inShiftWindow ? Math.min(MAX_WAIT_STEP_SECONDS, Math.max(0, Math.floor((now.getTime() - from) / 1000))) : 0;
+    const waited = item.ownerWaitSeconds + step;
+    const table = (kind === 'conversation' ? this.prisma.whatsAppConversation : this.prisma.referralLead) as typeof this.prisma.referralLead;
+    if (waited < OWNER_ESCALATION_SECONDS) {
+      await table.updateMany({
+        where: { id: item.id, assignedStaffId: item.assignedStaffId },
+        data: { ownerWaitSeconds: waited, ownerWaitCountedAt: now },
+      });
+      return false;
+    }
+    // Mark it once; the owner stays. The conditional update makes a repeated sweep a no-op.
+    const marked = await table.updateMany({
+      where: { id: item.id, assignedStaffId: item.assignedStaffId, escalatedAt: null },
+      data: { escalatedAt: now, ownerWaitSeconds: waited, ownerWaitCountedAt: now },
+    });
+    if (marked.count === 0) return false;
+    const owner = await this.prisma.staff.findUnique({ where: { id: item.assignedStaffId }, select: { code: true, name: true } });
+    const ownerName = owner ? `${owner.code} ${owner.name}` : 'the agent';
+    const who = kind === 'conversation' ? await this.displayName(item as unknown as WhatsAppConversation) : (item.name ?? 'Partner lead');
+    const chain = await this.scope.chainOf(item.assignedStaffId);
+    const recipients = chain.teamLead
+      ? [chain.teamLead.id]
+      : (await this.prisma.staff.findMany({ where: { role: 'team_lead', status: 'active' }, select: { id: true } })).map((r) => r.id);
+    const bellKind = kind === 'conversation' ? ESCALATED_NOTIFICATION_KIND : LEAD_ESCALATED_NOTIFICATION_KIND;
+    for (const recipientStaffId of recipients) {
+      await this.notifications.open({
+        recipientStaffId,
+        kind: bellKind,
+        title: `${kind === 'conversation' ? 'WhatsApp' : 'Partner lead'} waiting too long (2 hours) · ${who}`,
+        body: `Still with ${ownerName}, nobody has touched it in 2 working hours. It has not moved; reassign it if you want.`,
+        link: notificationLink('team_lead', bellKind),
+        subjectType: kind === 'conversation' ? CONVERSATION_SUBJECT : REFERRAL_LEAD_SUBJECT,
+        subjectId: item.id,
+      }, now);
+    }
+    return true;
   }
 
   /** Team Lead bell after 15 working minutes unanswered, the Manager after 2 hours. */
@@ -445,6 +543,7 @@ export class WhatsAppInboxService {
   private async followUpLeads(agents: LeadAgent[], anyOnShift: boolean, now: Date) {
     let moved = 0;
     let bells = 0;
+    let escalated = 0;
     const leads = await this.prisma.referralLead.findMany({
       where: { status: 'open' },
       orderBy: { createdAt: 'asc' },
@@ -452,11 +551,16 @@ export class WhatsAppInboxService {
     });
     for (let lead of leads) {
       const holder = lead.assignedStaffId ? agents.find((a) => a.id === lead.assignedStaffId) : undefined;
-      if (lead.assignedStaffId && !holder?.onShift && !lead.firstCalledAt) {
+      // The owner keeps a lead off shift (9 Dec 2026); it moves only when the holder is gone, on a leave day or an escalated holder went off shift.
+      const holderStays = Boolean(holder) && !holder!.onLeave && (holder!.onShift || lead.assignmentReason === 'manual' || lead.assignmentReason === 'taken');
+      if (lead.assignedStaffId && !holderStays && !lead.firstCalledAt) {
         const own = await ownAgentsOf(this.prisma, 'referral', lead.referralId);
-        const pick = pickLeadAgent(agents, own.filter((id) => id !== lead.assignedStaffId));
-        if (pick) {
-          lead = await this.prisma.referralLead.update({ where: { id: lead.id }, data: { assignedStaffId: pick.staffId, assignedAt: now } });
+        const pick = pickLeadAgent(agents, own, { skipOwner: Boolean(lead.escalatedFromStaffId), keepId: lead.assignedStaffId });
+        if (pick && pick.staffId !== lead.assignedStaffId) {
+          lead = await this.prisma.referralLead.update({
+            where: { id: lead.id },
+            data: { assignedStaffId: pick.staffId, assignedAt: now, assignmentReason: pick.reason, ownerWaitSeconds: 0, ownerWaitCountedAt: now },
+          });
           moved += 1;
           const agent = agents.find((a) => a.id === pick.staffId);
           if (agent) {
@@ -485,8 +589,9 @@ export class WhatsAppInboxService {
           managerAlertedAt: rang.manager ? now : lead.managerAlertedAt,
         },
       });
+      if (await this.ownerClockAndEscalate('lead', lead, agents, now)) escalated += 1;
     }
-    return { moved, bells };
+    return { moved, bells, escalated };
   }
 
   /** A lead was called or closed: its wait stops and its bells clear. */
@@ -500,7 +605,7 @@ export class WhatsAppInboxService {
     if (!lead || lead.status !== 'open' || lead.assignedStaffId !== actor.id) throw new NotFoundException('Lead not found');
     const placed = await this.leadCalls.call(actor, lead.phone, { type: REFERRAL_LEAD_SUBJECT, id: lead.id });
     const now = this.clock.now();
-    await this.prisma.referralLead.updateMany({ where: { id: lead.id, firstCalledAt: null }, data: { firstCalledAt: now } });
+    await this.prisma.referralLead.updateMany({ where: { id: lead.id, firstCalledAt: null }, data: { firstCalledAt: now, escalatedAt: null } });
     await this.leadHandled(lead.id, actor.id, 'called', now);
     return placed;
   }
@@ -635,6 +740,10 @@ export class WhatsAppInboxService {
         waitingWorkMinutes: Math.floor(r.waitingWorkSeconds / 60),
         ...this.windowOf(r, now),
         assignedTo: staff.find((s) => s.id === r.assignedStaffId) ?? null,
+        // 9 Dec 2026 (additive): when and why it went to this agent; set when it waited 2 working hours untouched (it stays with its owner).
+        assignedAt: r.assignedAt?.toISOString() ?? null,
+        assignmentReason: r.assignmentReason ?? null,
+        escalatedAt: r.escalatedAt?.toISOString() ?? null,
         autoReplied: Boolean(r.autoReplyAt && r.waitingSince && r.autoReplyAt >= r.waitingSince),
       });
     }
@@ -965,6 +1074,7 @@ export class WhatsAppInboxService {
         waitingWorkSeconds: 0,
         teamLeadAlertedAt: null,
         managerAlertedAt: null,
+        escalatedAt: null,
       },
     });
     await this.notifications.clear(
@@ -1109,7 +1219,7 @@ export class WhatsAppInboxService {
     const now = this.clock.now();
     await this.prisma.whatsAppConversation.update({
       where: { id: conversation.id },
-      data: { assignedStaffId: target.id, assignedAt: now, assignmentReason: 'manual' },
+      data: { assignedStaffId: target.id, assignedAt: now, assignmentReason: 'manual', escalatedAt: null, escalatedFromStaffId: null },
     });
     await this.audit.log({
       actorId: actor.id,
@@ -1163,6 +1273,14 @@ export class WhatsAppInboxService {
       this.prisma.referralLead.count({ where: { status: 'open', assignedStaffId: null } }),
     ]);
     const waiting = rows.filter((r) => r.waitingSince);
+    // 9 Dec 2026: everything waiting for each agent, an absent one's too (the Team Lead sees it and reassigns with
+    // POST /whatsapp/conversations/:id/assign and POST /referral-leads/:id/assign).
+    const waitingLeads = await this.prisma.referralLead.findMany({
+      where: { status: 'open', firstCalledAt: null, assignedStaffId: team ? { in: team } : { not: null } },
+      orderBy: { createdAt: 'asc' },
+      take: 500,
+      select: { id: true, name: true, assignedStaffId: true, assignedAt: true, assignmentReason: true, createdAt: true, escalatedAt: true },
+    });
     const waitingList = [];
     for (const r of waiting.slice(0, 20)) {
       waitingList.push({
@@ -1181,12 +1299,44 @@ export class WhatsAppInboxService {
       closedLast24h: closedToday,
       referralLeadsOpen: leadsOpen,
       referralLeadsUnassigned: leadsUnassigned,
+      waitingTooLong: waiting.filter((r) => r.escalatedAt).length + waitingLeads.filter((l) => l.escalatedAt).length,
       onShift: agents.filter((a) => a.onShift).length,
-      agents: agents.map((a) => ({
-        ...staff.find((s) => s.id === a.id)!,
-        onShift: a.onShift,
-        open: rows.filter((r) => r.assignedStaffId === a.id).length,
-        waiting: waiting.filter((r) => r.assignedStaffId === a.id).length,
+      agents: await Promise.all(agents.map(async (a) => {
+        const mine = waiting.filter((r) => r.assignedStaffId === a.id);
+        const myLeads = waitingLeads.filter((l) => l.assignedStaffId === a.id);
+        const waitingItems = [];
+        for (const r of mine.slice(0, 20)) {
+          waitingItems.push({
+            kind: 'conversation' as const,
+            id: r.id,
+            name: await this.displayName(r),
+            waitingSince: r.waitingSince!.toISOString(),
+            assignedAt: r.assignedAt?.toISOString() ?? null,
+            assignmentReason: r.assignmentReason ?? null,
+            waitingTooLongAt: r.escalatedAt?.toISOString() ?? null,
+          });
+        }
+        for (const l of myLeads.slice(0, 20)) {
+          waitingItems.push({
+            kind: 'referral_lead' as const,
+            id: l.id,
+            name: l.name,
+            waitingSince: l.createdAt.toISOString(),
+            assignedAt: l.assignedAt?.toISOString() ?? null,
+            assignmentReason: l.assignmentReason ?? null,
+            waitingTooLongAt: l.escalatedAt?.toISOString() ?? null,
+          });
+        }
+        return {
+          ...staff.find((s) => s.id === a.id)!,
+          onShift: a.onShift,
+          onLeave: Boolean(a.onLeave),
+          open: rows.filter((r) => r.assignedStaffId === a.id).length,
+          waiting: mine.length,
+          leadsWaiting: myLeads.length,
+          waitingTooLong: mine.filter((r) => r.escalatedAt).length + myLeads.filter((l) => l.escalatedAt).length,
+          waitingItems,
+        };
       })),
       waitingList,
     };

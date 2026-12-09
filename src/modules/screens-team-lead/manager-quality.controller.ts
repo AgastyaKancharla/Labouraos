@@ -1,0 +1,52 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Request } from 'express';
+import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
+import { JwtPayload } from '../../common/auth/jwt-payload.interface';
+import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
+import { RbacGuard } from '../../common/rbac/rbac.guard';
+import { RequireRoles } from '../../common/rbac/roles.decorator';
+import { TeamLeadQualityService } from './team-lead-quality.service';
+
+type Authed = Request & { user: JwtPayload };
+
+/**
+ * MG-Quality (9 Dec 2026): the Manager's call audits. Same console as the Team Lead's, but over his whole reporting
+ * tree: every agent and Team Lead under him, any call in it (spot checks). Another Manager's people are 404, his own
+ * calls 403 (only the CEO audits a Manager's calls). Managers only; phone numbers are last 4 digits and no money.
+ */
+@Controller('manager/quality')
+@UseGuards(JwtAuthGuard, RbacGuard)
+@RequireRoles('manager')
+@UseInterceptors(PiiMaskingInterceptor)
+export class ManagerQualityController {
+  constructor(private readonly quality: TeamLeadQualityService) {}
+
+  private actor(req: Authed) {
+    return { id: req.user.sub, role: req.user.role };
+  }
+
+  @Get()
+  @RequireRoles('manager')
+  board(@Req() req: Authed, @Query() query: { from?: string; to?: string }) {
+    return this.quality.board(this.actor(req), query);
+  }
+
+  @Get('agents/:staffId/calls')
+  @RequireRoles('manager')
+  agentCalls(@Req() req: Authed, @Param('staffId') staffId: string, @Query() query: Record<string, unknown>) {
+    return this.quality.agentCalls(this.actor(req), staffId, query);
+  }
+
+  @Get('calls/:callId')
+  @RequireRoles('manager')
+  call(@Req() req: Authed, @Param('callId') callId: string) {
+    return this.quality.callDetail(this.actor(req), callId);
+  }
+
+  @Post('calls/:callId/audit')
+  @HttpCode(HttpStatus.OK)
+  @RequireRoles('manager')
+  audit(@Req() req: Authed, @Param('callId') callId: string, @Body() body: Record<string, unknown>) {
+    return this.quality.saveAudit(this.actor(req), callId, body ?? {});
+  }
+}

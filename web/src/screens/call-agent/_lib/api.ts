@@ -95,6 +95,17 @@ export interface MonthTargets {
   refundRate: MetricView & { matured: number | null };
 }
 
+/** A WhatsApp conversation or partner lead waiting for this agent (9 Dec 2026). */
+export interface WaitingRow {
+  kind: 'conversation' | 'referral_lead';
+  id: string;
+  name: string;
+  maskedPhone: string;
+  waitingSince: string;
+  assignedAt: string | null;
+  assignmentReason: string | null;
+}
+
 export interface HomeData {
   now: string;
   attendanceStatus: string | null;
@@ -116,6 +127,8 @@ export interface HomeData {
   stuck: StuckRow[];
   /** Older answers leave it out. */
   newCallers?: NewCallerRow[];
+  /** 9 Dec 2026: WhatsApp / partner leads waiting for him; `waitingForYou` were given to him while he was off shift. Older answers leave it out. */
+  whatsapp?: { waiting: WaitingRow[]; waitingForYou: WaitingRow[] };
   nearRefund: { count: number; windowDays: number };
   /** `ref` (23 Nov): the person the row opens (a vacancy opens its business). */
   doneToday: Array<{ kind: string; at: string; name: string; code: string | null; ref?: string | null; status: string; extra: string | null }>;
@@ -278,6 +291,8 @@ export interface CallState {
   endedAt: string | null;
   durationSec: number | null;
   recorded: boolean;
+  /** outbound or inbound (older servers leave it out). */
+  direction?: string | null;
   agentOutcome: string | null;
   noAnswer: null | {
     endedAt: string;

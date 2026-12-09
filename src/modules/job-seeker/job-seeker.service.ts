@@ -2,7 +2,7 @@ import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
 import { OwnTeam, peopleOwnedBy } from '../../common/rbac/own-team';
-import { managerRecordWheres } from '../../common/rbac/manager-scope';
+import { managerRecordWheres, managerSeesRecord } from '../../common/rbac/manager-scope';
 import { assertNoOpenBanReview, assertNotBanned, BANNED_MESSAGE } from '../conduct/permanent-ban.check';
 import { Prisma } from '@prisma/client';
 import {
@@ -1390,6 +1390,13 @@ export class JobSeekerService {
     });
     if (!actor) {
       throw new NotFoundException(`Staff '${actorId}' not found`);
+    }
+    // A Manager erases only a record in his own reporting tree or one with no owner yet (AGENTS.md §7); another tree's is 404.
+    if (actor.role === 'manager') {
+      const wheres = await managerRecordWheres(this.prisma, actor.id);
+      if (!(await managerSeesRecord(this.prisma, wheres, 'job_seeker', id))) {
+        throw new NotFoundException('Job seeker not found');
+      }
     }
 
     const res = await this.anonymisationService.anonymise(

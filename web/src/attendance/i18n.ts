@@ -55,7 +55,7 @@ export const attendanceEn = {
   'att.banner.startOfDayOffice': 'Pick your status to start work. Start of day doesn’t count as production.',
   'att.banner.startWork': 'Start work — Active',
   'att.banner.signInStarts': 'Your day starts when you sign in. Sign out and sign in again to start it.',
-  'att.banner.signInAgain': 'Sign in again',
+  'att.banner.signInAgain': 'Sign out and sign in again',
   'att.start.signInNote': 'Your attendance day starts when you sign in; you then pick your status.',
 
   // CA14 — before the day starts

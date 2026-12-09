@@ -280,7 +280,7 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
 
   // ---------------------------------------------------------------- calls, missed calls, follow-ups
   'CallController.recording': {
-    reason: "CallAccessGuard: a Team Lead hears only their team's calls; agents are not admitted.",
+    reason: "CallAccessGuard: a Team Lead hears only their team's calls; a call agent only his own call once it is audited (CallService.canListen); a field agent is not admitted.",
     test: 'modules/call/call-scope.e2e.spec.ts',
     proof: 'get(`/calls/${ids.callB}/recording`, tokens.TLA)',
   },
@@ -400,6 +400,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     reason: 'Only the agent who made the call records the answer.',
     test: 'modules/field-selling/field-selling.spec.ts',
     proof: '// POST /field-selling/calls/:id/answer: another field agent is refused (403)',
+  },
+  'FieldSellingController.dialpadResult': {
+    reason: 'Only the agent who opened the dial pad saves how the call went.',
+    test: 'modules/field-selling/field-selling.spec.ts',
+    proof: '// POST /field-selling/dialpad-calls/:id/result: another field agent is refused (404)',
   },
   'FieldSellingController.missedCall': {
     reason: 'Only the agent who made the call sees what happened after it went unanswered.',
@@ -633,9 +638,51 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// POST /team-lead/visits/:id/check: TL from another team is refused (404)',
   },
   'TeamLeadController.score': {
-    reason: "Only a call made by the Team Lead's own team.",
+    reason: 'Closed for every call (410): the six-tick score was replaced by the audit form.',
     test: 'modules/screens-team-lead/team-lead.e2e.spec.ts',
     proof: "post(lead, `/team-lead/quality/${theirs.id}/score`",
+  },
+  'TeamLeadController.qualityAgentCalls': {
+    reason: "Only an agent of the Team Lead's own team (TeamLeadScreensService.requireMember); another team's agent is 404.",
+    test: 'modules/screens-team-lead/team-lead-quality.e2e.spec.ts',
+    proof: '// quality: another team agent calls are 404',
+  },
+  'TeamLeadController.qualityCall': {
+    reason: "Only a call by the Team Lead's own team (404 otherwise); his own call is 403.",
+    test: 'modules/screens-team-lead/team-lead-quality.e2e.spec.ts',
+    proof: '// quality: call detail of another team is 404, own call is 403',
+  },
+  'TeamLeadController.auditCall': {
+    reason: "Only a call by the Team Lead's own team (404 otherwise); his own call is 403.",
+    test: 'modules/screens-team-lead/team-lead-quality.e2e.spec.ts',
+    proof: '// quality: audit of another team call is 404, own call is 403',
+  },
+
+  // ---------------------------------------------------------------- audit feedback to agents (9 Dec 2026)
+  'MyQualityController.detail': {
+    reason: "An agent reads only audits of his own calls that were shared with him (MyQualityService.ownShared: staffId = the signed-in person and sharedAt passed); another agent's audit, an unshared one and an unknown id are all 404.",
+    test: 'modules/quality-feedback/my-quality.e2e.spec.ts',
+    proof: "// my quality: another agent's audit is 404",
+  },
+  'MyQualityController.acknowledge': {
+    reason: "Same own-and-shared check as the detail (MyQualityService.ownShared); another agent's audit is 404 and nothing changes.",
+    test: 'modules/quality-feedback/my-quality.e2e.spec.ts',
+    proof: "// my quality acknowledge: another agent's audit is 404",
+  },
+  'MyQualityController.message': {
+    reason: "An agent posts only in the chat of an audit of his own calls that was shared with him (AuditThreadService.access, asAgent: staffId = the signed-in person and sharedAt passed); another agent's audit, an unshared one and an unknown id are 404 and nothing is written.",
+    test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
+    proof: "// audit chat agent door: another agent's audit is 404",
+  },
+  'AuditThreadController.read': {
+    reason: "A Team Lead reads the chat only of audits of his own team's agents (OwnTeam) or of a call he audited; a Manager only within his tree (managerTreeIds) or a call he audited; the CEO everywhere. Another team's or tree's audit is 404; everyone else is refused by role.",
+    test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
+    proof: "// audit chat staff door read: another team's audit is 404",
+  },
+  'AuditThreadController.post': {
+    reason: "Same access check as reading the chat (AuditThreadService.access); another team's or tree's audit is 404 and nothing is written.",
+    test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
+    proof: "// audit chat staff door post: another team's audit is 404",
   },
 
   // ---------------------------------------------------------------- app sign-ups (customer app)

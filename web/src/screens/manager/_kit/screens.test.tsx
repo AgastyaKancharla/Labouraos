@@ -19,6 +19,7 @@ import Targets from '../MG-Targets';
 import Reports from '../MG-Reports';
 import LoginCodes from '../MG-LoginCodes';
 import Notifications from '../MG-Notifications';
+import Quality from '../MG-Quality';
 
 const NOW = new Date('2026-11-09T12:30:00Z'); // 18:00 IST, 9 Nov
 const common = {
@@ -722,5 +723,33 @@ describe('Targets, reports, login codes, notifications', () => {
     await userEvent.type(within(d).getByRole('textbox'), 'Selfie is a photo of a photo');
     await userEvent.click(within(d).getByRole('button', { name: /Flag JS-00420 as fake/ }));
     await waitFor(() => expect(api.calls('POST /identity/job-seekers/g1/registration-check')[0].body).toEqual({ verdict: 'fake', note: 'Selfie is a photo of a photo' }));
+  });
+});
+
+describe('Call quality for a Manager (MG-Quality)', () => {
+  const lead = { id: 'tl1', code: 'TL-1', name: 'Ravi Shankar', role: 'team_lead' };
+  const agent = { id: 'ca1', code: 'CA-1', name: 'Sneha K', role: 'call_agent' };
+  const bits = { calls: 5, in: 1, out: 4, notAnswered: 1, unanswered: 1, answered: 4, dead: 1, short: 1, medium: 1, long: 1, avgTalkSec: 90, audited: 0, auditsDone: 1, auditsTarget: 3, auditsLeft: 2, score: null, criticalFails: 0, openFlags: 0, dialpad: null };
+  const form = { version: 2, passMark: 80, weeklyTarget: 3, groups: [], questions: [], criticalItems: [], coachingActions: ['none'] };
+
+  it('lists his Team Leads and agents from /manager/quality, never the Team Lead route, and opens a call list', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /manager/quality': {
+        form, range: { from: '2026-11-01', to: '2026-11-09' },
+        summary: { auditsLeft: 7, auditsTarget: 9, auditsDone: 2, auditsByMe: 1, perAgentTarget: 3, agents: 3, calls: 10, in: 2, out: 8, audited: 0, teamScore: null, criticalFails: 0 },
+        agents: [{ staff: lead, teamLead: null, ...bits }, { staff: agent, teamLead: 'Ravi Shankar', ...bits }],
+        criticalFailList: [{ callId: 'c9', callCode: 'CR-9', agent: 'Sneha K', score: 0, criticalFails: ['X1'], at: NOW.toISOString() }],
+      },
+      'GET /manager/quality/agents/ca1/calls': { staff: agent, total: 0, page: 1, pageSize: 50, dialpad: null, rows: [] },
+    });
+    render(<Quality />, '/manager/quality');
+    expect(await screen.findByText('Ravi Shankar (Team Lead)')).toBeInTheDocument();
+    expect(screen.getByText('2 of 9')).toBeInTheDocument();
+    expect(screen.getByText('Critical fails this month')).toBeInTheDocument();
+    expect(screen.queryByText('Picked for you today')).not.toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Open calls' })[1]);
+    await waitFor(() => expect(api.calls('GET /manager/quality/agents/ca1/calls')).toHaveLength(1));
+    expect(api.calls('GET /team-lead/quality')).toHaveLength(0);
   });
 });

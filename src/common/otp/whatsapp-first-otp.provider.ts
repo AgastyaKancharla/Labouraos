@@ -309,8 +309,13 @@ export class WhatsAppFirstOtpProvider implements OtpProvider {
     const phone = decryptCallRoutingPhone(session.phoneEncrypted);
     if (isNoWhatsAppError(errorCode)) await markNoWhatsApp(this.prisma, phone, { source: 'meta', errorCode });
     if (session.verified || session.usedAt || session.expiresAt <= this.now() || session.smsRequestId) return true;
-    const sms = await this.inner.sendOtp(phone, { purpose: session.purpose });
-    await this.prisma.otpSession.updateMany({ where: { requestId: session.requestId, smsRequestId: null }, data: { smsRequestId: sms.requestId } });
+    try {
+      const sms = await this.inner.sendOtp(phone, { purpose: session.purpose });
+      await this.prisma.otpSession.updateMany({ where: { requestId: session.requestId, smsRequestId: null }, data: { smsRequestId: sms.requestId } });
+    } catch (err: unknown) {
+      // No SMS sender (OTP_PROVIDER_MODE=off): nothing more can be sent; the person asks for a new code.
+      this.logger.warn(`WhatsApp code failed and no SMS backup sent: ${err instanceof Error ? err.message : String(err)}`);
+    }
     return true;
   }
 }

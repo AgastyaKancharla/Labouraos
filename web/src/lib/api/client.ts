@@ -98,6 +98,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
   }
   announceTestMode(parsed);
   announceCallCreated(method, path, parsed);
+  announceOutcomeSaved(method, path, body);
   return parsed as T;
 }
 
@@ -110,6 +111,19 @@ function announceCallCreated(method: string, path: string, body: unknown): void 
   if (method !== 'POST' || typeof window === 'undefined' || !CALL_PLACING_PATHS.includes(path.split('?')[0] ?? '')) return;
   const id = (body as { callRecordId?: unknown } | null)?.callRecordId;
   if (typeof id === 'string') window.dispatchEvent(new CustomEvent(CALL_CREATED_EVENT, { detail: { callRecordId: id } }));
+}
+/** Sent when an agent's outcome for a call is saved (the call's note screen, or the reply to an offer made on the call): the call's id. The phone bar's "Call ended · Save outcome" ends with it. */
+export const CALL_OUTCOME_SAVED_EVENT = 'laboura:call-outcome-saved';
+function announceOutcomeSaved(method: string, path: string, requestBody: unknown): void {
+  if (method !== 'POST' || typeof window === 'undefined') return;
+  const clean = path.split('?')[0] ?? '';
+  let id = /^\/calls\/([^/]+)\/outcome$/.exec(clean)?.[1];
+  if (id) id = decodeURIComponent(id);
+  else if (/^\/interviews\/[^/]+\/call-reply$/.test(clean)) {
+    const fromBody = (requestBody as { callRecordId?: unknown } | null | undefined)?.callRecordId;
+    if (typeof fromBody === 'string') id = fromBody;
+  }
+  if (id) window.dispatchEvent(new CustomEvent(CALL_OUTCOME_SAVED_EVENT, { detail: { callRecordId: id } }));
 }
 function announceCallPlaced(method: string, path: string): void {
   if (method !== 'POST' || typeof window === 'undefined') return;

@@ -32,6 +32,7 @@ describe('Phase 8 Task 3: Manual DPDP Erasure Endpoints', () => {
   let testJobSeekerId: string;
   let testJobSeekerCode: string;
   let testBusinessId: string;
+  let outsideAgentId: string;
   let testBusinessCode: string;
 
   beforeAll(async () => {
@@ -92,6 +93,7 @@ describe('Phase 8 Task 3: Manual DPDP Erasure Endpoints', () => {
       },
     });
     staffIds.push(fa.id);
+    outsideAgentId = fa.id;
 
     const fin = await prisma.staff.create({
       data: {
@@ -272,6 +274,35 @@ describe('Phase 8 Task 3: Manual DPDP Erasure Endpoints', () => {
       .post(`/businesses/${testBusinessId}/erase`)
       .set('Authorization', `Bearer ${finToken}`);
     expect(finBz.status).toBe(403);
+  });
+
+  it('1b. A Manager cannot erase a job seeker or business owned by an agent outside his own tree (404, nothing changes); the CEO can', async () => {
+    const stamp = `${Date.now()}`.slice(-8);
+    const js = await prisma.jobSeeker.create({
+      data: {
+        code: `JS-DPDPX-${stamp}`, name: 'Outside Tree Seeker', phone: `93${stamp}`, phoneVerified: true,
+        minSalary: 1800000, maxSalary: 2400000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '18:00',
+        city: 'Bengaluru', status: 'active', registeredByStaffId: outsideAgentId,
+      },
+    });
+    jobSeekerIds.push(js.id);
+    const bz = await prisma.business.create({
+      data: {
+        code: `BZ-DPDPX-${stamp}`, name: 'Outside Tree Business', phone: `92${stamp}`, phoneVerified: true,
+        city: 'Bengaluru', accountAgentId: outsideAgentId,
+      },
+    });
+    businessIds.push(bz.id);
+
+    const mgrJs = await request(app.getHttpServer()).post(`/job-seekers/${js.id}/erase`).set('Authorization', `Bearer ${mgrToken}`);
+    expect(mgrJs.status).toBe(404);
+    const mgrBz = await request(app.getHttpServer()).post(`/businesses/${bz.id}/erase`).set('Authorization', `Bearer ${mgrToken}`);
+    expect(mgrBz.status).toBe(404);
+    expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: js.id } })).name).toBe('Outside Tree Seeker');
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: bz.id } })).name).toBe('Outside Tree Business');
+
+    const ceoJs = await request(app.getHttpServer()).post(`/job-seekers/${js.id}/erase`).set('Authorization', `Bearer ${ceoToken}`);
+    expect(ceoJs.status).toBe(201);
   });
 
   it('2. Manager/CEO can erase Job Seeker: directly-identifying PII is anonymized while financial records and history stay intact', async () => {

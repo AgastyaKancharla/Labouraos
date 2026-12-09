@@ -23,7 +23,8 @@ export type BadgeSource =
   | 'invoices-unpaid'
   | 'payouts-due'
   | 'expenses-to-approve'
-  | 'whatsapp-waiting';
+  | 'whatsapp-waiting'
+  | 'my-quality-new';
 
 export interface NavItemDef {
   /** Design id of the screen the item opens (a ScreenDef id in the same portal). */

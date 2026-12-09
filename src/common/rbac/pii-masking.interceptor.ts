@@ -49,13 +49,19 @@ function phoneLikeValue(value: unknown): value is string | number {
 }
 
 /**
- * Roles that see only the last 4 digits of a phone number. Only the CEO sees
- * full numbers (Master Guide, People and roles); Finance sees none at all.
+ * Phone numbers are default-deny: any signed-in role that is not the CEO (full numbers) or Finance
+ * (none at all) sees only the last 4 digits — agents, Team Leads, Managers and any role added later.
  */
-const AGENT_PHONE_ROLES = new Set(['call_agent', 'field_agent', 'team_lead', 'manager']);
 
 /** Roles that receive full phone numbers; every such answer is audit-logged. */
 const FULL_PHONE_ROLES = new Set(['ceo']);
+
+/**
+ * Set on a request whose answer hands a field agent the one number he is about to dial from the phone's
+ * own dial pad (owner decision 8 Dec 2026, AGENTS.md §7). Nothing else is in that answer, and every
+ * showing is audited by the route itself (last 4 digits only).
+ */
+export const DIALPAD_NUMBER_ANSWER = '__labouraDialpadNumberAnswer';
 
 export const FULL_PHONE_VIEW_ACTION = 'pii.full_phone_viewed';
 export const FULL_PHONE_VIEW_ENTITY = 'full_phone_view';
@@ -311,7 +317,12 @@ export class PiiMaskingInterceptor implements NestInterceptor {
         let out: unknown;
         if (role === 'finance') {
           out = maskPii(data);
-        } else if (role && AGENT_PHONE_ROLES.has(role)) {
+        } else if (role === 'field_agent' && (request as unknown as Record<string, unknown>)[DIALPAD_NUMBER_ANSWER]) {
+          omitCallRoutingPhone(data);
+          out = data;
+        } else if (role && !FULL_PHONE_ROLES.has(role)) {
+          // Default-deny: every role except the CEO (and Finance, above) gets masked numbers,
+          // including a role this file has never heard of.
           out = maskAgentPhones(data);
         } else {
           omitCallRoutingPhone(data);

@@ -62,6 +62,7 @@ import { RequestsModule } from './modules/requests/requests.module';
 import { CompanyPlanModule } from './modules/company-plan/company-plan.module';
 import { TargetSplitHooksModule } from './modules/company-plan/target-split.hooks';
 import { ScreensTeamLeadModule } from './modules/screens-team-lead/screens-team-lead.module';
+import { QualityFeedbackModule } from './modules/quality-feedback/quality-feedback.module';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
 import { CustomerAuthModule } from './common/customer-auth/customer-auth.module';
 import { CustomerAccountModule } from './modules/customer-account/customer-account.module';
@@ -138,6 +139,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CompanyPlanModule,
     TargetSplitHooksModule,
     ScreensTeamLeadModule,
+    QualityFeedbackModule,
     // Customer app (separate sign-in realm). Registered once here so the agents
     // filling these folders never edit this file.
     CustomerAuthModule,

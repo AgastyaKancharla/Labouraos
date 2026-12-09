@@ -13,6 +13,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { Note } from '../_kit/kit';
 import { ServerDownload } from '../_kit/download';
 import { istMonthKey, monthName } from '../_kit/payroll';
+import { CaPackCard } from '../_kit/CaPack';
 import '../_kit/fin.css';
 
 /**
@@ -122,6 +123,7 @@ export default function Reports() {
           </Card>
         </div>
       )}
+      <CaPackCard now={now} />
       <Card title="Downloads for the CA" flush>
         <div className="scrollx">
           <table>

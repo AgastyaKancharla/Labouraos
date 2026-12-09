@@ -23,6 +23,7 @@ import { bizAutoEn } from './bizAuto';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
+import { myQualityEn } from '../screens/call-agent/_quality/i18n';
 import { statementEn } from './statement';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
@@ -611,6 +612,7 @@ export const en = {
   "screen.MG-CallCenter": "Call center · today",
   "screen.MG-FieldOps": "Field ops · today",
   "screen.MG-Flags": "Flags",
+  "screen.MG-Quality": "Listen to calls",
   "screen.MG-LoginCodes": "Login codes",
   "screen.MG-Staff": "Staff & access",
   "screen.MG-Notifications": "Notifications",
@@ -711,6 +713,7 @@ export const en = {
   ...callTabEn,
   ...workerLeftEn,
   ...consoleListsEn,
+  ...myQualityEn,
   ...statementEn,
 } as const;
 

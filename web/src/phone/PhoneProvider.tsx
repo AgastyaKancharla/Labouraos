@@ -1,7 +1,20 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, CALL_CREATED_EVENT, CALL_PLACED_EVENT } from '../lib/api/client';
+import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT } from '../lib/api/client';
+import { setCallInProgress } from '../lib/staleBuild';
 import { useNow } from '../lib/useNow';
-import { NO_TRANSFER, isDtmfKey, nextTransfer, shouldAutoAnswer, type PhoneState, type TransferState } from './phone';
+import {
+  ENDED_CALL_KEEP_MS,
+  NO_TRANSFER,
+  isDtmfKey,
+  nextTransfer,
+  shouldAutoAnswer,
+  subjectTypeOfCode,
+  type CallContext,
+  type CallSubject,
+  type EndedCall,
+  type PhoneState,
+  type TransferState,
+} from './phone';
 
 interface BrowserPhoneLogin {
   enabled: boolean;
@@ -62,6 +75,20 @@ export interface PhoneActions {
   /** Hang up our own side and leave the other two talking (after a warm transfer). */
   handOverNow(): void;
   retry(): void;
+  /** The live channel says who is ringing (IncomingCallWatcher): the name, code and LAST 4 digits only. */
+  noteIncoming(hint: IncomingHint): void;
+  /** Close "Call ended · Save outcome" without saving (the agent chose to). */
+  dismissEnded(): void;
+}
+
+/** What the server tells the console about a call that is ringing: never the full number. */
+export interface IncomingHint {
+  callbackTaskId: string;
+  known: boolean;
+  name: string | null;
+  code: string | null;
+  /** The masked number as the server sent it; only its last 4 digits are kept. */
+  maskedPhone?: string | null;
 }
 
 export interface PhoneApi {
@@ -72,10 +99,36 @@ export interface PhoneApi {
   callRecordId: string | null;
   /** The tones sent on this call, to show what was pressed. */
   keysSent: string;
+  /** Who the ringing or live call is with, in memory only (null when there is no call). */
+  callContext: CallContext | null;
+  /** A call that just ended and waits for its outcome, or null. */
+  endedCall: EndedCall | null;
   actions: PhoneActions;
 }
 
 const PhoneContext = createContext<PhoneApi | null>(null);
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
+
+/** A hint older than this did not come from the call that is ringing now. */
+const HINT_FRESH_MS = 90_000;
+
+function subjectFromHint(hint: IncomingHint): CallSubject | null {
+  const last4 = hint.maskedPhone ? hint.maskedPhone.replace(/\D/g, '').slice(-4) || null : null;
+  const code = hint.known ? hint.code : null;
+  return { type: subjectTypeOfCode(code), code, name: code ? hint.name : null, last4 };
+}
+
+/** One row of GET /call-tab/recent (own calls, newest first) for this call: who it is with. Defensive: the answer is not trusted. */
+function subjectFromRecent(rows: unknown, callRecordId: string): CallSubject | null {
+  if (!Array.isArray(rows)) return null;
+  const row = rows.find((r) => isRecord(r) && r.id === callRecordId);
+  if (!isRecord(row)) return null;
+  const code = text(row.personCode);
+  const type = subjectTypeOfCode(code);
+  return type ? { type, code, name: text(row.name), last4: null } : null;
+}
 
 /** The phone, or null where no phone is mounted (the Finance portal, the public pages, field agents). */
 export function usePhone(): PhoneApi | null {
@@ -103,27 +156,84 @@ export function PhoneProvider({
   const [liveSince, setLiveSince] = useState<number | null>(null);
   const [callRecordId, setCallRecordId] = useState<string | null>(null);
   const [keysSent, setKeysSent] = useState('');
+  const [callContext, setCallContext] = useState<CallContext | null>(null);
+  const [endedCall, setEndedCall] = useState<EndedCall | null>(null);
+  const contextRef = useRef<CallContext | null>(null);
+  contextRef.current = callContext;
+  const liveSinceRef = useRef<number | null>(null);
+  liveSinceRef.current = liveSince;
+  const hintRef = useRef<{ hint: IncomingHint; at: number } | null>(null);
   const engine = useRef<PhoneEngine | null>(null);
   const lastPlacedAt = useRef<number | null>(null);
+  const outgoingCall = useRef(false);
   const stateRef = useRef<PhoneState>(state);
   stateRef.current = state;
   const now = useNow(1000);
 
   useEffect(() => {
+    /** Adds what is known to the running call and, when it has already ended, to the call waiting for its outcome. */
+    const mergeCall = (id: string, change: Partial<CallContext>) => {
+      setCallContext((c) => (c && c.callRecordId === id ? { ...c, ...change } : c));
+      setEndedCall((e) => (e && e.callRecordId === id && change.subject ? { ...e, subject: change.subject } : e));
+    };
     const onPlaced = () => {
       lastPlacedAt.current = Date.now();
+      // A new call is being asked for: nothing of the last one carries over.
+      setCallRecordId(null);
+      setCallContext(null);
+      setEndedCall(null);
     };
     const onCreated = (e: Event) => {
       const id = (e as CustomEvent<{ callRecordId?: string }>).detail?.callRecordId;
-      if (typeof id === 'string') setCallRecordId(id);
+      if (typeof id !== 'string') return;
+      setCallRecordId(id);
+      setCallContext((c) => ({ direction: 'outbound', callbackTaskId: null, startedAt: null, subject: null, ...(c?.direction === 'outbound' ? c : {}), callRecordId: id }));
+      // Who it is with: own recent calls list (every office role may read it; it carries no number).
+      void api
+        .get<unknown>('/call-tab/recent')
+        .then((rows) => {
+          const subject = subjectFromRecent(rows, id);
+          if (subject) mergeCall(id, { subject });
+        })
+        .catch(() => undefined);
+    };
+    const onOutcomeSaved = (e: Event) => {
+      const id = (e as CustomEvent<{ callRecordId?: string }>).detail?.callRecordId;
+      setEndedCall((ended) => (ended && id && ended.callRecordId === id ? null : ended));
     };
     window.addEventListener(CALL_PLACED_EVENT, onPlaced);
     window.addEventListener(CALL_CREATED_EVENT, onCreated);
+    window.addEventListener(CALL_OUTCOME_SAVED_EVENT, onOutcomeSaved);
     return () => {
       window.removeEventListener(CALL_PLACED_EVENT, onPlaced);
       window.removeEventListener(CALL_CREATED_EVENT, onCreated);
+      window.removeEventListener(CALL_OUTCOME_SAVED_EVENT, onOutcomeSaved);
     };
   }, []);
+
+  // "Call ended · Save outcome" goes away by itself 10 minutes after the call.
+  useEffect(() => {
+    if (!endedCall) return;
+    const wait = Math.max(0, endedCall.endedAt + ENDED_CALL_KEEP_MS - Date.now());
+    const timer = window.setTimeout(() => setEndedCall(null), wait);
+    return () => window.clearTimeout(timer);
+  }, [endedCall]);
+
+  // A live or ringing call must not be dropped by a reload: no automatic new-version reload (lib/staleBuild.ts), and the
+  // browser asks before the tab is closed or reloaded.
+  const inCall = state.kind === 'ringing' || state.kind === 'live';
+  useEffect(() => {
+    setCallInProgress(inCall);
+    if (!inCall) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      // Older browsers need a value; the words shown are the browser's own.
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [inCall]);
+  useEffect(() => () => setCallInProgress(false), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -156,12 +266,21 @@ export function PhoneProvider({
       phone.on('error', () => setState((s) => (s.kind === 'live' || s.kind === 'ringing' ? s : { kind: 'problem', reason: 'network' })));
       phone.on('inComingCall', () => {
         const auto = shouldAutoAnswer(lastPlacedAt.current, Date.now());
+        outgoingCall.current = auto;
+        setEndedCall(null);
+        const hint = hintRef.current && Date.now() - hintRef.current.at <= HINT_FRESH_MS ? hintRef.current.hint : null;
+        setCallContext((c) =>
+          auto
+            ? { direction: 'outbound', callRecordId: c?.direction === 'outbound' ? c.callRecordId : null, callbackTaskId: null, startedAt: null, subject: c?.direction === 'outbound' ? c.subject : null }
+            : { direction: 'inbound', callRecordId: null, callbackTaskId: hint?.callbackTaskId ?? null, startedAt: null, subject: hint ? subjectFromHint(hint) : null },
+        );
         setState({ kind: 'ringing', auto });
         if (auto) phone?.answer();
       });
       phone.on('answered', () => {
         setLiveSince((since) => since ?? Date.now());
-        setState((s) => (s.kind === 'live' ? s : { kind: 'live', muted: false, held: false, transfer: NO_TRANSFER }));
+        setCallContext((c) => (c ? { ...c, startedAt: c.startedAt ?? Date.now() } : c));
+        setState((s) => (s.kind === 'live' ? s : { kind: 'live', muted: false, held: false, transfer: NO_TRANSFER, outgoing: outgoingCall.current }));
       });
       phone.on('hold', () => setState((s) => (s.kind === 'live' ? { ...s, held: true } : s)));
       phone.on('unhold', () => setState((s) => (s.kind === 'live' ? { ...s, held: false } : s)));
@@ -177,6 +296,20 @@ export function PhoneProvider({
         });
       });
       const finished = () => {
+        const ctx = contextRef.current;
+        const since = liveSinceRef.current;
+        // An answered call waits for its outcome; a call nobody picked up has nothing to save.
+        if (ctx && since !== null) {
+          setEndedCall({
+            direction: ctx.direction,
+            callRecordId: ctx.callRecordId,
+            callbackTaskId: ctx.callbackTaskId,
+            subject: ctx.subject,
+            seconds: (Date.now() - since) / 1000,
+            endedAt: Date.now(),
+          });
+        }
+        setCallContext(null);
         setLiveSince(null);
         setKeysSent('');
         setState((s) => (s.kind === 'problem' ? s : { kind: 'ready' }));
@@ -239,11 +372,20 @@ export function PhoneProvider({
       },
       handOverNow: () => engine.current?.terminate(),
       retry: () => setAttempt((n) => n + 1),
+      noteIncoming: (hint) => {
+        hintRef.current = { hint, at: Date.now() };
+        // The ring may already be on: add who it is to the incoming call (never to a call this tab placed).
+        setCallContext((c) => (c && c.direction === 'inbound' ? { ...c, callbackTaskId: hint.callbackTaskId, subject: subjectFromHint(hint) } : c));
+      },
+      dismissEnded: () => setEndedCall(null),
     };
   }, []);
 
   const seconds = liveSince ? (now.getTime() - liveSince) / 1000 : 0;
-  const value = useMemo<PhoneApi>(() => ({ state, seconds, callRecordId, keysSent, actions }), [state, seconds, callRecordId, keysSent, actions]);
+  const value = useMemo<PhoneApi>(
+    () => ({ state, seconds, callRecordId, keysSent, callContext: inCall ? callContext : null, endedCall, actions }),
+    [state, seconds, callRecordId, keysSent, callContext, endedCall, actions, inCall],
+  );
   return <PhoneContext.Provider value={value}>{children}</PhoneContext.Provider>;
 }
 

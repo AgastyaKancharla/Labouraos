@@ -1,6 +1,6 @@
 import { createHmac } from 'crypto';
 import { parseWhatsAppWebhook, verifyChallenge, whatsappSignatureMatches } from './meta-webhook';
-import { LeadAgent, pickLeadAgent } from './lead-assignment';
+import { LeadAgent, OWNER_ESCALATION_SECONDS, pickLeadAgent, pickNextFreeAgent } from './lead-assignment';
 import { agentTemplates, renderTemplate, whatsappTemplate, WHATSAPP_TEMPLATES } from '../message/whatsapp-templates';
 import { APPROVED_TEMPLATES } from '../../common/whatsapp/real-whatsapp.provider';
 
@@ -100,24 +100,70 @@ describe('WhatsApp Cloud API webhook format (rev 202)', () => {
   });
 });
 
-describe('Who gets a WhatsApp conversation or a partner lead (like missed calls)', () => {
-  const agent = (id: string, onShift: boolean, openItems: number, last: string | null = null): LeadAgent => ({
-    id, code: `CA-${id}`, teamLeadId: null, onShift, openItems, lastAssignedAt: last ? new Date(last) : null,
+describe('Who gets a WhatsApp conversation or a partner lead (owner keeps the contact, 9 Dec 2026)', () => {
+  const agent = (id: string, onShift: boolean, openItems: number, last: string | null = null, onLeave = false): LeadAgent => ({
+    id, code: `CA-${id}`, teamLeadId: null, onShift, openItems, lastAssignedAt: last ? new Date(last) : null, onLeave,
   });
 
-  it('the person\'s own agent when on shift', () => {
+  it('the person\'s own agent keeps the contact when on shift', () => {
     expect(pickLeadAgent([agent('a', true, 9), agent('b', true, 0)], ['a'])).toEqual({ staffId: 'a', reason: 'own_agent' });
   });
 
+  it('the own agent keeps it even off shift or not signed in (it shows in their dashboard when they sign in)', () => {
+    expect(pickLeadAgent([agent('a', false, 9), agent('b', true, 0)], ['a'])).toEqual({ staffId: 'a', reason: 'own_agent' });
+    expect(pickLeadAgent([agent('a', false, 0)], ['a'])).toEqual({ staffId: 'a', reason: 'own_agent' });
+  });
+
+  it('the registering agent is the owner when the assigned agent has left (not a candidate)', () => {
+    expect(pickLeadAgent([agent('r', false, 4), agent('b', true, 0)], ['gone', 'r'])).toEqual({ staffId: 'r', reason: 'own_agent' });
+  });
+
+  it('an owner who has left or is deactivated (not in the candidates) hands over to fair share on shift', () => {
+    expect(pickLeadAgent([agent('b', true, 3), agent('c', true, 1)], ['gone'])).toEqual({ staffId: 'c', reason: 'fair_share' });
+  });
+
+  it('an owner on a leave day: that item goes to the on-shift agent with the fewest open items', () => {
+    expect(pickLeadAgent([agent('a', false, 0, null, true), agent('b', true, 3), agent('c', true, 1)], ['a'])).toEqual({ staffId: 'c', reason: 'fair_share' });
+  });
+
   it('otherwise the on-shift agent with the fewest open items, then the one given one least recently, then by code', () => {
-    expect(pickLeadAgent([agent('a', false, 0), agent('b', true, 3), agent('c', true, 1)], ['a'])).toEqual({ staffId: 'c', reason: 'fair_share' });
+    expect(pickLeadAgent([agent('b', true, 3), agent('c', true, 1)], [])).toEqual({ staffId: 'c', reason: 'fair_share' });
     expect(pickLeadAgent([agent('b', true, 1, '2026-12-02T05:00:00Z'), agent('c', true, 1, '2026-12-02T04:00:00Z')], [])).toEqual({ staffId: 'c', reason: 'fair_share' });
     expect(pickLeadAgent([agent('d', true, 0), agent('c', true, 0)], [null, undefined])).toEqual({ staffId: 'c', reason: 'fair_share' });
   });
 
-  it('nobody when nobody is on shift (it waits for the next shift)', () => {
-    expect(pickLeadAgent([agent('a', false, 0)], ['a'])).toBeNull();
+  it('an item moved by the older 2-hour rule ignores the owner (fair share only)', () => {
+    expect(pickLeadAgent([agent('a', true, 0), agent('c', true, 1)], ['a'], { skipOwner: true })).toEqual({ staffId: 'a', reason: 'fair_share' });
+    expect(pickLeadAgent([agent('a', true, 9), agent('c', true, 1)], ['a'], { skipOwner: true })).toEqual({ staffId: 'c', reason: 'fair_share' });
+  });
+
+  it('nobody on shift and no owner: the active agent with the fewest open items anyway (not unassigned)', () => {
+    expect(pickLeadAgent([agent('a', false, 5), agent('b', false, 2)], [])).toEqual({ staffId: 'b', reason: 'fair_share_off_shift' });
+    // Agents on a leave day are last choice.
+    expect(pickLeadAgent([agent('a', false, 0, null, true), agent('b', false, 4)], [])).toEqual({ staffId: 'b', reason: 'fair_share_off_shift' });
+    expect(pickLeadAgent([agent('a', false, 0, null, true)], [])).toEqual({ staffId: 'a', reason: 'fair_share_off_shift' });
+    // The current holder stays put so a sweep does not shuffle items.
+    expect(pickLeadAgent([agent('a', false, 5), agent('b', false, 2)], [], { keepId: 'a' })).toEqual({ staffId: 'a', reason: 'fair_share_off_shift' });
+  });
+
+  it('unassigned only when there is no active call agent at all', () => {
     expect(pickLeadAgent([], [])).toBeNull();
+    expect(pickLeadAgent([], ['a'])).toBeNull();
+  });
+});
+
+describe('The next free agent helper and the 2-hour limit', () => {
+  const agent = (id: string, onShift: boolean, openItems: number, onLeave = false): LeadAgent => ({
+    id, code: `CA-${id}`, teamLeadId: null, onShift, openItems, lastAssignedAt: null, onLeave,
+  });
+
+  it('is the on-shift agent with the fewest open items, never the holder, never off shift or on leave', () => {
+    expect(pickNextFreeAgent([agent('a', true, 0), agent('b', true, 4), agent('c', true, 2), agent('d', false, 0), agent('e', true, 0, true)], 'a')?.id).toBe('c');
+  });
+
+  it('is nobody when nobody else is on shift', () => {
+    expect(pickNextFreeAgent([agent('a', true, 0), agent('b', false, 0)], 'a')).toBeNull();
+    expect(OWNER_ESCALATION_SECONDS).toBe(7200);
   });
 });
 

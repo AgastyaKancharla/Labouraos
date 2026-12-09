@@ -5,6 +5,7 @@ import { phoneHash } from '../../modules/call/contact-block';
 import { isNoWhatsApp, markNoWhatsApp } from '../../modules/message/no-whatsapp';
 import { MockOtpProvider } from './mock-otp.provider';
 import { WHATSAPP_OTP_PREFIX, WhatsAppFirstOtpProvider, whatsappCodeHash } from './whatsapp-first-otp.provider';
+import { OffOtpProvider } from './off-otp.provider';
 import { codesOnWhatsApp, whatsappIsLive } from './otp.module';
 
 class CodeWhatsApp implements WhatsAppProvider {
@@ -191,6 +192,26 @@ describe('Codes WhatsApp first, "Send by SMS" after 30 seconds (Master Guide rev
     expect(row.smsRequestId).toBeTruthy();
     expect(await isNoWhatsApp(prisma, to)).toBe(true);
     expect(await otp.verifyOtp(sent.requestId, sms.getCode(row.smsRequestId!)!)).toBe(true);
+  });
+
+  it('9 Dec 2026: with no SMS sender (OTP_PROVIDER_MODE=off) a refused or no-WhatsApp send is an honest refusal, never "sent by SMS"', async () => {
+    const offOtp = new WhatsAppFirstOtpProvider(new OffOtpProvider(), wa, prisma, () => new Date(clock));
+    const to = phone();
+    // Meta refuses the send: no code is kept, the caller gets the clear message.
+    wa.refuse = '131026';
+    await expect(offOtp.sendOtp(to, { purpose: 'job_seeker' })).rejects.toMatchObject({
+      response: { code: 'CODE_NOT_DELIVERED', message: expect.stringMatching(/^Code not received on WhatsApp\./) },
+    });
+    expect(await prisma.otpSession.count({ where: { phoneHash: phoneHash(to) } })).toBe(0);
+    // The number is now marked "No WhatsApp": the next try is refused the same way, WhatsApp is not asked.
+    wa.refuse = null;
+    await expect(offOtp.sendOtp(to, { purpose: 'job_seeker' })).rejects.toMatchObject({ response: { code: 'CODE_NOT_DELIVERED' } });
+    expect(wa.sent).toHaveLength(0);
+    // A good number still gets its WhatsApp code; a later Meta "failed" report does not throw.
+    const good = phone();
+    const sent = await offOtp.sendOtp(good, { purpose: 'job_seeker' });
+    expect(sent.sentBy).toBe('whatsapp');
+    await expect(offOtp.onWhatsAppFailed(wa.sent[0].id, '131049')).resolves.toBe(true);
   });
 
   it('requests the SMS sender made stay the SMS sender\'s', async () => {
