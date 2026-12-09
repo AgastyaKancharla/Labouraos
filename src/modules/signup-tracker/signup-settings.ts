@@ -10,8 +10,11 @@
  * Settings screen changes them with no code change here.
  */
 export const SIGNUP_SETTING_DEFAULTS = {
-  /** First reminder (push) this many minutes after they stop. */
-  signupFirstReminderMinutes: 30,
+  /**
+   * First reminder this many minutes after they stop: push, in-app and WhatsApp (10 Dec 2026, owner:
+   * "after they stop, 15 minutes or so, one message should go"; was 30).
+   */
+  signupFirstReminderMinutes: 15,
   /** Second reminder this many minutes after they stop. */
   signupSecondReminderMinutes: 240,
   /** A business that stops gets a call task this many minutes after it stops. */

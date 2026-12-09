@@ -73,7 +73,7 @@ export const WHATSAPP_TEMPLATES = {
   registration_stopped: {
     name: 'registration_stopped',
     label: 'Registration stopped part-way',
-    text: 'Hi {{firstName}}, your Laboura registration is waiting at the {{step}} step. Continue where you stopped: {{link}} Reply here if you need help.',
+    text: 'Hi {{firstName}}, your Laboura registration is not finished yet: the {{step}} step is waiting. Finish it to start getting job offers: {{link}} Reply here if you need help.',
     variables: ['firstName', 'step', 'link'],
   },
   payment_stuck: {

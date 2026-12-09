@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { publicPageLink } from '../../common/public-pages';
 import { inQuietHours } from '../message/quiet-hours';
+import { journeyIdleMs } from '../message/journey-idle';
 import { MessagingService, PreferWhatsAppResult } from '../message/messaging.service';
 import { STEP_WORDS } from '../message/whatsapp-templates';
 import { ConsentLinkService } from '../consent/consent-link.service';
@@ -25,10 +26,14 @@ import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
  * MAX_NUDGES_PER_PERSON nudges per person, a day apart; only between 9 AM and
  * 9 PM (the customer app's quiet hours); never to anyone whose calls ended in
  * "do not call" or "wrong number". Sign-ups made in the Laboura app are left to
- * the sign-up tracker's own reminders. Nudges carry a fresh registration link
+ * the sign-up tracker's own reminders (which now include the same WhatsApp,
+ * signup-whatsapp-nudge.service.ts). Nudges carry a fresh registration link
  * (the earlier link keeps working). None of these is a contact attempt.
+ *
+ * 10 Dec 2026 (owner): "stopped part-way" goes after 15 idle minutes (was 2
+ * hours), the same wait as every registration reminder (journey-idle.ts).
  */
-export const STOPPED_AFTER_MS = 2 * 60 * 60 * 1000;
+export const STOPPED_AFTER_MS = journeyIdleMs();
 export const PAYMENT_STUCK_AFTER_MS = 60 * 60 * 1000;
 export const MAX_NUDGES_PER_PERSON = 3;
 const NUDGE_GAP_MS = 20 * 60 * 60 * 1000;

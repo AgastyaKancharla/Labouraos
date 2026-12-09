@@ -9,6 +9,7 @@ import { MessagingService } from '../message/messaging.service';
 import { NotificationService } from '../notification/notification.service';
 import { NotificationSourcesService } from '../notification/notification-sources.service';
 import { inQuietHours } from '../message/quiet-hours';
+import { journeyIdleMs } from '../message/journey-idle';
 import { notificationLink } from '../notification/notification.constants';
 import { PricingService } from '../pricing/pricing.service';
 import { OtherIdApproved, OtherIdDecisionHooks, OtherIdFollowUp } from '../aadhaar-qr/other-id-decision-hooks';
@@ -49,8 +50,10 @@ const ID_CHECK_REMINDER_TRIES_MAX = 6;
  * "Details saved, pay next" and "Payment received, only your ID check is left" no longer go the moment
  * a step finishes (he is on his link, the page already shows the next step: 7 Dec owner decision).
  * They go only when he has made no progress for this long: the 5-minute sweep sends them.
+ * 10 Dec 2026 (owner): "give them 10–15 minutes" — 15 minutes (WHATSAPP_REMINDER_IDLE_MINUTES, journey-idle.ts).
+ * Any later step he takes (terms, a payment try, an ID check try) counts as progress and restarts the wait.
  */
-export const PROGRESS_IDLE_MS = 5 * 60 * 1000;
+export const PROGRESS_IDLE_MS = journeyIdleMs();
 /** Older than this the daily ID check reminders (or his agent) own the follow-up, never a late progress message. */
 export const PROGRESS_WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -109,11 +112,11 @@ export class JobSeekerFlowService implements OnModuleInit {
     this.events?.onIdPassed((event) => this.afterIdPassed(event.jobSeekerId, event.actor, event.now).then(() => undefined));
     this.events?.onIdFailed((event) => this.afterIdFailed(event));
     // Paid after his ID already passed: "Your 30 days have started" still goes at once (the news that matters).
-    // "Payment received, only your ID check is left" does not: the sweep sends it after 5 idle minutes.
+    // "Payment received, only your ID check is left" does not: the sweep sends it after 15 idle minutes.
     this.events?.onPaid(async (event) => {
       if (event.guaranteeStarted) await this.afterPaid(event);
     });
-    // 7 Dec: no message while he is on his link; the sweep sends "details saved" / "payment received" after 5 idle minutes.
+    // 7 Dec: no message while he is on his link; the sweep sends "details saved" / "payment received" after 15 idle minutes.
     this.sources?.registerRequestSource('registration progress reminders', (now) => this.sendProgressReminders(now));
   }
 
@@ -369,12 +372,13 @@ export class JobSeekerFlowService implements OnModuleInit {
 
   /**
    * 7 Dec: the two "where you are" messages go only when he has stopped. Between 9 AM and 9 PM (the same
-   * quiet hours as the other reminders), for a job seeker with no progress for 5 minutes:
+   * quiet hours as the other reminders), for a job seeker with no progress for PROGRESS_IDLE_MS (15 minutes):
    * - details saved (consent and selfie done) but not paid: "Your details are saved, next pay ₹499";
    * - paid, ID check not passed: "Payment received, only your ID check is left" (nothing while another ID
    *   waits for the Team Lead or after an under-18 stop: nothing for him to do).
    * Each goes once (the same once-only guards as before). A job seeker who carried on straight away
-   * (the usual case) never gets them. The sweep runs every 5 minutes, so it is 5 to 10 minutes.
+   * (the usual case) never gets them. The sweep runs every 5 minutes, so it is 15 to 20 minutes. A
+ * later step (a payment try, an ID check try) counts as progress: the wait starts again from it.
    */
   async sendProgressReminders(now: Date): Promise<{ sent: number; quietHours?: true }> {
     if (inQuietHours(now)) return { sent: 0, quietHours: true };
@@ -389,6 +393,7 @@ export class JobSeekerFlowService implements OnModuleInit {
     });
     for (const seeker of unpaid) {
       try {
+        if (await this.movedSince(seeker.id, idleBefore, now)) continue;
         if (await this.afterSelfie({ jobSeekerId: seeker.id, now })) sent += 1;
       } catch (error) {
         this.logger.warn(`Details saved reminder for ${seeker.id} failed: ${(error as Error).message}`);
@@ -415,12 +420,28 @@ export class JobSeekerFlowService implements OnModuleInit {
           }),
         ]);
         if (!payment || stop || latestId?.status === 'pending') continue;
+        if (await this.movedSince(seeker.id, idleBefore, now)) continue;
         if (await this.afterPaid({ jobSeekerId: seeker.id, paymentId: payment.id, guaranteeStarted: false, now })) sent += 1;
       } catch (error) {
         this.logger.warn(`Payment received reminder for ${seeker.id} failed: ${(error as Error).message}`);
       }
     }
     return { sent };
+  }
+
+  /**
+   * 10 Dec 2026 (owner: "they might be doing it, so we should not trigger fast"): a payment try or
+   * an ID check try after the selfie or the payment is progress too. True when one happened between
+   * `idleBefore` and `now`, so the reminder waits for him to stop.
+   */
+  private async movedSince(jobSeekerId: string, idleBefore: Date, now: Date): Promise<boolean> {
+    const recent = { gt: idleBefore, lte: now };
+    const [payment, idCheck, consent] = await Promise.all([
+      this.prisma.payment.findFirst({ where: { jobSeekerId, updatedAt: recent }, select: { id: true } }),
+      this.prisma.identityVerification.findFirst({ where: { jobSeekerId, updatedAt: recent }, select: { id: true } }),
+      this.prisma.consent.findFirst({ where: { subjectType: 'job_seeker', subjectId: jobSeekerId, updatedAt: recent }, select: { id: true } }),
+    ]);
+    return Boolean(payment || idCheck || consent);
   }
 
   /**

@@ -18,9 +18,9 @@ const withHoliday: WorkCalendar = { weeklyOffDays: [0], holidays: new Set(['2026
 const window = callWindow(settings);
 
 describe('Sign-up settings (CEO-editable, defaults until the Settings columns exist)', () => {
-  it('uses the confirmed defaults: 30 min and 4 h reminders, 2 working hours at payment, 3 tries over 3 days', () => {
+  it('uses the confirmed defaults: 15 min (10 Dec 2026; was 30) and 4 h reminders, 2 working hours at payment, 3 tries over 3 days', () => {
     expect(settings).toMatchObject({
-      firstReminderMinutes: 30,
+      firstReminderMinutes: 15,
       secondReminderMinutes: 240,
       businessCallMinutes: 240,
       paymentStopWorkingMinutes: 120,
@@ -104,8 +104,8 @@ describe('The plan for an unfinished sign-up', () => {
     ...over,
   });
 
-  it('job seeker: reminder at 30 minutes, again at 4 hours, call task the next working morning', () => {
-    expect(planNext(base({}), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T10:30') });
+  it('job seeker: reminder at 15 minutes, again at 4 hours, call task the next working morning', () => {
+    expect(planNext(base({}), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T10:15') });
     expect(planNext(base({ remindersDone: 1 }), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T14:00') });
     expect(planNext(base({ remindersDone: 2 }), settings, plain)).toEqual({ action: 'call_task', at: ist('2026-11-14T09:30') });
   });
@@ -116,7 +116,7 @@ describe('The plan for an unfinished sign-up', () => {
   });
 
   it('business: one reminder, then a call task 4 hours after stopping (inside the call window)', () => {
-    expect(planNext(base({ profileKind: 'business' }), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T10:30') });
+    expect(planNext(base({ profileKind: 'business' }), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T10:15') });
     expect(planNext(base({ profileKind: 'business', remindersDone: 1 }), settings, plain)).toEqual({ action: 'call_task', at: ist('2026-11-13T14:00') });
     // 15:00 + 4 h = 19:00, after the shift: Saturday morning.
     expect(planNext(base({ profileKind: 'business', remindersDone: 1, stoppedAt: ist('2026-11-13T15:00') }), settings, plain)).toEqual({
