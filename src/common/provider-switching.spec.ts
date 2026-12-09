@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { OTP_PROVIDER } from './otp/otp.interface';
 import { MockOtpProvider } from './otp/mock-otp.provider';
 import { RealOtpProvider } from './otp/real-otp.provider';
+import { OffOtpProvider } from './otp/off-otp.provider';
 import { OtpModule } from './otp/otp.module';
 import { WhatsAppFirstOtpProvider } from './otp/whatsapp-first-otp.provider';
 import { AuthModule } from './auth/auth.module';
@@ -82,6 +83,35 @@ describe('Provider Switching and Config (Task 1)', () => {
     it('injects MockWhatsAppProvider when WHATSAPP_PROVIDER_MODE is unset', () => {
       const provider = moduleRef.get(WHATSAPP_PROVIDER);
       expect(provider).toBeInstanceOf(MockWhatsAppProvider);
+    });
+  });
+
+  describe('OTP_PROVIDER_MODE=off (WhatsApp only, live until SMS DLT is ready)', () => {
+    let moduleRef: TestingModule;
+
+    beforeAll(async () => {
+      process.env.OTP_PROVIDER_MODE = 'off';
+      moduleRef = await Test.createTestingModule({
+        imports: [
+          PrismaModule,
+          AuditModule,
+          IdModule,
+          AuthModule,
+          OtpModule,
+          PaymentModule,
+          TelephonyModule,
+          WhatsAppModule,
+        ],
+      }).compile();
+    });
+
+    afterAll(async () => {
+      await moduleRef.close();
+      delete process.env.OTP_PROVIDER_MODE;
+    });
+
+    it('injects the off sender, so no pretend sender sits behind WhatsApp', () => {
+      expect(moduleRef.get(OTP_PROVIDER)).toBeInstanceOf(OffOtpProvider);
     });
   });
 

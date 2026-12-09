@@ -531,6 +531,7 @@ describe('B1: render.free.yaml — the free-tier setup for testing', () => {
 describe('render.production.yaml — the live setup (app.laboura.in), deployed by hand', () => {
   /* eslint-disable @typescript-eslint/no-require-imports */
   const { assertNoPretendSmsOnLive } = require('../common/process/no-pretend-sms') as typeof import('../common/process/no-pretend-sms');
+  const { assertNoPretendOtpOnLive } = require('../common/process/no-pretend-otp') as typeof import('../common/process/no-pretend-otp');
   const { assertCustomerOtpTestModeSafe, assertHumanCheckSafe } =
     require('../common/customer-auth/customer-otp-test-mode') as typeof import('../common/customer-auth/customer-otp-test-mode');
   const { assertDurableUploadStorage } = require('../common/storage/durable-storage') as typeof import('../common/storage/durable-storage');
@@ -628,9 +629,10 @@ describe('render.production.yaml — the live setup (app.laboura.in), deployed b
   it('is WhatsApp only through Meta: SMS off, no pretend SMS, on both app services', () => {
     for (const service of [web(), worker()]) {
       expect(envOf(service, 'SMS_PROVIDER_MODE')?.value).toBe('off');
+      expect(envOf(service, 'OTP_PROVIDER_MODE')?.value).toBe('off');
       expect(envOf(service, 'WHATSAPP_PROVIDER_MODE')?.value).toBe('meta');
       // Values the provider factories accept (an unknown value stops the start).
-      expect(['mock', 'real', 'msg91', 'dlt']).toContain(envOf(service, 'OTP_PROVIDER_MODE')?.value);
+      expect(['mock', 'off', 'real', 'msg91', 'dlt']).toContain(envOf(service, 'OTP_PROVIDER_MODE')?.value);
       expect(['mock', 'real', 'razorpay']).toContain(envOf(service, 'PAYMENT_PROVIDER_MODE')?.value);
       expect(['mock', 'telecmi', 'real', 'exotel', 'twilio']).toContain(envOf(service, 'TELEPHONY_PROVIDER_MODE')?.value);
       expect(['mock', 'real', 'expo']).toContain(envOf(service, 'CUSTOMER_PUSH_PROVIDER_MODE')?.value);
@@ -662,6 +664,7 @@ describe('render.production.yaml — the live setup (app.laboura.in), deployed b
       expect(() => assertDurableUploadStorage(env)).not.toThrow();
       expect(() => assertNoMockIdCheck(env)).not.toThrow();
       expect(() => assertNoPretendSmsOnLive(env)).not.toThrow();
+      expect(() => assertNoPretendOtpOnLive(env)).not.toThrow();
       expect(() => assertStoreReviewLoginSafe(env)).not.toThrow();
       expect(() => assertUidaiCertificatesPinned(env)).not.toThrow();
       expect(() => assertCustomerOtpTestModeSafe(env)).not.toThrow();

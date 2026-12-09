@@ -5,6 +5,7 @@ import { getPublicAppUrl } from './common/public-link';
 import { assertDurableUploadStorage } from './common/storage/durable-storage';
 import { assertNoMockIdCheck } from './common/process/no-mock-id-check';
 import { assertNoPretendSmsOnLive } from './common/process/no-pretend-sms';
+import { assertNoPretendOtpOnLive } from './common/process/no-pretend-otp';
 import { assertStoreReviewLoginSafe } from './common/otp/store-review-login';
 import { assertSafeRecipientsSafe } from './common/safe-recipients/safe-recipients';
 import { assertUidaiCertificatesPinned } from './modules/aadhaar-qr/uidai-certificates';
@@ -15,6 +16,7 @@ export async function bootstrapWorker() {
   assertDurableUploadStorage();
   assertNoMockIdCheck();
   assertNoPretendSmsOnLive();
+  assertNoPretendOtpOnLive();
   assertStoreReviewLoginSafe();
   assertSafeRecipientsSafe();
   assertUidaiCertificatesPinned();

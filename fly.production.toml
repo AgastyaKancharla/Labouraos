@@ -43,7 +43,8 @@ primary_region = "bom"
   CLOUDFLARE_ACCESS_ENFORCED = "true"
   # WhatsApp only (SMS off). Codes go on WhatsApp once Meta verifies the business.
   SMS_PROVIDER_MODE = "off"
-  OTP_PROVIDER_MODE = "mock"
+  # `off` = codes by WhatsApp only. `mock` is refused on live (startup stops).
+  OTP_PROVIDER_MODE = "off"
   WHATSAPP_PROVIDER_MODE = "meta"
   # UPI goes straight to the bank account; no card gateway yet.
   PAYMENT_PROVIDER_MODE = "mock"

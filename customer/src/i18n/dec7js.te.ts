@@ -223,4 +223,5 @@ export const dec7jsTe: Partial<Record<MessageKey, string>> = {
   'inbox.earlier': "ఇంతకు ముందు",
   'inbox.footer': "ప్రతి అప్‌డేట్ ఇక్కడ, ఫోన్ నోటిఫికేషన్‌గా వస్తుంది. ఆఫర్, ఇంటర్వ్యూ వివరాలు WhatsApp లో కూడా వస్తాయి.",
   'terms.until': "అప్పటివరకు మీరు చెల్లించలేరు, ID తనిఖీ చేయించలేరు, ఇంటర్వ్యూ బుక్ చేయలేరు, ఆఫర్ అంగీకరించలేరు.",
+  'error.codeNotDelivered': "కోడ్ WhatsApp లో రాలేదు. ఈ నంబర్‌లో WhatsApp ఉందో చూడండి, తర్వాత మళ్లీ ప్రయత్నించండి లేదా మీ Team Lead ని అడగండి.",
 };

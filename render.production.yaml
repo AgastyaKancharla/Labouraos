@@ -165,10 +165,10 @@ services:
       # WhatsApp only (owner, 3 Dec): SMS off until SMS DLT is ready. `mock` is refused on live.
       - key: SMS_PROVIDER_MODE
         value: "off"
-      # Codes go on WhatsApp first. No SMS gateway yet, so the code sender behind
-      # WhatsApp stays the built-in one (it never shows or logs a code on live).
+      # Codes go on WhatsApp only. No SMS gateway yet, so `off`: when WhatsApp does not take a code the
+      # person gets an honest "Code not received on WhatsApp" message. `mock` is refused on live.
       - key: OTP_PROVIDER_MODE
-        value: mock
+        value: off
       # Real WhatsApp through the Meta WhatsApp Cloud API.
       - key: WHATSAPP_PROVIDER_MODE
         value: meta
@@ -345,7 +345,7 @@ services:
       - key: SMS_PROVIDER_MODE
         value: "off"
       - key: OTP_PROVIDER_MODE
-        value: mock
+        value: off
       - key: WHATSAPP_PROVIDER_MODE
         value: meta
       - key: PAYMENT_PROVIDER_MODE
