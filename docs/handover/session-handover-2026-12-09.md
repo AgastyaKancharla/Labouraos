@@ -154,3 +154,9 @@ No secrets are in this file. The owner types every password, code and card himse
 - **Not built yet:** feedback plan PRs 5 to 9 (score-review flow, Team Lead/Manager buttons, Team Lead own "My quality", Laboura Field screen); HR waves 2 to 4; ring-next and hold queue (needs TeleCMI setup); "waiting too long" marker on the Team Lead screen; call linking, number prefill, one-tab guard, After-call-work hold for the in-call strip.
 - **Worktrees on the old machine (may not exist later):** `wt-fb` (audit feedback stack), `wt-auditor`, `wt-hr`, `wt-handover`. Rebuild from branches `feat/audit-feedback-1`, `-2`, `-3`, `-3b`, `-4`, `feat/quality-auditor-console`, `feat/hr-wave-1a` to `1d`.
 - **Merge hygiene to remember:** the parents of stacked PRs must merge first and children must be retargeted to `main`; `dump.rdb` is tracked in the repo (a local Redis rewrites it): check `git status` before committing; #327's masking spec may still carry the `any` lint error that #331 fixed (it passed CI there, so check when merging).
+
+**Wed 9 Dec, 23:30 IST (log update 5, owner answers)**
+- **#325 merged to `main`** on the owner's "yes" (squash).
+- Quality Auditor login lasts the whole IST day like the CEO: **approved**.
+- **Production starts empty.** Everything on the test server is test data and is NOT carried to production. The owner creates every account himself on production (CEO, Manager, HR, Team Lead, Quality Auditor, agents). So: old audits do not exist in production (the share-backfill migration is harmless there), and no separate Team Lead login is needed from us now; the owner creates it himself.
+- All four open decisions from log update 4 are therefore closed, except TeleCMI payment/price, landline details, "GST chahiye", the Supabase Pro upgrade, and the 36/62/31 question lists.
