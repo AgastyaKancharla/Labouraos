@@ -333,13 +333,18 @@ describe('WhatsApp review fixes (21 Nov): heard-from, linking, failed links, cal
     expect(resolveRegistrationPrefill(prefill.body.prefillRef, agentA.id, new Date(clock.now().getTime() + 31 * MIN))).toBeNull();
   });
 
-  it('S1/S8: a partner lead is called by id; until then it waits, moves off an agent who is off shift, and rings the Team Lead then the Manager', async () => {
+  it('S1/S8: a partner lead is called by id; until then it waits, stays with its own agent off shift (moves only when he has left), and rings the Team Lead then the Manager', async () => {
     const partner = await makePartner({ registeredByStaffId: agentC.id });
     const lead = await prisma.referralLead.create({
       data: { referralId: partner.id, name: 'Kiran Raj', phone: newPhone(), lookingFor: 'job', source: 'link', status: 'open', assignedStaffId: agentC.id, assignedAt: clock.now(), createdAt: clock.now() },
     });
-    // agentC is not on shift: the sweep moves the lead to an agent who is.
+    // 9 Dec 2026: agentC is the partner's own agent and keeps the lead off shift (it shows when he signs in).
     await inbox.sweep(clock.now());
+    expect((await prisma.referralLead.findUniqueOrThrow({ where: { id: lead.id } })).assignedStaffId).toBe(agentC.id);
+    // When the owner has left the company (deactivated), the sweep moves it to an agent who is on shift.
+    await prisma.staff.update({ where: { id: agentC.id }, data: { status: 'inactive' } });
+    await inbox.sweep(clock.now());
+    await prisma.staff.update({ where: { id: agentC.id }, data: { status: 'active' } });
     const moved = await prisma.referralLead.findUniqueOrThrow({ where: { id: lead.id } });
     expect(moved.assignedStaffId).not.toBe(agentC.id);
     expect([agentA.id]).toContain(moved.assignedStaffId);

@@ -3982,6 +3982,12 @@ model WhatsAppConversation {
   waitCountedAt      DateTime?
   teamLeadAlertedAt  DateTime?
   managerAlertedAt   DateTime?
+  /// 9 Dec 2026 (owner keeps the contact): working shift seconds an owner-assigned message has waited untouched; at 2 hours it moves to another agent.
+  ownerWaitSeconds   Int       @default(0)
+  ownerWaitCountedAt DateTime?
+  /// Moved off its owner after 2 working hours untouched (the person stays the owner's); fair share only until answered.
+  escalatedAt        DateTime?
+  escalatedFromStaffId String?
   /// The "we will call you by 10 AM" reply sent while nobody was on shift.
   autoReplyAt        DateTime?
   outcome            String?
@@ -4049,6 +4055,13 @@ model ReferralLead {
   status           String    @default("open") // open, closed
   assignedStaffId  String?
   assignedAt       DateTime?
+  /// 9 Dec 2026: own_agent, fair_share, fair_share_off_shift, escalated, manual, taken (null on older rows).
+  assignmentReason String?
+  /// Working shift seconds an owner-assigned lead has waited for a first call; at 2 hours it moves to another agent.
+  ownerWaitSeconds Int       @default(0)
+  ownerWaitCountedAt DateTime?
+  escalatedAt      DateTime?
+  escalatedFromStaffId String?
   outcome          String?
   outcomeNote      String?
   closedAt         DateTime?

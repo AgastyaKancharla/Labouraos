@@ -6,14 +6,21 @@ import { NOT_IN_START_OF_DAY } from '../attendance/attendance.constants';
 
 /**
  * Who gets an inbound WhatsApp conversation or a referral partner's lead
- * (Master Guide rev 202, 21 Nov: "assigned by the software like missed calls").
+ * (Master Guide rev 202, 21 Nov: "assigned by the software like missed calls";
+ * owner decision 9 Dec 2026: the owner keeps the contact).
  *
- *   1. The person's own agent, when that agent is a call agent on shift.
+ *   1. The person's own agent KEEPS the contact, on shift or not (assigned agent,
+ *      else the registering agent; business: account agent, else lead creator).
+ *      It is assigned at once and shows in their dashboard when they sign in.
+ *      The own agent is skipped only when they are no longer an active call agent
+ *      (left, deactivated, locked: the new agent takes over by itself) or are on a
+ *      leave day (that item goes to another agent; ownership is unchanged).
  *   2. Otherwise the call agent on shift with the fewest open conversations and
  *      referral leads; ties go to whoever was given one least recently, then by
  *      staff code.
- *   3. Nobody on shift: it waits unassigned and is handed out when the next
- *      shift starts (the sweep runs every few minutes).
+ *   3. Nobody on shift and no own agent: the active call agent (not on leave)
+ *      with the fewest open items anyway; unassigned only when there is no
+ *      active call agent at all.
  *
  * "On shift" is the same as for sign-up help calls and missed calls: the agent's
  * attendance day is open today and is not a leave day, and now is inside the
@@ -28,24 +35,57 @@ export interface LeadAgent {
   onShift: boolean;
   openItems: number;
   lastAssignedAt: Date | null;
+  /** A full leave day today (9 Dec 2026): the agent is not given items; their own contacts go to others for that item only. Older callers leave it out. */
+  onLeave?: boolean;
+  /** Now is inside the agent's shift hours on a day that is not a full leave day, signed in or not (counts the 2-hour escalation clock). Older callers leave it out. */
+  inShiftWindow?: boolean;
 }
 
-export type LeadAssignmentReason = 'own_agent' | 'fair_share';
+export type LeadAssignmentReason = 'own_agent' | 'fair_share' | 'fair_share_off_shift';
 
-export function pickLeadAgent(candidates: LeadAgent[], ownAgentIds: Array<string | null | undefined>): { staffId: string; reason: LeadAssignmentReason } | null {
-  const available = candidates.filter((c) => c.onShift);
-  for (const id of ownAgentIds) {
-    if (id && available.some((c) => c.id === id)) return { staffId: id, reason: 'own_agent' };
+/** An owner-assigned item untouched for this many working (shift) seconds moves to another agent (owner decision, 9 Dec 2026). */
+export const OWNER_ESCALATION_SECONDS = 2 * 60 * 60;
+
+function fairShareOrder(a: LeadAgent, b: LeadAgent): number {
+  if (a.openItems !== b.openItems) return a.openItems - b.openItems;
+  const at = a.lastAssignedAt?.getTime() ?? 0;
+  const bt = b.lastAssignedAt?.getTime() ?? 0;
+  if (at !== bt) return at - bt;
+  return a.code.localeCompare(b.code);
+}
+
+export interface PickOptions {
+  /** Ignore the own agents (an escalated item): fair share only. */
+  skipOwner?: boolean;
+  /** With nobody on shift, keep this agent when they are a candidate (so a sweep does not shuffle items). */
+  keepId?: string | null;
+}
+
+export function pickLeadAgent(
+  candidates: LeadAgent[],
+  ownAgentIds: Array<string | null | undefined>,
+  options: PickOptions = {},
+): { staffId: string; reason: LeadAssignmentReason } | null {
+  if (!options.skipOwner) {
+    for (const id of ownAgentIds) {
+      const own = id ? candidates.find((c) => c.id === id) : undefined;
+      if (own && !own.onLeave) return { staffId: own.id, reason: 'own_agent' };
+    }
   }
-  if (available.length === 0) return null;
-  const pick = [...available].sort((a, b) => {
-    if (a.openItems !== b.openItems) return a.openItems - b.openItems;
-    const at = a.lastAssignedAt?.getTime() ?? 0;
-    const bt = b.lastAssignedAt?.getTime() ?? 0;
-    if (at !== bt) return at - bt;
-    return a.code.localeCompare(b.code);
-  })[0];
-  return { staffId: pick.id, reason: 'fair_share' };
+  const working = candidates.filter((c) => !c.onLeave);
+  const onShift = working.filter((c) => c.onShift);
+  if (onShift.length > 0) return { staffId: [...onShift].sort(fairShareOrder)[0].id, reason: 'fair_share' };
+  // Nobody on shift: still give it to someone (the next shift sees it first); everyone on leave counts too, last.
+  const pool = working.length > 0 ? working : candidates;
+  if (pool.length === 0) return null;
+  const kept = options.keepId ? pool.find((c) => c.id === options.keepId) : undefined;
+  return { staffId: (kept ?? [...pool].sort(fairShareOrder)[0]).id, reason: 'fair_share_off_shift' };
+}
+
+/** The next free agent on shift (fewest open items first), never `excludeId`; null when nobody else is on shift. Used by the 2-hour escalation. */
+export function pickNextFreeAgent(candidates: LeadAgent[], excludeId: string | null): LeadAgent | null {
+  const free = candidates.filter((c) => c.onShift && !c.onLeave && c.id !== excludeId);
+  return free.length > 0 ? [...free].sort(fairShareOrder)[0] : null;
 }
 
 /** Every active call agent, with whether they are on shift now and how many open WhatsApp items they hold. */
@@ -62,9 +102,13 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
   if (staff.length === 0) return [];
   const ids = staff.map((s) => s.id);
   const today = new Date(`${istDateKey(now.getTime())}T00:00:00.000Z`);
-  const [days, sessions, conversations, leads, lastConversation, lastLead, owners] = await Promise.all([
+  const [days, leaveDays, sessions, conversations, leads, lastConversation, lastLead, owners] = await Promise.all([
     prisma.attendanceDay.findMany({
       where: { staffId: { in: ids }, date: today, loginAt: { not: null }, logoutAt: null, dayType: { not: 'leave' }, ...NOT_IN_START_OF_DAY },
+      select: { staffId: true },
+    }),
+    prisma.attendanceDay.findMany({
+      where: { staffId: { in: ids }, date: today, dayType: 'leave', leaveHalf: null },
       select: { staffId: true },
     }),
     prisma.staffSession.findMany({
@@ -78,6 +122,7 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
     ownerAccountIds(prisma, ids),
   ]);
   const onDay = new Set(days.map((d) => d.staffId));
+  const onLeave = new Set(leaveDays.map((d) => d.staffId));
   const signedIn = new Set(sessions.map((s) => s.staffId));
   const open = new Map<string, number>();
   for (const row of [...conversations, ...leads]) {
@@ -97,6 +142,8 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
     onShift: owners.has(s.id) ? signedIn.has(s.id) : onDay.has(s.id) && onShiftAt(now, shiftFor(s, policy)),
     openItems: open.get(s.id) ?? 0,
     lastAssignedAt: last.get(s.id) ?? null,
+    onLeave: onLeave.has(s.id),
+    inShiftWindow: !onLeave.has(s.id) && onShiftAt(now, shiftFor(s, policy)),
   }));
 }
 

@@ -18,6 +18,9 @@ export const NOTIFICATION_KINDS = [
   'whatsapp_link_failed',
   // A referral partner's lead waits for a first call: Team Lead after 15 working minutes, Manager after 2 hours.
   'referral_lead_waiting',
+  // 9 Dec 2026 (owner keeps the contact): an item its owner left untouched for 2 working hours moved to another agent (Team Lead; for info).
+  'whatsapp_escalated',
+  'referral_lead_escalated',
   // Review flags.
   'review_flag',
   'hit_reversed',
@@ -101,7 +104,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * Kinds that tell someone something rather than ask them to do something.
  * Reading them is the work: marking one as seen clears it.
  */
-export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed'];
+export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated'];
 
 /**
  * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
@@ -222,6 +225,8 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   whatsapp_waiting: { team_lead: 'whatsapp', manager: 'whatsapp', ceo: 'whatsapp' },
   whatsapp_link_failed: { call_agent: 'whatsapp', team_lead: 'whatsapp', manager: 'whatsapp', ceo: 'whatsapp' },
   referral_lead_waiting: { call_agent: 'whatsapp?tab=leads', team_lead: 'whatsapp?tab=leads', manager: 'whatsapp?tab=leads', ceo: 'whatsapp?tab=leads' },
+  whatsapp_escalated: { team_lead: 'whatsapp', manager: 'whatsapp', ceo: 'whatsapp' },
+  referral_lead_escalated: { team_lead: 'whatsapp?tab=leads', manager: 'whatsapp?tab=leads', ceo: 'whatsapp?tab=leads' },
   review_flag: { team_lead: 'flags', manager: 'flags', ceo: 'flags', finance: 'money-in' },
   hit_reversed: { manager: 'flags', ceo: 'flags' },
   hit_reversal_needs_manager: { manager: 'flags', ceo: 'flags' },
