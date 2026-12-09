@@ -9,7 +9,7 @@ import { QUALITY_QUESTIONS } from './quality';
 
 jest.setTimeout(180000);
 
-// Wed 9 Jun 2027, 12:00 IST. The week is Mon 7 Jun to today.
+// Wed 9 Jun 2027, 12:00 IST. The default range is the week: Mon 7 Jun to today.
 const shared = { at: new Date('2027-06-09T06:30:00.000Z') };
 class FixedClock extends AttendanceClock {
   now(): Date {
@@ -146,7 +146,9 @@ describe('Team Lead quality tab (audit form v2)', () => {
     expect(res.body.form.questions.reduce((sum: number, q: { points: number }) => sum + q.points, 0)).toBe(100);
     expect(res.body.form.criticalItems).toHaveLength(9);
     const row = res.body.agents.find((a: { staff: { id: string } }) => a.staff.id === caller.id);
-    expect(row).toMatchObject({ calls: 3, in: 1, out: 2, notAnswered: 1, avgTalkSec: 150, audited: 0, target: 3, score: null, criticalFails: 0 });
+    expect(row).toMatchObject({ calls: 3, in: 1, out: 2, notAnswered: 1, avgTalkSec: 150, audited: 0, auditsDone: 0, auditsTarget: 2, auditsLeft: 2, score: null, criticalFails: 0 });
+    expect(res.body.picked).toBeUndefined(); // nothing is picked for the auditor any more
+    expect(res.body.summary.toListen).toBeUndefined();
     expect(res.body.agents.map((a: { staff: { id: string } }) => a.staff.id)).not.toContain(outsider.id);
     expect(res.body.agents.map((a: { staff: { id: string } }) => a.staff.id)).not.toContain(lead.id);
     const wide = await get(lead, '/team-lead/quality?from=2027-05-01&to=2027-06-09');
@@ -182,10 +184,35 @@ describe('Team Lead quality tab (audit form v2)', () => {
     expect((await get(lead, `/team-lead/quality/agents/${caller.id}/calls?answered=no`)).body.rows[0].noRecordingReason).toBe('Not answered');
     expect((await get(lead, `/team-lead/quality/agents/${caller.id}/calls?recording=yes`)).body.rows).toHaveLength(1);
     expect((await get(lead, `/team-lead/quality/agents/${caller.id}/calls?len=over600`)).body.rows).toHaveLength(0);
+    expect((await get(lead, `/team-lead/quality/agents/${caller.id}/calls?len=huge`)).status).toBe(400);
     expect((await get(lead, `/team-lead/quality/agents/${caller.id}/calls?len=30to180`)).body.rows).toHaveLength(1);
     expect((await get(lead, `/team-lead/quality/agents/${caller.id}/calls?audited=not_audited`)).body.rows).toHaveLength(3);
     expect((await get(lead, `/team-lead/quality/agents/${caller.id}/calls?audited=audited`)).body.rows).toHaveLength(0);
     expect((await get(lead, `/team-lead/quality/agents/${caller.id}/calls?direction=sideways`)).status).toBe(400);
+  });
+
+  it('filters answered calls by talk time: dead under 10 s, short, medium, long; plus unanswered, outcome and dates', async () => {
+    const a = await call(caller2, { durationSec: 4, createdAt: new Date('2027-06-08T06:30:00.000Z') });
+    await call(caller2, { durationSec: 9 });
+    const noLength = await prisma.callRecord.update({ where: { id: (await call(caller2, { durationSec: 0 })).id }, data: { durationSec: null } });
+    await call(caller2, { durationSec: 10 });
+    await call(caller2, { durationSec: 59 });
+    await call(caller2, { durationSec: 60 });
+    await call(caller2, { durationSec: 299 });
+    await call(caller2, { durationSec: 300 });
+    await call(caller2, { durationSec: 1200 });
+    const miss = await call(caller2, { answered: false, durationSec: 0, recorded: false });
+    await prisma.callRecord.update({ where: { id: miss.id }, data: { agentOutcome: 'busy' } });
+    const rows = async (q: string) => (await get(lead, `/team-lead/quality/agents/${caller2.id}/calls?${q}`)).body;
+    expect((await rows('len=dead')).total).toBe(3); // 4 s, 9 s, no length; the unanswered call is not "dead"
+    expect((await rows('len=dead')).rows.map((r: { id: string }) => r.id)).toContain(noLength.id);
+    expect((await rows('len=short')).total).toBe(2); // 10 s, 59 s
+    expect((await rows('len=medium')).total).toBe(2); // 60 s, 299 s
+    expect((await rows('len=long')).total).toBe(2); // 300 s, 1200 s
+    expect((await rows('answered=no')).rows.map((r: { id: string }) => r.id)).toEqual([miss.id]);
+    expect((await rows('outcome=busy')).total).toBe(1);
+    expect((await rows('len=dead&from=2027-06-08&to=2027-06-08')).rows.map((r: { id: string }) => r.id)).toEqual([a.id]);
+    expect((await rows('direction=inbound')).total).toBe(0);
   });
 
   it("opens one call: another team's is 404, the Team Lead's own is 403", async () => {
@@ -285,6 +312,38 @@ describe('Team Lead quality tab (audit form v2)', () => {
     await prisma.callQualityScore.create({ data: { callRecordId: old.id, staffId: caller2.id, scoredByStaffId: lead.id, checks: [true, true, true, true, true, false], score: 83, createdAt: shared.at } });
     const detail = await get(lead, `/team-lead/quality/calls/${old.id}`);
     expect(detail.body.audit).toMatchObject({ formVersion: null, score: 83, oldChecks: [true, true, true, true, true, false] });
+  });
+
+  it('the first auditor owns the audit: another auditor gets 409 and the owner is kept', async () => {
+    const c = await call(caller);
+    expect((await post(lead, `/team-lead/quality/calls/${c.id}/audit`, { answers: allYes() })).status).toBe(200);
+    // the Manager (who can spot-check the whole tree) cannot change the Team Lead's audit
+    const blocked = await post(manager, `/manager/quality/calls/${c.id}/audit`, { answers: { ...allYes(), A1: 'no' }, reason: 'I disagree' });
+    expect(blocked.status).toBe(409);
+    const detail = await get(manager, `/manager/quality/calls/${c.id}`);
+    expect(detail.body).toMatchObject({ canAudit: false, cannotAuditReason: expect.stringContaining('Already audited by') });
+    expect(detail.body.audit).toMatchObject({ auditedBy: { id: lead.id, role: 'team_lead' }, byMe: false });
+    const owner = await prisma.callQualityScore.findUniqueOrThrow({ where: { callRecordId: c.id } });
+    expect(owner.scoredByStaffId).toBe(lead.id);
+    // the owner can still edit, and stays the owner
+    expect((await post(lead, `/team-lead/quality/calls/${c.id}/audit`, { answers: { ...allYes(), A1: 'no' }, reason: 'Listened again' })).status).toBe(200);
+    expect((await prisma.callQualityScore.findUniqueOrThrow({ where: { callRecordId: c.id } })).scoredByStaffId).toBe(lead.id);
+    // the other way round: the Manager audits first, the Team Lead cannot touch it
+    const c2 = await call(caller2);
+    expect((await post(manager, `/manager/quality/calls/${c2.id}/audit`, { answers: allYes() })).status).toBe(200);
+    expect((await post(lead, `/team-lead/quality/calls/${c2.id}/audit`, { answers: allYes(), reason: 'x' })).status).toBe(409);
+    expect((await prisma.callQualityScore.findUniqueOrThrow({ where: { callRecordId: c2.id } })).scoredByStaffId).toBe(manager.id);
+    expect(await prisma.auditLog.count({ where: { action: 'manager.call_audited', entityCode: c2.code, actorId: manager.id } })).toBe(1);
+  });
+
+  it('shows the Team Lead target per agent: his own audits this week (Mon-Sun) against 2', async () => {
+    const board = await get(lead, '/team-lead/quality');
+    const row = board.body.agents.find((a: { staff: { id: string } }) => a.staff.id === caller.id);
+    expect(row.auditsTarget).toBe(2);
+    expect(row.auditsLeft).toBe(Math.max(0, 2 - row.auditsDone));
+    expect(board.body.summary).toMatchObject({ perAgentTarget: 2, targetPeriod: 'week', auditKind: 'team_lead' });
+    expect(board.body.summary.auditsTarget).toBe(2 * board.body.agents.length);
+    expect(board.body.summary.auditsLeft).toBe(Math.max(0, board.body.summary.auditsTarget - board.body.summary.auditsDone));
   });
 
   it('a call agent plays his own call only after it is audited; every play is logged', async () => {

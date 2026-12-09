@@ -116,6 +116,8 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   { id: 'MG-FieldOps', path: 'field-ops', title: 'screen.MG-FieldOps' },
   { id: 'MG-Flags', path: 'flags', title: 'screen.MG-Flags' },
+  // 9 Dec 2026: the Manager's spot checks of any call in his tree (the Team Lead's T-Quality console on /manager/quality).
+  { id: 'MG-Quality', path: 'quality', title: 'screen.MG-Quality' },
   { id: 'T-Checks', path: 'checks', title: 'screen.T-Checks' },
   { id: 'MG-LoginCodes', path: 'login-codes', title: 'screen.MG-LoginCodes' },
   { id: 'MG-Staff', path: 'staff', title: 'screen.MG-Staff' },

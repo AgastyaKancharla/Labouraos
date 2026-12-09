@@ -11,12 +11,12 @@ import { seesMoney } from './money-visibility';
  */
 const FULL = '+919876543210';
 
-async function run(role: string | undefined, body: unknown): Promise<any> {
+async function run(role: string | undefined, body: unknown): Promise<Record<string, unknown>> {
   const interceptor = new PiiMaskingInterceptor();
   const req: Record<string, unknown> = role === undefined ? {} : { user: { role, sub: 'x' } };
   const context = { switchToHttp: () => ({ getRequest: () => req }) } as unknown as ExecutionContext;
   const next: CallHandler = { handle: () => of(JSON.parse(JSON.stringify(body))) };
-  return lastValueFrom(await interceptor.intercept(context, next));
+  return (await lastValueFrom(await interceptor.intercept(context, next))) as Record<string, unknown>;
 }
 
 const KNOWN_ROLES = Array.from(new Set<string>([...ALL_STAFF_ROLES, ...Object.keys(RBAC_MATRIX)]));

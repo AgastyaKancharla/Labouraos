@@ -611,6 +611,7 @@ export const en = {
   "screen.MG-CallCenter": "Call center · today",
   "screen.MG-FieldOps": "Field ops · today",
   "screen.MG-Flags": "Flags",
+  "screen.MG-Quality": "Listen to calls",
   "screen.MG-LoginCodes": "Login codes",
   "screen.MG-Staff": "Staff & access",
   "screen.MG-Notifications": "Notifications",

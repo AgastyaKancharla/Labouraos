@@ -1,17 +1,22 @@
-import { BadRequestException, ForbiddenException, GoneException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { managerTreeIds } from '../../common/rbac/manager-scope';
 import { AttendanceClock } from '../attendance/attendance-clock';
 import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
-import { Actor, TeamLeadScreensService } from './team-lead-screens.service';
+import { Actor, Member, TeamLeadScreensService } from './team-lead-screens.service';
 import { TeamLeadChecksService } from './team-lead-checks.service';
 import {
   COACHING_ACTIONS,
   NOTICE_ITEM,
   QUALITY_FORM_VERSION,
   QUALITY_PASS_MARK,
-  QUALITY_WEEKLY_TARGET,
+  QUALITY_TARGETS,
+  QualityAuditKind,
+  QUALITY_DEAD_CALL_SEC,
+  QUALITY_MEDIUM_CALL_SEC,
+  QUALITY_SHORT_CALL_SEC,
   QualityFormError,
   containsPhoneNumber,
   parseAnswers,
@@ -26,10 +31,40 @@ const MAX_RANGE_DAYS = 93;
 /** Phone interviews (3-way, nobody from Laboura talks) are left out of every count and audit. */
 const PHONE_INTERVIEW = 'phone_interview';
 const NOT_PHONE_INTERVIEW: Prisma.CallRecordWhereInput = { OR: [{ purpose: null }, { purpose: { not: PHONE_INTERVIEW } }] };
-const CALLS_PICKED_PER_DAY = 3;
 const DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const OUTCOMES = ['interested', 'accepted_offer', 'rejected_offer', 'callback_requested', 'not_interested', 'working_now', 'wrong_number', 'do_not_call', 'busy', 'switched_off', 'other'];
+/** Old length keys, still accepted so nothing built on them breaks. */
 const LENGTHS: Record<string, [number, number | null]> = { under30: [0, 30], '30to180': [30, 180], '180to600': [180, 600], over600: [600, null] };
+/** The call-length filters (9 Dec 2026): answered calls by talk time. `dead` also takes an answered call with no length. */
+const LENGTH_BANDS: Record<string, [number, number | null]> = {
+  dead: [0, QUALITY_DEAD_CALL_SEC],
+  short: [QUALITY_DEAD_CALL_SEC, QUALITY_SHORT_CALL_SEC],
+  medium: [QUALITY_SHORT_CALL_SEC, QUALITY_MEDIUM_CALL_SEC],
+  long: [QUALITY_MEDIUM_CALL_SEC, null],
+};
+const AUDITABLE_ROLES = ['call_agent', 'field_agent', 'team_lead'];
+
+/** One person in an auditor's scope: an agent (Team Lead and Manager) or a Team Lead (Manager only). */
+export interface ScopeMember extends Member {
+  /** The Team Lead's name for an agent seen by a Manager; null otherwise. */
+  teamLeadName: string | null;
+}
+
+interface Scope {
+  /** Shown on the board: active people. */
+  members: ScopeMember[];
+  /** Whose calls the actor may open and audit: the members plus, for a Manager, people who have left his tree's teams. */
+  ids: Set<string>;
+}
+
+/** Which call-length band a talk time is in, for answered calls (`null` talk time counts as dead). */
+export function lengthBand(durationSec: number | null): 'dead' | 'short' | 'medium' | 'long' {
+  const sec = durationSec ?? 0;
+  if (sec < QUALITY_DEAD_CALL_SEC) return 'dead';
+  if (sec < QUALITY_SHORT_CALL_SEC) return 'short';
+  if (sec < QUALITY_MEDIUM_CALL_SEC) return 'medium';
+  return 'long';
+}
 
 function single(value: unknown, name: string): string | undefined {
   if (value === undefined || value === null || value === '') return undefined;
@@ -51,9 +86,11 @@ export interface QualityRange {
 }
 
 /**
- * T-Quality (Team Lead call audit, 9 Dec 2026 plan): the team's call counts per agent, each agent's calls with
- * filters, one call with its audit, and saving an audit with the weighted form (quality.ts). A Team Lead sees only
- * his own team (another team's call is 404), never audits his own calls (403), and every audit is audit-logged.
+ * T-Quality and MG-Quality (call audit, 9 Dec 2026 plan): the counts per agent, each agent's calls with filters, one
+ * call with its audit, and saving an audit with the weighted form (quality.ts). Nothing is picked for the auditor: he
+ * chooses calls from the list. A Team Lead sees only his own team's agents, a Manager his whole tree (Team Leads too);
+ * another team's or tree's call is 404, nobody audits his own calls (403), only the CEO audits a Manager's calls, the
+ * first auditor owns a call's audit (anyone else gets 409), and every audit is audit-logged.
  */
 @Injectable()
 export class TeamLeadQualityService {
@@ -65,6 +102,38 @@ export class TeamLeadQualityService {
     private readonly checks: TeamLeadChecksService,
   ) {}
 
+  /** The Monday (IST day key) of the week a day key is in. */
+  private weekStartKey(dayKey: string): string {
+    const weekday = (new Date(`${dayKey}T00:00:00.000Z`).getUTCDay() + 6) % 7; // Monday = 0
+    return istDayKey(new Date(istStartOfDay(dayKey).getTime() - weekday * DAY_MS));
+  }
+
+  /** Who the actor audits. Team Lead: his agents. Manager: everyone in his tree except himself. Anyone else: refused. */
+  private async scope(actor: Actor): Promise<Scope> {
+    if (actor.role === 'team_lead') {
+      const members = (await this.screens.members(actor)).map((m) => ({ ...m, teamLeadName: null }));
+      return { members, ids: new Set(members.map((m) => m.id)) };
+    }
+    if (actor.role !== 'manager') throw new ForbiddenException('Call audits are for Team Leads and Managers');
+    const tree = (await managerTreeIds(this.prisma, actor.id)).filter((id) => id !== actor.id);
+    const rows = await this.prisma.staff.findMany({
+      where: { id: { in: tree }, role: { in: AUDITABLE_ROLES } },
+      select: { id: true, code: true, name: true, role: true, isOwnerAccount: true, status: true, reportsToId: true },
+      orderBy: [{ role: 'desc' }, { name: 'asc' }],
+    });
+    const leadName = new Map(rows.filter((r) => r.role === 'team_lead').map((r) => [r.id, r.name]));
+    const members = rows
+      .filter((r) => r.status !== 'deactivated')
+      .map((r) => ({ id: r.id, code: r.code, name: r.name, role: r.role, isOwnerAccount: r.isOwnerAccount, teamLeadName: r.role === 'team_lead' ? null : (leadName.get(r.reportsToId ?? '') ?? null) }));
+    return { members, ids: new Set(rows.map((r) => r.id)) };
+  }
+
+  private async requireMember(actor: Actor, staffId: string): Promise<ScopeMember> {
+    const member = (await this.scope(actor)).members.find((m) => m.id === staffId);
+    if (!member) throw new NotFoundException(actor.role === 'manager' ? 'Not a person in your teams' : 'Not an agent in your team');
+    return member;
+  }
+
   /** from / to are IST day keys (inclusive). Default: this week, Monday to today. */
   range(fromRaw: unknown, toRaw: unknown): QualityRange {
     const now = this.clock.now();
@@ -72,11 +141,7 @@ export class TeamLeadQualityService {
     const from = single(fromRaw, 'from');
     const to = single(toRaw, 'to');
     if ((from && !DAY_KEY.test(from)) || (to && !DAY_KEY.test(to))) throw new BadRequestException('from and to are dates like 2026-12-09');
-    let fromKey = from;
-    if (!fromKey) {
-      const weekday = (new Date(`${today}T00:00:00.000Z`).getUTCDay() + 6) % 7; // Monday = 0
-      fromKey = istDayKey(new Date(istStartOfDay(today).getTime() - weekday * DAY_MS));
-    }
+    const fromKey = from ?? this.weekStartKey(today);
     const toKey = to ?? today;
     const start = istStartOfDay(fromKey);
     const end = new Date(istStartOfDay(toKey).getTime() + DAY_MS);
@@ -90,10 +155,15 @@ export class TeamLeadQualityService {
   // -------------------------------------------------------------- the team board
 
   async board(actor: Actor, query: { from?: unknown; to?: unknown }) {
-    const team = await this.screens.members(actor);
+    const { members: team } = await this.scope(actor);
     const ids = team.map((m) => m.id);
     const range = this.range(query.from, query.to);
     const now = this.clock.now();
+    const kind = actor.role as QualityAuditKind;
+    const targetDef = QUALITY_TARGETS[kind];
+    const todayKey = istDayKey(now);
+    // Team Lead: his own audits this week (Mon to Sun); Manager: his own spot checks this month.
+    const weekStart = istStartOfDay(targetDef.period === 'week' ? this.weekStartKey(todayKey) : `${todayKey.slice(0, 8)}01`);
     const calls = await this.prisma.callRecord.findMany({
       where: { staffId: { in: ids }, createdAt: { gte: range.start, lt: range.end }, ...NOT_PHONE_INTERVIEW },
       select: { staffId: true, direction: true, answered: true, durationSec: true, agentOutcome: true },
@@ -102,27 +172,42 @@ export class TeamLeadQualityService {
       where: { staffId: { in: ids }, createdAt: { gte: range.start, lt: range.end } },
       select: { staffId: true, score: true, criticalFails: true },
     });
+    // The weekly target (this IST week Monday to Sunday, whatever dates are picked): audits each person received, from anyone.
+    const weekAudits = await this.prisma.callQualityScore.findMany({
+      where: { staffId: { in: ids }, scoredByStaffId: actor.id, createdAt: { gte: weekStart } },
+      select: { staffId: true, scoredByStaffId: true },
+    });
     const openFlags = await this.prisma.reviewFlag.findMany({ where: { kind: 'call_flagged', status: 'open', raisedForStaffId: { in: ids } }, select: { raisedForStaffId: true } });
     const dialpad = await this.prisma.fieldDialpadCall.findMany({
       where: { staffId: { in: ids }, startedAt: { gte: range.start, lt: range.end } },
       select: { staffId: true, madeCall: true },
     });
-    const weeks = Math.max(1, Math.ceil(range.days / 7));
-    const target = QUALITY_WEEKLY_TARGET * weeks;
+    const weeklyTarget = targetDef.perPerson;
     const agents = team.map((member) => {
       const mine = calls.filter((c) => c.staffId === member.id);
       const answered = mine.filter((c) => c.answered);
       const done = audits.filter((a) => a.staffId === member.id);
       const pad = dialpad.filter((d) => d.staffId === member.id);
+      const weekDone = weekAudits.filter((a) => a.staffId === member.id).length;
+      const bands = answered.map((c) => lengthBand(c.durationSec));
       return {
         staff: { id: member.id, code: member.code, name: member.name, role: member.role },
+        teamLead: member.teamLeadName,
         calls: mine.length,
         in: mine.filter((c) => c.direction === 'inbound').length,
         out: mine.filter((c) => c.direction === 'outbound').length,
         notAnswered: mine.filter((c) => c.direction === 'outbound' && (!c.answered || c.agentOutcome === 'busy' || c.agentOutcome === 'switched_off')).length,
+        unanswered: mine.filter((c) => !c.answered).length,
+        answered: answered.length,
+        dead: bands.filter((b) => b === 'dead').length,
+        short: bands.filter((b) => b === 'short').length,
+        medium: bands.filter((b) => b === 'medium').length,
+        long: bands.filter((b) => b === 'long').length,
         avgTalkSec: answered.length ? Math.round(answered.reduce((sum, c) => sum + (c.durationSec ?? 0), 0) / answered.length) : null,
         audited: done.length,
-        target,
+        auditsDone: weekDone,
+        auditsTarget: weeklyTarget,
+        auditsLeft: Math.max(0, weeklyTarget - weekDone),
         score: done.length ? Math.round(done.reduce((sum, a) => sum + a.score, 0) / done.length) : null,
         criticalFails: done.filter((a) => a.criticalFails.length > 0).length,
         openFlags: openFlags.filter((f) => f.raisedForStaffId === member.id).length,
@@ -130,50 +215,46 @@ export class TeamLeadQualityService {
       };
     });
     const scored = audits.filter((a) => ids.includes(a.staffId));
-    // Picked for you today: up to 3 recorded calls of today not yet audited, spread across agents.
-    const today = istDayKey(now);
-    const recent = await this.prisma.callRecord.findMany({
-      where: { staffId: { in: ids }, recordingStoragePath: { not: null }, recordingDeletedAt: null, createdAt: { gte: istStartOfDay(today) }, ...NOT_PHONE_INTERVIEW },
-      select: { id: true, code: true, staffId: true, subjectType: true, subjectId: true, startedAt: true, createdAt: true, durationSec: true, agentOutcome: true, purpose: true, direction: true },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
+    // The target counts people who carry targets: owner accounts are in the lists, not in the target (owner decision 14 Nov).
+    const tracked = team.filter((m) => !m.isOwnerAccount).map((m) => m.id);
+    const weekDoneTracked = weekAudits.filter((a) => tracked.includes(a.staffId)).length;
+    const weekTarget = weeklyTarget * tracked.length;
+    // Critical fails of the month, newest first, with a link to the call (the Manager's list).
+    const failRows = await this.prisma.callQualityScore.findMany({
+      where: { staffId: { in: ids }, createdAt: { gte: istStartOfDay(`${istDayKey(now).slice(0, 8)}01`) }, NOT: { criticalFails: { isEmpty: true } } },
+      orderBy: { updatedAt: 'desc' },
+      take: 20,
+      select: { callRecordId: true, staffId: true, score: true, criticalFails: true, updatedAt: true },
     });
-    const done = new Set((await this.prisma.callQualityScore.findMany({ where: { callRecordId: { in: recent.map((c) => c.id) } }, select: { callRecordId: true } })).map((s) => s.callRecordId));
-    const open = recent.filter((c) => !done.has(c.id));
-    const picked: typeof open = [];
-    const seen = new Set<string | null>();
-    for (const c of open) {
-      if (picked.length >= CALLS_PICKED_PER_DAY) break;
-      if (seen.has(c.staffId) && open.some((o) => !seen.has(o.staffId) && !picked.includes(o))) continue;
-      picked.push(c);
-      seen.add(c.staffId);
-    }
-    const subjects = await this.screens.subjectNames(picked);
+    const failCalls = failRows.length ? await this.prisma.callRecord.findMany({ where: { id: { in: failRows.map((r) => r.callRecordId) } }, select: { id: true, code: true } }) : [];
     return {
       form: qualityForm(),
       range: { from: range.from, to: range.to },
       summary: {
-        /** Calls picked for him today (the sidebar badge and T-Home). */
-        toListen: picked.length,
+        /** Audits still to do in the target period (the sidebar badge and T-Home): target minus done, never below 0. */
+        auditsLeft: Math.max(0, weekTarget - weekDoneTracked),
+        auditsTarget: weekTarget,
+        auditsDone: weekDoneTracked,
+        perAgentTarget: weeklyTarget,
+        /** What the target counts: the viewer's own audits, per person, in a Monday-Sunday week or a calendar month. */
+        targetPeriod: targetDef.period,
+        auditKind: kind,
         agents: team.length,
         calls: agents.reduce((sum, a) => sum + a.calls, 0),
         in: agents.reduce((sum, a) => sum + a.in, 0),
         out: agents.reduce((sum, a) => sum + a.out, 0),
         audited: scored.length,
-        target: target * team.length,
         teamScore: scored.length ? Math.round(scored.reduce((sum, a) => sum + a.score, 0) / scored.length) : null,
         criticalFails: scored.filter((a) => a.criticalFails.length > 0).length,
       },
       agents,
-      picked: picked.map((c) => ({
-        id: c.id,
-        code: c.code,
-        agent: team.find((m) => m.id === c.staffId) ?? null,
-        with: subjects.get(`${c.subjectType}:${c.subjectId}`) ?? null,
-        at: (c.startedAt ?? c.createdAt).toISOString(),
-        durationSec: c.durationSec,
-        direction: c.direction,
-        result: c.agentOutcome ?? c.purpose ?? null,
+      criticalFailList: failRows.map((r) => ({
+        callId: r.callRecordId,
+        callCode: failCalls.find((c) => c.id === r.callRecordId)?.code ?? null,
+        agent: team.find((m) => m.id === r.staffId)?.name ?? null,
+        score: r.score,
+        criticalFails: r.criticalFails,
+        at: r.updatedAt.toISOString(),
       })),
     };
   }
@@ -181,7 +262,7 @@ export class TeamLeadQualityService {
   // -------------------------------------------------------------- one agent's calls
 
   async agentCalls(actor: Actor, staffId: string, q: Record<string, unknown>) {
-    const member = await this.screens.requireMember(actor, staffId);
+    const member = await this.requireMember(actor, staffId);
     const range = this.range(q.from, q.to);
     const direction = single(q.direction, 'direction');
     const answered = single(q.answered, 'answered');
@@ -194,7 +275,7 @@ export class TeamLeadQualityService {
     if (direction && !['inbound', 'outbound'].includes(direction)) throw new BadRequestException('direction is inbound or outbound');
     if (answered && !['yes', 'no'].includes(answered)) throw new BadRequestException('answered is yes or no');
     if (outcome && !OUTCOMES.includes(outcome)) throw new BadRequestException('Unknown outcome');
-    if (len && !LENGTHS[len]) throw new BadRequestException('len is under30, 30to180, 180to600 or over600');
+    if (len && !LENGTHS[len] && !LENGTH_BANDS[len]) throw new BadRequestException('len is dead, short, medium or long');
     if (type && !['job_seeker', 'business', 'referral'].includes(type)) throw new BadRequestException('type is job_seeker, business or referral');
     if (audited && !['audited', 'not_audited', 'critical_fail'].includes(audited)) throw new BadRequestException('audited is audited, not_audited or critical_fail');
     if (recording && !['yes', 'no'].includes(recording)) throw new BadRequestException('recording is yes or no');
@@ -204,7 +285,13 @@ export class TeamLeadQualityService {
     if (answered) and.push({ answered: answered === 'yes' });
     if (outcome) and.push({ agentOutcome: outcome });
     if (type) and.push({ subjectType: type });
-    if (len) {
+    if (len && LENGTH_BANDS[len]) {
+      // The new bands look at answered calls only; "dead" also takes an answered call with no length.
+      const [min, max] = LENGTH_BANDS[len];
+      const span: Prisma.IntNullableFilter = max === null ? { gte: min } : { gte: min, lt: max };
+      and.push({ answered: true });
+      and.push(len === 'dead' ? { OR: [{ durationSec: null }, { durationSec: span }] } : { durationSec: span });
+    } else if (len) {
       const [min, max] = LENGTHS[len];
       and.push({ durationSec: max === null ? { gte: min } : { gte: min, lt: max } });
     }
@@ -221,7 +308,8 @@ export class TeamLeadQualityService {
       this.prisma.callRecord.count({ where }),
       this.prisma.callRecord.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
     ]);
-    const scores = await this.prisma.callQualityScore.findMany({ where: { callRecordId: { in: rows.map((r) => r.id) } }, select: { callRecordId: true, score: true, criticalFails: true } });
+    const scores = await this.prisma.callQualityScore.findMany({ where: { callRecordId: { in: rows.map((r) => r.id) } }, select: { callRecordId: true, score: true, criticalFails: true, scoredByStaffId: true, createdAt: true } });
+    const auditors = await this.nameOf(scores.map((x) => x.scoredByStaffId));
     const subjects = await this.screens.subjectNames(rows);
     const phones = await this.phonesOf(rows);
     const dialpad = member.role === 'field_agent' ? await this.dialpadNotes(staffId, range) : null;
@@ -247,7 +335,7 @@ export class TeamLeadQualityService {
           outcome: r.agentOutcome,
           hasRecording: recorded,
           noRecordingReason: recorded ? null : this.noRecordingReason(r),
-          audit: score ? { score: score.score, criticalFail: score.criticalFails.length > 0 } : null,
+          audit: score ? { score: score.score, criticalFail: score.criticalFails.length > 0, by: auditors.get(score.scoredByStaffId)?.name ?? null, byRole: auditors.get(score.scoredByStaffId)?.role ?? null, at: score.createdAt.toISOString(), byMe: score.scoredByStaffId === actor.id } : null,
         };
       }),
       dialpad,
@@ -282,13 +370,24 @@ export class TeamLeadQualityService {
 
   // -------------------------------------------------------------- one call
 
-  /** The call's team check: own call 403, another team's 404. */
+  /** Names (and roles) of the people who wrote audits. */
+  private async nameOf(ids: string[]): Promise<Map<string, { id: string; name: string; role: string }>> {
+    const unique = [...new Set(ids)];
+    if (!unique.length) return new Map();
+    const rows = await this.prisma.staff.findMany({ where: { id: { in: unique } }, select: { id: true, name: true, role: true } });
+    return new Map(rows.map((r) => [r.id, r]));
+  }
+
+  /** The call's scope check: own call 403, a call outside his team (Team Lead) or tree (Manager) 404. */
   private async requireCall(actor: Actor, callId: string) {
     const call = await this.prisma.callRecord.findUnique({ where: { id: callId } });
-    if (!call) throw new NotFoundException('Not a call by your team');
-    if (call.staffId === actor.id) throw new ForbiddenException('You cannot audit your own calls. Your Manager audits them.');
-    const team = await this.screens.members(actor);
-    if (!call.staffId || !team.some((m) => m.id === call.staffId)) throw new NotFoundException('Not a call by your team');
+    const notYours = actor.role === 'manager' ? 'Not a call by someone in your teams' : 'Not a call by your team';
+    if (!call) throw new NotFoundException(notYours);
+    if (call.staffId === actor.id) {
+      throw new ForbiddenException(actor.role === 'manager' ? 'You cannot audit your own calls. Only the CEO audits a Manager\'s calls.' : 'You cannot audit your own calls. Your Manager audits them.');
+    }
+    const { ids } = await this.scope(actor);
+    if (!call.staffId || !ids.has(call.staffId)) throw new NotFoundException(notYours);
     return call;
   }
 
@@ -301,11 +400,12 @@ export class TeamLeadQualityService {
 
   async callDetail(actor: Actor, callId: string) {
     const call = await this.requireCall(actor, callId);
-    const agent = await this.screens.requireMember(actor, call.staffId as string);
+    const agent = (await this.nameOf([call.staffId as string])).get(call.staffId as string) ?? null;
     const score = await this.prisma.callQualityScore.findUnique({ where: { callRecordId: call.id } });
     const subjects = await this.screens.subjectNames([call]);
     const phones = await this.phonesOf([call]);
     const blocked = this.cannotAudit(call);
+    const auditor = score ? ((await this.nameOf([score.scoredByStaffId])).get(score.scoredByStaffId) ?? null) : null;
     const key = `${call.subjectType}:${call.subjectId}`;
     return {
       form: qualityForm(),
@@ -328,8 +428,9 @@ export class TeamLeadQualityService {
         noticePlayedByPhone: call.announcementPlayed,
         agentMustSayNotice: call.direction !== 'inbound',
       },
-      canAudit: blocked === null,
-      cannotAuditReason: blocked,
+      // Someone else's audit is read-only: the first auditor owns it.
+      canAudit: blocked === null && (!score || score.scoredByStaffId === actor.id),
+      cannotAuditReason: blocked ?? (score && score.scoredByStaffId !== actor.id ? `Already audited by ${auditor?.name ?? 'someone else'}` : null),
       audit: score
         ? {
             id: score.id,
@@ -343,6 +444,8 @@ export class TeamLeadQualityService {
             coachingAction: score.coachingAction,
             followUpOn: score.followUpOn?.toISOString() ?? null,
             flagged: score.flagged,
+            auditedBy: auditor ? { id: auditor.id, name: auditor.name, role: auditor.role } : null,
+            byMe: score.scoredByStaffId === actor.id,
             oldChecks: score.formVersion === null ? score.checks : null,
             at: score.updatedAt.toISOString(),
           }
@@ -389,11 +492,17 @@ export class TeamLeadQualityService {
     }
 
     const before = await this.prisma.callQualityScore.findUnique({ where: { callRecordId: call.id } });
+    // The first auditor owns the audit; anyone else only reads it (target counts and one score per call).
+    if (before && before.scoredByStaffId !== actor.id) {
+      throw new ConflictException('This call is already audited by someone else. Only the person who audited it can change it.');
+    }
     if (before && !reason) throw new BadRequestException('This call is already audited: say why you are changing it');
     const flagged = result.criticalFail || before?.flagged === true;
     const now = this.clock.now();
     const callType = call.subjectType;
-    const saved = await this.prisma.callQualityScore.upsert({
+    let saved;
+    try {
+      saved = await this.prisma.callQualityScore.upsert({
       where: { callRecordId: call.id },
       create: {
         callRecordId: call.id,
@@ -414,7 +523,7 @@ export class TeamLeadQualityService {
         createdAt: now,
       },
       update: {
-        scoredByStaffId: actor.id,
+        // scoredByStaffId stays: the first auditor owns the audit.
         checks: [],
         score: result.score,
         note,
@@ -428,8 +537,13 @@ export class TeamLeadQualityService {
         coachingAction,
         followUpOn,
       },
-    });
-    // A critical fail goes to the Manager at once (one open flag per call).
+      });
+    } catch (e) {
+      // Two people saving the first audit of one call at the same moment: the second one is told it is taken.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('This call is already audited by someone else. Only the person who audited it can change it.');
+      throw e;
+    }
+    // A critical fail goes to the Manager at once (one open flag per call); a Manager's own goes to the CEO.
     let flagId: string | null = null;
     if (result.criticalFail) {
       const open = await this.prisma.reviewFlag.findFirst({ where: { kind: 'call_flagged', subjectType: 'call_record', subjectId: call.id, status: 'open' }, select: { id: true } });
@@ -444,7 +558,7 @@ export class TeamLeadQualityService {
     }
     await this.audit.log({
       actorId: actor.id,
-      action: before ? 'team_lead.call_audit_changed' : 'team_lead.call_audited',
+      action: before ? `${actor.role}.call_audit_changed` : `${actor.role}.call_audited`,
       entityType: 'call_record',
       entityCode: call.code,
       before: before ? { formVersion: before.formVersion, score: before.score, criticalFails: before.criticalFails } : undefined,
