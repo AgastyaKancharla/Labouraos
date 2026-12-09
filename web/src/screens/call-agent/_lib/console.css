@@ -154,7 +154,8 @@
   }
   .lb-ca-popup {
     top: auto;
-    bottom: 16px;
+    /* Above the phone bar, which is a full-width bar at the bottom while a call is on. */
+    bottom: 120px;
     right: 16px;
   }
 }

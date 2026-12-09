@@ -95,7 +95,20 @@ interface CallListRow {
   outcome: string | null;
   hasRecording: boolean;
   noRecordingReason: string | null;
-  audit: { score: number; criticalFail: boolean; by: string | null; byRole: string | null; at: string; byMe: boolean } | null;
+  /** The "Audited" badge: one entry per audit (who, which kind, when), oldest first. Each person audits a call at most once. */
+  audits: AuditBadge[];
+  auditedByMe: boolean;
+}
+interface AuditBadge {
+  id: string;
+  score: number;
+  criticalFail: boolean;
+  by: string | null;
+  byRole: string | null;
+  auditType: string | null;
+  auditLabel: string | null;
+  at: string;
+  byMe: boolean;
 }
 interface CallList {
   staff: Brief;
@@ -126,7 +139,11 @@ interface Detail {
   };
   canAudit: boolean;
   cannotAuditReason: string | null;
+  /** Every audit of this call; only the viewer's own (`audit`) can be edited, the rest are read-only. */
+  audits: Array<NonNullable<Detail['audit']>>;
   audit: {
+    id: string;
+    auditLabel: string | null;
     formVersion: number | null;
     score: number;
     answers: Record<string, Answer> | null;
@@ -139,6 +156,8 @@ interface Detail {
     flagged: boolean;
     auditedBy: { id: string; name: string; role: string } | null;
     byMe: boolean;
+    createdAt: string;
+    reviewOpen: boolean;
     oldChecks: boolean[] | null;
   } | null;
 }
@@ -315,8 +334,13 @@ function AgentPage({ base, agentId, range, form, onOpen, onClose }: { base: stri
       key: 'audit',
       header: 'Audit',
       cell: (c) =>
-        c.audit ? (
-          <Button size="compact" onClick={() => onOpen(c.id)} title={`Audited by ${c.audit.byMe ? 'you' : (c.audit.by ?? 'someone else')} (${c.audit.byRole ? humanize(c.audit.byRole) : 'staff'}) on ${formatDateIST(c.audit.at)}`}>Audited · {humanize(c.audit.byRole ?? 'staff')} · {formatDateIST(c.audit.at)} · {c.audit.criticalFail ? 'FAIL' : `${c.audit.score} / 100`}</Button>
+        c.audits.length > 0 ? (
+          <span className="tq-badges">
+            {c.audits.map((a) => (
+              <Button key={a.id} size="compact" onClick={() => onOpen(c.id)} title={`Audited by ${a.byMe ? 'you' : (a.by ?? 'someone else')} (${a.auditLabel ?? 'audit'}) on ${formatDateIST(a.at)}`}>Audited · {a.auditLabel ?? humanize(a.byRole ?? 'staff')} · {formatDateIST(a.at)} · {a.criticalFail ? 'FAIL' : `${a.score} / 100`}</Button>
+            ))}
+            {c.hasRecording && !c.auditedByMe && <Button size="compact" variant="primary" onClick={() => onOpen(c.id)}>Add my audit</Button>}
+          </span>
         ) : c.hasRecording ? (
           <Button size="compact" variant="primary" onClick={() => onOpen(c.id)}>Listen and audit</Button>
         ) : (
@@ -435,7 +459,13 @@ function CallAudit({ d, base, flagGoesTo, toast, onSaved, onClose }: { d: Detail
         )}
         {call.hasRecording && d.canAudit ? <Player callId={call.id} /> : <p className="tl-sub">{d.cannotAuditReason ?? 'No recording.'}</p>}
         {call.agentNote && <p><strong>{he}'s note:</strong> {call.agentNote}</p>}
-        {audit?.auditedBy && <p className="tl-sub">{audit.byMe ? 'Audited by you.' : `Audited by ${audit.auditedBy.name} (${humanize(audit.auditedBy.role)}). Only they can change it.`}</p>}
+        {audit?.auditedBy && <p className="tl-sub">Audited by you ({audit.auditLabel ?? 'audit'}). Only you can change your audit.</p>}
+        {d.audits.filter((a) => !a.byMe).map((a) => (
+          <p key={a.id} className="tl-sub">
+            {a.auditLabel ?? 'Audit'} by {a.auditedBy?.name ?? 'someone else'} on {formatDateIST(a.createdAt)}: {a.criticalFails.length > 0 ? 'FAIL' : `${a.score} / 100`}
+            {a.note ? ` · ${a.note}` : ''} (read only; only they can change it)
+          </p>
+        ))}
         {audit && !v2 && <p className="tl-sub">Scored with the old six-tick checklist: {audit.score} / 100. The new form replaces it.</p>}
         {d.canAudit && (
           <div className="tq-form">

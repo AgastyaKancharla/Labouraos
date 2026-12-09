@@ -62,6 +62,11 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
     }
     return (await api.get<{ waiting: number }>('/whatsapp/overview')).waiting;
   },
+  // "My quality" (a call agent, 9 Dec 2026): reviews of his calls he has not opened, and unread chat messages.
+  'my-quality-new': async () => {
+    const { summary } = await api.get<{ summary: { newCount: number; unreadMessages: number } }>('/me/quality', { query: { summary: '1' } });
+    return summary.newCount + summary.unreadMessages;
+  },
 };
 
 interface FinanceCounts {

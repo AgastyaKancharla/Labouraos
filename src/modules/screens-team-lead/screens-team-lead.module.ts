@@ -10,6 +10,7 @@ import {
 } from '../business/storefront-photo.storage';
 import { JobSeekerModule } from '../job-seeker/job-seeker.module';
 import { NotificationModule } from '../notification/notification.module';
+import { QualityFeedbackModule } from '../quality-feedback/quality-feedback.module';
 import { ReviewFlagModule } from '../review-flag/review-flag.module';
 import { ReportingScopeModule } from '../staff/reporting-scope.module';
 import { TargetModule } from '../target/target.module';
@@ -29,7 +30,7 @@ import { TeamLeadRecordsService } from './team-lead-records.service';
 import { TeamLeadTargetsService } from './team-lead-targets.service';
 
 @Module({
-  imports: [PrismaModule, AuditModule, AttendanceModule, JobSeekerModule, NotificationModule, ReviewFlagModule, ReportingScopeModule, TargetModule, StaffPhotoModule, IdCheckPhotoModule, CeoPortalModule, ScreensManagerModule, RefundPriorityModule, CompanyPlanModule],
+  imports: [PrismaModule, AuditModule, AttendanceModule, JobSeekerModule, NotificationModule, ReviewFlagModule, ReportingScopeModule, TargetModule, StaffPhotoModule, IdCheckPhotoModule, CeoPortalModule, ScreensManagerModule, RefundPriorityModule, CompanyPlanModule, QualityFeedbackModule],
   controllers: [TeamLeadController, TeamLeadRecordsController, ManagerQualityController, QualityAuditorController],
   providers: [
     TeamLeadScreensService,

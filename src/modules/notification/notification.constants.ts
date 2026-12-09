@@ -96,6 +96,15 @@ export const NOTIFICATION_KINDS = [
   'vacancy_owner_changed',
   // Item 34 (3 Dec 2026): WhatsApp stopped for everyone (payment, template, token, account, limit): the CEO and Finance.
   'whatsapp_problem',
+  // Audit feedback to agents (9 Dec 2026): a call was audited. The agent hears about every audit (a critical fail is a To-do
+  // until he presses "I have read this"); his Team Lead hears about every audit of his agents and coaches after a fail;
+  // the auditor is reminded to audit one more call after the follow-up date. The text carries the score and band, never a comment.
+  'quality_audit_shared',
+  'quality_audit_failed',
+  'quality_agent_audited',
+  'quality_coaching_due',
+  'quality_recheck_due',
+  'quality_audit_message',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -104,7 +113,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * Kinds that tell someone something rather than ask them to do something.
  * Reading them is the work: marking one as seen clears it.
  */
-export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated'];
+export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message'];
 
 /**
  * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
@@ -154,6 +163,9 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   signup_visit_request: 'Send a field agent',
   vacancy_details_wrong: 'Call the owner',
   whatsapp_problem: 'Fix WhatsApp',
+  quality_audit_failed: 'Read your review',
+  quality_coaching_due: 'Coach the agent',
+  quality_recheck_due: 'Audit a re-check',
 };
 
 /** Kinds that carry rupee amounts. They only ever go to the CEO or Finance. */
@@ -284,6 +296,14 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   vacancy_details_wrong: { call_agent: '', field_agent: '', team_lead: 'work', manager: 'pipeline', ceo: 'vacancies' },
   vacancy_owner_changed: { call_agent: '', field_agent: '', team_lead: 'work', manager: 'pipeline', ceo: 'vacancies' },
   whatsapp_problem: { ceo: '', finance: '' },
+  // Audit feedback to agents: "My quality" in the call agent console; Laboura Field shows the bell text (no web link).
+  quality_audit_shared: { call_agent: 'quality/:id' },
+  quality_audit_failed: { call_agent: 'quality/:id' },
+  quality_agent_audited: { team_lead: 'quality?agent=:staffId' },
+  quality_coaching_due: { team_lead: 'agents/:staffId' },
+  quality_recheck_due: { team_lead: 'quality?agent=:staffId', manager: 'quality?agent=:staffId' },
+  // A message in an audit's chat: the agent opens the audit; auditors open the Quality screen (the audit's own page comes later).
+  quality_audit_message: { call_agent: 'quality/:id', team_lead: 'quality?audit=:id', manager: 'quality?audit=:id', ceo: '' },
 };
 
 /**

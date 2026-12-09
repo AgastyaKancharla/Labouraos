@@ -78,3 +78,32 @@ describe('default-deny phone and money masking', () => {
     expect(seesMoney(undefined)).toBe(true);
   });
 });
+
+/**
+ * Audit feedback to agents (9 Dec 2026): the call-quality answers (call lists with the "Audited" badge, one call with
+ * every audit, an agent's own reviews) carry only the last 4 digits of the person's number, for every role but the
+ * CEO and for any role nobody has heard of. The routes' own e2e specs prove the real answers; this proves the
+ * interceptor holds for the shape they send even if a future field carries a full number.
+ */
+describe('default-deny masking on the call quality answers', () => {
+  const quality = {
+    rows: [{ id: 'c1', phoneLast4: '3210', audits: [{ id: 'a1', auditLabel: 'Team Lead audit', score: 90 }] }],
+    call: { id: 'c1', phoneLast4: '3210', contactPhone: FULL, with: 'JS-00001 · Suresh' },
+    reviews: [{ id: 'a1', callerPhone: FULL, thread: [{ text: 'Thanks' }] }],
+    // PR 3b: the audit's chat as the thread routes send it
+    chat: { auditId: 'a1', open: true, canPost: true, unread: 1, messages: [{ id: 'm1', kind: 'message', text: 'Thanks', by: { name: 'Anil', role: 'manager' }, mine: false, phone: FULL }] },
+  };
+  const flat = (value: unknown) => JSON.stringify(value);
+
+  it.each([...UNKNOWN_ROLES, ...KNOWN_ROLES.filter((r) => r !== 'ceo')])('role %p never gets a full number from a call quality answer', async (role) => {
+    const out = await run(role, quality);
+    expect(flat(out)).not.toContain('9876543210');
+    // Finance sees none of a number; every other role keeps the last 4.
+    if (role === 'finance') expect(flat(out)).not.toContain('3210');
+    else expect(flat(out)).toContain('3210');
+  });
+
+  it('the CEO is the only one who gets the full number', async () => {
+    expect(flat(await run('ceo', quality))).toContain(FULL);
+  });
+});

@@ -37,13 +37,13 @@ export interface LeadAgent {
   lastAssignedAt: Date | null;
   /** A full leave day today (9 Dec 2026): the agent is not given items; their own contacts go to others for that item only. Older callers leave it out. */
   onLeave?: boolean;
-  /** Now is inside the agent's shift hours on a day that is not a full leave day, signed in or not (counts the 2-hour escalation clock). Older callers leave it out. */
+  /** Now is inside the agent's shift hours on a day that is not a full leave day, signed in or not (counts the 2-hour waiting-too-long clock). Older callers leave it out. */
   inShiftWindow?: boolean;
 }
 
 export type LeadAssignmentReason = 'own_agent' | 'fair_share' | 'fair_share_off_shift';
 
-/** An owner-assigned item untouched for this many working (shift) seconds moves to another agent (owner decision, 9 Dec 2026). */
+/** An owner-assigned item untouched for this many working (shift) seconds rings the Team Lead once and is marked "waiting too long"; it never moves by itself (owner decision, 9 Dec 2026). */
 export const OWNER_ESCALATION_SECONDS = 2 * 60 * 60;
 
 function fairShareOrder(a: LeadAgent, b: LeadAgent): number {
@@ -55,7 +55,7 @@ function fairShareOrder(a: LeadAgent, b: LeadAgent): number {
 }
 
 export interface PickOptions {
-  /** Ignore the own agents (an escalated item): fair share only. */
+  /** Ignore the own agents (an older item that was moved by the first version of the 2-hour rule): fair share only. */
   skipOwner?: boolean;
   /** With nobody on shift, keep this agent when they are a candidate (so a sweep does not shuffle items). */
   keepId?: string | null;
@@ -82,7 +82,7 @@ export function pickLeadAgent(
   return { staffId: (kept ?? [...pool].sort(fairShareOrder)[0]).id, reason: 'fair_share_off_shift' };
 }
 
-/** The next free agent on shift (fewest open items first), never `excludeId`; null when nobody else is on shift. Used by the 2-hour escalation. */
+/** The next free agent on shift (fewest open items first), never `excludeId`; null when nobody else is on shift. No longer used by the sweep; kept for callers. */
 export function pickNextFreeAgent(candidates: LeadAgent[], excludeId: string | null): LeadAgent | null {
   const free = candidates.filter((c) => c.onShift && !c.onLeave && c.id !== excludeId);
   return free.length > 0 ? [...free].sort(fairShareOrder)[0] : null;
