@@ -8,18 +8,23 @@ import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
 import { Actor, Member, TeamLeadScreensService } from './team-lead-screens.service';
 import { TeamLeadChecksService } from './team-lead-checks.service';
 import {
+  AUDIT_TYPE_LABELS,
+  AuditType,
   COACHING_ACTIONS,
   NOTICE_ITEM,
   QUALITY_FORM_VERSION,
   QUALITY_PASS_MARK,
-  QUALITY_TARGETS,
   QualityAuditKind,
+  QualitySettings,
+  auditTypeOf,
+  qualitySettingsFrom,
   QUALITY_DEAD_CALL_SEC,
   QUALITY_MEDIUM_CALL_SEC,
   QUALITY_SHORT_CALL_SEC,
   QualityFormError,
   containsPhoneNumber,
   parseAnswers,
+  maskPhonesInText,
   parseCritical,
   qualityForm,
   scoreAudit,
@@ -89,8 +94,13 @@ export interface QualityRange {
  * T-Quality and MG-Quality (call audit, 9 Dec 2026 plan): the counts per agent, each agent's calls with filters, one
  * call with its audit, and saving an audit with the weighted form (quality.ts). Nothing is picked for the auditor: he
  * chooses calls from the list. A Team Lead sees only his own team's agents, a Manager his whole tree (Team Leads too);
- * another team's or tree's call is 404, nobody audits his own calls (403), only the CEO audits a Manager's calls, the
- * first auditor owns a call's audit (anyone else gets 409), and every audit is audit-logged.
+ * another team's or tree's call is 404, nobody audits his own calls (403), only the CEO audits a Manager's calls, and
+ * every audit is audit-logged.
+ *
+ * One audit per person per call (owner decision, 9 Dec 2026; replaces "the first auditor owns the audit"): a call may be
+ * audited by several people, each saves and changes only his OWN audit (a body `auditId` that is someone else's is 409),
+ * every audit stores its `auditType` (the auditor's role when he saved it) and a revision history, and an audit with an
+ * open review cannot be edited. Every call list answer carries the "Audited" badge data, `audits`, one row per audit.
  */
 @Injectable()
 export class TeamLeadQualityService {
@@ -101,6 +111,16 @@ export class TeamLeadQualityService {
     private readonly screens: TeamLeadScreensService,
     private readonly checks: TeamLeadChecksService,
   ) {}
+
+  /** The quality settings in force (CEO settings, or the defaults in quality.ts). */
+  async settings(now: Date = this.clock.now()): Promise<QualitySettings> {
+    const policy = await this.prisma.pricingPolicy.findFirst({
+      where: { effectiveFrom: { lte: now } },
+      orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }],
+      select: { qualityReviewFlagHours: true, qualityThreadOpenDays: true, qualityTlAuditsPerAgentWeek: true, qualityAuditorAuditsPerAgentWeek: true, qualityManagerAuditsPerAgentMonth: true },
+    });
+    return qualitySettingsFrom(policy);
+  }
 
   /** The Monday (IST day key) of the week a day key is in. */
   private weekStartKey(dayKey: string): string {
@@ -160,7 +180,8 @@ export class TeamLeadQualityService {
     const range = this.range(query.from, query.to);
     const now = this.clock.now();
     const kind = actor.role as QualityAuditKind;
-    const targetDef = QUALITY_TARGETS[kind];
+    const settings = await this.settings(now);
+    const targetDef = settings.targets[kind];
     const todayKey = istDayKey(now);
     // Team Lead: his own audits this week (Mon to Sun); Manager: his own spot checks this month.
     const weekStart = istStartOfDay(targetDef.period === 'week' ? this.weekStartKey(todayKey) : `${todayKey.slice(0, 8)}01`);
@@ -173,8 +194,9 @@ export class TeamLeadQualityService {
       select: { staffId: true, score: true, criticalFails: true },
     });
     // The weekly target (this IST week Monday to Sunday, whatever dates are picked): audits each person received, from anyone.
+    // A CEO audit counts toward the Manager's monthly spot check (owner decision 9 Dec 2026).
     const weekAudits = await this.prisma.callQualityScore.findMany({
-      where: { staffId: { in: ids }, scoredByStaffId: actor.id, createdAt: { gte: weekStart } },
+      where: { staffId: { in: ids }, createdAt: { gte: weekStart }, OR: kind === 'manager' ? [{ scoredByStaffId: actor.id }, { auditType: 'ceo' }] : [{ scoredByStaffId: actor.id }] },
       select: { staffId: true, scoredByStaffId: true },
     });
     const openFlags = await this.prisma.reviewFlag.findMany({ where: { kind: 'call_flagged', status: 'open', raisedForStaffId: { in: ids } }, select: { raisedForStaffId: true } });
@@ -228,7 +250,7 @@ export class TeamLeadQualityService {
     });
     const failCalls = failRows.length ? await this.prisma.callRecord.findMany({ where: { id: { in: failRows.map((r) => r.callRecordId) } }, select: { id: true, code: true } }) : [];
     return {
-      form: qualityForm(),
+      form: { ...qualityForm(), targets: settings.targets },
       range: { from: range.from, to: range.to },
       summary: {
         /** Audits still to do in the target period (the sidebar badge and T-Home): target minus done, never below 0. */
@@ -308,8 +330,7 @@ export class TeamLeadQualityService {
       this.prisma.callRecord.count({ where }),
       this.prisma.callRecord.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
     ]);
-    const scores = await this.prisma.callQualityScore.findMany({ where: { callRecordId: { in: rows.map((r) => r.id) } }, select: { callRecordId: true, score: true, criticalFails: true, scoredByStaffId: true, createdAt: true } });
-    const auditors = await this.nameOf(scores.map((x) => x.scoredByStaffId));
+    const audits = await this.auditBriefs(rows.map((r) => r.id), actor.id);
     const subjects = await this.screens.subjectNames(rows);
     const phones = await this.phonesOf(rows);
     const dialpad = member.role === 'field_agent' ? await this.dialpadNotes(staffId, range) : null;
@@ -320,7 +341,7 @@ export class TeamLeadQualityService {
       pageSize: PAGE_SIZE,
       total,
       rows: rows.map((r) => {
-        const score = scores.find((s) => s.callRecordId === r.id) ?? null;
+        const mine = audits.get(r.id) ?? [];
         const recorded = Boolean(r.recordingStoragePath) && !r.recordingDeletedAt;
         return {
           id: r.id,
@@ -335,11 +356,49 @@ export class TeamLeadQualityService {
           outcome: r.agentOutcome,
           hasRecording: recorded,
           noRecordingReason: recorded ? null : this.noRecordingReason(r),
-          audit: score ? { score: score.score, criticalFail: score.criticalFails.length > 0, by: auditors.get(score.scoredByStaffId)?.name ?? null, byRole: auditors.get(score.scoredByStaffId)?.role ?? null, at: score.createdAt.toISOString(), byMe: score.scoredByStaffId === actor.id } : null,
+          // The "Audited" badge: one entry per audit (who, which kind, when), oldest first. `audit` is the viewer's own
+          // audit when he has one, else the oldest; kept for screens built before several audits per call.
+          audits: mine,
+          auditedByMe: mine.some((a) => a.byMe),
+          audit: mine.find((a) => a.byMe) ?? mine[0] ?? null,
         };
       }),
       dialpad,
     };
+  }
+
+  /**
+   * The badge data for calls: every audit of each call, oldest first, with who wrote it, its kind and date.
+   * One entry per audit; each audit counts once. No comments here (the list is a badge, not the audit).
+   */
+  async auditBriefs(callIds: string[], viewerId: string) {
+    const out = new Map<string, Array<{ id: string; score: number; criticalFail: boolean; by: string | null; byRole: string | null; auditType: string | null; auditLabel: string | null; at: string; byMe: boolean; isRecheck: boolean }>>();
+    if (!callIds.length) return out;
+    const rows = await this.prisma.callQualityScore.findMany({
+      where: { callRecordId: { in: callIds } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, callRecordId: true, score: true, criticalFails: true, scoredByStaffId: true, auditType: true, createdAt: true, isRecheck: true },
+    });
+    const names = await this.nameOf(rows.map((r) => r.scoredByStaffId));
+    for (const r of rows) {
+      const who = names.get(r.scoredByStaffId);
+      const type = (r.auditType ?? auditTypeOf(who?.role ?? '')) as AuditType | null;
+      const list = out.get(r.callRecordId) ?? [];
+      list.push({
+        id: r.id,
+        score: r.score,
+        criticalFail: r.criticalFails.length > 0,
+        by: who?.name ?? null,
+        byRole: who?.role ?? null,
+        auditType: type,
+        auditLabel: type ? AUDIT_TYPE_LABELS[type] : null,
+        at: r.createdAt.toISOString(),
+        byMe: r.scoredByStaffId === viewerId,
+        isRecheck: r.isRecheck,
+      });
+      out.set(r.callRecordId, list);
+    }
+    return out;
   }
 
   private noRecordingReason(r: { direction: string | null; answered: boolean; recordingDeletedAt: Date | null }): string {
@@ -401,12 +460,44 @@ export class TeamLeadQualityService {
   async callDetail(actor: Actor, callId: string) {
     const call = await this.requireCall(actor, callId);
     const agent = (await this.nameOf([call.staffId as string])).get(call.staffId as string) ?? null;
-    const score = await this.prisma.callQualityScore.findUnique({ where: { callRecordId: call.id } });
+    const scores = await this.prisma.callQualityScore.findMany({ where: { callRecordId: call.id }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], include: { review: { select: { status: true } } } });
     const subjects = await this.screens.subjectNames([call]);
     const phones = await this.phonesOf([call]);
     const blocked = this.cannotAudit(call);
-    const auditor = score ? ((await this.nameOf([score.scoredByStaffId])).get(score.scoredByStaffId) ?? null) : null;
+    const auditors = await this.nameOf(scores.map((x) => x.scoredByStaffId));
     const key = `${call.subjectType}:${call.subjectId}`;
+    // Every audit of the call, oldest first. Each person edits only his own; the others are read-only.
+    const audits = scores.map((score) => {
+      const auditor = auditors.get(score.scoredByStaffId) ?? null;
+      const type = (score.auditType ?? auditTypeOf(auditor?.role ?? '')) as AuditType | null;
+      const reviewOpen = score.review ? ['open', 'with_manager'].includes(score.review.status) : false;
+      return {
+        id: score.id,
+        formVersion: score.formVersion,
+        score: score.score,
+        answers: score.answers,
+        criticalFails: score.criticalFails,
+        criticalNotes: score.criticalNotes,
+        note: score.note,
+        strengths: score.strengths,
+        coachingAction: score.coachingAction,
+        followUpOn: score.followUpOn?.toISOString() ?? null,
+        flagged: score.flagged,
+        auditedBy: auditor ? { id: auditor.id, name: auditor.name, role: auditor.role } : null,
+        auditType: type,
+        auditLabel: type ? AUDIT_TYPE_LABELS[type] : null,
+        byMe: score.scoredByStaffId === actor.id,
+        canEdit: blocked === null && score.scoredByStaffId === actor.id && !reviewOpen,
+        reviewOpen,
+        revision: score.revision,
+        originalScore: score.originalScore,
+        isRecheck: score.isRecheck,
+        oldChecks: score.formVersion === null ? score.checks : null,
+        createdAt: score.createdAt.toISOString(),
+        at: score.updatedAt.toISOString(),
+      };
+    });
+    const own = audits.find((a) => a.byMe) ?? null;
     return {
       form: qualityForm(),
       call: {
@@ -422,34 +513,18 @@ export class TeamLeadQualityService {
         durationSec: call.durationSec,
         answered: call.answered,
         outcome: call.agentOutcome,
-        agentNote: call.agentOutcomeReason,
+        agentNote: maskPhonesInText(call.agentOutcomeReason),
         hasRecording: Boolean(call.recordingStoragePath) && !call.recordingDeletedAt,
         // TeleCMI plays no notice on outgoing calls, so the agent must say it (first thing to check).
         noticePlayedByPhone: call.announcementPlayed,
         agentMustSayNotice: call.direction !== 'inbound',
       },
-      // Someone else's audit is read-only: the first auditor owns it.
-      canAudit: blocked === null && (!score || score.scoredByStaffId === actor.id),
-      cannotAuditReason: blocked ?? (score && score.scoredByStaffId !== actor.id ? `Already audited by ${auditor?.name ?? 'someone else'}` : null),
-      audit: score
-        ? {
-            id: score.id,
-            formVersion: score.formVersion,
-            score: score.score,
-            answers: score.answers,
-            criticalFails: score.criticalFails,
-            criticalNotes: score.criticalNotes,
-            note: score.note,
-            strengths: score.strengths,
-            coachingAction: score.coachingAction,
-            followUpOn: score.followUpOn?.toISOString() ?? null,
-            flagged: score.flagged,
-            auditedBy: auditor ? { id: auditor.id, name: auditor.name, role: auditor.role } : null,
-            byMe: score.scoredByStaffId === actor.id,
-            oldChecks: score.formVersion === null ? score.checks : null,
-            at: score.updatedAt.toISOString(),
-          }
-        : null,
+      // Audited calls are not blocked (owner decision, 9 Dec 2026): everyone in scope saves his own audit of the call.
+      canAudit: blocked === null,
+      cannotAuditReason: blocked,
+      /** The viewer's own audit (the one he can edit), or null; every audit, his and others', is in `audits`. */
+      audit: own,
+      audits,
     };
   }
 
@@ -459,6 +534,8 @@ export class TeamLeadQualityService {
     const call = await this.requireCall(actor, callId);
     const blocked = this.cannotAudit(call);
     if (blocked) throw new BadRequestException(blocked);
+    const auditType = auditTypeOf(actor.role);
+    if (!auditType) throw new ForbiddenException('Call audits are for Team Leads and Managers');
     let answers;
     let critical;
     let result;
@@ -491,56 +568,105 @@ export class TeamLeadQualityService {
       followUpOn = istStartOfDay(body.followUpOn);
     }
 
-    const before = await this.prisma.callQualityScore.findUnique({ where: { callRecordId: call.id } });
-    // The first auditor owns the audit; anyone else only reads it (target counts and one score per call).
-    if (before && before.scoredByStaffId !== actor.id) {
-      throw new ConflictException('This call is already audited by someone else. Only the person who audited it can change it.');
+    // One audit per person per call. A body `auditId` names the audit he means to change: it must be on this call
+    // and his own (someone else's is 409; each person changes only his own audit).
+    const auditId = single(body?.auditId, 'auditId');
+    if (auditId) {
+      const named = await this.prisma.callQualityScore.findUnique({ where: { id: auditId }, select: { callRecordId: true, scoredByStaffId: true } });
+      if (!named || named.callRecordId !== call.id) throw new NotFoundException('That audit is not on this call');
+      if (named.scoredByStaffId !== actor.id) throw new ConflictException('That audit was written by someone else. Only the person who wrote it can change it. Save your own audit of this call instead.');
     }
-    if (before && !reason) throw new BadRequestException('This call is already audited: say why you are changing it');
+    const before = await this.prisma.callQualityScore.findUnique({ where: { callRecordId_scoredByStaffId: { callRecordId: call.id, scoredByStaffId: actor.id } } });
+    if (before && !reason) throw new BadRequestException('You already audited this call: say why you are changing it');
+    if (before) {
+      // While the agent's review of this audit is open the score is decided there, not by editing it.
+      const review = await this.prisma.callQualityReview.findUnique({ where: { callQualityScoreId: before.id }, select: { status: true } });
+      if (review && ['open', 'with_manager'].includes(review.status)) throw new ConflictException('A review of this audit is open: decide the review instead of editing the audit.');
+    }
     const flagged = result.criticalFail || before?.flagged === true;
     const now = this.clock.now();
     const callType = call.subjectType;
+    const edited = Boolean(before);
     let saved;
     try {
-      saved = await this.prisma.callQualityScore.upsert({
-      where: { callRecordId: call.id },
-      create: {
-        callRecordId: call.id,
-        staffId: call.staffId as string,
-        scoredByStaffId: actor.id,
-        checks: [],
-        score: result.score,
-        note,
-        flagged,
-        formVersion: QUALITY_FORM_VERSION,
-        answers,
-        criticalFails: critical.fails,
-        criticalNotes: critical.notes,
-        callType,
-        strengths,
-        coachingAction,
-        followUpOn,
-        createdAt: now,
-      },
-      update: {
-        // scoredByStaffId stays: the first auditor owns the audit.
-        checks: [],
-        score: result.score,
-        note,
-        flagged,
-        formVersion: QUALITY_FORM_VERSION,
-        answers,
-        criticalFails: critical.fails,
-        criticalNotes: critical.notes,
-        callType,
-        strengths,
-        coachingAction,
-        followUpOn,
-      },
+      saved = await this.prisma.$transaction(async (tx) => {
+        if (!before) {
+          const created = await tx.callQualityScore.create({
+            data: {
+              callRecordId: call.id,
+              staffId: call.staffId as string,
+              scoredByStaffId: actor.id,
+              checks: [],
+              score: result.score,
+              note,
+              flagged,
+              formVersion: QUALITY_FORM_VERSION,
+              answers,
+              criticalFails: critical.fails,
+              criticalNotes: critical.notes,
+              callType,
+              strengths,
+              coachingAction,
+              followUpOn,
+              sharedAt: now,
+              auditType,
+              revision: 1,
+              createdAt: now,
+            },
+          });
+          await tx.callQualityRevision.create({
+            data: { callQualityScoreId: created.id, revision: 1, answers, criticalFails: critical.fails, criticalNotes: critical.notes, score: result.score, changedByStaffId: actor.id, changedByRole: actor.role, reason: 'First audit', source: 'edit', createdAt: now },
+          });
+          return created;
+        }
+        // The history keeps the first score: audits saved before revisions existed get their first revision now.
+        const firstRevision = await tx.callQualityRevision.findFirst({ where: { callQualityScoreId: before.id }, select: { id: true } });
+        if (!firstRevision) {
+          await tx.callQualityRevision.create({
+            data: {
+              callQualityScoreId: before.id,
+              revision: before.revision,
+              answers: before.answers === null ? Prisma.JsonNull : (before.answers as Prisma.InputJsonValue),
+              criticalFails: before.criticalFails,
+              criticalNotes: before.criticalNotes === null ? Prisma.JsonNull : (before.criticalNotes as Prisma.InputJsonValue),
+              score: before.score,
+              changedByStaffId: before.scoredByStaffId,
+              changedByRole: before.auditType ?? actor.role,
+              reason: 'First audit',
+              source: 'edit',
+              createdAt: before.createdAt,
+            },
+          });
+        }
+        const revision = before.revision + 1;
+        const updated = await tx.callQualityScore.update({
+          where: { id: before.id },
+          data: {
+            checks: [],
+            score: result.score,
+            note,
+            flagged,
+            formVersion: QUALITY_FORM_VERSION,
+            answers,
+            criticalFails: critical.fails,
+            criticalNotes: critical.notes,
+            callType,
+            strengths,
+            coachingAction,
+            followUpOn,
+            revision,
+            originalScore: before.originalScore ?? before.score,
+            auditType: before.auditType ?? auditType,
+          },
+        });
+        await tx.callQualityRevision.create({
+          data: { callQualityScoreId: before.id, revision, answers, criticalFails: critical.fails, criticalNotes: critical.notes, score: result.score, changedByStaffId: actor.id, changedByRole: actor.role, reason: reason as string, source: 'edit', createdAt: now },
+        });
+        return updated;
       });
     } catch (e) {
-      // Two people saving the first audit of one call at the same moment: the second one is told it is taken.
-      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('This call is already audited by someone else. Only the person who audited it can change it.');
+      // The same person saving his first audit of one call twice at the same moment (or two edits at once): the second is told to look again.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new ConflictException('You already audited this call a moment ago. Open it again and change it with a reason.');
       throw e;
     }
     // A critical fail goes to the Manager at once (one open flag per call); a Manager's own goes to the CEO.
@@ -558,14 +684,14 @@ export class TeamLeadQualityService {
     }
     await this.audit.log({
       actorId: actor.id,
-      action: before ? `${actor.role}.call_audit_changed` : `${actor.role}.call_audited`,
+      action: edited ? `${actor.role}.call_audit_changed` : `${actor.role}.call_audited`,
       entityType: 'call_record',
       entityCode: call.code,
-      before: before ? { formVersion: before.formVersion, score: before.score, criticalFails: before.criticalFails } : undefined,
-      after: { formVersion: QUALITY_FORM_VERSION, score: result.score, band: result.band, criticalFails: critical.fails, flagId },
+      before: before ? { formVersion: before.formVersion, score: before.score, criticalFails: before.criticalFails, revision: before.revision } : undefined,
+      after: { formVersion: QUALITY_FORM_VERSION, score: result.score, band: result.band, criticalFails: critical.fails, flagId, auditType, revision: saved.revision },
       reason: reason ?? undefined,
     });
-    return { id: saved.id, callId: call.id, score: result.score, band: result.band, criticalFail: result.criticalFail, flagged, flagId };
+    return { id: saved.id, callId: call.id, score: result.score, band: result.band, criticalFail: result.criticalFail, flagged, flagId, auditType, revision: saved.revision };
   }
 
   /** The old six-tick route: closed now that form version 2 is live. */
