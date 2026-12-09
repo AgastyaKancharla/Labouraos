@@ -34,3 +34,21 @@ describe('sidebar counts for Interviews and Call Center', () => {
     expect(link.querySelector('.nbadge')).toBeNull();
   });
 });
+
+describe('sidebar count for My quality (call agent)', () => {
+  it('adds the reviews he has not opened and the unread chat messages from GET /me/quality?summary=1', async () => {
+    const api = mockApi({ 'GET /me/quality': { summary: { newCount: 2, unreadMessages: 3 } }, 'GET /notifications/bell': bell });
+    signInAs('call_agent');
+    renderScreen(<p>Home</p>, { portal: 'call-agent', path: '/call-agent' });
+    expect(await within(await navLink(/My quality/)).findByText('5')).toBeInTheDocument();
+    expect(api.calls('GET /me/quality')[0].query.get('summary')).toBe('1');
+  });
+
+  it('shows no badge when there is nothing new', async () => {
+    mockApi({ 'GET /me/quality': { summary: { newCount: 0, unreadMessages: 0 } }, 'GET /notifications/bell': bell });
+    signInAs('call_agent');
+    renderScreen(<p>Home</p>, { portal: 'call-agent', path: '/call-agent' });
+    const link = await navLink(/My quality/);
+    expect(link.querySelector('.nbadge')).toBeNull();
+  });
+});
