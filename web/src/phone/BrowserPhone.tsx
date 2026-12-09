@@ -1,7 +1,9 @@
 import './phone.css';
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { useT } from '../i18n/I18nProvider';
-import { clockText } from './phone';
+import { isNewVersionWaiting, subscribeNewVersionWaiting } from '../lib/staleBuild';
+import { clockText, type CallContext } from './phone';
+import { EndedCallNotice, QuickActions } from './QuickActions';
 import { PhoneProvider, usePhone, type PhoneEngineFactory } from './PhoneProvider';
 
 export type { PhoneEngine, PhoneEngineFactory } from './PhoneProvider';
@@ -30,14 +32,22 @@ export function BrowserPhone({
 function PhoneBar() {
   const t = useT();
   const phone = usePhone();
+  const newVersion = useSyncExternalStore(subscribeNewVersionWaiting, isNewVersionWaiting, () => false);
   if (!phone || phone.state.kind === 'off') return null;
-  const { state, seconds, actions } = phone;
+  const { state, seconds, actions, callContext, endedCall } = phone;
+  const inCall = state.kind === 'live' || state.kind === 'ringing';
+  const who = callContext ? callerText(callContext, t) : null;
 
   return (
-    <div className={`lb-phone lb-phone--${state.kind}`} role="status" aria-live="polite" data-testid="browser-phone">
+    <div className={`lb-phone lb-phone--${state.kind}${inCall ? ' lb-phone--call' : ''}`} role="status" aria-live="polite" data-testid="browser-phone">
       <span className="lb-phone__dot" aria-hidden="true" />
       {state.kind === 'connecting' && <span>{t('phone.connecting')}</span>}
       {state.kind === 'ready' && <span>{t('phone.ready')}</span>}
+      {inCall && who && (
+        <span className="lb-phone__who" data-testid="phone-who">
+          <span aria-label={callContext?.direction === 'inbound' ? t('phone.caller.in') : t('phone.caller.out')}>{callContext?.direction === 'inbound' ? '↙' : '↗'}</span> {who}
+        </span>
+      )}
       {state.kind === 'ringing' && (
         <>
           <span>{state.auto ? t('phone.ringing') : t('phone.incoming')}</span>
@@ -66,6 +76,13 @@ function PhoneBar() {
           </button>
         </>
       )}
+      {inCall && <QuickActions variant="bar" />}
+      {inCall && newVersion && (
+        <span className="lb-phone__note" role="note">
+          {t('phone.newVersion')}
+        </span>
+      )}
+      {!inCall && endedCall && <EndedCallNotice ended={endedCall} time={clockText(endedCall.seconds)} onDismiss={actions.dismissEnded} />}
       {state.kind === 'problem' && (
         <>
           <span>{t(`phone.problem.${state.reason}`)}</span>
@@ -78,4 +95,12 @@ function PhoneBar() {
       )}
     </div>
   );
+}
+
+/** Who the call is with, for the bar: the name when known, "Unknown caller ••1234" for a caller we have no record of. */
+function callerText(ctx: CallContext, t: ReturnType<typeof useT>): string | null {
+  const s = ctx.subject;
+  if (s?.name) return s.code ? `${s.name} · ${s.code}` : s.name;
+  if (ctx.direction === 'inbound') return s?.last4 ? t('phone.caller.unknownLast4', { last4: s.last4 }) : t('phone.caller.unknown');
+  return null;
 }
