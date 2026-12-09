@@ -658,6 +658,18 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// quality: audit of another team call is 404, own call is 403',
   },
 
+  // ---------------------------------------------------------------- audit feedback to agents (9 Dec 2026)
+  'MyQualityController.detail': {
+    reason: "An agent reads only audits of his own calls that were shared with him (MyQualityService.ownShared: staffId = the signed-in person and sharedAt passed); another agent's audit, an unshared one and an unknown id are all 404.",
+    test: 'modules/quality-feedback/my-quality.e2e.spec.ts',
+    proof: "// my quality: another agent's audit is 404",
+  },
+  'MyQualityController.acknowledge': {
+    reason: "Same own-and-shared check as the detail (MyQualityService.ownShared); another agent's audit is 404 and nothing changes.",
+    test: 'modules/quality-feedback/my-quality.e2e.spec.ts',
+    proof: "// my quality acknowledge: another agent's audit is 404",
+  },
+
   // ---------------------------------------------------------------- app sign-ups (customer app)
   'SignupTrackerController.reassign': {
     reason: "A Team Lead moves only their own team's sign-ups (OwnTeam: assigned agent, else the record's registering agent) and only to their own call agents; a no-team sign-up is for Managers and the CEO.",
