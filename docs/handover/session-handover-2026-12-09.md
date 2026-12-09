@@ -171,3 +171,12 @@ No secrets are in this file. The owner types every password, code and card himse
 - **Still open:** #336 Quality Auditor role and `/quality` console. Its web tests fail after main moved: `quality-screens.test.tsx` (Q-Home board, Q-Queue badge and "not by me" filter, read-only view of another person's audit). Needs fixing before it can merge. Older PRs #314, #313, #295, #197, #153 are not reviewed.
 - Rules still apply: statutory PF/ESI/PT/LWF stay OFF until the CA confirms the rates in `statutory-rules.ts`; every new table needs row level security; migrations additive only.
 - The owner has not yet said whether he or the new session is shipping tonight (before the 10 Dec 23:00 freeze). This session asked twice and keeps its hands off app-code PRs.
+
+**Thu 10 Dec, ~01:10 IST (log update 8, #336 and the rest merged)**
+- Owner asked (10 Dec ~00:00): merge everything not merged, then give the full status list again. Done by this session under the owner's account. Main is at `7d4cc289` and its CI is green.
+- **Merged:** #326, #327, #333, #334, #335, #337, #339, #336, #331, #332, #338, #340 (12 PRs; #326 to #335, #337 and #339 and the HR and feedback stacks are listed in updates 6 and 7). Stacks: parents as merge commits, leaves squashed, each child retargeted to `main`.
+- **Conflicts fixed by hand:** #331 and #327 both added `default-deny-masking.unit.spec.ts` (kept main's superset). After #338 merged, #336 conflicted in 17 files because `hr` and `quality_auditor` were both added to the role lists; resolved as a union (`SIGNED_IN_STAFF_ROLES` = six operational roles + `hr` + `quality_auditor`; `ALL_STAFF_ROLES` stays the six).
+- **Code changed on #336 to follow the several-audits-per-call rule from #333:** Q-Queue now shows one "Audited" badge per audit plus "Add my audit"; web quality tests and `quality-auditor.e2e.spec.ts` rewritten (he can read another person's audit, add his own beside it, never change theirs). 36 quality e2e tests pass against a local database.
+- **Not click-tested:** nobody has signed in as the Quality Auditor, HR or used My quality yet. Cloudflare Access still needs `/quality*` and the HR routes.
+- **Not touched:** old PRs #314, #313, #295, #197, #153. New PR **#346** (WhatsApp reminders, 15 idle minutes, app sign-ups get WhatsApp, `registration_stopped` wording changes so Meta needs a resubmission) was opened by the owner account at 00:13 IST and is NOT merged.
+- Open for the owner: which host production runs on (Fly, Lightsail or Render); whether #346 goes in before the Thursday 23:00 freeze.
