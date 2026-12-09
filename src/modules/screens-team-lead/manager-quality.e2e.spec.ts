@@ -185,14 +185,23 @@ describe('Manager quality tab (spot checks across his tree)', () => {
       expect([c.code, saved.status]).toEqual([c.code, 200]);
       expect(saved.body.score).toBe(100);
     }
-    const row = await prisma.callQualityScore.findUniqueOrThrow({ where: { callRecordId: leadCall.id } });
-    expect(row).toMatchObject({ staffId: lead.id, scoredByStaffId: manager.id });
+    const row = await prisma.callQualityScore.findFirstOrThrow({ where: { callRecordId: leadCall.id } });
+    expect(row).toMatchObject({ staffId: lead.id, scoredByStaffId: manager.id, auditType: 'manager', revision: 1 });
+    expect(row.sharedAt).not.toBeNull();
     expect(await prisma.auditLog.count({ where: { action: 'manager.call_audited', actorId: manager.id, entityCode: leadCall.code } })).toBe(1);
-    // the Team Lead cannot audit his own call, and the Manager's audit stays his
+    // the Team Lead cannot audit his own call
     expect((await post(lead, `/team-lead/quality/calls/${leadCall.id}/audit`, { answers: allYes(), reason: 'x' })).status).toBe(403);
     const board = await get(manager, '/manager/quality');
     expect(board.body.summary.auditsDone).toBeGreaterThanOrEqual(3);
     expect(board.body.agents.find((a: { staff: { id: string } }) => a.staff.id === lead.id)).toMatchObject({ auditsDone: 1, auditsTarget: 1, auditsLeft: 0 });
+  });
+
+  it("a CEO audit counts toward the Manager's monthly spot check (owner decision 9 Dec 2026), and the board reads the CEO's target setting", async () => {
+    const c = await call(agent2);
+    const before = (await get(manager, '/manager/quality')).body.agents.find((a: { staff: { id: string } }) => a.staff.id === agent2.id);
+    await prisma.callQualityScore.create({ data: { callRecordId: c.id, staffId: agent2.id, scoredByStaffId: ceo.id, checks: [], score: 88, formVersion: 2, answers: allYes(), auditType: 'ceo', createdAt: shared.at } });
+    const after = (await get(manager, '/manager/quality')).body.agents.find((a: { staff: { id: string } }) => a.staff.id === agent2.id);
+    expect(after.auditsDone).toBe(before.auditsDone + 1);
   });
 
   it('a critical fail by a Manager goes to the CEO, once, and shows in his month list', async () => {

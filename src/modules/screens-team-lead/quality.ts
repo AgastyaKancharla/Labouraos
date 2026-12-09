@@ -32,11 +32,12 @@ export const QUALITY_FORM_VERSION = 2;
 export const QUALITY_PASS_MARK = 80;
 /**
  * Owner decision, 9 Dec 2026: three kinds of audit, each with its own target, counted per person audited and per
- * author (an audit is the author's own; the author is `scoredByStaffId`, the kind is his role):
+ * author (an audit is the author's own; the author is `scoredByStaffId`, the kind is his role, stored as `auditType`):
  *   Team Lead   2 per agent per week (Monday to Sunday, IST)
  *   Quality Auditor 3 per agent per week (his console comes later; the number is kept here for it)
- *   Manager     1 spot check per person per month (IST calendar month)
- * The one place the numbers live; the board sends them to the screens. They move to Settings later.
+ *   Manager     1 spot check per person per month (IST calendar month; a CEO audit counts)
+ * The numbers are CEO settings (`PricingPolicy.quality*`, null = the default in QUALITY_SETTING_DEFAULTS); the board
+ * reads them through `qualitySettingsFrom`. This constant is the default shape the screens already use.
  */
 export const QUALITY_TARGETS = {
   team_lead: { perPerson: 2, period: 'week' },
@@ -44,6 +45,79 @@ export const QUALITY_TARGETS = {
   manager: { perPerson: 1, period: 'month' },
 } as const;
 export type QualityAuditKind = keyof typeof QUALITY_TARGETS;
+
+/** The kinds of audit, by the auditor's role when he saves it. */
+export const AUDIT_TYPES = ['team_lead', 'quality_auditor', 'manager', 'ceo'] as const;
+export type AuditType = (typeof AUDIT_TYPES)[number];
+
+/** The audit type for a role that may audit, or null for any other role. */
+export function auditTypeOf(role: string): AuditType | null {
+  return (AUDIT_TYPES as readonly string[]).includes(role) ? (role as AuditType) : null;
+}
+
+/** Plain words for an audit type, as the agent sees it ("Team Lead audit", "Manager spot check"). */
+export const AUDIT_TYPE_LABELS: Record<AuditType, string> = {
+  team_lead: 'Team Lead audit',
+  quality_auditor: 'Quality Auditor audit',
+  manager: 'Manager spot check',
+  ceo: 'CEO audit',
+};
+
+/**
+ * Audit feedback to agents (9 Dec 2026, plan 4.1 G): the CEO's settings and their defaults. Each is a nullable
+ * PricingPolicy column; null (or a value out of range) means the default here. Ranges match the database checks
+ * and `QUALITY_SETTING_RANGES` in the pricing service.
+ */
+export const QUALITY_SETTING_DEFAULTS = {
+  /** How long after `sharedAt` the agent may ask for a formal review. */
+  qualityReviewFlagHours: 48,
+  /** How long after `sharedAt` an audit's chat accepts messages (longer while a review is open). */
+  qualityThreadOpenDays: 7,
+  /** Team Lead target: audits per agent per Monday-Sunday week. */
+  qualityTlAuditsPerAgentWeek: 2,
+  /** Quality Auditor target: audits per agent per week. */
+  qualityAuditorAuditsPerAgentWeek: 3,
+  /** Manager spot-check target: audits per agent per calendar month (a CEO audit counts). */
+  qualityManagerAuditsPerAgentMonth: 1,
+} as const;
+export type QualitySettingKey = keyof typeof QUALITY_SETTING_DEFAULTS;
+export const QUALITY_SETTING_RANGES: Record<QualitySettingKey, [number, number]> = {
+  qualityReviewFlagHours: [1, 720],
+  qualityThreadOpenDays: [1, 90],
+  qualityTlAuditsPerAgentWeek: [0, 50],
+  qualityAuditorAuditsPerAgentWeek: [0, 50],
+  qualityManagerAuditsPerAgentMonth: [0, 50],
+};
+
+export interface QualitySettings {
+  reviewFlagHours: number;
+  threadOpenDays: number;
+  /** The target per person audited for each kind of audit, with the period it is counted in. */
+  targets: {
+    team_lead: { perPerson: number; period: 'week' | 'month' };
+    quality_auditor: { perPerson: number; period: 'week' | 'month' };
+    manager: { perPerson: number; period: 'week' | 'month' };
+  };
+}
+
+function settingValue(source: object | null | undefined, key: QualitySettingKey): number {
+  const value = source ? (source as Record<string, unknown>)[key] : undefined;
+  const [min, max] = QUALITY_SETTING_RANGES[key];
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? value : QUALITY_SETTING_DEFAULTS[key];
+}
+
+/** The quality settings in force, from the current PricingPolicy row (null or missing columns use the defaults). */
+export function qualitySettingsFrom(policy: object | null | undefined): QualitySettings {
+  return {
+    reviewFlagHours: settingValue(policy, 'qualityReviewFlagHours'),
+    threadOpenDays: settingValue(policy, 'qualityThreadOpenDays'),
+    targets: {
+      team_lead: { perPerson: settingValue(policy, 'qualityTlAuditsPerAgentWeek'), period: 'week' },
+      quality_auditor: { perPerson: settingValue(policy, 'qualityAuditorAuditsPerAgentWeek'), period: 'week' },
+      manager: { perPerson: settingValue(policy, 'qualityManagerAuditsPerAgentMonth'), period: 'month' },
+    },
+  };
+}
 
 /**
  * Call length by talk time (TeleCMI `answeredsec`, owner decision 9 Dec 2026). "Dead" is an answered call under 10 s
@@ -226,4 +300,13 @@ export function scoreAudit(answers: Record<string, Answer>, criticalFails: reado
 /** True when a comment holds a phone-number-like run of 10 or more digits (spaces, dots and dashes allowed between them). */
 export function containsPhoneNumber(text: string): boolean {
   return /\+?\d(?:[\s.-]?\d){9,}/.test(text);
+}
+
+/**
+ * Hides any phone-number-like run of 10 or more digits in free text, keeping the last 4 ("call ******3210"), for
+ * text an agent or a Team Lead reads that a person typed (the agent's own call note). Shorter numbers are left alone.
+ */
+export function maskPhonesInText(text: string | null | undefined): string | null {
+  if (text === null || text === undefined) return null;
+  return text.replace(/\+?\d(?:[\s.-]?\d){9,}/g, (run) => `******${run.replace(/\D/g, '').slice(-4)}`);
 }

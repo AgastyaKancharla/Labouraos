@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger } from '@nes
 import { Prisma, PricingPolicy } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { QUALITY_SETTING_RANGES } from '../screens-team-lead/quality';
 
 export { PricingPolicy };
 
@@ -116,6 +117,16 @@ export class PricingService {
 
     // Customer app sign-up tracker settings: whole numbers in a sane range, or null for the default.
     for (const [field, [min, max]] of Object.entries(SIGNUP_SETTING_RANGES)) {
+      const value = (updates as Record<string, unknown>)[field];
+      if (value === undefined || value === null) continue;
+      if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) {
+        throw new BadRequestException(`${field} must be a whole number from ${min} to ${max}`);
+      }
+    }
+
+    // Audit feedback to agents (9 Dec 2026): the review window, the chat window and the three audit targets,
+    // whole numbers in a sane range, or null for the default in quality.ts.
+    for (const [field, [min, max]] of Object.entries(QUALITY_SETTING_RANGES)) {
       const value = (updates as Record<string, unknown>)[field];
       if (value === undefined || value === null) continue;
       if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < min || value > max) {
@@ -259,6 +270,11 @@ export class PricingService {
         signupReengageDays: updates.signupReengageDays === undefined ? before.signupReengageDays : updates.signupReengageDays,
         signupAreaClusterMin: updates.signupAreaClusterMin === undefined ? before.signupAreaClusterMin : updates.signupAreaClusterMin,
         signupStuckHours: updates.signupStuckHours === undefined ? before.signupStuckHours : updates.signupStuckHours,
+        qualityReviewFlagHours: updates.qualityReviewFlagHours === undefined ? before.qualityReviewFlagHours : updates.qualityReviewFlagHours,
+        qualityThreadOpenDays: updates.qualityThreadOpenDays === undefined ? before.qualityThreadOpenDays : updates.qualityThreadOpenDays,
+        qualityTlAuditsPerAgentWeek: updates.qualityTlAuditsPerAgentWeek === undefined ? before.qualityTlAuditsPerAgentWeek : updates.qualityTlAuditsPerAgentWeek,
+        qualityAuditorAuditsPerAgentWeek: updates.qualityAuditorAuditsPerAgentWeek === undefined ? before.qualityAuditorAuditsPerAgentWeek : updates.qualityAuditorAuditsPerAgentWeek,
+        qualityManagerAuditsPerAgentMonth: updates.qualityManagerAuditsPerAgentMonth === undefined ? before.qualityManagerAuditsPerAgentMonth : updates.qualityManagerAuditsPerAgentMonth,
         effectiveFrom: updates.effectiveFrom ? new Date(updates.effectiveFrom) : new Date(),
         setByStaffId: actorId,
       },

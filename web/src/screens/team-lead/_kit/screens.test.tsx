@@ -339,11 +339,11 @@ describe('Flags (T-Flags)', () => {
 describe('Call quality (T-Quality)', () => {
   const row = (staff: typeof sneha, over: Record<string, unknown> = {}) => ({ staff, teamLead: null, calls: 12, in: 2, out: 10, notAnswered: 3, unanswered: 3, answered: 9, dead: 1, short: 2, medium: 4, long: 2, avgTalkSec: 150, audited: 1, auditsDone: 1, auditsTarget: 3, auditsLeft: 2, score: 84, criticalFails: 0, openFlags: 0, dialpad: null, ...over });
   const board = (agents: unknown[], criticalFailList: unknown[] = []) => ({ form: QUALITY_FORM, range: { from: '2026-11-09', to: '2026-11-11' }, summary: { auditsLeft: 4, auditsTarget: 6, auditsDone: 2, auditsByMe: 1, perAgentTarget: 3, agents: agents.length, calls: 12, in: 2, out: 10, audited: 1, teamScore: 84, criticalFails: 0 }, agents, criticalFailList });
-  const callRow = { id: 'c1', code: 'CR-1', at: NOW.toISOString(), direction: 'outbound', with: 'JS-00251 · Shivakumar', phoneLast4: '6789', durationSec: 192, answered: true, outcome: 'interested', hasRecording: true, noRecordingReason: null, audit: null };
+  const callRow = { id: 'c1', code: 'CR-1', at: NOW.toISOString(), direction: 'outbound', with: 'JS-00251 · Shivakumar', phoneLast4: '6789', durationSec: 192, answered: true, outcome: 'interested', hasRecording: true, noRecordingReason: null, audit: null, audits: [], auditedByMe: false };
   const detail = (over: Record<string, unknown> = {}) => ({
     form: QUALITY_FORM,
     call: { id: 'c1', code: 'CR-1', agent: sneha, at: NOW.toISOString(), direction: 'outbound', purpose: null, callType: 'job_seeker', with: 'JS-00251 · Shivakumar', phoneLast4: '6789', durationSec: 192, outcome: 'interested', agentNote: 'Will pay today', hasRecording: true, noticePlayedByPhone: false, agentMustSayNotice: true },
-    canAudit: true, cannotAuditReason: null, audit: null, ...over,
+    canAudit: true, cannotAuditReason: null, audit: null, audits: [], ...over,
   });
 
   it('shows one row per agent with the counts, then the call list of an agent', async () => {
@@ -367,6 +367,24 @@ describe('Call quality (T-Quality)', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Length' }), 'dead');
     await waitFor(() => expect(api.calls('GET /team-lead/quality/agents/ca-3/calls').some((c) => c.query.get('len') === 'dead')).toBe(true));
     expect(screen.queryByText('Picked for you today')).not.toBeInTheDocument();
+  });
+
+  it('shows the Audited badge for every audit of a call (who, kind, date), and lets a second auditor add his own', async () => {
+    const badge = (id: string, by: string, auditType: string, auditLabel: string, byMe: boolean, score: number) => ({ id, score, criticalFail: false, by, byRole: auditType, auditType, auditLabel, at: NOW.toISOString(), byMe, isRecheck: false });
+    mockApi({
+      ...common,
+      'GET /team-lead/quality': board([row(sneha)]),
+      'GET /team-lead/quality/agents/ca-3/calls': {
+        staff: sneha, total: 1, page: 1, pageSize: 50, dialpad: null,
+        rows: [{ ...callRow, audits: [badge('a1', 'Ravi', 'quality_auditor', 'Quality Auditor audit', false, 78), badge('a2', 'Priya', 'manager', 'Manager spot check', false, 90)], auditedByMe: false, audit: badge('a1', 'Ravi', 'quality_auditor', 'Quality Auditor audit', false, 78) }],
+      },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadQuality />, { portal: 'team-lead', path: '/team-lead/quality', now: NOW });
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Open calls' }))[0]);
+    expect(await screen.findByRole('button', { name: /Audited · Quality Auditor audit · .* · 78 \/ 100/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Audited · Manager spot check · .* · 90 \/ 100/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add my audit' })).toBeInTheDocument();
   });
 
   it('asks for the recording link only when play is pressed, and scores with the live total', async () => {
