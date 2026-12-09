@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { AuditThreadService } from './audit-thread.service';
 import { QualityBellsService } from './quality-bells.service';
 import { AttendanceClock } from '../attendance/attendance-clock';
 import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
@@ -89,6 +90,7 @@ export class MyQualityService {
     private readonly clock: AttendanceClock,
     private readonly audit: AuditService,
     private readonly bells: QualityBellsService,
+    private readonly threads: AuditThreadService,
   ) {}
 
   private sharedWhere(actor: MeActor, now: Date): Prisma.CallQualityScoreWhereInput {
@@ -232,6 +234,10 @@ export class MyQualityService {
     const counts = { new: 0, read: 0, under_review: 0, final: 0 } as Record<AuditStatus, number>;
     for (const r of listed) counts[statusOf(r)] += 1;
     const settings = await loadQualitySettings(this.prisma, now);
+    // Messages he has not opened yet, on every audit of his (not only the month listed).
+    const allIds = (await this.prisma.callQualityScore.findMany({ where: this.sharedWhere(actor, now), select: { id: true } })).map((r) => r.id);
+    const unread = await this.threads.unreadFor(actor.id, allIds);
+    const unreadTotal = [...unread.values()].reduce((sum, count) => sum + count, 0);
 
     const summary = {
       passMark: QUALITY_PASS_MARK,
@@ -242,6 +248,7 @@ export class MyQualityService {
       counts,
       needsAttention: listed.filter((r) => r.criticalFails.length > 0 && !r.acknowledgedAt).length,
       newCount: counts.new,
+      unreadMessages: unreadTotal,
     };
     if (summaryOnly) return { summary };
 
@@ -276,6 +283,7 @@ export class MyQualityService {
           status: statusOf(r),
           acknowledged: r.acknowledgedAt !== null,
           needsAcknowledge: r.criticalFails.length > 0 && r.acknowledgedAt === null,
+          unreadMessages: unread.get(r.id) ?? 0,
           isRecheck: r.isRecheck,
           sharedAt: r.sharedAt.toISOString(),
           createdAt: r.createdAt.toISOString(),
@@ -346,6 +354,8 @@ export class MyQualityService {
     const recorded = Boolean(call.recordingStoragePath) && !call.recordingDeletedAt;
     const reviewUntil = new Date((audit.sharedAt as Date).getTime() + settings.reviewFlagHours * HOUR_MS);
     const review = audit.review;
+    // The chat on this audit; opening the audit marks it read for him and clears his message bell.
+    const thread = await this.threads.view(actor, audit, now);
     return {
       form: qualityForm(),
       audit: {
@@ -408,6 +418,7 @@ export class MyQualityService {
         canPlay: recorded && actor.role === 'call_agent',
         noRecordingReason: recorded ? null : call.recordingDeletedAt ? 'Recording deleted after 1 year' : call.direction === 'inbound' ? 'Incoming calls are not recorded' : 'No recording',
       },
+      thread,
     };
   }
 

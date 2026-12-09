@@ -69,6 +69,8 @@ describe('default-deny masking on the call quality answers', () => {
     rows: [{ id: 'c1', phoneLast4: '3210', audits: [{ id: 'a1', auditLabel: 'Team Lead audit', score: 90 }] }],
     call: { id: 'c1', phoneLast4: '3210', contactPhone: FULL, with: 'JS-00001 · Suresh' },
     reviews: [{ id: 'a1', callerPhone: FULL, thread: [{ text: 'Thanks' }] }],
+    // PR 3b: the audit's chat as the thread routes send it
+    chat: { auditId: 'a1', open: true, canPost: true, unread: 1, messages: [{ id: 'm1', kind: 'message', text: 'Thanks', by: { name: 'Anil', role: 'manager' }, mine: false, phone: FULL }] },
   };
   const flat = (value: unknown) => JSON.stringify(value);
 

@@ -1,10 +1,11 @@
-import { Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
+import { AuditThreadService } from './audit-thread.service';
 import { MyQualityService } from './my-quality.service';
 
 type Authed = Request & { user: JwtPayload };
@@ -18,7 +19,10 @@ type Authed = Request & { user: JwtPayload };
 @RequireRoles('call_agent', 'field_agent')
 @UseInterceptors(PiiMaskingInterceptor)
 export class MyQualityController {
-  constructor(private readonly quality: MyQualityService) {}
+  constructor(
+    private readonly quality: MyQualityService,
+    private readonly threads: AuditThreadService,
+  ) {}
 
   private actor(req: Authed) {
     return { id: req.user.sub, role: req.user.role };
@@ -44,5 +48,13 @@ export class MyQualityController {
   @RequireRoles('call_agent', 'field_agent')
   acknowledge(@Req() req: Authed, @Param('auditId') auditId: string) {
     return this.quality.acknowledge(this.actor(req), auditId);
+  }
+
+  /** A message in the audit's chat (his own audit only, while the chat is open). `{ text }`, 1 to 500 characters, no phone number. */
+  @Post(':auditId/messages')
+  @HttpCode(HttpStatus.CREATED)
+  @RequireRoles('call_agent', 'field_agent')
+  message(@Req() req: Authed, @Param('auditId') auditId: string, @Body() body: { text?: string }) {
+    return this.threads.post(this.actor(req), auditId, body, true);
   }
 }
