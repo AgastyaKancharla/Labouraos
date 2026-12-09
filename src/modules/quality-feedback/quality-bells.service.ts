@@ -157,6 +157,46 @@ export class QualityBellsService implements OnModuleInit {
     });
   }
 
+  // ------------------------------------------------------------ the audit's chat
+
+  /**
+   * Someone posted in an audit's chat: every other participant (the agent, his Team Lead, the auditors of the call and
+   * anyone who already posted there) has ONE open bell for the audit. The bell never carries the message.
+   */
+  async onThreadMessage(a: { auditId: string; callRecordId: string; agentId: string; authorId: string }): Promise<void> {
+    await this.safely('thread message', async () => {
+      const now = this.clock.now();
+      const agent = await this.prisma.staff.findUnique({ where: { id: a.agentId }, select: { id: true, name: true, teamLeadId: true } });
+      if (!agent) return;
+      const [auditors, posters] = await Promise.all([
+        this.prisma.callQualityScore.findMany({ where: { callRecordId: a.callRecordId }, select: { scoredByStaffId: true } }),
+        this.prisma.callQualityAuditMessage.findMany({ where: { callQualityScoreId: a.auditId }, select: { authorStaffId: true }, distinct: ['authorStaffId'] }),
+      ]);
+      const ids = new Set<string>([agent.id, ...(agent.teamLeadId ? [agent.teamLeadId] : []), ...auditors.map((r) => r.scoredByStaffId), ...posters.map((r) => r.authorStaffId)]);
+      ids.delete(a.authorId);
+      const people = await this.prisma.staff.findMany({ where: { id: { in: [...ids] }, status: 'active' }, select: { id: true, role: true } });
+      for (const person of people) {
+        const mine = person.id === agent.id;
+        await this.notifications.open(
+          {
+            recipientStaffId: person.id,
+            kind: 'quality_audit_message',
+            title: mine ? 'New message on your call review' : `New message on a call review of ${this.firstName(agent.name)}`,
+            link: notificationLink(person.role, 'quality_audit_message', { id: a.auditId }),
+            subjectType: AUDIT_SUBJECT,
+            subjectId: a.auditId,
+          },
+          now,
+        );
+      }
+    });
+  }
+
+  /** He opened the audit's chat: his message bell has done its work. */
+  async onThreadOpened(staffId: string, auditId: string): Promise<void> {
+    await this.safely('thread opened', () => this.notifications.clear({ kind: 'quality_audit_message', subjectType: AUDIT_SUBJECT, subjectId: auditId, recipientStaffId: staffId }, this.clearInfo(staffId, 'seen'), this.clock.now()));
+  }
+
   // ------------------------------------------------------------ the coaching step
 
   /** The Team Lead saved a coaching note linked to the audit: the "Coach the agent" To-do is done. */

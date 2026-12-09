@@ -669,6 +669,21 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/quality-feedback/my-quality.e2e.spec.ts',
     proof: "// my quality acknowledge: another agent's audit is 404",
   },
+  'MyQualityController.message': {
+    reason: "An agent posts only in the chat of an audit of his own calls that was shared with him (AuditThreadService.access, asAgent: staffId = the signed-in person and sharedAt passed); another agent's audit, an unshared one and an unknown id are 404 and nothing is written.",
+    test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
+    proof: "// audit chat agent door: another agent's audit is 404",
+  },
+  'AuditThreadController.read': {
+    reason: "A Team Lead reads the chat only of audits of his own team's agents (OwnTeam) or of a call he audited; a Manager only within his tree (managerTreeIds) or a call he audited; the CEO everywhere. Another team's or tree's audit is 404; everyone else is refused by role.",
+    test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
+    proof: "// audit chat staff door read: another team's audit is 404",
+  },
+  'AuditThreadController.post': {
+    reason: "Same access check as reading the chat (AuditThreadService.access); another team's or tree's audit is 404 and nothing is written.",
+    test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
+    proof: "// audit chat staff door post: another team's audit is 404",
+  },
 
   // ---------------------------------------------------------------- app sign-ups (customer app)
   'SignupTrackerController.reassign': {
