@@ -4,6 +4,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { managerTreeIds } from '../../common/rbac/manager-scope';
 import { AttendanceClock } from '../attendance/attendance-clock';
+import { QualityBellsService } from '../quality-feedback/quality-bells.service';
 import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
 import { Actor, Member, TeamLeadScreensService } from './team-lead-screens.service';
 import { TeamLeadChecksService } from './team-lead-checks.service';
@@ -111,6 +112,7 @@ export class TeamLeadQualityService {
     private readonly audit: AuditService,
     private readonly screens: TeamLeadScreensService,
     private readonly checks: TeamLeadChecksService,
+    private readonly bells: QualityBellsService,
   ) {}
 
   /** The quality settings in force (CEO settings, or the defaults in quality.ts). */
@@ -551,6 +553,8 @@ export class TeamLeadQualityService {
     const note = text(body?.note, 'note', 1000);
     const strengths = text(body?.strengths, 'strengths', 300);
     const reason = text(body?.reason, 'reason', 300);
+    if (body?.isRecheck !== undefined && typeof body.isRecheck !== 'boolean') throw new BadRequestException('isRecheck is true or false');
+    const isRecheck = body?.isRecheck === true;
     const coachingAction = text(body?.coachingAction, 'coachingAction', 40) ?? 'none';
     if (!(COACHING_ACTIONS as readonly string[]).includes(coachingAction)) throw new BadRequestException('Unknown coaching action');
     for (const [name, value] of [['note', note], ['strengths', strengths], ['reason', reason], ...Object.entries(critical.notes)] as Array<[string, string | null]>) {
@@ -606,6 +610,7 @@ export class TeamLeadQualityService {
               sharedAt: now,
               auditType,
               revision: 1,
+              isRecheck,
               createdAt: now,
             },
           });
@@ -685,6 +690,20 @@ export class TeamLeadQualityService {
       before: before ? { formVersion: before.formVersion, score: before.score, criticalFails: before.criticalFails, revision: before.revision } : undefined,
       after: { formVersion: QUALITY_FORM_VERSION, score: result.score, band: result.band, criticalFails: critical.fails, flagId, auditType, revision: saved.revision },
       reason: reason ?? undefined,
+    });
+    // The bells (the agent, his Team Lead, the coaching To-do): a bell never blocks the audit.
+    const auditor = (await this.nameOf([actor.id])).get(actor.id);
+    await this.bells.onAuditSaved({
+      id: saved.id,
+      callRecordId: call.id,
+      callCode: call.code,
+      callAt: call.startedAt ?? call.createdAt,
+      agentId: call.staffId as string,
+      auditorId: actor.id,
+      auditorName: auditor?.name ?? 'Your reviewer',
+      auditorRole: actor.role,
+      score: result.score,
+      criticalFails: critical.fails,
     });
     return { id: saved.id, callId: call.id, score: result.score, band: result.band, criticalFail: result.criticalFail, flagged, flagId, auditType, revision: saved.revision };
   }

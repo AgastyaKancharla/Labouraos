@@ -56,10 +56,13 @@ const TYPE: Record<string, string> = {
   agent_idle: 'Attendance',
   start_of_day_long: 'Attendance',
   day_resumed_again: 'Attendance',
+  quality_agent_audited: 'Quality',
+  quality_coaching_due: 'Quality',
+  quality_recheck_due: 'Quality',
   payment_link_after_id: 'Other',
   system_problem: 'Attendance',
 };
-const TYPES = ['Leave', 'Requests', 'Refunds', 'Stuck', 'Owners', 'Flags', 'Visits', 'Attendance', 'WhatsApp and calls', 'Sign-ins', 'Targets', 'Other'];
+const TYPES = ['Leave', 'Requests', 'Refunds', 'Stuck', 'Owners', 'Flags', 'Visits', 'Attendance', 'WhatsApp and calls', 'Sign-ins', 'Targets', 'Quality', 'Other'];
 export const typeOf = (kind: string) => TYPE[kind] ?? 'Other';
 
 export default function TeamLeadNotifications() {

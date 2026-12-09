@@ -91,7 +91,7 @@ export class TeamLeadController {
 
   @Post('agents/:id/notes')
   @RequireRoles('team_lead')
-  addNote(@Req() req: Authed, @Param('id') id: string, @Body() body: { text?: string; kind?: string }) {
+  addNote(@Req() req: Authed, @Param('id') id: string, @Body() body: { text?: string; kind?: string; callQualityScoreId?: string }) {
     return this.checks.addNote(this.actor(req), id, body ?? {});
   }
 
