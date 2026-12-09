@@ -160,3 +160,8 @@ No secrets are in this file. The owner types every password, code and card himse
 - Quality Auditor login lasts the whole IST day like the CEO: **approved**.
 - **Production starts empty.** Everything on the test server is test data and is NOT carried to production. The owner creates every account himself on production (CEO, Manager, HR, Team Lead, Quality Auditor, agents). So: old audits do not exist in production (the share-backfill migration is harmless there), and no separate Team Lead login is needed from us now; the owner creates it himself.
 - All four open decisions from log update 4 are therefore closed, except TeleCMI payment/price, landline details, "GST chahiye", the Supabase Pro upgrade, and the 36/62/31 question lists.
+
+**Wed 9 Dec, 23:48 IST (log update 6)**
+- **#326 (in-call strip) and #327 (Quality filters, Manager tab, default-deny masking) were merged to `main`** at 18:17 UTC (23:47 IST), under the owner's GitHub account. They were NOT merged by this session. Presumably the owner (or the new session) did it. Check with the owner whether he said "ship" on purpose.
+- Because #327 is merged, PRs #333 and #336 (based on #327's branch) must be retargeted to `main` (GitHub may have done it). Stacked children (#334, #335, #337, #339; #332, #338, #340) still point at their parents.
+- Main now has #325, #326 and #327. The Quality Auditor, feedback and HR stacks are still unmerged.
