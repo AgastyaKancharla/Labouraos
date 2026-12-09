@@ -25,6 +25,8 @@ import { FinanceReportsService } from './finance-reports.service';
 import { FinanceInvoiceActionsService } from './finance-invoice-actions.service';
 import { FinanceRefundsService } from './finance-refunds.service';
 import { FinanceCController } from './finance-c.controller';
+import { CaPackController } from './ca-pack.controller';
+import { CaPackService } from './ca-pack.service';
 import { BankCreditFixService } from './bank-credit-fix.service';
 import { BankDaysService } from './bank-days.service';
 import { StaffSalaryAccountService } from './staff-salary-account.service';
@@ -32,7 +34,7 @@ import { StaffSalaryAccountService } from './staff-salary-account.service';
 /** Phase 22: the Finance back office, parts A and B (specs/phase-22.md). */
 @Module({
   imports: [PrismaModule, AuditModule, IdModule, PricingModule, PaymentModule, AttendanceModule, NotificationModule, RefundModule, MonthLockModule, ReviewFlagModule],
-  controllers: [FinanceController, FinanceBController, FinanceCController, PayrollSelfController, PayrollCorrectionsController],
+  controllers: [FinanceController, FinanceBController, FinanceCController, CaPackController, PayrollSelfController, PayrollCorrectionsController],
   providers: [
     ExpenseService,
     FinancePayoutsService,
@@ -41,6 +43,7 @@ import { StaffSalaryAccountService } from './staff-salary-account.service';
     PayrollService,
     MonthEndService,
     FinanceTaxService,
+    CaPackService,
     FinanceReportsService,
     FinanceRefundsService,
     FinanceInvoiceActionsService,
