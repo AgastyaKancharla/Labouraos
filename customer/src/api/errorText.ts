@@ -11,6 +11,7 @@ const CODE_KEYS: Record<string, MessageKey> = {
   OTP_INVALID: 'error.otpInvalid',
   OTP_EXPIRED: 'error.otpExpired',
   OTP_LIMIT: 'error.otpLimit',
+  CODE_NOT_DELIVERED: 'error.codeNotDelivered',
   GOOGLE_TOKEN_INVALID: 'signIn.failed',
   GOOGLE_NOT_CONFIGURED: 'signIn.google.not_configured',
   UNDER_18: 'jobSeeker.under18',

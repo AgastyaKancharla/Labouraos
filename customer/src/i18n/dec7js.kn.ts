@@ -223,4 +223,5 @@ export const dec7jsKn: Partial<Record<MessageKey, string>> = {
   'inbox.earlier': "ಹಿಂದೆ",
   'inbox.footer': "ಪ್ರತಿ ಅಪ್‌ಡೇಟ್ ಇಲ್ಲಿ ಮತ್ತು ಫೋನ್ ನೋಟಿಫಿಕೇಶನ್‌ನಲ್ಲಿ ಬರುತ್ತದೆ. ಆಫರ್ ಮತ್ತು ಇಂಟರ್ವ್ಯೂ ವಿವರಗಳು WhatsApp ನಲ್ಲೂ ಬರುತ್ತವೆ.",
   'terms.until': "ಅಲ್ಲಿಯವರೆಗೆ ನೀವು ಹಣ ಕಟ್ಟಲು, ID ಪರಿಶೀಲಿಸಲು, ಇಂಟರ್ವ್ಯೂ ಬುಕ್ ಮಾಡಲು ಅಥವಾ ಆಫರ್ ಒಪ್ಪಲು ಆಗುವುದಿಲ್ಲ.",
+  'error.codeNotDelivered': "ಕೋಡ್ WhatsApp ನಲ್ಲಿ ಬಂದಿಲ್ಲ. ಈ ನಂಬರ್‌ನಲ್ಲಿ WhatsApp ಇದೆಯೇ ನೋಡಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ನಿಮ್ಮ Team Lead ಅವರನ್ನು ಕೇಳಿ.",
 };

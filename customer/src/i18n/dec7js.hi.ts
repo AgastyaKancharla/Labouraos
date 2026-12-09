@@ -223,4 +223,5 @@ export const dec7jsHi: Partial<Record<MessageKey, string>> = {
   'inbox.earlier': "पहले",
   'inbox.footer': "हर अपडेट यहाँ और फोन नोटिफ़िकेशन में आता है। ऑफर और इंटरव्यू की जानकारी WhatsApp पर भी आती है।",
   'terms.until': "तब तक आप पैसे नहीं दे सकते, ID नहीं जँचवा सकते, इंटरव्यू बुक नहीं कर सकते या ऑफर स्वीकार नहीं कर सकते।",
+  'error.codeNotDelivered': "कोड WhatsApp पर नहीं मिला। देखें कि इस नंबर पर WhatsApp है, फिर दोबारा कोशिश करें या अपने Team Lead से पूछें।",
 };

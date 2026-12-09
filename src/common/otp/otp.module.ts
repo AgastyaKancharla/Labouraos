@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { OTP_PROVIDER } from './otp.interface';
 import { MockOtpProvider } from './mock-otp.provider';
 import { RealOtpProvider } from './real-otp.provider';
+import { OffOtpProvider } from './off-otp.provider';
 import { OtpService } from './otp.service';
 import { OtpController } from './otp.controller';
 import { AuditModule } from '../audit/audit.module';
@@ -48,6 +49,9 @@ export function codesOnWhatsApp(env: NodeJS.ProcessEnv = process.env): boolean {
         let sms;
         if (providerName === 'mock') {
           sms = new MockOtpProvider();
+        } else if (providerName === 'off') {
+          // WhatsApp only (live, until SMS DLT is ready): no pretend sender behind WhatsApp.
+          sms = new OffOtpProvider();
         } else if (
           providerName === 'real' ||
           providerName === 'msg91' ||

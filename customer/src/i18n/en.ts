@@ -83,7 +83,7 @@ export const en = {
   'signIn.google.no_play_services': 'Google sign-in needs Google Play services on this phone. Please use your mobile number.',
   'signIn.google.not_in_this_build': 'Google sign-in works only in the installed Laboura app. Please use your mobile number.',
   'signIn.mobileTitle': 'Mobile number',
-  'signIn.mobileWhy': 'We send a 6-digit code by SMS to check the number is yours.',
+  'signIn.mobileWhy': 'We send a 6-digit code on WhatsApp to check the number is yours.',
 
   'otp.mobile': 'Mobile number',
   'otp.invalidMobile': 'Enter a 10-digit mobile number.',
