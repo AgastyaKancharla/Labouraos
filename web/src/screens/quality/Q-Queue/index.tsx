@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
-import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { formatDateIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
@@ -23,7 +22,10 @@ interface QueueRow {
   phoneLast4: string | null;
   durationSec: number | null;
   outcome: string | null;
-  audit: { score: number; criticalFail: boolean; by: string | null; byRole: string | null; at: string; byMe: boolean } | null;
+  hasRecording: boolean;
+  /** Every audit of this call, oldest first (several people may audit one call; each edits only his own). */
+  audits: Array<{ id: string; score: number; criticalFail: boolean; by: string | null; byRole: string | null; auditLabel: string | null; at: string; byMe: boolean }>;
+  auditedByMe: boolean;
 }
 interface Queue {
   total: number;
@@ -37,7 +39,7 @@ const QUEUE_FILTERS = FILTERS.filter((f) => f.key !== 'recording');
 
 /**
  * Q-Queue (9 Dec 2026): recorded calls under the auditor's Manager that this person has not audited yet, newest first.
- * "Audited" shows on a call someone else has already audited (he can listen and read it, not change it). The recording
+ * "Audited" badges show every audit of a call (several people may audit one call; he can read the others, not change them). The recording
  * plays only when he presses play inside the call, and each play is written to the audit log.
  */
 export default function QualityQueue() {
@@ -65,14 +67,16 @@ export default function QualityQueue() {
     {
       key: 'audit',
       header: 'Audit',
-      cell: (c) =>
-        c.audit ? (
-          <Button size="compact" onClick={() => setCallId(c.id)} title={`Audited by ${c.audit.byMe ? 'you' : (c.audit.by ?? 'someone else')} on ${formatDateIST(c.audit.at)}`}>
-            <StatusPill tone={c.audit.criticalFail ? 'danger' : 'good'}>Audited</StatusPill> {c.audit.byMe ? 'by you' : (c.audit.by ?? '')} · {c.audit.criticalFail ? 'FAIL' : `${c.audit.score} / 100`}
-          </Button>
-        ) : (
-          <Button size="compact" variant="primary" onClick={() => setCallId(c.id)}>Listen and audit</Button>
-        ),
+      cell: (c) => (
+        <span className="tq-badges">
+          {c.audits.map((a) => (
+            <Button key={a.id} size="compact" onClick={() => setCallId(c.id)} title={`Audited by ${a.byMe ? 'you' : (a.by ?? 'someone else')} (${a.auditLabel ?? 'audit'}) on ${formatDateIST(a.at)}`}>
+              Audited · {a.auditLabel ?? humanize(a.byRole ?? 'staff')} · {formatDateIST(a.at)} · {a.criticalFail ? 'FAIL' : `${a.score} / 100`}
+            </Button>
+          ))}
+          {!c.auditedByMe && <Button size="compact" variant="primary" onClick={() => setCallId(c.id)}>{c.audits.length > 0 ? 'Add my audit' : 'Listen and audit'}</Button>}
+        </span>
+      ),
     },
   ];
   return (

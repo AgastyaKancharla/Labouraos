@@ -22,12 +22,13 @@ const lead = { id: 'tl1', code: 'TL-1', name: 'Ravi Shankar', role: 'team_lead' 
 const agent = { id: 'ca1', code: 'CA-1', name: 'Sneha K', role: 'call_agent' };
 const bits = { calls: 5, in: 1, out: 4, notAnswered: 1, unanswered: 1, answered: 4, dead: 1, short: 1, medium: 1, long: 1, avgTalkSec: 90, audited: 0, auditsDone: 1, auditsTarget: 3, auditsLeft: 2, score: null, criticalFails: 0, openFlags: 0, dialpad: null };
 const common = { 'GET /notifications/bell': { openCount: 0, unseenCount: 0, latest: [], doneToday: [], asOf: NOW.toISOString() } };
-const callRow = (over: Record<string, unknown> = {}) => ({ id: 'c1', code: 'CR-1', agent, at: NOW.toISOString(), direction: 'outbound', with: 'JS-00251 · Shivakumar', phoneLast4: '6789', durationSec: 120, outcome: 'interested', audit: null, ...over });
+const callRow = (over: Record<string, unknown> = {}) => ({ id: 'c1', code: 'CR-1', agent, at: NOW.toISOString(), direction: 'outbound', with: 'JS-00251 · Shivakumar', phoneLast4: '6789', durationSec: 120, outcome: 'interested', hasRecording: true, audits: [], auditedByMe: false, ...over });
 const detail = {
   form,
   call: { id: 'c1', code: 'CR-1', agent, at: NOW.toISOString(), direction: 'outbound', purpose: null, callType: 'job_seeker', with: 'JS-00251 · Shivakumar', phoneLast4: '6789', durationSec: 120, outcome: 'interested', agentNote: null, hasRecording: true, noticePlayedByPhone: true, agentMustSayNotice: false },
   canAudit: true,
   cannotAuditReason: null,
+  audits: [],
   audit: null,
 };
 
@@ -58,7 +59,7 @@ describe('Q-Home: the auditor board', () => {
         agents: [{ staff: lead, teamLead: null, ...bits }, { staff: agent, teamLead: 'Ravi Shankar', ...bits }],
         criticalFailList: [],
       },
-      'GET /quality/agents/ca1/calls': { staff: agent, total: 1, page: 1, pageSize: 50, dialpad: null, rows: [{ ...callRow(), hasRecording: true, noRecordingReason: null, audit: { score: 90, criticalFail: false, by: 'Meera Joshi', byRole: 'quality_auditor', at: NOW.toISOString(), byMe: true } }] },
+      'GET /quality/agents/ca1/calls': { staff: agent, total: 1, page: 1, pageSize: 50, dialpad: null, rows: [{ ...callRow(), hasRecording: true, noRecordingReason: null, audits: [{ id: 'a1', score: 90, criticalFail: false, by: 'Meera Joshi', byRole: 'quality_auditor', auditType: 'quality_auditor', auditLabel: 'Quality auditor', at: NOW.toISOString(), byMe: true }], auditedByMe: true }] },
     });
     signInAs('quality_auditor');
     renderScreen(<QualityHome />, { portal: 'quality', path: '/quality', now: NOW });
@@ -82,7 +83,7 @@ describe('Q-Queue: calls not yet audited by me', () => {
         total: 2,
         page: 1,
         pageSize: 50,
-        rows: [callRow(), callRow({ id: 'c2', code: 'CR-2', audit: { score: 72, criticalFail: false, by: 'Priya Sharma', byRole: 'manager', at: NOW.toISOString(), byMe: false } })],
+        rows: [callRow(), callRow({ id: 'c2', code: 'CR-2', audits: [{ id: 'a2', score: 72, criticalFail: false, by: 'Priya Sharma', byRole: 'manager', auditType: 'manager', auditLabel: 'Manager audit', at: NOW.toISOString(), byMe: false }] })],
       },
       'GET /quality/calls/c1': detail,
       'GET /calls/c1/recording': { url: 'https://example.invalid/rec.mp3', expiresInSeconds: 300 },
@@ -99,8 +100,9 @@ describe('Q-Queue: calls not yet audited by me', () => {
     expect(screen.queryByRole('combobox', { name: 'Recording' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Audit' })).toHaveValue('not_by_me');
     const table = within(screen.getByRole('table'));
-    expect(table.getByText('Audited')).toBeInTheDocument(); // call c2: by Priya
-    expect(table.getByText(/Priya Sharma/)).toBeInTheDocument();
+    // call c2 is badged with Priya's audit (kind, date and score); her name is in the badge's title
+    expect(table.getByText(/Audited · Manager audit/)).toBeInTheDocument();
+    expect(table.getByTitle(/Audited by Priya Sharma \(Manager audit\)/)).toBeInTheDocument();
     // Pick another audit choice and the query follows.
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Audit' }), 'by_me');
     await waitFor(() => expect(api.calls('GET /quality/queue').some((c) => c.query.get('audited') === 'by_me')).toBe(true));
@@ -117,18 +119,22 @@ describe('Q-Queue: calls not yet audited by me', () => {
     expect(api.calls('POST /team-lead/quality/calls/c1/audit')).toHaveLength(0);
   }, 40_000);
 
-  it('shows an audit someone else wrote as read-only: no form, a note that only they can change it', async () => {
+  it('shows another person\'s audit read-only above his own form (several people may audit one call)', async () => {
     mockApi({
       ...common,
-      'GET /quality/queue': { total: 1, page: 1, pageSize: 50, rows: [callRow({ audit: { score: 72, criticalFail: false, by: 'Priya Sharma', byRole: 'manager', at: NOW.toISOString(), byMe: false } })] },
-      'GET /quality/calls/c1': { ...detail, canAudit: false, cannotAuditReason: 'Priya Sharma audited this call. Only they can change it.', audit: { formVersion: 2, score: 72, answers: { A1: 'partly' }, criticalFails: [], criticalNotes: null, note: null, strengths: null, coachingAction: 'none', followUpOn: null, flagged: false, auditedBy: { id: 'm1', name: 'Priya Sharma', role: 'manager' }, byMe: false, oldChecks: null } },
+      'GET /quality/queue': { total: 1, page: 1, pageSize: 50, rows: [callRow({ audits: [{ id: 'a2', score: 72, criticalFail: false, by: 'Priya Sharma', byRole: 'manager', auditType: 'manager', auditLabel: 'Manager audit', at: NOW.toISOString(), byMe: false }] })] },
+      'GET /quality/calls/c1': {
+        ...detail,
+        audits: [{ id: 'a2', auditLabel: 'Manager audit', formVersion: 2, score: 72, answers: { A1: 'partly' }, criticalFails: [], criticalNotes: null, note: null, strengths: null, coachingAction: 'none', followUpOn: null, flagged: false, auditedBy: { id: 'm1', name: 'Priya Sharma', role: 'manager' }, byMe: false, createdAt: NOW.toISOString(), reviewOpen: false, oldChecks: null }],
+      },
     });
     signInAs('quality_auditor');
     renderScreen(<QualityQueue />, { portal: 'quality', path: '/quality/queue', now: NOW });
     await userEvent.click(await screen.findByRole('button', { name: /Audited/ }));
-    expect(await screen.findByText(/Audited by Priya Sharma \(Manager\)\. Only they can change it\./)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save audit' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Play the recording/ })).not.toBeInTheDocument();
+    expect(await screen.findByText(/Manager audit by Priya Sharma/)).toBeInTheDocument();
+    expect(screen.getByText(/read only; only they can change it/)).toBeInTheDocument();
+    // His own audit is still allowed: the form and the Save button are there.
+    expect(screen.getByRole('button', { name: 'Save audit' })).toBeInTheDocument();
   });
 });
 
