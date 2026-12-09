@@ -30,3 +30,34 @@
 @media (prefers-reduced-motion: reduce) {
   .lb-phone__dot { animation: none !important; }
 }
+
+/* In-call strip, call dock and the "Call ended" notice (9 Dec 2026). */
+.lb-phone--call { flex-wrap: wrap; max-width: min(720px, calc(100vw - 32px)); }
+.lb-phone__who { font-weight: 600; }
+.lb-phone__note { flex-basis: 100%; font-size: 13px; color: #92400e; background: #fffbeb; border-radius: 8px; padding: 4px 8px; }
+.lb-phone__ended { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lb-qa { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: relative; }
+.lb-qa--bar { flex-basis: 100%; }
+.lb-qa__btn { min-height: 32px; text-decoration: none; }
+.lb-qa__sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 8px);
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(15, 23, 42, 0.18);
+}
+.lb-qa--panel .lb-qa__sheet { position: static; box-shadow: none; flex-basis: 100%; }
+.lb-qa__sheet .lb-qa__btn { min-height: 44px; justify-content: flex-start; }
+@media (max-width: 760px) {
+  /* The phone bar is a full-width bar at the bottom; the incoming pop-up sits above it. */
+  .lb-phone { left: 0; right: 0; bottom: 0; max-width: none; border-radius: 12px 12px 0 0; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .lb-phone--call { max-width: none; }
+  .lb-qa__add { min-height: 44px; }
+  .lb-qa__sheet { bottom: calc(100% + 12px); }
+}

@@ -6,6 +6,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import { useLiveEvent } from '../../../lib/live/liveChannel';
 import { usePortal } from '../../../portals/PortalContext';
 import { screenPath } from '../../../portals';
+import { usePhone } from '../../../phone/PhoneProvider';
 
 interface IncomingEvent {
   callbackTaskId: string;
@@ -26,9 +27,12 @@ export function IncomingCallWatcher() {
   const portal = usePortal();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const phone = usePhone();
   const [call, setCall] = useState<IncomingEvent | null>(null);
   useLiveEvent<IncomingEvent>('incoming_call', (data) => {
     setCall(data);
+    // The phone bar and the in-call buttons know who is ringing (name, code and last 4 digits only).
+    phone?.actions.noteIncoming({ callbackTaskId: data.callbackTaskId, known: data.known, name: data.name, code: data.code, maskedPhone: data.maskedPhone });
     void qc.invalidateQueries({ queryKey: ['call-work', 'home'] });
   });
   if (!call) return null;

@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isStaleBuildError, reloadForNewVersion, withNewVersionReload } from './staleBuild';
+import {
+  isNewVersionWaiting,
+  isStaleBuildError,
+  reloadForNewVersion,
+  resetStaleBuildForTests,
+  setCallInProgress,
+  withNewVersionReload,
+} from './staleBuild';
 
 const stale = new TypeError('Failed to fetch dynamically imported module: https://app.laboura.com/assets/T-Home-DVKqttqm.js');
 
@@ -35,5 +42,48 @@ describe('reload after a new version went live', () => {
     const boom = new Error('render bug');
     await expect(withNewVersionReload(() => Promise.reject(boom))()).rejects.toBe(boom);
     await expect(withNewVersionReload(() => Promise.resolve('ok'))()).resolves.toBe('ok');
+  });
+});
+
+describe('a new version never reloads a live call (9 Dec 2026)', () => {
+  afterEach(() => {
+    window.sessionStorage.clear();
+    resetStaleBuildForTests();
+  });
+
+  it('waits while the phone is ringing or live, and reloads once when the call ends', () => {
+    const reload = vi.fn();
+    setCallInProgress(true);
+    expect(reloadForNewVersion(stale, 1_000_000, reload)).toBe(true); // handled, but not now
+    expect(reload).not.toHaveBeenCalled();
+    expect(isNewVersionWaiting()).toBe(true);
+    setCallInProgress(true); // still the same call
+    expect(reload).not.toHaveBeenCalled();
+    setCallInProgress(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(isNewVersionWaiting()).toBe(false);
+    setCallInProgress(true);
+    setCallInProgress(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('a call that ends with no stale screen never reloads the page', () => {
+    const reload = vi.fn();
+    setCallInProgress(true);
+    setCallInProgress(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(isNewVersionWaiting()).toBe(false);
+  });
+
+  it('other errors during a call are still not handled here', () => {
+    setCallInProgress(true);
+    expect(reloadForNewVersion(new Error('render bug'), 1, vi.fn())).toBe(false);
+    expect(isNewVersionWaiting()).toBe(false);
+  });
+
+  it('outside a call it reloads as before', () => {
+    const reload = vi.fn();
+    expect(reloadForNewVersion(stale, 1_000_000, reload)).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
