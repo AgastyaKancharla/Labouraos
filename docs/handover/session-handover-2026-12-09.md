@@ -1,0 +1,109 @@
+# Session handover: Laboura, Wed 9 Dec 2026, about 21:00 IST
+
+For the next Claude session (a new account that takes over tonight). Read this first, then `AGENTS.md`, then the plans in `docs/plans/`.
+No secrets are in this file. The owner types every password, code and card himself. Never ask for them in chat.
+
+---
+
+## 1. Who and what
+
+- **Owner:** Agastya Kancharla, co-founder of LABOURA Private Limited (Bengaluru). AgastyaOne is his separate software company. He has **zero technical knowledge**. Explain in plain words.
+- **Product:** Laboura staffing and jobs platform. Repo `AgastyaKancharla/Labouraos`: `src/` NestJS + Prisma, `web/` React/Vite office consoles, `field/` and `customer/` Expo apps.
+- **Go-live:** staff software and the Laboura Field app go live for staff on **Monday 14 Dec 2026, 9:30 AM**. At launch: 5 call agents and 5–6 field agents. Within a month: about 3 more of each, 1 Team Lead and 1 HR. The customer app goes to the stores later.
+
+## 2. Standing rules from the owner (follow them)
+
+1. **Opus only for planning and research. Sonnet for all building.**
+2. Replies are short and phone-friendly. **Answer first, end with a question.** Ask questions **one at a time**. When you suggest something, ask more questions.
+3. **No secrets through chat.** He types passwords, codes and card details.
+4. Decide things yourself when you can; tell him what you decided.
+5. **Merge a PR only when he says "ship" or "merge it".** (The auto-mode classifier blocked one merge before he said so clearly. Do not work around a denial.)
+6. Nothing new reaches `main` before the code freeze (see section 3). Building on branches is fine.
+7. The owner is in India (IST, UTC+5:30). Money is integer paise.
+
+## 3. Go-live rules
+
+- **Release 1: Thursday 10 Dec afternoon.** Code freeze and **Release 2: Thursday 23:00 IST**.
+- After the freeze, only launch-blocking fixes: tested on the test server first, deployed by hand after the owner says "ship", and after 7 PM.
+- Database changes in the first month are **additive only**. The one planned exception is the Quality unique-rule change (owner approved; section 6, PR 1 of the feedback plan), and it comes after launch.
+- Hosting: AWS Lightsail Mumbai plus Supabase Pro Mumbai (Lightsail was blocked earlier). Render is the fallback. `main` holds the Fly.io production files.
+- Live setting to check: `OTP_PROVIDER_MODE=off` (WhatsApp-only codes). It is set in `fly.production.toml` and `render.production.yaml`. Check there is no GitHub or Fly secret that overrides it. The startup guard (`src/common/process/no-pretend-otp.ts`) refuses `LABOURA_SETUP=live` with mock or unset.
+
+## 4. How to work in the repo
+
+- Local worktrees live under `/home/claude/wt-*` (one per branch). Throwaway Postgres 16 at `localhost:5432`, database `laboura_test`, user `postgres`, plus Redis on 6379. CI env vars are in `/tmp/ciexp.sh`. Run `npx prisma migrate deploy`. The `PricingPolicy` row may need `effectiveFrom` set to `2026-01-01` locally for some tests. (These local files may not exist in a new session. Rebuild them.)
+- Create PRs with `gh api repos/AgastyaKancharla/Labouraos/pulls ...` (GraphQL is blocked). Squash merge: `gh api -X PUT repos/AgastyaKancharla/Labouraos/pulls/N/merge -f merge_method=squash`. Only on the owner's "ship".
+- CI takes about 18 minutes. The **Codex review bot always "fails"** because its own usage limit is reached. Ignore it.
+- `git worktree add` may fail for `origin/<branch>` refs because the fetch refspec tracks only `main`. Fetch explicitly: `git fetch origin "$b:refs/remotes/origin/$b"`.
+- `npm install` of new packages was refused by the auto mode earlier. Use Node built-ins when possible.
+
+## 5. State of the work (all numbers are PRs on GitHub)
+
+### Merged to `main` (today and earlier)
+- #319 manager erase scope fix; #320 owner keeps contact on WhatsApp and referral leads (assignment logic); #321 Redis connection test fix (`main` was red before); #322 OTP guard and WhatsApp-only codes; #323 month-end CA pack; #324 Quality tab v2 (16-question form, 9 critical fails, pass mark 80, recording notice).
+
+### Open PRs, all with green or running checks, **none merged yet**
+| PR | Branch | What | Status |
+| --- | --- | --- | --- |
+| #325 | `fix/no-auto-move` | Removes my own 2-hour auto-move rule. Owner-assigned items never move by themselves. After 2 working hours, one Team Lead alert plus a "waiting too long" marker | All checks green, mergeable. **Waiting for the owner's "merge it"** |
+| #326 | `feat/in-call-strip` | Call agent phone bar: quick-action buttons (+ Job seeker, + Business, + Vacancy, + Partner, Find, Note/outcome, Book interview, Back to call), no page reload during a call, leave-page warning, "Call ended · Save outcome". Web only | Built, tests passing locally (982), CI running. **Needs a real click-through** (section 7) |
+| #327 | `feat/quality-filters-manager-tab` | Default-deny phone masking and money stripping for unknown roles (with an all-roles test), Team Lead call filters (dead, short, medium, long, unanswered, audited), random pick removed, per-role audit targets in `QUALITY_TARGETS`, first auditor owns an audit, "Audited" badge, Manager Quality tab (`/manager/quality`, `MG-Quality`) | CI running. One web test (`CommandCenter.test`) flaked once. The full web suite was not re-run after the last edits. **Not changed yet by the latest owner decisions (several audits per call)**; see section 6 |
+| #314, #313, #295, #197, #153 | various | Older customer-app and field PRs from earlier sessions | Not reviewed today |
+
+### Features built today and what they do
+- **Assignment:** the owner of a contact (assigned staff, else the registering staff; for a business the account agent, else the lead's creator) keeps WhatsApp conversations and partner leads even when off shift. Fair share only if the owner left, is deactivated or locked, or is on a full leave day. If nobody is on shift and nobody owns it, the active call agent with the fewest open items gets it (`fair_share_off_shift`).
+- **Dial pad (field agents):** field agents call from their own phone's dial pad, with no TeleCMI seat.
+- **Quality form v2:** 16 questions in 5 groups (Yes / Partly / No / Not needed), 9 critical fails, pass mark 80. A missing recording notice on an outgoing call is an automatic fail. Outgoing calls show "Say first: This call is recorded for quality and service." Incoming recording copying stays OFF.
+
+## 6. Decisions made today (do not re-ask)
+
+**Quality and audits**
+- **Three audit kinds, same form:** Team Lead 2 per agent per **week**; Quality Auditor 3 per agent per **week**; Manager at least 1 per agent per **month** (a CEO audit counts). Each person edits **only his own** audits.
+- A call may be audited by more than one person. Every call list shows an **"Audited" badge** (who, type, date) and an Audited / Not audited filter. Audited calls are **not blocked**. **No Manager bell** when scores differ. Manager and CEO get a quiet "By audit type" side-by-side view.
+- **Database:** `CallQualityScore.callRecordId` is currently `@unique`. It will become `@@unique([callRecordId, scoredByStaffId])` plus an index. **Owner approved this** (he said "you take the call"). It is PR 1 of the feedback plan, **after launch**. PR #327 still has the old "first auditor owns" rule. It must be reconciled by PR 1.
+- **Quality Auditor:** one per Manager, sees only that manager's team, picks calls himself (no system random pick). The **CEO creates the account himself**. Console and role are **not built yet**. A separate console plus tabs for Team Lead and Manager, as the owner asked.
+- **The agent sees the score and the auditor's comments** on his own audited calls (new "My quality" tab in the call agent console; Team Leads get the same tab for their own audits). No email: bell, Home card, My quality screen, own recording.
+- **Chat on every audit** (agent, Team Lead, auditors of that call, Manager, CEO). 500 characters, no phone numbers, no edit or delete, bell without text, unread counts. **Open 7 days**, then read-only (a setting).
+- **Disagree:** the agent may flag **any** audit within **48 hours** of first seeing it (a setting). The Team Lead and the auditor discuss in the audit's thread. The auditor keeps or changes the score with a reason. The first score stays in history. A Team Lead's own audit is decided by the Manager's Quality Auditor (the Manager if none). Team Lead may send it to the Manager within 2 working days. "I have read this" is required only for critical fails. Audits kept while employed + 1 year (lawyer to confirm).
+- The agent screens and review flow may be **built now on branches**. Nothing merges before launch and his "ship".
+
+**HR**
+- The owner wants a **complete HR console, built end to end**, after Quality is complete. Plan is written (`docs/plans/hr-complete-console-plan-2026-12-09.md`, about 30 small PRs in 6 waves). No HR code before Monday. First deadline: **1 Jan 2027** (PF/ESI/PT/LWF deductions in payroll, CA first). First fix: default-deny masking (already in #327).
+
+**TeleCMI (calling)**
+- Proposal: ₹1,530 per user per month x 5 x 6 months = ₹45,900 + GST = ₹54,162. Pooja (TeleCMI) said ₹1,360 per seat applies only if 10 users are added within a month. My reply drafted: lock ₹1,360 for all 10 seats (first 5 paid 10 Dec, next 5 by 10 Jan, same end date) and a revised written proposal. **Awaiting her reply.** Trial ends 11 Dec, pay by 10 Dec.
+- Seat plan: 5 call agents + Team Lead + Manager + CEO (browser phone) + 3 more agents. Field agents are excluded. 5 channels = 5 simultaneous calls; a hold queue needs an extra channel.
+- Ring-next-agent with a missed-call footprint and a hold queue when all are busy, and the landline auto-connecting to a free agent: **not built**. Needs TeleCMI setup first. **The owner gives the landline details tomorrow** (number, operator, circle, prepaid or postpaid, registered name).
+- Virtual number on file in the notes: +91 7948567016 (correct it if wrong).
+
+## 7. What is next (in order)
+
+1. **Tonight (about 10 PM IST) the owner sits with the session.** Plan: type the test login himself; run the real click-through of #326 on the test site as a call agent (add a job seeker mid-call, go back, check audio keeps playing, end call and save outcome, incoming call while a form is half filled, deploy during a call).
+2. Wait for CI on #326 and #327; fix real failures (not Codex). Re-run the full web suite for #327.
+3. Merge #325 (and #326 and #327 once tested) **only when the owner says so**.
+4. **Release 1 Thursday afternoon, freeze Thursday 23:00.**
+5. After launch, build in order (on branches now; merge after "ship"): feedback plan PRs 1–4, then 5–8, 3b chat; Quality Auditor role and `/quality` console (one per Manager); targets as Settings; then the HR plan waves (payroll deductions first); then the number prefill, one-tab guard, call linking and After-call-work hold from the in-call plan.
+6. TeleCMI: pay by 10 Dec, 2 extra channels price, sticky-agent API, transfer-to-browser, landline.
+7. Team Lead screen should show the "waiting too long" marker (small follow-up to #325).
+8. Update the customer-app production gaps doc for India hosting; check AWS Lightsail status or Render fallback.
+
+## 8. Waiting on the owner or outside people
+
+- "Merge it" for #325 and the later PRs. Meta WhatsApp template approval (he is checking). Pooja's revised proposal. Landline details (tomorrow). CA answers (credit notes for business refunds, SAC code, GST before registration, IGST, ₹499 invoice, TDS tracker, partner PAN/UPI, late bank credits). AU Bank answer on UPI/notification API for matching ₹499. Lawyer: retention periods, recording notice text in the job seeker consent, Aadhaar rule for PF Form 11, minimum wage category, POSH. Real WhatsApp tests before Friday 18:00. Whether he has public open-source work (Claude for OSS). The meaning of his voice message "GST चाहिए" (not answered).
+- Owner testing tasks: end-of-day per role, field app on a real Android phone including the dial pad, ₹499 matching.
+
+## 9. Plans and reports (all in this repo under `docs/plans/`, and in the Claude project "Laboura" under `claude/...`)
+
+- `quality-audit-plan-2026-12-09.md`, `quality-console-and-in-call-plan-2026-12-09.md`: the Quality console, filters, targets, in-call buttons.
+- `audit-feedback-to-agents-plan-2026-12-09.md`: what the agent sees, chat, flag window, review flow, PR list (PR 1, 2, 3, 3b, 4, 5, 6, 6b, 7, 8, 9).
+- `hr-module-plan-2026-12-09.md` and `hr-complete-console-plan-2026-12-09.md`: HR role, joining documents per role, screens, who sees what, timers, 26 more questions, build waves.
+- `audit-company-gaps-2026-12-09.md`: whole-company gap audit (OTP WhatsApp-only risk, a Team Lead needed from day one, `TELECMI_AGENTS` server setting, ₹499 manual matching, production setup not yet run).
+- Older reports are in the Claude project (testing status, readiness, legal drafts, WhatsApp templates, store paperwork).
+
+## 10. Known risks to keep in mind
+
+- Any new role must be denied by default. #327 fixes masking and money for unknown roles; check it merged before creating Quality Auditor or HR.
+- PDFs in the CA pack print "Rs" instead of ₹; no credit notes are issued until the CA answers.
+- The customer app strings now say codes come on WhatsApp (6 languages); the Indian-language translations need a native check.
+- If both the customer OTP via WhatsApp fails, customers cannot sign in: test with a real number before Friday.
+- Staff have no WhatsApp number on file; the bell is the only staff notification channel.
