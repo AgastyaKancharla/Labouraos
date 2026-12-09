@@ -1,0 +1,261 @@
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useParams } from 'react-router-dom';
+import { StatusPill } from '../../../components/Badge';
+import { Button } from '../../../components/Button';
+import { Card } from '../../../components/Card';
+import { DataTable, type Column } from '../../../components/DataTable';
+import { ErrorState } from '../../../components/ErrorState';
+import { DateField, SelectField, TextField } from '../../../components/fields';
+import { useToast } from '../../../components/Toast';
+import { TopBar } from '../../../components/TopBar';
+import { api } from '../../../lib/api/client';
+import { ApiError } from '../../../lib/api/errors';
+import { useScreenPath } from '../../../portals/PortalContext';
+import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
+
+/**
+ * HR-Person (HR wave 1d) on GET /hr/people/:id: the staff master, the HR profile and the joining file.
+ * PAN, address and the emergency contact are never on the page until HR presses "Show": that call is audited
+ * and limited to a number an hour. No salary, no Aadhaar field (the server refuses an Aadhaar number anywhere).
+ */
+const GROUP_NAME: Record<HrChecklistItem['group'], string> = { identity: 'Identity, address, bank', education: 'Education and past jobs', agreements: 'Agreements and policies' };
+const EMPLOYMENT = [
+  { value: 'full_time', label: 'Full time' },
+  { value: 'intern', label: 'Intern' },
+  { value: 'fixed_term', label: 'Fixed term' },
+];
+const DOC_STATUS = [
+  { value: 'received', label: 'Received' },
+  { value: 'verified', label: 'Checked and correct' },
+  { value: 'rejected', label: 'Rejected (ask again)' },
+  { value: 'not_needed', label: 'Not needed' },
+];
+
+interface Form {
+  legalName: string;
+  designation: string;
+  employmentType: string;
+  dateOfBirth: string;
+  uan: string;
+  esiNumber: string;
+  pan: string;
+  address: string;
+  emergencyName: string;
+  emergencyPhone: string;
+}
+const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
+
+type Revealed = { pan?: string | null; address?: string | null; emergencyName?: string | null; emergencyPhone?: string | null };
+
+export default function HrPerson() {
+  const { id = '' } = useParams<{ id: string }>();
+  const to = useScreenPath();
+  const toast = useToast();
+  const client = useQueryClient();
+  const query = useQuery({ queryKey: ['hr', 'person', id], queryFn: () => api.get<HrPersonResponse>(`/hr/people/${id}`) });
+  const d = query.data;
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [revealed, setRevealed] = useState<Revealed>({});
+  const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  useEffect(() => {
+    if (!d) return;
+    // The typed boxes start empty for the three encrypted fields; the page never holds them until "Show".
+    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
+  }, [d]);
+
+  const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+  const refresh = (next: HrPersonResponse) => client.setQueryData(['hr', 'person', id], next);
+
+  const save = useMutation({
+    mutationFn: () => {
+      // Only what was typed is sent: an empty encrypted box means "leave as it is".
+      const body: Record<string, unknown> = {
+        legalName: form.legalName.trim() || null,
+        designation: form.designation.trim() || null,
+        employmentType: form.employmentType || null,
+        dateOfBirth: form.dateOfBirth || null,
+        uan: form.uan.trim() || null,
+        esiNumber: form.esiNumber.trim() || null,
+      };
+      if (form.pan.trim()) body.pan = form.pan.trim();
+      if (form.address.trim()) body.address = form.address.trim();
+      if (form.emergencyName.trim()) body.emergencyName = form.emergencyName.trim();
+      if (form.emergencyPhone.trim()) body.emergencyPhone = form.emergencyPhone.trim();
+      return api.put<HrPersonResponse>(`/hr/people/${id}/profile`, body);
+    },
+    onSuccess: (next) => {
+      refresh(next);
+      setRevealed({});
+      setForm((f) => ({ ...f, pan: '', address: '', emergencyName: '', emergencyPhone: '' }));
+      toast.success('Saved');
+    },
+    onError,
+  });
+
+  const mark = useMutation({
+    mutationFn: ({ kind, status, note, expiresOn }: { kind: string; status: string; note?: string; expiresOn?: string }) => api.put<HrPersonResponse>(`/hr/people/${id}/documents/${kind}`, { status, note: note || null, expiresOn: expiresOn || null }),
+    onSuccess: (next) => {
+      refresh(next);
+      toast.success('Saved');
+    },
+    onError,
+  });
+
+  const reveal = useMutation({
+    mutationFn: (field: 'pan' | 'address' | 'emergency') => api.post<Revealed & { field: string; remainingThisHour: number }>(`/hr/people/${id}/reveal`, { field }),
+    onSuccess: (res) => setRevealed((r) => ({ ...r, ...res })),
+    onError,
+  });
+
+  const askFor = (item: HrChecklistItem, status: string) => {
+    let note = '';
+    if (status === 'rejected' || status === 'not_needed') {
+      note = window.prompt(status === 'rejected' ? 'Why is it rejected? (a short reason about the paper, no personal details)' : 'Why is it not needed? (a short reason)') ?? '';
+      if (!note.trim()) return;
+    }
+    let expiresOn = '';
+    if (item.hasExpiry && (status === 'received' || status === 'verified')) expiresOn = window.prompt('Valid until (yyyy-mm-dd)') ?? '';
+    mark.mutate({ kind: item.key, status, note: note.trim(), expiresOn: expiresOn.trim() });
+  };
+
+  const columns: Column<HrChecklistItem>[] = [
+    { key: 'label', header: 'Paper', cell: (r) => (r.required ? `${r.label}` : `${r.label} (if it applies)`) },
+    { key: 'group', header: 'Part', cell: (r) => GROUP_NAME[r.group], hideOnPhone: true },
+    {
+      key: 'state',
+      header: 'State',
+      cell: (r) => (
+        <StatusPill tone={r.state === 'done' ? 'good' : r.state === 'rejected' ? 'crit' : r.state === 'not_needed' ? 'muted' : r.required ? 'warn' : 'muted'}>
+          {r.state === 'done' ? (r.status === 'verified' ? 'Checked' : 'In') : r.state === 'rejected' ? 'Rejected' : r.state === 'not_needed' ? 'Not needed' : 'Missing'}
+          {r.expiresOn ? ` · until ${r.expiresOn}` : ''}
+        </StatusPill>
+      ),
+    },
+    {
+      key: 'mark',
+      header: 'Mark',
+      cell: (r) =>
+        r.source === 'profile' ? (
+          <span>Fill in the profile above</span>
+        ) : (
+          <select aria-label={`Mark ${r.label}`} value="" onChange={(e) => e.target.value && askFor(r, e.target.value)} disabled={mark.isPending}>
+            <option value="">Change…</option>
+            {DOC_STATUS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        ),
+    },
+  ];
+
+  if (query.isError) {
+    return (
+      <div className="lb-page">
+        <TopBar eyebrow="HR" title="Person" back={{ to: to('HR-People'), label: 'People' }} showSearch={false} />
+        <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+      </div>
+    );
+  }
+  const s = d?.staff;
+  return (
+    <div className="lb-page">
+      <TopBar
+        eyebrow="HR"
+        title={s?.name ?? 'Person'}
+        subtitle={s ? `${s.code} · ${ROLE_NAME[s.role] ?? s.role} · ${STATUS_NAME[s.status] ?? s.status}` : undefined}
+        back={{ to: to('HR-People'), label: 'People' }}
+        showSearch={false}
+      />
+      {d && s ? (
+        <>
+          <Card title="At Laboura">
+            <dl>
+              <dt>Joined</dt>
+              <dd>{s.joinedOn ?? 'Not set'}</dd>
+              <dt>Reports to</dt>
+              <dd>{s.reportsToName ?? '—'}</dd>
+              {s.teamLeadName ? (
+                <>
+                  <dt>Team lead</dt>
+                  <dd>{s.teamLeadName}</dd>
+                </>
+              ) : null}
+              <dt>Work email</dt>
+              <dd>{s.email ?? '—'}</dd>
+            </dl>
+          </Card>
+          <Card title="HR profile">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                save.mutate();
+              }}
+            >
+              <TextField label="Legal name" value={form.legalName} onChange={set('legalName')} />
+              <TextField label="Designation" value={form.designation} onChange={set('designation')} />
+              <SelectField label="Employment type" value={form.employmentType} onChange={set('employmentType')} options={EMPLOYMENT} placeholder="Not set" />
+              <DateField label="Date of birth" mode="dob" value={form.dateOfBirth} onChange={set('dateOfBirth')} />
+              <TextField label="UAN (PF number)" value={form.uan} onChange={set('uan')} inputMode="numeric" hint="The 12 digit PF number. Never type an Aadhaar number anywhere." />
+              <TextField label="ESI number" value={form.esiNumber} onChange={set('esiNumber')} inputMode="numeric" />
+              <TextField
+                label="PAN"
+                value={form.pan}
+                onChange={set('pan')}
+                placeholder={d.profile.pan.set ? `Saved, ends ${d.profile.pan.last4}` : 'ABCDE1234F'}
+                hint="Kept encrypted. Leave empty to keep what is saved."
+              />
+              <TextField label="Address" value={form.address} onChange={set('address')} placeholder={d.profile.address.set ? 'Saved' : undefined} hint="Kept encrypted. Leave empty to keep what is saved." />
+              <TextField label="Emergency contact name" value={form.emergencyName} onChange={set('emergencyName')} placeholder={d.profile.emergencyContact.set ? 'Saved' : undefined} />
+              <TextField
+                label="Emergency contact number"
+                value={form.emergencyPhone}
+                onChange={set('emergencyPhone')}
+                inputMode="tel"
+                placeholder={d.profile.emergencyContact.set ? `Saved, ends ${d.profile.emergencyContact.phoneLast4}` : undefined}
+              />
+              <Button type="submit" variant="primary" disabled={save.isPending}>
+                Save profile
+              </Button>
+            </form>
+          </Card>
+          <Card title="Saved details">
+            <p>Every time you press Show it is written to the audit log, and you can open only a few an hour.</p>
+            <ul aria-label="Saved details">
+              <li>
+                PAN: {revealed.pan ?? (d.profile.pan.set ? `ends ${d.profile.pan.last4}` : 'not saved')}{' '}
+                {d.profile.pan.set && revealed.pan === undefined ? (
+                  <Button size="compact" onClick={() => reveal.mutate('pan')} disabled={reveal.isPending}>
+                    Show PAN
+                  </Button>
+                ) : null}
+              </li>
+              <li>
+                Address: {revealed.address ?? (d.profile.address.set ? 'saved' : 'not saved')}{' '}
+                {d.profile.address.set && revealed.address === undefined ? (
+                  <Button size="compact" onClick={() => reveal.mutate('address')} disabled={reveal.isPending}>
+                    Show address
+                  </Button>
+                ) : null}
+              </li>
+              <li>
+                Emergency contact: {revealed.emergencyName === undefined ? (d.profile.emergencyContact.set ? `saved, number ends ${d.profile.emergencyContact.phoneLast4}` : 'not saved') : `${revealed.emergencyName} · ${revealed.emergencyPhone ?? ''}`}{' '}
+                {d.profile.emergencyContact.set && revealed.emergencyName === undefined ? (
+                  <Button size="compact" onClick={() => reveal.mutate('emergency')} disabled={reveal.isPending}>
+                    Show emergency contact
+                  </Button>
+                ) : null}
+              </li>
+            </ul>
+          </Card>
+          <Card title={`Joining file · ${d.joiningFile.requiredDone} of ${d.joiningFile.requiredCount} needed papers in`}>
+            <DataTable caption="Joining file" columns={columns} rows={d.joiningFile.items} rowKey={(r) => r.key} pageSize={40} />
+          </Card>
+        </>
+      ) : null}
+    </div>
+  );
+}
