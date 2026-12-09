@@ -89,6 +89,13 @@ export const QUALITY_SETTING_RANGES: Record<QualitySettingKey, [number, number]>
   qualityManagerAuditsPerAgentMonth: [0, 50],
 };
 
+/** After a critical fail the auditor is reminded to audit one more of the agent's calls on the follow-up date; no date = this many days after the audit. */
+export const QUALITY_RECHECK_DEFAULT_DAYS = 7;
+/** A re-check reminder is only raised for critical fails this recent (older ones are left alone). */
+export const QUALITY_RECHECK_LOOKBACK_DAYS = 30;
+/** The coaching step after a critical fail is due within this many working days (the Team Lead's To-do says so). */
+export const QUALITY_COACHING_WORKING_DAYS = 2;
+
 export interface QualitySettings {
   reviewFlagHours: number;
   threadOpenDays: number;

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { QualityBellsService } from './quality-bells.service';
 import { AttendanceClock } from '../attendance/attendance-clock';
 import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
 import {
@@ -87,6 +88,7 @@ export class MyQualityService {
     private readonly prisma: PrismaService,
     private readonly clock: AttendanceClock,
     private readonly audit: AuditService,
+    private readonly bells: QualityBellsService,
   ) {}
 
   private sharedWhere(actor: MeActor, now: Date): Prisma.CallQualityScoreWhereInput {
@@ -319,6 +321,7 @@ export class MyQualityService {
         await this.audit.log({ actorId: actor.id, action: 'quality.audit_read', entityType: 'call_record', entityCode: call?.code ?? audit.callRecordId, after: { auditType: audit.auditType, revision: audit.revision } });
       }
       audit = { ...audit, firstSeenAt: audit.firstSeenAt ?? now };
+      await this.bells.onOpened(actor.id, audit.id);
     }
     const [call, auditor, revisions, notes, settings] = await Promise.all([
       this.prisma.callRecord.findUniqueOrThrow({ where: { id: audit.callRecordId } }),
@@ -414,7 +417,10 @@ export class MyQualityService {
   async acknowledge(actor: MeActor, auditId: string) {
     const now = this.clock.now();
     const audit = await this.ownShared(actor, auditId, now);
-    if (audit.acknowledgedAt) return { id: audit.id, acknowledgedAt: audit.acknowledgedAt.toISOString(), already: true };
+    if (audit.acknowledgedAt) {
+      await this.bells.onAcknowledged(actor.id, audit.id);
+      return { id: audit.id, acknowledgedAt: audit.acknowledgedAt.toISOString(), already: true };
+    }
     const done = await this.prisma.callQualityScore.updateMany({
       where: { id: audit.id, acknowledgedAt: null },
       data: { acknowledgedAt: now, firstSeenAt: audit.firstSeenAt ?? now },
@@ -423,6 +429,7 @@ export class MyQualityService {
       const call = await this.prisma.callRecord.findUnique({ where: { id: audit.callRecordId }, select: { code: true } });
       await this.audit.log({ actorId: actor.id, action: 'quality.audit_acknowledged', entityType: 'call_record', entityCode: call?.code ?? audit.callRecordId, after: { auditType: audit.auditType, criticalFail: audit.criticalFails.length > 0 } });
     }
+    await this.bells.onAcknowledged(actor.id, audit.id);
     const fresh = await this.prisma.callQualityScore.findUniqueOrThrow({ where: { id: audit.id }, select: { id: true, acknowledgedAt: true } });
     return { id: fresh.id, acknowledgedAt: fresh.acknowledgedAt?.toISOString() ?? null, already: done.count === 0 };
   }
