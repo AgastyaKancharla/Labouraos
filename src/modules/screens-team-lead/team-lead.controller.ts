@@ -5,6 +5,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { TeamLeadChecksService } from './team-lead-checks.service';
+import { TeamLeadQualityService } from './team-lead-quality.service';
 import { TeamLeadScreensService } from './team-lead-screens.service';
 import { StaffPhotoService } from '../staff/staff-photo.service';
 import { TeamLeadTargetsService } from './team-lead-targets.service';
@@ -21,6 +22,7 @@ export class TeamLeadController {
     private readonly checks: TeamLeadChecksService,
     private readonly photos: StaffPhotoService,
     private readonly teamTargets: TeamLeadTargetsService,
+    private readonly qualityAudits: TeamLeadQualityService,
   ) {}
 
   private actor(req: Authed) {
@@ -178,14 +180,34 @@ export class TeamLeadController {
 
   @Get('quality')
   @RequireRoles('team_lead')
-  quality(@Req() req: Authed) {
-    return this.checks.quality(this.actor(req));
+  quality(@Req() req: Authed, @Query() query: { from?: string; to?: string }) {
+    return this.qualityAudits.board(this.actor(req), query);
   }
 
+  @Get('quality/agents/:staffId/calls')
+  @RequireRoles('team_lead')
+  qualityAgentCalls(@Req() req: Authed, @Param('staffId') staffId: string, @Query() query: Record<string, unknown>) {
+    return this.qualityAudits.agentCalls(this.actor(req), staffId, query);
+  }
+
+  @Get('quality/calls/:callId')
+  @RequireRoles('team_lead')
+  qualityCall(@Req() req: Authed, @Param('callId') callId: string) {
+    return this.qualityAudits.callDetail(this.actor(req), callId);
+  }
+
+  @Post('quality/calls/:callId/audit')
+  @HttpCode(HttpStatus.OK)
+  @RequireRoles('team_lead')
+  auditCall(@Req() req: Authed, @Param('callId') callId: string, @Body() body: Record<string, unknown>) {
+    return this.qualityAudits.saveAudit(this.actor(req), callId, body ?? {});
+  }
+
+  /** The six-tick score is closed (410): the audit form replaced it. */
   @Post('quality/:callId/score')
   @HttpCode(HttpStatus.OK)
   @RequireRoles('team_lead')
-  score(@Req() req: Authed, @Param('callId') callId: string, @Body() body: { checks?: unknown; note?: string; flag?: boolean }) {
-    return this.checks.scoreCall(this.actor(req), callId, body ?? {});
+  score() {
+    return this.qualityAudits.oldScoreClosed();
   }
 }

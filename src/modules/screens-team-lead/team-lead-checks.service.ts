@@ -16,7 +16,6 @@ import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { Actor, TeamLeadScreensService } from './team-lead-screens.service';
 import { RecordSectionsService } from '../screens-manager/record-sections.service';
-import { QUALITY_CHECKLIST, scoreOf } from './quality';
 import { IdCheckPhotoService, verifiedByUidai } from '../aadhaar-qr/id-check-photo.service';
 import { OtherIdService } from '../aadhaar-qr/other-id.service';
 import { OtherIdApprovalService, SELF_APPROVAL_REFUSED } from '../aadhaar-qr/other-id-approval.service';
@@ -33,8 +32,6 @@ import type { Comparison } from '../aadhaar-qr/partly-verified';
 const DAY_MS = 24 * 3600 * 1000;
 const HOUR_MS = 3600 * 1000;
 const VISIT_FLAG_KINDS = ['visit_far_from_pin', 'visit_short', 'visits_too_far_apart', 'visit_photo_reused', 'visit_gps_suspect', 'visits_no_onboarding', 'visit_flagged'];
-/** The system picks this many calls a day for the Team Lead to score (guide, 9 Nov). */
-const CALLS_PICKED_PER_DAY = 3;
 const STUCK_STATUSES: Record<string, string> = {
   lead: "Didn't finish the consent step",
   consented: 'Stopped before the ID check or payment',
@@ -814,95 +811,6 @@ export class TeamLeadChecksService {
     return visit;
   }
 
-  // ------------------------------------------------------------- quality
-
-  /**
-   * T-Quality: recorded calls by the team in the last 7 days. The system picks
-   * up to 3 a day not yet scored (spread across agents, newest first); the
-   * Team Lead can score any of them. Minimal on purpose: a six-item checklist.
-   */
-  async quality(actor: Actor) {
-    const team = await this.screens.members(actor);
-    const ids = team.map((row) => row.id);
-    const now = this.clock.now();
-    const monthStart = istStartOfDay(`${istDayKey(now).slice(0, 8)}01`);
-    const calls = await this.prisma.callRecord.findMany({
-      where: { staffId: { in: ids }, recordingStoragePath: { not: null }, recordingDeletedAt: null, createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) } },
-      select: { id: true, code: true, staffId: true, subjectType: true, subjectId: true, startedAt: true, createdAt: true, durationSec: true, agentOutcome: true, purpose: true },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    });
-    const scores = await this.prisma.callQualityScore.findMany({ where: { callRecordId: { in: calls.map((c) => c.id) } } });
-    const scored = new Set(scores.map((s) => s.callRecordId));
-    const today = istDayKey(now);
-    const picked: typeof calls = [];
-    const seenAgents = new Set<string>();
-    for (const call of calls.filter((c) => !scored.has(c.id) && istDayKey(c.createdAt) === today)) {
-      if (picked.length >= CALLS_PICKED_PER_DAY) break;
-      if (call.staffId && seenAgents.has(call.staffId) && calls.some((other) => other.staffId && !seenAgents.has(other.staffId) && !scored.has(other.id) && istDayKey(other.createdAt) === today)) continue;
-      picked.push(call);
-      if (call.staffId) seenAgents.add(call.staffId);
-    }
-    const subjects = await this.screens.subjectNames(calls);
-    const monthScores = await this.prisma.callQualityScore.findMany({ where: { staffId: { in: ids }, createdAt: { gte: monthStart } }, select: { staffId: true, score: true } });
-    const byAgent = team
-      .map((member) => {
-        const mine = monthScores.filter((s) => s.staffId === member.id);
-        return { staff: member, listened: mine.length, average: mine.length ? Math.round(mine.reduce((sum, s) => sum + s.score, 0) / mine.length) : null };
-      })
-      .filter((row) => row.listened > 0);
-    const lowest = [...byAgent].sort((a, b) => (a.average ?? 0) - (b.average ?? 0))[0] ?? null;
-    const row = (call: (typeof calls)[number]) => {
-      const score = scores.find((s) => s.callRecordId === call.id) ?? null;
-      return {
-        id: call.id,
-        code: call.code,
-        agent: team.find((m) => m.id === call.staffId) ?? null,
-        with: subjects.get(`${call.subjectType}:${call.subjectId}`) ?? null,
-        at: (call.startedAt ?? call.createdAt).toISOString(),
-        durationSec: call.durationSec,
-        result: call.agentOutcome ?? call.purpose ?? null,
-        picked: picked.some((p) => p.id === call.id),
-        score: score ? { score: score.score, checks: score.checks, note: score.note, flagged: score.flagged } : null,
-      };
-    };
-    return {
-      checklist: QUALITY_CHECKLIST,
-      summary: {
-        toListen: picked.length,
-        listenedThisMonth: monthScores.length,
-        teamAverage: monthScores.length ? Math.round(monthScores.reduce((sum, s) => sum + s.score, 0) / monthScores.length) : null,
-        lowest: lowest ? { staff: lowest.staff, average: lowest.average } : null,
-      },
-      picked: picked.map(row),
-      calls: calls.map(row),
-    };
-  }
-
-  /** Saves (or replaces) the checklist score for one call by the team; "Flag this call" opens a flag. */
-  async scoreCall(actor: Actor, callId: string, body: { checks?: unknown; note?: string; flag?: boolean }) {
-    const team = await this.screens.members(actor);
-    const call = await this.prisma.callRecord.findUnique({ where: { id: callId }, select: { id: true, code: true, staffId: true, recordingStoragePath: true } });
-    if (!call || !team.some((row) => row.id === call.staffId)) throw new NotFoundException("Not a call by your team");
-    if (!call.recordingStoragePath) throw new BadRequestException('This call has no recording to score');
-    const checks = Array.isArray(body?.checks) ? body.checks.map((value) => value === true) : null;
-    if (!checks || checks.length !== QUALITY_CHECKLIST.length) throw new BadRequestException(`checks is a list of ${QUALITY_CHECKLIST.length} yes/no answers`);
-    const note = String(body?.note ?? '').trim().slice(0, 1000) || null;
-    const score = scoreOf(checks);
-    const flagged = body?.flag === true;
-    if (flagged && !note) throw new BadRequestException('Say why the call is flagged');
-    const now = this.clock.now();
-    const saved = await this.prisma.callQualityScore.upsert({
-      where: { callRecordId: call.id },
-      create: { callRecordId: call.id, staffId: call.staffId as string, scoredByStaffId: actor.id, checks, score, note, flagged, createdAt: now },
-      update: { scoredByStaffId: actor.id, checks, score, note, flagged: flagged || undefined },
-    });
-    let flagId: string | null = null;
-    if (flagged) flagId = await this.raiseForManager(actor, 'call_flagged', 'call_record', call.id, call.staffId, { callCode: call.code, score, note });
-    await this.audit.log({ actorId: actor.id, action: 'team_lead.call_scored', entityType: 'call_record', entityCode: call.code, after: { score, flagged, flagId } });
-    return { id: saved.id, callId: call.id, score, flagged, flagId };
-  }
-
   // -------------------------------------------------------------- notes
 
   async addNote(actor: Actor, staffId: string, body: { text?: string; kind?: string }) {
@@ -920,7 +828,7 @@ export class TeamLeadChecksService {
   // ------------------------------------------------------------ helpers
 
   /** Opens a flag owned by the Team Lead's Manager (the Team Lead is reporting it up). */
-  private async raiseForManager(
+  async raiseForManager(
     actor: Actor,
     kind: 'registration_suspect' | 'visit_flagged' | 'call_flagged',
     subjectType: string,

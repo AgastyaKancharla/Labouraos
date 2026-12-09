@@ -55,6 +55,7 @@ export function LiveCallPanel() {
     return (
       <section className="lb-live" aria-label={t('phone.live.title')}>
         <h2 className="lb-live__title">{state.auto ? t('phone.live.ringing') : t('phone.live.incoming')}</h2>
+        {state.auto && <p className="lb-live__notice" role="note">{t('phone.sayFirst')}</p>}
         {!state.auto && (
           <div className="lb-live__row">
             <button type="button" className="btn bg" onClick={actions.answer}>{t('phone.answer')}</button>
@@ -91,6 +92,7 @@ export function LiveCallPanel() {
         </div>
         <div className="lb-live__clock" aria-label="call length">{clockText(seconds)}</div>
       </header>
+      {state.outgoing && <p className="lb-live__notice" role="note">{t('phone.sayFirst')}</p>}
       <div className="lb-live__chips">
         {state.muted && <span className="lb-live__chip lb-live__chip--warn">{t('phone.live.muted')}</span>}
         {state.held && <span className="lb-live__chip lb-live__chip--warn">{t('phone.onHold')}</span>}

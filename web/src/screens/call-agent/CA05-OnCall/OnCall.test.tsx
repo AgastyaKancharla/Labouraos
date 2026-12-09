@@ -32,6 +32,23 @@ const opts = { portal: 'call-agent' as const, path: '/call-agent/calls/c1', rout
 const base = { 'GET /call-work/people/js1': seekerProfile(), 'GET /call-work/people/JS-00198/jobs': jobs };
 
 describe('On a call (CA05)', () => {
+  it('9 Dec: an outgoing call shows "Say first: This call is recorded…"; an incoming one and an ended call do not', async () => {
+    mockApi({ ...base, 'GET /call-work/calls/c1': call({ direction: 'outbound' }) });
+    signInAs('call_agent');
+    const first = renderScreen(<OnCall />, opts);
+    expect(await screen.findByText('Say first: This call is recorded for quality and service.')).toBeInTheDocument();
+    first.unmount();
+    mockApi({ ...base, 'GET /call-work/calls/c1': call({ direction: 'inbound' }) });
+    const second = renderScreen(<OnCall />, opts);
+    await screen.findByLabelText('Call me back');
+    expect(screen.queryByText(/Say first/)).not.toBeInTheDocument();
+    second.unmount();
+    mockApi({ ...base, 'GET /call-work/calls/c1': call({ direction: 'outbound', endedAt: '2026-11-11T05:58:00Z', final: true }) });
+    renderScreen(<OnCall />, opts);
+    await screen.findByLabelText('Call me back');
+    expect(screen.queryByText(/Say first/)).not.toBeInTheDocument();
+  });
+
   it('shows no answer form until the calling system says the call was answered', async () => {
     mockApi({ ...base, 'GET /call-work/calls/c1': call({ status: 'ringing', answered: false, answeredAt: null }) });
     signInAs('call_agent');

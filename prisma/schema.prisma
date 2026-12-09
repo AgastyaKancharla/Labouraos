@@ -2339,6 +2339,7 @@ model CallRecord {
 
   @@unique([provider, providerCallId])
   @@index([staffId])
+  @@index([staffId, createdAt])
   @@index([subjectType, subjectId])
 }
 
@@ -3129,10 +3130,24 @@ model CallQualityScore {
   callRecordId    String   @unique
   staffId         String
   scoredByStaffId String
+  /// The old six yes/no ticks (form version null). New audits write an empty list and use `answers`.
   checks          Json
   score           Int
   note            String?
   flagged         Boolean  @default(false)
+  /// Which audit form was used; null = the old six ticks. Answers are kept by question key, never by position.
+  formVersion     Int?
+  /// { "A1": "yes", "B2": "partly", "C3": "na" ... } keyed by the form's question keys
+  answers         Json?
+  /// Critical (auto-fail) items ticked, e.g. ["X1"]; their comments are in criticalNotes. Any one = FAIL, score 0.
+  criticalFails   String[] @default([])
+  criticalNotes   Json?
+  /// job_seeker, business or referral, at audit time
+  callType        String?
+  strengths       String?
+  /// none, one_to_one, listen_together, training, verbal_reminder
+  coachingAction  String?
+  followUpOn      DateTime?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 

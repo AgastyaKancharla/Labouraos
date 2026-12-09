@@ -21,6 +21,7 @@ export const phoneEn = {
   'phone.live.title': 'Call in progress',
   'phone.live.with': 'With {name}',
   'phone.live.unknown': 'Someone you called',
+  'phone.sayFirst': 'Say first: This call is recorded for quality and service.',
   'phone.live.ringing': 'Connecting your call…',
   'phone.live.incoming': 'Someone is calling you',
   'phone.live.muted': 'Muted',

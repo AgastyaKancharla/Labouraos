@@ -1071,6 +1071,11 @@ export class CallService {
     if (actor.role === 'manager') {
       return this.managerOwnsCall(actor, row);
     }
+    // Owner decision, 9 Dec 2026: a call agent may play his own call once a Team Lead or Manager has audited it.
+    if (actor.role === 'call_agent') {
+      if (!row.staffId || row.staffId !== actor.id) return false;
+      return (await this.prisma.callQualityScore.count({ where: { callRecordId: row.id } })) > 0;
+    }
     if (actor.role !== 'team_lead' || !row.staffId) {
       return false;
     }
