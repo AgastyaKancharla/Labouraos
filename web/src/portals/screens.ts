@@ -185,6 +185,8 @@ export const teamLeadScreens: readonly ScreenDef[] = [
 /** The HR console (HR wave 1c). Staff records only: nothing about customers or money lives here. */
 export const hrScreens: readonly ScreenDef[] = [
   { id: 'HR-Home', path: '', title: 'screen.HR-Home' },
+  { id: 'HR-People', path: 'people', title: 'screen.HR-People' },
+  { id: 'HR-Person', path: 'people/:id', title: 'screen.HR-Person' },
 ];
 
 export const financeScreens: readonly ScreenDef[] = [

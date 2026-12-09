@@ -4217,3 +4217,59 @@ model FieldDialpadCall {
   @@index([staffId, startedAt])
   @@index([jobSeekerId])
 }
+
+/// HR wave 1d (9 Dec 2026): one HR record per staff member (plan 5.4). Personal fields that identify
+/// someone (PAN, address, emergency contact) are AES-256-GCM ciphertext with a last-4 copy for display;
+/// the full value is shown only through the audited reveal route. NEVER stored here: an Aadhaar number or
+/// copy, religion, caste, marital status, health, blood group.
+model StaffProfile {
+  id                  String    @id @default(uuid())
+  staffId             String    @unique
+  legalName           String?
+  dateOfBirth         DateTime? @db.Date
+  designation         String?
+  /// full_time, intern, fixed_term
+  employmentType      String?
+  probationEndsOn     DateTime? @db.Date
+  confirmedOn         DateTime? @db.Date
+  noticeDays          Int?
+  /// The PF number. It is not the Aadhaar number (HR must not type that anywhere).
+  uan                 String?
+  uanKycDone          Boolean   @default(false)
+  esiNumber           String?
+  esiRegisteredOn     DateTime? @db.Date
+  /// Two-wheeler licence expiry (field staff): the timer on the HR screens.
+  dlExpiry            DateTime? @db.Date
+  panEnc              String?
+  panLast4            String?
+  addressEnc          String?
+  emergencyNameEnc    String?
+  emergencyPhoneEnc   String?
+  emergencyPhoneLast4 String?
+  updatedByStaffId    String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+/// HR wave 1d: what HR has seen for one item of a person's joining file (the fixed list is in code,
+/// src/modules/hr/joining-checklist.ts). No file is stored yet: the upload comes after the backup of
+/// files (audit R9). One row per person and kind; no row means the item is still missing.
+model StaffDocument {
+  id               String    @id @default(uuid())
+  staffId          String
+  /// A key from the joining checklist, never free text.
+  kind             String
+  /// received, verified, rejected, not_needed
+  status           String
+  /// A short note about the job only: no personal data.
+  note             String?
+  /// Licence and similar: when the paper stops being valid.
+  expiresOn        DateTime? @db.Date
+  checkedByStaffId String
+  checkedAt        DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([staffId, kind])
+  @@index([staffId])
+}
