@@ -1,0 +1,76 @@
+import { AppModule } from '../../app.module';
+import { ALL_STAFF_ROLES, HR_ROLE, RBAC_MATRIX, Resource } from '../../common/rbac/rbac.types';
+import { collectControllers, walkRoutes } from '../../test-support/route-walk';
+
+/**
+ * Default-deny for the `hr` role (HR wave 1c, plan 4.3 and section 7). HR sees staff records only, so the
+ * list of routes that admit it is written out here and is exactly what it is allowed to call: its own
+ * session, who-am-I, live updates, its bell, and its own /hr routes. A new route that quietly admits HR
+ * (a copied role list, a new `ALL_STAFF_ROLES`, a permission HR holds) fails this test until someone
+ * adds it here on purpose.
+ */
+const ADMITTED = [
+  // Its own session and who-am-I.
+  'POST /auth/refresh',
+  'POST /auth/logout',
+  // Live updates for the signed-in person.
+  'GET /live/events',
+  // The HR console.
+  'GET /hr/overview',
+];
+
+describe('the hr role is denied everywhere it was not given', () => {
+  const routes = collectControllers(AppModule).flatMap(walkRoutes);
+
+  it('knows the application routes', () => {
+    expect(routes.length).toBeGreaterThan(200);
+  });
+
+  it('is not one of the operational roles (so every ALL_STAFF_ROLES route refuses it)', () => {
+    expect(ALL_STAFF_ROLES).not.toContain(HR_ROLE);
+  });
+
+  it('holds no customer, money or staff resource in the permission matrix', () => {
+    for (const resource of Object.keys(RBAC_MATRIX.hr) as Resource[]) {
+      expect(RBAC_MATRIX.hr[resource].read).toEqual({ allowed: false, scope: 'none' });
+      expect(RBAC_MATRIX.hr[resource].write).toEqual({ allowed: false, scope: 'none' });
+    }
+  });
+
+  it('is admitted by exactly the routes listed above, and every route of its own controllers', () => {
+    const admitted = routes
+      .filter((r) => !r.isPublic)
+      .filter((r) => {
+        if (r.roles.length) return r.roles.includes(HR_ROLE);
+        // A permission with no role list is allowed by the matrix row, which is all "none" for hr.
+        return r.permission ? Boolean(RBAC_MATRIX.hr[r.permission.resource as Resource]?.[r.permission.action ?? 'read']?.allowed) : false;
+      })
+      .map((r) => r.label);
+    const own = admitted.filter((l) => l.includes('/notifications') || l.includes('/staff/'));
+    const rest = admitted.filter((l) => !own.includes(l));
+    expect([...rest].sort()).toEqual([...ADMITTED].sort());
+    // The bell and the person's own sessions are the only other routes (each answers the caller's own rows only).
+    expect(own.sort()).toEqual([
+      'GET /notifications/',
+      'GET /notifications/bell',
+      'GET /staff/sessions',
+      'POST /notifications/:id/done',
+      'POST /notifications/:id/seen',
+      'POST /notifications/seen',
+      'POST /staff/sessions/:id/revoke',
+    ]);
+  });
+
+  it('keeps HR off the routes the plan names (customers, money, pricing, logins, audit, statutory settings)', () => {
+    const forbidden = [
+      /^\w+ \/job-seekers/, /^\w+ \/businesses/, /^\w+ \/vacancies/, /^\w+ \/placements/, /^\w+ \/payments/,
+      /^\w+ \/finance/, /^\w+ \/manager/, /^\w+ \/audit-logs/, /^\w+ \/payroll/, /^\w+ \/login-codes/,
+      /^\w+ \/pricing/, /^\w+ \/search/, /^\w+ \/otp/, /^\w+ \/calls/, /^\w+ \/whatsapp/, /^\w+ \/refunds/,
+    ];
+    const leaks = routes
+      .filter((r) => !r.isPublic && r.roles.includes(HR_ROLE))
+      .filter((r) => forbidden.some((re) => re.test(r.label)))
+      .map((r) => r.label);
+    expect(leaks).toEqual([]);
+  });
+});

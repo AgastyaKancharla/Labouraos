@@ -181,6 +181,7 @@ export const STAFF_ROLES = [
   'finance',
   'call_agent',
   'field_agent',
+  'hr',
 ] as const;
 
 /** Web app portal roots (the browser URL is the root itself, e.g. app.laboura.com/ceo). Field agents use the Laboura Field app. */
@@ -189,6 +190,7 @@ const PORTAL_ROOT: Record<string, string | null> = {
   manager: '/manager',
   team_lead: '/team-lead',
   finance: '/finance',
+  hr: '/hr',
   call_agent: '/call-agent',
   field_agent: null,
 };

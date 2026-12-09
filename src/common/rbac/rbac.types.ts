@@ -4,7 +4,8 @@ export type Role =
   | 'team_lead'
   | 'call_agent'
   | 'field_agent'
-  | 'finance';
+  | 'finance'
+  | 'hr';
 
 export type Resource =
   | 'job_seeker'
@@ -105,9 +106,28 @@ export const RBAC_MATRIX: Record<Role, Record<Resource, Record<Action, Permissio
     staff: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
     target: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
   },
+  // HR (HR wave 1c): staff records only, through its own /hr routes. Every customer and money resource
+  // is "none", and so are the staff and target resources of this matrix (the HR routes guard by role).
+  hr: {
+    job_seeker: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    referral: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    business: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    vacancy: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    placement: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    payment: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    pricing: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    trade: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    staff: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+    target: { read: { allowed: false, scope: 'none' }, write: { allowed: false, scope: 'none' } },
+  },
 };
 
-/** Every staff role, for routes any logged-in staff member may use. */
+/**
+ * The operational staff roles, for routes any of them may use (search, sending a code to a customer,
+ * call work, ...). `hr` is deliberately NOT here: HR sees staff records only, so every route that lists
+ * ALL_STAFF_ROLES refuses it. A route HR really needs (its own session, who-am-I, live updates) lists
+ * `SIGNED_IN_STAFF_ROLES` instead.
+ */
 export const ALL_STAFF_ROLES: readonly Role[] = [
   'ceo',
   'manager',
@@ -116,3 +136,12 @@ export const ALL_STAFF_ROLES: readonly Role[] = [
   'field_agent',
   'finance',
 ];
+
+/** The HR role (HR wave 1c). A staff role that sees staff records only; it is not an agent or a manager. */
+export const HR_ROLE: Role = 'hr';
+
+/**
+ * Every role that can hold a staff session, including HR: for the few routes that are about the signed-in person
+ * themself (who am I, own sessions, live updates). Not for any route that touches customers or money.
+ */
+export const SIGNED_IN_STAFF_ROLES: readonly Role[] = [...ALL_STAFF_ROLES, HR_ROLE];

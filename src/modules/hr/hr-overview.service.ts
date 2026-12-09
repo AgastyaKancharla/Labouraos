@@ -1,0 +1,43 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../common/prisma/prisma.service';
+
+/** The IST day (yyyy-mm-dd) `days` before `now`, as the UTC date a `joinedOn` column holds. */
+function daysAgoDate(now: Date, days: number): Date {
+  const istToday = new Date(now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+  return new Date(new Date(`${istToday}T00:00:00.000Z`).getTime() - days * 24 * 3600_000);
+}
+
+/**
+ * HR-Home (shell): counts only, no person and no number that belongs to a person. The CEO's own record is
+ * never part of HR's view (plan 4.3: "Staff master record: HR, not the CEO's"), and owner accounts are staff
+ * like any other. Money never appears here.
+ */
+@Injectable()
+export class HrOverviewService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async overview(now: Date) {
+    const where = { role: { not: 'ceo' } };
+    const [byStatusRole, joinedRecently] = await Promise.all([
+      this.prisma.staff.groupBy({ by: ['role', 'status'], where, _count: { _all: true } }),
+      this.prisma.staff.count({ where: { ...where, status: { not: 'deactivated' }, joinedOn: { gte: daysAgoDate(now, 30) } } }),
+    ]);
+    const headcount = { active: 0, notSignedInYet: 0, deactivated: 0 };
+    const byRole: Record<string, number> = {};
+    for (const row of byStatusRole) {
+      const n = row._count._all;
+      if (row.status === 'active') headcount.active += n;
+      else if (row.status === 'pending_invite') headcount.notSignedInYet += n;
+      else headcount.deactivated += n;
+      if (row.status !== 'deactivated') byRole[row.role] = (byRole[row.role] ?? 0) + n;
+    }
+    return {
+      headcount,
+      byRole,
+      joinedLast30Days: joinedRecently,
+      // The rest of HR-Home (missing documents, ESI 10-day timers, probation due, exits, final pay) fills in
+      // as those pieces are built (plan sections 4.2 and 6.3); each is a count with no names.
+      due: { missingDocuments: null, esiTimers: null, probationEnding: null, exitsInProgress: null },
+    };
+  }
+}
