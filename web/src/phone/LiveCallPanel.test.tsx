@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserPhone, type PhoneEngine } from './BrowserPhone';
 import { LiveCallPanel } from './LiveCallPanel';
 import { NO_TRANSFER, nextTransfer, transferTarget, isDtmfKey } from './phone';
-import { api } from '../lib/api/client';
+import { api, CALL_PLACED_EVENT } from '../lib/api/client';
 import { I18nProvider } from '../i18n/I18nProvider';
 
 vi.mock('../lib/api/client', async (orig) => {
@@ -172,5 +172,36 @@ describe('the live call panel', () => {
     expect(phone.terminate).toHaveBeenCalledTimes(1);
     phone.fire('ended');
     await waitFor(() => expect(screen.queryByTestId('live-call')).toBeNull());
+  });
+
+  it('reminds the agent to say the recording notice on a call he placed, never on a caller dialling in', async () => {
+    const mount = async (placedByAgent: boolean) => {
+      const phone = new FakePhone();
+      (api.get as ReturnType<typeof vi.fn>).mockImplementation(async (path: string) => (path === '/telephony/browser-phone' ? { enabled: true, userId: 'u1', password: 'pw', sbc: 'sbc.example' } : []));
+      const view = render(
+        <I18nProvider>
+          <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+            <BrowserPhone engineFactory={async () => phone}>
+              <LiveCallPanel />
+            </BrowserPhone>
+          </QueryClientProvider>
+        </I18nProvider>,
+      );
+      await waitFor(() => expect(phone.login).toHaveBeenCalled());
+      phone.fire('login');
+      if (placedByAgent) act(() => { window.dispatchEvent(new Event(CALL_PLACED_EVENT)); });
+      phone.fire('inComingCall');
+      return { phone, view };
+    };
+    const out = await mount(true);
+    expect(await screen.findByText('Say first: This call is recorded for quality and service.')).toBeInTheDocument();
+    out.phone.fire('answered');
+    await screen.findByTestId('live-call');
+    expect(screen.getByText('Say first: This call is recorded for quality and service.')).toBeInTheDocument();
+    out.view.unmount();
+    const inbound = await mount(false);
+    inbound.phone.fire('answered');
+    await screen.findByTestId('live-call');
+    expect(screen.queryByText(/Say first/)).toBeNull();
   });
 });

@@ -25,3 +25,6 @@
 .lb-live__person { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
 .lb-live__input { height: 38px; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 8px; min-width: 160px; }
 @media (max-width: 640px) { .lb-live__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* The recording-notice reminder on every outgoing call (9 Dec 2026). */
+.lb-live__notice { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: #fff7e0; border: 1px solid #f0d58a; font-weight: 700; font-size: 14px; }

@@ -278,6 +278,8 @@ export interface CallState {
   endedAt: string | null;
   durationSec: number | null;
   recorded: boolean;
+  /** outbound or inbound (older servers leave it out). */
+  direction?: string | null;
   agentOutcome: string | null;
   noAnswer: null | {
     endedAt: string;

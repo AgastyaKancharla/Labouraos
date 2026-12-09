@@ -280,7 +280,7 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
 
   // ---------------------------------------------------------------- calls, missed calls, follow-ups
   'CallController.recording': {
-    reason: "CallAccessGuard: a Team Lead hears only their team's calls; agents are not admitted.",
+    reason: "CallAccessGuard: a Team Lead hears only their team's calls; a call agent only his own call once it is audited (CallService.canListen); a field agent is not admitted.",
     test: 'modules/call/call-scope.e2e.spec.ts',
     proof: 'get(`/calls/${ids.callB}/recording`, tokens.TLA)',
   },
@@ -638,9 +638,24 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// POST /team-lead/visits/:id/check: TL from another team is refused (404)',
   },
   'TeamLeadController.score': {
-    reason: "Only a call made by the Team Lead's own team.",
+    reason: 'Closed for every call (410): the six-tick score was replaced by the audit form.',
     test: 'modules/screens-team-lead/team-lead.e2e.spec.ts',
     proof: "post(lead, `/team-lead/quality/${theirs.id}/score`",
+  },
+  'TeamLeadController.qualityAgentCalls': {
+    reason: "Only an agent of the Team Lead's own team (TeamLeadScreensService.requireMember); another team's agent is 404.",
+    test: 'modules/screens-team-lead/team-lead-quality.e2e.spec.ts',
+    proof: '// quality: another team agent calls are 404',
+  },
+  'TeamLeadController.qualityCall': {
+    reason: "Only a call by the Team Lead's own team (404 otherwise); his own call is 403.",
+    test: 'modules/screens-team-lead/team-lead-quality.e2e.spec.ts',
+    proof: '// quality: call detail of another team is 404, own call is 403',
+  },
+  'TeamLeadController.auditCall': {
+    reason: "Only a call by the Team Lead's own team (404 otherwise); his own call is 403.",
+    test: 'modules/screens-team-lead/team-lead-quality.e2e.spec.ts',
+    proof: '// quality: audit of another team call is 404, own call is 403',
   },
 
   // ---------------------------------------------------------------- app sign-ups (customer app)

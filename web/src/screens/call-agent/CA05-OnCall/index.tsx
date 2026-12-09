@@ -60,6 +60,11 @@ export default function OnCall() {
           <div className="lb-ca-main">
             <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               {p && <ProfileHeader profile={p} />}
+              {c.direction === 'outbound' && !c.endedAt && (
+                <div className="warn" role="note" style={{ fontWeight: 700 }}>
+                  {t('phone.sayFirst')}
+                </div>
+              )}
               {c.answered ? (
                 <div className="ok" role="status">
                   <span className="dot" style={{ background: 'var(--green)' }} />

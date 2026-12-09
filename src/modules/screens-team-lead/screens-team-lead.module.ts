@@ -14,6 +14,7 @@ import { ReviewFlagModule } from '../review-flag/review-flag.module';
 import { ReportingScopeModule } from '../staff/reporting-scope.module';
 import { TargetModule } from '../target/target.module';
 import { TeamLeadChecksService } from './team-lead-checks.service';
+import { TeamLeadQualityService } from './team-lead-quality.service';
 import { TeamLeadController } from './team-lead.controller';
 import { TeamLeadScreensService } from './team-lead-screens.service';
 import { IdCheckPhotoModule } from '../aadhaar-qr/id-check-photo.module';
@@ -31,6 +32,7 @@ import { TeamLeadTargetsService } from './team-lead-targets.service';
   providers: [
     TeamLeadScreensService,
     TeamLeadChecksService,
+    TeamLeadQualityService,
     TeamLeadRecordsService,
     // ManagerTreeService comes from ScreensManagerModule (its work counts back the targets' "done").
     TeamLeadTargetsService,

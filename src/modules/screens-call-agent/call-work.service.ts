@@ -1345,6 +1345,7 @@ export class CallWorkService {
       endedAt: call.endedAt?.toISOString() ?? null,
       durationSec: call.durationSec,
       recorded: call.announcementPlayed,
+      direction: call.direction,
       agentOutcome: call.agentOutcome,
       noAnswer,
       next,

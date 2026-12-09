@@ -105,6 +105,7 @@ export function PhoneProvider({
   const [keysSent, setKeysSent] = useState('');
   const engine = useRef<PhoneEngine | null>(null);
   const lastPlacedAt = useRef<number | null>(null);
+  const outgoingCall = useRef(false);
   const stateRef = useRef<PhoneState>(state);
   stateRef.current = state;
   const now = useNow(1000);
@@ -156,12 +157,13 @@ export function PhoneProvider({
       phone.on('error', () => setState((s) => (s.kind === 'live' || s.kind === 'ringing' ? s : { kind: 'problem', reason: 'network' })));
       phone.on('inComingCall', () => {
         const auto = shouldAutoAnswer(lastPlacedAt.current, Date.now());
+        outgoingCall.current = auto;
         setState({ kind: 'ringing', auto });
         if (auto) phone?.answer();
       });
       phone.on('answered', () => {
         setLiveSince((since) => since ?? Date.now());
-        setState((s) => (s.kind === 'live' ? s : { kind: 'live', muted: false, held: false, transfer: NO_TRANSFER }));
+        setState((s) => (s.kind === 'live' ? s : { kind: 'live', muted: false, held: false, transfer: NO_TRANSFER, outgoing: outgoingCall.current }));
       });
       phone.on('hold', () => setState((s) => (s.kind === 'live' ? { ...s, held: true } : s)));
       phone.on('unhold', () => setState((s) => (s.kind === 'live' ? { ...s, held: false } : s)));

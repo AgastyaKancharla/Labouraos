@@ -150,20 +150,17 @@ describe('Team Lead portal endpoints', () => {
     expect((await post(otherLead, `/team-lead/agents/${caller.id}/notes`, { text: 'x' })).status).toBe(404);
   });
 
-  it("scores a team call against the checklist; another team's call is not found", async () => {
+  it('has closed the old six-tick score route (410) now that the audit form is live', async () => {
     const mine = await call(caller, 1);
     const theirs = await call(outsider, 2);
     const quality = await get(lead, '/team-lead/quality');
-    expect(quality.body.checklist).toHaveLength(6);
+    expect(quality.body.form.version).toBe(2);
     expect(quality.body.picked.map((c: { id: string }) => c.id)).toContain(mine.id);
-    expect((await post(lead, `/team-lead/quality/${mine.id}/score`, { checks: [true, true] })).status).toBe(400);
-    const saved = await post(lead, `/team-lead/quality/${mine.id}/score`, { checks: [true, true, true, true, true, false], note: 'Explain the guarantee first' });
-    expect(saved.status).toBe(200);
-    expect(saved.body.score).toBe(83);
-    expect((await post(lead, `/team-lead/quality/${theirs.id}/score`, { checks: [true, true, true, true, true, true] })).status).toBe(404);
-    const flagged = await post(lead, `/team-lead/quality/${mine.id}/score`, { checks: [false, true, true, true, true, true], note: 'Promised a salary', flag: true });
-    const flag = await prisma.reviewFlag.findUniqueOrThrow({ where: { id: flagged.body.flagId } });
-    expect(flag).toMatchObject({ kind: 'call_flagged', ownerRole: 'manager', ownerStaffId: manager.id, raisedForStaffId: caller.id });
+    expect((await post(lead, `/team-lead/quality/${mine.id}/score`, { checks: [true, true, true, true, true, false] })).status).toBe(410);
+    const closed = await post(lead, `/team-lead/quality/${theirs.id}/score`, { checks: [true, true, true, true, true, true] });
+    expect(closed.status).toBe(410);
+    expect(closed.status).not.toBe(404); // it never reads the call: nothing of another team is found or changed
+    expect(await prisma.callQualityScore.count({ where: { callRecordId: { in: [mine.id, theirs.id] } } })).toBe(0);
   });
 
   it('serves visit photos only to the agent\'s Team Lead, through private links', async () => {
