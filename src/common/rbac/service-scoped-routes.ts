@@ -401,6 +401,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/field-selling/field-selling.spec.ts',
     proof: '// POST /field-selling/calls/:id/answer: another field agent is refused (403)',
   },
+  'FieldSellingController.dialpadResult': {
+    reason: 'Only the agent who opened the dial pad saves how the call went.',
+    test: 'modules/field-selling/field-selling.spec.ts',
+    proof: '// POST /field-selling/dialpad-calls/:id/result: another field agent is refused (404)',
+  },
   'FieldSellingController.missedCall': {
     reason: 'Only the agent who made the call sees what happened after it went unanswered.',
     test: 'modules/field-selling/field-selling.spec.ts',

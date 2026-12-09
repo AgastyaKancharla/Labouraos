@@ -114,6 +114,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     await safe(() => prisma.payment.deleteMany({ where: { placementId: { in: placements.map((p) => p.id) } } }));
     await safe(() => prisma.placement.deleteMany({ where: { vacancyId: { in: vacancyIds } } }));
     await safe(() => prisma.interview.deleteMany({ where: { vacancyId: { in: vacancyIds } } }));
+    await safe(() => prisma.fieldDialpadCall.deleteMany({ where: { staffId: { in: staffIds } } }));
     await safe(() => prisma.callRecord.deleteMany({ where: { staffId: { in: staffIds } } }));
     await safe(() => prisma.messageLog.deleteMany({ where: { subjectId: { in: [...businessIds, ...seekerIds] } } }));
     await safe(() => prisma.visitAssignment.deleteMany({ where: { businessId: { in: businessIds } } }));
@@ -390,6 +391,84 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
     expect(why.body).toHaveProperty('startDate');
     expect(why.body).toHaveProperty('leftOutSalaryAbove');
   }, 120000);
+
+  it('8 Dec: a call from the phone dial pad shows the number once, saves how it went, and is never a hit', async () => {
+    const teamLead = await makeStaff('team_lead', 'DTL');
+    const agent = await makeStaff('field_agent', 'DFA', teamLead.id);
+    const otherAgent = await makeStaff('field_agent', 'DFB', teamLead.id);
+    await openAvailableDay(app, agent.id);
+    const token = tokenFor(agent);
+    const otherToken = tokenFor(otherAgent);
+    const policy = await app.get(PricingService).current();
+    const businessPhone = `+914${String(100000000 + Number.parseInt(suffix.slice(-6), 16)).slice(-9)}`;
+    const business = await prisma.business.create({
+      data: {
+        code: `BZ-FD-${suffix}`, name: `Dialpad Mess ${suffix}`, phone: businessPhone, ownerName: 'Shankar',
+        contactRole: 'owner', city: 'Bengaluru', locality: 'BTM Layout', latitude: 12.9716, longitude: 77.5946,
+        verificationStatus: 'pending_tl_check', inPersonOnboardedAt: clock.now(),
+        accountAgentId: agent.id, accountAgentAssignedAt: clock.now(), leadCreatedByStaffId: agent.id,
+      },
+    });
+    businessIds.push(business.id);
+    await prisma.businessAgreement.create({
+      data: {
+        businessId: business.id, version: 'fs-test', termsHash: randomUUID(), noBypassMonths: policy.noBypassMonths,
+        noBypassPenaltyPercent: policy.noBypassPenaltyPercent, feePercent: policy.placementFeePercent, gstPercent: policy.gstPercent,
+        signedName: 'Shankar', signedPhone: businessPhone, otpRequestId: `fd-${suffix}`, signedAt: clock.now(),
+        documentStoragePath: `fd/${suffix}.html`,
+      },
+    });
+    const vacancy = await prisma.vacancy.create({
+      data: {
+        code: `VC-FD-${suffix}`, city: 'Bengaluru', businessId: business.id, capturedByStaffId: agent.id,
+        tradeSkill: 'Electrician', headcount: 3, status: 'open', salaryMinPaise: 1600000, salaryMaxPaise: 2000000,
+        salaryPeriod: 'monthly', shift: 'day', latitude: 12.9716, longitude: 77.5946, locality: 'BTM Layout',
+        interviewType: 'walk_in',
+      },
+    });
+    const seeker = await makeSeeker('Dialpad', 9);
+
+    // Only the account agent opens the dial pad for this business.
+    await request(server()).post('/field-selling/dialpad-calls').set('Authorization', `Bearer ${otherToken}`)
+      .send({ vacancyId: vacancy.id, jobSeekerId: seeker.id }).expect(403);
+
+    const started = await request(server()).post('/field-selling/dialpad-calls').set('Authorization', `Bearer ${token}`)
+      .send({ vacancyId: vacancy.id, jobSeekerId: seeker.id }).expect(201);
+    expect(started.body).toMatchObject({ phone: seeker.phone, firstName: 'Dialpad' });
+    const dialpadCallId = started.body.dialpadCallId as string;
+    // Showing the number is audited with the last 4 digits only.
+    const shown = await prisma.auditLog.findFirst({ where: { actorId: agent.id, action: 'field_dialpad.number_shown' } });
+    expect(shown).not.toBeNull();
+    expect(JSON.stringify(shown)).not.toContain(seeker.phone);
+
+    // POST /field-selling/dialpad-calls/:id/result: another field agent is refused (404)
+    // Someone else cannot save the result; "made the call" needs how it went.
+    await request(server()).post(`/field-selling/dialpad-calls/${dialpadCallId}/result`).set('Authorization', `Bearer ${otherToken}`)
+      .send({ madeCall: false }).expect(404);
+    await request(server()).post(`/field-selling/dialpad-calls/${dialpadCallId}/result`).set('Authorization', `Bearer ${token}`)
+      .send({ madeCall: true }).expect(400);
+    await request(server()).post(`/field-selling/dialpad-calls/${dialpadCallId}/result`).set('Authorization', `Bearer ${token}`)
+      .send({ madeCall: true, outcome: 'rejected_offer' }).expect(400);
+    await request(server()).post(`/field-selling/dialpad-calls/${dialpadCallId}/result`).set('Authorization', `Bearer ${token}`)
+      .send({ madeCall: true, outcome: 'not_interested', note: '  Too far from home  ' }).expect(201);
+    const saved = await prisma.fieldDialpadCall.findUniqueOrThrow({ where: { id: dialpadCallId } });
+    expect(saved).toMatchObject({ madeCall: true, outcome: 'not_interested', note: 'Too far from home', jobSeekerId: seeker.id, vacancyId: vacancy.id });
+
+    // A second save changes nothing, and "not interested" is only a note: no hit, no phone-system call record.
+    await request(server()).post(`/field-selling/dialpad-calls/${dialpadCallId}/result`).set('Authorization', `Bearer ${token}`)
+      .send({ madeCall: true, outcome: 'interested' }).expect(201);
+    expect((await prisma.fieldDialpadCall.findUniqueOrThrow({ where: { id: dialpadCallId } })).outcome).toBe('not_interested');
+    expect(await prisma.jobSeekerHit.count({ where: { jobSeekerId: seeker.id } })).toBe(0);
+    expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: seeker.id } })).hitCount).toBe(0);
+    expect(await prisma.callRecord.count({ where: { subjectId: seeker.id } })).toBe(0);
+
+    // "No, I did not call" keeps only that fact.
+    const again = await request(server()).post('/field-selling/dialpad-calls').set('Authorization', `Bearer ${token}`)
+      .send({ vacancyId: vacancy.id, jobSeekerId: seeker.id }).expect(201);
+    await request(server()).post(`/field-selling/dialpad-calls/${again.body.dialpadCallId}/result`).set('Authorization', `Bearer ${token}`)
+      .send({ madeCall: false, outcome: 'interested' }).expect(201);
+    expect(await prisma.fieldDialpadCall.findUniqueOrThrow({ where: { id: again.body.dialpadCallId } })).toMatchObject({ madeCall: false, outcome: null });
+  });
 
   it('records a complaint from an owner call for the Team Lead, with the call', async () => {
     const teamLead = await makeStaff('team_lead', 'TL2');
