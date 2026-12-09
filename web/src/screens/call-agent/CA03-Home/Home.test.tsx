@@ -180,4 +180,45 @@ describe('Call agent Home (CA03)', () => {
     expect(within(bizDone!).getByRole('link', { name: /Zoom food court/ })).toHaveAttribute('href', '/call-agent/people/BZ-00005');
     expect(within(partnerDone!).getByTestId('row-status')).toHaveTextContent(/^Referral partner registered · /);
   });
+  it('shows the five waiting sections with counts and lists, and "Waiting for you" for what came while he was off shift (9 Dec 2026)', async () => {
+    const base = homeData();
+    const missed = { ...base.work.items[2]!, key: 'inbound:m1', kind: 'missed_call' as const, name: 'Imran Khan', code: 'JS-00500', subjectId: 'js5' };
+    const followUp = { ...base.work.items[2]!, key: 'fu:f1', kind: 'follow_up' as const, category: 'follow_ups' as const, name: 'Geeta Rao', code: 'JS-00501', subjectId: 'js6' };
+    const signup = { ...base.work.items[2]!, key: 'task:s1', kind: 'signup_help' as const, category: 'app_signups' as const, name: 'Hari Om', code: 'JS-00502', subjectId: 'js7' };
+    mockApi({
+      'GET /call-work/home': homeData({
+        work: { items: [...base.work.items, missed, followUp, signup], counts: { ...base.work.counts, all: 6 } },
+        newCallers: [{ callbackTaskId: 'cb1', callbackTaskIds: ['cb1'], count: 1, maskedPhone: '******4455', firstCalledAt: '2026-11-11T05:00:00Z', lastCalledAt: '2026-11-11T05:00:00Z' }],
+        whatsapp: {
+          waiting: [{ kind: 'conversation', id: 'c1', name: 'Mohan Das', maskedPhone: '******1122', waitingSince: '2026-11-11T05:30:00Z', assignedAt: '2026-11-11T05:31:00Z', assignmentReason: 'own_agent' }],
+          waitingForYou: [
+            { kind: 'conversation', id: 'c2', name: 'Sunita Rao', maskedPhone: '******3344', waitingSince: '2026-11-10T20:00:00Z', assignedAt: '2026-11-10T20:01:00Z', assignmentReason: 'own_agent' },
+            { kind: 'referral_lead', id: 'l1', name: 'Anil Kumar', maskedPhone: '******5566', waitingSince: '2026-11-10T21:00:00Z', assignedAt: '2026-11-10T21:00:00Z', assignmentReason: 'own_agent' },
+          ],
+        },
+      }),
+    });
+    signInAs('call_agent');
+    renderScreen(<Home />, path);
+    const forYou = await screen.findByTestId('sec-waiting-for-you');
+    expect(within(forYou).getByText('Waiting for you (2)')).toBeInTheDocument();
+    expect(within(forYou).getByText('Sunita Rao')).toBeInTheDocument();
+    expect(within(forYou).getByText('Anil Kumar')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sec-missed-calls')).getByText('Missed calls (2)')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sec-missed-calls')).getByText('Imran Khan')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sec-whatsapp-waiting')).getByText('WhatsApp waiting (1)')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sec-whatsapp-waiting')).getByText('Mohan Das')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sec-app-signups')).getByText('New app sign-ups (1)')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sec-follow-ups')).getByText('Follow-ups due (1)')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sec-follow-ups')).getByText('Geeta Rao')).toBeInTheDocument();
+  });
+
+  it('shows empty sections when the server sends no whatsapp field (older answer)', async () => {
+    mockApi({ 'GET /call-work/home': homeData() });
+    signInAs('call_agent');
+    renderScreen(<Home />, path);
+    expect(await screen.findByText('Waiting for you (0)')).toBeInTheDocument();
+    expect(screen.getByText('WhatsApp waiting (0)')).toBeInTheDocument();
+    expect(screen.getByText('Missed calls (0)')).toBeInTheDocument();
+  });
 });

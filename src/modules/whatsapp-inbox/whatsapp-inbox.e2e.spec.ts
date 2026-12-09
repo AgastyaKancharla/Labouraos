@@ -201,13 +201,14 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
     expect(await prisma.whatsAppConversation.findUnique({ where: { phone: unknownPhone } })).toBeNull();
   });
 
-  it('nobody on shift: the new lead waits unassigned and gets "an agent will call you when our next shift starts" once; a repeat delivery adds nothing', async () => {
+  it('nobody on shift and no owner (9 Dec 2026): it still goes to the active call agent with the fewest open items, and gets "an agent will call you when our next shift starts" once; a repeat delivery adds nothing', async () => {
     const before = provider.sentMessages.length;
     const first = webhookBody(unknownPhone, 'Hi, I need a cook job');
     const res = await deliver(first.raw).expect(200);
     expect(res.body).toEqual({ received: 1, duplicates: 0, statuses: 0 });
     const conv = await conversation(unknownPhone);
-    expect(conv).toMatchObject({ status: 'open', assignedStaffId: null, subjectType: null, profileName: 'Sender Name' });
+    expect(conv).toMatchObject({ status: 'open', subjectType: null, profileName: 'Sender Name', assignmentReason: 'fair_share_off_shift' });
+    expect(conv.assignedStaffId).not.toBeNull();
     expect(conv.autoReplyAt).not.toBeNull();
     const replies = provider.sentMessages.slice(before).filter((m) => m.phone === unknownPhone);
     expect(replies).toHaveLength(1);
