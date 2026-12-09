@@ -30,8 +30,28 @@ export function scoreOf(checks: readonly boolean[]): number {
 export const QUALITY_FORM_VERSION = 2;
 /** Owner decision, 9 Dec 2026: the pass mark is 80. */
 export const QUALITY_PASS_MARK = 80;
-/** Owner decision, 9 Dec 2026: 3 audited calls per agent per week. */
-export const QUALITY_WEEKLY_TARGET = 3;
+/**
+ * Owner decision, 9 Dec 2026: three kinds of audit, each with its own target, counted per person audited and per
+ * author (an audit is the author's own; the author is `scoredByStaffId`, the kind is his role):
+ *   Team Lead   2 per agent per week (Monday to Sunday, IST)
+ *   Quality Auditor 3 per agent per week (his console comes later; the number is kept here for it)
+ *   Manager     1 spot check per person per month (IST calendar month)
+ * The one place the numbers live; the board sends them to the screens. They move to Settings later.
+ */
+export const QUALITY_TARGETS = {
+  team_lead: { perPerson: 2, period: 'week' },
+  quality_auditor: { perPerson: 3, period: 'week' },
+  manager: { perPerson: 1, period: 'month' },
+} as const;
+export type QualityAuditKind = keyof typeof QUALITY_TARGETS;
+
+/**
+ * Call length by talk time (TeleCMI `answeredsec`, owner decision 9 Dec 2026). "Dead" is an answered call under 10 s
+ * (or with no length): a drop or an instant hang-up. TeleCMI gives no silence detection, so this is the only dead-call test.
+ */
+export const QUALITY_DEAD_CALL_SEC = 10;
+export const QUALITY_SHORT_CALL_SEC = 60;
+export const QUALITY_MEDIUM_CALL_SEC = 300;
 
 export type Answer = 'yes' | 'partly' | 'no' | 'na';
 export const ANSWERS: readonly Answer[] = ['yes', 'partly', 'no', 'na'];
@@ -106,7 +126,8 @@ export function qualityForm() {
   return {
     version: QUALITY_FORM_VERSION,
     passMark: QUALITY_PASS_MARK,
-    weeklyTarget: QUALITY_WEEKLY_TARGET,
+    targets: QUALITY_TARGETS,
+    callLengths: { deadUnderSec: QUALITY_DEAD_CALL_SEC, shortUnderSec: QUALITY_SHORT_CALL_SEC, mediumUnderSec: QUALITY_MEDIUM_CALL_SEC },
     groups: QUALITY_GROUPS,
     questions: QUALITY_QUESTIONS,
     criticalItems: CRITICAL_ITEMS,
