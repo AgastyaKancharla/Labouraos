@@ -31,6 +31,7 @@ export const TEST_STAFF: Record<StaffRole, StaffIdentity> = {
   manager: { id: 'staff-mgr', code: 'MGR-0002', name: 'Priya Sharma', role: 'manager', email: 'mgr@laboura.test' },
   team_lead: { id: 'staff-tl', code: 'TL-0003', name: 'Ravi Shankar', role: 'team_lead', email: null },
   finance: { id: 'staff-fin', code: 'FIN-0001', name: 'Nisha Rao', role: 'finance', email: 'fin@laboura.test' },
+  hr: { id: 'staff-hr', code: 'HR-0001', name: 'Meera Joshi', role: 'hr', email: 'hr@laboura.test' },
   call_agent: { id: 'staff-ca', code: 'CA-0042', name: 'Deepa Nair', role: 'call_agent', email: null },
   field_agent: { id: 'staff-fa', code: 'FA-0007', name: 'Kiran Kumar', role: 'field_agent', email: null },
   quality_auditor: { id: 'staff-qa', code: 'QA-0001', name: 'Meera Joshi', role: 'quality_auditor', email: null },

@@ -2916,6 +2916,45 @@ model StaffSalary {
   @@index([staffId, effectiveFromMonth])
 }
 
+/// HR wave 1 (9 Dec 2026): a statutory rate set (PF, ESI, professional tax, labour welfare fund)
+/// from a month onwards. Rates are settings with an effective date, never literals in code; every
+/// change is a new row (history kept) and the latest row on or before a month applies. The CA
+/// confirms each set before the CEO switches that deduction on (CompanyStatutory).
+model StatutoryRate {
+  id                 String   @id @default(uuid())
+  /// pf, esi, pt, lwf
+  kind               String
+  /// IST yyyy-mm the set applies from.
+  effectiveFromMonth String
+  /// The numbers for the kind (validated in statutory-rules.ts): basis points, paise, slabs, months.
+  params             Json
+  note               String?
+  setByStaffId       String
+  createdAt          DateTime @default(now())
+
+  @@index([kind, effectiveFromMonth])
+}
+
+/// HR wave 1: the company's statutory switches and registration numbers (one row, id "company").
+/// Every switch is off until the CEO turns it on, so payroll deducts nothing by default
+/// ("added after company registration"). Registration numbers are the company's, not a person's.
+model CompanyStatutory {
+  id                      String   @id @default("company")
+  pfEnabled               Boolean  @default(false)
+  esiEnabled              Boolean  @default(false)
+  ptEnabled               Boolean  @default(false)
+  lwfEnabled              Boolean  @default(false)
+  pfCode                  String?
+  esiCode                 String?
+  ptRegistrationNo        String?
+  lwfNo                   String?
+  tan                     String?
+  shopsEstablishmentNo    String?
+  updatedByStaffId        String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
 /// Phase 22 Part B: one month's salary sheet, worked out from attendance.
 /// Finance prepares it and sends the total to the CEO (with_ceo); the CEO
 /// approves it (approved) or sends it back (returned); Finance pays each
@@ -2946,6 +2985,9 @@ model PayrollRun {
   /// The correction recompute uses it, never today's, so a later go-live change
   /// never rewrites a frozen month. Null = none set then (or prepared before it was kept).
   goLiveDay         String?
+  /// HR wave 1: the statutory deductions that were switched on (with numbers in force) when the
+  /// sheet was prepared: any of pf, esi, pt, lwf. Empty = none was deducted.
+  statutoryApplied  String[]      @default([])
   lines             PayrollLine[]
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -2991,6 +3033,14 @@ model PayrollLine {
   pfPaise               Int        @default(0)
   esiPaise              Int        @default(0)
   professionalTaxPaise  Int        @default(0)
+  /// HR wave 1: labour welfare fund (employee share) and the employer's shares / the wages the
+  /// returns are worked out on, frozen at Prepare. All 0 until the CEO switches a deduction on.
+  lwfPaise              Int        @default(0)
+  employerPfPaise       Int        @default(0)
+  employerEsiPaise      Int        @default(0)
+  employerLwfPaise      Int        @default(0)
+  pfWagesPaise          Int        @default(0)
+  esiWagesPaise         Int        @default(0)
   deductionsPaise       Int
   /// Corrections applied on this sheet (PayrollCorrection rows: a change to
   /// an earlier approved month, or a take-back carried forward): + pays back,
@@ -4284,4 +4334,60 @@ model FieldDialpadCall {
 
   @@index([staffId, startedAt])
   @@index([jobSeekerId])
+}
+
+/// HR wave 1d (9 Dec 2026): one HR record per staff member (plan 5.4). Personal fields that identify
+/// someone (PAN, address, emergency contact) are AES-256-GCM ciphertext with a last-4 copy for display;
+/// the full value is shown only through the audited reveal route. NEVER stored here: an Aadhaar number or
+/// copy, religion, caste, marital status, health, blood group.
+model StaffProfile {
+  id                  String    @id @default(uuid())
+  staffId             String    @unique
+  legalName           String?
+  dateOfBirth         DateTime? @db.Date
+  designation         String?
+  /// full_time, intern, fixed_term
+  employmentType      String?
+  probationEndsOn     DateTime? @db.Date
+  confirmedOn         DateTime? @db.Date
+  noticeDays          Int?
+  /// The PF number. It is not the Aadhaar number (HR must not type that anywhere).
+  uan                 String?
+  uanKycDone          Boolean   @default(false)
+  esiNumber           String?
+  esiRegisteredOn     DateTime? @db.Date
+  /// Two-wheeler licence expiry (field staff): the timer on the HR screens.
+  dlExpiry            DateTime? @db.Date
+  panEnc              String?
+  panLast4            String?
+  addressEnc          String?
+  emergencyNameEnc    String?
+  emergencyPhoneEnc   String?
+  emergencyPhoneLast4 String?
+  updatedByStaffId    String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+}
+
+/// HR wave 1d: what HR has seen for one item of a person's joining file (the fixed list is in code,
+/// src/modules/hr/joining-checklist.ts). No file is stored yet: the upload comes after the backup of
+/// files (audit R9). One row per person and kind; no row means the item is still missing.
+model StaffDocument {
+  id               String    @id @default(uuid())
+  staffId          String
+  /// A key from the joining checklist, never free text.
+  kind             String
+  /// received, verified, rejected, not_needed
+  status           String
+  /// A short note about the job only: no personal data.
+  note             String?
+  /// Licence and similar: when the paper stops being valid.
+  expiresOn        DateTime? @db.Date
+  checkedByStaffId String
+  checkedAt        DateTime  @default(now())
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([staffId, kind])
+  @@index([staffId])
 }

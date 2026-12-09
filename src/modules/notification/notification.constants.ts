@@ -193,6 +193,7 @@ export const STAFF_ROLES = [
   'finance',
   'call_agent',
   'field_agent',
+  'hr',
   'quality_auditor',
 ] as const;
 
@@ -202,6 +203,7 @@ const PORTAL_ROOT: Record<string, string | null> = {
   manager: '/manager',
   team_lead: '/team-lead',
   finance: '/finance',
+  hr: '/hr',
   call_agent: '/call-agent',
   field_agent: null,
   quality_auditor: '/quality',

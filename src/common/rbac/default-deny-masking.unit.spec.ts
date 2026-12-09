@@ -25,8 +25,8 @@ const UNKNOWN_ROLES = ['intern', 'auditor', 'CEO', 'Ceo ', 'ceo ', 'admin', 'sup
 describe('default-deny phone and money masking', () => {
   const body = { phone: FULL, whatsappPhone: FULL, feePaise: 49900, name: 'A' };
 
-  it('knows the six staff roles and the Quality Auditor', () => {
-    expect(KNOWN_ROLES.sort()).toEqual(['call_agent', 'ceo', 'field_agent', 'finance', 'manager', 'quality_auditor', 'team_lead']);
+  it('knows the six staff roles, HR and the Quality Auditor', () => {
+    expect(KNOWN_ROLES.sort()).toEqual(['call_agent', 'ceo', 'field_agent', 'finance', 'hr', 'manager', 'quality_auditor', 'team_lead']);
   });
 
   it('the Quality Auditor is a known role with every resource denied, masked phones and no money', async () => {
@@ -46,7 +46,7 @@ describe('default-deny phone and money masking', () => {
       expect([role, JSON.stringify(out).includes('9876543210')]).toEqual([role, false]);
     }
     for (const role of Object.keys(RBAC_MATRIX)) {
-      expect([role, seesMoney(role)]).toEqual([role, ['manager', 'quality_auditor'].includes(role) ? false : true]);
+      expect([role, seesMoney(role)]).toEqual([role, ['manager', 'quality_auditor', 'hr'].includes(role) ? false : true]);
     }
   });
 
@@ -68,6 +68,13 @@ describe('default-deny phone and money masking', () => {
     const out = await run('ceo', body);
     expect(out.phone).toBe(FULL);
     expect(out.feePaise).toBe(49900);
+  });
+
+  it('HR gets masked phones and no money (it is a known role, but not a money role)', async () => {
+    const out = await run('hr', body);
+    expect(out.phone).toMatch(/3210$/);
+    expect(out.feePaise).toBeUndefined();
+    expect(seesMoney('hr')).toBe(false);
   });
 
   it('existing roles keep what they saw: agents and Team Leads keep money fields, Manager does not', async () => {

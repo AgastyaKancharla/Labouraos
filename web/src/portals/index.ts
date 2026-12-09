@@ -1,15 +1,15 @@
 import type { StaffRole } from '../auth/roles';
 import type { DesignFamily } from '../components/family';
 import type { MessageKey } from '../i18n/en';
-import { callAgentScreens, ceoScreens, financeScreens, managerScreens, publicScreens, qualityScreens, teamLeadScreens } from './screens';
-import { callAgentSidebar, ceoSidebar, financeSidebar, managerSidebar, qualitySidebar, teamLeadSidebar } from './sidebars';
+import { callAgentScreens, ceoScreens, financeScreens, hrScreens, managerScreens, publicScreens, qualityScreens, teamLeadScreens } from './screens';
+import { callAgentSidebar, ceoSidebar, financeSidebar, hrSidebar, managerSidebar, qualitySidebar, teamLeadSidebar } from './sidebars';
 import type { ScreenDef, SidebarConfig } from './types';
 
 /**
  * The seven parts of the app. Each has a URL root at the site root (app.laboura.com/ceo …), the roles that
  * may open it, its screens (portals/screens.ts) and its navigation.
  */
-export type PortalKey = 'ceo' | 'manager' | 'team-lead' | 'finance' | 'call-agent' | 'quality' | 'public';
+export type PortalKey = 'ceo' | 'manager' | 'team-lead' | 'finance' | 'hr' | 'call-agent' | 'quality' | 'public';
 
 export interface PortalDef {
   key: PortalKey;
@@ -32,6 +32,7 @@ export const PORTALS: readonly PortalDef[] = [
   { key: 'manager', root: '/manager', family: 'portal', roles: ['manager'], screens: managerScreens, sidebar: managerSidebar },
   { key: 'team-lead', root: '/team-lead', family: 'portal', roles: ['team_lead'], screens: teamLeadScreens, sidebar: teamLeadSidebar },
   { key: 'finance', root: '/finance', family: 'portal', roles: ['finance'], screens: financeScreens, sidebar: financeSidebar },
+  { key: 'hr', root: '/hr', family: 'portal', roles: ['hr'], screens: hrScreens, sidebar: hrSidebar },
   // 9 Dec 2026: the Quality Auditor's console (the CEO creates the account, one per Manager).
   { key: 'quality', root: '/quality', family: 'portal', roles: ['quality_auditor'], screens: qualityScreens, sidebar: qualitySidebar },
   {

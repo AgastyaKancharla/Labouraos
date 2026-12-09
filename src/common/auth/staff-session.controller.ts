@@ -16,7 +16,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
 import { JwtPayload } from './jwt-payload.interface';
 import { RbacGuard } from '../rbac/rbac.guard';
 import { RequireRoles } from '../rbac/roles.decorator';
-import { SESSION_ROLES } from '../rbac/rbac.types';
+import { SIGNED_IN_STAFF_ROLES } from '../rbac/rbac.types';
 import { LiveEventsService } from '../live/live-events.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { Throttle } from '@nestjs/throttler';
@@ -28,7 +28,7 @@ interface AuthenticatedRequest extends Request {
 
 @Controller('staff')
 @UseGuards(JwtAuthGuard, RbacGuard)
-@RequireRoles(...SESSION_ROLES)
+@RequireRoles(...SIGNED_IN_STAFF_ROLES)
 export class StaffSessionController {
   constructor(
     private readonly authService: AuthService,

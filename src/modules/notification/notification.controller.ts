@@ -16,7 +16,7 @@ type AuthedRequest = Request & { user: JwtPayload };
  */
 @Controller('notifications')
 @UseGuards(JwtAuthGuard, RbacGuard)
-@RequireRoles('ceo', 'manager', 'team_lead', 'finance', 'call_agent', 'field_agent', 'quality_auditor')
+@RequireRoles('ceo', 'manager', 'team_lead', 'finance', 'call_agent', 'field_agent', 'hr', 'quality_auditor')
 export class NotificationController {
   constructor(
     private readonly notifications: NotificationService,

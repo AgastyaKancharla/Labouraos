@@ -34,7 +34,7 @@ export type StaffApp = 'office' | 'field';
 
 export const STAFF_APPS: readonly StaffApp[] = ['office', 'field'];
 
-export const OFFICE_APP_ROLES: readonly string[] = ['ceo', 'manager', 'team_lead', 'finance', 'call_agent', 'quality_auditor'];
+export const OFFICE_APP_ROLES: readonly string[] = ['ceo', 'manager', 'team_lead', 'finance', 'call_agent', 'hr', 'quality_auditor'];
 export const FIELD_APP_ROLES: readonly string[] = ['field_agent'];
 
 export function isStaffApp(value: unknown): value is StaffApp {

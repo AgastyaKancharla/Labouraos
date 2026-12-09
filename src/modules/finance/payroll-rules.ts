@@ -1,4 +1,5 @@
 import { IST_OFFSET_MS, istDay } from './finance-rules';
+import { NO_STATUTORY, StatutoryConfig, computeStatutory } from './statutory-rules';
 
 /**
  * Pure payroll rules (Phase 22 Part B, specs/phase-22.md). Amounts are integer
@@ -122,15 +123,18 @@ export function holidaysOnStaff(holidayDays: readonly string[], joinedDay: strin
 }
 
 /**
- * Statutory deductions. The company is not registered yet, so none is applied:
- * each prints as a zero line "added after registration" until the CA confirms
- * them (Master Guide: "PF and ESI are added once the company is registered (a
- * question for the CA, with Karnataka professional tax)").
+ * Statutory deductions. The company is not registered yet, so none is applied
+ * by default: each prints as a zero line "added after registration" until the
+ * CA confirms the numbers and the CEO switches it on (HR wave 1: `StatutoryRate`
+ * and `CompanyStatutory`, `statutory-rules.ts`). Master Guide: "PF and ESI are
+ * added once the company is registered (a question for the CA, with Karnataka
+ * professional tax)".
  */
 export const STATUTORY_DEDUCTIONS = [
   { key: 'pf', label: 'Provident fund (PF)' },
   { key: 'esi', label: 'ESI' },
   { key: 'professional_tax', label: 'Professional tax' },
+  { key: 'lwf', label: 'Labour welfare fund (LWF)' },
 ] as const;
 export const STATUTORY_NOTE = 'Added after company registration';
 
@@ -172,6 +176,9 @@ export interface PayInput {
   fullDayMinutes: number;
   /** A change carried from an earlier approved month (+ pays back, − takes back). */
   correctionPaise?: number;
+  /** The month (yyyy-mm) and the statutory rates in force for it (HR wave 1). Omitted or all null = no statutory deduction. */
+  month?: string;
+  statutory?: StatutoryConfig;
 }
 
 export interface PayResult {
@@ -194,6 +201,13 @@ export interface PayResult {
   pfPaise: number;
   esiPaise: number;
   professionalTaxPaise: number;
+  lwfPaise: number;
+  /** Employer contributions and the wages the returns use (HR wave 1); not deducted from the person. */
+  employerPfPaise: number;
+  employerEsiPaise: number;
+  employerLwfPaise: number;
+  pfWagesPaise: number;
+  esiWagesPaise: number;
   deductionsPaise: number;
   /** The part of the correction applied on this sheet (± paise). */
   correctionPaise: number;
@@ -232,10 +246,18 @@ export function computePay(input: PayInput): PayResult {
   const lostHalfDays = Math.max(0, input.lossOfPayHalfDays);
   const lossOfPayPaise = Math.min(earnedPaise, mulDivRound(monthly, lostHalfDays, days * 2));
   const shortfallPaise = Math.min(earnedPaise - lossOfPayPaise, mulDivRound(monthly, Math.max(0, input.shortfallMinutes), days * Math.max(1, input.fullDayMinutes)));
-  const pfPaise = 0;
-  const esiPaise = 0;
-  const professionalTaxPaise = 0;
-  const deductionsPaise = notEmployedPaise + lossOfPayPaise + shortfallPaise + pfPaise + esiPaise + professionalTaxPaise;
+  // Statutory lines are worked out on what was earned this month (after loss of pay and shortfall),
+  // never on a correction, and never more than that (net stays at or above ₹0).
+  const earnedWagesPaise = Math.max(0, earnedPaise - lossOfPayPaise - shortfallPaise);
+  const statutory = computeStatutory(input.statutory ?? NO_STATUTORY, {
+    month: input.month ?? '0000-01',
+    monthlyPaise: monthly,
+    salaryDays: days,
+    earnedWagesPaise,
+    basicMonthlyPaise: split.basicPaise,
+  });
+  const { pfPaise, esiPaise, professionalTaxPaise, lwfPaise } = statutory;
+  const deductionsPaise = notEmployedPaise + lossOfPayPaise + shortfallPaise + pfPaise + esiPaise + professionalTaxPaise + lwfPaise;
   const wanted = input.correctionPaise ?? 0;
   const beforeCorrection = monthly - deductionsPaise;
   // A take-back larger than this month's pay: apply what fits, carry the rest.
@@ -255,6 +277,12 @@ export function computePay(input: PayInput): PayResult {
     pfPaise,
     esiPaise,
     professionalTaxPaise,
+    lwfPaise,
+    employerPfPaise: statutory.employerPfPaise,
+    employerEsiPaise: statutory.employerEsiPaise,
+    employerLwfPaise: statutory.employerLwfPaise,
+    pfWagesPaise: statutory.pfWagesPaise,
+    esiWagesPaise: statutory.esiWagesPaise,
     deductionsPaise,
     correctionPaise,
     carryForwardPaise,

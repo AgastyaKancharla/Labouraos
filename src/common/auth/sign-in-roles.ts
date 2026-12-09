@@ -10,7 +10,7 @@
  * Do not widen this list to mean "management": the Team Lead is an
  * authenticator role but not management.
  */
-export const AUTHENTICATOR_ROLES: readonly string[] = ['ceo', 'manager', 'finance', 'team_lead', 'quality_auditor'];
+export const AUTHENTICATOR_ROLES: readonly string[] = ['ceo', 'manager', 'finance', 'team_lead', 'hr', 'quality_auditor'];
 
 /** Call agents and field agents: a 6-digit login code from a senior at every sign-in. */
 export const LOGIN_CODE_ROLES: readonly string[] = ['call_agent', 'field_agent'];

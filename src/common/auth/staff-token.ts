@@ -1,4 +1,4 @@
-import { SESSION_ROLES } from '../rbac/rbac.types';
+import { SIGNED_IN_STAFF_ROLES } from '../rbac/rbac.types';
 
 /**
  * A staff access token, and nothing else: a staff id and a staff role, and
@@ -13,5 +13,5 @@ export function isStaffAccessToken(payload: unknown, options: { scopeRefusedLate
   if (!options.scopeRefusedLater && 'scope' in claims) return false;
   if ('realm' in claims || 'aud' in claims || 'iss' in claims) return false;
   if (typeof claims.sub !== 'string' || !claims.sub) return false;
-  return typeof claims.role === 'string' && (SESSION_ROLES as readonly string[]).includes(claims.role);
+  return typeof claims.role === 'string' && (SIGNED_IN_STAFF_ROLES as readonly string[]).includes(claims.role);
 }

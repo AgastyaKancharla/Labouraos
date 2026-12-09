@@ -168,7 +168,7 @@ export class ReportingScopeService {
     if (role === 'quality_auditor') {
       return 'A Quality Auditor must report to a Manager (active or not signed in yet)';
     }
-    return 'A Manager or Finance must report to the CEO';
+    return 'A Manager, Finance or HR account must report to the CEO';
   }
 
   private parentId(row: LinkRow): string | null {

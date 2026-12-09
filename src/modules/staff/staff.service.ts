@@ -130,6 +130,7 @@ const ROLES: readonly Role[] = [
   'call_agent',
   'field_agent',
   'finance',
+  'hr',
   'quality_auditor',
 ];
 
@@ -141,6 +142,7 @@ export const STAFF_CODE_PREFIX: Record<Role, string> = {
   call_agent: 'CA',
   field_agent: 'FA',
   finance: 'FIN',
+  hr: 'HR',
   quality_auditor: 'QA',
 };
 
@@ -148,12 +150,12 @@ export const STAFF_CODE_PREFIX: Record<Role, string> = {
  * Roles whose accounts only a CEO may create or deactivate. The Quality Auditor too: the CEO creates the account
  * himself (owner, 9 Dec 2026) and puts it under one Manager.
  */
-const CEO_ONLY_ROLES: readonly string[] = ['ceo', 'manager', 'quality_auditor'];
+const CEO_ONLY_ROLES: readonly string[] = ['ceo', 'manager', 'hr', 'quality_auditor'];
 /**
  * Roles a Manager can never create: CEO and Manager (Master Guide), and
  * Finance, who reports to the CEO and sits outside every Manager's tree.
  */
-const NOT_CREATED_BY_MANAGER: readonly string[] = ['ceo', 'manager', 'finance', 'quality_auditor'];
+const NOT_CREATED_BY_MANAGER: readonly string[] = ['ceo', 'manager', 'finance', 'hr', 'quality_auditor'];
 /** Roles that sit in a team and can therefore have a team lead. */
 const TEAM_MEMBER_ROLES: readonly string[] = ['call_agent', 'field_agent'];
 
@@ -1248,7 +1250,7 @@ export class StaffService {
     return this.prisma.staff.findMany({
       where: {
         reportsToId: null,
-        role: { in: ['call_agent', 'field_agent', 'team_lead', 'manager', 'finance', 'quality_auditor'] },
+        role: { in: ['call_agent', 'field_agent', 'team_lead', 'manager', 'finance', 'hr', 'quality_auditor'] },
         status: { not: STAFF_STATUS.DEACTIVATED },
       },
       select: STAFF_VIEW_SELECT,

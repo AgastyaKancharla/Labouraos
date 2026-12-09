@@ -191,6 +191,13 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'CA14h-Correction', path: 'my-attendance/correction', title: 'screen.CA14h-Correction' },
 ];
 
+/** The HR console (HR wave 1c). Staff records only: nothing about customers or money lives here. */
+export const hrScreens: readonly ScreenDef[] = [
+  { id: 'HR-Home', path: '', title: 'screen.HR-Home' },
+  { id: 'HR-People', path: 'people', title: 'screen.HR-People' },
+  { id: 'HR-Person', path: 'people/:id', title: 'screen.HR-Person' },
+];
+
 export const financeScreens: readonly ScreenDef[] = [
   { id: 'FN-Home', path: '', title: 'screen.FN-Home' },
   { id: 'FN-Reports', path: 'reports', title: 'screen.FN-Reports' },
