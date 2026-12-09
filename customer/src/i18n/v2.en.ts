@@ -97,6 +97,6 @@ export const v2En = {
   'ivResult.doneSelected': '{name} is selected. Our team will call you about joining.',
   'ivResult.doneMore': 'Thank you. We will send you more profiles in the coming days.',
   'ivResult.payTitle': 'Laboura fee',
-  'ivResult.payBody': 'We have sent the payment link for the Laboura fee to your phone by SMS or WhatsApp. If your first hire payment covers this person, there is nothing more to pay.',
+  'ivResult.payBody': 'We have sent the payment link for the Laboura fee to your phone on WhatsApp. If your first hire payment covers this person, there is nothing more to pay.',
   'ivResult.home': 'Back to Home',
 } as const;

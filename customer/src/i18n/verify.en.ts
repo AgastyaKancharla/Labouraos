@@ -170,7 +170,7 @@ export const verifyEn = {
   'pay.otherSend': 'Send payment link',
   'pay.otherSent': 'Sent. The link works for {minutes} minutes. Send a fresh one if it runs out.',
   'pay.bankNote': 'Your registration is complete only when the money reaches Laboura’s bank. A screenshot is not proof of payment.',
-  'pay.waitingForTrade': "We're adding your trade to our list. We'll send you an SMS when you can pay.",
+  'pay.waitingForTrade': "We're adding your trade to our list. We'll send you a WhatsApp message when you can pay.",
   'pay.underReview': 'Your registration is being checked by our team. We will call you — no payment is needed now.',
   'pay.paidButton': 'I have paid',
   'paid.confirmingTitle': 'Paid — confirming.',

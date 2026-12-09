@@ -50,6 +50,16 @@
       "environment": "production",
       "channel": "production",
       "autoIncrement": true
+    },
+    "production-apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "environment": "production",
+      "channel": "production",
+      "autoIncrement": false
     }
   },
   "submit": {
