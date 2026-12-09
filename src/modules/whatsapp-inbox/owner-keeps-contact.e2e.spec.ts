@@ -28,10 +28,10 @@ class FrozenClock {
 /**
  * Owner decision 9 Dec 2026: the person's own agent keeps a WhatsApp conversation or partner lead even off shift;
  * only a left or deactivated owner, or one on a leave day, hands it to fair share; untouched for 2 working hours
- * of the owner's shift it moves to the next free agent on shift and the Team Lead is told; the Team Lead sees
+ * of the owner's shift it never moves by itself: the Team Lead gets one bell and a "waiting too long" marker; the Team Lead sees
  * what waits for each agent, an absent one's too; the agent's Home lists what was given to him while off shift.
  */
-describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour escalation, Team Lead view, dashboard list', () => {
+describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour alert (no move), Team Lead view, dashboard list', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let jwt: JwtService;
@@ -171,6 +171,9 @@ describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour escala
 
   beforeEach(async () => {
     clock.at = DAY_11;
+    // Items stay with their owner now (nothing moves), so close what earlier tests left open.
+    await prisma.whatsAppConversation.updateMany({ where: { phone: { in: phones }, status: 'open' }, data: { status: 'closed', closedAt: new Date() } });
+    await prisma.referralLead.updateMany({ where: { referralId: { in: referralIds }, status: 'open' }, data: { status: 'closed' } });
     await prisma.attendanceDay.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staff.updateMany({ where: { id: { in: [owner.id, other.id, third.id] } }, data: { status: 'active', shiftStart: null, shiftEnd: null } });
   });
@@ -244,27 +247,35 @@ describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour escala
     expect(conv.autoReplyAt).not.toBeNull();
   });
 
-  it('2 hours untouched in the owner\'s shift: it moves to the next free agent on shift, the Team Lead is told, the person stays the owner\'s, and it does not bounce back', async () => {
+  it('2 hours untouched in the owner\'s shift: it stays with the owner, the Team Lead gets one bell, the item is marked waiting too long', async () => {
     await signIn(other);
     const person = await makeSeeker(owner);
     await deliver(person.phone, 'Please call me');
     expect((await conversation(person.phone)).assignedStaffId).toBe(owner.id);
     await sweeps(11);
-    expect((await conversation(person.phone)).assignedStaffId).toBe(owner.id); // 110 minutes
+    const early = await conversation(person.phone); // 110 minutes
+    expect(early.assignedStaffId).toBe(owner.id);
+    expect(early.escalatedAt).toBeNull();
     await sweeps(1);
-    const moved = await conversation(person.phone);
-    expect(moved).toMatchObject({ assignedStaffId: other.id, assignmentReason: 'escalated', escalatedFromStaffId: owner.id });
-    expect(moved.escalatedAt).not.toBeNull();
-    const bell = await prisma.notification.findFirst({ where: { recipientStaffId: tl.id, kind: 'whatsapp_escalated', subjectId: moved.id } });
-    expect(bell?.title).toContain('untouched 2 hours');
+    const marked = await conversation(person.phone);
+    expect(marked).toMatchObject({ assignedStaffId: owner.id, assignmentReason: 'own_agent', escalatedFromStaffId: null });
+    expect(marked.escalatedAt).not.toBeNull();
+    const bell = await prisma.notification.findFirst({ where: { recipientStaffId: tl.id, kind: 'whatsapp_escalated', subjectId: marked.id } });
+    expect(bell?.title).toContain('waiting too long');
     expect(bell?.body).toContain(owner.code);
-    expect(bell?.body).toContain(other.code);
     expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: person.id } })).registeredByStaffId).toBe(owner.id);
-    // No second bell and no move back to the owner, even if the owner signs in now.
-    await signIn(owner);
-    await sweeps(3);
-    expect((await conversation(person.phone)).assignedStaffId).toBe(other.id);
-    expect(await prisma.notification.count({ where: { kind: 'whatsapp_escalated', subjectId: moved.id } })).toBe(1);
+    // Many more sweeps: still the owner's, still one bell.
+    await sweeps(10);
+    expect((await conversation(person.phone)).assignedStaffId).toBe(owner.id);
+    expect(await prisma.notification.count({ where: { kind: 'whatsapp_escalated', subjectId: marked.id } })).toBe(1);
+    // The Team Lead sees it flagged and reassigns it by hand; the marker clears.
+    const view = await api().get('/whatsapp/overview').set('Authorization', bearer(tl)).expect(200);
+    expect(view.body.waitingTooLong).toBeGreaterThanOrEqual(1);
+    const row = view.body.agents.find((a: { code: string }) => a.code === owner.code);
+    expect(row.waitingTooLong).toBe(1);
+    expect(row.waitingItems.find((i: { id: string }) => i.id === marked.id).waitingTooLongAt).not.toBeNull();
+    await api().post(`/whatsapp/conversations/${marked.id}/assign`).set('Authorization', bearer(tl)).send({ staffId: other.id }).expect(200);
+    expect(await conversation(person.phone)).toMatchObject({ assignedStaffId: other.id, assignmentReason: 'manual', escalatedAt: null });
   });
 
   it('the 2-hour clock counts only inside the owner\'s own shift hours', async () => {
@@ -279,7 +290,7 @@ describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour escala
     expect(conv.ownerWaitSeconds).toBe(0);
   });
 
-  it('an owner who answers in time keeps it: no escalation', async () => {
+  it('an owner who answers in time keeps it: no alert', async () => {
     await signIn(other);
     await signIn(owner);
     const person = await makeSeeker(owner);
@@ -290,25 +301,27 @@ describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour escala
     expect(await conversation(person.phone)).toMatchObject({ assignedStaffId: owner.id, escalatedAt: null });
   });
 
-  it('with nobody else on shift the item waits with its owner (no move, no bell)', async () => {
+  it('an owner who never answers is alerted about, never replaced, even with nobody else on shift', async () => {
     await signIn(owner);
     const person = await makeSeeker(owner);
     await deliver(person.phone, 'Anyone there?');
     await sweeps(14);
     const conv = await conversation(person.phone);
     expect(conv.assignedStaffId).toBe(owner.id);
-    expect(conv.escalatedAt).toBeNull();
-    expect(await prisma.notification.count({ where: { kind: 'whatsapp_escalated', subjectId: conv.id } })).toBe(0);
+    expect(conv.escalatedAt).not.toBeNull();
+    expect(await prisma.notification.count({ where: { kind: 'whatsapp_escalated', subjectId: conv.id } })).toBe(1);
   });
 
-  it('a partner lead untouched for 2 working hours moves too, with its own bell', async () => {
+  it('a partner lead untouched for 2 working hours stays with its owner, with its own single bell and marker', async () => {
     await signIn(other);
     const partner = await makePartner(owner);
     const lead = await makeLead(partner.id);
     await inbox.sweep(clock.now());
     await sweeps(12);
+    await sweeps(5);
     const moved = await prisma.referralLead.findUniqueOrThrow({ where: { id: lead.id } });
-    expect(moved).toMatchObject({ assignedStaffId: other.id, assignmentReason: 'escalated', escalatedFromStaffId: owner.id });
+    expect(moved).toMatchObject({ assignedStaffId: owner.id, assignmentReason: 'own_agent', escalatedFromStaffId: null });
+    expect(moved.escalatedAt).not.toBeNull();
     expect(await prisma.notification.count({ where: { recipientStaffId: tl.id, kind: 'referral_lead_escalated', subjectId: lead.id } })).toBe(1);
   });
 
