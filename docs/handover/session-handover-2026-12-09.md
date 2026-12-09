@@ -165,3 +165,9 @@ No secrets are in this file. The owner types every password, code and card himse
 - **#326 (in-call strip) and #327 (Quality filters, Manager tab, default-deny masking) were merged to `main`** at 18:17 UTC (23:47 IST), under the owner's GitHub account. They were NOT merged by this session. Presumably the owner (or the new session) did it. Check with the owner whether he said "ship" on purpose.
 - Because #327 is merged, PRs #333 and #336 (based on #327's branch) must be retargeted to `main` (GitHub may have done it). Stacked children (#334, #335, #337, #339; #332, #338, #340) still point at their parents.
 - Main now has #325, #326 and #327. The Quality Auditor, feedback and HR stacks are still unmerged.
+
+**Wed 9 Dec, ~00:10 IST (log update 7, merges by the other session)**
+- Merged to `main` after update 6, none by this session (merged under the owner's GitHub account by the new session): audit feedback #333, #334, #335, #337, #339 (the whole feedback stack up to "My quality" in the call agent console); HR #331 (1a), #332 (1b payroll deductions, switches OFF by default), #338 (1c `hr` role and empty `/hr` portal), #340 (1d staff profile, joining-file checklist, HR-People, HR-Person). Also #344 (handover update 6).
+- **Still open:** #336 Quality Auditor role and `/quality` console. Its web tests fail after main moved: `quality-screens.test.tsx` (Q-Home board, Q-Queue badge and "not by me" filter, read-only view of another person's audit). Needs fixing before it can merge. Older PRs #314, #313, #295, #197, #153 are not reviewed.
+- Rules still apply: statutory PF/ESI/PT/LWF stay OFF until the CA confirms the rates in `statutory-rules.ts`; every new table needs row level security; migrations additive only.
+- The owner has not yet said whether he or the new session is shipping tonight (before the 10 Dec 23:00 freeze). This session asked twice and keeps its hands off app-code PRs.
