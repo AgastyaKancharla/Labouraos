@@ -2976,6 +2976,9 @@ model PayrollRun {
   /// The correction recompute uses it, never today's, so a later go-live change
   /// never rewrites a frozen month. Null = none set then (or prepared before it was kept).
   goLiveDay         String?
+  /// HR wave 1: the statutory deductions that were switched on (with numbers in force) when the
+  /// sheet was prepared: any of pf, esi, pt, lwf. Empty = none was deducted.
+  statutoryApplied  String[]      @default([])
   lines             PayrollLine[]
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -3021,6 +3024,14 @@ model PayrollLine {
   pfPaise               Int        @default(0)
   esiPaise              Int        @default(0)
   professionalTaxPaise  Int        @default(0)
+  /// HR wave 1: labour welfare fund (employee share) and the employer's shares / the wages the
+  /// returns are worked out on, frozen at Prepare. All 0 until the CEO switches a deduction on.
+  lwfPaise              Int        @default(0)
+  employerPfPaise       Int        @default(0)
+  employerEsiPaise      Int        @default(0)
+  employerLwfPaise      Int        @default(0)
+  pfWagesPaise          Int        @default(0)
+  esiWagesPaise         Int        @default(0)
   deductionsPaise       Int
   /// Corrections applied on this sheet (PayrollCorrection rows: a change to
   /// an earlier approved month, or a take-back carried forward): + pays back,
