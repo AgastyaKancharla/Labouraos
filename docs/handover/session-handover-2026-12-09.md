@@ -125,3 +125,43 @@ No secrets are in this file. The owner types every password, code and card himse
 - Owner rule: docs-only handover updates are merged by Claude itself (PRs #328 and #329 were merged). App code PRs still need his "ship".
 - The other Claude account becomes active at **23:30 IST tonight**. Until then this session continues. After 23:30 the new session takes over; it must start by reading this file.
 - Owner asked for all open questions at once (see the list in the next entry).
+
+**Wed 9 Dec, about 21:00 to 23:10 IST (log update 3)**
+- Owner answers (20:54 IST): "Claude for open source" removed; he can create the Quality Auditor account himself; at the start he is CEO, Manager, HR, auditor and Team Lead himself and new people take over within a month; hiring may start 10 or 11 Dec; police verification: he will decide later; minimum education 12th pass (Team Lead too).
+- Owner (21:13): no click-through of #326 needed from him tonight; once the production server is on he will set everything up himself. He asked for the planned items to be **built now** so they sit "built and tested", then the whole night is for testing.
+- Supabase production project "Laboura Production" is in South Asia (Mumbai), Free plan, Nano, empty (no migrations, no backups). Owner was shown the Pro upgrade page ($25/month); he types the card himself. Upgrade before real data goes in.
+- Final question documents sent: lawyer (62 questions), CA (31), owner (36). Project copies: `claude/legal/lawyer-final-questions-2026-12-09.md`, `claude/legal/ca-final-questions-2026-12-09.md`, `claude/testing/final-owner-questions-2026-12-09.md`.
+- CI is green (no code merged, nothing shipped) on PRs #325, #326, #327 (earlier work) and the new stacks below. Codex bot failures are only its usage limit.
+- **Agent audit feedback stack** (builder report): #333 (PR1: migration, unique rule `(callRecordId, scoredByStaffId)`, Audited badge data, settings keys; base = #327's branch) -> #334 (`/me/quality`) -> #335 (bells) -> #337 (audit chat API) -> #339 (web "My quality" tab, review page, chat, Home card). Plan PRs 5 to 9 NOT built. Known gaps: Team Lead gets no "My quality" tab; Laboura Field screen not built; several bell links land on the Quality tab or home (`quality?agent=`, `quality?audit=`); coaching To-do goes to Team Lead only. A data-only migration `20261224000100_audit_feedback_share_backfill` makes OLD reviews visible to agents when PR 4 ships: **owner decision needed**.
+- **Quality Auditor** #336 (base = #327's branch): `quality_auditor` role (default-deny, one auditor per Manager, CEO creates it), `/quality` console (board, queue, history), target 3/agent/week, edits only own audits. Needs `/quality*` added to Cloudflare Access. Session length question open (whole IST day like CEO, as built).
+- **HR wave 1** stack: #331 (statutory rate settings + CEO-only write; PF/ESI/PT/LWF all OFF by default) -> #332 (payroll deductions, applied only when switch on and rate set in force) -> #338 (`hr` role, `/hr` portal, counts only) -> #340 (StaffProfile and StaffDocument, encrypted PAN/address/emergency contact, audited reveal, Aadhaar refused). Rates in code are proposals; CA must confirm. UAN 12-digit-starting-with-1 rule is from memory: verify with CA/EPFO. Not built: document upload (needs file backup first), onboarding/exit checklists, letters, salary split, CA CSVs.
+- Merge order when "ship" comes: #325, #326, #327, then #333-#339 in order, then #336, then #331, #332, #338, #340. Every PR after #327 is based on another branch; retarget bases as parents merge.
+- Builder lessons: set `NODE_OPTIONS=--max-old-space-size=3072` for tsc/eslint/jest; run backend jest in chunks per directory; every new table needs RLS enabled in its migration; never `git add -A` where local Redis runs (tracked `dump.rdb` gets rewritten); do not run `prisma format`; new routes with `:param` need `SERVICE_SCOPED_ROUTES` entries; GitHub GraphQL is blocked, use `gh api`.
+- Still waiting outside: TeleCMI (Pooja, payment by 10 Dec, 10-seat price), landline details, CA/lawyer answers, AU Bank API answer, Meta template approval.
+
+**Wed 9 Dec, 23:25 IST (log update 4, hand-over to the new session)**
+- Owner asked that everything done so far is in this file so the new session has all the details. Log updates 3 (above) and this one are the final entries from the old session.
+- **START HERE (new session):** read sections 1 to 4, then the PR map and merge order in log update 3. Then ask the owner one question at a time. Do not merge app PRs until he says "ship" / "merge it" (docs-only PRs you may merge yourself).
+- **Open decisions waiting for the owner:**
+  1. #325 "merge it"? (green).
+  2. Old audits become visible to agents when feedback PR #339 ships (migration `20261224000100_audit_feedback_share_backfill`): show old audits, or only audits from launch onward?
+  3. Quality Auditor login lasts the whole IST day like the CEO (as built in #336): OK?
+  4. Separate Team Lead login for the owner (he acts as Team Lead on day one, and the Team Lead reveals daily login codes)?
+  5. TeleCMI: pay ₹54,162 by 10 Dec or wait for Pooja's 10-seat price; 2 extra channels; landline details; meaning of "GST chahiye".
+  6. The 36 owner questions in `claude/testing/final-owner-questions-2026-12-09.md`; lawyer list (62) and CA list (31) are with him to send.
+  7. Supabase Pro upgrade ($25/month) for the Mumbai production project: he types the card himself.
+- **Test-server plan for tonight:** owner said once the production server is on he will set everything up himself. Nothing needs his click-through of #326 tonight. Real click-through of #326 and the new stacks is still to do on the test server before the 10 Dec 23:00 freeze.
+- **Not built yet:** feedback plan PRs 5 to 9 (score-review flow, Team Lead/Manager buttons, Team Lead own "My quality", Laboura Field screen); HR waves 2 to 4; ring-next and hold queue (needs TeleCMI setup); "waiting too long" marker on the Team Lead screen; call linking, number prefill, one-tab guard, After-call-work hold for the in-call strip.
+- **Worktrees on the old machine (may not exist later):** `wt-fb` (audit feedback stack), `wt-auditor`, `wt-hr`, `wt-handover`. Rebuild from branches `feat/audit-feedback-1`, `-2`, `-3`, `-3b`, `-4`, `feat/quality-auditor-console`, `feat/hr-wave-1a` to `1d`.
+- **Merge hygiene to remember:** the parents of stacked PRs must merge first and children must be retargeted to `main`; `dump.rdb` is tracked in the repo (a local Redis rewrites it): check `git status` before committing; #327's masking spec may still carry the `any` lint error that #331 fixed (it passed CI there, so check when merging).
+
+**Wed 9 Dec, 23:30 IST (log update 5, owner answers)**
+- **#325 merged to `main`** on the owner's "yes" (squash).
+- Quality Auditor login lasts the whole IST day like the CEO: **approved**.
+- **Production starts empty.** Everything on the test server is test data and is NOT carried to production. The owner creates every account himself on production (CEO, Manager, HR, Team Lead, Quality Auditor, agents). So: old audits do not exist in production (the share-backfill migration is harmless there), and no separate Team Lead login is needed from us now; the owner creates it himself.
+- All four open decisions from log update 4 are therefore closed, except TeleCMI payment/price, landline details, "GST chahiye", the Supabase Pro upgrade, and the 36/62/31 question lists.
+
+**Wed 9 Dec, 23:48 IST (log update 6)**
+- **#326 (in-call strip) and #327 (Quality filters, Manager tab, default-deny masking) were merged to `main`** at 18:17 UTC (23:47 IST), under the owner's GitHub account. They were NOT merged by this session. Presumably the owner (or the new session) did it. Check with the owner whether he said "ship" on purpose.
+- Because #327 is merged, PRs #333 and #336 (based on #327's branch) must be retargeted to `main` (GitHub may have done it). Stacked children (#334, #335, #337, #339; #332, #338, #340) still point at their parents.
+- Main now has #325, #326 and #327. The Quality Auditor, feedback and HR stacks are still unmerged.

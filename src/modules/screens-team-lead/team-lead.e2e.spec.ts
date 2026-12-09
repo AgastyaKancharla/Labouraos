@@ -155,7 +155,7 @@ describe('Team Lead portal endpoints', () => {
     const theirs = await call(outsider, 2);
     const quality = await get(lead, '/team-lead/quality');
     expect(quality.body.form.version).toBe(2);
-    expect(quality.body.picked.map((c: { id: string }) => c.id)).toContain(mine.id);
+    expect(quality.body.picked).toBeUndefined(); // no random pick any more
     expect((await post(lead, `/team-lead/quality/${mine.id}/score`, { checks: [true, true, true, true, true, false] })).status).toBe(410);
     const closed = await post(lead, `/team-lead/quality/${theirs.id}/score`, { checks: [true, true, true, true, true, true] });
     expect(closed.status).toBe(410);

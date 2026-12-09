@@ -132,7 +132,7 @@ describe('Who gets a WhatsApp conversation or a partner lead (owner keeps the co
     expect(pickLeadAgent([agent('d', true, 0), agent('c', true, 0)], [null, undefined])).toEqual({ staffId: 'c', reason: 'fair_share' });
   });
 
-  it('an escalated item ignores the owner (fair share only)', () => {
+  it('an item moved by the older 2-hour rule ignores the owner (fair share only)', () => {
     expect(pickLeadAgent([agent('a', true, 0), agent('c', true, 1)], ['a'], { skipOwner: true })).toEqual({ staffId: 'a', reason: 'fair_share' });
     expect(pickLeadAgent([agent('a', true, 9), agent('c', true, 1)], ['a'], { skipOwner: true })).toEqual({ staffId: 'c', reason: 'fair_share' });
   });
@@ -152,7 +152,7 @@ describe('Who gets a WhatsApp conversation or a partner lead (owner keeps the co
   });
 });
 
-describe('The next free agent for a 2-hour escalation', () => {
+describe('The next free agent helper and the 2-hour limit', () => {
   const agent = (id: string, onShift: boolean, openItems: number, onLeave = false): LeadAgent => ({
     id, code: `CA-${id}`, teamLeadId: null, onShift, openItems, lastAssignedAt: null, onLeave,
   });

@@ -328,7 +328,7 @@ export class ReferralLeadService {
     if (!target) throw new BadRequestException('Pick an active call agent');
     const team = await this.teamIds(actor);
     if (team && !team.includes(target.id)) throw new ForbiddenException('That agent is not in your team');
-    await this.prisma.referralLead.update({ where: { id: lead.id }, data: { assignedStaffId: target.id, assignedAt: this.now(), assignmentReason: 'manual' } });
+    await this.prisma.referralLead.update({ where: { id: lead.id }, data: { assignedStaffId: target.id, assignedAt: this.now(), assignmentReason: 'manual', escalatedAt: null, escalatedFromStaffId: null } });
     await markAppLeadContacted(this.prisma, lead.customerLeadId);
     await this.audit.log({
       actorId: actor.id,

@@ -21,13 +21,26 @@ import type { Brief } from '../_kit/api';
  * agent's full call list with filters, then one call with the weighted audit form (16 questions, 100 points, 9
  * critical items). A recording's link is asked for only when ▶ is pressed, so "listened" is logged only for a real
  * play (every play and every audit is written to the audit log by the server).
+ *
+ * Nothing is picked for the auditor: he chooses calls from the list with filters (9 Dec 2026). The same console
+ * serves the Manager (MG-Quality, `/manager/quality`, his whole tree incl. Team Leads); only the API base differs.
  */
+export interface QualityConsoleProps {
+  /** API base: `/team-lead` or `/manager`. */
+  base: '/team-lead' | '/manager';
+  homeScreen: string;
+  homeLabel: string;
+  title: string;
+  subtitle: string;
+  /** Who gets a critical fail: shown in the saved message. */
+  flagGoesTo: string;
+}
 type Answer = 'yes' | 'partly' | 'no' | 'na';
 interface Question { key: string; group: string; label: string; help: string; points: number; partlyAllowed: boolean }
 interface Form {
   version: number;
   passMark: number;
-  weeklyTarget: number;
+  targets: Record<string, { perPerson: number; period: 'week' | 'month' }>;
   groups: Array<{ key: string; label: string; points: number }>;
   questions: Question[];
   criticalItems: Array<{ key: string; label: string; help: string }>;
@@ -35,13 +48,24 @@ interface Form {
 }
 interface AgentRow {
   staff: Brief;
+  /** A Manager sees each agent's Team Lead. */
+  teamLead: string | null;
   calls: number;
   in: number;
   out: number;
   notAnswered: number;
+  unanswered: number;
+  answered: number;
+  dead: number;
+  short: number;
+  medium: number;
+  long: number;
   avgTalkSec: number | null;
   audited: number;
-  target: number;
+  /** Audits this person received this IST week, from anyone, against the weekly target. */
+  auditsDone: number;
+  auditsTarget: number;
+  auditsLeft: number;
   score: number | null;
   criticalFails: number;
   openFlags: number;
@@ -50,9 +74,9 @@ interface AgentRow {
 interface Board {
   form: Form;
   range: { from: string; to: string };
-  summary: { toListen: number; agents: number; calls: number; in: number; out: number; audited: number; target: number; teamScore: number | null; criticalFails: number };
+  summary: { auditsLeft: number; auditsTarget: number; auditsDone: number; perAgentTarget: number; targetPeriod: 'week' | 'month'; auditKind: string; agents: number; calls: number; in: number; out: number; audited: number; teamScore: number | null; criticalFails: number };
   agents: AgentRow[];
-  picked: Array<{ id: string; code: string; agent: Brief | null; with: string | null; at: string; durationSec: number | null; direction: string | null; result: string | null }>;
+  criticalFailList: Array<{ callId: string; callCode: string | null; agent: string | null; score: number; criticalFails: string[]; at: string }>;
 }
 interface CallListRow {
   id: string;
@@ -66,7 +90,20 @@ interface CallListRow {
   outcome: string | null;
   hasRecording: boolean;
   noRecordingReason: string | null;
-  audit: { score: number; criticalFail: boolean } | null;
+  /** The "Audited" badge: one entry per audit (who, which kind, when), oldest first. Each person audits a call at most once. */
+  audits: AuditBadge[];
+  auditedByMe: boolean;
+}
+interface AuditBadge {
+  id: string;
+  score: number;
+  criticalFail: boolean;
+  by: string | null;
+  byRole: string | null;
+  auditType: string | null;
+  auditLabel: string | null;
+  at: string;
+  byMe: boolean;
 }
 interface CallList {
   staff: Brief;
@@ -81,7 +118,7 @@ interface Detail {
   call: {
     id: string;
     code: string;
-    agent: Brief;
+    agent: Brief | null;
     at: string;
     direction: string | null;
     purpose: string | null;
@@ -97,7 +134,11 @@ interface Detail {
   };
   canAudit: boolean;
   cannotAuditReason: string | null;
+  /** Every audit of this call; only the viewer's own (`audit`) can be edited, the rest are read-only. */
+  audits: Array<NonNullable<Detail['audit']>>;
   audit: {
+    id: string;
+    auditLabel: string | null;
     formVersion: number | null;
     score: number;
     answers: Record<string, Answer> | null;
@@ -108,6 +149,10 @@ interface Detail {
     coachingAction: string | null;
     followUpOn: string | null;
     flagged: boolean;
+    auditedBy: { id: string; name: string; role: string } | null;
+    byMe: boolean;
+    createdAt: string;
+    reviewOpen: boolean;
     oldChecks: boolean[] | null;
   } | null;
 }
@@ -140,6 +185,10 @@ function bandText(score: number | null, fail: boolean, passMark: number): string
 }
 
 export default function TeamLeadQuality() {
+  return <CallQualityConsole base="/team-lead" homeScreen="T-Home" homeLabel="My team" title="Call quality" subtitle="Your agents' calls. Pick a call, listen and audit it." flagGoesTo="your Manager" />;
+}
+
+export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitle, flagGoesTo }: QualityConsoleProps) {
   const to = useScreenPath();
   const now = useNow();
   const today = istDateKey(now);
@@ -147,6 +196,7 @@ export default function TeamLeadQuality() {
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: today, to: today });
   const [agentId, setAgentId] = useState<string | null>(null);
   const [callId, setCallId] = useState<string | null>(null);
+  const key = base === '/manager' ? 'manager' : 'team-lead';
 
   const range = (() => {
     if (preset === 'custom') return custom;
@@ -156,12 +206,12 @@ export default function TeamLeadQuality() {
     if (preset === 'last_week') return { from: keyOf(new Date(monday.getTime() - 7 * DAY)), to: keyOf(new Date(monday.getTime() - DAY)) };
     return { from: keyOf(monday), to: today };
   })();
-  const board = useQuery({ queryKey: ['team-lead', 'quality', range.from, range.to], queryFn: () => api.get<Board>(`/team-lead/quality?from=${range.from}&to=${range.to}`) });
+  const board = useQuery({ queryKey: [key, 'quality', range.from, range.to], queryFn: () => api.get<Board>(`${base}/quality?from=${range.from}&to=${range.to}`) });
   const b = board.data;
 
   return (
     <div className="lb-page">
-      <TopBar showSearch={false} back={{ to: to('T-Home'), label: 'My team' }} title="Call quality" subtitle="Your agents' calls, and the audit of each call you listen to." />
+      <TopBar showSearch={false} back={{ to: to(homeScreen), label: homeLabel }} title={title} subtitle={subtitle} />
       <Card flush>
         <div className="tq-filters">
           <label>
@@ -188,50 +238,52 @@ export default function TeamLeadQuality() {
         </div>
       </Card>
       <StatGrid>
-        <StatTile label="Agents in team" value={b?.summary.agents ?? '—'} tone="royal" loading={board.isPending} />
+        <StatTile label={base === '/manager' ? 'People in your teams' : 'Agents in team'} value={b?.summary.agents ?? '—'} tone="royal" loading={board.isPending} />
         <StatTile label="Calls" value={b ? `${b.summary.calls}` : '—'} detail={b ? `in ${b.summary.in} · out ${b.summary.out}` : undefined} tone="royal" loading={board.isPending} />
-        <StatTile label="Audited" value={b ? `${b.summary.audited} of ${b.summary.target}` : '—'} tone="gold" loading={board.isPending} />
-        <StatTile label="Team score" value={b?.summary.teamScore == null ? '—' : `${b.summary.teamScore} / 100`} tone="good" loading={board.isPending} />
+        <StatTile label={`Your audits this ${b?.summary.targetPeriod ?? 'week'}`} value={b ? `${b.summary.auditsDone} of ${b.summary.auditsTarget}` : '—'} detail={b ? `${b.summary.auditsLeft} left · ${b.summary.perAgentTarget} per person each ${b.summary.targetPeriod}` : undefined} tone="gold" loading={board.isPending} />
+        <StatTile label="Score" value={b?.summary.teamScore == null ? '—' : `${b.summary.teamScore} / 100`} tone="good" loading={board.isPending} />
         <StatTile label="Critical fails" value={b?.summary.criticalFails ?? '—'} tone="red" loading={board.isPending} />
       </StatGrid>
-      {board.error && !b ? <AgentsTable b={undefined} error={board.error} onRetry={() => void board.refetch()} open={() => undefined} /> : <AgentsTable b={b} open={(id) => { setAgentId(id); setCallId(null); }} />}
-      {b && b.picked.length > 0 && (
-        <Card title="Picked for you today">
+      {board.error && !b ? <AgentsTable b={undefined} manager={base === '/manager'} error={board.error} onRetry={() => void board.refetch()} open={() => undefined} /> : <AgentsTable b={b} manager={base === '/manager'} open={(id) => { setAgentId(id); setCallId(null); }} />}
+      {b && b.criticalFailList.length > 0 && (
+        <Card title="Critical fails this month">
           <ul className="tl-note" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
-            {b.picked.map((c) => (
-              <li key={c.id}>
-                {c.agent?.name ?? '—'} · {c.with ?? 'the caller'} · {formatTimeIST(c.at)} · {ms(c.durationSec)}{' '}
-                <Button size="compact" onClick={() => { setAgentId(c.agent?.id ?? null); setCallId(c.id); }}>
-                  Open
-                </Button>
+            {b.criticalFailList.map((c) => (
+              <li key={c.callId}>
+                {c.agent ?? '—'} · {c.callCode ?? 'call'} · {c.criticalFails.join(', ')} · {formatDateIST(c.at)}{' '}
+                <Button size="compact" onClick={() => setCallId(c.callId)}>Open</Button>
               </li>
             ))}
           </ul>
-          <div className="tl-note">The system picks 3 calls a day for you · the target is {b.form.weeklyTarget} audited calls per agent each week · pass mark {b.form.passMark}</div>
         </Card>
       )}
-      {agentId && b && <AgentPage key={agentId} agentId={agentId} range={range} form={b.form} onOpen={setCallId} onClose={() => { setAgentId(null); setCallId(null); }} />}
-      {callId && b && <CallPanel key={callId} callId={callId} onClose={() => setCallId(null)} />}
+      {agentId && b && <AgentPage key={agentId} base={base} agentId={agentId} range={range} form={b.form} onOpen={setCallId} onClose={() => { setAgentId(null); setCallId(null); }} />}
+      {callId && b && <CallPanel key={callId} base={base} flagGoesTo={flagGoesTo} callId={callId} onClose={() => setCallId(null)} />}
     </div>
   );
 }
 
-function AgentsTable({ b, open, error, onRetry }: { b: Board | undefined; open: (id: string) => void; error?: unknown; onRetry?: () => void }) {
+function AgentsTable({ b, manager, open, error, onRetry }: { b: Board | undefined; manager: boolean; open: (id: string) => void; error?: unknown; onRetry?: () => void }) {
   const columns: Column<AgentRow>[] = [
-    { key: 'agent', header: 'Agent', cell: (a) => a.staff.name, sortValue: (a) => a.staff.name },
+    { key: 'agent', header: manager ? 'Person' : 'Agent', cell: (a) => (manager && a.staff.role === 'team_lead' ? `${a.staff.name} (Team Lead)` : a.staff.name), sortValue: (a) => a.staff.name },
+    ...(manager ? [{ key: 'team', header: 'Team Lead', cell: (a: AgentRow) => a.teamLead ?? '—', sortValue: (a: AgentRow) => a.teamLead ?? '', hideOnPhone: true }] : []),
     { key: 'calls', header: 'Calls', cell: (a) => a.calls, sortValue: (a) => a.calls, align: 'right' },
     { key: 'in', header: 'In', cell: (a) => a.in, align: 'right', hideOnPhone: true },
     { key: 'out', header: 'Out', cell: (a) => a.out, align: 'right', hideOnPhone: true },
-    { key: 'na', header: 'Not answered', cell: (a) => a.notAnswered, align: 'right', hideOnPhone: true },
+    { key: 'na', header: 'Not answered', cell: (a) => a.unanswered, align: 'right', hideOnPhone: true },
+    { key: 'dead', header: 'Dead', cell: (a) => a.dead, align: 'right', hideOnPhone: true },
+    { key: 'short', header: 'Short', cell: (a) => a.short, align: 'right', hideOnPhone: true },
+    { key: 'medium', header: 'Medium', cell: (a) => a.medium, align: 'right', hideOnPhone: true },
+    { key: 'long', header: 'Long', cell: (a) => a.long, align: 'right', hideOnPhone: true },
     { key: 'talk', header: 'Avg talk', cell: (a) => ms(a.avgTalkSec), hideOnPhone: true },
-    { key: 'audited', header: 'Audited', cell: (a) => `${a.audited}/${a.target}`, sortValue: (a) => a.audited },
+    { key: 'audited', header: `Your audits this ${b?.summary.targetPeriod ?? 'week'}`, cell: (a) => `${a.auditsDone}/${a.auditsTarget}`, sortValue: (a) => a.auditsDone },
     { key: 'score', header: 'Score', cell: (a) => (a.score === null ? '—' : a.score), sortValue: (a) => a.score, align: 'right' },
     { key: 'crit', header: 'Auto-fails', cell: (a) => (a.criticalFails ? <StatusPill tone="danger">{a.criticalFails}</StatusPill> : 0), sortValue: (a) => a.criticalFails, align: 'right' },
     { key: 'open', header: '', cell: (a) => <Button size="compact" onClick={() => open(a.staff.id)}>Open calls</Button> },
   ];
   return (
     <Card flush>
-      <DataTable columns={columns} rows={b?.agents} rowKey={(a) => a.staff.id} caption="Agents" loading={!b && !error} error={error} onRetry={onRetry} emptyTitle="No agents in your team." />
+      <DataTable columns={columns} rows={b?.agents} rowKey={(a) => a.staff.id} caption="Agents" loading={!b && !error} error={error} onRetry={onRetry} emptyTitle={manager ? 'Nobody in your teams yet.' : 'No agents in your team.'} />
       {b?.agents.some((a) => a.dialpad) && (
         <div className="tl-note" style={{ padding: '0 18px 14px' }}>
           Field agents call from the phone's own dial pad: not recorded, so no audit. {b.agents.filter((a) => a.dialpad).map((a) => `${a.staff.name}: ${a.dialpad!.made} made, ${a.dialpad!.notMade} not made`).join(' · ')}
@@ -243,21 +295,21 @@ function AgentsTable({ b, open, error, onRetry }: { b: Board | undefined; open: 
 
 const FILTERS: Array<{ key: string; label: string; options: Array<[string, string]> }> = [
   { key: 'direction', label: 'Direction', options: [['inbound', 'In'], ['outbound', 'Out']] },
-  { key: 'answered', label: 'Answered', options: [['yes', 'Answered'], ['no', 'Not answered']] },
+  { key: 'answered', label: 'Answered', options: [['yes', 'Answered'], ['no', 'Unanswered']] },
   { key: 'outcome', label: 'Outcome', options: ['interested', 'accepted_offer', 'rejected_offer', 'callback_requested', 'not_interested', 'working_now', 'wrong_number', 'do_not_call', 'busy', 'switched_off', 'other'].map((o) => [o, humanize(o)] as [string, string]) },
-  { key: 'len', label: 'Length', options: [['under30', 'Under 30 s'], ['30to180', '30 s to 3 min'], ['180to600', '3 to 10 min'], ['over600', 'Over 10 min']] },
+  { key: 'len', label: 'Length', options: [['dead', 'Dead (answered, under 10 s)'], ['short', 'Short (10 s to 1 min)'], ['medium', 'Medium (1 to 5 min)'], ['long', 'Long (over 5 min)']] },
   { key: 'type', label: 'Call type', options: [['job_seeker', 'Job seeker'], ['business', 'Business'], ['referral', 'Partner']] },
   { key: 'audited', label: 'Audit', options: [['audited', 'Audited'], ['not_audited', 'Not audited'], ['critical_fail', 'Critical fail']] },
   { key: 'recording', label: 'Recording', options: [['yes', 'Has recording'], ['no', 'No recording']] },
 ];
 
-function AgentPage({ agentId, range, form, onOpen, onClose }: { agentId: string; range: { from: string; to: string }; form: Form; onOpen: (id: string) => void; onClose: () => void }) {
+function AgentPage({ base, agentId, range, form, onOpen, onClose }: { base: string; agentId: string; range: { from: string; to: string }; form: Form; onOpen: (id: string) => void; onClose: () => void }) {
   const now = useNow();
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [page, setPage] = useState(1);
   const query = new URLSearchParams({ from: range.from, to: range.to, page: String(page) });
   for (const [k, v] of Object.entries(filters)) if (v) query.set(k, v);
-  const list = useQuery({ queryKey: ['team-lead', 'quality', 'agent', agentId, query.toString()], queryFn: () => api.get<CallList>(`/team-lead/quality/agents/${agentId}/calls?${query.toString()}`) });
+  const list = useQuery({ queryKey: [base, 'quality', 'agent', agentId, query.toString()], queryFn: () => api.get<CallList>(`${base}/quality/agents/${agentId}/calls?${query.toString()}`) });
   const d = list.data;
   const when = (iso: string) => (istDateKey(iso) === istDateKey(now) ? `Today ${formatTimeIST(iso)}` : `${formatDateIST(iso)} ${formatTimeIST(iso)}`);
   const columns: Column<CallListRow>[] = [
@@ -276,8 +328,13 @@ function AgentPage({ agentId, range, form, onOpen, onClose }: { agentId: string;
       key: 'audit',
       header: 'Audit',
       cell: (c) =>
-        c.audit ? (
-          <Button size="compact" onClick={() => onOpen(c.id)}>{c.audit.criticalFail ? 'FAIL' : `${c.audit.score} / 100`}</Button>
+        c.audits.length > 0 ? (
+          <span className="tq-badges">
+            {c.audits.map((a) => (
+              <Button key={a.id} size="compact" onClick={() => onOpen(c.id)} title={`Audited by ${a.byMe ? 'you' : (a.by ?? 'someone else')} (${a.auditLabel ?? 'audit'}) on ${formatDateIST(a.at)}`}>Audited · {a.auditLabel ?? humanize(a.byRole ?? 'staff')} · {formatDateIST(a.at)} · {a.criticalFail ? 'FAIL' : `${a.score} / 100`}</Button>
+            ))}
+            {c.hasRecording && !c.auditedByMe && <Button size="compact" variant="primary" onClick={() => onOpen(c.id)}>Add my audit</Button>}
+          </span>
         ) : c.hasRecording ? (
           <Button size="compact" variant="primary" onClick={() => onOpen(c.id)}>Listen and audit</Button>
         ) : (
@@ -321,16 +378,16 @@ function AgentPage({ agentId, range, form, onOpen, onClose }: { agentId: string;
   );
 }
 
-function CallPanel({ callId, onClose }: { callId: string; onClose: () => void }) {
+function CallPanel({ base, flagGoesTo, callId, onClose }: { base: string; flagGoesTo: string; callId: string; onClose: () => void }) {
   const toast = useToast();
   const qc = useQueryClient();
-  const detail = useQuery({ queryKey: ['team-lead', 'quality', 'call', callId], queryFn: () => api.get<Detail>(`/team-lead/quality/calls/${callId}`) });
+  const detail = useQuery({ queryKey: [base, 'quality', 'call', callId], queryFn: () => api.get<Detail>(`${base}/quality/calls/${callId}`) });
   const d = detail.data;
   if (detail.error) {
     return <Card title="Call"><p className="tl-sub">{detail.error instanceof ApiError ? detail.error.message : 'Could not open the call.'}</p><Button onClick={onClose}>Close</Button></Card>;
   }
   if (!d) return <Card title="Call"><p className="tl-sub">Loading…</p></Card>;
-  return <CallAudit d={d} toast={toast} onSaved={() => { void qc.invalidateQueries({ queryKey: ['team-lead'] }); onClose(); }} onClose={onClose} />;
+  return <CallAudit d={d} base={base} flagGoesTo={flagGoesTo} toast={toast} onSaved={() => { void qc.invalidateQueries({ queryKey: [base === '/manager' ? 'manager' : 'team-lead'] }); void qc.invalidateQueries({ queryKey: [base] }); onClose(); }} onClose={onClose} />;
 }
 
 /** The recording: nothing is fetched until the Team Lead presses play; an expired link asks again on the next press. */
@@ -347,7 +404,7 @@ function Player({ callId }: { callId: string }) {
   return <audio controls autoPlay src={url} style={{ width: '100%' }} aria-label="Call recording" onError={() => { setUrl(null); setError(null); }} />;
 }
 
-function CallAudit({ d, toast, onSaved, onClose }: { d: Detail; toast: ReturnType<typeof useToast>; onSaved: () => void; onClose: () => void }) {
+function CallAudit({ d, base, flagGoesTo, toast, onSaved, onClose }: { d: Detail; base: string; flagGoesTo: string; toast: ReturnType<typeof useToast>; onSaved: () => void; onClose: () => void }) {
   const { form, call, audit } = d;
   const v2 = audit?.formVersion === form.version;
   const [answers, setAnswers] = useState<Record<string, Answer | ''>>(() => (v2 && audit?.answers ? { ...audit.answers } : {}));
@@ -363,7 +420,7 @@ function CallAudit({ d, toast, onSaved, onClose }: { d: Detail; toast: ReturnTyp
   const needsNote = live.fail || (live.score !== null && live.score < form.passMark);
   const save = useMutation({
     mutationFn: () =>
-      api.post<{ score: number; criticalFail: boolean }>(`/team-lead/quality/calls/${call.id}/audit`, {
+      api.post<{ score: number; criticalFail: boolean }>(`${base}/quality/calls/${call.id}/audit`, {
         answers,
         criticalFails: fails,
         criticalNotes: Object.fromEntries(fails.map((k) => [k, failNotes[k] ?? ''])),
@@ -374,17 +431,17 @@ function CallAudit({ d, toast, onSaved, onClose }: { d: Detail; toast: ReturnTyp
         reason: reason.trim() || undefined,
       }),
     onSuccess: (r) => {
-      toast.success(r.criticalFail ? 'Audit saved: critical fail, flagged to your Manager' : `Audit saved · ${r.score} / 100`);
+      toast.success(r.criticalFail ? `Audit saved: critical fail, flagged to ${flagGoesTo}` : `Audit saved · ${r.score} / 100`);
       onSaved();
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not save the audit'),
   });
-  const he = call.agent.name.split(' ')[0];
+  const he = (call.agent?.name ?? 'the agent').split(' ')[0];
   const blocked = !answered || live.score === null || (needsNote && !note.trim()) || fails.some((k) => !failNotes[k]?.trim()) || (audit !== null && !reason.trim());
   const groups = form.groups.map((g) => ({ ...g, questions: form.questions.filter((q) => q.group === g.key) }));
   return (
     <div id="tl-score-panel">
-      <Card title={`Audit this call · ${call.agent.name} with ${call.with ?? 'the caller'}`} aside={audit?.flagged ? <StatusPill tone="danger">Flagged</StatusPill> : undefined}>
+      <Card title={`Audit this call · ${call.agent?.name ?? 'Agent'} with ${call.with ?? 'the caller'}`} aside={audit?.flagged ? <StatusPill tone="danger">Flagged</StatusPill> : undefined}>
         <p className="tl-sub">
           {call.code} · {formatDateIST(call.at)} {formatTimeIST(call.at)} · {call.direction === 'inbound' ? 'In' : 'Out'} · {ms(call.durationSec)} · {call.callType ? humanize(call.callType) : 'call'}
           {call.phoneLast4 ? ` · ••${call.phoneLast4}` : ''} · outcome {call.outcome ? humanize(call.outcome) : 'not set'}
@@ -396,6 +453,13 @@ function CallAudit({ d, toast, onSaved, onClose }: { d: Detail; toast: ReturnTyp
         )}
         {call.hasRecording && d.canAudit ? <Player callId={call.id} /> : <p className="tl-sub">{d.cannotAuditReason ?? 'No recording.'}</p>}
         {call.agentNote && <p><strong>{he}'s note:</strong> {call.agentNote}</p>}
+        {audit?.auditedBy && <p className="tl-sub">Audited by you ({audit.auditLabel ?? 'audit'}). Only you can change your audit.</p>}
+        {d.audits.filter((a) => !a.byMe).map((a) => (
+          <p key={a.id} className="tl-sub">
+            {a.auditLabel ?? 'Audit'} by {a.auditedBy?.name ?? 'someone else'} on {formatDateIST(a.createdAt)}: {a.criticalFails.length > 0 ? 'FAIL' : `${a.score} / 100`}
+            {a.note ? ` · ${a.note}` : ''} (read only; only they can change it)
+          </p>
+        ))}
         {audit && !v2 && <p className="tl-sub">Scored with the old six-tick checklist: {audit.score} / 100. The new form replaces it.</p>}
         {d.canAudit && (
           <div className="tq-form">

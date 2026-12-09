@@ -12,6 +12,7 @@ import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
 import { CANDIDATE_PHOTO_LINK_TTL_SECONDS, CANDIDATE_PHOTO_STORAGE, CandidatePhotoStorage } from '../job-seeker/photo-storage';
 import { notificationLink } from '../notification/notification.constants';
 import { NotificationService } from '../notification/notification.service';
+import { QualityBellsService } from '../quality-feedback/quality-bells.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { Actor, TeamLeadScreensService } from './team-lead-screens.service';
@@ -107,6 +108,7 @@ export class TeamLeadChecksService {
     private readonly notifications: NotificationService,
     @Inject(BUSINESS_PHOTO_STORAGE) private readonly photoStore: BusinessPhotoStorage,
     private readonly sections: RecordSectionsService,
+    private readonly bells: QualityBellsService,
     @Optional() @Inject(CANDIDATE_PHOTO_STORAGE) private readonly candidatePhotos?: CandidatePhotoStorage,
     @Optional() private readonly idPhotos?: IdCheckPhotoService,
     @Optional() private readonly otherIds?: OtherIdService,
@@ -813,16 +815,32 @@ export class TeamLeadChecksService {
 
   // -------------------------------------------------------------- notes
 
-  async addNote(actor: Actor, staffId: string, body: { text?: string; kind?: string }) {
+  /**
+   * A coaching note. After an audit the note is linked to it (`callQualityScoreId`, an audit of this person): the kind is
+   * then `quality_coaching`, the agent sees it on that audit, and the "Coach the agent" To-do is done. The kind
+   * `quality_coaching` without an audit is refused.
+   */
+  async addNote(actor: Actor, staffId: string, body: { text?: string; kind?: string; callQualityScoreId?: string }) {
     const member = await this.screens.requireMember(actor, staffId);
     const text = String(body?.text ?? '').trim();
     if (!text) throw new BadRequestException('Write the note');
     if (text.length > 2000) throw new BadRequestException('Keep a note under 2,000 characters');
+    const rawAudit = body?.callQualityScoreId;
+    if (rawAudit !== undefined && rawAudit !== null && typeof rawAudit !== 'string') throw new BadRequestException('callQualityScoreId must be text');
+    const auditId = rawAudit ? rawAudit : null;
+    if (!auditId && String(body?.kind) === 'quality_coaching') throw new BadRequestException('A quality coaching note is written about one audit: say which one (callQualityScoreId)');
+    let linked: string | null = null;
+    if (auditId) {
+      const audit = await this.prisma.callQualityScore.findUnique({ where: { id: auditId }, select: { id: true, staffId: true } });
+      if (!audit || audit.staffId !== member.id) throw new NotFoundException('That audit is not of this person');
+      linked = audit.id;
+    }
     // A Team Lead cannot give a written warning: they ask the Manager (POST /requests, written_warning).
-    const kind = ['note', 'one_to_one', 'verbal_warning'].includes(String(body?.kind)) ? String(body?.kind) : 'note';
-    const note = await this.prisma.staffCoachingNote.create({ data: { staffId: member.id, authorStaffId: actor.id, kind, text, createdAt: this.clock.now() } });
-    await this.audit.log({ actorId: actor.id, action: 'team_lead.coaching_note_added', entityType: 'staff', entityCode: member.code, after: { kind } });
-    return { id: note.id, kind: note.kind, text: note.text, at: note.createdAt.toISOString() };
+    const kind = linked ? 'quality_coaching' : ['note', 'one_to_one', 'verbal_warning'].includes(String(body?.kind)) ? String(body?.kind) : 'note';
+    const note = await this.prisma.staffCoachingNote.create({ data: { staffId: member.id, authorStaffId: actor.id, kind, text, callQualityScoreId: linked, createdAt: this.clock.now() } });
+    await this.audit.log({ actorId: actor.id, action: 'team_lead.coaching_note_added', entityType: 'staff', entityCode: member.code, after: { kind, callQualityScoreId: linked } });
+    if (linked) await this.bells.onCoachingNote(actor.id, linked);
+    return { id: note.id, kind: note.kind, text: note.text, callQualityScoreId: linked, at: note.createdAt.toISOString() };
   }
 
   // ------------------------------------------------------------ helpers

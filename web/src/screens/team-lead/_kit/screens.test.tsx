@@ -36,7 +36,7 @@ const common = {
   'GET /login-codes/pending': [],
   'GET /review-flags': [],
   'GET /requests/waiting': [],
-  'GET /team-lead/quality': { form: QUALITY_FORM, range: { from: '2026-11-09', to: '2026-11-11' }, summary: { toListen: 0, agents: 0, calls: 0, in: 0, out: 0, audited: 0, target: 0, teamScore: null, criticalFails: 0 }, agents: [], picked: [] },
+  'GET /team-lead/quality': { form: QUALITY_FORM, range: { from: '2026-11-09', to: '2026-11-11' }, summary: { auditsLeft: 0, auditsTarget: 0, auditsDone: 0, auditsByMe: 0, perAgentTarget: 3, agents: 0, calls: 0, in: 0, out: 0, audited: 0, teamScore: null, criticalFails: 0 }, agents: [], criticalFailList: [] },
   'GET /team-lead/registrations': { summary: { toCheck: 0, possibleDuplicates: 0, checkedThisMonth: 0, fakesThisMonth: 0 }, rows: [] },
   'GET /team-lead/visits': { date: '2026-11-11', summary: { visits: 0, toCheck: 0, signedUp: 0 }, rows: [] },
   'GET /notifications/bell': { openCount: 0, unseenCount: 0, latest: [], doneToday: [] },
@@ -337,45 +337,69 @@ describe('Flags (T-Flags)', () => {
 });
 
 describe('Call quality (T-Quality)', () => {
-  const row = (staff: typeof sneha, over: Record<string, unknown> = {}) => ({ staff, calls: 12, in: 2, out: 10, notAnswered: 3, avgTalkSec: 150, audited: 1, target: 3, score: 84, criticalFails: 0, openFlags: 0, dialpad: null, ...over });
-  const board = (agents: unknown[], picked: unknown[] = []) => ({ form: QUALITY_FORM, range: { from: '2026-11-09', to: '2026-11-11' }, summary: { toListen: picked.length, agents: agents.length, calls: 12, in: 2, out: 10, audited: 1, target: 6, teamScore: 84, criticalFails: 0 }, agents, picked });
-  const callRow = { id: 'c1', code: 'CR-1', at: NOW.toISOString(), direction: 'outbound', with: 'JS-00251 · Shivakumar', phoneLast4: '6789', durationSec: 192, answered: true, outcome: 'interested', hasRecording: true, noRecordingReason: null, audit: null };
+  const row = (staff: typeof sneha, over: Record<string, unknown> = {}) => ({ staff, teamLead: null, calls: 12, in: 2, out: 10, notAnswered: 3, unanswered: 3, answered: 9, dead: 1, short: 2, medium: 4, long: 2, avgTalkSec: 150, audited: 1, auditsDone: 1, auditsTarget: 3, auditsLeft: 2, score: 84, criticalFails: 0, openFlags: 0, dialpad: null, ...over });
+  const board = (agents: unknown[], criticalFailList: unknown[] = []) => ({ form: QUALITY_FORM, range: { from: '2026-11-09', to: '2026-11-11' }, summary: { auditsLeft: 4, auditsTarget: 6, auditsDone: 2, auditsByMe: 1, perAgentTarget: 3, agents: agents.length, calls: 12, in: 2, out: 10, audited: 1, teamScore: 84, criticalFails: 0 }, agents, criticalFailList });
+  const callRow = { id: 'c1', code: 'CR-1', at: NOW.toISOString(), direction: 'outbound', with: 'JS-00251 · Shivakumar', phoneLast4: '6789', durationSec: 192, answered: true, outcome: 'interested', hasRecording: true, noRecordingReason: null, audit: null, audits: [], auditedByMe: false };
   const detail = (over: Record<string, unknown> = {}) => ({
     form: QUALITY_FORM,
     call: { id: 'c1', code: 'CR-1', agent: sneha, at: NOW.toISOString(), direction: 'outbound', purpose: null, callType: 'job_seeker', with: 'JS-00251 · Shivakumar', phoneLast4: '6789', durationSec: 192, outcome: 'interested', agentNote: 'Will pay today', hasRecording: true, noticePlayedByPhone: false, agentMustSayNotice: true },
-    canAudit: true, cannotAuditReason: null, audit: null, ...over,
+    canAudit: true, cannotAuditReason: null, audit: null, audits: [], ...over,
   });
 
   it('shows one row per agent with the counts, then the call list of an agent', async () => {
     const api = mockApi({
       ...common,
-      'GET /team-lead/quality': board([row(sneha), row(suresh, { calls: 0, in: 0, out: 0, notAnswered: 0, avgTalkSec: null, audited: 0, score: null, dialpad: { total: 4, made: 3, notMade: 1 } })]),
+      'GET /team-lead/quality': board([row(sneha), row(suresh, { calls: 0, in: 0, out: 0, notAnswered: 0, avgTalkSec: null, audited: 0, auditsDone: 0, auditsLeft: 3, score: null, dialpad: { total: 4, made: 3, notMade: 1 } })]),
       'GET /team-lead/quality/agents/ca-3/calls': { staff: sneha, total: 2, page: 1, pageSize: 50, dialpad: null, rows: [callRow, { ...callRow, id: 'c2', code: 'CR-2', direction: 'inbound', hasRecording: false, noRecordingReason: 'Incoming calls are not recorded', outcome: null }] },
     });
     signInAs('team_lead');
     renderScreen(<TeamLeadQuality />, { portal: 'team-lead', path: '/team-lead/quality', now: NOW });
     expect(await screen.findByText('Sneha K')).toBeInTheDocument();
-    expect(screen.getByText('1/3')).toBeInTheDocument();
+    expect(screen.getByText('1/3')).toBeInTheDocument(); // audits this month against the monthly target
+    expect(screen.getByText('2 of 6')).toBeInTheDocument();
     expect(screen.getByText(/Suresh B: 3 made, 1 not made/)).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole('button', { name: 'Open calls' })[0]);
     expect((await screen.findAllByText('••6789')).length).toBeGreaterThan(0);
     expect(screen.getByText('Incoming calls are not recorded')).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Direction' }), 'outbound');
     await waitFor(() => expect(api.calls('GET /team-lead/quality/agents/ca-3/calls').some((c) => c.query.get('direction') === 'outbound')).toBe(true));
+    // The length filter uses the new bands (dead under 10 s, short, medium, long); there is no random pick.
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Length' }), 'dead');
+    await waitFor(() => expect(api.calls('GET /team-lead/quality/agents/ca-3/calls').some((c) => c.query.get('len') === 'dead')).toBe(true));
+    expect(screen.queryByText('Picked for you today')).not.toBeInTheDocument();
+  });
+
+  it('shows the Audited badge for every audit of a call (who, kind, date), and lets a second auditor add his own', async () => {
+    const badge = (id: string, by: string, auditType: string, auditLabel: string, byMe: boolean, score: number) => ({ id, score, criticalFail: false, by, byRole: auditType, auditType, auditLabel, at: NOW.toISOString(), byMe, isRecheck: false });
+    mockApi({
+      ...common,
+      'GET /team-lead/quality': board([row(sneha)]),
+      'GET /team-lead/quality/agents/ca-3/calls': {
+        staff: sneha, total: 1, page: 1, pageSize: 50, dialpad: null,
+        rows: [{ ...callRow, audits: [badge('a1', 'Ravi', 'quality_auditor', 'Quality Auditor audit', false, 78), badge('a2', 'Priya', 'manager', 'Manager spot check', false, 90)], auditedByMe: false, audit: badge('a1', 'Ravi', 'quality_auditor', 'Quality Auditor audit', false, 78) }],
+      },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadQuality />, { portal: 'team-lead', path: '/team-lead/quality', now: NOW });
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Open calls' }))[0]);
+    expect(await screen.findByRole('button', { name: /Audited · Quality Auditor audit · .* · 78 \/ 100/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Audited · Manager spot check · .* · 90 \/ 100/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add my audit' })).toBeInTheDocument();
   });
 
   it('asks for the recording link only when play is pressed, and scores with the live total', async () => {
     const api = mockApi({
       ...common,
-      'GET /team-lead/quality': board([row(sneha)], [{ id: 'c1', code: 'CR-1', agent: sneha, with: 'JS-00251 · Shivakumar', at: NOW.toISOString(), durationSec: 192, direction: 'outbound', result: 'interested' }]),
-      'GET /team-lead/quality/agents/ca-3/calls': { staff: sneha, total: 0, page: 1, pageSize: 50, dialpad: null, rows: [] },
+      'GET /team-lead/quality': board([row(sneha)]),
+      'GET /team-lead/quality/agents/ca-3/calls': { staff: sneha, total: 1, page: 1, pageSize: 50, dialpad: null, rows: [callRow] },
       'GET /team-lead/quality/calls/c1': detail(),
       'GET /calls/c1/recording': { url: 'https://example.invalid/rec.mp3', expiresInSeconds: 300 },
       'POST /team-lead/quality/calls/c1/audit': { score: 100, criticalFail: false },
     });
     signInAs('team_lead');
     renderScreen(<TeamLeadQuality />, { portal: 'team-lead', path: '/team-lead/quality', now: NOW });
-    await userEvent.click(await screen.findByRole('button', { name: 'Open' }));
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Open calls' }))[0]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Listen and audit' }));
     expect(await screen.findByText(/Audit this call · Sneha K/)).toBeInTheDocument();
     expect(screen.getByText(/The agent must say "This call is recorded" first/)).toBeInTheDocument();
     // Opening the panel logs no "listened": the link is not asked for yet.

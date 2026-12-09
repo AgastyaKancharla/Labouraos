@@ -1972,6 +1972,12 @@ model PricingPolicy {
   signupReengageDays               Int?      @default(30) // re-engagement list after (days)
   signupAreaClusterMin             Int?      @default(3) // stuck sign-ups in one area that make an area task
   signupStuckHours                 Int?      @default(24) // a sign-up counts as stuck after (hours)
+  /// Audit feedback to agents (9 Dec 2026 plan, 4.1 G). Null means the default in `quality.ts` (48, 7, 2, 3, 1).
+  qualityReviewFlagHours           Int?      // how long after `sharedAt` the agent may ask for a review (hours)
+  qualityThreadOpenDays            Int?      // how long after `sharedAt` an audit's chat accepts messages (days)
+  qualityTlAuditsPerAgentWeek      Int?      // Team Lead target: audits per agent per Monday-Sunday week
+  qualityAuditorAuditsPerAgentWeek Int?      // Quality Auditor target: audits per agent per week
+  qualityManagerAuditsPerAgentMonth Int?     // Manager spot-check target: audits per agent per month (a CEO audit counts)
   /// C-Pricing: a new business's area is filled in from its GPS pin when an area's centre is within this many metres (decided 14 Nov: 1 km); otherwise the agent must pick it.
   areaAutoFillMaxMeters        Int       @default(1000)
   shiftStart                   String    @default("09:30")
@@ -2884,12 +2890,15 @@ model StaffCoachingNote {
   staff         Staff    @relation("CoachingNoteAbout", fields: [staffId], references: [id], onDelete: Cascade)
   authorStaffId String
   author        Staff    @relation("CoachingNoteAuthor", fields: [authorStaffId], references: [id], onDelete: Restrict)
-  /// note, written_warning
+  /// note, written_warning, quality_coaching (9 Dec 2026: the agent sees only the quality_coaching notes linked to his audits)
   kind          String   @default("note")
   text          String
+  /// The audit a quality_coaching note is about.
+  callQualityScoreId String?
   createdAt     DateTime @default(now())
 
   @@index([staffId, createdAt])
+  @@index([callQualityScoreId])
 }
 
 /// Phase 22 Part B: one staff member's monthly salary from a month onwards.
@@ -3164,9 +3173,11 @@ model StaffRequest {
 
 /// A Team Lead's checklist score for one recorded call (T-Quality). Minimal on
 /// purpose: six yes/no checks, the score out of 100, and a note.
+/// One audit of one call by one person. A call may be audited by several people (owner decision, 9 Dec 2026):
+/// at most one audit per (call, person); each person changes only his own. Each audit counts once in an average.
 model CallQualityScore {
   id              String   @id @default(uuid())
-  callRecordId    String   @unique
+  callRecordId    String
   staffId         String
   scoredByStaffId String
   /// The old six yes/no ticks (form version null). New audits write an empty list and use `answers`.
@@ -3187,11 +3198,118 @@ model CallQualityScore {
   /// none, one_to_one, listen_together, training, verbal_reminder
   coachingAction  String?
   followUpOn      DateTime?
+  /// Audit feedback to agents (9 Dec 2026 plan, 4.1 A). When the agent could first see this audit; the flag window
+  /// (`PricingPolicy.qualityReviewFlagHours`) and the chat window (`qualityThreadOpenDays`) count from here. Null =
+  /// not shared yet (audits saved before the agent screen goes live are set to the release time by that release).
+  sharedAt        DateTime?
+  /// team_lead, quality_auditor, manager, ceo: the auditor's role when he saved it (never changes after).
+  auditType       String?
+  /// First time the agent opened it.
+  firstSeenAt     DateTime?
+  /// "I have read this" (required only for a critical fail).
+  acknowledgedAt  DateTime?
+  /// null, requested, with_manager, kept, changed
+  reviewStatus    String?
+  /// The score before the first change (every change is also in CallQualityRevision).
+  originalScore   Int?
+  /// Goes up by 1 on each change; 1 is the first save.
+  revision        Int      @default(1)
+  /// An audit done as the follow-up after a critical fail.
+  isRecheck       Boolean  @default(false)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  revisions       CallQualityRevision[]
+  review          CallQualityReview?
+  messages        CallQualityAuditMessage[]
+  threadReads     CallQualityThreadRead[]
+
+  @@unique([callRecordId, scoredByStaffId])
+  @@index([callRecordId])
   @@index([staffId, createdAt])
   @@index([scoredByStaffId])
+}
+
+/// The history of one audit: every save and every change made through a review. Never updated or deleted
+/// (except with its audit by the retention clean-up). The first score is always revision 1.
+model CallQualityRevision {
+  id                  String   @id @default(uuid())
+  callQualityScoreId  String
+  audit               CallQualityScore @relation(fields: [callQualityScoreId], references: [id], onDelete: Cascade)
+  revision            Int
+  /// The answers by question key (null for the old six-tick audits).
+  answers             Json?
+  criticalFails       String[] @default([])
+  criticalNotes       Json?
+  score               Int
+  changedByStaffId    String
+  changedByRole       String
+  reason              String
+  /// edit, review_auditor, review_manager
+  source              String   @default("edit")
+  createdAt           DateTime @default(now())
+
+  @@unique([callQualityScoreId, revision])
+}
+
+/// The three-way review of an audit the agent thinks is wrong (at most one per audit). Used from the review PR on.
+model CallQualityReview {
+  id                  String   @id @default(uuid())
+  callQualityScoreId  String   @unique
+  audit               CallQualityScore @relation(fields: [callQualityScoreId], references: [id], onDelete: Cascade)
+  agentStaffId        String
+  teamLeadStaffId     String?
+  auditorStaffId      String
+  /// Who decides, worked out when the review opens and checked again on every request.
+  deciderStaffId      String?
+  reason              String
+  /// open, decided, with_manager, closed
+  status              String   @default("open")
+  /// kept, changed
+  auditorDecision     String?
+  auditorReason       String?
+  auditorDecidedAt    DateTime?
+  teamLeadAgrees      Boolean?
+  escalatedAt         DateTime?
+  escalatedByStaffId  String?
+  managerStaffId      String?
+  managerDecision     String?
+  managerReason       String?
+  managerDecidedAt    DateTime?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([agentStaffId])
+  @@index([auditorStaffId, status])
+  @@index([teamLeadStaffId, status])
+}
+
+/// One short message in an audit's chat (agent, his Team Lead, the call's auditors, the Manager, the CEO). The chat
+/// exists from the moment the audit is saved, with or without a review. No edit, no delete. Text: 1 to 500 characters,
+/// no phone number. Review steps add a system line (kind other than "message") to the same thread.
+model CallQualityAuditMessage {
+  id                  String   @id @default(uuid())
+  callQualityScoreId  String
+  audit               CallQualityScore @relation(fields: [callQualityScoreId], references: [id], onDelete: Cascade)
+  authorStaffId       String
+  authorRole          String
+  text                String
+  /// message, review_requested, review_decided, escalated, manager_decided
+  kind                String   @default("message")
+  createdAt           DateTime @default(now())
+
+  @@index([callQualityScoreId, createdAt])
+}
+
+/// When each person last opened an audit's chat, for the unread counts.
+model CallQualityThreadRead {
+  id                  String   @id @default(uuid())
+  callQualityScoreId  String
+  audit               CallQualityScore @relation(fields: [callQualityScoreId], references: [id], onDelete: Cascade)
+  staffId             String
+  lastReadAt          DateTime
+
+  @@unique([callQualityScoreId, staffId])
 }
 
 /// A Team Lead's check of a registration (T-Verify) or a shop visit (T-Visits):

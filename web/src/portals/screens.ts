@@ -116,6 +116,8 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   { id: 'MG-FieldOps', path: 'field-ops', title: 'screen.MG-FieldOps' },
   { id: 'MG-Flags', path: 'flags', title: 'screen.MG-Flags' },
+  // 9 Dec 2026: the Manager's spot checks of any call in his tree (the Team Lead's T-Quality console on /manager/quality).
+  { id: 'MG-Quality', path: 'quality', title: 'screen.MG-Quality' },
   { id: 'T-Checks', path: 'checks', title: 'screen.T-Checks' },
   { id: 'MG-LoginCodes', path: 'login-codes', title: 'screen.MG-LoginCodes' },
   { id: 'MG-Staff', path: 'staff', title: 'screen.MG-Staff' },
@@ -245,6 +247,9 @@ export const callAgentScreens: readonly ScreenDef[] = [
   { id: 'CA-MyJobSeekers', path: 'my/job-seekers', title: 'screen.CA-MyJobSeekers' },
   { id: 'CA-MyBusinesses', path: 'my/businesses', title: 'screen.CA-MyBusinesses' },
   { id: 'CA-MyPartners', path: 'my/referral-partners', title: 'screen.CA-MyPartners' },
+  // No design file: "My quality", the reviews of the agent's own calls (audit feedback to agents, 9 Dec 2026).
+  { id: 'CA-MyQuality', path: 'quality', title: 'screen.CA-MyQuality' },
+  { id: 'CA-QualityReview', path: 'quality/:id', title: 'screen.CA-QualityReview' },
 ];
 
 export const publicScreens: readonly ScreenDef[] = [

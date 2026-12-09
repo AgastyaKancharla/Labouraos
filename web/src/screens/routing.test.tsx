@@ -140,7 +140,7 @@ describe('routes and guards', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close menu' }));
     expect(document.getElementById('lb-sidebar')).not.toHaveClass('is-open');
     // 23 Nov (rev 210): My job seekers, My businesses and My referral partners after Home.
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'My job seekers', 'My businesses', 'My referral partners', 'My follow-ups', 'Call', 'WhatsApp', 'My targets', 'Attendance']);
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Home', 'My job seekers', 'My businesses', 'My referral partners', 'My follow-ups', 'Call', 'WhatsApp', 'My targets', 'My quality', 'Attendance']);
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }));
     expect(await screen.findByText('You have signed out.')).toBeInTheDocument();
   });

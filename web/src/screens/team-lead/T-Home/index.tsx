@@ -53,7 +53,7 @@ export default function TeamLeadHome() {
   const n3 = useQuery({ queryKey: ['growth', 'shortage-tasks'], queryFn: () => api.get<ShortageTask[] | { rows: ShortageTask[] }>('/growth/shortage-tasks') });
   const work = useQuery({ queryKey: ['team-lead', 'work'], queryFn: () => api.get<WorkSummary>('/team-lead/work') });
   const visits = useQuery({ queryKey: ['team-lead', 'visits', 'today'], queryFn: () => api.get<VisitsSummary>('/team-lead/visits') });
-  const quality = useQuery({ queryKey: ['team-lead', 'quality'], queryFn: () => api.get<{ summary: { toListen: number }; picked: Array<{ agent: { name: string } | null }> }>('/team-lead/quality') });
+  const quality = useQuery({ queryKey: ['team-lead', 'quality'], queryFn: () => api.get<{ summary: { auditsLeft: number } }>('/team-lead/quality') });
 
   const info = team.data;
   const teamName = info?.teamName ?? 'Your team';
@@ -85,7 +85,7 @@ export default function TeamLeadHome() {
   if (n2.data?.total) attention.push({ label: 'Interviews', color: 'var(--orange-raw)', text: `${n2.data.total} paid job seekers with no interview booked 10+ days after paying`, link: to('T-Work'), linkLabel: 'Work list' });
   for (const s of shortage.slice(0, 3)) attention.push({ label: 'Shortage', color: 'var(--orange-raw)', text: `${s.tradeName ?? s.trade ?? 'Trade'}, ${s.areaName ?? s.area ?? 'area'}: ${s.openPositions} open, no job seeker nearby · send agents to register this trade`, link: to('T-Work'), linkLabel: 'Work list' });
   for (const v of shortVisits.slice(0, 3)) attention.push({ label: 'Visits', color: 'var(--red-raw)', text: `${v.agent?.name ?? 'An agent'}: one visit at ${v.shop}${v.durationSeconds !== null ? ` lasted ${Math.max(1, Math.round(v.durationSeconds / 60))} minutes` : ' needs a check'}`, link: to('T-Visits'), linkLabel: 'Visit proof' });
-  if (quality.data?.summary.toListen) attention.push({ label: 'Quality', color: 'var(--royal)', text: `${quality.data.summary.toListen} calls waiting for you to listen and score`, link: to('T-Quality'), linkLabel: 'Listen' });
+  if (quality.data?.summary.auditsLeft) attention.push({ label: 'Quality', color: 'var(--royal)', text: `${quality.data.summary.auditsLeft} call audits left this week`, link: to('T-Quality'), linkLabel: 'Choose a call' });
 
   return (
     <div className="lb-page">

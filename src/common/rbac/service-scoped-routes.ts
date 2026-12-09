@@ -658,6 +658,33 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: '// quality: audit of another team call is 404, own call is 403',
   },
 
+  // ---------------------------------------------------------------- audit feedback to agents (9 Dec 2026)
+  'MyQualityController.detail': {
+    reason: "An agent reads only audits of his own calls that were shared with him (MyQualityService.ownShared: staffId = the signed-in person and sharedAt passed); another agent's audit, an unshared one and an unknown id are all 404.",
+    test: 'modules/quality-feedback/my-quality.e2e.spec.ts',
+    proof: "// my quality: another agent's audit is 404",
+  },
+  'MyQualityController.acknowledge': {
+    reason: "Same own-and-shared check as the detail (MyQualityService.ownShared); another agent's audit is 404 and nothing changes.",
+    test: 'modules/quality-feedback/my-quality.e2e.spec.ts',
+    proof: "// my quality acknowledge: another agent's audit is 404",
+  },
+  'MyQualityController.message': {
+    reason: "An agent posts only in the chat of an audit of his own calls that was shared with him (AuditThreadService.access, asAgent: staffId = the signed-in person and sharedAt passed); another agent's audit, an unshared one and an unknown id are 404 and nothing is written.",
+    test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
+    proof: "// audit chat agent door: another agent's audit is 404",
+  },
+  'AuditThreadController.read': {
+    reason: "A Team Lead reads the chat only of audits of his own team's agents (OwnTeam) or of a call he audited; a Manager only within his tree (managerTreeIds) or a call he audited; the CEO everywhere. Another team's or tree's audit is 404; everyone else is refused by role.",
+    test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
+    proof: "// audit chat staff door read: another team's audit is 404",
+  },
+  'AuditThreadController.post': {
+    reason: "Same access check as reading the chat (AuditThreadService.access); another team's or tree's audit is 404 and nothing is written.",
+    test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
+    proof: "// audit chat staff door post: another team's audit is 404",
+  },
+
   // ---------------------------------------------------------------- app sign-ups (customer app)
   'SignupTrackerController.reassign': {
     reason: "A Team Lead moves only their own team's sign-ups (OwnTeam: assigned agent, else the record's registering agent) and only to their own call agents; a no-team sign-up is for Managers and the CEO.",

@@ -31,6 +31,7 @@ const TYPE_OF: Record<string, string> = {
   hit_reversal_needs_manager: 'Quality',
   in_person_onboarding_review: 'Quality',
   shortage_task: 'Quality',
+  quality_recheck_due: 'Quality',
   break_overrun: 'People',
   agent_idle: 'People',
   start_of_day_long: 'People',

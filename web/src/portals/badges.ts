@@ -26,7 +26,9 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
   // Requests waiting for this Team Lead or Manager (GET /requests/waiting, scoped by the reporting line).
   'requests-open': async () => (await api.get<unknown[]>('/requests/waiting')).length,
   // Team Lead sidebar (GET /team-lead/*, Team Leads only).
-  'calls-to-review': async () => (await api.get<{ summary: { toListen: number } }>('/team-lead/quality')).summary.toListen,
+  // Audits left this week (target minus done, never below 0), for the Team Lead's team or the Manager's tree. Nothing is picked for them.
+  'calls-to-review': async () =>
+    (await api.get<{ summary: { auditsLeft: number } }>(sessionStore.get()?.staff.role === 'manager' ? '/manager/quality' : '/team-lead/quality')).summary.auditsLeft,
   'registrations-to-check': async () => (await api.get<{ summary: { toCheck: number } }>('/team-lead/registrations')).summary.toCheck,
   // 5 Dec (M-2): every unchecked flagged visit of the last 30 days, not only today's.
   'visit-proof-to-check': async () => {
@@ -53,6 +55,11 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
       return res.rows.filter((r) => r.waitingSince).length;
     }
     return (await api.get<{ waiting: number }>('/whatsapp/overview')).waiting;
+  },
+  // "My quality" (a call agent, 9 Dec 2026): reviews of his calls he has not opened, and unread chat messages.
+  'my-quality-new': async () => {
+    const { summary } = await api.get<{ summary: { newCount: number; unreadMessages: number } }>('/me/quality', { query: { summary: '1' } });
+    return summary.newCount + summary.unreadMessages;
   },
 };
 
