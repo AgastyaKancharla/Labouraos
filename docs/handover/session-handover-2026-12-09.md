@@ -171,3 +171,8 @@ No secrets are in this file. The owner types every password, code and card himse
 - **Still open:** #336 Quality Auditor role and `/quality` console. Its web tests fail after main moved: `quality-screens.test.tsx` (Q-Home board, Q-Queue badge and "not by me" filter, read-only view of another person's audit). Needs fixing before it can merge. Older PRs #314, #313, #295, #197, #153 are not reviewed.
 - Rules still apply: statutory PF/ESI/PT/LWF stay OFF until the CA confirms the rates in `statutory-rules.ts`; every new table needs row level security; migrations additive only.
 - The owner has not yet said whether he or the new session is shipping tonight (before the 10 Dec 23:00 freeze). This session asked twice and keeps its hands off app-code PRs.
+
+**Wed 9 Dec, ~00:55 IST (log update 8)**
+- **#336 (Quality Auditor role and `/quality` console) is merged to `main`**, by the new session under the owner's GitHub account, after it fixed the merge conflict and the failing web tests. Not merged by the old session.
+- Open PRs now: only the older customer-app and field PRs (#314, #313, #295, #197, #153), not reviewed. The feedback, Quality Auditor and HR wave 1 stacks are all on `main`.
+- Still not built: feedback plan PRs 5 to 9, HR waves 2 to 4, ring-next/hold queue, "waiting too long" marker, in-call linking/prefill/one-tab/ACW hold.
