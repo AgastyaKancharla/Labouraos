@@ -107,3 +107,16 @@ No secrets are in this file. The owner types every password, code and card himse
 - The customer app strings now say codes come on WhatsApp (6 languages); the Indian-language translations need a native check.
 - If both the customer OTP via WhatsApp fails, customers cannot sign in: test with a real number before Friday.
 - Staff have no WhatsApp number on file; the bell is the only staff notification channel.
+
+---
+
+## 11. Running log (newest last; keep adding to it, nothing may be missed)
+
+**Wed 9 Dec, about 20:50 IST**
+- PR #328 (this handover and the plans) was merged to `main` on the owner's word.
+- Owner answers: agent screens (My quality, review flow, chat) are to be **built now on branches**, nothing merged before launch and his "ship". Chat on each audit stays open **7 days**. Click-through of #326 on the test site **tonight about 10 PM IST**: the owner types the test login himself; a phone is needed to ring (probably his). The owner said the next session will run on **another Claude account** because this one is near its limit.
+- Owner wants: this handover doc kept up to date with everything, so nothing is missed. Add a line here for every decision, merge, PR and open question.
+- PR #327 (Quality) report: security masking default-deny commit is separate; `QUALITY_TARGETS` constant (Team Lead 2/week, Manager 1/month, auditor 3/week stored but unused); first auditor owns an audit (to be replaced by one audit per person per call in feedback-plan PR 1); a Manager's critical fails go to the CEO; `service-scoped-routes.ts` not edited on purpose. One web test (`CommandCenter.test`) flaked once; re-run the full web suite.
+- PR #326 (in-call strip) report: outgoing calls show no last-4 digits (no backend change); "Add details" for an unknown number; linking a call to a new record, number pre-fill, one-tab guard and After-call-work hold are still to do after the freeze.
+- Planned builds on branches (not started yet): feedback-plan PRs 1, 2, 3, 3b, 4 (My quality + chat), then 5 to 8; Quality Auditor role and `/quality` console; HR waves. Start them in a fresh worktree based on the PR they depend on (#327 first).
+- Open questions for the owner, one at a time: none pending right now except tonight's session time check.
