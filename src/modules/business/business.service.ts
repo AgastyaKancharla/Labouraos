@@ -2,7 +2,7 @@ import { codedError } from '../../common/http/coded-error';
 import { BUSINESS_TYPE_OTHER_MAX, OTHER_BUSINESS_TYPE } from './business-types';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { OwnTeam, businessesOwnedBy } from '../../common/rbac/own-team';
-import { managerRecordWheres } from '../../common/rbac/manager-scope';
+import { managerRecordWheres, managerSeesRecord } from '../../common/rbac/manager-scope';
 import { ZONE_ADDRESS_FIELDS, zoneForBusiness } from '../trade/minimum-wage';
 import { assertNotBanned, businessIdFingerprint } from '../conduct/permanent-ban.check';
 import {
@@ -1271,6 +1271,13 @@ export class BusinessService {
     });
     if (!actor) {
       throw new NotFoundException(`Staff '${actorId}' not found`);
+    }
+    // A Manager erases only a business in his own reporting tree or one with no owner yet (AGENTS.md §7); another tree's is 404.
+    if (actor.role === 'manager') {
+      const wheres = await managerRecordWheres(this.prisma, actor.id);
+      if (!(await managerSeesRecord(this.prisma, wheres, 'business', id))) {
+        throw new NotFoundException('Business not found');
+      }
     }
 
     const res = await this.anonymisationService.anonymise(
