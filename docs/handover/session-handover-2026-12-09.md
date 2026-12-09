@@ -120,3 +120,8 @@ No secrets are in this file. The owner types every password, code and card himse
 - PR #326 (in-call strip) report: outgoing calls show no last-4 digits (no backend change); "Add details" for an unknown number; linking a call to a new record, number pre-fill, one-tab guard and After-call-work hold are still to do after the freeze.
 - Planned builds on branches (not started yet): feedback-plan PRs 1, 2, 3, 3b, 4 (My quality + chat), then 5 to 8; Quality Auditor role and `/quality` console; HR waves. Start them in a fresh worktree based on the PR they depend on (#327 first).
 - Open questions for the owner, one at a time: none pending right now except tonight's session time check.
+
+**Wed 9 Dec, about 20:55 IST**
+- Owner rule: docs-only handover updates are merged by Claude itself (PRs #328 and #329 were merged). App code PRs still need his "ship".
+- The other Claude account becomes active at **23:30 IST tonight**. Until then this session continues. After 23:30 the new session takes over; it must start by reading this file.
+- Owner asked for all open questions at once (see the list in the next entry).
