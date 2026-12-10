@@ -1108,6 +1108,9 @@ model Staff {
   /// its name, but it is left out of targets, leaderboards, attendance, salary
   /// and incentives. Only call_agent and field_agent accounts can be one.
   isOwnerAccount    Boolean          @default(false)
+  /// HR cases (plan PR 26): member of the POSH Internal Committee. Set only by the CEO; with the CEO it is the
+  /// only way to open the POSH case log (src/modules/hr-cases/posh-committee.guard.ts).
+  poshCommittee     Boolean          @default(false)
   /// CEO-level accounts only: ceo, founder or co_founder (guide: one top-level role, different titles).
   title             String?
   /// Joining date, entered when the staff member is added (CEO or Manager);
@@ -4390,4 +4393,91 @@ model StaffDocument {
 
   @@unique([staffId, kind])
   @@index([staffId])
+}
+
+/// HR cases (plan PR 25): one disciplinary case about one staff member, a step at a time
+/// (show cause, reply, hearing, decision, appeal). Text is short and about the job only. The time
+/// limits come from src/modules/hr-cases/hr-case-limits.ts (lawyer to confirm), never a literal.
+model StaffDisciplinaryCase {
+  id                 String    @id @default(uuid())
+  staffId            String
+  /// A key from DISCIPLINE_CATEGORIES (fixed list in code).
+  category           String
+  /// What is alleged, about the job only (max 300 characters, no personal data).
+  summary            String
+  raisedByStaffId    String
+  /// show_cause, replied, hearing_set, decided, appealed, closed
+  status             String    @default("show_cause")
+  showCauseIssuedAt  DateTime
+  replyDueAt         DateTime
+  replyAt            DateTime?
+  /// The reply in short (max 300 characters).
+  replySummary       String?
+  hearingAt          DateTime?
+  hearingByStaffId   String?
+  /// no_action, warning, final_warning, suspension, termination
+  decision           String?
+  decidedByStaffId   String?
+  decidedAt          DateTime?
+  decisionNote       String?
+  appealAt           DateTime?
+  /// upheld, reduced, set_aside (the CEO decides the appeal)
+  appealDecision     String?
+  appealDecidedByStaffId String?
+  appealDecidedAt    DateTime?
+  closedAt           DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([staffId])
+  @@index([status])
+}
+
+/// HR cases (plan PR 26): a staff complaint. The owner is chosen on the server and is never the person
+/// complained about nor anyone in their reporting line (HR first, else the CEO).
+model StaffGrievance {
+  id                String    @id @default(uuid())
+  raisedByStaffId   String
+  aboutStaffId      String?
+  /// A key from GRIEVANCE_CATEGORIES.
+  category          String
+  /// Short, about the job only (max 300 characters).
+  summary           String
+  ownerStaffId      String
+  dueAt             DateTime
+  /// open, in_progress, closed
+  status            String    @default("open")
+  /// resolved, upheld, not_upheld, withdrawn
+  outcome           String?
+  outcomeNote       String?
+  closedAt          DateTime?
+  createdByStaffId  String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([ownerStaffId, status])
+  @@index([aboutStaffId])
+  @@index([raisedByStaffId])
+}
+
+/// HR cases (plan PR 26): a POSH case, the minimum only. No text of the complaint is kept here (it stays on
+/// the Internal Committee's own paper file). Only the CEO and committee members open it, and every view is audited.
+model PoshCase {
+  id                String    @id @default(uuid())
+  complainantStaffId String
+  respondentStaffId String
+  receivedAt        DateTime
+  inquiryDueAt      DateTime
+  /// received, inquiry, concluded
+  status            String    @default("received")
+  /// substantiated, not_substantiated, withdrawn
+  outcome           String?
+  concludedAt       DateTime?
+  createdByStaffId  String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([status])
+  @@index([complainantStaffId])
+  @@index([respondentStaffId])
 }

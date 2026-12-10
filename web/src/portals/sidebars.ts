@@ -239,6 +239,13 @@ export const hrSidebar: SidebarConfig = {
         { screen: 'HR-People', label: 'nav.hrPeople', icon: 'teamAndAccess' },
       ],
     },
+    {
+      label: 'navSection.hrCases',
+      items: [
+        { screen: 'HR-Discipline', label: 'nav.hrDiscipline', icon: 'flags' },
+        { screen: 'HR-Grievances', label: 'nav.hrGrievances', icon: 'requests' },
+      ],
+    },
   ],
 };
 
