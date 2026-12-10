@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { PaymentService } from './payment.service';
+import { BankStatementImportService } from './bank-statement-import.service';
 import { PaymentFilterDto } from './dto/payment-filter.dto';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
@@ -45,6 +46,7 @@ export class PaymentController {
     private readonly paymentService: PaymentService,
     private readonly upiCollectionService: UpiCollectionService,
     private readonly pricing: PricingService,
+    private readonly statements: BankStatementImportService,
   ) {}
 
   @Get('request/:token')
@@ -194,6 +196,26 @@ export class PaymentController {
     // 5 Dec 2026 (S9): the one UTR shape check every money form uses (spaces from a statement ignored).
     if (typeof body?.bankUtr === 'string' && body.bankUtr.trim()) assertUtrShape(body.bankUtr);
     return this.paymentService.recordManualBankCredit(body, req.user.sub);
+  }
+
+  /** 10 Dec 2026: what a bank statement CSV would add, line by line. Adds nothing. */
+  @Post('bank-credits/statement/preview')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermission('payment', 'write')
+  @RequireRoles('ceo', 'finance')
+  async previewStatement(@Body() body: { csv?: unknown }) {
+    return this.statements.preview(body?.csv);
+  }
+
+  /** 10 Dec 2026: adds every new credit of a bank statement CSV, each through the same checks as a typed one. */
+  @Post('bank-credits/statement/import')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermission('payment', 'write')
+  @RequireRoles('ceo', 'finance')
+  async importStatement(@Body() body: { csv?: unknown }, @Req() req: Request & { user: JwtPayload }) {
+    return this.statements.import(body?.csv, req.user.sub);
   }
 
   @Get('bank-credits')

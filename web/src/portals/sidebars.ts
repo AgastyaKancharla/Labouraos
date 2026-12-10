@@ -51,6 +51,7 @@ export const ceoSidebar: SidebarConfig = {
       items: [
         { screen: 'C-Team', label: 'nav.teamAndAccess', icon: 'teamAndAccess' },
         { screen: 'C-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
+        { screen: 'C-CallAgents', label: 'nav.callingAgents', icon: 'callCenter' },
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
         { screen: 'C-System', label: 'nav.systemHealth', icon: 'systemHealth' },
