@@ -165,7 +165,7 @@ describe('The chat on an audit (audit feedback PR 3b)', () => {
     expect((await get(finance, `/quality/audits/${a.id}/messages`)).status).toBe(403);
     expect((await post(finance, `/quality/audits/${a.id}/messages`, { text: 'hi' })).status).toBe(403);
     expect((await get(agent, `/quality/audits/${a.id}/messages`)).status).toBe(403);
-    expect((await post(lead, `/me/quality/${a.id}/messages`, { text: 'hi' })).status).toBe(403);
+    expect((await post(lead, `/me/quality/${a.id}/messages`, { text: 'hi' })).status).toBe(404); // a Team Lead's own door: this is not his audit
     expect((await post(manager, `/me/quality/${a.id}/messages`, { text: 'hi' })).status).toBe(403);
   });
 

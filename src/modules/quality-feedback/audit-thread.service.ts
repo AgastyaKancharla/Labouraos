@@ -12,7 +12,7 @@ const DAY_MS = 24 * 3600 * 1000;
 export const THREAD_MAX_CHARS = 500;
 /** A review in one of these states keeps the audit's chat open until it is decided. */
 const OPEN_REVIEW = ['open', 'with_manager'];
-const AGENT_ROLES = ['call_agent', 'field_agent'];
+const AGENT_ROLES = ['call_agent', 'field_agent', 'team_lead'];
 
 export interface ThreadViewer {
   id: string;

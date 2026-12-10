@@ -33,7 +33,8 @@ import { AUDIT_SUBJECT, QualityBellsService } from './quality-bells.service';
 
 const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
-const AGENT_ROLES = ['call_agent', 'field_agent'];
+/** Who may ask for a review of an audit of his own calls (a Team Lead may, when the auditor or the Manager wrote it). */
+const AGENT_ROLES = ['call_agent', 'field_agent', 'team_lead'];
 const OPEN_STATES = ['open', 'with_manager'];
 /** The Team Lead may send a decided review to the Manager within this many working days of the decision. */
 export const REVIEW_ESCALATE_WORKING_DAYS = 2;
@@ -203,7 +204,7 @@ export class QualityReviewService implements OnModuleInit {
       throw notYours;
     }
     if (viewer.role === 'team_lead') {
-      if (review.auditorStaffId === viewer.id || review.deciderStaffId === viewer.id) return 'team_lead';
+      if (review.auditorStaffId === viewer.id || review.deciderStaffId === viewer.id || agentId === viewer.id) return 'team_lead';
       if (await new OwnTeam(this.prisma).includesAny(viewer.id, [agentId])) return 'team_lead';
       throw notYours;
     }
@@ -296,7 +297,7 @@ export class QualityReviewService implements OnModuleInit {
     let scope: Prisma.CallQualityReviewWhereInput;
     if (viewer.role === 'ceo') scope = {};
     else if (viewer.role === 'manager') scope = { OR: [{ agentStaffId: { in: await managerTreeIds(this.prisma, viewer.id) } }, { deciderStaffId: viewer.id }, { managerStaffId: viewer.id }] };
-    else if (viewer.role === 'team_lead') scope = { OR: [{ agentStaffId: { in: await new OwnTeam(this.prisma).memberIds(viewer.id) } }, { auditorStaffId: viewer.id }] };
+    else if (viewer.role === 'team_lead') scope = { OR: [{ agentStaffId: { in: await new OwnTeam(this.prisma).memberIds(viewer.id) } }, { auditorStaffId: viewer.id }, { agentStaffId: viewer.id }] };
     else if (viewer.role === 'quality_auditor') scope = { OR: [{ deciderStaffId: viewer.id }, { auditorStaffId: viewer.id }] };
     else throw new ForbiddenException('Reviews are for the people who decide them');
     const statusWhere: Prisma.CallQualityReviewWhereInput = status === 'all' ? {} : status === 'open' ? { status: { in: OPEN_STATES } } : { status };
@@ -410,7 +411,7 @@ export class QualityReviewService implements OnModuleInit {
     let escalate = false;
     let escalateUntil: Date | null = null;
     let agree = false;
-    if (side === 'team_lead' && review.status === 'decided' && review.auditorDecidedAt && (await new OwnTeam(this.prisma).includesAny(viewer.id, [review.agentStaffId]))) {
+    if (side === 'team_lead' && review.status === 'decided' && review.auditorDecidedAt && (review.agentStaffId === viewer.id || (await new OwnTeam(this.prisma).includesAny(viewer.id, [review.agentStaffId])))) {
       agree = true;
       if (review.managerStaffId) {
         escalateUntil = await this.escalateUntil(review.auditorDecidedAt);
@@ -600,7 +601,8 @@ export class QualityReviewService implements OnModuleInit {
   private async teamLeadOf(viewer: ReviewViewer, review: ReviewWithAudit) {
     if (viewer.role !== 'team_lead') throw new ForbiddenException('Only the agent’s Team Lead can do this');
     await this.side(viewer, review);
-    if (!(await new OwnTeam(this.prisma).includesAny(viewer.id, [review.agentStaffId]))) throw new ForbiddenException('Only the agent’s Team Lead can do this');
+    // The Team Lead of the agent, or a Team Lead whose own audit it is (he may agree, or ask the Manager to look again).
+    if (review.agentStaffId !== viewer.id && !(await new OwnTeam(this.prisma).includesAny(viewer.id, [review.agentStaffId]))) throw new ForbiddenException('Only the agent’s Team Lead can do this');
   }
 
   /** POST /quality/reviews/:id/agree — the Team Lead agrees with the decision: the review is closed. */

@@ -313,8 +313,8 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   vacancy_owner_changed: { call_agent: '', field_agent: '', team_lead: 'work', manager: 'pipeline', ceo: 'vacancies' },
   whatsapp_problem: { ceo: '', finance: '' },
   // Audit feedback to agents: "My quality" in the call agent console; Laboura Field shows the bell text (no web link).
-  quality_audit_shared: { call_agent: 'quality/:id' },
-  quality_audit_failed: { call_agent: 'quality/:id' },
+  quality_audit_shared: { call_agent: 'quality/:id', team_lead: 'my-quality/:id' },
+  quality_audit_failed: { call_agent: 'quality/:id', team_lead: 'my-quality/:id' },
   quality_agent_audited: { team_lead: 'quality?agent=:staffId' },
   quality_coaching_due: { team_lead: 'agents/:staffId' },
   quality_weekly_summary: { call_agent: 'quality', team_lead: 'my-quality', field_agent: '' },

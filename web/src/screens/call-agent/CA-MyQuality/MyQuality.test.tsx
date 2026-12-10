@@ -93,4 +93,13 @@ describe('My quality (call agent, audit feedback 9 Dec 2026)', () => {
     renderScreen(<MyQuality />, path);
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
   });
+
+  it('works in the Team Lead portal for the audits of his own calls: rows open his own /my-quality page', async () => {
+    mockApi({ 'GET /me/quality': list([auditRow({ id: 'a7', auditLabel: 'Manager spot check', by: { name: 'Anil', role: 'manager' } })]), 'GET /notifications/bell': bell });
+    signInAs('team_lead');
+    renderScreen(<MyQuality />, { portal: 'team-lead', path: '/team-lead/my-quality' });
+    const row = await screen.findByTestId('audit-row-a7');
+    expect(row).toHaveAttribute('href', '/team-lead/my-quality/a7');
+    expect(within(row).getByText(/Manager spot check · Anil/)).toBeInTheDocument();
+  });
 });

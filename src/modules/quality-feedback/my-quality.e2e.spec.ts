@@ -137,8 +137,11 @@ describe('My quality: an agent reads the audits of his own calls (audit feedback
     await app.close();
   });
 
-  it('is for call agents and field agents only: everyone else is 403, nobody signed in is 401', async () => {
-    for (const person of [ceo, finance, manager, lead]) {
+  it('is for agents (and Team Leads, for their own calls) only: everyone else is 403, nobody signed in is 401', async () => {
+    // A Team Lead may read audits of his OWN calls (part 8): another person's audit is 404 for him, never data.
+    expect((await get(lead, '/me/quality')).status).toBe(200);
+    expect((await get(lead, '/me/quality/some-id')).status).toBe(404);
+    for (const person of [ceo, finance, manager]) {
       expect([person.role, (await get(person, '/me/quality')).status]).toEqual([person.role, 403]);
       expect((await get(person, '/me/quality/some-id')).status).toBe(403);
       expect((await post(person, '/me/quality/some-id/acknowledge')).status).toBe(403);
