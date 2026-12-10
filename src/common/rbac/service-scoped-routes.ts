@@ -14,6 +14,47 @@ export interface ServiceScopedRoute {
 }
 
 export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
+  // ---------------------------------------------------------------- Complaints (10 Dec 2026)
+  'ComplaintsController.detail': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints detail: another team's complaint is 404",
+  },
+  'ComplaintsController.acknowledge': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints acknowledge: another team's complaint is 404",
+  },
+  'ComplaintsController.note': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints note: another team's complaint is 404",
+  },
+  'ComplaintsController.status': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints status: another team's complaint is 404",
+  },
+  'ComplaintsController.resolve': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints resolve: another team's complaint is 404",
+  },
+  'ComplaintsController.close': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints close: another team's complaint is 404",
+  },
+  'ComplaintsController.reopen': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints reopen: another team's complaint is 404",
+  },
+  'ComplaintsController.reroute': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints reroute: another team's complaint is 404",
+  },
   // ---------------------------------------------------------------- WhatsApp conversations and partner leads (rev 202, 21 Nov)
   'WhatsAppInboxController.thread': {
     reason: "A call agent reads only conversations assigned to him; a Team Lead or Manager their team's and the unassigned ones (WhatsAppInboxService.visibleWhere); anything else is 404.",
