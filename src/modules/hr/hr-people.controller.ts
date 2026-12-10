@@ -7,6 +7,7 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { HrAuditInterceptor } from './hr-audit.interceptor';
+import { HrChecklistService } from './hr-checklist.service';
 import { HrPeopleService } from './hr-people.service';
 import { MAX_STAFF_DOCUMENT_BYTES, StaffDocumentUpload } from './staff-document.storage';
 
@@ -22,7 +23,10 @@ type AuthedRequest = Request & { user: JwtPayload };
 @RequireRoles('hr', 'ceo')
 @UseInterceptors(PiiMaskingInterceptor, HrAuditInterceptor)
 export class HrPeopleController {
-  constructor(private readonly people: HrPeopleService) {}
+  constructor(
+    private readonly people: HrPeopleService,
+    private readonly checklists: HrChecklistService,
+  ) {}
 
   @Get()
   @RequireRoles('hr', 'ceo')
@@ -78,5 +82,18 @@ export class HrPeopleController {
   @RequireRoles('hr', 'ceo')
   reveal(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: { field?: unknown }) {
     return this.people.reveal(id, body?.field, { id: req.user.sub, role: req.user.role }, new Date());
+  }
+
+  /** One person's onboarding or exit checklist (HR wave 3). */
+  @Get(':id/checklist/:list')
+  @RequireRoles('hr', 'ceo')
+  checklist(@Param('id', ParseUUIDPipe) id: string, @Param('list') list: string) {
+    return this.checklists.forPerson(id, list, new Date());
+  }
+
+  @Put(':id/checklist/:list/:key')
+  @RequireRoles('hr', 'ceo')
+  markStep(@Param('id', ParseUUIDPipe) id: string, @Param('list') list: string, @Param('key') key: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    return this.checklists.mark(id, list, key, body, { id: req.user.sub, role: req.user.role }, new Date());
   }
 }

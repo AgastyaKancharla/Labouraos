@@ -29,6 +29,7 @@ const ADMITTED = [
   'POST /complaints/:id/reroute',
   // The HR console.
   'GET /hr/overview',
+  'GET /hr/checklists',
   'GET /hr/people/',
   'GET /hr/people/:id',
   'PUT /hr/people/:id/profile',
@@ -37,6 +38,8 @@ const ADMITTED = [
   'GET /hr/people/:id/documents/:kind/file',
   'DELETE /hr/people/:id/documents/:kind/file',
   'POST /hr/people/:id/reveal',
+  'GET /hr/people/:id/checklist/:list',
+  'PUT /hr/people/:id/checklist/:list/:key',
 ];
 
 describe('the hr role is denied everywhere it was not given', () => {

@@ -1,0 +1,244 @@
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { AuditService } from '../../common/audit/audit.service';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { PricingService } from '../pricing/pricing.service';
+import { CHECKLIST_ROLES } from './joining-checklist';
+import { DocRow, HrActor, ProfileRow, checklistView, parseDay, parseText } from './hr-people.service';
+import {
+  CALENDAR_REACH_DAYS,
+  ChecklistFacts,
+  ChecklistList,
+  ChecklistView,
+  DueCalendar,
+  StoredStep,
+  addCalendarDays,
+  buildChecklist,
+  checklistDef,
+  isChecklistList,
+  istDate,
+} from './staff-checklist';
+
+const BOARD_LIMIT = 300;
+/** A new joiner stays on the onboarding board this long after joining while steps are open. */
+const ONBOARDING_WINDOW_DAYS = 90;
+/** A person whose account was closed stays on the exit board this long while steps are open. */
+const EXIT_WINDOW_DAYS = 60;
+const STATUSES = ['done', 'not_needed', 'open'] as const;
+
+interface PersonRow {
+  id: string;
+  code: string;
+  name: string;
+  role: string;
+  status: string;
+  joinedOn: Date | null;
+  deactivatedAt: Date | null;
+}
+
+export interface BoardRow {
+  id: string;
+  code: string;
+  name: string;
+  role: string;
+  status: string;
+  joinedOn: string | null;
+  lastWorkingOn: string | null;
+  required: number;
+  done: number;
+  open: number;
+  late: number;
+  lateKeys: string[];
+  next: { label: string; dueOn: string | null; late: boolean } | null;
+}
+
+function day(value: Date | null): string | null {
+  return value ? value.toISOString().slice(0, 10) : null;
+}
+
+/**
+ * HR-Onboarding and the exit list (HR wave 3, plan 4.5 and 4.9). The lists are in code (`staff-checklist.ts`);
+ * this service gathers what the system can see, keeps HR's manual answers and works out the timers. Staff
+ * records only: no salary, no customer data, never the CEO's own record. Every change is audited by list,
+ * step and answer (never a note's text).
+ */
+@Injectable()
+export class HrChecklistService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly pricing: PricingService,
+  ) {}
+
+  /** One person's list. */
+  async forPerson(staffId: string, list: unknown, now: Date): Promise<ChecklistView> {
+    const kind = this.parseList(list);
+    const staff = await this.findPerson(staffId);
+    const views = await this.viewsFor([staff], now);
+    return views.get(staff.id)![kind];
+  }
+
+  /** HR marks one step. `open` takes an answer back. */
+  async mark(staffId: string, list: unknown, key: string, body: Record<string, unknown>, actor: HrActor, now: Date): Promise<ChecklistView> {
+    const kind = this.parseList(list);
+    const staff = await this.findPerson(staffId);
+    const def = checklistDef(kind, key);
+    if (!def) throw new BadRequestException('Unknown step');
+    const input = body ?? {};
+    const unknown = Object.keys(input).filter((k) => !['status', 'note', 'onDate'].includes(k));
+    if (unknown.length) throw new BadRequestException(`Cannot set: ${unknown.join(', ')}`);
+    const status = input.status;
+    if (typeof status !== 'string' || !(STATUSES as readonly string[]).includes(status)) throw new BadRequestException(`Status must be one of ${STATUSES.join(', ')}`);
+    const view = (await this.viewsFor([staff], now)).get(staff.id)![kind];
+    if (!view.steps.some((s) => s.key === key)) throw new BadRequestException('That step is not asked of this role');
+
+    if (status === 'open') {
+      await this.prisma.staffChecklistItem.deleteMany({ where: { staffId, list: kind, key } });
+    } else {
+      if (status === 'done' && def.kind === 'auto') throw new BadRequestException('The system ticks this step by itself');
+      if (status === 'not_needed' && !def.allowNotNeeded) throw new BadRequestException('This step cannot be marked not needed');
+      const note = parseText(input.note ?? null, 'Note', 2, 200);
+      if (status === 'not_needed' && !note) throw new BadRequestException('Write a short reason');
+      const onDate = parseDay(input.onDate ?? null, 'Date');
+      if (def.needsDate && status === 'done' && !onDate) throw new BadRequestException('Enter the last working day');
+      if (onDate && !def.needsDate) throw new BadRequestException('This step has no date');
+      if (onDate) {
+        const latest = addCalendarDays(istDate(now), 366);
+        const earliest = staff.joinedOn ?? new Date('2020-01-01T00:00:00.000Z');
+        if (onDate.getTime() > latest.getTime()) throw new BadRequestException('That date is too far ahead');
+        if (onDate.getTime() < earliest.getTime()) throw new BadRequestException('The last working day cannot be before the joining date');
+      }
+      await this.prisma.staffChecklistItem.upsert({
+        where: { staffId_list_key: { staffId, list: kind, key } },
+        create: { staffId, list: kind, key, status, note, onDate, doneByStaffId: actor.id, doneAt: now },
+        update: { status, note, onDate, doneByStaffId: actor.id, doneAt: now },
+      });
+    }
+    await this.audit.log({ actorId: actor.id, action: 'hr.checklist_marked', entityType: 'StaffChecklistItem', entityCode: staff.code, changedFields: [kind, key, status] });
+    return (await this.viewsFor([staff], now)).get(staff.id)![kind];
+  }
+
+  /** The board: everyone whose onboarding (or exit) still has an open step, most late first. */
+  async board(list: unknown, now: Date): Promise<{ list: ChecklistList; total: number; rows: BoardRow[] }> {
+    const kind = this.parseList(list);
+    const today = istDate(now);
+    const roleFilter = { in: [...CHECKLIST_ROLES] };
+    let people: PersonRow[];
+    if (kind === 'onboarding') {
+      people = await this.prisma.staff.findMany({
+        where: { role: roleFilter, status: { not: 'deactivated' }, OR: [{ status: 'pending_invite' }, { joinedOn: { gte: addCalendarDays(today, -ONBOARDING_WINDOW_DAYS) } }] },
+        select: { id: true, code: true, name: true, role: true, status: true, joinedOn: true, deactivatedAt: true },
+        orderBy: { name: 'asc' },
+        take: BOARD_LIMIT,
+      });
+    } else {
+      const resigned = await this.prisma.staffChecklistItem.findMany({ where: { list: 'exit', key: 'resignation_recorded', status: 'done' }, select: { staffId: true } });
+      people = await this.prisma.staff.findMany({
+        where: {
+          role: roleFilter,
+          OR: [{ id: { in: resigned.map((r) => r.staffId) } }, { status: 'deactivated', deactivatedAt: { gte: addCalendarDays(today, -EXIT_WINDOW_DAYS) } }],
+        },
+        select: { id: true, code: true, name: true, role: true, status: true, joinedOn: true, deactivatedAt: true },
+        orderBy: { name: 'asc' },
+        take: BOARD_LIMIT,
+      });
+    }
+    const views = await this.viewsFor(people, now);
+    const rows: BoardRow[] = [];
+    for (const p of people) {
+      const v = views.get(p.id)![kind];
+      if (v.complete) continue;
+      const open = v.steps.filter((s) => s.required && s.state === 'open');
+      const first = open.find((s) => s.late) ?? open[0];
+      rows.push({
+        id: p.id,
+        code: p.code,
+        name: p.name,
+        role: p.role,
+        status: p.status,
+        joinedOn: day(p.joinedOn),
+        lastWorkingOn: v.lastWorkingOn,
+        required: v.requiredCount,
+        done: v.requiredDone,
+        open: v.openCount,
+        late: v.lateCount,
+        lateKeys: v.steps.filter((s) => s.late).map((s) => s.key),
+        next: first ? { label: first.label, dueOn: first.dueOn, late: first.late } : null,
+      });
+    }
+    rows.sort((a, b) => b.late - a.late || a.name.localeCompare(b.name));
+    return { list: kind, total: rows.length, rows };
+  }
+
+  /** Counts for HR-Home: people with a late ESI registration and people whose exit is still open. */
+  async dueCounts(now: Date): Promise<{ esiTimers: number; exitsInProgress: number }> {
+    const [onboarding, exits] = await Promise.all([this.board('onboarding', now), this.board('exit', now)]);
+    return { esiTimers: onboarding.rows.filter((r) => r.lateKeys.includes('esi_enrolment')).length, exitsInProgress: exits.total };
+  }
+
+  // ------------------------------------------------------------------ gathering
+
+  private parseList(list: unknown): ChecklistList {
+    if (!isChecklistList(list)) throw new BadRequestException('List must be onboarding or exit');
+    return list;
+  }
+
+  private async findPerson(staffId: string): Promise<PersonRow> {
+    const staff = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { id: true, code: true, name: true, role: true, status: true, joinedOn: true, deactivatedAt: true } });
+    // The CEO's record is not HR's, and a role without a joining file has no checklist.
+    if (!staff || !(CHECKLIST_ROLES as readonly string[]).includes(staff.role)) throw new NotFoundException('Staff member not found');
+    return staff;
+  }
+
+  private async calendar(now: Date): Promise<DueCalendar> {
+    const policy = await this.pricing.current();
+    const from = addCalendarDays(istDate(now), -ONBOARDING_WINDOW_DAYS);
+    const to = addCalendarDays(istDate(now), CALENDAR_REACH_DAYS + 366);
+    const holidays = await this.prisma.holiday.findMany({ where: { date: { gte: from, lte: to } }, select: { date: true } });
+    return { weeklyOffDays: policy.weeklyOffDays, holidays: new Set(holidays.map((h) => h.date.toISOString().slice(0, 10))) };
+  }
+
+  /** Both lists for each person, from a handful of queries (not one per person). */
+  private async viewsFor(people: PersonRow[], now: Date): Promise<Map<string, Record<ChecklistList, ChecklistView>>> {
+    const ids = people.map((p) => p.id);
+    const [docs, profiles, devices, banks, routing, stored, cal] = await Promise.all([
+      this.prisma.staffDocument.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, kind: true, status: true, note: true, expiresOn: true, checkedAt: true } }),
+      this.prisma.staffProfile.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, dateOfBirth: true, emergencyNameEnc: true, emergencyPhoneEnc: true, uan: true, esiNumber: true } }),
+      this.prisma.staffDevice.findMany({ where: { staffId: { in: ids }, status: 'approved' }, select: { staffId: true } }),
+      this.prisma.staffSalaryAccount.findMany({ where: { staffId: { in: ids } }, select: { staffId: true } }),
+      this.prisma.staff.findMany({ where: { id: { in: ids }, callRoutingPhone: { not: null } }, select: { id: true } }),
+      this.prisma.staffChecklistItem.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, list: true, key: true, status: true, note: true, onDate: true, doneAt: true } }),
+      this.calendar(now),
+    ]);
+    const docsBy = new Map<string, DocRow[]>();
+    for (const d of docs) docsBy.set(d.staffId, [...(docsBy.get(d.staffId) ?? []), d]);
+    const profileBy = new Map(profiles.map((p) => [p.staffId, p]));
+    const deviceSet = new Set(devices.map((d) => d.staffId));
+    const bankSet = new Set(banks.map((b) => b.staffId));
+    const routingSet = new Set(routing.map((r) => r.id));
+    const storedBy = new Map<string, StoredStep[]>();
+    for (const s of stored) storedBy.set(`${s.staffId}:${s.list}`, [...(storedBy.get(`${s.staffId}:${s.list}`) ?? []), s]);
+
+    const out = new Map<string, Record<ChecklistList, ChecklistView>>();
+    for (const p of people) {
+      const profile = profileBy.get(p.id);
+      const file = checklistView(p.role, docsBy.get(p.id) ?? [], (profile as ProfileRow | undefined) ?? null);
+      const facts: ChecklistFacts = {
+        role: p.role,
+        status: p.status,
+        joinedOn: p.joinedOn,
+        deactivatedAt: p.deactivatedAt,
+        deviceApproved: deviceSet.has(p.id),
+        routingSet: routingSet.has(p.id),
+        bankSet: bankSet.has(p.id),
+        hasUan: Boolean(profile?.uan),
+        hasEsiNumber: Boolean(profile?.esiNumber),
+        joiningFile: { required: file.requiredCount, done: file.requiredDone },
+      };
+      out.set(p.id, {
+        onboarding: buildChecklist('onboarding', facts, storedBy.get(`${p.id}:onboarding`) ?? [], cal, now),
+        exit: buildChecklist('exit', facts, storedBy.get(`${p.id}:exit`) ?? [], cal, now),
+      });
+    }
+    return out;
+  }
+}

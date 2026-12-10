@@ -71,3 +71,58 @@ export const STATUS_NAME: Record<string, string> = {
   pending_invite: 'Not signed in yet',
   deactivated: 'Left',
 };
+
+/** GET /hr/people/:id/checklist/:list (HR wave 3). No salary and no file path. */
+export type HrChecklistListKey = 'onboarding' | 'exit';
+
+export interface HrChecklistStep {
+  key: string;
+  label: string;
+  help: string | null;
+  kind: 'auto' | 'manual';
+  required: boolean;
+  allowNotNeeded: boolean;
+  needsDate: boolean;
+  state: 'done' | 'open' | 'not_needed';
+  note: string | null;
+  onDate: string | null;
+  dueOn: string | null;
+  late: boolean;
+  doneAt: string | null;
+  detail: string | null;
+}
+
+export interface HrChecklist {
+  list: HrChecklistListKey;
+  started: boolean;
+  lastWorkingOn: string | null;
+  steps: HrChecklistStep[];
+  requiredCount: number;
+  requiredDone: number;
+  openCount: number;
+  lateCount: number;
+  complete: boolean;
+}
+
+/** GET /hr/checklists?list=onboarding|exit */
+export interface HrBoardRow {
+  id: string;
+  code: string;
+  name: string;
+  role: string;
+  status: string;
+  joinedOn: string | null;
+  lastWorkingOn: string | null;
+  required: number;
+  done: number;
+  open: number;
+  late: number;
+  lateKeys: string[];
+  next: { label: string; dueOn: string | null; late: boolean } | null;
+}
+
+export interface HrBoardResponse {
+  list: HrChecklistListKey;
+  total: number;
+  rows: HrBoardRow[];
+}
