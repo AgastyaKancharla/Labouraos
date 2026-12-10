@@ -354,7 +354,7 @@ describe('My quality: an agent reads the audits of his own calls (audit feedback
     expect(JSON.stringify(res.body)).not.toContain('PRIVATE-NOTE-TEXT');
   });
 
-  it('a field agent reads his own audits too, but has no player; his recording link is refused', async () => {
+  it('a field agent reads his own audits and plays his own audited call (audit feedback part 9); another agent\'s call stays refused', async () => {
     const c = await call(fielder);
     const saved = await audit(lead, c);
     const list = await get(fielder, '/me/quality');
@@ -362,8 +362,11 @@ describe('My quality: an agent reads the audits of his own calls (audit feedback
     expect(list.body.audits.map((r: { id: string }) => r.id)).toEqual([saved.id]);
     const detail = await get(fielder, `/me/quality/${saved.id}`);
     expect(detail.status).toBe(200);
-    expect(detail.body.call).toMatchObject({ hasRecording: true, canPlay: false });
-    expect((await get(fielder, `/calls/${c.id}/recording`)).status).toBe(403);
+    expect(detail.body.call).toMatchObject({ hasRecording: true, canPlay: true });
+    expect((await get(fielder, `/calls/${c.id}/recording`)).status).toBe(200);
+    const other = await call(agentB);
+    await audit(lead, other);
+    expect((await get(fielder, `/calls/${other.id}/recording`)).status).toBe(403);
     expect((await get(agent, `/me/quality/${saved.id}`)).status).toBe(404);
   });
 
