@@ -1,3 +1,5 @@
+> **UPDATE (owner decision, 10 Dec 22:35 IST): tonight uses the existing Supabase project "Laboura Production" (free plan) for database AND storage, NOT the throwaway local Postgres or the aws-test-* buckets described below. He buys Supabase Pro on Fri 11 Dec. Everything else in this plan stands. Test accounts created tonight must be wiped before Monday.**
+
 # Laboura on AWS Lightsail: plan for tonight's customer-app test and for Monday
 
 Written Thu 10 Dec 2026, about 22:45 IST. Planner only: nothing was changed, pushed, merged or deployed. No secrets in this file.
