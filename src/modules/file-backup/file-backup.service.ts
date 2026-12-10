@@ -39,6 +39,10 @@ export interface FileBackupResult {
   perBucket: BucketResult[];
 }
 
+/** The settings that name the backup place (both empty = the copy is off). */
+export const BACKUP_URL_SETTING = 'BACKUP_SUPABASE_URL';
+export const BACKUP_KEY_SETTING = 'BACKUP_SUPABASE_SERVICE_ROLE_KEY';
+
 /** The buckets whose files are copied. A bucket that does not exist (yet) is skipped. Staff papers (HR) live in the agreements bucket under staff-docs/, so they are covered. */
 export function backupBuckets(env: NodeJS.ProcessEnv = process.env): string[] {
   return [
@@ -53,8 +57,8 @@ export function backupBuckets(env: NodeJS.ProcessEnv = process.env): string[] {
 export function storesFromEnv(env: NodeJS.ProcessEnv = process.env): FileBackupStores | null {
   const url = env.SUPABASE_URL?.trim();
   const key = env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  const backupUrl = env.BACKUP_SUPABASE_URL?.trim();
-  const backupKey = env.BACKUP_SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const backupUrl = env[BACKUP_URL_SETTING]?.trim();
+  const backupKey = env[BACKUP_KEY_SETTING]?.trim();
   if (!url || !key || !backupUrl || !backupKey) return null;
   // Copying a project onto itself would do nothing useful and could delete files.
   if (url.replace(/\/$/, '') === backupUrl.replace(/\/$/, '')) return null;
