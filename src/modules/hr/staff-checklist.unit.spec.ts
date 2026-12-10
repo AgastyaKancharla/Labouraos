@@ -1,0 +1,84 @@
+import { addWorkingDays, buildChecklist, ChecklistFacts, defsFor, DueCalendar, StoredStep } from './staff-checklist';
+
+const cal: DueCalendar = { weeklyOffDays: [0], holidays: new Set(['2026-12-25']) };
+const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
+const NOW = new Date('2026-12-20T06:00:00.000Z'); // 11:30 IST, Sunday 20 Dec
+
+const facts = (over: Partial<ChecklistFacts> = {}): ChecklistFacts => ({
+  role: 'call_agent',
+  status: 'active',
+  joinedOn: d('2026-12-01'),
+  deactivatedAt: null,
+  deviceApproved: true,
+  routingSet: true,
+  bankSet: true,
+  hasUan: false,
+  hasEsiNumber: false,
+  joiningFile: { required: 10, done: 10 },
+  ...over,
+});
+const row = (key: string, status: string, extra: Partial<StoredStep> = {}): StoredStep => ({ key, status, note: null, onDate: null, doneAt: NOW, ...extra });
+const step = (v: ReturnType<typeof buildChecklist>, key: string) => v.steps.find((s) => s.key === key)!;
+
+describe('staff checklist rules', () => {
+  it('asks the phone step of call agents only', () => {
+    expect(defsFor('onboarding', 'call_agent').some((s) => s.key === 'phone_routing_set')).toBe(true);
+    expect(defsFor('onboarding', 'field_agent').some((s) => s.key === 'phone_routing_set')).toBe(false);
+    expect(defsFor('onboarding', 'ceo')).toEqual([]);
+  });
+
+  it('ticks the steps the system can see by itself', () => {
+    const v = buildChecklist('onboarding', facts({ status: 'pending_invite', deviceApproved: false, bankSet: false, joiningFile: { required: 10, done: 4 } }), [], cal, NOW);
+    expect(step(v, 'login_created').state).toBe('done');
+    expect(step(v, 'first_sign_in').state).toBe('open');
+    expect(step(v, 'device_approved').state).toBe('open');
+    expect(step(v, 'bank_account_set').state).toBe('open');
+    expect(step(v, 'joining_file_complete')).toMatchObject({ state: 'open', detail: '4 of 10' });
+    const ok = buildChecklist('onboarding', facts(), [], cal, NOW);
+    expect(step(ok, 'first_sign_in').state).toBe('done');
+    expect(step(ok, 'joining_file_complete').state).toBe('done');
+  });
+
+  it('shows the ESI timer: due 10 days after joining and late the day after', () => {
+    const open = buildChecklist('onboarding', facts({ joinedOn: d('2026-12-10') }), [], cal, NOW);
+    expect(step(open, 'esi_enrolment')).toMatchObject({ state: 'open', dueOn: '2026-12-20', late: false });
+    const late = buildChecklist('onboarding', facts({ joinedOn: d('2026-12-09') }), [], cal, NOW);
+    expect(step(late, 'esi_enrolment')).toMatchObject({ dueOn: '2026-12-19', late: true });
+    expect(late.lateCount).toBe(1);
+    const done = buildChecklist('onboarding', facts({ joinedOn: d('2026-12-09'), hasEsiNumber: true }), [], cal, NOW);
+    expect(step(done, 'esi_enrolment')).toMatchObject({ state: 'done', late: false, dueOn: null });
+    const notNeeded = buildChecklist('onboarding', facts({ joinedOn: d('2026-12-09') }), [row('esi_enrolment', 'not_needed', { note: 'Salary above the limit' })], cal, NOW);
+    expect(step(notNeeded, 'esi_enrolment')).toMatchObject({ state: 'not_needed', late: false });
+  });
+
+  it('a manual step follows its stored row, and the optional step never blocks being ready', () => {
+    const rows = ['offer_accepted', 'salary_approved', 'first_day_training'].map((k) => row(k, 'done'));
+    const v = buildChecklist('onboarding', facts({ hasUan: true, hasEsiNumber: true }), rows, cal, NOW);
+    expect(step(v, 'police_check').required).toBe(false);
+    expect(v.complete).toBe(true);
+    expect(v.openCount).toBe(0);
+    const missing = buildChecklist('onboarding', facts(), rows.slice(1), cal, NOW);
+    expect(step(missing, 'offer_accepted').state).toBe('open');
+    expect(missing.complete).toBe(false);
+  });
+
+  it('final pay is due 2 working days after the last day, skipping Sundays and holidays', () => {
+    // Thursday 24 Dec: Friday 25 is a holiday, Saturday 26 and Monday 28 are working days (Sunday off).
+    expect(addWorkingDays(d('2026-12-24'), 2, cal).toISOString().slice(0, 10)).toBe('2026-12-28');
+    expect(addWorkingDays(d('2026-12-18'), 2, cal).toISOString().slice(0, 10)).toBe('2026-12-21');
+    const v = buildChecklist('exit', facts({ status: 'active' }), [row('resignation_recorded', 'done', { onDate: d('2026-12-17') })], cal, NOW);
+    expect(v.started).toBe(true);
+    expect(v.lastWorkingOn).toBe('2026-12-17');
+    expect(step(v, 'final_pay_done')).toMatchObject({ dueOn: '2026-12-19', late: true });
+    expect(step(v, 'exit_letters_issued')).toMatchObject({ dueOn: '2026-12-27', late: false });
+    expect(step(v, 'work_handed_over').state).toBe('open');
+  });
+
+  it('an exit has not started until a resignation is recorded or the account is closed', () => {
+    expect(buildChecklist('exit', facts(), [], cal, NOW).started).toBe(false);
+    const closed = buildChecklist('exit', facts({ status: 'deactivated' }), [], cal, NOW);
+    expect(closed.started).toBe(true);
+    expect(step(closed, 'work_handed_over').state).toBe('done');
+    expect(step(closed, 'final_pay_done').dueOn).toBeNull();
+  });
+});

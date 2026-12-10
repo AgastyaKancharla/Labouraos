@@ -47,4 +47,29 @@ describe('No-bypass charges on C-Business', () => {
     await waitFor(() => expect(api.calls('POST /bypass-charges/c1/cancel')[0]?.body).toEqual({ reason: 'Owner showed the worker left on day 2' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Raise bypass charge' })).toBeDisabled());
   });
+
+  it('opens a charge\'s invoice from its signed link, and refunds a paid charge once (fee + penalty, with a reason)', async () => {
+    const api = mockApi({
+      'GET /bypass-charges/business/b1': [
+        { id: 'c1', code: 'BYP-00001', invoiceCode: 'INV-00042', jobSeeker: { id: 'js1', code: 'JS-00144', name: 'Prakash N' }, hiredOn: '2026-11-01', monthlySalaryPaise: 1500000, feePaise: 750000, penaltyPaise: 375000, gstPaise: 202500, totalPaise: 1327500, penaltyPercent: 50, reason: 'Seen there', status: 'paid', raisedAt: '2026-11-10T05:00:00Z', refund: null, invoicePath: '/bypass-charges/c1/invoice/copy?token=abc' },
+        { id: 'c2', code: 'BYP-00002', invoiceCode: 'INV-00043', jobSeeker: { id: 'js3', code: 'JS-00160', name: 'Latha' }, hiredOn: '2026-11-02', monthlySalaryPaise: 1500000, feePaise: 750000, penaltyPaise: 375000, gstPaise: 202500, totalPaise: 1327500, penaltyPercent: 50, reason: 'Seen there', status: 'paid', raisedAt: '2026-11-10T05:00:00Z', refund: { code: 'PAY-00077', status: 'approved', amountPaise: 1125000 }, invoicePath: '/bypass-charges/c2/invoice/copy?token=def' },
+      ],
+      'GET /bypass-charges/business/b1/candidates': { noBypassMonths: 12, penaltyPercent: 50, feePercent: 50, gstPercent: 18, rows: [] },
+      'POST /bypass-charges/c1/refund': { id: 'c1', refund: { id: 'r1', code: 'PAY-00078', amountPaise: 1125000, approved: true } },
+    });
+    signInAs('ceo');
+    renderScreen(<BypassChargesCard businessId="b1" />, { portal: 'ceo', path: '/ceo/businesses/b1' });
+    const links = await screen.findAllByRole('link', { name: 'Open invoice' });
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['/bypass-charges/c1/invoice/copy?token=abc', '/bypass-charges/c2/invoice/copy?token=def']);
+    // The charge that already has a refund shows it and offers no second refund.
+    expect(screen.getByText(/Refund PAY-00077/)).toBeInTheDocument();
+    expect(screen.getByText('Approved · Finance pays it')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Refund charge' })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Refund charge' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText(/Amount to refund/)).toHaveValue('11,250');
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), 'Owner proved he hired through us');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Refund the charge' }));
+    await waitFor(() => expect(api.calls('POST /bypass-charges/c1/refund')[0]?.body).toEqual({ amountPaise: 1125000, reason: 'Owner proved he hired through us' }));
+  });
 });

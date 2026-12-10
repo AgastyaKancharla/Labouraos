@@ -12,6 +12,8 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { IdService } from '../../common/id/id.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
+import { istDateKey } from '../signup-tracker/signup-timing';
+import { JoiningDateChangeService } from '../placement/joining-date-change.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { CandidateIntroductionService } from '../vacancy/candidate-introduction.service';
 import {
@@ -47,6 +49,7 @@ export class FollowUpService {
     private readonly candidateIntroService: CandidateIntroductionService,
     @Optional() private readonly jobSeekerService?: JobSeekerService,
     @Optional() private readonly reportingScope?: ReportingScopeService,
+    @Optional() private readonly joiningDates?: JoiningDateChangeService,
   ) {}
 
   /** Everyone below a Team Lead or Manager in the reporting line. */
@@ -238,6 +241,19 @@ export class FollowUpService {
     } else if (task.kind === 'joining_date_agree') {
       if (!(JOINING_DATE_ANSWERS as readonly string[]).includes(dto.answer as string)) {
         throw new BadRequestException(`Invalid answer '${dto.answer}' for a joining date call; use new_date_agreed once the new joining date is agreed`);
+      }
+      if (!task.relatedId) throw new BadRequestException('This task has no placement');
+      const placement = await this.prisma.placement.findUnique({ where: { id: task.relatedId }, select: { joiningDate: true } });
+      const current = placement?.joiningDate ? placement.joiningDate.toISOString().slice(0, 10) : null;
+      if (typeof dto.newJoiningDate === 'string' && dto.newJoiningDate) {
+        // The placement moves first (both people are told, the change is audited); a repeat of the same answer after a failed save does not move it again.
+        if (dto.newJoiningDate !== current) {
+          if (!this.joiningDates) throw new BadRequestException('The joining date cannot be changed here');
+          await this.joiningDates.change(task.relatedId, { joiningDate: dto.newJoiningDate, reason: dto.notes?.trim() || 'Agreed with the job seeker on the call' }, actorId, { now, closeTask: false });
+        }
+      } else if (!current || current < istDateKey(now.getTime())) {
+        // An older app sends no date: the task closes only once someone has moved the placement to a day that has not passed.
+        throw new BadRequestException('Pick the new joining date that was agreed on the call');
       }
     } else if (isRepeatBusinessKind(task.kind)) {
       if (!REPEAT_BUSINESS_ANSWERS.includes(dto.answer as RepeatBusinessAnswer)) {

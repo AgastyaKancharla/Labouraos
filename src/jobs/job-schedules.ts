@@ -26,6 +26,8 @@ export const DAILY_JOB_PATTERNS = {
   patternFlags: '0 1 * * *',
   /** Quiet hours: deletes and anonymises records past their keeping period. */
   retentionCleanup: '0 2 * * *',
+  /** After the clean-up, so a file deleted for retention is also removed from the copy the same night. */
+  fileBackup: '30 3 * * *',
   /** Before the working day, so agents see today's follow-up tasks at login. */
   followUp: '0 6 * * *',
   /** N3: after the follow-ups, so Team Leads see today's shortage tasks at login. */
@@ -34,6 +36,8 @@ export const DAILY_JOB_PATTERNS = {
   winBack: '30 6 * * *',
   /** Customer app v3 (6 Dec 2026): 9 AM, when the app's quiet hours end — "interviews today" to each business. */
   businessInterviewDay: '0 9 * * *',
+  /** HR data retention (plan 5.6): after the general retention clean-up, in quiet hours. Dry run until the lawyer confirms. */
+  hrRetention: '30 2 * * *',
 } as const;
 
 export type DailyJobName = keyof typeof DAILY_JOB_PATTERNS;

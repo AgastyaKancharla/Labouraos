@@ -14,7 +14,7 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { FilterPanel, SearchField, SelectFilter, useDebounced } from '../../ceo/_kit/kit';
 import { FormAction, maxChars, Note } from '../_kit/kit';
-import { AddFromStatement, SetAside } from '../_kit/statement';
+import { AddFromStatement, UploadStatement, SetAside } from '../_kit/statement';
 import { CorrectCredit, VoidCredit } from '../_kit/creditFix';
 import '../_kit/fin.css';
 
@@ -280,7 +280,7 @@ export default function Bank() {
         period={period}
         onPeriodChange={setPeriod}
         showSearch={false}
-        actions={<AddFromStatement />}
+        actions={<><AddFromStatement /><UploadStatement /></>}
       />
       <StatGrid>
         <StatTile label={d?.summary.lastClosedDay ? `Bank balance at close of ${dayLabel(d.summary.lastClosedDay)}` : 'Bank balance (no day closed yet)'} value={d?.summary.lastBankClosingPaise != null ? formatINR(d.summary.lastBankClosingPaise) : '—'} tone="royal" loading={loading} />
@@ -327,7 +327,7 @@ export default function Bank() {
         Until the bank sends its statement automatically, every line here is what Laboura recorded (credits added from the statement with “Add from statement”, payouts and refunds with their UTR, bills paid, money returned) · every line must match before the day is closed · type the statement's closing balance to close a day; a gap (such as bank charges) is added as an expense or explained
       </Note>
       <div className="fin-foot">
-        <AddFromStatement variant="secondary" />
+        <><AddFromStatement variant="secondary" /><UploadStatement /></>
         <ButtonLink to={`${to('FN-Expenses')}?prefill=bank-charges`}>Add bank charges as an expense</ButtonLink>
         {nextToClose && nextToClose.unmatched === 0 && <CloseDay d={nextToClose} />}
         {nextOutOfView && nextDay && (
