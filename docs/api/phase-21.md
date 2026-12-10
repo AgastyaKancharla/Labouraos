@@ -764,3 +764,13 @@ Agastya: "take a corporate approach" — never attendance and paid leave for the
 - With the confirmation, under the person's leave lock (`LeaveService.cancelDayForWork`): the day loses its leave; each request covering it loses that date — a one-day request becomes `status: 'cancelled'`, a request starting or ending on it is shortened, one running through it is split (the later days move to a new approved request with the same decision); paid and unpaid days are worked out again from the days, and approved leave of that month on that was unpaid is paid from the day given back (`payFromNewBalance`). Audited per request as `leave.day_cancelled_by_work`; whoever approved the leave gets a `leave_day_cancelled` bell (for your info). The day then starts as usual (Start of day, normal lateness).
 - A half day of leave is kept: the other half is worked, and the day starts without the confirmation (as before).
 - A cancelled request cannot be overturned (`400`).
+
+## HR onboarding and exit checklists (10 Dec 2026)
+
+Roles `hr` and `ceo` only. The two lists are in code (`src/modules/hr/staff-checklist.ts`); no salary is ever shown.
+
+- `GET /hr/people/:id/checklist/:list` (`:list` = `onboarding` or `exit`): `{ list, started, lastWorkingOn, steps[], requiredCount, requiredDone, openCount, lateCount, complete }`. Each step: `key, label, help, kind (auto|manual), required, allowNotNeeded, needsDate, state (done|open|not_needed), note, onDate, dueOn, late, doneAt, detail`. The CEO's own record and a role without a joining file are 404.
+- `PUT /hr/people/:id/checklist/:list/:key` body `{ status: 'done' | 'not_needed' | 'open', note?, onDate? }`. `open` takes an answer back. An `auto` step (login, first sign-in, device, calling phone, bank account, joining file, UAN, ESI number, account closed) is ticked by the system and refuses `done`; `not_needed` (PF, ESI, police check, assets) needs a short reason (2 to 200 characters, no Aadhaar-shaped number). `resignation_recorded` needs `onDate` (the last working day: not before the joining date, not more than a year ahead). Audited as `hr.checklist_marked` (list, step and answer only, never the note).
+- `GET /hr/checklists?list=onboarding|exit`: everyone with a required step still open, late first. Onboarding: not yet closed and either not signed in yet or joined in the last 90 days. Exit: a recorded resignation, or an account closed in the last 60 days.
+- Timers (red when late): ESI registration 10 days after joining; final pay 2 working days after the last working day (weekly days off and public holidays do not count); relieving and experience letters 10 days after it.
+- `GET /hr/overview` now fills `due.esiTimers` (people with a late ESI step) and `due.exitsInProgress`.

@@ -4369,6 +4369,32 @@ model StaffProfile {
   updatedAt           DateTime  @updatedAt
 }
 
+/// HR wave 3 (10 Dec 2026): the manual answers on a person's onboarding or exit checklist (the lists
+/// themselves are in code, src/modules/hr/staff-checklist.ts). One row per person, list and key; no row
+/// means the step is still open. Items the system can see for itself (login, device, bank account) never
+/// get a row unless HR marks them not needed.
+model StaffChecklistItem {
+  id            String    @id @default(uuid())
+  staffId       String
+  /// onboarding, exit
+  list          String
+  /// A key from the list in code, never free text.
+  key           String
+  /// done, not_needed
+  status        String
+  /// A short note about the job only: no personal data.
+  note          String?
+  /// The date the step is about (the last working day, on "Resignation recorded").
+  onDate        DateTime? @db.Date
+  doneByStaffId String
+  doneAt        DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([staffId, list, key])
+  @@index([staffId])
+}
+
 /// HR wave 1d: what HR has seen for one item of a person's joining file (the fixed list is in code,
 /// src/modules/hr/joining-checklist.ts). No file is stored yet: the upload comes after the backup of
 /// files (audit R9). One row per person and kind; no row means the item is still missing.

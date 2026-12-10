@@ -650,6 +650,8 @@ export const en = {
   "screen.HR-Home": "Today",
   "screen.HR-People": "People",
   "screen.HR-Person": "Person",
+  "screen.HR-Onboarding": "Joiners and leavers",
+  "nav.hrOnboarding": "Joiners and leavers",
   "nav.hrToday": "Today",
   "nav.hrPeople": "People",
   "navSection.hrPeople": "People",

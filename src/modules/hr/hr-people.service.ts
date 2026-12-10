@@ -35,7 +35,7 @@ function day(value: Date | null): string | null {
   return value ? value.toISOString().slice(0, 10) : null;
 }
 
-function parseDay(value: unknown, label: string): Date | null {
+export function parseDay(value: unknown, label: string): Date | null {
   if (value === null || value === '') return null;
   if (typeof value !== 'string' || !DAY.test(value)) throw new BadRequestException(`${label} must be a date like 2026-12-31`);
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -44,7 +44,7 @@ function parseDay(value: unknown, label: string): Date | null {
 }
 
 /** Free text: trimmed, bounded, and never an Aadhaar number (AGENTS 2.3). */
-function parseText(value: unknown, label: string, min: number, max: number): string | null {
+export function parseText(value: unknown, label: string, min: number, max: number): string | null {
   if (value === null || value === '') return null;
   if (typeof value !== 'string') throw new BadRequestException(`${label} must be text`);
   const text = value.trim();
@@ -75,7 +75,7 @@ const ageOn = (born: Date, now: Date): number => {
   return age;
 };
 
-interface ProfileRow {
+export interface ProfileRow {
   legalName: string | null;
   dateOfBirth: Date | null;
   designation: string | null;
@@ -139,7 +139,7 @@ function profileView(row: ProfileRow | null) {
   };
 }
 
-interface DocRow {
+export interface DocRow {
   kind: string;
   status: string;
   note: string | null;
@@ -147,7 +147,7 @@ interface DocRow {
   checkedAt: Date;
 }
 
-function checklistView(role: string, docs: DocRow[], profile: ProfileRow | null) {
+export function checklistView(role: string, docs: DocRow[], profile: ProfileRow | null) {
   const byKind = new Map(docs.map((d) => [d.kind, d]));
   const items = checklistFor(role).map((spec: ChecklistItemSpec) => {
     if (spec.source === 'profile') {
