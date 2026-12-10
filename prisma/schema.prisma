@@ -4400,6 +4400,85 @@ model StaffChecklistItem {
   @@index([staffId])
 }
 
+/// HR wave 4 (10 Dec 2026): one person's exit. HR and the CEO start and track it (dates, checklist,
+/// exit interview, rehire mark); the amounts live only on StaffSettlement (Finance and the CEO).
+/// One open exit per person (partial unique index in the migration: status <> 'closed').
+model StaffExit {
+  id               String           @id @default(uuid())
+  staffId          String
+  /// resignation, end_of_probation, termination, absconding, other (a category, never free text).
+  reasonCategory   String
+  resignedOn       DateTime?        @db.Date
+  /// The notice the person owed (days), from their HR profile unless HR said otherwise.
+  noticeDays       Int
+  lastWorkingDay   DateTime         @db.Date
+  /// served, shortened (the company agreed a shorter notice: nothing recovered), pay_in_lieu (the days not served are recovered).
+  noticeOutcome    String           @default("served")
+  /// in_progress, settled (the settlement was paid), closed (the account is closed and the exit is done).
+  status           String           @default("in_progress")
+  /// { answers: { <fixed question key>: 1 to 5 }, comment: short text or null }; never personal data.
+  interview        Json?
+  /// eligible, not_eligible, review (a category: the reason stays in the person's HR record, not here).
+  rehireMark       String?
+  settledOn        DateTime?        @db.Date
+  closedOn         DateTime?        @db.Date
+  createdByStaffId String
+  closedByStaffId  String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  settlement       StaffSettlement?
+
+  @@index([staffId])
+  @@index([status])
+}
+
+/// HR wave 4: the full and final settlement of one exit. Money: integer paise only, and only Finance (prepares,
+/// marks paid) and the CEO (approves) ever read the lines. HR sees the status and the due date, nothing else.
+model StaffSettlement {
+  id                 String    @id @default(uuid())
+  exitId             String    @unique
+  exit               StaffExit @relation(fields: [exitId], references: [id], onDelete: Cascade)
+  staffId            String
+  /// The IST month whose pay this settlement carries (the month of the last working day), or null when
+  /// that month is already on a salary sheet (then it is left off the settlement and never paid twice).
+  salaryMonth        String?
+  /// [{ key, label, kind: earning | deduction | recovery, paise, detail }] in paise.
+  lines              Json
+  earningsPaise      Int
+  deductionsPaise    Int
+  /// earnings minus deductions; below zero means the person owes the company that much.
+  netPaise           Int
+  /// Final wages are due this many working days after the last working day (the date, IST).
+  dueOn              DateTime  @db.Date
+  /// draft (prepared by Finance), approved (by the CEO), paid.
+  status             String    @default("draft")
+  preparedByStaffId  String
+  preparedAt         DateTime  @default(now())
+  approvedByStaffId  String?
+  approvedAt         DateTime?
+  paidByStaffId      String?
+  paidOn             DateTime? @db.Date
+  /// The bank reference (UTR) of the payment; kept in full for Finance and the CEO.
+  paidRef            String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([staffId])
+  @@index([status])
+  @@index([salaryMonth])
+}
+
+/// HR wave 4: the settlement rules the CEO may change (one row, id "company"). Leave pay is off because leave
+/// lapses every month; gratuity is paid from the qualifying years (default 5 completed years).
+model SettlementSetting {
+  id                      String   @id @default("company")
+  gratuityQualifyingYears Int      @default(5)
+  leavePayEnabled         Boolean  @default(false)
+  updatedByStaffId        String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
 /// HR wave 1d: what HR has seen for one item of a person's joining file (the fixed list is in code,
 /// src/modules/hr/joining-checklist.ts). No file is stored yet: the upload comes after the backup of
 /// files (audit R9). One row per person and kind; no row means the item is still missing.

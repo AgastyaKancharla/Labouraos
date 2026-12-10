@@ -37,6 +37,9 @@ const GROUP: Record<string, Group> = {
   expense_needs_ceo: 'expenses',
   salaries_to_release: 'salaries',
   salaries_need_ceo: 'salaries',
+  settlement_to_prepare: 'salaries',
+  settlement_needs_ceo: 'salaries',
+  settlement_to_pay: 'salaries',
   month_not_closed: 'salaries',
   payslip_ready: 'salaries',
 };

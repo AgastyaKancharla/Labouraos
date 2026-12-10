@@ -31,6 +31,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Payments', label: 'nav.payments', icon: 'payments' },
         { screen: 'C-Refunds', label: 'nav.refundApprovals', icon: 'refundApprovals', badge: { tone: 'tomato', source: 'refunds-due' } },
         { screen: 'C-Expenses', label: 'nav.expenses', icon: 'expenses' },
+        { screen: 'C-Team-Settlements', label: 'nav.settlements', icon: 'salaries' },
         { screen: 'FN-Review', label: 'nav.monthEndReview', icon: 'monthEndReview' },
         { screen: 'C-Pricing', label: 'nav.pricingAndPolicy', icon: 'pricingAndPolicy' },
       ],
@@ -268,6 +269,7 @@ export const hrSidebar: SidebarConfig = {
         { screen: 'HR-Discipline', label: 'nav.hrDiscipline', icon: 'flags' },
         { screen: 'HR-Grievances', label: 'nav.hrGrievances', icon: 'requests' },
         { screen: 'HR-Joiners', label: 'nav.hrJoiners', icon: 'teamAndAccess' },
+        { screen: 'HR-Exits', label: 'nav.hrExits', icon: 'leave' },
       ],
     },
   ],
@@ -297,6 +299,7 @@ export const financeSidebar: SidebarConfig = {
         { screen: 'FN-Payouts', label: 'nav.payouts', icon: 'payouts', badge: { tone: 'gold', source: 'payouts-due' } },
         { screen: 'FN-Expenses', label: 'nav.expensesAndBills', icon: 'expenses', badge: { tone: 'gold', source: 'expenses-to-approve' } },
         { screen: 'FN-Salaries', label: 'nav.salaries', icon: 'salaries' },
+        { screen: 'FN-Settlements', label: 'nav.settlements', icon: 'salaries' },
       ],
     },
     {

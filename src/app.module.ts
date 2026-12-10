@@ -88,7 +88,6 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CeoPortalModule,
     DataRequestModule,
     FinanceModule,
-    HrModule,
     HrLettersModule,
     HrTrainingModule,
     HrPerformanceModule,
@@ -127,6 +126,9 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     MessageModule,
     WhatsAppInboxModule,
     StaffModule,
+    // After StaffModule: HR's exit close uses StaffService, and Nest registers routes in this order
+    // (StaffController's GET /staff/:id must not come before GET /staff/sessions).
+    HrModule,
     StatusHistoryModule,
     ReviewFlagModule,
     LoginCodeModule,
