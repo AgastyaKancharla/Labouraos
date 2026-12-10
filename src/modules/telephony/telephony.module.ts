@@ -16,6 +16,8 @@ import { PricingModule } from '../pricing/pricing.module';
 import { NotificationModule } from '../notification/notification.module';
 import { MissedCallAssigner } from './missed-call-assigner.service';
 import { TeleCmiTelephonyProvider } from './telecmi';
+import { TeleCmiAgentsController } from './telecmi-agents.controller';
+import { TeleCmiAgentsService } from './telecmi-agents.service';
 import { safeRecipientsActive } from '../../common/safe-recipients/safe-recipients';
 import { SafeListTelephonyProvider } from '../../common/safe-recipients/safe-recipient-gates';
 
@@ -26,7 +28,7 @@ function gated(real: TelephonyProvider, prisma: PrismaService): TelephonyProvide
 
 @Module({
   imports: [PrismaModule, AuditModule, AttendanceModule, LiveModule, ReportingScopeModule, PricingModule, NotificationModule],
-  controllers: [TelephonyController],
+  controllers: [TelephonyController, TeleCmiAgentsController],
   providers: [
     {
       provide: TELEPHONY_PROVIDER,
@@ -54,7 +56,8 @@ function gated(real: TelephonyProvider, prisma: PrismaService): TelephonyProvide
     TelephonyService,
     InboundCallRouter,
     MissedCallAssigner,
+    TeleCmiAgentsService,
   ],
-  exports: [TelephonyService, TELEPHONY_PROVIDER, InboundCallRouter, MissedCallAssigner],
+  exports: [TelephonyService, TELEPHONY_PROVIDER, InboundCallRouter, MissedCallAssigner, TeleCmiAgentsService],
 })
 export class TelephonyModule {}

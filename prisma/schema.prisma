@@ -4391,3 +4391,16 @@ model StaffDocument {
   @@unique([staffId, kind])
   @@index([staffId])
 }
+
+/// TeleCMI calling agents, managed by the CEO on screen (10 Dec 2026). Each row says: calls from this calling phone
+/// go through this TeleCMI agent. A row here wins over the same phone in the TELECMI_AGENTS server setting, which
+/// stays as the fallback. The phone is stored as 10 digits (it is a work number the company issues, not a person's own).
+model TeleCmiAgent {
+  id               String   @id @default(uuid())
+  callingPhone     String   @unique
+  agentId          String   @unique
+  createdByStaffId String
+  updatedByStaffId String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
