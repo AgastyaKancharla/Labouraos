@@ -11,4 +11,6 @@ export class CompleteFollowUpTaskDto {
    * job on his own (profile closed, no ₹499 refund).
    */
   foundOwnJob?: boolean;
+  /** With answer 'new_date_agreed' on a joining-date task: the new joining day (YYYY-MM-DD). The placement moves to it and both people are told. */
+  newJoiningDate?: string;
 }

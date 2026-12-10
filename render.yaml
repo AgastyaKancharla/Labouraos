@@ -153,6 +153,11 @@ services:
         sync: false
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
+      # Nightly copy of every uploaded file to a second Supabase project (audit R9). Empty = switched off.
+      - key: BACKUP_SUPABASE_URL
+        sync: false
+      - key: BACKUP_SUPABASE_SERVICE_ROLE_KEY
+        sync: false
 
       # --- Company details ---
       - key: COMPANY_UPI_VPA
@@ -357,6 +362,16 @@ services:
           type: web
           name: laboura-api
           envVarKey: SUPABASE_SERVICE_ROLE_KEY
+      - key: BACKUP_SUPABASE_URL
+        fromService:
+          type: web
+          name: laboura-api
+          envVarKey: BACKUP_SUPABASE_URL
+      - key: BACKUP_SUPABASE_SERVICE_ROLE_KEY
+        fromService:
+          type: web
+          name: laboura-api
+          envVarKey: BACKUP_SUPABASE_SERVICE_ROLE_KEY
       - key: COMPANY_UPI_VPA
         fromService:
           type: web

@@ -19,7 +19,12 @@ export interface WhatsAppOverviewData {
   referralLeadsOpen: number;
   referralLeadsUnassigned: number;
   onShift: number;
-  agents: Array<{ id: string; code: string; name: string; onShift: boolean; open: number; waiting: number }>;
+  /** Items the owner's shift left untouched for 2 working hours (#325). They never move by themselves; the Team Lead hands them over. */
+  waitingTooLong?: number;
+  agents: Array<{
+    id: string; code: string; name: string; onShift: boolean; open: number; waiting: number;
+    waitingItems?: Array<{ kind: 'conversation' | 'referral_lead'; id: string; name: string; waitingSince: string; waitingTooLongAt: string | null }>;
+  }>;
   waitingList: Array<{ id: string; name: string; waitingWorkMinutes: number; waitingSince: string; assignedTo: { id: string; code: string; name: string } | null }>;
 }
 
@@ -46,7 +51,19 @@ export function WhatsAppOverview() {
     },
     onError: (e) => toast.error(isApiError(e) ? e.message : 'Something went wrong. Try again.'),
   });
+  const assignLead = useMutation({
+    mutationFn: ({ id, staffId }: { id: string; staffId: string }) => api.post(`/referral-leads/${encodeURIComponent(id)}/assign`, { staffId }),
+    onSuccess: () => {
+      toast.success('Handed over');
+      void client.invalidateQueries({ queryKey: ['whatsapp'] });
+    },
+    onError: (e) => toast.error(isApiError(e) ? e.message : 'Something went wrong. Try again.'),
+  });
   const d = data.data;
+  // "Waiting too long": the owner's shift left it untouched for 2 working hours (#325). Oldest first.
+  const tooLong = (d?.agents ?? [])
+    .flatMap((a) => (a.waitingItems ?? []).filter((i) => i.waitingTooLongAt).map((i) => ({ ...i, owner: a })))
+    .sort((x, y) => x.waitingSince.localeCompare(y.waitingSince));
   return (
     <Card icon="callCenter" tone="good" title="WhatsApp" aside={d ? <span className="tl-sub">{d.onShift} on shift · {d.closedLast24h} closed in 24 h</span> : undefined}>
       {data.error && <ErrorState error={data.error} compact onRetry={() => void data.refetch()} />}
@@ -57,9 +74,54 @@ export function WhatsAppOverview() {
             <StatusPill tone="muted">{d.open} open</StatusPill>
             <StatusPill tone={d.waiting > 0 ? 'warn' : 'good'}>{d.waiting} waiting for a reply</StatusPill>
             {d.waitingOver15 > 0 && <StatusPill tone="danger">{d.waitingOver15} over 15 min</StatusPill>}
+            {tooLong.length > 0 && <StatusPill tone="danger">{tooLong.length} waiting too long (2 hours)</StatusPill>}
             {d.unassigned > 0 && <StatusPill tone="danger">{d.unassigned} not assigned</StatusPill>}
             <StatusPill tone="muted">{d.referralLeadsOpen} partner leads open{d.referralLeadsUnassigned ? ` (${d.referralLeadsUnassigned} not assigned)` : ''}</StatusPill>
           </div>
+          {tooLong.length > 0 && (
+            <div className="scrollx" style={{ marginBottom: 12 }} data-testid="waiting-too-long">
+              <table>
+                <caption>Waiting too long: nobody touched these in 2 working hours. Give them to someone else.</caption>
+                <thead>
+                  <tr>
+                    <th>What</th>
+                    <th>Waiting since</th>
+                    <th>With</th>
+                    <th>Hand over</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {tooLong.map((w) => (
+                    <tr key={`${w.kind}-${w.id}`}>
+                      <td>{w.name} <span className="tl-sub">{w.kind === 'referral_lead' ? '(partner lead)' : '(WhatsApp)'}</span></td>
+                      <td className="tl-sub">{new Date(w.waitingSince).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</td>
+                      <td className="tl-sub">{`${w.owner.code} ${w.owner.name}`.trim()}{w.owner.onShift ? '' : ' (off shift)'}</td>
+                      <td>
+                        <div className="lb-ca-actions">
+                          <select aria-label={`Hand ${w.name} to`} value={pick[w.id] ?? ''} onChange={(e) => setPick((p) => ({ ...p, [w.id]: e.target.value }))}>
+                            <option value="">Choose agent</option>
+                            {d.agents.map((a) => (
+                              <option key={a.id} value={a.id} disabled={a.id === w.owner.id}>
+                                {a.name}{a.id === w.owner.id ? ' (has it now)' : a.onShift ? '' : ' (off shift)'} · {a.open} open
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            size="compact"
+                            disabled={!pick[w.id]}
+                            loading={assign.isPending || assignLead.isPending}
+                            onClick={() => (w.kind === 'referral_lead' ? assignLead : assign).mutate({ id: w.id, staffId: pick[w.id]! })}
+                          >
+                            Assign
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
           {d.waitingList.length === 0 ? (
             <div className="tl-sub">Nobody is waiting for a WhatsApp reply.</div>
           ) : (

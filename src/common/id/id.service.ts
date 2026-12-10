@@ -20,7 +20,8 @@ export type EntityType =
   | 'follow_up_task'
   | 'payout_account'
   | 'expense'
-  | 'data_request';
+  | 'data_request'
+  | 'complaint';
 
 export const ENTITY_PREFIXES: Record<EntityType, string> = {
   job_seeker: 'JS',
@@ -42,6 +43,7 @@ export const ENTITY_PREFIXES: Record<EntityType, string> = {
   payout_account: 'PA',
   expense: 'EXP',
   data_request: 'DR',
+  complaint: 'CP',
 };
 
 export function formatCode(prefix: string, seq: number): string {
@@ -94,6 +96,7 @@ export class IdService implements OnModuleInit {
       DR: 'DataRequest',
       BYP: 'BypassCharge',
       BR: 'DataBreach',
+      CP: 'Complaint',
       // Staff codes are role-prefixed (see STAFF_CODE_PREFIX in staff.service)
       CEO: 'Staff',
       MGR: 'Staff',

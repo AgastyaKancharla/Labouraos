@@ -39,6 +39,7 @@ export const JOB_CATALOG: readonly JobCatalogEntry[] = [
   { key: 'joiningReward', queue: SHARED_JOB_QUEUE, jobName: 'daily-joining-reward', schedulerId: 'daily-joining-reward-scheduler', runName: 'daily-joining-reward', label: 'Joining rewards due', legacyQueue: 'joining-reward' },
   { key: 'patternFlags', queue: SHARED_JOB_QUEUE, jobName: 'daily-pattern-flags', schedulerId: 'daily-pattern-flags-scheduler', runName: 'daily-pattern-flags', label: 'Pattern flags (bypass, rejections)', legacyQueue: 'pattern-flags' },
   { key: 'retentionCleanup', queue: SHARED_JOB_QUEUE, jobName: 'daily-retention-cleanup', schedulerId: 'daily-retention-cleanup-scheduler', runName: 'retention-cleanup', label: 'Keeping data clean-up', legacyQueue: 'retention-cleanup' },
+  { key: 'fileBackup', queue: SHARED_JOB_QUEUE, jobName: 'nightly-file-backup', schedulerId: 'nightly-file-backup-scheduler', runName: 'nightly-file-backup', label: 'Uploaded files copied to the backup place' },
   { key: 'followUp', queue: SHARED_JOB_QUEUE, jobName: 'daily-follow-up', schedulerId: 'daily-follow-up-scheduler', runName: 'daily-follow-up', label: 'Follow-up calls created', legacyQueue: 'follow-up' },
   { key: 'shortageTasks', queue: SHARED_JOB_QUEUE, jobName: 'daily-shortage-tasks', schedulerId: 'daily-shortage-tasks-scheduler', runName: 'daily-shortage-tasks', label: 'Shortage tasks (trade × area)', legacyQueue: 'shortage-tasks' },
   { key: 'winBack', queue: SHARED_JOB_QUEUE, jobName: 'daily-win-back', schedulerId: 'daily-win-back-scheduler', runName: 'daily-win-back', label: 'Win-back call list', legacyQueue: 'win-back' },
@@ -50,6 +51,7 @@ export const JOB_CATALOG: readonly JobCatalogEntry[] = [
   { key: 'notificationSweep', queue: SHARED_JOB_QUEUE, jobName: 'sweep-notifications', schedulerId: 'notification-sweep-scheduler', runName: 'sweep-notifications', label: 'Notification bells that change with the clock', legacyQueue: 'notification-sweep' },
   { key: 'customerPush', queue: SHARED_JOB_QUEUE, jobName: 'send-due-customer-pushes', schedulerId: 'customer-push-scheduler', runName: 'send-due-customer-pushes', label: 'Customer app notifications (push)' },
   { key: 'whatsappInbox', queue: SHARED_JOB_QUEUE, jobName: 'sweep-whatsapp-inbox', schedulerId: 'whatsapp-inbox-scheduler', runName: 'sweep-whatsapp-inbox', label: 'WhatsApp: assign conversations and partner leads, bells, event messages' },
+  { key: 'hrRetention', queue: SHARED_JOB_QUEUE, jobName: 'daily-hr-retention', schedulerId: 'daily-hr-retention-scheduler', runName: 'daily-hr-retention', label: 'HR data retention (ID, address and police papers; dry run until the lawyer confirms)' },
   { key: 'callWorkSweep', queue: SHARED_JOB_QUEUE, jobName: 'sweep-call-work', schedulerId: 'call-work-sweep-scheduler', runName: 'sweep-call-work', label: 'Missed calls handed out, no-shows covered' },
 ];
 

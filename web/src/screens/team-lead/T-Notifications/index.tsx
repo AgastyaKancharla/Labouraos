@@ -27,6 +27,7 @@ const TYPE: Record<string, string> = {
   request_decided: 'Leave',
   leave_day_cancelled: 'Leave',
   staff_request: 'Requests',
+  complaint: 'Complaints',
   refund_priority: 'Refunds',
   first_interview_overdue: 'Refunds',
   shortage_task: 'Stuck',

@@ -108,6 +108,8 @@ export const NOTIFICATION_KINDS = [
   // Monday and the 1st of the month (9 Dec 2026 plan, step 8): last week's / last month's reviews of his own calls, for info.
   'quality_weekly_summary',
   'quality_monthly_summary',
+  // 10 Dec 2026: a complaint to acknowledge or resolve (Team Lead, Finance, HR, CEO), and the Manager / CEO when it runs late.
+  'complaint',
   // Three-way review of an audit (9 Dec 2026): the agent asked for one; the person who decides is asked to decide (To-do) and
   // the Team Lead / the audit's author are told (info); the result goes to everyone in it; a tie-break goes to the Manager
   // (the CEO when the Manager wrote the audit); a review that waits 2 or 4 working days reminds the decider and his boss.
@@ -177,6 +179,7 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   quality_audit_failed: 'Read your review',
   quality_coaching_due: 'Coach the agent',
   quality_recheck_due: 'Audit a re-check',
+  complaint: 'Open the complaint',
   quality_review_requested: 'Decide the review',
   quality_review_tiebreak: 'Decide the review',
   quality_review_waiting: 'Decide the review',
@@ -322,6 +325,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   quality_recheck_due: { team_lead: 'quality?agent=:staffId', manager: 'quality?agent=:staffId' },
   // A message in an audit's chat: the agent opens the audit; auditors open the Quality screen (the audit's own page comes later).
   quality_audit_message: { call_agent: 'quality/:id', team_lead: 'quality?audit=:id', manager: 'quality?audit=:id', ceo: '' },
+  complaint: { team_lead: 'complaints?id=:id', manager: 'complaints?id=:id', ceo: 'complaints?id=:id', finance: 'complaints?id=:id', hr: 'complaints?id=:id' },
   // Reviews: `:id` is the review for the people who work on it and the audit for the agent (his own page).
   quality_review_requested: { quality_auditor: '?review=:id', manager: 'quality?review=:id', ceo: '' },
   quality_review_opened: { team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: '?review=:id', ceo: '' },
