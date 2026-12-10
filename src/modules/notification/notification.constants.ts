@@ -318,11 +318,11 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   // A message in an audit's chat: the agent opens the audit; auditors open the Quality screen (the audit's own page comes later).
   quality_audit_message: { call_agent: 'quality/:id', team_lead: 'quality?audit=:id', manager: 'quality?audit=:id', ceo: '' },
   // Reviews: `:id` is the review for the people who work on it and the audit for the agent (his own page).
-  quality_review_requested: { quality_auditor: 'reviews/:id', manager: 'quality?review=:id', ceo: '' },
-  quality_review_opened: { team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: 'reviews/:id', ceo: '' },
-  quality_review_decided: { call_agent: 'quality/:id', team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: 'reviews/:id', ceo: '' },
+  quality_review_requested: { quality_auditor: '?review=:id', manager: 'quality?review=:id', ceo: '' },
+  quality_review_opened: { team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: '?review=:id', ceo: '' },
+  quality_review_decided: { call_agent: 'quality/:id', team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: '?review=:id', ceo: '' },
   quality_review_tiebreak: { manager: 'quality?review=:id', ceo: '' },
-  quality_review_waiting: { quality_auditor: 'reviews/:id', manager: 'quality?review=:id', ceo: '' },
+  quality_review_waiting: { quality_auditor: '?review=:id', manager: 'quality?review=:id', ceo: '' },
 };
 
 /**

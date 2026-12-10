@@ -93,6 +93,11 @@ describe('notification links', () => {
     expect(notificationLink('team_lead', 'quality_audit_message', { id: 'a1' })).toBe('/team-lead/quality?audit=a1');
     expect(notificationLink('manager', 'quality_audit_message', { id: 'a1' })).toBe('/manager/quality?audit=a1');
     expect(notificationLink('ceo', 'quality_audit_message', { id: 'a1' })).toBe('/ceo');
+    expect(notificationLink('quality_auditor', 'quality_review_requested', { id: 'r1' })).toBe('/quality/?review=r1');
+    expect(notificationLink('team_lead', 'quality_review_opened', { id: 'r1' })).toBe('/team-lead/quality?review=r1');
+    expect(notificationLink('manager', 'quality_review_tiebreak', { id: 'r1' })).toBe('/manager/quality?review=r1');
+    expect(notificationLink('call_agent', 'quality_review_decided', { id: 'a1' })).toBe('/call-agent/quality/a1');
+    expect(notificationLink('finance', 'quality_review_decided', { id: 'a1' })).toBeNull();
     // nobody else gets a link to an agent's audit
     expect(notificationLink('finance', 'quality_audit_shared', { id: 'a1' })).toBeNull();
     expect(notificationLink('manager', 'quality_audit_failed', { id: 'a1' })).toBeNull();
