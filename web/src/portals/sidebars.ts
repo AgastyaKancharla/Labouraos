@@ -52,6 +52,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Team', label: 'nav.teamAndAccess', icon: 'teamAndAccess' },
         { screen: 'C-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
+        { screen: 'C-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
         { screen: 'C-System', label: 'nav.systemHealth', icon: 'systemHealth' },
         // Test site only: hidden unless GET /ceo/test-messages/status says test mode is on.
@@ -131,6 +132,7 @@ export const managerSidebar: SidebarConfig = {
       label: 'navSection.admin',
       items: [
         { screen: 'MG-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
+        { screen: 'MG-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'MG-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
         { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
         { screen: 'MG-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
@@ -196,6 +198,7 @@ export const teamLeadSidebar: SidebarConfig = {
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'T-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
         { screen: 'T-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
+        { screen: 'T-Complaints', label: 'nav.complaints', icon: 'flags' },
       ],
     },
   ],
@@ -218,6 +221,7 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA-MyBusinesses', label: 'screen.CA-MyBusinesses', icon: 'businesses' },
         { screen: 'CA-MyPartners', label: 'screen.CA-MyPartners', icon: 'referrals' },
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },
+        { screen: 'CA-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA11-Targets', label: 'screen.CA11-Targets', icon: 'targets' },
@@ -237,6 +241,7 @@ export const hrSidebar: SidebarConfig = {
       items: [
         { screen: 'HR-Home', label: 'nav.hrToday', icon: 'commandCenter' },
         { screen: 'HR-People', label: 'nav.hrPeople', icon: 'teamAndAccess' },
+        { screen: 'HR-Complaints', label: 'nav.complaints', icon: 'flags' },
       ],
     },
   ],
@@ -273,6 +278,7 @@ export const financeSidebar: SidebarConfig = {
       items: [
         { screen: 'FN-Bank', label: 'nav.bank', icon: 'bank', badge: { tone: 'gold', source: 'bank-credits-unmatched' } },
         { screen: 'FN-Tax', label: 'nav.tax', icon: 'tax' },
+        { screen: 'FN-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'FN-Limits', label: 'nav.approvalLimits', icon: 'approvalLimits' },
         { screen: 'FN-Review', label: 'nav.monthEndReview', icon: 'monthEndReview' },
       ],
