@@ -5,13 +5,13 @@ name: Database tables (production, Supabase Mumbai)
 # Safe to run again: only migrations not yet applied are run.
 # Needs the GitHub secret PRODUCTION_DIRECT_URL (environment "productionnew"):
 # the SESSION pooler address, port 5432, from Supabase > Connect, with
-# ?sslmode=require at the end. deploy/fly/README.md, step 3b.
+# ?sslmode=require at the end.
 
 on:
   workflow_dispatch:
 
 concurrency:
-  group: fly-production
+  group: production-database
   cancel-in-progress: false
 
 permissions:

@@ -5,6 +5,8 @@ import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { BypassChargeService } from './bypass-charge.service';
+import { bypassInvoicePath } from './bypass-invoice-link';
+import { invoiceToken } from '../placement/invoice-link';
 
 jest.setTimeout(180000);
 
@@ -31,6 +33,7 @@ describe('No-bypass charge (CEO)', () => {
   let vacancyId = '';
   let seekerId = '';
   let lateSeekerId = '';
+  let thirdSeekerId = '';
   let ceoId = '';
   let chargeId = '';
   let invoiceCode = '';
@@ -82,6 +85,7 @@ describe('No-bypass charge (CEO)', () => {
     vacancyId = vacancy.id;
     seekerId = await seeker(1);
     lateSeekerId = await seeker(2);
+    thirdSeekerId = await seeker(3);
     const intro = { businessId, vacancyId, shownByStaffId: ceoId, rank: 1, score: 1, matchReasons: [], channel: 'in_person' };
     await prisma.candidateIntroduction.create({ data: { ...intro, jobSeekerId: seekerId, shownAt: new Date(Date.now() - 40 * DAY) } });
     await prisma.candidateIntroduction.create({ data: { ...intro, jobSeekerId: lateSeekerId, shownAt: new Date(Date.now() - 400 * DAY) } });
@@ -93,12 +97,15 @@ describe('No-bypass charge (CEO)', () => {
     await prisma.bypassCharge.deleteMany({ where: { businessId } });
     const paymentIds = charges.map((c) => c.paymentId).filter((x): x is string => Boolean(x));
     await prisma.messageLog.deleteMany({ where: { relatedType: 'payment', relatedId: { in: paymentIds } } }).catch(() => undefined);
-    await prisma.statusHistory.deleteMany({ where: { subjectType: 'payment', subjectId: { in: paymentIds } } });
+    const refunds = await prisma.payment.findMany({ where: { refundsPaymentId: { in: paymentIds } }, select: { id: true } });
+    const refundIds = refunds.map((r) => r.id);
+    await prisma.statusHistory.deleteMany({ where: { subjectType: 'payment', subjectId: { in: [...paymentIds, ...refundIds] } } });
+    await prisma.payment.deleteMany({ where: { id: { in: refundIds } } });
     await prisma.payment.deleteMany({ where: { id: { in: paymentIds } } });
     await prisma.candidateIntroduction.deleteMany({ where: { businessId } });
     await prisma.businessAgreement.deleteMany({ where: { businessId } });
     await prisma.vacancy.deleteMany({ where: { id: vacancyId } });
-    await prisma.jobSeeker.deleteMany({ where: { id: { in: [seekerId, lateSeekerId] } } });
+    await prisma.jobSeeker.deleteMany({ where: { id: { in: [seekerId, lateSeekerId, thirdSeekerId] } } });
     await prisma.business.deleteMany({ where: { id: businessId } });
     await prisma.monthClose.deleteMany({ where: { month, closedByStaffId: ceoId } }).catch(() => undefined);
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
@@ -271,6 +278,80 @@ describe('No-bypass charge (CEO)', () => {
     ]);
     expect(tax.body.gst.bypassCharges.gstPaise).toBeGreaterThanOrEqual(charge.gstPaise);
     expect(home.body.stats.gstLastMonthPaise).toBe(tax.body.gst.payablePaise);
+  });
+
+  it('a charge invoice opens from its signed link (HTML or JSON), Finance\'s list carries the link, and no other token opens it', async () => {
+    const charge = await prisma.bypassCharge.findFirstOrThrow({ where: { businessId, status: 'raised' }, orderBy: { raisedAt: 'desc' } });
+    const invoices = await request(server()).get(`/finance/invoices?fromDate=${daysAgo(30)}&toDate=${daysAgo(-2)}`).set(as('finance')).expect(200);
+    const row = invoices.body.rows.find((r: { id: string }) => r.id === charge.id);
+    expect(row.downloadPath).toMatch(new RegExp(`^/bypass-charges/${charge.id}/invoice/copy\\?token=`));
+    const page = await request(server()).get(row.downloadPath).set('Accept', 'text/html').expect(200);
+    expect(page.headers['content-type']).toContain('text/html');
+    expect(page.text).toContain(charge.invoiceCode);
+    expect(page.text).toContain('No-bypass charge');
+    expect(page.text).toContain('Bypass Seeker 1');
+    const json = await request(server()).get(row.downloadPath).expect(200);
+    expect(json.body.summary.totalAmountPaise).toBe(charge.totalPaise);
+    await request(server()).get(`/bypass-charges/${charge.id}/invoice/copy`).expect(403);
+    await request(server()).get(`/bypass-charges/${charge.id}/invoice/copy?token=nonsense`).expect(403);
+    // A placement invoice token (another signing context) never opens a charge.
+    await request(server()).get(`/bypass-charges/${charge.id}/invoice/copy?token=${invoiceToken(charge.id)}`).expect(403);
+    // Another charge's token does not open this one.
+    await request(server()).get(bypassInvoicePath('00000000-0000-0000-0000-000000000000').replace('00000000-0000-0000-0000-000000000000', charge.id)).expect(403);
+    const list = await request(server()).get(path()).set(as('finance')).expect(200);
+    expect(list.body.find((c: { id: string }) => c.id === charge.id).invoicePath).toContain(`/bypass-charges/${charge.id}/invoice/copy?token=`);
+  });
+
+  it('refunds a paid charge (fee and penalty, never the GST): CEO only, one live refund, approved by that action, then Finance pays it from Refunds', async () => {
+    const charge = await prisma.bypassCharge.findFirstOrThrow({ where: { businessId, status: 'raised' }, orderBy: { raisedAt: 'desc' } });
+    const refund = `/bypass-charges/${charge.id}/refund`;
+    for (const role of ['finance', 'manager', 'field_agent']) await request(server()).post(refund).set(as(role)).send({ reason: 'x' }).expect(403);
+    await request(server()).post(refund).set(as('ceo')).send({}).expect(400);
+    await request(server()).post(refund).set(as('ceo')).send({ reason: 'wrongly raised', amountPaise: 0 }).expect(400);
+    await request(server()).post(refund).set(as('ceo')).send({ reason: 'wrongly raised', amountPaise: 1.5 }).expect(400);
+    // The fee and the penalty are 9,00,000 paise: the GST (1,62,000) stays owed.
+    await request(server()).post(refund).set(as('ceo')).send({ reason: 'wrongly raised', amountPaise: charge.totalPaise }).expect(400);
+
+    // A charge that is not paid is cancelled, not refunded.
+    // Introduced only now, so the "who can be charged" list of the first test is unchanged.
+    await prisma.candidateIntroduction.create({ data: { businessId, vacancyId, shownByStaffId: ceoId, rank: 1, score: 1, matchReasons: [], channel: 'in_person', jobSeekerId: thirdSeekerId, shownAt: new Date(Date.now() - 30 * DAY) } });
+    const waiting = await request(server()).post(path()).set(as('ceo')).send(body({ jobSeekerId: thirdSeekerId, reason: 'Seen at the shop' })).expect(201);
+    await request(server()).post(`/bypass-charges/${waiting.body.id}/refund`).set(as('ceo')).send({ reason: 'x' }).expect(409);
+    await request(server()).post(`/bypass-charges/${waiting.body.id}/cancel`).set(as('ceo')).send({ reason: 'Raise again later' }).expect(201);
+
+    const res = await request(server()).post(refund).set(as('ceo')).send({ reason: 'The owner proved he hired him through us' }).expect(201);
+    expect(res.body.refund).toMatchObject({ amountPaise: 900000, approved: true });
+    const row = await prisma.payment.findUniqueOrThrow({ where: { id: res.body.refund.id } });
+    expect(row).toMatchObject({ type: 'refund', status: 'approved', amount: 900000, businessId, subjectType: 'business', refundsPaymentId: charge.paymentId, refundKind: 'bypass_charge', outsideRules: true });
+    expect(row.approvedByStaffId).toBe(ceoId);
+    expect(row.approvalNote).toContain(charge.invoiceCode);
+    // Finance sees it on Refunds, ready to pay, with its reason.
+    const queue = await request(server()).get('/finance/refunds').set(as('finance')).expect(200);
+    const queued = queue.body.rows.find((r: { paymentId: string }) => r.paymentId === row.id);
+    expect(queued).toMatchObject({ kind: 'business', amountPaise: 900000, why: 'no-bypass charge refunded by the CEO', placement: null });
+    expect(queued.state).toBe('to_pay');
+    // One live refund per charge, also two clicks at once.
+    await request(server()).post(refund).set(as('ceo')).send({ reason: 'again' }).expect(409);
+    const list = await request(server()).get(path()).set(as('ceo')).expect(200);
+    expect(list.body.find((c: { id: string }) => c.id === charge.id).refund).toMatchObject({ code: row.code, status: 'approved', amountPaise: 900000 });
+    // The charge stays paid revenue; the refund is money out only once Finance pays it (nothing moved yet).
+    expect(list.body.find((c: { id: string }) => c.id === charge.id).status).toBe('paid');
+    const audit = await prisma.auditLog.findFirst({ where: { actorId: ceoId, action: 'business.bypass_charge_refund_raised', entityCode: `BZ-BYP-${tail}` } });
+    expect(audit?.reason).toBe('The owner proved he hired him through us');
+    expect(await prisma.statusHistory.count({ where: { subjectType: 'payment', subjectId: row.id, toStatus: 'approved' } })).toBe(1);
+  });
+
+  it('two refund clicks at once make one refund', async () => {
+    const second = await request(server()).post(path()).set(as('ceo')).send(body({ jobSeekerId: thirdSeekerId, reason: 'Seen working there again' })).expect(201);
+    const charge = await prisma.bypassCharge.findUniqueOrThrow({ where: { id: second.body.id } });
+    await prisma.payment.update({ where: { id: charge.paymentId! }, data: { status: 'succeeded', confirmedAt: new Date(), paidAt: new Date(), bankUtr: `UTRBYP2${tail}` } });
+    const url = `/bypass-charges/${charge.id}/refund`;
+    const [a, b] = await Promise.all([
+      request(server()).post(url).set(as('ceo')).send({ reason: 'Wrong person' }),
+      request(server()).post(url).set(as('ceo')).send({ reason: 'Wrong person' }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    expect(await prisma.payment.count({ where: { refundsPaymentId: charge.paymentId!, type: 'refund' } })).toBe(1);
   });
 
   it('is refused while the current month is closed', async () => {

@@ -110,6 +110,14 @@ export class CallController {
     return this.calls.recordOutcome({ id: req.user.sub, role: req.user.role }, id, body);
   }
 
+  /** 10 Dec 2026: link a call to an unknown number to the person the agent registered from it (own call, 2 hours). */
+  @Post('calls/:id/subject')
+  @UseGuards(JwtAuthGuard, RbacGuard, CallAccessGuard)
+  @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
+  linkSubject(@Param('id') id: string, @Body() body: { subjectType?: string; subjectId?: string }, @Req() req: AuthenticatedRequest) {
+    return this.calls.linkSubject({ id: req.user.sub, role: req.user.role }, id, body ?? {});
+  }
+
   /** Test mode only (call-test-mode.ts): pretend the phone system answered, didn't, or ended the caller's own call. */
   @Post('calls/:id/test-mode')
   @UseGuards(JwtAuthGuard, RbacGuard, CallAccessGuard)

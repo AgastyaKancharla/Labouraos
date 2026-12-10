@@ -86,7 +86,7 @@ function PhoneBar() {
       {state.kind === 'problem' && (
         <>
           <span>{t(`phone.problem.${state.reason}`)}</span>
-          {state.reason !== 'unavailable' && (
+          {state.reason !== 'unavailable' && state.reason !== 'othertab' && (
             <button type="button" className="btn bs lb-btn" onClick={actions.retry}>
               {t('phone.retry')}
             </button>
@@ -101,6 +101,7 @@ function PhoneBar() {
 function callerText(ctx: CallContext, t: ReturnType<typeof useT>): string | null {
   const s = ctx.subject;
   if (s?.name) return s.code ? `${s.name} · ${s.code}` : s.name;
+  if (s?.code) return s.code;
   if (ctx.direction === 'inbound') return s?.last4 ? t('phone.caller.unknownLast4', { last4: s.last4 }) : t('phone.caller.unknown');
   return null;
 }

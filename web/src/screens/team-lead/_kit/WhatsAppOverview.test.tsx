@@ -48,4 +48,41 @@ describe('Team Lead WhatsApp widget (rev 202)', () => {
     expect(picker).toContainElement(option);
     expect(option.disabled).toBe(true);
   });
+
+  it('marks what waited 2 working hours with its owner and hands a chat or a partner lead to someone else (#325)', async () => {
+    const api = mockApi({
+      'GET /whatsapp/overview': {
+        open: 2, waiting: 1, waitingOver15: 1, unassigned: 0, closedLast24h: 0, referralLeadsOpen: 1, referralLeadsUnassigned: 0, onShift: 1, waitingTooLong: 2,
+        agents: [
+          {
+            id: 'a1', code: 'CA-00002', name: 'Kavya', onShift: false, open: 1, waiting: 1,
+            waitingItems: [
+              { kind: 'conversation', id: 'c1', name: 'Ravi Kumar (JS-00012)', waitingSince: '2026-11-11T05:00:00Z', waitingTooLongAt: '2026-11-11T09:00:00Z' },
+              { kind: 'referral_lead', id: 'l1', name: 'Meena', waitingSince: '2026-11-11T06:00:00Z', waitingTooLongAt: '2026-11-11T09:30:00Z' },
+              { kind: 'conversation', id: 'c2', name: 'Fresh chat', waitingSince: '2026-11-11T10:00:00Z', waitingTooLongAt: null },
+            ],
+          },
+          { id: 'a2', code: 'CA-00003', name: 'Arun', onShift: true, open: 0, waiting: 0, waitingItems: [] },
+        ],
+        waitingList: [],
+      },
+      'POST /whatsapp/conversations/c1/assign': { assigned: true },
+      'POST /referral-leads/l1/assign': { assigned: true },
+    });
+    signInAs('team_lead');
+    renderScreen(<WhatsAppOverview />, { portal: 'team-lead', path: '/team-lead' });
+    expect(await screen.findByText('2 waiting too long (2 hours)')).toBeInTheDocument();
+    const box = screen.getByTestId('waiting-too-long');
+    expect(box).toHaveTextContent('Ravi Kumar (JS-00012)');
+    expect(box).toHaveTextContent('Meena');
+    expect(box).toHaveTextContent('(partner lead)');
+    expect(box).toHaveTextContent('CA-00002 Kavya (off shift)');
+    expect(box).not.toHaveTextContent('Fresh chat'); // not past 2 hours: not listed here
+    await userEvent.selectOptions(screen.getByLabelText('Hand Ravi Kumar (JS-00012) to'), 'a2');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Assign' })[0]!);
+    await waitFor(() => expect(api.calls('POST /whatsapp/conversations/c1/assign')[0]!.body).toEqual({ staffId: 'a2' }));
+    await userEvent.selectOptions(screen.getByLabelText('Hand Meena to'), 'a2');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Assign' })[1]!);
+    await waitFor(() => expect(api.calls('POST /referral-leads/l1/assign')[0]!.body).toEqual({ staffId: 'a2' }));
+  });
 });

@@ -8,9 +8,12 @@ import { formatINR } from '../../common/money/money';
 import { PricingService } from '../pricing/pricing.service';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { UpiCollectionService } from '../payment/upi-collection.service';
+import { PaymentService } from '../payment/payment.service';
+import { isDuplicatePayout } from '../../common/money/one-per-subject';
 import { invoiceGstSplit } from '../placement/invoice-gst-split';
 import { bypassChargeAmounts } from './bypass-charge.money';
 import { bypassHiredOn, hiredBeforeIntroduction } from './bypass-charge.dates';
+import { bypassInvoicePath } from './bypass-invoice-link';
 
 const PAID = ['succeeded', 'completed'];
 
@@ -41,6 +44,7 @@ export class BypassChargeService {
     private readonly pricing: PricingService,
     private readonly monthLock: MonthLockService,
     private readonly upi: UpiCollectionService,
+    private readonly payments: PaymentService,
   ) {}
 
   /** The first and the latest introduction (profile shown or interview booked) of this person to this business. */
@@ -120,7 +124,19 @@ export class BypassChargeService {
     const seekers = rows.length ? await this.prisma.jobSeeker.findMany({ where: { id: { in: rows.map((r) => r.jobSeekerId) } }, select: { id: true, code: true, name: true } }) : [];
     const pay = new Map(payments.map((p) => [p.id, p]));
     const who = new Map(seekers.map((s) => [s.id, s]));
-    return rows.map((r) => this.view(r, r.paymentId ? pay.get(r.paymentId) ?? null : null, who.get(r.jobSeekerId) ?? null));
+    // A paid charge's refund names the payment it gives back (refundsPaymentId): one live refund per payment.
+    const refunds = payments.length
+      ? await this.prisma.payment.findMany({
+          where: { type: 'refund', refundsPaymentId: { in: payments.map((p) => p.id) }, status: { notIn: ['rejected', 'cancelled'] } },
+          select: { id: true, code: true, status: true, amount: true, refundsPaymentId: true },
+        })
+      : [];
+    const refundOf = new Map(refunds.map((r) => [r.refundsPaymentId!, r]));
+    return rows.map((r) => ({
+      ...this.view(r, r.paymentId ? pay.get(r.paymentId) ?? null : null, who.get(r.jobSeekerId) ?? null),
+      refund: r.paymentId && refundOf.has(r.paymentId) ? { code: refundOf.get(r.paymentId)!.code, status: refundOf.get(r.paymentId)!.status, amountPaise: refundOf.get(r.paymentId)!.amount } : null,
+      invoicePath: bypassInvoicePath(r.id),
+    }));
   }
 
   private view(
@@ -313,6 +329,79 @@ export class BypassChargeService {
     return { id: result.charge.id, code: result.charge.code, status: 'cancelled', paymentClosed: result.closed };
   }
 
+  /**
+   * CEO only, with a reason: gives back a PAID charge (the other way out of a wrong charge, since a paid
+   * one cannot be cancelled). It is a normal business refund payment naming the charge's payment
+   * (`refundsPaymentId`, one live refund per payment): the CEO's action is also its approval, then Finance
+   * pays it from FN-Refunds like any refund. The amount is at most the fee + penalty: GST stays owed, as for
+   * every business refund (owner, 11 Nov), and defaults to all of it. Audited.
+   */
+  async refund(actorId: string, chargeId: string, body: { reason?: unknown; amountPaise?: unknown }, now: Date) {
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (!reason) throw new BadRequestException('A reason is needed to refund a bypass charge');
+    if (reason.length > 1000) throw new BadRequestException('Keep the reason under 1000 characters');
+    const code = await this.ids.generateCode('payment');
+    let refundId: string;
+    let chargeCode: string;
+    let invoiceCode: string;
+    let businessCode: string;
+    let amount: number;
+    try {
+      const made = await this.prisma.$transaction(async (tx) => {
+        const charge = await tx.bypassCharge.findUnique({ where: { id: chargeId } });
+        if (!charge) throw new NotFoundException('Bypass charge not found');
+        await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`bypass:${charge.businessId}:${charge.jobSeekerId}`}))`);
+        const payment = charge.paymentId ? await tx.payment.findUnique({ where: { id: charge.paymentId }, select: { id: true, status: true, city: true } }) : null;
+        if (!payment || !PAID.includes(payment.status)) throw new ConflictException('This charge is not paid: cancel it instead of refunding it');
+        const ceiling = charge.feePaise + charge.penaltyPaise;
+        const asked = body.amountPaise === undefined || body.amountPaise === null ? ceiling : body.amountPaise;
+        if (typeof asked !== 'number' || !Number.isSafeInteger(asked) || asked <= 0) throw new BadRequestException('The refund amount must be a whole number of paise above zero');
+        if (asked > ceiling) throw new BadRequestException(`The refund can be at most ${formatINR(ceiling)}: the fee and the penalty (the GST stays owed)`);
+        const business = await tx.business.findUnique({ where: { id: charge.businessId }, select: { code: true } });
+        const refund = await tx.payment.create({
+          data: {
+            code,
+            city: payment.city,
+            type: 'refund',
+            amount: asked,
+            status: 'pending',
+            subjectType: 'business',
+            subjectId: charge.businessId,
+            businessId: charge.businessId,
+            refundsPaymentId: payment.id,
+            refundKind: 'bypass_charge',
+            outsideRules: true,
+            ceoApprovalReason: 'goodwill',
+            approvalNote: `No-bypass charge ${charge.code} (${charge.invoiceCode}) refunded: ${reason}`,
+          },
+        });
+        await recordStatusChange(tx, { subjectType: 'payment', subjectId: refund.id, fromStatus: null, toStatus: 'pending', changedByStaffId: actorId, reason: 'bypass_charge_refund_raised' });
+        return { refundId: refund.id, chargeCode: charge.code, invoiceCode: charge.invoiceCode, businessCode: business?.code ?? charge.businessId, amount: asked };
+      });
+      ({ refundId, chargeCode, invoiceCode, businessCode, amount } = made);
+    } catch (err) {
+      if (isDuplicatePayout(err)) throw new ConflictException('This charge already has a refund: look at it on Refunds');
+      throw err;
+    }
+    await this.audit.log({
+      actorId,
+      action: 'business.bypass_charge_refund_raised',
+      entityType: 'business',
+      entityCode: businessCode,
+      after: { charge: chargeCode, invoiceCode, refund: code, amountPaise: amount },
+      reason,
+    });
+    // The CEO's own action approves it; Finance then pays it. If approving fails it stays pending with the CEO on Refunds.
+    let approved = true;
+    try {
+      await this.payments.approvePayment(refundId, actorId, now);
+    } catch (err) {
+      approved = false;
+      this.logger.warn(`Refund ${code} for bypass charge ${chargeCode} raised but not approved: ${(err as Error).message}`);
+    }
+    return { id: chargeId, code: chargeCode, refund: { id: refundId, code, amountPaise: amount, approved } };
+  }
+
   /** The GST invoice for a charge, in the same shape as a placement fee invoice. */
   async invoice(chargeId: string) {
     const charge = await this.prisma.bypassCharge.findUnique({ where: { id: chargeId } });
@@ -336,7 +425,7 @@ export class BypassChargeService {
         stateCode: '29',
       },
       customer: { businessId: business.id, businessCode: business.code, businessName: business.name, gstin: business.gstNumber ?? null, address: business.address, city: business.city, state: 'Karnataka', stateCode: '29' },
-      charge: { code: charge.code, candidateCode: seeker.code, hiredOn: charge.hiredOn.toISOString().slice(0, 10), introducedAt: charge.introducedAt.toISOString(), monthlySalaryPaise: charge.monthlySalaryPaise },
+      charge: { code: charge.code, candidateCode: seeker.code, candidateName: seeker.name, hiredOn: charge.hiredOn.toISOString().slice(0, 10), introducedAt: charge.introducedAt.toISOString(), monthlySalaryPaise: charge.monthlySalaryPaise },
       lineItems: [
         {
           itemNumber: 1,

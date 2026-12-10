@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { HrChecklistService } from './hr-checklist.service';
 
 /** The IST day (yyyy-mm-dd) `days` before `now`, as the UTC date a `joinedOn` column holds. */
 function daysAgoDate(now: Date, days: number): Date {
@@ -14,7 +15,10 @@ function daysAgoDate(now: Date, days: number): Date {
  */
 @Injectable()
 export class HrOverviewService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly checklists: HrChecklistService,
+  ) {}
 
   async overview(now: Date) {
     const where = { role: { not: 'ceo' } };
@@ -22,6 +26,7 @@ export class HrOverviewService {
       this.prisma.staff.groupBy({ by: ['role', 'status'], where, _count: { _all: true } }),
       this.prisma.staff.count({ where: { ...where, status: { not: 'deactivated' }, joinedOn: { gte: daysAgoDate(now, 30) } } }),
     ]);
+    const dueCounts = await this.checklists.dueCounts(now);
     const headcount = { active: 0, notSignedInYet: 0, deactivated: 0 };
     const byRole: Record<string, number> = {};
     for (const row of byStatusRole) {
@@ -37,7 +42,7 @@ export class HrOverviewService {
       joinedLast30Days: joinedRecently,
       // The rest of HR-Home (missing documents, ESI 10-day timers, probation due, exits, final pay) fills in
       // as those pieces are built (plan sections 4.2 and 6.3); each is a count with no names.
-      due: { missingDocuments: null, esiTimers: null, probationEnding: null, exitsInProgress: null },
+      due: { missingDocuments: null, esiTimers: dueCounts.esiTimers, probationEnding: null, exitsInProgress: dueCounts.exitsInProgress },
     };
   }
 }
