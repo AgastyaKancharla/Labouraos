@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useI18n, type MessageKey } from '@/i18n';
 import { Banner, Button, Card, EmptyState, ErrorState, Icon, LoadingState, Screen, StatusChip, Text, TextField } from '@/components';
-import { RadioGroup } from '@/components/form';
+import { DateField, RadioGroup, todayKeyIst } from '@/components/form';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
@@ -58,6 +58,8 @@ function FollowUp({ task }: { task: FollowUpView }) {
   const afterSave = useAfterSave();
   const [callId, setCallId] = useState<string | null>(null);
   const [answer, setAnswer] = useState<string | null>(null);
+  // The joining day agreed on the call (joining-date tasks only): the placement moves to it.
+  const [newDate, setNewDate] = useState('');
   const [notes, setNotes] = useState('');
   const [done, setDone] = useState(task.status === 'done');
   const call = useQuery({
@@ -78,7 +80,7 @@ function FollowUp({ task }: { task: FollowUpView }) {
     onSuccess: (r) => setCallId(r.callRecordId),
   });
   const complete = useMutation({
-    mutationFn: () => queue.live(() => fieldOps.completeFollowUp(task.id, { callRecordId: callId!, answer: answer!, ...(notes.trim() ? { notes: notes.trim() } : {}) })),
+    mutationFn: () => queue.live(() => fieldOps.completeFollowUp(task.id, { callRecordId: callId!, answer: answer!, ...(answer === 'new_date_agreed' && newDate ? { newJoiningDate: newDate } : {}), ...(notes.trim() ? { notes: notes.trim() } : {}) })),
     onSuccess: () => {
       setDone(true);
       afterSave(['field-work']);
@@ -138,9 +140,12 @@ function FollowUp({ task }: { task: FollowUpView }) {
                 testID="fu-answer"
                 options={task.answers.map((a) => ({ value: a, label: t(`fu.answer.${a}` as MessageKey) }))}
               />
+              {answer === 'new_date_agreed' ? (
+                <DateField label={t('fu.newDate')} required value={newDate} min={todayKeyIst()} onChange={setNewDate} testID="fu-new-date" />
+              ) : null}
               <TextField label={t('fu.notes')} value={notes} onChangeText={setNotes} multiline testID="fu-notes" />
               <ErrorBanner error={complete.error} />
-              <Button label={t('fu.done')} disabled={!answer} loading={complete.isPending} onPress={() => complete.mutate()} testID="fu-complete" />
+              <Button label={t('fu.done')} disabled={!answer || (answer === 'new_date_agreed' && !newDate)} loading={complete.isPending} onPress={() => complete.mutate()} testID="fu-complete" />
             </>
           ) : null}
         </>

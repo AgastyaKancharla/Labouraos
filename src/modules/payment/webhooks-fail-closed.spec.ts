@@ -21,6 +21,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { IdService } from '../../common/id/id.service';
 import { PricingService } from '../pricing/pricing.service';
+import { BankStatementImportService } from './bank-statement-import.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { PAYMENT_PROVIDER } from './payment-provider.interface';
 import { BANK_FEED_PROVIDER } from './bank-feed-provider.interface';
@@ -261,6 +262,7 @@ describe('Security Fix: Fail-Closed Incoming Webhooks & Secret Enforcement', () 
           { simulateMockWebhook: jest.fn() } as unknown as PaymentService,
           {} as unknown as UpiCollectionService,
           {} as never,
+          {} as never,
         );
         await expect(controller.simulateWebhook({ gatewayReference: 'test' })).rejects.toThrow(
           NotFoundException,
@@ -455,6 +457,7 @@ describe('Security Fix: Fail-Closed Incoming Webhooks & Secret Enforcement', () 
             provide: ReviewFlagService,
             useValue: { raise: jest.fn(), resolve: jest.fn() },
           },
+          { provide: BankStatementImportService, useValue: {} },
           {
             provide: PAYMENT_PROVIDER,
             useClass: MockPaymentProvider,

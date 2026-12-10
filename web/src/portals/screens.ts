@@ -60,6 +60,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Team-Leave', path: 'team/leave', title: 'screen.C-Team-Leave' },
   { id: 'C-Team-Salaries', path: 'team/salaries', title: 'screen.C-Team-Salaries' },
   { id: 'C-LoginCodes', path: 'login-codes', title: 'screen.C-LoginCodes' },
+  // 10 Dec 2026: the CEO adds, replaces and removes TeleCMI calling agents (no secret edit, no restart).
+  { id: 'C-CallAgents', path: 'call-agents', title: 'screen.C-CallAgents' },
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
   { id: 'C-System', path: 'system', title: 'screen.C-System' },

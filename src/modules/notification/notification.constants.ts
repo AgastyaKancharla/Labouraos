@@ -107,6 +107,14 @@ export const NOTIFICATION_KINDS = [
   'quality_audit_message',
   // 10 Dec 2026: a complaint to acknowledge or resolve (Team Lead, Finance, HR, CEO), and the Manager / CEO when it runs late.
   'complaint',
+  // Three-way review of an audit (9 Dec 2026): the agent asked for one; the person who decides is asked to decide (To-do) and
+  // the Team Lead / the audit's author are told (info); the result goes to everyone in it; a tie-break goes to the Manager
+  // (the CEO when the Manager wrote the audit); a review that waits 2 or 4 working days reminds the decider and his boss.
+  'quality_review_requested',
+  'quality_review_opened',
+  'quality_review_decided',
+  'quality_review_tiebreak',
+  'quality_review_waiting',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -115,7 +123,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * Kinds that tell someone something rather than ask them to do something.
  * Reading them is the work: marking one as seen clears it.
  */
-export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message'];
+export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message', 'quality_review_opened', 'quality_review_decided'];
 
 /**
  * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
@@ -169,6 +177,9 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   quality_coaching_due: 'Coach the agent',
   quality_recheck_due: 'Audit a re-check',
   complaint: 'Open the complaint',
+  quality_review_requested: 'Decide the review',
+  quality_review_tiebreak: 'Decide the review',
+  quality_review_waiting: 'Decide the review',
 };
 
 /** Kinds that carry rupee amounts. They only ever go to the CEO or Finance. */
@@ -310,6 +321,12 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   // A message in an audit's chat: the agent opens the audit; auditors open the Quality screen (the audit's own page comes later).
   quality_audit_message: { call_agent: 'quality/:id', team_lead: 'quality?audit=:id', manager: 'quality?audit=:id', ceo: '' },
   complaint: { team_lead: 'complaints?id=:id', manager: 'complaints?id=:id', ceo: 'complaints?id=:id', finance: 'complaints?id=:id', hr: 'complaints?id=:id' },
+  // Reviews: `:id` is the review for the people who work on it and the audit for the agent (his own page).
+  quality_review_requested: { quality_auditor: 'reviews/:id', manager: 'quality?review=:id', ceo: '' },
+  quality_review_opened: { team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: 'reviews/:id', ceo: '' },
+  quality_review_decided: { call_agent: 'quality/:id', team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: 'reviews/:id', ceo: '' },
+  quality_review_tiebreak: { manager: 'quality?review=:id', ceo: '' },
+  quality_review_waiting: { quality_auditor: 'reviews/:id', manager: 'quality?review=:id', ceo: '' },
 };
 
 /**

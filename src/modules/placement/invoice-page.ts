@@ -25,7 +25,16 @@ function istDate(iso: string): string {
  * A tax document, so it is in English; "Print or save as PDF" uses the
  * browser's own print dialog. Every value is escaped.
  */
-export function renderInvoicePage(invoice: GstInvoiceResponse): string {
+/** What the page prints: a placement invoice, or a no-bypass charge invoice (`charge` instead of `placement`). */
+export type InvoicePageInput = Omit<GstInvoiceResponse, 'placement' | 'customer'> & {
+  placement?: GstInvoiceResponse['placement'];
+  charge?: { code: string; candidateCode: string; candidateName?: string; hiredOn: string; monthlySalaryPaise: number };
+  /** A plain heading and line for an invoice that is about neither (the business's own first-hire payment). */
+  subject?: { title: string; text: string };
+  customer: Omit<GstInvoiceResponse['customer'], 'locality' | 'contactName'> & { locality?: string | null; contactName?: string | null };
+};
+
+export function renderInvoicePage(invoice: InvoicePageInput): string {
   const line = invoice.lineItems[0];
   // Item 24 (3 Dec 2026): before GST registration the page is a plain "Invoice": no placeholder GSTIN
   // and no 0% tax lines. Once the CEO fills in the GSTIN it becomes a "Tax invoice" by itself.
@@ -37,6 +46,13 @@ export function renderInvoicePage(invoice: GstInvoiceResponse): string {
 <tr><td></td><td>SGST ${escapeHtml(line?.sgstRatePercent ?? 0)}%</td><td class="r">${escapeHtml(formatINR(line?.sgstAmountPaise ?? 0))}</td></tr>`
     : '';
   const rows = invoice.lineItems.map((item) => `<tr><td>${escapeHtml(item.itemNumber)}</td><td>${escapeHtml(item.description)}<br><small>SAC ${escapeHtml(item.sacCode)}</small></td><td class="r">${escapeHtml(formatINR(item.baseAmountPaise))}</td></tr>`).join('');
+  const subjectCard = invoice.placement
+    ? `<div class="card"><h2>Placement</h2>${escapeHtml(invoice.placement.placementCode)} · ${escapeHtml(invoice.placement.candidateName)} (${escapeHtml(invoice.placement.candidateCode)}) · ${escapeHtml(invoice.placement.tradeSkill)} · salary ${escapeHtml(formatINR(invoice.placement.monthlySalaryPaise))} a month</div>`
+    : invoice.charge
+      ? `<div class="card"><h2>No-bypass charge</h2>${escapeHtml(invoice.charge.code)} · ${escapeHtml(invoice.charge.candidateName ? `${invoice.charge.candidateName} (${invoice.charge.candidateCode})` : invoice.charge.candidateCode)} · hired on ${escapeHtml(invoice.charge.hiredOn)} · salary ${escapeHtml(formatINR(invoice.charge.monthlySalaryPaise))} a month</div>`
+      : invoice.subject
+        ? `<div class="card"><h2>${escapeHtml(invoice.subject.title)}</h2>${escapeHtml(invoice.subject.text)}</div>`
+        : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} ${escapeHtml(invoice.invoiceNumber)}</title><style>
 body{margin:0;background:#EEF3FC;color:#0B1E4A;font:15px/1.5 'IBM Plex Sans',system-ui,sans-serif}
 main{max-width:720px;margin:0 auto;padding:16px}
@@ -52,7 +68,7 @@ small{color:#49588A}button{min-height:44px;padding:10px 16px;border-radius:10px;
 <div class="card"><h1>${title}</h1><div>${escapeHtml(invoice.invoiceNumber)} · ${escapeHtml(istDate(invoice.invoiceDate))}</div></div>
 <div class="card grid"><div><h2>From</h2><strong>${escapeHtml(invoice.supplier.legalName)}</strong><br>${escapeHtml(invoice.supplier.address)}<br>${registered ? `GSTIN ${escapeHtml(invoice.supplier.gstin)}<br>` : ''}${escapeHtml(invoice.supplier.state)} (${escapeHtml(invoice.supplier.stateCode)})</div>
 <div><h2>Billed to</h2><strong>${escapeHtml(invoice.customer.businessName)}</strong> (${escapeHtml(invoice.customer.businessCode)})<br>${escapeHtml([invoice.customer.address, invoice.customer.locality, invoice.customer.city].filter(Boolean).join(', '))}<br>${invoice.customer.gstin ? `GSTIN ${escapeHtml(invoice.customer.gstin)}` : 'No GSTIN'}</div></div>
-<div class="card"><h2>Placement</h2>${escapeHtml(invoice.placement.placementCode)} · ${escapeHtml(invoice.placement.candidateName)} (${escapeHtml(invoice.placement.candidateCode)}) · ${escapeHtml(invoice.placement.tradeSkill)} · salary ${escapeHtml(formatINR(invoice.placement.monthlySalaryPaise))} a month</div>
+${subjectCard}
 <div class="card"><table><thead><tr><th>#</th><th>Description</th><th class="r">Amount</th></tr></thead><tbody>${rows}
 ${taxRows}
 <tr class="total"><td></td><td>Total</td><td class="r">${escapeHtml(formatINR(invoice.summary.totalAmountPaise))}</td></tr></tbody></table></div>

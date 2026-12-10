@@ -21,7 +21,7 @@ Must decide before Monday: who is the Team Lead on day one (every agent must rep
 ## 2. Launch blockers (fix or decide before Mon 14 Dec)
 
 **B1. Codes have no working backup if WhatsApp fails** — size S (setting) to M (SMS DLT)
-- Where: `fly.production.toml:47-49` (`SMS_PROVIDER_MODE=off`, `OTP_PROVIDER_MODE=mock`). `src/common/otp/otp.module.ts:47-50` puts the pretend sender behind WhatsApp. `src/common/otp/whatsapp-first-otp.provider.ts:198-204` falls back to it.
+- Where: `render.production.yaml` (`SMS_PROVIDER_MODE=off`, `OTP_PROVIDER_MODE=mock`). `src/common/otp/otp.module.ts:47-50` puts the pretend sender behind WhatsApp. `src/common/otp/whatsapp-first-otp.provider.ts:198-204` falls back to it.
 - Why it matters: if Meta refuses a send, or the number is marked "No WhatsApp", the code goes to the pretend SMS sender. Nobody receives it, but the screen can still say it was sent "by SMS". Startup refuses a pretend *SMS* sender on live (`src/common/process/no-pretend-sms.ts:9-17`), but not a pretend *OTP* sender. **Likely.**
 - Fix: (a) confirm Meta has approved the code template on the live number before Monday; (b) refuse `OTP_PROVIDER_MODE=mock` on the live setup the same way; (c) get SMS DLT ready as the backup. Until then, train agents to watch for "code not received".
 
@@ -32,7 +32,7 @@ Must decide before Monday: who is the Team Lead on day one (every agent must rep
 
 **B3. Adding a call agent needs a server secret change** — size M
 - Where: `src/modules/telephony/telecmi.ts:38-42,109-121,191-192`. The agent map is read from the `TELECMI_AGENTS` environment value.
-- Why: with no entry, the agent's call fails with "No TeleCMI agent is set for this calling phone". Adding, replacing or changing an agent's phone needs someone to edit GitHub secrets and re-run "Fly secrets". You have no terminal skills, and hiring is planned to grow within a month.
+- Why: with no entry, the agent's call fails with "No TeleCMI agent is set for this calling phone". Adding, replacing or changing an agent's phone needs someone to edit the host secrets and restart the server. You have no terminal skills, and hiring is planned to grow within a month.
 - Fix (before launch): enter all 5 agents now and test-call from each. (After launch) move the map into a CEO settings screen.
 
 **B4. TeleCMI's real call report shape is still not confirmed** — size S (test)
@@ -46,9 +46,9 @@ Must decide before Monday: who is the Team Lead on day one (every agent must rep
 - Fix: name the Finance person. Set a rule to match money at least 3 times a day. Ask AU Bank about a statement CSV or a UPI collection API (see Q3).
 
 **B6. Production setup is written but not yet run** — size M
-- Where: `deploy/fly/README.md:21` ("Status: written but not yet run"). The go-live checks are in `docs/PRODUCTION_SETUP.md:609-620`: uptime monitor, `ALERT_WEBHOOK_URL`, `/health/proxy-check`, Supabase Pro.
+- Where: `docs/PRODUCTION_SETUP.md` (production setup is written but not yet run). The go-live checks are in `docs/PRODUCTION_SETUP.md:609-620`: uptime monitor, `ALERT_WEBHOOK_URL`, `/health/proxy-check`, Supabase Pro.
 - Why: without an alert address, errors only reach the logs (`src/common/observability/alert.service.ts:24-27,40-41`), so nobody is told when something fails.
-- Fix: run the Fly steps by Friday. Set the alert address and an uptime monitor. Do one restore drill.
+- Fix: run the production setup steps by Friday. Set the alert address and an uptime monitor. Do one restore drill.
 
 ---
 
@@ -62,8 +62,8 @@ Must decide before Monday: who is the Team Lead on day one (every agent must rep
 | R4 | Medium | Privacy | `field-selling.service.ts:411-439` | Dial-pad "Call" returns the full job seeker number with no hourly limit. Full-number search is capped at 30/hour (AGENTS §7 AC-2); this path is not. A field agent can collect numbers for every suitable candidate of his own businesses' vacancies | confirmed |
 | R5 | Medium | Access control | `job-seeker.service.ts:1387-1400`, `job-seeker.controller.ts:206-213` | `POST /job-seekers/:id/erase` (Manager allowed) checks no Manager reporting tree, so a Manager could anonymise another tree's job seeker. Erase is permanent and takes no reason. The list route does scope (line 446) | likely |
 | R6 | Medium | Rules vs docs | `placement.service.ts:2059-2066` vs AGENTS §6 | AGENTS says "no replacement within 15 days **of an accepted claim**"; the code counts from the **dropout report** (`specs/phase-5.md:81` agrees with the code). Owner must confirm which is right | confirmed (contradiction) |
-| R7 | Medium | Customer app | `fly.production.toml:52` | `CUSTOMER_PUSH_PROVIDER_MODE=mock` on production: app reminders (interview evening-before, 2 h before, day 7/30) are "app only" and will not push | confirmed |
-| R8 | Medium | Stale docs | `AGENTS.md:73` vs `fly.production.toml` | AGENTS says hosting is "Render (LOCKED)" with laboura.com; reality is Fly Mumbai with `app.laboura.in`. `docs/DISASTER_RECOVERY.md:9-13` still says Supabase Singapore and Render | confirmed |
+| R7 | Medium | Customer app | `render.production.yaml` | `CUSTOMER_PUSH_PROVIDER_MODE=mock` on production: app reminders (interview evening-before, 2 h before, day 7/30) are "app only" and will not push | confirmed |
+| R8 | Medium | Stale docs | `AGENTS.md:73` vs the Mumbai plan | AGENTS says hosting is "Render (LOCKED)" with laboura.com; reality is a Mumbai host with `app.laboura.in` (Fly was removed 10 Dec 2026). `docs/DISASTER_RECOVERY.md:9-13` still says Supabase Singapore and Render | confirmed |
 | R9 | Medium | Backup | `docs/DISASTER_RECOVERY.md:9-11` | Uploaded files (selfies, agreements, recordings, expense bills) are not in database backups. No copy is set up | confirmed (documented gap) |
 | R10 | Low | Refund screen | `finance-refunds.service.ts:483,579,605-606` | Checklist dates use the UTC date (`toISOString().slice(0,10)`), so a payment made 00:00–05:30 IST shows the day before. The "Paid ₹…" line (605) shows today's price setting, not the amount actually paid | confirmed |
 | R11 | Low | Time rule | `placement.service.ts:2125` | `Date.now()` used inline for "guarantee days left" (breaks AGENTS §9 "injectable time"). Display only | confirmed |
@@ -89,7 +89,7 @@ What exists (from routes and screens):
 - **Public pages:** 23: consent, selfie, ID check, payment, offer reply, agreement, interview result, vacancy confirm, payout.
 - **Laboura Field:** about 70 screens across Today, Visits, Job seekers, Businesses and Me (attendance, leave, payslips, targets).
 - **Customer app:** about 30 screens: jobs, payments, hiring, staff, referrals, earnings, help, privacy, delete account.
-- **Background jobs:** 18 scheduled jobs (`src/jobs/job-catalog.ts:35-52`).
+- **Background jobs:** 19 scheduled jobs (`src/jobs/job-catalog.ts`: 18 daily and sweep jobs on the shared queue at lines 35-52, plus the ID-check recovery probe `kycRecovery` at line 71).
 
 **CEO**
 1. No complaints inbox (see section 5).
@@ -267,7 +267,7 @@ What exists (from routes and screens):
 
 **Checked (read in the code):**
 - AGENTS.md in full.
-- Fly production config, deploy README and DR doc; CI workflows.
+- Production config, deploy runbook and DR doc; CI workflows.
 - The OTP provider chain and live-setup guards.
 - The TeleCMI webhook, status mapping and agent map.
 - The bank collection seam; Finance routes and CSV exports.
