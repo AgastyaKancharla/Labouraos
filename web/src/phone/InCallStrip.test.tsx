@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserPhone, type PhoneEngine } from './BrowserPhone';
 import { usePhone } from './PhoneProvider';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT } from '../lib/api/client';
+import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
 import { reloadForNewVersion, resetStaleBuildForTests } from '../lib/staleBuild';
 import { PortalContext } from '../portals/PortalContext';
 import { portalByKey, type PortalKey } from '../portals';
@@ -308,6 +308,59 @@ describe('a live call is never dropped by a reload', () => {
     phone.fire('ended');
     expect(reload).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('A new version is ready. It loads after this call.')).toBeNull();
+  });
+});
+
+describe('linking a call to the person registered from it', () => {
+  beforeEach(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) },
+    });
+    setNarrow(false);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    recent.splice(0, recent.length, { id: CALL_ID, direction: 'outbound', name: 'Asha Rao', personCode: 'JS-00012' });
+    resetStaleBuildForTests();
+  });
+  const registered = () =>
+    act(() => {
+      window.dispatchEvent(new CustomEvent(RECORD_REGISTERED_EVENT, { detail: { subjectType: 'job_seeker', id: 'js-uuid-9', code: 'JS-00099' } }));
+    });
+
+  it('links a call to an unknown number to the job seeker registered during it', async () => {
+    recent.splice(0, recent.length, { id: CALL_ID, direction: 'outbound' } as (typeof recent)[number]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({});
+    const phone = await setup();
+    await placeCall(phone);
+    registered();
+    await waitFor(() => expect(post).toHaveBeenCalledWith(`/calls/${CALL_ID}/subject`, { subjectType: 'job_seeker', subjectId: 'js-uuid-9' }));
+    await waitFor(() => expect(screen.getByTestId('phone-who').textContent).toContain('JS-00099'));
+    // Registering a second person does not move the call.
+    registered();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('also links after the call has ended, while the outcome is still waiting', async () => {
+    recent.splice(0, recent.length, { id: CALL_ID, direction: 'outbound' } as (typeof recent)[number]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({});
+    const phone = await setup();
+    await placeCall(phone);
+    phone.fire('ended');
+    await screen.findByTestId('call-ended');
+    registered();
+    await waitFor(() => expect(post).toHaveBeenCalledWith(`/calls/${CALL_ID}/subject`, expect.objectContaining({ subjectId: 'js-uuid-9' })));
+  });
+
+  it('does nothing for a call that is already with a known person', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({});
+    const phone = await setup();
+    await placeCall(phone);
+    await waitFor(() => expect(screen.getByTestId('phone-who').textContent).toContain('JS-00012'));
+    registered();
+    expect(post).not.toHaveBeenCalled();
   });
 });
 

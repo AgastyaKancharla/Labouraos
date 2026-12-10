@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT } from '../lib/api/client';
+import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
 import { setCallInProgress } from '../lib/staleBuild';
 import { useNow } from '../lib/useNow';
 import {
@@ -10,6 +10,7 @@ import {
   shouldAutoAnswer,
   subjectTypeOfCode,
   type CallContext,
+  type CallSubjectType,
   type CallSubject,
   type EndedCall,
   type PhoneState,
@@ -160,6 +161,8 @@ export function PhoneProvider({
   const [endedCall, setEndedCall] = useState<EndedCall | null>(null);
   const contextRef = useRef<CallContext | null>(null);
   contextRef.current = callContext;
+  const endedRef = useRef<EndedCall | null>(null);
+  endedRef.current = endedCall;
   const liveSinceRef = useRef<number | null>(null);
   liveSinceRef.current = liveSince;
   const hintRef = useRef<{ hint: IncomingHint; at: number } | null>(null);
@@ -201,10 +204,23 @@ export function PhoneProvider({
       const id = (e as CustomEvent<{ callRecordId?: string }>).detail?.callRecordId;
       setEndedCall((ended) => (ended && id && ended.callRecordId === id ? null : ended));
     };
+    // A call to a number nobody knew, and this agent has just registered the person: link the call to the new record.
+    const onRegistered = (e: Event) => {
+      const made = (e as CustomEvent<{ subjectType?: CallSubjectType; id?: string; code?: string }>).detail;
+      const call = contextRef.current ?? endedRef.current;
+      const callId = call?.callRecordId;
+      if (!made?.subjectType || !made.id || !made.code || !call || !callId || call.subject?.type) return;
+      void api
+        .post(`/calls/${callId}/subject`, { subjectType: made.subjectType, subjectId: made.id })
+        .then(() => mergeCall(callId, { subject: { type: made.subjectType ?? null, code: made.code ?? null, name: null, last4: call.subject?.last4 ?? null } }))
+        .catch(() => undefined);
+    };
+    window.addEventListener(RECORD_REGISTERED_EVENT, onRegistered);
     window.addEventListener(CALL_PLACED_EVENT, onPlaced);
     window.addEventListener(CALL_CREATED_EVENT, onCreated);
     window.addEventListener(CALL_OUTCOME_SAVED_EVENT, onOutcomeSaved);
     return () => {
+      window.removeEventListener(RECORD_REGISTERED_EVENT, onRegistered);
       window.removeEventListener(CALL_PLACED_EVENT, onPlaced);
       window.removeEventListener(CALL_CREATED_EVENT, onCreated);
       window.removeEventListener(CALL_OUTCOME_SAVED_EVENT, onOutcomeSaved);
