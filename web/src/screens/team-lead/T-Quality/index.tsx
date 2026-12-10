@@ -16,6 +16,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ms } from '../../ceo/_kit/format';
 import { humanize } from '../../ceo/_kit/kit';
 import type { Brief } from '../_kit/api';
+import { ByAuditType } from './ByAuditType';
 import { ReviewsPanel, useOpenReviewCount } from './Reviews';
 
 /**
@@ -205,7 +206,7 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
   const [callId, setCallId] = useState<string | null>(null);
   const [params] = useSearchParams();
   const reviewParam = params.get('review');
-  const [view, setView] = useState<'calls' | 'reviews'>(reviewParam ? 'reviews' : 'calls');
+  const [view, setView] = useState<'calls' | 'reviews' | 'by_type'>(reviewParam ? 'reviews' : 'calls');
   const openReviews = useOpenReviewCount();
   const key = base === '/manager' ? 'manager' : base === '/quality' ? 'quality' : 'team-lead';
   const wide = base !== '/team-lead';
@@ -229,7 +230,9 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
         <Button role="tab" aria-selected={view === 'reviews'} variant={view === 'reviews' ? 'primary' : 'secondary'} onClick={() => setView('reviews')}>
           {openReviews.count > 0 ? `Reviews (${openReviews.count})` : 'Reviews'}
         </Button>
+        {base === '/manager' && <Button role="tab" aria-selected={view === 'by_type'} variant={view === 'by_type' ? 'primary' : 'secondary'} onClick={() => setView('by_type')}>By audit type</Button>}
       </div>
+      {view === 'by_type' && <ByAuditType url="/manager/quality/by-type" from={range.from} to={range.to} />}
       {view === 'reviews' && <ReviewsPanel initialId={reviewParam} />}
       {view === 'calls' && <>
       <Card flush>
