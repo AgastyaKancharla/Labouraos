@@ -1111,7 +1111,6 @@ model Staff {
   /// HR cases (plan PR 26): member of the POSH Internal Committee. Set only by the CEO; with the CEO it is the
   /// only way to open the POSH case log (src/modules/hr-cases/posh-committee.guard.ts).
   poshCommittee     Boolean          @default(false)
-  isOwnerAccount                Boolean                 @default(false)
   /// CEO-level accounts only: ceo, founder or co_founder (guide: one top-level role, different titles).
   title                         String?
   /// Joining date, entered when the staff member is added (CEO or Manager);
@@ -2070,7 +2069,6 @@ model AttendanceDay {
   /// Last sign that a form opened from the call is still unsaved (10 Dec 2026): After-call work
   /// is kept for up to 10 minutes while this keeps coming in.
   afterCallHoldAt   DateTime?
-  lastActiveAt        DateTime?
   /// Times the person pressed "Resume my day" on this day (21 Nov); the second rings the Team Lead.
   resumeCount         Int                 @default(0)
   flagged             Boolean             @default(false)
@@ -4611,6 +4609,7 @@ model StaffPolicyAcceptance {
 
   @@unique([staffId, policyKey, policyVersion])
   @@index([staffId])
+}
 /// HR training and certification (10 Dec 2026): a course is a thing every person in some roles must learn (orientation,
 /// the call script, data protection, POSH awareness). It may need a pass mark and may run out (renewal after N months).
 model HrTrainingCourse {
@@ -4653,6 +4652,7 @@ model HrTrainingRecord {
   @@index([staffId])
   @@index([courseId])
   @@index([completedOn])
+}
 /// HR wave 5/6: a review of one person (probation, yearly or ad hoc). Ratings are by fixed question key, 1 to 5.
 /// No money here. A probation review carries the decision (confirm, extend or end); HR/CEO write it.
 model StaffReview {
@@ -4698,6 +4698,7 @@ model StaffPip {
   updatedAt    DateTime  @updatedAt
 
   @@index([staffId, startsOn])
+}
 /// HR cases (plan PR 25): one disciplinary case about one staff member, a step at a time
 /// (show cause, reply, hearing, decision, appeal). Text is short and about the job only. The time
 /// limits come from src/modules/hr-cases/hr-case-limits.ts (lawyer to confirm), never a literal.
@@ -4783,6 +4784,7 @@ model PoshCase {
   @@index([status])
   @@index([complainantStaffId])
   @@index([respondentStaffId])
+}
 /// HR wave 4 (10 Dec 2026): a request to hire for a role. HR asks, the CEO approves and alone sets the pay
 /// range (HR never sees the amounts, only that a range is set).
 model HrOpening {
@@ -4859,6 +4861,7 @@ model HrInterviewRound {
 
   @@index([candidateId])
   @@index([interviewerStaffId])
+}
 /// 10 Dec 2026 (owner: nothing after launch): the complaints module (docs/plans/audit-company-gaps-2026-12-09.md,
 /// "Complaints process proposal"). One row per complaint with its owner, status and deadlines; the words people
 /// wrote live in ComplaintEvent. The complainant is held as a code only (no name, no phone), so the audit text and
@@ -4914,6 +4917,7 @@ model ComplaintEvent {
   createdAt   DateTime  @default(now())
 
   @@index([complaintId, createdAt])
+}
 /// TeleCMI calling agents, managed by the CEO on screen (10 Dec 2026). Each row says: calls from this calling phone
 /// go through this TeleCMI agent. A row here wins over the same phone in the TELECMI_AGENTS server setting, which
 /// stays as the fallback. The phone is stored as 10 digits (it is a work number the company issues, not a person's own).

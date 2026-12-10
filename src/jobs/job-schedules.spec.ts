@@ -119,9 +119,13 @@ const dailyJobs: Array<{
     name: 'qualitySummary',
     build: () => new QualitySummaryJob({} as never),
     register: (job) => (job as QualitySummaryJob).schedule(),
+  },
+  {
     name: 'hrRetention',
     build: () => new HrRetentionJob({} as never),
     register: (job) => (job as HrRetentionJob).schedule(),
+  },
+  {
     name: 'fileBackup',
     build: () => new FileBackupJob({} as never),
     register: (job) => (job as FileBackupJob).schedule(),
