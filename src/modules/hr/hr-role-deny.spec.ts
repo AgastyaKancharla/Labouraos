@@ -22,6 +22,15 @@ const ADMITTED = [
   'PUT /hr/people/:id/profile',
   'PUT /hr/people/:id/documents/:kind',
   'POST /hr/people/:id/reveal',
+  // HR-Reports: counts and percentages, and their CSV downloads (plan PR 27).
+  'GET /hr/reports/summary',
+  'GET /hr/reports/headcount',
+  'GET /hr/reports/movement',
+  'GET /hr/reports/absenteeism',
+  'GET /hr/reports/leave',
+  'GET /hr/reports/documents',
+  'GET /hr/reports/tenure',
+  'GET /hr/reports/csv/:report',
 ];
 
 describe('the hr role is denied everywhere it was not given', () => {
