@@ -451,8 +451,8 @@ describe('WhatsApp review fixes (21 Nov): heard-from, linking, failed links, cal
   });
 
   describe('S2 and the event messages', () => {
-    it('payment stuck: one WhatsApp after an hour at the payment step', async () => {
-      clock.at = new Date('2027-03-25T06:30:00.000Z');
+    it('payment stuck: one WhatsApp after 4 hours at the payment step (owner, 10 Dec 2026: the 4-hour follow-up)', async () => {
+      clock.at = new Date('2027-03-25T08:30:00.000Z');
       const s = await makeSeeker();
       const lead = await prisma.jobSeeker.update({ where: { id: s.id }, data: { photoStoragePath: 'x/selfie.jpg', guaranteeFloorPaise: 1500000 } });
       for (const purpose of ['job_matching', 'profile_sharing', 'call_recording', 'aadhaar_verification', 'job_updates']) {

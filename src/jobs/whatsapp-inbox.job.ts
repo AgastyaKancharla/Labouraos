@@ -8,6 +8,7 @@ import { runsJobs } from '../common/process/process-role';
 import { WhatsAppInboxService } from '../modules/whatsapp-inbox/whatsapp-inbox.service';
 import { WhatsAppEventsService } from '../modules/whatsapp-inbox/whatsapp-events.service';
 import { WhatsAppInboxClock } from '../modules/whatsapp-inbox/whatsapp-inbox.clock';
+import { JobSeekerFlowService } from '../modules/job-seeker/job-seeker-flow.service';
 
 /** Every job shares one queue (src/jobs/job-queue.ts, AGENTS.md §9a). */
 export const WHATSAPP_INBOX_QUEUE = LABOURA_JOBS_QUEUE;
@@ -20,7 +21,9 @@ export const WHATSAPP_INBOX_SWEEP = 'sweep-whatsapp-inbox';
  * 15 working minutes unanswered and the Manager after 2 hours, and sends the
  * automatic event messages (registration done, stopped part-way, stuck at
  * payment) with SMS as fallback, and sends the SMS backup of every WhatsApp
- * not delivered within 1 working hour (rev 211).
+ * not delivered within 1 working hour (rev 211). Also the job seeker's "what is done, what is
+ * left" messages after 7 idle minutes (owner, 10 Dec 2026: every 2 minutes, so 7 to 9 minutes;
+ * they used to ride the 5-minute notification sweep).
  */
 @Injectable()
 export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
@@ -34,6 +37,7 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
     private readonly clock: WhatsAppInboxClock,
     /** Records a JobRun row for every scheduled run (optional only for unit tests). */
     @Optional() private readonly prisma?: PrismaService,
+    @Optional() private readonly jobSeekerFlow?: JobSeekerFlowService,
   ) {}
 
   getQueue(): Queue {
@@ -60,9 +64,19 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
   async process(now: Date = this.clock.now()) {
     const inbox = await this.inbox.sweep(now);
     const events = await this.events.sweep(now);
+    // 10 Dec 2026: "what is done, what is left" after 7 idle minutes (job seekers). A failure here never stops the rest.
+    let stepsLeft: { sent: number; quietHours?: true } | { failed: true } | null = null;
+    if (this.jobSeekerFlow) {
+      try {
+        stepsLeft = await this.jobSeekerFlow.sendProgressReminders(now);
+      } catch (error) {
+        this.logger.warn(`Steps-left reminders failed: ${(error as Error).message}`);
+        stepsLeft = { failed: true };
+      }
+    }
     // WhatsApp first, SMS as backup (rev 211): WhatsApps not delivered within 1 working hour get their SMS.
     const smsBackups = await this.events.sweepSmsBackups(now);
-    return { inbox, events, smsBackups };
+    return { inbox, events, stepsLeft, smsBackups };
   }
 
   async onModuleInit(): Promise<void> {

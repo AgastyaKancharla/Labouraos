@@ -570,12 +570,12 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
       expect(await events.sweep(clock.now())).toEqual({ quietHours: true, done: 0, stopped: 0, payment: 0, leadNotices: 0 });
     });
 
-    it('stopped part-way: one nudge with a fresh link after 15 minutes without progress (10 Dec); not before; not twice; not to "do not call"', async () => {
+    it('stopped part-way: the 4-hour follow-up with a fresh link (owner, 10 Dec 2026: the first message is the 7-minute "steps left"); not before; not twice; not to "do not call"', async () => {
       clock.at = at('2027-03-11T06:30:00.000Z'); // 12:00 IST
       const stopped = await makeSeeker();
-      await linkSentAt(stopped.id, at('2027-03-11T04:00:00.000Z'));
+      await linkSentAt(stopped.id, at('2027-03-11T02:00:00.000Z')); // 4.5 hours with nothing moving
       const recent = await makeSeeker();
-      await linkSentAt(recent.id, at('2027-03-11T06:20:00.000Z')); // 10 minutes: still on his way
+      await linkSentAt(recent.id, at('2027-03-11T04:00:00.000Z')); // 2.5 hours: the steps-left message's job, not this follow-up yet
       const dnc = await makeSeeker();
       await linkSentAt(dnc.id, at('2027-03-11T03:00:00.000Z'));
       await blockPerson('job_seeker', dnc.id, dnc.phone);

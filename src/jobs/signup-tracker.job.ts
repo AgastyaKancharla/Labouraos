@@ -14,7 +14,7 @@ export const SIGNUP_TRACKER_SWEEP = 'sweep-signup-tracker';
 /**
  * Every few minutes: unfinished app sign-ups (customer app proposal 4.2).
  * Brings each due sign-up's stage up to date from the records, sends the
- * reminders that are due (15 minutes, 4 hours), creates "sign-up help" call
+ * reminders that are due (7 idle minutes, 4 hours), creates "sign-up help" call
  * tasks on the next working morning (2 working hours after stopping at
  * payment; 4 hours for a business) for the agent the assignment rules pick,
  * closes a sign-up after 3 tries over 3 days, and turns "Call me back"

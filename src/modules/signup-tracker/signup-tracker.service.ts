@@ -30,6 +30,7 @@ import { SIGNUP_REMINDER_SENDER, SignupReminderSender } from './signup-reminder.
 import { blocksFor } from '../call/contact-block';
 import { onShiftAt, shiftFor } from '../attendance/staff-shift';
 import { NOT_IN_START_OF_DAY } from '../attendance/attendance.constants';
+import { latest, linkLastSeenAt } from '../message/journey-activity';
 
 /** Outcomes that mean "closed without finishing". Only `no_response` is nudged again (gave_up never is). */
 export const REENGAGE_OUTCOMES = ['no_response', 'gave_up'];
@@ -197,7 +198,7 @@ export class SignupTrackerService {
     if (!tracker) return null;
     if (tracker.outcome === 'self' || tracker.outcome === 'assisted') return tracker;
     const account = tracker.accountId
-      ? await this.prisma.customerAccount.findUnique({ where: { id: tracker.accountId }, select: { status: true, contactMeConsent: true, phoneVerifiedAt: true, contactMeNoticeVersion: true } })
+      ? await this.prisma.customerAccount.findUnique({ where: { id: tracker.accountId }, select: { status: true, contactMeConsent: true, phoneVerifiedAt: true, contactMeNoticeVersion: true, lastSeenAt: true } })
       : null;
     // Keep the tracker's copy of the tick, so a change is seen and re-planned (21 Nov fixes).
     if (account && account.contactMeConsent !== tracker.contactConsent) {
@@ -244,6 +245,11 @@ export class SignupTrackerService {
     if (!callable) await this.cancelSignupTasks(tracker, ctx);
     const subject = await this.subjectInfo(tracker);
     const window = callWindow(ctx.settings, subject.window);
+    const stillAround = latest(
+      tracker.lastActivityAt,
+      account?.lastSeenAt,
+      tracker.subjectType && tracker.subjectId ? await linkLastSeenAt(this.prisma, tracker.subjectType, tracker.subjectId) : null,
+    ) ?? tracker.lastActivityAt;
     for (let step = 0; step < 4; step += 1) {
       // Only placed calls are tries (21 Nov fixes): a task nobody called stays open and is not a try.
       tracker = await this.syncTries(tracker);
@@ -256,7 +262,8 @@ export class SignupTrackerService {
         {
           profileKind: tracker.profileKind,
           stage: tracker.stage,
-          stoppedAt: tracker.lastActivityAt,
+          // 10 Dec 2026 (owner): "check if the app is opened": still in the app or on his link page is not stopped.
+          stoppedAt: stillAround,
           // Withdrawn: no more in-app reminders (counted as all done), so it closes at the end of the window.
           remindersDone: withdrawn ? reminderCount(tracker.profileKind) : await this.reminderSlots(tracker),
           callTries: tracker.callTries,
