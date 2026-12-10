@@ -1,0 +1,146 @@
+# Laboura on AWS Lightsail: the whole stack on one server.
+# docs/LIGHTSAIL_DEPLOY.md explains every click. Nobody runs this file by hand:
+# deploy.sh runs it, started by the GitHub button "Deploy to Lightsail".
+#
+#   Internet --80/443--> caddy (HTTPS) --> web:8080   (PROCESS_ROLE=web)
+#                                          worker     (PROCESS_ROLE=worker)
+#                                          redis      (internal only, noeviction, saved to disk)
+#
+# The database is Supabase (Laboura Production) and the files are Supabase Storage.
+# Their addresses and keys are NOT in this folder: they come from the GitHub secret
+# LIGHTSAIL_SECRETS_ENV, which the workflow writes to secrets.env on the server.
+#
+# Settings are read from three files in /opt/laboura, later files win:
+#   1. settings.<test|live>.env  in git, no secrets (modes and addresses)
+#   2. generated.env             made on the server by bootstrap.sh (random keys, Redis password)
+#   3. secrets.env               from the GitHub secret LIGHTSAIL_SECRETS_ENV
+# deploy.sh sets LABOURA_IMAGE (which build to run) and LABOURA_SETUP (test or live).
+name: laboura
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-env-files: &env-files
+  - ./settings.${LABOURA_SETUP:?LABOURA_SETUP must be test or live}.env
+  - ./generated.env
+  - ./secrets.env
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    mem_limit: 256m
+    logging: *logging
+    networks: [laboura]
+
+  web:
+    image: ${LABOURA_IMAGE:?LABOURA_IMAGE is set by deploy.sh}
+    # Same as `npm run start:prod`. Started with node directly so a stop signal reaches the
+    # app (npm does not pass it on). deploy/lightsail/check.sh makes sure the two stay equal.
+    command: ["node", "dist/main"]
+    init: true
+    stop_grace_period: 30s
+    restart: unless-stopped
+    env_file: *env-files
+    environment:
+      NODE_ENV: production
+      PROCESS_ROLE: web
+      PORT: "8080"
+      # /health/ready answers 503 naming `worker` when the worker stops.
+      WORKER_HEARTBEAT_CHECK: "true"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_TLS: "false"
+    healthcheck:
+      # The slim image has no curl: use node's own fetch.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: 1200m
+    logging: *logging
+    networks: [laboura]
+
+  worker:
+    image: ${LABOURA_IMAGE:?LABOURA_IMAGE is set by deploy.sh}
+    # Same as `npm run start:worker` (see the note on web).
+    command: ["node", "dist/worker"]
+    init: true
+    stop_grace_period: 30s
+    restart: unless-stopped
+    env_file: *env-files
+    environment:
+      NODE_ENV: production
+      PROCESS_ROLE: worker
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_TLS: "false"
+    depends_on:
+      redis:
+        condition: service_healthy
+    mem_limit: 1000m
+    logging: *logging
+    networks: [laboura]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # noeviction: the job queue (BullMQ) must never lose a key. appendonly: saved to disk.
+    # The password comes from generated.env through deploy.sh (--env-file).
+    command:
+      - sh
+      - -c
+      - exec redis-server --maxmemory 512mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec --requirepass "$$REDIS_PASSWORD"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is made by bootstrap.sh}
+      # redis-cli reads the password from here (used by the health check).
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    mem_limit: 640m
+    logging: *logging
+    networks: [laboura]
+
+  # Run on demand by deploy.sh: applies the database changes (migrations only, never the
+  # test data seed). Not started by `up`.
+  migrate:
+    image: ${LABOURA_IMAGE:?LABOURA_IMAGE is set by deploy.sh}
+    profiles: [tools]
+    command: ["npx", "prisma", "migrate", "deploy"]
+    restart: "no"
+    env_file: *env-files
+    environment:
+      NODE_ENV: production
+    mem_limit: 1000m
+    logging: *logging
+    networks: [laboura]
+
+volumes:
+  caddy_data:
+  caddy_config:
+  redis_data:
+
+networks:
+  laboura:
+    name: laboura
