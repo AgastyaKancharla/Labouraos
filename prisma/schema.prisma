@@ -4426,6 +4426,82 @@ model StaffDocument {
   @@index([staffId])
 }
 
+/// HR wave 4 (10 Dec 2026): a request to hire for a role. HR asks, the CEO approves and alone sets the pay
+/// range (HR never sees the amounts, only that a range is set).
+model HrOpening {
+  id                 String    @id @default(uuid())
+  role               String
+  teamLeadId         String?
+  headcount          Int
+  neededBy           DateTime? @db.Date
+  /// requested, approved, filled, closed
+  status             String    @default("requested")
+  salaryMinPaise     Int?
+  salaryMaxPaise     Int?
+  requestedByStaffId String
+  approvedByStaffId  String?
+  approvedAt         DateTime?
+  closedAt           DateTime?
+  /// A short note about the job only: no personal data.
+  note               String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([status])
+}
+
+/// A person who applied for a job at Laboura (not yet staff). Phone encrypted with a last-4 copy; no health,
+/// religion, caste or marital detail has a field. Removed 6 months after a rejection (retention, lawyer to confirm).
+model HrCandidate {
+  id                 String    @id @default(uuid())
+  openingId          String?
+  name               String
+  role               String
+  /// walk_in, job_site, referral, agency, other
+  source             String
+  referredByStaffId  String?
+  phoneEnc           String?
+  phoneLast4         String?
+  /// applied, screening, interview, selected, offer_sent, offer_accepted, joined, rejected, withdrawn
+  stage              String    @default("applied")
+  /// A fixed category when rejected or withdrawn.
+  reasonCategory     String?
+  consentAt          DateTime?
+  consentVersion     String?
+  deleteAfter        DateTime? @db.Date
+  /// Set when the candidate joined: the staff record created for them.
+  joinedStaffId      String?
+  createdByStaffId   String
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  rounds             HrInterviewRound[]
+
+  @@index([stage])
+  @@index([openingId])
+}
+
+/// One interview round of a candidate: the answers are scored by question key from the list in code.
+model HrInterviewRound {
+  id                 String      @id @default(uuid())
+  candidateId        String
+  candidate          HrCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  /// screen, voice, mock_call, field_roleplay, manager, ceo
+  kind               String
+  interviewerStaffId String
+  scheduledAt        DateTime
+  /// go, no_go, hold
+  result             String?
+  scores             Json?
+  reasonCategory     String?
+  /// A short note about the job only: no personal data.
+  note               String?
+  decidedAt          DateTime?
+  createdByStaffId   String
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([candidateId])
+  @@index([interviewerStaffId])
 /// 10 Dec 2026 (owner: nothing after launch): the complaints module (docs/plans/audit-company-gaps-2026-12-09.md,
 /// "Complaints process proposal"). One row per complaint with its owner, status and deadlines; the words people
 /// wrote live in ComplaintEvent. The complainant is held as a code only (no name, no phone), so the audit text and

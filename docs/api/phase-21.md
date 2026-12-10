@@ -767,6 +767,17 @@ Agastya: "take a corporate approach" — never attendance and paid leave for the
 - A half day of leave is kept: the other half is worked, and the day starts without the confirmation (as before).
 - A cancelled request cannot be overturned (`400`).
 
+## HR wave 4: hiring pipeline
+
+HR and the CEO only (`@RequireRoles('hr','ceo')`, PII masking and HR audit interceptors on).
+
+- `GET/POST /hr/hiring/openings`: HR asks to hire (role, headcount, needed-by, note). `POST /hr/hiring/openings/:id/approve` is **CEO only** and sets the monthly pay range in paise; HR only ever sees `salaryRangeSet`. `POST /hr/hiring/openings/:id/close` with `{filled}`.
+- `GET/POST /hr/hiring/candidates`, `GET /hr/hiring/candidates/:id`: the phone is stored encrypted, shown as `phoneLast4`. Consent is recorded with its version.
+- `PUT /hr/hiring/candidates/:id/stage`: moves follow the allowed table (applied, screening, interview, selected, offer sent, offer accepted, joined). Selected needs consent and a "go" round; rejected/withdrew need a reason category and set `deleteAfter` (6 months); joined needs the id of a staff record with the same role.
+- `POST /hr/hiring/candidates/:id/rounds`, `PUT /hr/hiring/rounds/:id/result`: rounds are recorded by HR on the interviewer's behalf; scores 1 to 5 on five fixed questions; audit logs keep field names only.
+- Not built yet: the job that deletes candidates past `deleteAfter`.
+
+Screens: HR `HR-Openings`, `HR-Candidates`, `HR-Candidate`; CEO `C-HrOpenings`.
 ## HR onboarding and exit checklists (10 Dec 2026)
 
 Roles `hr` and `ceo` only. The two lists are in code (`src/modules/hr/staff-checklist.ts`); no salary is ever shown.

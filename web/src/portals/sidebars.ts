@@ -50,6 +50,7 @@ export const ceoSidebar: SidebarConfig = {
       label: 'navSection.admin',
       items: [
         { screen: 'C-Team', label: 'nav.teamAndAccess', icon: 'teamAndAccess' },
+        { screen: 'C-HrOpenings', label: 'nav.cHrOpenings', icon: 'vacancies' },
         { screen: 'C-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
         { screen: 'C-CallAgents', label: 'nav.callingAgents', icon: 'callCenter' },
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
@@ -246,6 +247,8 @@ export const hrSidebar: SidebarConfig = {
       items: [
         { screen: 'HR-Home', label: 'nav.hrToday', icon: 'commandCenter' },
         { screen: 'HR-People', label: 'nav.hrPeople', icon: 'teamAndAccess' },
+        { screen: 'HR-Openings', label: 'nav.hrOpenings', icon: 'vacancies' },
+        { screen: 'HR-Candidates', label: 'nav.hrCandidates', icon: 'jobSeekers' },
         { screen: 'HR-Onboarding', label: 'nav.hrOnboarding', icon: 'workList' },
         { screen: 'HR-Complaints', label: 'nav.complaints', icon: 'flags' },
       ],
