@@ -340,6 +340,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/call/call-scope.e2e.spec.ts',
     proof: 'post(`/calls/${ids.callB}/test-mode`, tokens.CAA',
   },
+  'CallController.linkSubject': {
+    reason: "CallAccessGuard, and the service links only the caller's own call, only while it has no person, only to a record he registered in the last 2 hours (else 403/404).",
+    test: 'modules/call/call-scope.e2e.spec.ts',
+    proof: 'post(`/calls/${ids.callB}/subject`, tokens.CAA',
+  },
   'CallController.updateNotes': {
     reason: 'CallAccessGuard, and the edit rule on call records.',
     test: 'modules/call/call-scope.e2e.spec.ts',
