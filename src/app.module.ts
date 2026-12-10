@@ -58,6 +58,7 @@ import { HrPerformanceModule } from './modules/hr-performance/hr-performance.mod
 import { HrReportsModule } from './modules/hr-reports/hr-reports.module';
 import { HrCasesModule } from './modules/hr-cases/hr-cases.module';
 import { HrHiringModule } from './modules/hr-hiring/hr-hiring.module';
+import { HrJoinersModule } from './modules/hr-hiring/hr-joiners.module';
 import { FieldVisitModule } from './modules/field-visit/field-visit.module';
 import { ScreensFieldModule } from './modules/screens-field/screens-field.module';
 import { MapsLinkModule } from './modules/maps-link/maps-link.module';
@@ -161,6 +162,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CustomerAppModule,
     CustomerNotificationModule,
     SignupTrackerModule,
+    // After StaffModule on purpose (see HrJoinersModule).
+    HrJoinersModule,
   ],
   providers: [
     // M4: one per-address limit across every @Public() route.

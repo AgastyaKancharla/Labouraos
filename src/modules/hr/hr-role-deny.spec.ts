@@ -93,6 +93,10 @@ const ADMITTED = [
   'PUT /hr/hiring/rounds/:id/result',
   'GET /hr/people/:id/checklist/:list',
   'PUT /hr/people/:id/checklist/:list/:key',
+  'GET /hr/joiners/',
+  'POST /hr/joiners/',
+  'POST /hr/joiners/:id/cancel',
+  'POST /hr/joiners/:id/create-login',
 ];
 
 describe('the hr role is denied everywhere it was not given', () => {
