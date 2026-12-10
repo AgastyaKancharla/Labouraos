@@ -87,7 +87,7 @@ export const en = {
 
   'otp.mobile': 'Mobile number',
   'otp.invalidMobile': 'Enter a 10-digit mobile number.',
-  'otp.contactConsent': 'Laboura may call, SMS or WhatsApp me to help me finish registering.',
+  'otp.contactConsent': 'Laboura may call or WhatsApp me to help me finish registering.',
   'otp.send': 'Send OTP',
   'otp.sentTo': 'Code sent to the number ending {last4}.',
   'otp.code': '6-digit code',
@@ -260,7 +260,7 @@ export const en = {
   'jobSeeker.aboveRange': 'Your lowest salary is above the usual pay, so offers may be fewer. For your guarantee, any offer of {max} or more counts as suitable.',
   'jobSeeker.sectionLast': 'Last question',
   'jobSeeker.save': 'Save and continue',
-  'jobSeeker.nextSteps': '1. Consent (tick what you agree to)\n2. Selfie with the live camera\n3. ID check (Aadhaar QR or another ID)\n4. Your guarantee terms and ₹499 payment, last',
+  'jobSeeker.nextSteps': '1. Consent (tick what you agree to)\n2. Selfie with the live camera\n3. Your guarantee terms and ₹499 payment\n4. ID check (Aadhaar QR or another ID)',
 
   'business.title': 'Register your business',
   'business.howItWorks': "After you register: sign the agreement, pay ₹499 for your first hire, and our team checks your business (we may call you). Then we send you suitable candidates.",

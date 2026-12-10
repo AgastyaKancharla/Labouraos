@@ -33,6 +33,9 @@ export const wizbizKn: Partial<Record<MessageKey, string>> = {
   'wizbiz.sumPapers': 'ದಾಖಲೆಗಳು',
   'wizbiz.sumPapersAdded': '{n} ಸೇರಿಸಲಾಗಿದೆ',
   'wizbiz.sumPapersNone': 'ಏನೂ ಸೇರಿಸಿಲ್ಲ',
+  'wizbiz.tradeOther': 'ಇತರೆ',
+  'wizbiz.typeOtherLabel': 'ಇದು ಯಾವ ರೀತಿಯ ವ್ಯವಹಾರ?',
+  'wizbiz.tradeOtherLabel': 'ಈ ಕೆಲಸದ ಹೆಸರೇನು?',
   'wizbiz.change': '{what} ಬದಲಿಸಿ',
   'wizbiz.next': 'ಮುಂದೆ ಏನಾಗುತ್ತದೆ',
 };

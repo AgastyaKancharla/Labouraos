@@ -33,6 +33,9 @@ export const wizbizMl: Partial<Record<MessageKey, string>> = {
   'wizbiz.sumPapers': 'രേഖകൾ',
   'wizbiz.sumPapersAdded': '{n} ചേർത്തു',
   'wizbiz.sumPapersNone': 'ഒന്നും ചേർത്തിട്ടില്ല',
+  'wizbiz.tradeOther': 'മറ്റുള്ളവ',
+  'wizbiz.typeOtherLabel': 'ഇത് ഏത് തരം ബിസിനസ് ആണ്?',
+  'wizbiz.tradeOtherLabel': 'ഈ ജോലിയുടെ പേര് എന്താണ്?',
   'wizbiz.change': '{what} മാറ്റുക',
   'wizbiz.next': 'ഇനി എന്ത് സംഭവിക്കും',
 };

@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { Trade } from '@/api/types';
-import { Text } from '@/components';
+import { Text, TextField } from '@/components';
 import { ChoicePills, SectionLabel, Stepper } from '@/components/wizard';
 import { DateField, MoneyField, addDays } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { rupees } from '@/lib/money';
 import { colors, fonts, radius } from '@/theme';
 import { EXPERIENCE_NEEDED } from '../shared/choices';
-import type { StaffRow } from './form';
+import { OTHER_STAFF_TRADE, staffTradeName, type StaffRow } from './form';
 
 type StartKind = 'today' | 'tomorrow' | 'week' | 'pick';
 const SHIFTS = ['day', 'night', 'rotational', 'any'] as const;
@@ -45,16 +45,22 @@ export function StaffRoleCard({ row, index: i, trade, today, err, onChange, onRe
     { value: 'today', label: t('wizbiz.today') },
     { value: 'tomorrow', label: t('wizbiz.tomorrow') },
     { value: 'week', label: t('wizbiz.inWeek') },
-    { value: 'pick', label: t('form.pickDate'), emoji: '📅' },
+    { value: 'pick', label: t('form.pickDate') },
   ];
   return (
     <View style={styles.card} testID={`biz-staff-card-${i}`}>
       <View style={styles.head}>
-        <Text variant="h2" style={styles.flex}>{row.trade}</Text>
+        <Text variant="h2" style={styles.flex}>{staffTradeName(row) || t('wizbiz.tradeOther')}</Text>
         <Text style={styles.remove} accessibilityRole="button" onPress={onRemove} testID={`biz-staff-remove-${i}`}>
           {t('form.remove')}
         </Text>
       </View>
+
+      {row.trade === OTHER_STAFF_TRADE ? (
+        <>
+          <TextField label={t('wizbiz.tradeOtherLabel')} value={row.otherName ?? ''} onChangeText={(v) => onChange({ otherName: v })} error={err(`staffOther${i}`)} required testID={`biz-staff-other-${i}`} />
+        </>
+      ) : null}
 
       <Stepper label={t('business.howMany')} value={row.count} onChange={(v) => onChange({ count: v })} min={1} max={99} unit={t('wizbiz.people')} testID={`biz-staff-count-${i}`} />
       <FieldError message={err(`staffCount${i}`)} />
@@ -70,7 +76,7 @@ export function StaffRoleCard({ row, index: i, trade, today, err, onChange, onRe
 
       {trade && trade.salaryMinPaise > 0 && trade.salaryMaxPaise > 0 ? (
         <View style={styles.hint} testID={`biz-staff-range-${i}`}>
-          <Text variant="small">💡 {t('jobSeeker.marketRange', { trade: trade.name, min: rupees(trade.salaryMinPaise), max: rupees(trade.salaryMaxPaise) })}</Text>
+          <Text variant="small">{t('jobSeeker.marketRange', { trade: trade.name, min: rupees(trade.salaryMinPaise), max: rupees(trade.salaryMaxPaise) })}</Text>
         </View>
       ) : null}
       <View style={styles.pair}>

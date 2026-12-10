@@ -236,6 +236,8 @@ export interface BusinessForm {
   boardName: string;
   legalName: string;
   businessType: BusinessType;
+  /** What kind of business it is, typed when businessType is "other". */
+  businessTypeOther?: string;
   employeeBand: EmployeeBand;
   yearsBand: YearsBand | null;
   openingTime: string | null;

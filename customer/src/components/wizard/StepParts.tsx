@@ -21,7 +21,6 @@ export interface Opt {
   value: string;
   label: string;
   hint?: string;
-  emoji?: string;
 }
 
 /** One choice per row, big, with a tick (job type, "You are a person / a business"). */
@@ -59,7 +58,7 @@ export function ChoicePills({ values, onChange, options, multi = false, max, tes
         return (
           <Pressable key={o.value} accessibilityRole={multi ? 'checkbox' : 'radio'} accessibilityState={{ checked: on }} accessibilityLabel={o.label} onPress={() => toggle(o.value)} style={[styles.pill, on && styles.pillOn]} testID={testID ? `${testID}-${o.value}` : undefined}>
             {on && multi ? <Icon name="check" size={14} color={colors.blue} /> : null}
-            <Text style={[styles.pillText, on && styles.pillTextOn]}>{o.emoji ? `${o.emoji} ` : ''}{o.label}</Text>
+            <Text style={[styles.pillText, on && styles.pillTextOn]}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -67,7 +66,7 @@ export function ChoicePills({ values, onChange, options, multi = false, max, tes
   );
 }
 
-/** Square picture tiles, three across (the work you want, the kind of business). */
+/** Plain text choices, two across, no pictures (the work you want, the kind of business). The page scrolls for a long list. */
 export function TileGrid({ values, onChange, options, max, testID }: { values: string[]; onChange: (v: string[]) => void; options: Opt[]; max?: number; testID?: string }) {
   const toggle = (v: string) => {
     if (values.includes(v)) return onChange(values.filter((x) => x !== v));
@@ -86,7 +85,6 @@ export function TileGrid({ values, onChange, options, max, testID }: { values: s
                 <Icon name="check" size={12} color={colors.white} />
               </View>
             ) : null}
-            <Text style={styles.emoji}>{o.emoji ?? '•'}</Text>
             <Text style={[styles.tileText, on && styles.tileTextOn]} numberOfLines={2}>{o.label}</Text>
           </Pressable>
         );
@@ -131,11 +129,10 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: fonts.body600, fontSize: 15, color: colors.ink },
   pillTextOn: { color: colors.blue },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '31%', flexGrow: 1, minHeight: 96, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 6, paddingVertical: 10 },
+  tile: { width: '48%', flexGrow: 1, minHeight: 56, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', paddingLeft: 12, paddingRight: 30, paddingVertical: 12 },
   tileOn: { borderColor: colors.blue, backgroundColor: colors.blue100 },
-  tileTick: { position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
-  emoji: { fontSize: 30, lineHeight: 36 },
-  tileText: { fontFamily: fonts.body600, fontSize: 14, textAlign: 'center', color: colors.ink },
+  tileTick: { position: 'absolute', top: 18, right: 8, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.blue, alignItems: 'center', justifyContent: 'center' },
+  tileText: { fontFamily: fonts.body600, fontSize: 15, textAlign: 'center', color: colors.ink },
   tileTextOn: { color: colors.navy },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: 12 },
   stepBtn: { width: 44, height: 44, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },

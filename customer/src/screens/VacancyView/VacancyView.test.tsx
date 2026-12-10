@@ -102,7 +102,7 @@ describe("A vacancy's own page (v3, 6 Dec 2026)", () => {
   it('a changed vacancy waits for its contact person: someone else is told to use the SMS link, no code box', async () => {
     const api = fakeApi({ vacancyView: jest.fn(async () => vacancyView({ status: 'awaiting_otp', canConfirm: false })) });
     await renderWithApp(<VacancyViewScreen />, opts(api));
-    expect(await screen.findByTestId('vacancy-confirm-by-sms')).toHaveTextContent(/link we sent you by SMS/);
+    expect(await screen.findByTestId('vacancy-confirm-by-sms')).toHaveTextContent(/link we sent you on WhatsApp/);
     expect(screen.queryByTestId('vacancy-confirm')).toBeNull();
   });
 

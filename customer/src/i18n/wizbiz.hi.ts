@@ -33,6 +33,9 @@ export const wizbizHi: Partial<Record<MessageKey, string>> = {
   'wizbiz.sumPapers': 'कागज़',
   'wizbiz.sumPapersAdded': '{n} जोड़े',
   'wizbiz.sumPapersNone': 'कोई नहीं जोड़ा',
+  'wizbiz.tradeOther': 'अन्य',
+  'wizbiz.typeOtherLabel': 'यह किस तरह का व्यवसाय है?',
+  'wizbiz.tradeOtherLabel': 'इस काम का नाम क्या है?',
   'wizbiz.change': '{what} बदलें',
   'wizbiz.next': 'आगे क्या होगा',
 };

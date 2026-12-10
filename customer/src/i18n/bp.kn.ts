@@ -84,7 +84,7 @@ export const bpKn: Partial<Record<MessageKey, string>> = {
   'bp.sel.total': 'ಒಟ್ಟು',
   'bp.sel.pay': '{amount} ಕಟ್ಟಿ',
   'bp.sel.upiOrCard': 'ಮುಂದಿನ ಪುಟದಲ್ಲಿ UPI ಅಥವಾ ಕಾರ್ಡ್',
-  'bp.sel.linkBySms': 'ಪಾವತಿ ಲಿಂಕ್ WhatsApp ಅಥವಾ SMS ಮೂಲಕ ಕಳುಹಿಸಲಾಗಿದೆ.',
+  'bp.sel.linkBySms': 'ಪಾವತಿ ಲಿಂಕ್ WhatsApp ಮೂಲಕ ಕಳುಹಿಸಲಾಗಿದೆ.',
   'bp.sel.nothingDue': 'ಈಗ ಯಾವ ಶುಲ್ಕವೂ ಬಾಕಿ ಇಲ್ಲ. ರಿಫ್ರೆಶ್ ಮಾಡಲು ಕೆಳಗೆ ಎಳೆಯಿರಿ.',
   'bp.sel.coveredByFirstHire': 'ನಿಮ್ಮ ಮೊದಲ ನೇಮಕ ಈಗಾಗಲೇ ಕಟ್ಟಿದ ಹಣದಲ್ಲಿ ಆಗಿದೆ.',
   'bp.sel.comesWith': 'ಈ ನೇಮಕದ ಜೊತೆ',
