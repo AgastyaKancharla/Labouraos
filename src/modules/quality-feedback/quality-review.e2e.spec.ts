@@ -188,7 +188,7 @@ describe('The three-way review of an audit (audit feedback PR 5)', () => {
     expect((await post(lead, `/manager/quality/reviews/${reviewId}/decide`, { decision: 'kept', reason: REASON })).status).toBe(403);
     expect((await post(qa, `/manager/quality/reviews/${reviewId}/decide`, { decision: 'kept', reason: REASON })).status).toBe(403);
     // the agent's own door is for agents only
-    expect((await post(lead, `/me/quality/${reviewId}/review`, { reason: REASON })).status).toBe(403);
+    expect((await post(lead, `/me/quality/${reviewId}/review`, { reason: REASON })).status).toBe(404); // a Team Lead may ask only for a review of an audit of his own calls
     expect((await post(finance, `/me/quality/${reviewId}/review`, { reason: REASON })).status).toBe(403);
   });
 

@@ -9,13 +9,14 @@ import { AppHeader } from '../_shared/AppHeader';
 import { placementsProgress, useTargetDashboard } from '../FA03-Home/useHome';
 import { CallingPhoneCard } from './CallingPhoneCard';
 
-const LINKS: { key: string; title: 'me.targets' | 'me.today' | 'me.attendance' | 'me.leave' | 'me.corrections' | 'me.payslips'; href: string; icon: IconName; accent: Accent }[] = [
+const LINKS: { key: string; title: 'me.targets' | 'me.today' | 'me.attendance' | 'me.leave' | 'me.corrections' | 'me.payslips' | 'me.reviews'; href: string; icon: IconName; accent: Accent }[] = [
   { key: 'targets', title: 'me.targets', href: routes.targets, icon: 'trophy', accent: 'gold' },
   { key: 'today', title: 'me.today', href: routes.myDay, icon: 'clock', accent: 'green' },
   { key: 'attendance', title: 'me.attendance', href: routes.myAttendance, icon: 'calendar', accent: 'royal' },
   { key: 'leave', title: 'me.leave', href: routes.myLeave, icon: 'calendar', accent: 'cyan' },
   { key: 'corrections', title: 'me.corrections', href: routes.myCorrection, icon: 'clipboard', accent: 'orange' },
   { key: 'payslips', title: 'me.payslips', href: routes.myPayslips, icon: 'document', accent: 'navy' },
+  { key: 'reviews', title: 'me.reviews', href: routes.myReviews, icon: 'clipboard', accent: 'gold' },
 ];
 
 /**

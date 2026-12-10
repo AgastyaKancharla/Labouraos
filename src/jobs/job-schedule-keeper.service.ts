@@ -20,6 +20,7 @@ import { FollowUpJob } from './follow-up.job';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
 import { BusinessInterviewDayJob } from './business-interview-day.job';
+import { QualitySummaryJob } from './quality-summary.job';
 import { WhatsAppInboxJob } from './whatsapp-inbox.job';
 import { WeeklyReportJob } from './weekly-report.job';
 import { InterviewReplyJob } from './interview-reply.job';
@@ -123,6 +124,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
     whatsappInbox: WhatsAppInboxJob,
     callWorkSweep: CallWorkSweepJob,
     businessInterviewDay: BusinessInterviewDayJob,
+    qualitySummary: QualitySummaryJob,
     hrRetention: HrRetentionJob,
     fileBackup: FileBackupJob,
     @Optional() private readonly prisma?: PrismaService,
@@ -148,6 +150,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
       whatsappInbox: { schedule: () => whatsappInbox.schedule(), run: () => whatsappInbox.process() },
       callWorkSweep: { schedule: () => callWorkSweep.schedule(), run: () => callWorkSweep.process() },
       businessInterviewDay: { schedule: () => businessInterviewDay.schedule(), run: () => businessInterviewDay.process() },
+      qualitySummary: { schedule: () => qualitySummary.schedule(), run: () => qualitySummary.process() },
       // Run now follows HR_RETENTION_DRY_RUN like the scheduled run (counts only until it is set to 0).
       hrRetention: { schedule: () => hrRetention.schedule(), run: () => hrRetention.process() },
       fileBackup: { schedule: () => fileBackup.schedule(), run: () => fileBackup.process() },

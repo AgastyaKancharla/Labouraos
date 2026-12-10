@@ -18,7 +18,13 @@ import { NotificationSourcesService, istDateTimeLabel } from '../notification/no
 /** The notification subject for everything about one audit. */
 export const AUDIT_SUBJECT = 'call_quality_audit';
 const DAY_MS = 24 * 3600 * 1000;
-const AGENT_ROLES = ['call_agent', 'field_agent'];
+/** The people whose calls are audited and who read the result in "My quality" (a Team Lead reads the audits the auditor or Manager wrote of his own calls). */
+const AGENT_ROLES = ['call_agent', 'field_agent', 'team_lead'];
+
+/** The link to his own audit: a Team Lead's "My quality" is not the page his team's reviews use. */
+function ownAuditLink(role: string, kind: 'quality_audit_message' | 'quality_review_decided' | 'quality_audit_shared', auditId: string): string | null {
+  return notificationLink(role, role === 'team_lead' ? 'quality_audit_shared' : kind, { id: auditId });
+}
 const BAND_WORDS: Record<string, string> = { excellent: 'Excellent', good: 'Good', needs_coaching: 'Needs coaching', below_standard: 'Below standard', fail: 'FAIL' };
 
 export interface SavedAuditFacts {
@@ -149,6 +155,20 @@ export class QualityBellsService implements OnModuleInit {
     await this.safely('opened', () => this.notifications.clear({ kind: 'quality_audit_shared', subjectType: AUDIT_SUBJECT, subjectId: auditId, recipientStaffId: agentId }, this.clearInfo(agentId, 'seen'), this.clock.now()));
   }
 
+  /** He opened "My quality": the Monday and monthly summary bells have done their work. */
+  async onSummariesOpened(staffId: string): Promise<void> {
+    await this.safely('summaries opened', async () => {
+      const now = this.clock.now();
+      const open = await this.prisma.notification.findMany({
+        where: { recipientStaffId: staffId, clearedAt: null, kind: { in: ['quality_weekly_summary', 'quality_monthly_summary'] } },
+        select: { kind: true, subjectType: true, subjectId: true },
+      });
+      for (const row of open) {
+        await this.notifications.clear({ kind: row.kind as 'quality_weekly_summary' | 'quality_monthly_summary', subjectType: row.subjectType, subjectId: row.subjectId, recipientStaffId: staffId }, this.clearInfo(staffId, 'seen'), now);
+      }
+    });
+  }
+
   /** "I have read this": the critical To-do is done (the info bell too, if it is still there). */
   async onAcknowledged(agentId: string, auditId: string): Promise<void> {
     await this.safely('acknowledged', async () => {
@@ -183,7 +203,7 @@ export class QualityBellsService implements OnModuleInit {
             recipientStaffId: person.id,
             kind: 'quality_audit_message',
             title: mine ? 'New message on your call review' : `New message on a call review of ${this.firstName(agent.name)}`,
-            link: notificationLink(person.role, 'quality_audit_message', { id: a.auditId }),
+            link: mine ? ownAuditLink(person.role, 'quality_audit_message', a.auditId) : notificationLink(person.role, 'quality_audit_message', { id: a.auditId }),
             subjectType: AUDIT_SUBJECT,
             subjectId: a.auditId,
           },
@@ -271,7 +291,7 @@ export class QualityBellsService implements OnModuleInit {
             title: mine
               ? `Your review was decided: the score was ${word}, ${a.score} / 100.${a.final ? '' : ' Your Team Lead may still ask the Manager.'}`
               : `Review of ${this.firstName(agent?.name ?? 'an agent')}'s call audit decided: score ${word}, ${a.score} / 100${a.final ? '' : ' (the Team Lead may still ask the Manager)'}.`,
-            link: notificationLink(person.role, 'quality_review_decided', { id: mine ? a.auditId : a.reviewId }),
+            link: mine ? ownAuditLink(person.role, 'quality_review_decided', a.auditId) : notificationLink(person.role, 'quality_review_decided', { id: a.reviewId }),
             ...subject,
           },
           now,

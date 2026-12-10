@@ -167,4 +167,43 @@ describe('One review of my call (call agent, audit feedback 9 Dec 2026)', () => 
       expect(screen.getByTestId('review-state')).toHaveTextContent('Your request to check this score is open.');
     });
   });
+
+  describe('"I think this score is wrong"', () => {
+    it('opens a box, needs a real reason, and posts it once', async () => {
+      const api = mockApi({
+        'GET /me/quality/a1': detail(),
+        'POST /me/quality/a1/review': { id: 'r1', auditId: 'a1', status: 'open', decidedBy: 'x', createdAt: '2026-12-09T06:00:00.000Z' },
+        'GET /notifications/bell': bell,
+      });
+      signInAs('call_agent');
+      renderScreen(<QualityReview />, path);
+      await userEvent.click(await screen.findByRole('button', { name: 'I think this score is wrong — ask for a review' }));
+      const send = screen.getByRole('button', { name: 'Send my request' });
+      expect(send).toBeDisabled();
+      await userEvent.type(screen.getByLabelText('Why do you think the score is wrong?'), 'I did say the notice');
+      await userEvent.click(send);
+      await waitFor(() => expect(api.calls('POST /me/quality/a1/review')).toHaveLength(1));
+      expect(api.calls('POST /me/quality/a1/review')[0].body).toEqual({ reason: 'I did say the notice' });
+    });
+
+    it('shows the server’s words when the time has ended, and hides the button once the window is over', async () => {
+      mockApi({ 'GET /me/quality/a1': detail({ reviewWindowOpen: false }), 'GET /notifications/bell': bell });
+      signInAs('call_agent');
+      renderScreen(<QualityReview />, path);
+      expect(await screen.findByTestId('review-ended')).toHaveTextContent('The time to ask for a review of this call has ended.');
+      expect(screen.queryByRole('button', { name: 'I think this score is wrong — ask for a review' })).toBeNull();
+    });
+
+    it('once asked, there is no button, only the state and his own reason', async () => {
+      mockApi({
+        'GET /me/quality/a1': detail({ reviewWindowOpen: false, review: { status: 'open', reason: 'I did say the notice', auditorDecision: null, auditorReason: null, managerDecision: null, managerReason: null, createdAt: '2026-12-08T10:00:00.000Z' } }),
+        'GET /notifications/bell': bell,
+      });
+      signInAs('call_agent');
+      renderScreen(<QualityReview />, path);
+      expect(await screen.findByTestId('review-state')).toHaveTextContent('You asked: I did say the notice');
+      expect(screen.queryByTestId('ask-review')).toBeNull();
+      expect(screen.queryByTestId('review-ended')).toBeNull();
+    });
+  });
 });

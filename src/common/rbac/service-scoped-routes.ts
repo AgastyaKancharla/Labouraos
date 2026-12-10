@@ -321,7 +321,7 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
 
   // ---------------------------------------------------------------- calls, missed calls, follow-ups
   'CallController.recording': {
-    reason: "CallAccessGuard: a Team Lead hears only their team's calls; a call agent only his own call once it is audited (CallService.canListen); a field agent is not admitted.",
+    reason: "CallAccessGuard: a Team Lead hears only their team's calls; a call agent or a field agent only his own call once it is audited (CallService.canListen).",
     test: 'modules/call/call-scope.e2e.spec.ts',
     proof: 'get(`/calls/${ids.callB}/recording`, tokens.TLA)',
   },

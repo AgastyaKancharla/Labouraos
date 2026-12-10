@@ -58,6 +58,8 @@ const TYPE: Record<string, string> = {
   start_of_day_long: 'Attendance',
   day_resumed_again: 'Attendance',
   quality_agent_audited: 'Quality',
+  quality_weekly_summary: 'Quality',
+  quality_monthly_summary: 'Quality',
   quality_coaching_due: 'Quality',
   quality_recheck_due: 'Quality',
   quality_review_opened: 'Quality',

@@ -64,6 +64,7 @@ export const routes = {
   myLeave: '/me/attendance/leave', // FA04f (CA14f-RequestLeave)
   myCorrection: '/me/attendance/correction', // FA04h (CA14h-Correction)
   myPayslips: '/me/payslips', // FA04g (CA14g-Payslip)
+  myReviews: '/me/reviews', // FA27 my call reviews (audit feedback to agents, read only)
 } as const;
 
 export type RoutePath = (typeof routes)[keyof typeof routes];
@@ -97,6 +98,7 @@ export const pageRoutes = {
   visitDetails: (visitId: string, base: SellingBase = '/visit') =>
     base === '/visit' ? `/visit/details/${e(visitId)}` : `/businesses/visit/${e(visitId)}`,
   todaysWork: (date?: string, kind?: string) => `/visits/work${q({ date, kind })}`, // FA05b
+  myReview: (auditId: string) => `/me/reviews/${e(auditId)}`, // FA27b one review of my call
   followUp: (taskId: string) => `/follow-up/${e(taskId)}`, // FA26 follow-up task (21 Nov), in Today
 } as const;
 

@@ -36,6 +36,8 @@ export const DAILY_JOB_PATTERNS = {
   winBack: '30 6 * * *',
   /** Customer app v3 (6 Dec 2026): 9 AM, when the app's quiet hours end — "interviews today" to each business. */
   businessInterviewDay: '0 9 * * *',
+  /** Audit feedback to agents: runs every morning, tells people only on a Monday (last week) and on the 1st (last month). */
+  qualitySummary: '15 9 * * *',
   /** HR data retention (plan 5.6): after the general retention clean-up, in quiet hours. Dry run until the lawyer confirms. */
   hrRetention: '30 2 * * *',
 } as const;

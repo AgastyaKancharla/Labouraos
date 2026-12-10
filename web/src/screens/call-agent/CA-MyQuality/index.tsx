@@ -85,6 +85,12 @@ export default function MyQuality() {
       {!d && !q.error && <SkeletonCard height={260} />}
       {d && (
         <>
+          <section className="card" aria-label={t('mq.lastSummary')} data-testid="last-summary">
+            <div className="lbl">{t('mq.lastSummary')}</div>
+            <p>{d.summary.lastWeek.count > 0 ? d.summary.lastWeek.text : t('mq.noneLastWeek')}</p>
+            <p>{d.summary.lastMonth.count > 0 ? d.summary.lastMonth.text : t('mq.noneLastMonth')}</p>
+          </section>
+
           <div className="lb-mq-tiles">
             <Period title={t('mq.week')} p={d.summary.week} />
             <Period title={t('mq.month')} p={d.summary.month} />

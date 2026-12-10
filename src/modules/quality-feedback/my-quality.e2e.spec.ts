@@ -137,8 +137,11 @@ describe('My quality: an agent reads the audits of his own calls (audit feedback
     await app.close();
   });
 
-  it('is for call agents and field agents only: everyone else is 403, nobody signed in is 401', async () => {
-    for (const person of [ceo, finance, manager, lead]) {
+  it('is for agents (and Team Leads, for their own calls) only: everyone else is 403, nobody signed in is 401', async () => {
+    // A Team Lead may read audits of his OWN calls (part 8): another person's audit is 404 for him, never data.
+    expect((await get(lead, '/me/quality')).status).toBe(200);
+    expect((await get(lead, '/me/quality/some-id')).status).toBe(404);
+    for (const person of [ceo, finance, manager]) {
       expect([person.role, (await get(person, '/me/quality')).status]).toEqual([person.role, 403]);
       expect((await get(person, '/me/quality/some-id')).status).toBe(403);
       expect((await post(person, '/me/quality/some-id/acknowledge')).status).toBe(403);
@@ -351,7 +354,7 @@ describe('My quality: an agent reads the audits of his own calls (audit feedback
     expect(JSON.stringify(res.body)).not.toContain('PRIVATE-NOTE-TEXT');
   });
 
-  it('a field agent reads his own audits too, but has no player; his recording link is refused', async () => {
+  it('a field agent reads his own audits and plays his own audited call (audit feedback part 9); another agent\'s call stays refused', async () => {
     const c = await call(fielder);
     const saved = await audit(lead, c);
     const list = await get(fielder, '/me/quality');
@@ -359,8 +362,11 @@ describe('My quality: an agent reads the audits of his own calls (audit feedback
     expect(list.body.audits.map((r: { id: string }) => r.id)).toEqual([saved.id]);
     const detail = await get(fielder, `/me/quality/${saved.id}`);
     expect(detail.status).toBe(200);
-    expect(detail.body.call).toMatchObject({ hasRecording: true, canPlay: false });
-    expect((await get(fielder, `/calls/${c.id}/recording`)).status).toBe(403);
+    expect(detail.body.call).toMatchObject({ hasRecording: true, canPlay: true });
+    expect((await get(fielder, `/calls/${c.id}/recording`)).status).toBe(200);
+    const other = await call(agentB);
+    await audit(lead, other);
+    expect((await get(fielder, `/calls/${other.id}/recording`)).status).toBe(403);
     expect((await get(agent, `/me/quality/${saved.id}`)).status).toBe(404);
   });
 

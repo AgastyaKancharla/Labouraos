@@ -13,6 +13,7 @@ import { formatDateIST, formatTimeIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ms } from '../../ceo/_kit/format';
 import { humanize } from '../../ceo/_kit/kit';
+import { AskReview } from '../_quality/AskReview';
 import { AuditThread } from '../_quality/AuditThread';
 import { BAND_WORDS, qualityKeys, useAuditDetail, type Answer } from '../_quality/api';
 import { RecordingPlayer } from '../_quality/RecordingPlayer';
@@ -96,9 +97,11 @@ export default function QualityReview() {
         )}
       </section>
 
+      {!audit.review && <AskReview auditId={audit.id} windowOpen={audit.reviewWindowOpen} openUntil={audit.reviewOpenUntil} />}
       {audit.review && (
         <section className="card" aria-label={t('mqr.review.title')} data-testid="review-state">
           <div className="lbl">{t('mqr.review.title')}</div>
+          {audit.review.reason && <p className="sub">{t('mqr.review.yourReason', { reason: audit.review.reason })}</p>}
           <p>{['open', 'with_manager'].includes(audit.review.status) ? t('mqr.review.open') : t('mqr.review.final')}</p>
           {audit.review.auditorReason && <p className="sub">{audit.review.auditorReason}</p>}
           {audit.review.managerReason && <p className="sub">{audit.review.managerReason}</p>}

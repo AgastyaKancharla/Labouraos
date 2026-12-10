@@ -31,6 +31,13 @@ export class ManagerQualityController {
     return this.quality.board(this.actor(req), query);
   }
 
+  /** Averages by kind of audit (Team Lead, Quality Auditor, Manager) for his tree. Read-only. */
+  @Get('by-type')
+  @RequireRoles('manager')
+  byType(@Req() req: Authed, @Query() query: { from?: string; to?: string; staffId?: string }) {
+    return this.quality.byType(this.actor(req), query);
+  }
+
   @Get('agents/:staffId/calls')
   @RequireRoles('manager')
   agentCalls(@Req() req: Authed, @Param('staffId') staffId: string, @Query() query: Record<string, unknown>) {
@@ -48,5 +55,20 @@ export class ManagerQualityController {
   @RequireRoles('manager')
   audit(@Req() req: Authed, @Param('callId') callId: string, @Body() body: Record<string, unknown>) {
     return this.quality.saveAudit(this.actor(req), callId, body ?? {});
+  }
+}
+
+/** The CEO's version of "By audit type": every agent and Team Lead. Read-only, no bell, no export. */
+@Controller('ceo/quality')
+@UseGuards(JwtAuthGuard, RbacGuard)
+@RequireRoles('ceo')
+@UseInterceptors(PiiMaskingInterceptor)
+export class CeoQualityByTypeController {
+  constructor(private readonly quality: TeamLeadQualityService) {}
+
+  @Get('by-type')
+  @RequireRoles('ceo')
+  byType(@Req() req: Authed, @Query() query: { from?: string; to?: string; staffId?: string }) {
+    return this.quality.byType({ id: req.user.sub, role: req.user.role }, query);
   }
 }

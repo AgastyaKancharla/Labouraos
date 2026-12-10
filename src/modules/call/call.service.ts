@@ -1125,7 +1125,8 @@ export class CallService {
       return Boolean(row.staffId) && (await qualityAuditorScopeIds(this.prisma, actor.id)).includes(row.staffId as string);
     }
     // Owner decision, 9 Dec 2026: a call agent may play his own call once a Team Lead or Manager has audited it.
-    if (actor.role === 'call_agent') {
+    // A field agent the same, for a call of his that was audited and recorded (audit feedback part 9).
+    if (actor.role === 'call_agent' || actor.role === 'field_agent') {
       if (!row.staffId || row.staffId !== actor.id) return false;
       return (await this.prisma.callQualityScore.count({ where: { callRecordId: row.id } })) > 0;
     }

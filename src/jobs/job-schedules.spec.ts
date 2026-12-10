@@ -24,6 +24,7 @@ import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
 import { FileBackupJob } from './file-backup.job';
 import { BusinessInterviewDayJob } from './business-interview-day.job';
+import { QualitySummaryJob } from './quality-summary.job';
 import { NotificationSweepJob } from './notification-sweep.job';
 import { SignupTrackerJob } from './signup-tracker.job';
 import { WhatsAppInboxJob } from './whatsapp-inbox.job';
@@ -115,6 +116,9 @@ const dailyJobs: Array<{
     register: (job) => (job as BusinessInterviewDayJob).schedule(),
   },
   {
+    name: 'qualitySummary',
+    build: () => new QualitySummaryJob({} as never),
+    register: (job) => (job as QualitySummaryJob).schedule(),
     name: 'hrRetention',
     build: () => new HrRetentionJob({} as never),
     register: (job) => (job as HrRetentionJob).schedule(),

@@ -162,6 +162,9 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-Attendance', path: 'attendance', title: 'screen.T-Attendance' },
   { id: 'T-Attendance-Live', path: 'attendance/live', title: 'screen.T-Attendance-Live' },
   { id: 'T-Quality', path: 'quality', title: 'screen.T-Quality' },
+  // Audit feedback (9 Dec 2026): the Team Lead's OWN audited calls (by the Quality Auditor or his Manager), the agent's screens reused.
+  { id: 'CA-MyQuality', path: 'my-quality', title: 'screen.CA-MyQuality' },
+  { id: 'CA-QualityReview', path: 'my-quality/:id', title: 'screen.CA-QualityReview' },
   { id: 'T-Verify', path: 'verify', title: 'screen.T-Verify' },
   // 25 Nov (rev 211–212): businesses and vacancies the automatic check sent to the Team Lead.
   { id: 'T-Checks', path: 'checks', title: 'screen.T-Checks' },

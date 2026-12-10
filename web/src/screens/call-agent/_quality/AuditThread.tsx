@@ -15,23 +15,23 @@ const MAX = 500;
  * read-only with "closed on <date>". 500 characters at most, no phone numbers, no edit or delete (the server decides;
  * the screen only shows its words).
  */
-export function AuditThread({ auditId, thread, note, noteBy }: { auditId: string; thread: Thread; note: string | null; noteBy: string | null }) {
+export function AuditThread({ auditId, thread, note, noteBy, postPath, invalidateKey }: { auditId: string; thread: Thread; note: string | null; noteBy: string | null; postPath?: string; invalidateKey?: readonly unknown[] }) {
   const t = useT();
   const queryClient = useQueryClient();
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const send = useMutation({
-    mutationFn: () => api.post(`/me/quality/${encodeURIComponent(auditId)}/messages`, { text: text.trim() }),
+    mutationFn: () => api.post(postPath ?? `/me/quality/${encodeURIComponent(auditId)}/messages`, { text: text.trim() }),
     onSuccess: () => {
       setText('');
       setError(null);
-      void queryClient.invalidateQueries({ queryKey: qualityKeys.detail(auditId) });
+      void queryClient.invalidateQueries({ queryKey: invalidateKey ?? qualityKeys.detail(auditId) });
       void queryClient.invalidateQueries({ queryKey: ['me-quality'] });
     },
     onError: (e) => {
       setError(e instanceof ApiError ? e.message : t('mqr.chatError'));
       // A closed chat: read the audit again so the box goes away.
-      if (e instanceof ApiError && e.status === 409) void queryClient.invalidateQueries({ queryKey: qualityKeys.detail(auditId) });
+      if (e instanceof ApiError && e.status === 409) void queryClient.invalidateQueries({ queryKey: invalidateKey ?? qualityKeys.detail(auditId) });
     },
   });
   const when = (iso: string) => `${formatDateIST(iso)} ${formatTimeIST(iso)}`;
