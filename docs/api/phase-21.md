@@ -766,3 +766,12 @@ Agastya: "take a corporate approach" — never attendance and paid leave for the
 - With the confirmation, under the person's leave lock (`LeaveService.cancelDayForWork`): the day loses its leave; each request covering it loses that date — a one-day request becomes `status: 'cancelled'`, a request starting or ending on it is shortened, one running through it is split (the later days move to a new approved request with the same decision); paid and unpaid days are worked out again from the days, and approved leave of that month on that was unpaid is paid from the day given back (`payFromNewBalance`). Audited per request as `leave.day_cancelled_by_work`; whoever approved the leave gets a `leave_day_cancelled` bell (for your info). The day then starts as usual (Start of day, normal lateness).
 - A half day of leave is kept: the other half is worked, and the day starts without the confirmation (as before).
 - A cancelled request cannot be overturned (`400`).
+
+## HR staff papers: the scan or photo itself (10 Dec 2026)
+
+Roles `hr` and `ceo` only (finance, manager, team lead, agents get 403).
+
+- `POST /hr/people/:id/documents/:kind/file` — multipart field `file`; PDF, JPEG, PNG, WebP or HEIC, up to 10 MB; the first bytes must match the type. Only for a paper the checklist asks for (not for the CEO's own record). Saves into the private document store at `staff-docs/<staffId>/<kind>/<uuid>.<ext>`, sets the paper to `received` (a replacement removes the old file and resets to `received`). Audited as `hr.document_file_uploaded` (names and kinds only). Answers with the person, as `GET /hr/people/:id`.
+- `GET /hr/people/:id/documents/:kind/file` — the file, inline, `Cache-Control: private, no-store`. Every open is audited as `hr.document_file_viewed`.
+- `DELETE /hr/people/:id/documents/:kind/file` — removes the file; the paper becomes `rejected` (unless it was `not_needed`), note "File removed". Audited as `hr.document_file_removed`.
+- The checklist items carry `hasFile`, `fileName`, `fileUploadedAt` and never the storage path.

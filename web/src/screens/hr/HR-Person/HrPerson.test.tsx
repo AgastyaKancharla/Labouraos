@@ -74,4 +74,19 @@ describe('HR-Person', () => {
     await waitFor(() => expect(api.calls('PUT /hr/people/p1/documents/bank_proof')).toHaveLength(1));
     expect(api.calls('PUT /hr/people/p1/documents/bank_proof')[0]?.body).toEqual({ status: 'received', note: null, expiresOn: null });
   });
+  it('uploads a scan for a paper and shows Open and Remove once a file is there', async () => {
+    const withFile = person({ joiningFile: { items: [item({ key: 'pan_card', label: 'PAN card copy', state: 'done', status: 'received', hasFile: true, fileName: 'pan.pdf' }), item({ key: 'bank_proof', label: 'Bank proof', hasFile: false })], requiredCount: 2, requiredDone: 1 } });
+    const { fetch: fetchMock } = mockApi({ 'GET /hr/people/p1': withFile, 'POST /hr/people/p1/documents/bank_proof/file': withFile });
+    open();
+    expect(await screen.findByRole('button', { name: 'Open PAN card copy file' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove PAN card copy file' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Bank proof file' })).toBeNull();
+    const input = screen.getByLabelText('Upload Bank proof') as HTMLInputElement;
+    await userEvent.upload(input, new File(['%PDF-1.4 x'], 'bank.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/hr/people/p1/documents/bank_proof/file'))).toBe(true));
+    const call = fetchMock.mock.calls.find((c) => String(c[0]).includes('/documents/bank_proof/file'));
+    const init = call?.[1] as RequestInit;
+    expect(init.method).toBe('POST');
+    expect((init.body as FormData).get('file')).toBeInstanceOf(File);
+  });
 });

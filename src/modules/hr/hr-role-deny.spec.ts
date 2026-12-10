@@ -33,6 +33,9 @@ const ADMITTED = [
   'GET /hr/people/:id',
   'PUT /hr/people/:id/profile',
   'PUT /hr/people/:id/documents/:kind',
+  'POST /hr/people/:id/documents/:kind/file',
+  'GET /hr/people/:id/documents/:kind/file',
+  'DELETE /hr/people/:id/documents/:kind/file',
   'POST /hr/people/:id/reveal',
 ];
 
