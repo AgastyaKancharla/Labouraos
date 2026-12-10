@@ -145,6 +145,7 @@ export class QualityBellsService implements OnModuleInit {
 
   /** He opened the review: the info bell has done its work. */
   async onOpened(agentId: string, auditId: string): Promise<void> {
+    await this.onReviewOpened(agentId, auditId);
     await this.safely('opened', () => this.notifications.clear({ kind: 'quality_audit_shared', subjectType: AUDIT_SUBJECT, subjectId: auditId, recipientStaffId: agentId }, this.clearInfo(agentId, 'seen'), this.clock.now()));
   }
 
@@ -195,6 +196,124 @@ export class QualityBellsService implements OnModuleInit {
   /** He opened the audit's chat: his message bell has done its work. */
   async onThreadOpened(staffId: string, auditId: string): Promise<void> {
     await this.safely('thread opened', () => this.notifications.clear({ kind: 'quality_audit_message', subjectType: AUDIT_SUBJECT, subjectId: auditId, recipientStaffId: staffId }, this.clearInfo(staffId, 'seen'), this.clock.now()));
+  }
+
+  // ------------------------------------------------------------ the three-way review
+
+  /**
+   * The agent asked for a review of an audit: the person who decides has the To-do "Decide the review"; his Team Lead
+   * and the audit's author (when they are not the decider) are told. The text carries no reason.
+   */
+  async onReviewRequested(a: { reviewId: string; auditId: string; agentId: string; deciderId: string; teamLeadId: string | null; authorId: string; callAt: Date }): Promise<void> {
+    await this.safely('review requested', async () => {
+      const now = this.clock.now();
+      const subject = { subjectType: AUDIT_SUBJECT, subjectId: a.auditId };
+      const [agent, decider] = await Promise.all([
+        this.prisma.staff.findUnique({ where: { id: a.agentId }, select: { name: true } }),
+        this.prisma.staff.findUnique({ where: { id: a.deciderId }, select: { id: true, role: true, status: true } }),
+      ]);
+      const who = this.firstName(agent?.name ?? 'An agent');
+      const when = istDateTimeLabel(a.callAt);
+      if (decider && decider.status === 'active') {
+        await this.notifications.open(
+          {
+            recipientStaffId: decider.id,
+            kind: 'quality_review_requested',
+            title: `${who} asked for a review of his call audit (${when}). Please decide it.`,
+            body: 'Read his reason, talk to him and the Team Lead, then keep the score or change it.',
+            link: notificationLink(decider.role, 'quality_review_requested', { id: a.reviewId }),
+            ...subject,
+          },
+          now,
+        );
+      }
+      const told = new Set<string>([a.deciderId]);
+      for (const id of [a.teamLeadId, a.authorId]) {
+        if (!id || told.has(id)) continue;
+        told.add(id);
+        const person = await this.prisma.staff.findUnique({ where: { id }, select: { id: true, role: true, status: true } });
+        if (!person || person.status !== 'active') continue;
+        await this.notifications.open(
+          {
+            recipientStaffId: person.id,
+            kind: 'quality_review_opened',
+            title: `${who} asked for a review of his call audit (${when}).`,
+            link: notificationLink(person.role, 'quality_review_opened', { id: a.reviewId }),
+            ...subject,
+          },
+          now,
+        );
+      }
+    });
+  }
+
+  /**
+   * The review has an answer (`final` false = the Team Lead may still ask the Manager). The decider's To-do and every
+   * reminder are done; the agent, his Team Lead, the audit's author, the decider and the Manager hear the result (info).
+   */
+  async onReviewDecided(a: { reviewId: string; auditId: string; agentId: string; teamLeadId: string | null; authorId: string; deciderId: string; managerId: string | null; outcome: 'kept' | 'changed'; score: number; final: boolean; byId: string }): Promise<void> {
+    await this.safely('review decided', async () => {
+      const now = this.clock.now();
+      const subject = { subjectType: AUDIT_SUBJECT, subjectId: a.auditId };
+      for (const kind of ['quality_review_requested', 'quality_review_waiting', 'quality_review_tiebreak'] as const) {
+        await this.notifications.clear({ kind, ...subject }, this.clearInfo(a.byId, 'review_decided'), now);
+      }
+      const word = a.outcome === 'kept' ? 'kept' : 'changed';
+      const ids = [a.agentId, a.teamLeadId, a.authorId, a.deciderId, a.managerId].filter((id): id is string => Boolean(id) && id !== a.byId);
+      const staff = await this.prisma.staff.findMany({ where: { id: { in: [...new Set(ids)] }, status: 'active' }, select: { id: true, name: true, role: true } });
+      const agent = await this.prisma.staff.findUnique({ where: { id: a.agentId }, select: { name: true } });
+      for (const person of staff) {
+        const mine = person.id === a.agentId;
+        await this.notifications.open(
+          {
+            recipientStaffId: person.id,
+            kind: 'quality_review_decided',
+            title: mine
+              ? `Your review was decided: the score was ${word}, ${a.score} / 100.${a.final ? '' : ' Your Team Lead may still ask the Manager.'}`
+              : `Review of ${this.firstName(agent?.name ?? 'an agent')}'s call audit decided: score ${word}, ${a.score} / 100${a.final ? '' : ' (the Team Lead may still ask the Manager)'}.`,
+            link: notificationLink(person.role, 'quality_review_decided', { id: mine ? a.auditId : a.reviewId }),
+            ...subject,
+          },
+          now,
+        );
+      }
+    });
+  }
+
+  /** The Team Lead did not agree and sent the review up: the Manager (or the CEO) has the To-do; the decider is told. */
+  async onReviewEscalated(a: { reviewId: string; auditId: string; agentId: string; tieBreakerId: string; deciderId: string; byId: string }): Promise<void> {
+    await this.safely('review escalated', async () => {
+      const now = this.clock.now();
+      const subject = { subjectType: AUDIT_SUBJECT, subjectId: a.auditId };
+      const [agent, tie, decider] = await Promise.all([
+        this.prisma.staff.findUnique({ where: { id: a.agentId }, select: { name: true } }),
+        this.prisma.staff.findUnique({ where: { id: a.tieBreakerId }, select: { id: true, role: true, status: true } }),
+        this.prisma.staff.findUnique({ where: { id: a.deciderId }, select: { id: true, role: true, status: true } }),
+      ]);
+      const who = this.firstName(agent?.name ?? 'An agent');
+      if (tie && tie.status === 'active') {
+        await this.notifications.open(
+          { recipientStaffId: tie.id, kind: 'quality_review_tiebreak', title: `The Team Lead and the reviewer disagree on ${who}'s call audit. Please decide the review.`, link: notificationLink(tie.role, 'quality_review_tiebreak', { id: a.reviewId }), ...subject },
+          now,
+        );
+      }
+      if (decider && decider.status === 'active' && decider.id !== a.byId) {
+        await this.notifications.open(
+          { recipientStaffId: decider.id, kind: 'quality_review_opened', title: `The Team Lead asked the Manager to look again at ${who}'s call audit.`, link: notificationLink(decider.role, 'quality_review_opened', { id: a.reviewId }), ...subject },
+          now,
+        );
+      }
+    });
+  }
+
+  /** Someone opened a review (or the agent opened his audit): the info bells about it have done their work. */
+  async onReviewOpened(staffId: string, auditId: string): Promise<void> {
+    await this.safely('review opened', async () => {
+      const now = this.clock.now();
+      for (const kind of ['quality_review_opened', 'quality_review_decided'] as const) {
+        await this.notifications.clear({ kind, subjectType: AUDIT_SUBJECT, subjectId: auditId, recipientStaffId: staffId }, this.clearInfo(staffId, 'seen'), now);
+      }
+    });
   }
 
   // ------------------------------------------------------------ the coaching step
