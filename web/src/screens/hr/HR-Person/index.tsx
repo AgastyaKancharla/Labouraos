@@ -13,6 +13,7 @@ import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { PersonLetters, PersonPolicyPanel } from '../_kit/PersonLettersPanels';
 import { ChecklistCard } from '../_kit/ChecklistCard';
 import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
 
@@ -317,6 +318,8 @@ export default function HrPerson() {
           <Card title={`Joining file · ${d.joiningFile.requiredDone} of ${d.joiningFile.requiredCount} needed papers in`}>
             <DataTable caption="Joining file" columns={columns} rows={d.joiningFile.items} rowKey={(r) => r.key} pageSize={40} />
           </Card>
+          <PersonPolicyPanel staffId={id} />
+          <PersonLetters staffId={id} mode="hr" />
         </>
       ) : null}
     </div>

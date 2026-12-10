@@ -50,12 +50,12 @@ export function pdfText(value: string): string {
     .replace(/[^\x20-\x7e¡-ÿ]/g, '?');
 }
 
-function escapePdf(text: string): string {
+export function escapePdf(text: string): string {
   return text.replace(/[\\()]/g, (c) => `\\${c}`);
 }
 
 /** Helvetica widths (per 1000 em) for what numbers and amounts use; 556 for anything else is close enough for left-aligned text. */
-function approxWidth(text: string, size: number, bold: boolean): number {
+export function approxWidth(text: string, size: number, bold: boolean): number {
   let total = 0;
   for (const ch of text) {
     if (/\d/.test(ch)) total += 556;
@@ -68,7 +68,7 @@ function approxWidth(text: string, size: number, bold: boolean): number {
   return (total * size) / 1000;
 }
 
-function wrap(text: string, size: number, maxWidth: number, bold = false): string[] {
+export function wrap(text: string, size: number, maxWidth: number, bold = false): string[] {
   const lines: string[] = [];
   let line = '';
   for (const word of text.split(/\s+/).filter(Boolean)) {

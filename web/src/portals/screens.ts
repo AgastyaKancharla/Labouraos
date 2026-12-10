@@ -68,6 +68,7 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-CallAgents', path: 'call-agents', title: 'screen.C-CallAgents' },
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
+  { id: 'C-HrLetters', path: 'hr-letters', title: 'screen.C-HrLetters' },
   { id: 'C-System', path: 'system', title: 'screen.C-System' },
   // 4 Dec 2026: messages the pretend WhatsApp / SMS sender sent (test site only; the API is 404 elsewhere).
   { id: 'C-TestMessages', path: 'test-messages', title: 'screen.C-TestMessages' },
@@ -215,6 +216,8 @@ export const hrScreens: readonly ScreenDef[] = [
   { id: 'HR-Onboarding', path: 'onboarding', title: 'screen.HR-Onboarding' },
   { id: 'HR-Complaints', path: 'complaints', title: 'screen.HR-Complaints' },
   { id: 'HR-Person', path: 'people/:id', title: 'screen.HR-Person' },
+  { id: 'HR-Letters', path: 'letters', title: 'screen.HR-Letters' },
+  { id: 'HR-Policies', path: 'policies', title: 'screen.HR-Policies' },
   { id: 'HR-Probation', path: 'probation', title: 'screen.HR-Probation' },
   { id: 'HR-Reviews', path: 'reviews', title: 'screen.HR-Reviews' },
   { id: 'HR-Performance', path: 'performance/:id', title: 'screen.HR-Performance' },

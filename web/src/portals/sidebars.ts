@@ -58,6 +58,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
+        { screen: 'C-HrLetters', label: 'nav.hrLetters', icon: 'reports' },
         { screen: 'C-System', label: 'nav.systemHealth', icon: 'systemHealth' },
         // Test site only: hidden unless GET /ceo/test-messages/status says test mode is on.
         { screen: 'C-TestMessages', label: 'nav.testMessages', icon: 'chat', testOnly: true },
@@ -249,6 +250,8 @@ export const hrSidebar: SidebarConfig = {
       items: [
         { screen: 'HR-Home', label: 'nav.hrToday', icon: 'commandCenter' },
         { screen: 'HR-People', label: 'nav.hrPeople', icon: 'teamAndAccess' },
+        { screen: 'HR-Letters', label: 'nav.hrLetters', icon: 'reports' },
+        { screen: 'HR-Policies', label: 'nav.hrPolicies', icon: 'consentAndPrivacy' },
         { screen: 'HR-Training', label: 'nav.hrTraining', icon: 'teamAndAccess' },
         { screen: 'HR-Probation', label: 'nav.hrProbation', icon: 'attendance' },
         { screen: 'HR-Reviews', label: 'nav.hrReviews', icon: 'targets' },

@@ -92,6 +92,26 @@ describe('HR-Person', () => {
     expect(api.calls('PUT /hr/people/p1/documents/bank_proof')[0]?.body).toEqual({ status: 'received', note: null, expiresOn: null });
   });
 
+  it('shows the policy sign-off and the letters of the person, and no amount', async () => {
+    mockApi({
+      'GET /hr/people/p1': person(),
+      'GET /hr/people/p1/policy-acceptances': {
+        staffId: 'p1',
+        policies: [{ key: 'code_of_conduct', title: 'Code of conduct and discipline', summary: 'x', version: 1, required: true, state: 'missing', signedVersion: null, acceptedAt: null, method: null, recordedByName: null, acceptanceId: null, hasScan: false }],
+        requiredCount: 1,
+        signedCount: 0,
+        notApprovedYet: [],
+      },
+      'GET /hr/letter-templates': { templates: [], placeholders: [] },
+      'GET /hr/people/p1/letters': { letters: [{ id: 'l1', refNo: 'APPT-2026-000001', templateKey: 'appointment_letter', templateVersion: 1, title: 'Appointment letter', kind: 'appointment', needsMoney: true, sha256: 'a', issuedAt: '2026-12-10T05:00:00.000Z', issuedByName: 'Agastya Kancharla', acknowledgedAt: null, canDownload: false, text: null }] },
+    });
+    open();
+    expect(await screen.findByText('Policies · 0 of 1 required signed')).toBeInTheDocument();
+    expect(await screen.findByText('APPT-2026-000001')).toBeInTheDocument();
+    expect(screen.getByText('Only the CEO can open this one')).toBeInTheDocument();
+    expect(screen.queryByText(/Rs\s?\d|₹/)).toBeNull();
+  });
+
   it('shows the onboarding checklist with the late ESI timer, and HR marks a step done or not needed', async () => {
     const api = mockApi({
       'GET /hr/people/p1': person(),

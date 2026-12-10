@@ -4430,6 +4430,108 @@ model StaffDocument {
   @@index([staffId])
 }
 
+/// HR letters (HR wave 3): the wording of one kind of letter, as data. Every change of wording is a NEW row
+/// (version + 1); a row is never edited after it exists, so an issued letter can always be traced to the exact
+/// text it was made from. A draft cannot be used; only the CEO can set status "approved" (after the lawyer has
+/// signed off). The body holds {{placeholders}} the server fills in from the staff records; it never holds an amount.
+model HrLetterTemplate {
+  id               String    @id @default(uuid())
+  key              String
+  version          Int
+  title            String
+  /// offer, appointment, acceptance, relieving, certificate, termination, confirmation, extension, show_cause, acknowledgement
+  kind             String
+  /// The letter number prefix, e.g. APPT (APPT-2026-000001).
+  refPrefix        String
+  /// Letters that carry the pay annexure. Only the CEO can issue these, and HR never sees their text with amounts in it.
+  needsMoney       Boolean   @default(false)
+  body             String
+  /// Points the lawyer must settle for this wording (flags, open questions). Not part of the letter.
+  reviewNotes      String?
+  /// draft, approved
+  status           String    @default("draft")
+  approvedByStaffId String?
+  approvedAt       DateTime?
+  createdByStaffId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([key, version])
+  @@index([key, status])
+}
+
+/// HR policies (HR wave 3): one staff policy as data, versioned the same way as a letter template. `summary` is the
+/// plain-language text shown on screen and read out in training; the full text is the lawyer's.
+model HrPolicy {
+  id                String    @id @default(uuid())
+  key               String
+  version           Int
+  title             String
+  summary           String
+  /// Roles that must sign it (staff roles, from the joining file).
+  appliesTo         String[]
+  /// Roles that sign it only where it applies (shown, never counted as missing).
+  optionalFor       String[]
+  /// draft, approved
+  status            String    @default("draft")
+  approvedByStaffId String?
+  approvedAt        DateTime?
+  createdByStaffId  String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([key, version])
+  @@index([key, status])
+}
+
+/// Letter numbers: one counter per prefix and year. Bumped with a single INSERT .. ON CONFLICT .. RETURNING in the
+/// same transaction that writes the letter, so two letters never get the same number.
+model HrLetterCounter {
+  id        String   @id
+  lastValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+/// One letter issued to one person. Keeps the exact template version and the exact rendered text (and its
+/// SHA-256) so what was issued can be proven later; the PDF is in the private document store under
+/// staff-letters/. Letters that carry pay (needsMoney) are shown to HR as a row only, never as text or a file.
+model StaffLetter {
+  id               String    @id @default(uuid())
+  staffId          String
+  templateKey      String
+  templateVersion  Int
+  kind             String
+  needsMoney       Boolean   @default(false)
+  refNo            String    @unique
+  renderedText     String
+  sha256           String
+  fileKey          String
+  issuedByStaffId  String
+  issuedAt         DateTime  @default(now())
+  acknowledgedAt   DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([staffId, issuedAt])
+  @@index([templateKey])
+}
+
+/// One person's acknowledgement of one version of one policy, recorded by HR on the joining day (signed paper) or
+/// on screen. Once per person, policy and version. The signed scan, if kept, is in the private document store.
+model StaffPolicyAcceptance {
+  id                String   @id @default(uuid())
+  staffId           String
+  policyKey         String
+  policyVersion     Int
+  acceptedAt        DateTime
+  recordedByStaffId String
+  /// signed_paper, on_screen
+  method            String
+  scanFileKey       String?
+  scanContentType   String?
+  createdAt         DateTime @default(now())
+
+  @@unique([staffId, policyKey, policyVersion])
+  @@index([staffId])
 /// HR training and certification (10 Dec 2026): a course is a thing every person in some roles must learn (orientation,
 /// the call script, data protection, POSH awareness). It may need a pass mark and may run out (renewal after N months).
 model HrTrainingCourse {
