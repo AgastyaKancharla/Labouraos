@@ -262,12 +262,12 @@ export class ComplaintsService {
     actor: ComplaintActor,
     row: ComplaintRow,
     event: { kind: string; note?: string | null },
-    data: Prisma.ComplaintUpdateInput,
+    write: (tx: Prisma.TransactionClient) => Promise<unknown>,
     audit: { action: string; after: Record<string, unknown> },
     now: Date,
   ) {
     await this.prisma.$transaction(async (tx) => {
-      await tx.complaint.update({ where: { id: row.id }, data });
+      await write(tx);
       await tx.complaintEvent.create({ data: { complaintId: row.id, kind: event.kind, byStaffId: actor.id, note: event.note ?? null } });
     });
     await this.audit.log({ actorId: actor.id, action: audit.action, entityType: 'complaint', entityCode: row.code, after: audit.after });
@@ -290,13 +290,13 @@ export class ComplaintsService {
     const row = await this.loadForAction(id, actor);
     if (!isOpen(row.status)) throw new ConflictException('This complaint is already resolved');
     if (row.acknowledgedAt) throw new ConflictException('Already acknowledged');
-    return this.step(actor, row, { kind: 'acknowledged' }, { acknowledgedAt: now, status: row.status === 'new' ? 'in_progress' : row.status }, { action: 'complaint.acknowledged', after: { status: 'in_progress' } }, now);
+    return this.step(actor, row, { kind: 'acknowledged' }, (tx) => tx.complaint.update({ where: { id: row.id }, data: { acknowledgedAt: now, status: row.status === 'new' ? 'in_progress' : row.status } }), { action: 'complaint.acknowledged', after: { status: 'in_progress' } }, now);
   }
 
   async note(id: string, actor: ComplaintActor, body: { note?: unknown }, now: Date = new Date()) {
     const row = await this.loadForAction(id, actor);
     const note = text(body.note, 'The note', NOTE_MIN, NOTE_MAX);
-    return this.step(actor, row, { kind: 'note', note }, { acknowledgedAt: row.acknowledgedAt ?? now, status: row.status === 'new' ? 'in_progress' : row.status }, { action: 'complaint.noted', after: { status: row.status } }, now);
+    return this.step(actor, row, { kind: 'note', note }, (tx) => tx.complaint.update({ where: { id: row.id }, data: { acknowledgedAt: row.acknowledgedAt ?? now, status: row.status === 'new' ? 'in_progress' : row.status } }), { action: 'complaint.noted', after: { status: row.status } }, now);
   }
 
   async setStatus(id: string, actor: ComplaintActor, body: { status?: unknown; note?: unknown }, now: Date = new Date()) {
@@ -305,20 +305,20 @@ export class ComplaintsService {
     if (status !== 'in_progress' && status !== 'waiting_for_customer') throw new BadRequestException('Status must be in_progress or waiting_for_customer');
     if (!isOpen(row.status)) throw new ConflictException('This complaint is already resolved');
     const note = body.note === undefined || body.note === '' ? null : text(body.note, 'The note', NOTE_MIN, NOTE_MAX);
-    return this.step(actor, row, { kind: 'status', note }, { status, acknowledgedAt: row.acknowledgedAt ?? now }, { action: 'complaint.status_changed', after: { status } }, now);
+    return this.step(actor, row, { kind: 'status', note }, (tx) => tx.complaint.update({ where: { id: row.id }, data: { status, acknowledgedAt: row.acknowledgedAt ?? now } }), { action: 'complaint.status_changed', after: { status } }, now);
   }
 
   async resolve(id: string, actor: ComplaintActor, body: { outcome?: unknown }, now: Date = new Date()) {
     const row = await this.loadForAction(id, actor);
     if (!isOpen(row.status)) throw new ConflictException('This complaint is already resolved');
     const outcome = text(body.outcome, 'The outcome', 10, NOTE_MAX);
-    return this.step(actor, row, { kind: 'resolved', note: outcome }, { status: 'resolved', outcome, resolvedAt: now, acknowledgedAt: row.acknowledgedAt ?? now }, { action: 'complaint.resolved', after: { status: 'resolved' } }, now);
+    return this.step(actor, row, { kind: 'resolved', note: outcome }, (tx) => tx.complaint.update({ where: { id: row.id }, data: { status: 'resolved', outcome, resolvedAt: now, acknowledgedAt: row.acknowledgedAt ?? now } }), { action: 'complaint.resolved', after: { status: 'resolved' } }, now);
   }
 
   async close(id: string, actor: ComplaintActor, now: Date = new Date()) {
     const row = await this.loadForAction(id, actor);
     if (row.status !== 'resolved') throw new ConflictException('Only a resolved complaint can be closed');
-    return this.step(actor, row, { kind: 'closed' }, { status: 'closed', closedAt: now, closedByStaffId: actor.id }, { action: 'complaint.closed', after: { status: 'closed' } }, now);
+    return this.step(actor, row, { kind: 'closed' }, (tx) => tx.complaint.update({ where: { id: row.id }, data: { status: 'closed', closedAt: now, closedByStaffId: actor.id } }), { action: 'complaint.closed', after: { status: 'closed' } }, now);
   }
 
   async reopen(id: string, actor: ComplaintActor, body: { note?: unknown }, now: Date = new Date()) {
@@ -360,7 +360,7 @@ export class ComplaintsService {
       owner = logger ? await this.firstHandler({ id: logger.id, role: logger.role }) : null;
       if (!owner) throw new BadRequestException('No Team Lead or Manager is set for the person who logged it');
     }
-    return this.step(actor, row, { kind: 'rerouted', note }, { routedTo: to, ownerStaffId: owner }, { action: 'complaint.rerouted', after: { routedTo: to } }, now);
+    return this.step(actor, row, { kind: 'rerouted', note }, (tx) => tx.complaint.update({ where: { id: row.id }, data: { routedTo: to, ownerStaffId: owner } }), { action: 'complaint.rerouted', after: { routedTo: to } }, now);
   }
 
   // ------------------------------------------------------------------ report
