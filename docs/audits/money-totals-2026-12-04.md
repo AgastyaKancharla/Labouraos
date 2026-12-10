@@ -161,7 +161,7 @@ Still open:
 - **R2.** Closed. Businesses marked "paid outside" before this change have no payment row, but no back-fill is needed: production starts on a new server with no data (Agastya, 4 Dec).
 - AGENTS.md §6 (₹499 GST rule, invoices) and `specs/data-design.md` (the new invoice columns) were updated with Agastya's approval (4 Dec).
 - Codex review: refunded invoice rows on C-Payments-GST read "Refunded · GST still owed" (status `refunded`), not "credit note", because no credit note is issued until the CA answers.
-- **R3.** The payment invoices (₹499, guarantee) download as the payment receipt. A full tax-invoice document with the GST split is needed before GST is switched on.
+- **R3. FIXED (10 Dec 2026).** The payment invoices (₹499, guarantee) now open as a full invoice with the CGST/SGST split (`GET /payments/:id/invoice?token=`); it becomes a "Tax invoice" by itself once the company GSTIN is in Settings.
 - **Q2** (placement counts and categories) and **Q8** stay as written below. Q8 is answered by decision 3.
 
 ## Questions for Agastya (as asked on 4 Dec, kept for the record)

@@ -345,7 +345,7 @@ describe('money totals audit (owner decisions 4 Dec): first-hire invoices in the
     const out = await service.invoices(NOV, {}, new Date('2026-12-04T06:00:00Z'));
     const own = out.rows.find((r) => r.number === 'INV-7')!;
     expect(own).toMatchObject({ kind: 'invoice', forWhat: { type: 'first_hire_fee' }, feePaise: 49_900, gstPaise: 0, totalPaise: 49_900, status: 'paid' });
-    expect(own.downloadPath).toMatch(/^\/payments\/p1\/receipt\?token=/);
+    expect(own.downloadPath).toMatch(/^\/payments\/p1\/invoice\?token=/);
     const waiting = out.rows.find((r) => r.id === 'pl2')!;
     expect(waiting).toMatchObject({ totalPaise: 250_100, status: 'overdue' });
     expect(out.summary).toMatchObject({ invoiceCount: 1, invoicedPaise: 49_900, unpaidPaise: 250_100 });

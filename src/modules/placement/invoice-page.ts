@@ -29,6 +29,8 @@ function istDate(iso: string): string {
 export type InvoicePageInput = Omit<GstInvoiceResponse, 'placement' | 'customer'> & {
   placement?: GstInvoiceResponse['placement'];
   charge?: { code: string; candidateCode: string; candidateName?: string; hiredOn: string; monthlySalaryPaise: number };
+  /** A plain heading and line for an invoice that is about neither (the business's own first-hire payment). */
+  subject?: { title: string; text: string };
   customer: Omit<GstInvoiceResponse['customer'], 'locality' | 'contactName'> & { locality?: string | null; contactName?: string | null };
 };
 
@@ -48,7 +50,9 @@ export function renderInvoicePage(invoice: InvoicePageInput): string {
     ? `<div class="card"><h2>Placement</h2>${escapeHtml(invoice.placement.placementCode)} · ${escapeHtml(invoice.placement.candidateName)} (${escapeHtml(invoice.placement.candidateCode)}) · ${escapeHtml(invoice.placement.tradeSkill)} · salary ${escapeHtml(formatINR(invoice.placement.monthlySalaryPaise))} a month</div>`
     : invoice.charge
       ? `<div class="card"><h2>No-bypass charge</h2>${escapeHtml(invoice.charge.code)} · ${escapeHtml(invoice.charge.candidateName ? `${invoice.charge.candidateName} (${invoice.charge.candidateCode})` : invoice.charge.candidateCode)} · hired on ${escapeHtml(invoice.charge.hiredOn)} · salary ${escapeHtml(formatINR(invoice.charge.monthlySalaryPaise))} a month</div>`
-      : '';
+      : invoice.subject
+        ? `<div class="card"><h2>${escapeHtml(invoice.subject.title)}</h2>${escapeHtml(invoice.subject.text)}</div>`
+        : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} ${escapeHtml(invoice.invoiceNumber)}</title><style>
 body{margin:0;background:#EEF3FC;color:#0B1E4A;font:15px/1.5 'IBM Plex Sans',system-ui,sans-serif}
 main{max-width:720px;margin:0 auto;padding:16px}
