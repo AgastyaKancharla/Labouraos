@@ -234,7 +234,9 @@ describe('The chat on an audit (audit feedback PR 3b)', () => {
     const mine = await get(fielder, `/me/quality/${a.id}`);
     expect(mine.status).toBe(200);
     expect(mine.body.thread.messages).toHaveLength(1);
-    expect(mine.body.call.canPlay).toBe(false); // Laboura Field has no player yet
+    expect(mine.body.call.canPlay).toBe(true); // a field agent may play his own audited call (part 9); the call has a recording
+    expect((await get(fielder, `/calls/${c.id}/recording`)).status).toBe(200);
+    expect((await get(agent, `/calls/${c.id}/recording`)).status).toBe(403); // not his call
     expect((await get(lead, `/quality/audits/${a.id}/messages`)).body.messages).toHaveLength(1);
     expect((await post(agent, `/me/quality/${a.id}/messages`, { text: 'not mine' })).status).toBe(404);
   });

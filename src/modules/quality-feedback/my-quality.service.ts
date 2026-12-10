@@ -410,7 +410,7 @@ export class MyQualityService {
         note: maskPhonesInText(call.agentOutcomeReason),
         hasRecording: recorded,
         // A call agent plays his own audited call (GET /calls/:id/recording, logged every time); Laboura Field has no player yet.
-        canPlay: recorded && actor.role === 'call_agent',
+        canPlay: recorded && (actor.role === 'call_agent' || actor.role === 'field_agent'),
         noRecordingReason: recorded ? null : call.recordingDeletedAt ? 'Recording deleted after 1 year' : call.direction === 'inbound' ? 'Incoming calls are not recorded' : 'No recording',
       },
       thread,
