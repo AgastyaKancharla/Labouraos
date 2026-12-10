@@ -18,6 +18,7 @@ import { FollowUpJob } from './follow-up.job';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
 import { BusinessInterviewDayJob } from './business-interview-day.job';
+import { QualitySummaryJob } from './quality-summary.job';
 import { WeeklyReportJob } from './weekly-report.job';
 import { InterviewReplyJob } from './interview-reply.job';
 import { NotificationSweepJob } from './notification-sweep.job';
@@ -183,6 +184,7 @@ describe('H3 with a real Redis: a Key Value restart wipes the schedules; the hea
     construct(WhatsAppInboxJob),
     construct(CallWorkSweepJob),
     construct(BusinessInterviewDayJob),
+    construct(QualitySummaryJob),
   ];
 
   beforeAll(async () => {

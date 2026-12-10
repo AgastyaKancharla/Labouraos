@@ -7,6 +7,9 @@ export const myQualityEn = {
   'screen.CA-QualityReview': 'My call review',
 
   'mq.intro': 'Reviews of your own calls. Only you and your Team Lead can see them.',
+  'mq.lastSummary': 'How you did',
+  'mq.noneLastWeek': 'Last week: no reviews of your calls.',
+  'mq.noneLastMonth': 'Last month: no reviews of your calls.',
   'mq.week': 'This week',
   'mq.month': 'This month',
   'mq.average': 'Average',

@@ -25,6 +25,7 @@ import {
 } from '../screens-team-lead/quality';
 import { addDays, monthStartKey, nextMonthKey, weekStartKey } from '../screens-team-lead/quality-periods';
 import { loadQualitySettings } from '../screens-team-lead/quality-settings';
+import { digestOf, digestText, mostMissedOf } from './quality-digest';
 
 const HOUR_MS = 3600 * 1000;
 const PAGE_SIZE = 50;
@@ -147,24 +148,7 @@ export class MyQualityService {
 
   /** The questions he missed most (No or Partly) in these audits, most first. */
   private mostMissed(rows: AuditFacts[]) {
-    const counts = new Map<string, { missed: number; of: number }>();
-    for (const r of rows) {
-      if (r.formVersion !== 2 || !r.answers || typeof r.answers !== 'object' || Array.isArray(r.answers)) continue;
-      const answers = r.answers as Record<string, string>;
-      for (const q of QUALITY_QUESTIONS) {
-        const answer = answers[q.key];
-        if (!answer || answer === 'na') continue;
-        const entry = counts.get(q.key) ?? { missed: 0, of: 0 };
-        entry.of += 1;
-        if (answer === 'no' || answer === 'partly') entry.missed += 1;
-        counts.set(q.key, entry);
-      }
-    }
-    return [...counts.entries()]
-      .filter(([, c]) => c.missed > 0)
-      .sort((a, b) => b[1].missed - a[1].missed || a[0].localeCompare(b[0]))
-      .slice(0, 3)
-      .map(([key, c]) => ({ key, label: QUALITY_QUESTIONS.find((q) => q.key === key)?.label ?? key, missed: c.missed, of: c.of }));
+    return mostMissedOf(rows);
   }
 
   /** "Rajesh" for a person (first name only), the shop's name for a business: never a number. */
@@ -214,7 +198,10 @@ export class MyQualityService {
     const monthFrom = monthParam ? `${monthParam}-01` : monthStartKey(today);
     const weekFrom = weekStartKey(today);
     const eightWeeksFrom = addDays(weekFrom, -7 * (WEEKS_SHOWN - 1));
-    const earliest = [monthFrom, eightWeeksFrom, weekFrom].sort()[0];
+    // The Monday digest and the monthly one sit at the top of the page: last week and last month, whatever month is picked.
+    const lastWeekFrom = addDays(weekFrom, -7);
+    const lastMonthFrom = monthStartKey(addDays(monthStartKey(today), -1));
+    const earliest = [monthFrom, eightWeeksFrom, weekFrom, lastWeekFrom, lastMonthFrom].sort()[0];
     // The summaries read from the earliest day any of them needs; the list reads the month asked for (or everything).
     const recent = this.facts(await this.prisma.callQualityScore.findMany({ where: { ...this.sharedWhere(actor, now), createdAt: { gte: istStartOfDay(earliest) } }, select: this.factSelect }));
     const listed = this.facts(
@@ -239,8 +226,14 @@ export class MyQualityService {
     const unread = await this.threads.unreadFor(actor.id, allIds);
     const unreadTotal = [...unread.values()].reduce((sum, count) => sum + count, 0);
 
+    const lastWeekRows = inRange(recent, lastWeekFrom, weekFrom);
+    const lastMonthRows = inRange(recent, lastMonthFrom, monthStartKey(today));
+    const lastWeek = digestOf(lastWeekRows);
+    const lastMonth = digestOf(lastMonthRows);
     const summary = {
       passMark: QUALITY_PASS_MARK,
+      lastWeek: { from: lastWeekFrom, to: addDays(weekFrom, -1), ...lastWeek, text: digestText('week', lastWeek) },
+      lastMonth: { from: lastMonthFrom, label: lastMonthFrom.slice(0, 7), ...lastMonth, text: digestText('month', lastMonth) },
       week: { from: weekFrom, ...this.summaryOf(weekRows, names) },
       month: { from: monthFrom, label: monthFrom.slice(0, 7), ...this.summaryOf(monthRows, names) },
       lastWeeks: weeks,
@@ -251,6 +244,8 @@ export class MyQualityService {
       unreadMessages: unreadTotal,
     };
     if (summaryOnly) return { summary };
+    // The page itself (not the Home card) is where the Monday and monthly summary bells point.
+    await this.bells.onSummariesOpened(actor.id);
 
     const sorted = [...listed].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id));
     const pageRows = sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);

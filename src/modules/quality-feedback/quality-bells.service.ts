@@ -149,6 +149,20 @@ export class QualityBellsService implements OnModuleInit {
     await this.safely('opened', () => this.notifications.clear({ kind: 'quality_audit_shared', subjectType: AUDIT_SUBJECT, subjectId: auditId, recipientStaffId: agentId }, this.clearInfo(agentId, 'seen'), this.clock.now()));
   }
 
+  /** He opened "My quality": the Monday and monthly summary bells have done their work. */
+  async onSummariesOpened(staffId: string): Promise<void> {
+    await this.safely('summaries opened', async () => {
+      const now = this.clock.now();
+      const open = await this.prisma.notification.findMany({
+        where: { recipientStaffId: staffId, clearedAt: null, kind: { in: ['quality_weekly_summary', 'quality_monthly_summary'] } },
+        select: { kind: true, subjectType: true, subjectId: true },
+      });
+      for (const row of open) {
+        await this.notifications.clear({ kind: row.kind as 'quality_weekly_summary' | 'quality_monthly_summary', subjectType: row.subjectType, subjectId: row.subjectId, recipientStaffId: staffId }, this.clearInfo(staffId, 'seen'), now);
+      }
+    });
+  }
+
   /** "I have read this": the critical To-do is done (the info bell too, if it is still there). */
   async onAcknowledged(agentId: string, auditId: string): Promise<void> {
     await this.safely('acknowledged', async () => {

@@ -89,6 +89,10 @@ describe('notification links', () => {
     expect(notificationLink('team_lead', 'quality_coaching_due', { staffId: 's1' })).toBe('/team-lead/agents/s1');
     expect(notificationLink('team_lead', 'quality_agent_audited', { staffId: 's1' })).toBe('/team-lead/quality?agent=s1');
     expect(notificationLink('manager', 'quality_recheck_due', { staffId: 's1' })).toBe('/manager/quality?agent=s1');
+    expect(notificationLink('call_agent', 'quality_weekly_summary', {})).toBe('/call-agent/quality');
+    expect(notificationLink('call_agent', 'quality_monthly_summary', {})).toBe('/call-agent/quality');
+    expect(notificationLink('team_lead', 'quality_weekly_summary', {})).toBe('/team-lead/my-quality');
+    expect(notificationLink('field_agent', 'quality_weekly_summary', {})).toBeNull();
     expect(notificationLink('call_agent', 'quality_audit_message', { id: 'a1' })).toBe('/call-agent/quality/a1');
     expect(notificationLink('team_lead', 'quality_audit_message', { id: 'a1' })).toBe('/team-lead/quality?audit=a1');
     expect(notificationLink('manager', 'quality_audit_message', { id: 'a1' })).toBe('/manager/quality?audit=a1');

@@ -26,6 +26,18 @@ describe('My quality (call agent, audit feedback 9 Dec 2026)', () => {
     expect(within(missed).getByText('missed in 3 of 5 calls')).toBeInTheDocument();
   });
 
+  it('puts last week and last month at the top, in the same words as the Monday bell, and says so when there were none', async () => {
+    mockApi({
+      'GET /me/quality': list([auditRow()], { summary: summary({ lastMonth: { ...summary().lastMonth, count: 0, average: null, criticalFails: 0, text: 'Last month: 0 reviews, average — (pass 80). 0 fails.' } }) }),
+      'GET /notifications/bell': bell,
+    });
+    signInAs('call_agent');
+    renderScreen(<MyQuality />, path);
+    const block = await screen.findByTestId('last-summary');
+    expect(within(block).getByText('Last week: 3 reviews, average 82 (pass 80). Most missed: B3 (Said the call notice). 0 fails.')).toBeInTheDocument();
+    expect(within(block).getByText('Last month: no reviews of your calls.')).toBeInTheDocument();
+  });
+
   it('lists his reviews: who reviewed, score or FAIL, status, new messages, and what needs "I have read this"; a row opens the review', async () => {
     mockApi({
       'GET /me/quality': list([

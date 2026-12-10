@@ -27,6 +27,8 @@ import { GrowthModule } from '../modules/growth/growth.module';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
 import { BusinessInterviewDayJob } from './business-interview-day.job';
+import { QualitySummaryJob } from './quality-summary.job';
+import { QualityFeedbackModule } from '../modules/quality-feedback/quality-feedback.module';
 import { WhatsAppInboxJob } from './whatsapp-inbox.job';
 import { WhatsAppInboxModule } from '../modules/whatsapp-inbox/whatsapp-inbox.module';
 import { NotificationSweepJob } from './notification-sweep.job';
@@ -45,10 +47,10 @@ import { TelephonyModule } from '../modules/telephony/telephony.module';
 import { SignupTrackerModule } from '../modules/signup-tracker/signup-tracker.module';
 
 @Module({
-  imports: [PrismaModule, JobSeekerModule, AuthModule, AuditModule, MessageModule, VacancyModule, PlacementModule, FollowUpModule, ReviewFlagModule, RetentionModule, AttendanceModule, GrowthModule, NotificationModule, RefundPriorityModule, FieldSellingModule, WeeklyReportModule, CustomerNotificationModule, SignupTrackerModule, WhatsAppInboxModule, TelephonyModule],
+  imports: [PrismaModule, JobSeekerModule, AuthModule, AuditModule, MessageModule, VacancyModule, PlacementModule, FollowUpModule, ReviewFlagModule, RetentionModule, AttendanceModule, GrowthModule, NotificationModule, RefundPriorityModule, FieldSellingModule, WeeklyReportModule, CustomerNotificationModule, SignupTrackerModule, WhatsAppInboxModule, TelephonyModule, QualityFeedbackModule],
   controllers: [JobsController, JobRunNowController],
-  providers: [NoPickupEvaluationJob, SweepMonitoringService, InterviewReplyJob, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, JoiningRewardJob, RetentionCleanupJob, ForgottenLogoutJob, WorkerHeartbeatService, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, JobQueueLifecycle, CallWorkSweepJob, BusinessInterviewDayJob],
-  exports: [NoPickupEvaluationJob, SweepMonitoringService, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, JoiningRewardJob, RetentionCleanupJob, ForgottenLogoutJob, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, CallWorkSweepJob, BusinessInterviewDayJob],
+  providers: [NoPickupEvaluationJob, SweepMonitoringService, InterviewReplyJob, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, JoiningRewardJob, RetentionCleanupJob, ForgottenLogoutJob, WorkerHeartbeatService, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, JobQueueLifecycle, CallWorkSweepJob, BusinessInterviewDayJob, QualitySummaryJob],
+  exports: [NoPickupEvaluationJob, SweepMonitoringService, PlacementCompletionJob, ClaimOverdueJob, FollowUpJob, PatternFlagsJob, JoiningRewardJob, RetentionCleanupJob, ForgottenLogoutJob, ShortageTasksJob, WinBackJob, NotificationSweepJob, WeeklyReportJob, CustomerPushJob, SignupTrackerJob, WhatsAppInboxJob, JobScheduleKeeper, CallWorkSweepJob, BusinessInterviewDayJob, QualitySummaryJob],
 })
 export class JobsModule {}
 

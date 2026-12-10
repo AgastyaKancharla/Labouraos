@@ -10,12 +10,13 @@ import { MyQualityService } from './my-quality.service';
 import { QualityBellsService } from './quality-bells.service';
 import { ManagerQualityReviewController, QualityReviewController } from './quality-review.controller';
 import { QualityReviewService } from './quality-review.service';
+import { QualitySummaryService } from './quality-summary.service';
 
 /** Audit feedback to agents (9 Dec 2026 plan): what an agent sees of the audits of his own calls. */
 @Module({
   imports: [PrismaModule, AuditModule, AttendanceModule, NotificationModule],
   controllers: [MyQualityController, AuditThreadController, QualityReviewController, ManagerQualityReviewController],
-  providers: [MyQualityService, QualityBellsService, AuditThreadService, QualityReviewService],
-  exports: [MyQualityService, QualityBellsService, AuditThreadService, QualityReviewService],
+  providers: [MyQualityService, QualityBellsService, AuditThreadService, QualityReviewService, QualitySummaryService],
+  exports: [MyQualityService, QualityBellsService, AuditThreadService, QualityReviewService, QualitySummaryService],
 })
 export class QualityFeedbackModule {}
