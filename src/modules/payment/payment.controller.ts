@@ -2,6 +2,7 @@ import { linkChannel } from '../message/link-channel';
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -17,6 +18,7 @@ import {
 } from '@nestjs/common';
 import { Request } from 'express';
 import { PaymentService } from './payment.service';
+import { BankStatementImportService } from './bank-statement-import.service';
 import { PaymentFilterDto } from './dto/payment-filter.dto';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
@@ -35,6 +37,9 @@ import { PRINTABLE_PAGE_CSP } from '../../common/printable-page';
 import { legalCompanyFrom } from '../legal/legal-document.service';
 import { PricingService } from '../pricing/pricing.service';
 import { maskPublicPhone } from '../job-seeker/registration-journey';
+import { isValidPaymentInvoiceToken } from './payment-invoice-link';
+import { buildPaymentInvoice, paymentHasInvoice } from './payment-invoice';
+import { renderInvoicePage } from '../placement/invoice-page';
 import { mockPaymentToolsAllowed } from './payment-mode';
 import { assertUtrShape } from '../../common/money/utr-registry';
 
@@ -45,6 +50,7 @@ export class PaymentController {
     private readonly paymentService: PaymentService,
     private readonly upiCollectionService: UpiCollectionService,
     private readonly pricing: PricingService,
+    private readonly statements: BankStatementImportService,
   ) {}
 
   @Get('request/:token')
@@ -121,6 +127,31 @@ export class PaymentController {
   }
 
   /**
+   * The invoice on a business's own payment (the ₹499 first hire, with or without the guarantee), opened with
+   * a signed link: staff browser tabs carry no login header. A payment id without the token opens nothing.
+   */
+  @Get(':id/invoice')
+  @Public('token page: staff and the business open the first-hire invoice with the signed link token')
+  async getPaymentInvoice(
+    @Param('id') id: string,
+    @Query('token') token: string | undefined,
+    @Headers('accept') accept: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!isValidPaymentInvoiceToken(id, token)) throw new ForbiddenException('This invoice link is not valid');
+    const payment = await this.paymentService.findById(id);
+    if (!paymentHasInvoice(payment)) throw new NotFoundException('This payment has no invoice');
+    const invoice = buildPaymentInvoice(payment, await this.pricing.current());
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex');
+    if (wantsHtml(accept)) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return renderInvoicePage(invoice);
+    }
+    return invoice;
+  }
+
+  /**
    * Finance re-sends an unpaid placement fee's link from Invoices ("Send reminder").
    * L8: only Finance, the CEO and the agent who holds the account (the
    * business's account agent, or the agent who registered the job seeker)
@@ -194,6 +225,26 @@ export class PaymentController {
     // 5 Dec 2026 (S9): the one UTR shape check every money form uses (spaces from a statement ignored).
     if (typeof body?.bankUtr === 'string' && body.bankUtr.trim()) assertUtrShape(body.bankUtr);
     return this.paymentService.recordManualBankCredit(body, req.user.sub);
+  }
+
+  /** 10 Dec 2026: what a bank statement CSV would add, line by line. Adds nothing. */
+  @Post('bank-credits/statement/preview')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermission('payment', 'write')
+  @RequireRoles('ceo', 'finance')
+  async previewStatement(@Body() body: { csv?: unknown }) {
+    return this.statements.preview(body?.csv);
+  }
+
+  /** 10 Dec 2026: adds every new credit of a bank statement CSV, each through the same checks as a typed one. */
+  @Post('bank-credits/statement/import')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermission('payment', 'write')
+  @RequireRoles('ceo', 'finance')
+  async importStatement(@Body() body: { csv?: unknown }, @Req() req: Request & { user: JwtPayload }) {
+    return this.statements.import(body?.csv, req.user.sub);
   }
 
   @Get('bank-credits')

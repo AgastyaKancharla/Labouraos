@@ -1,9 +1,10 @@
-import { Controller, Get, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards, UseInterceptors } from '@nestjs/common';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
 import { HrAuditInterceptor } from './hr-audit.interceptor';
+import { HrChecklistService } from './hr-checklist.service';
 import { HrOverviewService } from './hr-overview.service';
 
 /**
@@ -19,12 +20,22 @@ import { HrOverviewService } from './hr-overview.service';
 @RequireRoles('hr', 'ceo')
 @UseInterceptors(PiiMaskingInterceptor, HrAuditInterceptor)
 export class HrController {
-  constructor(private readonly overview: HrOverviewService) {}
+  constructor(
+    private readonly overview: HrOverviewService,
+    private readonly checklists: HrChecklistService,
+  ) {}
 
   /** HR-Home: counts only. */
   @Get('overview')
   @RequireRoles('hr', 'ceo')
   home() {
     return this.overview.overview(new Date());
+  }
+
+  /** HR-Onboarding and the exit board: everyone with an open step, `?list=onboarding|exit` (default onboarding). */
+  @Get('checklists')
+  @RequireRoles('hr', 'ceo')
+  board(@Query('list') list?: string) {
+    return this.checklists.board(list ?? 'onboarding', new Date());
   }
 }

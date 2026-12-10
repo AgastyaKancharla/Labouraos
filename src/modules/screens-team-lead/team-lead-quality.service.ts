@@ -173,6 +173,72 @@ export class TeamLeadQualityService {
     return { from: fromKey, to: toKey, start, end, days };
   }
 
+  // -------------------------------------------------------------- averages by kind of audit (read-only)
+
+  /**
+   * "By audit type" (audit feedback plan 4.4): per person, the average score of the audits he received from a Team Lead,
+   * a Quality Auditor and a Manager (a CEO audit counts with the Manager's), and overall. A critical fail counts as 0.
+   * Manager: his own tree; CEO: everyone. Read-only, no bell, no export. `staffId` narrows it to one person (404 if he is
+   * not in the viewer's scope).
+   */
+  async byType(actor: Actor, query: { from?: unknown; to?: unknown; staffId?: unknown }) {
+    if (actor.role !== 'manager' && actor.role !== 'ceo') throw new ForbiddenException('Only a Manager or the CEO sees the averages by audit type');
+    const range = this.range(query.from, query.to);
+    let members: { id: string; code: string | null; name: string; role: string; teamLeadName: string | null; teamLeadId: string | null }[];
+    if (actor.role === 'manager') {
+      const tree = (await managerTreeIds(this.prisma, actor.id)).filter((id) => id !== actor.id);
+      members = await this.byTypeMembers(tree);
+    } else {
+      const everyone = await this.prisma.staff.findMany({ where: { role: { in: AUDITABLE_ROLES }, status: { not: 'deactivated' } }, select: { id: true } });
+      members = await this.byTypeMembers(everyone.map((r) => r.id));
+    }
+    const wanted = single(query.staffId, 'staffId');
+    if (wanted) {
+      members = members.filter((m) => m.id === wanted);
+      if (!members.length) throw new NotFoundException('Not a person in your scope');
+    }
+    const ids = members.map((m) => m.id);
+    const audits = ids.length
+      ? await this.prisma.callQualityScore.findMany({
+          where: { staffId: { in: ids }, createdAt: { gte: range.start, lt: range.end } },
+          select: { staffId: true, score: true, criticalFails: true, auditType: true },
+        })
+      : [];
+    const kindOf = (t: string | null): 'team_lead' | 'quality_auditor' | 'manager' | null => (t === 'team_lead' ? 'team_lead' : t === 'quality_auditor' ? 'quality_auditor' : t === 'manager' || t === 'ceo' ? 'manager' : null);
+    const points = (a: { score: number; criticalFails: string[] }) => (a.criticalFails.length > 0 ? 0 : a.score);
+    const avg = (list: { score: number; criticalFails: string[] }[]) => ({ n: list.length, avg: list.length ? Math.round(list.reduce((sum, a) => sum + points(a), 0) / list.length) : null });
+    const rowFor = (list: typeof audits) => ({
+      teamLead: avg(list.filter((a) => kindOf(a.auditType) === 'team_lead')),
+      auditor: avg(list.filter((a) => kindOf(a.auditType) === 'quality_auditor')),
+      manager: avg(list.filter((a) => kindOf(a.auditType) === 'manager')),
+      overall: avg(list),
+    });
+    const person = (m: (typeof members)[number]) => ({ staff: { id: m.id, code: m.code, name: m.name, role: m.role }, ...rowFor(audits.filter((a) => a.staffId === m.id)) });
+    const leads = members.filter((m) => m.role === 'team_lead');
+    const groupKeys = [...new Set([...leads.map((l) => l.id), ...members.filter((m) => m.role !== 'team_lead').map((m) => m.teamLeadId ?? 'none')])];
+    const teams = groupKeys.map((key) => {
+      const lead = leads.find((l) => l.id === key) ?? null;
+      const agents = members.filter((m) => m.role !== 'team_lead' && (m.teamLeadId ?? 'none') === key);
+      const teamAudits = audits.filter((a) => agents.some((m) => m.id === a.staffId));
+      return {
+        teamLead: lead ? { id: lead.id, name: lead.name, ...rowFor(audits.filter((a) => a.staffId === lead.id)) } : null,
+        agents: agents.map(person),
+        team: rowFor(teamAudits),
+      };
+    });
+    return { range: { from: range.from, to: range.to }, teams };
+  }
+
+  private async byTypeMembers(candidateIds: string[]) {
+    const rows = await this.prisma.staff.findMany({
+      where: { id: { in: candidateIds }, role: { in: AUDITABLE_ROLES }, status: { not: 'deactivated' } },
+      select: { id: true, code: true, name: true, role: true, reportsToId: true },
+      orderBy: [{ role: 'desc' }, { name: 'asc' }],
+    });
+    const leadName = new Map(rows.filter((r) => r.role === 'team_lead').map((r) => [r.id, r.name]));
+    return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, role: r.role, teamLeadId: r.role === 'team_lead' ? null : (leadName.has(r.reportsToId ?? '') ? r.reportsToId : null), teamLeadName: r.role === 'team_lead' ? null : (leadName.get(r.reportsToId ?? '') ?? null) }));
+  }
+
   // -------------------------------------------------------------- the team board
 
   async board(actor: Actor, query: { from?: unknown; to?: unknown }) {

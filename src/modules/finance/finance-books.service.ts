@@ -7,8 +7,10 @@ import { assertBankDayOpen, matchWindowEnd } from './money-dates';
 import { firstMovementDay } from './books-start';
 import { assertUtrShape } from '../../common/money/utr-registry';
 import { invoicePath } from '../placement/invoice-link';
+import { bypassInvoicePath } from '../bypass-charge/bypass-invoice-link';
 import { invoicedOnPlacement, owedOnPlacement, placementInvoiceAmounts } from '../placement/placement-invoice';
 import { receiptToken } from '../payment/receipt-link';
+import { paymentInvoicePath } from '../payment/payment-invoice-link';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { MonthLockService } from '../month-lock/month-lock.service';
 import { assertUtrUnused, isUniqueViolation, utrUsed } from '../../common/money/utr-registry';
@@ -891,7 +893,7 @@ export class FinanceBooksService {
           tds: null,
           shortByPaise: null,
           paymentId: c.paymentId,
-          downloadPath: null,
+          downloadPath: c.status === 'cancelled' ? null : bypassInvoicePath(c.id),
           _inRange: date >= range.from && date <= range.to,
           _paid: paid,
         };
@@ -962,7 +964,7 @@ export class FinanceBooksService {
           tds: null,
           shortByPaise: null as number | null,
           paymentId: p.id,
-          downloadPath: receiptPath(p.id),
+          downloadPath: p.invoiceCode ? paymentInvoicePath(p.id) : receiptPath(p.id),
         };
       }),
       ...receipts.map((p) => ({

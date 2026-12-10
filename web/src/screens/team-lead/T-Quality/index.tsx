@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
@@ -15,6 +16,8 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ms } from '../../ceo/_kit/format';
 import { humanize } from '../../ceo/_kit/kit';
 import type { Brief } from '../_kit/api';
+import { ByAuditType } from './ByAuditType';
+import { ReviewsPanel, useOpenReviewCount } from './Reviews';
 
 /**
  * Call quality (T-Quality), rebuilt 9 Dec 2026 from the quality plan: the team's call counts per agent, then one
@@ -201,6 +204,10 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
   const [custom, setCustom] = useState<{ from: string; to: string }>({ from: today, to: today });
   const [agentId, setAgentId] = useState<string | null>(null);
   const [callId, setCallId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const reviewParam = params.get('review');
+  const [view, setView] = useState<'calls' | 'reviews' | 'by_type'>(reviewParam ? 'reviews' : 'calls');
+  const openReviews = useOpenReviewCount();
   const key = base === '/manager' ? 'manager' : base === '/quality' ? 'quality' : 'team-lead';
   const wide = base !== '/team-lead';
 
@@ -218,6 +225,16 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
   return (
     <div className="lb-page">
       <TopBar showSearch={false} back={homeScreen ? { to: to(homeScreen), label: homeLabel ?? '' } : undefined} title={title} subtitle={subtitle} />
+      <div role="tablist" aria-label="Call quality" style={{ display: 'flex', gap: 8, margin: '8px 0' }}>
+        <Button role="tab" aria-selected={view === 'calls'} variant={view === 'calls' ? 'primary' : 'secondary'} onClick={() => setView('calls')}>Calls</Button>
+        <Button role="tab" aria-selected={view === 'reviews'} variant={view === 'reviews' ? 'primary' : 'secondary'} onClick={() => setView('reviews')}>
+          {openReviews.count > 0 ? `Reviews (${openReviews.count})` : 'Reviews'}
+        </Button>
+        {base === '/manager' && <Button role="tab" aria-selected={view === 'by_type'} variant={view === 'by_type' ? 'primary' : 'secondary'} onClick={() => setView('by_type')}>By audit type</Button>}
+      </div>
+      {view === 'by_type' && <ByAuditType url="/manager/quality/by-type" from={range.from} to={range.to} />}
+      {view === 'reviews' && <ReviewsPanel initialId={reviewParam} />}
+      {view === 'calls' && <>
       <Card flush>
         <div className="tq-filters">
           <label>
@@ -265,6 +282,7 @@ export function CallQualityConsole({ base, homeScreen, homeLabel, title, subtitl
       )}
       {agentId && b && <AgentPage key={agentId} base={base} agentId={agentId} range={range} form={b.form} onOpen={setCallId} onClose={() => { setAgentId(null); setCallId(null); }} />}
       {callId && b && <CallPanel key={callId} base={base} flagGoesTo={flagGoesTo} callId={callId} onClose={() => setCallId(null)} />}
+      </>}
     </div>
   );
 }

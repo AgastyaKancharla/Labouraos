@@ -598,6 +598,7 @@ describe('Call center and field ops', () => {
   it('shows agents, assigns a missed call and lists a stuck registration without a send button (rev 211: the CEO sends nothing)', async () => {
     const api = mockApi({
       ...common,
+      'GET /ceo/quality/by-type': { range: { from: '2026-11-11', to: '2026-11-11' }, teams: [] },
       'GET /ceo/call-center': {
         summary: { calls: 63, connectPercent: 38, missedToReturn: 1, linesInUse: 18, lineCapacity: 60, averageTalkSeconds: 250, agentsIdleNow: 1 },
         rows: [{ staff: { id: 'ca1', code: 'CA-1', name: 'Deepa Nair', team: 'Team South' }, now: { status: 'available', since: '2026-11-11T05:50:00Z', overBreak: false, idleSeconds: 0 }, calls: 22, answered: 9, connectPercent: 41, talkSeconds: 6480, registered: 2, interviews: 1, productionSeconds: 12840 }],

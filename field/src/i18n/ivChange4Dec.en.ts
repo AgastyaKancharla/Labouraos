@@ -54,6 +54,7 @@ export const ivChange4DecEn = {
   'ivc.fuOpen': 'Open the interview',
   'fu.answer.no_change_needed': 'Nothing to change',
   'fu.answer.new_date_agreed': 'New joining date agreed',
+  'fu.newDate': 'The new joining day',
   'ivc.status.rescheduled': 'Moved',
   'ivc.status.cancelled': 'Cancelled',
 } as const;

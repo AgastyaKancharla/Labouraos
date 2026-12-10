@@ -7,6 +7,7 @@ import { visitsApi } from './visits';
 import { registrationApi } from './registration';
 import { sellingApi } from './selling';
 import { myAttendanceApi } from './myAttendance';
+import { myQualityApi } from './myQuality';
 import { searchApi } from './search';
 import { staffPhotoApi } from './staffPhoto';
 import { legalApi } from './legal';
@@ -27,6 +28,7 @@ export const endpoints = {
   registration: registrationApi(api),
   selling: sellingApi(api),
   myAttendance: myAttendanceApi(api),
+  myQuality: myQualityApi(api),
   search: searchApi(api),
   staffPhoto: staffPhotoApi(api),
   legal: legalApi(api),
@@ -44,6 +46,7 @@ export * from './visits';
 export * from './registration';
 export * from './selling';
 export * from './myAttendance';
+export * from './myQuality';
 export * from './search';
 export * from './staffPhoto';
 export * from './redesign';

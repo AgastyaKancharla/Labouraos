@@ -703,6 +703,8 @@ When a call ends for someone who was On visit or Travelling when it started (a f
 - `POST /attendance/resume` answers `400 DAY_CHANGED_BY_SENIOR` "Ask your Team Lead to reopen your day" once a senior changed how the day counts; `canResume` is then false. A Reopen (or Resume) clears `dayTypeChangedById/At/Reason`; the old values are kept in the audit row's `before`.
 - Each Resume is counted (`AttendanceDay.resumeCount`, on today's view and the day rows of `GET /attendance/month` and the attendance report); the second one on a day rings the Team Lead (`day_resumed_again`).
 - Background polls do not keep the idle clock alive: the office web app sends `X-Laboura-Background: 1` on GET requests made while nobody used the page for a minute (and on the live stream), and those never move `StaffSession.lastActivityAt`. Outside an open attendance day the 1-hour idle sign-out works again. (CEO and Finance unchanged for now.)
+- One tab owns the phone (10 Dec 2026): the first console tab holds a browser lock (`laboura-browser-phone`, Web Locks API) for as long as it is open and is the only one that logs in to the calling system. A later tab of the same browser shows "The console is open in another tab. The phone works there." and takes the phone by itself when the first tab closes. A browser without Web Locks behaves as before (every tab logs in). Different browsers or computers are not covered.
+- After-call work hold (10 Dec 2026): `POST /attendance/after-call-hold` (no body; same roles as the heartbeat). The console sends it every 30 seconds while "Call ended · Save outcome" is open. While the status is After-call work, After-call work then ends 90 seconds after the last sign instead of after 2 minutes, never more than 10 minutes after the call ended (`AttendanceDay.afterCallHoldAt`). Response `{ held: true | false }`; `false` when the status is anything else or the 10 minutes are used up. A sign from before this After-call work began is ignored. Saving the outcome still ends it at once.
 - Two tabs of one session: while the access token works, the web app renews with the bearer `POST /auth/refresh` (the single-use refresh token is used only after it ran out), and a tab that renews shares the new tokens with the other tabs (BroadcastChannel `laboura-session`).
 - Refresh-token reuse: the token renewed less than a minute ago, presented again, is refused without ending the session (a second tab); presented later, it ends the session (`auth.refresh_token_reused`) and the next sign-in needs a login code.
 
@@ -794,3 +796,93 @@ Code: `src/modules/hr-letters/`. Roles: `hr` and `ceo` unless a route says CEO o
 **Staff-facing gate (later).** `HrPoliciesService.pendingCount()` / `signOffSummary(staffIds)` are what a gate would read. A gate would add `GET /staff/me/policies` (the caller's own `forPerson`) and a screen shown after sign-in while `required > signed`, recording `method: "on_screen"` through a new staff-side route; this PR deliberately stops short of that. The onboarding checklist (#366) is not on `main`: its list can call `HrPoliciesService.signOffSummary` (exported by `HrLettersModule`) for a "policies signed n of m" item.
 
 Migration `20261231000000_hr_letters_policies`: five new tables (`HrLetterTemplate`, `HrPolicy`, `HrLetterCounter`, `StaffLetter`, `StaffPolicyAcceptance`), additive, row level security on each.
+## HR training and certification
+
+HR and the CEO only (`@RequireRoles('hr','ceo')`, PII masking and HR audit interceptors on). No money, no personal details.
+
+- `GET/POST /hr/training/courses`, `PUT /hr/training/courses/:id`: a course has a key, a title, a kind (orientation, compliance, skill), the roles it is for, an optional pass mark and an optional validity in months. A course is retired with `{active:false}`, not deleted.
+- `POST /hr/training/assign`: to named people, or `{everyone:true}` for everyone active in the course's roles (the CEO is never assigned). A person who already has the course open is skipped. Due date defaults to 14 days.
+- `GET /hr/training/records?staffId&courseId&status` and `PUT /hr/training/records/:id/complete`: status is worked out (to do, overdue, done, failed, expired). A course with a pass mark needs a score; a pass sets the certificate's expiry. A retake or a renewal is a new assignment; an expired certificate stops showing once a newer passed record exists.
+- `GET /hr/training/summary`: counts for the board.
+- Not built: self-service view of a person's own certificates, sending the training to the Field app, certificate PDFs, and a bell for overdue training.
+
+Screen: HR `HR-Training`.
+## HR waves 5 and 6: probation, reviews, improvement plans, scorecard
+
+HR and the CEO only; audited; no money in any answer. The CEO's own record is never reachable (404).
+
+- `GET /hr/performance/probation?withinDays=`: people still on probation, soonest end first, with `daysLeft`, `reminderDue` (14 days) and `overdue`.
+- `GET/POST /hr/performance/people/:id/reviews`: kinds probation, yearly, adhoc; ratings 1 to 5 on five fixed question keys. A probation review needs a `decision`: `confirm` stamps `StaffProfile.confirmedOn`; `extend` needs `extendedTo` (after the current end, at most 3 months later) and moves `probationEndsOn`; `end` is recorded only (the exit itself is the CEO's step). `POST /hr/performance/reviews/:id/share` releases it to the person.
+- `GET/POST /hr/performance/people/:id/pips`, `POST /hr/performance/pips/:id/check-ins`, `PUT /hr/performance/pips/:id/close`: plans run 30 to 60 days, 1 to 5 goals, one running plan per person; closing with `exit` is CEO only.
+- `GET /hr/performance/scorecards?year&month` and `GET /hr/performance/people/:id/scorecard`: attendance days, late minutes, call-quality average and the month's targets as set. Nothing is recomputed; actual against target stays on the manager screens.
+- Not built: Manager/Team Lead writing reviews, the person acknowledging in the Field app, confirmation/extension letters (need lawyer templates), the reminder bell for probation ending (the board shows it).
+
+Screens: HR `HR-Probation`, `HR-Reviews`, `HR-Performance`.
+## HR reports and HR data retention (HR plan PRs 27 and 28, 10 Dec 2026)
+
+Plan: `docs/plans/hr-complete-console-plan-2026-12-09.md` (1.11, 4.2, 5.5, 5.6). Code: `src/modules/hr-reports/`, `src/modules/hr/hr-retention.ts`, `src/jobs/hr-retention.job.ts`. Screen: HR-Reports (`/hr/reports`, "HR numbers").
+
+**Reports** (read-only; `hr` and `ceo` only, everyone else `403`; counts and percentages by role, never a name, code, phone, salary or other money, customer data or the CEO's own record; every call writes the usual `hr.viewed` row). `?month=yyyy-mm` (default this IST month; a future month, a month before 2020 or a malformed one is `400`).
+
+- `GET /hr/reports/summary?month=` — everything below in one answer: `{ month, headcount, movement, absenteeism, leave, documents, tenure }`.
+- `GET /hr/reports/headcount` — by role: `active`, `notSignedInYet`, `deactivated`, plus `total`.
+- `GET /hr/reports/movement?month=` — 12 months ending at `month`: `joiners`, `leavers`, `headcountStart`, `headcountEnd`, `averageHeadcount`, `attritionPercent` (leavers ÷ average headcount × 100, one decimal; `null` with nobody on the books); `byRole` for the chosen month. A "leaver" is a deactivation (`StaffAwayPeriod`, else `Staff.deactivatedAt`); a person who comes back is not a joiner and one who leaves twice counts twice.
+- `GET /hr/reports/absenteeism?month=` — by role: `people`, `workingDays` (full, half, absent and leave days; weekly off, holidays and today's open day are out), `absentDays`, `leaveDays`, `absenteeismPercent` (absent ÷ working × 100; approved leave is not absence). Owner accounts have no attendance and are left out.
+- `GET /hr/reports/leave?month=` — approved leave requests that start in the month, by `kind` (`casual`, `emergency`): `requests`, `days` (approved days), `paidDays`, `unpaidDays`.
+- `GET /hr/reports/documents` — required joining-file items still missing (rejected counts as missing; "not needed" as done), for people who have not left: `people`, `complete`, `incomplete`, `missingItems`, `byRole`, `byItem` (label and count).
+- `GET /hr/reports/tenure?month=` — people on the books on the month's last day (today for the current month) by band: under 3 months, 3 to 6, 6 to 12, 1 to 2 years, 2 years or more (`total` and `byRole`).
+- `GET /hr/reports/csv/:report?month=` — `report` is `headcount`, `movement`, `absenteeism`, `leave`, `documents`, `documents-items` or `tenure` (`404` otherwise). `text/csv` attachment `hr-<report>-<month>.csv`, `Cache-Control: no-store`, formula-safe cells. Audited by `hr.report_downloaded` (report name, month, row count, column names) and, as for every CSV, by the server's list-export row.
+
+**Retention job** `daily-hr-retention` (02:30 IST, after the general clean-up; JOB_CATALOG key `hrRetention`; "Run now" works). Rule (`src/modules/hr/hr-retention.ts`, all periods marked **lawyer to confirm**): the ID, address and police-check papers (`id_proof`, `pan_card`, `driving_licence`, `address_proof`, `police_verification`) of a person whose `Staff.deactivatedAt` is 6 months or more ago lose their free-text `note` and `expiresOn`; the `StaffDocument` row, its `kind` and its `status` stay as history. Other kinds, people still working (or reactivated), payslips, payroll, invoices and every customer record are never touched.
+
+- **Dry run is the default**: `HR_RETENTION_DRY_RUN` unless set to `0`. A dry run counts (`peopleDue`, `documentRowsDue`) and deletes nothing. Set it to `0` on the worker only after the lawyer confirms the periods.
+- Each run writes a `JobRun` row and one audit row `hr.retention_run` (actor `system`, entity `HrRetention`) with counts only: `dryRun`, `filesWired`, `peopleDue`, `documentRowsDue`, `documentRowsCleared`, `filesRemoved`, `failed`; field names `note`, `expiresOn` when rows were cleared. One person at a time; one failing person does not stop the rest.
+- **Not wired yet:** the stored files. `StaffDocument` has no file columns on main; they come with PR #365 (`feat/hr-document-files`). The job already deletes files through a small interface (`HR_DOCUMENT_FILE_REMOVER`, `HrDocumentFileRemover`); until a remover is provided (the private `AgreementDocumentStorage` store, after #365 merges) `filesWired` is `0` and `filesRemoved` is `0`.
+## HR cases: discipline, grievances, POSH (HR plan PR 25-26, 28 Dec 2026)
+
+Code: `src/modules/hr-cases/`. Migration `20261228143700_hr_cases_discipline_grievance_posh` (additive: `Staff.poshCommittee` default false, tables `StaffDisciplinaryCase`, `StaffGrievance`, `PoshCase`, row level security on). Every time limit lives in `hr-case-limits.ts` and is **provisional, lawyer to confirm** (Q-L5, Q-L8): reply 3 days, hearing notice 2 days, appeal 7 days, grievance 15 days, POSH inquiry 90 days. Free text is 3-300 characters, job only; Aadhaar-shaped numbers, phone numbers and email addresses are 400. Letters are not built: each step is only recorded. Audit rows name the case by id and the fields by name, never a value.
+
+- **Discipline** (`hr`, `ceo`; audited like every `/hr` route): `GET /hr/discipline` (`?status=`, `?staffId=`; answer carries `categories`, `decisions`), `GET /hr/discipline/:id`, `POST /hr/discipline` (`staffId`, `category`, `summary`: opens the case and issues the show cause, reply due after the reply limit), `POST :id/reply` (`summary?`), `POST :id/hearing` (`hearingAt`, `hearingByStaffId`: only after the reply, or once the reply date has passed; at least the notice limit ahead; the officer is not the person concerned nor who raised it), `POST :id/decision` (`decision` of `no_action|warning|final_warning|suspension|termination`, `note?`; only after the hearing time has come; `termination` is the CEO's alone, 403 otherwise; `no_action` closes at once), `POST :id/appeal` (HR records it, inside the appeal window, not after `no_action`), `POST :id/appeal-decision` (CEO only: `upheld|reduced|set_aside`, closes the case), `POST :id/close` (a decided case once the window is over). A step out of order is `409`. A case about the HR person is the CEO's alone (404 for HR); nobody opens a case about themselves.
+- **Grievances** (`hr`, `ceo`): `GET /hr/grievances` (`?status=`; `categories`, `outcomes`), `GET /hr/grievances/:id`, `POST /hr/grievances` (`raisedByStaffId`, `aboutStaffId?`, `category`, `summary`; the owner and due date are chosen by the server), `POST :id/start`, `POST :id/close` (`outcome`, `note?`; owner or CEO only). Routing: HR first (fewest open), else the CEO; never the person complained about nor anyone above or below them in the reporting line, nor the person who raised it; a complaint about HR goes to the CEO, about a CEO to the other CEO. The person complained about and their line get 404; if the recorder cannot read the complaint back the answer is `{ id, routed: true }`.
+- **POSH** (own route group, behind `PoshCommitteeGuard`): `GET /posh/cases`, `GET /posh/cases/:id`, `POST /posh/cases` (`complainantStaffId`, `respondentStaffId`, `receivedAt?`; no text is stored), `POST :id/inquiry`, `POST :id/conclude` (`substantiated|not_substantiated|withdrawn`). Open only to the CEO and to an active `hr` or `manager` flagged `poshCommittee`; the flag is read from the database on every request, so an HR person who is not flagged gets 403 on every route. A party to a case, and anyone in the respondent's reporting line (the CEO excepted), get 404. Every view (list and case) writes `posh.list_viewed` / `posh.viewed` (case id only) before anything is returned; if the row cannot be written the request fails. `GET /posh/committee` and `PUT /posh/committee/:staffId` (`{ member: boolean }`) are the CEO's alone (audit `posh.committee_changed`, field name only).
+- Web: `HR-Discipline` and `HR-Grievances` in the HR portal. No POSH screen yet.
+## HR wave 4: hiring pipeline
+
+HR and the CEO only (`@RequireRoles('hr','ceo')`, PII masking and HR audit interceptors on).
+
+- `GET/POST /hr/hiring/openings`: HR asks to hire (role, headcount, needed-by, note). `POST /hr/hiring/openings/:id/approve` is **CEO only** and sets the monthly pay range in paise; HR only ever sees `salaryRangeSet`. `POST /hr/hiring/openings/:id/close` with `{filled}`.
+- `GET/POST /hr/hiring/candidates`, `GET /hr/hiring/candidates/:id`: the phone is stored encrypted, shown as `phoneLast4`. Consent is recorded with its version.
+- `PUT /hr/hiring/candidates/:id/stage`: moves follow the allowed table (applied, screening, interview, selected, offer sent, offer accepted, joined). Selected needs consent and a "go" round; rejected/withdrew need a reason category and set `deleteAfter` (6 months); joined needs the id of a staff record with the same role.
+- `POST /hr/hiring/candidates/:id/rounds`, `PUT /hr/hiring/rounds/:id/result`: rounds are recorded by HR on the interviewer's behalf; scores 1 to 5 on five fixed questions; audit logs keep field names only.
+- Not built yet: the job that deletes candidates past `deleteAfter`.
+
+Screens: HR `HR-Openings`, `HR-Candidates`, `HR-Candidate`; CEO `C-HrOpenings`.
+## HR onboarding and exit checklists (10 Dec 2026)
+
+Roles `hr` and `ceo` only. The two lists are in code (`src/modules/hr/staff-checklist.ts`); no salary is ever shown.
+
+- `GET /hr/people/:id/checklist/:list` (`:list` = `onboarding` or `exit`): `{ list, started, lastWorkingOn, steps[], requiredCount, requiredDone, openCount, lateCount, complete }`. Each step: `key, label, help, kind (auto|manual), required, allowNotNeeded, needsDate, state (done|open|not_needed), note, onDate, dueOn, late, doneAt, detail`. The CEO's own record and a role without a joining file are 404.
+- `PUT /hr/people/:id/checklist/:list/:key` body `{ status: 'done' | 'not_needed' | 'open', note?, onDate? }`. `open` takes an answer back. An `auto` step (login, first sign-in, device, calling phone, bank account, joining file, UAN, ESI number, account closed) is ticked by the system and refuses `done`; `not_needed` (PF, ESI, police check, assets) needs a short reason (2 to 200 characters, no Aadhaar-shaped number). `resignation_recorded` needs `onDate` (the last working day: not before the joining date, not more than a year ahead). Audited as `hr.checklist_marked` (list, step and answer only, never the note).
+- `GET /hr/checklists?list=onboarding|exit`: everyone with a required step still open, late first. Onboarding: not yet closed and either not signed in yet or joined in the last 90 days. Exit: a recorded resignation, or an account closed in the last 60 days.
+- Timers (red when late): ESI registration 10 days after joining; final pay 2 working days after the last working day (weekly days off and public holidays do not count); relieving and experience letters 10 days after it.
+- `GET /hr/overview` now fills `due.esiTimers` (people with a late ESI step) and `due.exitsInProgress`.
+## HR staff papers: the scan or photo itself (10 Dec 2026)
+
+Roles `hr` and `ceo` only (finance, manager, team lead, agents get 403).
+
+- `POST /hr/people/:id/documents/:kind/file` — multipart field `file`; PDF, JPEG, PNG, WebP or HEIC, up to 10 MB; the first bytes must match the type. Only for a paper the checklist asks for (not for the CEO's own record). Saves into the private document store at `staff-docs/<staffId>/<kind>/<uuid>.<ext>`, sets the paper to `received` (a replacement removes the old file and resets to `received`). Audited as `hr.document_file_uploaded` (names and kinds only). Answers with the person, as `GET /hr/people/:id`.
+- `GET /hr/people/:id/documents/:kind/file` — the file, inline, `Cache-Control: private, no-store`. Every open is audited as `hr.document_file_viewed`.
+- `DELETE /hr/people/:id/documents/:kind/file` — removes the file; the paper becomes `rejected` (unless it was `not_needed`), note "File removed". Audited as `hr.document_file_removed`.
+- The checklist items carry `hasFile`, `fileName`, `fileUploadedAt` and never the storage path.
+
+## HR "Create login" (joiner requests)
+
+HR and the CEO (`@RequireRoles('hr','ceo')`, PII masking and HR audit interceptors on). Its own module, `HrJoinersModule`, listed after `StaffModule` in `AppModule` on purpose: importing the staff module any earlier registers `/staff/:id` before `/staff/sessions`.
+
+- `GET/POST /hr/joiners`: HR asks for a login (name, role, joining date, team lead for agents, optional email), or gives the id of a candidate whose offer was accepted. HR may ask for call agent, field agent and team lead only; manager, finance, HR and quality auditor logins stay with the CEO.
+- `POST /hr/joiners/:id/approve` is **CEO only** and sets `probationPaise` and `confirmedPaise` (whole rupees; the probation pay may not exceed the confirmed pay). HR only ever sees `payApproved`.
+- `POST /hr/joiners/:id/reject` (CEO) and `POST /hr/joiners/:id/cancel` (HR or CEO) close a request that is not yet made into a login.
+- `POST /hr/joiners/:id/create-login` makes the login once, through `StaffService.createStaff` on the approving CEO's authority (every rule of the staff screen applies), sets the probation pay as the salary from the joining month, and moves the candidate (if any) to `joined`. The temporary password is in this one answer only. A failure creating the login puts the request back to `approved`; a failure setting the pay leaves the login made with `paySet: false` for the CEO to fix on the pay screen.
+- The confirmed pay is kept on the request. It is not scheduled as a salary row: the CEO sets it when the probation is confirmed.
+
+Screens: HR `HR-Joiners`; CEO `C-HrJoiners`.
