@@ -2062,6 +2062,10 @@ model AttendanceDay {
   closedReason        String? // logout, auto_closed_no_logout, no_login
   /// Last click, key, call or saved work (decided 21 Nov): "Still there?" counts from
   /// this. lastHeartbeatAt is any sign of an open, visible console or Laboura Field.
+  lastActiveAt      DateTime?
+  /// Last sign that a form opened from the call is still unsaved (10 Dec 2026): After-call work
+  /// is kept for up to 10 minutes while this keeps coming in.
+  afterCallHoldAt   DateTime?
   lastActiveAt        DateTime?
   /// Times the person pressed "Resume my day" on this day (21 Nov); the second rings the Team Lead.
   resumeCount         Int                 @default(0)

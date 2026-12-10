@@ -367,6 +367,33 @@ describe('Call ended · Save outcome', () => {
     expect(screen.queryByTestId('call-ended')).toBeNull();
   });
 
+  it('tells the server every 30 seconds while the outcome is unsaved, so After-call work is kept; stops once saved', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ held: true });
+    const phone = await setup();
+    await placeCall(phone);
+    expect(post).not.toHaveBeenCalled();
+    phone.fire('ended');
+    await screen.findByTestId('call-ended');
+    act(() => {
+      vi.advanceTimersByTime(31_000);
+    });
+    expect(post).toHaveBeenCalledWith('/attendance/after-call-hold', {});
+    expect(post).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(post).toHaveBeenCalledTimes(2);
+    act(() => {
+      window.dispatchEvent(new CustomEvent(CALL_OUTCOME_SAVED_EVENT, { detail: { callRecordId: CALL_ID } }));
+    });
+    act(() => {
+      vi.advanceTimersByTime(120_000);
+    });
+    expect(post).toHaveBeenCalledTimes(2);
+    post.mockRestore();
+  });
+
   it('goes away by itself 10 minutes after the call, and can be dismissed', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const phone = await setup();
