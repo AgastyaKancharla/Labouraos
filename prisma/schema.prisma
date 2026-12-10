@@ -4391,3 +4391,47 @@ model StaffDocument {
   @@unique([staffId, kind])
   @@index([staffId])
 }
+
+/// HR training and certification (10 Dec 2026): a course is a thing every person in some roles must learn (orientation,
+/// the call script, data protection, POSH awareness). It may need a pass mark and may run out (renewal after N months).
+model HrTrainingCourse {
+  id               String   @id @default(uuid())
+  key              String   @unique
+  title            String
+  summary          String?
+  /// orientation, compliance, skill
+  kind             String
+  /// The roles the course is for; empty means anyone it is assigned to.
+  roles            String[]
+  validForMonths   Int?
+  passMarkPercent  Int?
+  active           Boolean  @default(true)
+  createdByStaffId String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  records          HrTrainingRecord[]
+}
+
+/// One person taking one course: assigned with a due date, then completed with a score (when the course has a pass mark).
+/// A retake or a renewal is a new record; the latest completed one is the person's certificate.
+model HrTrainingRecord {
+  id                String           @id @default(uuid())
+  staffId           String
+  courseId          String
+  course            HrTrainingCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  assignedOn        DateTime         @db.Date
+  dueOn             DateTime         @db.Date
+  completedOn       DateTime?        @db.Date
+  scorePercent      Int?
+  passed            Boolean?
+  validUntil        DateTime?        @db.Date
+  note              String?
+  assignedByStaffId String
+  recordedByStaffId String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@index([staffId])
+  @@index([courseId])
+  @@index([completedOn])
+}

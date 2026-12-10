@@ -54,6 +54,7 @@ import { ScreensCallAgentModule } from './modules/screens-call-agent/screens-cal
 import { ScreensManagerModule } from './modules/screens-manager/screens-manager.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { HrModule } from './modules/hr/hr.module';
+import { HrTrainingModule } from './modules/hr-training/hr-training.module';
 import { FieldVisitModule } from './modules/field-visit/field-visit.module';
 import { ScreensFieldModule } from './modules/screens-field/screens-field.module';
 import { MapsLinkModule } from './modules/maps-link/maps-link.module';
@@ -80,6 +81,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     DataRequestModule,
     FinanceModule,
     HrModule,
+    HrTrainingModule,
     AreaModule,
     ObservabilityModule,
     PrismaModule,

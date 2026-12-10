@@ -22,6 +22,13 @@ const ADMITTED = [
   'PUT /hr/people/:id/profile',
   'PUT /hr/people/:id/documents/:kind',
   'POST /hr/people/:id/reveal',
+  'GET /hr/training/summary',
+  'GET /hr/training/courses',
+  'POST /hr/training/courses',
+  'PUT /hr/training/courses/:id',
+  'POST /hr/training/assign',
+  'GET /hr/training/records',
+  'PUT /hr/training/records/:id/complete',
 ];
 
 describe('the hr role is denied everywhere it was not given', () => {

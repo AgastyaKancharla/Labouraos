@@ -764,3 +764,15 @@ Agastya: "take a corporate approach" — never attendance and paid leave for the
 - With the confirmation, under the person's leave lock (`LeaveService.cancelDayForWork`): the day loses its leave; each request covering it loses that date — a one-day request becomes `status: 'cancelled'`, a request starting or ending on it is shortened, one running through it is split (the later days move to a new approved request with the same decision); paid and unpaid days are worked out again from the days, and approved leave of that month on that was unpaid is paid from the day given back (`payFromNewBalance`). Audited per request as `leave.day_cancelled_by_work`; whoever approved the leave gets a `leave_day_cancelled` bell (for your info). The day then starts as usual (Start of day, normal lateness).
 - A half day of leave is kept: the other half is worked, and the day starts without the confirmation (as before).
 - A cancelled request cannot be overturned (`400`).
+
+## HR training and certification
+
+HR and the CEO only (`@RequireRoles('hr','ceo')`, PII masking and HR audit interceptors on). No money, no personal details.
+
+- `GET/POST /hr/training/courses`, `PUT /hr/training/courses/:id`: a course has a key, a title, a kind (orientation, compliance, skill), the roles it is for, an optional pass mark and an optional validity in months. A course is retired with `{active:false}`, not deleted.
+- `POST /hr/training/assign`: to named people, or `{everyone:true}` for everyone active in the course's roles (the CEO is never assigned). A person who already has the course open is skipped. Due date defaults to 14 days.
+- `GET /hr/training/records?staffId&courseId&status` and `PUT /hr/training/records/:id/complete`: status is worked out (to do, overdue, done, failed, expired). A course with a pass mark needs a score; a pass sets the certificate's expiry. A retake or a renewal is a new assignment; an expired certificate stops showing once a newer passed record exists.
+- `GET /hr/training/summary`: counts for the board.
+- Not built: self-service view of a person's own certificates, sending the training to the Field app, certificate PDFs, and a bell for overdue training.
+
+Screen: HR `HR-Training`.
