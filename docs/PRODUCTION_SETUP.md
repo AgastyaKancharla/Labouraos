@@ -203,7 +203,7 @@ Render now asks for every setting that has no value in the file. Fill them in no
 | `WHATSAPP_APP_SECRET` | From the Meta app: **App settings**, **Basic**, **App secret** | Same (incoming messages and delivery reports are refused until set) |
 | `WHATSAPP_VERIFY_TOKEN` | A new random password of 32 letters and numbers from your password manager. You type the same one in Meta in G2 | Same |
 | `TELECMI_APP_ID`, `TELECMI_SECRET` | From TeleCMI (open question 4) | Yes, until TeleCMI is ready (calls then fail with "TELECMI_SECRET is not set") |
-| `TELECMI_AGENTS` | Each calling phone (10 digits) to its TeleCMI agent id, like `{"9812300001":"101_1111112"}` | Same |
+| `TELECMI_AGENTS` | Fallback only (10 Dec 2026): each calling phone (10 digits) to its TeleCMI agent id, like `{"9812300001":"101_1111112"}`. Normally leave empty: the CEO adds agents on screen (CEO menu, Calling agents) and a row there wins over this | Same |
 | `TELECMI_WEBHOOK_KEY` | A new random password of 40 letters and numbers | Same |
 | `TOLL_FREE_NUMBER` | Laboura's TeleCMI number | Same |
 | `GOOGLE_PLACES_API_KEY` | Optional: address search through Google | Yes (OpenStreetMap is used) |
@@ -512,7 +512,7 @@ Every setting production uses, grouped. `render.production.yaml` holds the fixed
 | `WHATSAPP_VERIFY_TOKEN` | Typed in Meta's webhook set-up (G2) | typed | **yes** | No (same) |
 | `TELEPHONY_PROVIDER_MODE` | `telecmi`: calls through TeleCMI. Until its keys are in, a call fails with a clear message (never a pretend call) | fixed | no | Yes, if an unknown value |
 | `TELECMI_APP_ID`, `TELECMI_SECRET` | TeleCMI app id and app secret | typed | secret: **yes** | No (calls fail until set; call reports are refused without `TELECMI_APP_ID`) |
-| `TELECMI_AGENTS` | Calling phone → TeleCMI agent id, as JSON | typed | no | No |
+| `TELECMI_AGENTS` | Fallback only: calling phone → TeleCMI agent id, as JSON (agents are normally added on the Calling agents screen) | typed | no | No |
 | `TELECMI_WEBHOOK_KEY` | At least 32 characters; part of the call-report address given to TeleCMI | typed | **yes** | No (call reports refused until set) |
 | `TOLL_FREE_NUMBER` | Laboura's TeleCMI number | typed | no | No |
 | `PAYMENT_PROVIDER_MODE` | `mock`: no card gateway. UPI goes straight to the bank account and needs none (open question 8) | fixed | no | Yes, if an unknown value |

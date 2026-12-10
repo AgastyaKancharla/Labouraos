@@ -22,10 +22,13 @@ import { PlacementCompletionJob } from './placement-completion.job';
 import { RetentionCleanupJob } from './retention-cleanup.job';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
+import { FileBackupJob } from './file-backup.job';
 import { BusinessInterviewDayJob } from './business-interview-day.job';
+import { QualitySummaryJob } from './quality-summary.job';
 import { NotificationSweepJob } from './notification-sweep.job';
 import { SignupTrackerJob } from './signup-tracker.job';
 import { WhatsAppInboxJob } from './whatsapp-inbox.job';
+import { HrRetentionJob } from './hr-retention.job';
 
 type MockQueue = {
   upsertJobScheduler: jest.Mock;
@@ -111,6 +114,17 @@ const dailyJobs: Array<{
     name: 'businessInterviewDay',
     build: () => new BusinessInterviewDayJob({} as never),
     register: (job) => (job as BusinessInterviewDayJob).schedule(),
+  },
+  {
+    name: 'qualitySummary',
+    build: () => new QualitySummaryJob({} as never),
+    register: (job) => (job as QualitySummaryJob).schedule(),
+    name: 'hrRetention',
+    build: () => new HrRetentionJob({} as never),
+    register: (job) => (job as HrRetentionJob).schedule(),
+    name: 'fileBackup',
+    build: () => new FileBackupJob({} as never),
+    register: (job) => (job as FileBackupJob).schedule(),
   },
 ];
 
@@ -222,6 +236,7 @@ describe('Daily jobs start only in the worker process', () => {
     { label: 'JoiningRewardJob', build: () => new JoiningRewardJob({ recordEarlierPaidOutsideFirstHires: jest.fn().mockResolvedValue(0) } as never) },
     { label: 'ShortageTasksJob', build: () => new ShortageTasksJob({} as never) },
     { label: 'WinBackJob', build: () => new WinBackJob({} as never) },
+    { label: 'HrRetentionJob', build: () => new HrRetentionJob({} as never) },
     { label: 'WeeklyReportJob', build: () => new WeeklyReportJob({} as never) },
     {
       label: 'NotificationSweepJob',

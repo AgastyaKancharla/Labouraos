@@ -237,6 +237,81 @@ describe('HR people and profiles (HR wave 1d)', () => {
     });
   });
 
+  describe('the papers themselves (scan or photo)', () => {
+    const PDF = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n%%EOF');
+    const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('JFIF-photo-bytes')]);
+    const upload = (key: string, kind: string, who: string, body: Buffer, filename: string, contentType: string) =>
+      request(server()).post(url(key, `/documents/${kind}/file`)).set(as(who)).attach('file', body, { filename, contentType });
+
+    it('keeps a file, marks the paper received, and never shows the path', async () => {
+      const res = await upload('agent', 'pan_card', 'hr', PDF, 'Ravi PAN.pdf', 'application/pdf').expect(201);
+      const item = res.body.joiningFile.items.find((i: { key: string }) => i.key === 'pan_card');
+      expect(item).toMatchObject({ state: 'done', status: 'received', hasFile: true, fileName: 'Ravi PAN.pdf' });
+      expect(JSON.stringify(res.body)).not.toMatch(/staff-docs|filePath/);
+      const row = await prisma.staffDocument.findUniqueOrThrow({ where: { staffId_kind: { staffId: people.agent.id, kind: 'pan_card' } } });
+      expect(row.filePath).toMatch(new RegExp(`^staff-docs/${people.agent.id}/pan_card/.+\\.pdf$`));
+      expect(row.fileUploadedByStaffId).toBe(people.hr.id);
+    });
+
+    it('opens the file for HR and the CEO, audits every opening, and sends it private and unsniffed', async () => {
+      await prisma.auditLog.deleteMany({ where: { action: 'hr.document_file_viewed', entityCode: people.agent.code } });
+      const res = await request(server()).get(url('agent', '/documents/pan_card/file')).set(as('hr')).buffer(true).parse((r, cb) => {
+        const chunks: Buffer[] = [];
+        r.on('data', (c: Buffer) => chunks.push(c));
+        r.on('end', () => cb(null, Buffer.concat(chunks)));
+      }).expect(200);
+      expect(res.headers['content-type']).toContain('application/pdf');
+      expect(res.headers['cache-control']).toContain('no-store');
+      expect(res.headers['x-content-type-options']).toBe('nosniff');
+      expect((res.body as Buffer).equals(PDF)).toBe(true);
+      await request(server()).get(url('agent', '/documents/pan_card/file')).set(as('ceo')).expect(200);
+      const audits = await prisma.auditLog.findMany({ where: { action: 'hr.document_file_viewed', entityCode: people.agent.code } });
+      expect(audits).toHaveLength(2);
+      expect(JSON.stringify(audits)).not.toMatch(/%PDF/);
+    });
+
+    it('is refused to Finance, a Manager, a Team Lead, an agent and a field agent (they see no staff papers)', async () => {
+      for (const who of ['finance', 'manager', 'team_lead', 'agent', 'field']) {
+        await request(server()).get(url('agent', '/documents/pan_card/file')).set(as(who)).expect(403);
+        await request(server()).post(url('agent', '/documents/pan_card/file')).set(as(who)).attach('file', PDF, { filename: 'a.pdf', contentType: 'application/pdf' }).expect(403);
+        await request(server()).delete(url('agent', '/documents/pan_card/file')).set(as(who)).expect(403);
+      }
+    });
+
+    it('refuses a wrong type, a file that is not what it says, an empty or oversized file, an unknown or unasked paper, and the CEO’s record', async () => {
+      await upload('agent', 'pan_card', 'hr', Buffer.from('MZ-not-a-pdf'), 'x.pdf', 'application/pdf').expect(400);
+      await upload('agent', 'pan_card', 'hr', PDF, 'x.exe', 'application/octet-stream').expect(400);
+      await upload('agent', 'pan_card', 'hr', Buffer.alloc(0), 'x.pdf', 'application/pdf').expect(400);
+      await upload('agent', 'aadhaar_card', 'hr', PDF, 'x.pdf', 'application/pdf').expect(400);
+      await upload('agent', 'driving_licence', 'hr', JPG, 'x.jpg', 'image/jpeg').expect(400);
+      await upload('ceo', 'pan_card', 'hr', PDF, 'x.pdf', 'application/pdf').expect(404);
+      await request(server()).post(url('agent', '/documents/pan_card/file')).set(as('hr')).expect(400);
+      const big = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(10 * 1024 * 1024 + 10)]);
+      const res = await upload('agent', 'pan_card', 'hr', big, 'big.pdf', 'application/pdf');
+      expect([400, 413]).toContain(res.status);
+    });
+
+    it('a new file replaces the old one and the paper has to be checked again', async () => {
+      await request(server()).put(url('agent', '/documents/pan_card')).set(as('hr')).send({ status: 'verified' }).expect(200);
+      const before = await prisma.staffDocument.findUniqueOrThrow({ where: { staffId_kind: { staffId: people.agent.id, kind: 'pan_card' } } });
+      const res = await upload('agent', 'pan_card', 'hr', JPG, 'second.jpg', 'image/jpeg').expect(201);
+      expect(res.body.joiningFile.items.find((i: { key: string }) => i.key === 'pan_card')).toMatchObject({ status: 'received', fileName: 'second.jpg' });
+      const after = await prisma.staffDocument.findUniqueOrThrow({ where: { staffId_kind: { staffId: people.agent.id, kind: 'pan_card' } } });
+      expect(after.filePath).not.toBe(before.filePath);
+      const opened = await request(server()).get(url('agent', '/documents/pan_card/file')).set(as('hr')).expect(200);
+      expect(opened.headers['content-type']).toContain('image/jpeg');
+    });
+
+    it('removing a file sends the paper back to rejected, audited by paper name only', async () => {
+      const res = await request(server()).delete(url('agent', '/documents/pan_card/file')).set(as('hr')).expect(200);
+      expect(res.body.joiningFile.items.find((i: { key: string }) => i.key === 'pan_card')).toMatchObject({ state: 'rejected', hasFile: false, fileName: null });
+      await request(server()).get(url('agent', '/documents/pan_card/file')).set(as('hr')).expect(404);
+      await request(server()).delete(url('agent', '/documents/pan_card/file')).set(as('hr')).expect(404);
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'hr.document_file_removed', entityCode: people.agent.code } });
+      expect(audit?.changedFields).toEqual(['pan_card']);
+    });
+  });
+
   describe('the reveal and the audit trail', () => {
     it('shows PAN and address in full to HR, writes a row without the value, and masks the emergency number for HR', async () => {
       await request(server()).put(url('agent', '/profile')).set(as('hr')).send({ pan: 'ABCDE1234F' }).expect(200);

@@ -18,6 +18,7 @@ import { ActionButton } from '../_kit/actions';
 import { hm, initials, liveLabel, ms } from '../_kit/format';
 import { humanize } from '../_kit/kit';
 import { rightNow } from '../C-Att-Live';
+import { ByAuditType } from '../../team-lead/T-Quality/ByAuditType';
 
 /** Call center — design C-CallCenter.dc.html. Calls are counted by the calling system, never typed. */
 interface AgentRow {
@@ -92,6 +93,7 @@ export default function CallCenterScreen() {
         <DataTable columns={columns} rows={d?.rows} rowKey={(r) => r.staff.id} caption="Call agents" loading={cc.isPending} error={cc.error} onRetry={() => void cc.refetch()} download={`call-center-${period.from}-${period.to}`} emptyTitle="No call agents yet." />
         <div className="ceo-note">Live · calls are counted by the calling system, never typed · quality scores come with recording reviews</div>
       </div>
+      <ByAuditType url="/ceo/quality/by-type" from={period.from} to={period.to} />
       <div className="two-col">
         <Card title={`Missed calls to return (${d?.missed.filter((m) => m.status === 'pending').length ?? 0})`}>
           {d && !d.missed.length ? (

@@ -84,3 +84,41 @@ describe('FA26: a request to change an interview time (4 Dec 2026)', () => {
     expect(screen.queryByTestId('fu-answer-needs_more_staff')).toBeNull();
   });
 });
+
+describe('FA26: the joining date passed before the fee was paid (10 Dec 2026)', () => {
+  it('asks for the new joining day and sends it with the answer, so the placement moves', async () => {
+    searchParams.current = { id: 't-11' };
+    const joinTask = {
+      ...task, id: 't-11', code: 'FT-00011', kind: 'joining_date_agree', kindLabel: 'Joining date passed — agree a new date',
+      subjectType: 'job_seeker', subjectId: 'js-1', relatedType: 'placement', relatedId: 'pl-5', answers: ['new_date_agreed'], business: null,
+      jobSeeker: { id: 'js-1', code: 'JS-00001', firstName: 'Ravi', phoneLast4: '2200' },
+    };
+    const sent: { url: string; body: unknown }[] = [];
+    await renderWithApp(<FollowUpScreen />, {
+      signedInAs: kiran,
+      route: (url, init) => {
+        if (url.endsWith('/field-work/follow-ups/t-11')) return { status: 200, body: joinTask };
+        if (url.endsWith('/calls') && init.method === 'POST') return { status: 201, body: { callRecordId: 'c-9' } };
+        if (url.endsWith('/calls/c-9')) return { status: 200, body: { id: 'c-9', answered: true, providerStatus: 'answered' } };
+        if (url.endsWith('/follow-up-tasks/t-11/complete')) {
+          sent.push({ url, body: JSON.parse(String(init.body)) });
+          return { status: 201, body: {} };
+        }
+        return undefined;
+      },
+    });
+    await waitFor(() => screen.getByTestId('fu-card'));
+    await fireEvent.press(screen.getByTestId('fu-call'));
+    await waitFor(() => screen.getByTestId('fu-answer-new_date_agreed'));
+    await fireEvent.press(screen.getByTestId('fu-answer-new_date_agreed'));
+    // The day must be picked before Done works.
+    expect(screen.getByTestId('fu-complete')).toBeDisabled();
+    const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+    await fireEvent.press(screen.getByTestId('fu-new-date'));
+    await fireEvent.press(screen.getByTestId(`fu-new-date-day-${today}`));
+    expect(screen.getByTestId('fu-complete')).toBeEnabled();
+    await fireEvent.press(screen.getByTestId('fu-complete'));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0].body).toEqual({ callRecordId: 'c-9', answer: 'new_date_agreed', newJoiningDate: today });
+  });
+});

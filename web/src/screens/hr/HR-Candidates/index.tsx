@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { StatusPill } from '../../../components/Badge';
+import { Button } from '../../../components/Button';
+import { Card } from '../../../components/Card';
+import { DataTable, type Column } from '../../../components/DataTable';
+import { SelectField, TextField } from '../../../components/fields';
+import { useToast } from '../../../components/Toast';
+import { TopBar } from '../../../components/TopBar';
+import { api } from '../../../lib/api/client';
+import { ApiError } from '../../../lib/api/errors';
+import { useScreenPath } from '../../../portals/PortalContext';
+import { HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGE_MOVES, STAGE_NAME, type HrCandidateRow, type HrOpeningRow } from '../_kit/hiring';
+
+/**
+ * HR-Candidates (HR wave 4) on GET /hr/hiring/candidates: the pipeline list with the next move of each person.
+ * The phone shows its last 4 digits only. Selecting needs the person's consent and a "go" interview round.
+ */
+export default function HrCandidates() {
+  const to = useScreenPath();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [stage, setStage] = useState('');
+  const [q, setQ] = useState('');
+  const [form, setForm] = useState({ name: '', role: 'call_agent', source: 'walk_in', phone: '', openingId: '' });
+  const [consent, setConsent] = useState(false);
+  const list = useQuery({ queryKey: ['hr', 'candidates', { stage, q }], queryFn: () => api.get<{ rows: HrCandidateRow[] }>('/hr/hiring/candidates', { query: { stage: stage || undefined, q: q.trim() || undefined } }) });
+  const openings = useQuery({ queryKey: ['hr', 'openings'], queryFn: () => api.get<{ rows: HrOpeningRow[] }>('/hr/hiring/openings', { query: { status: 'approved' } }) });
+  const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Could not save');
+  const refresh = () => void queryClient.invalidateQueries({ queryKey: ['hr'] });
+  const add = useMutation({
+    mutationFn: () => api.post('/hr/hiring/candidates', { name: form.name.trim(), role: form.role, source: form.source, phone: form.phone.trim() || undefined, openingId: form.openingId || undefined, consent }),
+    onSuccess: () => {
+      toast.success('Candidate added');
+      setForm({ ...form, name: '', phone: '' });
+      refresh();
+    },
+    onError,
+  });
+  const move = useMutation({
+    mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) => api.put(`/hr/hiring/candidates/${id}/stage`, body),
+    onSuccess: refresh,
+    onError,
+  });
+  const askMove = (c: HrCandidateRow, next: string) => {
+    const body: Record<string, unknown> = { stage: next };
+    if (next === 'rejected' || next === 'withdrawn') {
+      const keys = Object.keys(REASON_NAME);
+      const answer = (window.prompt(`Reason? Type one of: ${keys.join(', ')}`) ?? '').trim();
+      if (!answer) return;
+      body.reasonCategory = answer;
+    }
+    if (next === 'joined') {
+      const id = (window.prompt('Paste the staff id of the new joiner (from People)') ?? '').trim();
+      if (!id) return;
+      body.joinedStaffId = id;
+    }
+    move.mutate({ id: c.id, body });
+  };
+  const columns: Column<HrCandidateRow>[] = [
+    { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => <Link to={to('HR-Candidate', { id: r.id })}>{r.name}</Link>, csv: (r) => r.name },
+    { key: 'role', header: 'For', cell: (r) => HIRING_ROLE_NAME[r.role] ?? r.role },
+    { key: 'source', header: 'Source', cell: (r) => SOURCE_NAME[r.source] ?? r.source, hideOnPhone: true },
+    { key: 'phone', header: 'Phone', cell: (r) => (r.phoneLast4 ? `ends ${r.phoneLast4}` : '—'), hideOnPhone: true },
+    { key: 'stage', header: 'Stage', cell: (r) => <StatusPill tone={r.stage === 'rejected' || r.stage === 'withdrawn' ? 'muted' : r.stage === 'joined' ? 'good' : 'warn'}>{STAGE_NAME[r.stage] ?? r.stage}</StatusPill> },
+    {
+      key: 'next',
+      header: 'Move to',
+      cell: (r) =>
+        STAGE_MOVES[r.stage]?.length ? (
+          <select aria-label={`Move ${r.name}`} value="" disabled={move.isPending} onChange={(e) => e.target.value && askMove(r, e.target.value)}>
+            <option value="">Change…</option>
+            {STAGE_MOVES[r.stage].map((s) => (
+              <option key={s} value={s}>
+                {STAGE_NAME[s]}
+              </option>
+            ))}
+          </select>
+        ) : null,
+    },
+  ];
+  return (
+    <div className="lb-page">
+      <TopBar eyebrow="HR" title="Candidates" subtitle="People applying to Laboura, from first call to joining." showSearch={false} />
+      <Card title="Add a candidate">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            add.mutate();
+          }}
+        >
+          <TextField label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
+          <SelectField label="Applying for" value={form.role} onChange={(v) => setForm({ ...form, role: v })} options={Object.entries(HIRING_ROLE_NAME).map(([value, label]) => ({ value, label }))} />
+          <SelectField label="Source" value={form.source} onChange={(v) => setForm({ ...form, source: v })} options={Object.entries(SOURCE_NAME).map(([value, label]) => ({ value, label }))} />
+          <TextField label="Mobile number" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} inputMode="tel" />
+          <SelectField label="Opening" value={form.openingId} onChange={(v) => setForm({ ...form, openingId: v })} placeholder="None" options={(openings.data?.rows ?? []).map((o) => ({ value: o.id, label: `${HIRING_ROLE_NAME[o.role] ?? o.role} · ${o.headcount} needed` }))} />
+          <label>
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> The candidate agreed that Laboura may keep these details for hiring
+          </label>
+          <Button type="submit" disabled={add.isPending}>
+            Add candidate
+          </Button>
+        </form>
+      </Card>
+      <Card>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+          <TextField label="Name" value={q} onChange={setQ} />
+          <SelectField label="Stage" value={stage} onChange={setStage} placeholder="Any" options={Object.entries(STAGE_NAME).map(([value, label]) => ({ value, label }))} />
+        </div>
+      </Card>
+      <DataTable caption="Candidates" columns={columns} rows={list.data?.rows} rowKey={(r) => r.id} loading={list.isPending} error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} emptyTitle="No candidates" emptyBody="Add one above, or change the filter." pageSize={25} />
+    </div>
+  );
+}

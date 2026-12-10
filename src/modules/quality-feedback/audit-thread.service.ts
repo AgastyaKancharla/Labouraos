@@ -12,7 +12,7 @@ const DAY_MS = 24 * 3600 * 1000;
 export const THREAD_MAX_CHARS = 500;
 /** A review in one of these states keeps the audit's chat open until it is decided. */
 const OPEN_REVIEW = ['open', 'with_manager'];
-const AGENT_ROLES = ['call_agent', 'field_agent'];
+const AGENT_ROLES = ['call_agent', 'field_agent', 'team_lead'];
 
 export interface ThreadViewer {
   id: string;
@@ -71,12 +71,15 @@ export class AuditThreadService {
     } else if (viewer.role === 'manager') {
       const tree = await managerTreeIds(this.prisma, viewer.id);
       if (tree.includes(audit.staffId)) return { audit, side: 'manager' };
-    } else {
+    } else if (viewer.role !== 'quality_auditor') {
       throw notYours;
     }
     // An auditor of that same call may follow it up (a Manager or Team Lead who wrote one of the call's audits).
     const wrote = await this.prisma.callQualityScore.findFirst({ where: { callRecordId: audit.callRecordId, scoredByStaffId: viewer.id }, select: { id: true } });
     if (wrote) return { audit, side: 'auditor' };
+    // The person who decides the review of it (the Manager's Quality Auditor on a Team Lead's audit) joins its chat.
+    const deciding = await this.prisma.callQualityReview.findFirst({ where: { callQualityScoreId: audit.id, OR: [{ deciderStaffId: viewer.id }, { managerStaffId: viewer.id }] }, select: { id: true } });
+    if (deciding) return { audit, side: 'auditor' };
     throw notYours;
   }
 

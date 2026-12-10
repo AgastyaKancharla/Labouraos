@@ -4,6 +4,8 @@ import type { AuditDetail, AuditRow, MyQualityList, QualitySummary, Thread } fro
 export function summary(over: Partial<QualitySummary> = {}): QualitySummary {
   return {
     passMark: 80,
+    lastWeek: { from: '2026-11-30', to: '2026-12-06', count: 3, average: 82, criticalFails: 0, passMark: 80, mostMissed: [{ key: 'B3', label: 'Said the call notice', missed: 2, of: 3 }], text: 'Last week: 3 reviews, average 82 (pass 80). Most missed: B3 (Said the call notice). 0 fails.' },
+    lastMonth: { from: '2026-11-01', label: '2026-11', count: 9, average: 79, criticalFails: 1, passMark: 80, mostMissed: [], text: 'Last month: 9 reviews, average 79 (pass 80). 1 fail.' },
     week: { from: '2026-12-07', average: 84, count: 3, criticalFails: 1, passMark: 80, byType: [{ auditType: 'team_lead', label: 'Team Lead audit', average: 90, count: 2 }, { auditType: 'manager', label: 'Manager spot check', average: 72, count: 1 }] },
     month: { from: '2026-12-01', label: '2026-12', average: 81, count: 5, criticalFails: 1, passMark: 80, byType: [{ auditType: 'team_lead', label: 'Team Lead audit', average: 85, count: 4 }] },
     lastWeeks: Array.from({ length: 8 }, (_, i) => ({ weekStart: `2026-10-${String(19 + i).padStart(2, '0')}`, average: i === 7 ? 84 : i % 2 ? 70 : null, count: i === 7 ? 3 : i % 2 ? 1 : 0 })),

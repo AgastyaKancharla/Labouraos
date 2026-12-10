@@ -165,7 +165,7 @@ describe('The chat on an audit (audit feedback PR 3b)', () => {
     expect((await get(finance, `/quality/audits/${a.id}/messages`)).status).toBe(403);
     expect((await post(finance, `/quality/audits/${a.id}/messages`, { text: 'hi' })).status).toBe(403);
     expect((await get(agent, `/quality/audits/${a.id}/messages`)).status).toBe(403);
-    expect((await post(lead, `/me/quality/${a.id}/messages`, { text: 'hi' })).status).toBe(403);
+    expect((await post(lead, `/me/quality/${a.id}/messages`, { text: 'hi' })).status).toBe(404); // a Team Lead's own door: this is not his audit
     expect((await post(manager, `/me/quality/${a.id}/messages`, { text: 'hi' })).status).toBe(403);
   });
 
@@ -234,7 +234,9 @@ describe('The chat on an audit (audit feedback PR 3b)', () => {
     const mine = await get(fielder, `/me/quality/${a.id}`);
     expect(mine.status).toBe(200);
     expect(mine.body.thread.messages).toHaveLength(1);
-    expect(mine.body.call.canPlay).toBe(false); // Laboura Field has no player yet
+    expect(mine.body.call.canPlay).toBe(true); // a field agent may play his own audited call (part 9); the call has a recording
+    expect((await get(fielder, `/calls/${c.id}/recording`)).status).toBe(200);
+    expect((await get(agent, `/calls/${c.id}/recording`)).status).toBe(403); // not his call
     expect((await get(lead, `/quality/audits/${a.id}/messages`)).body.messages).toHaveLength(1);
     expect((await post(agent, `/me/quality/${a.id}/messages`, { text: 'not mine' })).status).toBe(404);
   });

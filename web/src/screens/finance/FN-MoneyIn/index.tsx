@@ -17,7 +17,7 @@ import { FilterPanel, SearchField, SelectFilter, useDebounced } from '../../ceo/
 import { FormAction, Note } from '../_kit/kit';
 import { ReturnMoney } from '../_kit/ReturnMoney';
 import { MoneyFlagsCard, PAYMENT_FLAG_KINDS } from '../_kit/flags';
-import { AddFromStatement, SetAside } from '../_kit/statement';
+import { AddFromStatement, UploadStatement, SetAside } from '../_kit/statement';
 import { WrongAmountActions } from '../_kit/wrongAmount';
 import { CorrectCredit, VoidCredit } from '../_kit/creditFix';
 import '../_kit/fin.css';
@@ -247,7 +247,7 @@ export default function MoneyIn() {
         showSearch={false}
         actions={
           <>
-            <AddFromStatement />
+            <><AddFromStatement /><UploadStatement /></>
             <RecordFirstHireOutside />
           </>
         }

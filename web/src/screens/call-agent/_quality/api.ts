@@ -28,8 +28,22 @@ export interface PeriodSummary {
   byType: TypeAverage[];
   label?: string;
 }
+/** Last week (Monday to Sunday) or last month, as the Monday / 1st bell tells it. `text` is the same sentence. */
+export interface Digest {
+  from: string;
+  to?: string;
+  label?: string;
+  count: number;
+  average: number | null;
+  criticalFails: number;
+  passMark: number;
+  mostMissed: Array<{ key: string; label: string; missed: number; of: number }>;
+  text: string;
+}
 export interface QualitySummary {
   passMark: number;
+  lastWeek: Digest;
+  lastMonth: Digest;
   week: PeriodSummary;
   month: PeriodSummary;
   lastWeeks: Array<{ weekStart: string; average: number | null; count: number }>;

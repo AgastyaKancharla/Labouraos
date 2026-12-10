@@ -14,7 +14,7 @@ import { FilterPanel, Kv, PagedTable, SearchField, SelectFilter, rangeQuery, use
 import { PAYMENT_TYPE, paidByLabel } from '../_kit/labels';
 import { PaymentTabs } from '../_kit/tabs';
 import { ActionButton } from '../_kit/actions';
-import { AddFromStatement, UndoSetAside } from '../../finance/_kit/statement';
+import { AddFromStatement, UploadStatement, UndoSetAside } from '../../finance/_kit/statement';
 import { VoidMatchedCredit } from '../../finance/_kit/creditFix';
 import { api } from '../../../lib/api/client';
 
@@ -121,7 +121,7 @@ export default function PaymentsIn() {
         onPeriodChange={setPeriod}
         // 29 Nov (owner testing): the CEO can type a credit from the bank statement too, as the API allows,
         // so money is recorded on days Finance is not there.
-        actions={<AddFromStatement />}
+        actions={<><AddFromStatement /><UploadStatement /></>}
       />
       <PaymentTabs />
       <StatGrid>

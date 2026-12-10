@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrowserPhone, type PhoneEngine } from './BrowserPhone';
 import { usePhone } from './PhoneProvider';
 import { I18nProvider } from '../i18n/I18nProvider';
-import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT } from '../lib/api/client';
+import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
 import { reloadForNewVersion, resetStaleBuildForTests } from '../lib/staleBuild';
 import { PortalContext } from '../portals/PortalContext';
 import { portalByKey, type PortalKey } from '../portals';
@@ -311,6 +311,59 @@ describe('a live call is never dropped by a reload', () => {
   });
 });
 
+describe('linking a call to the person registered from it', () => {
+  beforeEach(() => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) },
+    });
+    setNarrow(false);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.clearAllMocks();
+    recent.splice(0, recent.length, { id: CALL_ID, direction: 'outbound', name: 'Asha Rao', personCode: 'JS-00012' });
+    resetStaleBuildForTests();
+  });
+  const registered = () =>
+    act(() => {
+      window.dispatchEvent(new CustomEvent(RECORD_REGISTERED_EVENT, { detail: { subjectType: 'job_seeker', id: 'js-uuid-9', code: 'JS-00099' } }));
+    });
+
+  it('links a call to an unknown number to the job seeker registered during it', async () => {
+    recent.splice(0, recent.length, { id: CALL_ID, direction: 'outbound' } as (typeof recent)[number]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({});
+    const phone = await setup();
+    await placeCall(phone);
+    registered();
+    await waitFor(() => expect(post).toHaveBeenCalledWith(`/calls/${CALL_ID}/subject`, { subjectType: 'job_seeker', subjectId: 'js-uuid-9' }));
+    await waitFor(() => expect(screen.getByTestId('phone-who').textContent).toContain('JS-00099'));
+    // Registering a second person does not move the call.
+    registered();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+
+  it('also links after the call has ended, while the outcome is still waiting', async () => {
+    recent.splice(0, recent.length, { id: CALL_ID, direction: 'outbound' } as (typeof recent)[number]);
+    const post = vi.spyOn(api, 'post').mockResolvedValue({});
+    const phone = await setup();
+    await placeCall(phone);
+    phone.fire('ended');
+    await screen.findByTestId('call-ended');
+    registered();
+    await waitFor(() => expect(post).toHaveBeenCalledWith(`/calls/${CALL_ID}/subject`, expect.objectContaining({ subjectId: 'js-uuid-9' })));
+  });
+
+  it('does nothing for a call that is already with a known person', async () => {
+    const post = vi.spyOn(api, 'post').mockResolvedValue({});
+    const phone = await setup();
+    await placeCall(phone);
+    await waitFor(() => expect(screen.getByTestId('phone-who').textContent).toContain('JS-00012'));
+    registered();
+    expect(post).not.toHaveBeenCalled();
+  });
+});
+
 describe('Call ended · Save outcome', () => {
   beforeEach(() => {
     Object.defineProperty(navigator, 'mediaDevices', {
@@ -365,6 +418,33 @@ describe('Call ended · Save outcome', () => {
       window.dispatchEvent(new CustomEvent(CALL_OUTCOME_SAVED_EVENT, { detail: { callRecordId: CALL_ID } }));
     });
     expect(screen.queryByTestId('call-ended')).toBeNull();
+  });
+
+  it('tells the server every 30 seconds while the outcome is unsaved, so After-call work is kept; stops once saved', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const post = vi.spyOn(api, 'post').mockResolvedValue({ held: true });
+    const phone = await setup();
+    await placeCall(phone);
+    expect(post).not.toHaveBeenCalled();
+    phone.fire('ended');
+    await screen.findByTestId('call-ended');
+    act(() => {
+      vi.advanceTimersByTime(31_000);
+    });
+    expect(post).toHaveBeenCalledWith('/attendance/after-call-hold', {});
+    expect(post).toHaveBeenCalledTimes(1);
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    expect(post).toHaveBeenCalledTimes(2);
+    act(() => {
+      window.dispatchEvent(new CustomEvent(CALL_OUTCOME_SAVED_EVENT, { detail: { callRecordId: CALL_ID } }));
+    });
+    act(() => {
+      vi.advanceTimersByTime(120_000);
+    });
+    expect(post).toHaveBeenCalledTimes(2);
+    post.mockRestore();
   });
 
   it('goes away by itself 10 minutes after the call, and can be dismissed', async () => {
