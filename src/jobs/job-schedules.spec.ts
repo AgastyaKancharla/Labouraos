@@ -22,6 +22,7 @@ import { PlacementCompletionJob } from './placement-completion.job';
 import { RetentionCleanupJob } from './retention-cleanup.job';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
+import { FileBackupJob } from './file-backup.job';
 import { BusinessInterviewDayJob } from './business-interview-day.job';
 import { NotificationSweepJob } from './notification-sweep.job';
 import { SignupTrackerJob } from './signup-tracker.job';
@@ -111,6 +112,11 @@ const dailyJobs: Array<{
     name: 'businessInterviewDay',
     build: () => new BusinessInterviewDayJob({} as never),
     register: (job) => (job as BusinessInterviewDayJob).schedule(),
+  },
+  {
+    name: 'fileBackup',
+    build: () => new FileBackupJob({} as never),
+    register: (job) => (job as FileBackupJob).schedule(),
   },
 ];
 

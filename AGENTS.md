@@ -345,6 +345,8 @@ The free Render Key Value accepts about 50 connections and a zero-downtime deplo
 3. Add the job to `JobScheduleKeeper` (constructor and `handles`) and to `JobsModule` providers.
 That is all: it automatically uses the shared queue and worker, the keeper puts its schedule back after a Key Value restart, `/health/ready` checks it, and it adds no connection.
 
+**File backup (10 Dec 2026, audit R9):** the `fileBackup` job (03:30 IST, `src/modules/file-backup/`) copies every uploaded file in the five private buckets (candidate-photos, business-photos, agreements, recordings, staff-documents) to a second Supabase project (`BACKUP_SUPABASE_URL`, `BACKUP_SUPABASE_SERVICE_ROLE_KEY`; both empty = switched off, nothing happens). It copies new and changed files (at most 400 and 8 minutes a run), mirrors removals so a retention delete also leaves the copy, and holds back a removal of more than 10% of a bucket (at least 20 files) as a broken list. A run with a failed file ends as failed. Any new bucket that holds uploads must be added to `backupBuckets()`.
+
 **A one-off job** (queued by code, not on a schedule, like the recording copy): register the handler with `jobQueue.register('<name>', handler)` in `onModuleInit` when `runsJobs()`, and queue runs with `jobQueue.add('<name>', data, opts)` wrapped in a timeout on HTTP paths.
 
 Nothing that starts with the app may wait for Redis: the app must start and answer `/health` with Redis down (`startScheduledJob` gives up after `REDIS_STARTUP_TIMEOUT_MS`, default 2 s, and the keeper catches up when Redis answers).
