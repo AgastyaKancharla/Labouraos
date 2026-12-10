@@ -54,6 +54,7 @@ import { ScreensCallAgentModule } from './modules/screens-call-agent/screens-cal
 import { ScreensManagerModule } from './modules/screens-manager/screens-manager.module';
 import { FinanceModule } from './modules/finance/finance.module';
 import { HrModule } from './modules/hr/hr.module';
+import { HrPerformanceModule } from './modules/hr-performance/hr-performance.module';
 import { HrReportsModule } from './modules/hr-reports/hr-reports.module';
 import { HrCasesModule } from './modules/hr-cases/hr-cases.module';
 import { HrHiringModule } from './modules/hr-hiring/hr-hiring.module';
@@ -85,6 +86,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     DataRequestModule,
     FinanceModule,
     HrModule,
+    HrPerformanceModule,
     HrReportsModule,
     HrCasesModule,
     HrHiringModule,
