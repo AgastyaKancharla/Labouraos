@@ -105,6 +105,8 @@ export const NOTIFICATION_KINDS = [
   'quality_coaching_due',
   'quality_recheck_due',
   'quality_audit_message',
+  // 10 Dec 2026: a complaint to acknowledge or resolve (Team Lead, Finance, HR, CEO), and the Manager / CEO when it runs late.
+  'complaint',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -166,6 +168,7 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   quality_audit_failed: 'Read your review',
   quality_coaching_due: 'Coach the agent',
   quality_recheck_due: 'Audit a re-check',
+  complaint: 'Open the complaint',
 };
 
 /** Kinds that carry rupee amounts. They only ever go to the CEO or Finance. */
@@ -306,6 +309,7 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   quality_recheck_due: { team_lead: 'quality?agent=:staffId', manager: 'quality?agent=:staffId' },
   // A message in an audit's chat: the agent opens the audit; auditors open the Quality screen (the audit's own page comes later).
   quality_audit_message: { call_agent: 'quality/:id', team_lead: 'quality?audit=:id', manager: 'quality?audit=:id', ceo: '' },
+  complaint: { team_lead: 'complaints?id=:id', manager: 'complaints?id=:id', ceo: 'complaints?id=:id', finance: 'complaints?id=:id', hr: 'complaints?id=:id' },
 };
 
 /**
