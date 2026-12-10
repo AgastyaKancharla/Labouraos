@@ -30,11 +30,15 @@ import { CaPackService } from './ca-pack.service';
 import { BankCreditFixService } from './bank-credit-fix.service';
 import { BankDaysService } from './bank-days.service';
 import { StaffSalaryAccountService } from './staff-salary-account.service';
+import { StatutoryController } from './statutory.controller';
+import { StatutoryService } from './statutory.service';
+import { SettlementController } from './settlement.controller';
+import { SettlementService } from './settlement.service';
 
 /** Phase 22: the Finance back office, parts A and B (specs/phase-22.md). */
 @Module({
   imports: [PrismaModule, AuditModule, IdModule, PricingModule, PaymentModule, AttendanceModule, NotificationModule, RefundModule, MonthLockModule, ReviewFlagModule],
-  controllers: [FinanceController, FinanceBController, FinanceCController, CaPackController, PayrollSelfController, PayrollCorrectionsController],
+  controllers: [FinanceController, FinanceBController, FinanceCController, CaPackController, PayrollSelfController, PayrollCorrectionsController, StatutoryController, SettlementController],
   providers: [
     ExpenseService,
     FinancePayoutsService,
@@ -50,8 +54,10 @@ import { StaffSalaryAccountService } from './staff-salary-account.service';
     BankCreditFixService,
     BankDaysService,
     StaffSalaryAccountService,
+    StatutoryService,
+    SettlementService,
     { provide: EXPENSE_BILL_STORAGE, useFactory: expenseBillStorageFactory },
   ],
-  exports: [ExpenseService, FinancePayoutsService, FinanceBooksService, PayrollService],
+  exports: [ExpenseService, FinancePayoutsService, FinanceBooksService, PayrollService, StatutoryService],
 })
 export class FinanceModule {}

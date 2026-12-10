@@ -33,6 +33,7 @@ import { Public } from '../../common/rbac/public.decorator';
 import { wantsHtml } from '../../common/public-pages';
 import { isValidInvoiceToken } from './invoice-link';
 import { renderInvoicePage } from './invoice-page';
+import { JoiningDateChangeService } from './joining-date-change.service';
 import { WorkerLeftService } from './worker-left.service';
 
 /**
@@ -79,6 +80,7 @@ export class PlacementController {
   constructor(
     private readonly placementService: PlacementService,
     private readonly workerLeft: WorkerLeftService,
+    private readonly joiningDate: JoiningDateChangeService,
   ) {}
 
   /** "Report worker left" finder (Manager, Team Lead, call agent, CEO): active placements by code, worker or business. */
@@ -106,6 +108,18 @@ export class PlacementController {
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.placementService.recordJoined(id, dto, req.user.sub);
+  }
+
+  /** Office change of a confirmed placement's joining date (call agent, Team Lead, Manager, CEO): the new day and why. Both people are told. */
+  @Post(':id/joining-date')
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  @RequirePermission('placement', 'write')
+  async changeJoiningDate(
+    @Param('id') id: string,
+    @Body() body: { joiningDate?: unknown; reason?: unknown },
+    @Req() req: Request & { user: JwtPayload },
+  ) {
+    return this.joiningDate.change(id, body ?? {}, req.user.sub);
   }
 
   @Get(':id/claims')

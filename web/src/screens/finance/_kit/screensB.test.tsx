@@ -638,6 +638,29 @@ describe('Payslip (CA14g-Payslip)', () => {
     expect(api.calls('GET /payroll/my-payslips/2026-10')).toHaveLength(1);
   });
 
+  it('shows switched-on statutory lines, the LWF line and the employer shares that are not taken from pay', async () => {
+    const withStatutory = {
+      ...slip,
+      deductions: [
+        { key: 'pf', label: 'Provident fund (PF)', paise: 120000, note: null },
+        { key: 'esi', label: 'ESI', paise: 15000, note: null },
+        { key: 'professional_tax', label: 'Professional tax', paise: 0, note: null },
+        { key: 'lwf', label: 'Labour welfare fund (LWF)', paise: 5000, note: null },
+      ],
+      deductionsPaise: 140000,
+      employerContributions: [{ key: 'employer_pf', label: 'Employer PF, EDLI and admin', paise: 130000 }],
+      note: 'Statutory deductions are as confirmed by the company CA.',
+    };
+    mockApi({ 'GET /payroll/my-payslips': { months: [{ month: '2026-10', label: 'October 2026', paidOn: '2026-11-01T05:00:00Z' }] }, 'GET /payroll/my-payslips/2026-10': withStatutory });
+    signInAs('call_agent');
+    renderScreen(<MyPayslips />, { portal: 'call-agent', path: '/call-agent/attendance/payslip', now: NOW });
+    expect(await screen.findByText('Labour welfare fund (LWF)')).toBeInTheDocument();
+    expect(screen.queryByText('from registration')).toBeNull();
+    expect(screen.getByText('Employer PF, EDLI and admin')).toBeInTheDocument();
+    expect(screen.getByText(/not taken from your pay/)).toBeInTheDocument();
+    expect(screen.getByText('Statutory deductions are as confirmed by the company CA.')).toBeInTheDocument();
+  });
+
   it('says when there is no payslip yet', async () => {
     mockApi({ 'GET /payroll/my-payslips': { months: [] } });
     signInAs('call_agent');

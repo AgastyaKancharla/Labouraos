@@ -31,6 +31,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Payments', label: 'nav.payments', icon: 'payments' },
         { screen: 'C-Refunds', label: 'nav.refundApprovals', icon: 'refundApprovals', badge: { tone: 'tomato', source: 'refunds-due' } },
         { screen: 'C-Expenses', label: 'nav.expenses', icon: 'expenses' },
+        { screen: 'C-Team-Settlements', label: 'nav.settlements', icon: 'salaries' },
         { screen: 'FN-Review', label: 'nav.monthEndReview', icon: 'monthEndReview' },
         { screen: 'C-Pricing', label: 'nav.pricingAndPolicy', icon: 'pricingAndPolicy' },
       ],
@@ -50,13 +51,34 @@ export const ceoSidebar: SidebarConfig = {
       label: 'navSection.admin',
       items: [
         { screen: 'C-Team', label: 'nav.teamAndAccess', icon: 'teamAndAccess' },
+        { screen: 'C-HrOpenings', label: 'nav.cHrOpenings', icon: 'vacancies' },
+        { screen: 'C-HrJoiners', label: 'nav.cHrJoiners', icon: 'teamAndAccess' },
         { screen: 'C-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
+        { screen: 'C-CallAgents', label: 'nav.callingAgents', icon: 'callCenter' },
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
+        { screen: 'C-Complaints', label: 'nav.complaints', icon: 'flags' },
+        { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
+        { screen: 'C-HrLetters', label: 'nav.hrLetters', icon: 'reports' },
         { screen: 'C-System', label: 'nav.systemHealth', icon: 'systemHealth' },
         // Test site only: hidden unless GET /ceo/test-messages/status says test mode is on.
         { screen: 'C-TestMessages', label: 'nav.testMessages', icon: 'chat', testOnly: true },
         { screen: 'C-Audit', label: 'nav.auditLog', icon: 'auditLog' },
+      ],
+    },
+  ],
+};
+
+/** 9 Dec 2026: the Quality Auditor's sidebar: his queue, his board and his own audits. Nothing else is open to him. */
+export const qualitySidebar: SidebarConfig = {
+  subtitle: 'subtitle.qualityAuditor',
+  sections: [
+    {
+      label: 'navSection.quality',
+      items: [
+        { screen: 'Q-Home', label: 'screen.Q-Home', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
+        { screen: 'Q-Queue', label: 'nav.auditQueue', icon: 'workList' },
+        { screen: 'Q-History', label: 'nav.myAudits', icon: 'reports' },
       ],
     },
   ],
@@ -116,6 +138,8 @@ export const managerSidebar: SidebarConfig = {
       label: 'navSection.admin',
       items: [
         { screen: 'MG-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
+        { screen: 'MG-Complaints', label: 'nav.complaints', icon: 'flags' },
+        { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'MG-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
         { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
         { screen: 'MG-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
@@ -154,6 +178,7 @@ export const teamLeadSidebar: SidebarConfig = {
       label: 'navSection.quality',
       items: [
         { screen: 'T-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
+        { screen: 'CA-MyQuality', label: 'screen.CA-MyQuality', icon: 'listenToCalls', badge: { tone: 'gold', source: 'my-quality-new', hint: 'New reviews and unread messages' } },
         { screen: 'T-Verify', label: 'nav.checkRegistrations', icon: 'checkRegistrations', badge: { tone: 'gold', source: 'registrations-to-check' } },
         { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
         { screen: 'T-Visits', label: 'nav.visitProof', icon: 'fieldOps', badge: { tone: 'tomato', source: 'visit-proof-to-check' } },
@@ -181,6 +206,8 @@ export const teamLeadSidebar: SidebarConfig = {
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'T-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
         { screen: 'T-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
+        { screen: 'T-Complaints', label: 'nav.complaints', icon: 'flags' },
+        { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
       ],
     },
   ],
@@ -203,12 +230,46 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA-MyBusinesses', label: 'screen.CA-MyBusinesses', icon: 'businesses' },
         { screen: 'CA-MyPartners', label: 'screen.CA-MyPartners', icon: 'referrals' },
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },
+        { screen: 'CA-Complaints', label: 'nav.complaints', icon: 'flags' },
+        { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA11-Targets', label: 'screen.CA11-Targets', icon: 'targets' },
         // 9 Dec 2026: the reviews of his own calls; the badge counts new reviews and unread messages.
         { screen: 'CA-MyQuality', label: 'screen.CA-MyQuality', icon: 'listenToCalls', badge: { tone: 'gold', source: 'my-quality-new', hint: 'New reviews and unread messages' } },
         { screen: 'CA14b-AttendanceActive', label: 'screen.CA14b-AttendanceActive', icon: 'attendance' },
+      ],
+    },
+  ],
+};
+
+export const hrSidebar: SidebarConfig = {
+  subtitle: 'subtitle.hr',
+  sections: [
+    {
+      label: 'navSection.hrPeople',
+      items: [
+        { screen: 'HR-Home', label: 'nav.hrToday', icon: 'commandCenter' },
+        { screen: 'HR-People', label: 'nav.hrPeople', icon: 'teamAndAccess' },
+        { screen: 'HR-Letters', label: 'nav.hrLetters', icon: 'reports' },
+        { screen: 'HR-Policies', label: 'nav.hrPolicies', icon: 'consentAndPrivacy' },
+        { screen: 'HR-Training', label: 'nav.hrTraining', icon: 'teamAndAccess' },
+        { screen: 'HR-Probation', label: 'nav.hrProbation', icon: 'attendance' },
+        { screen: 'HR-Reviews', label: 'nav.hrReviews', icon: 'targets' },
+        { screen: 'HR-Reports', label: 'nav.hrReports', icon: 'reports' },
+        { screen: 'HR-Openings', label: 'nav.hrOpenings', icon: 'vacancies' },
+        { screen: 'HR-Candidates', label: 'nav.hrCandidates', icon: 'jobSeekers' },
+        { screen: 'HR-Onboarding', label: 'nav.hrOnboarding', icon: 'workList' },
+        { screen: 'HR-Complaints', label: 'nav.complaints', icon: 'flags' },
+      ],
+    },
+    {
+      label: 'navSection.hrCases',
+      items: [
+        { screen: 'HR-Discipline', label: 'nav.hrDiscipline', icon: 'flags' },
+        { screen: 'HR-Grievances', label: 'nav.hrGrievances', icon: 'requests' },
+        { screen: 'HR-Joiners', label: 'nav.hrJoiners', icon: 'teamAndAccess' },
+        { screen: 'HR-Exits', label: 'nav.hrExits', icon: 'leave' },
       ],
     },
   ],
@@ -238,6 +299,7 @@ export const financeSidebar: SidebarConfig = {
         { screen: 'FN-Payouts', label: 'nav.payouts', icon: 'payouts', badge: { tone: 'gold', source: 'payouts-due' } },
         { screen: 'FN-Expenses', label: 'nav.expensesAndBills', icon: 'expenses', badge: { tone: 'gold', source: 'expenses-to-approve' } },
         { screen: 'FN-Salaries', label: 'nav.salaries', icon: 'salaries' },
+        { screen: 'FN-Settlements', label: 'nav.settlements', icon: 'salaries' },
       ],
     },
     {
@@ -245,6 +307,7 @@ export const financeSidebar: SidebarConfig = {
       items: [
         { screen: 'FN-Bank', label: 'nav.bank', icon: 'bank', badge: { tone: 'gold', source: 'bank-credits-unmatched' } },
         { screen: 'FN-Tax', label: 'nav.tax', icon: 'tax' },
+        { screen: 'FN-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'FN-Limits', label: 'nav.approvalLimits', icon: 'approvalLimits' },
         { screen: 'FN-Review', label: 'nav.monthEndReview', icon: 'monthEndReview' },
       ],

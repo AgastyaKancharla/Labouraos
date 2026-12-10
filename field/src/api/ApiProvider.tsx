@@ -8,6 +8,7 @@ import { visitsApi } from './endpoints/visits';
 import { registrationApi } from './endpoints/registration';
 import { sellingApi } from './endpoints/selling';
 import { myAttendanceApi } from './endpoints/myAttendance';
+import { myQualityApi } from './endpoints/myQuality';
 import { searchApi } from './endpoints/search';
 import { staffPhotoApi } from './endpoints/staffPhoto';
 import { legalApi } from './endpoints/legal';
@@ -43,6 +44,7 @@ export function useEndpoints() {
       registration: registrationApi(api),
       selling: sellingApi(api),
       myAttendance: myAttendanceApi(api),
+      myQuality: myQualityApi(api),
       search: searchApi(api),
       staffPhoto: staffPhotoApi(api),
       legal: legalApi(api),

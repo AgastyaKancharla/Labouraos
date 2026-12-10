@@ -106,17 +106,31 @@ function tenDigits(phone: unknown): string {
   return String(phone ?? '').replace(/\D/g, '').slice(-10);
 }
 
-export function teleCmiAgentMap(raw: string | undefined = process.env.TELECMI_AGENTS): Map<string, string> {
+/**
+ * Agents the CEO set on screen (10 Dec 2026), kept in memory by TeleCmiAgentsService (loaded at start, refreshed every
+ * half minute and after every change, in the web and the worker process alike). They win over the same phone in the
+ * TELECMI_AGENTS server setting, which stays as the fallback.
+ */
+let screenAgents = new Map<string, string>();
+export function setTeleCmiScreenAgents(agents: Map<string, string>): void {
+  screenAgents = new Map(agents);
+}
+
+/** Calling phone (10 digits) → TeleCMI agent id. With no argument: the screen's agents over the server setting. */
+export function teleCmiAgentMap(raw?: string): Map<string, string> {
   const out = new Map<string, string>();
-  if (!raw) return out;
-  try {
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    for (const [phone, agent] of Object.entries(parsed)) {
-      if (typeof agent === 'string' && tenDigits(phone).length === 10) out.set(tenDigits(phone), agent);
+  const text = raw ?? process.env.TELECMI_AGENTS;
+  if (text) {
+    try {
+      const parsed = JSON.parse(text) as Record<string, unknown>;
+      for (const [phone, agent] of Object.entries(parsed)) {
+        if (typeof agent === 'string' && tenDigits(phone).length === 10) out.set(tenDigits(phone), agent);
+      }
+    } catch {
+      // A broken setting means no agent can call; the error says so at the first call.
     }
-  } catch {
-    // A broken setting means no agent can call; the error says so at the first call.
   }
+  if (raw === undefined) for (const [phone, agent] of screenAgents) out.set(phone, agent);
   return out;
 }
 
@@ -168,7 +182,8 @@ export class TeleCmiTelephonyProvider implements TelephonyProvider {
   /** Missed calls are kept exactly as with the other vendor (idempotent CallbackTask). */
   private readonly inbound: RealTelephonyProvider;
   private readonly secret: string;
-  private readonly agents: Map<string, string>;
+  /** Fixed agents for a test; otherwise read at each call, so a change on screen is used at once. */
+  private readonly fixedAgents: Map<string, string> | undefined;
   private readonly fetchImpl: typeof fetch;
   private readonly timeoutMs: number;
   private readonly chub: boolean;
@@ -176,7 +191,7 @@ export class TeleCmiTelephonyProvider implements TelephonyProvider {
   constructor(prisma: PrismaService, audit: AuditService, options: TeleCmiOptions = {}) {
     this.inbound = new RealTelephonyProvider(prisma, audit, { vendor: TELECMI_VENDOR });
     this.secret = options.secret ?? process.env.TELECMI_SECRET ?? '';
-    this.agents = options.agents ?? teleCmiAgentMap();
+    this.fixedAgents = options.agents;
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.timeoutMs = options.timeoutMs ?? 10_000;
     this.chub = (options.platform ?? process.env.TELECMI_PLATFORM ?? '').toLowerCase() === 'chub';
@@ -188,8 +203,8 @@ export class TeleCmiTelephonyProvider implements TelephonyProvider {
 
   async initiateOutboundCall(params: OutboundCallParams): Promise<OutboundCallResult> {
     const failed = (error: string): OutboundCallResult => ({ callId: '', status: 'failed', recordingEnabled: false, consentAnnounced: false, error });
-    const agentId = this.agents.get(tenDigits(params.agentPhone));
-    if (!agentId) return failed('No TeleCMI agent is set for this calling phone (TELECMI_AGENTS)');
+    const agentId = (this.fixedAgents ?? teleCmiAgentMap()).get(tenDigits(params.agentPhone));
+    if (!agentId) return failed('No TeleCMI agent is set for this calling phone (CEO > Calling agents)');
     if (!this.secret) return failed('TELECMI_SECRET is not set');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);

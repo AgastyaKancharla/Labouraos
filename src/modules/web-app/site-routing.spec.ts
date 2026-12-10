@@ -117,7 +117,7 @@ describe('Web addresses (decided 14 Nov): app.laboura.com, field.laboura.com and
 
   describe('app.laboura.com and the Render test address: the office portals at the root', () => {
     it.each([RENDER, APP])('serves the login page, every portal and the public pages at the root on %s, never cached', async (host) => {
-      for (const url of ['/', '/login', '/ceo', '/ceo/refunds', '/manager', '/team-lead/agents/a1', '/finance', '/call-agent', '/call-agent/register/job-seeker/JS-00203', '/p/register/tok123', '/p/invite/inv-1', '/p/partner/tok9', '/p/partner/tok9/selfie', '/field-app']) {
+      for (const url of ['/', '/login', '/ceo', '/ceo/refunds', '/manager', '/team-lead/agents/a1', '/finance', '/call-agent', '/quality', '/quality/queue', '/quality/history', '/call-agent/register/job-seeker/JS-00203', '/p/register/tok123', '/p/invite/inv-1', '/p/partner/tok9', '/p/partner/tok9/selfie', '/field-app']) {
         const res = await get(host, url);
         expect([url, res.status]).toEqual([url, 200]);
         expect(res.headers['content-type']).toMatch(/text\/html/);
@@ -127,7 +127,7 @@ describe('Web addresses (decided 14 Nov): app.laboura.com, field.laboura.com and
     });
 
     it('lists the web app roots the server answers', () => {
-      expect([...WEB_APP_ROOTS]).toEqual(['login', 'ceo', 'manager', 'team-lead', 'finance', 'call-agent', 'p', 'field-app']);
+      expect([...WEB_APP_ROOTS]).toEqual(['login', 'ceo', 'manager', 'team-lead', 'finance', 'hr', 'quality', 'call-agent', 'p', 'field-app']);
     });
 
     it('serves hashed assets with a long cache, and the icons', async () => {
@@ -147,7 +147,7 @@ describe('Web addresses (decided 14 Nov): app.laboura.com, field.laboura.com and
 
     it('opens the app for every screen address with a dot in it (request refs), in every portal (B2, 5 Dec)', async () => {
       const refs = ['leave.00000000', 'correction.27b22a1f-0c3d-4e5f-8a9b-0123456789ab', 'device.d1', 'override.o-1'];
-      for (const portal of ['ceo', 'manager', 'team-lead', 'finance', 'call-agent']) {
+      for (const portal of ['ceo', 'manager', 'team-lead', 'finance', 'call-agent', 'quality']) {
         for (const ref of refs) {
           const url = `/${portal}/requests/${ref}`;
           const res = await get(APP, url);

@@ -1,6 +1,7 @@
 import { coversPieceAt } from '../field-visit/field-handover.service';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { managerCallWhere, managerTreeIds } from '../../common/rbac/manager-scope';
+import { qualityAuditorScopeIds } from '../../common/rbac/quality-scope';
 import {
   BadRequestException,
   ForbiddenException,
@@ -63,6 +64,9 @@ export interface CallActor {
 
 /** Statuses (besides Available) in which a field agent may place a call (21 Nov, B2). */
 const FIELD_CALLING_STATUSES: readonly string[] = ['on_visit', 'travelling'];
+
+/** A call to an unknown number can be linked to a record the agent registered this recently (10 Dec 2026). */
+const LINK_SUBJECT_WINDOW_MS = 2 * 60 * 60 * 1000;
 
 @Injectable()
 export class CallService {
@@ -952,6 +956,51 @@ export class CallService {
     return when;
   }
 
+  /**
+   * 10 Dec 2026: a call to a number nobody knew has no person. After the agent registers the person from
+   * the call, the call is linked to the new record. Own call only, only while it has no person, only a
+   * record this agent registered (or captured as a lead) in the last 2 hours; audited.
+   */
+  async linkSubject(actor: CallActor, id: string, input: { subjectType?: string; subjectId?: string }) {
+    const row = await this.prisma.callRecord.findUnique({ where: { id } });
+    if (!row) throw new NotFoundException('Call not found');
+    if (row.staffId !== actor.id) throw new ForbiddenException('Only the person who made the call can link it');
+    if (row.subjectType || row.subjectId) throw new BadRequestException('This call already has a person');
+    const subjectType = input?.subjectType ?? '';
+    const subjectId = input?.subjectId ?? '';
+    if (subjectType !== 'job_seeker' && subjectType !== 'business' && subjectType !== 'referral') {
+      throw new BadRequestException('subjectType must be job_seeker, business or referral');
+    }
+    if (!subjectId.trim()) throw new BadRequestException('subjectId is required');
+    const since = new Date(this.clock.now().getTime() - LINK_SUBJECT_WINDOW_MS);
+    const mine = (staffField: string) => ({ [staffField]: actor.id, createdAt: { gte: since } });
+    const code = subjectId.trim();
+    let record: { id: string; code: string } | null = null;
+    if (subjectType === 'job_seeker') {
+      record = await this.prisma.jobSeeker.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true } });
+    } else if (subjectType === 'business') {
+      record = await this.prisma.business.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('leadCreatedByStaffId') }, select: { id: true, code: true } });
+    } else {
+      record = await this.prisma.referral.findFirst({ where: { OR: [{ id: code }, { code }], ...mine('registeredByStaffId') }, select: { id: true, code: true } });
+    }
+    // The same answer for a record that does not exist and one that is not this agent's, so codes cannot be probed.
+    if (!record) throw new NotFoundException('No record you registered in the last 2 hours matches');
+    const updated = await this.prisma.callRecord.updateMany({
+      where: { id: row.id, subjectType: null, subjectId: null },
+      data: { subjectType, subjectId: record.id },
+    });
+    if (updated.count !== 1) throw new BadRequestException('This call already has a person');
+    await this.auditService.log({
+      actorId: actor.id,
+      action: 'call.subject_linked',
+      entityType: 'call_record',
+      entityCode: row.code,
+      after: { subjectType, subjectCode: record.code },
+      changedFields: ['subjectType', 'subjectId'],
+    });
+    return { callRecordId: row.id, subjectType, subjectId: record.id, subjectCode: record.code };
+  }
+
   async getOne(actor: CallActor, id: string) {
     const row = await this.prisma.callRecord.findUnique({ where: { id } });
     if (!row) {
@@ -1071,8 +1120,13 @@ export class CallService {
     if (actor.role === 'manager') {
       return this.managerOwnsCall(actor, row);
     }
+    // Quality Auditor (9 Dec 2026): the calls of the agents and Team Leads under his own Manager, only to audit them.
+    if (actor.role === 'quality_auditor') {
+      return Boolean(row.staffId) && (await qualityAuditorScopeIds(this.prisma, actor.id)).includes(row.staffId as string);
+    }
     // Owner decision, 9 Dec 2026: a call agent may play his own call once a Team Lead or Manager has audited it.
-    if (actor.role === 'call_agent') {
+    // A field agent the same, for a call of his that was audited and recorded (audit feedback part 9).
+    if (actor.role === 'call_agent' || actor.role === 'field_agent') {
       if (!row.staffId || row.staffId !== actor.id) return false;
       return (await this.prisma.callQualityScore.count({ where: { callRecordId: row.id } })) > 0;
     }

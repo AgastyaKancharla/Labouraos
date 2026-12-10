@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { managerTreeIds } from '../../common/rbac/manager-scope';
+import { qualityAuditorScopeIds } from '../../common/rbac/quality-scope';
 import { AttendanceClock } from '../attendance/attendance-clock';
 import { QualityBellsService } from '../quality-feedback/quality-bells.service';
 import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
@@ -125,14 +126,17 @@ export class TeamLeadQualityService {
     return weekStartKey(dayKey);
   }
 
-  /** Who the actor audits. Team Lead: his agents. Manager: everyone in his tree except himself. Anyone else: refused. */
-  private async scope(actor: Actor): Promise<Scope> {
+  /**
+   * Who the actor audits. Team Lead: his agents. Manager: everyone in his tree except himself. Quality Auditor: the
+   * agents and Team Leads under the one Manager he reports to (never the Manager, never himself). Anyone else: refused.
+   */
+  async scope(actor: Actor): Promise<Scope> {
     if (actor.role === 'team_lead') {
       const members = (await this.screens.members(actor)).map((m) => ({ ...m, teamLeadName: null }));
       return { members, ids: new Set(members.map((m) => m.id)) };
     }
-    if (actor.role !== 'manager') throw new ForbiddenException('Call audits are for Team Leads and Managers');
-    const tree = (await managerTreeIds(this.prisma, actor.id)).filter((id) => id !== actor.id);
+    if (actor.role !== 'manager' && actor.role !== 'quality_auditor') throw new ForbiddenException('Call audits are for Team Leads, Managers and Quality Auditors');
+    const tree = actor.role === 'manager' ? (await managerTreeIds(this.prisma, actor.id)).filter((id) => id !== actor.id) : await qualityAuditorScopeIds(this.prisma, actor.id);
     const rows = await this.prisma.staff.findMany({
       where: { id: { in: tree }, role: { in: AUDITABLE_ROLES } },
       select: { id: true, code: true, name: true, role: true, isOwnerAccount: true, status: true, reportsToId: true },
@@ -147,7 +151,7 @@ export class TeamLeadQualityService {
 
   private async requireMember(actor: Actor, staffId: string): Promise<ScopeMember> {
     const member = (await this.scope(actor)).members.find((m) => m.id === staffId);
-    if (!member) throw new NotFoundException(actor.role === 'manager' ? 'Not a person in your teams' : 'Not an agent in your team');
+    if (!member) throw new NotFoundException(actor.role === 'team_lead' ? 'Not an agent in your team' : actor.role === 'manager' ? 'Not a person in your teams' : 'Not a person in your Manager\'s teams');
     return member;
   }
 
@@ -167,6 +171,72 @@ export class TeamLeadQualityService {
     const days = Math.round((end.getTime() - start.getTime()) / DAY_MS);
     if (days > MAX_RANGE_DAYS) throw new BadRequestException(`Pick at most ${MAX_RANGE_DAYS} days`);
     return { from: fromKey, to: toKey, start, end, days };
+  }
+
+  // -------------------------------------------------------------- averages by kind of audit (read-only)
+
+  /**
+   * "By audit type" (audit feedback plan 4.4): per person, the average score of the audits he received from a Team Lead,
+   * a Quality Auditor and a Manager (a CEO audit counts with the Manager's), and overall. A critical fail counts as 0.
+   * Manager: his own tree; CEO: everyone. Read-only, no bell, no export. `staffId` narrows it to one person (404 if he is
+   * not in the viewer's scope).
+   */
+  async byType(actor: Actor, query: { from?: unknown; to?: unknown; staffId?: unknown }) {
+    if (actor.role !== 'manager' && actor.role !== 'ceo') throw new ForbiddenException('Only a Manager or the CEO sees the averages by audit type');
+    const range = this.range(query.from, query.to);
+    let members: { id: string; code: string | null; name: string; role: string; teamLeadName: string | null; teamLeadId: string | null }[];
+    if (actor.role === 'manager') {
+      const tree = (await managerTreeIds(this.prisma, actor.id)).filter((id) => id !== actor.id);
+      members = await this.byTypeMembers(tree);
+    } else {
+      const everyone = await this.prisma.staff.findMany({ where: { role: { in: AUDITABLE_ROLES }, status: { not: 'deactivated' } }, select: { id: true } });
+      members = await this.byTypeMembers(everyone.map((r) => r.id));
+    }
+    const wanted = single(query.staffId, 'staffId');
+    if (wanted) {
+      members = members.filter((m) => m.id === wanted);
+      if (!members.length) throw new NotFoundException('Not a person in your scope');
+    }
+    const ids = members.map((m) => m.id);
+    const audits = ids.length
+      ? await this.prisma.callQualityScore.findMany({
+          where: { staffId: { in: ids }, createdAt: { gte: range.start, lt: range.end } },
+          select: { staffId: true, score: true, criticalFails: true, auditType: true },
+        })
+      : [];
+    const kindOf = (t: string | null): 'team_lead' | 'quality_auditor' | 'manager' | null => (t === 'team_lead' ? 'team_lead' : t === 'quality_auditor' ? 'quality_auditor' : t === 'manager' || t === 'ceo' ? 'manager' : null);
+    const points = (a: { score: number; criticalFails: string[] }) => (a.criticalFails.length > 0 ? 0 : a.score);
+    const avg = (list: { score: number; criticalFails: string[] }[]) => ({ n: list.length, avg: list.length ? Math.round(list.reduce((sum, a) => sum + points(a), 0) / list.length) : null });
+    const rowFor = (list: typeof audits) => ({
+      teamLead: avg(list.filter((a) => kindOf(a.auditType) === 'team_lead')),
+      auditor: avg(list.filter((a) => kindOf(a.auditType) === 'quality_auditor')),
+      manager: avg(list.filter((a) => kindOf(a.auditType) === 'manager')),
+      overall: avg(list),
+    });
+    const person = (m: (typeof members)[number]) => ({ staff: { id: m.id, code: m.code, name: m.name, role: m.role }, ...rowFor(audits.filter((a) => a.staffId === m.id)) });
+    const leads = members.filter((m) => m.role === 'team_lead');
+    const groupKeys = [...new Set([...leads.map((l) => l.id), ...members.filter((m) => m.role !== 'team_lead').map((m) => m.teamLeadId ?? 'none')])];
+    const teams = groupKeys.map((key) => {
+      const lead = leads.find((l) => l.id === key) ?? null;
+      const agents = members.filter((m) => m.role !== 'team_lead' && (m.teamLeadId ?? 'none') === key);
+      const teamAudits = audits.filter((a) => agents.some((m) => m.id === a.staffId));
+      return {
+        teamLead: lead ? { id: lead.id, name: lead.name, ...rowFor(audits.filter((a) => a.staffId === lead.id)) } : null,
+        agents: agents.map(person),
+        team: rowFor(teamAudits),
+      };
+    });
+    return { range: { from: range.from, to: range.to }, teams };
+  }
+
+  private async byTypeMembers(candidateIds: string[]) {
+    const rows = await this.prisma.staff.findMany({
+      where: { id: { in: candidateIds }, role: { in: AUDITABLE_ROLES }, status: { not: 'deactivated' } },
+      select: { id: true, code: true, name: true, role: true, reportsToId: true },
+      orderBy: [{ role: 'desc' }, { name: 'asc' }],
+    });
+    const leadName = new Map(rows.filter((r) => r.role === 'team_lead').map((r) => [r.id, r.name]));
+    return rows.map((r) => ({ id: r.id, code: r.code, name: r.name, role: r.role, teamLeadId: r.role === 'team_lead' ? null : (leadName.has(r.reportsToId ?? '') ? r.reportsToId : null), teamLeadName: r.role === 'team_lead' ? null : (leadName.get(r.reportsToId ?? '') ?? null) }));
   }
 
   // -------------------------------------------------------------- the team board
@@ -282,6 +352,24 @@ export class TeamLeadQualityService {
 
   async agentCalls(actor: Actor, staffId: string, q: Record<string, unknown>) {
     const member = await this.requireMember(actor, staffId);
+    return this.callList(actor, [staffId], member, q);
+  }
+
+  /**
+   * The Quality Auditor's audit queue (9 Dec 2026): recorded calls by anyone in his scope that he has not audited
+   * himself, newest first, with the same filters as one agent's list. `agentId` narrows it to one person (404 outside
+   * his scope). The "Audited" badge on a row says who else already audited it. Default dates: this month so far.
+   */
+  async queue(actor: Actor, q: Record<string, unknown>) {
+    const { ids } = await this.scope(actor);
+    const agentId = single(q.agentId, 'agentId');
+    if (agentId && !ids.has(agentId)) throw new NotFoundException('Not a person in your Manager\'s teams');
+    const today = istDayKey(this.clock.now());
+    const wanted = { ...q, from: single(q.from, 'from') ?? `${today.slice(0, 8)}01`, to: single(q.to, 'to') ?? today, recording: 'yes', audited: single(q.audited, 'audited') ?? 'not_by_me' };
+    return this.callList(actor, agentId ? [agentId] : [...ids], null, wanted);
+  }
+
+  private async callList(actor: Actor, staffIds: string[], member: ScopeMember | null, q: Record<string, unknown>) {
     const range = this.range(q.from, q.to);
     const direction = single(q.direction, 'direction');
     const answered = single(q.answered, 'answered');
@@ -296,7 +384,7 @@ export class TeamLeadQualityService {
     if (outcome && !OUTCOMES.includes(outcome)) throw new BadRequestException('Unknown outcome');
     if (len && !LENGTHS[len] && !LENGTH_BANDS[len]) throw new BadRequestException('len is dead, short, medium or long');
     if (type && !['job_seeker', 'business', 'referral'].includes(type)) throw new BadRequestException('type is job_seeker, business or referral');
-    if (audited && !['audited', 'not_audited', 'critical_fail'].includes(audited)) throw new BadRequestException('audited is audited, not_audited or critical_fail');
+    if (audited && !['audited', 'not_audited', 'critical_fail', 'by_me', 'not_by_me'].includes(audited)) throw new BadRequestException('audited is audited, not_audited, critical_fail, by_me or not_by_me');
     if (recording && !['yes', 'no'].includes(recording)) throw new BadRequestException('recording is yes or no');
 
     const and: Prisma.CallRecordWhereInput[] = [NOT_PHONE_INTERVIEW];
@@ -317,12 +405,14 @@ export class TeamLeadQualityService {
     if (recording === 'yes') and.push({ recordingStoragePath: { not: null }, recordingDeletedAt: null });
     if (recording === 'no') and.push({ OR: [{ recordingStoragePath: null }, { recordingDeletedAt: { not: null } }] });
     if (audited) {
-      const rows = await this.prisma.callQualityScore.findMany({ where: { staffId }, select: { callRecordId: true, criticalFails: true } });
+      // by_me / not_by_me (Quality Auditor's queue, 9 Dec 2026): only the audits this person wrote.
+      const mine = audited === 'by_me' || audited === 'not_by_me';
+      const rows = await this.prisma.callQualityScore.findMany({ where: { staffId: { in: staffIds }, ...(mine ? { scoredByStaffId: actor.id } : {}) }, select: { callRecordId: true, criticalFails: true } });
       const wanted = audited === 'critical_fail' ? rows.filter((r) => r.criticalFails.length > 0) : rows;
       const idList = wanted.map((r) => r.callRecordId);
-      and.push(audited === 'not_audited' ? { id: { notIn: idList } } : { id: { in: idList } });
+      and.push(audited === 'not_audited' || audited === 'not_by_me' ? { id: { notIn: idList } } : { id: { in: idList } });
     }
-    const where: Prisma.CallRecordWhereInput = { staffId, createdAt: { gte: range.start, lt: range.end }, AND: and };
+    const where: Prisma.CallRecordWhereInput = { staffId: { in: staffIds }, createdAt: { gte: range.start, lt: range.end }, AND: and };
     const [total, rows] = await Promise.all([
       this.prisma.callRecord.count({ where }),
       this.prisma.callRecord.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE }),
@@ -330,7 +420,8 @@ export class TeamLeadQualityService {
     const audits = await this.auditBriefs(rows.map((r) => r.id), actor.id);
     const subjects = await this.screens.subjectNames(rows);
     const phones = await this.phonesOf(rows);
-    const dialpad = member.role === 'field_agent' ? await this.dialpadNotes(staffId, range) : null;
+    const dialpad = member?.role === 'field_agent' ? await this.dialpadNotes(member.id, range) : null;
+    const agents = member ? new Map<string, { id: string; name: string; role: string }>() : await this.nameOf(rows.map((r) => r.staffId as string).filter(Boolean));
     return {
       staff: member,
       range: { from: range.from, to: range.to },
@@ -343,6 +434,7 @@ export class TeamLeadQualityService {
         return {
           id: r.id,
           code: r.code,
+          agent: member ? null : (agents.get(r.staffId as string) ?? null),
           at: (r.startedAt ?? r.createdAt).toISOString(),
           direction: r.direction,
           with: subjects.get(`${r.subjectType}:${r.subjectId}`) ?? null,
@@ -437,7 +529,7 @@ export class TeamLeadQualityService {
   /** The call's scope check: own call 403, a call outside his team (Team Lead) or tree (Manager) 404. */
   private async requireCall(actor: Actor, callId: string) {
     const call = await this.prisma.callRecord.findUnique({ where: { id: callId } });
-    const notYours = actor.role === 'manager' ? 'Not a call by someone in your teams' : 'Not a call by your team';
+    const notYours = actor.role === 'team_lead' ? 'Not a call by your team' : actor.role === 'manager' ? 'Not a call by someone in your teams' : 'Not a call by someone in your Manager\'s teams';
     if (!call) throw new NotFoundException(notYours);
     if (call.staffId === actor.id) {
       throw new ForbiddenException(actor.role === 'manager' ? 'You cannot audit your own calls. Only the CEO audits a Manager\'s calls.' : 'You cannot audit your own calls. Your Manager audits them.');
@@ -522,6 +614,60 @@ export class TeamLeadQualityService {
       /** The viewer's own audit (the one he can edit), or null; every audit, his and others', is in `audits`. */
       audit: own,
       audits,
+    };
+  }
+
+  // -------------------------------------------------------------- my audits
+
+  /**
+   * "My audits" (Quality Auditor, 9 Dec 2026): the audits the actor wrote in one IST month, newest first, with the
+   * agent, the call code, the score, a critical-fail mark and whether he changed it afterwards. Only his own rows
+   * (`scoredByStaffId`): nobody reads another auditor's list. `month` is `2026-12`; default the current IST month.
+   */
+  async myAudits(actor: Actor, q: { month?: unknown; page?: unknown }) {
+    if (actor.role !== 'quality_auditor' && actor.role !== 'team_lead' && actor.role !== 'manager') throw new ForbiddenException('Only people who audit calls have a list of their audits');
+    const now = this.clock.now();
+    const month = single(q.month, 'month') ?? istDayKey(now).slice(0, 7);
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month is like 2026-12');
+    const page = Math.max(1, Number.parseInt(single(q.page, 'page') ?? '1', 10) || 1);
+    const start = istStartOfDay(`${month}-01`);
+    const next = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1));
+    const end = istStartOfDay(next.toISOString().slice(0, 10));
+    const where: Prisma.CallQualityScoreWhereInput = { scoredByStaffId: actor.id, createdAt: { gte: start, lt: end } };
+    const [total, all, rows] = await Promise.all([
+      this.prisma.callQualityScore.count({ where }),
+      this.prisma.callQualityScore.findMany({ where, select: { score: true, criticalFails: true } }),
+      this.prisma.callQualityScore.findMany({ where, orderBy: { createdAt: 'desc' }, skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE, select: { id: true, callRecordId: true, staffId: true, score: true, criticalFails: true, createdAt: true } }),
+    ]);
+    const calls = rows.length ? await this.prisma.callRecord.findMany({ where: { id: { in: rows.map((r) => r.callRecordId) } }, select: { id: true, code: true, direction: true, durationSec: true } }) : [];
+    const agents = await this.nameOf(rows.map((r) => r.staffId));
+    const changed = calls.length ? await this.prisma.auditLog.findMany({ where: { actorId: actor.id, action: { endsWith: '.call_audit_changed' }, entityType: 'call_record', entityCode: { in: calls.map((c) => c.code) } }, select: { entityCode: true } }) : [];
+    const changedCodes = new Set(changed.map((c) => c.entityCode));
+    return {
+      month,
+      page,
+      pageSize: PAGE_SIZE,
+      total,
+      summary: {
+        audits: total,
+        avgScore: all.length ? Math.round(all.reduce((sum, a) => sum + a.score, 0) / all.length) : null,
+        criticalFails: all.filter((a) => a.criticalFails.length > 0).length,
+      },
+      rows: rows.map((r) => {
+        const call = calls.find((c) => c.id === r.callRecordId);
+        return {
+          auditId: r.id,
+          callId: r.callRecordId,
+          callCode: call?.code ?? null,
+          direction: call?.direction ?? null,
+          durationSec: call?.durationSec ?? null,
+          agent: agents.get(r.staffId) ?? null,
+          at: r.createdAt.toISOString(),
+          score: r.score,
+          criticalFail: r.criticalFails.length > 0,
+          changed: call ? changedCodes.has(call.code) : false,
+        };
+      }),
     };
   }
 

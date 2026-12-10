@@ -130,6 +130,8 @@ const ROLES: readonly Role[] = [
   'call_agent',
   'field_agent',
   'finance',
+  'hr',
+  'quality_auditor',
 ];
 
 /** Human-readable code prefix per role; matches the codes used by the seed. */
@@ -140,15 +142,20 @@ export const STAFF_CODE_PREFIX: Record<Role, string> = {
   call_agent: 'CA',
   field_agent: 'FA',
   finance: 'FIN',
+  hr: 'HR',
+  quality_auditor: 'QA',
 };
 
-/** Roles whose accounts only a CEO may create or deactivate. */
-const CEO_ONLY_ROLES: readonly string[] = ['ceo', 'manager'];
+/**
+ * Roles whose accounts only a CEO may create or deactivate. The Quality Auditor too: the CEO creates the account
+ * himself (owner, 9 Dec 2026) and puts it under one Manager.
+ */
+const CEO_ONLY_ROLES: readonly string[] = ['ceo', 'manager', 'hr', 'quality_auditor'];
 /**
  * Roles a Manager can never create: CEO and Manager (Master Guide), and
  * Finance, who reports to the CEO and sits outside every Manager's tree.
  */
-const NOT_CREATED_BY_MANAGER: readonly string[] = ['ceo', 'manager', 'finance'];
+const NOT_CREATED_BY_MANAGER: readonly string[] = ['ceo', 'manager', 'finance', 'hr', 'quality_auditor'];
 /** Roles that sit in a team and can therefore have a team lead. */
 const TEAM_MEMBER_ROLES: readonly string[] = ['call_agent', 'field_agent'];
 
@@ -428,6 +435,7 @@ export class StaffService {
       { ownerAccount },
     );
     const lineId = line.id;
+    if (role === 'quality_auditor' && lineId) await this.reportingScope.assertNoOtherQualityAuditor(lineId);
     // An owner agent account may report straight to a CEO: it then has no Team Lead.
     const teamLeadId = TEAM_MEMBER_ROLES.includes(role) && line.bossRole === 'team_lead' ? lineId : null;
     if (actor.role === 'manager') {
@@ -1026,6 +1034,9 @@ export class StaffService {
         `Staff account is not deactivated (current status: '${target.status}')`,
       );
     }
+    if (target.role === 'quality_auditor' && target.reportsToId) {
+      await this.reportingScope.assertNoOtherQualityAuditor(target.reportsToId, target.id);
+    }
 
     const placeholderHash = await this.authService.hashPassword(
       randomBytes(32).toString('hex'),
@@ -1239,7 +1250,7 @@ export class StaffService {
     return this.prisma.staff.findMany({
       where: {
         reportsToId: null,
-        role: { in: ['call_agent', 'field_agent', 'team_lead', 'manager', 'finance'] },
+        role: { in: ['call_agent', 'field_agent', 'team_lead', 'manager', 'finance', 'hr', 'quality_auditor'] },
         status: { not: STAFF_STATUS.DEACTIVATED },
       },
       select: STAFF_VIEW_SELECT,
@@ -1319,6 +1330,7 @@ export class StaffService {
       { ownerAccount: target.isOwnerAccount },
     );
     const reportsToId = line.id;
+    if (target.role === 'quality_auditor' && reportsToId) await this.reportingScope.assertNoOtherQualityAuditor(reportsToId, target.id);
     if (actor.role === 'manager') {
       await this.assertManagerMayMove(actor.sub, target, reportsToId);
     } else if (actor.role !== 'ceo') {

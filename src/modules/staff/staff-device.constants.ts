@@ -7,8 +7,8 @@ export type StaffDeviceStatus = (typeof STAFF_DEVICE_STATUSES)[number];
  */
 export const SELF_APPROVED_DEVICE_ROLES = ['ceo'] as const;
 
-/** A Manager's or Finance's new device is approved by the CEO (decided 11 Nov). */
-export const CEO_APPROVED_DEVICE_ROLES = ['manager', 'finance'] as const;
+/** A Manager's, Finance's or HR's new device is approved by the CEO (decided 11 Nov; HR 9 Dec, HR plan 4.1). */
+export const CEO_APPROVED_DEVICE_ROLES = ['manager', 'finance', 'hr'] as const;
 
 /** Roles a Manager may approve devices for: anyone below Manager. */
-export const BELOW_MANAGER_ROLES = ['team_lead', 'call_agent', 'field_agent'] as const;
+export const BELOW_MANAGER_ROLES = ['team_lead', 'call_agent', 'field_agent', 'quality_auditor'] as const;

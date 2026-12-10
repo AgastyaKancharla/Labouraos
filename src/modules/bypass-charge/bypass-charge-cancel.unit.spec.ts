@@ -23,7 +23,7 @@ describe('Bypass charge cancel loses the race to a payment', () => {
     };
     const prisma = { $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)) };
     const audit = { log: jest.fn() };
-    const service = new BypassChargeService(prisma as never, audit as never, {} as never, {} as never, {} as never, {} as never);
+    const service = new BypassChargeService(prisma as never, audit as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     await expect(service.cancel('ceo-1', 'c1', { reason: 'Owner showed the worker left' }, new Date())).rejects.toBeInstanceOf(ConflictException);
     expect(tx.statusHistory.create).not.toHaveBeenCalled();
     expect(audit.log).not.toHaveBeenCalled();

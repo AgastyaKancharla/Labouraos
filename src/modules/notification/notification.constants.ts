@@ -47,6 +47,10 @@ export const NOTIFICATION_KINDS = [
   'salaries_need_ceo',
   'month_not_closed',
   'payslip_ready',
+  // Final settlement of a leaver (HR wave 4, 10 Dec 2026): Finance prepares it from the last working day, the CEO approves it, Finance pays it (due 2 working days after the last day).
+  'settlement_to_prepare',
+  'settlement_needs_ceo',
+  'settlement_to_pay',
   // Requests with no table of their own (hit removal, target change, day change,
   // written warning — src/modules/requests), with the same 24/48-hour escalation.
   'staff_request',
@@ -105,6 +109,19 @@ export const NOTIFICATION_KINDS = [
   'quality_coaching_due',
   'quality_recheck_due',
   'quality_audit_message',
+  // Monday and the 1st of the month (9 Dec 2026 plan, step 8): last week's / last month's reviews of his own calls, for info.
+  'quality_weekly_summary',
+  'quality_monthly_summary',
+  // 10 Dec 2026: a complaint to acknowledge or resolve (Team Lead, Finance, HR, CEO), and the Manager / CEO when it runs late.
+  'complaint',
+  // Three-way review of an audit (9 Dec 2026): the agent asked for one; the person who decides is asked to decide (To-do) and
+  // the Team Lead / the audit's author are told (info); the result goes to everyone in it; a tie-break goes to the Manager
+  // (the CEO when the Manager wrote the audit); a review that waits 2 or 4 working days reminds the decider and his boss.
+  'quality_review_requested',
+  'quality_review_opened',
+  'quality_review_decided',
+  'quality_review_tiebreak',
+  'quality_review_waiting',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
@@ -113,7 +130,7 @@ export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
  * Kinds that tell someone something rather than ask them to do something.
  * Reading them is the work: marking one as seen clears it.
  */
-export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message'];
+export const INFORMATIONAL_KINDS: readonly NotificationKind[] = ['request_decided', 'hit_reversed', 'stuck_work_reminder', 'agent_reminder', 'payslip_ready', 'weekly_report', 'fee_unpaid_reminder', 'new_match_registered', 'password_reset', 'signed_in_without_code', 'day_resumed_again', 'leave_day_cancelled', 'job_seeker_assigned', 'referral_assigned', 'business_assigned', 'whatsapp_link_failed', 'field_visit_assigned', 'field_agreement_signed', 'field_work_handed_over', 'payment_link_after_id', 'guarantee_started', 'vacancy_owner_changed', 'whatsapp_escalated', 'referral_lead_escalated', 'quality_audit_shared', 'quality_agent_audited', 'quality_audit_message', 'quality_review_opened', 'quality_review_decided', 'quality_weekly_summary', 'quality_monthly_summary'];
 
 /**
  * 1 Dec (owner): the bell's two tabs. "To do" asks someone to act (it clears by itself when the
@@ -153,6 +170,9 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   shortage_task: 'See the shortage',
   salaries_to_release: 'Prepare salaries',
   salaries_need_ceo: 'Approve salaries',
+  settlement_to_prepare: 'Prepare the settlement',
+  settlement_needs_ceo: 'Approve the settlement',
+  settlement_to_pay: 'Pay the settlement',
   month_not_closed: 'Review the month',
   staff_request: 'Decide the request',
   behind_pace: 'See the targets',
@@ -166,6 +186,10 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   quality_audit_failed: 'Read your review',
   quality_coaching_due: 'Coach the agent',
   quality_recheck_due: 'Audit a re-check',
+  complaint: 'Open the complaint',
+  quality_review_requested: 'Decide the review',
+  quality_review_tiebreak: 'Decide the review',
+  quality_review_waiting: 'Decide the review',
 };
 
 /** Kinds that carry rupee amounts. They only ever go to the CEO or Finance. */
@@ -178,6 +202,9 @@ export const MONEY_KINDS: readonly NotificationKind[] = [
   'expense_to_pay',
   'salaries_to_release',
   'salaries_need_ceo',
+  'settlement_to_prepare',
+  'settlement_needs_ceo',
+  'settlement_to_pay',
 ];
 
 /** Master Guide: the Team Lead hears about an agent idle for more than 30 minutes. */
@@ -193,6 +220,8 @@ export const STAFF_ROLES = [
   'finance',
   'call_agent',
   'field_agent',
+  'hr',
+  'quality_auditor',
 ] as const;
 
 /** Web app portal roots (the browser URL is the root itself, e.g. app.laboura.com/ceo). Field agents use the Laboura Field app. */
@@ -201,8 +230,10 @@ const PORTAL_ROOT: Record<string, string | null> = {
   manager: '/manager',
   team_lead: '/team-lead',
   finance: '/finance',
+  hr: '/hr',
   call_agent: '/call-agent',
   field_agent: null,
+  quality_auditor: '/quality',
 };
 
 type LinkTable = Partial<Record<string, string>>;
@@ -264,6 +295,9 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   stuck_work_reminder: { call_agent: '', team_lead: 'work', field_agent: '' },
   salaries_to_release: { finance: 'salaries?month=:month' },
   salaries_need_ceo: { ceo: 'team/salaries?month=:month' },
+  settlement_to_prepare: { finance: 'settlements' },
+  settlement_needs_ceo: { ceo: 'team/settlements' },
+  settlement_to_pay: { finance: 'settlements' },
   month_not_closed: { finance: 'review?month=:month', ceo: 'month-end?month=:month' },
   // Payslips: the call agent console has its own page; the other portals have the shared one.
   payslip_ready: { call_agent: 'attendance/payslip', manager: 'payslip', team_lead: 'payslip', finance: 'payslip' },
@@ -295,13 +329,22 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   vacancy_owner_changed: { call_agent: '', field_agent: '', team_lead: 'work', manager: 'pipeline', ceo: 'vacancies' },
   whatsapp_problem: { ceo: '', finance: '' },
   // Audit feedback to agents: "My quality" in the call agent console; Laboura Field shows the bell text (no web link).
-  quality_audit_shared: { call_agent: 'quality/:id' },
-  quality_audit_failed: { call_agent: 'quality/:id' },
+  quality_audit_shared: { call_agent: 'quality/:id', team_lead: 'my-quality/:id' },
+  quality_audit_failed: { call_agent: 'quality/:id', team_lead: 'my-quality/:id' },
   quality_agent_audited: { team_lead: 'quality?agent=:staffId' },
   quality_coaching_due: { team_lead: 'agents/:staffId' },
+  quality_weekly_summary: { call_agent: 'quality', team_lead: 'my-quality', field_agent: '' },
+  quality_monthly_summary: { call_agent: 'quality', team_lead: 'my-quality', field_agent: '' },
   quality_recheck_due: { team_lead: 'quality?agent=:staffId', manager: 'quality?agent=:staffId' },
   // A message in an audit's chat: the agent opens the audit; auditors open the Quality screen (the audit's own page comes later).
   quality_audit_message: { call_agent: 'quality/:id', team_lead: 'quality?audit=:id', manager: 'quality?audit=:id', ceo: '' },
+  complaint: { team_lead: 'complaints?id=:id', manager: 'complaints?id=:id', ceo: 'complaints?id=:id', finance: 'complaints?id=:id', hr: 'complaints?id=:id' },
+  // Reviews: `:id` is the review for the people who work on it and the audit for the agent (his own page).
+  quality_review_requested: { quality_auditor: '?review=:id', manager: 'quality?review=:id', ceo: '' },
+  quality_review_opened: { team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: '?review=:id', ceo: '' },
+  quality_review_decided: { call_agent: 'quality/:id', team_lead: 'quality?review=:id', manager: 'quality?review=:id', quality_auditor: '?review=:id', ceo: '' },
+  quality_review_tiebreak: { manager: 'quality?review=:id', ceo: '' },
+  quality_review_waiting: { quality_auditor: '?review=:id', manager: 'quality?review=:id', ceo: '' },
 };
 
 /**

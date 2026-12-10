@@ -80,7 +80,7 @@ describe('2FA is mandatory: a password alone never opens a session for an authen
   });
 
   describe('an account that has not enrolled yet', () => {
-    it.each(['ceo', 'manager', 'finance', 'team_lead'])(
+    it.each(['ceo', 'manager', 'finance', 'team_lead', 'quality_auditor'])(
       'a %s with a password but no authenticator gets no token at all and is told to ask for a temporary password',
       async (role) => {
         const { id, email } = await mkStaff(role);

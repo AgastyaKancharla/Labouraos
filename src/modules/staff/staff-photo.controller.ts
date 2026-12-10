@@ -22,7 +22,7 @@ import { STAFF_PHOTO_MAX_BYTES, StaffPhotoService, assertLiveCameraPhoto } from 
 type AuthenticatedRequest = Request & { user: JwtPayload };
 type UploadedPhoto = { buffer: Buffer; mimetype: string } | undefined;
 
-const ALL_STAFF = ['ceo', 'manager', 'team_lead', 'call_agent', 'field_agent', 'finance'] as const;
+const ALL_STAFF = ['ceo', 'manager', 'team_lead', 'call_agent', 'field_agent', 'finance', 'quality_auditor'] as const;
 
 /**
  * Staff photo (guide, "The login code screen", 14 Nov). The first-login

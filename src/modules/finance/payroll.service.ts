@@ -37,6 +37,8 @@ import {
   staffWorkingDays,
 } from './payroll-rules';
 import { CORRECTION_LOOKBACK_MONTHS, MANUAL_NOT_NEEDED, recomputeCovers } from './payroll-window';
+import { StatutoryService } from './statutory.service';
+import { NO_STATUTORY, STATUTORY_KINDS, StatutoryConfig, StatutoryKind } from './statutory-rules';
 import { isOwnerAccount, NOT_OWNER_ACCOUNT, OWNER_ACCOUNT_NO_ATTENDANCE } from '../staff/owner-account';
 
 export type PayrollStatus = 'draft' | 'with_ceo' | 'returned' | 'approved' | 'paid';
@@ -77,6 +79,13 @@ export interface SheetRow {
   pfPaise: number;
   esiPaise: number;
   professionalTaxPaise: number;
+  lwfPaise: number;
+  /** Employer contributions and the wages the returns use (not deducted from the person). */
+  employerPfPaise: number;
+  employerEsiPaise: number;
+  employerLwfPaise: number;
+  pfWagesPaise: number;
+  esiWagesPaise: number;
   deductionsPaise: number;
   correctionPaise: number;
   correctionNote: string | null;
@@ -86,6 +95,27 @@ export interface SheetRow {
   correctionOnly: boolean;
   netPaise: number;
   line: { id: string; status: string; paidAt: string | null; utrLast4: string | null; paidFrom: string | null } | null;
+}
+
+/** One leaver's pay for the month of their last working day (`PayrollService.leaverMonthPay`). */
+export interface LeaverMonthPay {
+  month: string;
+  /** The first day on staff, null when the person never started (nothing earned). */
+  joinedDay: string | null;
+  /** The monthly salary in force that month, null when none was ever set. */
+  monthlyPaise: number | null;
+  salaryDays: number;
+  /** That month's sheet already has the person's line. */
+  onSheet: boolean;
+  paidDays: number;
+  lossOfPayDays: number;
+  earnedPaise: number;
+  pfPaise: number;
+  esiPaise: number;
+  professionalTaxPaise: number;
+  lwfPaise: number;
+  /** Days up to the last working day whose attendance is still open (not final). */
+  openDays: string[];
 }
 
 const SALARY_ROLES = ATTENDANCE_ROLES;
@@ -198,6 +228,7 @@ export class PayrollService {
     private readonly locks: MonthLockService,
     private readonly notifications: NotificationService,
     private readonly sources: NotificationSourcesService,
+    private readonly statutory: StatutoryService,
   ) {}
 
   private month(value: unknown): string {
@@ -504,7 +535,7 @@ export class PayrollService {
     return m;
   }
 
-  private rowFor(person: Person, month: string, monthly: number | null, pm: PersonMonth, salaryDays: number, fullDayMinutes: number, working: string[], holidays: number, correction: { paise: number; note: string | null }): SheetRow {
+  private rowFor(person: Person, month: string, monthly: number | null, pm: PersonMonth, salaryDays: number, fullDayMinutes: number, working: string[], holidays: number, correction: { paise: number; note: string | null }, statutory: StatutoryConfig = NO_STATUTORY): SheetRow {
     const lopHalf = lossOfPayHalfDays({ absentDays: pm.absent, unpaidLeaveDays: pm.unpaidLeave, halfDays: pm.half, unmarkedDays: pm.unmarked.length });
     const pay = computePay({
       monthlyPaise: monthly ?? 0,
@@ -517,6 +548,8 @@ export class PayrollService {
       shortfallMinutes: pm.shortfallMinutes,
       fullDayMinutes,
       correctionPaise: correction.paise,
+      month,
+      statutory,
     });
     return {
       staffId: person.id,
@@ -549,6 +582,12 @@ export class PayrollService {
       pfPaise: pay.pfPaise,
       esiPaise: pay.esiPaise,
       professionalTaxPaise: pay.professionalTaxPaise,
+      lwfPaise: pay.lwfPaise,
+      employerPfPaise: pay.employerPfPaise,
+      employerEsiPaise: pay.employerEsiPaise,
+      employerLwfPaise: pay.employerLwfPaise,
+      pfWagesPaise: pay.pfWagesPaise,
+      esiWagesPaise: pay.esiWagesPaise,
       deductionsPaise: pay.deductionsPaise,
       correctionPaise: pay.correctionPaise,
       correctionNote: correction.note,
@@ -689,6 +728,12 @@ export class PayrollService {
       pfPaise: 0,
       esiPaise: 0,
       professionalTaxPaise: 0,
+      lwfPaise: 0,
+      employerPfPaise: 0,
+      employerEsiPaise: 0,
+      employerLwfPaise: 0,
+      pfWagesPaise: 0,
+      esiWagesPaise: 0,
       deductionsPaise: 0,
       correctionPaise: paise,
       correctionNote: note ? `No longer on the staff. ${note}` : 'No longer on the staff',
@@ -712,15 +757,21 @@ export class PayrollService {
     corrections: OpenCorrection[];
     correctionRunIds: string[];
     rules: { weeklyOffDays: number[]; fullDayMinutes: number; goLiveDay: string | null };
+    /** The statutory deductions in force for the month (kinds switched on with numbers set). */
+    statutoryApplied: StatutoryKind[];
   }> {
     const policy = await this.pricing.current();
     const salaryDays = salaryDaysFor(policy.payrollSalaryDays);
     const fullDayMinutes = Math.max(1, Math.round(policy.productionHoursFullDay * 60));
     const weeklyOffDays = [...policy.weeklyOffDays];
     const { working, holidays, holidayDays } = await this.workingDayKeys(month, weeklyOffDays);
+    const statutoryConfig = await this.statutory.configFor(month);
     const yesterday = istDay(new Date(now.getTime() - 24 * 3600_000));
     const upTo = monthDays(month).last < yesterday ? monthDays(month).last : yesterday;
-    const people = await this.candidates(month);
+    // A leaver whose final settlement already carries this month's pay is left off the sheet (HR wave 4):
+    // the settlement pays those days, so the sheet never pays them a second time.
+    const settledElsewhere = await this.settlementCarries(month);
+    const people = (await this.candidates(month)).filter((p) => !settledElsewhere.has(p.id));
     const [joined, away] = await Promise.all([this.joinedDays(people), this.awayPeriods(people)]);
     const salaries = await this.salariesFor(people.map((p) => p.id), month);
     const attendance = await this.attendanceFor(people.map((p) => p.id), month);
@@ -739,7 +790,7 @@ export class PayrollService {
       if (monthly === null) missingSalary.push({ staffId: person.id, staffCode: person.code, name: person.name });
       if (pm.open.length) openDays.push({ name: `${person.name} (${person.code})`, days: pm.open });
       const mine = correctionsOf(person.id);
-      rows.push(this.rowFor(person, month, monthly, pm, salaryDays, fullDayMinutes, working, holidays, { paise: sumPaise(mine.map((c) => c.amountPaise)), note: this.correctionNote(mine) }));
+      rows.push(this.rowFor(person, month, monthly, pm, salaryDays, fullDayMinutes, working, holidays, { paise: sumPaise(mine.map((c) => c.amountPaise)), note: this.correctionNote(mine) }, statutoryConfig));
     }
     // People no longer on the staff who are owed money: a line of its own.
     const onSheet = new Set(rows.map((r) => r.staffId));
@@ -752,7 +803,57 @@ export class PayrollService {
       }
     }
     rows.sort((a, b) => a.staffCode.localeCompare(b.staffCode));
-    return { rows, missingSalary, openDays, salaryDays, corrections, correctionRunIds: stored.runIds, rules: { weeklyOffDays, fullDayMinutes, goLiveDay: goLiveDayOf(policy) } };
+    return { rows, missingSalary, openDays, salaryDays, corrections, correctionRunIds: stored.runIds, rules: { weeklyOffDays, fullDayMinutes, goLiveDay: goLiveDayOf(policy) }, statutoryApplied: STATUTORY_KINDS.filter((k) => statutoryConfig[k] !== null) };
+  }
+
+  /** People whose final settlement carries the pay of this month (HR wave 4): they are not on the month's sheet. */
+  private async settlementCarries(month: string): Promise<Set<string>> {
+    const rows = await this.prisma.staffSettlement.findMany({ where: { salaryMonth: month }, select: { staffId: true } });
+    return new Set(rows.map((r) => r.staffId));
+  }
+
+  /**
+   * One leaver's pay for the month of their last working day, worked out exactly as the salary sheet works it
+   * out (same days, same loss of pay, same statutory switches) with the person counted as on the staff up to and
+   * including the last working day, whether or not the account has been closed yet. Used by the final
+   * settlement (HR wave 4); it writes nothing. `onSheet` says that month's sheet already has the person's line,
+   * so the settlement must not pay those days again.
+   */
+  async leaverMonthPay(staffId: string, lastDay: string, now: Date): Promise<LeaverMonthPay> {
+    const month = lastDay.slice(0, 7);
+    const person = await this.prisma.staff.findUnique({ where: { id: staffId }, select: PERSON_SELECT });
+    if (!person) throw new NotFoundException('Staff member not found');
+    const policy = await this.pricing.current();
+    const salaryDays = salaryDaysFor(policy.payrollSalaryDays);
+    const fullDayMinutes = Math.max(1, Math.round(policy.productionHoursFullDay * 60));
+    const { working, holidays, holidayDays } = await this.workingDayKeys(month, [...policy.weeklyOffDays]);
+    const statutoryConfig = await this.statutory.configFor(month);
+    const monthly = (await this.salariesFor([person.id], month)).get(person.id) ?? null;
+    const onSheet = Boolean(await this.prisma.payrollLine.findFirst({ where: { staffId: person.id, run: { month } }, select: { id: true } }));
+    const [joined, away] = await Promise.all([this.joinedDays([person]), this.awayPeriods([person])]);
+    const joinedDay = joined.get(person.id) ?? null;
+    const base = { month, joinedDay, monthlyPaise: monthly, salaryDays, onSheet, paidDays: 0, lossOfPayDays: 0, earnedPaise: 0, pfPaise: 0, esiPaise: 0, professionalTaxPaise: 0, lwfPaise: 0, openDays: [] as string[] };
+    if (!joinedDay || monthly === null) return base;
+    // The days after the last working day are away, whatever the account says (it may still be open).
+    const awayFromLastDay: AwayPeriod[] = [...(away.get(person.id) ?? []), { leftDay: lastDay, returnedDay: null }];
+    const attendance = await this.attendanceFor([person.id], month);
+    const yesterday = istDay(new Date(now.getTime() - 24 * 3600_000));
+    const upTo = lastDay < yesterday ? lastDay : yesterday;
+    const pm = this.personMonth(attendance.get(person.id) ?? [], joinedDay, awayFromLastDay, working, holidayDays, upTo, goLiveDayOf(policy));
+    if (pm.employed.length === 0) return { ...base, joinedDay, openDays: pm.open };
+    const row = this.rowFor(person, month, monthly, pm, salaryDays, fullDayMinutes, working, holidays, { paise: 0, note: null }, statutoryConfig);
+    return {
+      ...base,
+      paidDays: row.paidDays,
+      lossOfPayDays: row.lossOfPayDays,
+      // What the days on staff earned after loss of pay and shortfall (statutory lines come off this).
+      earnedPaise: Math.max(0, row.grossPaise - row.notEmployedPaise - row.lossOfPayPaise - row.shortfallPaise),
+      pfPaise: row.pfPaise,
+      esiPaise: row.esiPaise,
+      professionalTaxPaise: row.professionalTaxPaise,
+      lwfPaise: row.lwfPaise,
+      openDays: pm.open,
+    };
   }
 
   private rowFromLine(line: PayrollLine): SheetRow {
@@ -787,6 +888,12 @@ export class PayrollService {
       pfPaise: line.pfPaise,
       esiPaise: line.esiPaise,
       professionalTaxPaise: line.professionalTaxPaise,
+      lwfPaise: line.lwfPaise,
+      employerPfPaise: line.employerPfPaise,
+      employerEsiPaise: line.employerEsiPaise,
+      employerLwfPaise: line.employerLwfPaise,
+      pfWagesPaise: line.pfWagesPaise,
+      esiWagesPaise: line.esiWagesPaise,
       deductionsPaise: line.deductionsPaise,
       correctionPaise: line.correctionPaise,
       correctionNote: line.correctionNote,
@@ -794,6 +901,22 @@ export class PayrollService {
       correctionOnly: line.monthlyPaise === 0 && line.correctionPaise !== 0,
       netPaise: line.netPaise,
       line: { id: line.id, status: line.status, paidAt: line.paidAt?.toISOString() ?? null, utrLast4: line.utr ? line.utr.slice(-4) : null, paidFrom: line.paidFrom },
+    };
+  }
+
+  /**
+   * The sheet's statutory block: one line per deduction with the month's total, whether it is being
+   * deducted (switched on with numbers in force when the sheet was prepared), and the employer's
+   * shares for the CA's returns. Nothing switched on = zero lines with "Added after company registration".
+   */
+  private statutorySummary(rows: SheetRow[], applied: readonly string[]) {
+    const total = (pick: (r: SheetRow) => number) => sumPaise(rows.map(pick));
+    const paise: Record<string, number> = { pf: total((r) => r.pfPaise), esi: total((r) => r.esiPaise), professional_tax: total((r) => r.professionalTaxPaise), lwf: total((r) => r.lwfPaise) };
+    const appliedKey = (key: string) => applied.includes(key === 'professional_tax' ? 'pt' : key);
+    return {
+      lines: STATUTORY_DEDUCTIONS.map((d) => ({ ...d, paise: paise[d.key], deducting: appliedKey(d.key) })),
+      employer: { pfPaise: total((r) => r.employerPfPaise), esiPaise: total((r) => r.employerEsiPaise), lwfPaise: total((r) => r.employerLwfPaise) },
+      note: applied.length ? 'Statutory lines follow the numbers the CA confirmed (Settings).' : STATUTORY_NOTE,
     };
   }
 
@@ -856,7 +979,7 @@ export class PayrollService {
       },
       missingSalary: live?.missingSalary ?? [],
       openDays: live?.openDays ?? [],
-      statutory: { lines: STATUTORY_DEDUCTIONS.map((d) => ({ ...d, paise: 0 })), note: STATUTORY_NOTE },
+      statutory: this.statutorySummary(rows, frozen ? (run?.statutoryApplied ?? []) : (live?.statutoryApplied ?? [])),
       rows,
     };
   }
@@ -890,7 +1013,7 @@ export class PayrollService {
       throw new ConflictException(`${monthLabel(month)} pay is already approved by the CEO.`);
     }
     await this.markMonthAbsences(month);
-    const { rows, missingSalary, openDays, corrections, correctionRunIds, rules } = await this.draft(month, now, existing?.id ?? null);
+    const { rows, missingSalary, openDays, corrections, correctionRunIds, rules, statutoryApplied } = await this.draft(month, now, existing?.id ?? null);
     if (openDays.length) {
       throw new BadRequestException(`Some days are still open, so attendance is not final: ${openDays.map((o) => `${o.name} on ${o.days.join(', ')}`).join('; ')}. Close those days first.`);
     }
@@ -900,7 +1023,7 @@ export class PayrollService {
     if (!rows.length) throw new BadRequestException(`Nobody was on the staff in ${monthLabel(month)}.`);
     const totals = { people: rows.length, grossPaise: sumPaise(rows.map((r) => r.grossPaise)), deductionsPaise: sumPaise(rows.map((r) => r.deductionsPaise)), netPaise: sumPaise(rows.map((r) => r.netPaise)) };
     // The Settings this sheet was worked out with, kept on it for later recomputes.
-    const snapshot = { weeklyOffDays: rules.weeklyOffDays, fullDayMinutes: rules.fullDayMinutes, goLiveDay: rules.goLiveDay };
+    const snapshot = { weeklyOffDays: rules.weeklyOffDays, fullDayMinutes: rules.fullDayMinutes, goLiveDay: rules.goLiveDay, statutoryApplied };
     const lineData = (runId: string): Prisma.PayrollLineCreateManyInput[] =>
       rows.map((r) => ({
         runId,
@@ -933,6 +1056,12 @@ export class PayrollService {
         pfPaise: r.pfPaise,
         esiPaise: r.esiPaise,
         professionalTaxPaise: r.professionalTaxPaise,
+        lwfPaise: r.lwfPaise,
+        employerPfPaise: r.employerPfPaise,
+        employerEsiPaise: r.employerEsiPaise,
+        employerLwfPaise: r.employerLwfPaise,
+        pfWagesPaise: r.pfWagesPaise,
+        esiWagesPaise: r.esiWagesPaise,
         deductionsPaise: r.deductionsPaise,
         correctionPaise: r.correctionPaise,
         correctionNote: r.correctionNote,
@@ -1197,11 +1326,18 @@ export class PayrollService {
       where: { id: line.staffId },
       select: { createdAt: true, joinedOn: true, teamLead: { select: { name: true } }, reportsTo: { select: { name: true } } },
     });
+    const applied = line.run.statutoryApplied;
     const statutory = [
-      { key: 'pf', label: 'Provident fund (PF)', paise: line.pfPaise },
-      { key: 'esi', label: 'ESI', paise: line.esiPaise },
-      { key: 'professional_tax', label: 'Professional tax', paise: line.professionalTaxPaise },
+      { key: 'pf', applies: 'pf', label: 'Provident fund (PF)', paise: line.pfPaise },
+      { key: 'esi', applies: 'esi', label: 'ESI', paise: line.esiPaise },
+      { key: 'professional_tax', applies: 'pt', label: 'Professional tax', paise: line.professionalTaxPaise },
+      { key: 'lwf', applies: 'lwf', label: 'Labour welfare fund (LWF)', paise: line.lwfPaise },
     ];
+    const employer = [
+      { key: 'employer_pf', label: 'Employer PF, EDLI and admin', paise: line.employerPfPaise },
+      { key: 'employer_esi', label: 'Employer ESI', paise: line.employerEsiPaise },
+      { key: 'employer_lwf', label: 'Employer LWF', paise: line.employerLwfPaise },
+    ].filter((e) => e.paise > 0);
     return {
       month: line.run.month,
       label: monthLabel(line.run.month),
@@ -1239,17 +1375,22 @@ export class PayrollService {
       ],
       grossPaise: line.grossPaise,
       deductions: [
-        ...statutory.map((s) => ({ ...s, note: s.paise === 0 ? STATUTORY_NOTE : null })),
+        // A deduction switched on for the month shows its own amount (₹0 when it does not apply to this person);
+        // one that was not switched on says it starts after company registration.
+        ...statutory.map(({ applies, ...s }) => ({ ...s, note: s.paise === 0 && !applied.includes(applies) ? STATUTORY_NOTE : null })),
         ...(line.notEmployedPaise ? [{ key: 'not_on_staff', label: 'Working days not on the staff', paise: line.notEmployedPaise, note: null }] : []),
         { key: 'loss_of_pay', label: 'Loss of pay', paise: line.lossOfPayPaise, note: null },
         { key: 'shortfall', label: 'Shortfall not made up', paise: line.shortfallPaise, note: null },
       ],
       deductionsPaise: line.deductionsPaise,
+      employerContributions: employer,
       correction: line.correctionPaise ? { paise: line.correctionPaise, note: line.correctionNote } : null,
       carryForwardPaise: line.carryForwardPaise,
       netPaise: line.netPaise,
       netInWords: rupeesInWords(line.netPaise),
-      note: 'Prepared from attendance and approved leave, checked and released by Finance. PF, ESI and professional tax start once the company registration is complete.',
+      note: applied.length
+        ? 'Prepared from attendance and approved leave, checked and released by Finance. Statutory deductions are as confirmed by the company\'s CA; employer contributions are paid by the company and are not taken from your pay.'
+        : 'Prepared from attendance and approved leave, checked and released by Finance. PF, ESI and professional tax start once the company registration is complete.',
     };
   }
 
@@ -1281,12 +1422,12 @@ export class PayrollService {
     const sheet = await this.sheet(monthValue, now);
     const header = [
       'Month', 'Staff code', 'Name', 'Role', 'Salary days', 'Paid days', 'Loss of pay days', 'Working days not on staff', 'Unmarked working days', 'Full days', 'Half days', 'Paid leave', 'Unpaid leave', 'Absent', 'Holidays',
-      'Shortfall not made up (minutes)', 'Monthly pay (Rs)', 'Basic (Rs)', 'HRA (Rs)', 'Special allowance (Rs)', 'Not on staff (Rs)', 'Loss of pay (Rs)', 'Shortfall (Rs)', 'PF (Rs)', 'ESI (Rs)', 'Professional tax (Rs)',
+      'Shortfall not made up (minutes)', 'Monthly pay (Rs)', 'Basic (Rs)', 'HRA (Rs)', 'Special allowance (Rs)', 'Not on staff (Rs)', 'Loss of pay (Rs)', 'Shortfall (Rs)', 'PF (Rs)', 'ESI (Rs)', 'Professional tax (Rs)', 'LWF (Rs)', 'Employer PF (Rs)', 'Employer ESI (Rs)', 'Employer LWF (Rs)',
       'Deductions (Rs)', 'Correction (Rs)', 'Correction note', 'Carried to next sheet (Rs)', 'Net pay (Rs)', 'Status', 'Paid on', 'Payment reference',
     ];
     const rows: CsvValue[][] = sheet.rows.map((r) => [
       sheet.month, r.staffCode, r.name, ROLE_LABEL[r.role] ?? r.role, r.salaryDays, r.paidDays, r.lossOfPayDays, r.notEmployedDays, r.unmarkedDays, r.fullDays, r.halfDays, r.paidLeaveDays, r.unpaidLeaveDays, r.absentDays, r.holidays,
-      r.shortfallMinutes, rupees(r.monthlyPaise), rupees(r.basicPaise), rupees(r.hraPaise), rupees(r.specialPaise), rupees(r.notEmployedPaise), rupees(r.lossOfPayPaise), rupees(r.shortfallPaise), rupees(r.pfPaise), rupees(r.esiPaise), rupees(r.professionalTaxPaise),
+      r.shortfallMinutes, rupees(r.monthlyPaise), rupees(r.basicPaise), rupees(r.hraPaise), rupees(r.specialPaise), rupees(r.notEmployedPaise), rupees(r.lossOfPayPaise), rupees(r.shortfallPaise), rupees(r.pfPaise), rupees(r.esiPaise), rupees(r.professionalTaxPaise), rupees(r.lwfPaise), rupees(r.employerPfPaise), rupees(r.employerEsiPaise), rupees(r.employerLwfPaise),
       rupees(r.deductionsPaise), rupees(r.correctionPaise), r.correctionNote ?? '', rupees(r.carryForwardPaise), rupees(r.netPaise), r.line?.status === 'paid' ? 'Paid' : sheet.status === 'draft' ? 'Draft' : 'Not paid', r.line?.paidAt ? istDay(new Date(r.line.paidAt)) : '', r.line?.utrLast4 ? `****${r.line.utrLast4}` : '',
     ]);
     const total: CsvValue[] = header.map(() => '');
@@ -1305,16 +1446,16 @@ export class PayrollService {
 
   // -------------------------------------------------------- for P&L, books
 
-  /** Salaries for P&L: approved or paid months whose last day falls in the period (earned pay before statutory deductions). */
+  /** Salaries for P&L: approved or paid months whose last day falls in the period (earned pay before the employee's statutory deductions, plus the employer's PF, ESI and LWF shares). */
   async salariesInRange(from: Date, to: Date): Promise<{ totalPaise: number; months: { month: string; status: string; costPaise: number }[]; pendingMonths: string[] }> {
-    const runs = await this.prisma.payrollRun.findMany({ select: { month: true, status: true, netPaise: true, lines: { select: { netPaise: true, pfPaise: true, esiPaise: true, professionalTaxPaise: true } } } });
+    const runs = await this.prisma.payrollRun.findMany({ select: { month: true, status: true, netPaise: true, lines: { select: { netPaise: true, pfPaise: true, esiPaise: true, professionalTaxPaise: true, lwfPaise: true, employerPfPaise: true, employerEsiPaise: true, employerLwfPaise: true } } } });
     const months: { month: string; status: string; costPaise: number }[] = [];
     const pendingMonths: string[] = [];
     for (const run of runs) {
       const lastMs = monthBounds(run.month).to.getTime();
       if (lastMs < from.getTime() || lastMs > to.getTime()) continue;
       if (run.status === 'approved' || run.status === 'paid') {
-        months.push({ month: run.month, status: run.status, costPaise: sumPaise(run.lines.map((l) => l.netPaise + l.pfPaise + l.esiPaise + l.professionalTaxPaise)) });
+        months.push({ month: run.month, status: run.status, costPaise: sumPaise(run.lines.map((l) => l.netPaise + l.pfPaise + l.esiPaise + l.professionalTaxPaise + l.lwfPaise + l.employerPfPaise + l.employerEsiPaise + l.employerLwfPaise)) });
       } else {
         pendingMonths.push(run.month);
       }

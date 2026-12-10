@@ -5,7 +5,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { RbacGuard } from '../rbac/rbac.guard';
 import { RequireRoles } from '../rbac/roles.decorator';
-import { ALL_STAFF_ROLES } from '../rbac/rbac.types';
+import { SIGNED_IN_STAFF_ROLES } from '../rbac/rbac.types';
 import { PrismaService } from '../prisma/prisma.service';
 import { PricingService } from '../../modules/pricing/pricing.service';
 import { sessionLifetimeEnd } from '../auth/session-lifetime';
@@ -52,7 +52,7 @@ export class LiveController {
    */
   @Sse('events')
   @UseGuards(JwtAuthGuard, RbacGuard)
-  @RequireRoles(...ALL_STAFF_ROLES)
+  @RequireRoles(...SIGNED_IN_STAFF_ROLES)
   events(@Req() req: Request & { user: JwtPayload & { exp?: number } }): Observable<SseMessage> {
     const staffId = req.user.sub;
     const expiresInMs = req.user.exp ? Math.max(0, req.user.exp * 1000 - Date.now()) : 15 * 60 * 1000;

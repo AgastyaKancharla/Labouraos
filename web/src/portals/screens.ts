@@ -10,6 +10,9 @@ import type { ScreenDef } from './types';
 export const ceoScreens: readonly ScreenDef[] = [
   { id: 'Main', path: '', title: 'screen.Main' },
   { id: 'C-Reports', path: 'reports', title: 'screen.C-Reports' },
+  { id: 'C-Complaints', path: 'complaints', title: 'screen.C-Complaints' },
+  { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
+
   { id: 'JobSeekers', path: 'job-seekers', title: 'screen.JobSeekers' },
   { id: 'C-NearRefund', path: 'job-seekers/near-refund', title: 'screen.C-NearRefund' },
   { id: 'C-JobSeeker', path: 'job-seekers/:id', title: 'screen.C-JobSeeker' },
@@ -55,12 +58,19 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Leaderboard', path: 'leaderboard', title: 'screen.C-Leaderboard' },
   { id: 'C-Team', path: 'team', title: 'screen.C-Team' },
   { id: 'C-Teams', path: 'team/teams', title: 'screen.C-Teams' },
+  { id: 'C-HrOpenings', path: 'team/hiring', title: 'screen.C-HrOpenings' },
+  { id: 'C-HrJoiners', path: 'team/joiners', title: 'screen.C-HrJoiners' },
   { id: 'C-Team-Devices', path: 'team/devices', title: 'screen.C-Team-Devices' },
   { id: 'C-Team-Leave', path: 'team/leave', title: 'screen.C-Team-Leave' },
   { id: 'C-Team-Salaries', path: 'team/salaries', title: 'screen.C-Team-Salaries' },
+  // HR wave 4: approve a leaver's full and final settlement.
+  { id: 'C-Team-Settlements', path: 'team/settlements', title: 'screen.C-Team-Settlements' },
   { id: 'C-LoginCodes', path: 'login-codes', title: 'screen.C-LoginCodes' },
+  // 10 Dec 2026: the CEO adds, replaces and removes TeleCMI calling agents (no secret edit, no restart).
+  { id: 'C-CallAgents', path: 'call-agents', title: 'screen.C-CallAgents' },
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
+  { id: 'C-HrLetters', path: 'hr-letters', title: 'screen.C-HrLetters' },
   { id: 'C-System', path: 'system', title: 'screen.C-System' },
   // 4 Dec 2026: messages the pretend WhatsApp / SMS sender sent (test site only; the API is 404 elsewhere).
   { id: 'C-TestMessages', path: 'test-messages', title: 'screen.C-TestMessages' },
@@ -116,6 +126,9 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   { id: 'MG-FieldOps', path: 'field-ops', title: 'screen.MG-FieldOps' },
   { id: 'MG-Flags', path: 'flags', title: 'screen.MG-Flags' },
+  { id: 'MG-Complaints', path: 'complaints', title: 'screen.MG-Complaints' },
+  { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
+
   // 9 Dec 2026: the Manager's spot checks of any call in his tree (the Team Lead's T-Quality console on /manager/quality).
   { id: 'MG-Quality', path: 'quality', title: 'screen.MG-Quality' },
   { id: 'T-Checks', path: 'checks', title: 'screen.T-Checks' },
@@ -132,6 +145,13 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'CA14h-Correction', path: 'my-attendance/correction', title: 'screen.CA14h-Correction' },
 ];
 
+/** 9 Dec 2026: the Quality Auditor's console. No attendance, no pipeline, no money; recorded calls of one Manager's teams only. */
+export const qualityScreens: readonly ScreenDef[] = [
+  { id: 'Q-Home', path: '', title: 'screen.Q-Home' },
+  { id: 'Q-Queue', path: 'queue', title: 'screen.Q-Queue' },
+  { id: 'Q-History', path: 'history', title: 'screen.Q-History' },
+];
+
 export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-Home', path: '', title: 'screen.T-Home' },
   { id: 'T-Targets', path: 'targets', title: 'screen.T-Targets' },
@@ -146,6 +166,9 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-Attendance', path: 'attendance', title: 'screen.T-Attendance' },
   { id: 'T-Attendance-Live', path: 'attendance/live', title: 'screen.T-Attendance-Live' },
   { id: 'T-Quality', path: 'quality', title: 'screen.T-Quality' },
+  // Audit feedback (9 Dec 2026): the Team Lead's OWN audited calls (by the Quality Auditor or his Manager), the agent's screens reused.
+  { id: 'CA-MyQuality', path: 'my-quality', title: 'screen.CA-MyQuality' },
+  { id: 'CA-QualityReview', path: 'my-quality/:id', title: 'screen.CA-QualityReview' },
   { id: 'T-Verify', path: 'verify', title: 'screen.T-Verify' },
   // 25 Nov (rev 211–212): businesses and vacancies the automatic check sent to the Team Lead.
   { id: 'T-Checks', path: 'checks', title: 'screen.T-Checks' },
@@ -173,6 +196,9 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'C-Placement', path: 'placements/:id', title: 'screen.C-Placement' },
   { id: 'T-LoginCodes', path: 'login-codes', title: 'screen.T-LoginCodes' },
   { id: 'T-Flags', path: 'flags', title: 'screen.T-Flags' },
+  { id: 'T-Complaints', path: 'complaints', title: 'screen.T-Complaints' },
+  { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
+
   { id: 'T-Notifications', path: 'notifications', title: 'screen.T-Notifications' },
   { id: 'CA16-Search', path: 'search', title: 'screen.CA16-Search' },
   // The person's own payslip (CA14g-Payslip, shared): the payslip-ready bell opens it.
@@ -184,6 +210,29 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'CA14h-Correction', path: 'my-attendance/correction', title: 'screen.CA14h-Correction' },
 ];
 
+/** The HR console (HR wave 1c). Staff records only: nothing about customers or money lives here. */
+export const hrScreens: readonly ScreenDef[] = [
+  { id: 'HR-Home', path: '', title: 'screen.HR-Home' },
+  { id: 'HR-People', path: 'people', title: 'screen.HR-People' },
+  { id: 'HR-Training', path: 'training', title: 'screen.HR-Training' },
+  { id: 'HR-Onboarding', path: 'onboarding', title: 'screen.HR-Onboarding' },
+  { id: 'HR-Complaints', path: 'complaints', title: 'screen.HR-Complaints' },
+  { id: 'HR-Exits', path: 'exits', title: 'screen.HR-Exits' },
+  { id: 'HR-Person', path: 'people/:id', title: 'screen.HR-Person' },
+  { id: 'HR-Letters', path: 'letters', title: 'screen.HR-Letters' },
+  { id: 'HR-Policies', path: 'policies', title: 'screen.HR-Policies' },
+  { id: 'HR-Probation', path: 'probation', title: 'screen.HR-Probation' },
+  { id: 'HR-Reviews', path: 'reviews', title: 'screen.HR-Reviews' },
+  { id: 'HR-Performance', path: 'performance/:id', title: 'screen.HR-Performance' },
+  { id: 'HR-Reports', path: 'reports', title: 'screen.HR-Reports' },
+  { id: 'HR-Discipline', path: 'discipline', title: 'screen.HR-Discipline' },
+  { id: 'HR-Grievances', path: 'grievances', title: 'screen.HR-Grievances' },
+  { id: 'HR-Openings', path: 'openings', title: 'screen.HR-Openings' },
+  { id: 'HR-Candidates', path: 'candidates', title: 'screen.HR-Candidates' },
+  { id: 'HR-Candidate', path: 'candidates/:id', title: 'screen.HR-Candidate' },
+  { id: 'HR-Joiners', path: 'joiners', title: 'screen.HR-Joiners' },
+];
+
 export const financeScreens: readonly ScreenDef[] = [
   { id: 'FN-Home', path: '', title: 'screen.FN-Home' },
   { id: 'FN-Reports', path: 'reports', title: 'screen.FN-Reports' },
@@ -191,11 +240,13 @@ export const financeScreens: readonly ScreenDef[] = [
   { id: 'FN-Match', path: 'money-in/match', title: 'screen.FN-Match' },
   { id: 'FN-Invoices', path: 'invoices', title: 'screen.FN-Invoices' },
   { id: 'FN-CreditNotes', path: 'invoices/credit-notes', title: 'screen.FN-CreditNotes' },
+  { id: 'FN-Complaints', path: 'complaints', title: 'screen.FN-Complaints' },
   { id: 'FN-Refunds', path: 'refunds', title: 'screen.FN-Refunds' },
   { id: 'FN-Refund', path: 'refunds/:id', title: 'screen.FN-Refund' },
   { id: 'FN-Payouts', path: 'payouts', title: 'screen.FN-Payouts' },
   { id: 'FN-Expenses', path: 'expenses', title: 'screen.FN-Expenses' },
   { id: 'FN-Salaries', path: 'salaries', title: 'screen.FN-Salaries' },
+  { id: 'FN-Settlements', path: 'settlements', title: 'screen.FN-Settlements' },
   { id: 'FN-Bank', path: 'bank', title: 'screen.FN-Bank' },
   { id: 'FN-Tax', path: 'tax', title: 'screen.FN-Tax' },
   { id: 'FN-Limits', path: 'limits', title: 'screen.FN-Limits' },
@@ -214,6 +265,8 @@ export const financeScreens: readonly ScreenDef[] = [
 export const callAgentScreens: readonly ScreenDef[] = [
   { id: 'CA03-Home', path: '', title: 'screen.CA03-Home', variants: ["CallAgentConsole"] },
   { id: 'CA10-FollowUps', path: 'follow-ups', title: 'screen.CA10-FollowUps' },
+  { id: 'CA-Complaints', path: 'complaints', title: 'screen.CA-Complaints' },
+  { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   { id: 'CA10b-FollowUpAnswer', path: 'follow-ups/:id', title: 'screen.CA10b-FollowUpAnswer' },
   { id: 'CA11-Targets', path: 'targets', title: 'screen.CA11-Targets' },
   { id: 'CA14b-AttendanceActive', path: 'attendance', title: 'screen.CA14b-AttendanceActive', variants: ["CA14-Attendance", "CA14c-OnBreak", "CA14d-DayEnded", "CA14i-Idle"] },

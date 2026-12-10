@@ -226,6 +226,10 @@ export class CeoPlacementsService {
       invoices,
       feePayment: fee ? { code: fee.code, status: fee.status, amountPaise: fee.amount } : null,
       joinedDate: p.joinedDate?.toISOString() ?? null,
+      /** The agreed joining day (10 Dec 2026): the office changes it with POST /placements/:id/joining-date while the placement is confirmed and nobody has joined. */
+      joiningDate: p.joiningDate?.toISOString() ?? null,
+      joiningMovedCount: p.joiningMovedCount,
+      canChangeJoiningDate: p.status === 'confirmed' && Boolean(p.joiningDate) && !p.joinedDate,
       joiningCallsAnswered: Boolean(p.joiningWorkerCallId && p.joiningBusinessCallId),
       referral: p.jobSeeker.referredBy ? { partner: p.jobSeeker.referredBy, payment: referral ? { code: referral.code, status: referral.status, amountPaise: referral.amount } : null } : null,
       joiningReward: reward ? { code: reward.code, status: reward.status, amountPaise: reward.amount } : null,

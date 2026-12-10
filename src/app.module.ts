@@ -53,12 +53,22 @@ import { LiveModule } from './common/live/live.module';
 import { ScreensCallAgentModule } from './modules/screens-call-agent/screens-call-agent.module';
 import { ScreensManagerModule } from './modules/screens-manager/screens-manager.module';
 import { FinanceModule } from './modules/finance/finance.module';
+import { HrModule } from './modules/hr/hr.module';
+import { HrLettersModule } from './modules/hr-letters/hr-letters.module';
+import { HrTrainingModule } from './modules/hr-training/hr-training.module';
+import { HrPerformanceModule } from './modules/hr-performance/hr-performance.module';
+import { HrReportsModule } from './modules/hr-reports/hr-reports.module';
+import { HrCasesModule } from './modules/hr-cases/hr-cases.module';
+import { HrHiringModule } from './modules/hr-hiring/hr-hiring.module';
+import { HrJoinersModule } from './modules/hr-hiring/hr-joiners.module';
 import { FieldVisitModule } from './modules/field-visit/field-visit.module';
 import { ScreensFieldModule } from './modules/screens-field/screens-field.module';
 import { MapsLinkModule } from './modules/maps-link/maps-link.module';
 import { RegistrationDraftModule } from './modules/registration-draft/registration-draft.module';
 import { ProfileStuckModule } from './modules/profile-stuck/profile-stuck.module';
 import { RequestsModule } from './modules/requests/requests.module';
+import { ComplaintsModule } from './modules/complaints/complaints.module';
+import { PlaybookModule } from './modules/playbook/playbook.module';
 import { CompanyPlanModule } from './modules/company-plan/company-plan.module';
 import { TargetSplitHooksModule } from './modules/company-plan/target-split.hooks';
 import { ScreensTeamLeadModule } from './modules/screens-team-lead/screens-team-lead.module';
@@ -78,6 +88,12 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CeoPortalModule,
     DataRequestModule,
     FinanceModule,
+    HrLettersModule,
+    HrTrainingModule,
+    HrPerformanceModule,
+    HrReportsModule,
+    HrCasesModule,
+    HrHiringModule,
     AreaModule,
     ObservabilityModule,
     PrismaModule,
@@ -110,6 +126,9 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     MessageModule,
     WhatsAppInboxModule,
     StaffModule,
+    // After StaffModule: HR's exit close uses StaffService, and Nest registers routes in this order
+    // (StaffController's GET /staff/:id must not come before GET /staff/sessions).
+    HrModule,
     StatusHistoryModule,
     ReviewFlagModule,
     LoginCodeModule,
@@ -136,6 +155,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     RegistrationDraftModule,
     ProfileStuckModule,
     RequestsModule,
+    ComplaintsModule,
+    PlaybookModule,
     CompanyPlanModule,
     TargetSplitHooksModule,
     ScreensTeamLeadModule,
@@ -147,6 +168,8 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     CustomerAppModule,
     CustomerNotificationModule,
     SignupTrackerModule,
+    // After StaffModule on purpose (see HrJoinersModule).
+    HrJoinersModule,
   ],
   providers: [
     // M4: one per-address limit across every @Public() route.

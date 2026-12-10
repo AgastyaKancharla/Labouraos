@@ -58,6 +58,9 @@ export const queryKeys = {
   myMonth: (month: string) => ['attendance', 'month', month] as const,
   leaveBalance: ['attendance', 'leave', 'balance'] as const,
   myRequests: ['attendance', 'requests', 'mine'] as const,
+  // My call reviews (audit feedback to agents)
+  myReviews: ['me', 'quality'] as const,
+  myReview: (id: string) => ['me', 'quality', id] as const,
   myPayslips: ['payroll', 'my-payslips'] as const,
   myPayslip: (month: string) => ['payroll', 'my-payslips', month] as const,
   // Laboura Field redesign (docs/api/field-redesign.md). Under 'field-work' so one

@@ -69,7 +69,7 @@ export class SignInBellsService implements OnModuleInit {
       const seniors = [chain.teamLead, chain.manager].filter((row): row is DirectoryRow => Boolean(row && row.status === 'active'));
       return seniors.length > 0 ? seniors : ceos;
     }
-    if (person.role === 'team_lead') {
+    if (person.role === 'team_lead' || person.role === 'quality_auditor') {
       return chain.manager && chain.manager.status === 'active' ? [chain.manager] : ceos;
     }
     return ceos;

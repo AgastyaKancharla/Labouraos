@@ -44,6 +44,14 @@ export function startsDayAtSignIn(staff: { role: string; isOwnerAccount?: boolea
 export const AFTER_CALL_NOTES_MS = 2 * 60 * 1000;
 
 /**
+ * 10 Dec 2026: while a form opened from the call is still unsaved the console says so every
+ * 30 seconds and After-call work is kept, up to this long after the call ended.
+ */
+export const AFTER_CALL_HOLD_MAX_MS = 10 * 60 * 1000;
+/** After the last "still filling it in" sign, After-call work ends this long after it. */
+export const AFTER_CALL_HOLD_GRACE_MS = 90 * 1000;
+
+/**
  * The screen asks "Still there?" for one minute. The server marks Idle
  * after the idle setting plus that minute.
  */

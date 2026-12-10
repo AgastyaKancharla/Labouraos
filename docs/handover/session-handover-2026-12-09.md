@@ -26,8 +26,8 @@ No secrets are in this file. The owner types every password, code and card himse
 - **Release 1: Thursday 10 Dec afternoon.** Code freeze and **Release 2: Thursday 23:00 IST**.
 - After the freeze, only launch-blocking fixes: tested on the test server first, deployed by hand after the owner says "ship", and after 7 PM.
 - Database changes in the first month are **additive only**. The one planned exception is the Quality unique-rule change (owner approved; section 6, PR 1 of the feedback plan), and it comes after launch.
-- Hosting: AWS Lightsail Mumbai plus Supabase Pro Mumbai (Lightsail was blocked earlier). Render is the fallback. `main` holds the Fly.io production files.
-- Live setting to check: `OTP_PROVIDER_MODE=off` (WhatsApp-only codes). It is set in `fly.production.toml` and `render.production.yaml`. Check there is no GitHub or Fly secret that overrides it. The startup guard (`src/common/process/no-pretend-otp.ts`) refuses `LABOURA_SETUP=live` with mock or unset.
+- Hosting: AWS Lightsail Mumbai plus Supabase Pro Mumbai (Lightsail was blocked earlier). Render is the fallback. The Fly.io files were removed from the repo on 10 Dec (owner decision); the live settings are in `render.production.yaml`.
+- Live setting to check: `OTP_PROVIDER_MODE=off` (WhatsApp-only codes). It is set in `render.production.yaml`. Check there is no GitHub or host secret that overrides it. The startup guard (`src/common/process/no-pretend-otp.ts`) refuses `LABOURA_SETUP=live` with mock or unset.
 
 ## 4. How to work in the repo
 
@@ -165,3 +165,18 @@ No secrets are in this file. The owner types every password, code and card himse
 - **#326 (in-call strip) and #327 (Quality filters, Manager tab, default-deny masking) were merged to `main`** at 18:17 UTC (23:47 IST), under the owner's GitHub account. They were NOT merged by this session. Presumably the owner (or the new session) did it. Check with the owner whether he said "ship" on purpose.
 - Because #327 is merged, PRs #333 and #336 (based on #327's branch) must be retargeted to `main` (GitHub may have done it). Stacked children (#334, #335, #337, #339; #332, #338, #340) still point at their parents.
 - Main now has #325, #326 and #327. The Quality Auditor, feedback and HR stacks are still unmerged.
+
+**Wed 9 Dec, ~00:10 IST (log update 7, merges by the other session)**
+- Merged to `main` after update 6, none by this session (merged under the owner's GitHub account by the new session): audit feedback #333, #334, #335, #337, #339 (the whole feedback stack up to "My quality" in the call agent console); HR #331 (1a), #332 (1b payroll deductions, switches OFF by default), #338 (1c `hr` role and empty `/hr` portal), #340 (1d staff profile, joining-file checklist, HR-People, HR-Person). Also #344 (handover update 6).
+- **Still open:** #336 Quality Auditor role and `/quality` console. Its web tests fail after main moved: `quality-screens.test.tsx` (Q-Home board, Q-Queue badge and "not by me" filter, read-only view of another person's audit). Needs fixing before it can merge. Older PRs #314, #313, #295, #197, #153 are not reviewed.
+- Rules still apply: statutory PF/ESI/PT/LWF stay OFF until the CA confirms the rates in `statutory-rules.ts`; every new table needs row level security; migrations additive only.
+- The owner has not yet said whether he or the new session is shipping tonight (before the 10 Dec 23:00 freeze). This session asked twice and keeps its hands off app-code PRs.
+
+**Thu 10 Dec, ~01:10 IST (log update 8, #336 and the rest merged)**
+- Owner asked (10 Dec ~00:00): merge everything not merged, then give the full status list again. Done by this session under the owner's account. Main is at `7d4cc289` and its CI is green.
+- **Merged:** #326, #327, #333, #334, #335, #337, #339, #336, #331, #332, #338, #340 (12 PRs; #326 to #335, #337 and #339 and the HR and feedback stacks are listed in updates 6 and 7). Stacks: parents as merge commits, leaves squashed, each child retargeted to `main`.
+- **Conflicts fixed by hand:** #331 and #327 both added `default-deny-masking.unit.spec.ts` (kept main's superset). After #338 merged, #336 conflicted in 17 files because `hr` and `quality_auditor` were both added to the role lists; resolved as a union (`SIGNED_IN_STAFF_ROLES` = six operational roles + `hr` + `quality_auditor`; `ALL_STAFF_ROLES` stays the six).
+- **Code changed on #336 to follow the several-audits-per-call rule from #333:** Q-Queue now shows one "Audited" badge per audit plus "Add my audit"; web quality tests and `quality-auditor.e2e.spec.ts` rewritten (he can read another person's audit, add his own beside it, never change theirs). 36 quality e2e tests pass against a local database.
+- **Not click-tested:** nobody has signed in as the Quality Auditor, HR or used My quality yet. Cloudflare Access still needs `/quality*` and the HR routes.
+- **Not touched:** old PRs #314, #313, #295, #197, #153. New PR **#346** (WhatsApp reminders, 15 idle minutes, app sign-ups get WhatsApp, `registration_stopped` wording changes so Meta needs a resubmission) was opened by the owner account at 00:13 IST and is NOT merged.
+- Open for the owner: which host production runs on (Lightsail or Render; Fly is removed); whether #346 goes in before the Thursday 23:00 freeze.

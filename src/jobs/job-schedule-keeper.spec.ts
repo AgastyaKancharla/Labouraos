@@ -18,6 +18,7 @@ import { FollowUpJob } from './follow-up.job';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
 import { BusinessInterviewDayJob } from './business-interview-day.job';
+import { QualitySummaryJob } from './quality-summary.job';
 import { WeeklyReportJob } from './weekly-report.job';
 import { InterviewReplyJob } from './interview-reply.job';
 import { NotificationSweepJob } from './notification-sweep.job';
@@ -25,6 +26,8 @@ import { CustomerPushJob } from './customer-push.job';
 import { SignupTrackerJob } from './signup-tracker.job';
 import { WhatsAppInboxJob } from './whatsapp-inbox.job';
 import { CallWorkSweepJob } from './call-work-sweep.job';
+import { HrRetentionJob } from './hr-retention.job';
+import { FileBackupJob } from './file-backup.job';
 
 type Fake = { schedule: jest.Mock; scheduleDailyJob: jest.Mock; process: jest.Mock; evaluateNoPickups: jest.Mock };
 
@@ -183,6 +186,9 @@ describe('H3 with a real Redis: a Key Value restart wipes the schedules; the hea
     construct(WhatsAppInboxJob),
     construct(CallWorkSweepJob),
     construct(BusinessInterviewDayJob),
+    construct(QualitySummaryJob),
+    construct(HrRetentionJob),
+    construct(FileBackupJob),
   ];
 
   beforeAll(async () => {
