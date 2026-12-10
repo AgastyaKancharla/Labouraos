@@ -834,3 +834,15 @@ Roles `hr` and `ceo` only (finance, manager, team lead, agents get 403).
 - `GET /hr/people/:id/documents/:kind/file` — the file, inline, `Cache-Control: private, no-store`. Every open is audited as `hr.document_file_viewed`.
 - `DELETE /hr/people/:id/documents/:kind/file` — removes the file; the paper becomes `rejected` (unless it was `not_needed`), note "File removed". Audited as `hr.document_file_removed`.
 - The checklist items carry `hasFile`, `fileName`, `fileUploadedAt` and never the storage path.
+
+## HR "Create login" (joiner requests)
+
+HR and the CEO (`@RequireRoles('hr','ceo')`, PII masking and HR audit interceptors on). Its own module, `HrJoinersModule`, listed after `StaffModule` in `AppModule` on purpose: importing the staff module any earlier registers `/staff/:id` before `/staff/sessions`.
+
+- `GET/POST /hr/joiners`: HR asks for a login (name, role, joining date, team lead for agents, optional email), or gives the id of a candidate whose offer was accepted. HR may ask for call agent, field agent and team lead only; manager, finance, HR and quality auditor logins stay with the CEO.
+- `POST /hr/joiners/:id/approve` is **CEO only** and sets `probationPaise` and `confirmedPaise` (whole rupees; the probation pay may not exceed the confirmed pay). HR only ever sees `payApproved`.
+- `POST /hr/joiners/:id/reject` (CEO) and `POST /hr/joiners/:id/cancel` (HR or CEO) close a request that is not yet made into a login.
+- `POST /hr/joiners/:id/create-login` makes the login once, through `StaffService.createStaff` on the approving CEO's authority (every rule of the staff screen applies), sets the probation pay as the salary from the joining month, and moves the candidate (if any) to `joined`. The temporary password is in this one answer only. A failure creating the login puts the request back to `approved`; a failure setting the pay leaves the login made with `paySet: false` for the CEO to fix on the pay screen.
+- The confirmed pay is kept on the request. It is not scheduled as a salary row: the CEO sets it when the probation is confirmed.
+
+Screens: HR `HR-Joiners`; CEO `C-HrJoiners`.

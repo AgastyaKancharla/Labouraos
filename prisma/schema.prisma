@@ -4703,3 +4703,33 @@ model TeleCmiAgent {
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 }
+
+/// HR "Create login" (10 Dec 2026): HR asks for a joiner's login, the CEO approves it with the pay (HR never sees an
+/// amount), and HR then creates the login once. The probation pay is set as the salary from the joining month; the
+/// confirmed pay is kept for the CEO to set when the probation is confirmed.
+model HrJoinerRequest {
+  id                    String    @id @default(uuid())
+  candidateId           String?
+  name                  String
+  role                  String
+  teamLeadId            String?
+  email                 String?
+  joinedOn              DateTime  @db.Date
+  /// requested, approved, rejected, login_created, cancelled
+  status                String    @default("requested")
+  probationPaise        Int?
+  confirmedPaise        Int?
+  requestedByStaffId    String
+  decidedByStaffId      String?
+  decidedAt             DateTime?
+  staffId               String?
+  loginCreatedByStaffId String?
+  loginCreatedAt        DateTime?
+  /// False if the login was made but the salary could not be set (the CEO sets it on the pay screen).
+  paySet                Boolean   @default(false)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([status])
+  @@index([candidateId])
+}
