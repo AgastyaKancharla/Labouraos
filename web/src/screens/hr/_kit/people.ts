@@ -27,6 +27,10 @@ export interface HrChecklistItem {
   note: string | null;
   expiresOn: string | null;
   checkedAt: string | null;
+  /** The scan or photo itself (never its storage path). Absent on the profile rows. */
+  hasFile?: boolean;
+  fileName?: string | null;
+  fileUploadedAt?: string | null;
 }
 
 export interface HrProfile {

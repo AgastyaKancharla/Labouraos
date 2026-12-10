@@ -57,6 +57,13 @@ export class AttendanceController {
     return this.attendance.heartbeat(req.user.sub, body?.kind === 'presence' ? 'presence' : 'activity');
   }
 
+  /** A form opened from the call is still unsaved (every 30 seconds): After-call work is kept, up to 10 minutes. */
+  @Post('after-call-hold')
+  @RequireRoles('manager', 'team_lead', 'call_agent', 'field_agent', 'finance')
+  holdAfterCall(@Req() req: Authed) {
+    return this.attendance.holdAfterCallWork(req.user.sub);
+  }
+
   /** "Resume my day": the person ended today with Log out by mistake (decided 21 Nov, recorded). */
   @Post('resume')
   @RequireRoles('manager', 'team_lead', 'call_agent', 'field_agent', 'finance')

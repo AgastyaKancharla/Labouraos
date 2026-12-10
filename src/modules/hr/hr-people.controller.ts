@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
-import { Request } from 'express';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query, Req, Res, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Request, Response } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
@@ -8,6 +9,7 @@ import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor
 import { HrAuditInterceptor } from './hr-audit.interceptor';
 import { HrChecklistService } from './hr-checklist.service';
 import { HrPeopleService } from './hr-people.service';
+import { MAX_STAFF_DOCUMENT_BYTES, StaffDocumentUpload } from './staff-document.storage';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
@@ -48,6 +50,32 @@ export class HrPeopleController {
   @RequireRoles('hr', 'ceo')
   setDocument(@Param('id', ParseUUIDPipe) id: string, @Param('kind') kind: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
     return this.people.setDocument(id, kind, body, { id: req.user.sub, role: req.user.role });
+  }
+
+  /** Keep the scan or photo of one paper (PDF or photo, 10 MB). Multipart, field `file`. */
+  @Post(':id/documents/:kind/file')
+  @RequireRoles('hr', 'ceo')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_STAFF_DOCUMENT_BYTES } }))
+  uploadFile(@Param('id', ParseUUIDPipe) id: string, @Param('kind') kind: string, @UploadedFile() file: StaffDocumentUpload | undefined, @Req() req: AuthedRequest) {
+    return this.people.uploadFile(id, kind, file, { id: req.user.sub, role: req.user.role });
+  }
+
+  /** Open the kept file (audited). Sent through the server with no caching; never a public link. */
+  @Get(':id/documents/:kind/file')
+  @RequireRoles('hr', 'ceo')
+  async viewFile(@Param('id', ParseUUIDPipe) id: string, @Param('kind') kind: string, @Req() req: AuthedRequest, @Res() res: Response) {
+    const file = await this.people.viewFile(id, kind, { id: req.user.sub, role: req.user.role });
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader('Content-Disposition', `inline; filename="${file.fileName.replace(/"/g, '')}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(file.body);
+  }
+
+  @Delete(':id/documents/:kind/file')
+  @RequireRoles('hr', 'ceo')
+  removeFile(@Param('id', ParseUUIDPipe) id: string, @Param('kind') kind: string, @Req() req: AuthedRequest) {
+    return this.people.removeFile(id, kind, { id: req.user.sub, role: req.user.role });
   }
 
   @Post(':id/reveal')

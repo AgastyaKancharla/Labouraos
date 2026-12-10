@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
+import { openWithToken, postForm } from '../../finance/_kit/upload';
 import { StatusPill } from '../../../components/Badge';
-import { Button } from '../../../components/Button';
+import { Button, buttonClass } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { ErrorState } from '../../../components/ErrorState';
@@ -104,6 +105,32 @@ export default function HrPerson() {
     onError,
   });
 
+  const upload = useMutation({
+    mutationFn: ({ kind, file }: { kind: string; file: File }) => {
+      const form = new FormData();
+      form.append('file', file);
+      return postForm<HrPersonResponse>(`/hr/people/${id}/documents/${kind}/file`, form);
+    },
+    onSuccess: (next) => {
+      refresh(next);
+      toast.success('File saved');
+    },
+    onError,
+  });
+
+  const removeFile = useMutation({
+    mutationFn: (kind: string) => api.delete<HrPersonResponse>(`/hr/people/${id}/documents/${kind}/file`),
+    onSuccess: (next) => {
+      refresh(next);
+      toast.success('File removed');
+    },
+    onError,
+  });
+
+  const openFile = (kind: string) => {
+    openWithToken(`/hr/people/${id}/documents/${kind}/file`).catch(onError);
+  };
+
   const reveal = useMutation({
     mutationFn: (field: 'pan' | 'address' | 'emergency') => api.post<Revealed & { field: string; remainingThisHour: number }>(`/hr/people/${id}/reveal`, { field }),
     onSuccess: (res) => setRevealed((r) => ({ ...r, ...res })),
@@ -133,6 +160,39 @@ export default function HrPerson() {
           {r.expiresOn ? ` · until ${r.expiresOn}` : ''}
         </StatusPill>
       ),
+    },
+    {
+      key: 'file',
+      header: 'File',
+      cell: (r) =>
+        r.source === 'profile' ? null : (
+          <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            {r.hasFile ? (
+              <>
+                <Button variant="secondary" size="compact" aria-label={`Open ${r.label} file`} onClick={() => openFile(r.key)}>
+                  Open
+                </Button>
+                <Button variant="secondary" size="compact" aria-label={`Remove ${r.label} file`} disabled={removeFile.isPending} onClick={() => window.confirm('Remove this file? The paper goes back to rejected.') && removeFile.mutate(r.key)}>
+                  Remove
+                </Button>
+              </>
+            ) : null}
+            <label className={buttonClass('secondary', 'compact')} style={{ cursor: 'pointer' }}>
+              {upload.isPending && upload.variables?.kind === r.key ? 'Saving…' : r.hasFile ? 'Replace' : 'Upload'}
+              <input
+                type="file"
+                aria-label={`Upload ${r.label}`}
+                accept="application/pdf,image/jpeg,image/png,image/webp,image/heic"
+                className="sr-only"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) upload.mutate({ kind: r.key, file });
+                }}
+              />
+            </label>
+          </span>
+        ),
     },
     {
       key: 'mark',

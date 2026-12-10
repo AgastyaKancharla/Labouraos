@@ -12,12 +12,13 @@ import { PricingModule } from '../pricing/pricing.module';
 import { ReviewFlagModule } from '../review-flag/review-flag.module';
 import { PlacementService } from './placement.service';
 import { WorkerLeftService } from './worker-left.service';
+import { JoiningDateChangeService } from './joining-date-change.service';
 import { PlacementController, PlacementInvoiceCopyController, VacancyPlacementController } from './placement.controller';
 
 @Module({
   imports: [PrismaModule, IdModule, AuditModule, RbacModule, JobSeekerModule, PaymentModule, PricingModule, ReviewFlagModule, MessageModule, CustomerNotificationModule, ReportingScopeModule],
   controllers: [PlacementInvoiceCopyController, VacancyPlacementController, PlacementController],
-  providers: [PlacementService, WorkerLeftService],
-  exports: [PlacementService],
+  providers: [PlacementService, WorkerLeftService, JoiningDateChangeService],
+  exports: [PlacementService, JoiningDateChangeService],
 })
 export class PlacementModule {}

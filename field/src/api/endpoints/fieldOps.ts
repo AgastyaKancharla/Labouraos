@@ -107,7 +107,7 @@ export function fieldOpsApi(api: ApiClient) {
     markSeen: (id: string) => api.post(`/notifications/${enc(id)}/seen`, {}),
     markAllSeen: () => api.post('/notifications/seen', {}),
     followUp: (id: string) => api.get<FollowUpView>(`/field-work/follow-ups/${enc(id)}`),
-    completeFollowUp: (id: string, body: { callRecordId: string; answer: string; notes?: string }) =>
+    completeFollowUp: (id: string, body: { callRecordId: string; answer: string; notes?: string; newJoiningDate?: string }) =>
       api.post(`/follow-up-tasks/${enc(id)}/complete`, body),
     similarShops: (name: string, lat: number, lng: number) =>
       api.get<{ matches: SimilarShop[] }>('/field-work/similar-shops', { query: { name, lat, lng } }),

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../common/prisma/prisma.module';
 import { IdModule } from '../../common/id/id.module';
 import { AuditModule } from '../../common/audit/audit.module';
+import { PlacementModule } from '../placement/placement.module';
 import { PricingModule } from '../pricing/pricing.module';
 import { ReviewFlagModule } from '../review-flag/review-flag.module';
 import { VacancyModule } from '../vacancy/vacancy.module';
@@ -24,6 +25,7 @@ import { FieldVisitModule } from '../field-visit/field-visit.module';
     JobSeekerModule,
     ReportingScopeModule,
     FieldVisitModule,
+    PlacementModule,
   ],
   controllers: [FollowUpController],
   providers: [FollowUpService, FollowUpHandoverService, WorkHandoverService],

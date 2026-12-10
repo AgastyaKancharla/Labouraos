@@ -1,4 +1,5 @@
-import { BadRequestException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import {
@@ -11,6 +12,13 @@ import {
   stateOf,
 } from './joining-checklist';
 import { decryptHrValue, encryptHrValue, last4 } from './hr-pii';
+import {
+  MAX_STAFF_DOCUMENT_BYTES,
+  STAFF_DOCUMENT_CONTENT_TYPES,
+  STAFF_DOCUMENT_STORAGE,
+  StaffDocumentStorage,
+  StaffDocumentUpload,
+} from './staff-document.storage';
 
 export interface HrActor {
   id: string;
@@ -145,6 +153,28 @@ export interface DocRow {
   note: string | null;
   expiresOn: Date | null;
   checkedAt: Date;
+  fileName?: string | null;
+  fileUploadedAt?: Date | null;
+}
+
+/** The first bytes agree with the type the browser said (a renamed .exe is not a PDF). */
+export function fileMatchesType(mimetype: string, body: Buffer): boolean {
+  const head = body.subarray(0, 16);
+  const ascii = (from: number, to: number) => head.subarray(from, to).toString('latin1');
+  switch (mimetype) {
+    case 'application/pdf':
+      return body.subarray(0, 1024).toString('latin1').includes('%PDF-');
+    case 'image/jpeg':
+      return head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+    case 'image/png':
+      return head[0] === 0x89 && ascii(1, 4) === 'PNG';
+    case 'image/webp':
+      return ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP';
+    case 'image/heic':
+      return ascii(4, 8) === 'ftyp';
+    default:
+      return false;
+  }
 }
 
 export function checklistView(role: string, docs: DocRow[], profile: ProfileRow | null) {
@@ -152,7 +182,7 @@ export function checklistView(role: string, docs: DocRow[], profile: ProfileRow 
   const items = checklistFor(role).map((spec: ChecklistItemSpec) => {
     if (spec.source === 'profile') {
       const done = spec.key === 'date_of_birth' ? Boolean(profile?.dateOfBirth) : Boolean(profile?.emergencyNameEnc && profile?.emergencyPhoneEnc);
-      return { key: spec.key, label: spec.label, group: spec.group, source: spec.source, required: spec.required, hasExpiry: false, state: done ? 'done' : 'missing', status: null as string | null, note: null as string | null, expiresOn: null as string | null, checkedAt: null as string | null };
+      return { key: spec.key, label: spec.label, group: spec.group, source: spec.source, required: spec.required, hasExpiry: false, state: done ? 'done' : 'missing', status: null as string | null, note: null as string | null, expiresOn: null as string | null, checkedAt: null as string | null, hasFile: false, fileName: null as string | null, fileUploadedAt: null as string | null };
     }
     const doc = byKind.get(spec.key);
     return {
@@ -167,6 +197,9 @@ export function checklistView(role: string, docs: DocRow[], profile: ProfileRow 
       note: doc?.note ?? null,
       expiresOn: day(doc?.expiresOn ?? null),
       checkedAt: doc?.checkedAt.toISOString() ?? null,
+      hasFile: Boolean(doc?.fileUploadedAt),
+      fileName: doc?.fileName ?? null,
+      fileUploadedAt: doc?.fileUploadedAt?.toISOString() ?? null,
     };
   });
   const required = items.filter((i) => i.required);
@@ -188,6 +221,7 @@ export class HrPeopleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    @Inject(STAFF_DOCUMENT_STORAGE) private readonly files: StaffDocumentStorage,
   ) {}
 
   async list(filter: { q?: string; role?: string; status?: string }) {
@@ -237,7 +271,7 @@ export class HrPeopleService {
     const staff = await this.findPerson(staffId);
     const [profile, docs] = await Promise.all([
       this.prisma.staffProfile.findUnique({ where: { staffId } }),
-      this.prisma.staffDocument.findMany({ where: { staffId }, select: { kind: true, status: true, note: true, expiresOn: true, checkedAt: true } }),
+      this.prisma.staffDocument.findMany({ where: { staffId }, select: { kind: true, status: true, note: true, expiresOn: true, checkedAt: true, fileName: true, fileUploadedAt: true } }),
     ]);
     const [reportsTo, teamLead] = await Promise.all([
       staff.reportsToId ? this.prisma.staff.findUnique({ where: { id: staff.reportsToId }, select: { name: true } }) : null,
@@ -410,6 +444,68 @@ export class HrPeopleService {
       update: { status, note, expiresOn, checkedByStaffId: actor.id, checkedAt: new Date() },
     });
     await this.audit.log({ actorId: actor.id, action: 'hr.document_marked', entityType: 'StaffDocument', entityCode: staff.code, changedFields: [kind, status] });
+    return this.person(staffId);
+  }
+
+  /** The kind must be a paper this person's role is asked for. */
+  private async documentSpec(staffId: string, kind: string) {
+    const staff = await this.findPerson(staffId);
+    const spec = checklistFor(staff.role).find((i) => i.key === kind && i.source === 'document');
+    if (!(DOCUMENT_KINDS as readonly string[]).includes(kind)) throw new BadRequestException('Unknown document');
+    if (!spec) throw new BadRequestException('That document is not asked of this role');
+    return { staff, spec };
+  }
+
+  /**
+   * HR keeps the scan or photo of one paper (10 Dec 2026). PDF or a photo, 10 MB at most, and the first bytes must match the type
+   * it says. A new file replaces the old one and sends the paper back to "Received" (it has to be checked again). The file is never
+   * public: it is stored under staff-docs/<staffId>/ and read only through `viewFile`, which writes an audit row.
+   */
+  async uploadFile(staffId: string, kind: string, file: StaffDocumentUpload | undefined, actor: HrActor) {
+    const { staff } = await this.documentSpec(staffId, kind);
+    if (!file || !file.buffer?.length) throw new BadRequestException('Choose the file to keep');
+    const ext = STAFF_DOCUMENT_CONTENT_TYPES[file.mimetype];
+    if (!ext) throw new BadRequestException('The file must be a photo (JPG, PNG, WEBP, HEIC) or a PDF');
+    if ((file.size ?? file.buffer.length) > MAX_STAFF_DOCUMENT_BYTES) throw new BadRequestException('The file must be 10 MB or smaller');
+    if (!fileMatchesType(file.mimetype, file.buffer)) throw new BadRequestException('The file does not look like a real ' + ext.toUpperCase() + ' file');
+    const path = `staff-docs/${staffId}/${kind}/${randomUUID()}.${ext}`;
+    const fileName = (file.originalname ?? '').replace(/[^\w.\- ]+/g, '').slice(0, 120) || `${kind}.${ext}`;
+    const existing = await this.prisma.staffDocument.findUnique({ where: { staffId_kind: { staffId, kind } }, select: { filePath: true } });
+    await this.files.put(path, file.buffer, file.mimetype);
+    const now = new Date();
+    await this.prisma.staffDocument.upsert({
+      where: { staffId_kind: { staffId, kind } },
+      create: { staffId, kind, status: 'received', checkedByStaffId: actor.id, checkedAt: now, filePath: path, fileName, fileContentType: file.mimetype, fileSizeBytes: file.buffer.length, fileUploadedAt: now, fileUploadedByStaffId: actor.id },
+      update: { status: 'received', checkedByStaffId: actor.id, checkedAt: now, filePath: path, fileName, fileContentType: file.mimetype, fileSizeBytes: file.buffer.length, fileUploadedAt: now, fileUploadedByStaffId: actor.id },
+    });
+    // The replaced file goes only after the new one is safely recorded.
+    if (existing?.filePath && existing.filePath !== path) await this.files.delete(existing.filePath).catch(() => undefined);
+    await this.audit.log({ actorId: actor.id, action: 'hr.document_file_uploaded', entityType: 'StaffDocument', entityCode: staff.code, after: { kind, contentType: file.mimetype }, changedFields: [kind] });
+    return this.person(staffId);
+  }
+
+  /** The file itself, for HR or the CEO. Every opening is an audit row (who, whose file by code, which paper; never the contents). */
+  async viewFile(staffId: string, kind: string, actor: HrActor) {
+    const { staff } = await this.documentSpec(staffId, kind);
+    const doc = await this.prisma.staffDocument.findUnique({ where: { staffId_kind: { staffId, kind } } });
+    if (!doc?.filePath) throw new NotFoundException('No file is kept for this paper');
+    const body = await this.files.get(doc.filePath);
+    if (!body) throw new NotFoundException('The file could not be found');
+    await this.audit.log({ actorId: actor.id, action: 'hr.document_file_viewed', entityType: 'StaffDocument', entityCode: staff.code, after: { kind }, changedFields: [kind] });
+    return { body, contentType: doc.fileContentType ?? 'application/octet-stream', fileName: doc.fileName ?? `${kind}` };
+  }
+
+  /** HR removes a wrong or unwanted file. The paper goes back to missing unless it was marked "not needed". */
+  async removeFile(staffId: string, kind: string, actor: HrActor) {
+    const { staff } = await this.documentSpec(staffId, kind);
+    const doc = await this.prisma.staffDocument.findUnique({ where: { staffId_kind: { staffId, kind } } });
+    if (!doc?.filePath) throw new NotFoundException('No file is kept for this paper');
+    await this.files.delete(doc.filePath);
+    await this.prisma.staffDocument.update({
+      where: { staffId_kind: { staffId, kind } },
+      data: { filePath: null, fileName: null, fileContentType: null, fileSizeBytes: null, fileUploadedAt: null, fileUploadedByStaffId: null, status: doc.status === 'not_needed' ? 'not_needed' : 'rejected', note: doc.status === 'not_needed' ? doc.note : 'File removed', checkedByStaffId: actor.id, checkedAt: new Date() },
+    });
+    await this.audit.log({ actorId: actor.id, action: 'hr.document_file_removed', entityType: 'StaffDocument', entityCode: staff.code, after: { kind }, changedFields: [kind] });
     return this.person(staffId);
   }
 
