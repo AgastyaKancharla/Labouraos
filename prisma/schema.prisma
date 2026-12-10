@@ -4385,6 +4385,13 @@ model StaffDocument {
   expiresOn        DateTime? @db.Date
   checkedByStaffId String
   checkedAt        DateTime  @default(now())
+  /// The scanned paper or photo (10 Dec 2026), in the private document store under staff-docs/<staffId>/. Never public.
+  filePath         String?
+  fileName         String?
+  fileContentType  String?
+  fileSizeBytes    Int?
+  fileUploadedAt   DateTime?
+  fileUploadedByStaffId String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
