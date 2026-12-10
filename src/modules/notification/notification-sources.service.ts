@@ -19,6 +19,7 @@ import {
 import { ClearInfo, NotificationDraft, NotificationService } from './notification.service';
 import { DirectoryRow, StaffDirectory } from './staff-directory';
 import { businessCheckRoute } from '../business/business-check-route';
+import { addWorkingDays } from '../hr/staff-checklist';
 
 export type RequestKind = 'leave' | 'correction';
 type AnyRequest = LeaveRequest | AttendanceCorrection;
@@ -188,6 +189,7 @@ export class NotificationSourcesService {
       lines: await this.safely('lines', () => this.syncNoReportingLine(now, dir)),
       shortage: await this.safely('shortage tasks', () => this.syncShortageTasks(now, dir)),
       payroll: await this.safely('payroll', () => this.syncPayroll(now, dir)),
+      settlements: await this.safely('settlements', () => this.syncSettlements(now, dir)),
     };
   }
 
@@ -219,7 +221,10 @@ export class NotificationSourcesService {
       if (group === 'financeMoney') await this.safely('money', () => this.syncMoney(now, dir, 'finance'));
       if (group === 'lines') await this.safely('lines', () => this.syncNoReportingLine(now, dir));
       if (group === 'startOfDay') await this.safely('start of day', () => this.syncStartOfDay(now, dir));
-      if (group === 'payroll') await this.safely('payroll', () => this.syncPayroll(now, dir));
+      if (group === 'payroll') {
+        await this.safely('payroll', () => this.syncPayroll(now, dir));
+        await this.safely('settlements', () => this.syncSettlements(now, dir));
+      }
     }
   }
 
@@ -1005,6 +1010,51 @@ export class NotificationSourcesService {
       },
       now,
     );
+  }
+
+  /**
+   * Final settlements of leavers (HR wave 4): from the last working day Finance is asked to prepare the
+   * settlement (due 2 working days after that day), the CEO to approve it once prepared, and Finance to pay it
+   * once approved. Titles and bodies carry names and dates, never an amount. Each bell clears when the work moves on.
+   */
+  async syncSettlements(now: Date, dir?: StaffDirectory): Promise<void> {
+    const directory = dir ?? (await this.directory());
+    const ceos = directory.ceos();
+    const finance = directory.active('finance');
+    const today = new Date(now.getTime() + IST_MS).toISOString().slice(0, 10);
+    const exits = await this.prisma.staffExit.findMany({
+      where: { status: 'in_progress', lastWorkingDay: { lte: new Date(`${today}T00:00:00.000Z`) } },
+      include: { settlement: { select: { status: true, dueOn: true } } },
+    });
+    if (exits.length === 0 && !(await this.prisma.notification.count({ where: { kind: { in: ['settlement_to_prepare', 'settlement_needs_ceo', 'settlement_to_pay'] }, clearedAt: null } }))) return;
+    const people = await this.prisma.staff.findMany({ where: { id: { in: exits.map((e) => e.staffId) } }, select: { id: true, code: true, name: true } });
+    const personBy = new Map(people.map((p) => [p.id, p]));
+    const policy = await this.prisma.pricingPolicy.findFirst({ where: { effectiveFrom: { lte: now } }, orderBy: [{ effectiveFrom: 'desc' }, { createdAt: 'desc' }], select: { weeklyOffDays: true } });
+    const holidays = await this.prisma.holiday.findMany({ where: { date: { gte: new Date(now.getTime() - 120 * 24 * 3600_000) } }, select: { date: true } });
+    const cal = { weeklyOffDays: policy?.weeklyOffDays ?? [0], holidays: new Set(holidays.map((h) => h.date.toISOString().slice(0, 10))) };
+    const toPrepare: NotificationDraft[] = [];
+    const needCeo: NotificationDraft[] = [];
+    const toPay: NotificationDraft[] = [];
+    for (const exit of exits) {
+      const person = personBy.get(exit.staffId);
+      if (!person) continue;
+      const dueOn = (exit.settlement?.dueOn ?? addWorkingDays(exit.lastWorkingDay, 2, cal)).toISOString().slice(0, 10);
+      const lwd = exit.lastWorkingDay.toISOString().slice(0, 10);
+      const title = `Final settlement for ${person.name} (${person.code})`;
+      const body = `Last working day ${lwd} · due by ${dueOn}${dueOn < today ? ' · overdue' : ''}`;
+      const base = { subjectType: 'staff_exit', subjectId: exit.id };
+      if (!exit.settlement) toPrepare.push(...this.drafts(finance, { kind: 'settlement_to_prepare', title, body, ...base }));
+      else if (exit.settlement.status === 'draft') needCeo.push(...this.drafts(ceos, { kind: 'settlement_needs_ceo', title, body, ...base }));
+      else if (exit.settlement.status === 'approved') toPay.push(...this.drafts(finance, { kind: 'settlement_to_pay', title, body, ...base }));
+    }
+    const clear = async (row: Notification): Promise<ClearInfo> => {
+      const settlement = await this.prisma.staffSettlement.findUnique({ where: { exitId: row.subjectId }, select: { status: true, preparedByStaffId: true, approvedByStaffId: true, paidByStaffId: true } });
+      if (!settlement) return { byStaffId: null, reason: 'settlement_gone' };
+      return { byStaffId: settlement.paidByStaffId ?? settlement.approvedByStaffId ?? settlement.preparedByStaffId, reason: `settlement_${settlement.status}` };
+    };
+    await this.notifications.reconcileKind('settlement_to_prepare', toPrepare, clear, now);
+    await this.notifications.reconcileKind('settlement_needs_ceo', needCeo, clear, now);
+    await this.notifications.reconcileKind('settlement_to_pay', toPay, clear, now);
   }
 
   /** Who finished an expense bell's work: whoever paid, approved or rejected it. */

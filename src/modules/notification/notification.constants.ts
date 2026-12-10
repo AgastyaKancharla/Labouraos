@@ -47,6 +47,10 @@ export const NOTIFICATION_KINDS = [
   'salaries_need_ceo',
   'month_not_closed',
   'payslip_ready',
+  // Final settlement of a leaver (HR wave 4, 10 Dec 2026): Finance prepares it from the last working day, the CEO approves it, Finance pays it (due 2 working days after the last day).
+  'settlement_to_prepare',
+  'settlement_needs_ceo',
+  'settlement_to_pay',
   // Requests with no table of their own (hit removal, target change, day change,
   // written warning — src/modules/requests), with the same 24/48-hour escalation.
   'staff_request',
@@ -166,6 +170,9 @@ export const NOTIFICATION_ACTIONS: Partial<Record<NotificationKind, string>> = {
   shortage_task: 'See the shortage',
   salaries_to_release: 'Prepare salaries',
   salaries_need_ceo: 'Approve salaries',
+  settlement_to_prepare: 'Prepare the settlement',
+  settlement_needs_ceo: 'Approve the settlement',
+  settlement_to_pay: 'Pay the settlement',
   month_not_closed: 'Review the month',
   staff_request: 'Decide the request',
   behind_pace: 'See the targets',
@@ -195,6 +202,9 @@ export const MONEY_KINDS: readonly NotificationKind[] = [
   'expense_to_pay',
   'salaries_to_release',
   'salaries_need_ceo',
+  'settlement_to_prepare',
+  'settlement_needs_ceo',
+  'settlement_to_pay',
 ];
 
 /** Master Guide: the Team Lead hears about an agent idle for more than 30 minutes. */
@@ -285,6 +295,9 @@ const LINKS: Record<NotificationKind, LinkTable> = {
   stuck_work_reminder: { call_agent: '', team_lead: 'work', field_agent: '' },
   salaries_to_release: { finance: 'salaries?month=:month' },
   salaries_need_ceo: { ceo: 'team/salaries?month=:month' },
+  settlement_to_prepare: { finance: 'settlements' },
+  settlement_needs_ceo: { ceo: 'team/settlements' },
+  settlement_to_pay: { finance: 'settlements' },
   month_not_closed: { finance: 'review?month=:month', ceo: 'month-end?month=:month' },
   // Payslips: the call agent console has its own page; the other portals have the shared one.
   payslip_ready: { call_agent: 'attendance/payslip', manager: 'payslip', team_lead: 'payslip', finance: 'payslip' },

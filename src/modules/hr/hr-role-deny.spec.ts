@@ -118,6 +118,12 @@ const ADMITTED = [
   'POST /hr/joiners/',
   'POST /hr/joiners/:id/cancel',
   'POST /hr/joiners/:id/create-login',
+  // Exits (HR wave 4): dates, interview, rehire mark and the settlement's status only; the amounts are on /finance (refused).
+  'POST /hr/exits/',
+  'GET /hr/exits/',
+  'GET /hr/exits/:id',
+  'PUT /hr/exits/:id',
+  'POST /hr/exits/:id/close',
 ];
 
 describe('the hr role is denied everywhere it was not given', () => {

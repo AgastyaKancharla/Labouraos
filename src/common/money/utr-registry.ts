@@ -6,6 +6,7 @@ type Db = {
   bankCredit: { findFirst: (args: Prisma.BankCreditFindFirstArgs) => Promise<{ id: string; bankUtr: string; returnedUtr: string | null } | null> };
   expense: { findFirst: (args: Prisma.ExpenseFindFirstArgs) => Promise<{ code: string } | null> };
   payrollLine: { findFirst: (args: Prisma.PayrollLineFindFirstArgs) => Promise<{ staffCode: string } | null> };
+  staffSettlement: { findFirst: (args: Prisma.StaffSettlementFindFirstArgs) => Promise<{ id: string } | null> };
 };
 
 /**
@@ -32,8 +33,8 @@ export async function assertUtrUnused(
     if (process.env.NODE_ENV === 'test') return null;
     throw new Error(`UTR check: the database has no ${String(name)} model`);
   };
-  const [paymentDb, creditDb, expenseDb, salaryDb] = [ask('payment'), ask('bankCredit'), ask('expense'), ask('payrollLine')];
-  const [paymentHit, creditHit, expense, salary] = await Promise.all([
+  const [paymentDb, creditDb, expenseDb, salaryDb, settlementDb] = [ask('payment'), ask('bankCredit'), ask('expense'), ask('payrollLine'), ask('staffSettlement')];
+  const [paymentHit, creditHit, expense, salary, settlement] = await Promise.all([
     paymentDb ? paymentDb.findFirst({ where: { bankUtr: utr, ...(allow.paymentId ? { NOT: { id: allow.paymentId } } : {}) }, select: { id: true, code: true } }) : null,
     creditDb
       ? creditDb.findFirst({
@@ -43,6 +44,7 @@ export async function assertUtrUnused(
       : null,
     expenseDb ? expenseDb.findFirst({ where: { paymentReference: utr, status: 'paid', NOT: { paidFrom: 'cash' } }, select: { code: true } }) : null,
     salaryDb ? salaryDb.findFirst({ where: { utr }, select: { staffCode: true } }) : null,
+    settlementDb ? settlementDb.findFirst({ where: { paidRef: utr }, select: { id: true } }) : null,
   ]);
   // The records allowed to carry this UTR never count (checked again here, not only in the query).
   const payment = paymentHit && paymentHit.id !== allow.paymentId ? paymentHit : null;
@@ -57,7 +59,9 @@ export async function assertUtrUnused(
         ? `expense ${expense.code}`
         : salary
           ? `the salary of ${salary.staffCode}`
-          : null;
+          : settlement
+            ? 'a final settlement'
+            : null;
   if (where) throw utrUsed(utr, where);
 }
 

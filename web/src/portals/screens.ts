@@ -63,6 +63,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Team-Devices', path: 'team/devices', title: 'screen.C-Team-Devices' },
   { id: 'C-Team-Leave', path: 'team/leave', title: 'screen.C-Team-Leave' },
   { id: 'C-Team-Salaries', path: 'team/salaries', title: 'screen.C-Team-Salaries' },
+  // HR wave 4: approve a leaver's full and final settlement.
+  { id: 'C-Team-Settlements', path: 'team/settlements', title: 'screen.C-Team-Settlements' },
   { id: 'C-LoginCodes', path: 'login-codes', title: 'screen.C-LoginCodes' },
   // 10 Dec 2026: the CEO adds, replaces and removes TeleCMI calling agents (no secret edit, no restart).
   { id: 'C-CallAgents', path: 'call-agents', title: 'screen.C-CallAgents' },
@@ -215,6 +217,7 @@ export const hrScreens: readonly ScreenDef[] = [
   { id: 'HR-Training', path: 'training', title: 'screen.HR-Training' },
   { id: 'HR-Onboarding', path: 'onboarding', title: 'screen.HR-Onboarding' },
   { id: 'HR-Complaints', path: 'complaints', title: 'screen.HR-Complaints' },
+  { id: 'HR-Exits', path: 'exits', title: 'screen.HR-Exits' },
   { id: 'HR-Person', path: 'people/:id', title: 'screen.HR-Person' },
   { id: 'HR-Letters', path: 'letters', title: 'screen.HR-Letters' },
   { id: 'HR-Policies', path: 'policies', title: 'screen.HR-Policies' },
@@ -243,6 +246,7 @@ export const financeScreens: readonly ScreenDef[] = [
   { id: 'FN-Payouts', path: 'payouts', title: 'screen.FN-Payouts' },
   { id: 'FN-Expenses', path: 'expenses', title: 'screen.FN-Expenses' },
   { id: 'FN-Salaries', path: 'salaries', title: 'screen.FN-Salaries' },
+  { id: 'FN-Settlements', path: 'settlements', title: 'screen.FN-Settlements' },
   { id: 'FN-Bank', path: 'bank', title: 'screen.FN-Bank' },
   { id: 'FN-Tax', path: 'tax', title: 'screen.FN-Tax' },
   { id: 'FN-Limits', path: 'limits', title: 'screen.FN-Limits' },

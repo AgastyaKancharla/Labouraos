@@ -126,3 +126,58 @@ export interface HrBoardResponse {
   total: number;
   rows: HrBoardRow[];
 }
+
+/** GET /hr/exits and GET /hr/exits/:id (HR wave 4). The settlement is a status and a due date: never an amount. */
+export type HrSettlementStatus = 'not_started' | 'prepared' | 'approved' | 'paid';
+
+export interface HrExit {
+  id: string;
+  staff: { id: string; code: string; name: string; role: string; status: string };
+  reasonCategory: string;
+  resignedOn: string | null;
+  noticeDays: number;
+  lastWorkingDay: string;
+  noticeOutcome: string;
+  status: 'in_progress' | 'settled' | 'closed';
+  interview: { answers: Record<string, number>; comment: string | null } | null;
+  rehireMark: 'eligible' | 'not_eligible' | 'review' | null;
+  settledOn: string | null;
+  closedOn: string | null;
+  settlement: { status: HrSettlementStatus; dueOn: string; late: boolean };
+  lettersDueOn: string;
+  checklist: { required: number; done: number; late: number } | null;
+  checklistPath: string;
+  interviewQuestions?: { key: string; label: string }[];
+}
+
+export interface HrExitsResponse {
+  total: number;
+  rows: HrExit[];
+}
+
+export const EXIT_REASON_NAME: Record<string, string> = {
+  resignation: 'Resignation',
+  end_of_probation: 'End of probation',
+  termination: 'Termination',
+  absconding: 'Absconding',
+  other: 'Other',
+};
+
+export const NOTICE_OUTCOME_NAME: Record<string, string> = {
+  served: 'Notice served',
+  shortened: 'Notice shortened by the company',
+  pay_in_lieu: 'Pay in lieu of notice',
+};
+
+export const REHIRE_NAME: Record<string, string> = {
+  eligible: 'Eligible to rehire',
+  not_eligible: 'Not eligible',
+  review: 'Ask the CEO first',
+};
+
+export const SETTLEMENT_NAME: Record<HrSettlementStatus, string> = {
+  not_started: 'Not started',
+  prepared: 'Prepared',
+  approved: 'Approved',
+  paid: 'Paid',
+};

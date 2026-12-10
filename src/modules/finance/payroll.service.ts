@@ -97,6 +97,27 @@ export interface SheetRow {
   line: { id: string; status: string; paidAt: string | null; utrLast4: string | null; paidFrom: string | null } | null;
 }
 
+/** One leaver's pay for the month of their last working day (`PayrollService.leaverMonthPay`). */
+export interface LeaverMonthPay {
+  month: string;
+  /** The first day on staff, null when the person never started (nothing earned). */
+  joinedDay: string | null;
+  /** The monthly salary in force that month, null when none was ever set. */
+  monthlyPaise: number | null;
+  salaryDays: number;
+  /** That month's sheet already has the person's line. */
+  onSheet: boolean;
+  paidDays: number;
+  lossOfPayDays: number;
+  earnedPaise: number;
+  pfPaise: number;
+  esiPaise: number;
+  professionalTaxPaise: number;
+  lwfPaise: number;
+  /** Days up to the last working day whose attendance is still open (not final). */
+  openDays: string[];
+}
+
 const SALARY_ROLES = ATTENDANCE_ROLES;
 const ROLE_LABEL: Record<string, string> = {
   call_agent: 'Call agent',
@@ -747,7 +768,10 @@ export class PayrollService {
     const statutoryConfig = await this.statutory.configFor(month);
     const yesterday = istDay(new Date(now.getTime() - 24 * 3600_000));
     const upTo = monthDays(month).last < yesterday ? monthDays(month).last : yesterday;
-    const people = await this.candidates(month);
+    // A leaver whose final settlement already carries this month's pay is left off the sheet (HR wave 4):
+    // the settlement pays those days, so the sheet never pays them a second time.
+    const settledElsewhere = await this.settlementCarries(month);
+    const people = (await this.candidates(month)).filter((p) => !settledElsewhere.has(p.id));
     const [joined, away] = await Promise.all([this.joinedDays(people), this.awayPeriods(people)]);
     const salaries = await this.salariesFor(people.map((p) => p.id), month);
     const attendance = await this.attendanceFor(people.map((p) => p.id), month);
@@ -780,6 +804,56 @@ export class PayrollService {
     }
     rows.sort((a, b) => a.staffCode.localeCompare(b.staffCode));
     return { rows, missingSalary, openDays, salaryDays, corrections, correctionRunIds: stored.runIds, rules: { weeklyOffDays, fullDayMinutes, goLiveDay: goLiveDayOf(policy) }, statutoryApplied: STATUTORY_KINDS.filter((k) => statutoryConfig[k] !== null) };
+  }
+
+  /** People whose final settlement carries the pay of this month (HR wave 4): they are not on the month's sheet. */
+  private async settlementCarries(month: string): Promise<Set<string>> {
+    const rows = await this.prisma.staffSettlement.findMany({ where: { salaryMonth: month }, select: { staffId: true } });
+    return new Set(rows.map((r) => r.staffId));
+  }
+
+  /**
+   * One leaver's pay for the month of their last working day, worked out exactly as the salary sheet works it
+   * out (same days, same loss of pay, same statutory switches) with the person counted as on the staff up to and
+   * including the last working day, whether or not the account has been closed yet. Used by the final
+   * settlement (HR wave 4); it writes nothing. `onSheet` says that month's sheet already has the person's line,
+   * so the settlement must not pay those days again.
+   */
+  async leaverMonthPay(staffId: string, lastDay: string, now: Date): Promise<LeaverMonthPay> {
+    const month = lastDay.slice(0, 7);
+    const person = await this.prisma.staff.findUnique({ where: { id: staffId }, select: PERSON_SELECT });
+    if (!person) throw new NotFoundException('Staff member not found');
+    const policy = await this.pricing.current();
+    const salaryDays = salaryDaysFor(policy.payrollSalaryDays);
+    const fullDayMinutes = Math.max(1, Math.round(policy.productionHoursFullDay * 60));
+    const { working, holidays, holidayDays } = await this.workingDayKeys(month, [...policy.weeklyOffDays]);
+    const statutoryConfig = await this.statutory.configFor(month);
+    const monthly = (await this.salariesFor([person.id], month)).get(person.id) ?? null;
+    const onSheet = Boolean(await this.prisma.payrollLine.findFirst({ where: { staffId: person.id, run: { month } }, select: { id: true } }));
+    const [joined, away] = await Promise.all([this.joinedDays([person]), this.awayPeriods([person])]);
+    const joinedDay = joined.get(person.id) ?? null;
+    const base = { month, joinedDay, monthlyPaise: monthly, salaryDays, onSheet, paidDays: 0, lossOfPayDays: 0, earnedPaise: 0, pfPaise: 0, esiPaise: 0, professionalTaxPaise: 0, lwfPaise: 0, openDays: [] as string[] };
+    if (!joinedDay || monthly === null) return base;
+    // The days after the last working day are away, whatever the account says (it may still be open).
+    const awayFromLastDay: AwayPeriod[] = [...(away.get(person.id) ?? []), { leftDay: lastDay, returnedDay: null }];
+    const attendance = await this.attendanceFor([person.id], month);
+    const yesterday = istDay(new Date(now.getTime() - 24 * 3600_000));
+    const upTo = lastDay < yesterday ? lastDay : yesterday;
+    const pm = this.personMonth(attendance.get(person.id) ?? [], joinedDay, awayFromLastDay, working, holidayDays, upTo, goLiveDayOf(policy));
+    if (pm.employed.length === 0) return { ...base, joinedDay, openDays: pm.open };
+    const row = this.rowFor(person, month, monthly, pm, salaryDays, fullDayMinutes, working, holidays, { paise: 0, note: null }, statutoryConfig);
+    return {
+      ...base,
+      paidDays: row.paidDays,
+      lossOfPayDays: row.lossOfPayDays,
+      // What the days on staff earned after loss of pay and shortfall (statutory lines come off this).
+      earnedPaise: Math.max(0, row.grossPaise - row.notEmployedPaise - row.lossOfPayPaise - row.shortfallPaise),
+      pfPaise: row.pfPaise,
+      esiPaise: row.esiPaise,
+      professionalTaxPaise: row.professionalTaxPaise,
+      lwfPaise: row.lwfPaise,
+      openDays: pm.open,
+    };
   }
 
   private rowFromLine(line: PayrollLine): SheetRow {

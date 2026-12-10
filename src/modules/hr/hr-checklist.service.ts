@@ -2,10 +2,10 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
+import { loadDueCalendar } from './due-calendar';
 import { CHECKLIST_ROLES } from './joining-checklist';
 import { DocRow, HrActor, ProfileRow, checklistView, parseDay, parseText } from './hr-people.service';
 import {
-  CALENDAR_REACH_DAYS,
   ChecklistFacts,
   ChecklistList,
   ChecklistView,
@@ -190,11 +190,20 @@ export class HrChecklistService {
   }
 
   private async calendar(now: Date): Promise<DueCalendar> {
-    const policy = await this.pricing.current();
-    const from = addCalendarDays(istDate(now), -ONBOARDING_WINDOW_DAYS);
-    const to = addCalendarDays(istDate(now), CALENDAR_REACH_DAYS + 366);
-    const holidays = await this.prisma.holiday.findMany({ where: { date: { gte: from, lte: to } }, select: { date: true } });
-    return { weeklyOffDays: policy.weeklyOffDays, holidays: new Set(holidays.map((h) => h.date.toISOString().slice(0, 10))) };
+    return loadDueCalendar(this.prisma, this.pricing, now);
+  }
+
+  /** The exit checklist's progress for several people (the exit list shows it). */
+  async exitProgress(staffIds: string[], now: Date): Promise<Map<string, { required: number; done: number; late: number }>> {
+    const out = new Map<string, { required: number; done: number; late: number }>();
+    if (!staffIds.length) return out;
+    const people = await this.prisma.staff.findMany({ where: { id: { in: staffIds } }, select: { id: true, code: true, name: true, role: true, status: true, joinedOn: true, deactivatedAt: true } });
+    const views = await this.viewsFor(people, now);
+    for (const p of people) {
+      const v = views.get(p.id)?.exit;
+      if (v) out.set(p.id, { required: v.requiredCount, done: v.requiredDone, late: v.lateCount });
+    }
+    return out;
   }
 
   /** Both lists for each person, from a handful of queries (not one per person). */
