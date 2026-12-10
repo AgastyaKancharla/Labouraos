@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT } from '../lib/api/client';
 import { setCallInProgress } from '../lib/staleBuild';
 import { useNow } from '../lib/useNow';
+import { claimPhoneTab, hasTabLock } from './tabLock';
 import {
   ENDED_CALL_KEEP_MS,
   NO_TRANSFER,
@@ -153,6 +154,8 @@ export function PhoneProvider({
 }) {
   const [state, setState] = useState<PhoneState>({ kind: 'off' });
   const [attempt, setAttempt] = useState(0);
+  // null until it is known whether this tab owns the phone; a browser without tab locks owns it at once.
+  const [ownsPhone, setOwnsPhone] = useState<boolean | null>(() => (hasTabLock() ? null : true));
   const [liveSince, setLiveSince] = useState<number | null>(null);
   const [callRecordId, setCallRecordId] = useState<string | null>(null);
   const [keysSent, setKeysSent] = useState('');
@@ -235,7 +238,14 @@ export function PhoneProvider({
   }, [inCall]);
   useEffect(() => () => setCallInProgress(false), []);
 
+  useEffect(() => claimPhoneTab(() => setOwnsPhone(true), () => setOwnsPhone(false)), []);
+
   useEffect(() => {
+    if (ownsPhone === null) return;
+    if (ownsPhone === false) {
+      setState({ kind: 'problem', reason: 'othertab' });
+      return;
+    }
     let cancelled = false;
     let phone: PhoneEngine | null = null;
     (async () => {
@@ -327,7 +337,7 @@ export function PhoneProvider({
       }
       engine.current = null;
     };
-  }, [engineFactory, displayName, attempt]);
+  }, [engineFactory, displayName, attempt, ownsPhone]);
 
   const actions = useMemo<PhoneActions>(() => {
     const live = (change: (s: Extract<PhoneState, { kind: 'live' }>) => PhoneState) =>

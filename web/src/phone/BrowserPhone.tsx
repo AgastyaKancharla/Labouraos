@@ -86,7 +86,7 @@ function PhoneBar() {
       {state.kind === 'problem' && (
         <>
           <span>{t(`phone.problem.${state.reason}`)}</span>
-          {state.reason !== 'unavailable' && (
+          {state.reason !== 'unavailable' && state.reason !== 'othertab' && (
             <button type="button" className="btn bs lb-btn" onClick={actions.retry}>
               {t('phone.retry')}
             </button>
