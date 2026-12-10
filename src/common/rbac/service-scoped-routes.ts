@@ -685,6 +685,32 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     proof: "// audit chat staff door post: another team's audit is 404",
   },
 
+  'MyQualityController.review': {
+    reason: "An agent asks for a review only of an audit of his own calls that was shared with him (staffId = the signed-in person and sharedAt passed), once and inside the flag window; another agent's audit and an unknown id are 404 and nothing is written.",
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review ask: another agent's audit is 404",
+  },
+  'QualityReviewController.detail': {
+    reason: "A Team Lead sees a review only of his own team's agents, of an audit he wrote or one he decides (QualityReviewService.side); another team's review is 404.",
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review scope: another team's review is 404",
+  },
+  'QualityReviewController.decide': {
+    reason: 'Only the stored decider decides, and only while he is active and the agent is still in his scope (checked on every request); anyone else in the review is 403, outside it 404.',
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review decide: the Team Lead who wrote the audit is 403",
+  },
+  'QualityReviewController.agree': {
+    reason: "Only the agent's own Team Lead (OwnTeam) agrees; another Team Lead's is 404.",
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review agree: another team's Team Lead is 404",
+  },
+  'QualityReviewController.escalate': {
+    reason: "Only the agent's own Team Lead (OwnTeam) sends a decided review to the Manager, within 2 working days of the decision; another team's Team Lead is 404.",
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review escalate: another team's Team Lead is 404",
+  },
+
   // ---------------------------------------------------------------- app sign-ups (customer app)
   'SignupTrackerController.reassign': {
     reason: "A Team Lead moves only their own team's sign-ups (OwnTeam: assigned agent, else the record's registering agent) and only to their own call agents; a no-team sign-up is for Managers and the CEO.",

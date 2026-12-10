@@ -59,6 +59,8 @@ const TYPE: Record<string, string> = {
   quality_agent_audited: 'Quality',
   quality_coaching_due: 'Quality',
   quality_recheck_due: 'Quality',
+  quality_review_opened: 'Quality',
+  quality_review_decided: 'Quality',
   payment_link_after_id: 'Other',
   system_problem: 'Attendance',
 };
