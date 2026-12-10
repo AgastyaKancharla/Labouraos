@@ -18,6 +18,8 @@ import { LiveEventsService } from '../../common/live/live-events.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { AttendanceClock } from './attendance-clock';
 import {
+  AFTER_CALL_HOLD_GRACE_MS,
+  AFTER_CALL_HOLD_MAX_MS,
   AFTER_CALL_NOTES_MS,
   BREAK_STATUSES,
   IDLE_PROMPT_MINUTES,
@@ -882,6 +884,24 @@ export class AttendanceService implements OnApplicationBootstrap {
     await this.switchStatus(day.id, staffId, before ?? 'available', 'phone_system', now);
   }
 
+  /**
+   * 10 Dec 2026: the console says every 30 seconds that a form opened from the call is still
+   * unsaved. After-call work then stays (90 seconds past the last sign, never more than 10
+   * minutes after the call ended) so the next call does not ring mid-form. Any other status is
+   * left alone; true when the hold was taken.
+   */
+  async holdAfterCallWork(staffId: string): Promise<{ held: boolean }> {
+    const now = this.clock.now();
+    await this.applyAutomatic(staffId, now);
+    const day = await this.findOpenDay(staffId, now);
+    if (!day) return { held: false };
+    const current = await this.openSegment(day.id);
+    if (current?.status !== 'after_call_notes') return { held: false };
+    if (now.getTime() >= current.startedAt.getTime() + AFTER_CALL_HOLD_MAX_MS) return { held: false };
+    await this.prisma.attendanceDay.update({ where: { id: day.id }, data: { afterCallHoldAt: now } });
+    return { held: true };
+  }
+
   async isAvailable(staffId: string): Promise<boolean> {
     const now = this.clock.now();
     await this.applyAutomatic(staffId, now);
@@ -1002,7 +1022,7 @@ export class AttendanceService implements OnApplicationBootstrap {
       return;
     }
     if (current.status === 'after_call_notes') {
-      const backAt = new Date(current.startedAt.getTime() + AFTER_CALL_NOTES_MS);
+      const backAt = afterCallEndsAt(current.startedAt, day.afterCallHoldAt);
       if (now.getTime() >= backAt.getTime()) {
         // Back to On visit / Travelling when the call came in during a visit, else Available.
         const before = await this.statusBeforeCall(day.id, current.startedAt);
@@ -1429,4 +1449,16 @@ function countedOnce(segments: AttendanceSegment[], now: Date): { segment: Atten
     countedUntil = Math.max(countedUntil, end);
     return { segment, seconds: Math.max(0, Math.floor((end - from) / 1000)), from };
   });
+}
+
+/**
+ * When After-call work that began at `startedAt` ends: 2 minutes, or 90 seconds after the
+ * last "form still open" sign when that is later, but never more than 10 minutes after the call.
+ * A sign from before this After-call work began belongs to an earlier call.
+ */
+export function afterCallEndsAt(startedAt: Date, holdAt: Date | null | undefined): Date {
+  const plain = startedAt.getTime() + AFTER_CALL_NOTES_MS;
+  if (!holdAt || holdAt.getTime() < startedAt.getTime()) return new Date(plain);
+  const held = Math.min(holdAt.getTime() + AFTER_CALL_HOLD_GRACE_MS, startedAt.getTime() + AFTER_CALL_HOLD_MAX_MS);
+  return new Date(Math.max(plain, held));
 }

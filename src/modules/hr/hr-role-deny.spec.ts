@@ -15,6 +15,18 @@ const ADMITTED = [
   'POST /auth/logout',
   // Live updates for the signed-in person.
   'GET /live/events',
+  // Complaints (10 Dec 2026): HR logs a complaint and works the staff complaints routed to it; the service scopes every row.
+  'GET /complaints/',
+  'GET /complaints/summary',
+  'GET /complaints/:id',
+  'POST /complaints/',
+  'POST /complaints/:id/acknowledge',
+  'POST /complaints/:id/note',
+  'POST /complaints/:id/status',
+  'POST /complaints/:id/resolve',
+  'POST /complaints/:id/close',
+  'POST /complaints/:id/reopen',
+  'POST /complaints/:id/reroute',
   // The HR console.
   'GET /hr/overview',
   'GET /hr/people/',

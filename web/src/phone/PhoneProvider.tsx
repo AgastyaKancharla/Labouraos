@@ -17,6 +17,8 @@ import {
   type TransferState,
 } from './phone';
 
+const AFTER_CALL_HOLD_PING_MS = 30_000;
+
 interface BrowserPhoneLogin {
   enabled: boolean;
   userId?: string;
@@ -221,6 +223,18 @@ export function PhoneProvider({
     const timer = window.setTimeout(() => setEndedCall(null), wait);
     return () => window.clearTimeout(timer);
   }, [endedCall]);
+
+  // While "Call ended · Save outcome" is open the agent is still working on the call: tell the server every 30 seconds so
+  // After-call work is kept (up to 10 minutes) and the next call does not ring mid-form.
+  const waitingForOutcome = endedCall !== null;
+  useEffect(() => {
+    if (!waitingForOutcome) return;
+    const ping = () => {
+      void api.post('/attendance/after-call-hold', {}).catch(() => undefined);
+    };
+    const timer = window.setInterval(ping, AFTER_CALL_HOLD_PING_MS);
+    return () => window.clearInterval(timer);
+  }, [waitingForOutcome]);
 
   // A live or ringing call must not be dropped by a reload: no automatic new-version reload (lib/staleBuild.ts), and the
   // browser asks before the tab is closed or reloaded.

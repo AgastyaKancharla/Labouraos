@@ -16,7 +16,7 @@ type Authed = Request & { user: JwtPayload };
  */
 @Controller('quality/audits')
 @UseGuards(JwtAuthGuard, RbacGuard)
-@RequireRoles('team_lead', 'manager', 'ceo')
+@RequireRoles('team_lead', 'manager', 'ceo', 'quality_auditor')
 @UseInterceptors(PiiMaskingInterceptor)
 export class AuditThreadController {
   constructor(private readonly threads: AuditThreadService) {}
@@ -27,7 +27,7 @@ export class AuditThreadController {
 
   /** The thread. Opening it marks it read for the viewer. */
   @Get(':auditId/messages')
-  @RequireRoles('team_lead', 'manager', 'ceo')
+  @RequireRoles('team_lead', 'manager', 'ceo', 'quality_auditor')
   read(@Req() req: Authed, @Param('auditId') auditId: string) {
     return this.threads.read(this.viewer(req), auditId);
   }
@@ -35,7 +35,7 @@ export class AuditThreadController {
   /** `{ text }`, 1 to 500 characters, no phone number. */
   @Post(':auditId/messages')
   @HttpCode(HttpStatus.CREATED)
-  @RequireRoles('team_lead', 'manager', 'ceo')
+  @RequireRoles('team_lead', 'manager', 'ceo', 'quality_auditor')
   post(@Req() req: Authed, @Param('auditId') auditId: string, @Body() body: { text?: string }) {
     return this.threads.post(this.viewer(req), auditId, body, false);
   }

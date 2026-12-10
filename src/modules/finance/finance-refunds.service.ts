@@ -36,6 +36,7 @@ export function refundWhy(
 ): string {
   if (p.type === 'duplicate_refund') return 'paid ₹499 twice';
   if (p.refundKind === ID_NOT_VERIFIED_REFUND_KIND) return ID_NOT_VERIFIED_REFUND_LABEL.toLowerCase();
+  if (p.refundKind === 'bypass_charge') return 'no-bypass charge refunded by the CEO';
   if (p.outsideRules) return 'outside the rules (goodwill)';
   if (p.refundKind === FIRST_HIRE_UNFILLED_REFUND_KIND) return `first hire: no one selected within ${policy.firstHireRefundDays} days`;
   return business ? `no replacement in ${policy.replacementSearchDays} days` : `${policy.jobSeekerGuaranteeDays}-day guarantee ran out`;

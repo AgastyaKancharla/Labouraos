@@ -157,7 +157,7 @@ To update: nothing to do — the app fetches the new version the next time it op
 - **Now:** open the same address in Chrome → menu (⋮) → **Add to Home screen / Install app**.
 - **Later — the APK (no Play Store needed):**
   1. Create a free Expo account and install the tools: `npm install -g eas-cli`, then `eas login`.
-  2. In `field/`, run `eas build:configure` once (creates `eas.json`), and set the API address for phone builds: `EXPO_PUBLIC_API_URL=https://app.laboura.in` (or `expo.extra.apiUrl` in `app.json`).
+  2. `field/eas.json` is already in the repo (profiles `development`, `preview` = installable APK, `production` = store bundle). Every profile points the phone app at `EXPO_PUBLIC_API_URL=https://app.laboura.in`; change it there for a test server. Run `eas init` once to link the Expo account.
   3. Build an installable file: `eas build --platform android --profile preview` (in `eas.json`, the `preview` profile uses `"android": { "buildType": "apk" }`). Expo builds it in the cloud (free plan) and gives a download link.
   4. Send the APK on WhatsApp or copy it by USB; on the phone allow "Install unknown apps" for WhatsApp/Files and open it.
   5. For the Play Store later: `eas build --platform android` (an `.aab`) and `eas submit`, once Laboura's Google Play account exists. For the App Store: `eas build --platform ios` and `eas submit` with the Apple account.

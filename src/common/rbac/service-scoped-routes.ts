@@ -14,6 +14,47 @@ export interface ServiceScopedRoute {
 }
 
 export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
+  // ---------------------------------------------------------------- Complaints (10 Dec 2026)
+  'ComplaintsController.detail': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints detail: another team's complaint is 404",
+  },
+  'ComplaintsController.acknowledge': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints acknowledge: another team's complaint is 404",
+  },
+  'ComplaintsController.note': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints note: another team's complaint is 404",
+  },
+  'ComplaintsController.status': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints status: another team's complaint is 404",
+  },
+  'ComplaintsController.resolve': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints resolve: another team's complaint is 404",
+  },
+  'ComplaintsController.close': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints close: another team's complaint is 404",
+  },
+  'ComplaintsController.reopen': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints reopen: another team's complaint is 404",
+  },
+  'ComplaintsController.reroute': {
+    reason: "A complaint is read or worked only by the people it is with (ComplaintsService.visibleWhere / canAct): its Team Lead or Manager line, Finance, HR or the CEO by routing, and the agent who logged it can read it; anything else is 404 before anything changes.",
+    test: 'modules/complaints/complaints.e2e.spec.ts',
+    proof: "// complaints reroute: another team's complaint is 404",
+  },
   // ---------------------------------------------------------------- WhatsApp conversations and partner leads (rev 202, 21 Nov)
   'WhatsAppInboxController.thread': {
     reason: "A call agent reads only conversations assigned to him; a Team Lead or Manager their team's and the unassigned ones (WhatsAppInboxService.visibleWhere); anything else is 404.",
@@ -683,6 +724,32 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     reason: "Same access check as reading the chat (AuditThreadService.access); another team's or tree's audit is 404 and nothing is written.",
     test: 'modules/quality-feedback/audit-thread.e2e.spec.ts',
     proof: "// audit chat staff door post: another team's audit is 404",
+  },
+
+  'MyQualityController.review': {
+    reason: "An agent asks for a review only of an audit of his own calls that was shared with him (staffId = the signed-in person and sharedAt passed), once and inside the flag window; another agent's audit and an unknown id are 404 and nothing is written.",
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review ask: another agent's audit is 404",
+  },
+  'QualityReviewController.detail': {
+    reason: "A Team Lead sees a review only of his own team's agents, of an audit he wrote or one he decides (QualityReviewService.side); another team's review is 404.",
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review scope: another team's review is 404",
+  },
+  'QualityReviewController.decide': {
+    reason: 'Only the stored decider decides, and only while he is active and the agent is still in his scope (checked on every request); anyone else in the review is 403, outside it 404.',
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review decide: the Team Lead who wrote the audit is 403",
+  },
+  'QualityReviewController.agree': {
+    reason: "Only the agent's own Team Lead (OwnTeam) agrees; another Team Lead's is 404.",
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review agree: another team's Team Lead is 404",
+  },
+  'QualityReviewController.escalate': {
+    reason: "Only the agent's own Team Lead (OwnTeam) sends a decided review to the Manager, within 2 working days of the decision; another team's Team Lead is 404.",
+    test: 'modules/quality-feedback/quality-review.e2e.spec.ts',
+    proof: "// review escalate: another team's Team Lead is 404",
   },
 
   // ---------------------------------------------------------------- app sign-ups (customer app)
