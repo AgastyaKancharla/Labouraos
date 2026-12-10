@@ -11,6 +11,8 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'Main', path: '', title: 'screen.Main' },
   { id: 'C-Reports', path: 'reports', title: 'screen.C-Reports' },
   { id: 'C-Complaints', path: 'complaints', title: 'screen.C-Complaints' },
+  { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
+
   { id: 'JobSeekers', path: 'job-seekers', title: 'screen.JobSeekers' },
   { id: 'C-NearRefund', path: 'job-seekers/near-refund', title: 'screen.C-NearRefund' },
   { id: 'C-JobSeeker', path: 'job-seekers/:id', title: 'screen.C-JobSeeker' },
@@ -120,6 +122,8 @@ export const managerScreens: readonly ScreenDef[] = [
   { id: 'MG-FieldOps', path: 'field-ops', title: 'screen.MG-FieldOps' },
   { id: 'MG-Flags', path: 'flags', title: 'screen.MG-Flags' },
   { id: 'MG-Complaints', path: 'complaints', title: 'screen.MG-Complaints' },
+  { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
+
   // 9 Dec 2026: the Manager's spot checks of any call in his tree (the Team Lead's T-Quality console on /manager/quality).
   { id: 'MG-Quality', path: 'quality', title: 'screen.MG-Quality' },
   { id: 'T-Checks', path: 'checks', title: 'screen.T-Checks' },
@@ -185,6 +189,8 @@ export const teamLeadScreens: readonly ScreenDef[] = [
   { id: 'T-LoginCodes', path: 'login-codes', title: 'screen.T-LoginCodes' },
   { id: 'T-Flags', path: 'flags', title: 'screen.T-Flags' },
   { id: 'T-Complaints', path: 'complaints', title: 'screen.T-Complaints' },
+  { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
+
   { id: 'T-Notifications', path: 'notifications', title: 'screen.T-Notifications' },
   { id: 'CA16-Search', path: 'search', title: 'screen.CA16-Search' },
   // The person's own payslip (CA14g-Payslip, shared): the payslip-ready bell opens it.
@@ -236,6 +242,7 @@ export const callAgentScreens: readonly ScreenDef[] = [
   { id: 'CA03-Home', path: '', title: 'screen.CA03-Home', variants: ["CallAgentConsole"] },
   { id: 'CA10-FollowUps', path: 'follow-ups', title: 'screen.CA10-FollowUps' },
   { id: 'CA-Complaints', path: 'complaints', title: 'screen.CA-Complaints' },
+  { id: 'CA-Playbook', path: 'playbook', title: 'screen.CA-Playbook' },
   { id: 'CA10b-FollowUpAnswer', path: 'follow-ups/:id', title: 'screen.CA10b-FollowUpAnswer' },
   { id: 'CA11-Targets', path: 'targets', title: 'screen.CA11-Targets' },
   { id: 'CA14b-AttendanceActive', path: 'attendance', title: 'screen.CA14b-AttendanceActive', variants: ["CA14-Attendance", "CA14c-OnBreak", "CA14d-DayEnded", "CA14i-Idle"] },

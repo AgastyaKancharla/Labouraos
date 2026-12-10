@@ -54,6 +54,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-CallAgents', label: 'nav.callingAgents', icon: 'callCenter' },
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'C-Complaints', label: 'nav.complaints', icon: 'flags' },
+        { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
         { screen: 'C-System', label: 'nav.systemHealth', icon: 'systemHealth' },
         // Test site only: hidden unless GET /ceo/test-messages/status says test mode is on.
@@ -134,6 +135,7 @@ export const managerSidebar: SidebarConfig = {
       items: [
         { screen: 'MG-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'MG-Complaints', label: 'nav.complaints', icon: 'flags' },
+        { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'MG-Quality', label: 'nav.listenToCalls', icon: 'listenToCalls', badge: { tone: 'gold', source: 'calls-to-review' } },
         { screen: 'T-Checks', label: 'nav.businessChecks', icon: 'businesses' },
         { screen: 'MG-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
@@ -200,6 +202,7 @@ export const teamLeadSidebar: SidebarConfig = {
         { screen: 'T-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
         { screen: 'T-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'T-Complaints', label: 'nav.complaints', icon: 'flags' },
+        { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
       ],
     },
   ],
@@ -223,6 +226,7 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA-MyPartners', label: 'screen.CA-MyPartners', icon: 'referrals' },
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },
         { screen: 'CA-Complaints', label: 'nav.complaints', icon: 'flags' },
+        { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
         { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'CA11-Targets', label: 'screen.CA11-Targets', icon: 'targets' },

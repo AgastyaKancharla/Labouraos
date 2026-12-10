@@ -61,6 +61,7 @@ import { RegistrationDraftModule } from './modules/registration-draft/registrati
 import { ProfileStuckModule } from './modules/profile-stuck/profile-stuck.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { ComplaintsModule } from './modules/complaints/complaints.module';
+import { PlaybookModule } from './modules/playbook/playbook.module';
 import { CompanyPlanModule } from './modules/company-plan/company-plan.module';
 import { TargetSplitHooksModule } from './modules/company-plan/target-split.hooks';
 import { ScreensTeamLeadModule } from './modules/screens-team-lead/screens-team-lead.module';
@@ -140,6 +141,7 @@ import { PublicRateLimitGuard } from './common/http/public-rate-limit.guard';
     ProfileStuckModule,
     RequestsModule,
     ComplaintsModule,
+    PlaybookModule,
     CompanyPlanModule,
     TargetSplitHooksModule,
     ScreensTeamLeadModule,

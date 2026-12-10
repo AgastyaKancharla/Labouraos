@@ -519,6 +519,8 @@ export const en = {
   "screen.HR-Complaints": "Complaints",
   "screen.CA-Complaints": "Complaints",
   "nav.complaints": "Complaints",
+  "nav.playbook": "Playbook",
+  "screen.CA-Playbook": "Playbook",
   "nav.consentAndPrivacy": "Consent & Privacy",
   "nav.systemHealth": "System Health",
   "nav.testMessages": "Test messages",
