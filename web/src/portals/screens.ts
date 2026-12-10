@@ -211,6 +211,7 @@ export const teamLeadScreens: readonly ScreenDef[] = [
 export const hrScreens: readonly ScreenDef[] = [
   { id: 'HR-Home', path: '', title: 'screen.HR-Home' },
   { id: 'HR-People', path: 'people', title: 'screen.HR-People' },
+  { id: 'HR-Training', path: 'training', title: 'screen.HR-Training' },
   { id: 'HR-Onboarding', path: 'onboarding', title: 'screen.HR-Onboarding' },
   { id: 'HR-Complaints', path: 'complaints', title: 'screen.HR-Complaints' },
   { id: 'HR-Person', path: 'people/:id', title: 'screen.HR-Person' },

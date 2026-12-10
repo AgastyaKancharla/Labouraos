@@ -767,6 +767,17 @@ Agastya: "take a corporate approach" — never attendance and paid leave for the
 - A half day of leave is kept: the other half is worked, and the day starts without the confirmation (as before).
 - A cancelled request cannot be overturned (`400`).
 
+## HR training and certification
+
+HR and the CEO only (`@RequireRoles('hr','ceo')`, PII masking and HR audit interceptors on). No money, no personal details.
+
+- `GET/POST /hr/training/courses`, `PUT /hr/training/courses/:id`: a course has a key, a title, a kind (orientation, compliance, skill), the roles it is for, an optional pass mark and an optional validity in months. A course is retired with `{active:false}`, not deleted.
+- `POST /hr/training/assign`: to named people, or `{everyone:true}` for everyone active in the course's roles (the CEO is never assigned). A person who already has the course open is skipped. Due date defaults to 14 days.
+- `GET /hr/training/records?staffId&courseId&status` and `PUT /hr/training/records/:id/complete`: status is worked out (to do, overdue, done, failed, expired). A course with a pass mark needs a score; a pass sets the certificate's expiry. A retake or a renewal is a new assignment; an expired certificate stops showing once a newer passed record exists.
+- `GET /hr/training/summary`: counts for the board.
+- Not built: self-service view of a person's own certificates, sending the training to the Field app, certificate PDFs, and a bell for overdue training.
+
+Screen: HR `HR-Training`.
 ## HR waves 5 and 6: probation, reviews, improvement plans, scorecard
 
 HR and the CEO only; audited; no money in any answer. The CEO's own record is never reachable (404).

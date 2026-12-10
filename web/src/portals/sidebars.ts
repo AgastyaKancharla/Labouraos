@@ -249,6 +249,7 @@ export const hrSidebar: SidebarConfig = {
       items: [
         { screen: 'HR-Home', label: 'nav.hrToday', icon: 'commandCenter' },
         { screen: 'HR-People', label: 'nav.hrPeople', icon: 'teamAndAccess' },
+        { screen: 'HR-Training', label: 'nav.hrTraining', icon: 'teamAndAccess' },
         { screen: 'HR-Probation', label: 'nav.hrProbation', icon: 'attendance' },
         { screen: 'HR-Reviews', label: 'nav.hrReviews', icon: 'targets' },
         { screen: 'HR-Reports', label: 'nav.hrReports', icon: 'reports' },
