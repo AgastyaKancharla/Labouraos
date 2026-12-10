@@ -88,7 +88,7 @@ export const bpEn = {
   'bp.sel.total': 'Total',
   'bp.sel.pay': 'Pay {amount}',
   'bp.sel.upiOrCard': 'UPI or card on the next page',
-  'bp.sel.linkBySms': 'We sent the payment link by WhatsApp or SMS.',
+  'bp.sel.linkBySms': 'We sent the payment link on WhatsApp.',
   'bp.sel.nothingDue': 'No fee is due right now. Pull down to refresh.',
   'bp.sel.coveredByFirstHire': 'Your first hire is covered by the amount you already paid.',
   'bp.sel.comesWith': 'This hire comes with',

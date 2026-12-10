@@ -84,7 +84,7 @@ export const bpTa: Partial<Record<MessageKey, string>> = {
   'bp.sel.total': 'மொத்தம்',
   'bp.sel.pay': '{amount} செலுத்துங்கள்',
   'bp.sel.upiOrCard': 'அடுத்த பக்கத்தில் UPI அல்லது கார்டு',
-  'bp.sel.linkBySms': 'கட்டண இணைப்பை WhatsApp அல்லது SMS மூலம் அனுப்பினோம்.',
+  'bp.sel.linkBySms': 'கட்டண இணைப்பை WhatsApp மூலம் அனுப்பினோம்.',
   'bp.sel.nothingDue': 'இப்போது கட்டணம் இல்லை. புதுப்பிக்க கீழே இழுக்கவும்.',
   'bp.sel.coveredByFirstHire': 'உங்கள் முதல் பணியமர்த்தல் ஏற்கனவே செலுத்திய தொகையில் அடங்கும்.',
   'bp.sel.comesWith': 'இந்த பணியமர்த்தலுடன்',

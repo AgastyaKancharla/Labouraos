@@ -84,7 +84,7 @@ export const bpHi: Partial<Record<MessageKey, string>> = {
   'bp.sel.total': 'कुल',
   'bp.sel.pay': '{amount} दें',
   'bp.sel.upiOrCard': 'अगले पेज पर UPI या कार्ड',
-  'bp.sel.linkBySms': 'भुगतान लिंक WhatsApp या SMS से भेजा गया है।',
+  'bp.sel.linkBySms': 'भुगतान लिंक WhatsApp पर भेजा गया है।',
   'bp.sel.nothingDue': 'अभी कोई फ़ीस बाकी नहीं। ताज़ा करने के लिए नीचे खींचें।',
   'bp.sel.coveredByFirstHire': 'आपकी पहली भर्ती पहले दिए गए पैसे से हो गई।',
   'bp.sel.comesWith': 'इस भर्ती के साथ',

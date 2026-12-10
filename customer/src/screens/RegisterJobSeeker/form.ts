@@ -149,24 +149,3 @@ export function salaryHint(trade: Trade | undefined, d: Pick<JobSeekerDraft, 'sa
   const aboveRange = d.salaryMinPaise !== null && d.salaryMinPaise > trade.salaryMaxPaise;
   return { minPaise: trade.salaryMinPaise, maxPaise: trade.salaryMaxPaise, aboveRange };
 }
-
-/** The picture on a trade's tile in the step-by-step form (by the trade's name; the list itself comes from the server). */
-const TRADE_EMOJI: Record<string, string> = {
-  cook: '🍳',
-  housekeeping: '🧹',
-  'kitchen helper': '🥗',
-  waiter: '🍽️',
-  driver: '🚗',
-  'delivery rider': '🛵',
-  'security guard': '🛡️',
-  electrician: '💡',
-  plumber: '🔧',
-  carpenter: '🪚',
-  painter: '🎨',
-  'ac technician': '❄️',
-  'helper / loader': '📦',
-  'warehouse packer': '🏭',
-  'retail staff': '🛍️',
-  'caretaker / nanny': '👶',
-};
-export const tradeEmoji = (name: string): string => TRADE_EMOJI[name.trim().toLowerCase()] ?? '•';

@@ -33,6 +33,9 @@ export const wizbizTe: Partial<Record<MessageKey, string>> = {
   'wizbiz.sumPapers': 'పత్రాలు',
   'wizbiz.sumPapersAdded': '{n} చేర్చారు',
   'wizbiz.sumPapersNone': 'ఏవీ చేర్చలేదు',
+  'wizbiz.tradeOther': 'ఇతరం',
+  'wizbiz.typeOtherLabel': 'ఇది ఏ రకమైన వ్యాపారం?',
+  'wizbiz.tradeOtherLabel': 'ఈ పని పేరు ఏమిటి?',
   'wizbiz.change': '{what} మార్చండి',
   'wizbiz.next': 'తర్వాత ఏం జరుగుతుంది',
 };

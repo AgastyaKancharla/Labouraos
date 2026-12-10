@@ -84,7 +84,7 @@ export const bpMl: Partial<Record<MessageKey, string>> = {
   'bp.sel.total': 'ആകെ',
   'bp.sel.pay': '{amount} അടയ്ക്കുക',
   'bp.sel.upiOrCard': 'അടുത്ത പേജിൽ UPI അല്ലെങ്കിൽ കാർഡ്',
-  'bp.sel.linkBySms': 'പേയ്മെന്റ് ലിങ്ക് WhatsApp അല്ലെങ്കിൽ SMS വഴി അയച്ചിട്ടുണ്ട്.',
+  'bp.sel.linkBySms': 'പേയ്മെന്റ് ലിങ്ക് WhatsApp വഴി അയച്ചിട്ടുണ്ട്.',
   'bp.sel.nothingDue': 'ഇപ്പോൾ ഫീസ് ഒന്നും അടയ്ക്കാനില്ല. പുതുക്കാൻ താഴേക്ക് വലിക്കുക.',
   'bp.sel.coveredByFirstHire': 'നിങ്ങളുടെ ആദ്യ നിയമനം നേരത്തേ അടച്ച തുകയിൽ ഉൾപ്പെടുന്നു.',
   'bp.sel.comesWith': 'ഈ നിയമനത്തിൽ ഉള്ളത്',

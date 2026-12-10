@@ -31,6 +31,9 @@ export const wizbizEn = {
   'wizbiz.sumPapers': 'Papers',
   'wizbiz.sumPapersAdded': '{n} added',
   'wizbiz.sumPapersNone': 'None added',
+  'wizbiz.tradeOther': 'Other',
+  'wizbiz.typeOtherLabel': 'What kind of business is it?',
+  'wizbiz.tradeOtherLabel': 'What is the job called?',
   'wizbiz.change': 'Change {what}',
   'wizbiz.next': 'What happens next',
 };

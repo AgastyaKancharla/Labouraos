@@ -84,7 +84,7 @@ export const bpTe: Partial<Record<MessageKey, string>> = {
   'bp.sel.total': 'మొత్తం',
   'bp.sel.pay': '{amount} కట్టండి',
   'bp.sel.upiOrCard': 'తదుపరి పేజీలో UPI లేదా కార్డ్',
-  'bp.sel.linkBySms': 'చెల్లింపు లింక్ WhatsApp లేదా SMS ద్వారా పంపాం.',
+  'bp.sel.linkBySms': 'చెల్లింపు లింక్ WhatsApp ద్వారా పంపాం.',
   'bp.sel.nothingDue': 'ఇప్పుడు ఏ ఫీజు బాకీ లేదు. రిఫ్రెష్ చేయడానికి కిందకు లాగండి.',
   'bp.sel.coveredByFirstHire': 'మీ మొదటి నియామకం ఇప్పటికే కట్టిన డబ్బుతో అయిపోయింది.',
   'bp.sel.comesWith': 'ఈ నియామకంతో',

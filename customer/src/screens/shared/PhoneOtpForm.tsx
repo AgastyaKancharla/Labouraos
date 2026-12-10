@@ -18,7 +18,7 @@ interface Props {
  * Used for "Continue with mobile number" and for the number every Google /
  * Apple account must verify before a profile.
  *
- * The tick (proposal 4.5, C7): "Laboura may call, SMS or WhatsApp me to help
+ * The tick (proposal 4.5, C7): "Laboura may call or WhatsApp me to help
  * me finish registering." Owner, 7 Dec 2026: required — "Send OTP" stays greyed
  * out until it is ticked. It is saved on the account (PATCH /me contactMe).
  */
