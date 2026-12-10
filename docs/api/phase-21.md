@@ -764,3 +764,15 @@ Agastya: "take a corporate approach" — never attendance and paid leave for the
 - With the confirmation, under the person's leave lock (`LeaveService.cancelDayForWork`): the day loses its leave; each request covering it loses that date — a one-day request becomes `status: 'cancelled'`, a request starting or ending on it is shortened, one running through it is split (the later days move to a new approved request with the same decision); paid and unpaid days are worked out again from the days, and approved leave of that month on that was unpaid is paid from the day given back (`payFromNewBalance`). Audited per request as `leave.day_cancelled_by_work`; whoever approved the leave gets a `leave_day_cancelled` bell (for your info). The day then starts as usual (Start of day, normal lateness).
 - A half day of leave is kept: the other half is worked, and the day starts without the confirmation (as before).
 - A cancelled request cannot be overturned (`400`).
+
+## HR waves 5 and 6: probation, reviews, improvement plans, scorecard
+
+HR and the CEO only; audited; no money in any answer. The CEO's own record is never reachable (404).
+
+- `GET /hr/performance/probation?withinDays=`: people still on probation, soonest end first, with `daysLeft`, `reminderDue` (14 days) and `overdue`.
+- `GET/POST /hr/performance/people/:id/reviews`: kinds probation, yearly, adhoc; ratings 1 to 5 on five fixed question keys. A probation review needs a `decision`: `confirm` stamps `StaffProfile.confirmedOn`; `extend` needs `extendedTo` (after the current end, at most 3 months later) and moves `probationEndsOn`; `end` is recorded only (the exit itself is the CEO's step). `POST /hr/performance/reviews/:id/share` releases it to the person.
+- `GET/POST /hr/performance/people/:id/pips`, `POST /hr/performance/pips/:id/check-ins`, `PUT /hr/performance/pips/:id/close`: plans run 30 to 60 days, 1 to 5 goals, one running plan per person; closing with `exit` is CEO only.
+- `GET /hr/performance/scorecards?year&month` and `GET /hr/performance/people/:id/scorecard`: attendance days, late minutes, call-quality average and the month's targets as set. Nothing is recomputed; actual against target stays on the manager screens.
+- Not built: Manager/Team Lead writing reviews, the person acknowledging in the Field app, confirmation/extension letters (need lawyer templates), the reminder bell for probation ending (the board shows it).
+
+Screens: HR `HR-Probation`, `HR-Reviews`, `HR-Performance`.

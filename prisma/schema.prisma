@@ -4391,3 +4391,50 @@ model StaffDocument {
   @@unique([staffId, kind])
   @@index([staffId])
 }
+
+/// HR wave 5/6: a review of one person (probation, yearly or ad hoc). Ratings are by fixed question key, 1 to 5.
+/// No money here. A probation review carries the decision (confirm, extend or end); HR/CEO write it.
+model StaffReview {
+  id               String    @id @default(uuid())
+  staffId          String
+  /// probation, yearly, adhoc
+  kind             String
+  /// Free label such as "2026" or "Probation 1" (short)
+  period           String
+  ratings          Json
+  strengths        String?
+  improve          String?
+  /// probation only: confirm, extend, end
+  decision         String?
+  /// extend only: the new probation end date
+  extendedTo       DateTime? @db.Date
+  reviewerStaffId  String
+  /// When the person could first see it (not before HR shares it)
+  sharedAt         DateTime?
+  acknowledgedAt   DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([staffId, createdAt])
+}
+
+/// HR wave 6: a performance improvement plan of 30 to 60 days with weekly check-ins.
+model StaffPip {
+  id           String    @id @default(uuid())
+  staffId      String
+  startsOn     DateTime  @db.Date
+  endsOn       DateTime  @db.Date
+  /// [{ "text": "..." }]
+  goals        Json
+  /// [{ "on": "yyyy-mm-dd", "onTrack": true, "note": "...", "byStaffId": "..." }]
+  checkIns     Json
+  ownerStaffId String
+  /// null while running; passed, extended, exit
+  outcome      String?
+  closedAt     DateTime?
+  createdByStaffId String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([staffId, startsOn])
+}
