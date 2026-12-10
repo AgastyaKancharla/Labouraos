@@ -253,6 +253,13 @@ export const hrSidebar: SidebarConfig = {
         { screen: 'HR-Complaints', label: 'nav.complaints', icon: 'flags' },
       ],
     },
+    {
+      label: 'navSection.hrCases',
+      items: [
+        { screen: 'HR-Discipline', label: 'nav.hrDiscipline', icon: 'flags' },
+        { screen: 'HR-Grievances', label: 'nav.hrGrievances', icon: 'requests' },
+      ],
+    },
   ],
 };
 
