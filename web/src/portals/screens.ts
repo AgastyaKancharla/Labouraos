@@ -61,6 +61,7 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-LoginCodes', path: 'login-codes', title: 'screen.C-LoginCodes' },
   { id: 'C-Audit-Flags', path: 'flags', title: 'screen.C-Audit-Flags' },
   { id: 'C-Privacy', path: 'privacy', title: 'screen.C-Privacy' },
+  { id: 'C-HrLetters', path: 'hr-letters', title: 'screen.C-HrLetters' },
   { id: 'C-System', path: 'system', title: 'screen.C-System' },
   // 4 Dec 2026: messages the pretend WhatsApp / SMS sender sent (test site only; the API is 404 elsewhere).
   { id: 'C-TestMessages', path: 'test-messages', title: 'screen.C-TestMessages' },
@@ -196,6 +197,8 @@ export const hrScreens: readonly ScreenDef[] = [
   { id: 'HR-Home', path: '', title: 'screen.HR-Home' },
   { id: 'HR-People', path: 'people', title: 'screen.HR-People' },
   { id: 'HR-Person', path: 'people/:id', title: 'screen.HR-Person' },
+  { id: 'HR-Letters', path: 'letters', title: 'screen.HR-Letters' },
+  { id: 'HR-Policies', path: 'policies', title: 'screen.HR-Policies' },
 ];
 
 export const financeScreens: readonly ScreenDef[] = [

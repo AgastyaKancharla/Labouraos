@@ -53,6 +53,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },
         { screen: 'C-Privacy', label: 'nav.consentAndPrivacy', icon: 'consentAndPrivacy' },
+        { screen: 'C-HrLetters', label: 'nav.hrLetters', icon: 'reports' },
         { screen: 'C-System', label: 'nav.systemHealth', icon: 'systemHealth' },
         // Test site only: hidden unless GET /ceo/test-messages/status says test mode is on.
         { screen: 'C-TestMessages', label: 'nav.testMessages', icon: 'chat', testOnly: true },
@@ -237,6 +238,8 @@ export const hrSidebar: SidebarConfig = {
       items: [
         { screen: 'HR-Home', label: 'nav.hrToday', icon: 'commandCenter' },
         { screen: 'HR-People', label: 'nav.hrPeople', icon: 'teamAndAccess' },
+        { screen: 'HR-Letters', label: 'nav.hrLetters', icon: 'reports' },
+        { screen: 'HR-Policies', label: 'nav.hrPolicies', icon: 'consentAndPrivacy' },
       ],
     },
   ],

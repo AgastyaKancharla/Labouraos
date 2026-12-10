@@ -22,6 +22,20 @@ const ADMITTED = [
   'PUT /hr/people/:id/profile',
   'PUT /hr/people/:id/documents/:kind',
   'POST /hr/people/:id/reveal',
+  // Letters and policy sign-off (HR wave 3). Not here, on purpose: the CEO-only routes (new wording, approving wording
+  // or a policy, and POST /hr/people/:id/money-letters, the letters that carry pay).
+  'GET /hr/letter-templates',
+  'GET /hr/policies',
+  'GET /hr/policies/pending-count',
+  'GET /hr/letters/:id/file',
+  'POST /hr/letters/:id/acknowledge',
+  'GET /hr/people/:id/letters',
+  'POST /hr/people/:id/letters',
+  'POST /hr/people/:id/letters/preview',
+  'GET /hr/people/:id/policy-acceptances',
+  'POST /hr/people/:id/policy-acceptances',
+  'POST /hr/people/:id/policy-acceptances/scan',
+  'GET /hr/people/:id/policy-acceptances/:acceptanceId/scan',
 ];
 
 describe('the hr role is denied everywhere it was not given', () => {
