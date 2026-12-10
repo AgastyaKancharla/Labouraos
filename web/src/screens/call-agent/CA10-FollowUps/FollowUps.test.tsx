@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -106,5 +106,32 @@ describe('Follow-up answer (CA10b): a request to change an interview time, 4 Dec
     await userEvent.click(screen.getByRole('button', { name: 'Save answer' }));
     await waitFor(() => expect(api.calls('POST /follow-up-tasks/f9/complete')).toHaveLength(1));
     expect(api.calls('POST /follow-up-tasks/f9/complete')[0]!.body).toEqual({ callRecordId: 'c9', answer: 'no_change_needed' });
+  });
+});
+
+describe('Follow-up answer (CA10b): the joining date passed before the fee was paid, 10 Dec 2026', () => {
+  it('asks for the agreed new day, needs it before saving, and sends it with the answer', async () => {
+    const api = mockApi({
+      'GET /call-work/follow-ups/f11': {
+        ...row({ id: 'f11', kind: 'joining_date_agree', businessName: 'Green Leaf Café', call: { purpose: 'follow_up', relatedType: 'follow_up_task', relatedId: 'f11' } }),
+        introducedBusinesses: [],
+      },
+      'GET /call-work/calls/c11': {
+        id: 'c11', code: 'CR-11', subjectType: 'job_seeker', subjectId: 'js5', purpose: 'follow_up', relatedType: 'follow_up_task', relatedId: 'f11',
+        status: 'answered', answered: true, final: false, startedAt: '2026-11-11T05:58:00Z', answeredAt: '2026-11-11T05:58:20Z', endedAt: null,
+        durationSec: null, recorded: true, agentOutcome: null, noAnswer: null, next: null,
+      },
+      'POST /follow-up-tasks/f11/complete': { ok: true },
+    });
+    signInAs('call_agent');
+    renderScreen(<FollowUpAnswer />, { portal: 'call-agent', path: '/call-agent/follow-ups/f11?call=c11', route: '/call-agent/follow-ups/:id', now: NOW });
+    await userEvent.click(await screen.findByLabelText('New joining date agreed'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save answer' }));
+    expect(await screen.findByText('Pick the new joining day you agreed on the call.')).toBeInTheDocument();
+    expect(api.calls('POST /follow-up-tasks/f11/complete')).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/The new joining day/), { target: { value: '2026-11-16' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Save answer' }));
+    await waitFor(() => expect(api.calls('POST /follow-up-tasks/f11/complete')).toHaveLength(1));
+    expect(api.calls('POST /follow-up-tasks/f11/complete')[0]!.body).toEqual({ callRecordId: 'c11', answer: 'new_date_agreed', newJoiningDate: '2026-11-16' });
   });
 });

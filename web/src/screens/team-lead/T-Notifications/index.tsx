@@ -27,6 +27,7 @@ const TYPE: Record<string, string> = {
   request_decided: 'Leave',
   leave_day_cancelled: 'Leave',
   staff_request: 'Requests',
+  complaint: 'Complaints',
   refund_priority: 'Refunds',
   first_interview_overdue: 'Refunds',
   shortage_task: 'Stuck',
@@ -59,6 +60,8 @@ const TYPE: Record<string, string> = {
   quality_agent_audited: 'Quality',
   quality_coaching_due: 'Quality',
   quality_recheck_due: 'Quality',
+  quality_review_opened: 'Quality',
+  quality_review_decided: 'Quality',
   payment_link_after_id: 'Other',
   system_problem: 'Attendance',
 };

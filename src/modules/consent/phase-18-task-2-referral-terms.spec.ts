@@ -11,6 +11,7 @@ import { ConsentService } from './consent.service';
 import { OtpService } from '../../common/otp/otp.service';
 import { MessagingService } from '../message/messaging.service';
 import { PricingService } from '../pricing/pricing.service';
+import { BankStatementImportService } from '../payment/bank-statement-import.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { PaymentService } from '../payment/payment.service';
 import { ReferralController } from '../referral/referral.controller';
@@ -243,6 +244,7 @@ describe('Phase 18 Task 2: Referral partners sign their terms', () => {
           provide: IdService,
           useValue: { generateCode: jest.fn().mockResolvedValue('PAY-00001') },
         },
+        { provide: BankStatementImportService, useValue: {} },
         {
           provide: ReviewFlagService,
           useValue: { raise: jest.fn(), resolve: jest.fn() },
