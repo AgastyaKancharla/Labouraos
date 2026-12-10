@@ -21,6 +21,9 @@ interface Charge {
   reason: string;
   status: 'waiting' | 'paid' | 'cancelled';
   raisedAt: string;
+  /** The refund of a paid charge (one at most), and the signed link to the printable invoice. */
+  refund?: { code: string; status: string; amountPaise: number } | null;
+  invoicePath?: string;
 }
 interface Candidates {
   agreementSigned?: boolean;
@@ -96,6 +99,8 @@ export function BypassChargesCard({ businessId }: { businessId: string }) {
   );
 }
 
+const humanStatus = (status: string) => (status === 'pending' ? 'Waiting' : status.replace(/_/g, ' '));
+
 function Row({ x }: { x: Charge }) {
   return (
     <>
@@ -105,6 +110,36 @@ function Row({ x }: { x: Charge }) {
       <span>
         {x.jobSeeker ? `${x.jobSeeker.code} · ` : ''}hired {formatDateIST(x.hiredOn)} · {formatINR(x.feePaise)} + {formatINR(x.penaltyPaise)} + {formatINR(x.gstPaise)} GST = <b>{formatINR(x.totalPaise)}</b>{' '}
         <StatusPill tone={x.status === 'paid' ? 'good' : x.status === 'cancelled' ? 'muted' : 'warn'}>{x.status === 'paid' ? 'Paid' : x.status === 'cancelled' ? 'Cancelled' : 'Waiting for payment'}</StatusPill>
+        {x.invoicePath && x.status !== 'cancelled' && (
+          <>
+            {' '}
+            <a href={x.invoicePath} target="_blank" rel="noopener noreferrer">Open invoice</a>
+          </>
+        )}
+        {x.refund && (
+          <span style={{ display: 'block', border: 0, padding: '6px 0 0' }}>
+            Refund {x.refund.code} · {formatINR(x.refund.amountPaise)}{' '}
+            <StatusPill tone={['completed', 'succeeded'].includes(x.refund.status) ? 'good' : 'warn'}>{['completed', 'succeeded'].includes(x.refund.status) ? 'Paid' : x.refund.status === 'approved' ? 'Approved · Finance pays it' : humanStatus(x.refund.status)}</StatusPill>
+          </span>
+        )}
+        {x.status === 'paid' && !x.refund && (
+          <span style={{ display: 'block', border: 0, padding: '6px 0 0' }}>
+            <FormAction
+              label="Refund charge"
+              size="compact"
+              variant="danger"
+              title={`Refund ${x.code}`}
+              description="Gives the fee and the penalty back. The GST stays owed. Your reason is kept in the history; this approves the refund and Finance pays it from Refunds."
+              confirmLabel="Refund the charge"
+              fields={[
+                { name: 'amountPaise', kind: 'money', label: 'Amount to refund', required: true, initial: x.feePaise + x.penaltyPaise },
+                { name: 'reason', kind: 'text', label: 'Reason', required: true },
+              ]}
+              run={(v) => api.post(`/bypass-charges/${x.id}/refund`, { amountPaise: v.amountPaise, reason: v.reason })}
+              success="Refund approved · Finance pays it"
+            />
+          </span>
+        )}
         {x.status === 'waiting' && (
           <span style={{ display: 'block', border: 0, padding: '6px 0 0' }}>
             <FormAction

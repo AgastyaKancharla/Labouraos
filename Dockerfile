@@ -1,6 +1,6 @@
-# Laboura server image (used by Fly.io, Mumbai: see deploy/fly/README.md).
-# One image runs both the web server and the worker; fly.production.toml
-# chooses which one by the start command.
+# Laboura server image.
+# One image runs both the web server and the worker; the host's start
+# command chooses which one (PROCESS_ROLE=web / PROCESS_ROLE=worker).
 #
 # The build is the same one Render runs: `npm run build` makes the API (dist/),
 # the staff web app (web/dist) and the Laboura Field web app (field/dist).
@@ -26,5 +26,5 @@ ENV NODE_ENV=production
 ENV PORT=8080
 EXPOSE 8080
 
-# Overridden per process in fly.production.toml.
+# Overridden per process by the host's start command.
 CMD ["npm", "run", "start:prod"]

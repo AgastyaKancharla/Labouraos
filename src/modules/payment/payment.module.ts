@@ -2,6 +2,7 @@ import { BANK_COLLECTION_PROVIDER, NoBankApiProvider } from './bank-collection-p
 import { Module } from '@nestjs/common';
 import { PaymentController } from './payment.controller';
 import { PaymentService } from './payment.service';
+import { BankStatementImportService } from './bank-statement-import.service';
 import { PAYMENT_PROVIDER } from './payment-provider.interface';
 import { MockPaymentProvider } from './mock-payment.provider';
 import { RealPaymentProvider } from './real-payment.provider';
@@ -34,6 +35,7 @@ import { CustomerNotificationModule } from '../customer-notification/customer-no
   ],
   controllers: [PaymentController],
   providers: [
+    BankStatementImportService,
     {
       provide: PAYMENT_PROVIDER,
       useFactory: () => {

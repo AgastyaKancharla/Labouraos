@@ -7,7 +7,7 @@ Written for someone without a terminal: every step is in the Supabase or Render 
 | What | Where it lives | Backed up by | Kept for |
 | --- | --- | --- | --- |
 | All records (staff, job seekers, businesses, payments, audit log) | Supabase Postgres, Singapore | Supabase daily backups (**Pro** plan) | 7 days |
-| Uploaded files (selfies, shop photos, signed agreements, call recordings) | Supabase Storage, four private buckets | **Not** included in database backups (see section 5) | — |
+| Uploaded files (selfies, shop photos, signed agreements, call recordings, staff documents) | Supabase Storage, four private buckets | Nightly copy to a second Supabase project once `BACKUP_SUPABASE_URL` is set (section 5); **not** in the database backups | The copy mirrors the live files |
 | Job queue | Render Key Value | Nothing needed: it holds only waiting jobs. On start, the worker re-registers every scheduled job | — |
 | The application | GitHub (`Labouraos`) | GitHub; Render rebuilds from it | — |
 | Settings and secrets | Render, `laboura-api` → Environment | **You** (see section 4) | — |
@@ -65,7 +65,14 @@ After the first deploy, open Render → `laboura-api` → **Environment**, revea
 
 ## 5. Uploaded files are not in the database backups
 
-Supabase database backups hold only the file list, not the files. A deleted file cannot be brought back by a database restore. Today the only copy of each selfie, shop photo, signed agreement and call recording is in Supabase Storage. Before real data, decide whether to accept this or to add a scheduled copy of the four buckets to a second storage service (ask Claude to set it up).
+Supabase database backups hold only the file list, not the files. A deleted file cannot be brought back by a database restore. Since 10 Dec 2026 a nightly job (**Uploaded files copied to the backup place**, 03:30 India time) copies every file in the four private buckets (selfies, shop photos, signed agreements and staff papers, call recordings) to a **second Supabase project**.
+
+To switch it on: create a second Supabase project (a different one from the live project, ideally another region), then in the Render dashboard set `BACKUP_SUPABASE_URL` and `BACKUP_SUPABASE_SERVICE_ROLE_KEY` on `laboura-api` (the worker reads them from there). With them empty the job does nothing and says so on the Jobs screen. It creates the buckets in the copy itself.
+
+- It copies new and changed files, at most 400 a night and 8 minutes a run; the rest follow the next night (the first run after switching on can take several nights because of the recordings).
+- A file deleted at the source (a retention clean-up, a "delete my data" request) is removed from the copy on the next run. If more than 10% of a bucket (at least 20 files) would go in one run, nothing is removed and the run reports `deleteSkipped`: that looks like a broken list, not a clean-up.
+- A run that could not copy or list something ends as failed on the Jobs screen. Check it after switching on.
+- To get a file back: open the copy project in Supabase, **Storage**, download the file, and upload it to the same bucket and path in the live project.
 
 ## 6. Exercise record
 

@@ -17,12 +17,28 @@ const ADMITTED = [
   'POST /auth/logout',
   // Live updates for the signed-in person.
   'GET /live/events',
+  // Complaints (10 Dec 2026): HR logs a complaint and works the staff complaints routed to it; the service scopes every row.
+  'GET /complaints/',
+  'GET /complaints/summary',
+  'GET /complaints/:id',
+  'POST /complaints/',
+  'POST /complaints/:id/acknowledge',
+  'POST /complaints/:id/note',
+  'POST /complaints/:id/status',
+  'POST /complaints/:id/resolve',
+  'POST /complaints/:id/close',
+  'POST /complaints/:id/reopen',
+  'POST /complaints/:id/reroute',
   // The HR console.
   'GET /hr/overview',
+  'GET /hr/checklists',
   'GET /hr/people/',
   'GET /hr/people/:id',
   'PUT /hr/people/:id/profile',
   'PUT /hr/people/:id/documents/:kind',
+  'POST /hr/people/:id/documents/:kind/file',
+  'GET /hr/people/:id/documents/:kind/file',
+  'DELETE /hr/people/:id/documents/:kind/file',
   'POST /hr/people/:id/reveal',
   // HR cases (plan PR 25-26): discipline and grievances are HR's and the CEO's; the service hides what is about HR itself.
   'GET /hr/discipline/',
@@ -47,6 +63,17 @@ const ADMITTED = [
   'GET /posh/cases/:id',
   'POST /posh/cases/:id/inquiry',
   'POST /posh/cases/:id/conclude',
+  'GET /hr/hiring/openings',
+  'POST /hr/hiring/openings',
+  'POST /hr/hiring/openings/:id/close',
+  'GET /hr/hiring/candidates',
+  'POST /hr/hiring/candidates',
+  'GET /hr/hiring/candidates/:id',
+  'PUT /hr/hiring/candidates/:id/stage',
+  'POST /hr/hiring/candidates/:id/rounds',
+  'PUT /hr/hiring/rounds/:id/result',
+  'GET /hr/people/:id/checklist/:list',
+  'PUT /hr/people/:id/checklist/:list/:key',
 ];
 
 describe('the hr role is denied everywhere it was not given', () => {

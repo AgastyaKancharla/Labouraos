@@ -15,6 +15,7 @@ import { ClaimOverdueJob } from './claim-overdue.job';
 import { JoiningRewardJob } from './joining-reward.job';
 import { PatternFlagsJob } from './pattern-flags.job';
 import { RetentionCleanupJob } from './retention-cleanup.job';
+import { FileBackupJob } from './file-backup.job';
 import { FollowUpJob } from './follow-up.job';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
@@ -121,6 +122,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
     whatsappInbox: WhatsAppInboxJob,
     callWorkSweep: CallWorkSweepJob,
     businessInterviewDay: BusinessInterviewDayJob,
+    fileBackup: FileBackupJob,
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly alerts?: AlertService,
   ) {
@@ -144,6 +146,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
       whatsappInbox: { schedule: () => whatsappInbox.schedule(), run: () => whatsappInbox.process() },
       callWorkSweep: { schedule: () => callWorkSweep.schedule(), run: () => callWorkSweep.process() },
       businessInterviewDay: { schedule: () => businessInterviewDay.schedule(), run: () => businessInterviewDay.process() },
+      fileBackup: { schedule: () => fileBackup.schedule(), run: () => fileBackup.process() },
     };
   }
 

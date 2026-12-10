@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT } from '../lib/api/client';
+import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
 import { setCallInProgress } from '../lib/staleBuild';
 import { useNow } from '../lib/useNow';
+import { claimPhoneTab, hasTabLock } from './tabLock';
 import {
   ENDED_CALL_KEEP_MS,
   NO_TRANSFER,
@@ -10,11 +11,14 @@ import {
   shouldAutoAnswer,
   subjectTypeOfCode,
   type CallContext,
+  type CallSubjectType,
   type CallSubject,
   type EndedCall,
   type PhoneState,
   type TransferState,
 } from './phone';
+
+const AFTER_CALL_HOLD_PING_MS = 30_000;
 
 interface BrowserPhoneLogin {
   enabled: boolean;
@@ -153,6 +157,8 @@ export function PhoneProvider({
 }) {
   const [state, setState] = useState<PhoneState>({ kind: 'off' });
   const [attempt, setAttempt] = useState(0);
+  // null until it is known whether this tab owns the phone; a browser without tab locks owns it at once.
+  const [ownsPhone, setOwnsPhone] = useState<boolean | null>(() => (hasTabLock() ? null : true));
   const [liveSince, setLiveSince] = useState<number | null>(null);
   const [callRecordId, setCallRecordId] = useState<string | null>(null);
   const [keysSent, setKeysSent] = useState('');
@@ -160,6 +166,8 @@ export function PhoneProvider({
   const [endedCall, setEndedCall] = useState<EndedCall | null>(null);
   const contextRef = useRef<CallContext | null>(null);
   contextRef.current = callContext;
+  const endedRef = useRef<EndedCall | null>(null);
+  endedRef.current = endedCall;
   const liveSinceRef = useRef<number | null>(null);
   liveSinceRef.current = liveSince;
   const hintRef = useRef<{ hint: IncomingHint; at: number } | null>(null);
@@ -201,10 +209,23 @@ export function PhoneProvider({
       const id = (e as CustomEvent<{ callRecordId?: string }>).detail?.callRecordId;
       setEndedCall((ended) => (ended && id && ended.callRecordId === id ? null : ended));
     };
+    // A call to a number nobody knew, and this agent has just registered the person: link the call to the new record.
+    const onRegistered = (e: Event) => {
+      const made = (e as CustomEvent<{ subjectType?: CallSubjectType; id?: string; code?: string }>).detail;
+      const call = contextRef.current ?? endedRef.current;
+      const callId = call?.callRecordId;
+      if (!made?.subjectType || !made.id || !made.code || !call || !callId || call.subject?.type) return;
+      void api
+        .post(`/calls/${callId}/subject`, { subjectType: made.subjectType, subjectId: made.id })
+        .then(() => mergeCall(callId, { subject: { type: made.subjectType ?? null, code: made.code ?? null, name: null, last4: call.subject?.last4 ?? null } }))
+        .catch(() => undefined);
+    };
+    window.addEventListener(RECORD_REGISTERED_EVENT, onRegistered);
     window.addEventListener(CALL_PLACED_EVENT, onPlaced);
     window.addEventListener(CALL_CREATED_EVENT, onCreated);
     window.addEventListener(CALL_OUTCOME_SAVED_EVENT, onOutcomeSaved);
     return () => {
+      window.removeEventListener(RECORD_REGISTERED_EVENT, onRegistered);
       window.removeEventListener(CALL_PLACED_EVENT, onPlaced);
       window.removeEventListener(CALL_CREATED_EVENT, onCreated);
       window.removeEventListener(CALL_OUTCOME_SAVED_EVENT, onOutcomeSaved);
@@ -218,6 +239,18 @@ export function PhoneProvider({
     const timer = window.setTimeout(() => setEndedCall(null), wait);
     return () => window.clearTimeout(timer);
   }, [endedCall]);
+
+  // While "Call ended · Save outcome" is open the agent is still working on the call: tell the server every 30 seconds so
+  // After-call work is kept (up to 10 minutes) and the next call does not ring mid-form.
+  const waitingForOutcome = endedCall !== null;
+  useEffect(() => {
+    if (!waitingForOutcome) return;
+    const ping = () => {
+      void api.post('/attendance/after-call-hold', {}).catch(() => undefined);
+    };
+    const timer = window.setInterval(ping, AFTER_CALL_HOLD_PING_MS);
+    return () => window.clearInterval(timer);
+  }, [waitingForOutcome]);
 
   // A live or ringing call must not be dropped by a reload: no automatic new-version reload (lib/staleBuild.ts), and the
   // browser asks before the tab is closed or reloaded.
@@ -235,7 +268,14 @@ export function PhoneProvider({
   }, [inCall]);
   useEffect(() => () => setCallInProgress(false), []);
 
+  useEffect(() => claimPhoneTab(() => setOwnsPhone(true), () => setOwnsPhone(false)), []);
+
   useEffect(() => {
+    if (ownsPhone === null) return;
+    if (ownsPhone === false) {
+      setState({ kind: 'problem', reason: 'othertab' });
+      return;
+    }
     let cancelled = false;
     let phone: PhoneEngine | null = null;
     (async () => {
@@ -327,7 +367,7 @@ export function PhoneProvider({
       }
       engine.current = null;
     };
-  }, [engineFactory, displayName, attempt]);
+  }, [engineFactory, displayName, attempt, ownsPhone]);
 
   const actions = useMemo<PhoneActions>(() => {
     const live = (change: (s: Extract<PhoneState, { kind: 'live' }>) => PhoneState) =>

@@ -125,7 +125,7 @@ describe('Phase 16 Task 4: Card payments, only when payer chooses card', () => {
       service,
     );
 
-    controller = new PaymentController(service, upiService, {} as never);
+    controller = new PaymentController(service, upiService, {} as never, {} as never);
   });
 
   describe('payByCard logic', () => {

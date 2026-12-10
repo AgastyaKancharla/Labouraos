@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -17,6 +17,23 @@ const person = (over: Record<string, unknown> = {}) => ({
     requiredCount: 3,
     requiredDone: 2,
   },
+  ...over,
+});
+
+const checklist = (list: string, over: Record<string, unknown> = {}) => ({
+  list,
+  started: list === 'onboarding',
+  lastWorkingOn: null,
+  steps: [
+    { key: 'offer_accepted', label: 'Offer accepted', help: null, kind: 'manual', required: true, allowNotNeeded: false, needsDate: false, state: 'open', note: null, onDate: null, dueOn: null, late: false, doneAt: null, detail: null },
+    { key: 'esi_enrolment', label: 'ESI enrolment', help: 'Only if ESI applies', kind: 'auto', required: true, allowNotNeeded: true, needsDate: false, state: 'open', note: null, onDate: null, dueOn: '2026-12-05', late: true, doneAt: null, detail: null },
+    { key: 'login_created', label: 'Login created', help: null, kind: 'auto', required: true, allowNotNeeded: false, needsDate: false, state: 'done', note: null, onDate: null, dueOn: null, late: false, doneAt: null, detail: null },
+  ],
+  requiredCount: 3,
+  requiredDone: 1,
+  openCount: 2,
+  lateCount: 1,
+  complete: false,
   ...over,
 });
 
@@ -73,5 +90,43 @@ describe('HR-Person', () => {
     await userEvent.selectOptions(await screen.findByLabelText('Mark Bank proof (cancelled cheque or passbook page)'), 'received');
     await waitFor(() => expect(api.calls('PUT /hr/people/p1/documents/bank_proof')).toHaveLength(1));
     expect(api.calls('PUT /hr/people/p1/documents/bank_proof')[0]?.body).toEqual({ status: 'received', note: null, expiresOn: null });
+  });
+
+  it('shows the onboarding checklist with the late ESI timer, and HR marks a step done or not needed', async () => {
+    const api = mockApi({
+      'GET /hr/people/p1': person(),
+      'GET /hr/people/p1/checklist/onboarding': checklist('onboarding'),
+      'GET /hr/people/p1/checklist/exit': checklist('exit', { steps: [], requiredCount: 0, requiredDone: 0, openCount: 0, lateCount: 0 }),
+      'PUT /hr/people/p1/checklist/onboarding/offer_accepted': checklist('onboarding'),
+      'PUT /hr/people/p1/checklist/onboarding/esi_enrolment': checklist('onboarding'),
+    });
+    open();
+    expect(await screen.findByText(/Onboarding · 1 of 3 steps done · 1 late/)).toBeInTheDocument();
+    expect(screen.getByText(/Late · was due 2026-12-05/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark Login created done' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Mark Offer accepted done' }));
+    await waitFor(() => expect(api.calls('PUT /hr/people/p1/checklist/onboarding/offer_accepted')).toHaveLength(1));
+    expect(api.calls('PUT /hr/people/p1/checklist/onboarding/offer_accepted')[0]?.body).toEqual({ status: 'done', note: null, onDate: null });
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('Salary above the limit');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark ESI enrolment not needed' }));
+    await waitFor(() => expect(api.calls('PUT /hr/people/p1/checklist/onboarding/esi_enrolment')).toHaveLength(1));
+    expect(api.calls('PUT /hr/people/p1/checklist/onboarding/esi_enrolment')[0]?.body).toEqual({ status: 'not_needed', note: 'Salary above the limit', onDate: null });
+    prompt.mockRestore();
+  });
+
+  it('uploads a scan for a paper and shows Open and Remove once a file is there', async () => {
+    const withFile = person({ joiningFile: { items: [item({ key: 'pan_card', label: 'PAN card copy', state: 'done', status: 'received', hasFile: true, fileName: 'pan.pdf' }), item({ key: 'bank_proof', label: 'Bank proof', hasFile: false })], requiredCount: 2, requiredDone: 1 } });
+    const { fetch: fetchMock } = mockApi({ 'GET /hr/people/p1': withFile, 'POST /hr/people/p1/documents/bank_proof/file': withFile });
+    open();
+    expect(await screen.findByRole('button', { name: 'Open PAN card copy file' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove PAN card copy file' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Bank proof file' })).toBeNull();
+    const input = screen.getByLabelText('Upload Bank proof') as HTMLInputElement;
+    await userEvent.upload(input, new File(['%PDF-1.4 x'], 'bank.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/hr/people/p1/documents/bank_proof/file'))).toBe(true));
+    const call = fetchMock.mock.calls.find((c) => String(c[0]).includes('/documents/bank_proof/file'));
+    const init = call?.[1] as RequestInit;
+    expect(init.method).toBe('POST');
+    expect((init.body as FormData).get('file')).toBeInstanceOf(File);
   });
 });
