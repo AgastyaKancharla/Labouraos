@@ -27,6 +27,7 @@ import { NotificationSweepJob } from './notification-sweep.job';
 import { CustomerPushJob } from './customer-push.job';
 import { SignupTrackerJob } from './signup-tracker.job';
 import { CallWorkSweepJob } from './call-work-sweep.job';
+import { HrRetentionJob } from './hr-retention.job';
 
 /** How often the keeper checks that every schedule is still in Redis. */
 export const DEFAULT_SCHEDULE_CHECK_INTERVAL_MS = 10 * 60 * 1000;
@@ -122,6 +123,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
     whatsappInbox: WhatsAppInboxJob,
     callWorkSweep: CallWorkSweepJob,
     businessInterviewDay: BusinessInterviewDayJob,
+    hrRetention: HrRetentionJob,
     fileBackup: FileBackupJob,
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly alerts?: AlertService,
@@ -146,6 +148,8 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
       whatsappInbox: { schedule: () => whatsappInbox.schedule(), run: () => whatsappInbox.process() },
       callWorkSweep: { schedule: () => callWorkSweep.schedule(), run: () => callWorkSweep.process() },
       businessInterviewDay: { schedule: () => businessInterviewDay.schedule(), run: () => businessInterviewDay.process() },
+      // Run now follows HR_RETENTION_DRY_RUN like the scheduled run (counts only until it is set to 0).
+      hrRetention: { schedule: () => hrRetention.schedule(), run: () => hrRetention.process() },
       fileBackup: { schedule: () => fileBackup.schedule(), run: () => fileBackup.process() },
     };
   }

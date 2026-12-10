@@ -247,6 +247,7 @@ export const hrSidebar: SidebarConfig = {
       items: [
         { screen: 'HR-Home', label: 'nav.hrToday', icon: 'commandCenter' },
         { screen: 'HR-People', label: 'nav.hrPeople', icon: 'teamAndAccess' },
+        { screen: 'HR-Reports', label: 'nav.hrReports', icon: 'reports' },
         { screen: 'HR-Openings', label: 'nav.hrOpenings', icon: 'vacancies' },
         { screen: 'HR-Candidates', label: 'nav.hrCandidates', icon: 'jobSeekers' },
         { screen: 'HR-Onboarding', label: 'nav.hrOnboarding', icon: 'workList' },

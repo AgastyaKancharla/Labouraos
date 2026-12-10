@@ -21,6 +21,7 @@ import { BUSINESS_INTERVIEW_DAY_QUEUE, BUSINESS_INTERVIEW_DAY_SWEEP } from './bu
 import { SIGNUP_TRACKER_QUEUE, SIGNUP_TRACKER_SWEEP } from './signup-tracker.job';
 import { WHATSAPP_INBOX_QUEUE, WHATSAPP_INBOX_SWEEP } from './whatsapp-inbox.job';
 import { CALL_WORK_SWEEP_QUEUE, CALL_WORK_SWEEP } from './call-work-sweep.job';
+import { HR_RETENTION_QUEUE, HR_RETENTION_SWEEP } from './hr-retention.job';
 import { FILE_BACKUP_QUEUE, FILE_BACKUP_SWEEP } from './file-backup.job';
 import { RETENTION_JOB_NAME } from '../modules/retention/retention.service';
 
@@ -48,6 +49,7 @@ describe('Job catalog: every repeating job, as plain data for the schedule keepe
       signupTracker: [SIGNUP_TRACKER_QUEUE, SIGNUP_TRACKER_SWEEP],
       whatsappInbox: [WHATSAPP_INBOX_QUEUE, WHATSAPP_INBOX_SWEEP],
       callWorkSweep: [CALL_WORK_SWEEP_QUEUE, CALL_WORK_SWEEP],
+      hrRetention: [HR_RETENTION_QUEUE, HR_RETENTION_SWEEP],
       fileBackup: [FILE_BACKUP_QUEUE, FILE_BACKUP_SWEEP],
     };
     expect(Object.keys(byKey).sort()).toEqual(Object.keys(expected).sort());
@@ -76,6 +78,7 @@ describe('Job catalog: every repeating job, as plain data for the schedule keepe
       signupTracker: SIGNUP_TRACKER_SWEEP,
       whatsappInbox: WHATSAPP_INBOX_SWEEP,
       callWorkSweep: CALL_WORK_SWEEP,
+      hrRetention: HR_RETENTION_SWEEP,
       fileBackup: FILE_BACKUP_SWEEP,
     };
     for (const entry of JOB_CATALOG) {

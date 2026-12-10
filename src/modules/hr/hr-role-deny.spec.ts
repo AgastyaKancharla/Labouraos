@@ -40,6 +40,15 @@ const ADMITTED = [
   'GET /hr/people/:id/documents/:kind/file',
   'DELETE /hr/people/:id/documents/:kind/file',
   'POST /hr/people/:id/reveal',
+  // HR-Reports: counts and percentages, and their CSV downloads (plan PR 27).
+  'GET /hr/reports/summary',
+  'GET /hr/reports/headcount',
+  'GET /hr/reports/movement',
+  'GET /hr/reports/absenteeism',
+  'GET /hr/reports/leave',
+  'GET /hr/reports/documents',
+  'GET /hr/reports/tenure',
+  'GET /hr/reports/csv/:report',
   // HR cases (plan PR 25-26): discipline and grievances are HR's and the CEO's; the service hides what is about HR itself.
   'GET /hr/discipline/',
   'POST /hr/discipline/',

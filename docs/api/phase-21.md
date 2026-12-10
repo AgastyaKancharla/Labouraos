@@ -767,6 +767,26 @@ Agastya: "take a corporate approach" — never attendance and paid leave for the
 - A half day of leave is kept: the other half is worked, and the day starts without the confirmation (as before).
 - A cancelled request cannot be overturned (`400`).
 
+## HR reports and HR data retention (HR plan PRs 27 and 28, 10 Dec 2026)
+
+Plan: `docs/plans/hr-complete-console-plan-2026-12-09.md` (1.11, 4.2, 5.5, 5.6). Code: `src/modules/hr-reports/`, `src/modules/hr/hr-retention.ts`, `src/jobs/hr-retention.job.ts`. Screen: HR-Reports (`/hr/reports`, "HR numbers").
+
+**Reports** (read-only; `hr` and `ceo` only, everyone else `403`; counts and percentages by role, never a name, code, phone, salary or other money, customer data or the CEO's own record; every call writes the usual `hr.viewed` row). `?month=yyyy-mm` (default this IST month; a future month, a month before 2020 or a malformed one is `400`).
+
+- `GET /hr/reports/summary?month=` — everything below in one answer: `{ month, headcount, movement, absenteeism, leave, documents, tenure }`.
+- `GET /hr/reports/headcount` — by role: `active`, `notSignedInYet`, `deactivated`, plus `total`.
+- `GET /hr/reports/movement?month=` — 12 months ending at `month`: `joiners`, `leavers`, `headcountStart`, `headcountEnd`, `averageHeadcount`, `attritionPercent` (leavers ÷ average headcount × 100, one decimal; `null` with nobody on the books); `byRole` for the chosen month. A "leaver" is a deactivation (`StaffAwayPeriod`, else `Staff.deactivatedAt`); a person who comes back is not a joiner and one who leaves twice counts twice.
+- `GET /hr/reports/absenteeism?month=` — by role: `people`, `workingDays` (full, half, absent and leave days; weekly off, holidays and today's open day are out), `absentDays`, `leaveDays`, `absenteeismPercent` (absent ÷ working × 100; approved leave is not absence). Owner accounts have no attendance and are left out.
+- `GET /hr/reports/leave?month=` — approved leave requests that start in the month, by `kind` (`casual`, `emergency`): `requests`, `days` (approved days), `paidDays`, `unpaidDays`.
+- `GET /hr/reports/documents` — required joining-file items still missing (rejected counts as missing; "not needed" as done), for people who have not left: `people`, `complete`, `incomplete`, `missingItems`, `byRole`, `byItem` (label and count).
+- `GET /hr/reports/tenure?month=` — people on the books on the month's last day (today for the current month) by band: under 3 months, 3 to 6, 6 to 12, 1 to 2 years, 2 years or more (`total` and `byRole`).
+- `GET /hr/reports/csv/:report?month=` — `report` is `headcount`, `movement`, `absenteeism`, `leave`, `documents`, `documents-items` or `tenure` (`404` otherwise). `text/csv` attachment `hr-<report>-<month>.csv`, `Cache-Control: no-store`, formula-safe cells. Audited by `hr.report_downloaded` (report name, month, row count, column names) and, as for every CSV, by the server's list-export row.
+
+**Retention job** `daily-hr-retention` (02:30 IST, after the general clean-up; JOB_CATALOG key `hrRetention`; "Run now" works). Rule (`src/modules/hr/hr-retention.ts`, all periods marked **lawyer to confirm**): the ID, address and police-check papers (`id_proof`, `pan_card`, `driving_licence`, `address_proof`, `police_verification`) of a person whose `Staff.deactivatedAt` is 6 months or more ago lose their free-text `note` and `expiresOn`; the `StaffDocument` row, its `kind` and its `status` stay as history. Other kinds, people still working (or reactivated), payslips, payroll, invoices and every customer record are never touched.
+
+- **Dry run is the default**: `HR_RETENTION_DRY_RUN` unless set to `0`. A dry run counts (`peopleDue`, `documentRowsDue`) and deletes nothing. Set it to `0` on the worker only after the lawyer confirms the periods.
+- Each run writes a `JobRun` row and one audit row `hr.retention_run` (actor `system`, entity `HrRetention`) with counts only: `dryRun`, `filesWired`, `peopleDue`, `documentRowsDue`, `documentRowsCleared`, `filesRemoved`, `failed`; field names `note`, `expiresOn` when rows were cleared. One person at a time; one failing person does not stop the rest.
+- **Not wired yet:** the stored files. `StaffDocument` has no file columns on main; they come with PR #365 (`feat/hr-document-files`). The job already deletes files through a small interface (`HR_DOCUMENT_FILE_REMOVER`, `HrDocumentFileRemover`); until a remover is provided (the private `AgreementDocumentStorage` store, after #365 merges) `filesWired` is `0` and `filesRemoved` is `0`.
 ## HR cases: discipline, grievances, POSH (HR plan PR 25-26, 28 Dec 2026)
 
 Code: `src/modules/hr-cases/`. Migration `20261228143700_hr_cases_discipline_grievance_posh` (additive: `Staff.poshCommittee` default false, tables `StaffDisciplinaryCase`, `StaffGrievance`, `PoshCase`, row level security on). Every time limit lives in `hr-case-limits.ts` and is **provisional, lawyer to confirm** (Q-L5, Q-L8): reply 3 days, hearing notice 2 days, appeal 7 days, grievance 15 days, POSH inquiry 90 days. Free text is 3-300 characters, job only; Aadhaar-shaped numbers, phone numbers and email addresses are 400. Letters are not built: each step is only recorded. Audit rows name the case by id and the fields by name, never a value.
