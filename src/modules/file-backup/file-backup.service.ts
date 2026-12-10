@@ -39,14 +39,13 @@ export interface FileBackupResult {
   perBucket: BucketResult[];
 }
 
-/** The buckets whose files are copied. A bucket that does not exist (yet) is skipped. */
+/** The buckets whose files are copied. A bucket that does not exist (yet) is skipped. Staff papers (HR) live in the agreements bucket under staff-docs/, so they are covered. */
 export function backupBuckets(env: NodeJS.ProcessEnv = process.env): string[] {
   return [
     env.CANDIDATE_PHOTOS_BUCKET || 'candidate-photos',
     env.BUSINESS_PHOTOS_BUCKET || 'business-photos',
     env.AGREEMENTS_BUCKET || 'agreements',
     env.RECORDINGS_BUCKET || 'recordings',
-    env.STAFF_DOCUMENTS_BUCKET || 'staff-documents',
   ];
 }
 

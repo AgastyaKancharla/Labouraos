@@ -133,7 +133,7 @@ describe('File backup', () => {
   });
 
   it('uses the same bucket names as the uploads, with a staff documents bucket', () => {
-    expect(backupBuckets({})).toEqual(['candidate-photos', 'business-photos', 'agreements', 'recordings', 'staff-documents']);
+    expect(backupBuckets({})).toEqual(['candidate-photos', 'business-photos', 'agreements', 'recordings']);
     expect(backupBuckets({ RECORDINGS_BUCKET: 'calls-2' } as NodeJS.ProcessEnv)).toContain('calls-2');
   });
 
@@ -167,7 +167,7 @@ describe('SupabaseObjectStore', () => {
 
   it('a bucket that is not there lists as nothing; another error is raised', async () => {
     const missing = new SupabaseObjectStore('https://x.supabase.co', 'key', (async () => json({ message: 'Bucket not found' }, 404)) as unknown as typeof fetch);
-    await expect(missing.listAll('staff-documents')).resolves.toEqual([]);
+    await expect(missing.listAll('recordings')).resolves.toEqual([]);
     const broken = new SupabaseObjectStore('https://x.supabase.co', 'key', (async () => json({}, 500)) as unknown as typeof fetch);
     await expect(broken.listAll('recordings')).rejects.toThrow(/status 500/);
   });

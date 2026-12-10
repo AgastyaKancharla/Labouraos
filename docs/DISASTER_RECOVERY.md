@@ -7,7 +7,7 @@ Written for someone without a terminal: every step is in the Supabase or Render 
 | What | Where it lives | Backed up by | Kept for |
 | --- | --- | --- | --- |
 | All records (staff, job seekers, businesses, payments, audit log) | Supabase Postgres, Singapore | Supabase daily backups (**Pro** plan) | 7 days |
-| Uploaded files (selfies, shop photos, signed agreements, call recordings, staff documents) | Supabase Storage, five private buckets | Nightly copy to a second Supabase project once `BACKUP_SUPABASE_URL` is set (section 5); **not** in the database backups | The copy mirrors the live files |
+| Uploaded files (selfies, shop photos, signed agreements, call recordings, staff documents) | Supabase Storage, four private buckets | Nightly copy to a second Supabase project once `BACKUP_SUPABASE_URL` is set (section 5); **not** in the database backups | The copy mirrors the live files |
 | Job queue | Render Key Value | Nothing needed: it holds only waiting jobs. On start, the worker re-registers every scheduled job | — |
 | The application | GitHub (`Labouraos`) | GitHub; Render rebuilds from it | — |
 | Settings and secrets | Render, `laboura-api` → Environment | **You** (see section 4) | — |
@@ -65,7 +65,7 @@ After the first deploy, open Render → `laboura-api` → **Environment**, revea
 
 ## 5. Uploaded files are not in the database backups
 
-Supabase database backups hold only the file list, not the files. A deleted file cannot be brought back by a database restore. Since 10 Dec 2026 a nightly job (**Uploaded files copied to the backup place**, 03:30 India time) copies every file in the five private buckets (selfies, shop photos, signed agreements, call recordings, staff documents) to a **second Supabase project**.
+Supabase database backups hold only the file list, not the files. A deleted file cannot be brought back by a database restore. Since 10 Dec 2026 a nightly job (**Uploaded files copied to the backup place**, 03:30 India time) copies every file in the four private buckets (selfies, shop photos, signed agreements and staff papers, call recordings) to a **second Supabase project**.
 
 To switch it on: create a second Supabase project (a different one from the live project, ideally another region), then in the Render dashboard set `BACKUP_SUPABASE_URL` and `BACKUP_SUPABASE_SERVICE_ROLE_KEY` on `laboura-api` (the worker reads them from there). With them empty the job does nothing and says so on the Jobs screen. It creates the buckets in the copy itself.
 
