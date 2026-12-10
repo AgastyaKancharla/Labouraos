@@ -2,6 +2,7 @@ import { linkChannel } from '../message/link-channel';
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -36,6 +37,9 @@ import { PRINTABLE_PAGE_CSP } from '../../common/printable-page';
 import { legalCompanyFrom } from '../legal/legal-document.service';
 import { PricingService } from '../pricing/pricing.service';
 import { maskPublicPhone } from '../job-seeker/registration-journey';
+import { isValidPaymentInvoiceToken } from './payment-invoice-link';
+import { buildPaymentInvoice, paymentHasInvoice } from './payment-invoice';
+import { renderInvoicePage } from '../placement/invoice-page';
 import { mockPaymentToolsAllowed } from './payment-mode';
 import { assertUtrShape } from '../../common/money/utr-registry';
 
@@ -120,6 +124,31 @@ export class PaymentController {
       receiptType: 'registration_receipt',
       note: 'Registration receipt. No GST is added to this fee.',
     };
+  }
+
+  /**
+   * The invoice on a business's own payment (the ₹499 first hire, with or without the guarantee), opened with
+   * a signed link: staff browser tabs carry no login header. A payment id without the token opens nothing.
+   */
+  @Get(':id/invoice')
+  @Public('token page: staff and the business open the first-hire invoice with the signed link token')
+  async getPaymentInvoice(
+    @Param('id') id: string,
+    @Query('token') token: string | undefined,
+    @Headers('accept') accept: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    if (!isValidPaymentInvoiceToken(id, token)) throw new ForbiddenException('This invoice link is not valid');
+    const payment = await this.paymentService.findById(id);
+    if (!paymentHasInvoice(payment)) throw new NotFoundException('This payment has no invoice');
+    const invoice = buildPaymentInvoice(payment, await this.pricing.current());
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('X-Robots-Tag', 'noindex');
+    if (wantsHtml(accept)) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      return renderInvoicePage(invoice);
+    }
+    return invoice;
   }
 
   /**

@@ -46,6 +46,8 @@ export const interviewChangeEn = {
   "iv.fu.ask": "Ask: \"Which time suits you?\"",
   "ca.fua.answer.no_change_needed": "Nothing to change",
   "ca.fua.answer.new_date_agreed": "New joining date agreed",
+  "ca.fua.newDate": "The new joining day",
+  "ca.fua.pickNewDate": "Pick the new joining day you agreed on the call.",
   "pub.offer.timePassed": "This interview time has passed. We'll call you with a new time.",
   "pub.offer.timePassedTitle": "Thank you",
 } as const;

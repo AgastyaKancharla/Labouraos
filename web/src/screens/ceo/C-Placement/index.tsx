@@ -6,6 +6,7 @@ import { SkeletonCard } from '../../../components/Skeleton';
 import { StatusPill } from '../../../components/Badge';
 import { TopBar } from '../../../components/TopBar';
 import { ReportWorkerLeft } from '../../../claims/WorkerLeft';
+import { ChangeJoiningDate } from '../../../placements/ChangeJoiningDate';
 import { api } from '../../../lib/api/client';
 import { formatDateIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
@@ -42,6 +43,9 @@ interface Detail {
   invoices?: { code: string; what: string; amountPaise: number; at: string | null }[];
   feePayment?: Pay | null;
   joinedDate: string | null;
+  /** The agreed joining day, and whether the office may still move it (confirmed, nobody joined yet). */
+  joiningDate?: string | null;
+  canChangeJoiningDate?: boolean;
   joiningCallsAnswered: boolean;
   referral: { partner: { id: string; code: string; name: string }; payment?: Pay | null } | null;
   joiningReward?: Pay | null;
@@ -127,6 +131,7 @@ export default function PlacementDetail() {
         subtitle={subtitle}
         actions={
           <div className="ceo-actions">
+            {d.canChangeJoiningDate && <ChangeJoiningDate placementId={d.id} current={d.joiningDate ?? null} onDone={() => void query.refetch()} />}
             {canReportLeft && <ReportWorkerLeft placementId={d.id} workerName={d.jobSeeker.name} />}
             {d.status === 'awaiting_payment' && d.salaryDifferencePaise != null && (
               <ActionButton
@@ -190,6 +195,7 @@ export default function PlacementDetail() {
                     ],
                   ] as [string, string][])
                 : []),
+              ...(d.joiningDate ? ([['Joining date', formatDateIST(d.joiningDate)]] as [string, string][]) : []),
               ['Joined', d.joinedDate ? `${formatDateIST(d.joinedDate)}${d.joiningCallsAnswered ? ' (calls to both answered)' : ''}` : 'Not yet'],
               ...(ceo
                 ? ([

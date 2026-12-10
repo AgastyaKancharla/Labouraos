@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/Button';
+import { DateField } from '../../../components/fields';
 import { ErrorState } from '../../../components/ErrorState';
 import { SkeletonCard } from '../../../components/Skeleton';
 import { useToast } from '../../../components/Toast';
@@ -9,7 +10,7 @@ import { TopBar } from '../../../components/TopBar';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { formatDayMonthIST } from '../../../lib/format/date';
+import { formatDayMonthIST, istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { useFollowUp, type FollowUpDetail } from '../_lib/api';
@@ -102,6 +103,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
   const [businessId, setBusinessId] = useState(task.introducedBusinesses[0]?.businessId ?? '');
   const [foundOwn, setFoundOwn] = useState(false);
   const [notes, setNotes] = useState('');
+  const [newDate, setNewDate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const timeChange = task.kind === 'interview_time_change';
 
@@ -116,6 +118,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
         answer,
         answerBusinessId: answer === 'working_at_introduced_business' ? businessId : undefined,
         foundOwnJob: answer === 'working_elsewhere' && task.subjectType === 'job_seeker' ? foundOwn : undefined,
+        newJoiningDate: answer === 'new_date_agreed' ? newDate : undefined,
         notes: notes.trim() || undefined,
       }),
     onSuccess: () => {
@@ -130,6 +133,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
     e.preventDefault();
     setError(null);
     if (!answer) return setError(t('ca.call.pickOne'));
+    if (answer === 'new_date_agreed' && !newDate) return setError(t('ca.fua.pickNewDate'));
     if (answer === 'working_at_introduced_business' && !businessId) return setError(t('ca.fua.pickBusiness'));
     save.mutate();
   };
@@ -181,6 +185,7 @@ function WithCall({ task, callId }: { task: FollowUpDetail; callId: string }) {
               {chosen && !chosen.feePaid && <div className="warn">{t('ca.fua.bypass', { business: chosen.name, name: task.name.split(/\s+/)[0] ?? task.name })}</div>}
             </>
           )}
+          {answer === 'new_date_agreed' && <DateField label={t('ca.fua.newDate')} required value={newDate} min={istDateKey(now)} onChange={setNewDate} />}
           {answer === 'working_elsewhere' && task.subjectType === 'job_seeker' && (
             <label className="opt">
               <input type="checkbox" checked={foundOwn} onChange={(e) => setFoundOwn(e.target.checked)} />
