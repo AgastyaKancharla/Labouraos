@@ -115,6 +115,7 @@ describe('Calls, missed calls and follow-ups: own and own team only', () => {
     expect(patch.status).toBe(403);
     expect((await post(`/calls/${ids.callB}/outcome`, tokens.TLA, { agentOutcome: 'interested' })).status).toBe(403);
     expect((await post(`/calls/${ids.callB}/test-mode`, tokens.CAA, { outcome: 'answered' })).status).toBe(403);
+    expect((await post(`/calls/${ids.callB}/subject`, tokens.CAA, { subjectType: 'job_seeker', subjectId: 'JS-X' })).status).toBe(403);
     expect((await get(`/calls/${ids.callB}/recording`, tokens.TLA)).status).toBe(403);
   });
 

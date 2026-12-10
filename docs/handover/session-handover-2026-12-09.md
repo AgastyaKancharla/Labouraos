@@ -26,8 +26,8 @@ No secrets are in this file. The owner types every password, code and card himse
 - **Release 1: Thursday 10 Dec afternoon.** Code freeze and **Release 2: Thursday 23:00 IST**.
 - After the freeze, only launch-blocking fixes: tested on the test server first, deployed by hand after the owner says "ship", and after 7 PM.
 - Database changes in the first month are **additive only**. The one planned exception is the Quality unique-rule change (owner approved; section 6, PR 1 of the feedback plan), and it comes after launch.
-- Hosting: AWS Lightsail Mumbai plus Supabase Pro Mumbai (Lightsail was blocked earlier). Render is the fallback. `main` holds the Fly.io production files.
-- Live setting to check: `OTP_PROVIDER_MODE=off` (WhatsApp-only codes). It is set in `fly.production.toml` and `render.production.yaml`. Check there is no GitHub or Fly secret that overrides it. The startup guard (`src/common/process/no-pretend-otp.ts`) refuses `LABOURA_SETUP=live` with mock or unset.
+- Hosting: AWS Lightsail Mumbai plus Supabase Pro Mumbai (Lightsail was blocked earlier). Render is the fallback. The Fly.io files were removed from the repo on 10 Dec (owner decision); the live settings are in `render.production.yaml`.
+- Live setting to check: `OTP_PROVIDER_MODE=off` (WhatsApp-only codes). It is set in `render.production.yaml`. Check there is no GitHub or host secret that overrides it. The startup guard (`src/common/process/no-pretend-otp.ts`) refuses `LABOURA_SETUP=live` with mock or unset.
 
 ## 4. How to work in the repo
 
@@ -179,4 +179,4 @@ No secrets are in this file. The owner types every password, code and card himse
 - **Code changed on #336 to follow the several-audits-per-call rule from #333:** Q-Queue now shows one "Audited" badge per audit plus "Add my audit"; web quality tests and `quality-auditor.e2e.spec.ts` rewritten (he can read another person's audit, add his own beside it, never change theirs). 36 quality e2e tests pass against a local database.
 - **Not click-tested:** nobody has signed in as the Quality Auditor, HR or used My quality yet. Cloudflare Access still needs `/quality*` and the HR routes.
 - **Not touched:** old PRs #314, #313, #295, #197, #153. New PR **#346** (WhatsApp reminders, 15 idle minutes, app sign-ups get WhatsApp, `registration_stopped` wording changes so Meta needs a resubmission) was opened by the owner account at 00:13 IST and is NOT merged.
-- Open for the owner: which host production runs on (Fly, Lightsail or Render); whether #346 goes in before the Thursday 23:00 freeze.
+- Open for the owner: which host production runs on (Lightsail or Render; Fly is removed); whether #346 goes in before the Thursday 23:00 freeze.

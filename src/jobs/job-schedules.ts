@@ -26,6 +26,8 @@ export const DAILY_JOB_PATTERNS = {
   patternFlags: '0 1 * * *',
   /** Quiet hours: deletes and anonymises records past their keeping period. */
   retentionCleanup: '0 2 * * *',
+  /** After the clean-up, so a file deleted for retention is also removed from the copy the same night. */
+  fileBackup: '30 3 * * *',
   /** Before the working day, so agents see today's follow-up tasks at login. */
   followUp: '0 6 * * *',
   /** N3: after the follow-ups, so Team Leads see today's shortage tasks at login. */

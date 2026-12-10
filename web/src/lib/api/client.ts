@@ -99,6 +99,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}, 
   announceTestMode(parsed);
   announceCallCreated(method, path, parsed);
   announceOutcomeSaved(method, path, body);
+  announceRecordRegistered(method, path, parsed);
   return parsed as T;
 }
 
@@ -124,6 +125,19 @@ function announceOutcomeSaved(method: string, path: string, requestBody: unknown
     if (typeof fromBody === 'string') id = fromBody;
   }
   if (id) window.dispatchEvent(new CustomEvent(CALL_OUTCOME_SAVED_EVENT, { detail: { callRecordId: id } }));
+}
+/**
+ * Sent when this tab registered a job seeker, a business or a referral partner (10 Dec 2026): a call to a number nobody
+ * knew is linked to the person (src/phone/PhoneProvider.tsx). Carries the record's id and code only.
+ */
+export const RECORD_REGISTERED_EVENT = 'laboura:record-registered';
+const REGISTER_PATHS: Record<string, 'job_seeker' | 'business' | 'referral'> = { '/job-seekers': 'job_seeker', '/businesses': 'business', '/referrals': 'referral' };
+function announceRecordRegistered(method: string, path: string, body: unknown): void {
+  if (method !== 'POST' || typeof window === 'undefined') return;
+  const subjectType = REGISTER_PATHS[path.split('?')[0] ?? ''];
+  const created = body as { id?: unknown; code?: unknown } | null;
+  if (!subjectType || typeof created?.id !== 'string' || typeof created.code !== 'string') return;
+  window.dispatchEvent(new CustomEvent(RECORD_REGISTERED_EVENT, { detail: { subjectType, id: created.id, code: created.code } }));
 }
 function announceCallPlaced(method: string, path: string): void {
   if (method !== 'POST' || typeof window === 'undefined') return;

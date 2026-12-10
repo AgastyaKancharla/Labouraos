@@ -7,6 +7,7 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { AuditThreadService } from './audit-thread.service';
 import { MyQualityService } from './my-quality.service';
+import { QualityReviewService } from './quality-review.service';
 
 type Authed = Request & { user: JwtPayload };
 
@@ -22,6 +23,7 @@ export class MyQualityController {
   constructor(
     private readonly quality: MyQualityService,
     private readonly threads: AuditThreadService,
+    private readonly reviews: QualityReviewService,
   ) {}
 
   private actor(req: Authed) {
@@ -56,5 +58,13 @@ export class MyQualityController {
   @RequireRoles('call_agent', 'field_agent')
   message(@Req() req: Authed, @Param('auditId') auditId: string, @Body() body: { text?: string }) {
     return this.threads.post(this.actor(req), auditId, body, true);
+  }
+
+  /** "I think this score is wrong": `{ reason }` (10 to 300 characters, no phone number). Once, within the review window of the audit. */
+  @Post(':auditId/review')
+  @HttpCode(HttpStatus.CREATED)
+  @RequireRoles('call_agent', 'field_agent')
+  review(@Req() req: Authed, @Param('auditId') auditId: string, @Body() body: { reason?: string }) {
+    return this.reviews.request(this.actor(req), auditId, body ?? {});
   }
 }

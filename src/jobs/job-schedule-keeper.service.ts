@@ -15,6 +15,7 @@ import { ClaimOverdueJob } from './claim-overdue.job';
 import { JoiningRewardJob } from './joining-reward.job';
 import { PatternFlagsJob } from './pattern-flags.job';
 import { RetentionCleanupJob } from './retention-cleanup.job';
+import { FileBackupJob } from './file-backup.job';
 import { FollowUpJob } from './follow-up.job';
 import { ShortageTasksJob } from './shortage-tasks.job';
 import { WinBackJob } from './win-back.job';
@@ -123,6 +124,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
     callWorkSweep: CallWorkSweepJob,
     businessInterviewDay: BusinessInterviewDayJob,
     hrRetention: HrRetentionJob,
+    fileBackup: FileBackupJob,
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly alerts?: AlertService,
   ) {
@@ -148,6 +150,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
       businessInterviewDay: { schedule: () => businessInterviewDay.schedule(), run: () => businessInterviewDay.process() },
       // Run now follows HR_RETENTION_DRY_RUN like the scheduled run (counts only until it is set to 0).
       hrRetention: { schedule: () => hrRetention.schedule(), run: () => hrRetention.process() },
+      fileBackup: { schedule: () => fileBackup.schedule(), run: () => fileBackup.process() },
     };
   }
 

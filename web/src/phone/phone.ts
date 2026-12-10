@@ -9,7 +9,7 @@ export type PhoneState =
   | { kind: 'ready' }
   | { kind: 'ringing'; auto: boolean }
   | { kind: 'live'; muted: boolean; held: boolean; transfer: TransferState; /** The agent placed this call (not a caller dialling in): the recording notice is his to say. */ outgoing?: boolean }
-  | { kind: 'problem'; reason: 'microphone' | 'login' | 'network' | 'unavailable' };
+  | { kind: 'problem'; reason: 'microphone' | 'login' | 'network' | 'unavailable' | 'othertab' };
 
 /**
  * A call that rings the browser is answered at once only when this agent asked for it moments ago
