@@ -55,6 +55,7 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Leaderboard', path: 'leaderboard', title: 'screen.C-Leaderboard' },
   { id: 'C-Team', path: 'team', title: 'screen.C-Team' },
   { id: 'C-Teams', path: 'team/teams', title: 'screen.C-Teams' },
+  { id: 'C-HrOpenings', path: 'team/hiring', title: 'screen.C-HrOpenings' },
   { id: 'C-Team-Devices', path: 'team/devices', title: 'screen.C-Team-Devices' },
   { id: 'C-Team-Leave', path: 'team/leave', title: 'screen.C-Team-Leave' },
   { id: 'C-Team-Salaries', path: 'team/salaries', title: 'screen.C-Team-Salaries' },
@@ -196,6 +197,9 @@ export const hrScreens: readonly ScreenDef[] = [
   { id: 'HR-Home', path: '', title: 'screen.HR-Home' },
   { id: 'HR-People', path: 'people', title: 'screen.HR-People' },
   { id: 'HR-Person', path: 'people/:id', title: 'screen.HR-Person' },
+  { id: 'HR-Openings', path: 'openings', title: 'screen.HR-Openings' },
+  { id: 'HR-Candidates', path: 'candidates', title: 'screen.HR-Candidates' },
+  { id: 'HR-Candidate', path: 'candidates/:id', title: 'screen.HR-Candidate' },
 ];
 
 export const financeScreens: readonly ScreenDef[] = [
