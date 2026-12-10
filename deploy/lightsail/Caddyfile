@@ -1,0 +1,27 @@
+# HTTPS front door. Caddy asks Let's Encrypt for a certificate by itself the first time
+# each address is opened, and renews it. Needs: ports 80 and 443 open in the Lightsail
+# firewall, and the DNS records app.laboura.in and field.laboura.in pointing at this server.
+{
+	# No admin port: nothing needs to reconfigure Caddy while it runs.
+	admin off
+}
+
+app.laboura.in, field.laboura.in {
+	encode zstd gzip
+
+	# The app picks Laboura Field by the Host header (FIELD_HOST), so the header must
+	# arrive unchanged: Caddy does that by default.
+	#
+	# TRUST_PROXY_HOPS=1: Caddy is the only proxy in front of the app. Caddy ignores an
+	# X-Forwarded-For sent by the visitor (no trusted_proxies set) and writes the visitor's
+	# own address, so the app sees exactly one entry.
+	# WHEN CLOUDFLARE IS PUT IN FRONT LATER: set TRUST_PROXY_HOPS=2 in the settings files
+	# and add, in the block at the top of this file:
+	#   servers {
+	#       trusted_proxies static <Cloudflare's address ranges>
+	#   }
+	reverse_proxy web:8080 {
+		health_uri /health
+		health_interval 15s
+	}
+}
