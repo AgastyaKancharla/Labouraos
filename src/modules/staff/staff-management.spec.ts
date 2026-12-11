@@ -324,6 +324,27 @@ describe('Phase 8 Task 9: Staff account management', () => {
       await prisma.staffProfile.deleteMany({ where: { staffId: made.staff.id } });
     });
 
+    it('without a joining date sets no probation end (only notice), and entering the date later fills it (Codex #403)', async () => {
+      const at = new Date('2026-12-12T05:00:00.000Z');
+      const body = newHire('call_agent', { teamLeadId: teamLead.id });
+      const made = await staffService.createStaff(body, { sub: ceo.id, role: 'ceo' } as JwtPayload, at);
+      createdStaffIds.push(made.staff.id);
+      const before = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: made.staff.id } });
+      expect(before.probationEndsOn).toBeNull();
+      expect(before.noticeDays).toBe(30);
+
+      await staffService.setJoinedOn(made.staff.id, '2026-12-20', { sub: ceo.id, role: 'ceo' } as JwtPayload, at);
+      const after = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: made.staff.id } });
+      expect(after.probationEndsOn?.toISOString().slice(0, 10)).toBe('2027-01-19');
+
+      // A probation end HR already chose is not moved by a later correction of the joining date.
+      await prisma.staffProfile.update({ where: { staffId: made.staff.id }, data: { probationEndsOn: new Date('2027-03-01T00:00:00.000Z') } });
+      await staffService.setJoinedOn(made.staff.id, '2026-12-21', { sub: ceo.id, role: 'ceo' } as JwtPayload, at);
+      const kept = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: made.staff.id } });
+      expect(kept.probationEndsOn?.toISOString().slice(0, 10)).toBe('2027-03-01');
+      await prisma.staffProfile.deleteMany({ where: { staffId: made.staff.id } });
+    });
+
     it('audit-logs staff creation with actor, before/after and no secrets', async () => {
       const h = await hire('call_agent');
 
