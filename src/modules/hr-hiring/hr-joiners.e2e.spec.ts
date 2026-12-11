@@ -162,6 +162,30 @@ describe('HR create login (joiner requests)', () => {
     expect(JSON.stringify(audits)).not.toMatch(/1800000/);
   });
 
+  it('confirmed pay: pay set earlier on the salary screen is not waiting, a fresh claim blocks, a dead claim can be retried', async () => {
+    const staffId = people.agent.id;
+    await prisma.staffProfile.upsert({ where: { staffId }, create: { staffId, confirmedOn: new Date('2027-01-13T00:00:00Z') }, update: { confirmedOn: new Date('2027-01-13T00:00:00Z') } });
+    const row = await prisma.hrJoinerRequest.create({ data: { name: `Old Flow ${stamp}`, role: 'call_agent', joinedOn: new Date('2026-12-14T00:00:00Z'), status: 'login_created', staffId, probationPaise: 1000000, confirmedPaise: 1500000, requestedByStaffId: people.hr.id, decidedByStaffId: people.ceo.id } });
+    requestIds.push(row.id);
+    const listed = async () => (await request(server()).get('/hr/joiners/confirmed-pay-due').set(as('ceo')).expect(200)).body.rows.map((r: { id: string }) => r.id);
+    expect(await listed()).toContain(row.id);
+    // A salary row at the confirmed amount (set on the salary screen) counts as applied.
+    await prisma.staffSalary.create({ data: { staffId, monthlyPaise: 1500000, effectiveFromMonth: '2027-01', setByStaffId: people.ceo.id } });
+    expect(await listed()).not.toContain(row.id);
+    await prisma.staffSalary.deleteMany({ where: { staffId } });
+    // A claim taken a minute ago (no salary row yet) is in progress: not listed, a second apply is refused.
+    await prisma.hrJoinerRequest.update({ where: { id: row.id }, data: { confirmedPayAppliedAt: new Date(Date.now() - 60_000), confirmedPayAppliedMonth: '2027-01' } });
+    expect(await listed()).not.toContain(row.id);
+    await request(server()).post(`/hr/joiners/${row.id}/apply-confirmed-pay`).set(as('ceo')).send({ effectiveFromMonth: '2027-01' }).expect(409);
+    // A claim older than the stale window with no salary row died half way: listed again and can be applied.
+    await prisma.hrJoinerRequest.update({ where: { id: row.id }, data: { confirmedPayAppliedAt: new Date(Date.now() - 20 * 60_000) } });
+    expect(await listed()).toContain(row.id);
+    await request(server()).post(`/hr/joiners/${row.id}/apply-confirmed-pay`).set(as('ceo')).send({ effectiveFromMonth: '2027-01' }).expect(201);
+    expect((await prisma.staffSalary.findFirstOrThrow({ where: { staffId } })).monthlyPaise).toBe(1500000);
+    expect(await listed()).not.toContain(row.id);
+    await prisma.staffProfile.deleteMany({ where: { staffId } });
+  });
+
   it('a candidate who accepted the offer becomes joined; a used email puts the request back', async () => {
     const candidate = await prisma.hrCandidate.create({ data: { name: `Sita Devi ${stamp}`, role: 'field_agent', source: 'walk_in', stage: 'offer_accepted', createdByStaffId: people.hr.id } });
     candidateIds.push(candidate.id);

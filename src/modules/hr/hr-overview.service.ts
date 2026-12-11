@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PROBATION_REMINDER_DAYS } from '../hr-performance/performance-rules';
+import { pendingConfirmedPay } from '../hr-hiring/confirmed-pay';
 import { HrChecklistService } from './hr-checklist.service';
 
 /** The IST day (yyyy-mm-dd) `days` before `now`, as the UTC date a `joinedOn` column holds. */
@@ -33,8 +34,7 @@ export class HrOverviewService {
     // Not confirmed yet, probation ending within the reminder window (or already past), not deactivated, never the CEO.
     const ending = await this.prisma.staffProfile.findMany({ where: { confirmedOn: null, probationEndsOn: { not: null, lte: reminderUntil } }, select: { staffId: true } });
     const probationEnding = ending.length === 0 ? 0 : await this.prisma.staff.count({ where: { id: { in: ending.map((e) => e.staffId) }, status: { not: 'deactivated' }, role: { not: 'ceo' } } });
-    const waitingRows = await this.prisma.hrJoinerRequest.findMany({ where: { status: 'login_created', staffId: { not: null }, confirmedPaise: { not: null }, confirmedPayAppliedAt: null }, select: { staffId: true } });
-    const confirmedPayWaiting = waitingRows.length === 0 ? 0 : await this.prisma.staffProfile.count({ where: { staffId: { in: waitingRows.map((w) => w.staffId as string) }, confirmedOn: { not: null } } });
+    const confirmedPayWaiting = (await pendingConfirmedPay(this.prisma, now)).rows.length;
     const headcount = { active: 0, notSignedInYet: 0, deactivated: 0 };
     const byRole: Record<string, number> = {};
     for (const row of byStatusRole) {
