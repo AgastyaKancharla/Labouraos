@@ -145,6 +145,24 @@ describe('routes and guards', () => {
     expect(await screen.findByText('You have signed out.')).toBeInTheDocument();
   });
 
+  it('the Matchmaker sidebar item shows only on the matchmaker lane (12 Dec 2026): not for the supply lane, nor for an agent with no lane', async () => {
+    const homeWith = (lane: string | null, present = true) => ({ 'GET /call-work/home': present ? { matchmaker: { lane } } : { matchmaker: null } });
+    const links = async (routes: Record<string, unknown>) => {
+      signInAs('call_agent');
+      mockApi({ ...routes } as never);
+      const { unmount } = renderAt('/call-agent/follow-ups');
+      const nav = await screen.findByRole('navigation', { name: 'Main' });
+      // Let the lane answer arrive before reading the list.
+      await new Promise((r) => setTimeout(r, 50));
+      const names = within(nav).getAllByRole('link').map((a) => a.textContent);
+      unmount();
+      return names;
+    };
+    expect(await links(homeWith('matchmaker'))).toContain('Matchmaker');
+    expect(await links(homeWith('supply', false))).not.toContain('Matchmaker');
+    expect(await links(homeWith(null))).not.toContain('Matchmaker');
+  });
+
   it('public pages need no sign-in, are in English and have no language switcher (rev 193)', async () => {
     mockApi({ 'GET /registration/abc123/status': { otpRequired: true, maskedPhone: '******2345', language: 'kn', registrationComplete: false } });
     renderAt('/p/register/abc123');
