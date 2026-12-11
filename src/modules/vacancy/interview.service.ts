@@ -43,6 +43,7 @@ import { CustomerNotificationHooks } from '../customer-notification/customer-not
 import { agentForJobSeeker, INTERVIEW_NOT_HAPPENING } from './interview-change';
 import { closeTimeChangeTasks, openTimeChangeTask } from './interview-change-task';
 import { joiningDateText } from '../placement/joining-text';
+import { RESULT_RECORDED_ACTION, RESULT_SOURCE_OWNER_LINK, ResultSource } from './interview-result-source';
 
 /** The fixed reasons an owner picks for "not selected" (P05). */
 /** The two messages that carry a confirmed interview's details (the candidate's and the owner's). */
@@ -963,6 +964,7 @@ export class InterviewService {
       otpRequestId: input.otpRequestId,
       recordedByStaffId: null,
       reason: 'Business owner verified by OTP on the business phone',
+      source: RESULT_SOURCE_OWNER_LINK,
     }, interview);
     await this.consentLinks.consumeInterviewActionToken(token, 'owner_result');
     return result;
@@ -981,7 +983,17 @@ export class InterviewService {
       selectedSalaryPaise?: number;
       selectedJoiningDate?: string;
     },
-    meta: { otpRequestId: string | null; recordedByStaffId: string | null; reason: string },
+    meta: {
+      otpRequestId: string | null;
+      recordedByStaffId: string | null;
+      reason: string;
+      /** How it was recorded (stored on the interview and named in the audit row). */
+      source: ResultSource;
+      /** agent_call only: the agent's own answered call the result rests on. */
+      callRecordId?: string | null;
+      /** The agent's note: stored on the interview, never copied into the audit row. */
+      note?: string | null;
+    },
     preloaded?: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
   ) {
     if (!['selected', 'not_selected', 'candidate_no_show'].includes(input.result)) {
@@ -1022,6 +1034,9 @@ export class InterviewService {
           resultOtpRequestId: meta.otpRequestId,
           resultRecordedAt: now,
           resultRecordedByStaffId: meta.recordedByStaffId,
+          resultSource: meta.source,
+          resultCallRecordId: meta.callRecordId ?? null,
+          resultNote: meta.note ?? null,
           selectedSalaryPaise: input.result === 'selected' ? input.selectedSalaryPaise : null,
           selectedJoiningDate: input.result === 'selected' ? joiningDate : null,
           // The candidate may have answered "Did they offer you the job?" first; keep that answer.
@@ -1095,10 +1110,13 @@ export class InterviewService {
       }
     });
     await this.auditService.log({
-      actorId: meta.recordedByStaffId ?? interview.proposedByStaffId, action: 'interview.result_recorded', entityType: 'Interview',
+      actorId: meta.recordedByStaffId ?? interview.proposedByStaffId, action: RESULT_RECORDED_ACTION, entityType: 'Interview',
       entityCode: interview.code, city: interview.business.city,
-      after: { status, result: input.result, resultReason: input.resultReason ?? null, selectedSalaryPaise: input.selectedSalaryPaise ?? null, selectedJoiningDate: joiningDate?.toISOString() ?? null },
-      changedFields: ['status', 'result', 'resultReason', 'resultOtpRequestId', 'resultRecordedAt', 'selectedSalaryPaise', 'selectedJoiningDate'],
+      after: {
+        status, result: input.result, resultReason: input.resultReason ?? null, selectedSalaryPaise: input.selectedSalaryPaise ?? null, selectedJoiningDate: joiningDate?.toISOString() ?? null,
+        resultSource: meta.source, resultCallRecordId: meta.callRecordId ?? null,
+      },
+      changedFields: ['status', 'result', 'resultReason', 'resultOtpRequestId', 'resultRecordedAt', 'selectedSalaryPaise', 'selectedJoiningDate', 'resultSource', 'resultCallRecordId', 'resultNote'],
       reason: meta.reason,
     });
     await this.closeResultReminders(interview.id, input.result);
@@ -1322,7 +1340,8 @@ export class InterviewService {
     };
   }
 
-  private async assertCanResendResultLink(
+  /** Who may act on this interview's result: call agents and the CEO any; a field agent his own; a Team Lead his team's; a Manager his tree's (else 404). */
+  async assertCanResendResultLink(
     interview: { id: string; proposedByStaffId: string; business: { accountAgentId: string | null; leadCreatedByStaffId: string | null } },
     actor: { id: string; role: string },
   ) {

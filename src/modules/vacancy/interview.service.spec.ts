@@ -576,6 +576,49 @@ describe('InterviewService booking', () => {
     expect(hits.recordHit).not.toHaveBeenCalled();
   });
 
+  describe('12 Dec 2026: who recorded a result and how (matchmaker console)', () => {
+    const auditLog = () => (service as unknown as { auditService: { log: jest.Mock } }).auditService.log;
+
+    it('the owner\'s link stores owner_link and the audit row names the source, never a note', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await service.submitOwnerResult('single-use-token', {
+        otpRequestId: 'otp-request-id', otpCode: '123456', result: 'not_selected', resultReason: 'skills',
+      });
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ resultSource: 'owner_link', resultCallRecordId: null, resultNote: null }),
+      }));
+      const row = auditLog().mock.calls.map(([r]) => r).find((r) => r.action === 'interview.result_recorded');
+      expect(row.after).toMatchObject({ resultSource: 'owner_link', resultCallRecordId: null });
+      expect(row.changedFields).toEqual(expect.arrayContaining(['resultSource', 'resultCallRecordId', 'resultNote']));
+    });
+
+    it('an agent\'s call-recorded no-show stores source, call id and note, audits ids only, and the hit fires once', async () => {
+      const past = { ...confirmedInterview(), slotEndsAt: new Date('2026-11-05T05:30:00.000Z') };
+      await service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, {
+        otpRequestId: null, recordedByStaffId: 'call-1', reason: 'Agent recorded the result on his own answered call to the owner, without a code',
+        source: 'agent_call', callRecordId: 'call-record-1', note: 'Owner said he never came, SECRET-NOTE-TEXT',
+      }, past as never);
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ status: 'no_show', result: 'candidate_no_show', resultSource: 'agent_call', resultCallRecordId: 'call-record-1', resultNote: 'Owner said he never came, SECRET-NOTE-TEXT' }),
+      }));
+      expect(hits.recordHit).toHaveBeenCalledTimes(1);
+      expect(hits.recordHit).toHaveBeenCalledWith('seeker-id', 'interview_no_show', undefined, 'system', undefined, { interviewId: 'interview-id' });
+      const row = auditLog().mock.calls.map(([r]) => r).find((r) => r.action === 'interview.result_recorded');
+      expect(row.actorId).toBe('call-1');
+      expect(JSON.stringify(row)).not.toContain('SECRET-NOTE-TEXT');
+      expect(row.after).toMatchObject({ resultSource: 'agent_call', resultCallRecordId: 'call-record-1' });
+    });
+
+    it('a second record changes nothing and fires no second hit', async () => {
+      const past = { ...confirmedInterview(), slotEndsAt: new Date('2026-11-05T05:30:00.000Z') };
+      tx.interview.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, {
+        otpRequestId: null, recordedByStaffId: 'call-1', reason: 'x', source: 'agent_call', callRecordId: 'c', note: 'n',
+      }, past as never)).rejects.toThrow('no longer awaiting');
+      expect(hits.recordHit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('4 Dec 2026 (live test): a recorded result closes the "result due" reminders', () => {
     let resolveAutomatically: jest.Mock;
     let flagFindMany: jest.Mock;
@@ -601,7 +644,7 @@ describe('InterviewService booking', () => {
 
     it('a field agent recording the owner\'s "Not selected" in the shop (same applyOwnerResult path) closes them too', async () => {
       await service.applyOwnerResult('interview-id', { result: 'not_selected', resultReason: 'skills' },
-        { otpRequestId: 'otp-1', recordedByStaffId: 'field-1', reason: 'Owner confirmed in the shop' }, confirmedInterview() as never);
+        { otpRequestId: 'otp-1', recordedByStaffId: 'field-1', reason: 'Owner confirmed in the shop', source: 'field_otp' }, confirmedInterview() as never);
       expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (not selected)');
     });
 
