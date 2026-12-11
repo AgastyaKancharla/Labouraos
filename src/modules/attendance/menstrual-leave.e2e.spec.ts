@@ -154,6 +154,46 @@ describe('Menstrual leave', () => {
     expect(rows[0]).toMatchObject({ status: 'approved', unpaidDays: 0 });
   });
 
+  it('two requests for the SAME date at the same moment (two a month): one is taken, the other is refused as already covered', async () => {
+    at(2032, 6, 1, 10);
+    const agent = await make('call_agent', 'MLD', lead.id, MAY_10);
+    await declare(agent).expect(201);
+    try {
+      expect((await post(ceo, '/pricing', { menstrualLeavePerMonth: 2 })).status).toBe(201);
+      const results = await Promise.all([menstrual(agent, '2032-06-09'), menstrual(agent, '2032-06-09'), menstrual(agent, '2032-06-09')]);
+      expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+      for (const r of results.filter((r) => r.status !== 201)) expect(r.status).toBeGreaterThanOrEqual(400);
+      const rows = await prisma.leaveRequest.findMany({ where: { staffId: agent.id, kind: 'menstrual', status: { in: ['pending', 'approved'] } } });
+      expect(rows).toHaveLength(1);
+      // The second slot is still free for another date.
+      expect((await menstrual(agent, '2032-06-10')).status).toBe(201);
+    } finally {
+      await post(ceo, '/pricing', { menstrualLeavePerMonth: null });
+    }
+  });
+
+  it('a Team Lead or Manager reading the audit log never sees a row that tells the leave type', async () => {
+    at(2032, 6, 1, 10);
+    const agent = await make('call_agent', 'MLV', lead.id, MAY_10);
+    await declare(agent).expect(201);
+    expect((await menstrual(agent, '2032-06-11')).status).toBe(201);
+    await post(agent, '/attendance/leave/menstrual/withdraw').expect(201);
+    await put(hr, `/hr/people/${agent.id}/menstrual-leave`, { declared: true, reasonCategory: 'asked_by_staff' }).expect(200);
+    const all = await prisma.auditLog.findMany({ where: { OR: [{ actorId: { in: [agent.id, hr.id] } }, { entityCode: agent.code }] } });
+    expect(all.some((r) => r.action === 'attendance.menstrual_declared')).toBe(true);
+    for (const viewer of [lead, manager]) {
+      const list = await get(viewer, '/audit-logs').expect(200);
+      const text = JSON.stringify(list.body);
+      expect([viewer.role, text.match(/menstrual|leave_auto_approved/i)]).toEqual([viewer.role, null]);
+      for (const row of all.filter((r) => /menstrual|leave_auto_approved|menstrual-leave/.test(`${r.action} ${r.entityCode}`))) {
+        expect([viewer.role, (await get(viewer, `/audit-logs/${row.id}`)).status]).toEqual([viewer.role, 404]);
+      }
+    }
+    // The CEO still sees them.
+    const ceoList = await get(ceo, '/audit-logs').expect(200);
+    expect(JSON.stringify(ceoList.body)).toMatch(/attendance\.menstrual_declared/);
+  });
+
   it('is a full day, one date at a time, approved at once and paid, written on the record as its own kind', async () => {
     at(2032, 6, 1, 10);
     const agent = await make('call_agent', 'MLR', lead.id, MAY_10);
@@ -187,6 +227,9 @@ describe('Menstrual leave', () => {
     expect(await prisma.notification.count({ where: { recipientStaffId: lead.id, subjectId: asked.body.id } })).toBe(0);
     const hers = await prisma.notification.findMany({ where: { recipientStaffId: agent.id } });
     for (const bell of hers) expect(JSON.stringify(bell)).not.toMatch(/menstrual/i);
+    // No "request decided" bell at all, for her or anyone else.
+    expect(await prisma.notification.count({ where: { subjectId: asked.body.id } })).toBe(0);
+    expect(hers.filter((bell) => bell.kind === 'request_decided')).toHaveLength(0);
     // No message went out for a decision either.
     expect(await prisma.messageLog.count({ where: { subjectType: 'staff', subjectId: agent.id, relatedId: asked.body.id } })).toBe(0);
 

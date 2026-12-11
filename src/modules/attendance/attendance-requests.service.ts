@@ -281,6 +281,8 @@ export class AttendanceRequestsService {
     // Count and reserve under the person's leave lock, in one transaction: two requests for different dates in
     // the same month cannot both read "none used" and both pass. The lock ends before the approval, which takes it again.
     const created = await this.leave.withLeaveLock(staff.id, async (tx) => {
+      // Asked again under the lock: two requests for the same date at the same moment cannot both pass.
+      this.refuseOverlap(await this.leave.findOverlap(staff.id, dates, null, MENSTRUAL_LEAVE_KIND));
       const used = await tx.leaveRequest.count({
         where: { staffId: staff.id, kind: MENSTRUAL_LEAVE_KIND, status: { in: ['pending', 'approved'] }, fromDate: { gte: monthStart, lte: monthEnd } },
       });
@@ -321,7 +323,7 @@ export class AttendanceRequestsService {
       entityCode: staff.code,
       after: { fromDate: this.label(fromDate), days },
     });
-    await this.hooks.requestDecided('leave', created.id);
+    // No bell and no message: the hook's "request decided" bell would tell her (and the record) that someone decided.
     return this.view('leave', await this.load('leave', created.id), actor, now);
   }
 
