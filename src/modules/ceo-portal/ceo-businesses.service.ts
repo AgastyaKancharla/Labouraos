@@ -814,7 +814,8 @@ export class CeoBusinessesService {
     const todayStart = new Date(now.getTime() - ((now.getTime() + 5.5 * 3600 * 1000) % DAY_MS));
     const todayEnd = new Date(todayStart.getTime() + DAY_MS - 1);
     const todays = await this.prisma.interview.count({ where: scoped({ slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled', 'declined'] } }) });
-    const dueToday = resultsPending.filter((i) => i.resultDueAt >= now && i.resultDueAt <= todayEnd).length;
+    // 12 Dec 2026: resultDueAt is the next morning's chase time, so today's chase list is the ones whose chase falls today.
+    const dueToday = resultsPending.filter((i) => i.resultDueAt >= todayStart && i.resultDueAt <= todayEnd).length;
     const map = (i: (typeof inRange)[number]) => ({
       id: i.id,
       code: i.code,

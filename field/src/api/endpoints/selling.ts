@@ -20,7 +20,6 @@ export interface SellingSettings {
   /** Older name for the phone interview hours (staff calls have no time window since 5 Dec 2026). */
   callingHoursStart?: string;
   callingHoursEnd?: string;
-  interviewResultDeadline: string;
   placementPaymentDueHours: number;
   maxFreeReplacements: number;
   replacementWindowDays: number;

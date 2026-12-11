@@ -139,7 +139,7 @@ export async function seed(prismaClient?: PrismaClient) {
           jobSeekerGuaranteeDays: 30,
           offerReplyHours: 48,
           maxHits: 3,
-          interviewResultDeadline: '20:00',
+          interviewResultDeadline: '20:00', // no longer read (12 Dec 2026); column kept
           interviewResultEscalateHours: 24,
           placementPaymentDueHours: 24,
           replacementWindowDays: 60,
