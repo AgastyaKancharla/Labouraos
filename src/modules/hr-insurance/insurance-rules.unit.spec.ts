@@ -25,7 +25,9 @@ describe('insurance rules', () => {
     expect(parseMemberRef('M-123')).toBe('M-123');
     expect(parseSumInsuredPaise(50_000_000)).toBe(50_000_000);
     expect(() => parseSumInsuredPaise(50_000_050)).toThrow(BadRequestException);
-    expect(() => parseSumInsuredPaise(1_000_000_100)).toThrow(BadRequestException);
+    // No business ceiling (owner): a large amount that fits the column is fine; only a number the column cannot hold is refused.
+    expect(parseSumInsuredPaise(2_000_000_000)).toBe(2_000_000_000);
+    expect(() => parseSumInsuredPaise(2_147_483_700)).toThrow(BadRequestException);
     expect(() => parseSumInsuredPaise('5')).toThrow(BadRequestException);
   });
 });

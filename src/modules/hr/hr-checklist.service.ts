@@ -233,7 +233,7 @@ export class HrChecklistService {
       this.calendar(now),
       this.locationPolicySigners(ids),
       this.prisma.groupInsurancePolicy.count({ where: { status: 'active' } }),
-      this.prisma.staffInsuranceMember.findMany({ where: { staffId: { in: ids }, coveredTo: null, nomineeNameEnc: { not: null }, policy: { status: 'active' } }, select: { staffId: true } }),
+      this.prisma.staffInsuranceMember.findMany({ where: { staffId: { in: ids }, coveredTo: null, nomineeNameEnc: { not: null }, policy: { status: 'active' } }, select: { staffId: true, coveredFrom: true } }),
     ]);
     const docsBy = new Map<string, DocRow[]>();
     for (const d of docs) docsBy.set(d.staffId, [...(docsBy.get(d.staffId) ?? []), d]);
@@ -244,7 +244,8 @@ export class HrChecklistService {
     const storedBy = new Map<string, StoredStep[]>();
     for (const s of stored) storedBy.set(`${s.staffId}:${s.list}`, [...(storedBy.get(`${s.staffId}:${s.list}`) ?? []), s]);
 
-    const insuredSet = new Set(insuranceMembers.map((m) => m.staffId));
+    // Enrolled only counts when the cover starts on the joining day (or earlier), under the policy that is active now.
+    const insuredFrom = new Map(insuranceMembers.map((m) => [m.staffId, m.coveredFrom]));
     const out = new Map<string, Record<ChecklistList, ChecklistView>>();
     for (const p of people) {
       const profile = profileBy.get(p.id);
@@ -261,7 +262,7 @@ export class HrChecklistService {
         uanKycDone: Boolean(profile?.uanKycDone),
         locationConsentSigned: locationSigned.has(p.id),
         insurancePolicyActive: insurancePolicy > 0,
-        insuranceEnrolled: insuredSet.has(p.id),
+        insuranceEnrolled: insuredFrom.has(p.id) && (!p.joinedOn || (insuredFrom.get(p.id) as Date).getTime() <= p.joinedOn.getTime()),
         hasEsiNumber: Boolean(profile?.esiNumber),
         joiningFile: { required: file.requiredCount, done: file.requiredDone },
       };

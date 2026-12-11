@@ -84,10 +84,16 @@ export class HrInsuranceService {
     const renewsOn = parseDay(input.renewsOn, 'Renewal date');
     if (renewsOn.getTime() <= startsOn.getTime()) throw new BadRequestException('The renewal date must be after the start date');
     const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 300) : null;
-    const created = await this.prisma.groupInsurancePolicy.create({
-      data: { kind: INSURANCE_KINDS[0], insurer, policyNumberEnc: encryptHrValue(policyNumber), policyNumberLast4: last4(policyNumber), sumInsuredPaise, startsOn, renewsOn, status: 'active', note, createdByStaffId: actor.id },
+    // One active policy at a time: a new (replacement) policy ends the current one in the same transaction. People
+    // enrolled only under the old policy are then no longer covered until HR enrols them under the new one.
+    const { created, replaced } = await this.prisma.$transaction(async (tx) => {
+      const ended = await tx.groupInsurancePolicy.updateMany({ where: { status: 'active' }, data: { status: 'ended', updatedByStaffId: actor.id } });
+      const row = await tx.groupInsurancePolicy.create({
+        data: { kind: INSURANCE_KINDS[0], insurer, policyNumberEnc: encryptHrValue(policyNumber), policyNumberLast4: last4(policyNumber), sumInsuredPaise, startsOn, renewsOn, status: 'active', note, createdByStaffId: actor.id },
+      });
+      return { created: row, replaced: ended.count };
     });
-    await this.audit.log({ actorId: actor.id, action: 'hr.insurance_policy_created', entityType: 'GroupInsurancePolicy', entityCode: created.id, changedFields: ['insurer', 'policyNumber', 'sumInsured', 'startsOn', 'renewsOn'] });
+    await this.audit.log({ actorId: actor.id, action: 'hr.insurance_policy_created', entityType: 'GroupInsurancePolicy', entityCode: created.id, changedFields: replaced > 0 ? ['insurer', 'policyNumber', 'sumInsured', 'startsOn', 'renewsOn', 'previousPolicyStatus'] : ['insurer', 'policyNumber', 'sumInsured', 'startsOn', 'renewsOn'] });
     return this.policyView(created, actor, 0);
   }
 
@@ -114,6 +120,10 @@ export class HrInsuranceService {
     if ('status' in input) {
       if (typeof input.status !== 'string' || !(INSURANCE_POLICY_STATUSES as readonly string[]).includes(input.status)) throw new BadRequestException(`Status must be one of ${INSURANCE_POLICY_STATUSES.join(', ')}`);
       status = input.status;
+      if (status === 'active' && existing.status !== 'active') {
+        const other = await this.prisma.groupInsurancePolicy.count({ where: { status: 'active', id: { not: id } } });
+        if (other > 0) throw new ConflictException('Another policy is active. End it first, or add the new policy to replace it');
+      }
       changed.push('status');
     }
     if ('note' in input) { note = typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 300) : null; changed.push('note'); }
@@ -142,7 +152,7 @@ export class HrInsuranceService {
         policyNumberLast4: m.policy.policyNumberLast4,
         coveredFrom: ymd(m.coveredFrom),
         coveredTo: ymd(m.coveredTo),
-        active: m.coveredTo === null,
+        active: m.coveredTo === null && m.policy.status === 'active',
         nominee: { saved: Boolean(m.nomineeNameEnc) },
         memberRef: { saved: Boolean(m.memberRefEnc), last4: m.memberRefLast4 },
       })),
@@ -157,7 +167,16 @@ export class HrInsuranceService {
     const policy = await this.prisma.groupInsurancePolicy.findUnique({ where: { id: input.policyId }, select: { id: true, status: true } });
     if (!policy) throw new NotFoundException('Policy not found');
     if (policy.status !== 'active') throw new ConflictException('That policy has ended');
-    const coveredFrom = parseDay(input.coveredFrom, 'Cover starts on');
+    // Cover starts on the joining day (owner decision, O12). A person with a joining date gets that day; any other day is refused.
+    let coveredFrom: Date;
+    if (staff.joinedOn) {
+      if (input.coveredFrom !== undefined && input.coveredFrom !== null && input.coveredFrom !== '' && parseDay(input.coveredFrom, 'Cover starts on').getTime() !== staff.joinedOn.getTime()) {
+        throw new BadRequestException('Cover starts on the joining day. Leave the start date as it is');
+      }
+      coveredFrom = staff.joinedOn;
+    } else {
+      coveredFrom = parseDay(input.coveredFrom, 'Cover starts on');
+    }
     const nominee = input.nomineeName !== undefined && input.nomineeName !== null && input.nomineeName !== '' ? parseNomineeName(input.nomineeName) : null;
     const ref = input.memberRef !== undefined && input.memberRef !== null && input.memberRef !== '' ? parseMemberRef(input.memberRef) : null;
     const existing = await this.prisma.staffInsuranceMember.findUnique({ where: { policyId_staffId: { policyId: policy.id, staffId } } });
