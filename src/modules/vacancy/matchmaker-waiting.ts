@@ -15,6 +15,14 @@ export const HOUR_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
 /** A fee unpaid for longer than this is "past the payment window" (the 24-hour window stays, owner decision 12 Dec 2026). */
 export const FEE_WINDOW_HOURS = 24;
+/**
+ * Past the payment window: the placement's own persisted deadline (`paymentDueAt`, set from the CEO's payment-hours setting
+ * when it was selected), the same one the chase sweep uses. Only a row with none falls back to selection + 24 hours.
+ */
+export function feePastWindow(selectedAt: Date, paymentDueAt: Date | null, now: Date): boolean {
+  const due = paymentDueAt ?? new Date(selectedAt.getTime() + FEE_WINDOW_HOURS * HOUR_MS);
+  return due.getTime() <= now.getTime();
+}
 /** Lists show at most this many rows each; the counts are always the full numbers. */
 export const MATCHMAKER_LIST_LIMIT = 200;
 
@@ -177,7 +185,7 @@ export async function feeUnpaid(prisma: PrismaService, now: Date, scope: PersonS
     orderBy: { selectedAt: 'asc' },
     take: MATCHMAKER_LIST_LIMIT,
     select: {
-      id: true, code: true, selectedAt: true,
+      id: true, code: true, selectedAt: true, paymentDueAt: true,
       business: { select: { id: true, code: true, name: true, phone: true } },
       jobSeeker: { select: { code: true, name: true } },
       payments: { select: { id: true } },
@@ -209,7 +217,7 @@ export async function feeUnpaid(prisma: PrismaService, now: Date, scope: PersonS
       selectedAt: selectedAt.toISOString(),
       hoursSinceSelected: wholeHours(sinceMs),
       ageDays: wholeDays(sinceMs),
-      pastWindow: sinceMs > FEE_WINDOW_HOURS * HOUR_MS,
+      pastWindow: feePastWindow(selectedAt, r.paymentDueAt, now),
       linkLastSentAt: last ? (last.sentAt ?? last.createdAt).toISOString() : null,
       task: tasks.get(r.id) ?? null,
     };
@@ -229,7 +237,7 @@ export async function matchmakerWaitingCounts(prisma: PrismaService, now: Date, 
     }),
     prisma.placement.findMany({
       where: { AND: [{ status: 'awaiting_payment', paidAt: null, selectedAt: { not: null } }, scope.placement ?? {}] },
-      select: { selectedAt: true },
+      select: { selectedAt: true, paymentDueAt: true },
     }),
   ]);
   const oldest = (times: number[]) => (times.length ? wholeDays(now.getTime() - Math.min(...times)) : 0);
@@ -241,7 +249,7 @@ export async function matchmakerWaitingCounts(prisma: PrismaService, now: Date, 
     },
     feeUnpaid: {
       count: unpaid.length,
-      pastWindowCount: unpaid.filter((p) => now.getTime() - (p.selectedAt as Date).getTime() > FEE_WINDOW_HOURS * HOUR_MS).length,
+      pastWindowCount: unpaid.filter((p) => feePastWindow(p.selectedAt as Date, p.paymentDueAt, now)).length,
       oldestDays: oldest(unpaid.map((p) => (p.selectedAt as Date).getTime())),
     },
   };

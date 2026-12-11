@@ -33,7 +33,7 @@ import { joiningRemindersForCallAgent } from './joining-reminder';
 import { callLaneOf, MATCHMAKER_HIDDEN_WORK_KINDS, mayUseMatchmakerLists, SUPPLY_HIDDEN_FOLLOW_UP_KINDS } from './call-lane-scope';
 import { CALL_LANE_MATCHMAKER, CALL_LANE_SUPPLY } from '../staff/call-lane';
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
-import { isMatchmakerChaseKind } from '../follow-up/follow-up.constants';
+import { isMatchmakerChaseKind, MATCHMAKER_FOLLOW_UP_KINDS } from '../follow-up/follow-up.constants';
 import { liveBlocks } from '../call/contact-block';
 import { tenDigits } from '../telephony/inbound-call-router.service';
 import {
@@ -327,6 +327,8 @@ export class CallWorkService {
         where: {
           assignedStaffId: staffId, status: 'pending', dueAt: { lt: ctx.endOfToday },
           ...(lane === CALL_LANE_SUPPLY ? { kind: { notIn: [...SUPPLY_HIDDEN_FOLLOW_UP_KINDS] } } : {}),
+          // A matchmaker works the chase tasks only: a candidate-side task left from before he had a lane is not his now.
+          ...(lane === CALL_LANE_MATCHMAKER ? { kind: { in: [...MATCHMAKER_FOLLOW_UP_KINDS] } } : {}),
         },
         orderBy: { dueAt: 'asc' },
       }),
@@ -1387,7 +1389,7 @@ export class CallWorkService {
       where: {
         assignedStaffId: user.sub,
         ...(lane === CALL_LANE_SUPPLY ? { kind: { notIn: [...SUPPLY_HIDDEN_FOLLOW_UP_KINDS] } } : {}),
-        ...(lane === CALL_LANE_MATCHMAKER ? { subjectType: { not: 'job_seeker' } } : {}),
+        ...(lane === CALL_LANE_MATCHMAKER ? { kind: { in: [...MATCHMAKER_FOLLOW_UP_KINDS] } } : {}),
         OR: [{ status: 'pending' }, { status: 'done', completedAt: { gte: ctx.todayStart } }],
       },
       orderBy: { dueAt: 'asc' },
@@ -1440,7 +1442,7 @@ export class CallWorkService {
     if (!task) throw new NotFoundException('Follow-up not found');
     if (task.assignedStaffId !== user.sub) throw new ForbiddenException('This follow-up is not on your list');
     if (isMatchmakerChaseKind(task.kind) && !mayUseMatchmakerLists(await callLaneOf(this.prisma, user.sub))) throw new ForbiddenException('This follow-up is not on your list');
-    if (task.subjectType === 'job_seeker' && (await callLaneOf(this.prisma, user.sub)) === CALL_LANE_MATCHMAKER) throw new ForbiddenException('This follow-up is not on your list');
+    if (!isMatchmakerChaseKind(task.kind) && (await callLaneOf(this.prisma, user.sub)) === CALL_LANE_MATCHMAKER) throw new ForbiddenException('This follow-up is not on your list');
     const subjects = await this.loadSubjects([{ type: task.subjectType as SubjectType, id: task.subjectId }]);
     const s = subjects.get(`${task.subjectType}:${task.subjectId}`);
     const names = await this.relatedBusinessNames([task]);
