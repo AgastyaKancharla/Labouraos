@@ -123,6 +123,7 @@ export const attendanceEn = {
   'fa04g.basic': 'Basic',
   'fa04g.hra': 'House rent allowance',
   'fa04g.special': 'Special allowance',
+  'fa04g.petrol': 'Petrol allowance',
   'fa04g.gross': 'Gross',
   'fa04g.pf': 'Provident fund (PF)',
   'fa04g.esi': 'Employees’ State Insurance (ESI)',
