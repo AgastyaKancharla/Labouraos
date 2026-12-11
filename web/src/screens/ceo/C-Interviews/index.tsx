@@ -15,6 +15,7 @@ import { homeBack, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
 import { InterviewChangeButtons } from '../../../interviews/InterviewChange';
 import { ResendResultLink, canResendResultLink } from '../../../components/ResendResultLink';
+import { sourceLabel } from '../../shared/MatchmakerOversight';
 
 /** Interviews — design C-Interviews.dc.html. */
 interface Row {
@@ -36,6 +37,10 @@ interface Row {
   /** 4 Dec 2026: when the owner's result link went (null before the slot end). */
   resultRequestSentAt?: string | null;
   resultRecordedAt?: string | null;
+  /** 12 Dec 2026: how the result was recorded (owner_link, owner_app, field_otp, agent_otp, agent_call), who recorded it, and the agent's call note. */
+  resultSource?: string | null;
+  resultRecordedBy?: string | null;
+  resultNote?: string | null;
   offerSentAt: string;
   replyDueAt: string;
   candidateCheckAnswer: string | null;
@@ -48,7 +53,7 @@ interface Row {
   needsNewTime?: boolean;
 }
 interface Response {
-  summary: { today: number; inRange: number; resultsDueToday: number; resultsOverdue: number; mismatches: number; awaitingReply: number; noShowsThisWeek: number };
+  summary: { today: number; inRange: number; resultsDueToday: number; resultsOverdue: number; mismatches: number; awaitingReply: number; noShowsThisWeek: number; resultsOlderThan24h?: number; oldestResultWaitingDays?: number; feesUnpaid?: number; feesUnpaidPast24h?: number; oldestFeeUnpaidDays?: number };
   rows: Row[];
   resultsPending: Row[];
   mismatches: Row[];
@@ -238,6 +243,22 @@ export default function Interviews() {
       csv: (r) => r.business.name,
     },
     { key: 'type', header: 'Type', cell: (r) => (INTERVIEW_TYPE_LABEL[r.type] ?? humanize(r.type)), csv: (r) => r.type, hideOnPhone: true },
+    {
+      key: 'recorded',
+      header: 'Result recorded by',
+      cell: (r) =>
+        r.resultSource ? (
+          <div>
+            {sourceLabel(r.resultSource)}
+            <div className="ceo-cell-sub">{r.resultRecordedBy ?? 'The owner'}</div>
+            {r.resultNote && <div className="ceo-cell-sub">Note: {r.resultNote}</div>}
+          </div>
+        ) : (
+          '—'
+        ),
+      csv: (r) => (r.resultSource ? `${sourceLabel(r.resultSource)} ${r.resultRecordedBy ?? ''}` : ''),
+      hideOnPhone: true,
+    },
     { key: 'agent', header: 'Field agent', cell: (r) => r.fieldAgent ?? '—', csv: (r) => r.fieldAgent, hideOnPhone: true },
     { key: 'status', header: 'Status', cell: statusOf, csv: (r) => r.result ?? r.status, filter: 'select', filterValue: (r) => (r.result ? (RESULT[r.result] ?? r.result) : (STATUS[r.status]?.label ?? r.status)) },
     {
@@ -273,6 +294,8 @@ export default function Interviews() {
         <StatTile label="Result overdue (owner)" value={s?.resultsOverdue ?? '—'} tone="orange" loading={loading} onClick={tile('overdue')} active={view === 'overdue'} />
         <StatTile label={'"Did they offer?" mismatch'} value={s?.mismatches ?? '—'} tone="red" loading={loading} onClick={tile('mismatch')} active={view === 'mismatch'} />
         <StatTile label="Offers awaiting reply (48 h)" value={s?.awaitingReply ?? '—'} tone="royal" loading={loading} onClick={tile('awaiting')} active={view === 'awaiting'} />
+        <StatTile label="Results older than 24 h" value={s?.resultsOlderThan24h ?? '—'} detail={s?.oldestResultWaitingDays ? `oldest ${s.oldestResultWaitingDays} days` : undefined} tone="orange" loading={loading} />
+        <StatTile label="Fees unpaid past 24 h" value={s?.feesUnpaidPast24h ?? '—'} detail={s?.oldestFeeUnpaidDays ? `oldest ${s.oldestFeeUnpaidDays} days` : undefined} tone="red" loading={loading} />
         <StatTile label="No-shows this week" value={s?.noShowsThisWeek ?? '—'} tone="gold" loading={loading} onClick={tile('no_show', 'week')} active={view === 'no_show'} />
       </StatGrid>
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
