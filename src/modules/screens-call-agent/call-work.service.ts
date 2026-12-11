@@ -557,7 +557,8 @@ export class CallWorkService {
 
     // A matchmaker works businesses: the job seeker side of the queue is not his (server-side, not just hidden on screen).
     if (lane === CALL_LANE_MATCHMAKER) {
-      for (let i = raw.length - 1; i >= 0; i -= 1) if ((MATCHMAKER_HIDDEN_WORK_KINDS as readonly string[]).includes(raw[i].kind)) raw.splice(i, 1);
+      // Every job seeker row goes (interview today, callback, missed call and follow-ups about a seeker too), not only the kinds that are always his.
+      for (let i = raw.length - 1; i >= 0; i -= 1) if ((MATCHMAKER_HIDDEN_WORK_KINDS as readonly string[]).includes(raw[i].kind) || raw[i].type === 'job_seeker') raw.splice(i, 1);
     }
 
     const subjects = await this.loadSubjects(raw.map((r) => ({ type: r.type, id: r.id })));
@@ -1386,6 +1387,7 @@ export class CallWorkService {
       where: {
         assignedStaffId: user.sub,
         ...(lane === CALL_LANE_SUPPLY ? { kind: { notIn: [...SUPPLY_HIDDEN_FOLLOW_UP_KINDS] } } : {}),
+        ...(lane === CALL_LANE_MATCHMAKER ? { subjectType: { not: 'job_seeker' } } : {}),
         OR: [{ status: 'pending' }, { status: 'done', completedAt: { gte: ctx.todayStart } }],
       },
       orderBy: { dueAt: 'asc' },
@@ -1438,6 +1440,7 @@ export class CallWorkService {
     if (!task) throw new NotFoundException('Follow-up not found');
     if (task.assignedStaffId !== user.sub) throw new ForbiddenException('This follow-up is not on your list');
     if (isMatchmakerChaseKind(task.kind) && !mayUseMatchmakerLists(await callLaneOf(this.prisma, user.sub))) throw new ForbiddenException('This follow-up is not on your list');
+    if (task.subjectType === 'job_seeker' && (await callLaneOf(this.prisma, user.sub)) === CALL_LANE_MATCHMAKER) throw new ForbiddenException('This follow-up is not on your list');
     const subjects = await this.loadSubjects([{ type: task.subjectType as SubjectType, id: task.subjectId }]);
     const s = subjects.get(`${task.subjectType}:${task.subjectId}`);
     const names = await this.relatedBusinessNames([task]);

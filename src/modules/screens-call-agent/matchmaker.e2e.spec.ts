@@ -184,6 +184,52 @@ describe('Matchmaker lists and chase tasks', () => {
     });
   });
 
+  describe('review fixes (Codex on #400)', () => {
+    it('the sweep walks the whole backlog: with a page size of 2, five waiting results and five unpaid fees all get their task', async () => {
+      const sweep = app.get(MatchmakerChaseService) as unknown as { batch: number; sweep(now: Date): Promise<unknown> };
+      const biz = await business('PG', people.fa.id);
+      const ivs = [];
+      const pls = [];
+      for (let k = 0; k < 5; k += 1) {
+        ivs.push(await interview(`PG${k}`, biz, rec.js, people.sup.id, 200 + k));
+        pls.push(await placement(`PG${k}`, biz, rec.js2, people.sup.id, 24 * 40 + k));
+      }
+      const before = sweep.batch;
+      sweep.batch = 2;
+      try {
+        await sweep.sweep(new Date());
+      } finally {
+        sweep.batch = before;
+      }
+      expect(await prisma.followUpTask.count({ where: { kind: 'interview_result_chase', relatedId: { in: ivs.map((i) => i.id) } } })).toBe(5);
+      expect(await prisma.followUpTask.count({ where: { kind: 'fee_chase', relatedId: { in: pls.map((p) => p.id) } } })).toBe(5);
+    });
+
+    it('a matchmaker sees no job seeker row in the queue, the follow-ups list or a follow-up detail (interview today, callback, missed call, follow-up); supply and no lane keep them', async () => {
+      const own = await business('JS', people.fa.id);
+      const seekerTask = await prisma.followUpTask.create({ data: { code: `FU-MJ-${tail}`, kind: 'not_selected_day_7', subjectType: 'job_seeker', subjectId: rec.js, relatedType: 'business', relatedId: own, dueAt: new Date(Date.now() - HOUR), assignedStaffId: people.mm1.id } });
+      const callback = await prisma.callbackTask.create({ data: { callId: `CB-MJ-${tail}`, phone: phone(), jobSeekerId: rec.js2, assignedToStaffId: people.mm1.id, status: 'assigned' } });
+      const ivToday = await interview('TD', own, rec.js, people.mm1.id, -2, { status: 'confirmed' });
+      void ivToday;
+      expect(callback.id).toBeTruthy();
+      const queueKeys = async (who: string) => ((await get(who, '/call-work/queue').expect(200)).body.items as Array<{ key: string; subjectType: string }>);
+      const mm = await queueKeys('mm1');
+      expect(mm.filter((i) => i.subjectType === 'job_seeker')).toEqual([]);
+      expect(mm.some((i) => i.key === `follow_up:${seekerTask.id}`)).toBe(false);
+      const list = await get('mm1', '/call-work/follow-ups').expect(200);
+      expect((list.body.rows as Array<{ id: string; subjectType: string }>).filter((r) => r.subjectType === 'job_seeker')).toEqual([]);
+      await get('mm1', `/call-work/follow-ups/${seekerTask.id}`).expect(403);
+      // The same task held by a supply agent and by an agent with no lane is still theirs.
+      await prisma.followUpTask.update({ where: { id: seekerTask.id }, data: { assignedStaffId: people.sup.id } });
+      expect((await queueKeys('sup')).some((i) => i.key === `follow_up:${seekerTask.id}`)).toBe(true);
+      await get('sup', `/call-work/follow-ups/${seekerTask.id}`).expect(200);
+      await prisma.followUpTask.update({ where: { id: seekerTask.id }, data: { assignedStaffId: people.free.id } });
+      expect((await queueKeys('free')).some((i) => i.key === `follow_up:${seekerTask.id}`)).toBe(true);
+      await prisma.callbackTask.delete({ where: { id: callback.id } });
+      await prisma.followUpTask.delete({ where: { id: seekerTask.id } });
+    });
+  });
+
   describe('GET /call-work/matchmaker', () => {
     it('gives a matchmaker the three lists with masked phones, oldest first, the candidate\'s answer, and no money', async () => {
       const iv = await interview('R3', rec.biz, rec.js, people.sup.id, 50, { candidateCheckAnswer: 'offered_yes' });
