@@ -40,6 +40,13 @@ export class StatutoryController {
     return this.statutory.setSwitches(body ?? {}, { id: req.user.sub, role: req.user.role }, new Date());
   }
 
+  /** Petrol allowance counts in PF and ESI wages (owner 11 Dec 2026): CEO only; the CA confirms first. */
+  @Put('petrol-in-wages')
+  @RequireRoles('ceo')
+  setPetrolInWages(@Req() req: AuthedRequest, @Body() body: { included?: unknown; reason?: unknown }) {
+    return this.statutory.setPetrolInWages(body ?? {}, { id: req.user.sub, role: req.user.role }, new Date());
+  }
+
   @Put('registrations')
   @RequireRoles('ceo')
   setRegistrations(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {

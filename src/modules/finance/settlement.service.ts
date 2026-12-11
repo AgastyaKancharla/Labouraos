@@ -192,7 +192,7 @@ export class SettlementService {
       joinedDay: pay.joinedDay,
       monthlyPaise: pay.monthlyPaise ?? 0,
       salaryDays: pay.salaryDays,
-      finalMonth: { month: pay.month, onSheet: pay.onSheet, earnedPaise: pay.earnedPaise, paidDays: pay.paidDays, pfPaise: pay.pfPaise, esiPaise: pay.esiPaise, professionalTaxPaise: pay.professionalTaxPaise, lwfPaise: pay.lwfPaise },
+      finalMonth: { month: pay.month, onSheet: pay.onSheet, earnedPaise: pay.earnedPaise, petrolPaise: pay.petrolPaise, paidDays: pay.paidDays, pfPaise: pay.pfPaise, esiPaise: pay.esiPaise, professionalTaxPaise: pay.professionalTaxPaise, lwfPaise: pay.lwfPaise },
       notice: { outcome, shortfallDays: noticeShortfallDays(exit.noticeDays, resignedOn, lastDay) },
       leave: { enabled: settings.leavePayEnabled, daysLeftHalves },
       gratuityQualifyingYears: settings.gratuityQualifyingYears,

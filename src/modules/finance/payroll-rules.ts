@@ -156,6 +156,14 @@ function mulDivRound(a: number, b: number, c: number): number {
   return Math.round((a * b) / c);
 }
 
+/**
+ * Petrol allowance (owner decision 11 Dec 2026): a fixed monthly amount for a field agent, set only by the CEO.
+ * The largest a month's petrol can be set to: ₹10,000 (whole paise).
+ */
+export const PETROL_MAX_PAISE = 1_000_000;
+/** The `StaffAllowance.kind` of petrol. */
+export const PETROL_KIND = 'petrol';
+
 export interface PayInput {
   monthlyPaise: number;
   /** The fixed divisor (26). */
@@ -179,6 +187,14 @@ export interface PayInput {
   /** The month (yyyy-mm) and the statutory rates in force for it (HR wave 1). Omitted or all null = no statutory deduction. */
   month?: string;
   statutory?: StatutoryConfig;
+  /**
+   * Petrol allowance (owner 11 Dec 2026), the monthly amount in force, whole paise; 0 or omitted = none.
+   * Paid in full when on staff the whole month, otherwise pro rata for the days on staff (same ÷ 26 rule as
+   * the salary); never reduced by loss of pay, shortfall or absence.
+   */
+  petrolMonthlyPaise?: number;
+  /** Petrol counts in PF and ESI wages (CEO's switch; false or omitted = it does not, and every statutory result is as before). */
+  petrolInStatutoryWages?: boolean;
 }
 
 export interface PayResult {
@@ -209,6 +225,8 @@ export interface PayResult {
   pfWagesPaise: number;
   esiWagesPaise: number;
   deductionsPaise: number;
+  /** The petrol allowance paid for the month (0 when none). Not part of grossPaise (the salary); added to the net pay. */
+  petrolPaise: number;
   /** The part of the correction applied on this sheet (± paise). */
   correctionPaise: number;
   /** A take-back left over because it was larger than this month's pay (≤ 0); goes on the next sheet. */
@@ -249,17 +267,25 @@ export function computePay(input: PayInput): PayResult {
   // Statutory lines are worked out on what was earned this month (after loss of pay and shortfall),
   // never on a correction, and never more than that (net stays at or above ₹0).
   const earnedWagesPaise = Math.max(0, earnedPaise - lossOfPayPaise - shortfallPaise);
+  // Petrol: whole month on staff = the full amount, else pro rata for the days on staff (never more than the amount).
+  // Absence, loss of pay and shortfall never reduce it (owner 11 Dec 2026).
+  const petrolMonthly = input.petrolMonthlyPaise ?? 0;
+  if (!Number.isSafeInteger(petrolMonthly) || petrolMonthly < 0) throw new Error('petrolMonthlyPaise must be whole paise');
+  const petrolPaise = petrolMonthly === 0 ? 0 : wholeMonth ? petrolMonthly : Math.min(petrolMonthly, mulDivRound(petrolMonthly, employedDays, days));
+  const petrolCounts = input.petrolInStatutoryWages === true;
   const statutory = computeStatutory(input.statutory ?? NO_STATUTORY, {
     month: input.month ?? '0000-01',
     monthlyPaise: monthly,
     salaryDays: days,
     earnedWagesPaise,
     basicMonthlyPaise: split.basicPaise,
+    extraWagesPaise: petrolCounts ? petrolPaise : 0,
+    extraMonthlyPaise: petrolCounts ? petrolMonthly : 0,
   });
   const { pfPaise, esiPaise, professionalTaxPaise, lwfPaise } = statutory;
   const deductionsPaise = notEmployedPaise + lossOfPayPaise + shortfallPaise + pfPaise + esiPaise + professionalTaxPaise + lwfPaise;
   const wanted = input.correctionPaise ?? 0;
-  const beforeCorrection = monthly - deductionsPaise;
+  const beforeCorrection = monthly - deductionsPaise + petrolPaise;
   // A take-back larger than this month's pay: apply what fits, carry the rest.
   const carryForwardPaise = Math.min(0, beforeCorrection + wanted);
   const correctionPaise = wanted - carryForwardPaise;
@@ -284,6 +310,7 @@ export function computePay(input: PayInput): PayResult {
     pfWagesPaise: statutory.pfWagesPaise,
     esiWagesPaise: statutory.esiWagesPaise,
     deductionsPaise,
+    petrolPaise,
     correctionPaise,
     carryForwardPaise,
     netPaise: Math.max(0, beforeCorrection + correctionPaise),

@@ -110,6 +110,11 @@ export interface SettlementInput {
     /** That month's sheet already has the person's line: the days are not paid again here. */
     onSheet: boolean;
     earnedPaise: number;
+    /**
+     * Petrol allowance for that month (owner 11 Dec 2026), pro rata to the last working day. An earning line
+     * of its own; never part of notice pay, leave pay or gratuity (those are worked out on the monthly pay).
+     */
+    petrolPaise?: number;
     paidDays: number;
     pfPaise: number;
     esiPaise: number;
@@ -158,6 +163,10 @@ export function computeSettlement(input: SettlementInput): SettlementResult {
     paise: fm.onSheet ? 0 : assertPaise(fm.earnedPaise, 'earnedPaise'),
     detail: fm.onSheet ? `Already on the ${fm.month} salary sheet` : `${fm.month}: ${fm.paidDays} paid days of ${input.salaryDays}`,
   });
+
+  // Petrol for the last month (field agents), only when the month is not already on a sheet, and only when there is some.
+  const petrol = fm.onSheet ? 0 : assertPaise(fm.petrolPaise ?? 0, 'petrolPaise');
+  if (petrol > 0) lines.push({ key: 'petrol', label: 'Petrol allowance (last month)', kind: 'earning', paise: petrol, detail: `${fm.month}: for the days on staff` });
 
   // Leave pay: only when the company policy is on.
   const leavePaise = input.leave.enabled ? mulDivRound(monthly, Math.max(0, input.leave.daysLeftHalves), input.salaryDays * 2) : 0;

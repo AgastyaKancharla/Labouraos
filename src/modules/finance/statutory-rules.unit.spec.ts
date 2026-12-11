@@ -141,4 +141,24 @@ describe('statutory rules (pure, whole paise)', () => {
       expect(() => parseStatutoryParams('pt', 'x')).toThrow(/object/);
     });
   });
+  describe('petrol counted in the wages (owner 11 Dec 2026)', () => {
+    it('adds nothing when no extra wages are given, whatever else is passed', () => {
+      expect(computeStatutory(ON, { ...full(20_000), extraWagesPaise: 0, extraMonthlyPaise: 0 })).toEqual(computeStatutory(ON, full(20_000)));
+    });
+
+    it('PF wages = basic share + extra, then the ceiling', () => {
+      const pfOnly: StatutoryConfig = { ...NO_STATUTORY, pf: PROPOSED_DEFAULTS.pf };
+      expect(computeStatutory(pfOnly, { ...full(30_000), extraWagesPaise: rs(2_500), extraMonthlyPaise: rs(2_500) }).pfWagesPaise).toBe(rs(15_000 + 2_500));
+      // 50% of ₹50,000 is ₹25,000 (the ceiling); petrol on top still capped at the ceiling.
+      expect(computeStatutory(pfOnly, { ...full(50_000), extraWagesPaise: rs(2_500), extraMonthlyPaise: rs(2_500) }).pfWagesPaise).toBe(rs(25_000));
+    });
+
+    it('ESI cover and wages follow pay plus petrol; professional tax ignores petrol', () => {
+      const esiOnly: StatutoryConfig = { ...NO_STATUTORY, esi: PROPOSED_DEFAULTS.esi };
+      expect(computeStatutory(esiOnly, { ...full(20_000), extraWagesPaise: rs(2_500), extraMonthlyPaise: rs(2_500) }).esiPaise).toBe(0);
+      expect(computeStatutory(esiOnly, { ...full(18_000), extraWagesPaise: rs(2_500), extraMonthlyPaise: rs(2_500) }).esiWagesPaise).toBe(rs(20_500));
+      const ptOnly: StatutoryConfig = { ...NO_STATUTORY, pt: PROPOSED_DEFAULTS.pt };
+      expect(computeStatutory(ptOnly, { ...full(24_000), extraWagesPaise: rs(2_500), extraMonthlyPaise: rs(2_500) }).professionalTaxPaise).toBe(0);
+    });
+  });
 });

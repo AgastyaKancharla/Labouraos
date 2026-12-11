@@ -205,6 +205,13 @@ export interface StatutoryInput {
   earnedWagesPaise: number;
   /** The basic part of the contract monthly pay (the payslip split), paise. */
   basicMonthlyPaise: number;
+  /**
+   * Petrol allowance counted in PF and ESI wages (owner 11 Dec 2026; the CA confirms, `CompanyStatutory.petrolInPfEsiWages`):
+   * what petrol paid this month, and its full monthly amount. Both 0 (the default) when petrol is not counted, which
+   * leaves every result exactly as before. Professional tax is never worked out on petrol.
+   */
+  extraWagesPaise?: number;
+  extraMonthlyPaise?: number;
 }
 
 export interface StatutoryResult {
@@ -240,14 +247,18 @@ function roundUpRupee(paise: number): number {
  */
 export function computeStatutory(config: StatutoryConfig, input: StatutoryInput): StatutoryResult {
   const wages = Math.max(0, input.earnedWagesPaise);
+  const extraWages = Math.max(0, input.extraWagesPaise ?? 0);
+  const extraMonthly = Math.max(0, input.extraMonthlyPaise ?? 0);
   if (!config.pf && !config.esi && !config.pt && !config.lwf) return { ...ZERO };
-  if (wages === 0) return { ...ZERO };
+  if (wages + extraWages === 0) return { ...ZERO };
   const out: StatutoryResult = { ...ZERO };
   const monthNumber = Number(input.month.slice(5, 7));
 
   if (config.pf) {
     const pf = config.pf;
     let pfWages = pf.wageBasis === 'gross' || input.monthlyPaise <= 0 ? wages : Math.round((wages * input.basicMonthlyPaise) / input.monthlyPaise);
+    // Petrol (when the CEO has switched it into the wages) is added after the basic share and before the ceiling.
+    pfWages += extraWages;
     if (pfWages > pf.wageCeilingPaise) pfWages = pf.aboveCeiling === 'cap' ? pf.wageCeilingPaise : 0;
     if (pfWages > 0) {
       out.pfWagesPaise = pfWages;
@@ -259,12 +270,14 @@ export function computeStatutory(config: StatutoryConfig, input: StatutoryInput)
   if (config.esi) {
     const esi = config.esi;
     // Covered by the contract pay (the ceiling itself is covered); the shares come from what was earned.
-    if (input.monthlyPaise > 0 && input.monthlyPaise <= esi.wageCeilingPaise) {
-      out.esiWagesPaise = wages;
-      const dailyWage = Math.floor(input.monthlyPaise / Math.max(1, input.salaryDays));
+    // Petrol, when counted, is part of the monthly pay that decides cover and part of the wages the shares come from.
+    if (input.monthlyPaise > 0 && input.monthlyPaise + extraMonthly <= esi.wageCeilingPaise) {
+      const esiWages = wages + extraWages;
+      out.esiWagesPaise = esiWages;
+      const dailyWage = Math.floor((input.monthlyPaise + extraMonthly) / Math.max(1, input.salaryDays));
       const exempt = esi.employeeExemptDailyWagePaise > 0 && dailyWage <= esi.employeeExemptDailyWagePaise;
-      const employee = exempt ? 0 : shareOf(wages, esi.employeeBp);
-      const employer = shareOf(wages, esi.employerBp);
+      const employee = exempt ? 0 : shareOf(esiWages, esi.employeeBp);
+      const employer = shareOf(esiWages, esi.employerBp);
       out.esiPaise = esi.roundUpToRupee ? roundUpRupee(employee) : employee;
       out.employerEsiPaise = esi.roundUpToRupee ? roundUpRupee(employer) : employer;
     }
@@ -283,7 +296,7 @@ export function computeStatutory(config: StatutoryConfig, input: StatutoryInput)
   }
 
   // Never take more than was earned: trim in a fixed order (PF, ESI, professional tax, LWF).
-  let room = wages;
+  let room = wages + extraWages;
   for (const key of ['pfPaise', 'esiPaise', 'professionalTaxPaise', 'lwfPaise'] as const) {
     out[key] = Math.min(out[key], room);
     room -= out[key];
