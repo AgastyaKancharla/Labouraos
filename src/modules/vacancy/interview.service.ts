@@ -993,6 +993,11 @@ export class InterviewService {
       callRecordId?: string | null;
       /** The agent's note: stored on the interview, never copied into the audit row. */
       note?: string | null;
+      /**
+       * A no-show recorded without the owner's code: the write itself refuses (count 0) when a field agent marked the
+       * candidate arrived or he answered "offered yes" meanwhile, so a stale read can never cost him a hit.
+       */
+      guardNoShowAgainstCandidate?: boolean;
     },
     preloaded?: Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: true } }>,
   ) {
@@ -1025,8 +1030,13 @@ export class InterviewService {
     if (input.result === 'selected' && isBusinessSuspended(interview.business, now)) throw new BadRequestException(BUSINESS_SUSPENDED_MESSAGE);
     const status = input.result === 'candidate_no_show' ? 'no_show' : 'completed';
     await this.prisma.$transaction(async (tx) => {
+      const awaiting: Prisma.InterviewWhereInput = { id: interview.id, status: 'confirmed', resultRecordedAt: null };
+      if (meta.guardNoShowAgainstCandidate && input.result === 'candidate_no_show') {
+        awaiting.candidateArrivedAt = null;
+        awaiting.OR = [{ candidateCheckAnswer: null }, { candidateCheckAnswer: { not: 'offered_yes' } }];
+      }
       const updated = await tx.interview.updateMany({
-        where: { id: interview.id, status: 'confirmed', resultRecordedAt: null },
+        where: awaiting,
         data: {
           status,
           result: input.result,

@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
-import { InterviewStaffResultService } from './interview-staff-result.service';
+import { InterviewStaffResultService, resultDetailsHash } from './interview-staff-result.service';
+import { interviewStaffResultOtpPurpose } from '../../common/otp/bound-otp-purposes';
 
 /**
  * 12 Dec 2026 (matchmaker console): an office agent records the owner's interview result,
@@ -50,7 +51,8 @@ describe('InterviewStaffResultService', () => {
   describe('POST /interviews/:id/staff-result/otp', () => {
     it('sends the owner his bound code and the approved "confirming" text, answering with the last 4 digits only', async () => {
       const res = await service.sendOtp('iv-1', agent, selected);
-      expect(otp.sendBoundOtp).toHaveBeenCalledWith('+919800000001', 'interview_result:iv-1', 'agent-1', undefined, undefined);
+      expect(otp.sendBoundOtp).toHaveBeenCalledWith('+919800000001', interviewStaffResultOtpPurpose('iv-1', resultDetailsHash(selected)), 'agent-1', undefined, undefined);
+      expect(otp.sendBoundOtp.mock.calls[0][1]).toMatch(/^interview_result_staff:iv-1:[0-9a-f]{16}$/);
       expect(messaging.sendPreferWhatsApp).toHaveBeenCalledWith(expect.objectContaining({
         template: 'interview_result_confirm_details',
         variables: expect.objectContaining({ candidateFirstName: 'Asha' }),
@@ -84,7 +86,7 @@ describe('InterviewStaffResultService', () => {
     it('records through applyOwnerResult as agent_otp and answers with no fee, GST or amount', async () => {
       const res = await service.record('iv-1', agent, { ...selected, otpRequestId: 'otp-1', code: '123456' });
       expect(otp.verifyOtp).toHaveBeenCalledWith('otp-1', '123456', 'agent-1');
-      expect(otp.consumeVerified).toHaveBeenCalledWith('otp-1', expect.any(String), 'interview_result:iv-1');
+      expect(otp.consumeVerified).toHaveBeenCalledWith('otp-1', expect.any(String), interviewStaffResultOtpPurpose('iv-1', resultDetailsHash(selected)));
       expect(interviews.applyOwnerResult).toHaveBeenCalledWith(
         'iv-1',
         { result: 'selected', resultReason: undefined, selectedSalaryPaise: 1800000, selectedJoiningDate: '2026-12-15T00:00:00.000Z' },
@@ -105,6 +107,28 @@ describe('InterviewStaffResultService', () => {
       otp.consumeVerified.mockResolvedValue(false);
       await expect(service.record('iv-1', agent, { decision: 'not_selected', reason: 'skills', otpRequestId: 'otp-1', code: '123456' })).rejects.toBeInstanceOf(BadRequestException);
       expect(interviews.applyOwnerResult).not.toHaveBeenCalled();
+    });
+
+    it('the code is bound to the details the owner saw: changing salary, date, reason or decision afterwards breaks it', async () => {
+      await service.sendOtp('iv-1', agent, selected);
+      const sentPurpose = otp.sendBoundOtp.mock.calls[0][1] as string;
+      otp.consumeVerified.mockImplementation(async (_id: string, _phone: string, purpose: string) => purpose === sentPurpose);
+      const code = { otpRequestId: 'otp-1', code: '123456' };
+      await expect(service.record('iv-1', agent, { ...selected, salaryPaise: 2500000, ...code })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.record('iv-1', agent, { ...selected, joiningDate: '2026-12-20', ...code })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.record('iv-1', agent, { decision: 'not_selected', reason: 'skills', ...code })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(service.record('iv-1', agent, { decision: 'candidate_no_show', ...code })).rejects.toBeInstanceOf(BadRequestException);
+      expect(interviews.applyOwnerResult).not.toHaveBeenCalled();
+      // The same details still work.
+      await expect(service.record('iv-1', agent, { ...selected, ...code })).resolves.toMatchObject({ source: 'agent_otp' });
+    });
+
+    it('the hash differs for each detail and ignores the note and channel', () => {
+      const base = resultDetailsHash(selected);
+      expect(resultDetailsHash({ ...selected, salaryPaise: 1800001 })).not.toBe(base);
+      expect(resultDetailsHash({ ...selected, joiningDate: '2026-12-16' })).not.toBe(base);
+      expect(resultDetailsHash({ ...selected, note: 'anything', channel: 'sms' })).toBe(base);
+      expect(resultDetailsHash({ decision: 'not_selected', reason: 'skills' })).not.toBe(resultDetailsHash({ decision: 'not_selected', reason: 'other' }));
     });
 
     it('validates the answer: salary, joining date not in the past, reason from the list', async () => {
@@ -170,6 +194,21 @@ describe('InterviewStaffResultService', () => {
       const res = await service.record('iv-1', agent, noShow);
       expect(res).toEqual({ interviewId: 'iv-1', decision: 'candidate_no_show', source: 'agent_call', placementCode: null, paymentLinkSent: false });
       expect(interviews.applyOwnerResult).toHaveBeenCalledTimes(1);
+    });
+
+    it('the no-show guard is also enforced by the write itself: a candidate who says "offered yes" after we read the interview is a 409', async () => {
+      // load() saw no_answer; by the time of the write the candidate answered, so the conditional update matched nothing.
+      interviews.applyOwnerResult.mockRejectedValue(new BadRequestException('This interview is no longer awaiting an owner result'));
+      prisma.interview.findUnique.mockResolvedValueOnce(interview).mockResolvedValueOnce({ resultRecordedAt: null, candidateArrivedAt: null, candidateCheckAnswer: 'offered_yes' });
+      await expect(service.record('iv-1', agent, { decision: 'candidate_no_show', note: 'Owner says he never came' }))
+        .rejects.toMatchObject({ status: 409, response: expect.objectContaining({ code: 'CANDIDATE_SAID_OFFERED' }) });
+      expect(interviews.applyOwnerResult).toHaveBeenCalledWith('iv-1', expect.any(Object), expect.objectContaining({ guardNoShowAgainstCandidate: true }), interview);
+    });
+
+    it('asks the write to guard a no-show only in mode B', async () => {
+      interviews.applyOwnerResult.mockResolvedValue({ id: 'iv-1', status: 'no_show', result: 'candidate_no_show', placement: null });
+      await service.record('iv-1', agent, { decision: 'candidate_no_show', otpRequestId: 'otp-1', code: '123456' });
+      expect(interviews.applyOwnerResult.mock.calls[0][2]).toMatchObject({ source: 'agent_otp', guardNoShowAgainstCandidate: false });
     });
 
     it('with the owner\'s code a no-show is not blocked by the arrival mark (the owner\'s word is the proof)', async () => {

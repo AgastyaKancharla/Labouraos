@@ -609,6 +609,24 @@ describe('InterviewService booking', () => {
       expect(row.after).toMatchObject({ resultSource: 'agent_call', resultCallRecordId: 'call-record-1' });
     });
 
+    it('a guarded no-show asks the write itself to refuse an arrived or "offered yes" candidate, and fires no hit when it does', async () => {
+      const past = { ...confirmedInterview(), slotEndsAt: new Date('2026-11-05T05:30:00.000Z') };
+      const meta = { otpRequestId: null, recordedByStaffId: 'call-1', reason: 'x', source: 'agent_call' as const, callRecordId: 'c', note: 'n', guardNoShowAgainstCandidate: true };
+      await service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, meta, past as never);
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'interview-id', status: 'confirmed', resultRecordedAt: null, candidateArrivedAt: null, OR: [{ candidateCheckAnswer: null }, { candidateCheckAnswer: { not: 'offered_yes' } }] },
+      }));
+      hits.recordHit.mockClear();
+      tx.interview.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, meta, past as never)).rejects.toThrow('no longer awaiting');
+      expect(hits.recordHit).not.toHaveBeenCalled();
+      // Not guarded (the owner's code) or not a no-show: the plain condition.
+      tx.interview.updateMany.mockClear();
+      tx.interview.updateMany.mockResolvedValue({ count: 1 });
+      await service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, { ...meta, guardNoShowAgainstCandidate: false }, past as never);
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'interview-id', status: 'confirmed', resultRecordedAt: null } }));
+    });
+
     it('a second record changes nothing and fires no second hit', async () => {
       const past = { ...confirmedInterview(), slotEndsAt: new Date('2026-11-05T05:30:00.000Z') };
       tx.interview.updateMany.mockResolvedValue({ count: 0 });
