@@ -20,7 +20,7 @@ const unexpected = (name: string) =>
 /** A CustomerApi where every call is a jest.fn; unmocked calls fail loudly. */
 export function fakeApi(overrides: Partial<CustomerApi> = {}): jest.Mocked<CustomerApi> {
   const names: (keyof CustomerApi)[] = [
-    'config', 'sendSignInOtp', 'verifySignInOtp', 'signInWithGoogle', 'signInWithApple', 'signOut', 'me', 'updateMe', 'setLastProfile',
+    'config', 'sendSignInOtp', 'verifySignInOtp', 'pinStart', 'pinSet', 'pinSignIn', 'signInWithGoogle', 'signInWithApple', 'signOut', 'me', 'updateMe', 'setLastProfile',
     'sendPhoneOtp', 'verifyPhoneOtp', 'sendStepUp', 'verifyStepUp', 'profileDetails', 'updateProfileDetails', 'sendPhoneChangeOtp', 'verifyPhoneChange', 'sendLostOldPhoneOtp', 'requestLostOldPhoneChange', 'startSignup', 'formOptions', 'ageCheck', 'registerJobSeeker', 'registerBusiness',
     'registerReferralPartner', 'sheetLink', 'interviewResultLink', 'askInterviewTimeChange', 'home', 'shifts', 'addShift', 'removeShift', 'createVacancy', 'confirmVacancy', 'workers', 'reportWorkerLeft', 'firstHire', 'chooseFirstHirePlan', 'payFirstHire', 'addFirstHireGuarantee', 'reuseDetails', 'referralLeads', 'sendReferralLead', 'journey', 'replyToOffer', 'payments', 'callbackRequests', 'requestCallback', 'deletionInfo', 'requestDeletion',
     // v3 business and partner screens (src/api/v3b.ts)

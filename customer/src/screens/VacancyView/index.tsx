@@ -336,6 +336,7 @@ export default function VacancyViewScreen() {
             ) : (
               <OtpCodeCard
                 testID="vacancy-confirm-otp"
+                stepUp
                 send={(resendOf) => api.sendStepUp('confirm_vacancy', resendOf)}
                 submit={(otp) => confirm(otp, ownerTold)}
                 sendLabel={t('vacancy.sendOtp', { last4: account?.phoneLast4 ?? '' })}

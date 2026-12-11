@@ -24,6 +24,8 @@ export function RegisterOtpStep({ submit, onBack, testID }: { submit: (otp: OtpP
       <Card accent="royal">
         <OtpCodeCard
           testID={`${testID}-otp`}
+          stepUp
+          pinOptional
           send={(resendOf) => api.sendStepUp('register', resendOf)}
           submit={submit}
           sendLabel={t('register.sendOtp', { last4 })}
