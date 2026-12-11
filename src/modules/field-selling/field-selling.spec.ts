@@ -298,7 +298,7 @@ describe('Laboura Field selling (in-shop confirmation)', () => {
       .send({ phone: businessPhone, purpose: 'interview_result' }).expect(201);
     await request(server()).post(`/field-selling/interviews/${interviewId}/decision`).set('Authorization', `Bearer ${token}`)
       .send({ ...decisionBody, otpRequestId: staffCode.body.requestId, code: codeOf(staffCode.body.requestId) }).expect(400);
-    // 4 Dec (live test): the 8 PM "result due" reminder was already raised for the agent; the result closes it.
+    // 4 Dec (live test): the next-morning "result due" reminder was already raised for the agent; the result closes it.
     const dueFlag = await prisma.reviewFlag.create({ data: {
       code: `FL-T${Date.now().toString().slice(-7)}`, kind: 'interview_result_due', subjectType: 'interview', subjectId: interviewId,
       raisedForStaffId: agent.id, status: 'open', details: { interviewId },
