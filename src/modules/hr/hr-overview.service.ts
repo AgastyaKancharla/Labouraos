@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { PROBATION_REMINDER_DAYS } from '../hr-performance/performance-rules';
 import { INSURANCE_RENEWAL_REMINDER_DAYS, daysUntil } from '../hr-insurance/insurance-rules';
 import { CHECKLIST_ROLES } from './joining-checklist';
 import { HrChecklistService } from './hr-checklist.service';
@@ -31,10 +30,6 @@ export class HrOverviewService {
     ]);
     const dueCounts = await this.checklists.dueCounts(now);
     const istToday = new Date(now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
-    const reminderUntil = new Date(new Date(`${istToday}T00:00:00.000Z`).getTime() + PROBATION_REMINDER_DAYS * 24 * 3600_000);
-    // Not confirmed yet, probation ending within the reminder window (or already past), not deactivated, never the CEO.
-    const ending = await this.prisma.staffProfile.findMany({ where: { confirmedOn: null, probationEndsOn: { not: null, lte: reminderUntil } }, select: { staffId: true } });
-    const probationEnding = ending.length === 0 ? 0 : await this.prisma.staff.count({ where: { id: { in: ending.map((e) => e.staffId) }, status: { not: 'deactivated' }, role: { not: 'ceo' } } });
     // Group accident insurance: only while the company has an active policy (null hides the line).
     const policies = await this.prisma.groupInsurancePolicy.findMany({ where: { status: 'active' }, select: { renewsOn: true } });
     let insuranceRenewalDays: number | null = null;
@@ -63,7 +58,7 @@ export class HrOverviewService {
       joinedLast30Days: joinedRecently,
       // The rest of HR-Home (missing documents, ESI 10-day timers, probation due, exits, final pay) fills in
       // as those pieces are built (plan sections 4.2 and 6.3); each is a count with no names.
-      due: { missingDocuments: null, esiTimers: dueCounts.esiTimers, probationEnding, insuranceRenewalDays, insuranceNotEnrolled, exitsInProgress: dueCounts.exitsInProgress },
+      due: { missingDocuments: null, esiTimers: dueCounts.esiTimers, probationEnding: null, insuranceRenewalDays, insuranceNotEnrolled, exitsInProgress: dueCounts.exitsInProgress },
     };
   }
 }
