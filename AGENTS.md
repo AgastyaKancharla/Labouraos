@@ -229,6 +229,7 @@ Personal data never goes into the audit log or status history.
 ### Staff
 - Everyone is salaried. No commission for anyone.
 - Monthly targets as built in Phase 6.7.
+- **Joining checklist additions (owner decision, 11 Dec 2026; `src/modules/hr/staff-checklist.ts`):** the PF step reads "UAN active and KYC done" and is done only with the UAN and the KYC yes (the employee does KYC on UMANG; we keep only the UAN and a yes or no). Field agents get the onboarding step `location_consent`, ticked by a signed acceptance of the policy `field_location_shift_only` (location only while the working day is open; seeded as a draft, the CEO approves after the lawyer). Open steps with a due date carry `daysLeft` (the ESI 10-day timer shows "N days left", red at 3 or fewer).
 - **Probation and notice defaults (owner decision, 11 Dec 2026; `src/modules/hr/hr-defaults.ts`):** probation is 1 month, then pure production; it can be extended once by at most 1 month (`PROBATION_MAX_EXTENSION_MONTHS`); notice is 30 days (`DEFAULT_NOTICE_DAYS`). A new joiner's profile is created with `probationEndsOn` = the day before the monthly anniversary of joining and `noticeDays` 30; HR may change both. The probation reminder stays 14 days (`PROBATION_REMINDER_DAYS`) until the owner confirms 7 or 14.
 
 ### Call quality audits (owner decisions, 9 Dec 2026; plan `docs/plans/audit-feedback-to-agents-plan-2026-12-09.md`)

@@ -89,6 +89,8 @@ export interface HrChecklistStep {
   note: string | null;
   onDate: string | null;
   dueOn: string | null;
+  /** Days to the due date (negative when late); absent for a step without a due date. */
+  daysLeft?: number | null;
   late: boolean;
   doneAt: string | null;
   detail: string | null;

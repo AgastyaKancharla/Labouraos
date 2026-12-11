@@ -61,6 +61,9 @@ function day(value: Date | null): string | null {
  * records only: no salary, no customer data, never the CEO's own record. Every change is audited by list,
  * step and answer (never a note's text).
  */
+/** The policy a field agent signs for location use (seeded as a draft; the CEO approves after the lawyer). */
+const LOCATION_POLICY_KEY = 'field_location_shift_only';
+
 @Injectable()
 export class HrChecklistService {
   constructor(
@@ -209,14 +212,15 @@ export class HrChecklistService {
   /** Both lists for each person, from a handful of queries (not one per person). */
   private async viewsFor(people: PersonRow[], now: Date): Promise<Map<string, Record<ChecklistList, ChecklistView>>> {
     const ids = people.map((p) => p.id);
-    const [docs, profiles, devices, banks, routing, stored, cal] = await Promise.all([
+    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned] = await Promise.all([
       this.prisma.staffDocument.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, kind: true, status: true, note: true, expiresOn: true, checkedAt: true } }),
-      this.prisma.staffProfile.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, dateOfBirth: true, emergencyNameEnc: true, emergencyPhoneEnc: true, uan: true, esiNumber: true } }),
+      this.prisma.staffProfile.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, dateOfBirth: true, emergencyNameEnc: true, emergencyPhoneEnc: true, uan: true, uanKycDone: true, esiNumber: true } }),
       this.prisma.staffDevice.findMany({ where: { staffId: { in: ids }, status: 'approved' }, select: { staffId: true } }),
       this.prisma.staffSalaryAccount.findMany({ where: { staffId: { in: ids } }, select: { staffId: true } }),
       this.prisma.staff.findMany({ where: { id: { in: ids }, callRoutingPhone: { not: null } }, select: { id: true } }),
       this.prisma.staffChecklistItem.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, list: true, key: true, status: true, note: true, onDate: true, doneAt: true } }),
       this.calendar(now),
+      this.prisma.staffPolicyAcceptance.findMany({ where: { staffId: { in: ids }, policyKey: LOCATION_POLICY_KEY }, select: { staffId: true } }).then((rows) => new Set(rows.map((r) => r.staffId))),
     ]);
     const docsBy = new Map<string, DocRow[]>();
     for (const d of docs) docsBy.set(d.staffId, [...(docsBy.get(d.staffId) ?? []), d]);
@@ -240,6 +244,8 @@ export class HrChecklistService {
         routingSet: routingSet.has(p.id),
         bankSet: bankSet.has(p.id),
         hasUan: Boolean(profile?.uan),
+        uanKycDone: Boolean(profile?.uanKycDone),
+        locationConsentSigned: locationSigned.has(p.id),
         hasEsiNumber: Boolean(profile?.esiNumber),
         joiningFile: { required: file.requiredCount, done: file.requiredDone },
       };

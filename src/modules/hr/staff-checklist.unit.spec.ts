@@ -13,6 +13,8 @@ const facts = (over: Partial<ChecklistFacts> = {}): ChecklistFacts => ({
   routingSet: true,
   bankSet: true,
   hasUan: false,
+  uanKycDone: false,
+  locationConsentSigned: false,
   hasEsiNumber: false,
   joiningFile: { required: 10, done: 10 },
   ...over,
@@ -53,7 +55,7 @@ describe('staff checklist rules', () => {
 
   it('a manual step follows its stored row, and the optional step never blocks being ready', () => {
     const rows = ['offer_accepted', 'salary_approved', 'first_day_training'].map((k) => row(k, 'done'));
-    const v = buildChecklist('onboarding', facts({ hasUan: true, hasEsiNumber: true }), rows, cal, NOW);
+    const v = buildChecklist('onboarding', facts({ hasUan: true, uanKycDone: true, hasEsiNumber: true }), rows, cal, NOW);
     expect(step(v, 'police_check').required).toBe(false);
     expect(v.complete).toBe(true);
     expect(v.openCount).toBe(0);
@@ -80,5 +82,31 @@ describe('staff checklist rules', () => {
     expect(closed.started).toBe(true);
     expect(step(closed, 'work_handed_over').state).toBe('done');
     expect(step(closed, 'final_pay_done').dueOn).toBeNull();
+  });
+
+  it('PF needs both the UAN and the KYC yes (owner decision 11 Dec 2026)', () => {
+    const uanOnly = buildChecklist('onboarding', facts({ hasUan: true }), [], cal, NOW);
+    expect(step(uanOnly, 'pf_enrolment').state).toBe('open');
+    const both = buildChecklist('onboarding', facts({ hasUan: true, uanKycDone: true }), [], cal, NOW);
+    expect(step(both, 'pf_enrolment').state).toBe('done');
+  });
+
+  it('asks the location policy of field agents only, and ticks it from the signed acceptance', () => {
+    expect(defsFor('onboarding', 'field_agent').some((s) => s.key === 'location_consent')).toBe(true);
+    expect(defsFor('onboarding', 'call_agent').some((s) => s.key === 'location_consent')).toBe(false);
+    expect(defsFor('onboarding', 'team_lead').some((s) => s.key === 'location_consent')).toBe(false);
+    const open = buildChecklist('onboarding', facts({ role: 'field_agent' }), [], cal, NOW);
+    expect(step(open, 'location_consent').state).toBe('open');
+    const signed = buildChecklist('onboarding', facts({ role: 'field_agent', locationConsentSigned: true }), [], cal, NOW);
+    expect(step(signed, 'location_consent').state).toBe('done');
+  });
+
+  it('counts the days left to the ESI 10-day due date', () => {
+    // joined 1 Dec, due 11 Dec; NOW is 20 Dec, so 9 days late.
+    const late = buildChecklist('onboarding', facts(), [], cal, NOW);
+    expect(step(late, 'esi_enrolment')).toMatchObject({ dueOn: '2026-12-11', daysLeft: -9, late: true });
+    const soon = buildChecklist('onboarding', facts({ joinedOn: d('2026-12-12') }), [], cal, NOW);
+    expect(step(soon, 'esi_enrolment')).toMatchObject({ dueOn: '2026-12-22', daysLeft: 2, late: false });
+    expect(step(soon, 'bank_account_set').daysLeft).toBeNull();
   });
 });

@@ -59,6 +59,7 @@ describe('HR onboarding and exit checklists (HR wave 3)', () => {
     if (!prisma) return;
     await prisma.auditLog.deleteMany({ where: { OR: [{ actorId: { in: staffIds } }, { entityCode: { in: Object.values(people).map((p) => p.code) } }] } });
     await prisma.staffChecklistItem.deleteMany({ where: { staffId: { in: staffIds } } });
+    await prisma.staffPolicyAcceptance.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staffDevice.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staffSession.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staff.deleteMany({ where: { id: { in: staffIds } } });
@@ -89,6 +90,23 @@ describe('HR onboarding and exit checklists (HR wave 3)', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/monthlyPaise|paise|₹|passwordHash|callRoutingPhone/i);
     await request(server()).get(url('joiner', 'weekly')).set(as('hr')).expect(400);
     await request(server()).get(url('ceo', 'onboarding')).set(as('hr')).expect(404);
+  });
+
+  it('the location policy step is for field agents and ticks when the policy is signed; PF needs the KYC yes too', async () => {
+    const before = await request(server()).get(url('field', 'onboarding')).set(as('hr')).expect(200);
+    expect(stepOf(before.body, 'location_consent').state).toBe('open');
+    const call = await request(server()).get(url('joiner', 'onboarding')).set(as('hr')).expect(200);
+    expect(call.body.steps.some((s: { key: string }) => s.key === 'location_consent')).toBe(false);
+    await prisma.staffPolicyAcceptance.create({ data: { staffId: people.field.id, policyKey: 'field_location_shift_only', policyVersion: 1, acceptedAt: new Date(), recordedByStaffId: people.hr.id, method: 'signed_paper' } });
+    const after = await request(server()).get(url('field', 'onboarding')).set(as('hr')).expect(200);
+    expect(stepOf(after.body, 'location_consent').state).toBe('done');
+    await prisma.staffProfile.upsert({ where: { staffId: people.field.id }, create: { staffId: people.field.id, uan: '100123456789' }, update: { uan: '100123456789', uanKycDone: false } });
+    const uanOnly = await request(server()).get(url('field', 'onboarding')).set(as('hr')).expect(200);
+    expect(stepOf(uanOnly.body, 'pf_enrolment').state).toBe('open');
+    await prisma.staffProfile.update({ where: { staffId: people.field.id }, data: { uanKycDone: true } });
+    const both = await request(server()).get(url('field', 'onboarding')).set(as('hr')).expect(200);
+    expect(stepOf(both.body, 'pf_enrolment').state).toBe('done');
+    await prisma.staffProfile.deleteMany({ where: { staffId: people.field.id } });
   });
 
   it('ticks the device and the bank account when they exist', async () => {

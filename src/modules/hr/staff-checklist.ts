@@ -50,8 +50,9 @@ const DEFS: readonly Def[] = [
   { key: 'phone_routing_set', label: 'Calling phone set (TeleCMI)', list: 'onboarding', kind: 'auto', roles: ['call_agent'] },
   { key: 'bank_account_set', label: 'Bank account or UPI set (Finance)', list: 'onboarding', kind: 'auto' },
   { key: 'joining_file_complete', label: 'Joining file complete (PAN, ID, address, emergency contact, policies)', list: 'onboarding', kind: 'auto' },
-  { key: 'pf_enrolment', label: 'PF enrolment (UAN recorded)', list: 'onboarding', kind: 'auto', allowNotNeeded: true, help: 'Mark it not needed while PF is off or does not apply.' },
+  { key: 'pf_enrolment', label: 'UAN active and KYC done (employee did it on UMANG; we keep only the UAN and KYC yes/no)', list: 'onboarding', kind: 'auto', allowNotNeeded: true, help: 'Mark it not needed while PF is off or does not apply.' },
   { key: 'esi_enrolment', label: 'ESI enrolment (ESI number recorded, within 10 days of joining)', list: 'onboarding', kind: 'auto', allowNotNeeded: true, help: 'Only if ESI applies to this person (the CA says who). Otherwise mark it not needed.' },
+  { key: 'location_consent', label: 'Location policy signed (location only during the shift)', list: 'onboarding', kind: 'auto', roles: ['field_agent'], help: 'Signed on the policy sign-off once the CEO has approved the text.' },
   { key: 'first_day_training', label: 'First-day training done', list: 'onboarding', kind: 'manual' },
   { key: 'police_check', label: 'Police check (only if the owner says yes)', list: 'onboarding', kind: 'manual', optional: true, allowNotNeeded: true },
   // ---------------------------------------------------------------- exit (plan 4.9)
@@ -85,6 +86,10 @@ export interface ChecklistFacts {
   routingSet: boolean;
   bankSet: boolean;
   hasUan: boolean;
+  /** The employee finished KYC for the UAN on UMANG (a yes or no; HR ticks it). */
+  uanKycDone: boolean;
+  /** A signed acceptance of the field location policy exists (`field_location_shift_only`). */
+  locationConsentSigned: boolean;
   hasEsiNumber: boolean;
   joiningFile: { required: number; done: number };
 }
@@ -112,6 +117,8 @@ export interface ChecklistStep {
   /** The date the step is about (the last working day). */
   onDate: string | null;
   dueOn: string | null;
+  /** Whole days from the IST today to the due date for an open step (negative when late); null without a due date. */
+  daysLeft: number | null;
   /** Open and past its due date, as of the IST day the view was asked for. */
   late: boolean;
   doneAt: string | null;
@@ -212,7 +219,9 @@ export function buildChecklist(list: ChecklistList, facts: ChecklistFacts, store
             detail = `${facts.joiningFile.done} of ${facts.joiningFile.required}`;
             return facts.joiningFile.done >= facts.joiningFile.required;
           case 'pf_enrolment':
-            return facts.hasUan;
+            return facts.hasUan && facts.uanKycDone;
+          case 'location_consent':
+            return facts.locationConsentSigned;
           case 'esi_enrolment':
             return facts.hasEsiNumber;
           case 'work_handed_over':
@@ -236,6 +245,7 @@ export function buildChecklist(list: ChecklistList, facts: ChecklistFacts, store
       note: row?.note ?? null,
       onDate: row?.onDate ? dayKey(row.onDate) : null,
       dueOn: due ? dayKey(due) : null,
+      daysLeft: due ? Math.round((due.getTime() - today.getTime()) / 86_400_000) : null,
       late: Boolean(due && due.getTime() < today.getTime()),
       doneAt: row && state !== 'open' ? row.doneAt.toISOString() : null,
       detail,
