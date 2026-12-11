@@ -23,6 +23,8 @@ export function JoinerForm({ onLoginCreated }: { onLoginCreated: (login: Created
   const [form, setForm] = useState(EMPTY);
   const [probationPaise, setProbationPaise] = useState<number | null>(null);
   const [confirmedPaise, setConfirmedPaise] = useState<number | null>(null);
+  // The joiner already saved by a Create login that did not finish: a retry works on this one, never on a new request.
+  const [savedId, setSavedId] = useState<string | null>(null);
   const candidates = useQuery({
     queryKey: ['hr', 'candidates', { stage: 'offer_accepted' }],
     queryFn: () => api.get<{ rows: HrCandidateRow[] }>('/hr/hiring/candidates', { query: { stage: 'offer_accepted' } }),
@@ -68,6 +70,7 @@ export function JoinerForm({ onLoginCreated }: { onLoginCreated: (login: Created
     setForm({ ...EMPTY, role: form.role });
     setProbationPaise(null);
     setConfirmedPaise(null);
+    setSavedId(null);
   };
 
   const save = useMutation({
@@ -81,13 +84,25 @@ export function JoinerForm({ onLoginCreated }: { onLoginCreated: (login: Created
   });
   const saveAndMake = useMutation({
     mutationFn: async () => {
-      const row = await api.post<HrJoinerRow>('/hr/joiners', body());
+      let id = savedId;
+      if (!id) {
+        id = (await api.post<HrJoinerRow>('/hr/joiners', body())).id;
+        setSavedId(id);
+      } else {
+        // An earlier try may have made the login even though the answer did not reach us: look before asking again.
+        const now = await api.get<{ rows: HrJoinerRow[] }>('/hr/joiners');
+        if (now.rows.find((r) => r.id === id)?.status === 'login_created') {
+          clear();
+          refresh();
+          throw new Error('The login was already made on the earlier try. Find the person in the list; the temporary password was shown only once, so the CEO can issue a new one');
+        }
+      }
       try {
-        return await api.post<CreatedLogin>(`/hr/joiners/${row.id}/create-login`);
+        return await api.post<CreatedLogin>(`/hr/joiners/${id}/create-login`);
       } catch (e) {
-        // The joiner is saved; the list shows it ready to try again.
+        // The joiner is saved; pressing Create login again retries this same joiner.
         refresh();
-        throw new Error(`Saved, but the login was not made: ${e instanceof ApiError ? e.message : 'try again from the list'}`);
+        throw new Error(`Saved, but the login was not made: ${e instanceof ApiError ? e.message : 'press Create login again'}`);
       }
     },
     onSuccess: (login) => {

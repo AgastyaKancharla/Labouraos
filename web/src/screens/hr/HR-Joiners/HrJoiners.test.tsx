@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mockApi, renderScreen, signInAs } from '../../../test/utils';
+import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import HrJoiners from './index';
 import CHrJoiners from '../../ceo/C-HrJoiners';
 
@@ -77,6 +77,34 @@ describe('Add a joiner screens', () => {
     await userEvent.type(screen.getByLabelText('Joining date'), '2026-12-20');
     await userEvent.click(screen.getByRole('button', { name: 'Create login' }));
     expect(api.calls('POST /hr/joiners')).toHaveLength(0);
+  });
+
+  it('after a Create login that failed, pressing it again retries the same saved joiner and never saves a second one', async () => {
+    signInAs('hr');
+    let attempts = 0;
+    const api = mockApi({
+      'GET /hr/joiners': { rows: [row({ id: 'j9', status: 'approved' })] },
+      'GET /hr/hiring/candidates': { rows: [] },
+      'GET /hr/joiners/bosses': bosses('team_lead', [{ id: 't1', name: 'Team Lead One' }]),
+      'POST /hr/joiners': row({ id: 'j9' }),
+      'POST /hr/joiners/j9/create-login': () => {
+        attempts += 1;
+        return attempts === 1 ? apiError(500, 'Network lost') : login;
+      },
+    });
+    renderScreen(<HrJoiners />, { portal: 'hr', path: '/hr/joiners' });
+    await userEvent.type(await screen.findByLabelText('Name'), 'Sita Devi');
+    await userEvent.selectOptions(await screen.findByLabelText('Team lead'), 't1');
+    await userEvent.type(screen.getByLabelText('Joining date'), '2026-12-20');
+    await userEvent.type(screen.getByLabelText('Probation pay, per month'), '12000');
+    await userEvent.type(screen.getByLabelText('Confirmed pay, per month'), '18000');
+    await userEvent.click(screen.getByRole('button', { name: 'Create login' }));
+    await waitFor(() => expect(attempts).toBe(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Create login' })).toBeEnabled());
+    await userEvent.click(screen.getByRole('button', { name: 'Create login' }));
+    expect(await screen.findByTestId('temp-password')).toBeInTheDocument();
+    expect(api.calls('POST /hr/joiners')).toHaveLength(1);
+    expect(api.calls('POST /hr/joiners/j9/create-login')).toHaveLength(2);
   });
 
   it('the boss picker follows the role: Manager and Finance report to the CEO, who is picked automatically', async () => {
