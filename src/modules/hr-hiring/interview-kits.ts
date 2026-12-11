@@ -5,7 +5,7 @@ import { INTERVIEW_KINDS } from './hiring-rules';
  * questions. Every question says what a 5 looks like (`good`) and what a 1 looks like (`poor`), so two interviewers
  * mark the same answer the same way. They are rules, so they live in code (same idea as the call quality form).
  *
- * Texts hold no prices, percentages or other numbers: those live in the pricing settings and the training notes and
+ * Texts hold no prices, percentages, shift hours, working days or other numbers: those live in the pricing settings and the training notes and
  * change there. Nothing asks about religion, caste, marital status or health.
  *
  * Who interviews each round (`interviewerRoles`) is a suggestion shown on the screen; the server does not enforce it.
@@ -64,7 +64,7 @@ function callScreen(p: 'cs' | 'cb'): KitRound {
     questions: [
       q(`${p}1_clarity`, 'How clearly does the candidate speak and explain themselves on the phone?', 'Clear, complete sentences. Easy to follow the first time.', 'Mumbles or rambles. Has to be asked to repeat.'),
       q(`${p}1_languages`, 'Can the candidate work in Kannada, Hindi and English?', 'Comfortable in all three and switches easily to match the caller.', 'Cannot manage two of the three.'),
-      q(`${p}1_shift_fit`, 'Can the candidate work the fixed office shift from half past nine in the morning to half past six in the evening, six days a week?', 'Says yes without hesitation and has no clash with study, a second job or travel.', 'Cannot commit to the shift or the six days.'),
+      q(`${p}1_shift_fit`, 'Can the candidate work the current shift hours and working days set by the company for this role?', 'Says yes without hesitation after hearing the current hours and days, and has no clash with study, a second job or travel.', 'Cannot commit to the shift hours or the working days.'),
       q(`${p}1_motivation`, 'Why does the candidate want this job, and does it fit a salaried calling role?', 'Gives a real reason, wants to learn and stay, understands it is phone work all day.', 'Only wants any job for now, or expects commission or a desk-free role.'),
       q(`${p}1_reliability`, 'How reliable does the candidate sound: past jobs, notice given, turning up on time?', 'Stayed in earlier jobs, gave proper notice, arrived on time for this call.', 'Left jobs suddenly, vague about dates, late or unreachable for this call.'),
     ],
@@ -144,7 +144,7 @@ const FIELD_KIT: InterviewKit = {
         q('fa1_two_wheeler_licence', 'Does the candidate ride a two-wheeler and hold a valid licence?', 'Rides daily, has a valid licence and can show it at joining.', 'No licence or no way to ride.'),
         q('fa1_area_knowledge', 'How well does the candidate know the areas where the shops are?', 'Names the main roads and markets without help and knows the shortcuts.', 'Does not know the area and has never used a map to find places.'),
         q('fa1_languages', 'Can the candidate talk to shop owners in Kannada, Hindi and English?', 'Comfortable in all three and matches the owner.', 'Cannot manage two of the three.'),
-        q('fa1_shift_fit', 'Can the candidate work a full day outside, six days a week, in the sun and rain?', 'Says yes without hesitation and has no clash with study or a second job.', 'Cannot commit to a full outdoor day or the six days.'),
+        q('fa1_shift_fit', 'Can the candidate work a full day outside, on the current working days set by the company, in the sun and rain?', 'Says yes without hesitation after hearing the current days and has no clash with study or a second job.', 'Cannot commit to a full outdoor day or the working days.'),
         q('fa1_reliability', 'How reliable does the candidate sound: past jobs, notice given, turning up on time?', 'Stayed in earlier jobs, gave proper notice, arrived on time.', 'Left jobs suddenly, vague about dates, late for this interview.'),
       ],
     },
