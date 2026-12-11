@@ -8,6 +8,7 @@ import { dec6v3bKn } from './dec6v3b.kn';
 import { dec4IvKn } from './dec4iv.kn';
 import { appv3Kn } from './appv3.kn';
 import { dec7sharedKn } from './dec7shared.kn';
+import { dec10coKn } from './dec10co.kn';
 import { dec7wizKn } from './dec7wiz.kn';
 import { wizrefKn } from './wizref.kn';
 import { wizjsKn } from './wizjs.kn';
@@ -26,6 +27,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   ...dec4IvKn,
   ...appv3Kn,
   ...dec7sharedKn,
+  ...dec10coKn,
   ...dec7wizKn,
   ...wizrefKn,
   ...wizjsKn,

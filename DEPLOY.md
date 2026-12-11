@@ -157,6 +157,8 @@ Every new table added to the code later must also switch row level security on. 
    | `SUPABASE_SERVICE_ROLE_KEY` | From Step 3 |
    | `COMPANY_LEGAL_NAME` | `Laboura Private Limited` |
    | `COMPANY_GSTIN` | The 15-character GSTIN, once issued. Empty until then. |
+   | `COMPANY_CIN` | The Corporate Identity Number, like `U78100KA2026PTC232414`. Shown in the app's Privacy and Help screens and on receipts. |
+   | `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | The Grievance Officer (IT Rules 2021), shown in the app's Privacy and Help screens. Phone is optional. |
    | `COMPANY_UPI_VPA`, `COMPANY_UPI_PAYEE_NAME` | Empty until the company current account opens. See [UPI details](#upi-details). |
    | `ALERT_WEBHOOK_URL` | A Slack (or similar) incoming-webhook address for error alerts. Empty is allowed: alerts then only go to the logs. |
    | `CLOUDFLARE_ACCESS_TEAM_DOMAIN`, `CLOUDFLARE_ACCESS_AUD` | Empty for testing. Required before real data (Step 9). |
@@ -249,7 +251,7 @@ Up to here the system may hold only made-up test data. Tick every line before a 
 - [ ] Supabase is on the **Pro** plan (daily backups).
 - [ ] **Cloudflare Access is on.** `CLOUDFLARE_ACCESS_ENFORCED` MUST be set to `true` before any real candidate, worker or business data is entered. See the box below.
 - [ ] Step 10 (test one restore) has been done once and written down.
-- [ ] `COMPANY_LEGAL_NAME`, `COMPANY_GSTIN` and `COMPANY_ADDRESS` are the real values, otherwise invoices print placeholders.
+- [ ] `COMPANY_LEGAL_NAME`, `COMPANY_CIN`, `COMPANY_GSTIN` and `COMPANY_ADDRESS` are the real values, otherwise invoices print placeholders. `GRIEVANCE_OFFICER_NAME` and `GRIEVANCE_OFFICER_EMAIL` are set.
 - [ ] `ALERT_WEBHOOK_URL` is set, so errors reach a person and not only the logs.
 - [ ] An uptime monitor watches `/health/ready`.
 - [ ] Supabase **Security Advisor** shows no "RLS disabled" errors, and the Data API is off (Step 4).
@@ -575,7 +577,8 @@ If something does not open: wait an hour (the Hostinger change may still be spre
 | `FIELD_HOST` | `field.laboura.com` (empty until connected) | The address that opens Laboura Field at its root. Every other address opens the office app, with Laboura Field also at `/field` |
 | `CANDIDATE_PHOTO_STORAGE_MODE`, `BUSINESS_PHOTO_STORAGE_MODE`, `AGREEMENT_STORAGE_MODE`, `RECORDING_STORAGE_MODE` | `supabase` on both services (fixed) | Keeps uploads in Supabase Storage; production refuses to start otherwise. `CANDIDATE_PHOTO_STORAGE_MODE` also covers referral partner selfies and staff photos |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Step 3 | Lets the app read and write the four private buckets |
-| `COMPANY_LEGAL_NAME`, `COMPANY_GSTIN`, `COMPANY_ADDRESS` | Company details | Printed on GST invoices |
+| `COMPANY_LEGAL_NAME`, `COMPANY_CIN`, `COMPANY_GSTIN`, `COMPANY_ADDRESS` | Company details | Printed on GST invoices and receipts, shown in the customer app |
+| `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | Grievance Officer | Shown in the customer app's Privacy and Help screens |
 | `COMPANY_UPI_VPA`, `COMPANY_UPI_PAYEE_NAME` | Bank UPI details | UPI payment links and QR codes |
 | `CLOUDFLARE_ACCESS_ENFORCED`, `CLOUDFLARE_ACCESS_TEAM_DOMAIN`, `CLOUDFLARE_ACCESS_AUD` | Step 9 | Identity check in front of the office consoles |
 | `ALERT_WEBHOOK_URL` | Slack-style webhook | Where error alerts are posted |

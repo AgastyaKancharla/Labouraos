@@ -25,7 +25,7 @@ import type { BusinessInterview,
   StepState,
   VacancyStatus,
   VacancySummary,
-  LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact } from './types';
+  LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact, CompanyDetails } from './types';
 
 /**
  * The real API: docs/customer-app-api.md (Agent A, merged in PR #140), under
@@ -199,6 +199,22 @@ export function toDetailsPatch(changes: Record<string, DetailsValue>): Record<st
 export function toSupport(w: { phone?: unknown; email?: unknown } | null | undefined): SupportContact {
   const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
   return { phone: text(w?.phone), email: text(w?.email) };
+}
+
+/** 10 Dec 2026: GET /config `company`, read loosely (an older server sends none: null). */
+export function toCompany(w: any): CompanyDetails | null {
+  if (!w || typeof w !== 'object') return null;
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+  const legalName = text(w.legalName);
+  if (!legalName) return null;
+  const g = w.grievanceOfficer && typeof w.grievanceOfficer === 'object' ? w.grievanceOfficer : {};
+  return {
+    legalName,
+    cin: text(w.cin),
+    registeredOffice: text(w.registeredOffice),
+    gstin: text(w.gstin),
+    grievanceOfficer: { name: text(g.name), phone: text(g.phone), email: text(g.email) },
+  };
 }
 
 /** 7 Dec 2026: walk-in or phone (anything else, or nothing: not said). */
@@ -579,7 +595,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null }>('/config', { auth: false });
+      const c = await api.get<{ googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null; company?: unknown }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
@@ -590,6 +606,7 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
         workerLeftReports: c.workerLeftReports === true,
         smsCodes: c.smsCodes !== false,
         support: toSupport(c.support),
+        company: toCompany(c.company),
       };
       return result;
     },

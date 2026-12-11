@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Optional, Post, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { Public } from '../../common/rbac/public.decorator';
 import { CUSTOMER_API_PREFIX, CUSTOMER_LANGUAGES, CUSTOMER_SESSION_DAYS } from '../../common/customer-auth/customer-app.constants';
@@ -7,6 +7,8 @@ import { CustomerPrincipal } from '../../common/customer-auth/customer-auth.guar
 import { customerOtpTestModeEnabled } from '../../common/customer-auth/customer-otp-test-mode';
 import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { CustomerSignInService } from './customer-sign-in.service';
+import { PricingService } from '../pricing/pricing.service';
+import { publicCompanyDetails } from '../legal/legal-document.service';
 import { appleClientIds, googleClientIds } from './google-id-token.verifier';
 import { requestContext } from './customer-request-context';
 import { referralLeadsOpen, supportContact, workerLeftReportsOpen } from '../../common/customer-auth/customer-app.constants';
@@ -20,11 +22,14 @@ type Body_ = Record<string, unknown>;
  */
 @Controller(CUSTOMER_API_PREFIX)
 export class CustomerAuthController {
-  constructor(private readonly signIn: CustomerSignInService) {}
+  constructor(
+    private readonly signIn: CustomerSignInService,
+    @Optional() private readonly pricing?: PricingService,
+  ) {}
 
   @Get('config')
-  @Public('Customer app start-up settings (Google client ids, languages); no personal data')
-  config() {
+  @Public('Customer app start-up settings (Google client ids, languages, public company details); no personal data')
+  async config() {
     const ids = googleClientIds();
     const on = Boolean(ids.android || ids.ios || ids.web);
     const apple = appleClientIds();
@@ -47,6 +52,11 @@ export class CustomerAuthController {
       workerLeftReports: workerLeftReportsOpen(),
       /** "Contact Laboura" (owner, 7 Dec 2026): SUPPORT_PHONE / SUPPORT_EMAIL, null when unset or not valid. */
       support: supportContact(),
+      /**
+       * 10 Dec 2026: the registered company and its Grievance Officer (Settings first, then the
+       * COMPANY_* and GRIEVANCE_OFFICER_* settings), for Privacy, Help, receipts and "Paid to".
+       */
+      company: publicCompanyDetails(await this.pricing?.current().catch(() => null) ?? null),
     };
   }
 

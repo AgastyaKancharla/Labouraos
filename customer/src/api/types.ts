@@ -102,6 +102,20 @@ export interface AppConfig {
    * (not set on the server): the app then hides that way of contact.
    */
   support?: SupportContact | null;
+  /**
+   * 10 Dec 2026: the registered company and its Grievance Officer (GET /config `company`), for
+   * Privacy, Help and receipts. Every field but legalName may be null (not set): the app hides it.
+   */
+  company?: CompanyDetails | null;
+}
+
+/** The registered company (public facts only). */
+export interface CompanyDetails {
+  legalName: string;
+  cin: string | null;
+  registeredOffice: string | null;
+  gstin: string | null;
+  grievanceOfficer: { name: string | null; phone: string | null; email: string | null };
 }
 
 /** Laboura's own phone number and email for "Talk to Laboura" (null = not set, hide it). */

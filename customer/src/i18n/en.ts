@@ -18,6 +18,7 @@ import { dec6v3bEn } from './dec6v3b.en';
 import { dec4IvEn } from './dec4iv.en';
 import { appv3En } from './appv3.en';
 import { dec7sharedEn } from './dec7shared.en';
+import { dec10coEn } from './dec10co.en';
 import { dec7wizEn } from './dec7wiz.en';
 import { wizrefEn } from './wizref.en';
 import { wizjsEn } from './wizjs.en';
@@ -38,6 +39,7 @@ export const en = {
   ...dec4IvEn,
   ...appv3En,
   ...dec7sharedEn,
+  ...dec10coEn,
   ...dec7wizEn,
   ...wizrefEn,
   ...wizjsEn,

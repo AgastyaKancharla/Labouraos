@@ -5,6 +5,7 @@ import { AppHeader, Button, Card, Screen, Text } from '@/components';
 import { useI18n } from '@/i18n';
 import { routes } from '@/navigation/routes';
 import { SignedCopies } from './SignedCopies';
+import { AboutLaboura, GrievanceOfficer } from '../shared/CompanyInfo';
 
 /** The public privacy policy page (proposal 8.3: on laboura.com). Overridable per build. */
 export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL || 'https://www.laboura.in/privacy';
@@ -29,9 +30,8 @@ export default function Privacy() {
           </View>
         </Card>
         {activeProfile ? <SignedCopies profileId={activeProfile.id} /> : null}
-        <Card title={t('privacy.grievanceTitle')} accent="gold" emoji="📮">
-          <Text testID="privacy-grievance">{account?.grievanceContact || t('privacy.grievanceFallback')}</Text>
-        </Card>
+        <GrievanceOfficer title={t('privacy.grievanceTitle')} fallback={account?.grievanceContact || t('privacy.grievanceFallback')} />
+        <AboutLaboura />
         <Button label={t('privacy.policy')} variant="secondary" onPress={() => void Linking.openURL(PRIVACY_URL)} testID="privacy-policy" />
         <Button label={t('privacy.delete')} variant="danger" onPress={() => router.push(routes.deleteAccount)} testID="privacy-delete" />
       </Screen>

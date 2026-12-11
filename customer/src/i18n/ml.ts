@@ -8,6 +8,7 @@ import { dec6v3bMl } from './dec6v3b.ml';
 import { dec4IvMl } from './dec4iv.ml';
 import { appv3Ml } from './appv3.ml';
 import { dec7sharedMl } from './dec7shared.ml';
+import { dec10coMl } from './dec10co.ml';
 import { dec7wizMl } from './dec7wiz.ml';
 import { wizrefMl } from './wizref.ml';
 import { wizjsMl } from './wizjs.ml';
@@ -26,6 +27,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
   ...dec4IvMl,
   ...appv3Ml,
   ...dec7sharedMl,
+  ...dec10coMl,
   ...dec7wizMl,
   ...wizrefMl,
   ...wizjsMl,
