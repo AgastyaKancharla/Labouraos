@@ -275,32 +275,36 @@ export class AttendanceRequestsService {
     // The month's allowance counts the requests asked or approved in it; a day cancelled because she came to work is free again.
     const monthStart = new Date(Date.UTC(fromDate.getUTCFullYear(), fromDate.getUTCMonth(), 1));
     const monthEnd = new Date(Date.UTC(fromDate.getUTCFullYear(), fromDate.getUTCMonth() + 1, 0));
-    const used = await this.prisma.leaveRequest.count({
-      where: { staffId: staff.id, kind: MENSTRUAL_LEAVE_KIND, status: { in: ['pending', 'approved'] }, fromDate: { gte: monthStart, lte: monthEnd } },
-    });
-    if (used >= status.perMonth) {
-      throw codedError(HttpStatus.CONFLICT, 'MENSTRUAL_LEAVE_USED', "This month's menstrual leave is taken. Use casual or emergency leave.");
-    }
     // The same check as an approval: refused in a month payroll no longer works out again.
     await assertPayrollCanCorrect(this.prisma, [monthOfDay(fromDate)], 'This leave');
     const route = await this.routeFor(staff, null);
-    const now = this.clock.now();
-    const created = await this.prisma.leaveRequest.create({
-      data: {
-        staffId: staff.id,
-        kind: MENSTRUAL_LEAVE_KIND,
-        fromDate,
-        toDate,
-        half: null,
-        days,
-        reason: MENSTRUAL_LEAVE_REASON,
-        status: 'pending',
-        routedToRole: route.routedToRole,
-        routedToStaffId: route.routedToStaffId,
-        routeReason: route.routeReason,
-        createdAt: now,
-      },
+    // Count and reserve under the person's leave lock, in one transaction: two requests for different dates in
+    // the same month cannot both read "none used" and both pass. The lock ends before the approval, which takes it again.
+    const created = await this.leave.withLeaveLock(staff.id, async (tx) => {
+      const used = await tx.leaveRequest.count({
+        where: { staffId: staff.id, kind: MENSTRUAL_LEAVE_KIND, status: { in: ['pending', 'approved'] }, fromDate: { gte: monthStart, lte: monthEnd } },
+      });
+      if (used >= status.perMonth) {
+        throw codedError(HttpStatus.CONFLICT, 'MENSTRUAL_LEAVE_USED', "This month's menstrual leave is taken. Use casual or emergency leave.");
+      }
+      return tx.leaveRequest.create({
+        data: {
+          staffId: staff.id,
+          kind: MENSTRUAL_LEAVE_KIND,
+          fromDate,
+          toDate,
+          half: null,
+          days,
+          reason: MENSTRUAL_LEAVE_REASON,
+          status: 'pending',
+          routedToRole: route.routedToRole,
+          routedToStaffId: route.routedToStaffId,
+          routeReason: route.routeReason,
+          createdAt: this.clock.now(),
+        },
+      });
     });
+    const now = this.clock.now();
     try {
       await this.approveCore(created.id, null, NO_APPROVAL_TEXT, now, null);
     } catch (error) {
