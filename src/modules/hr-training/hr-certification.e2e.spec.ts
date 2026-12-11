@@ -95,7 +95,10 @@ describe('HR week-1 certification', () => {
     const early = await made({ createdAt: new Date('2026-12-10T05:00:00Z') });
     // No quiz yet.
     await request(server()).post(url).set(as('hr')).send({ decision: 'passed', auditIds: [a1.id, a2.id, a3.id] }).expect(409);
-    await prisma.hrTrainingRecord.update({ where: { id: cert.quizRecordId as string }, data: { completedOn: new Date('2026-12-18T00:00:00Z'), scorePercent: 85, passed: true } });
+    // A quiz marked passed with a score under 80 (for example after the course pass mark was removed) does not count.
+    await prisma.hrTrainingRecord.update({ where: { id: cert.quizRecordId as string }, data: { completedOn: new Date('2026-12-18T00:00:00Z'), scorePercent: 70, passed: true } });
+    await request(server()).post(url).set(as('hr')).send({ decision: 'passed', auditIds: [a1.id, a2.id, a3.id] }).expect(409);
+    await prisma.hrTrainingRecord.update({ where: { id: cert.quizRecordId as string }, data: { scorePercent: 85 } });
     await request(server()).post(url).set(as('hr')).send({ decision: 'passed', auditIds: [a1.id, a2.id] }).expect(400);
     for (const bad of [critical, own, early]) await request(server()).post(url).set(as('hr')).send({ decision: 'passed', auditIds: [a1.id, a2.id, bad.id] }).expect(400);
     await request(server()).post(url).set(as('hr')).send({ decision: 'failed' }).expect(400);

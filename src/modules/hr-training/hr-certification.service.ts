@@ -5,7 +5,7 @@ import { loadDueCalendar } from '../hr/due-calendar';
 import { addWorkingDays } from '../hr/staff-checklist';
 import { HrClock } from '../hr-letters/hr-clock';
 import { PricingService } from '../pricing/pricing.service';
-import { WEEK1, WEEK1_QUIZ_GAP_WORKING_DAYS, Week1Track, eligibleAudit, eligibleVisit, trainingEndsOn } from './week1';
+import { WEEK1, WEEK1_QUIZ_GAP_WORKING_DAYS, WEEK1_QUIZ_PASS_PERCENT, Week1Track, eligibleAudit, eligibleVisit, trainingEndsOn } from './week1';
 
 export interface Actor {
   id: string;
@@ -179,8 +179,9 @@ export class HrCertificationService {
     if (input.decision === 'failed') {
       if (!note) throw new BadRequestException(`Say why in ${NOTE_MIN} to ${NOTE_MAX} characters`);
     } else {
-      const quiz = c.quizRecordId ? await this.prisma.hrTrainingRecord.findUnique({ where: { id: c.quizRecordId }, select: { completedOn: true, passed: true } }) : null;
-      if (!quiz?.completedOn || quiz.passed !== true) throw new ConflictException('The quiz is not completed and passed yet');
+      const quiz = c.quizRecordId ? await this.prisma.hrTrainingRecord.findUnique({ where: { id: c.quizRecordId }, select: { completedOn: true, passed: true, scorePercent: true } }) : null;
+      // The fixed week-1 threshold is checked on the score itself: the course's own pass mark may be edited or removed.
+      if (!quiz?.completedOn || quiz.passed !== true || quiz.scorePercent === null || quiz.scorePercent < WEEK1_QUIZ_PASS_PERCENT) throw new ConflictException(`The quiz is not completed with at least ${WEEK1_QUIZ_PASS_PERCENT} percent yet`);
       if (plan.evidence.kind === 'audits') {
         auditIds = idList(input.auditIds, 'Audits');
         if (auditIds.length !== plan.evidence.count) throw new BadRequestException(`Pick exactly ${plan.evidence.count} scored calls`);
