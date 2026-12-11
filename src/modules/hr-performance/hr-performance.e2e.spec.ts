@@ -1,3 +1,4 @@
+import { addMonthsClamped } from '../hr/hr-defaults';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
@@ -83,16 +84,19 @@ describe('HR performance (probation, reviews, PIP, scorecard)', () => {
     expect(soon.body.rows.some((r: { staffId: string }) => r.staffId === people.agent2.id)).toBe(false);
   });
 
-  it('a probation review needs a decision; extending is capped at 3 months; confirming stamps the profile', async () => {
+  it('a probation review needs a decision; extending is capped at 1 month; confirming stamps the profile', async () => {
     const base = `/hr/performance/people/${people.agent.id}/reviews`;
     await request(server()).post(base).set(as('hr')).send({ kind: 'probation', period: 'Probation', ratings }).expect(400);
     await request(server()).post(base).set(as('hr')).send({ kind: 'probation', period: 'Probation', ratings: { work_quality: 9 }, decision: 'confirm' }).expect(400);
     await request(server()).post(base).set(as('hr')).send({ kind: 'yearly', period: '2026', ratings, decision: 'confirm' }).expect(400);
     await request(server()).post(base).set(as('hr')).send({ kind: 'probation', period: 'Probation', ratings, decision: 'extend', extendedTo: day(10 + 120) }).expect(400);
-    const ext = await request(server()).post(base).set(as('hr')).send({ kind: 'probation', period: 'Probation 1', ratings, decision: 'extend', extendedTo: day(10 + 60), improve: 'Calls per hour' }).expect(201);
-    expect(ext.body.extendedTo).toBe(day(70));
+    const oneMonthMax = addMonthsClamped(new Date(`${day(10)}T00:00:00Z`), 1);
+    const oneMonthAndADay = new Date(oneMonthMax.getTime() + 86_400_000).toISOString().slice(0, 10);
+    await request(server()).post(base).set(as('hr')).send({ kind: 'probation', period: 'Probation', ratings, decision: 'extend', extendedTo: oneMonthAndADay }).expect(400);
+    const ext = await request(server()).post(base).set(as('hr')).send({ kind: 'probation', period: 'Probation 1', ratings, decision: 'extend', extendedTo: oneMonthMax.toISOString().slice(0, 10), improve: 'Calls per hour' }).expect(201);
+    expect(ext.body.extendedTo).toBe(oneMonthMax.toISOString().slice(0, 10));
     let profile = await prisma.staffProfile.findUnique({ where: { staffId: people.agent.id } });
-    expect(profile?.probationEndsOn?.toISOString().slice(0, 10)).toBe(day(70));
+    expect(profile?.probationEndsOn?.toISOString().slice(0, 10)).toBe(oneMonthMax.toISOString().slice(0, 10));
     await request(server()).post(base).set(as('ceo')).send({ kind: 'probation', period: 'Probation 2', ratings, decision: 'confirm' }).expect(201);
     profile = await prisma.staffProfile.findUnique({ where: { staffId: people.agent.id } });
     expect(profile?.confirmedOn?.toISOString().slice(0, 10)).toBe(day(0));

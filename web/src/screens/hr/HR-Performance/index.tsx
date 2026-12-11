@@ -12,6 +12,14 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { DECISION_NAME, MONTH_NAMES, RATING_NAME, REVIEW_KIND_NAME, type PipRow, type ReviewRow, type Scorecard } from '../_kit/performance';
+import type { HrPersonResponse } from '../_kit/people';
+
+/** The same day one month later; a day that does not exist in the next month becomes its last day (as the server does). */
+function addOneMonth(ymd: string): string {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m, Math.min(d, last))).toISOString().slice(0, 10);
+}
 
 /** HR-Performance (HR waves 5 and 6): one person's month card, reviews (with the probation decision) and improvement plans. */
 export default function HrPerformance() {
@@ -24,6 +32,9 @@ export default function HrPerformance() {
   const [month, setMonth] = useState(String(now.getUTCMonth() + 1));
   const card = useQuery({ queryKey: ['hr', 'scorecard', id, year, month], queryFn: () => api.get<Scorecard>(`/hr/performance/people/${id}/scorecard`, { query: { year: String(year), month } }) });
   const reviews = useQuery({ queryKey: ['hr', 'reviews', id], queryFn: () => api.get<{ rows: ReviewRow[] }>(`/hr/performance/people/${id}/reviews`) });
+  // The extension date may be at most 1 month after the current end (owner decision 11 Dec 2026; the server checks it too).
+  const person = useQuery({ queryKey: ['hr', 'person', id], queryFn: () => api.get<HrPersonResponse>(`/hr/people/${id}`), retry: false });
+  const probationEnd = person.data?.profile.probationEndsOn ?? null;
   const pips = useQuery({ queryKey: ['hr', 'pips', id], queryFn: () => api.get<{ rows: PipRow[] }>(`/hr/performance/people/${id}/pips`) });
   const [review, setReview] = useState({ kind: 'yearly', period: String(year), decision: 'confirm', extendedTo: '', strengths: '', improve: '' });
   const [ratings, setRatings] = useState<Record<string, string>>({});
@@ -128,7 +139,7 @@ export default function HrPerformance() {
             <SelectField key={key} label={`${label} (1 to 5)`} value={ratings[key] ?? ''} onChange={(v) => setRatings({ ...ratings, [key]: v })} placeholder="Not rated" options={['1', '2', '3', '4', '5'].map((n) => ({ value: n, label: n }))} />
           ))}
           {review.kind === 'probation' ? <SelectField label="Decision" value={review.decision} onChange={(v) => setReview({ ...review, decision: v })} options={Object.entries(DECISION_NAME).map(([value, label]) => ({ value, label }))} /> : null}
-          {review.kind === 'probation' && review.decision === 'extend' ? <DateField label="New probation end date" value={review.extendedTo} onChange={(v) => setReview({ ...review, extendedTo: v })} /> : null}
+          {review.kind === 'probation' && review.decision === 'extend' ? <DateField label="New probation end date" value={review.extendedTo} onChange={(v) => setReview({ ...review, extendedTo: v })} min={probationEnd ?? undefined} max={probationEnd ? addOneMonth(probationEnd) : undefined} hint="At most 1 month after the current end." /> : null}
           <TextField label="Strengths" value={review.strengths} onChange={(v) => setReview({ ...review, strengths: v })} />
           <TextField label="What to improve" value={review.improve} onChange={(v) => setReview({ ...review, improve: v })} />
           <Button type="submit" disabled={saveReview.isPending}>

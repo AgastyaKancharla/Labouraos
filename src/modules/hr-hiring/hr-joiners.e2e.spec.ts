@@ -117,6 +117,10 @@ describe('HR create login (joiner requests)', () => {
     expect(staff.joinedOn?.toISOString().slice(0, 10)).toBe('2026-12-14');
     const salary = await prisma.staffSalary.findFirstOrThrow({ where: { staffId: staff.id } });
     expect(salary).toMatchObject({ monthlyPaise: 1200000, effectiveFromMonth: '2026-12', setByStaffId: people.ceo.id });
+    // Owner decision 11 Dec 2026: the profile starts with probation 1 month from joining and 30 days notice.
+    const profile = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: staff.id } });
+    expect(profile.probationEndsOn?.toISOString().slice(0, 10)).toBe('2027-01-13');
+    expect(profile.noticeDays).toBe(30);
     const stored = await prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id } });
     expect(stored).toMatchObject({ status: 'login_created', staffId: staff.id, paySet: true, confirmedPaise: 1800000, loginCreatedByStaffId: people.hr.id });
     await request(server()).post(`/hr/joiners/${id}/create-login`).set(as('hr')).expect(409);

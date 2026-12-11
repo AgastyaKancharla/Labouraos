@@ -40,6 +40,8 @@ interface Form {
   designation: string;
   employmentType: string;
   dateOfBirth: string;
+  probationEndsOn: string;
+  noticeDays: string;
   uan: string;
   esiNumber: string;
   pan: string;
@@ -47,7 +49,7 @@ interface Form {
   emergencyName: string;
   emergencyPhone: string;
 }
-const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
+const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', probationEndsOn: '', noticeDays: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
 
 type Revealed = { pan?: string | null; address?: string | null; emergencyName?: string | null; emergencyPhone?: string | null };
 
@@ -65,7 +67,7 @@ export default function HrPerson() {
   useEffect(() => {
     if (!d) return;
     // The typed boxes start empty for the three encrypted fields; the page never holds them until "Show".
-    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
+    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', probationEndsOn: d.profile.probationEndsOn ?? '', noticeDays: d.profile.noticeDays === null ? '' : String(d.profile.noticeDays), uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
   }, [d]);
 
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
@@ -79,6 +81,8 @@ export default function HrPerson() {
         designation: form.designation.trim() || null,
         employmentType: form.employmentType || null,
         dateOfBirth: form.dateOfBirth || null,
+        probationEndsOn: form.probationEndsOn || null,
+        noticeDays: form.noticeDays.trim() === '' ? null : Number(form.noticeDays),
         uan: form.uan.trim() || null,
         esiNumber: form.esiNumber.trim() || null,
       };
@@ -261,6 +265,16 @@ export default function HrPerson() {
               <TextField label="Designation" value={form.designation} onChange={set('designation')} />
               <SelectField label="Employment type" value={form.employmentType} onChange={set('employmentType')} options={EMPLOYMENT} placeholder="Not set" />
               <DateField label="Date of birth" mode="dob" value={form.dateOfBirth} onChange={set('dateOfBirth')} />
+              <DateField label="Probation ends" value={form.probationEndsOn} onChange={set('probationEndsOn')} />
+              {d.defaults?.probationEndsOn ? (
+                <Button type="button" size="compact" onClick={() => set('probationEndsOn')(d.defaults?.probationEndsOn ?? '')}>
+                  1 month from joining
+                </Button>
+              ) : null}
+              <TextField label="Notice days" value={form.noticeDays} onChange={set('noticeDays')} inputMode="numeric" />
+              <Button type="button" size="compact" onClick={() => set('noticeDays')(String(d.defaults?.noticeDays ?? 30))}>
+                30 days
+              </Button>
               <TextField label="UAN (PF number)" value={form.uan} onChange={set('uan')} inputMode="numeric" hint="The 12 digit PF number. Never type an Aadhaar number anywhere." />
               <TextField label="ESI number" value={form.esiNumber} onChange={set('esiNumber')} inputMode="numeric" />
               <TextField

@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { addMonthsClamped } from '../hr/hr-defaults';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import {
@@ -51,11 +52,6 @@ function text(value: unknown, label: string, max = REVIEW_TEXT_MAX): string | nu
   if (t.length > max) throw new BadRequestException(`${label} must be at most ${max} characters`);
   if (AADHAAR_SHAPE.test(t)) throw new BadRequestException(`${label} looks like an Aadhaar number. Never type an Aadhaar number here`);
   return t;
-}
-function addMonths(from: Date, months: number): Date {
-  const d = new Date(from.getTime());
-  d.setUTCMonth(d.getUTCMonth() + months);
-  return d;
 }
 
 export interface CheckIn {
@@ -187,7 +183,7 @@ export class HrPerformanceService {
       extendedTo = parseDay(input.extendedTo, 'New probation end date');
       const ends = profile?.probationEndsOn as Date;
       if (extendedTo.getTime() <= ends.getTime()) throw new BadRequestException('The new end date must be after the current one');
-      if (extendedTo.getTime() > addMonths(ends, PROBATION_MAX_EXTENSION_MONTHS).getTime()) throw new BadRequestException(`Probation can be extended by at most ${PROBATION_MAX_EXTENSION_MONTHS} months`);
+      if (extendedTo.getTime() > addMonthsClamped(ends, PROBATION_MAX_EXTENSION_MONTHS).getTime()) throw new BadRequestException(`Probation can be extended by at most ${PROBATION_MAX_EXTENSION_MONTHS} month`);
     } else if (input.extendedTo !== undefined && input.extendedTo !== null) {
       throw new BadRequestException('A new end date is only for an extension');
     }
