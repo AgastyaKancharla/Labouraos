@@ -233,6 +233,21 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     expect(await prisma.staff.count({ where: { name: `Double Click ${stamp}` } })).toBe(1);
   });
 
+  it('a pay change made while Create login is in flight is not lost: the stale claim is refused and nothing is set at the old pay', async () => {
+    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Race Pay ${stamp}`, role: 'call_agent', reportsToId: people.team_lead.id, joinedOn: '2026-12-16', ...pay }).expect(201);
+    requestIds.push(made.body.id);
+    const stale = await prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id: made.body.id } });
+    await request(server()).post(`/hr/joiners/${made.body.id}/approve`).set(as('ceo')).send({ probationPaise: 1400000, confirmedPaise: 2000000 }).expect(201);
+    // The login handler read the row before the CEO's change.
+    const spy = jest.spyOn(prisma.hrJoinerRequest, 'findUnique').mockResolvedValueOnce(stale);
+    await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')).expect(409);
+    spy.mockRestore();
+    expect(await prisma.staff.count({ where: { name: `Race Pay ${stamp}` } })).toBe(0);
+    const res = await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')).expect(201);
+    createdStaffIds.push(res.body.staff.id);
+    expect(await prisma.staffSalary.findFirstOrThrow({ where: { staffId: res.body.staff.id } })).toMatchObject({ monthlyPaise: 1400000 });
+  });
+
   it('a closed pay month: the login is made, the pay is not set (paySet false), the CEO sets it on the pay screen', async () => {
     await prisma.monthClose.create({ data: { month: CLOSED_MONTH, status: 'closed', closedByStaffId: people.ceo.id, closedAt: new Date(), checklist: {} } });
     const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Closed Month ${stamp}`, role: 'call_agent', reportsToId: people.team_lead.id, joinedOn: `${CLOSED_MONTH}-15`, ...pay }).expect(201);

@@ -70,6 +70,7 @@ interface JoinerRow {
   loginCreatedAt: Date | null;
   paySet: boolean;
   createdAt: Date;
+  updatedAt: Date;
 }
 
 /**
@@ -309,10 +310,11 @@ export class HrJoinersService {
     if (needsPay && (r.status !== JOINER_STATUS.approved || r.probationPaise === null || r.confirmedPaise === null)) throw new ConflictException('Pay not set yet: enter the probation pay and the confirmed pay first');
     // Claim the request first so two clicks cannot make two logins.
     const claimed = await this.prisma.hrJoinerRequest.updateMany({
-      where: { id, status: r.status },
+      // Also unchanged since it was read: a pay change made meanwhile (setPay leaves the status as it is) must not be lost.
+      where: { id, status: r.status, updatedAt: r.updatedAt },
       data: { status: JOINER_STATUS.loginCreated, loginCreatedByStaffId: actor.id, loginCreatedAt: now },
     });
-    if (claimed.count !== 1) throw new ConflictException('The login for this request was already created');
+    if (claimed.count !== 1) throw new ConflictException('This request was just changed or its login was already created. Check the list and try again');
 
     const caller: JwtPayload = { sub: actor.id, role: actor.role, email: actor.email ?? null, code: actor.code ?? '' };
     let created;
