@@ -1,0 +1,232 @@
+name: Deploy to Lightsail
+
+# The Deploy button for the AWS Lightsail server (docs/LIGHTSAIL_DEPLOY.md explains every click).
+# Starts ONLY by hand ("Run workflow"), never by itself. The job waits for the owner's
+# Approve click (environment "productionnew"). Then it:
+#   1. checks the deploy files, 2. builds the image here on GitHub and stores it in GHCR,
+#   3. copies deploy/lightsail/* and the secret LIGHTSAIL_SECRETS_ENV to the server over SSH,
+#   4. runs bootstrap.sh and deploy.sh there (database changes, start, health checks).
+# Secrets are only ever the GitHub secrets below. They are never printed. This repository
+# is public, so this log must hold nothing private: the scripts print statuses and names only.
+#
+# GitHub secrets (Settings > Environments > productionnew), typed by the owner:
+#   LIGHTSAIL_SSH_KEY       the private key of the Lightsail server
+#   LIGHTSAIL_SECRETS_ENV   one NAME=value per line: database addresses, Supabase keys, ...
+# Variables (not secret; optional): LIGHTSAIL_HOST (default 13.206.173.131), LIGHTSAIL_USER
+#   (default ubuntu), LIGHTSAIL_KNOWN_HOSTS (the server's host key line, see the run summary).
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "What to deploy: a branch name or a commit code. Normally leave it as main."
+        required: true
+        default: main
+      setup:
+        description: "test = pretend setup (codes on screen). live = real people. Live also needs the sentence below."
+        type: choice
+        options:
+          - test
+          - live
+        default: test
+      live_confirmation:
+        description: "Only for setup = live: type GO LIVE (capital letters) to confirm. Otherwise leave empty."
+        required: false
+        default: ""
+      rollback_to:
+        description: "Only to go BACK: type previous, or the full commit code (40 letters and numbers) of an older build. Otherwise leave empty."
+        required: false
+        default: ""
+
+concurrency:
+  group: lightsail-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Lightsail
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    environment: productionnew
+    permissions:
+      contents: read
+      packages: write
+    env:
+      LIGHTSAIL_HOST: ${{ vars.LIGHTSAIL_HOST || '13.206.173.131' }}
+      LIGHTSAIL_USER: ${{ vars.LIGHTSAIL_USER || 'ubuntu' }}
+      IN_REF: ${{ inputs.ref }}
+      IN_SETUP: ${{ inputs.setup }}
+      IN_LIVE_CONFIRMATION: ${{ inputs.live_confirmation }}
+      IN_ROLLBACK_TO: ${{ inputs.rollback_to }}
+    steps:
+      - name: Check what was typed
+        run: |
+          case "$IN_SETUP" in test|live) ;; *) echo "::error::setup must be test or live"; exit 1 ;; esac
+          if [ -n "$IN_ROLLBACK_TO" ]; then
+            printf '%s' "$IN_ROLLBACK_TO" | grep -Eq '^(previous|[0-9a-f]{40})$' \
+              || { echo "::error::rollback_to must be the word previous, or a full 40-character commit code, or empty"; exit 1; }
+          elif [ "$IN_SETUP" = live ] && [ "$IN_LIVE_CONFIRMATION" != "GO LIVE" ]; then
+            echo "::error::setup = live needs the words GO LIVE in the box 'live_confirmation'. Nothing was changed."
+            exit 1
+          fi
+          echo "Setup: $IN_SETUP. Ref: $IN_REF. Rollback: ${IN_ROLLBACK_TO:-no}."
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Check the deploy files
+        run: |
+          shellcheck deploy/lightsail/*.sh
+          bash deploy/lightsail/check.sh
+
+      - name: Work out the image name
+        id: meta
+        run: |
+          repo="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          sha="$(git rev-parse HEAD)"
+          if [ "$IN_ROLLBACK_TO" = previous ]; then
+            echo "image=previous" >> "$GITHUB_OUTPUT"
+          elif [ -n "$IN_ROLLBACK_TO" ]; then
+            echo "image=ghcr.io/$repo:$IN_ROLLBACK_TO" >> "$GITHUB_OUTPUT"
+          else
+            echo "image=ghcr.io/$repo:$sha" >> "$GITHUB_OUTPUT"
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "build=$([ -z "$IN_ROLLBACK_TO" ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
+
+      # ---- Build here, not on the server (a server build is slow and takes its memory) ----
+      - uses: docker/setup-buildx-action@v3
+        if: steps.meta.outputs.build == 'yes'
+
+      - uses: docker/login-action@v3
+        if: steps.meta.outputs.build == 'yes'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the image and store it in GHCR
+        if: steps.meta.outputs.build == 'yes'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          provenance: false
+          tags: ${{ steps.meta.outputs.image }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ---- Reach the server ---------------------------------------------------------------
+      - name: Set up the SSH connection
+        id: ssh
+        env:
+          LIGHTSAIL_SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          LIGHTSAIL_KNOWN_HOSTS: ${{ vars.LIGHTSAIL_KNOWN_HOSTS }}
+          HAS_SECRETS_ENV: ${{ secrets.LIGHTSAIL_SECRETS_ENV != '' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$LIGHTSAIL_SSH_KEY" ]; then
+            echo "::error::The GitHub secret LIGHTSAIL_SSH_KEY is empty or missing (environment productionnew). See docs/LIGHTSAIL_DEPLOY.md, step 3."
+            exit 1
+          fi
+          if [ "$HAS_SECRETS_ENV" != true ]; then
+            echo "::error::The GitHub secret LIGHTSAIL_SECRETS_ENV is empty or missing (environment productionnew). See docs/LIGHTSAIL_DEPLOY.md, step 4."
+            exit 1
+          fi
+          mkdir -p "$HOME/.ssh" "$RUNNER_TEMP/bin"
+          chmod 700 "$HOME/.ssh"
+          ( umask 077; printf '%s\n' "$LIGHTSAIL_SSH_KEY" | tr -d '\r' > "$HOME/.ssh/lightsail_key" )
+          if ! ssh-keygen -y -f "$HOME/.ssh/lightsail_key" < /dev/null > /dev/null 2>&1; then
+            echo "::error::LIGHTSAIL_SSH_KEY is not a readable private key. Paste the whole file, from the line BEGIN to the line END."
+            exit 1
+          fi
+          if [ -n "$LIGHTSAIL_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$LIGHTSAIL_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+            echo "Checking the server against the saved host key (LIGHTSAIL_KNOWN_HOSTS)."
+          else
+            ssh-keyscan -T 15 -t ed25519,ecdsa,rsa "$LIGHTSAIL_HOST" > "$HOME/.ssh/known_hosts" 2> /dev/null
+            [ -s "$HOME/.ssh/known_hosts" ] || { echo "::error::Could not reach $LIGHTSAIL_HOST on port 22. Is the server running and port 22 open?"; exit 1; }
+            echo "First connection: the server's host key was read now and is trusted for this run only."
+          fi
+          ssh-keygen -lf "$HOME/.ssh/known_hosts" | sed 's/^/Host key: /'
+          cat > "$RUNNER_TEMP/bin/lssh" <<SCRIPT
+          #!/usr/bin/env bash
+          exec ssh -i "$HOME/.ssh/lightsail_key" -o IdentitiesOnly=yes -o BatchMode=yes \\
+            -o ConnectTimeout=20 -o ServerAliveInterval=30 -o StrictHostKeyChecking=yes \\
+            -o UserKnownHostsFile="$HOME/.ssh/known_hosts" "$LIGHTSAIL_USER@$LIGHTSAIL_HOST" "\$@"
+          SCRIPT
+          chmod +x "$RUNNER_TEMP/bin/lssh"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/bin/lssh" 'echo "Connected to $(hostname) as $(id -un)"'
+          echo "known_hosts_line=$(ssh-keyscan -T 15 -t ed25519 "$LIGHTSAIL_HOST" 2> /dev/null | head -1 | cut -d' ' -f2-)" >> "$GITHUB_OUTPUT"
+
+      - name: Copy the deploy files and the secret to the server
+        env:
+          LIGHTSAIL_SECRETS_ENV: ${{ secrets.LIGHTSAIL_SECRETS_ENV }}
+        run: |
+          set -euo pipefail
+          lssh 'sudo mkdir -p /opt/laboura && sudo chown "$(id -un):$(id -gn)" /opt/laboura'
+          tar -C deploy/lightsail -cf - . | lssh 'tar -C /opt/laboura -xf - --no-same-owner'
+          # The secret goes over SSH standard input. It is never echoed and never in a file here.
+          printf '%s\n' "$LIGHTSAIL_SECRETS_ENV" | tr -d '\r' \
+            | lssh 'umask 077; cat > /opt/laboura/secrets.env.new && mv /opt/laboura/secrets.env.new /opt/laboura/secrets.env'
+          echo "Files copied. Secret file written (not shown)."
+
+      - name: Prepare the server (Docker, swap, updates; does nothing when already done)
+        run: lssh 'bash /opt/laboura/bootstrap.sh'
+
+      - name: Deploy
+        env:
+          IMAGE: ${{ steps.meta.outputs.image }}
+          GH_TOKEN_FOR_PULL: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # A short-lived token (ends with this job) lets the server pull the image. Logged out below.
+          printf '%s' "$GH_TOKEN_FOR_PULL" | lssh "sudo docker login ghcr.io -u '${{ github.actor }}' --password-stdin" > /dev/null
+          if [ -n "$IN_ROLLBACK_TO" ]; then
+            lssh "bash /opt/laboura/deploy.sh rollback '$IMAGE'"
+          else
+            lssh "bash /opt/laboura/deploy.sh deploy '$IMAGE' '$IN_SETUP'"
+          fi
+
+      - name: Log the server out of GitHub's registry
+        if: always() && steps.ssh.outcome == 'success'
+        run: lssh 'sudo docker logout ghcr.io' > /dev/null 2>&1 || true
+
+      - name: Check the public addresses from here
+        run: |
+          # A warning, not a failure: the app can be healthy while the DNS records or the
+          # HTTPS certificate are still being set up.
+          for url in https://app.laboura.in/health https://field.laboura.in/; do
+            if curl -fsS -o /dev/null --max-time 20 --retry 6 --retry-delay 10 --retry-all-errors "$url"; then
+              echo "OK  $url"
+            else
+              echo "::warning::$url did not answer over HTTPS yet. Check the DNS records at Hostinger, and that port 443 is open in the Lightsail firewall (docs/LIGHTSAIL_DEPLOY.md, step 2)."
+            fi
+          done
+
+      - name: Summary
+        if: always()
+        env:
+          HOST_LINE: ${{ steps.ssh.outputs.known_hosts_line }}
+          KNOWN_HOSTS_SET: ${{ vars.LIGHTSAIL_KNOWN_HOSTS != '' }}
+        run: |
+          {
+            echo "### Deploy to Lightsail"
+            echo
+            echo "- Setup: **$IN_SETUP**   Ref: \`$IN_REF\`   Rollback: ${IN_ROLLBACK_TO:-none}"
+            echo "- Image: \`${{ steps.meta.outputs.image }}\`"
+            if [ "$KNOWN_HOSTS_SET" != true ] && [ -n "$HOST_LINE" ]; then
+              echo
+              echo "**One-time step:** the server's identity was trusted on first sight. To lock it in, add a GitHub *variable* (not a secret) named \`LIGHTSAIL_KNOWN_HOSTS\` with this value (docs/LIGHTSAIL_DEPLOY.md, step 7):"
+              echo
+              echo '```'
+              echo "$LIGHTSAIL_HOST $HOST_LINE"
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
