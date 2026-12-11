@@ -5,6 +5,7 @@ import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { HrClock } from '../hr-letters/hr-clock';
 import { HrTrainingSeedService } from './hr-training-seed.service';
 
 /** Week-1 certification (11 Dec 2026). Real database. */
@@ -19,6 +20,9 @@ describe('HR week-1 certification', () => {
   const tokens: Record<string, string> = {};
   const people: Record<string, { id: string; code: string }> = {};
   let counter = 0;
+  // The service clock: tests move it so that "training is over" and "training is still on" are both reachable.
+  let clockNow = new Date('2026-12-20T05:00:00.000Z');
+  let holidayId: string | null = null;
   const server = () => app.getHttpServer();
   const as = (key: string) => ({ Authorization: `Bearer ${tokens[key]}` });
   const started = '2026-12-14';
@@ -32,12 +36,12 @@ describe('HR week-1 certification', () => {
   }
 
   beforeAll(async () => {
-    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(HrClock).useValue({ now: () => clockNow }).compile();
     app = moduleRef.createNestApplication({ rawBody: true });
     await app.init();
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
-    for (const [role, key] of [['ceo', 'ceo'], ['hr', 'hr'], ['finance', 'finance'], ['manager', 'manager'], ['team_lead', 'team_lead'], ['call_agent', 'agent'], ['call_agent', 'agent2'], ['field_agent', 'field'], ['quality_auditor', 'auditor']] as const) {
+    for (const [role, key] of [['ceo', 'ceo'], ['hr', 'hr'], ['finance', 'finance'], ['manager', 'manager'], ['team_lead', 'team_lead'], ['call_agent', 'agent'], ['call_agent', 'agent2'], ['call_agent', 'agent3'], ['field_agent', 'field'], ['quality_auditor', 'auditor']] as const) {
       await makeStaff(role, key);
     }
   }, 120000);
@@ -51,6 +55,7 @@ describe('HR week-1 certification', () => {
     await prisma.callRecord.deleteMany({ where: { id: { in: callIds } } });
     await prisma.hrTrainingRecord.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.hrCertification.deleteMany({ where: { staffId: { in: staffIds } } });
+    if (holidayId) await prisma.holiday.deleteMany({ where: { id: holidayId } });
     await prisma.staffChecklistItem.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staff.deleteMany({ where: { id: { in: staffIds } } });
     await app.close();
@@ -79,6 +84,35 @@ describe('HR week-1 certification', () => {
     expect(res.body).toMatchObject({ track: 'call_agent', attempt: 1, status: 'open', trainingEndsOn: '2026-12-16' });
     expect(await prisma.hrTrainingRecord.count({ where: { staffId: people.agent.id } })).toBe(2);
     await request(server()).post('/hr/certifications').set(as('hr')).send({ staffId: people.agent.id, trainingStartsOn: started }).expect(409);
+  });
+
+  it('a start on a Sunday or a holiday is refused with a clear message (Codex #403)', async () => {
+    const day = '2027-03-17';
+    const existing = await prisma.holiday.findUnique({ where: { date: new Date(`${day}T00:00:00Z`) } });
+    if (!existing) holidayId = (await prisma.holiday.create({ data: { date: new Date(`${day}T00:00:00Z`), name: 'Cert test holiday' } })).id;
+    const sunday = await request(server()).post('/hr/certifications').set(as('hr')).send({ staffId: people.agent3.id, trainingStartsOn: '2026-12-13' }).expect(400);
+    expect(sunday.body.message).toMatch(/working day/);
+    await request(server()).post('/hr/certifications').set(as('hr')).send({ staffId: people.agent3.id, trainingStartsOn: day }).expect(400);
+    expect(await prisma.hrCertification.count({ where: { staffId: people.agent3.id } })).toBe(0);
+  });
+
+  it('Pass is refused until the last training day is over; Fail is allowed meanwhile (Codex #403)', async () => {
+    const res = await request(server()).post('/hr/certifications').set(as('hr')).send({ staffId: people.agent3.id, trainingStartsOn: started }).expect(201);
+    expect(res.body.trainingEndsOn).toBe('2026-12-16');
+    const cert = await prisma.hrCertification.findUniqueOrThrow({ where: { id: res.body.id } });
+    // Even with a completed, passing quiz and three valid calls, pass on the last training day is refused.
+    await prisma.hrTrainingRecord.update({ where: { id: cert.quizRecordId as string }, data: { completedOn: new Date('2026-12-15T00:00:00Z'), scorePercent: 90, passed: true } });
+    clockNow = new Date('2026-12-16T05:00:00.000Z');
+    const early = await request(server()).post(`/hr/certifications/${cert.id}/decide`).set(as('hr')).send({ decision: 'passed', auditIds: [] }).expect(409);
+    expect(early.body.message).toMatch(/Training is not over yet/);
+    // After the last day the same request reaches the evidence checks (not the training-end check).
+    clockNow = new Date('2026-12-17T05:00:00.000Z');
+    const later = await request(server()).post(`/hr/certifications/${cert.id}/decide`).set(as('hr')).send({ decision: 'passed', auditIds: [] }).expect(400);
+    expect(later.body.message).toMatch(/exactly 3/);
+    // Fail is not held back by the training end.
+    clockNow = new Date('2026-12-15T05:00:00.000Z');
+    await request(server()).post(`/hr/certifications/${cert.id}/decide`).set(as('hr')).send({ decision: 'failed', note: 'Left the training early' }).expect(201);
+    clockNow = new Date('2026-12-20T05:00:00.000Z');
   });
 
   it('a call agent passes only with the quiz passed and exactly 3 eligible audits; a failed attempt allows a new one', async () => {
