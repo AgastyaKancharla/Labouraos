@@ -60,6 +60,7 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-Teams', path: 'team/teams', title: 'screen.C-Teams' },
   { id: 'C-HrOpenings', path: 'team/hiring', title: 'screen.C-HrOpenings' },
   { id: 'C-HrJoiners', path: 'team/joiners', title: 'screen.C-HrJoiners' },
+  { id: 'C-HrInsurance', path: 'team/insurance', title: 'screen.C-HrInsurance' },
   { id: 'C-Team-Devices', path: 'team/devices', title: 'screen.C-Team-Devices' },
   { id: 'C-Team-Leave', path: 'team/leave', title: 'screen.C-Team-Leave' },
   { id: 'C-Team-Salaries', path: 'team/salaries', title: 'screen.C-Team-Salaries' },
