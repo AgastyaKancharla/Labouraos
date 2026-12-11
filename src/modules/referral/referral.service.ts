@@ -183,7 +183,9 @@ export class ReferralService {
     return updated;
   }
 
-  async create(dto: CreateReferralDto, actorId: string, options: { selfRegisteredByAccountId?: string } = {}) {
+  async create(dto: CreateReferralDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+    // PIN sign-in (owner, 10 Dec 2026): only the customer app's own sign-up, number not checked by a code.
+    const byPin = options.phoneCheck === 'pin' && Boolean(options.selfRegisteredByAccountId);
     assertNoRawAadhaar(dto);
     // Customer app self-registration: same checks and OTP, no registering agent.
     const auditActorId = options.selfRegisteredByAccountId ? `customer:${options.selfRegisteredByAccountId}` : actorId;
@@ -239,13 +241,13 @@ export class ReferralService {
       }
     }
 
-    if (!dto.otpRequestId) {
+    if (!dto.otpRequestId && !byPin) {
       throw new BadRequestException('otpRequestId is required: mobile number must pass OTP verification');
     }
 
     // 21 Nov (rev 204): a resumed call-agent draft whose mobile was checked by OTP keeps that check.
-    const viaDraft = !options.selfRegisteredByAccountId && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId, 'referral', phone);
-    const isVerified = viaDraft || (await this.otpService.isVerified(dto.otpRequestId, phone));
+    const viaDraft = !byPin && !options.selfRegisteredByAccountId && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId, 'referral', phone);
+    const isVerified = byPin || viaDraft || (await this.otpService.isVerified(dto.otpRequestId, phone));
     if (!isVerified) {
       throw new BadRequestException('Mobile number must pass OTP verification before registration');
     }
@@ -268,7 +270,9 @@ export class ReferralService {
 
     // D11 (rev 176): a permanently banned phone cannot register again.
     await assertNotBanned(this.prisma, { phone });
-    const otpConsumed = viaDraft
+    const otpConsumed = byPin
+      ? true
+      : viaDraft
       ? await consumeDraftPhoneCheck(this.prisma, actorId, 'referral', phone)
       : await this.otpService.consumeVerified(dto.otpRequestId, phone);
     if (!otpConsumed) {
@@ -282,7 +286,7 @@ export class ReferralService {
         code,
         name: dto.name.trim(),
         phone,
-        phoneVerified: true,
+        phoneVerified: !byPin,
         type,
         city: dto.city ?? 'Bengaluru',
         whatsappPhone,
@@ -307,7 +311,7 @@ export class ReferralService {
       action: 'referral.create',
       entityType: 'referral',
       entityCode: code,
-      after: { code, type, phoneVerified: true },
+      after: { code, type, phoneVerified: !byPin },
       changedFields: [
         'name', 'phone', 'phoneVerified', 'type', 'whatsappPhone', 'language',
         'individualRole', 'businessId', 'partnerBusinessType', 'partnerBusinessName',

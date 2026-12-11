@@ -7,6 +7,8 @@ import { CustomerPrincipal } from '../../common/customer-auth/customer-auth.guar
 import { customerOtpTestModeEnabled } from '../../common/customer-auth/customer-otp-test-mode';
 import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { CustomerSignInService } from './customer-sign-in.service';
+import { CustomerPinService } from './customer-pin.service';
+import { customerSignInMode } from '../../common/customer-auth/customer-signin-mode';
 import { appleClientIds, googleClientIds } from './google-id-token.verifier';
 import { requestContext } from './customer-request-context';
 import { referralLeadsOpen, supportContact, workerLeftReportsOpen } from '../../common/customer-auth/customer-app.constants';
@@ -20,7 +22,7 @@ type Body_ = Record<string, unknown>;
  */
 @Controller(CUSTOMER_API_PREFIX)
 export class CustomerAuthController {
-  constructor(private readonly signIn: CustomerSignInService) {}
+  constructor(private readonly signIn: CustomerSignInService, private readonly pin: CustomerPinService) {}
 
   @Get('config')
   @Public('Customer app start-up settings (Google client ids, languages); no personal data')
@@ -33,6 +35,9 @@ export class CustomerAuthController {
       googleSignIn: on,
       appleClientIds: apple,
       appleSignIn: Boolean(apple.ios || apple.web),
+      /** "pin": mobile number + 4-digit PIN, no codes (CUSTOMER_SIGNIN_MODE=pin); "otp": codes on WhatsApp. */
+      signInMode: customerSignInMode(),
+      pinLength: 4,
       otpTestMode: customerOtpTestModeEnabled(),
       /** "Send by SMS" may be offered (false while SMS_PROVIDER_MODE=off: codes go on WhatsApp only). */
       smsCodes: smsCodesAvailable(),
@@ -62,6 +67,27 @@ export class CustomerAuthController {
   @Public('Customer sign-in: checks the OTP and opens a customer session (customer realm, never staff)')
   verifyOtp(@Body() body: Body_, @Req() req: Request) {
     return this.signIn.verifySignInOtp(body ?? {}, requestContext(req));
+  }
+
+  @Post('auth/pin/start')
+  @HttpCode(200)
+  @Public('Customer PIN sign-in: says whether this number creates or enters a PIN; same limits as codes (CustomerOtpLimiter)')
+  pinStart(@Body() body: Body_, @Req() req: Request) {
+    return this.pin.start(body ?? {}, requestContext(req));
+  }
+
+  @Post('auth/pin/set')
+  @HttpCode(200)
+  @Public('Customer PIN sign-in: a new number (or an open staff reset window) sets its 4-digit PIN and opens a session')
+  pinSet(@Body() body: Body_, @Req() req: Request) {
+    return this.pin.setPin(body ?? {}, requestContext(req));
+  }
+
+  @Post('auth/pin/verify')
+  @HttpCode(200)
+  @Public('Customer PIN sign-in: number + PIN opens a session; wrong PINs lock the account (15 min, 1 h, 24 h)')
+  pinVerify(@Body() body: Body_, @Req() req: Request) {
+    return this.pin.signInWithPin(body ?? {}, requestContext(req));
   }
 
   @Post('auth/google')
@@ -111,6 +137,13 @@ export class CustomerAuthController {
   @CustomerRoute()
   sendStepUp(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_, @Req() req: Request) {
     return this.signIn.sendStepUp(me.accountId, body ?? {}, requestContext(req));
+  }
+
+  @Post('auth/step-up/pin')
+  @HttpCode(200)
+  @CustomerRoute()
+  stepUpPin(@CurrentCustomer() me: CustomerPrincipal, @Body() body: Body_, @Req() req: Request) {
+    return this.pin.stepUpWithPin(me.accountId, me.sessionId, body ?? {}, requestContext(req));
   }
 
   @Post('auth/step-up/verify')

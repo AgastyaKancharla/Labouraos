@@ -1,0 +1,162 @@
+import { INestApplication } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import * as request from 'supertest';
+import { AppModule } from '../../app.module';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { CustomerPinService } from './customer-pin.service';
+
+jest.setTimeout(240000);
+
+const API = '/customer-api/v1';
+
+/**
+ * PIN sign-in (owner, 10 Dec 2026; CUSTOMER_SIGNIN_MODE=pin): mobile number + a
+ * 4-digit PIN, no codes. Against a real database.
+ */
+describe('Customer PIN sign-in', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const stamp = Date.now();
+  let seq = 0;
+  const phones: string[] = [];
+  const savedMode = process.env.CUSTOMER_SIGNIN_MODE;
+  let installation = `pin-${stamp}`;
+
+  function newPhone(): string {
+    seq += 1;
+    const digits = `8${String((stamp + seq * 6007) % 1_000_000_000).padStart(9, '0')}`;
+    phones.push(`+91${digits}`);
+    return digits;
+  }
+
+  const http = () => request(app.getHttpServer());
+  const json = (r: request.Test) => r.set('Accept', 'application/json').set('X-Laboura-Installation', installation);
+  const auth = (r: request.Test, token: string) => json(r).set('Authorization', `Bearer ${token}`);
+  const device = () => ({ installationId: installation, platform: 'android', appVersion: '1.0.0' });
+
+  beforeAll(async () => {
+    process.env.CUSTOMER_SIGNIN_MODE = 'pin';
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+    prisma = app.get(PrismaService);
+  });
+
+  beforeEach(async () => {
+    await prisma.customerOtpAttempt.deleteMany({ where: { kind: { in: ['send', 'verify_failed'] } } });
+    seq += 1;
+    installation = `pin-${stamp}-${seq}`;
+  });
+
+  afterAll(async () => {
+    process.env.CUSTOMER_SIGNIN_MODE = savedMode;
+    const accounts = await prisma.customerAccount.findMany({ where: { phone: { in: phones } }, select: { id: true } });
+    const ids = accounts.map((a) => a.id);
+    await prisma.signupTracker.deleteMany({ where: { accountId: { in: ids } } });
+    await prisma.customerAccount.deleteMany({ where: { id: { in: ids } } });
+    const seekers = await prisma.jobSeeker.findMany({ where: { phone: { in: phones } }, select: { id: true } });
+    await prisma.jobSeeker.deleteMany({ where: { id: { in: seekers.map((s) => s.id) } } });
+    await app.close();
+  });
+
+  it('says so in the config and refuses codes', async () => {
+    const config = await json(http().get(`${API}/config`)).expect(200);
+    expect(config.body).toEqual(expect.objectContaining({ signInMode: 'pin', pinLength: 4 }));
+    const res = await json(http().post(`${API}/auth/otp/send`)).send({ phone: newPhone(), humanCheckToken: 'mock-human-ok' }).expect(409);
+    expect(res.body.code).toBe('SIGN_IN_BY_PIN');
+  });
+
+  it('a new number creates a PIN, then signs in with it; wrong PINs lock the account', async () => {
+    const phone = newPhone();
+    expect((await json(http().post(`${API}/auth/pin/start`)).send({ phone }).expect(200)).body).toEqual({ state: 'create_pin' });
+    const weak = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '1234', device: device() }).expect(400);
+    expect(weak.body.field).toBe('pin');
+    const mismatch = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '2580', pinAgain: '2581', device: device() }).expect(400);
+    expect(mismatch.body.field).toBe('pinAgain');
+    const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '2580', pinAgain: '2580', device: device() }).expect(200);
+    expect(set.body.accessToken).toEqual(expect.any(String));
+    expect(set.body.next).toBe('choose_role');
+    expect(set.body.account).toEqual(expect.objectContaining({ phoneVerified: false, pinSet: true }));
+    const row = await prisma.customerAccount.findUniqueOrThrow({ where: { phone: `+91${phone}` } });
+    expect(row.pinHash).not.toContain('2580');
+
+    // The PIN can't be set again from the app.
+    expect((await json(http().post(`${API}/auth/pin/start`)).send({ phone }).expect(200)).body).toEqual({ state: 'enter_pin' });
+    const again = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '3690', device: device() }).expect(409);
+    expect(again.body.code).toBe('PIN_ALREADY_SET');
+
+    await json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin: '2580', device: device() }).expect(200);
+    const wrong = await json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin: '0007', device: device() }).expect(400);
+    expect(wrong.body).toEqual(expect.objectContaining({ code: 'PIN_INVALID', attemptsLeft: 4 }));
+    for (let i = 0; i < 3; i += 1) await json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin: '0007', device: device() }).expect(400);
+    const locked = await json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin: '0007', device: device() }).expect(429);
+    expect(locked.body.code).toBe('PIN_LOCKED');
+    // Even the right PIN waits for the lock to end.
+    const stillLocked = await json(http().post(`${API}/auth/pin/verify`)).send({ phone, pin: '2580', device: device() }).expect(429);
+    expect(stillLocked.body.code).toBe('PIN_LOCKED');
+  });
+
+  it('an unknown number answers like a wrong PIN', async () => {
+    const res = await json(http().post(`${API}/auth/pin/verify`)).send({ phone: newPhone(), pin: '2580', device: device() }).expect(400);
+    expect(res.body.code).toBe('PIN_INVALID');
+  });
+
+  it('a sensitive action is confirmed with the PIN, and a code step-up is refused', async () => {
+    const phone = newPhone();
+    const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '4826', device: device() }).expect(200);
+    const token = set.body.accessToken as string;
+    const code = await auth(http().post(`${API}/auth/step-up/send`), token).send({ purpose: 'delete_account', humanCheckToken: 'mock-human-ok' }).expect(409);
+    expect(code.body.code).toBe('SIGN_IN_BY_PIN');
+    await auth(http().post(`${API}/auth/step-up/pin`), token).send({ purpose: 'delete_account', pin: '1111' }).expect(400);
+    const ok = await auth(http().post(`${API}/auth/step-up/pin`), token).send({ purpose: 'delete_account', pin: '4826' }).expect(200);
+    expect(ok.body.purpose).toBe('delete_account');
+  });
+
+  it('an account with profiles and no PIN needs a staff check, then may set a PIN once', async () => {
+    const phone = newPhone();
+    const account = await prisma.customerAccount.create({
+      data: { phone: `+91${phone}`, phoneVerifiedAt: new Date(), createdVia: 'phone', language: 'en' },
+      select: { id: true },
+    });
+    const seeker = await prisma.jobSeeker.create({
+      data: { code: `JS-P${String(stamp).slice(-6)}`, name: 'Pin Test', phone: `+91${phone}`, phoneVerified: true, minSalary: 1500000, maxSalary: 2000000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead' },
+      select: { id: true },
+    });
+    await prisma.customerProfile.create({ data: { accountId: account.id, kind: 'job_seeker', jobSeekerId: seeker.id, role: 'self', linkedVia: 'registered' } });
+
+    expect((await json(http().post(`${API}/auth/pin/start`)).send({ phone }).expect(200)).body).toEqual({ state: 'needs_help' });
+    const refused = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '5937', device: device() }).expect(403);
+    expect(refused.body.code).toBe('PIN_NEEDS_HELP');
+
+    // A customer token never opens the staff route.
+    const other = await json(http().post(`${API}/auth/pin/set`)).send({ phone: newPhone(), pin: '5937', device: device() }).expect(200);
+    await http().post('/customer-accounts/pin-reset').set('Authorization', `Bearer ${other.body.accessToken}`).send({ phone, reason: 'checked on a call' }).expect(401);
+
+    // Staff opens the window directly through the service (staff sign-in is tested elsewhere).
+    const pins = app.get(CustomerPinService);
+    await expect(pins.allowPinReset({ id: 'staff-test', role: 'team_lead' }, { phone, reason: 'no' })).rejects.toMatchObject({ status: 400 });
+    await pins.allowPinReset({ id: 'staff-test', role: 'team_lead' }, { phone, reason: 'Checked name and date of birth on a call' });
+    expect((await json(http().post(`${API}/auth/pin/start`)).send({ phone }).expect(200)).body).toEqual({ state: 'create_pin' });
+    const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '5937', device: device() }).expect(200);
+    expect(set.body.next).toBe('home');
+    const after = await prisma.customerAccount.findUniqueOrThrow({ where: { id: account.id } });
+    expect(after.pinSetupAllowedUntil).toBeNull();
+    // The window is used up: the next attempt is refused.
+    await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '6048', device: device() }).expect(409);
+  });
+
+  it('registers a job seeker without a code; the record says the number was not checked', async () => {
+    const phone = newPhone();
+    const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '7315', device: device() }).expect(200);
+    const token = set.body.accessToken as string;
+    const res = await auth(http().post(`${API}/me/register/job-seeker`), token).send({
+      name: 'Pin Seeker', gender: 'female', locality: 'Indiranagar', pincode: '560038', latitude: 12.9784, longitude: 77.6408,
+      travelDistanceKm: 10, trades: [{ trade: 'Housekeeping', yearsExperience: 2 }], availableFrom: '2026-12-20', lookingSince: '2026-11-01',
+      minSalary: 1500000, maxSalary: 2000000, salaryPeriod: 'monthly', shiftPreference: 'any', jobType: 'full_time',
+      spokenLanguages: ['Kannada'], dateOfBirth: '1995-05-17', bestTimeToCall: '09-21',
+    }).expect(201);
+    const seeker = await prisma.jobSeeker.findUniqueOrThrow({ where: { code: res.body.code } });
+    expect(seeker.phone).toBe(`+91${phone}`);
+    expect(seeker.phoneVerified).toBe(false);
+  });
+});

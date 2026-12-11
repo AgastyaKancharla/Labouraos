@@ -616,6 +616,8 @@ describe('render.production.yaml — the live setup (app.laboura.in), deployed b
       expect(envOf(service, 'LABOURA_SETUP')?.value).toBe('live');
       expect(envOf(service, 'NODE_ENV')?.value).toBe('production');
       expect(envOf(service, 'CUSTOMER_OTP_TEST_MODE')?.value).toBe('off');
+      // PIN sign-in until Meta approves WhatsApp codes (owner, 10 Dec 2026).
+      expect(envOf(service, 'CUSTOMER_SIGNIN_MODE')?.value).toBe('pin');
     }
     expect(envOf(web(), 'PROCESS_ROLE')?.value).toBe('web');
     expect(envOf(worker(), 'PROCESS_ROLE')?.value).toBe('worker');
@@ -694,7 +696,7 @@ describe('render.production.yaml — the live setup (app.laboura.in), deployed b
   it('commits no secret: secrets are generated, typed in the dashboard or copied from the web service', () => {
     const fixedAllowed = new Set([
       'NODE_ENV', 'PROCESS_ROLE', 'LABOURA_SETUP', 'TRUST_PROXY_HOPS', 'WORKER_HEARTBEAT_CHECK', 'PUBLIC_APP_URL', 'FIELD_HOST',
-      'REDIS_TLS', 'JWT_EXPIRES_IN', 'CUSTOMER_OTP_TEST_MODE', 'CUSTOMER_OTP_DAILY_LIMIT', 'HUMAN_CHECK_PROVIDER_MODE',
+      'REDIS_TLS', 'JWT_EXPIRES_IN', 'CUSTOMER_OTP_TEST_MODE', 'CUSTOMER_SIGNIN_MODE', 'CUSTOMER_OTP_DAILY_LIMIT', 'HUMAN_CHECK_PROVIDER_MODE',
       'CANDIDATE_PHOTO_STORAGE_MODE', 'BUSINESS_PHOTO_STORAGE_MODE', 'AGREEMENT_STORAGE_MODE', 'RECORDING_STORAGE_MODE',
       'CLOUDFLARE_ACCESS_ENFORCED', 'SMS_PROVIDER_MODE', 'OTP_PROVIDER_MODE', 'WHATSAPP_PROVIDER_MODE', 'PAYMENT_PROVIDER_MODE',
       'TELEPHONY_PROVIDER_MODE', 'CUSTOMER_PUSH_PROVIDER_MODE', 'CARD_PAYMENTS_ENABLED',

@@ -109,6 +109,8 @@ services:
       # --- Customer app safety ---
       - key: CUSTOMER_OTP_TEST_MODE
         value: "off"
+      - key: CUSTOMER_SIGNIN_MODE
+        value: pin
       - key: CUSTOMER_OTP_DAILY_LIMIT
         value: "3000"
       # `mock` is refused on the live setup. No real provider is chosen yet, so
@@ -306,6 +308,8 @@ services:
           envVarKey: CUSTOMER_JWT_SECRET
       - key: CUSTOMER_OTP_TEST_MODE
         value: "off"
+      - key: CUSTOMER_SIGNIN_MODE
+        value: pin
       - key: HUMAN_CHECK_PROVIDER_MODE
         value: none
       - key: CANDIDATE_PHOTO_STORAGE_MODE

@@ -1,3 +1,4 @@
+import { customerPhoneUsable } from '../../common/customer-auth/customer-signin-mode';
 import {
   BadRequestException,
   ForbiddenException,
@@ -197,7 +198,7 @@ export class SignupTrackerService {
     if (!tracker) return null;
     if (tracker.outcome === 'self' || tracker.outcome === 'assisted') return tracker;
     const account = tracker.accountId
-      ? await this.prisma.customerAccount.findUnique({ where: { id: tracker.accountId }, select: { status: true, contactMeConsent: true, phoneVerifiedAt: true, contactMeNoticeVersion: true } })
+      ? await this.prisma.customerAccount.findUnique({ where: { id: tracker.accountId }, select: { status: true, contactMeConsent: true, phone: true, phoneVerifiedAt: true, pinSetAt: true, contactMeNoticeVersion: true } })
       : null;
     // Keep the tracker's copy of the tick, so a change is seen and re-planned (21 Nov fixes).
     if (account && account.contactMeConsent !== tracker.contactConsent) {
@@ -238,7 +239,7 @@ export class SignupTrackerService {
       return this.reengage(tracker, result, ctx);
     }
 
-    const oneHelpCall = !consent && !withdrawn && Boolean(account?.phoneVerifiedAt);
+    const oneHelpCall = !consent && !withdrawn && customerPhoneUsable(account);
     const callable = Boolean(tracker.subjectId) && (consent || oneHelpCall) && !blocks.has('wrong_number');
     const settings = oneHelpCall ? { ...ctx.settings, maxCallTries: 1 } : ctx.settings;
     if (!callable) await this.cancelSignupTasks(tracker, ctx);
@@ -909,8 +910,8 @@ export class SignupTrackerService {
    * already ours). Without a verified mobile there is nothing to call: closed.
    */
   private async newLeadCallback(request: { id: string; accountId: string }, ctx: TrackerRunContext): Promise<boolean> {
-    const account = await this.prisma.customerAccount.findUnique({ where: { id: request.accountId }, select: { phone: true, phoneVerifiedAt: true, status: true } });
-    if (!account?.phone || !account.phoneVerifiedAt || account.status !== 'active') {
+    const account = await this.prisma.customerAccount.findUnique({ where: { id: request.accountId }, select: { phone: true, phoneVerifiedAt: true, pinSetAt: true, status: true } });
+    if (!account?.phone || !customerPhoneUsable(account) || account.status !== 'active') {
       await this.prisma.customerCallbackRequest.updateMany({ where: { id: request.id, status: 'open' }, data: { status: 'cancelled', doneAt: ctx.now } });
       this.logger.log(`Call me back ${request.id} closed: no verified mobile to call`);
       return false;

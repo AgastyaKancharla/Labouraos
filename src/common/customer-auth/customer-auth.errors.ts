@@ -56,6 +56,16 @@ export const CUSTOMER_ERROR_CODES = {
   VACANCY_NOT_CLOSABLE: 'VACANCY_NOT_CLOSABLE',
   /** Customer app v3 (6 Dec 2026): saying "no" to an offer counts as a hit; send again with confirmHit: true (409). */
   CONFIRM_HIT: 'CONFIRM_HIT',
+  /** PIN sign-in (CUSTOMER_SIGNIN_MODE=pin, owner 10 Dec 2026): codes are off, use the PIN (409). */
+  SIGN_IN_BY_PIN: 'SIGN_IN_BY_PIN',
+  /** Wrong PIN; `attemptsLeft` says how many before the lock (400). */
+  PIN_INVALID: 'PIN_INVALID',
+  /** Too many wrong PINs: locked until `lockedUntil` (429). */
+  PIN_LOCKED: 'PIN_LOCKED',
+  /** This number already has a PIN: enter it (409). */
+  PIN_ALREADY_SET: 'PIN_ALREADY_SET',
+  /** This number has profiles but no PIN: Laboura checks the person on a call first (403). */
+  PIN_NEEDS_HELP: 'PIN_NEEDS_HELP',
 } as const;
 
 export type CustomerErrorCode = (typeof CUSTOMER_ERROR_CODES)[keyof typeof CUSTOMER_ERROR_CODES];

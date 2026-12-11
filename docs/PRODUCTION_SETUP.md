@@ -484,6 +484,7 @@ Every setting production uses, grouped. `render.production.yaml` holds the fixed
 | `CLOUDFLARE_ACCESS_TEAM_DOMAIN` | Like `laboura.cloudflareaccess.com` (B4) | typed | no | **Yes**, while enforced (`cloudflare-access.verifier.ts`) |
 | `CLOUDFLARE_ACCESS_AUD` | The Access application's AUD tag (B4) | typed | no | **Yes**, while enforced |
 | `CUSTOMER_OTP_TEST_MODE` | `off`: the customer app never shows a code | fixed | no | **Yes**, if `on` on the live setup |
+| `CUSTOMER_SIGNIN_MODE` | `pin` until Meta approves the WhatsApp `verification_code` template, then `otp` (owner, 10 Dec 2026): customers sign in with the mobile number and a 4-digit PIN, no codes | fixed | no | No |
 | `HUMAN_CHECK_PROVIDER_MODE` | `none` for now: the "are you a person" check after repeated customer code requests refuses everyone, until a real provider is chosen (open question 7) | fixed | no | **Yes**, if `mock` or unset on the live setup |
 | `CUSTOMER_OTP_DAILY_LIMIT` | `3000` customer codes a day before sending pauses and an alert goes out | fixed | no | No |
 

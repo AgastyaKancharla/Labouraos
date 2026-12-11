@@ -27,7 +27,7 @@ describe('supportContact', () => {
     process.env.SUPPORT_PHONE = '+91 80 4567 8900';
     delete process.env.SUPPORT_EMAIL;
     try {
-      const config = new CustomerAuthController({} as never).config();
+      const config = new CustomerAuthController({} as never, {} as never).config();
       expect(config.support).toEqual({ phone: '+91 80 4567 8900', email: null });
     } finally {
       if (before.phone === undefined) delete process.env.SUPPORT_PHONE;
