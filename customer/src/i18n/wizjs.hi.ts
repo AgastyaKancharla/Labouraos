@@ -21,7 +21,7 @@ export const wizjsHi: Partial<Record<MessageKey, string>> = {
   'wizjs.newToWork': 'काम नया है? 0 रहने दें — कोई बात नहीं।',
   'wizjs.qName': 'आपका नाम क्या है?',
   'wizjs.qLang': 'आप कौन सी भाषाएं बोलते हैं?',
-  'wizjs.qLangSub': 'जितनी भाषाओं में बात कर सकते हैं, सब चुनें। business यही देखते हैं।',
+  'wizjs.qLangSub': 'जितनी भाषाओं में बात कर सकते हैं, सब चुनें। बिज़नेस यही देखते हैं।',
   'wizjs.pickLang': 'कम से कम एक भाषा चुनें।',
   'wizjs.picked': '{n} चुनी',
   'wizjs.qWhere': 'आप कहां रहते हैं?',

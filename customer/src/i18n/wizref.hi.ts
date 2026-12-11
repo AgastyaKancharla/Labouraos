@@ -9,7 +9,7 @@ export const wizrefHi: Partial<Record<MessageKey, string>> = {
   'wizref.earnTitle': 'हर व्यक्ति पर {amount} कमाएं',
   'wizref.nameQ': 'आपका नाम क्या है?',
   'wizref.whatSub': 'इससे हमें पता चलता है कि आप रोज़ किनसे मिलते हैं।',
-  'wizref.bizQ': 'यह किस तरह का business है?',
+  'wizref.bizQ': 'यह किस तरह का बिज़नेस है?',
   'wizref.whereQ': 'आप कहां रहते हैं?',
   'wizref.whereSub': 'हम आपको आसपास की नौकरियां बताएंगे जो आप शेयर कर सकें।',
   'wizref.typeIt': 'या खुद लिखें',

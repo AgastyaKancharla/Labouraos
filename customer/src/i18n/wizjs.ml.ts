@@ -21,7 +21,7 @@ export const wizjsMl: Partial<Record<MessageKey, string>> = {
   'wizjs.newToWork': "ജോലി പുതിയതാണോ? 0 ആയി വിടുക — കുഴപ്പമില്ല.",
   'wizjs.qName': "നിങ്ങളുടെ പേര് എന്താണ്?",
   'wizjs.qLang': "നിങ്ങൾ ഏതെല്ലാം ഭാഷ സംസാരിക്കും?",
-  'wizjs.qLangSub': "സംസാരിക്കാൻ അറിയുന്നതെല്ലാം തിരഞ്ഞെടുക്കുക. business കൾ ഇത് നോക്കും.",
+  'wizjs.qLangSub': "സംസാരിക്കാൻ അറിയുന്നതെല്ലാം തിരഞ്ഞെടുക്കുക. ബിസിനസുകൾ ഇത് നോക്കും.",
   'wizjs.pickLang': "ഒരു ഭാഷയെങ്കിലും തിരഞ്ഞെടുക്കുക.",
   'wizjs.picked': "{n} തിരഞ്ഞെടുത്തു",
   'wizjs.qWhere': "നിങ്ങൾ എവിടെ താമസിക്കുന്നു?",

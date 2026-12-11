@@ -21,7 +21,7 @@ export const wizjsTe: Partial<Record<MessageKey, string>> = {
   'wizjs.newToWork': 'పని కొత్తదా? 0 అలాగే ఉంచండి — పర్వాలేదు.',
   'wizjs.qName': 'మీ పేరు ఏమిటి?',
   'wizjs.qLang': 'మీరు ఏ భాషలు మాట్లాడతారు?',
-  'wizjs.qLangSub': 'మాట్లాడగలవన్నీ ఎంచుకోండి. business లు ఇది చూస్తాయి.',
+  'wizjs.qLangSub': 'మాట్లాడగలవన్నీ ఎంచుకోండి. వ్యాపారాలు ఇది చూస్తాయి.',
   'wizjs.pickLang': 'కనీసం ఒక భాష ఎంచుకోండి.',
   'wizjs.picked': '{n} ఎంచుకున్నారు',
   'wizjs.qWhere': 'మీరు ఎక్కడ ఉంటారు?',
