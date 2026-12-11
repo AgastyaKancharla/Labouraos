@@ -12,6 +12,8 @@ interface Props {
   onComplete?: (value: string) => void;
   autoFocus?: boolean;
   editable?: boolean;
+  /** A PIN: dots instead of digits, no SMS auto-fill. */
+  secure?: boolean;
   testID?: string;
 }
 
@@ -22,7 +24,7 @@ interface Props {
  * (`sms-otp`), the iPhone shows "From Messages" (`one-time-code`). One tap
  * fills all six boxes and `onComplete` carries on by itself.
  */
-export function CodeInput({ value, onChange, length = 6, label, onComplete, autoFocus, editable = true, testID }: Props) {
+export function CodeInput({ value, onChange, length = 6, label, onComplete, autoFocus, editable = true, secure = false, testID }: Props) {
   const input = useRef<TextInputInstance>(null);
   const digits = value.split('');
   return (
@@ -30,7 +32,7 @@ export function CodeInput({ value, onChange, length = 6, label, onComplete, auto
       <View style={styles.row} pointerEvents="none">
         {Array.from({ length }, (_, i) => (
           <View key={i} style={[styles.box, i < value.length && styles.filled, i === Math.min(value.length, length - 1) && styles.active]}>
-            <Text style={styles.digit}>{digits[i] ?? ''}</Text>
+            <Text style={styles.digit}>{digits[i] ? (secure ? '•' : digits[i]) : ''}</Text>
           </View>
         ))}
       </View>
@@ -46,8 +48,9 @@ export function CodeInput({ value, onChange, length = 6, label, onComplete, auto
         }}
         keyboardType="number-pad"
         inputMode="numeric"
-        autoComplete={Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
-        textContentType="oneTimeCode"
+        autoComplete={secure ? 'off' : Platform.OS === 'android' ? 'sms-otp' : 'one-time-code'}
+        textContentType={secure ? 'none' : 'oneTimeCode'}
+        secureTextEntry={secure}
         maxLength={length}
         autoFocus={autoFocus}
         accessibilityLabel={label}

@@ -43,7 +43,7 @@ describe('registration reminders on WhatsApp (owner, 10 Dec 2026)', () => {
 
     it('business and referral partner: the steps the app shows', () => {
       expect(renderTemplate('biz_steps_left_agreement', { firstName: 'Suresh', businessName: 'Sri Sai Mess', code: 'BZ-00015', amount: '₹499.00', link: 'L' }))
-        .toContain('1. Sign the agreement with a code 2. Pay ₹499.00 for your first hire 3. We check your business');
+        .toContain('1. Sign the agreement in the Laboura app 2. Pay ₹499.00 for your first hire 3. We check your business');
       expect(renderTemplate('biz_steps_left_pay', { firstName: 'Suresh', businessName: 'Sri Sai Mess', code: 'BZ-00015', amount: '₹499.00' }))
         .toContain('1. Pay ₹499.00 for your first hire in the Laboura app 2. We check your business');
       expect(renderTemplate('rp_steps_left_terms', { firstName: 'Ravi', referralCode: 'RF-00007', link: 'L' })).toContain('4 steps left');

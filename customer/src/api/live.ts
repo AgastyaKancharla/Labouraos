@@ -5,6 +5,7 @@ import type { CustomerApi } from './customerApi';
 import { isApiError } from './errors';
 import { liveBusinessPartnerApi } from './v3b';
 import type { BusinessInterview,
+  PinStartState,
   Trade,
   BusinessShift,
   AppConfig,
@@ -26,6 +27,7 @@ import type { BusinessInterview,
   VacancyStatus,
   VacancySummary,
   LegalDocumentView, Journey, JourneyEntry, JourneyHit, PaymentsView, CallbackRequestItem, DetailsLockReason, DetailsValue, ProfileDetails, TradeYears, WorkersAnswer, ReferralLeadsAnswer, FirstHireStatus, ReusableDetails, TimeChangeRequestResult, InterviewType, SupportContact } from './types';
+import { PIN_PROOF } from './types';
 
 /**
  * The real API: docs/customer-app-api.md (Agent A, merged in PR #140), under
@@ -56,6 +58,7 @@ interface WireAccount {
   id: string;
   phone?: string | null;
   phoneVerified: boolean;
+  pinSet?: boolean;
   email?: string | null;
   displayName?: string | null;
   language?: string | null;
@@ -102,6 +105,7 @@ export function toAccount(w: WireAccount): CustomerAccount {
     name: w.displayName ?? null,
     email: w.email ?? null,
     phoneVerified: !!w.phoneVerified,
+    pinSet: w.pinSet === true,
     phoneLast4: w.phone ? w.phone.replace(/\D/g, '').slice(-4) : null,
     phone: w.phone ? w.phone.replace(/\D/g, '').slice(-10) : null,
     // The server keeps English for messages (English-only messages until decided); the app's own screen language is local.
@@ -562,7 +566,19 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
   const language = options.language ?? savedLanguage;
   const device = options.device ?? deviceInfo;
   const profilePath = (profileId: string) => `/me/profiles/${enc(profileId)}`;
-  const verifyStepUp = (purpose: string, requestId: string, code: string) => api.post('/auth/step-up/verify', { purpose, requestId, code });
+  // PIN sign-in (owner, 10 Dec 2026): a PIN proof goes to /auth/step-up/pin, a code to /auth/step-up/verify.
+  const verifyStepUp = (purpose: string, requestId: string, code: string) =>
+    requestId === PIN_PROOF ? api.post('/auth/step-up/pin', { purpose, pin: code }) : api.post('/auth/step-up/verify', { purpose, requestId, code });
+  /** The "Laboura may call or WhatsApp me" tick goes on the account with the new session (C7). */
+  const withContactConsent = async (session: WireSession, contactConsent: boolean) => {
+    if (contactConsent && session.accessToken) {
+      const updated = await api
+        .patch<WireAccount>('/me', { contactMe: true }, { auth: false, headers: { Authorization: `Bearer ${session.accessToken}` } })
+        .catch(() => null);
+      if (updated) session.account = updated;
+    }
+    return session;
+  };
 
   /** A registration answer, or the profile that already exists (409 PROFILE_EXISTS). */
   async function register(path: string, body: object, kind: ProfileKind, displayName: string) {
@@ -579,13 +595,14 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
 
   return {
     config: async () => {
-      const c = await api.get<{ googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null }>('/config', { auth: false });
+      const c = await api.get<{ signInMode?: string; googleSignIn?: boolean; googleClientIds?: { web?: string | null; ios?: string | null }; appleSignIn?: boolean; otpTestMode?: boolean; referralLeads?: boolean; workerLeftReports?: boolean; smsCodes?: boolean; support?: { phone?: unknown; email?: unknown } | null }>('/config', { auth: false });
       const result: AppConfig = {
         googleSignIn: !!c.googleSignIn,
         googleWebClientId: c.googleClientIds?.web ?? null,
         googleIosClientId: c.googleClientIds?.ios ?? null,
         appleSignIn: c.appleSignIn === true,
         otpTestMode: !!c.otpTestMode,
+        signInMode: c.signInMode === 'pin' ? 'pin' : 'otp',
         referralLeads: c.referralLeads === true,
         workerLeftReports: c.workerLeftReports === true,
         smsCodes: c.smsCodes !== false,
@@ -595,6 +612,15 @@ export function liveCustomerApi(api: ApiClient, options: Options = {}): Customer
     },
 
     sendSignInOtp: async (phone, resendOf) => toOtp(await api.post<WireOtp>('/auth/otp/send', { phone, ...(resendOf ? { requestId: resendOf } : {}) }, { auth: false })),
+    pinStart: async (phone) => {
+      const r = await api.post<{ state: PinStartState; lockedUntil?: string | null }>('/auth/pin/start', { phone }, { auth: false });
+      return { state: r.state, lockedUntil: r.lockedUntil ?? null };
+    },
+    pinSet: async ({ phone, pin, pinAgain, contactConsent }) => {
+      const session = await api.post<WireSession>('/auth/pin/set', { phone, pin, pinAgain, device: await device(), language: await language() }, { auth: false });
+      return toAuth(await withContactConsent(session, contactConsent));
+    },
+    pinSignIn: async ({ phone, pin }) => toAuth(await api.post<WireSession>('/auth/pin/verify', { phone, pin, device: await device() }, { auth: false })),
     verifySignInOtp: async ({ phone, requestId, code, contactConsent }) => {
       const session = await api.post<WireSession>('/auth/otp/verify', { phone, requestId, code, device: await device(), language: await language() }, { auth: false });
       if (contactConsent && session.accessToken) {

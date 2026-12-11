@@ -22,7 +22,7 @@ export const dec7sharedHi: Partial<Record<MessageKey, string>> = {
   'contact.fraud': 'कोई नौकरी के लिए पैसे माँग रहा है? वह हम नहीं हैं।',
   'contact.report': 'शिकायत करें',
   'contact.topic.interview': 'मेरा इंटरव्यू',
-  'contact.topic.payment': 'पेमेंट या रिफ़ंड',
+  'contact.topic.payment': 'पेमेंट या रिफंड',
   'contact.topic.hit': 'एक हिट',
   'contact.topic.details': 'मेरी जानकारी',
   'contact.topic.vacancy': 'मेरी वैकेंसी',

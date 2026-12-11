@@ -21,6 +21,7 @@ import { CreateBusinessDto } from '../business/dto/create-business.dto';
 import { CreateReferralDto } from '../referral/dto/create-referral.dto';
 import { CustomerAccountService } from '../customer-account/customer-account.service';
 import { CustomerLinkingService } from '../customer-account/customer-linking.service';
+import { customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
 import { CustomerSignInService, RequestContext } from '../customer-account/customer-sign-in.service';
 import { hashOf } from '../customer-account/customer-otp-limiter.service';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
@@ -132,9 +133,9 @@ export class CustomerRegistrationService {
   private async verifiedAccount(accountId: string) {
     const account = await this.prisma.customerAccount.findUniqueOrThrow({
       where: { id: accountId },
-      select: { id: true, phone: true, phoneVerifiedAt: true, language: true, status: true, contactMeConsent: true },
+      select: { id: true, phone: true, phoneVerifiedAt: true, pinSetAt: true, language: true, status: true, contactMeConsent: true },
     });
-    if (!account.phone || !account.phoneVerifiedAt) {
+    if (!account.phone || !customerPhoneUsable(account)) {
       throw new CustomerApiError(HttpStatus.FORBIDDEN, CUSTOMER_ERROR_CODES.PHONE_REQUIRED, 'Verify your mobile number first');
     }
     if (account.status === 'deletion_requested') {
@@ -232,8 +233,19 @@ export class CustomerRegistrationService {
   }
 
   /** An agent already made this record with my mobile: link it and say so. */
+  /**
+   * The registration code (purpose `register`), or in PIN sign-in nothing: the
+   * record is made with phoneVerified=false (owner, 10 Dec 2026).
+   */
+  private async registrationPhoneCheck(accountId: string, otp: unknown, ctx: RequestContext): Promise<{ requestId: string | null; check: 'otp' | 'pin' }> {
+    if (pinSignInOn()) return { requestId: null, check: 'pin' };
+    const checked = await this.signIn.checkRegistrationOtp(accountId, otp, ctx);
+    return { requestId: checked.requestId, check: 'otp' };
+  }
+
   private async linkExisting(accountId: string, phone: string, kind: CustomerProfileKind): Promise<never | void> {
-    await this.linking.linkByVerifiedPhone(accountId, phone);
+    // PIN sign-in proves nothing about the number: records the office made are never joined (owner, 10 Dec 2026).
+    if (!pinSignInOn()) await this.linking.linkByVerifiedPhone(accountId, phone);
     const linked = await this.existingProfile(accountId, kind);
     if (linked) throw this.profileExists(linked.id);
   }
@@ -294,18 +306,18 @@ export class CustomerRegistrationService {
     if (existing) throw this.profileExists(existing.id);
     await this.linkExisting(accountId, account.phone, 'job_seeker');
     const referral = await this.resolveReferral(body.referralCode, account.phone, accountId, ctx);
-    const otp = await this.signIn.checkRegistrationOtp(accountId, body.otp, ctx);
+    const otp = await this.registrationPhoneCheck(accountId, body.otp, ctx);
     const heardFrom = referral ? 'referral_partner' : HEARD_FROM_LABOURA_APP;
     const dto = {
       ...pick(body, JOB_SEEKER_FIELDS),
       phone: account.phone,
-      otpRequestId: otp.requestId,
+      ...(otp.requestId ? { otpRequestId: otp.requestId } : {}),
       heardFrom,
       ...(referral ? { referredById: referral.id } : {}),
     } as unknown as CreateJobSeekerDto;
     let created: { id: string; code: string; status: string };
     try {
-      created = await this.jobSeekers.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId });
+      created = await this.jobSeekers.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check });
     } catch (error) {
       throw asCustomerError(error);
     }
@@ -335,17 +347,17 @@ export class CustomerRegistrationService {
     }
     const referralCode = typeof body.referralCode === 'string' && body.referralCode.trim() ? body.referralCode : null;
     if (referralCode) await this.resolveReferral(referralCode, account.phone, accountId, ctx);
-    const otp = await this.signIn.checkRegistrationOtp(accountId, body.otp, ctx);
+    const otp = await this.registrationPhoneCheck(accountId, body.otp, ctx);
     const dto = {
       ...pick(body, BUSINESS_FIELDS),
       phone: account.phone,
-      otpRequestId: otp.requestId,
+      ...(otp.requestId ? { otpRequestId: otp.requestId } : {}),
       heardFrom: referralCode ? 'referral_partner' : HEARD_FROM_LABOURA_APP,
       contactLanguage: PRODUCT_LANGUAGE,
     } as unknown as CreateBusinessDto;
     let created: { id: string; code: string; verificationStatus?: string | null };
     try {
-      created = await this.businesses.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId });
+      created = await this.businesses.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check });
     } catch (error) {
       if (isDocumentDuplicate(error)) {
         // AC-6: a generic answer; the back office sees why on the sign-up and calls.
@@ -392,16 +404,16 @@ export class CustomerRegistrationService {
     const existing = await this.existingProfile(accountId, 'referral');
     if (existing) throw this.profileExists(existing.id);
     await this.linkExisting(accountId, account.phone, 'referral');
-    const otp = await this.signIn.checkRegistrationOtp(accountId, body.otp, ctx);
+    const otp = await this.registrationPhoneCheck(accountId, body.otp, ctx);
     const dto = {
       ...pick(body, REFERRAL_FIELDS),
       phone: account.phone,
-      otpRequestId: otp.requestId,
+      ...(otp.requestId ? { otpRequestId: otp.requestId } : {}),
       heardFrom: HEARD_FROM_LABOURA_APP,
     } as unknown as CreateReferralDto;
     let created: { id: string; code: string };
     try {
-      created = await this.referrals.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId });
+      created = await this.referrals.create(dto, `customer:${accountId}`, { selfRegisteredByAccountId: accountId, phoneCheck: otp.check });
     } catch (error) {
       throw asCustomerError(error);
     }

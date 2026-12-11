@@ -1,3 +1,4 @@
+import { customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -260,13 +261,14 @@ export class CustomerRequestsService {
     const [running, owed, account, open] = await Promise.all([
       this.guaranteeRunning(accountId),
       this.refundOwed(accountId),
-      this.prisma.customerAccount.findUniqueOrThrow({ where: { id: accountId }, select: { phone: true, phoneVerifiedAt: true, identities: { select: { provider: true } } } }),
+      this.prisma.customerAccount.findUniqueOrThrow({ where: { id: accountId }, select: { phone: true, phoneVerifiedAt: true, pinSetAt: true, identities: { select: { provider: true } } } }),
       this.prisma.customerDeletionRequest.findFirst({
         where: { accountId, status: { in: ['requested', 'in_progress'] } },
         select: { id: true, status: true, createdAt: true },
       }),
     ]);
-    const proof = account.phone && account.phoneVerifiedAt ? 'otp' : account.identities.some((i) => i.provider === 'apple') && !account.identities.some((i) => i.provider === 'google') ? 'apple' : 'google';
+    // PIN sign-in (owner, 10 Dec 2026): the PIN is the proof (POST auth/step-up/pin); same step-up on the session.
+    const proof = account.phone && account.phoneVerifiedAt && !pinSignInOn() ? 'otp' : account.phone && customerPhoneUsable(account) ? 'pin' : account.identities.some((i) => i.provider === 'apple') && !account.identities.some((i) => i.provider === 'google') ? 'apple' : 'google';
     return {
       guaranteeRunning: running,
       endsRefund: running,
@@ -298,7 +300,8 @@ export class CustomerRequestsService {
     }
     const reason = typeof body?.reason === 'string' && body.reason.trim() ? body.reason.trim().slice(0, 300) : null;
     let proof: string = 'otp';
-    if (info.proof === 'otp') {
+    if (info.proof === 'otp' || info.proof === 'pin') {
+      proof = info.proof;
       await this.signIn.consumeStepUp(sessionId, 'delete_account');
     } else {
       // A Google- or Apple-only account has no mobile to send a code to: a fresh sign-in is the proof.

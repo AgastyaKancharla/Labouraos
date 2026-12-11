@@ -264,7 +264,9 @@ export class BusinessService {
    * agent, no visit or selfie, no branches (each needs its own OTP) and lead
    * channel "laboura_app" (customer app proposal 2.2, 5.3).
    */
-  async create(dto: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string } = {}) {
+  async create(dto: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+    // PIN sign-in (owner, 10 Dec 2026): only the customer app's own sign-up, number not checked by a code.
+    const byPin = options.phoneCheck === 'pin' && Boolean(options.selfRegisteredByAccountId);
     assertNoRawAadhaar(dto);
     const selfAccountId = options.selfRegisteredByAccountId;
     if (selfAccountId && (dto.fieldVisitId || dto.visit || dto.selfieUrl || dto.selfieHash || dto.visitLatitude !== undefined
@@ -289,15 +291,15 @@ export class BusinessService {
       throw new BadRequestException('Contact person role must be owner, manager, hr, supervisor or other');
     }
 
-    if (!dto.otpRequestId) {
+    if (!dto.otpRequestId && !byPin) {
       throw new BadRequestException(
         'otpRequestId is required: mobile number must pass OTP verification',
       );
     }
 
     // 21 Nov (rev 204): a resumed call-agent draft whose mobile was checked by OTP keeps that check.
-    const viaDraft = !options.selfRegisteredByAccountId && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId, 'business', phone);
-    const isVerified = viaDraft || (await this.otpService.isVerified(dto.otpRequestId, phone));
+    const viaDraft = !byPin && !options.selfRegisteredByAccountId && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId!, 'business', phone);
+    const isVerified = byPin || viaDraft || (await this.otpService.isVerified(dto.otpRequestId!, phone));
     if (!isVerified) {
       throw new BadRequestException(
         'Mobile number must pass OTP verification before registration',
@@ -374,7 +376,7 @@ export class BusinessService {
 
     const branchNames = new Set<string>();
     const seenPhones = new Set<string>([phone]);
-    const seenOtps = new Set<string>([dto.otpRequestId]);
+    const seenOtps = new Set<string>(dto.otpRequestId ? [dto.otpRequestId] : []);
     for (const branch of dto.branches ?? []) {
       if (!branch.name?.trim() || !branch.contactPersonName?.trim() ||
           !(BUSINESS_CONTACT_ROLES as readonly string[]).includes(branch.contactPersonRole) ||
@@ -542,9 +544,11 @@ export class BusinessService {
         ...(dto.pan?.trim() ? [businessIdFingerprint('pan', dto.pan)] : []),
       ],
     });
-    const mainConsumed = viaDraft
+    const mainConsumed = byPin
+      ? true
+      : viaDraft
       ? await consumeDraftPhoneCheck(this.prisma, actorId, 'business', phone)
-      : await this.otpService.consumeVerified(dto.otpRequestId, phone);
+      : await this.otpService.consumeVerified(dto.otpRequestId!, phone);
     if (!mainConsumed) {
       throw new BadRequestException('This verified OTP request has already been used or expired');
     }
@@ -570,7 +574,7 @@ export class BusinessService {
           name: dto.name.trim(),
           address: dto.address?.trim() ?? null,
           phone,
-          phoneVerified: true,
+          phoneVerified: !byPin,
           city,
           legalName: isHousehold ? null : (dto.legalName?.trim() || null),
           familyName: isHousehold ? dto.familyName!.trim() : null,

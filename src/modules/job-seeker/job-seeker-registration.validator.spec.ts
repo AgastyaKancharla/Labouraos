@@ -41,6 +41,12 @@ describe('validateJobSeekerRegistration', () => {
     expect(() => validateJobSeekerRegistration({ ...rest, lookingSince: '2026-13-01' }, 18, now)).toThrow(BadRequestException);
   });
 
+  it('the code id is required, except for a PIN sign-up from the customer app (owner, 10 Dec 2026)', () => {
+    const noCode = { ...validRegistration, otpRequestId: '' } as CreateJobSeekerDto;
+    expect(() => validateJobSeekerRegistration(noCode, 18, now)).toThrow('otpRequestId is required');
+    expect(validateJobSeekerRegistration(noCode, 18, now, { otpRequired: false }).phone).toBe(validateJobSeekerRegistration(validRegistration, 18, now).phone);
+  });
+
   it('normalizes the fixed call window and accepts a complete adult profile', () => {
     expect(validateJobSeekerRegistration(validRegistration, 18, now)).toMatchObject({
       name: 'Asha Rao',

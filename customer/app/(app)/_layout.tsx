@@ -1,4 +1,5 @@
 import { Redirect, Stack, usePathname } from 'expo-router';
+import { numberReady } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { ErrorState, LoadingState } from '@/components';
 import { routes } from '@/navigation/routes';
@@ -21,7 +22,7 @@ export default function AppLayout() {
     if (accountError) return <ErrorState error={accountError} onRetry={() => void refreshAccount()} />;
     return <LoadingState />;
   }
-  if (!account.phoneVerified && !BEFORE_PHONE.includes(pathname)) return <Redirect href={routes.verifyPhone} />;
+  if (!numberReady(account) && !BEFORE_PHONE.includes(pathname)) return <Redirect href={routes.verifyPhone} />;
   return (
     <>
       <PushBridge />

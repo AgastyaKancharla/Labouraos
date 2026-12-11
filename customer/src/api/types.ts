@@ -52,6 +52,11 @@ export interface CustomerAccount {
   name: string | null;
   email: string | null;
   phoneVerified: boolean;
+  /**
+   * PIN sign-in (owner, 10 Dec 2026): the account has a 4-digit PIN. A PIN account's
+   * number is not proven (phoneVerified false) but it may go on into the app.
+   */
+  pinSet?: boolean;
   /** Last 4 digits, for display ("number ending 4321"). */
   phoneLast4: string | null;
   /** The verified mobile, 10 digits — held in memory only, never shown in full, never stored on the phone. */
@@ -87,6 +92,8 @@ export interface AppConfig {
   /** Not in the v1 contract yet: the Apple button stays hidden until the server says true. */
   appleSignIn: boolean;
   otpTestMode: boolean;
+  /** "pin": number + 4-digit PIN, no codes (owner, 10 Dec 2026); "otp": codes. Missing = "otp". */
+  signInMode?: 'otp' | 'pin';
   /** Referral partners' "Send a lead" form is switched on (contract 7.3b). */
   referralLeads?: boolean;
   /** Businesses' "a worker left" report is switched on (contract 8.2). */
@@ -118,6 +125,21 @@ export interface OtpProof {
   requestId: string;
   code: string;
 }
+
+/**
+ * PIN sign-in (owner, 10 Dec 2026): a step-up proof made from the PIN instead of a
+ * code. `requestId` is this marker and `code` the 4-digit PIN; the API client sends
+ * it to POST /auth/step-up/pin. A registration needs no proof in PIN mode.
+ */
+export const PIN_PROOF = 'pin';
+
+/** The number lets the account into the app: proven by a code, or (PIN sign-in) a PIN is set. */
+export function numberReady(account: Pick<CustomerAccount, 'phoneVerified' | 'pinSet'>): boolean {
+  return account.phoneVerified || account.pinSet === true;
+}
+
+/** POST /auth/pin/start: what the sign-in screen shows next for this number. */
+export type PinStartState = 'create_pin' | 'enter_pin' | 'locked' | 'needs_help';
 
 /** change_phone (6 Dec 2026): a code to the CURRENT number before a new one can be set. */
 export type StepUpPurpose = 'register' | 'confirm_vacancy' | 'delete_account' | 'accept_terms' | 'change_phone';

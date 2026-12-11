@@ -62,6 +62,8 @@ interface State {
   details?: Record<string, Record<string, DetailsValue>>;
   /** A fresh step-up checked on this pretend session (change_phone). */
   stepUp?: string | null;
+  /** PIN sign-in (pretend): the PIN of each number. */
+  pinsByPhone?: Record<string, string>;
   /** "I don't have my old number": a request is open for an agent. */
   lostOldOpen?: boolean;
   /** App v3: job seeker profile id → his pretend journey (made when his 30 days start). */
@@ -485,6 +487,29 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
         state.accountsByPhone[phone] = account();
         const linked = linkAgentRecord(phone);
         return { ...result, account: snapshot(), linkedExisting: linked };
+      }),
+    pinStart: (phone) =>
+      wait(() => {
+        if (!/^[6-9]\d{9}$/.test(phone)) throw fail(400, 'PHONE_INVALID', 'Invalid phone');
+        return { state: state.pinsByPhone?.[phone] ? ('enter_pin' as const) : ('create_pin' as const), lockedUntil: null };
+      }),
+    pinSet: ({ phone, pin, pinAgain, contactConsent }) =>
+      wait(() => {
+        if (!/^\d{4}$/.test(pin)) throw fail(400, 'VALIDATION_FAILED', 'Enter 4 digits', { field: 'pin' });
+        if (pin !== pinAgain) throw fail(400, 'VALIDATION_FAILED', 'The two PINs are not the same', { field: 'pinAgain' });
+        if (state.pinsByPhone?.[phone]) throw fail(409, 'PIN_ALREADY_SET', 'This number already has a PIN. Enter it.');
+        state.pinsByPhone = { ...(state.pinsByPhone ?? {}), [phone]: pin };
+        state.accountsByPhone ??= {};
+        const result = signedIn(newAccount({ phoneVerified: false, pinSet: true, phoneLast4: phone.slice(-4), signInMethods: ['phone'], contactMe: contactConsent }));
+        state.accountsByPhone[phone] = account();
+        return { ...result, account: snapshot(), linkedExisting: [] };
+      }),
+    pinSignIn: ({ phone, pin }) =>
+      wait(() => {
+        if (state.pinsByPhone?.[phone] !== pin) throw fail(400, 'PIN_INVALID', 'Wrong number or PIN');
+        const known = state.accountsByPhone?.[phone];
+        const result = signedIn(known ?? newAccount({ phoneLast4: phone.slice(-4), signInMethods: ['phone'] }));
+        return { ...result, account: snapshot(), linkedExisting: [] };
       }),
     signInWithGoogle: () => wait(() => signedIn(newAccount({ name: 'Test Person', email: 'test.person@example.com', signInMethods: ['google'] }))),
     signInWithApple: ({ name }) => wait(() => signedIn(newAccount({ name, signInMethods: ['apple'] }))),

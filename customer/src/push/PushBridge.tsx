@@ -15,6 +15,7 @@ import { Modal, Platform, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useQueryClient } from '@tanstack/react-query';
+import { numberReady } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { Button, Card, Text } from '@/components';
 import { useI18n } from '@/i18n';
@@ -49,7 +50,7 @@ export function PushBridge({ api = defaultPushApi(), storage = secureStorage }: 
   const queryClient = useQueryClient();
   const [prompt, setPrompt] = useState(false);
   const handled = useRef(new Set<string>());
-  const ready = Boolean(account?.phoneVerified) && Platform.OS !== 'web';
+  const ready = Boolean(account && numberReady(account)) && Platform.OS !== 'web';
   const profileIds = account?.profiles.map((p) => p.id).join(',') ?? '';
 
   const openFromNotification = useCallback(
