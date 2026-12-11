@@ -4370,6 +4370,8 @@ model StaffProfile {
   /// The PF number. It is not the Aadhaar number (HR must not type that anywhere).
   uan                 String?
   uanKycDone          Boolean   @default(false)
+  /// Call agents only: job_seeker (Supply Hunter) or business (Inbound B2B + Matchmaker). Copied from the candidate when the login is made.
+  callTrack           String?
   esiNumber           String?
   esiRegisteredOn     DateTime? @db.Date
   /// Two-wheeler licence expiry (field staff): the timer on the HR screens.
@@ -4834,6 +4836,8 @@ model HrCandidate {
   referredByStaffId  String?
   phoneEnc           String?
   phoneLast4         String?
+  /// Call agents only: job_seeker or business (picks the interview kit). Null for every other role.
+  track              String?
   /// applied, screening, interview, selected, offer_sent, offer_accepted, joined, rejected, withdrawn
   stage              String    @default("applied")
   /// A fixed category when rejected or withdrawn.
@@ -4859,6 +4863,10 @@ model HrInterviewRound {
   candidate          HrCandidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   /// screen, voice, mock_call, field_roleplay, manager, ceo
   kind               String
+  /// The role-specific kit this round belongs to (src/modules/hr-hiring/interview-kits.ts), null for a generic round.
+  kitKey             String?
+  /// 1 to 4 for a kit round, null for a generic round.
+  roundNo            Int?
   interviewerStaffId String
   scheduledAt        DateTime
   /// go, no_go, hold

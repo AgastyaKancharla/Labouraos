@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { CALL_TRACKS } from '../hr-hiring/interview-kits';
 import { DEFAULT_NOTICE_DAYS, probationEndFor } from './hr-defaults';
 import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
@@ -94,6 +95,7 @@ export interface ProfileRow {
   noticeDays: number | null;
   uan: string | null;
   uanKycDone: boolean;
+  callTrack: string | null;
   esiNumber: string | null;
   esiRegisteredOn: Date | null;
   dlExpiry: Date | null;
@@ -115,6 +117,7 @@ const EMPTY_PROFILE: ProfileRow = {
   noticeDays: null,
   uan: null,
   uanKycDone: false,
+  callTrack: null,
   esiNumber: null,
   esiRegisteredOn: null,
   dlExpiry: null,
@@ -139,6 +142,7 @@ function profileView(row: ProfileRow | null) {
     noticeDays: p.noticeDays,
     uan: p.uan,
     uanKycDone: p.uanKycDone,
+    callTrack: p.callTrack,
     esiNumber: p.esiNumber,
     esiRegisteredOn: day(p.esiRegisteredOn),
     dlExpiry: day(p.dlExpiry),
@@ -302,7 +306,7 @@ export class HrPeopleService {
   async updateProfile(staffId: string, body: Record<string, unknown>, actor: HrActor, now: Date) {
     const staff = await this.findPerson(staffId);
     const input = body ?? {};
-    const allowed = new Set(['legalName', 'dateOfBirth', 'designation', 'employmentType', 'probationEndsOn', 'confirmedOn', 'noticeDays', 'uan', 'uanKycDone', 'esiNumber', 'esiRegisteredOn', 'dlExpiry', 'pan', 'address', 'emergencyName', 'emergencyPhone']);
+    const allowed = new Set(['legalName', 'dateOfBirth', 'designation', 'employmentType', 'probationEndsOn', 'confirmedOn', 'noticeDays', 'uan', 'uanKycDone', 'callTrack', 'esiNumber', 'esiRegisteredOn', 'dlExpiry', 'pan', 'address', 'emergencyName', 'emergencyPhone']);
     const unknown = Object.keys(input).filter((k) => !allowed.has(k));
     if (unknown.length) throw new BadRequestException(`Cannot set: ${unknown.join(', ')}`);
     if (!Object.keys(input).length) throw new BadRequestException('Send at least one field');
@@ -349,6 +353,13 @@ export class HrPeopleService {
       next.uanKycDone = input.uanKycDone;
       changed.push('uanKycDone');
     }
+    if (has('callTrack')) {
+      const v = input.callTrack;
+      if (v !== null && v !== '' && !(typeof v === 'string' && (CALL_TRACKS as readonly string[]).includes(v))) throw new BadRequestException(`Call track must be one of ${CALL_TRACKS.join(', ')}`);
+      if (v && staff.role !== 'call_agent') throw new BadRequestException('A call track is only for call agents');
+      next.callTrack = v ? (v as string) : null;
+      changed.push('callTrack');
+    }
     if (has('esiNumber')) { next.esiNumber = parseDigits(input.esiNumber, 'ESI number', [10, 17]); changed.push('esiNumber'); }
     if (has('pan')) {
       const raw = input.pan === null || input.pan === '' ? null : typeof input.pan === 'string' ? input.pan.trim().toUpperCase() : 'x';
@@ -388,6 +399,7 @@ export class HrPeopleService {
         noticeDays: next.noticeDays,
         uan: next.uan,
         uanKycDone: next.uanKycDone,
+        callTrack: next.callTrack,
         esiNumber: next.esiNumber,
         esiRegisteredOn: next.esiRegisteredOn,
         dlExpiry: next.dlExpiry,
@@ -409,6 +421,7 @@ export class HrPeopleService {
         noticeDays: next.noticeDays,
         uan: next.uan,
         uanKycDone: next.uanKycDone,
+        callTrack: next.callTrack,
         esiNumber: next.esiNumber,
         esiRegisteredOn: next.esiRegisteredOn,
         dlExpiry: next.dlExpiry,

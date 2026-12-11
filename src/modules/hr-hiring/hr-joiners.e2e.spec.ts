@@ -154,6 +154,18 @@ describe('HR create login (joiner requests)', () => {
     expect(after).toMatchObject({ stage: 'joined', joinedStaffId: res.body.staff.id });
   });
 
+  it('a call agent candidate keeps the interview track on the new profile', async () => {
+    const candidate = await prisma.hrCandidate.create({ data: { name: `Track Keeper ${stamp}`, role: 'call_agent', source: 'walk_in', track: 'business', stage: 'offer_accepted', createdByStaffId: people.hr.id } });
+    candidateIds.push(candidate.id);
+    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ candidateId: candidate.id, teamLeadId: people.team_lead.id, joinedOn: '2026-12-15' }).expect(201);
+    requestIds.push(made.body.id);
+    await request(server()).post(`/hr/joiners/${made.body.id}/approve`).set(as('ceo')).send({ probationPaise: 1000000, confirmedPaise: 1500000 }).expect(201);
+    const res = await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')).expect(201);
+    createdStaffIds.push(res.body.staff.id);
+    const profile = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: res.body.staff.id } });
+    expect(profile.callTrack).toBe('business');
+  });
+
   it('the CEO can turn a request down', async () => {
     const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Turned Down ${stamp}`, role: 'team_lead', joinedOn: '2026-12-20' }).expect(201);
     requestIds.push(made.body.id);
