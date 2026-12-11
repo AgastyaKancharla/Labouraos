@@ -209,6 +209,17 @@ export class HrChecklistService {
     return out;
   }
 
+  /**
+   * Who signed the field location policy at its LATEST APPROVED version (an acceptance of an older version does not
+   * count, as in the policy sign-off screen, where it shows "older version"). Nobody counts while no version is approved.
+   */
+  private async locationPolicySigners(ids: string[]): Promise<Set<string>> {
+    const latest = await this.prisma.hrPolicy.findFirst({ where: { key: LOCATION_POLICY_KEY, status: 'approved' }, orderBy: { version: 'desc' }, select: { version: true } });
+    if (!latest) return new Set();
+    const rows = await this.prisma.staffPolicyAcceptance.findMany({ where: { staffId: { in: ids }, policyKey: LOCATION_POLICY_KEY, policyVersion: latest.version }, select: { staffId: true } });
+    return new Set(rows.map((r) => r.staffId));
+  }
+
   /** Both lists for each person, from a handful of queries (not one per person). */
   private async viewsFor(people: PersonRow[], now: Date): Promise<Map<string, Record<ChecklistList, ChecklistView>>> {
     const ids = people.map((p) => p.id);
@@ -220,7 +231,7 @@ export class HrChecklistService {
       this.prisma.staff.findMany({ where: { id: { in: ids }, callRoutingPhone: { not: null } }, select: { id: true } }),
       this.prisma.staffChecklistItem.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, list: true, key: true, status: true, note: true, onDate: true, doneAt: true } }),
       this.calendar(now),
-      this.prisma.staffPolicyAcceptance.findMany({ where: { staffId: { in: ids }, policyKey: LOCATION_POLICY_KEY }, select: { staffId: true } }).then((rows) => new Set(rows.map((r) => r.staffId))),
+      this.locationPolicySigners(ids),
     ]);
     const docsBy = new Map<string, DocRow[]>();
     for (const d of docs) docsBy.set(d.staffId, [...(docsBy.get(d.staffId) ?? []), d]);
