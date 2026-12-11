@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { StatusPill } from '../../../components/Badge';
 import { Button } from '../../../components/Button';
@@ -6,6 +7,8 @@ import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
+import { TextField } from '../../../components/fields';
+import { Card } from '../../../components/Card';
 import { JOINER_ROLE_NAME, JOINER_STATUS_NAME, type HrJoinerRow } from '../../hr/_kit/joiners';
 
 const rupees = (paise?: number | null) => (paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : '—');
@@ -15,12 +18,22 @@ export default function CHrJoiners() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ['hr', 'joiners'], queryFn: () => api.get<{ rows: HrJoinerRow[] }>('/hr/joiners') });
+  const due = useQuery({ queryKey: ['hr', 'joiners', 'confirmed-pay-due'], queryFn: () => api.get<{ rows: (HrJoinerRow & { confirmedOn: string; suggestedMonth: string })[] }>('/hr/joiners/confirmed-pay-due') });
+  const [months, setMonths] = useState<Record<string, string>>({});
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['hr'] });
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Could not save');
   const approve = useMutation({
     mutationFn: ({ id, probation, confirmed }: { id: string; probation: number; confirmed: number }) => api.post(`/hr/joiners/${id}/approve`, { probationPaise: probation, confirmedPaise: confirmed }),
     onSuccess: () => {
       toast.success('Approved. HR can now make the login');
+      refresh();
+    },
+    onError,
+  });
+  const apply = useMutation({
+    mutationFn: ({ id, month }: { id: string; month: string }) => api.post(`/hr/joiners/${id}/apply-confirmed-pay`, { effectiveFromMonth: month }),
+    onSuccess: () => {
+      toast.success('Confirmed pay set');
       refresh();
     },
     onError,
@@ -59,7 +72,24 @@ export default function CHrJoiners() {
   ];
   return (
     <div className="lb-page">
-      <TopBar eyebrow="CEO" title="New joiners" subtitle="HR asks for a login. You set the probation pay and the confirmed pay; HR never sees the amounts. The probation pay starts from the joining month. Set the confirmed pay on the pay screen when the probation is confirmed." showSearch={false} />
+      <TopBar eyebrow="CEO" title="New joiners" subtitle="HR asks for a login. You set the probation pay and the confirmed pay; HR never sees the amounts. The probation pay starts from the joining month. When probation is confirmed the person shows up below and you set the confirmed pay in one click." showSearch={false} />
+      {due.data && due.data.rows.length > 0 ? (
+        <Card title="Confirmed, set the confirmed pay">
+          <ul aria-label="Confirmed, set the confirmed pay">
+            {due.data.rows.map((r) => (
+              <li key={r.id} style={{ display: 'flex', gap: 12, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                <span>
+                  {r.name}: confirmed on {r.confirmedOn}, confirmed pay {rupees(r.confirmedPaise)}
+                </span>
+                <TextField label="Pay month (yyyy-mm)" value={months[r.id] ?? r.suggestedMonth} onChange={(v) => setMonths((m) => ({ ...m, [r.id]: v }))} placeholder="2027-01" />
+                <Button size="compact" aria-label={`Set confirmed pay for ${r.name}`} disabled={apply.isPending} onClick={() => apply.mutate({ id: r.id, month: months[r.id] ?? r.suggestedMonth })}>
+                  Set confirmed pay
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
       <DataTable caption="Joiner requests" columns={columns} rows={query.data?.rows} rowKey={(r) => r.id} loading={query.isPending} error={query.isError ? query.error : undefined} onRetry={() => void query.refetch()} emptyTitle="No joiner requests" emptyBody="HR's requests show up here." pageSize={25} />
     </div>
   );

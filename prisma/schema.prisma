@@ -4967,6 +4967,10 @@ model HrJoinerRequest {
   loginCreatedAt        DateTime?
   /// False if the login was made but the salary could not be set (the CEO sets it on the pay screen).
   paySet                Boolean   @default(false)
+  /// When the CEO applied the confirmed pay after probation confirmation (null = not yet).
+  confirmedPayAppliedAt DateTime?
+  /// The pay month (yyyy-mm) the confirmed pay starts from.
+  confirmedPayAppliedMonth String?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 

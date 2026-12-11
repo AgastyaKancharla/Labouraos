@@ -130,6 +130,34 @@ describe('HR create login (joiner requests)', () => {
     expect(JSON.stringify(audits)).not.toMatch(/Ravi|tempPassword/);
   });
 
+  it('the CEO applies the confirmed pay once, only after probation is confirmed', async () => {
+    const stored = await prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id } });
+    const staffId = stored.staffId as string;
+    const url = `/hr/joiners/${id}/apply-confirmed-pay`;
+    for (const key of ['hr', 'manager', 'finance', 'team_lead', 'agent']) {
+      await request(server()).post(url).set(as(key)).send({ effectiveFromMonth: '2027-01' }).expect(403);
+      await request(server()).get('/hr/joiners/confirmed-pay-due').set(as(key)).expect(403);
+    }
+    // Not confirmed yet.
+    await request(server()).post(url).set(as('ceo')).send({ effectiveFromMonth: '2027-01' }).expect(409);
+    const before = await request(server()).get('/hr/joiners').set(as('hr')).expect(200);
+    expect(before.body.rows.find((r: { id: string }) => r.id === id).confirmedPayWaiting).toBe(false);
+    await prisma.staffProfile.update({ where: { staffId }, data: { confirmedOn: new Date('2027-01-13T00:00:00Z') } });
+    const forHr = await request(server()).get('/hr/joiners').set(as('hr')).expect(200);
+    const row = forHr.body.rows.find((r: { id: string }) => r.id === id);
+    expect(row.confirmedPayWaiting).toBe(true);
+    expect(JSON.stringify(row)).not.toMatch(/Paise|1800000/);
+    const due = await request(server()).get('/hr/joiners/confirmed-pay-due').set(as('ceo')).expect(200);
+    expect(due.body.rows.find((r: { id: string }) => r.id === id)).toMatchObject({ suggestedMonth: '2027-01' });
+    await request(server()).post(url).set(as('ceo')).send({ effectiveFromMonth: '2027-01' }).expect(201);
+    const salary = await prisma.staffSalary.findFirstOrThrow({ where: { staffId, effectiveFromMonth: '2027-01' } });
+    expect(salary.monthlyPaise).toBe(1800000);
+    await request(server()).post(url).set(as('ceo')).send({ effectiveFromMonth: '2027-02' }).expect(409);
+    const audits = await prisma.auditLog.findMany({ where: { entityCode: id, action: 'hr.confirmed_pay_applied' } });
+    expect(audits).toHaveLength(1);
+    expect(JSON.stringify(audits)).not.toMatch(/1800000/);
+  });
+
   it('a candidate who accepted the offer becomes joined; a used email puts the request back', async () => {
     const candidate = await prisma.hrCandidate.create({ data: { name: `Sita Devi ${stamp}`, role: 'field_agent', source: 'walk_in', stage: 'offer_accepted', createdByStaffId: people.hr.id } });
     candidateIds.push(candidate.id);

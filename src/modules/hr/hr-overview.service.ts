@@ -33,6 +33,8 @@ export class HrOverviewService {
     // Not confirmed yet, probation ending within the reminder window (or already past), not deactivated, never the CEO.
     const ending = await this.prisma.staffProfile.findMany({ where: { confirmedOn: null, probationEndsOn: { not: null, lte: reminderUntil } }, select: { staffId: true } });
     const probationEnding = ending.length === 0 ? 0 : await this.prisma.staff.count({ where: { id: { in: ending.map((e) => e.staffId) }, status: { not: 'deactivated' }, role: { not: 'ceo' } } });
+    const waitingRows = await this.prisma.hrJoinerRequest.findMany({ where: { status: 'login_created', staffId: { not: null }, confirmedPaise: { not: null }, confirmedPayAppliedAt: null }, select: { staffId: true } });
+    const confirmedPayWaiting = waitingRows.length === 0 ? 0 : await this.prisma.staffProfile.count({ where: { staffId: { in: waitingRows.map((w) => w.staffId as string) }, confirmedOn: { not: null } } });
     const headcount = { active: 0, notSignedInYet: 0, deactivated: 0 };
     const byRole: Record<string, number> = {};
     for (const row of byStatusRole) {
@@ -48,7 +50,7 @@ export class HrOverviewService {
       joinedLast30Days: joinedRecently,
       // The rest of HR-Home (missing documents, ESI 10-day timers, probation due, exits, final pay) fills in
       // as those pieces are built (plan sections 4.2 and 6.3); each is a count with no names.
-      due: { missingDocuments: null, esiTimers: dueCounts.esiTimers, probationEnding, exitsInProgress: dueCounts.exitsInProgress },
+      due: { missingDocuments: null, esiTimers: dueCounts.esiTimers, probationEnding, confirmedPayWaiting, exitsInProgress: dueCounts.exitsInProgress },
     };
   }
 }

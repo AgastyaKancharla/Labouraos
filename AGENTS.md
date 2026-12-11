@@ -229,6 +229,7 @@ Personal data never goes into the audit log or status history.
 ### Staff
 - Everyone is salaried. No commission for anyone.
 - Monthly targets as built in Phase 6.7.
+- **Confirmed pay in one click (owner decision, 11 Dec 2026; `HrJoinersService.applyConfirmedPay`):** once probation is confirmed (`StaffProfile.confirmedOn`), the CEO (only) applies the confirmed pay the joiner request already holds with `POST /hr/joiners/:id/apply-confirmed-pay` `{ effectiveFromMonth }`, once (second time 409); it is a normal `setSalary` (frozen months refused). HR sees only `confirmedPayWaiting` (yes or no), never an amount; the audit row `hr.confirmed_pay_applied` has no amount.
 - **Probation and notice defaults (owner decision, 11 Dec 2026; `src/modules/hr/hr-defaults.ts`):** probation is 1 month, then pure production; it can be extended once by at most 1 month (`PROBATION_MAX_EXTENSION_MONTHS`); notice is 30 days (`DEFAULT_NOTICE_DAYS`). A new joiner's profile is created with `probationEndsOn` = the day before the monthly anniversary of joining and `noticeDays` 30; HR may change both. The probation reminder stays 14 days (`PROBATION_REMINDER_DAYS`) until the owner confirms 7 or 14.
 
 ### Call quality audits (owner decisions, 9 Dec 2026; plan `docs/plans/audit-feedback-to-agents-plan-2026-12-09.md`)

@@ -37,6 +37,18 @@ export class HrJoinersController {
     return this.joiners.request(body, this.actor(req));
   }
 
+  @Get('confirmed-pay-due')
+  @RequireRoles('ceo')
+  confirmedPayDue(@Req() req: AuthedRequest) {
+    return this.joiners.confirmedPayDue(this.actor(req));
+  }
+
+  @Post(':id/apply-confirmed-pay')
+  @RequireRoles('ceo')
+  applyConfirmedPay(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    return this.joiners.applyConfirmedPay(id, body, this.actor(req));
+  }
+
   @Post(':id/approve')
   @RequireRoles('ceo')
   approve(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {

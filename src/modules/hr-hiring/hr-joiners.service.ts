@@ -3,6 +3,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { DEFAULT_NOTICE_DAYS, probationEndFor } from '../hr/hr-defaults';
+import { HrClock } from '../hr-letters/hr-clock';
 import { PayrollService } from '../finance/payroll.service';
 import { StaffService } from '../staff/staff.service';
 import { JOINER_ROLES, JOINER_STATUSES, assertPayPair, istMonth, JoinerRole } from './joiner-rules';
@@ -39,6 +40,8 @@ interface JoinerRow {
   staffId: string | null;
   loginCreatedAt: Date | null;
   paySet: boolean;
+  confirmedPayAppliedAt: Date | null;
+  confirmedPayAppliedMonth: string | null;
   createdAt: Date;
 }
 
@@ -55,10 +58,11 @@ export class HrJoinersService {
     private readonly audit: AuditService,
     private readonly staff: StaffService,
     private readonly payroll: PayrollService,
+    private readonly clock: HrClock,
   ) {}
 
   /** HR never sees an amount: only whether the CEO has set the pay. */
-  private view(r: JoinerRow, actor: Actor) {
+  private view(r: JoinerRow, actor: Actor, confirmedStaffIds: ReadonlySet<string> = new Set()) {
     const base = {
       id: r.id,
       candidateId: r.candidateId,
@@ -73,15 +77,61 @@ export class HrJoinersService {
       staffId: r.staffId,
       loginCreatedAt: r.loginCreatedAt ? r.loginCreatedAt.toISOString() : null,
       paySet: r.paySet,
+      // Only a yes or no: HR never sees the amount. True once probation is confirmed and the CEO has not applied the confirmed pay.
+      confirmedPayWaiting: r.status === 'login_created' && r.staffId !== null && r.confirmedPaise !== null && r.confirmedPayAppliedAt === null && confirmedStaffIds.has(r.staffId),
+      confirmedPayAppliedAt: r.confirmedPayAppliedAt ? r.confirmedPayAppliedAt.toISOString() : null,
       createdAt: r.createdAt.toISOString(),
     };
     return actor.role === 'ceo' ? { ...base, probationPaise: r.probationPaise, confirmedPaise: r.confirmedPaise } : base;
   }
 
+  /** Of these staff ids, the ones whose probation is confirmed (StaffProfile.confirmedOn set). */
+  private async confirmedStaffIds(ids: (string | null)[]): Promise<Set<string>> {
+    const wanted = ids.filter((i): i is string => Boolean(i));
+    if (wanted.length === 0) return new Set();
+    const rows = await this.prisma.staffProfile.findMany({ where: { staffId: { in: wanted }, confirmedOn: { not: null } }, select: { staffId: true } });
+    return new Set(rows.map((r) => r.staffId));
+  }
+
+  /** CEO only (route): joiners whose probation is confirmed and whose confirmed pay is not applied yet. */
+  async confirmedPayDue(actor: Actor) {
+    const rows = await this.prisma.hrJoinerRequest.findMany({ where: { status: 'login_created', staffId: { not: null }, confirmedPaise: { not: null }, confirmedPayAppliedAt: null }, orderBy: { createdAt: 'asc' }, take: 300 });
+    const profiles = await this.prisma.staffProfile.findMany({ where: { staffId: { in: rows.map((r) => r.staffId).filter((i): i is string => Boolean(i)) }, confirmedOn: { not: null } }, select: { staffId: true, confirmedOn: true } });
+    const confirmedOn = new Map(profiles.map((p) => [p.staffId, p.confirmedOn]));
+    const due = rows.filter((r) => r.staffId && confirmedOn.has(r.staffId));
+    return { total: due.length, rows: due.map((r) => ({ ...this.view(r, actor, new Set(confirmedOn.keys())), confirmedOn: day(confirmedOn.get(r.staffId as string) as Date), suggestedMonth: istMonth(confirmedOn.get(r.staffId as string) as Date) })) };
+  }
+
+  /** The CEO applies the confirmed pay once, from the month he picks. Claim first so two clicks cannot do it twice. */
+  async applyConfirmedPay(id: string, body: Record<string, unknown>, actor: Actor) {
+    const input = body ?? {};
+    onlyKeys(input, ['effectiveFromMonth']);
+    const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('Joiner request not found');
+    if (r.status !== 'login_created' || !r.staffId || r.confirmedPaise === null) throw new ConflictException('This person has no confirmed pay waiting');
+    if (r.confirmedPayAppliedAt) throw new ConflictException('The confirmed pay was already applied');
+    const profile = await this.prisma.staffProfile.findUnique({ where: { staffId: r.staffId }, select: { confirmedOn: true } });
+    if (!profile?.confirmedOn) throw new ConflictException('Probation is not confirmed yet');
+    if (typeof input.effectiveFromMonth !== 'string') throw new BadRequestException('Choose the month the confirmed pay starts from');
+    const month = input.effectiveFromMonth;
+    const now = this.clock.now();
+    const claimed = await this.prisma.hrJoinerRequest.updateMany({ where: { id, confirmedPayAppliedAt: null }, data: { confirmedPayAppliedAt: now, confirmedPayAppliedMonth: month } });
+    if (claimed.count !== 1) throw new ConflictException('The confirmed pay was already applied');
+    try {
+      await this.payroll.setSalary(r.staffId, { monthlyPaise: r.confirmedPaise, effectiveFromMonth: month, note: 'Confirmed pay' }, { id: actor.id, role: actor.role });
+    } catch (e) {
+      await this.prisma.hrJoinerRequest.updateMany({ where: { id }, data: { confirmedPayAppliedAt: null, confirmedPayAppliedMonth: null } });
+      throw e;
+    }
+    await this.audit.log({ actorId: actor.id, action: 'hr.confirmed_pay_applied', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['confirmedPayAppliedAt', 'confirmedPayAppliedMonth'] });
+    return { id, staffId: r.staffId, appliedMonth: month };
+  }
+
   async list(actor: Actor, status?: string) {
     if (status !== undefined && !(JOINER_STATUSES as readonly string[]).includes(status)) throw new BadRequestException(`Status must be one of ${JOINER_STATUSES.join(', ')}`);
     const rows = await this.prisma.hrJoinerRequest.findMany({ where: { status }, orderBy: { createdAt: 'desc' }, take: 300 });
-    return { total: rows.length, rows: rows.map((r) => this.view(r, actor)) };
+    const confirmed = await this.confirmedStaffIds(rows.map((r) => r.staffId));
+    return { total: rows.length, rows: rows.map((r) => this.view(r, actor, confirmed)) };
   }
 
   async request(body: Record<string, unknown>, actor: Actor) {

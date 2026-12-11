@@ -19,7 +19,7 @@ export interface HrOverview {
   headcount: { active: number; notSignedInYet: number; deactivated: number };
   byRole: Record<string, number>;
   joinedLast30Days: number;
-  due: { missingDocuments: number | null; esiTimers: number | null; probationEnding: number | null; exitsInProgress: number | null };
+  due: { missingDocuments: number | null; esiTimers: number | null; probationEnding: number | null; confirmedPayWaiting?: number | null; exitsInProgress: number | null };
 }
 
 const ROLE_LABEL: Record<string, string> = {
@@ -35,6 +35,7 @@ const DUE_LABEL: Record<keyof HrOverview['due'], string> = {
   missingDocuments: 'Joining documents missing',
   esiTimers: 'ESI registrations due',
   probationEnding: 'Probation ending',
+  confirmedPayWaiting: 'Waiting for the CEO (confirmed pay)',
   exitsInProgress: 'Exits in progress',
 };
 
@@ -45,7 +46,7 @@ export default function HrHome() {
   const query = useQuery({ queryKey: ['hr', 'overview'], queryFn: () => api.get<HrOverview>('/hr/overview') });
   const d = query.data;
   const name = firstName(session?.staff.name);
-  const due = d ? (Object.keys(DUE_LABEL) as (keyof HrOverview['due'])[]).filter((k) => d.due[k] !== null) : [];
+  const due = d ? (Object.keys(DUE_LABEL) as (keyof HrOverview['due'])[]).filter((k) => d.due[k] !== null && d.due[k] !== undefined) : [];
   return (
     <div className="lb-page">
       <TopBar
