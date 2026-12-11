@@ -54,6 +54,8 @@ export interface HrProfile {
 export interface HrPersonResponse {
   staff: { id: string; code: string; name: string; role: string; status: string; email: string | null; city: string; isIntern: boolean; joinedOn: string | null; reportsToName: string | null; teamLeadName: string | null };
   profile: HrProfile;
+  /** Whether she declared menstrual leave (never when by whom or why; HR and the CEO only). */
+  menstrualLeave?: { declared: boolean; declaredAt: string | null };
   joiningFile: { items: HrChecklistItem[]; requiredCount: number; requiredDone: number };
 }
 

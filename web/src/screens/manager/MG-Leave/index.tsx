@@ -10,6 +10,7 @@ import { formatDayMonthIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { monthLong, teamShort } from '../_kit/kit';
 import { AttendanceTabs } from '../_kit/tabs';
+import { leaveKindColumn } from '../../../attendance/leaveKind';
 
 interface Who {
   id: string;
@@ -106,7 +107,7 @@ export default function ManagerLeave() {
                         <td>{r.staff.name}</td>
                         <td className="hide-phone">{teamRole(r.team, r.staff)}</td>
                         <td>
-                          {r.kind === 'casual' ? 'Planned' : 'Emergency'}
+                          {leaveKindColumn(r.kind)}
                           {r.half ? ` · half day (${r.half} half)` : r.days > 1 ? ` · ${r.days} days` : ''}
                         </td>
                         <td>

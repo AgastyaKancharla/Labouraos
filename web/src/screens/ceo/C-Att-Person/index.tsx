@@ -16,6 +16,7 @@ import { ActionButton } from '../_kit/actions';
 import { hm, roleLabel, timeOrDash } from '../_kit/format';
 import { AttendanceTabs } from '../_kit/tabs';
 import { formatLateMinutes } from '../../../lib/format/late';
+import { leaveKindWord } from '../../../attendance/leaveKind';
 
 /** Attendance · one person — design C-Att-Person.dc.html. Any person, any dates (up to 92 days). */
 interface Day {
@@ -67,7 +68,7 @@ function dayLabel(key: string) {
 function countsAs(d: Day): string {
   if (d.change) return `Changed to ${d.dayType === 'half' ? 'half' : 'full'} day${d.change.reason ? ` · ${d.change.reason}` : ''}`;
   if (d.dayType === 'absent') return 'Absent · no leave';
-  if (d.dayType === 'leave') return `${d.leaveKind ? d.leaveKind.charAt(0).toUpperCase() + d.leaveKind.slice(1) : 'Paid'} leave`;
+  if (d.dayType === 'leave') return `${leaveKindWord(d.leaveKind)} leave`;
   if (d.dayType === 'half') return 'Half day';
   if (d.dayType === 'full') return d.shortfallSeconds > d.makeUpSeconds ? 'Short · make-up owed' : d.lateMinutes ? 'Full day (tolerance)' : 'Full day';
   return d.dayType.replace(/_/g, ' ');
