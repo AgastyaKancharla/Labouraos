@@ -84,6 +84,26 @@ describe('HR-Person', () => {
     expect(JSON.stringify(body)).not.toMatch(/aadhaar/i);
   });
 
+  it('a call agent has a Call track; a field agent does not', async () => {
+    const api = mockApi({ 'GET /hr/people/p1': person(), 'PUT /hr/people/p1/profile': person() });
+    open();
+    await userEvent.selectOptions(await screen.findByLabelText('Call track'), 'business');
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() => expect(api.calls('PUT /hr/people/p1/profile')).toHaveLength(1));
+    expect(api.calls('PUT /hr/people/p1/profile')[0]?.body).toMatchObject({ callTrack: 'business' });
+  });
+
+  it('a field agent has no Call track box and sends none', async () => {
+    const base = person();
+    const api = mockApi({ 'GET /hr/people/p1': person({ staff: { ...base.staff, role: 'field_agent' } }), 'PUT /hr/people/p1/profile': person() });
+    open();
+    await screen.findByLabelText('Designation');
+    expect(screen.queryByLabelText('Call track')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() => expect(api.calls('PUT /hr/people/p1/profile')).toHaveLength(1));
+    expect(api.calls('PUT /hr/people/p1/profile')[0]?.body).not.toHaveProperty('callTrack');
+  });
+
   it('marks a paper as received', async () => {
     const api = mockApi({ 'GET /hr/people/p1': person(), 'PUT /hr/people/p1/documents/bank_proof': person() });
     open();

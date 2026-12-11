@@ -16,6 +16,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { PersonLetters, PersonPolicyPanel } from '../_kit/PersonLettersPanels';
 import { ChecklistCard } from '../_kit/ChecklistCard';
 import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
+import { CALL_TRACK_NAME } from '../_kit/hiring';
 
 /**
  * HR-Person (HR wave 1d) on GET /hr/people/:id: the staff master, the HR profile and the joining file.
@@ -42,6 +43,7 @@ interface Form {
   dateOfBirth: string;
   probationEndsOn: string;
   noticeDays: string;
+  callTrack: string;
   uan: string;
   esiNumber: string;
   pan: string;
@@ -49,7 +51,7 @@ interface Form {
   emergencyName: string;
   emergencyPhone: string;
 }
-const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', probationEndsOn: '', noticeDays: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
+const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', probationEndsOn: '', noticeDays: '', callTrack: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
 
 type Revealed = { pan?: string | null; address?: string | null; emergencyName?: string | null; emergencyPhone?: string | null };
 
@@ -67,7 +69,7 @@ export default function HrPerson() {
   useEffect(() => {
     if (!d) return;
     // The typed boxes start empty for the three encrypted fields; the page never holds them until "Show".
-    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', probationEndsOn: d.profile.probationEndsOn ?? '', noticeDays: d.profile.noticeDays === null ? '' : String(d.profile.noticeDays), uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
+    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', probationEndsOn: d.profile.probationEndsOn ?? '', noticeDays: d.profile.noticeDays === null ? '' : String(d.profile.noticeDays), callTrack: d.profile.callTrack ?? '', uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
   }, [d]);
 
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
@@ -86,6 +88,7 @@ export default function HrPerson() {
         uan: form.uan.trim() || null,
         esiNumber: form.esiNumber.trim() || null,
       };
+      if (d?.staff.role === 'call_agent') body.callTrack = form.callTrack || null;
       if (form.pan.trim()) body.pan = form.pan.trim();
       if (form.address.trim()) body.address = form.address.trim();
       if (form.emergencyName.trim()) body.emergencyName = form.emergencyName.trim();
@@ -275,6 +278,7 @@ export default function HrPerson() {
               <Button type="button" size="compact" onClick={() => set('noticeDays')(String(d.defaults?.noticeDays ?? 30))}>
                 30 days
               </Button>
+              {d.staff.role === 'call_agent' ? <SelectField label="Call track" value={form.callTrack} onChange={set('callTrack')} placeholder="Not set" options={Object.entries(CALL_TRACK_NAME).map(([value, label]) => ({ value, label }))} hint="Which calls this agent was hired for." /> : null}
               <TextField label="UAN (PF number)" value={form.uan} onChange={set('uan')} inputMode="numeric" hint="The 12 digit PF number. Never type an Aadhaar number anywhere." />
               <TextField label="ESI number" value={form.esiNumber} onChange={set('esiNumber')} inputMode="numeric" />
               <TextField
