@@ -97,7 +97,7 @@ export const ml: Partial<Record<MessageKey, string>> = {
 
   'reg.title': "നിങ്ങളുടെ രജിസ്ട്രേഷൻ പൂർത്തിയാക്കുക",
   'reg.intro': "4 ചെറിയ ഘട്ടങ്ങൾ. ഓരോന്നും പൂർത്തിയാക്കിയാൽ ഉടൻ സേവ് ആകും, അതുകൊണ്ട് നിർത്തി പിന്നീട് തിരികെ വരാം.",
-  'reg.step1': "1. നിങ്ങളുടെ അനുമതി",
+  'reg.step1': "1. നിങ്ങളുടെ സമ്മതം",
   'reg.step2': "2. ഒരു സെൽഫി",
   'reg.step3': "3. നിങ്ങളുടെ നിബന്ധനകളും പേമെന്റും",
   'reg.step4': "3. {amount} അടയ്ക്കുക",
@@ -108,14 +108,14 @@ export const ml: Partial<Record<MessageKey, string>> = {
   'reg.notPaidYet': "ഇതുവരെ അടച്ചിട്ടില്ല",
   'reg.confirming': "അടച്ചു — ഉറപ്പാക്കുന്നു",
   'reg.lastTryFailed': "കഴിഞ്ഞ ശ്രമം നടന്നില്ല",
-  'reg.continueConsent': "നിങ്ങളുടെ അനുമതിയിലേക്ക് തുടരുക",
+  'reg.continueConsent': "നിങ്ങളുടെ സമ്മതത്തിലേക്ക് തുടരുക",
   'reg.continueSelfie': "സെൽഫിയിലേക്ക് തുടരുക",
   'reg.continueId': "ഐഡി പരിശോധനയിലേക്ക് തുടരുക",
   'reg.continuePayment': "പേമെന്റിലേക്ക് തുടരുക",
 
   'consent.label': "സമ്മതം",
-  'consent.title': "നിങ്ങളുടെ അനുമതി",
-  'consent.intro': "ആവശ്യമായ കാര്യങ്ങൾക്ക് Laboura-യ്ക്ക് നിങ്ങളുടെ അനുമതി വേണം. പിന്നീട് മനസ്സ് മാറിയാൽ ഞങ്ങളെ വിളിച്ച് മാറ്റാം.",
+  'consent.title': "നിങ്ങളുടെ സമ്മതം",
+  'consent.intro': "ആവശ്യമായ കാര്യങ്ങൾക്ക് Laboura-യ്ക്ക് നിങ്ങളുടെ സമ്മതം വേണം. പിന്നീട് മനസ്സ് മാറിയാൽ ഞങ്ങളെ വിളിച്ച് മാറ്റാം.",
   'consent.required': "നിർബന്ധം",
   'consent.optional': "വേണമെങ്കിൽ മാത്രം",
 
