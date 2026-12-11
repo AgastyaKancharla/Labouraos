@@ -1,3 +1,5 @@
+import { journeyIdleMinutes } from '../message/journey-idle';
+
 /**
  * Timing rules for unfinished app sign-ups (customer app proposal 4.2 and
  * questions 9 to 11, confirmed 14 Nov: "as settings the CEO can change").
@@ -10,8 +12,13 @@
  * Settings screen changes them with no code change here.
  */
 export const SIGNUP_SETTING_DEFAULTS = {
-  /** First reminder (push) this many minutes after they stop. */
-  signupFirstReminderMinutes: 30,
+  /**
+   * First reminder this many minutes after they stop: push, in-app and the "what is done, what is left"
+   * WhatsApp (owner, 10 Dec 2026: 7 minutes; was 30). The owner's number is WHATSAPP_REMINDER_IDLE_MINUTES
+   * (journey-idle.ts), which signupSettingsFrom uses in place of the policy row's column (that column
+   * still holds the old 30 from its default).
+   */
+  signupFirstReminderMinutes: 7,
   /** Second reminder this many minutes after they stop. */
   signupSecondReminderMinutes: 240,
   /** A business that stops gets a call task this many minutes after it stops. */
@@ -68,7 +75,8 @@ function positiveInt(source: object, key: SignupSettingKey): number {
 /** The sign-up settings in force, from the current PricingPolicy row. */
 export function signupSettingsFrom(policy: SignupPolicySource): SignupSettings {
   return {
-    firstReminderMinutes: positiveInt(policy, 'signupFirstReminderMinutes'),
+    // 10 Dec 2026 (owner): one wait for every first registration reminder, 7 minutes (journey-idle.ts).
+    firstReminderMinutes: journeyIdleMinutes(),
     secondReminderMinutes: positiveInt(policy, 'signupSecondReminderMinutes'),
     businessCallMinutes: positiveInt(policy, 'signupBusinessCallMinutes'),
     paymentStopWorkingMinutes: positiveInt(policy, 'signupPaymentStopWorkingMinutes'),

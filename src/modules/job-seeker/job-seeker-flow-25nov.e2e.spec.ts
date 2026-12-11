@@ -11,6 +11,7 @@ import { PaymentService } from '../payment/payment.service';
 import { MatchingService } from '../vacancy/matching.service';
 import { RefundService } from '../refund/refund.service';
 import { ConsentService } from '../consent/consent.service';
+import { ConsentLinkService } from '../consent/consent-link.service';
 import { DEFAULT_NOTICE_VERSION, JOB_SEEKER_REQUIRED_CONSENT_PURPOSES } from '../consent/consent.constants';
 import { contactPhoneHash } from '../message/messaging.service';
 import { assistedActivations } from '../signup-tracker/signup-credit';
@@ -133,7 +134,7 @@ describe('Job seeker order Consent → Selfie → Payment → ID check (rev 211)
     expect(waiting).toMatchObject({ status: 'paid_waiting_id', guaranteeStartsAt: null });
     expect(waiting.paymentReceivedAt?.getTime()).toBe(paidAt.getTime());
     expect(await prisma.statusHistory.count({ where: { subjectId: s.id, toStatus: 'paid_waiting_id', reason: 'paid_waiting_for_id' } })).toBe(1);
-    // 7 Dec: no "payment received" message the moment he pays (he is on his link); only after 5 idle minutes.
+    // 7 Dec: no "payment received" message the moment he pays (he is on his link); only after 15 idle minutes (10 Dec).
     expect(await prisma.messageLog.count({ where: { subjectId: s.id, template: 'payment_received_id_left' } })).toBe(0);
     void payment;
 
@@ -184,40 +185,133 @@ describe('Job seeker order Consent → Selfie → Payment → ID check (rev 211)
 
   // ------------------------------------------------------------- messages
 
-  it('consent and selfie done: "your details are saved, next pay ₹499" with his link, once', async () => {
-    const s = await seeker();
+  /** Moves every sign of him (record, consent, payment, links, payment date) back to `at`, so the 7 idle minutes can be tested. */
+  async function quietSince(id: string, at: Date): Promise<void> {
+    await prisma.jobSeeker.update({ where: { id }, data: { createdAt: at } });
+    await prisma.consent.updateMany({ where: { subjectType: 'job_seeker', subjectId: id }, data: { updatedAt: at } });
+    await prisma.payment.updateMany({ where: { jobSeekerId: id }, data: { updatedAt: at } });
+    await prisma.identityVerification.updateMany({ where: { jobSeekerId: id }, data: { updatedAt: at } });
+    await prisma.publicLink.updateMany({ where: { subjectId: id }, data: { createdAt: at, lastSeenAt: null, openedAt: null } });
+    const s = await prisma.jobSeeker.findUniqueOrThrow({ where: { id }, select: { photoTakenAt: true, paymentReceivedAt: true } });
+    if (s.photoTakenAt) await prisma.jobSeeker.update({ where: { id }, data: { photoTakenAt: at } });
+    if (s.paymentReceivedAt) await prisma.jobSeeker.update({ where: { id }, data: { paymentReceivedAt: at } });
+  }
+
+  async function consentAll(id: string): Promise<void> {
     for (const purpose of JOB_SEEKER_REQUIRED_CONSENT_PURPOSES) {
-      await app.get(ConsentService).grant({ subjectType: 'job_seeker', subjectId: s.id, purpose, noticeVersion: DEFAULT_NOTICE_VERSION, language: 'en', method: 'sms_link' });
+      await app.get(ConsentService).grant({ subjectType: 'job_seeker', subjectId: id, purpose, noticeVersion: DEFAULT_NOTICE_VERSION, language: 'en', method: 'sms_link' });
     }
-    // The moment his selfie is saved nothing goes (he is on his link); the 5-minute sweep sends it after 5 idle minutes.
-    await prisma.jobSeeker.update({ where: { id: s.id }, data: { photoTakenAt: new Date(Date.now() - 6 * 60 * 1000) } });
-    expect(await prisma.messageLog.count({ where: { subjectId: s.id, template: 'details_saved_pay_next' } })).toBe(0);
+  }
+
+  const sent = (id: string, template: string) =>
+    prisma.messageLog.count({ where: { subjectId: id, template, status: { notIn: ['failed', 'blocked'] } } });
+
+  it('owner, 10 Dec 2026: after 7 minutes of nothing, ONE "what is done, what is left" message per stage (consent and selfie are one step)', async () => {
     const daytime = new Date();
     daytime.setUTCHours(6, 0, 0, 0); // 11:30 AM IST, outside the quiet hours
-    const idle = new Date(daytime.getTime() + 10 * 60 * 1000);
-    await prisma.jobSeeker.update({ where: { id: s.id }, data: { photoTakenAt: new Date(idle.getTime() - 6 * 60 * 1000) } });
+    const idle = new Date(daytime.getTime() + 30 * 60 * 1000);
+    const minutesAgo = (n: number) => new Date(idle.getTime() - n * 60 * 1000);
+
+    // Details saved, a registration link sent to him, nothing else yet.
+    const details = await seeker();
+    await app.get(ConsentLinkService).createLink(details.id, { sms: false });
+    await quietSince(details.id, minutesAgo(6));
+    await flow.sendProgressReminders(idle);
+    expect(await sent(details.id, 'js_steps_left_details')).toBe(0); // 6 minutes: still on his way
+    await quietSince(details.id, minutesAgo(8));
     await flow.sendProgressReminders(idle);
     await flow.sendProgressReminders(idle);
-    const rows = await prisma.messageLog.findMany({ where: { subjectId: s.id, template: 'details_saved_pay_next', status: { not: 'failed' } } });
-    expect(rows).toHaveLength(1);
-    expect(await prisma.publicLink.count({ where: { subjectId: s.id, purpose: 'registration' } })).toBe(1);
-    // Without full consent nothing goes.
-    const partial = await seeker();
-    await prisma.jobSeeker.update({ where: { id: partial.id }, data: { photoTakenAt: new Date(idle.getTime() - 6 * 60 * 1000) } });
+    const rows = await prisma.messageLog.findMany({ where: { subjectId: details.id, template: 'js_steps_left_details', status: { not: 'failed' } } });
+    expect(rows).toHaveLength(1); // 8 minutes: once, never twice
+    expect(rows[0]).toMatchObject({ relatedType: 'registration_step', relatedId: 'consent' });
+
+    // Consent given, no selfie yet: still "3 more steps" (the consent step is consent AND selfie).
+    const consented = await seeker();
+    await app.get(ConsentLinkService).createLink(consented.id, { sms: false });
+    await consentAll(consented.id);
+    await quietSince(consented.id, minutesAgo(8));
     await flow.sendProgressReminders(idle);
-    expect(await prisma.messageLog.count({ where: { subjectId: partial.id, template: 'details_saved_pay_next' } })).toBe(0);
+    expect(await sent(consented.id, 'js_steps_left_details')).toBe(1);
+    expect(await sent(consented.id, 'js_steps_left_pay')).toBe(0);
+
+    // Consent and selfie done, not paid: "2 steps left: pay, check your ID", once.
+    const ready = await seeker();
+    await consentAll(ready.id);
+    await prisma.jobSeeker.update({ where: { id: ready.id }, data: { photoTakenAt: idle } });
+    await quietSince(ready.id, minutesAgo(8));
+    await flow.sendProgressReminders(idle);
+    await flow.sendProgressReminders(idle);
+    expect(await sent(ready.id, 'js_steps_left_pay')).toBe(1);
+    expect(await sent(ready.id, 'js_steps_left_details')).toBe(0);
+    expect(await prisma.publicLink.count({ where: { subjectId: ready.id, purpose: 'registration' } })).toBe(1);
+
+    // An agent's lead with no link and no app sign-up is not "registering": nothing.
+    const lead = await seeker();
+    await quietSince(lead.id, minutesAgo(30));
+    await flow.sendProgressReminders(idle);
+    expect(await sent(lead.id, 'js_steps_left_details')).toBe(0);
   });
 
-  it('paid, ID not passed: "payment received, only your ID check is left" goes only after 5 idle minutes, once, by day', async () => {
+  it('"is the app open?": a sign of him in the app or on his link page in the last 7 minutes holds the message back', async () => {
+    const daytime = new Date();
+    daytime.setUTCHours(6, 0, 0, 0);
+    const idle = new Date(daytime.getTime() + 60 * 60 * 1000);
+    const minutesAgo = (n: number) => new Date(idle.getTime() - n * 60 * 1000);
+
+    // App sign-up with the contact-me tick: his account was seen 3 minutes ago, so nothing yet.
+    const inApp = await seeker();
+    const account = await prisma.customerAccount.create({
+      data: { phone: `+9195${stamp.slice(-6)}${String(seq).padStart(2, '0')}`, phoneVerifiedAt: minutesAgo(40), createdVia: 'phone', contactMeConsent: true, lastSeenAt: minutesAgo(3) },
+    });
+    await prisma.customerProfile.create({ data: { accountId: account.id, kind: 'job_seeker', jobSeekerId: inApp.id, linkedVia: 'self_registered' } });
+    await quietSince(inApp.id, minutesAgo(40));
+    await flow.sendProgressReminders(idle);
+    expect(await sent(inApp.id, 'js_steps_left_details')).toBe(0);
+    // He closes the app: 8 minutes later the message goes.
+    await prisma.customerAccount.update({ where: { id: account.id }, data: { lastSeenAt: minutesAgo(8) } });
+    await flow.sendProgressReminders(idle);
+    expect(await sent(inApp.id, 'js_steps_left_details')).toBe(1);
+
+    // Without the contact-me tick an app sign-up gets no WhatsApp at all.
+    const noTick = await seeker();
+    const quiet = await prisma.customerAccount.create({
+      data: { phone: `+9194${stamp.slice(-6)}${String(seq).padStart(2, '0')}`, phoneVerifiedAt: minutesAgo(40), createdVia: 'phone', contactMeConsent: false, lastSeenAt: minutesAgo(30) },
+    });
+    await prisma.customerProfile.create({ data: { accountId: quiet.id, kind: 'job_seeker', jobSeekerId: noTick.id, linkedVia: 'self_registered' } });
+    await quietSince(noTick.id, minutesAgo(30));
+    await flow.sendProgressReminders(idle);
+    expect(await sent(noTick.id, 'js_steps_left_details')).toBe(0);
+
+    // On his registration page 2 minutes ago (a link request): nothing; 9 minutes ago: the message.
+    const onLink = await seeker();
+    await app.get(ConsentLinkService).createLink(onLink.id, { sms: false });
+    await quietSince(onLink.id, minutesAgo(30));
+    await prisma.publicLink.updateMany({ where: { subjectId: onLink.id }, data: { lastSeenAt: minutesAgo(2) } });
+    await flow.sendProgressReminders(idle);
+    expect(await sent(onLink.id, 'js_steps_left_details')).toBe(0);
+    await prisma.publicLink.updateMany({ where: { subjectId: onLink.id }, data: { lastSeenAt: minutesAgo(9) } });
+    await flow.sendProgressReminders(idle);
+    expect(await sent(onLink.id, 'js_steps_left_details')).toBe(1);
+
+    await prisma.customerProfile.deleteMany({ where: { accountId: { in: [account.id, quiet.id] } } });
+    await prisma.customerAccount.deleteMany({ where: { id: { in: [account.id, quiet.id] } } });
+  });
+
+  it('paid, ID not passed: "payment received, only your ID check is left" goes only after 7 idle minutes, once, by day', async () => {
     const { seeker: s, payment } = await paidWaiting(1 / 24);
     const daytime = new Date();
     daytime.setUTCHours(6, 0, 0, 0); // 11:30 AM IST
+    const minutesAgo = (n: number) => new Date(daytime.getTime() - n * 60 * 1000);
     // Just paid (3 minutes): he is still on his link, nothing goes.
-    await prisma.jobSeeker.update({ where: { id: s.id }, data: { paymentReceivedAt: new Date(daytime.getTime() - 3 * 60 * 1000) } });
+    await quietSince(s.id, minutesAgo(3));
     await flow.sendProgressReminders(daytime);
-    expect(await prisma.messageLog.count({ where: { subjectId: s.id, template: 'payment_received_id_left' } })).toBe(0);
-    // 6 idle minutes by day: once, with his link.
-    await prisma.jobSeeker.update({ where: { id: s.id }, data: { paymentReceivedAt: new Date(daytime.getTime() - 6 * 60 * 1000) } });
+    expect(await sent(s.id, 'payment_received_id_left')).toBe(0);
+    // 6 idle minutes: still nothing (7 minutes, owner 10 Dec 2026).
+    await quietSince(s.id, minutesAgo(6));
+    await flow.sendProgressReminders(daytime);
+    expect(await sent(s.id, 'payment_received_id_left')).toBe(0);
+    // 8 idle minutes by day: once, with his link.
+    await quietSince(s.id, minutesAgo(8));
     await flow.sendProgressReminders(daytime);
     await flow.sendProgressReminders(daytime);
     const received = await prisma.messageLog.findMany({ where: { subjectId: s.id, template: 'payment_received_id_left', relatedId: payment.id, status: { not: 'failed' } } });
@@ -226,7 +320,7 @@ describe('Job seeker order Consent → Selfie → Payment → ID check (rev 211)
     const { seeker: night, payment: nightPayment } = await paidWaiting(1 / 24);
     const midnight = new Date();
     midnight.setUTCHours(19, 0, 0, 0); // 12:30 AM IST
-    await prisma.jobSeeker.update({ where: { id: night.id }, data: { paymentReceivedAt: new Date(midnight.getTime() - 6 * 60 * 1000) } });
+    await quietSince(night.id, new Date(midnight.getTime() - 16 * 60 * 1000));
     expect(await flow.sendProgressReminders(midnight)).toMatchObject({ sent: 0, quietHours: true });
     expect(await prisma.messageLog.count({ where: { subjectId: night.id, template: 'payment_received_id_left', relatedId: nightPayment.id } })).toBe(0);
   });

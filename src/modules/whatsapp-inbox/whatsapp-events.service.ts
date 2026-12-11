@@ -2,6 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { publicPageLink } from '../../common/public-pages';
 import { inQuietHours } from '../message/quiet-hours';
+import { JOURNEY_FOLLOW_UP_MS } from '../message/journey-idle';
+import { jobSeekerLastActivityAt } from '../message/journey-activity';
 import { MessagingService, PreferWhatsAppResult } from '../message/messaging.service';
 import { STEP_WORDS } from '../message/whatsapp-templates';
 import { ConsentLinkService } from '../consent/consent-link.service';
@@ -25,11 +27,19 @@ import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
  * MAX_NUDGES_PER_PERSON nudges per person, a day apart; only between 9 AM and
  * 9 PM (the customer app's quiet hours); never to anyone whose calls ended in
  * "do not call" or "wrong number". Sign-ups made in the Laboura app are left to
- * the sign-up tracker's own reminders. Nudges carry a fresh registration link
+ * the sign-up tracker's own reminders (which now include the same WhatsApp,
+ * signup-whatsapp-nudge.service.ts). Nudges carry a fresh registration link
  * (the earlier link keeps working). None of these is a contact attempt.
+ *
+ * 10 Dec 2026 (owner, 21:23): the first message after someone stops is the
+ * "what is done, what is left" one after 7 idle minutes (job-seeker-flow,
+ * sendProgressReminders). "Stopped part-way" and "stuck at payment" are the
+ * later follow-up when nothing has moved for 4 hours (was 15 minutes / 2
+ * hours and 1 hour), the same as an app sign-up's second reminder. "Nothing
+ * moved" includes the app and the registration page (journey-activity.ts).
  */
-export const STOPPED_AFTER_MS = 2 * 60 * 60 * 1000;
-export const PAYMENT_STUCK_AFTER_MS = 60 * 60 * 1000;
+export const STOPPED_AFTER_MS = JOURNEY_FOLLOW_UP_MS;
+export const PAYMENT_STUCK_AFTER_MS = JOURNEY_FOLLOW_UP_MS;
 export const MAX_NUDGES_PER_PERSON = 3;
 const NUDGE_GAP_MS = 20 * 60 * 60 * 1000;
 /** Only events this recent get a "done" message (so a first deploy never messages old registrations). */
@@ -224,11 +234,11 @@ export class WhatsAppEventsService {
       const idv = await this.prisma.identityVerification.findFirst({
         where: { jobSeekerId: seekerId },
         orderBy: { createdAt: 'desc' },
-        select: { status: true, updatedAt: true },
+        select: { status: true },
       });
       if (stage.step === 'id_check' && idv?.status === 'pending') continue;
       const atPayment = stage.step === 'payment' || stage.step === 'payment_failed';
-      const lastProgress = await this.lastProgressAt(seekerId, linkAt, seeker.photoTakenAt, idv?.updatedAt ?? null);
+      const lastProgress = (await jobSeekerLastActivityAt(this.prisma, { id: seekerId, photoTakenAt: seeker.photoTakenAt })) ?? linkAt;
       if (now.getTime() - lastProgress.getTime() < (atPayment ? PAYMENT_STUCK_AFTER_MS : STOPPED_AFTER_MS)) continue;
       const step = atPayment ? 'payment' : stage.step;
       const earlier = await this.alreadySent('job_seeker', seekerId, NUDGE_TEMPLATES);
@@ -321,15 +331,5 @@ export class WhatsAppEventsService {
       return r && lead ? { firstName: firstName(r.name), leadFirstName: firstName(lead.name) } : null;
     }
     return null;
-  }
-
-  /** The last time anything moved in the journey: link, consent, selfie, ID check, payment. */
-  private async lastProgressAt(seekerId: string, linkAt: Date, photoAt: Date | null, idAt: Date | null): Promise<Date> {
-    const [consent, payment] = await Promise.all([
-      this.prisma.consent.findFirst({ where: { subjectType: 'job_seeker', subjectId: seekerId }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }),
-      this.prisma.payment.findFirst({ where: { jobSeekerId: seekerId, type: 'activation' }, orderBy: { updatedAt: 'desc' }, select: { updatedAt: true } }),
-    ]);
-    const times = [linkAt, photoAt, idAt, consent?.updatedAt ?? null, payment?.updatedAt ?? null].filter((d): d is Date => Boolean(d));
-    return new Date(Math.max(...times.map((d) => d.getTime())));
   }
 }

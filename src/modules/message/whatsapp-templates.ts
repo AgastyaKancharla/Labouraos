@@ -73,7 +73,7 @@ export const WHATSAPP_TEMPLATES = {
   registration_stopped: {
     name: 'registration_stopped',
     label: 'Registration stopped part-way',
-    text: 'Hi {{firstName}}, your Laboura registration is waiting at the {{step}} step. Continue where you stopped: {{link}} Reply here if you need help.',
+    text: 'Hi {{firstName}}, your Laboura registration is not finished yet: the {{step}} step is waiting. Finish it to start getting job offers: {{link}} Reply here if you need help.',
     variables: ['firstName', 'step', 'link'],
   },
   payment_stuck: {
@@ -313,6 +313,49 @@ export const WHATSAPP_TEMPLATES = {
   },
   // ---- end of Builder C's section ----
 
+  // ---- "What is done, what is left" for app sign-ups of a business and a referral partner (owner, 10 Dec
+  // 2026, 21:23): one message per stage, once, after 7 idle minutes, sent by the sign-up tracker
+  // (signup-whatsapp-nudge.service.ts). The job seeker's ones sit with his flow templates at the end. ----
+  biz_steps_left_agreement: {
+    name: 'biz_steps_left_agreement',
+    label: 'Business: registered, agreement and payment left',
+    text: 'Hi {{firstName}}, {{businessName}} is registered on Laboura ({{code}}).\n\nSteps left before we send you candidates:\n1. Sign the agreement in the Laboura app\n2. Pay {{amount}} for your first hire\n3. We check your business, usually at once\n\nSign here: {{link}} Reply to this message if you need help.',
+    variables: ['firstName', 'businessName', 'code', 'amount', 'link'],
+    samples: { amount: 'Rs 499', code: 'BZ-00042' },
+  },
+  biz_steps_left_pay: {
+    name: 'biz_steps_left_pay',
+    label: 'Business: agreement signed, first-hire payment left',
+    text: 'Hi {{firstName}}, the agreement for {{businessName}} is signed ({{code}}).\n\nSteps left before we send you candidates:\n1. Pay {{amount}} for your first hire in the Laboura app\n2. We check your business, usually at once\n\nReply to this message if you need help with the payment.',
+    variables: ['firstName', 'businessName', 'code', 'amount'],
+    samples: { amount: 'Rs 499', code: 'BZ-00042' },
+  },
+  rp_steps_left_terms: {
+    name: 'rp_steps_left_terms',
+    label: 'Referral partner: details saved, 4 steps left',
+    text: 'Hi {{firstName}}, your referral partner details are saved on Laboura ({{referralCode}}).\n\n4 steps left to start earning:\n1. Accept the partner terms\n2. Take a selfie\n3. Check your ID\n4. Add your UPI ID for payouts\n\nContinue here: {{link}} Reply to this message if you need help.',
+    variables: ['firstName', 'referralCode', 'link'],
+  },
+  rp_steps_left_selfie: {
+    name: 'rp_steps_left_selfie',
+    label: 'Referral partner: terms accepted, 3 steps left',
+    text: 'Hi {{firstName}}, your partner terms are accepted ({{referralCode}}).\n\n3 steps left to start earning:\n1. Take a selfie\n2. Check your ID\n3. Add your UPI ID for payouts\n\nContinue here: {{link}} Reply to this message if you need help.',
+    variables: ['firstName', 'referralCode', 'link'],
+  },
+  rp_steps_left_id: {
+    name: 'rp_steps_left_id',
+    label: 'Referral partner: selfie done, 2 steps left',
+    text: 'Hi {{firstName}}, your partner terms and selfie are done ({{referralCode}}).\n\n2 steps left to start earning:\n1. Check your ID\n2. Add your UPI ID for payouts\n\nContinue here: {{link}} Reply to this message if you need help.',
+    variables: ['firstName', 'referralCode', 'link'],
+  },
+  rp_steps_left_upi: {
+    name: 'rp_steps_left_upi',
+    label: 'Referral partner: ID checked, only the UPI ID left',
+    text: 'Hi {{firstName}}, your ID is checked ({{referralCode}}). Only 1 step left: add your UPI ID, so we can pay you {{amount}} for every person you send who joins a job.\n\nAdd it here: {{link}} Reply to this message if you need help.',
+    variables: ['firstName', 'referralCode', 'amount', 'link'],
+    samples: { amount: 'Rs 150' },
+  },
+
   // ==== Builder A (25 Nov, Master Guide rev 211): job seeker order Consent → Selfie → Payment → ID check ====
   // Sent by src/modules/job-seeker/job-seeker-flow.service.ts with sendPreferWhatsApp (WhatsApp first, SMS
   // backup). None starts or ends with a variable. registration_done is no longer sent to job seekers
@@ -353,6 +396,24 @@ export const WHATSAPP_TEMPLATES = {
     samples: { days: '30', link: 'https://app.laboura.com/p/register/k7m4q2px' },
   },
   // ==== end of Builder A section ====
+  // ---- "What is done, what is left" after 7 idle minutes (owner, 10 Dec 2026, 21:23) ----
+  // One message per stage, once: "we will send a message telling that your basic details are saved,
+  // 3 more steps are left for you to get your dream job, and we provide them the steps". The consent
+  // and the selfie are one step (owner, 21:26). Paid, ID left: payment_received_id_left (above).
+  js_steps_left_details: {
+    name: 'js_steps_left_details',
+    label: 'Job seeker: details saved, 3 steps left',
+    text: 'Hi {{firstName}}, your basic details are saved on Laboura ({{code}}).\n\n3 more steps to start getting job offers:\n1. Give your consent and take a selfie\n2. Pay {{amount}}\n3. Check your ID\n\nContinue here: {{link}} Reply to this message if you need help.',
+    variables: ['firstName', 'code', 'amount', 'link'],
+    samples: { amount: 'Rs 499', code: 'JS-00123' },
+  },
+  js_steps_left_pay: {
+    name: 'js_steps_left_pay',
+    label: 'Job seeker: consent done, 2 steps left (pay, ID)',
+    text: 'Hi {{firstName}}, your details are saved and your consent is done ({{code}}).\n\n2 steps left to start getting job offers:\n1. Pay {{amount}}\n2. Check your ID\n\nNo job offer in {{days}} days? You get a full refund. Continue here: {{link}} Reply to this message if you need help.',
+    variables: ['firstName', 'code', 'amount', 'days', 'link'],
+    samples: { amount: 'Rs 499', code: 'JS-00123', days: '30' },
+  },
 } as const satisfies Record<string, WhatsAppTemplateDef>;
 
 export type WhatsAppTemplateName = keyof typeof WHATSAPP_TEMPLATES;

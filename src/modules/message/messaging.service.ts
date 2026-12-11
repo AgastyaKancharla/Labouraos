@@ -1,3 +1,4 @@
+import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { OwnTeam } from '../../common/rbac/own-team';
 import {
   ForbiddenException,
@@ -199,7 +200,8 @@ export class MessagingService {
     // Every message goes through send() (one row per channel), so callers and tests see each send.
     const waRow = await this.send({ ...withPhone, channel: 'whatsapp' });
     if (waRow?.status === 'sent') {
-      if (phone && waRow.id) {
+      // SMS off (the live setup, owner 10 Dec 2026: "no SMS, everything WhatsApp"): no SMS backup is planned.
+      if (phone && waRow.id && smsCodesAvailable()) {
         await this.prisma.messageLog.update({
           where: { id: waRow.id },
           data: {

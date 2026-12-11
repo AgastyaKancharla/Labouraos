@@ -18,9 +18,9 @@ const withHoliday: WorkCalendar = { weeklyOffDays: [0], holidays: new Set(['2026
 const window = callWindow(settings);
 
 describe('Sign-up settings (CEO-editable, defaults until the Settings columns exist)', () => {
-  it('uses the confirmed defaults: 30 min and 4 h reminders, 2 working hours at payment, 3 tries over 3 days', () => {
+  it('uses the confirmed defaults: 7 min (owner, 10 Dec 2026; was 30) and 4 h reminders, 2 working hours at payment, 3 tries over 3 days', () => {
     expect(settings).toMatchObject({
-      firstReminderMinutes: 30,
+      firstReminderMinutes: 7,
       secondReminderMinutes: 240,
       businessCallMinutes: 240,
       paymentStopWorkingMinutes: 120,
@@ -31,9 +31,11 @@ describe('Sign-up settings (CEO-editable, defaults until the Settings columns ex
     expect(missingSettingColumns(policy)).toEqual(Object.keys(SIGNUP_SETTING_DEFAULTS));
   });
 
-  it('reads a value from the policy row once its column exists', () => {
-    const s = signupSettingsFrom({ ...policy, signupFirstReminderMinutes: 45, signupMaxCallTries: 0 } as typeof policy);
-    expect(s.firstReminderMinutes).toBe(45);
+  it('reads a value from the policy row once its column exists (the first reminder follows the owner\'s 7 minutes)', () => {
+    const s = signupSettingsFrom({ ...policy, signupFirstReminderMinutes: 45, signupSecondReminderMinutes: 300, signupMaxCallTries: 0 } as typeof policy);
+    expect(s.secondReminderMinutes).toBe(300);
+    // 10 Dec 2026 (owner): one wait for every first registration reminder, WHATSAPP_REMINDER_IDLE_MINUTES (7).
+    expect(s.firstReminderMinutes).toBe(7);
     // Nonsense values fall back to the default.
     expect(s.maxCallTries).toBe(3);
     expect(missingSettingColumns({ ...policy, signupFirstReminderMinutes: 45 })).not.toContain('signupFirstReminderMinutes');
@@ -104,8 +106,8 @@ describe('The plan for an unfinished sign-up', () => {
     ...over,
   });
 
-  it('job seeker: reminder at 30 minutes, again at 4 hours, call task the next working morning', () => {
-    expect(planNext(base({}), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T10:30') });
+  it('job seeker: reminder at 7 minutes, again at 4 hours, call task the next working morning', () => {
+    expect(planNext(base({}), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T10:07') });
     expect(planNext(base({ remindersDone: 1 }), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T14:00') });
     expect(planNext(base({ remindersDone: 2 }), settings, plain)).toEqual({ action: 'call_task', at: ist('2026-11-14T09:30') });
   });
@@ -116,7 +118,7 @@ describe('The plan for an unfinished sign-up', () => {
   });
 
   it('business: one reminder, then a call task 4 hours after stopping (inside the call window)', () => {
-    expect(planNext(base({ profileKind: 'business' }), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T10:30') });
+    expect(planNext(base({ profileKind: 'business' }), settings, plain)).toEqual({ action: 'reminder', at: ist('2026-11-13T10:07') });
     expect(planNext(base({ profileKind: 'business', remindersDone: 1 }), settings, plain)).toEqual({ action: 'call_task', at: ist('2026-11-13T14:00') });
     // 15:00 + 4 h = 19:00, after the shift: Saturday morning.
     expect(planNext(base({ profileKind: 'business', remindersDone: 1, stoppedAt: ist('2026-11-13T15:00') }), settings, plain)).toEqual({

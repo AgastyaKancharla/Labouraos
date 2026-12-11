@@ -14,8 +14,12 @@ export interface CustomerPrincipal {
 
 export type CustomerRequest = Request & { customer?: CustomerPrincipal };
 
-/** lastUsedAt is written at most this often, so reads stay cheap. */
-const TOUCH_EVERY_MS = 5 * 60 * 1000;
+/**
+ * lastUsedAt (and the account's lastSeenAt) is written at most this often, so reads stay cheap. Once a
+ * minute (10 Dec 2026, was 5): the WhatsApp registration reminders treat "seen in the app in the last 7
+ * minutes" as still using it (journey-activity.ts), so this must be well under that wait.
+ */
+export const TOUCH_EVERY_MS = 60 * 1000;
 
 /**
  * The customer door. Accepts only a customer access token (customer key,

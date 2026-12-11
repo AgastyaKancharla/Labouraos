@@ -13,7 +13,7 @@ import {
  * proposal 4.2, questions 9 and 10, confirmed 14 Nov):
  *
  * | When                          | Job seeker or partner          | Business                       |
- * | 30 minutes after they stop    | reminder (push)                | reminder (push)                |
+ * | 7 idle minutes (owner 10 Dec) | reminder (push + WhatsApp)     | reminder (push + WhatsApp)     |
  * | 4 hours                       | second reminder                | call task                      |
  * | next working morning          | call task (2 working hours if  |                                |
  * |                               | a job seeker stopped at stage E)|                               |

@@ -22,6 +22,9 @@ export function readPublicLinkPhone(stored: string | null | undefined): string |
   return normaliseIndianMobile(plain);
 }
 
+/** A link page's lastSeenAt is written at most this often. */
+export const LINK_TOUCH_EVERY_MS = 60 * 1000;
+
 export interface CreatePublicLinkInput {
   purpose: PublicLinkPurpose;
   subjectType: string;
@@ -77,7 +80,21 @@ export class PublicLinkStoreService {
         data: { openedAt: now },
       });
     }
+    await this.touch(row, now);
     return { ...row, phone: row.phone ? normaliseIndianMobile(decryptCallRoutingPhone(row.phone)) : null };
+  }
+
+  /**
+   * The person is on this link's page now (10 Dec 2026): written at most once a minute, so the WhatsApp
+   * registration reminders wait while they are still there (journey-activity.ts). Never fails a request.
+   */
+  private async touch(row: { id: string; lastSeenAt: Date | null }, now: Date): Promise<void> {
+    if (row.lastSeenAt && now.getTime() - row.lastSeenAt.getTime() < LINK_TOUCH_EVERY_MS) return;
+    try {
+      await this.prisma.publicLink.updateMany({ where: { id: row.id }, data: { lastSeenAt: now } });
+    } catch {
+      // A missed touch only means a reminder may go a little early; the page must still open.
+    }
   }
 
   /**
@@ -89,6 +106,7 @@ export class PublicLinkStoreService {
     if (!row) throw new NotFoundException('Public link token not found');
     if (row.revokedAt) throw new BadRequestException('Public link has been revoked');
     if (row.expiresAt.getTime() <= now.getTime()) throw new BadRequestException('Public link has expired');
+    await this.touch(row, now);
     return { ...row, phone: row.phone ? normaliseIndianMobile(decryptCallRoutingPhone(row.phone)) : null };
   }
 

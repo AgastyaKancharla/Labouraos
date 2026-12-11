@@ -371,7 +371,8 @@ describe('App sign-ups in the back office: assignment, call tasks, timing, team 
     expect(text).not.toMatch(/Paise|maskedPhone|"name"|"rows"|Appsignup/);
     const ceoView = await request(app.getHttpServer()).get('/signup-tracker/ceo').set('Authorization', `Bearer ${token(ceo)}`).expect(200);
     expect(ceoView.body.rows.length).toBeGreaterThan(0);
-    expect(ceoView.body.settings.firstReminderMinutes).toBe(30);
+    // 10 Dec 2026 (owner): the first reminder follows WHATSAPP_REMINDER_IDLE_MINUTES, 7 minutes, not the policy column.
+    expect(ceoView.body.settings.firstReminderMinutes).toBe(7);
   });
 
   it('credits the assigned agent only with a connected call on record; a self-finished sign-up credits nobody', async () => {

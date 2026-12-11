@@ -35,6 +35,6 @@ import {
         : sharedCandidatePhotoStorage,
     },
   ],
-  exports: [JobSeekerService, CANDIDATE_PHOTO_STORAGE],
+  exports: [JobSeekerService, JobSeekerFlowService, CANDIDATE_PHOTO_STORAGE],
 })
 export class JobSeekerModule {}

@@ -20,7 +20,7 @@
 const PAYMENT_WAITING = ['pending', 'processing'];
 
 /** Links that lead to the registration steps up to and including the ₹499. */
-const BEFORE_PAYMENT_TEMPLATES = ['consent_link', 'details_saved_pay_next', 'payment_stuck', 'registration_stopped'];
+const BEFORE_PAYMENT_TEMPLATES = ['consent_link', 'details_saved_pay_next', 'js_steps_left_details', 'js_steps_left_pay', 'payment_stuck', 'registration_stopped'];
 /** Links to pay a payment request. */
 const PAYMENT_LINK_TEMPLATES = ['payment_request', 'payment_only_link', 'payment_stuck'];
 /** Messages about the ID step, after the ₹499. */

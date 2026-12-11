@@ -14,6 +14,9 @@ import { SignupTrackerController } from './signup-tracker.controller';
 import { SIGNUP_REMINDER_SENDER } from './signup-reminder.port';
 import { CustomerSignupReminderSender } from './signup-reminder.sender';
 import { NotificationModule } from '../notification/notification.module';
+import { MessageModule } from '../message/message.module';
+import { ConsentModule } from '../consent/consent.module';
+import { SignupWhatsAppNudgeService } from './signup-whatsapp-nudge.service';
 
 /**
  * App sign-ups for the back office: tracker stages and timing, automatic
@@ -35,6 +38,8 @@ import { NotificationModule } from '../notification/notification.module';
     ReportingScopeModule,
     CustomerNotificationModule,
     NotificationModule,
+    MessageModule,
+    ConsentModule,
   ],
   controllers: [SignupTrackerController],
   providers: [
@@ -43,6 +48,7 @@ import { NotificationModule } from '../notification/notification.module';
     SignupTrackerService,
     SignupViewsService,
     // 21 Nov fixes: the reminders go out through the customer notification service.
+    SignupWhatsAppNudgeService,
     CustomerSignupReminderSender,
     { provide: SIGNUP_REMINDER_SENDER, useExisting: CustomerSignupReminderSender },
   ],
