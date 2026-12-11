@@ -319,7 +319,7 @@ export const WHATSAPP_TEMPLATES = {
   biz_steps_left_agreement: {
     name: 'biz_steps_left_agreement',
     label: 'Business: registered, agreement and payment left',
-    text: 'Hi {{firstName}}, {{businessName}} is registered on Laboura ({{code}}).\n\nSteps left before we send you candidates:\n1. Sign the agreement with a code\n2. Pay {{amount}} for your first hire\n3. We check your business, usually at once\n\nSign here: {{link}} Reply to this message if you need help.',
+    text: 'Hi {{firstName}}, {{businessName}} is registered on Laboura ({{code}}).\n\nSteps left before we send you candidates:\n1. Sign the agreement in the Laboura app\n2. Pay {{amount}} for your first hire\n3. We check your business, usually at once\n\nSign here: {{link}} Reply to this message if you need help.',
     variables: ['firstName', 'businessName', 'code', 'amount', 'link'],
     samples: { amount: 'Rs 499', code: 'BZ-00042' },
   },

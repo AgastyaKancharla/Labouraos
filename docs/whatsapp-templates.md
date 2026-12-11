@@ -763,7 +763,7 @@ Laboura: your attendance correction for {{dates}} was {{decision}}. See the deta
 Hi {{first_name}}, {{business_name}} is registered on Laboura ({{code}}).
 
 Steps left before we send you candidates:
-1. Sign the agreement with a code
+1. Sign the agreement in the Laboura app
 2. Pay {{amount}} for your first hire
 3. We check your business, usually at once
 
