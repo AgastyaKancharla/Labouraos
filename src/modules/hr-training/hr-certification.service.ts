@@ -5,7 +5,7 @@ import { loadDueCalendar } from '../hr/due-calendar';
 import { addWorkingDays } from '../hr/staff-checklist';
 import { HrClock } from '../hr-letters/hr-clock';
 import { PricingService } from '../pricing/pricing.service';
-import { WEEK1, WEEK1_QUIZ_GAP_WORKING_DAYS, WEEK1_QUIZ_PASS_PERCENT, Week1Track, eligibleAudit, eligibleVisit, trainingEndsOn } from './week1';
+import { WEEK1, WEEK1_QUIZ_GAP_WORKING_DAYS, WEEK1_QUIZ_PASS_PERCENT, Week1Track, eligibleAudit, eligibleVisit, isTrainingStartDay, trainingEndsOn } from './week1';
 
 export interface Actor {
   id: string;
@@ -106,6 +106,7 @@ export class HrCertificationService {
     const quizCourse = courseId(plan.courseKeys[1]);
     if (!trainingCourse || !quizCourse) throw new ConflictException('The week-1 courses are not set up yet');
     const cal = await loadDueCalendar(this.prisma, this.pricing, this.clock.now());
+    if (!isTrainingStartDay(startsOn, cal)) throw new BadRequestException('Training cannot start on a weekly day off or a holiday. Choose a working day');
     const endsOn = trainingEndsOn(startsOn, plan.trainingDays, cal);
     const quizDue = addWorkingDays(endsOn, WEEK1_QUIZ_GAP_WORKING_DAYS, cal);
     const today = istToday(this.clock.now());
@@ -179,6 +180,10 @@ export class HrCertificationService {
     if (input.decision === 'failed') {
       if (!note) throw new BadRequestException(`Say why in ${NOTE_MIN} to ${NOTE_MAX} characters`);
     } else {
+      // Training must be over: the last training day has to be behind us (the same rule that closes "training open").
+      const cal = await loadDueCalendar(this.prisma, this.pricing, now);
+      const endsOn = trainingEndsOn(c.trainingStartsOn, c.trainingDays, cal);
+      if (istToday(now).getTime() <= endsOn.getTime()) throw new ConflictException(`Training is not over yet. It ends on ${ymd(endsOn)}, so pass can be recorded from the next day`);
       const quiz = c.quizRecordId ? await this.prisma.hrTrainingRecord.findUnique({ where: { id: c.quizRecordId }, select: { completedOn: true, passed: true, scorePercent: true } }) : null;
       // The fixed week-1 threshold is checked on the score itself: the course's own pass mark may be edited or removed.
       if (!quiz?.completedOn || quiz.passed !== true || quiz.scorePercent === null || quiz.scorePercent < WEEK1_QUIZ_PASS_PERCENT) throw new ConflictException(`The quiz is not completed with at least ${WEEK1_QUIZ_PASS_PERCENT} percent yet`);

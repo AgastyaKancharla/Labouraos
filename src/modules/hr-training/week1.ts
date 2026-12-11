@@ -29,9 +29,23 @@ export const SEED_COURSES: readonly SeedCourse[] = [
   { key: 'fa_week1_quiz', title: 'Field agent week 1: quiz', summary: 'The week-1 quiz for a new field agent. HR types the score.', kind: 'skill', roles: ['field_agent'], passMarkPercent: WEEK1_QUIZ_PASS_PERCENT },
 ];
 
-/** The last training day: the first day counts, so `days` working days end on the (days-1)th working day after it. */
+function isWorkingDay(d: Date, cal: DueCalendar): boolean {
+  return !cal.weeklyOffDays.includes(d.getUTCDay()) && !cal.holidays.has(d.toISOString().slice(0, 10));
+}
+
+/** True when `start` can be training day one: a weekly day off or a holiday cannot. */
+export function isTrainingStartDay(start: Date, cal: DueCalendar): boolean {
+  return isWorkingDay(start, cal);
+}
+
+/**
+ * The last training day: the first day counts, so `days` working days end on the (days-1)th working day after it.
+ * A start on a day off is never counted as day one: day one is the first working day on or after it, so the agent
+ * always gets the full number of working days (start() also refuses such a start date).
+ */
 export function trainingEndsOn(start: Date, days: number, cal: DueCalendar): Date {
-  return addWorkingDays(start, Math.max(days - 1, 0), cal);
+  const first = isWorkingDay(start, cal) ? start : addWorkingDays(start, 1, cal);
+  return addWorkingDays(first, Math.max(days - 1, 0), cal);
 }
 
 export interface AuditFacts {

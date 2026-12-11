@@ -1,4 +1,4 @@
-import { SEED_COURSES, WEEK1, eligibleAudit, eligibleVisit, trainingEndsOn, AuditFacts, VisitFacts } from './week1';
+import { SEED_COURSES, WEEK1, eligibleAudit, eligibleVisit, isTrainingStartDay, trainingEndsOn, AuditFacts, VisitFacts } from './week1';
 
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
 const since = new Date('2026-12-14T00:00:00.000Z');
@@ -20,6 +20,17 @@ describe('week-1 certification rules', () => {
     expect(trainingEndsOn(d('2026-12-24'), 3, cal).toISOString().slice(0, 10)).toBe('2026-12-28');
     expect(trainingEndsOn(d('2026-12-14'), 3, cal).toISOString().slice(0, 10)).toBe('2026-12-16');
     expect(trainingEndsOn(d('2026-12-14'), 1, cal).toISOString().slice(0, 10)).toBe('2026-12-14');
+  });
+
+  it('a start on Sunday or a holiday is not day one: the full working days still follow (Codex #403)', () => {
+    const cal = { weeklyOffDays: [0], holidays: new Set(['2026-12-25']) };
+    expect(isTrainingStartDay(d('2026-12-13'), cal)).toBe(false); // Sunday
+    expect(isTrainingStartDay(d('2026-12-25'), cal)).toBe(false); // holiday
+    expect(isTrainingStartDay(d('2026-12-14'), cal)).toBe(true);
+    // Sunday 13 Dec, 3 days: 14, 15, 16 (not 13, 14, 15).
+    expect(trainingEndsOn(d('2026-12-13'), 3, cal).toISOString().slice(0, 10)).toBe('2026-12-16');
+    // Holiday Friday 25 Dec, 2 days: Saturday 26 and Monday 28 (Sunday off).
+    expect(trainingEndsOn(d('2026-12-25'), 2, cal).toISOString().slice(0, 10)).toBe('2026-12-28');
   });
 
   it('counts only a passing audit by someone else, on the agent\'s own call, after the start, with no critical fail', () => {
