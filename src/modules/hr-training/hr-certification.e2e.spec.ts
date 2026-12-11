@@ -15,6 +15,7 @@ describe('HR week-1 certification', () => {
   const stamp = `${Date.now()}`;
   const staffIds: string[] = [];
   const businessIds: string[] = [];
+  const callIds: string[] = [];
   const tokens: Record<string, string> = {};
   const people: Record<string, { id: string; code: string }> = {};
   let counter = 0;
@@ -47,6 +48,7 @@ describe('HR week-1 certification', () => {
     await prisma.businessVisit.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.business.deleteMany({ where: { id: { in: businessIds } } });
     await prisma.callQualityScore.deleteMany({ where: { staffId: { in: staffIds } } });
+    await prisma.callRecord.deleteMany({ where: { id: { in: callIds } } });
     await prisma.hrTrainingRecord.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.hrCertification.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staffChecklistItem.deleteMany({ where: { staffId: { in: staffIds } } });
@@ -84,8 +86,11 @@ describe('HR week-1 certification', () => {
     const url = `/hr/certifications/${cert.id}/decide`;
     const made = async (over: Record<string, unknown> = {}) => {
       counter += 1;
-      const call = await prisma.callRecord.create({ data: { staffId: people.agent.id, direction: 'outbound', status: 'completed', phone: `+9190000${stamp.slice(-5)}${counter}`.slice(0, 13) } as never });
-      return prisma.callQualityScore.create({ data: { callRecordId: call.id, staffId: people.agent.id, scoredByStaffId: people.team_lead.id, checks: [], score: 90, formVersion: 2, answers: {}, criticalFails: [], createdAt: new Date('2026-12-15T05:00:00Z'), ...over } as never });
+      const call = await prisma.callRecord.create({
+        data: { code: `CR-CRT-${stamp}-${counter}`, provider: 'mock', providerCallId: `crt-${stamp}-${counter}`, staffId: people.agent.id, direction: 'outbound', providerStatus: 'completed', answered: true, durationSec: 120 },
+      });
+      callIds.push(call.id);
+      return prisma.callQualityScore.create({ data: { callRecordId: call.id, staffId: people.agent.id, scoredByStaffId: people.team_lead.id, checks: [], score: 90, formVersion: 2, answers: {}, criticalFails: [], createdAt: new Date('2026-12-15T05:00:00Z'), ...over } });
     };
     const a1 = await made();
     const a2 = await made();
@@ -120,10 +125,10 @@ describe('HR week-1 certification', () => {
     const cert = await prisma.hrCertification.findUniqueOrThrow({ where: { id: res.body.id } });
     await prisma.hrTrainingRecord.update({ where: { id: cert.quizRecordId as string }, data: { completedOn: new Date('2026-12-17T00:00:00Z'), scorePercent: 90, passed: true } });
     const visit = async (businessId: string, over: Record<string, unknown> = {}) =>
-      prisma.businessVisit.create({ data: { businessId, staffId: people.field.id, visitedAt: new Date('2026-12-15T05:00:00Z'), boardPhotoPath: 'x.jpg', proofAt: new Date(), outcomeRecordedAt: new Date(), ...over } as never });
+      prisma.businessVisit.create({ data: { businessId, staffId: people.field.id, latitude: 12.9, longitude: 77.6, visitedAt: new Date('2026-12-15T05:00:00Z'), boardPhotoPath: 'x.jpg', proofAt: new Date(), outcomeRecordedAt: new Date(), ...over } });
     const shops: string[] = [];
     for (let i = 0; i < 2; i += 1) {
-      const b = await prisma.business.create({ data: { name: `Cert Shop ${stamp} ${i}`, phone: `+9180000${stamp.slice(-5)}${i}`.slice(0, 13) } as never });
+      const b = await prisma.business.create({ data: { code: `BZ-CRT-${stamp}-${i}`, name: `Cert Shop ${stamp} ${i}`, phone: `+919${stamp.slice(-8)}${i}`, ownerName: 'Owner' } });
       businessIds.push(b.id);
       shops.push(b.id);
     }
