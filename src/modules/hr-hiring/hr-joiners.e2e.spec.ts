@@ -128,6 +128,10 @@ describe('HR create login (joiner requests)', () => {
     const audits = await prisma.auditLog.findMany({ where: { entityCode: id } });
     expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(['hr.joiner_requested', 'hr.joiner_approved', 'hr.joiner_login_created']));
     expect(JSON.stringify(audits)).not.toMatch(/Ravi|tempPassword/);
+    // The defaults written at login creation are named in the audit row (field names only, never the values).
+    const loginAudit = audits.find((a) => a.action === 'hr.joiner_login_created');
+    expect(loginAudit?.changedFields).toEqual(expect.arrayContaining(['probationEndsOn', 'noticeDays']));
+    expect(JSON.stringify(loginAudit)).not.toMatch(/2027-01-13/);
   });
 
   it('the CEO applies the confirmed pay once, only after probation is confirmed', async () => {

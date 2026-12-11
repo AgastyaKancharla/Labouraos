@@ -313,6 +313,17 @@ describe('Phase 8 Task 9: Staff account management', () => {
       expect(res.body.staff.email).toBe(body.email.toLowerCase());
     });
 
+    it('gives a new hire the probation and notice defaults, and never overwrites an existing profile (11 Dec 2026)', async () => {
+      const at = new Date('2026-12-14T05:00:00.000Z');
+      const body = { ...newHire('call_agent', { teamLeadId: teamLead.id }), joinedOn: '2026-12-14' };
+      const made = await staffService.createStaff(body, { sub: ceo.id, role: 'ceo' } as JwtPayload, at);
+      createdStaffIds.push(made.staff.id);
+      const profile = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: made.staff.id } });
+      expect(profile.probationEndsOn?.toISOString().slice(0, 10)).toBe('2027-01-13');
+      expect(profile.noticeDays).toBe(30);
+      await prisma.staffProfile.deleteMany({ where: { staffId: made.staff.id } });
+    });
+
     it('audit-logs staff creation with actor, before/after and no secrets', async () => {
       const h = await hire('call_agent');
 

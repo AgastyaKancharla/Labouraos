@@ -254,7 +254,7 @@ export class HrJoinersService {
     if (r.candidateId) {
       await this.prisma.hrCandidate.updateMany({ where: { id: r.candidateId, stage: 'offer_accepted' }, data: { stage: 'joined', joinedStaffId: created.staff.id, deleteAfter: null } });
     }
-    await this.audit.log({ actorId: actor.id, action: 'hr.joiner_login_created', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['status', 'staffId'] });
+    await this.audit.log({ actorId: actor.id, action: 'hr.joiner_login_created', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['status', 'staffId', 'probationEndsOn', 'noticeDays'] });
     return {
       staff: { id: created.staff.id, code: created.staff.code, name: created.staff.name, role: created.staff.role },
       tempPassword: created.tempPassword,
