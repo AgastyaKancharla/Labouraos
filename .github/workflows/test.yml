@@ -98,9 +98,12 @@ jobs:
       - name: Build field app (installable web app)
         run: npm run field:build-web
 
+      # The backend suite runs in one process (jest --runInBand) and has run
+      # out of memory on CI ("heap out of memory", exit 134). Give node more room.
       - name: Run tests
         env:
           NODE_ENV: test
+          NODE_OPTIONS: "--max-old-space-size=5120"
           DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/laboura_test?schema=public"
           DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/laboura_test?schema=public"
           JWT_SECRET: "ci_jwt_secret_testing_only_32_characters_minimum"
