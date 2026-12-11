@@ -1910,6 +1910,7 @@ model PricingPolicy {
   jobSeekerGuaranteeDays                  Int
   offerReplyHours                         Int
   maxHits                                 Int
+  // 12 Dec 2026: no longer read (the 8 PM same-day rule is gone; Interview.resultDueAt is the next morning 10:30 IST, interview-result-chase.ts). Column kept.
   interviewResultDeadline                 String
   interviewResultCloseHours               Int       @default(48)
   interviewResultEscalateHours            Int

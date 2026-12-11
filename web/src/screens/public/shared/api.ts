@@ -393,9 +393,9 @@ export interface OwnerResultDetails {
   slotStartsAt: string;
   slotEndsAt: string;
   resultDueAt: string;
-  /** 4 Dec 2026: the deadline while it is still ahead; null once passed (e.g. a link resent after 8 PM). */
+  /** No longer shown (12 Dec 2026: no answer-by time is shown to the owner); the server may still send it. */
   answerBy?: string | null;
-  /** 4 Dec 2026: the answer-by time has passed — "please answer as soon as possible". */
+  /** No longer shown (12 Dec 2026). */
   resultOverdue?: boolean;
   vacancySalaryMinPaise: number | null;
   maskedPhone: string;
