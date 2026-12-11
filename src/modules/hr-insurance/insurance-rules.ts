@@ -10,8 +10,8 @@ export type InsuranceRevealField = (typeof INSURANCE_REVEAL_FIELDS)[number];
 export const INSURANCE_RENEWAL_REMINDER_DAYS = 30;
 /** The nominee's name and the member reference are cleared this many months after the cover ends. LAWYER TO CONFIRM. */
 export const INSURANCE_NOMINEE_KEEP_MONTHS = 12;
-/** A sum insured above this (paise) is refused as a typing mistake. */
-export const MAX_SUM_INSURED_PAISE = 1_000_000_000;
+/** The largest whole number the database column holds (paise). This is a storage limit, not a business ceiling: the owner set none. */
+export const SUM_INSURED_COLUMN_MAX_PAISE = 2_147_483_600;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const POLICY_NUMBER = /^[A-Za-z0-9/-]{4,40}$/;
@@ -53,11 +53,11 @@ export function parseNomineeName(value: unknown): string {
   return t;
 }
 
-/** Whole rupees, as paise, up to MAX_SUM_INSURED_PAISE. */
+/** Whole rupees, as paise, with no business ceiling (only what the database column can hold). */
 export function parseSumInsuredPaise(value: unknown): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) throw new BadRequestException('Sum insured must be a whole number of paise');
   if (value % 100 !== 0) throw new BadRequestException('Sum insured is a whole number of rupees');
-  if (value > MAX_SUM_INSURED_PAISE) throw new BadRequestException('Sum insured is too large. Check the amount');
+  if (value > SUM_INSURED_COLUMN_MAX_PAISE) throw new BadRequestException('Sum insured is too large for the system. Check the amount');
   return value;
 }
 

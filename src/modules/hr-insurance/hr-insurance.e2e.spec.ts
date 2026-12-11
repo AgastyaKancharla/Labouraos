@@ -92,6 +92,8 @@ describe('HR group accident insurance', () => {
     const before = await request(server()).get(`/hr/people/${id}/checklist/onboarding`).set(as('hr')).expect(200);
     expect(before.body.steps.find((s: { key: string }) => s.key === 'insurance_enrolled')).toMatchObject({ state: 'open', required: true });
     await request(server()).put(`/hr/people/${id}/insurance`).set(as('hr')).send({ policyId: policyIds[0], coveredFrom: '2026-12-01', nomineeName: '9876543210' }).expect(400);
+    // Cover starts on the joining day (1 Dec 2026): any other day is refused.
+    await request(server()).put(`/hr/people/${id}/insurance`).set(as('hr')).send({ policyId: policyIds[0], coveredFrom: '2026-12-05', nomineeName: 'Lakshmi Devi' }).expect(400);
     await request(server()).put(`/hr/people/${id}/insurance`).set(as('hr')).send({ policyId: policyIds[0], coveredFrom: '2026-12-01', nomineeName: 'Lakshmi Devi', memberRef: 'M-1234' }).expect(200);
     const row = await prisma.staffInsuranceMember.findFirstOrThrow({ where: { staffId: id } });
     expect(`${row.nomineeNameEnc}${row.memberRefEnc}`).not.toMatch(/Lakshmi|M-1234/);
@@ -122,5 +124,24 @@ describe('HR group accident insurance', () => {
     expect(later.body.due.insuranceRenewalDays).toBeNull();
     await request(server()).post(`/hr/people/${people.agent.id}/insurance/end`).set(as('hr')).send({ coveredTo: '2026-12-20' }).expect(201);
     await request(server()).post(`/hr/people/${people.agent.id}/insurance/end`).set(as('hr')).send({ coveredTo: '2026-12-21' }).expect(409);
+  });
+
+  it('adding a replacement policy ends the old one; people under the old policy are no longer counted as enrolled', async () => {
+    await request(server()).put(`/hr/people/${people.field.id}/insurance`).set(as('hr')).send({ policyId: policyIds[0], nomineeName: 'Ravi Kumar' }).expect(200);
+    const before = await request(server()).get(`/hr/people/${people.field.id}/checklist/onboarding`).set(as('hr')).expect(200);
+    expect(before.body.steps.find((s: { key: string }) => s.key === 'insurance_enrolled').state).toBe('done');
+    // A large amount is fine: the owner set no ceiling.
+    const next = await request(server()).post('/hr/insurance/policies').set(as('ceo')).send({ ...newPolicy, policyNumber: 'GPA/2028-0002', sumInsuredPaise: 2_000_000_000 }).expect(201);
+    policyIds.push(next.body.id);
+    expect(await prisma.groupInsurancePolicy.count({ where: { status: 'active' } })).toBe(1);
+    expect((await prisma.groupInsurancePolicy.findUniqueOrThrow({ where: { id: policyIds[0] } })).status).toBe('ended');
+    const after = await request(server()).get(`/hr/people/${people.field.id}/checklist/onboarding`).set(as('hr')).expect(200);
+    expect(after.body.steps.find((s: { key: string }) => s.key === 'insurance_enrolled').state).toBe('open');
+    // The ended policy cannot be turned active again while another is active.
+    await request(server()).put(`/hr/insurance/policies/${policyIds[0]}`).set(as('ceo')).send({ status: 'active' }).expect(409);
+    // Enrol under the new policy: the step ticks again.
+    await request(server()).put(`/hr/people/${people.field.id}/insurance`).set(as('hr')).send({ policyId: next.body.id, nomineeName: 'Ravi Kumar' }).expect(200);
+    const again = await request(server()).get(`/hr/people/${people.field.id}/checklist/onboarding`).set(as('hr')).expect(200);
+    expect(again.body.steps.find((s: { key: string }) => s.key === 'insurance_enrolled').state).toBe('done');
   });
 });
