@@ -40,6 +40,14 @@ describe('interview kits (11 Dec 2026)', () => {
     }
   });
 
+  it('hardcodes no shift hours or working days (they are company settings and change)', () => {
+    const all = kits.flatMap((k) => k.rounds.flatMap((r) => r.questions.flatMap((qn) => [qn.text, qn.good, qn.poor])));
+    for (const t of all) {
+      expect(t).not.toMatch(/\bhalf past\b|\bo'clock\b|\b(one|two|three|four|five|six|seven) days\b|\bdays a week\b|\b\d/i);
+    }
+    expect(KITS.call_agent_supply.rounds[0].questions[2].text).toContain('current shift hours and working days');
+  });
+
   it('uses the round keys and kinds of the plan', () => {
     const supply = KITS.call_agent_supply;
     expect(supply.rounds.map((r) => r.kind)).toEqual(['screen', 'voice', 'mock_call', 'manager']);
