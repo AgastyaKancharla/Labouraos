@@ -12,7 +12,7 @@ import { FlagEscalationService } from '../requests/flag-escalation.service';
 import { NotificationService } from '../notification/notification.service';
 import { MONEY_FLAG_KINDS, flagTitle } from '../notification/notification.constants';
 import { interviewsOfPeople, placementsOfPeople, recentResults } from '../vacancy/matchmaker-oversight';
-import { FEE_WINDOW_HOURS, HOUR_MS, matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
+import { feePastWindow, matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { DAY_MS, DateRange, average, countBy, istDayKey, istStartOfDay, percent } from '../ceo-portal/ceo-common';
 import { FOLLOW_UP_GROUPS } from '../ceo-portal/ceo-ops.service';
 import { ManagerTree, ManagerTreeService } from './manager-tree.service';
@@ -67,7 +67,7 @@ export class ManagerOpsService {
   private async stuckWork(tree: ManagerTree, now: Date) {
     const ids = this.some(tree.ids);
     const dayAgo = new Date(now.getTime() - DAY_MS);
-    const [regs, oldVacancies, overdue, offers, businesses, unpaidFees] = await Promise.all([
+    const [regs, oldVacancies, overdue, offers, businesses, unpaidAll] = await Promise.all([
       this.prisma.jobSeeker.findMany({
         where: { registeredByStaffId: { in: ids }, status: { in: ['lead', 'consented', 'pending_activation'] }, paymentReceivedAt: null, anonymisedAt: null, createdAt: { lte: dayAgo, gte: new Date(now.getTime() - 30 * DAY_MS) } },
         select: { registeredByStaffId: true, status: true },
@@ -87,10 +87,12 @@ export class ManagerOpsService {
       }),
       // 12 Dec 2026: a selected candidate whose fee is still unpaid after the 24-hour window. Never cancelled; it stays counted with its age.
       this.prisma.placement.findMany({
-        where: { AND: [{ status: 'awaiting_payment', paidAt: null, selectedAt: { not: null, lt: new Date(now.getTime() - FEE_WINDOW_HOURS * HOUR_MS) } }, placementsOfPeople(ids)] },
-        select: { createdByStaffId: true, selectedAt: true, business: { select: { accountAgentId: true } } },
+        where: { AND: [{ status: 'awaiting_payment', paidAt: null, selectedAt: { not: null } }, placementsOfPeople(ids)] },
+        select: { createdByStaffId: true, selectedAt: true, paymentDueAt: true, business: { select: { accountAgentId: true } } },
       }),
     ]);
+    // The placement's own payment deadline (the CEO's setting), the same one the chase sweep and the matchmaker list use.
+    const unpaidFees = unpaidAll.filter((p) => feePastWindow(p.selectedAt as Date, p.paymentDueAt, now));
     const statusWords: Record<string, string> = { lead: 'before consent', consented: 'after consent, before paying', pending_activation: 'at payment' };
     const commonStop = countBy(regs, (r) => statusWords[r.status] ?? r.status)[0];
     const trades = countBy(oldVacancies, (v) => v.tradeSkill)

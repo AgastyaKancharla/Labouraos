@@ -230,6 +230,45 @@ describe('Matchmaker lists and chase tasks', () => {
     });
   });
 
+  describe('review fixes (Codex on #401)', () => {
+    it('a matchmaker with a leftover candidate-side follow-up (refund check, placement check-in) sees none of it; an agent with no lane still does', async () => {
+      const own = await business('LO', people.fa.id);
+      const left = await prisma.followUpTask.createManyAndReturn({
+        data: [
+          { code: `FU-LO1-${tail}`, kind: 'refund_check', subjectType: 'business', subjectId: own, dueAt: new Date(Date.now() - HOUR), assignedStaffId: people.mm2.id },
+          { code: `FU-LO2-${tail}`, kind: 'placement_check_in_day_7', subjectType: 'business', subjectId: own, dueAt: new Date(Date.now() - HOUR), assignedStaffId: people.mm2.id },
+        ],
+      });
+      const ids = left.map((t) => t.id);
+      const items = (await get('mm2', '/call-work/queue').expect(200)).body.items as Array<{ key: string }>;
+      expect(items.filter((i) => ids.some((id) => i.key === `follow_up:${id}`))).toEqual([]);
+      const rows = (await get('mm2', '/call-work/follow-ups').expect(200)).body.rows as Array<{ id: string }>;
+      expect(rows.filter((r) => ids.includes(r.id))).toEqual([]);
+      await get('mm2', `/call-work/follow-ups/${ids[0]}`).expect(403);
+      await prisma.followUpTask.updateMany({ where: { id: { in: ids } }, data: { assignedStaffId: people.free.id } });
+      const free = (await get('free', '/call-work/follow-ups').expect(200)).body.rows as Array<{ id: string }>;
+      expect(free.filter((r) => ids.includes(r.id))).toHaveLength(2);
+      await prisma.followUpTask.deleteMany({ where: { id: { in: ids } } });
+    });
+
+    it('"past the window" follows the placement\'s own payment deadline, not a fixed 24 hours (12-hour and 72-hour settings)', async () => {
+      const own = await business('PW', people.fa.id);
+      const mkPlacement = async (key: string, selectedHoursAgo: number, windowHours: number) => {
+        const p = await placement(key, own, rec.js2, people.sup.id, selectedHoursAgo);
+        return prisma.placement.update({ where: { id: p.id }, data: { paymentDueAt: new Date(p.selectedAt!.getTime() + windowHours * HOUR) } });
+      };
+      const short = await mkPlacement('PW12', 15, 12); // 15 h old, 12 h window: past
+      const long = await mkPlacement('PW72', 30, 72); // 30 h old, 72 h window: still inside
+      const res = await get('mm1', '/call-work/matchmaker').expect(200);
+      const rows = res.body.feeUnpaid as Array<{ placementCode: string; pastWindow: boolean }>;
+      expect(rows.find((r) => r.placementCode === short.code)?.pastWindow).toBe(true);
+      expect(rows.find((r) => r.placementCode === long.code)?.pastWindow).toBe(false);
+      const { matchmakerWaitingCounts } = await import('../vacancy/matchmaker-waiting');
+      const scope = { placement: { businessId: own } };
+      expect((await matchmakerWaitingCounts(prisma, new Date(), scope)).feeUnpaid.pastWindowCount).toBe(1);
+    });
+  });
+
   describe('GET /call-work/matchmaker', () => {
     it('gives a matchmaker the three lists with masked phones, oldest first, the candidate\'s answer, and no money', async () => {
       const iv = await interview('R3', rec.biz, rec.js, people.sup.id, 50, { candidateCheckAnswer: 'offered_yes' });
