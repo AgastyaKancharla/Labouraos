@@ -2,7 +2,8 @@ import { BadRequestException, ForbiddenException, HttpStatus, Injectable, NotFou
 import { Prisma } from '@prisma/client';
 import { codedError } from '../../common/http/coded-error';
 import { otpChannel } from '../../common/otp/otp.controller';
-import { interviewResultOtpPurpose } from '../../common/otp/bound-otp-purposes';
+import { createHash } from 'crypto';
+import { interviewStaffResultOtpPurpose } from '../../common/otp/bound-otp-purposes';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { OtpService } from '../../common/otp/otp.service';
 import { normaliseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
@@ -46,6 +47,16 @@ type Actor = { id: string; role: string };
 
 type InterviewFull = Prisma.InterviewGetPayload<{ include: { business: true; jobSeeker: true; vacancy: { include: { branch: true } } } }>;
 
+/** A short fingerprint of what the owner is told he confirms: the code is bound to it (an edited salary, date or reason breaks it). */
+export function resultDetailsHash(body: StaffResultBody): string {
+  const parts = body.decision === 'selected'
+    ? ['selected', String(body.salaryPaise), String(body.joiningDate)]
+    : body.decision === 'not_selected'
+      ? ['not_selected', String(body.reason)]
+      : [String(body.decision)];
+  return createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 16);
+}
+
 function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name.trim();
 }
@@ -86,7 +97,7 @@ export class InterviewStaffResultService {
     this.assertAwaiting(interview);
     const decision = this.validate(body);
     const contact = this.contactOf(interview);
-    const result = await this.otp.sendBoundOtp(contact.phone, interviewResultOtpPurpose(interview.id), actor.id, body.otpRequestId, otpChannel(body.channel));
+    const result = await this.otp.sendBoundOtp(contact.phone, interviewStaffResultOtpPurpose(interview.id, resultDetailsHash(body)), actor.id, body.otpRequestId, otpChannel(body.channel));
     if (!body.otpRequestId) {
       const candidateFirstName = firstName(interview.jobSeeker.name);
       const variables: Record<string, string> = decision === 'selected'
@@ -136,7 +147,7 @@ export class InterviewStaffResultService {
       if (!body.otpRequestId || !body.code) throw new BadRequestException('Type the code the owner reads out');
       const contact = this.contactOf(interview);
       const verified = await this.otp.verifyOtp(body.otpRequestId, body.code, actor.id);
-      if (!verified || !(await this.otp.consumeVerified(body.otpRequestId, normaliseIndianMobile(contact.phone), interviewResultOtpPurpose(interview.id)))) {
+      if (!verified || !(await this.otp.consumeVerified(body.otpRequestId, normaliseIndianMobile(contact.phone), interviewStaffResultOtpPurpose(interview.id, resultDetailsHash(body))))) {
         throw new BadRequestException("That code is not right for the owner's phone. Check it, or resend.");
       }
       source = RESULT_SOURCE_AGENT_OTP;
@@ -156,11 +167,13 @@ export class InterviewStaffResultService {
         resultReason: decision === 'not_selected' ? body.reason : undefined,
         selectedSalaryPaise: decision === 'selected' ? body.salaryPaise : undefined,
         selectedJoiningDate: decision === 'selected' ? `${body.joiningDate}T00:00:00.000Z` : undefined,
-      }, { otpRequestId, recordedByStaffId: actor.id, reason, source, callRecordId, note }, interview);
+      }, { otpRequestId, recordedByStaffId: actor.id, reason, source, callRecordId, note, guardNoShowAgainstCandidate: source === RESULT_SOURCE_AGENT_CALL }, interview);
     } catch (error) {
       // Two people recording at once: the loser gets the same 409 as a late second record.
-      const now = await this.prisma.interview.findUnique({ where: { id: interview.id }, select: { resultRecordedAt: true } });
-      if (now?.resultRecordedAt) throw this.alreadyRecorded();
+      const fresh = await this.prisma.interview.findUnique({ where: { id: interview.id }, select: { resultRecordedAt: true, candidateArrivedAt: true, candidateCheckAnswer: true } });
+      if (fresh?.resultRecordedAt) throw this.alreadyRecorded();
+      // The write itself refused a no-show: the candidate was marked arrived or said "offered yes" after we read the interview.
+      if (decision === 'candidate_no_show' && source === RESULT_SOURCE_AGENT_CALL && fresh) this.assertNoShowAllowedWithoutCode(fresh);
       throw error;
     }
     const placement = result.placement as { code: string; status: string } | null;
