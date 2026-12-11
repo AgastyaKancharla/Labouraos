@@ -44,6 +44,7 @@ import { CustomerNotificationHooks } from '../customer-notification/customer-not
 import { agentForJobSeeker, INTERVIEW_NOT_HAPPENING } from './interview-change';
 import { closeTimeChangeTasks, openTimeChangeTask } from './interview-change-task';
 import { joiningDateText } from '../placement/joining-text';
+import { INTERVIEW_RESULT_CHASE_KIND } from '../follow-up/follow-up.constants';
 import { RESULT_RECORDED_ACTION, RESULT_SOURCE_OWNER_LINK, ResultSource } from './interview-result-source';
 
 /** The fixed reasons an owner picks for "not selected" (P05). */
@@ -1109,6 +1110,7 @@ export class InterviewService {
       reason: meta.reason,
     });
     await this.closeResultReminders(interview.id, input.result);
+    await this.closeResultChase(interview.id, now);
     if (input.result === 'not_selected') {
       await this.raiseMismatchIfNeeded(interview.id, interview.proposedByStaffId);
     }
@@ -1447,6 +1449,18 @@ export class InterviewService {
     } catch (error) {
       this.resultReminderLogger.warn(`Closing result reminders for interview ${interviewId} failed: ${(error as Error).message}`);
       return 0;
+    }
+  }
+
+  /** 12 Dec 2026: a recorded result closes the matchmaker's chase task at once (the 5-minute sweep would too). Never blocks the result. */
+  private async closeResultChase(interviewId: string, now: Date): Promise<void> {
+    try {
+      await this.prisma.followUpTask.updateMany({
+        where: { kind: INTERVIEW_RESULT_CHASE_KIND, relatedType: 'interview', relatedId: interviewId, status: 'pending' },
+        data: { status: 'done', completedAt: now, answer: 'result_recorded' },
+      });
+    } catch (error) {
+      this.resultReminderLogger.warn(`Closing the result chase of interview ${interviewId} failed: ${(error as Error).message}`);
     }
   }
 

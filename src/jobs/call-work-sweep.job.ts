@@ -7,6 +7,7 @@ import { INTERVAL_JOB_MS } from './job-schedules';
 import { runsJobs } from '../common/process/process-role';
 import { MissedCallAssigner } from '../modules/telephony/missed-call-assigner.service';
 import { WorkHandoverService } from '../modules/follow-up/work-handover.service';
+import { MatchmakerChaseService } from '../modules/follow-up/matchmaker-chase.service';
 
 /** Every job shares one queue (src/jobs/job-queue.ts, AGENTS.md §9a). */
 export const CALL_WORK_SWEEP_QUEUE = LABOURA_JOBS_QUEUE;
@@ -28,6 +29,7 @@ export class CallWorkSweepJob implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly missedCalls: MissedCallAssigner,
     private readonly handover: WorkHandoverService,
+    private readonly chases: MatchmakerChaseService,
     /** Records a JobRun row for every scheduled run (optional only for unit tests). */
     @Optional() private readonly prisma?: PrismaService,
   ) {}
@@ -59,6 +61,8 @@ export class CallWorkSweepJob implements OnModuleInit, OnModuleDestroy {
     const noShows = await this.handover.sweepNoShows(now);
     const missed = await this.missedCalls.sweep(now);
     const back = await this.handover.returnAfterLeave(now);
+    // 12 Dec 2026: the matchmaker's result and fee chase tasks are made and closed here.
+    const chase = await this.chases.sweep(now);
     return {
       missedCallsAssigned: missed.assigned,
       missedCallsWaiting: missed.waiting,
@@ -68,6 +72,10 @@ export class CallWorkSweepJob implements OnModuleInit, OnModuleDestroy {
       noShowAgents: noShows.agents,
       noShowItemsMoved: noShows.moved,
       returnedAfterLeave: back.returned,
+      chaseResultTasks: chase.resultTasksCreated,
+      chaseFeeTasks: chase.feeTasksCreated,
+      chasesClosed: chase.closed,
+      chasesRerouted: chase.rerouted,
     };
   }
 

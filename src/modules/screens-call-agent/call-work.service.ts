@@ -30,6 +30,10 @@ import { scriptHintKey } from '../signup-tracker/signup-stage';
 import { CALL_TASK_KIND_SIGNUP_HELP } from '../../common/customer-auth/customer-app.constants';
 import { CallWorkClock, DAY_MS, istDayStart, istMinuteOfDay } from './call-work-clock';
 import { joiningRemindersForCallAgent } from './joining-reminder';
+import { callLaneOf, MATCHMAKER_HIDDEN_WORK_KINDS, mayUseMatchmakerLists, SUPPLY_HIDDEN_FOLLOW_UP_KINDS } from './call-lane-scope';
+import { CALL_LANE_MATCHMAKER, CALL_LANE_SUPPLY } from '../staff/call-lane';
+import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
+import { isMatchmakerChaseKind } from '../follow-up/follow-up.constants';
 import { liveBlocks } from '../call/contact-block';
 import { tenDigits } from '../telephony/inbound-call-router.service';
 import {
@@ -61,6 +65,8 @@ const FOLLOW_UP_PURPOSE: Record<string, string> = {
   placement_check_in_day_30: 'check_in',
   refund_check: 'refund_check',
   exit_call: 'exit_call',
+  interview_result_chase: 'follow_up',
+  fee_chase: 'follow_up',
 };
 
 interface SeekerSummary {
@@ -292,6 +298,8 @@ export class CallWorkService {
   /** Today's work for one call agent, in priority order, one row per person. */
   async queue(staffId: string): Promise<{ ctx: QueueContext; items: WorkItem[]; stuck: StuckRow[]; newCallers: NewCallerRow[] }> {
     const ctx = await this.context();
+    // 12 Dec 2026: the call lane decides which work he sees (call-lane-scope.ts); no lane sees everything.
+    const lane = await callLaneOf(this.prisma, staffId);
     type Raw = {
       kind: WorkKind;
       key: string;
@@ -316,7 +324,10 @@ export class CallWorkService {
         take: 100,
       }),
       this.prisma.followUpTask.findMany({
-        where: { assignedStaffId: staffId, status: 'pending', dueAt: { lt: ctx.endOfToday } },
+        where: {
+          assignedStaffId: staffId, status: 'pending', dueAt: { lt: ctx.endOfToday },
+          ...(lane === CALL_LANE_SUPPLY ? { kind: { notIn: [...SUPPLY_HIDDEN_FOLLOW_UP_KINDS] } } : {}),
+        },
         orderBy: { dueAt: 'asc' },
       }),
       this.prisma.jobSeeker.findMany({
@@ -527,7 +538,7 @@ export class CallWorkService {
       });
     }
 
-    const stuck = await this.stuckRegistrations(staffId, ctx);
+    const stuck = lane === CALL_LANE_MATCHMAKER ? [] : await this.stuckRegistrations(staffId, ctx);
     for (const s of stuck) {
       // Waiting for the Team Lead's ID check is not his to chase (21 Nov fixes): no call row.
       if (s.step === 'id_team_lead_check') continue;
@@ -542,6 +553,11 @@ export class CallWorkService {
         relatedId: null,
         detail: { step: s.step, failures: s.failures },
       });
+    }
+
+    // A matchmaker works businesses: the job seeker side of the queue is not his (server-side, not just hidden on screen).
+    if (lane === CALL_LANE_MATCHMAKER) {
+      for (let i = raw.length - 1; i >= 0; i -= 1) if ((MATCHMAKER_HIDDEN_WORK_KINDS as readonly string[]).includes(raw[i].kind)) raw.splice(i, 1);
     }
 
     const subjects = await this.loadSubjects(raw.map((r) => ({ type: r.type, id: r.id })));
@@ -754,6 +770,7 @@ export class CallWorkService {
 
   async home(user: JwtPayload) {
     const staffId = user.sub;
+    const lane = await callLaneOf(this.prisma, staffId);
     const { ctx, items, stuck, newCallers } = await this.queue(staffId);
     const [numbers, team, today, month, done, me, whatsapp] = await Promise.all([
       this.todaysNumbers([staffId], ctx),
@@ -797,6 +814,8 @@ export class CallWorkService {
         windowDays: ctx.windowDays,
       },
       doneToday: done,
+      // 12 Dec 2026: the matchmaker tiles (counts only, no rupees); null for a supply-lane agent.
+      matchmaker: mayUseMatchmakerLists(lane) ? { lane, ...(await matchmakerWaitingCounts(this.prisma, ctx.now)) } : null,
     };
   }
 
@@ -1362,9 +1381,11 @@ export class CallWorkService {
 
   async followUps(user: JwtPayload) {
     const ctx = await this.context();
+    const lane = await callLaneOf(this.prisma, user.sub);
     const tasks = await this.prisma.followUpTask.findMany({
       where: {
         assignedStaffId: user.sub,
+        ...(lane === CALL_LANE_SUPPLY ? { kind: { notIn: [...SUPPLY_HIDDEN_FOLLOW_UP_KINDS] } } : {}),
         OR: [{ status: 'pending' }, { status: 'done', completedAt: { gte: ctx.todayStart } }],
       },
       orderBy: { dueAt: 'asc' },
@@ -1416,6 +1437,7 @@ export class CallWorkService {
     const task = await this.prisma.followUpTask.findUnique({ where: { id } });
     if (!task) throw new NotFoundException('Follow-up not found');
     if (task.assignedStaffId !== user.sub) throw new ForbiddenException('This follow-up is not on your list');
+    if (isMatchmakerChaseKind(task.kind) && !mayUseMatchmakerLists(await callLaneOf(this.prisma, user.sub))) throw new ForbiddenException('This follow-up is not on your list');
     const subjects = await this.loadSubjects([{ type: task.subjectType as SubjectType, id: task.subjectId }]);
     const s = subjects.get(`${task.subjectType}:${task.subjectId}`);
     const names = await this.relatedBusinessNames([task]);
