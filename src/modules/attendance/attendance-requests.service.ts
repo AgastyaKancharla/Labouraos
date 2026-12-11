@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
+  HttpStatus,
   Injectable,
   Logger,
   NotFoundException,
@@ -11,6 +12,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { localCalendarToUtc } from '../../common/time/period-boundary';
 import { MessagingService } from '../message/messaging.service';
+import { codedError } from '../../common/http/coded-error';
 import { PricingService } from '../pricing/pricing.service';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
@@ -19,8 +21,15 @@ import { AttendanceService } from './attendance.service';
 import { ATTENDANCE_ROLES, AttendanceDaysService } from './attendance-days.service';
 import { AttendanceRequestHooks, AttendanceRequestKind } from './attendance-request-hooks';
 import { monthRange } from './day-rules';
-import { LEAVE_KINDS, LeaveKind, LeaveService, monthOf } from './leave.service';
+import { LEAVE_KINDS, LeaveKind, LeaveService, leaveKindOf, monthOf } from './leave.service';
 import { isLeaveHalf } from './leave-units';
+import {
+  MENSTRUAL_LEAVE_KIND,
+  MENSTRUAL_LEAVE_REASON,
+  canSeeMenstrualLeave,
+  shownLeaveKind,
+  shownLeaveReason,
+} from './leave-kind-visibility';
 import {
   CORRECTION_TO_MANAGER_FROM,
   Placement,
@@ -36,6 +45,10 @@ import { isOwnerAccount, OWNER_ACCOUNT_NO_ATTENDANCE } from '../staff/owner-acco
 const CORRECTION_STATUSES = ['available', 'team_meeting', 'training', 'one_to_one'];
 const AGENT_ROLES = ['call_agent', 'field_agent'];
 const DAY_MS = 24 * 3600 * 1000;
+
+/** The `decidedByRole` of a request nobody had to decide (menstrual leave is approved at once). */
+const SYSTEM_DECIDER_ROLE = 'system';
+const NO_APPROVAL_TEXT = 'No approval needed';
 
 interface Actor {
   id: string;
@@ -75,7 +88,68 @@ export class AttendanceRequestsService {
     if (!(await this.days.canSee(actor, staffId))) {
       throw new ForbiddenException('You cannot see this leave balance');
     }
-    return this.leave.balance(staffId);
+    const balance = await this.leave.balance(staffId);
+    // Only she, the CEO and HR may see the menstrual leave block: everyone else (a Team Lead, a Manager, Finance) gets casual and emergency only.
+    if (canSeeMenstrualLeave(actor, staffId)) return balance;
+    return { staffId: balance.staffId, asOfMonth: balance.asOfMonth, casual: balance.casual, emergency: balance.emergency };
+  }
+
+  // -------------------------------------------------------- menstrual leave
+
+  /** Her declaration and this month's allowance. Only for herself. */
+  async menstrualStatus(actor: Actor) {
+    const staff = await this.requireAttendanceStaff(actor.id);
+    const month = monthOf(this.leave.todayIst());
+    const status = await this.leave.menstrualMonth(staff.id, month);
+    const profile = await this.prisma.staffProfile.findUnique({ where: { staffId: staff.id }, select: { menstrualLeaveDeclaredAt: true } });
+    const takenHalves = status.usedHalves + status.pendingDays * 2;
+    return {
+      declared: status.declared,
+      declaredAt: profile?.menstrualLeaveDeclaredAt?.toISOString() ?? null,
+      /** Settings has it on (0 a month turns it off). */
+      available: status.perMonth > 0,
+      eligible: status.eligible,
+      perMonth: status.perMonth,
+      thisMonth: { month, taken: takenHalves / 2, left: Math.max(0, status.allowedHalves - takenHalves) / 2 },
+    };
+  }
+
+  /** She ticks the one-time declaration. Asking again changes nothing (no second row, no second audit row). */
+  async declareMenstrual(actor: Actor, body: { confirm?: unknown }) {
+    const staff = await this.requireAttendanceStaff(actor.id);
+    if (body?.confirm !== true) throw new BadRequestException('Tick the box to confirm');
+    const existing = await this.prisma.staffProfile.findUnique({ where: { staffId: staff.id }, select: { menstrualLeaveDeclaredAt: true } });
+    if (!existing?.menstrualLeaveDeclaredAt) {
+      const now = this.clock.now();
+      await this.prisma.staffProfile.upsert({
+        where: { staffId: staff.id },
+        create: { staffId: staff.id, menstrualLeaveDeclaredAt: now, menstrualLeaveDeclaredBy: 'self', updatedByStaffId: actor.id },
+        update: { menstrualLeaveDeclaredAt: now, menstrualLeaveDeclaredBy: 'self', updatedByStaffId: actor.id },
+      });
+      await this.audit.log({ actorId: actor.id, action: 'attendance.menstrual_declared', entityType: 'StaffProfile', entityCode: staff.code, after: { declared: true } });
+    }
+    return this.menstrualStatus(actor);
+  }
+
+  /** She takes the declaration back. Days already approved stay; no new one can be asked for. */
+  async withdrawMenstrual(actor: Actor) {
+    const staff = await this.requireAttendanceStaff(actor.id);
+    const existing = await this.prisma.staffProfile.findUnique({ where: { staffId: staff.id }, select: { menstrualLeaveDeclaredAt: true } });
+    if (existing?.menstrualLeaveDeclaredAt) {
+      await this.prisma.staffProfile.update({
+        where: { staffId: staff.id },
+        data: { menstrualLeaveDeclaredAt: null, menstrualLeaveDeclaredBy: null, updatedByStaffId: actor.id },
+      });
+      await this.audit.log({ actorId: actor.id, action: 'attendance.menstrual_withdrawn', entityType: 'StaffProfile', entityCode: staff.code, after: { declared: false } });
+    }
+    return this.menstrualStatus(actor);
+  }
+
+  /** A menstrual request is never decided, forwarded, sent back or overturned: 409, after the usual "is this person yours" check. */
+  private async refuseIfMenstrual(actor: Actor, request: AnyRequest): Promise<void> {
+    if (!('kind' in request) || request.kind !== MENSTRUAL_LEAVE_KIND) return;
+    if (!(await this.days.canSee(actor, request.staffId))) throw new ForbiddenException('This request is not in your team');
+    throw codedError(HttpStatus.CONFLICT, 'NO_APPROVAL_NEEDED', 'This leave needs no approval');
   }
 
   /**
@@ -93,6 +167,7 @@ export class AttendanceRequestsService {
     if (!(LEAVE_KINDS as readonly string[]).includes(kind)) {
       throw new BadRequestException('Leave is casual or emergency');
     }
+    if (kind === MENSTRUAL_LEAVE_KIND) return this.requestMenstrualLeave(actor, staff, body);
     const reason = String(body?.reason ?? '').trim();
     if (!reason) throw new BadRequestException('A reason is required');
     const halfInput = body?.half === undefined || body?.half === null || body?.half === '' || body?.half === 'full' ? null : body.half;
@@ -165,6 +240,85 @@ export class AttendanceRequestsService {
     });
     await this.hooks.requestRouted('leave', created.id);
     return this.view('leave', created, actor, now);
+  }
+
+  /**
+   * Menstrual leave (owner decision, 11 Dec 2026): one paid full day a calendar month for someone who declared it. No
+   * reason, no approval and no certificate: the request is made and approved in one go (no Team Lead, no bell, no
+   * message), and the day is written like any approved leave day. It never carries forward.
+   */
+  private async requestMenstrualLeave(
+    actor: Actor,
+    staff: { id: string; code: string; role: string },
+    body: { fromDate?: string; toDate?: string; half?: string | null },
+  ) {
+    const half = body?.half;
+    if (half !== undefined && half !== null && half !== '' && half !== 'full') {
+      throw new BadRequestException('Menstrual leave is a full day');
+    }
+    const fromDate = this.parseDate(body?.fromDate, 'fromDate');
+    const toDate = this.parseDate(body?.toDate || body?.fromDate, 'toDate');
+    if (toDate.getTime() !== fromDate.getTime()) throw new BadRequestException('One day at a time');
+    const month = monthOf(fromDate);
+    const status = await this.leave.menstrualMonth(staff.id, month);
+    if (!status.declared) {
+      throw codedError(HttpStatus.CONFLICT, 'MENSTRUAL_LEAVE_NOT_DECLARED', 'Tick the declaration first.');
+    }
+    if (status.perMonth <= 0) {
+      throw codedError(HttpStatus.CONFLICT, 'MENSTRUAL_LEAVE_OFF', 'This leave is not on at the moment.');
+    }
+    const { dates, days } = await this.leave.requestDays({ fromDate, toDate, half: null });
+    if (dates.length === 0) throw new BadRequestException('This date is a weekly day off or a holiday');
+    this.refuseOverlap(await this.leave.findOverlap(staff.id, dates, null, MENSTRUAL_LEAVE_KIND));
+    const worked = await this.prisma.attendanceDay.findFirst({ where: { staffId: staff.id, date: fromDate, loginAt: { not: null } }, select: { id: true } });
+    if (worked) throw new BadRequestException('You already worked on this day. Pick another day.');
+    // The month's allowance counts the requests asked or approved in it; a day cancelled because she came to work is free again.
+    const monthStart = new Date(Date.UTC(fromDate.getUTCFullYear(), fromDate.getUTCMonth(), 1));
+    const monthEnd = new Date(Date.UTC(fromDate.getUTCFullYear(), fromDate.getUTCMonth() + 1, 0));
+    const used = await this.prisma.leaveRequest.count({
+      where: { staffId: staff.id, kind: MENSTRUAL_LEAVE_KIND, status: { in: ['pending', 'approved'] }, fromDate: { gte: monthStart, lte: monthEnd } },
+    });
+    if (used >= status.perMonth) {
+      throw codedError(HttpStatus.CONFLICT, 'MENSTRUAL_LEAVE_USED', "This month's menstrual leave is taken. Use casual or emergency leave.");
+    }
+    // The same check as an approval: refused in a month payroll no longer works out again.
+    await assertPayrollCanCorrect(this.prisma, [monthOfDay(fromDate)], 'This leave');
+    const route = await this.routeFor(staff, null);
+    const now = this.clock.now();
+    const created = await this.prisma.leaveRequest.create({
+      data: {
+        staffId: staff.id,
+        kind: MENSTRUAL_LEAVE_KIND,
+        fromDate,
+        toDate,
+        half: null,
+        days,
+        reason: MENSTRUAL_LEAVE_REASON,
+        status: 'pending',
+        routedToRole: route.routedToRole,
+        routedToStaffId: route.routedToStaffId,
+        routeReason: route.routeReason,
+        createdAt: now,
+      },
+    });
+    try {
+      await this.approveCore(created.id, null, NO_APPROVAL_TEXT, now, null);
+    } catch (error) {
+      // Nothing is left half done: the request is cancelled and any day it wrote is taken off the record.
+      await this.leave.undoApproval(created).catch(() => undefined);
+      await this.prisma.leaveRequest.updateMany({ where: { id: created.id, status: { in: ['pending', 'approved'] } }, data: { status: 'cancelled', paidDays: 0, unpaidDays: 0 } });
+      throw error;
+    }
+    // Ids and dates only: the audit row never says what kind of leave it was.
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'attendance.leave_auto_approved',
+      entityType: 'leave_request',
+      entityCode: staff.code,
+      after: { fromDate: this.label(fromDate), days },
+    });
+    await this.hooks.requestDecided('leave', created.id);
+    return this.view('leave', await this.load('leave', created.id), actor, now);
   }
 
   // ---------------------------------------------------------- corrections
@@ -265,6 +419,7 @@ export class AttendanceRequestsService {
     const reason = String(body?.reason ?? '').trim();
     if (!reason) throw new BadRequestException('A reason is required');
     const request = await this.load(requestKind, id);
+    await this.refuseIfMenstrual(actor, request);
     const now = this.clock.now();
     await this.assertCanDecide(actor, request, now);
     const part =
@@ -285,36 +440,24 @@ export class AttendanceRequestsService {
     if (decision === 'approved') {
       await this.assertPayrollReaches(request, part ? { from: part.from, to: part.to, what: 'This part approval' } : undefined);
     }
-    const data = {
-      status: decision,
-      decidedAt: now,
-      decidedByStaffId: actor.id,
-      decidedByRole: actor.role,
-      decisionReason: reason,
-    };
-    const claimed =
-      requestKind === 'leave'
-        ? await this.prisma.leaveRequest.updateMany({ where: { id, status: 'pending' }, data })
-        : await this.prisma.attendanceCorrection.updateMany({ where: { id, status: 'pending' }, data });
-    if (claimed.count === 0) {
-      throw await this.alreadyDecided(requestKind, id);
-    }
-    if (decision === 'approved') {
-      if (requestKind === 'leave') {
-        const fresh = await this.prisma.leaveRequest.findUniqueOrThrow({ where: { id } });
-        const split = await this.leave.applyApproval(
-          part ? { ...fresh, fromDate: part.from, toDate: part.to } : fresh,
-        );
-        await this.prisma.leaveRequest.update({
-          where: { id },
-          data: {
-            ...split,
-            ...(part ? { approvedFromDate: part.from, approvedToDate: part.to, approvedDays: part.days } : {}),
-          },
-        });
-      } else {
-        await this.applyCorrection(id);
+    if (decision === 'approved' && requestKind === 'leave') {
+      await this.approveCore(id, actor, reason, now, part);
+    } else {
+      const data = {
+        status: decision,
+        decidedAt: now,
+        decidedByStaffId: actor.id,
+        decidedByRole: actor.role,
+        decisionReason: reason,
+      };
+      const claimed =
+        requestKind === 'leave'
+          ? await this.prisma.leaveRequest.updateMany({ where: { id, status: 'pending' }, data })
+          : await this.prisma.attendanceCorrection.updateMany({ where: { id, status: 'pending' }, data });
+      if (claimed.count === 0) {
+        throw await this.alreadyDecided(requestKind, id);
       }
+      if (decision === 'approved') await this.applyCorrection(id);
     }
     const staffCode = request.staff?.code ?? request.staffId;
     await this.audit.log({
@@ -344,6 +487,7 @@ export class AttendanceRequestsService {
     const note = String(body?.note ?? '').trim();
     if (!note) throw new BadRequestException('A note is required to forward');
     const request = await this.load(requestKind, id);
+    await this.refuseIfMenstrual(actor, request);
     const now = this.clock.now();
     if (request.status !== 'pending') throw await this.alreadyDecided(requestKind, id);
     const placement = placementOf(request, now);
@@ -391,6 +535,7 @@ export class AttendanceRequestsService {
     const note = String(body?.note ?? '').trim();
     if (!note) throw new BadRequestException('A note is required to send it back to the Team Lead');
     const request = await this.load(requestKind, id);
+    await this.refuseIfMenstrual(actor, request);
     const now = this.clock.now();
     if (request.status !== 'pending') throw await this.alreadyDecided(requestKind, id);
     const placement = placementOf(request, now);
@@ -454,6 +599,7 @@ export class AttendanceRequestsService {
     const reason = String(body?.reason ?? '').trim();
     if (!reason) throw new BadRequestException('A reason is required to overturn a decision');
     const request = (await this.load('leave', id)) as LeaveRequest & AnyRequest;
+    await this.refuseIfMenstrual(actor, request);
     if (request.status === 'pending') {
       throw new BadRequestException('This request has not been decided yet');
     }
@@ -705,6 +851,45 @@ export class AttendanceRequestsService {
     return toCeo('finance_own');
   }
 
+  /**
+   * The core of approving a leave request, shared by a decision (`decide`) and by menstrual leave, which nobody decides
+   * (`decider` null: decided by the system, "No approval needed"): claim the pending request, write its leave days
+   * (paid while the balance lasts) and save the split. `part` approves only some of the asked dates.
+   */
+  private async approveCore(
+    id: string,
+    decider: Actor | null,
+    reason: string,
+    now: Date,
+    part: { from: Date; to: Date; days: number } | null,
+  ): Promise<void> {
+    const claimed = await this.prisma.leaveRequest.updateMany({
+      where: { id, status: 'pending' },
+      data: {
+        status: 'approved',
+        decidedAt: now,
+        decidedByStaffId: decider?.id ?? null,
+        decidedByRole: decider?.role ?? SYSTEM_DECIDER_ROLE,
+        decisionReason: reason,
+      },
+    });
+    if (claimed.count === 0) {
+      throw await this.alreadyDecided('leave', id);
+    }
+    const fresh = await this.prisma.leaveRequest.findUniqueOrThrow({ where: { id } });
+    const split = await this.leave.applyApproval(part ? { ...fresh, fromDate: part.from, toDate: part.to } : fresh);
+    await this.prisma.leaveRequest.update({
+      where: { id },
+      data: {
+        paidDays: split.paidDays,
+        unpaidDays: split.unpaidDays,
+        approvedFromDate: part?.from,
+        approvedToDate: part?.to,
+        approvedDays: part?.days,
+      },
+    });
+  }
+
   private async assertCanDecide(actor: Actor, request: AnyRequest, now: Date): Promise<void> {
     if (request.staffId === actor.id) {
       throw new ForbiddenException('You cannot decide your own request');
@@ -949,7 +1134,8 @@ export class AttendanceRequestsService {
       id: row.id,
       staff: row.staff ?? null,
       status: row.status,
-      reason: row.reason,
+      // Menstrual leave shows as plain paid leave to everyone but her, the CEO and HR.
+      reason: 'kind' in row ? shownLeaveReason(row.kind, row.reason, actor, row.staffId) : row.reason,
       where: whereLabel(placement, row.status),
       withTeamLead: placement.withTeamLead,
       withManager: placement.withManager,
@@ -981,10 +1167,12 @@ export class AttendanceRequestsService {
       // 29 Nov: the approve box shows what approving costs. Before a decision,
       // days beyond the balance left of this kind would be unpaid.
       const undecided = !row.decidedAt;
-      const kindLeft = undecided ? (await this.leave.balance(leave.staffId))[leave.kind === 'emergency' ? 'emergency' : 'casual'].left : null;
+      const leaveKind = leaveKindOf(leave.kind);
+      // Menstrual leave is never decided, so it has no "days left before approving".
+      const kindLeft = undecided && leaveKind !== MENSTRUAL_LEAVE_KIND ? (await this.leave.balance(leave.staffId))[leaveKind].left : null;
       return {
         ...base,
-        leaveKind: leave.kind,
+        leaveKind: shownLeaveKind(leaveKind, actor, leave.staffId),
         fromDate: this.label(leave.fromDate),
         toDate: this.label(leave.toDate),
         /** "first" or "second" for a half day of leave; null for full days. */

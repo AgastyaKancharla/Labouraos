@@ -54,8 +54,6 @@ export const PRISMA_WRITE_ALLOWLIST: Record<string, string> = {
     "decision and routing values (status, times, staff ids, note) chosen by the service; leave split from LeaveService.applyApproval",
   "modules/attendance/attendance-requests.service.ts :: decide :: attendanceCorrection.updateMany :: data-not-literal":
     "decision and routing values (status, times, staff ids, note) chosen by the service; leave split from LeaveService.applyApproval",
-  "modules/attendance/attendance-requests.service.ts :: decide :: leaveRequest.update :: data-spread":
-    "decision and routing values (status, times, staff ids, note) chosen by the service; leave split from LeaveService.applyApproval",
   "modules/attendance/attendance-requests.service.ts :: forward :: leaveRequest.updateMany :: data-not-literal":
     "decision and routing values (status, times, staff ids, note) chosen by the service; leave split from LeaveService.applyApproval",
   "modules/attendance/attendance-requests.service.ts :: forward :: attendanceCorrection.updateMany :: data-not-literal":

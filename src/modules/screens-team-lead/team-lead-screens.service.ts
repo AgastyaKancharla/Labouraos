@@ -14,6 +14,7 @@ import { FieldAgentMetricsService } from '../target/field-agent-metrics.service'
 import { istDayKey, istStartOfDay } from '../ceo-portal/ceo-common';
 import { paceRow, PaceRow } from './pace';
 import { CompanyPlanService, valuesOf } from '../company-plan/company-plan.service';
+import { shownLeaveKind } from '../attendance/leave-kind-visibility';
 
 export interface Actor {
   id: string;
@@ -417,7 +418,8 @@ export class TeamLeadScreensService {
         ref: `leave.${row.id}`,
         staff: row.staff,
         isYou: row.staffId === actor.id,
-        kind: row.kind,
+        // Menstrual leave reads "paid_other" to everyone but her, the CEO and HR (leave-kind-visibility.ts).
+        kind: shownLeaveKind(row.kind, actor, row.staffId),
         fromDate: row.fromDate.toISOString().slice(0, 10),
         toDate: row.toDate.toISOString().slice(0, 10),
         days: row.days,

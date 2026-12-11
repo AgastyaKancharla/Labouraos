@@ -83,6 +83,9 @@ const ageOn = (born: Date, now: Date): number => {
   return age;
 };
 
+/** Why HR or the CEO changed someone's menstrual leave declaration: a category, never free text. */
+export const MENSTRUAL_REASON_CATEGORIES = ['asked_by_staff', 'recorded_by_mistake', 'other'] as const;
+
 export interface ProfileRow {
   legalName: string | null;
   dateOfBirth: Date | null;
@@ -292,8 +295,51 @@ export class HrPeopleService {
         teamLeadName: teamLead?.name ?? null,
       },
       profile: profileView(profile),
+      // Whether she declared menstrual leave (HR and the CEO only see this screen). Never when, by whom or why.
+      menstrualLeave: { declared: Boolean(profile?.menstrualLeaveDeclaredAt), declaredAt: profile?.menstrualLeaveDeclaredAt?.toISOString() ?? null },
       joiningFile: checklistView(staff.role, docs, profile),
     };
+  }
+
+  /**
+   * HR or the CEO records, or clears, a person's menstrual leave declaration (owner decision, 11 Dec 2026): on her
+   * request, or to put right a mistake. She ticks it herself by default (POST /attendance/leave/menstrual/declare).
+   * The audit row names the person by code and the fields by name, and the reason as a category: never a note.
+   */
+  async setMenstrualLeave(staffId: string, body: Record<string, unknown>, actor: HrActor, now: Date) {
+    const staff = await this.findPerson(staffId);
+    const input = body ?? {};
+    const unknown = Object.keys(input).filter((k) => !['declared', 'reasonCategory'].includes(k));
+    if (unknown.length) throw new BadRequestException(`Cannot set: ${unknown.join(', ')}`);
+    if (typeof input.declared !== 'boolean') throw new BadRequestException('declared is true or false');
+    const category = input.reasonCategory;
+    if (typeof category !== 'string' || !(MENSTRUAL_REASON_CATEGORIES as readonly string[]).includes(category)) {
+      throw new BadRequestException(`Pick a reason: ${MENSTRUAL_REASON_CATEGORIES.join(', ')}`);
+    }
+    const existing = await this.prisma.staffProfile.findUnique({ where: { staffId }, select: { menstrualLeaveDeclaredAt: true } });
+    if (Boolean(existing?.menstrualLeaveDeclaredAt) !== input.declared) {
+      if (input.declared) {
+        await this.prisma.staffProfile.upsert({
+          where: { staffId },
+          create: { staffId, menstrualLeaveDeclaredAt: now, menstrualLeaveDeclaredBy: actor.id, updatedByStaffId: actor.id },
+          update: { menstrualLeaveDeclaredAt: now, menstrualLeaveDeclaredBy: actor.id, updatedByStaffId: actor.id },
+        });
+      } else {
+        await this.prisma.staffProfile.update({
+          where: { staffId },
+          data: { menstrualLeaveDeclaredAt: null, menstrualLeaveDeclaredBy: null, updatedByStaffId: actor.id },
+        });
+      }
+      await this.audit.log({
+        actorId: actor.id,
+        action: 'hr.menstrual_leave_changed',
+        entityType: 'StaffProfile',
+        entityCode: staff.code,
+        changedFields: ['menstrualLeaveDeclaredAt', 'menstrualLeaveDeclaredBy'],
+        reason: category,
+      });
+    }
+    return this.person(staffId);
   }
 
   async updateProfile(staffId: string, body: Record<string, unknown>, actor: HrActor, now: Date) {

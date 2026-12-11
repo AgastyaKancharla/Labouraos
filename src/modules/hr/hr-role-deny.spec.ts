@@ -36,6 +36,8 @@ const ADMITTED = [
   'GET /hr/people/:id',
   'PUT /hr/people/:id/profile',
   'PUT /hr/people/:id/documents/:kind',
+  // Menstrual leave (11 Dec 2026): HR clears a wrong declaration or records one on request.
+  'PUT /hr/people/:id/menstrual-leave',
   'POST /hr/people/:id/documents/:kind/file',
   'GET /hr/people/:id/documents/:kind/file',
   'DELETE /hr/people/:id/documents/:kind/file',
