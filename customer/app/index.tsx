@@ -1,4 +1,5 @@
 import { Redirect } from 'expo-router';
+import { numberReady } from '@/api/types';
 import { useAuth } from '@/auth/AuthProvider';
 import { signupIntent } from '@/auth/signupIntent';
 import { ErrorState, LoadingState } from '@/components';
@@ -22,7 +23,7 @@ export default function Start() {
     if (accountError) return <ErrorState error={accountError} onRetry={() => void refreshAccount()} />;
     return <LoadingState />;
   }
-  if (!account.phoneVerified) return <Redirect href={routes.verifyPhone} />;
+  if (!numberReady(account)) return <Redirect href={routes.verifyPhone} />;
   // 2 Dec: a card was tapped on the welcome screen: that sign-up, or "Welcome back" for a known number.
   if (signupIntent.get()) return <Redirect href={routes.continueSignup} />;
   if (account.profiles.length === 0) return <Redirect href={routes.role} />;

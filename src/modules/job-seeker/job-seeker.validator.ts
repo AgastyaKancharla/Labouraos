@@ -53,9 +53,12 @@ export function validateJobSeekerRegistration(
   dto: CreateJobSeekerDto,
   adultMinimumAge: number,
   now: Date,
+  options: { otpRequired?: boolean } = {},
 ): ValidatedJobSeekerRegistration {
+  // PIN sign-in (owner, 10 Dec 2026): the customer app's own sign-up sends no code.
+  const otpRequired = options.otpRequired !== false;
   const requiredText: Array<[string, unknown]> = [
-    ['name', dto.name], ['phone', dto.phone], ['otpRequestId', dto.otpRequestId],
+    ['name', dto.name], ['phone', dto.phone], ...(otpRequired ? [['otpRequestId', dto.otpRequestId] as [string, unknown]] : []),
     ['gender', dto.gender], ['locality', dto.locality], ['pincode', dto.pincode],
   ];
   for (const [field, value] of requiredText) {

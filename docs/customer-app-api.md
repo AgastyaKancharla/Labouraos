@@ -234,6 +234,23 @@ test mode (§2). The live setup refuses to start with the mock human check.
 → `200` the **session answer** (below). Wrong code: `400 OTP_INVALID` with
 `attemptsLeft`.
 
+### 3.1b Mobile + PIN (CUSTOMER_SIGNIN_MODE=pin, owner 10 Dec 2026)
+
+While WhatsApp codes wait for Meta's approval the server runs in PIN mode: `GET /config` answers `signInMode: "pin"` (and `pinLength: 4`), every code route answers `409 SIGN_IN_BY_PIN`, and the app signs in with the mobile number and a 4-digit PIN. Switching back to codes is the setting alone (`otp`); the same app follows the config.
+
+| Route | Body | Answer |
+| --- | --- | --- |
+| `POST /auth/pin/start` (public) | `{ phone }` | `{ state }`: `create_pin` (new number, or a staff reset window is open), `enter_pin`, `locked` (+ `lockedUntil`), `needs_help` (the number has profiles but no PIN: call Laboura) |
+| `POST /auth/pin/set` (public) | `{ phone, pin, pinAgain?, device, language? }` | the session answer (§3.3). `400` weak PIN (`0000`, `1234`… field `pin`) or mismatch (field `pinAgain`); `409 PIN_ALREADY_SET`; `403 PIN_NEEDS_HELP` |
+| `POST /auth/pin/verify` (public) | `{ phone, pin, device }` | the session answer. `400 PIN_INVALID` (+ `attemptsLeft`; an unknown number gets the same answer); `429 PIN_LOCKED` (+ `lockedUntil`) |
+| `POST /auth/step-up/pin` | `{ purpose, pin }` | `{ purpose, validUntil }`: the same step-up as §3.6, for deleting the account, confirming a vacancy, accepting updated terms and the rest |
+
+Rules:
+- The number is **not** proven: the account has `phoneVerified: false` and `pinSet: true`; records made in the app have `phoneVerified=false` (a business then goes to the Team Lead check), and records the office made with the same number are **never linked** to a PIN sign-in.
+- 5 wrong PINs lock the account: 15 minutes, then 1 hour, then 24 hours. Wrong PINs also count on the phone, address and installation limits used for codes.
+- **Forgot PIN / an account from before PIN sign-in:** the person calls or WhatsApps Laboura. A Team Lead, Manager or the CEO checks it is them and calls `POST /customer-accounts/pin-reset` `{ phone, reason }` (staff route): a 30-minute window in which `create_pin` is offered; setting the PIN closes it and signs every other phone out. Audited with the reason.
+- Changing the mobile in the app answers `409 SIGN_IN_BY_PIN` (an agent changes it after a call).
+
 ### 3.2 Google
 
 | Method and path | Auth | Status |

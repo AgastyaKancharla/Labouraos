@@ -11,6 +11,7 @@ import { dec7sharedKn } from './dec7shared.kn';
 import { dec10coKn } from './dec10co.kn';
 import { dec7wizKn } from './dec7wiz.kn';
 import { wizrefKn } from './wizref.kn';
+import { pinKn } from './pin.kn';
 import { wizjsKn } from './wizjs.kn';
 import { wizbizKn } from './wizbiz.kn';
 import { dec7jsKn } from './dec7js.kn';
@@ -30,6 +31,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
   ...dec10coKn,
   ...dec7wizKn,
   ...wizrefKn,
+  ...pinKn,
   ...wizjsKn,
   ...wizbizKn,
   ...dec7jsKn,
@@ -96,7 +98,7 @@ export const kn: Partial<Record<MessageKey, string>> = {
 
   'reg.title': 'ನಿಮ್ಮ ನೋಂದಣಿ ಪೂರ್ಣಗೊಳಿಸಿ',
   'reg.intro': '4 ಚಿಕ್ಕ ಹಂತಗಳು. ಪ್ರತಿ ಹಂತ ಮುಗಿಸಿದ ತಕ್ಷಣ ಉಳಿಯುತ್ತದೆ, ಹಾಗಾಗಿ ನಿಲ್ಲಿಸಿ ಮತ್ತೆ ಬರಬಹುದು.',
-  'reg.step1': '1. ನಿಮ್ಮ ಅನುಮತಿ',
+  'reg.step1': '1. ನಿಮ್ಮ ಸಮ್ಮತಿ',
   'reg.step2': '2. ಸೆಲ್ಫಿ',
   'reg.step3': '3. ನಿಮ್ಮ ನಿಯಮಗಳು ಮತ್ತು ಪೇಮೆಂಟ್',
   'reg.step4': '3. {amount} ಪಾವತಿಸಿ',
@@ -107,14 +109,14 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'reg.notPaidYet': 'ಇನ್ನೂ ಪಾವತಿಸಿಲ್ಲ',
   'reg.confirming': 'ಪಾವತಿಸಿದ್ದೀರಿ, ಖಚಿತಪಡಿಸುತ್ತಿದ್ದೇವೆ',
   'reg.lastTryFailed': 'ಕೊನೆಯ ಪ್ರಯತ್ನ ಆಗಲಿಲ್ಲ',
-  'reg.continueConsent': 'ನಿಮ್ಮ ಅನುಮತಿಗೆ ಮುಂದುವರಿಯಿರಿ',
+  'reg.continueConsent': 'ನಿಮ್ಮ ಸಮ್ಮತಿಗೆ ಮುಂದುವರಿಯಿರಿ',
   'reg.continueSelfie': 'ಸೆಲ್ಫಿಗೆ ಮುಂದುವರಿಯಿರಿ',
   'reg.continueId': 'ID ಪರಿಶೀಲನೆಗೆ ಮುಂದುವರಿಯಿರಿ',
   'reg.continuePayment': 'ಪೇಮೆಂಟ್‌ಗೆ ಮುಂದುವರಿಯಿರಿ',
 
   'consent.label': 'ಸಮ್ಮತಿ',
-  'consent.title': 'ನಿಮ್ಮ ಅನುಮತಿ',
-  'consent.intro': 'ಬೇಕಾದ ವಿಷಯಗಳಿಗೆ Laboura ಗೆ ನಿಮ್ಮ ಅನುಮತಿ ಬೇಕು. ಮನಸ್ಸು ಬದಲಾದರೆ ನಂತರ ನಮಗೆ ಕರೆ ಮಾಡಿ ಹೇಳಬಹುದು.',
+  'consent.title': 'ನಿಮ್ಮ ಸಮ್ಮತಿ',
+  'consent.intro': 'ಬೇಕಾದ ವಿಷಯಗಳಿಗೆ Laboura ಗೆ ನಿಮ್ಮ ಸಮ್ಮತಿ ಬೇಕು. ಮನಸ್ಸು ಬದಲಾದರೆ ನಂತರ ನಮಗೆ ಕರೆ ಮಾಡಿ ಹೇಳಬಹುದು.',
   'consent.required': 'ಬೇಕು',
   'consent.optional': 'ಬೇಕಿದ್ದರೆ ಮಾತ್ರ',
 
@@ -234,9 +236,9 @@ export const kn: Partial<Record<MessageKey, string>> = {
   'rp.termsLabel': 'ನಿಯಮಗಳು',
   'rp.termsTitle': 'ರೆಫರಲ್ ಪಾರ್ಟ್ನರ್ ನಿಯಮಗಳು',
   'rp.termsIntro': 'ಮುಖ್ಯ ಅಂಶಗಳು ಕೆಳಗಿವೆ. ಒಪ್ಪಲು ಪ್ರತಿ ಬಾಕ್ಸ್‌ಗೂ ನೀವೇ ಟಿಕ್ ಮಾಡಿ.',
-  'rp.earnJoin': 'ನೀವು ರೆಫರ್ ಮಾಡಿದ ಉದ್ಯೋಗ ಹುಡುಕುವವರು Laboura ಮೂಲಕ ಕೆಲಸಕ್ಕೆ ಸೇರಿದಾಗ ನಿಮಗೆ {reward} ಸಿಗುತ್ತದೆ.',
+  'rp.earnJoin': 'ನೀವು ರೆಫರ್ ಮಾಡಿದ ಕೆಲಸ ಹುಡುಕುವವರು Laboura ಮೂಲಕ ಕೆಲಸಕ್ಕೆ ಸೇರಿದಾಗ ನಿಮಗೆ {reward} ಸಿಗುತ್ತದೆ.',
   'rp.earnNotPay': 'ಅವರು ನೋಂದಣಿ ಮಾಡಿದಾಗ ಅಥವಾ {fee} ಪಾವತಿಸಿದಾಗ ನಿಮಗೆ ಹಣ ಸಿಗುವುದಿಲ್ಲ. ಅವರು ಕೆಲಸಕ್ಕೆ ಸೇರಿದಾಗ ಮಾತ್ರ.',
-  'rp.earnBusiness': 'ಸದ್ಯಕ್ಕೆ ಕೆಲಸಕ್ಕೆ ಸೇರುವ ಉದ್ಯೋಗ ಹುಡುಕುವವರಿಗೆ ಮಾತ್ರ ಬಹುಮಾನ ಸಿಗುತ್ತದೆ. ಬಿಸಿನೆಸ್‌ಗಳನ್ನು ರೆಫರ್ ಮಾಡಿದರೆ ಎಷ್ಟು ಕೊಡುವುದು ಎಂದು ಇನ್ನೂ ತೀರ್ಮಾನ ಆಗಿಲ್ಲ.',
+  'rp.earnBusiness': 'ಸದ್ಯಕ್ಕೆ ಕೆಲಸಕ್ಕೆ ಸೇರುವ ಕೆಲಸ ಹುಡುಕುವವರಿಗೆ ಮಾತ್ರ ಬಹುಮಾನ ಸಿಗುತ್ತದೆ. ಬಿಸಿನೆಸ್‌ಗಳನ್ನು ರೆಫರ್ ಮಾಡಿದರೆ ಎಷ್ಟು ಕೊಡುವುದು ಎಂದು ಇನ್ನೂ ತೀರ್ಮಾನ ಆಗಿಲ್ಲ.',
   'rp.earnSelf': 'ನಿಮ್ಮನ್ನೇ ರೆಫರ್ ಮಾಡಿಕೊಂಡರೆ ನಿಮಗೆ ಎಂದಿಗೂ ಹಣ ಸಿಗುವುದಿಲ್ಲ.',
   'rp.paidQueued': 'ಆ ವ್ಯಕ್ತಿ ಕೆಲಸಕ್ಕೆ ಸೇರಿದ ದಿನವೇ ಬಹುಮಾನ ಸಾಲಿಗೆ ಸೇರುತ್ತದೆ. CEO ಅಥವಾ ಫೈನಾನ್ಸ್ ಅದನ್ನು ಬಿಡುಗಡೆ ಮಾಡುತ್ತಾರೆ, ಮತ್ತು ಪಾವತಿಗಳನ್ನು ಪ್ರತಿದಿನ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.',
   'rp.paidHow': 'ಇದನ್ನು Laboura ಕಂಪನಿ ಖಾತೆಯಿಂದ UPI ಮೂಲಕ ಅಥವಾ ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಕಳುಹಿಸಲಾಗುತ್ತದೆ. ನಿಮ್ಮ ಸ್ವಂತ ಹೆಸರಿನ ವಿವರಗಳಿಗೆ ಮಾತ್ರ, ಮತ್ತು ಅದನ್ನು ನಿಮ್ಮ ID ಯ ಹೆಸರಿಗೆ ಹೋಲಿಸಿ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ.',

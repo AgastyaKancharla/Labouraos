@@ -7,7 +7,7 @@ export const dec4IvKn: Partial<Record<MessageKey, string>> = {
   "ivChange.textPlaceholder": "ಉದಾ: ಮಧ್ಯಾಹ್ನ 2 ಗಂಟೆಯ ನಂತರ ಯಾವುದೇ ದಿನ",
   "ivChange.send": "ವಿನಂತಿ ಕಳುಹಿಸಿ",
   "ivChange.back": "ಹಿಂದೆ",
-  "ivChange.asked": "ನೀವು ಸಮಯ ಬದಲಾಯಿಸಲು ಕೇಳಿದ್ದೀರಿ. ನಮ್ಮ ತಂಡ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅಲ್ಲಿಯವರೆಗೆ ಸಂದರ್ಶನ ಇದೇ ಸಮಯದಲ್ಲಿ ಇರುತ್ತದೆ.",
-  "ivChange.timePassedTitle": "ನಿಮ್ಮ ಸಂದರ್ಶನ",
-  "ivChange.timePassed": "ಈ ಸಂದರ್ಶನದ ಸಮಯ ಕಳೆದಿದೆ. ಹೊಸ ಸಮಯಕ್ಕಾಗಿ ನಾವು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇವೆ.",
+  "ivChange.asked": "ನೀವು ಸಮಯ ಬದಲಾಯಿಸಲು ಕೇಳಿದ್ದೀರಿ. ನಮ್ಮ ತಂಡ ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತದೆ. ಅಲ್ಲಿಯವರೆಗೆ ಇಂಟರ್ವ್ಯೂ ಇದೇ ಸಮಯದಲ್ಲಿ ಇರುತ್ತದೆ.",
+  "ivChange.timePassedTitle": "ನಿಮ್ಮ ಇಂಟರ್ವ್ಯೂ",
+  "ivChange.timePassed": "ಈ ಇಂಟರ್ವ್ಯೂನ ಸಮಯ ಕಳೆದಿದೆ. ಹೊಸ ಸಮಯಕ್ಕಾಗಿ ನಾವು ನಿಮಗೆ ಕರೆ ಮಾಡುತ್ತೇವೆ.",
 };

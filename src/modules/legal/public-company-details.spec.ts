@@ -56,13 +56,13 @@ describe('company details', () => {
   it('is on the public config answer, read from the current Settings', async () => {
     process.env.COMPANY_CIN = 'U78100KA2026PTC232414';
     const pricing = { current: jest.fn().mockResolvedValue({ ...empty, grievanceOfficerEmail: 'g@laboura.com' }) };
-    const config = await new CustomerAuthController({} as never, pricing as never).config();
+    const config = await new CustomerAuthController({} as never, {} as never, pricing as never).config();
     expect(config.company).toMatchObject({ cin: 'U78100KA2026PTC232414', grievanceOfficer: { email: 'g@laboura.com' } });
   });
 
   it('still answers when Settings cannot be read', async () => {
     const pricing = { current: jest.fn().mockRejectedValue(new Error('down')) };
-    const config = await new CustomerAuthController({} as never, pricing as never).config();
+    const config = await new CustomerAuthController({} as never, {} as never, pricing as never).config();
     expect(config.company.legalName).toBe('Laboura Private Limited');
   });
 });

@@ -3596,6 +3596,16 @@ model CustomerAccount {
   status                 String                       @default("active")
   /// The profile Home opened last (CustomerProfile.id).
   lastProfileId          String?
+  /// PIN sign-in (CUSTOMER_SIGNIN_MODE=pin, owner 10 Dec 2026): bcrypt hash of the 4-digit PIN, never the PIN.
+  pinHash                String?
+  pinSetAt               DateTime?
+  /// Wrong PINs since the last right one or the last lock.
+  pinFailedAttempts      Int                          @default(0)
+  pinLockedUntil         DateTime?
+  /// How many times the PIN locked: each lock is longer (15 min, 1 hour, then 24 hours).
+  pinLockCount           Int                          @default(0)
+  /// A Team Lead, Manager or CEO checked the person on a call and opened a short window to set a new PIN.
+  pinSetupAllowedUntil   DateTime?
   lastSeenAt             DateTime?
   deletedAt              DateTime?
   createdAt              DateTime                     @default(now())

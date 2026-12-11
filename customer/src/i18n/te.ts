@@ -11,6 +11,7 @@ import { dec7sharedTe } from './dec7shared.te';
 import { dec10coTe } from './dec10co.te';
 import { dec7wizTe } from './dec7wiz.te';
 import { wizrefTe } from './wizref.te';
+import { pinTe } from './pin.te';
 import { wizjsTe } from './wizjs.te';
 import { wizbizTe } from './wizbiz.te';
 import { dec7jsTe } from './dec7js.te';
@@ -30,6 +31,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   ...dec10coTe,
   ...dec7wizTe,
   ...wizrefTe,
+  ...pinTe,
   ...wizjsTe,
   ...wizbizTe,
   ...dec7jsTe,
@@ -99,7 +101,7 @@ export const te: Partial<Record<MessageKey, string>> = {
 
   'reg.title': 'మీ రిజిస్ట్రేషన్ పూర్తి చేయండి',
   'reg.intro': '4 చిన్న స్టెప్‌లు. ప్రతి స్టెప్ పూర్తి చేయగానే సేవ్ అవుతుంది, కాబట్టి మధ్యలో ఆపి తర్వాత రావచ్చు.',
-  'reg.step1': '1. మీ అనుమతి',
+  'reg.step1': '1. మీ సమ్మతి',
   'reg.step2': '2. సెల్ఫీ',
   'reg.step3': '3. మీ నిబంధనలు మరియు పేమెంట్',
   'reg.step4': '3. {amount} చెల్లించండి',
@@ -110,14 +112,14 @@ export const te: Partial<Record<MessageKey, string>> = {
   'reg.notPaidYet': 'ఇంకా చెల్లించలేదు',
   'reg.confirming': 'చెల్లించారు — నిర్ధారణ అవుతోంది',
   'reg.lastTryFailed': 'చివరి ప్రయత్నం పూర్తి కాలేదు',
-  'reg.continueConsent': 'మీ అనుమతికి కొనసాగండి',
+  'reg.continueConsent': 'మీ సమ్మతికి కొనసాగండి',
   'reg.continueSelfie': 'సెల్ఫీకి కొనసాగండి',
   'reg.continueId': 'ID చెక్‌కు కొనసాగండి',
   'reg.continuePayment': 'పేమెంట్‌కు కొనసాగండి',
 
-  'consent.label': 'అనుమతి',
-  'consent.title': 'మీ అనుమతి',
-  'consent.intro': 'అవసరమైన వాటికి Laboura కు మీ అనుమతి కావాలి. మనసు మారితే తర్వాత మాకు కాల్ చేసి చెప్పవచ్చు.',
+  'consent.label': 'సమ్మతి',
+  'consent.title': 'మీ సమ్మతి',
+  'consent.intro': 'అవసరమైన వాటికి Laboura కు మీ సమ్మతి కావాలి. మనసు మారితే తర్వాత మాకు కాల్ చేసి చెప్పవచ్చు.',
   'consent.required': 'తప్పనిసరి',
   'consent.optional': 'ఇష్టమైతే',
 
@@ -604,7 +606,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'jobSeeker.aboveRange': 'మీ కనీస జీతం సాధారణ జీతం కంటే ఎక్కువ, కాబట్టి ఆఫర్లు తక్కువ రావచ్చు. మీ గ్యారంటీకి {max} లేదా అంతకంటే ఎక్కువ ఉన్న ఏ ఆఫర్ అయినా తగినదిగా లెక్కిస్తాం.',
   'jobSeeker.sectionLast': 'చివరి ప్రశ్న',
   'jobSeeker.save': 'సేవ్ చేసి కొనసాగండి',
-  'jobSeeker.nextSteps': '1. అనుమతి (మీరు ఒప్పుకునే వాటికి టిక్ పెట్టండి)\n2. లైవ్ కెమెరాతో సెల్ఫీ\n3. మీ గ్యారంటీ నిబంధనలు మరియు ₹499 పేమెంట్\n4. ID చెక్ (ఆధార్ QR లేదా వేరే ID)',
+  'jobSeeker.nextSteps': '1. సమ్మతి (మీరు ఒప్పుకునే వాటికి టిక్ పెట్టండి)\n2. లైవ్ కెమెరాతో సెల్ఫీ\n3. మీ గ్యారంటీ నిబంధనలు మరియు ₹499 పేమెంట్\n4. ID చెక్ (ఆధార్ QR లేదా వేరే ID)',
 
   'business.title': 'మీ వ్యాపారాన్ని రిజిస్టర్ చేయండి',
   'business.howItWorks': "రిజిస్టర్ అయిన తర్వాత: ఒప్పందంపై సంతకం చేయండి, మొదటి నియామకానికి ₹499 చెల్లించండి, మా టీమ్ మీ బిజినెస్‌ను చెక్ చేస్తుంది (మేము మీకు కాల్ చేయవచ్చు). తర్వాత మేము తగిన అభ్యర్థులను పంపుతాము.",
@@ -656,7 +658,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'referral.whatYouDo': 'మీరు ఏం చేస్తారు?',
   'referral.pin': 'మ్యాప్‌లో మీ లొకేషన్',
   'referral.save': 'సేవ్ చేసి కొనసాగండి',
-  'referral.nextSteps': '1. రెఫరల్ నిబంధనలు మరియు కాల్ రికార్డింగ్ అనుమతి\n2. లైవ్ కెమెరాతో సెల్ఫీ\n3. ID చెక్\n4. పేమెంట్ల కోసం మీ UPI ID (మీ ID లోని పేరుతో చెక్ చేస్తాం)',
+  'referral.nextSteps': '1. రెఫరల్ నిబంధనలు మరియు కాల్ రికార్డింగ్ సమ్మతి\n2. లైవ్ కెమెరాతో సెల్ఫీ\n3. ID చెక్\n4. పేమెంట్ల కోసం మీ UPI ID (మీ ID లోని పేరుతో చెక్ చేస్తాం)',
 
   'vacancy.title': 'ఖాళీ చేర్చండి',
   'vacancy.needBusiness': 'ముందు మీ వ్యాపార ప్రొఫైల్ ఎంచుకోండి (నా ప్రొఫైల్స్).',
@@ -707,11 +709,11 @@ export const te: Partial<Record<MessageKey, string>> = {
   'jsHome.finishTitle': 'మీ రిజిస్ట్రేషన్ పూర్తి చేయండి',
   'jsHome.stepPhone': 'మొబైల్ నంబర్ చెక్ అయింది',
   'jsHome.stepProfile': 'మీ వివరాలు',
-  'jsHome.stepConsent': 'అనుమతి',
+  'jsHome.stepConsent': 'సమ్మతి',
   'jsHome.stepSelfie': 'సెల్ఫీ',
   'jsHome.stepId': 'ID చెక్',
   'jsHome.stepPayment': 'నిబంధనలు మరియు {amount} పేమెంట్',
-  'jsHome.payLast': 'ముందు అనుమతి, సెల్ఫీ, తర్వాత పేమెంట్. మీ ID చెక్ చివరగా వస్తుంది, అది పాస్ అయ్యాకే మీ 30 రోజులు మొదలవుతాయి.',
+  'jsHome.payLast': 'ముందు సమ్మతి, సెల్ఫీ, తర్వాత పేమెంట్. మీ ID చెక్ చివరగా వస్తుంది, అది పాస్ అయ్యాకే మీ 30 రోజులు మొదలవుతాయి.',
   'jsHome.continue': 'కొనసాగండి',
   'jsHome.needHelp': 'సహాయం కావాలా? కాల్ అడగండి',
   'jsHome.confirmingTitle': 'చెల్లించారు — నిర్ధారణ అవుతోంది',
@@ -775,7 +777,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'refHome.pausedTitle': 'మీ రెఫరల్స్ ఆగాయి',
   'refHome.paused': 'ప్రస్తుతానికి కొత్త రెఫరల్స్ తీసుకోవడం లేదు. మీరు ఇప్పటికే సంపాదించిన డబ్బు మాత్రం చెల్లిస్తాం.',
   'refHome.finishTitle': 'మీ రిజిస్ట్రేషన్ పూర్తి చేయండి',
-  'refHome.stepTerms': 'నిబంధనలు మరియు అనుమతి',
+  'refHome.stepTerms': 'నిబంధనలు మరియు సమ్మతి',
   'refHome.stepUpi': 'పేమెంట్ల కోసం UPI ID',
   'refHome.shareTitle': 'మీ లింక్',
   'refHome.shareExplain': 'ఈ లింక్ లేదా QR కోడ్ షేర్ చేయండి. మీరు రెఫర్ చేసిన వ్యక్తి ఉద్యోగంలో చేరితే మీకు {amount} వస్తుంది.',
@@ -797,7 +799,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'refHome.taxNote': 'మీ సంవత్సర మొత్తం ₹20,000 దాటితే పన్ను కోత ఉండవచ్చు.',
   'refHome.documentsTitle': 'మీరు సంతకం చేసిన పత్రాలు',
   'refHome.viewTerms': 'రెఫరల్ నిబంధనలు ({date} న సంతకం)',
-  'refHome.viewConsent': 'అనుమతి కాపీ ({date} న సంతకం)',
+  'refHome.viewConsent': 'సమ్మతి కాపీ ({date} న సంతకం)',
 
   'refStage.registered': 'రిజిస్టర్ అయ్యారు',
   'refStage.paid': 'చెల్లించారు',
@@ -820,7 +822,7 @@ export const te: Partial<Record<MessageKey, string>> = {
   'help.doneNow': 'Laboura ఏజెంట్ త్వరలో మీకు కాల్ చేస్తారు.',
   'help.faqTitle': 'తరచుగా అడిగే ప్రశ్నలు',
   'help.faq1q': '₹499 ఎప్పుడు చెల్లించాలి?',
-  'help.faq1a': 'మీ అనుమతి మరియు సెల్ఫీ తర్వాత, ID చెక్ ముందు. పేమెంట్ నిర్ధారణ అయి మీ ID వెరిఫై అయినప్పుడు మీ 30 రోజులు మొదలవుతాయి.',
+  'help.faq1a': 'మీ సమ్మతి మరియు సెల్ఫీ తర్వాత, ID చెక్ ముందు. పేమెంట్ నిర్ధారణ అయి మీ ID వెరిఫై అయినప్పుడు మీ 30 రోజులు మొదలవుతాయి.',
   'help.faq2q': 'రీఫండ్ ఎప్పుడు వస్తుంది?',
   'help.faq2a': '30 రోజుల్లో మీకు తగిన ఉద్యోగం రాకపోతే, మరియు మీరు మా కాల్స్‌కు జవాబిచ్చి, తగిన ఆఫర్‌కు వద్దనకుండా, 48 గంటల్లో ఆఫర్‌లకు జవాబిచ్చి, ఇంటర్వ్యూకు వెళ్లి ఉంటే. ప్రతి రీఫండ్‌ను ఒక వ్యక్తి ఆమోదిస్తారు.',
   'help.faq3q': 'వ్యాపారం పేరు నాకు ఎందుకు కనపడదు?',

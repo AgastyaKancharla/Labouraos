@@ -22,6 +22,7 @@ import { CustomerLinkingService, LinkedProfile } from './customer-linking.servic
 import { customerPhoneHash, CustomerOtpLimiter, hashOf, OtpCaller } from './customer-otp-limiter.service';
 import { AppleIdTokenVerifier, ExternalIdentity, GoogleIdTokenVerifier } from './google-id-token.verifier';
 import { HUMAN_CHECK_PROVIDER, HumanCheckProvider } from './human-check.provider';
+import { customerPhoneUsable, pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** OTP provider purposes for the customer realm (stored on the OTP session; never the staff ones). */
@@ -120,6 +121,10 @@ export class CustomerSignInService {
     accountId: string | null,
   ) {
     if (!caller.installationId) throw installationRequired();
+    // PIN sign-in (owner, 10 Dec 2026): no customer codes at all until WhatsApp codes are approved.
+    if (pinSignInOn()) {
+      throw bad(CUSTOMER_ERROR_CODES.SIGN_IN_BY_PIN, 'Codes are off for now. Use your PIN.', HttpStatus.CONFLICT);
+    }
     // "Send by SMS" while SMS is off (production): a clear refusal before any limit is used.
     if (body?.channel === 'sms' && !smsCodesAvailable()) {
       throw bad(CUSTOMER_ERROR_CODES.SMS_NOT_AVAILABLE, SMS_NOT_AVAILABLE_MESSAGE, HttpStatus.CONFLICT);
@@ -481,9 +486,14 @@ export class CustomerSignInService {
     return row.id;
   }
 
+  /** A new session for this account on this phone (PIN sign-in uses it too). */
+  openSession(accountId: string, signedInWith: 'phone' | 'google' | 'apple' | 'pin', device: DeviceInput | undefined, ctx: RequestContext, linked: LinkedProfile[] = []) {
+    return this.sessionAnswer(accountId, signedInWith, device, ctx, linked);
+  }
+
   private async sessionAnswer(
     accountId: string,
-    signedInWith: 'phone' | 'google' | 'apple',
+    signedInWith: 'phone' | 'google' | 'apple' | 'pin',
     device: DeviceInput | undefined,
     ctx: RequestContext,
     linked: LinkedProfile[],
@@ -528,11 +538,16 @@ export class CustomerSignInService {
   async next(accountId: string): Promise<SignInNext> {
     const account = await this.prisma.customerAccount.findUniqueOrThrow({
       where: { id: accountId },
-      select: { phoneVerifiedAt: true, _count: { select: { profiles: { where: { status: 'active' } } } } },
+      select: { phone: true, phoneVerifiedAt: true, pinSetAt: true, _count: { select: { profiles: { where: { status: 'active' } } } } },
     });
-    if (!account.phoneVerifiedAt) return 'add_phone';
+    if (!customerPhoneUsable(account)) return 'add_phone';
     if (account._count.profiles === 0) return 'choose_role';
     return account._count.profiles === 1 ? 'home' : 'choose_profile';
+  }
+
+  /** Blocked or deleted accounts cannot sign in. */
+  async assertAccountUsable(accountId: string): Promise<void> {
+    return this.assertUsable(accountId);
   }
 
   private async assertUsable(accountId: string): Promise<void> {
@@ -627,8 +642,8 @@ export class CustomerSignInService {
   }
 
   private async verifiedPhone(accountId: string): Promise<string> {
-    const account = await this.prisma.customerAccount.findUniqueOrThrow({ where: { id: accountId }, select: { phone: true, phoneVerifiedAt: true } });
-    if (!account.phone || !account.phoneVerifiedAt) {
+    const account = await this.prisma.customerAccount.findUniqueOrThrow({ where: { id: accountId }, select: { phone: true, phoneVerifiedAt: true, pinSetAt: true } });
+    if (!account.phone || !customerPhoneUsable(account)) {
       throw bad(CUSTOMER_ERROR_CODES.PHONE_REQUIRED, 'Verify your mobile number first', HttpStatus.FORBIDDEN);
     }
     return account.phone;
@@ -660,8 +675,20 @@ export class CustomerSignInService {
       select: { id: true },
     });
     if (!session) {
-      throw bad(CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, 'Confirm with a fresh code sent to your mobile', HttpStatus.FORBIDDEN, { purpose });
+      throw bad(CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, pinSignInOn() ? 'Confirm with your PIN' : 'Confirm with a fresh code sent to your mobile', HttpStatus.FORBIDDEN, { purpose });
     }
+  }
+
+  /** Marks a fresh step-up on the session (after a right code, or a right PIN in pin mode). */
+  async markStepUp(sessionId: string, purpose: CustomerStepUpPurpose) {
+    const now = this.clock.now();
+    await this.prisma.customerSession.update({ where: { id: sessionId }, data: { stepUpAt: now, stepUpPurpose: purpose } });
+    return { purpose, validUntil: new Date(now.getTime() + CUSTOMER_STEP_UP_MINUTES * 60_000) };
+  }
+
+  /** Validates a step-up purpose from the request. */
+  stepUpPurpose(value: unknown): CustomerStepUpPurpose {
+    return this.purpose(value);
   }
 
   // ─── Changing the mobile (owner, 6 Dec 2026) ─────────────────────────
@@ -684,7 +711,7 @@ export class CustomerSignInService {
       data: { stepUpAt: null, stepUpPurpose: null },
     });
     if (used.count !== 1) {
-      throw bad(CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, 'Confirm with a fresh code sent to your mobile', HttpStatus.FORBIDDEN, { purpose });
+      throw bad(CUSTOMER_ERROR_CODES.STEP_UP_REQUIRED, pinSignInOn() ? 'Confirm with your PIN' : 'Confirm with a fresh code sent to your mobile', HttpStatus.FORBIDDEN, { purpose });
     }
   }
 

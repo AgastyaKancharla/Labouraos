@@ -24,7 +24,7 @@ describe('company details', () => {
   });
 
   it('shows the name, CIN and Grievance Officer on Privacy, hiding what is not set', async () => {
-    const api = fakeApi({ config: jest.fn(async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, otpTestMode: false, company })), signedCopies: jest.fn(async () => []) });
+    const api = fakeApi({ config: jest.fn(async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, company })), signedCopies: jest.fn(async () => []) });
     await renderWithApp(<Privacy />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: 'p-js' });
     expect(await screen.findByText('U78100KA2026PTC232414')).toBeTruthy();
     expect(screen.getByText('LABOURA PRIVATE LIMITED')).toBeTruthy();
@@ -34,7 +34,7 @@ describe('company details', () => {
   });
 
   it('falls back to how to reach us when no Grievance Officer is set', async () => {
-    const api = fakeApi({ config: jest.fn(async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, otpTestMode: false, company: { ...company, grievanceOfficer: { name: null, phone: null, email: null } } })), signedCopies: jest.fn(async () => []) });
+    const api = fakeApi({ config: jest.fn(async () => ({ googleSignIn: false, googleWebClientId: null, googleIosClientId: null, appleSignIn: false, otpTestMode: false, company: { ...company, grievanceOfficer: { name: null, phone: null, email: null } } })), signedCopies: jest.fn(async () => []) });
     await renderWithApp(<Privacy />, { api, account: account({ profiles: [jsProfile] }), activeProfileId: 'p-js' });
     expect(await screen.findByTestId('privacy-grievance')).toBeTruthy();
   });
