@@ -474,6 +474,11 @@ export class LeaveService {
    * advisory transaction lock, as payroll and payments use): two approvals for
    * the same person never read the same balance or write the same day at once.
    */
+  /** The same lock for callers outside this service (a request's count-and-reserve step); the lock ends with the transaction. */
+  async withLeaveLock<T>(staffId: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.underLeaveLock(staffId, work);
+  }
+
   private async underLeaveLock<T>(staffId: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(
       async (tx) => {

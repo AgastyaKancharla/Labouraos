@@ -138,6 +138,22 @@ describe('Menstrual leave', () => {
     expect(status.body).toMatchObject({ declared: true, eligible: true });
   });
 
+  it('two requests at the same moment for different dates in one month: one is taken, the other refused', async () => {
+    at(2032, 6, 1, 10);
+    const agent = await make('call_agent', 'MLC', lead.id, MAY_10);
+    await declare(agent).expect(201);
+    const dates = ['2032-06-02', '2032-06-03', '2032-06-04', '2032-06-07'];
+    const results = await Promise.all(dates.map((d) => menstrual(agent, d)));
+    expect(results.filter((r) => r.status === 201)).toHaveLength(1);
+    for (const r of results.filter((r) => r.status !== 201)) {
+      expect(r.status).toBe(409);
+      expect(r.body).toMatchObject({ code: 'MENSTRUAL_LEAVE_USED' });
+    }
+    const rows = await prisma.leaveRequest.findMany({ where: { staffId: agent.id, kind: 'menstrual' } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ status: 'approved', unpaidDays: 0 });
+  });
+
   it('is a full day, one date at a time, approved at once and paid, written on the record as its own kind', async () => {
     at(2032, 6, 1, 10);
     const agent = await make('call_agent', 'MLR', lead.id, MAY_10);
