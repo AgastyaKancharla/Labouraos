@@ -29,6 +29,9 @@ export interface MatchmakerChaseSweepResult {
  */
 @Injectable()
 export class MatchmakerChaseService {
+  /** Rows read per page when walking the backlog (a field so a test can make it small). */
+  protected batch = SWEEP_BATCH;
+
   private readonly logger = new Logger(MatchmakerChaseService.name);
 
   constructor(
@@ -76,51 +79,66 @@ export class MatchmakerChaseService {
   }
 
   private async createResultChases(now: Date): Promise<number> {
-    const waiting = await this.prisma.interview.findMany({
-      where: { status: 'confirmed', resultRecordedAt: null, slotEndsAt: { lte: now } },
-      select: { id: true, businessId: true, proposedByStaffId: true, slotEndsAt: true },
-      orderBy: { slotEndsAt: 'asc' },
-      take: SWEEP_BATCH,
-    });
-    const due = waiting.filter((w) => resultChaseFrom(w.slotEndsAt).getTime() <= now.getTime());
-    if (due.length === 0) return 0;
-    const had = await this.prisma.followUpTask.findMany({
-      where: { kind: INTERVIEW_RESULT_CHASE_KIND, relatedType: 'interview', relatedId: { in: due.map((d) => d.id) } },
-      select: { relatedId: true },
-    });
-    const done = new Set(had.map((h) => h.relatedId));
     const counts = await this.matchmakers();
     let created = 0;
-    for (const row of due) {
-      if (done.has(row.id)) continue;
-      created += await this.make(INTERVIEW_RESULT_CHASE_KIND, 'interview', row.id, row.businessId, resultChaseFrom(row.slotEndsAt), this.pick(counts, row.proposedByStaffId));
+    // Walks the whole backlog page by page (a cursor), so rows beyond the first page are never starved by older ones that already have a task.
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.prisma.interview.findMany({
+        where: { status: 'confirmed', resultRecordedAt: null, slotEndsAt: { lte: now } },
+        select: { id: true, businessId: true, proposedByStaffId: true, slotEndsAt: true },
+        orderBy: [{ slotEndsAt: 'asc' }, { id: 'asc' }],
+        take: this.batch,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      if (page.length === 0) break;
+      cursor = page[page.length - 1].id;
+      const due = page.filter((w) => resultChaseFrom(w.slotEndsAt).getTime() <= now.getTime());
+      if (due.length > 0) {
+        const had = await this.prisma.followUpTask.findMany({
+          where: { kind: INTERVIEW_RESULT_CHASE_KIND, relatedType: 'interview', relatedId: { in: due.map((d) => d.id) } },
+          select: { relatedId: true },
+        });
+        const done = new Set(had.map((h) => h.relatedId));
+        for (const row of due) {
+          if (done.has(row.id)) continue;
+          created += await this.make(INTERVIEW_RESULT_CHASE_KIND, 'interview', row.id, row.businessId, resultChaseFrom(row.slotEndsAt), this.pick(counts, row.proposedByStaffId));
+        }
+      }
+      if (page.length < this.batch) break;
     }
     return created;
   }
 
   private async createFeeChases(now: Date): Promise<number> {
     const windowEnd = new Date(now.getTime() - FEE_WINDOW_HOURS * HOUR_MS);
-    const unpaid = await this.prisma.placement.findMany({
-      where: {
-        status: 'awaiting_payment', paidAt: null, selectedAt: { not: null },
-        OR: [{ paymentDueAt: { lte: now } }, { paymentDueAt: null, selectedAt: { lte: windowEnd } }],
-      },
-      select: { id: true, businessId: true, createdByStaffId: true, paymentDueAt: true, selectedAt: true },
-      orderBy: { selectedAt: 'asc' },
-      take: SWEEP_BATCH,
-    });
-    if (unpaid.length === 0) return 0;
-    const had = await this.prisma.followUpTask.findMany({
-      where: { kind: FEE_CHASE_KIND, relatedType: 'placement', relatedId: { in: unpaid.map((u) => u.id) } },
-      select: { relatedId: true },
-    });
-    const done = new Set(had.map((h) => h.relatedId));
     const counts = await this.matchmakers();
     let created = 0;
-    for (const row of unpaid) {
-      if (done.has(row.id)) continue;
-      const dueAt = row.paymentDueAt ?? new Date((row.selectedAt as Date).getTime() + FEE_WINDOW_HOURS * HOUR_MS);
-      created += await this.make(FEE_CHASE_KIND, 'placement', row.id, row.businessId, dueAt, this.pick(counts, row.createdByStaffId));
+    let cursor: string | undefined;
+    for (;;) {
+      const page = await this.prisma.placement.findMany({
+        where: {
+          status: 'awaiting_payment', paidAt: null, selectedAt: { not: null },
+          OR: [{ paymentDueAt: { lte: now } }, { paymentDueAt: null, selectedAt: { lte: windowEnd } }],
+        },
+        select: { id: true, businessId: true, createdByStaffId: true, paymentDueAt: true, selectedAt: true },
+        orderBy: [{ selectedAt: 'asc' }, { id: 'asc' }],
+        take: this.batch,
+        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      });
+      if (page.length === 0) break;
+      cursor = page[page.length - 1].id;
+      const had = await this.prisma.followUpTask.findMany({
+        where: { kind: FEE_CHASE_KIND, relatedType: 'placement', relatedId: { in: page.map((u) => u.id) } },
+        select: { relatedId: true },
+      });
+      const done = new Set(had.map((h) => h.relatedId));
+      for (const row of page) {
+        if (done.has(row.id)) continue;
+        const dueAt = row.paymentDueAt ?? new Date((row.selectedAt as Date).getTime() + FEE_WINDOW_HOURS * HOUR_MS);
+        created += await this.make(FEE_CHASE_KIND, 'placement', row.id, row.businessId, dueAt, this.pick(counts, row.createdByStaffId));
+      }
+      if (page.length < this.batch) break;
     }
     return created;
   }
