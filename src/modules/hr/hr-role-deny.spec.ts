@@ -34,6 +34,11 @@ const ADMITTED = [
   'GET /hr/checklists',
   'GET /hr/people/',
   'GET /hr/people/:id',
+  // Week-1 certification (11 Dec 2026): HR starts, tests and passes new agents.
+  'GET /hr/certifications/',
+  'POST /hr/certifications/',
+  'GET /hr/certifications/:id',
+  'POST /hr/certifications/:id/decide',
   'PUT /hr/people/:id/profile',
   'PUT /hr/people/:id/documents/:kind',
   'POST /hr/people/:id/documents/:kind/file',

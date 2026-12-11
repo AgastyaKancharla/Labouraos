@@ -53,6 +53,7 @@ const DEFS: readonly Def[] = [
   { key: 'pf_enrolment', label: 'UAN active and KYC done (employee did it on UMANG; we keep only the UAN and KYC yes/no)', list: 'onboarding', kind: 'auto', allowNotNeeded: true, help: 'Mark it not needed while PF is off or does not apply.' },
   { key: 'esi_enrolment', label: 'ESI enrolment (ESI number recorded, within 10 days of joining)', list: 'onboarding', kind: 'auto', allowNotNeeded: true, help: 'Only if ESI applies to this person (the CA says who). Otherwise mark it not needed.' },
   { key: 'location_consent', label: 'Location policy signed (location only during the shift)', list: 'onboarding', kind: 'auto', roles: ['field_agent'], help: 'Signed on the policy sign-off once the CEO has approved the text.' },
+  { key: 'week1_certified', label: 'Week-1 training passed (quiz + 3 scored calls / 2 checked visits)', list: 'onboarding', kind: 'auto', roles: ['call_agent', 'field_agent'], help: 'HR passes the person on the Week 1 screen: the quiz, then 3 scored calls (call agents) or 2 checked visits (field agents).' },
   { key: 'first_day_training', label: 'First-day training done', list: 'onboarding', kind: 'manual' },
   { key: 'police_check', label: 'Police check (only if the owner says yes)', list: 'onboarding', kind: 'manual', optional: true, allowNotNeeded: true },
   // ---------------------------------------------------------------- exit (plan 4.9)
@@ -90,6 +91,8 @@ export interface ChecklistFacts {
   uanKycDone: boolean;
   /** A signed acceptance of the field location policy exists (`field_location_shift_only`). */
   locationConsentSigned: boolean;
+  /** A passed week-1 certification exists. */
+  week1Certified: boolean;
   hasEsiNumber: boolean;
   joiningFile: { required: number; done: number };
 }
@@ -220,6 +223,8 @@ export function buildChecklist(list: ChecklistList, facts: ChecklistFacts, store
             return facts.joiningFile.done >= facts.joiningFile.required;
           case 'pf_enrolment':
             return facts.hasUan && facts.uanKycDone;
+          case 'week1_certified':
+            return facts.week1Certified;
           case 'location_consent':
             return facts.locationConsentSigned;
           case 'esi_enrolment':
