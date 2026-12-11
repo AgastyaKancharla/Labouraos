@@ -24,6 +24,7 @@ export default function CHrInsurance() {
     void client.invalidateQueries({ queryKey: ['hr'] });
   };
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Could not save');
+  const hasActive = (query.data?.rows ?? []).some((r) => r.status === 'active');
   const add = useMutation({
     mutationFn: () => api.post('/hr/insurance/policies', { insurer: form.insurer, policyNumber: form.policyNumber, sumInsuredPaise: Math.round(Number(form.sumRupees.replace(/[^0-9.]/g, '')) * 100), startsOn: form.startsOn, renewsOn: form.renewsOn, note: form.note || undefined }),
     onSuccess: () => {
@@ -66,9 +67,11 @@ export default function CHrInsurance() {
       <TopBar eyebrow="CEO" title="Staff insurance" subtitle="The company's group accident policy. HR enrols people and records the nominee; HR never sees the amount." showSearch={false} />
       <DataTable caption="Group policies" columns={columns} rows={query.data?.rows} rowKey={(r) => r.id} loading={query.isPending} error={query.isError ? query.error : undefined} onRetry={() => void query.refetch()} emptyTitle="No group policy yet." emptyBody="Add the policy below, then HR can enrol people." pageSize={25} />
       <Card title="Add a policy">
+        <p>There is one group policy at a time. Adding a new policy ends the current one, and people must then be enrolled under the new one.</p>
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (hasActive && !window.confirm('This ends the current policy. People will need to be enrolled under the new one. Go on?')) return;
             add.mutate();
           }}
         >

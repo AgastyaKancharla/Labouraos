@@ -90,7 +90,7 @@ export function InsurancePanel({ personId, joinedOn }: { personId: string; joine
             options={d.availablePolicies.map((p) => ({ value: p.id, label: `${p.insurer} (ends ${p.policyNumberLast4})` }))}
             placeholder={null}
           />
-          <DateField label="Cover starts on" value={coveredFrom} onChange={setCoveredFrom} />
+          <DateField label="Cover starts on" value={coveredFrom} onChange={setCoveredFrom} disabled={Boolean(joinedOn)} hint={joinedOn ? 'Cover starts on the joining day.' : undefined} />
           <TextField label="Nominee name" value={nominee} onChange={setNominee} hint="Kept encrypted. Never type a phone or Aadhaar number." />
           <TextField label="Insurer's member number (optional)" value={memberRef} onChange={setMemberRef} />
           <Button type="submit" variant="primary" disabled={enrol.isPending || !coveredFrom}>
