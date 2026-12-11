@@ -15,6 +15,8 @@ export const HOUR_MS = 60 * 60 * 1000;
 export const DAY_MS = 24 * HOUR_MS;
 /** A fee unpaid for longer than this is "past the payment window" (the 24-hour window stays, owner decision 12 Dec 2026). */
 export const FEE_WINDOW_HOURS = 24;
+/** A result still missing this many hours after the slot ended is flagged to the lead views (owner decision 12 Dec 2026). */
+export const RESULT_AGE_FLAG_HOURS = 24;
 /** Lists show at most this many rows each; the counts are always the full numbers. */
 export const MATCHMAKER_LIST_LIMIT = 200;
 
@@ -84,7 +86,8 @@ export interface FeeUnpaidRow {
 }
 
 export interface MatchmakerWaitingCounts {
-  resultsWaiting: { count: number; chaseDueCount: number; oldestDays: number };
+  /** `olderThan24hCount`: slot ended more than 24 hours ago and still no result (the lead views flag these). */
+  resultsWaiting: { count: number; chaseDueCount: number; olderThan24hCount: number; oldestDays: number };
   feeUnpaid: { count: number; pastWindowCount: number; oldestDays: number };
 }
 
@@ -237,6 +240,7 @@ export async function matchmakerWaitingCounts(prisma: PrismaService, now: Date, 
     resultsWaiting: {
       count: waiting.length,
       chaseDueCount: waiting.filter((w) => resultChaseFrom(w.slotEndsAt).getTime() <= now.getTime()).length,
+      olderThan24hCount: waiting.filter((w) => now.getTime() - w.slotEndsAt.getTime() > RESULT_AGE_FLAG_HOURS * HOUR_MS).length,
       oldestDays: oldest(waiting.map((w) => w.slotEndsAt.getTime())),
     },
     feeUnpaid: {

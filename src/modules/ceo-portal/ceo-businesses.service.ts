@@ -1,4 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { effectiveResultSource, RESULT_SOURCE_AGENT_CALL } from '../vacancy/interview-result-source';
+import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { inPool } from './ceo-job-seekers.service';
 import { AuditHistoryRow, BUSINESS_HISTORY_ACTIONS, businessAuditHistoryRow } from './audit-history';
 import { averageDaysToFill, averageDaysToFillBy } from './days-to-fill';
@@ -809,8 +811,11 @@ export class CeoBusinessesService {
       this.prisma.interview.findMany({ where: scoped({ status: 'offered', replyDueAt: { gte: now }, needsNewTimeAt: null }), orderBy: { replyDueAt: 'asc' }, take: 200, include }),
       this.prisma.interview.count({ where: scoped({ status: 'no_show', slotStartsAt: { gte: new Date(now.getTime() - 7 * DAY_MS), lte: now } }) }),
     ]);
-    const agentIds = inRange.filter((i) => i.agentAttendanceRequired).map((i) => i.proposedByStaffId);
+    // 12 Dec 2026: who recorded each result (the agent or the field agent), so the lead sees how it was recorded.
+    const recorderIds = [...inRange, ...resultsPending].map((i) => i.resultRecordedByStaffId);
+    const agentIds = [...inRange.filter((i) => i.agentAttendanceRequired).map((i) => i.proposedByStaffId), ...recorderIds];
     const names = await this.staffNames(agentIds);
+    const matchmaker = await matchmakerWaitingCounts(this.prisma, now, { interview: scope, placement: scope ? { interview: scope } : undefined });
     const todayStart = new Date(now.getTime() - ((now.getTime() + 5.5 * 3600 * 1000) % DAY_MS));
     const todayEnd = new Date(todayStart.getTime() + DAY_MS - 1);
     const todays = await this.prisma.interview.count({ where: scoped({ slotStartsAt: { gte: todayStart, lte: todayEnd }, status: { notIn: ['cancelled', 'rescheduled', 'declined'] } }) });
@@ -836,6 +841,11 @@ export class CeoBusinessesService {
       overdue: !i.result && i.resultDueAt < now && !['rescheduled', 'cancelled'].includes(i.status) && !i.needsNewTimeAt,
       resultRequestSentAt: i.resultRequestSentAt?.toISOString() ?? null,
       resultRecordedAt: i.resultRecordedAt?.toISOString() ?? null,
+      // owner_link, owner_app, field_otp, agent_otp or agent_call; older rows read as owner_link or field_otp.
+      resultSource: effectiveResultSource(i),
+      resultRecordedBy: i.resultRecordedByStaffId ? (names.get(i.resultRecordedByStaffId) ?? null) : null,
+      // The agent's own note of a call-recorded result (agent_call only), for the lead to read.
+      resultNote: i.resultSource === RESULT_SOURCE_AGENT_CALL ? i.resultNote : null,
       offerSentAt: i.offerSentAt.toISOString(),
       replyDueAt: i.replyDueAt.toISOString(),
       candidateCheckAnswer: i.candidateCheckAnswer,
@@ -856,6 +866,12 @@ export class CeoBusinessesService {
         mismatches: mismatches.length,
         awaitingReply: awaiting.length,
         noShowsThisWeek: noShowsWeek,
+        // Counts and ages only (no rupees): results still missing more than 24 h after the slot, fees unpaid after 24 h.
+        resultsOlderThan24h: matchmaker.resultsWaiting.olderThan24hCount,
+        oldestResultWaitingDays: matchmaker.resultsWaiting.oldestDays,
+        feesUnpaid: matchmaker.feeUnpaid.count,
+        feesUnpaidPast24h: matchmaker.feeUnpaid.pastWindowCount,
+        oldestFeeUnpaidDays: matchmaker.feeUnpaid.oldestDays,
       },
       rows: inRange.map(map),
       resultsPending: resultsPending.map(map),

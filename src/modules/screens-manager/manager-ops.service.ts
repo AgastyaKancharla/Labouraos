@@ -11,6 +11,8 @@ import { RefundPriorityService } from '../refund-priority/refund-priority.servic
 import { FlagEscalationService } from '../requests/flag-escalation.service';
 import { NotificationService } from '../notification/notification.service';
 import { MONEY_FLAG_KINDS, flagTitle } from '../notification/notification.constants';
+import { interviewsOfPeople, placementsOfPeople, recentResults } from '../vacancy/matchmaker-oversight';
+import { FEE_WINDOW_HOURS, HOUR_MS, matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { DAY_MS, DateRange, average, countBy, istDayKey, istStartOfDay, percent } from '../ceo-portal/ceo-common';
 import { FOLLOW_UP_GROUPS } from '../ceo-portal/ceo-ops.service';
 import { ManagerTree, ManagerTreeService } from './manager-tree.service';
@@ -21,7 +23,7 @@ type Actor = { id: string; role: string };
 /** Flags a Manager may not close: anything about money or bypass goes to the CEO (MG-Flags). */
 export const CEO_FLAG_KINDS: readonly string[] = [...MONEY_FLAG_KINDS, 'bypass_suspected'];
 
-export const STUCK_KINDS = ['registrations', 'vacancies', 'interview_results', 'offers', 'no_vacancy'] as const;
+export const STUCK_KINDS = ['registrations', 'vacancies', 'interview_results', 'offers', 'no_vacancy', 'fees_unpaid'] as const;
 export type StuckKind = (typeof STUCK_KINDS)[number];
 
 const STUCK_TEXT: Record<StuckKind, string> = {
@@ -30,6 +32,7 @@ const STUCK_TEXT: Record<StuckKind, string> = {
   interview_results: "Interview results are overdue — call the owner for the result",
   offers: "Offers are waiting for the candidate's reply — call them",
   no_vacancy: 'Businesses with no vacancy since onboarding — plan a follow-up visit',
+  fees_unpaid: 'Selected candidates whose business has not paid the fee after 24 hours — call the owner and send the link again',
 };
 
 const BUSY = ['on_call', 'after_call_notes', 'on_visit', 'travelling'];
@@ -64,7 +67,7 @@ export class ManagerOpsService {
   private async stuckWork(tree: ManagerTree, now: Date) {
     const ids = this.some(tree.ids);
     const dayAgo = new Date(now.getTime() - DAY_MS);
-    const [regs, oldVacancies, overdue, offers, businesses] = await Promise.all([
+    const [regs, oldVacancies, overdue, offers, businesses, unpaidFees] = await Promise.all([
       this.prisma.jobSeeker.findMany({
         where: { registeredByStaffId: { in: ids }, status: { in: ['lead', 'consented', 'pending_activation'] }, paymentReceivedAt: null, anonymisedAt: null, createdAt: { lte: dayAgo, gte: new Date(now.getTime() - 30 * DAY_MS) } },
         select: { registeredByStaffId: true, status: true },
@@ -82,6 +85,11 @@ export class ManagerOpsService {
         where: { accountAgentId: { in: ids }, agreements: { some: {} }, vacancies: { none: {} }, anonymisedAt: null },
         select: { accountAgentId: true },
       }),
+      // 12 Dec 2026: a selected candidate whose fee is still unpaid after the 24-hour window. Never cancelled; it stays counted with its age.
+      this.prisma.placement.findMany({
+        where: { AND: [{ status: 'awaiting_payment', paidAt: null, selectedAt: { not: null, lt: new Date(now.getTime() - FEE_WINDOW_HOURS * HOUR_MS) } }, placementsOfPeople(ids)] },
+        select: { createdByStaffId: true, selectedAt: true, business: { select: { accountAgentId: true } } },
+      }),
     ]);
     const statusWords: Record<string, string> = { lead: 'before consent', consented: 'after consent, before paying', pending_activation: 'at payment' };
     const commonStop = countBy(regs, (r) => statusWords[r.status] ?? r.status)[0];
@@ -96,6 +104,13 @@ export class ManagerOpsService {
       { kind: 'interview_results' as StuckKind, label: 'Interview results overdue (owner)', count: overdue.length, why: overdue.length ? 'Agent calling the owner' : null, agentIds: uniq(overdue.map((i) => i.proposedByStaffId)) },
       { kind: 'offers' as StuckKind, label: "Offers waiting for the candidate's reply", count: offers.length, why: offers.some((o) => now.getTime() - o.offerSentAt.getTime() > DAY_MS) ? 'Reminder sent after 24 h' : null, agentIds: uniq(offers.map((o) => o.proposedByStaffId)) },
       { kind: 'no_vacancy' as StuckKind, label: 'Businesses with no vacancy after onboarding', count: businesses.length, why: businesses.length ? 'Follow-up visit due' : null, agentIds: uniq(businesses.map((b) => b.accountAgentId)) },
+      {
+        kind: 'fees_unpaid' as StuckKind,
+        label: 'Selected, fee unpaid after 24 h',
+        count: unpaidFees.length,
+        why: unpaidFees.length ? `Oldest ${Math.floor((now.getTime() - Math.min(...unpaidFees.map((p) => (p.selectedAt as Date).getTime()))) / DAY_MS)} days` : null,
+        agentIds: uniq(unpaidFees.map((p) => p.createdByStaffId ?? p.business.accountAgentId)),
+      },
     ];
   }
 
@@ -103,7 +118,7 @@ export class ManagerOpsService {
   async pipeline(actor: Actor, range: DateRange, now: Date) {
     const tree = await this.tree.load(actor.id);
     const ids = this.some(tree.ids);
-    const [counts, near, stuck, vacancies] = await Promise.all([
+    const [counts, near, stuck, vacancies, matchmaker, recent] = await Promise.all([
       this.tree.counts(tree.ids, range),
       this.priority.list({ id: actor.id, role: 'manager' }, {}, now),
       this.stuckWork(tree, now),
@@ -123,6 +138,10 @@ export class ManagerOpsService {
           _count: { select: { candidateIntroductions: true, placements: true } },
         },
       }),
+      // 12 Dec 2026 (matchmaker console): counts and ages of waiting results and unpaid selections in his tree (no rupees),
+      // and who recorded each result lately and how.
+      matchmakerWaitingCounts(this.prisma, now, { interview: interviewsOfPeople(ids), placement: placementsOfPeople(ids) }),
+      recentResults(this.prisma, now, interviewsOfPeople(ids)),
     ]);
     const seekerIds = near.rows.filter((r) => r.kind === 'job_seeker').map((r) => r.id);
     const interviews = seekerIds.length
@@ -175,6 +194,7 @@ export class ManagerOpsService {
         })),
       },
       stuck: stuck.map(({ agentIds, ...rest }) => ({ ...rest, agents: agentIds.length })),
+      matchmaker: { counts: matchmaker, recentResults: recent },
       oldestVacancies: vacancies.map((v) => ({
         id: v.id,
         code: v.code,

@@ -36,6 +36,8 @@ export interface PipelineResponse {
     }[];
   };
   stuck: { kind: string; label: string; count: number; why: string | null; agents: number }[];
+  /** 12 Dec 2026: counts and ages of waiting results and unpaid fees in his tree, and who recorded each result lately. */
+  matchmaker?: MatchmakerView;
   oldestVacancies: {
     id: string;
     code: string;
