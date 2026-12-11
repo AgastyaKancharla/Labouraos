@@ -15,6 +15,8 @@ const facts = (over: Partial<ChecklistFacts> = {}): ChecklistFacts => ({
   hasUan: false,
   uanKycDone: false,
   locationConsentSigned: false,
+  insurancePolicyActive: false,
+  insuranceEnrolled: false,
   hasEsiNumber: false,
   joiningFile: { required: 10, done: 10 },
   ...over,
@@ -108,5 +110,18 @@ describe('staff checklist rules', () => {
     const soon = buildChecklist('onboarding', facts({ joinedOn: d('2026-12-12') }), [], cal, NOW);
     expect(step(soon, 'esi_enrolment')).toMatchObject({ dueOn: '2026-12-22', daysLeft: 2, late: false });
     expect(step(soon, 'bank_account_set').daysLeft).toBeNull();
+  });
+
+  it('asks the insurance steps only while the company has an active group policy', () => {
+    const none = buildChecklist('onboarding', facts(), [], cal, NOW);
+    expect(step(none, 'insurance_enrolled')).toMatchObject({ state: 'open', required: false });
+    const active = buildChecklist('onboarding', facts({ insurancePolicyActive: true }), [], cal, NOW);
+    expect(step(active, 'insurance_enrolled')).toMatchObject({ state: 'open', required: true });
+    const enrolled = buildChecklist('onboarding', facts({ insurancePolicyActive: true, insuranceEnrolled: true }), [], cal, NOW);
+    expect(step(enrolled, 'insurance_enrolled').state).toBe('done');
+    const exit = buildChecklist('exit', facts({ insurancePolicyActive: true }), [], cal, NOW);
+    expect(step(exit, 'insurance_ended')).toMatchObject({ state: 'open', required: true, kind: 'manual' });
+    const exitNone = buildChecklist('exit', facts(), [], cal, NOW);
+    expect(step(exitNone, 'insurance_ended').required).toBe(false);
   });
 });

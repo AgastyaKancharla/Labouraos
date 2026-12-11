@@ -4973,3 +4973,49 @@ model HrJoinerRequest {
   @@index([status])
   @@index([candidateId])
 }
+
+/// Group personal accident insurance (11 Dec 2026): one company policy, the same sum insured for each person. The policy
+/// number is kept encrypted (last 4 for display). HR never sees the sum insured.
+model GroupInsurancePolicy {
+  id                 String   @id @default(uuid())
+  /// group_personal_accident
+  kind               String   @default("group_personal_accident")
+  insurer            String
+  policyNumberEnc    String
+  policyNumberLast4  String
+  /// Per person, in paise.
+  sumInsuredPaise    Int
+  startsOn           DateTime @db.Date
+  renewsOn           DateTime @db.Date
+  /// active, ended
+  status             String   @default("active")
+  note               String?
+  createdByStaffId   String
+  updatedByStaffId   String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  members            StaffInsuranceMember[]
+
+  @@index([status, renewsOn])
+}
+
+/// One person's cover under a group policy. The nominee's name and the insurer's member reference are encrypted and
+/// cleared 12 months after the cover ends (lawyer to confirm).
+model StaffInsuranceMember {
+  id               String               @id @default(uuid())
+  policyId         String
+  policy           GroupInsurancePolicy @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  staffId          String
+  memberRefEnc     String?
+  memberRefLast4   String?
+  nomineeNameEnc   String?
+  coveredFrom      DateTime             @db.Date
+  coveredTo        DateTime?            @db.Date
+  createdByStaffId String
+  updatedByStaffId String?
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@unique([policyId, staffId])
+  @@index([staffId])
+}

@@ -223,7 +223,7 @@ export class HrChecklistService {
   /** Both lists for each person, from a handful of queries (not one per person). */
   private async viewsFor(people: PersonRow[], now: Date): Promise<Map<string, Record<ChecklistList, ChecklistView>>> {
     const ids = people.map((p) => p.id);
-    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned] = await Promise.all([
+    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned, insurancePolicy, insuranceMembers] = await Promise.all([
       this.prisma.staffDocument.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, kind: true, status: true, note: true, expiresOn: true, checkedAt: true } }),
       this.prisma.staffProfile.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, dateOfBirth: true, emergencyNameEnc: true, emergencyPhoneEnc: true, uan: true, uanKycDone: true, esiNumber: true } }),
       this.prisma.staffDevice.findMany({ where: { staffId: { in: ids }, status: 'approved' }, select: { staffId: true } }),
@@ -232,6 +232,8 @@ export class HrChecklistService {
       this.prisma.staffChecklistItem.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, list: true, key: true, status: true, note: true, onDate: true, doneAt: true } }),
       this.calendar(now),
       this.locationPolicySigners(ids),
+      this.prisma.groupInsurancePolicy.count({ where: { status: 'active' } }),
+      this.prisma.staffInsuranceMember.findMany({ where: { staffId: { in: ids }, coveredTo: null, nomineeNameEnc: { not: null }, policy: { status: 'active' } }, select: { staffId: true } }),
     ]);
     const docsBy = new Map<string, DocRow[]>();
     for (const d of docs) docsBy.set(d.staffId, [...(docsBy.get(d.staffId) ?? []), d]);
@@ -242,6 +244,7 @@ export class HrChecklistService {
     const storedBy = new Map<string, StoredStep[]>();
     for (const s of stored) storedBy.set(`${s.staffId}:${s.list}`, [...(storedBy.get(`${s.staffId}:${s.list}`) ?? []), s]);
 
+    const insuredSet = new Set(insuranceMembers.map((m) => m.staffId));
     const out = new Map<string, Record<ChecklistList, ChecklistView>>();
     for (const p of people) {
       const profile = profileBy.get(p.id);
@@ -257,6 +260,8 @@ export class HrChecklistService {
         hasUan: Boolean(profile?.uan),
         uanKycDone: Boolean(profile?.uanKycDone),
         locationConsentSigned: locationSigned.has(p.id),
+        insurancePolicyActive: insurancePolicy > 0,
+        insuranceEnrolled: insuredSet.has(p.id),
         hasEsiNumber: Boolean(profile?.esiNumber),
         joiningFile: { required: file.requiredCount, done: file.requiredDone },
       };
