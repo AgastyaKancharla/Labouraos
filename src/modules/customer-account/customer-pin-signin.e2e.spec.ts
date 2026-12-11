@@ -49,7 +49,8 @@ describe('Customer PIN sign-in', () => {
   });
 
   afterAll(async () => {
-    process.env.CUSTOMER_SIGNIN_MODE = savedMode;
+    if (savedMode === undefined) delete process.env.CUSTOMER_SIGNIN_MODE;
+    else process.env.CUSTOMER_SIGNIN_MODE = savedMode;
     const accounts = await prisma.customerAccount.findMany({ where: { phone: { in: phones } }, select: { id: true } });
     const ids = accounts.map((a) => a.id);
     await prisma.signupTracker.deleteMany({ where: { accountId: { in: ids } } });
@@ -150,7 +151,7 @@ describe('Customer PIN sign-in', () => {
     const set = await json(http().post(`${API}/auth/pin/set`)).send({ phone, pin: '7315', device: device() }).expect(200);
     const token = set.body.accessToken as string;
     const res = await auth(http().post(`${API}/me/register/job-seeker`), token).send({
-      name: 'Pin Seeker', gender: 'female', locality: 'Indiranagar', pincode: '560038', latitude: 12.9784, longitude: 77.6408,
+      name: 'Pin Seeker', messageLanguage: 'kn', gender: 'female', locality: 'Indiranagar', pincode: '560038', latitude: 12.9784, longitude: 77.6408,
       travelDistanceKm: 10, trades: [{ trade: 'Housekeeping', yearsExperience: 2 }], availableFrom: '2026-12-20', lookingSince: '2026-11-01',
       minSalary: 1500000, maxSalary: 2000000, salaryPeriod: 'monthly', shiftPreference: 'any', jobType: 'full_time',
       spokenLanguages: ['Kannada'], dateOfBirth: '1995-05-17', bestTimeToCall: '09-21',
@@ -158,5 +159,25 @@ describe('Customer PIN sign-in', () => {
     const seeker = await prisma.jobSeeker.findUniqueOrThrow({ where: { code: res.body.code } });
     expect(seeker.phone).toBe(`+91${phone}`);
     expect(seeker.phoneVerified).toBe(false);
+  });
+
+  it('registers a business and a referral partner without a code; neither number counts as checked', async () => {
+    const bizPhone = newPhone();
+    const biz = await json(http().post(`${API}/auth/pin/set`)).send({ phone: bizPhone, pin: '8264', device: device() }).expect(200);
+    const bizRes = await auth(http().post(`${API}/me/register/business`), biz.body.accessToken as string).send({
+      name: `Pin Bakery ${bizPhone.slice(-4)}`, contactPersonName: 'Lakshmi', contactPersonRole: 'owner', businessType: 'bakery',
+      locality: 'Jayanagar', pincode: '560041', latitude: 12.93, longitude: 77.58, noDocuments: true,
+      visitPreferredAt: new Date(Date.now() + 86_400_000).toISOString(), contactMe: true,
+    }).expect(201);
+    const business = await prisma.business.findUniqueOrThrow({ where: { code: bizRes.body.code } });
+    expect(business.phoneVerified).toBe(false);
+
+    const refPhone = newPhone();
+    const ref = await json(http().post(`${API}/auth/pin/set`)).send({ phone: refPhone, pin: '9175', device: device() }).expect(200);
+    const refRes = await auth(http().post(`${API}/me/register/referral`), ref.body.accessToken as string)
+      .send({ name: 'Pin Partner', type: 'individual', individualRole: 'auto_driver', whatsappPhone: refPhone, language: 'kn', locality: 'Jayanagar', pincode: '560041' })
+      .expect(201);
+    const referral = await prisma.referral.findUniqueOrThrow({ where: { code: refRes.body.code } });
+    expect(referral.phoneVerified).toBe(false);
   });
 });

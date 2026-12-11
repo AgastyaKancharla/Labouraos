@@ -247,6 +247,7 @@ export class JobSeekerService {
       dto,
       policy.adultMinimumAge,
       now,
+      { otpRequired: !byPin },
     );
     const phone = form.phone;
 
