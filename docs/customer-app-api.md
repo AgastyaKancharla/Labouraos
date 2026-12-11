@@ -142,7 +142,14 @@ Response:
   "referralLeads": false,
   "workerLeftReports": false,
   "smsCodes": true,
-  "support": { "phone": "+91 80 4567 8900", "email": "help@laboura.com" }
+  "support": { "phone": "+91 80 4567 8900", "email": "help@laboura.com" },
+  "company": {
+    "legalName": "LABOURA PRIVATE LIMITED",
+    "cin": "U78100KA2026PTC232414",
+    "registeredOffice": null,
+    "gstin": null,
+    "grievanceOfficer": { "name": null, "phone": null, "email": null }
+  }
 }
 ```
 
@@ -159,6 +166,10 @@ server (`SMS_PROVIDER_MODE=off`, production), when such a request answers `409 S
 `support` (owner, 7 Dec 2026): "Contact Laboura" — `SUPPORT_PHONE` / `SUPPORT_EMAIL` on the server; each is `null` when
 unset or when it does not look like a phone number (8–15 digits, optional leading `+`, spaces or dashes) or an email,
 and the app then hides that way of contact.
+`company` (10 Dec 2026): the registered company and its Grievance Officer, for the app's Privacy and Help
+screens, receipts and the "Paid to" line. The CEO's Settings win; otherwise `COMPANY_LEGAL_NAME`, `COMPANY_CIN`,
+`COMPANY_ADDRESS`, `COMPANY_GSTIN`, `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_PHONE`, `GRIEVANCE_OFFICER_EMAIL`.
+Every field but `legalName` is `null` when not set, and the app hides it.
 
 ---
 

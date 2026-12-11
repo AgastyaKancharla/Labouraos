@@ -8,6 +8,7 @@ import { dec6v3bTa } from './dec6v3b.ta';
 import { dec4IvTa } from './dec4iv.ta';
 import { appv3Ta } from './appv3.ta';
 import { dec7sharedTa } from './dec7shared.ta';
+import { dec10coTa } from './dec10co.ta';
 import { dec7wizTa } from './dec7wiz.ta';
 import { wizrefTa } from './wizref.ta';
 import { pinTa } from './pin.ta';
@@ -27,6 +28,7 @@ export const ta: Partial<Record<MessageKey, string>> = {
   ...dec4IvTa,
   ...appv3Ta,
   ...dec7sharedTa,
+  ...dec10coTa,
   ...dec7wizTa,
   ...wizrefTa,
   ...pinTa,

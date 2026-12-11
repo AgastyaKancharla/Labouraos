@@ -54,7 +54,7 @@ export interface ReceiptRow {
 }
 
 /** A plain A4 receipt for expo-print (all values escaped). */
-export function receiptHtml(input: { title: string; received: string; amount: string; words: string; rows: ReceiptRow[]; notes: string[] }): string {
+export function receiptHtml(input: { brand?: string; brandLines?: string[]; title: string; received: string; amount: string; words: string; rows: ReceiptRow[]; notes: string[] }): string {
   const rows = input.rows.map((r) => `<tr><td>${escapeHtml(r.label)}</td><td>${escapeHtml(r.value)}</td></tr>`).join('');
   const notes = input.notes.map((n) => `<p class="note">${escapeHtml(n)}</p>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -65,7 +65,7 @@ h1{font-size:18px;margin:24px 0 4px;color:#1C9A6C}
 .words{color:#5A6785;margin-bottom:18px}
 table{width:100%;border-collapse:collapse}td{padding:10px 0;border-bottom:1px solid #E2E7F3;vertical-align:top}
 td:first-child{color:#5A6785;width:40%}.note{color:#5A6785;font-size:12px;margin:6px 0}
-</style></head><body><div class="brand">Laboura Private Limited</div><div>${escapeHtml(input.title)}</div>
+</style></head><body><div class="brand">${escapeHtml(input.brand || 'Laboura Private Limited')}</div>${(input.brandLines ?? []).map((l) => `<div class="note">${escapeHtml(l)}</div>`).join('')}<div>${escapeHtml(input.title)}</div>
 <h1>${escapeHtml(input.received)}</h1><div class="amount">${escapeHtml(input.amount)}</div><div class="words">${escapeHtml(input.words)}</div>
 <table>${rows}</table>${notes}</body></html>`;
 }

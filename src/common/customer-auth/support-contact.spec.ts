@@ -22,12 +22,12 @@ describe('supportContact', () => {
     expect(supportContact({ SUPPORT_EMAIL: 'a b@laboura.com' }).email).toBeNull();
   });
 
-  it('is on the public config answer', () => {
+  it('is on the public config answer', async () => {
     const before = { phone: process.env.SUPPORT_PHONE, email: process.env.SUPPORT_EMAIL };
     process.env.SUPPORT_PHONE = '+91 80 4567 8900';
     delete process.env.SUPPORT_EMAIL;
     try {
-      const config = new CustomerAuthController({} as never, {} as never).config();
+      const config = await new CustomerAuthController({} as never, {} as never).config();
       expect(config.support).toEqual({ phone: '+91 80 4567 8900', email: null });
     } finally {
       if (before.phone === undefined) delete process.env.SUPPORT_PHONE;

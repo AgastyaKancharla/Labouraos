@@ -54,6 +54,6 @@ wm=Image.open('/home/claude/labouraos/customer/assets/wordmark.png').convert('RG
 ww=520; wm=wm.resize((ww,int(wm.height*ww/wm.width)),Image.LANCZOS)
 fg.paste(wm,(430,150),wm)
 f=ImageFont.truetype(PLEX500,34)
-d.text((434,150+wm.height+30),'Verified jobs and staff in Bengaluru',font=f,fill='white')
+d.text((434,150+wm.height+30),'Verified jobs and staff, now in 8 states across India',font=f,fill='white')
 fg.save('/tmp/store/feature-graphic.png')
 print('ok', Image.open('/tmp/store/phone-1.jpg').size, wm.size)

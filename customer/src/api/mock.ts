@@ -470,7 +470,7 @@ export function mockCustomerApi({ latencyMs = 250, persist }: { latencyMs?: numb
   const same = (a: DetailsValue | undefined, b: DetailsValue | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
   return {
-    config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true, support: { phone: null, email: null } }),
+    config: () => wait({ googleSignIn: true, googleWebClientId: null, googleIosClientId: null, appleSignIn: true, otpTestMode: true, referralLeads: true, workerLeftReports: true, support: { phone: null, email: null }, company: { legalName: 'LABOURA PRIVATE LIMITED', cin: 'U78100KA2026PTC232414', registeredOffice: null, gstin: null, grievanceOfficer: { name: null, phone: null, email: null } } }),
 
     sendSignInOtp: (phone) =>
       wait(() => {

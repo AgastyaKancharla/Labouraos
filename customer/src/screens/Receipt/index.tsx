@@ -14,6 +14,7 @@ import { formatStampIst } from '@/lib/format';
 import { colors, fonts, radius, shadow } from '@/theme';
 import { openSecureSheet } from '@/sheet/openSheet';
 import { useSupport } from '../shared/useSupport';
+import { companyLines, useCompany } from '../shared/useCompany';
 import { receiptHtml, rupeesExact, rupeesInWords, type ReceiptRow } from './receipt';
 
 type Paid = PaymentsView['paid'][number];
@@ -52,6 +53,7 @@ export default function Receipt() {
   const payments = useQuery({ queryKey: queryKeys.payments(profileId), queryFn: () => api.payments(profileId), enabled: !!profileId });
   const details = useQuery({ queryKey: ['details', profileId], queryFn: () => api.profileDetails(profileId), enabled: !!profileId && activeProfile?.kind === 'job_seeker' });
   const support = useSupport();
+  const company = useCompany();
   const [pdfError, setPdfError] = useState(false);
   const [busy, setBusy] = useState(false);
   const p: Paid | undefined = payments.data?.paid.find((x) => x.id === params.paymentId);
@@ -98,7 +100,7 @@ export default function Receipt() {
   ];
   const pdfRows: ReceiptRow[] = rows.map((r) => ({ label: r.en, value: r.key === 'for' ? r.en : r.key === 'gst' ? 'Not charged' : r.value.replace('\n', ', ') }));
   const pdf = () =>
-    receiptHtml({ title: 'Receipt', received: 'Payment received', amount: rupeesExact(p.amountPaise), words: rupeesInWords(p.amountPaise), rows: pdfRows, notes: [...(support.email ? [support.email] : []), ...(isJs ? ['GST is not charged on the registration fee.'] : []), 'Computer-generated receipt; no signature needed.'] });
+    receiptHtml({ brand: company.legalName, brandLines: companyLines(company, { cin: 'CIN', gstin: 'GSTIN' }), title: 'Receipt', received: 'Payment received', amount: rupeesExact(p.amountPaise), words: rupeesInWords(p.amountPaise), rows: pdfRows, notes: [...(support.email ? [support.email] : []), ...(isJs ? ['GST is not charged on the registration fee.'] : []), 'Computer-generated receipt; no signature needed.'] });
   const text = [`Laboura · ${t('receipt.received')}`, rupeesExact(p.amountPaise), ...rows.map((r) => `${r.label}: ${r.value.replace('\n', ', ')}`)].join('\n');
 
   const download = async () => {
@@ -120,7 +122,12 @@ export default function Receipt() {
       {header}
       <Screen>
         <View style={styles.paper}>
-          <Text style={styles.brand}>Laboura Private Limited</Text>
+          <Text style={styles.brand} testID="receipt-brand">{company.legalName}</Text>
+          {companyLines(company, { cin: t('company.cin'), gstin: t('company.gstin') }).map((line) => (
+            <Text key={line} variant="small" style={styles.brandLine}>
+              {line}
+            </Text>
+          ))}
           <View style={styles.receivedRow}>
             <Icon name="check" size={18} color={colors.green} />
             <Text style={styles.received}>{t('receipt.received')}</Text>
@@ -164,6 +171,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   paper: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 20, gap: 6, ...shadow.card },
   brand: { fontFamily: fonts.display800, fontSize: 22, color: colors.navy },
+  brandLine: { color: colors.soft },
   receivedRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 14 },
   received: { fontFamily: fonts.body700, color: colors.green },
   amount: { fontFamily: fonts.display800, fontSize: 34, color: colors.navy },

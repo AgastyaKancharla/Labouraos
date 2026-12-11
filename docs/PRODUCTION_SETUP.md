@@ -194,6 +194,8 @@ Render now asks for every setting that has no value in the file. Fill them in no
 | `COMPANY_LEGAL_NAME` | The company's registered name, like `Laboura Private Limited` (open question 6) | Yes (invoices then print `Laboura Private Limited`) |
 | `COMPANY_ADDRESS` | The registered office address, one line (open question 6) | Yes, until known |
 | `COMPANY_GSTIN` | The 15-character GSTIN, once issued | Yes, until issued |
+| `COMPANY_CIN` | The Corporate Identity Number, like `U78100KA2026PTC232414` | Yes, until known (the app then hides it) |
+| `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | The Grievance Officer shown in the customer app (IT Rules 2021). Phone optional | Yes, until named (the app then says how to reach us instead) |
 | `COMPANY_UPI_VPA` | The company's UPI ID from the bank, like `laboura@icici` (open question 5) | Yes, but payment links are refused until it is set |
 | `COMPANY_UPI_PAYEE_NAME` | The account name as registered with the bank | Yes, same as above |
 | `ALERT_WEBHOOK_URL` | A Slack (or similar) incoming-webhook address for error alerts | Yes (alerts then only go to the logs) |
@@ -495,6 +497,8 @@ Every setting production uses, grouped. `render.production.yaml` holds the fixed
 | `COMPANY_LEGAL_NAME` | Printed on invoices (the CEO's Settings value wins when set) | typed | no | No |
 | `COMPANY_ADDRESS` | The registered office, on invoices | typed | no | No |
 | `COMPANY_GSTIN` | The GSTIN, once issued | typed | no | No |
+| `COMPANY_CIN` | The Corporate Identity Number; the app's Privacy, Help and receipts (Settings value wins) | typed | no | No |
+| `GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, `GRIEVANCE_OFFICER_PHONE` | The Grievance Officer in the app (Settings value wins) | typed | no | No |
 | `COMPANY_UPI_VPA` | The company UPI ID: every payment link and QR code pays into it | typed | no | No, but every payment link is refused until set, and `/health` says "UPI collection not configured" |
 | `COMPANY_UPI_PAYEE_NAME` | The name payers see in their UPI app | typed | no | No, same |
 | `ALERT_WEBHOOK_URL` | Where error alerts are posted (Slack or similar) | typed | **yes** (anyone with it can post) | No |
@@ -628,7 +632,7 @@ Up to here production may hold **no** real record. Tick every line before the fi
 - [ ] The GitHub repository is **private** (DEPLOY.md "Before any real data"). Today it is public (open question 12).
 
 **Company, money and rules**
-- [ ] `COMPANY_LEGAL_NAME`, `COMPANY_GSTIN` (once issued) and `COMPANY_ADDRESS` are the real values, otherwise invoices print placeholders. Company details on C-Privacy are filled (F3).
+- [ ] `COMPANY_LEGAL_NAME` (`LABOURA PRIVATE LIMITED`), `COMPANY_CIN` (`U78100KA2026PTC232414`), `COMPANY_GSTIN` (once issued) and `COMPANY_ADDRESS` are the real values, otherwise invoices print placeholders. The Grievance Officer is set (`GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, or C-Privacy in Settings). Company details on C-Privacy are filled (F3).
 - [ ] `COMPANY_UPI_VPA` and `COMPANY_UPI_PAYEE_NAME` are set; `/health` no longer says "UPI collection not configured".
 - [ ] **Pricing & policy matches the owner's current rules** (F1): 15%, GST 0, referral ₹150, joining reward ₹0, no-bypass penalty 50% on top of the fee (owner 5 Dec), first hire ₹499 / 15 days / 2. Trades, areas and minimum wage compared with the test server.
 - [ ] The **go-live date** is set (F2).

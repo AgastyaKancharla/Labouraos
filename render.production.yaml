@@ -144,6 +144,14 @@ services:
         sync: false
       - key: COMPANY_GSTIN
         sync: false
+      - key: COMPANY_CIN
+        sync: false
+      - key: GRIEVANCE_OFFICER_NAME
+        sync: false
+      - key: GRIEVANCE_OFFICER_EMAIL
+        sync: false
+      - key: GRIEVANCE_OFFICER_PHONE
+        sync: false
       - key: COMPANY_ADDRESS
         sync: false
       - key: COMPANY_UPI_VPA

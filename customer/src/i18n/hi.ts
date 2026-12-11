@@ -8,6 +8,7 @@ import { dec6v3bHi } from './dec6v3b.hi';
 import { dec4IvHi } from './dec4iv.hi';
 import { appv3Hi } from './appv3.hi';
 import { dec7sharedHi } from './dec7shared.hi';
+import { dec10coHi } from './dec10co.hi';
 import { dec7wizHi } from './dec7wiz.hi';
 import { wizrefHi } from './wizref.hi';
 import { pinHi } from './pin.hi';
@@ -27,6 +28,7 @@ export const hi: Partial<Record<MessageKey, string>> = {
   ...dec4IvHi,
   ...appv3Hi,
   ...dec7sharedHi,
+  ...dec10coHi,
   ...dec7wizHi,
   ...wizrefHi,
   ...pinHi,

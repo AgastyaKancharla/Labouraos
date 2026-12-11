@@ -15,6 +15,7 @@ import { formatDayIst } from '@/lib/format';
 import { colors, fonts, radius, type Accent } from '@/theme';
 import { ContactSheet, type ContactTopic } from '../shared/ContactSheet';
 import { callUrl, openUrl, useSupport } from '../shared/useSupport';
+import { AboutLaboura, GrievanceOfficer } from '../shared/CompanyInfo';
 
 /** "Problem with this?" buttons send the older call-back topic names: they pick the Contact sheet's topic. */
 const CONTACT_TOPIC: Record<string, ContactTopic> = { registration: 'details', payment: 'payment', interview: 'interview', refund: 'payment', business: 'vacancy', referral: 'referral', profile_change: 'details', other: 'other' };
@@ -144,6 +145,8 @@ export default function Help() {
           {t('help.fraudNote')}{' '}
           <Text style={styles.link} onPress={() => setSheet({ topic: 'fraud' })} accessibilityRole="link">{t('contact.topic.fraud')}</Text>
         </Text>
+        <GrievanceOfficer title={t('privacy.grievanceTitle')} fallback={t('privacy.grievanceFallback')} />
+        <AboutLaboura />
       </Screen>
       <ContactSheet visible={Boolean(sheet)} topic={sheet?.topic} onClose={() => setSheet(null)} code={activeProfile?.code ?? ''} />
     </View>

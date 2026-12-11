@@ -68,15 +68,56 @@ export function legalNumbersFrom(policy: PricingPolicy): LegalNumbers {
   };
 }
 
+/** prisma: PricingPolicy.companyLegalName @default. */
+const SETTINGS_DEFAULT_LEGAL_NAME = 'Laboura Private Limited';
+
+/** A setting's text, or null when it is not set (blank counts as not set). */
+function envText(key: string): string | null {
+  const v = process.env[key]?.trim();
+  return v ? v : null;
+}
+
+/** The CEO's Settings value wins; the server setting is the fallback; blank is "not set". */
+function pick(settingsValue: string | null | undefined, envKey: string): string | null {
+  const v = typeof settingsValue === 'string' ? settingsValue.trim() : '';
+  return v ? v : envText(envKey);
+}
+
+/**
+ * The company details for invoices, legal texts and the customer app (10 Dec 2026): the CEO's
+ * Settings win, then the server settings COMPANY_LEGAL_NAME, COMPANY_CIN, COMPANY_ADDRESS,
+ * COMPANY_GSTIN, GRIEVANCE_OFFICER_NAME, GRIEVANCE_OFFICER_PHONE and GRIEVANCE_OFFICER_EMAIL.
+ */
 export function legalCompanyFrom(policy: Pick<PricingPolicy, 'companyLegalName' | 'companyGstin' | 'companyAddress'> & Partial<PricingPolicy>): LegalCompanyDetails {
   return {
-    legalName: policy.companyLegalName?.trim() || 'Laboura Private Limited',
-    cin: policy.companyCin ?? null,
-    registeredOffice: policy.companyAddress ?? null,
-    gstin: policy.companyGstin ?? null,
-    grievanceOfficerName: policy.grievanceOfficerName ?? null,
-    grievanceOfficerPhone: policy.grievanceOfficerPhone ?? null,
-    grievanceOfficerEmail: policy.grievanceOfficerEmail ?? null,
+    // The Settings column defaults to "Laboura Private Limited"; that default never hides COMPANY_LEGAL_NAME.
+    legalName: pick(policy.companyLegalName === SETTINGS_DEFAULT_LEGAL_NAME ? null : policy.companyLegalName, 'COMPANY_LEGAL_NAME') || SETTINGS_DEFAULT_LEGAL_NAME,
+    cin: pick(policy.companyCin, 'COMPANY_CIN'),
+    registeredOffice: pick(policy.companyAddress, 'COMPANY_ADDRESS'),
+    gstin: pick(policy.companyGstin, 'COMPANY_GSTIN'),
+    grievanceOfficerName: pick(policy.grievanceOfficerName, 'GRIEVANCE_OFFICER_NAME'),
+    grievanceOfficerPhone: pick(policy.grievanceOfficerPhone, 'GRIEVANCE_OFFICER_PHONE'),
+    grievanceOfficerEmail: pick(policy.grievanceOfficerEmail, 'GRIEVANCE_OFFICER_EMAIL'),
+  };
+}
+
+/** What GET /customer-api/v1/config shows about the company: public facts only, null when not set. */
+export interface PublicCompanyDetails {
+  legalName: string;
+  cin: string | null;
+  registeredOffice: string | null;
+  gstin: string | null;
+  grievanceOfficer: { name: string | null; phone: string | null; email: string | null };
+}
+
+export function publicCompanyDetails(policy: (Pick<PricingPolicy, 'companyLegalName' | 'companyGstin' | 'companyAddress'> & Partial<PricingPolicy>) | null): PublicCompanyDetails {
+  const c = legalCompanyFrom(policy ?? { companyLegalName: SETTINGS_DEFAULT_LEGAL_NAME, companyGstin: null, companyAddress: null });
+  return {
+    legalName: c.legalName,
+    cin: c.cin,
+    registeredOffice: c.registeredOffice,
+    gstin: c.gstin,
+    grievanceOfficer: { name: c.grievanceOfficerName, phone: c.grievanceOfficerPhone, email: c.grievanceOfficerEmail },
   };
 }
 
