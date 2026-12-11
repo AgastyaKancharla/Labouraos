@@ -1,13 +1,24 @@
-import { INestApplication } from '@nestjs/common';
+import { ForbiddenException, INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
+import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { PayrollService } from '../finance/payroll.service';
+import { StaffService } from '../staff/staff.service';
 
-/** "Create login": HR asks, the CEO approves with the pay, HR creates the login once. Real database. */
-describe('HR create login (joiner requests)', () => {
+const PROBATION = 1200000;
+const CONFIRMED = 1800000;
+const NO_SUCH_ID = '00000000-0000-4000-8000-000000000000';
+const CLOSED_MONTH = '2027-03';
+
+/**
+ * HR onboards end to end (owner decision 12 Dec 2026): HR saves a joiner with the boss and the pay, the CEO may change
+ * the pay too (the last write wins), HR makes the login, nothing waits for the CEO. Real database.
+ */
+describe('HR onboards a joiner (no CEO approval)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let jwt: JwtService;
@@ -17,7 +28,7 @@ describe('HR create login (joiner requests)', () => {
   const requestIds: string[] = [];
   const candidateIds: string[] = [];
   const tokens: Record<string, string> = {};
-  const people: Record<string, { id: string }> = {};
+  const people: Record<string, { id: string; email: string | null; code: string; role: string }> = {};
   let counter = 0;
   const server = () => app.getHttpServer();
   const as = (key: string) => ({ Authorization: `Bearer ${tokens[key]}` });
@@ -37,10 +48,12 @@ describe('HR create login (joiner requests)', () => {
       },
     });
     staffIds.push(staff.id);
-    people[key] = { id: staff.id };
+    people[key] = { id: staff.id, email: staff.email, code: staff.code, role };
     tokens[key] = jwt.sign({ sub: staff.id, email: staff.email, role: staff.role, code: staff.code, teamLeadId: null });
     return staff;
   }
+
+  const hrCaller = (): JwtPayload => ({ sub: people.hr.id, role: 'hr', email: people.hr.email, code: people.hr.code });
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -48,7 +61,7 @@ describe('HR create login (joiner requests)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
-    for (const [role, key] of [['ceo', 'ceo'], ['hr', 'hr'], ['finance', 'finance'], ['manager', 'manager'], ['team_lead', 'team_lead'], ['call_agent', 'agent']] as const) {
+    for (const [role, key] of [['ceo', 'ceo'], ['hr', 'hr'], ['finance', 'finance'], ['manager', 'manager'], ['manager', 'qa_manager'], ['team_lead', 'team_lead'], ['call_agent', 'agent']] as const) {
       await makeStaff(role, key);
     }
   }, 120000);
@@ -56,6 +69,7 @@ describe('HR create login (joiner requests)', () => {
   afterAll(async () => {
     if (!prisma) return;
     const all = [...staffIds, ...createdStaffIds];
+    await prisma.monthClose.deleteMany({ where: { month: CLOSED_MONTH, closedByStaffId: people.ceo?.id } });
     await prisma.auditLog.deleteMany({ where: { OR: [{ actorId: { in: all } }, { entityCode: { in: [...requestIds, ...candidateIds] } }] } });
     await prisma.hrJoinerRequest.deleteMany({ where: { id: { in: requestIds } } });
     await prisma.hrCandidate.deleteMany({ where: { id: { in: candidateIds } } });
@@ -66,68 +80,176 @@ describe('HR create login (joiner requests)', () => {
     await app.close();
   });
 
-  it('is for HR and the CEO only; only the CEO approves', async () => {
+  const pay = { probationPaise: PROBATION, confirmedPaise: CONFIRMED };
+
+  it('is for HR and the CEO only; only turning a request down is the CEO alone', async () => {
     for (const key of ['finance', 'manager', 'team_lead', 'agent']) {
       await request(server()).get('/hr/joiners').set(as(key)).expect(403);
+      await request(server()).get('/hr/joiners/bosses?role=call_agent').set(as(key)).expect(403);
       await request(server()).post('/hr/joiners').set(as(key)).send({}).expect(403);
-      await request(server()).post('/hr/joiners/00000000-0000-4000-8000-000000000000/create-login').set(as(key)).expect(403);
+      await request(server()).post(`/hr/joiners/${NO_SUCH_ID}/approve`).set(as(key)).send(pay).expect(403);
+      await request(server()).post(`/hr/joiners/${NO_SUCH_ID}/cancel`).set(as(key)).expect(403);
+      await request(server()).post(`/hr/joiners/${NO_SUCH_ID}/reject`).set(as(key)).expect(403);
+      await request(server()).post(`/hr/joiners/${NO_SUCH_ID}/create-login`).set(as(key)).expect(403);
     }
-    await request(server()).post('/hr/joiners/00000000-0000-4000-8000-000000000000/approve').set(as('hr')).send({ probationPaise: 1200000, confirmedPaise: 1800000 }).expect(403);
+    await request(server()).post(`/hr/joiners/${NO_SUCH_ID}/reject`).set(as('hr')).expect(403);
     await request(server()).get('/hr/joiners').expect(401);
   });
 
-  let id = '';
-  it('checks the request: HR roles only, team lead needed for an agent, no unknown fields', async () => {
-    const base = { name: `Ravi Kumar ${stamp}`, role: 'call_agent', teamLeadId: people.team_lead.id, joinedOn: '2026-12-14' };
-    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, role: 'manager' }).expect(400);
-    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, role: 'hr' }).expect(400);
-    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, teamLeadId: undefined }).expect(400);
+  it('the boss picker follows the role', async () => {
+    await request(server()).get('/hr/joiners/bosses').set(as('hr')).expect(400);
+    await request(server()).get('/hr/joiners/bosses?role=ceo').set(as('hr')).expect(400);
+    const agents = await request(server()).get('/hr/joiners/bosses?role=call_agent').set(as('hr')).expect(200);
+    expect(agents.body.bossRole).toBe('team_lead');
+    expect(agents.body.rows.map((r: { id: string }) => r.id)).toContain(people.team_lead.id);
+    expect(agents.body.rows.map((r: { id: string }) => r.id)).not.toContain(people.manager.id);
+    const leads = await request(server()).get('/hr/joiners/bosses?role=team_lead').set(as('ceo')).expect(200);
+    expect(leads.body.rows.map((r: { id: string }) => r.id)).toContain(people.manager.id);
+    const managers = await request(server()).get('/hr/joiners/bosses?role=finance').set(as('hr')).expect(200);
+    expect(managers.body.bossRole).toBe('ceo');
+    expect(managers.body.rows.map((r: { id: string }) => r.id)).toContain(people.ceo.id);
+  });
+
+  it('checks the request: no CEO or HR account, a boss of the right role, no unknown fields, pay in whole rupees', async () => {
+    const base = { name: `Ravi Kumar ${stamp}`, role: 'call_agent', reportsToId: people.team_lead.id, joinedOn: '2026-12-14' };
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, role: 'ceo', reportsToId: undefined }).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, role: 'hr', reportsToId: people.ceo.id }).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, reportsToId: undefined }).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, reportsToId: people.manager.id }).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, reportsToId: people.agent.id }).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, role: 'team_lead', reportsToId: people.team_lead.id }).expect(400);
     await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, joinedOn: '2026-02-30' }).expect(400);
     await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, salary: 1 }).expect(400);
-    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, teamLeadId: people.agent.id }).expect(400);
-    const made = await request(server()).post('/hr/joiners').set(as('hr')).send(base).expect(201);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, probationPaise: PROBATION }).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, probationPaise: CONFIRMED, confirmedPaise: PROBATION }).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, probationPaise: 1200050, confirmedPaise: CONFIRMED }).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...base, role: 'quality_auditor', reportsToId: people.qa_manager.id, ...pay }).expect(400);
+  });
+
+  let id = '';
+  it('HR saves a joiner without pay, sets the pay, the CEO changes it, HR changes it again: the last write wins and HR sees the figures', async () => {
+    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Ravi Kumar ${stamp}`, role: 'call_agent', reportsToId: people.team_lead.id, teamLeadId: people.team_lead.id, joinedOn: '2026-12-14' }).expect(201);
     id = made.body.id;
     requestIds.push(id);
-    expect(made.body).toMatchObject({ status: 'requested', payApproved: false });
-    // Login before approval is refused.
+    expect(made.body).toMatchObject({ status: 'requested', payApproved: false, probationPaise: null, requestedByStaffId: people.hr.id, reportsToId: people.team_lead.id });
+    // Pay is not set yet: no login.
     await request(server()).post(`/hr/joiners/${id}/create-login`).set(as('hr')).expect(409);
-  });
-
-  it('the CEO sets the pay: probation may not be more than confirmed; HR never sees an amount', async () => {
-    await request(server()).post(`/hr/joiners/${id}/approve`).set(as('ceo')).send({ probationPaise: 1800000, confirmedPaise: 1200000 }).expect(400);
-    await request(server()).post(`/hr/joiners/${id}/approve`).set(as('ceo')).send({ probationPaise: 1200050, confirmedPaise: 1800000 }).expect(400);
-    await request(server()).post(`/hr/joiners/${id}/approve`).set(as('ceo')).send({ probationPaise: 1200000 }).expect(400);
-    const ok = await request(server()).post(`/hr/joiners/${id}/approve`).set(as('ceo')).send({ probationPaise: 1200000, confirmedPaise: 1800000 }).expect(201);
-    expect(ok.body).toMatchObject({ status: 'approved', payApproved: true, probationPaise: 1200000, confirmedPaise: 1800000 });
+    await request(server()).post(`/hr/joiners/${id}/approve`).set(as('hr')).send({ probationPaise: CONFIRMED, confirmedPaise: PROBATION }).expect(400);
+    const first = await request(server()).post(`/hr/joiners/${id}/approve`).set(as('hr')).send(pay).expect(201);
+    expect(first.body).toMatchObject({ status: 'approved', payApproved: true, probationPaise: PROBATION, confirmedPaise: CONFIRMED, paySetByStaffId: people.hr.id });
+    const byCeo = await request(server()).post(`/hr/joiners/${id}/approve`).set(as('ceo')).send({ probationPaise: 1300000, confirmedPaise: 1900000 }).expect(201);
+    expect(byCeo.body).toMatchObject({ probationPaise: 1300000, paySetByStaffId: people.ceo.id });
+    const again = await request(server()).post(`/hr/joiners/${id}/approve`).set(as('hr')).send(pay).expect(201);
+    expect(again.body).toMatchObject({ probationPaise: PROBATION, confirmedPaise: CONFIRMED, paySetByStaffId: people.hr.id });
     const forHr = await request(server()).get('/hr/joiners').set(as('hr')).expect(200);
     const row = forHr.body.rows.find((r: { id: string }) => r.id === id);
-    expect(row.payApproved).toBe(true);
-    expect(JSON.stringify(row)).not.toMatch(/Paise|1200000|1800000/);
+    expect(row).toMatchObject({ probationPaise: PROBATION, confirmedPaise: CONFIRMED, requestedByName: `HRJ hr ${stamp}`, reportsToName: `HRJ team_lead ${stamp}` });
   });
 
-  it('HR creates the login once: staff made, probation pay set from the joining month, temp password shown once', async () => {
-    const res = await request(server()).post(`/hr/joiners/${id}/create-login`).set(as('hr')).expect(201);
-    createdStaffIds.push(res.body.staff.id);
-    expect(res.body.staff).toMatchObject({ role: 'call_agent' });
-    expect(typeof res.body.tempPassword).toBe('string');
-    expect(res.body.payPending).toBe(false);
-    expect(JSON.stringify(res.body)).not.toMatch(/Paise|1200000/);
-    const staff = await prisma.staff.findUniqueOrThrow({ where: { id: res.body.staff.id } });
-    expect(staff.teamLeadId).toBe(people.team_lead.id);
+  it('HR sees joiner pay and nothing else in money: finance, payroll and settlement routes stay 403', async () => {
+    await request(server()).get('/finance/settlements').set(as('hr')).expect(403);
+    await request(server()).get('/finance/staff-salary-accounts').set(as('hr')).expect(403);
+    await request(server()).get('/payroll/corrections').set(as('hr')).expect(403);
+    await request(server()).get('/audit-logs').set(as('hr')).expect(403);
+    // The pay flag does not leak into a route that does not set it.
+    const created = await request(server()).post(`/hr/joiners/${id}/create-login`).set(as('hr')).expect(201);
+    createdStaffIds.push(created.body.staff.id);
+    expect(JSON.stringify(created.body)).not.toMatch(/Paise|1200000|1800000/);
+  });
+
+  it('the login is made by HR on HR authority: audit and password issuer name HR, the pay is set as the starting salary, once', async () => {
+    const stored = await prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id } });
+    expect(stored).toMatchObject({ status: 'login_created', paySet: true, loginCreatedByStaffId: people.hr.id });
+    const staff = await prisma.staff.findUniqueOrThrow({ where: { id: stored.staffId as string } });
+    expect(staff).toMatchObject({ role: 'call_agent', teamLeadId: people.team_lead.id, reportsToId: people.team_lead.id, tempPasswordIssuedByStaffId: people.hr.id });
     expect(staff.joinedOn?.toISOString().slice(0, 10)).toBe('2026-12-14');
+    const created = await prisma.auditLog.findFirstOrThrow({ where: { action: 'staff.created', entityCode: staff.code } });
+    expect(created.actorId).toBe(people.hr.id);
     const salary = await prisma.staffSalary.findFirstOrThrow({ where: { staffId: staff.id } });
-    expect(salary).toMatchObject({ monthlyPaise: 1200000, effectiveFromMonth: '2026-12', setByStaffId: people.ceo.id });
+    expect(salary).toMatchObject({ monthlyPaise: PROBATION, effectiveFromMonth: '2026-12', setByStaffId: people.hr.id });
     // Owner decision 11 Dec 2026: the profile starts with probation 1 month from joining and 30 days notice.
     const profile = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: staff.id } });
     expect(profile.probationEndsOn?.toISOString().slice(0, 10)).toBe('2027-01-13');
     expect(profile.noticeDays).toBe(30);
-    const stored = await prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id } });
-    expect(stored).toMatchObject({ status: 'login_created', staffId: staff.id, paySet: true, confirmedPaise: 1800000, loginCreatedByStaffId: people.hr.id });
     await request(server()).post(`/hr/joiners/${id}/create-login`).set(as('hr')).expect(409);
     await request(server()).post(`/hr/joiners/${id}/cancel`).set(as('hr')).expect(409);
+    // HR can never change an existing employee's pay: the joiner route is closed and the payroll service refuses.
+    await request(server()).post(`/hr/joiners/${id}/approve`).set(as('hr')).send(pay).expect(409);
+    const payroll = app.get(PayrollService);
+    await expect(payroll.setStartingSalary(staff.id, { monthlyPaise: PROBATION, effectiveFromMonth: '2026-12' }, { id: people.hr.id, role: 'hr' })).rejects.toThrow(/already has a salary/);
+    await expect(payroll.setSalary(staff.id, { monthlyPaise: PROBATION, effectiveFromMonth: '2027-01' }, { id: people.hr.id, role: 'hr' })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(payroll.setStartingSalary(staff.id, { monthlyPaise: PROBATION, effectiveFromMonth: '2026-12' }, { id: people.finance.id, role: 'finance' })).rejects.toBeInstanceOf(ForbiddenException);
+    // The audit rows of the request hold no name, email or amount.
     const audits = await prisma.auditLog.findMany({ where: { entityCode: id } });
-    expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(['hr.joiner_requested', 'hr.joiner_approved', 'hr.joiner_login_created']));
-    expect(JSON.stringify(audits)).not.toMatch(/Ravi|tempPassword/);
+    expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(['hr.joiner_requested', 'hr.joiner_pay_set', 'hr.joiner_login_created']));
+    expect(audits.every((a) => a.actorId === people.hr.id || a.actorId === people.ceo.id)).toBe(true);
+    expect(JSON.stringify(audits)).not.toMatch(/Ravi|tempPassword|1200000|1800000|1300000/);
+  });
+
+  it('HR makes every role it may: call agent, field agent, team lead (with a Manager), manager, finance, quality auditor', async () => {
+    const cases: Array<{ role: string; boss: string; pay: boolean }> = [
+      { role: 'call_agent', boss: 'team_lead', pay: true },
+      { role: 'field_agent', boss: 'team_lead', pay: true },
+      { role: 'team_lead', boss: 'manager', pay: true },
+      { role: 'manager', boss: 'ceo', pay: true },
+      { role: 'finance', boss: 'ceo', pay: true },
+      { role: 'quality_auditor', boss: 'qa_manager', pay: false },
+    ];
+    for (const c of cases) {
+      const name = `Joiner ${c.role} ${stamp}`;
+      const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name, role: c.role, reportsToId: people[c.boss].id, joinedOn: '2026-12-15', ...(c.pay ? pay : {}) }).expect(201);
+      requestIds.push(made.body.id);
+      expect(made.body.status).toBe(c.pay ? 'approved' : 'requested');
+      const res = await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')).expect(201);
+      createdStaffIds.push(res.body.staff.id);
+      expect(res.body.staff.role).toBe(c.role);
+      expect(res.body.payPending).toBe(false);
+      const staff = await prisma.staff.findUniqueOrThrow({ where: { id: res.body.staff.id } });
+      expect(staff.reportsToId).toBe(people[c.boss].id);
+      expect(staff.tempPasswordIssuedByStaffId).toBe(people.hr.id);
+      const salary = await prisma.staffSalary.findMany({ where: { staffId: staff.id } });
+      expect(salary.length).toBe(c.pay ? 1 : 0);
+      if (c.pay) expect(salary[0]).toMatchObject({ monthlyPaise: PROBATION, setByStaffId: people.hr.id });
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'staff.created', entityCode: staff.code } });
+      expect(audit.actorId).toBe(people.hr.id);
+    }
+    // One quality auditor per Manager: asking again for the same Manager is a 409 before anything is saved.
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Second QA ${stamp}`, role: 'quality_auditor', reportsToId: people.qa_manager.id, joinedOn: '2026-12-15' }).expect(409);
+  });
+
+  it('two clicks on Create login make one login', async () => {
+    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Double Click ${stamp}`, role: 'field_agent', reportsToId: people.team_lead.id, joinedOn: '2026-12-16', ...pay }).expect(201);
+    requestIds.push(made.body.id);
+    const [a, b] = await Promise.all([
+      request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')),
+      request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([201, 409]);
+    createdStaffIds.push((a.status === 201 ? a : b).body.staff.id);
+    expect(await prisma.staff.count({ where: { name: `Double Click ${stamp}` } })).toBe(1);
+  });
+
+  it('a closed pay month: the login is made, the pay is not set (paySet false), the CEO sets it on the pay screen', async () => {
+    await prisma.monthClose.create({ data: { month: CLOSED_MONTH, status: 'closed', closedByStaffId: people.ceo.id, closedAt: new Date(), checklist: {} } });
+    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Closed Month ${stamp}`, role: 'call_agent', reportsToId: people.team_lead.id, joinedOn: `${CLOSED_MONTH}-15`, ...pay }).expect(201);
+    requestIds.push(made.body.id);
+    const res = await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')).expect(201);
+    createdStaffIds.push(res.body.staff.id);
+    expect(res.body).toMatchObject({ paySet: false, payPending: true });
+    expect(await prisma.staffSalary.count({ where: { staffId: res.body.staff.id } })).toBe(0);
+  });
+
+  it('HR cannot make a CEO or HR account, an intern or an owner account, through the staff service either', async () => {
+    const staff = app.get(StaffService);
+    const base = { name: `Not Allowed ${stamp}`, email: '' };
+    await expect(staff.createStaff({ ...base, role: 'ceo' }, hrCaller())).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(staff.createStaff({ ...base, role: 'hr', reportsToId: people.ceo.id }, hrCaller())).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(staff.createStaff({ ...base, role: 'call_agent', reportsToId: people.team_lead.id, ownerAccount: true }, hrCaller())).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(staff.createStaff({ ...base, role: 'call_agent', reportsToId: people.team_lead.id, intern: true }, hrCaller())).rejects.toBeInstanceOf(ForbiddenException);
+    const finance: JwtPayload = { sub: people.finance.id, role: 'finance', email: null, code: people.finance.code };
+    await expect(staff.createStaff({ ...base, role: 'call_agent', reportsToId: people.team_lead.id }, finance)).rejects.toBeInstanceOf(ForbiddenException);
+    // POST /staff is unchanged: the CEO and Manager only.
+    await request(server()).post('/staff').set(as('hr')).send({ ...base, role: 'call_agent', reportsToId: people.team_lead.id }).expect(403);
   });
 
   it('a candidate who accepted the offer becomes joined; a used email puts the request back', async () => {
@@ -135,30 +257,32 @@ describe('HR create login (joiner requests)', () => {
     candidateIds.push(candidate.id);
     const notReady = await prisma.hrCandidate.create({ data: { name: `Early ${stamp}`, role: 'field_agent', source: 'walk_in', stage: 'selected', createdByStaffId: people.hr.id } });
     candidateIds.push(notReady.id);
-    await request(server()).post('/hr/joiners').set(as('hr')).send({ candidateId: notReady.id, teamLeadId: people.team_lead.id, joinedOn: '2026-12-15' }).expect(409);
-    const clash = await prisma.staff.findUniqueOrThrow({ where: { id: people.agent.id } });
-    const taken = await request(server()).post('/hr/joiners').set(as('hr')).send({ candidateId: candidate.id, teamLeadId: people.team_lead.id, joinedOn: '2026-12-15', email: clash.email }).expect(201);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ candidateId: notReady.id, reportsToId: people.team_lead.id, joinedOn: '2026-12-15' }).expect(409);
+    const taken = await request(server()).post('/hr/joiners').set(as('hr')).send({ candidateId: candidate.id, teamLeadId: people.team_lead.id, joinedOn: '2026-12-15', email: people.agent.email, ...pay }).expect(201);
     requestIds.push(taken.body.id);
-    await request(server()).post('/hr/joiners').set(as('hr')).send({ candidateId: candidate.id, teamLeadId: people.team_lead.id, joinedOn: '2026-12-15' }).expect(409);
-    await request(server()).post(`/hr/joiners/${taken.body.id}/approve`).set(as('ceo')).send({ probationPaise: 1000000, confirmedPaise: 1500000 }).expect(201);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ candidateId: candidate.id, reportsToId: people.team_lead.id, joinedOn: '2026-12-15' }).expect(409);
     await request(server()).post(`/hr/joiners/${taken.body.id}/create-login`).set(as('hr')).expect(409);
     expect((await prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id: taken.body.id } })).status).toBe('approved');
     // Cancel the clashing request and ask again without the email.
     await request(server()).post(`/hr/joiners/${taken.body.id}/cancel`).set(as('hr')).expect(201);
-    const again = await request(server()).post('/hr/joiners').set(as('hr')).send({ candidateId: candidate.id, teamLeadId: people.team_lead.id, joinedOn: '2026-12-15' }).expect(201);
+    const again = await request(server()).post('/hr/joiners').set(as('hr')).send({ candidateId: candidate.id, reportsToId: people.team_lead.id, joinedOn: '2026-12-15', ...pay }).expect(201);
     requestIds.push(again.body.id);
-    await request(server()).post(`/hr/joiners/${again.body.id}/approve`).set(as('ceo')).send({ probationPaise: 1000000, confirmedPaise: 1500000 }).expect(201);
     const res = await request(server()).post(`/hr/joiners/${again.body.id}/create-login`).set(as('hr')).expect(201);
     createdStaffIds.push(res.body.staff.id);
     const after = await prisma.hrCandidate.findUniqueOrThrow({ where: { id: candidate.id } });
     expect(after).toMatchObject({ stage: 'joined', joinedStaffId: res.body.staff.id });
   });
 
-  it('the CEO can turn a request down', async () => {
-    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Turned Down ${stamp}`, role: 'team_lead', joinedOn: '2026-12-20' }).expect(201);
+  it('only the CEO turns a request down; the CEO can make a login too', async () => {
+    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Turned Down ${stamp}`, role: 'team_lead', reportsToId: people.manager.id, joinedOn: '2026-12-20' }).expect(201);
     requestIds.push(made.body.id);
     await request(server()).post(`/hr/joiners/${made.body.id}/reject`).set(as('hr')).expect(403);
     await request(server()).post(`/hr/joiners/${made.body.id}/reject`).set(as('ceo')).expect(201);
-    await request(server()).post(`/hr/joiners/${made.body.id}/approve`).set(as('ceo')).send({ probationPaise: 1000000, confirmedPaise: 1500000 }).expect(409);
+    await request(server()).post(`/hr/joiners/${made.body.id}/approve`).set(as('ceo')).send(pay).expect(409);
+    const byCeo = await request(server()).post('/hr/joiners').set(as('ceo')).send({ name: `Ceo Made ${stamp}`, role: 'field_agent', reportsToId: people.team_lead.id, joinedOn: '2026-12-20', ...pay }).expect(201);
+    requestIds.push(byCeo.body.id);
+    const res = await request(server()).post(`/hr/joiners/${byCeo.body.id}/create-login`).set(as('ceo')).expect(201);
+    createdStaffIds.push(res.body.staff.id);
+    expect(await prisma.staffSalary.findFirst({ where: { staffId: res.body.staff.id } })).toMatchObject({ setByStaffId: people.ceo.id });
   });
 });

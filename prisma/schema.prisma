@@ -4967,6 +4967,13 @@ model HrJoinerRequest {
   loginCreatedAt        DateTime?
   /// False if the login was made but the salary could not be set (the CEO sets it on the pay screen).
   paySet                Boolean   @default(false)
+  /// The boss the joiner reports to, for any role (a Team Lead for agents, a Manager for Team Leads and auditors, the CEO for Manager and Finance). `teamLeadId` stays filled for agents.
+  reportsToId           String?
+  /// Who last entered the pay (HR or the CEO; the last write wins), and when.
+  paySetByStaffId       String?
+  paySetAt              DateTime?
+  /// When a CEO marked the "new login" bell as seen.
+  ceoSeenAt             DateTime?
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
 

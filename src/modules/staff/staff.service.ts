@@ -31,6 +31,7 @@ import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { encryptCallRoutingPhone, getCallRoutingKey } from './call-routing-key';
 import { requireIndianMobile } from '../../common/phone/indian-mobile';
 import { ReportingScopeService } from './reporting-scope.service';
+import { ALWAYS_CEO_ONLY_ROLES, HR_CREATABLE_ROLES } from '../hr-hiring/joiner-rules';
 import { TargetSplitHooks } from '../company-plan/target-split.hooks';
 import { assertPayrollCanCorrect, frozenMonthsWithoutLine, monthOfDay, monthsBetween } from '../finance/payroll-window';
 import { monthLabel } from '../finance/payroll-rules';
@@ -156,6 +157,8 @@ const CEO_ONLY_ROLES: readonly string[] = ['ceo', 'manager', 'hr', 'quality_audi
  * Finance, who reports to the CEO and sits outside every Manager's tree.
  */
 const NOT_CREATED_BY_MANAGER: readonly string[] = ['ceo', 'manager', 'finance', 'hr', 'quality_auditor'];
+/** Who may call createStaff at all: the CEO, a Manager (inside his tree) and HR (the roles HR creates). */
+const ACCOUNT_CREATOR_ROLES: readonly string[] = ['ceo', 'manager', 'hr'];
 /** Roles that sit in a team and can therefore have a team lead. */
 const TEAM_MEMBER_ROLES: readonly string[] = ['call_agent', 'field_agent'];
 
@@ -381,7 +384,18 @@ export class StaffService {
     if (!ROLES.includes(role as Role)) {
       throw new BadRequestException(`role must be one of: ${ROLES.join(', ')}`);
     }
-    if (CEO_ONLY_ROLES.includes(role) && actor.role !== 'ceo') {
+    if (!ACCOUNT_CREATOR_ROLES.includes(actor.role)) {
+      throw new ForbiddenException('Only the CEO, a Manager or HR can create accounts');
+    }
+    if (actor.role === 'hr') {
+      // HR onboards every role except the CEO and HR accounts (owner decision 12 Dec 2026). No intern or owner account either.
+      if ((ALWAYS_CEO_ONLY_ROLES as readonly string[]).includes(role) || !(HR_CREATABLE_ROLES as readonly string[]).includes(role)) {
+        throw new ForbiddenException(`Only a CEO can create '${role}' accounts`);
+      }
+      if (dto.ownerAccount === true || dto.intern === true) {
+        throw new ForbiddenException('Only a CEO can make an owner account or an intern');
+      }
+    } else if (CEO_ONLY_ROLES.includes(role) && actor.role !== 'ceo') {
       throw new ForbiddenException(
         `Only a CEO can create '${role}' accounts`,
       );

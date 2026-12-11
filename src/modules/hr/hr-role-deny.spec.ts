@@ -114,8 +114,11 @@ const ADMITTED = [
   'PUT /hr/hiring/rounds/:id/result',
   'GET /hr/people/:id/checklist/:list',
   'PUT /hr/people/:id/checklist/:list/:key',
+  // HR onboards end to end (12 Dec 2026): HR saves a joiner, sets the pay (also the CEO), makes the login; only reject is the CEO's.
   'GET /hr/joiners/',
+  'GET /hr/joiners/bosses',
   'POST /hr/joiners/',
+  'POST /hr/joiners/:id/approve',
   'POST /hr/joiners/:id/cancel',
   'POST /hr/joiners/:id/create-login',
   // Exits (HR wave 4): dates, interview, rehire mark and the settlement's status only; the amounts are on /finance (refused).
