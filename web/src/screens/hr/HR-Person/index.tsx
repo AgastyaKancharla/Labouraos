@@ -15,6 +15,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { PersonLetters, PersonPolicyPanel } from '../_kit/PersonLettersPanels';
 import { ChecklistCard } from '../_kit/ChecklistCard';
+import { Week1Panel } from '../_kit/Week1Panel';
 import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
 
 /**
@@ -338,6 +339,7 @@ export default function HrPerson() {
           </Card>
           <ChecklistCard personId={s.id} list="onboarding" />
           <ChecklistCard personId={s.id} list="exit" />
+          <Week1Panel staffId={s.id} role={s.role} />
           <Card title={`Joining file · ${d.joiningFile.requiredDone} of ${d.joiningFile.requiredCount} needed papers in`}>
             <DataTable caption="Joining file" columns={columns} rows={d.joiningFile.items} rowKey={(r) => r.key} pageSize={40} />
           </Card>

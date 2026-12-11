@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import HrTraining from './index';
@@ -35,5 +35,22 @@ describe('HR-Training', () => {
     await userEvent.type(screen.getByLabelText('Course name'), 'Call script');
     await userEvent.click(screen.getByRole('button', { name: 'Add course' }));
     expect(api.calls('POST /hr/training/courses')[0]?.body).toMatchObject({ key: 'call-script', title: 'Call script', kind: 'orientation', roles: [] });
+  });
+});
+
+describe('HR-Training week 1 tab', () => {
+  it('shows the Week 1 tab with who is in training and a Start week 1 button', async () => {
+    mockApi({
+      'GET /hr/training/summary': { overdue: 0, assigned: 0, failed: 0, expired: 0, expiringSoon: 0, completed: 0, behindCourses: [] },
+      'GET /hr/training/courses': { rows: [] },
+      'GET /hr/training/records': { rows: [] },
+      'GET /hr/certifications': { rows: [{ id: 'c1', staffId: 's1', staffName: 'Asha K', staffCode: 'CA-1', track: 'call_agent', attempt: 1, status: 'open', phase: 'training', trainingStartsOn: '2026-12-14', trainingEndsOn: '2026-12-16', quiz: null, quizRecordId: 'q1', decidedAt: null, note: null }] },
+    });
+    signInAs('hr');
+    renderScreen(<HrTraining />, { portal: 'hr', path: '/hr/training' });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Week 1' }));
+    expect(await screen.findByText('Asha K (CA-1)')).toBeInTheDocument();
+    expect(screen.getByText('In training')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start week 1' })).toBeInTheDocument();
   });
 });

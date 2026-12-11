@@ -9,6 +9,8 @@ import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
+import { Tabs } from '../../../components/Tabs';
+import { Week1Board } from './Week1Board';
 import { COURSE_KIND_NAME, TRAINING_ROLE_NAME, TRAINING_STATUS_NAME, type HrCourseRow, type HrTrainingRecordRow, type HrTrainingSummary } from '../_kit/training';
 
 /**
@@ -16,6 +18,25 @@ import { COURSE_KIND_NAME, TRAINING_ROLE_NAME, TRAINING_STATUS_NAME, type HrCour
  * HR assigns a course (to everyone in its roles, or named people) and records the result.
  */
 export default function HrTraining() {
+  const [tab, setTab] = useState<'courses' | 'week1'>('courses');
+  return (
+    <div className="lb-page">
+      <Tabs
+        label="Training"
+        value={tab}
+        onChange={setTab}
+        items={[
+          { key: 'courses', label: 'Courses and records' },
+          { key: 'week1', label: 'Week 1' },
+        ]}
+      >
+        {tab === 'courses' ? <TrainingBoard /> : <Week1Board />}
+      </Tabs>
+    </div>
+  );
+}
+
+function TrainingBoard() {
   const toast = useToast();
   const queryClient = useQueryClient();
   const [status, setStatus] = useState('');
