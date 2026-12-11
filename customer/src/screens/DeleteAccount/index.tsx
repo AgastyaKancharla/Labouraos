@@ -85,6 +85,7 @@ export default function DeleteAccount() {
             <OtpCodeCard
               testID="delete-otp"
               disabled={blocked || info.isLoading || !!info.data?.openRequest}
+              stepUp
               send={(resendOf) => api.sendStepUp('delete_account', resendOf)}
               submit={submit}
               sendLabel={t('delete.sendOtp', { last4: account?.phoneLast4 ?? '' })}

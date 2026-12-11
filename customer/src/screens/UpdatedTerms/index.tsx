@@ -94,6 +94,7 @@ export function UpdatedTerms({ profileId, legal }: { profileId: string; legal: L
               <OtpCodeCard
                 testID="terms-otp"
                 disabled={!allRequired}
+                stepUp
                 send={(resendOf) => api.sendStepUp('accept_terms', resendOf)}
                 submit={accept}
                 sendLabel={t('terms.sendOtp', { last4: account?.phoneLast4 ?? '' })}

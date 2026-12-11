@@ -12,6 +12,7 @@ import type {
   Language,
   OtpProof,
   OtpSent,
+  PinStartState,
   PhoneVerified,
   ProfileHome,
   ProfileKind,
@@ -42,6 +43,12 @@ export interface CustomerApi extends BusinessPartnerApi {
   sendSignInOtp(phone: string, resendOf?: string): Promise<OtpSent>;
   verifySignInOtp(input: { phone: string; requestId: string; code: string; contactConsent: boolean }): Promise<AuthResult>;
   signInWithGoogle(idToken: string): Promise<AuthResult>;
+  /** PIN sign-in (config signInMode "pin"): what to show for this number. */
+  pinStart(phone: string): Promise<{ state: PinStartState; lockedUntil: string | null }>;
+  /** A new number (or after Laboura's check) sets its 4-digit PIN and is signed in. */
+  pinSet(input: { phone: string; pin: string; pinAgain: string; contactConsent: boolean }): Promise<AuthResult>;
+  /** Number + PIN. */
+  pinSignIn(input: { phone: string; pin: string }): Promise<AuthResult>;
   /** Field names as the server reads them (contract 3.2): idToken, nonce (raw), name. */
   signInWithApple(input: { idToken: string; nonce: string; name: string | null }): Promise<AuthResult>;
   signOut(): Promise<void>;

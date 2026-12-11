@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { errorText } from '@/api/errorText';
-import type { OtpProof, OtpSent } from '@/api/types';
+import { PIN_PROOF, type OtpProof, type OtpSent } from '@/api/types';
 import { Banner, Button, CodeInput, Text, type ButtonVariant } from '@/components';
 import { useI18n } from '@/i18n';
 import { formatCountdown } from '@/lib/format';
+import { useSignInMode } from './useSignInMode';
 
 export const MAX_RESENDS = 3;
 const RESEND_AFTER_MS = 30_000;
@@ -37,6 +38,15 @@ interface Props {
   codeSubmits?: boolean;
   /** Words for a failed send or check (the link endpoints have their own; default: the contract's codes). */
   describeError?: (err: unknown) => string;
+  /**
+   * A step-up to the signed-in customer's own number (register, delete account,
+   * accept terms, confirm a vacancy). With signInMode "pin" (owner, 10 Dec 2026)
+   * no code is sent: the person types their 4-digit PIN and `submit` gets
+   * { requestId: PIN_PROOF, code: pin }.
+   */
+  stepUp?: boolean;
+  /** With `stepUp`: the server needs no proof in pin mode (registration) — one button, no PIN box. */
+  pinOptional?: boolean;
   testID: string;
 }
 
@@ -47,7 +57,65 @@ interface Props {
  * Resend unlocks after 30 seconds, at most 3 times. Errors in the person's
  * language from the contract's codes.
  */
-export function OtpCodeCard({ send, submit, sendLabel, submitLabel, submitVariant = 'primary', sentText, beforeSend, children, onChangeNumber, disabled, sendDisabled, codeSubmits, describeError, testID }: Props) {
+export function OtpCodeCard(props: Props) {
+  if (props.stepUp) return <StepUpCard {...props} />;
+  return <CodeCard {...props} />;
+}
+
+function StepUpCard(props: Props) {
+  const mode = useSignInMode();
+  if (mode === 'pin') return <PinCard {...props} />;
+  return <CodeCard {...props} />;
+}
+
+/** Pin mode: the 4-digit PIN instead of a WhatsApp code (or, `pinOptional`, just the button). */
+function PinCard({ submit, submitLabel, submitVariant = 'primary', children, disabled, sendDisabled, describeError, pinOptional, testID }: Props) {
+  const { t } = useI18n();
+  const [pin, setPin] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const go = async (value: string = pin) => {
+    if (!pinOptional && value.length !== 4) {
+      setError(t('pin.four'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await submit({ requestId: PIN_PROOF, code: pinOptional ? '' : value });
+    } catch (err) {
+      setError(describeError ? describeError(err) : errorText(t, err));
+      setPin('');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.wrap} testID={testID}>
+      {children}
+      {pinOptional ? null : (
+        <>
+          <Text variant="muted">{t('pin.confirmTitle')}</Text>
+          <CodeInput label={t('pin.enter')} value={pin} onChange={setPin} length={4} secure editable={!busy} testID={`${testID}-pin`} />
+        </>
+      )}
+      <Button
+        label={pinOptional ? submitLabel : t('pin.confirm')}
+        variant={submitVariant}
+        onPress={() => void go()}
+        loading={busy}
+        disabled={disabled || sendDisabled}
+        testID={`${testID}-pin-confirm`}
+      />
+      {error ? <Banner tone="error" message={error} testID={`${testID}-error`} /> : null}
+    </View>
+  );
+}
+
+/** Mode "otp" (and every code to another person): Send → 6 digits → Verify. */
+function CodeCard({ send, submit, sendLabel, submitLabel, submitVariant = 'primary', sentText, beforeSend, children, onChangeNumber, disabled, sendDisabled, codeSubmits, describeError, testID }: Props) {
   const { t } = useI18n();
   const [sent, setSent] = useState<OtpSent | null>(null);
   const [code, setCode] = useState('');

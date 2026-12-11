@@ -233,7 +233,9 @@ export class JobSeekerService {
    * which is the control that makes field-agent candidate capture safe.
    * Do not remove or weaken it, and do not add a bypass for field agents.
    */
-  async create(dto: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string } = {}) {
+  async create(dto: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+    // PIN sign-in (owner, 10 Dec 2026): only the customer app's own sign-up, number not checked by a code.
+    const byPin = options.phoneCheck === 'pin' && Boolean(options.selfRegisteredByAccountId);
     assertNoRawAadhaar(dto);
     // Customer app self-registration: same checks and OTP, no registering agent.
     const staffActorId = options.selfRegisteredByAccountId ? null : actorId;
@@ -245,13 +247,14 @@ export class JobSeekerService {
       dto,
       policy.adultMinimumAge,
       now,
+      { otpRequired: !byPin },
     );
     const phone = form.phone;
 
     // 21 Nov (rev 204): a resumed call-agent draft whose mobile was checked by OTP keeps that check
     // ("draft:job_seeker", the caller's own draft, the same number, used once).
-    const viaDraft = await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId, 'job_seeker', phone);
-    const isVerified = viaDraft || (await this.otpService.isVerified(dto.otpRequestId, phone));
+    const viaDraft = !byPin && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId, 'job_seeker', phone);
+    const isVerified = byPin || viaDraft || (await this.otpService.isVerified(dto.otpRequestId, phone));
     if (!isVerified) {
       throw new BadRequestException('Mobile number must pass OTP verification before registration');
     }
@@ -331,7 +334,9 @@ export class JobSeekerService {
     // D11 (rev 176): a permanently banned phone cannot register again.
     await assertNotBanned(this.prisma, { phone });
 
-    const otpConsumed = viaDraft
+    const otpConsumed = byPin
+      ? true
+      : viaDraft
       ? await consumeDraftPhoneCheck(this.prisma, actorId, 'job_seeker', phone)
       : await this.otpService.consumeVerified(dto.otpRequestId, phone);
     if (!otpConsumed) {
@@ -344,7 +349,7 @@ export class JobSeekerService {
           code,
           name: form.name,
           phone,
-          phoneVerified: true,
+          phoneVerified: !byPin,
           minSalary: dto.minSalary,
           maxSalary: dto.maxSalary,
           preferredCallWindowStart: form.preferredCallWindowStart,

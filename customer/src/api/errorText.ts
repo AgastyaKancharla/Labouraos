@@ -26,7 +26,18 @@ const CODE_KEYS: Record<string, MessageKey> = {
   STEP_UP_REQUIRED: 'error.stepUp',
   LIMIT_REACHED: 'error.limitReached',
   FIELD_LOCKED: 'details.lockedError',
+  PIN_INVALID: 'pin.wrongNoCount',
+  PIN_ALREADY_SET: 'pin.alreadySet',
+  PIN_NEEDS_HELP: 'pin.needsHelp',
+  SIGN_IN_BY_PIN: 'pin.signInByPin',
 };
+
+/** "14:05" for a PIN lock's end; the server sends an ISO time. */
+function lockTime(iso: string | undefined): string {
+  const when = iso ? new Date(iso) : null;
+  if (!when || Number.isNaN(when.getTime())) return '';
+  return `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`;
+}
 
 /**
  * What to show for a failed call, in the person's language. The server's
@@ -45,6 +56,11 @@ export function errorText(t: T, err: unknown): string {
     const seconds = err.field<number>('retryAfterSeconds');
     if (typeof seconds === 'number') return t('error.otpLimitWait', { minutes: Math.max(1, Math.ceil(seconds / 60)) });
   }
+  if (code === 'PIN_INVALID') {
+    const left = err.field<number>('attemptsLeft');
+    if (typeof left === 'number') return t('pin.wrong', { left });
+  }
+  if (code === 'PIN_LOCKED') return t('pin.locked', { time: lockTime(err.field<string>('lockedUntil')) });
   if (code && CODE_KEYS[code]) return t(CODE_KEYS[code]);
   if (code === 'VALIDATION_FAILED' && err.message) return err.message;
   if (err.status === 404 || err.status === 501) return t('error.notYet');

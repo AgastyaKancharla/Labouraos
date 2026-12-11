@@ -1,3 +1,4 @@
+import { pinSignInOn } from '../../common/customer-auth/customer-signin-mode';
 import { ForbiddenException, HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -58,6 +59,10 @@ export class CustomerPhoneChangeService {
 
   /** The account's current verified number; refuses an account being deleted. */
   private async currentPhone(accountId: string): Promise<string> {
+    if (pinSignInOn()) {
+      // No codes while sign-in is by PIN (owner, 10 Dec 2026): an agent changes the number after a call.
+      throw new CustomerApiError(HttpStatus.CONFLICT, CUSTOMER_ERROR_CODES.SIGN_IN_BY_PIN, 'To change your mobile number, call or WhatsApp Laboura.');
+    }
     const account = await this.prisma.customerAccount.findUniqueOrThrow({
       where: { id: accountId },
       select: { phone: true, phoneVerifiedAt: true, status: true },

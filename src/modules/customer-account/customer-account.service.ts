@@ -93,6 +93,7 @@ export class CustomerAccountService {
         id: true,
         phone: true,
         phoneVerifiedAt: true,
+        pinSetAt: true,
         email: true,
         displayName: true,
         language: true,
@@ -129,6 +130,8 @@ export class CustomerAccountService {
       grievanceContact: policy ? grievanceContact(legalCompanyFrom(policy), legalLanguage) : null,
       phone: account.phone,
       phoneVerified: Boolean(account.phoneVerifiedAt),
+      /** PIN sign-in (owner, 10 Dec 2026): a PIN is set on this account. */
+      pinSet: Boolean(account.pinSetAt),
       email: account.email,
       displayName: account.displayName,
       language: account.language,

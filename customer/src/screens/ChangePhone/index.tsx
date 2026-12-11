@@ -11,6 +11,7 @@ import { useI18n } from '@/i18n';
 import { isMobile } from '@/lib/validate';
 import { routes } from '@/navigation/routes';
 import { OtpCodeCard } from '../shared/OtpCodeCard';
+import { useSignInMode } from '../shared/useSignInMode';
 
 type Step = 'old' | 'new' | 'done' | 'lost' | 'lostDone';
 
@@ -22,6 +23,8 @@ type Step = 'old' | 'new' | 'done' | 'lost' | 'lostDone';
  * don't have my old number" — first the tip that the mobile company gives a
  * new SIM with the same number; else a code to the NEW number proves it, and
  * an agent calls that number to check it is him and changes it (lost-old).
+ * With signInMode "pin" (owner, 10 Dec 2026) no codes are sent: the screen
+ * says to call or WhatsApp Laboura (the server refuses the change too).
  */
 export default function ChangePhone() {
   const { t } = useI18n();
@@ -32,6 +35,7 @@ export default function ChangePhone() {
   const [newPhone, setNewPhone] = useState('');
   const [doneLast4, setDoneLast4] = useState('');
   const last4 = account?.phoneLast4 ?? '';
+  const mode = useSignInMode();
 
   /** The new number's errors in the person's words (never "who has it"). */
   const describe = (err: unknown): string => {
@@ -57,7 +61,9 @@ export default function ChangePhone() {
     <View style={styles.flex} testID="change-phone">
       <AppHeader title={t('phone.title')} onBack={() => router.back()} showAccountActions />
       <Screen>
-        {step === 'done' || step === 'lostDone' ? (
+        {mode === 'pin' ? (
+          <Banner tone="info" message={t('pin.changeNumberByCall')} testID="phone-by-call" />
+        ) : step === 'done' || step === 'lostDone' ? (
           <>
             {step === 'done' ? (
               <Banner tone="ok" title={t('phone.doneTitle')} message={t('phone.done', { last4: doneLast4 })} testID="phone-done" />

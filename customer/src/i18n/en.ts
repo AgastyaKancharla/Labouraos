@@ -20,6 +20,7 @@ import { appv3En } from './appv3.en';
 import { dec7sharedEn } from './dec7shared.en';
 import { dec7wizEn } from './dec7wiz.en';
 import { wizrefEn } from './wizref.en';
+import { pinEn } from './pin.en';
 import { wizjsEn } from './wizjs.en';
 import { wizbizEn } from './wizbiz.en';
 import { dec7jsEn } from './dec7js.en';
@@ -40,6 +41,7 @@ export const en = {
   ...dec7sharedEn,
   ...dec7wizEn,
   ...wizrefEn,
+  ...pinEn,
   ...wizjsEn,
   ...wizbizEn,
   ...dec7jsEn,
