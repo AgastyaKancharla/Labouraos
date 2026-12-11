@@ -1,4 +1,6 @@
 import { ownOwnerAccount } from '../../common/rbac/own-owner-account';
+import { DEFAULT_NOTICE_DAYS, probationEndFor } from '../hr/hr-defaults';
+import { isChecklistRole } from '../hr/joining-checklist';
 import { StaffSignInAddresses, staffSignInAddresses } from '../../common/auth/staff-app';
 import { OwnTeam } from '../../common/rbac/own-team';
 import {
@@ -503,6 +505,17 @@ export class StaffService {
       }),
       actor.sub,
     );
+
+    // Owner decision 11 Dec 2026: a new person starts with probation 1 month from joining and 30 days notice.
+    // Idempotent (update is empty), so a profile that already exists is never overwritten. Roles HR does not manage get none.
+    if (isChecklistRole(role as string)) {
+      const istToday = new Date(`${new Date(now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10)}T00:00:00.000Z`);
+      await this.prisma.staffProfile.upsert({
+        where: { staffId: staff.id },
+        create: { staffId: staff.id, probationEndsOn: probationEndFor(joinedOn ?? istToday), noticeDays: DEFAULT_NOTICE_DAYS, updatedByStaffId: actor.sub },
+        update: {},
+      });
+    }
 
     await this.auditService.log({
       actorId: actor.sub,

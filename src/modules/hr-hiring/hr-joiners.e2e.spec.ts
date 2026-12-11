@@ -184,6 +184,10 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(['hr.joiner_requested', 'hr.joiner_pay_set', 'hr.joiner_login_created']));
     expect(audits.every((a) => a.actorId === people.hr.id || a.actorId === people.ceo.id)).toBe(true);
     expect(JSON.stringify(audits)).not.toMatch(/Ravi|tempPassword|1200000|1800000|1300000/);
+    // The defaults written at login creation are named in the audit row (field names only, never the values).
+    const loginAudit = audits.find((a) => a.action === 'hr.joiner_login_created');
+    expect(loginAudit?.changedFields).toEqual(expect.arrayContaining(['probationEndsOn', 'noticeDays']));
+    expect(JSON.stringify(loginAudit)).not.toMatch(/2027-01-13/);
   });
 
   it('HR makes every role it may: call agent, field agent, team lead (with a Manager), manager, finance, quality auditor', async () => {
