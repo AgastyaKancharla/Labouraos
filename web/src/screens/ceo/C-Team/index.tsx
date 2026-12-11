@@ -23,6 +23,12 @@ import { TeamTabs } from '../_kit/tabs';
 import { RowMenu } from '../../../components/RowMenu';
 import '../_kit/ceo.css';
 
+const CALL_LANE_LABELS = {
+  all: 'All lists (no lane)',
+  supply: 'Supply (job seekers)',
+  matchmaker: 'Matchmaker (interview results, fee chase)',
+} as const;
+
 /** Team & access — design C-Team.dc.html. */
 export interface TeamRow {
   id: string;
@@ -46,6 +52,8 @@ export interface TeamRow {
   photoRetakeRequested?: boolean;
   /** Owner account (owner decision 14 Nov): call or field agent accounts only. */
   ownerAccount?: boolean;
+  /** Call agent lane (owner decision 12 Dec 2026): 'supply' | 'matchmaker'; null or missing = all lists. */
+  callLane?: 'supply' | 'matchmaker' | null;
 }
 /** "8 staff accounts · 1 deactivated (also listed)": the footer counts what the table shows (export check 5 Dec). */
 export function staffAccountsText(d: { totals: { accounts: number }; rows: { state: string }[] }): string {
@@ -151,6 +159,7 @@ export default function Team() {
             <div className="ceo-cell-sub">
               {r.code}
               {r.ownerAccount ? ' · owner account' : ''}
+              {r.callLane ? ` · ${r.callLane} lane` : ''}
               {languages.byId.get(r.id)?.length ? ` · speaks ${languages.byId.get(r.id)!.join(', ')}` : ''}
               {r.signedIn ? ' · signed in now' : ''}
               {r.photoRetakeRequested ? ' · new photo asked' : ''}
@@ -191,10 +200,11 @@ export default function Team() {
         const canMove = Boolean(bossRoleFor(r.role)) && r.role !== 'manager' && r.role !== 'finance' && r.role !== 'hr' && active;
         const canTitle = r.role === 'ceo' && active;
         const canOwner = isAgentRole(r.role) && active;
+        const canLane = r.role === 'call_agent' && active;
         const canLanguages = languages.loaded && active;
         const canPhoto = r.state === 'active' && r.role !== 'ceo' && !r.photoRetakeRequested;
         const canJoined = r.role !== 'ceo';
-        const hasEdit = canMove || canTitle || canOwner || canLanguages || canPhoto || canJoined;
+        const hasEdit = canMove || canTitle || canOwner || canLane || canLanguages || canPhoto || canJoined;
         return (
           <div className="ceo-actions" onClick={(e) => e.stopPropagation()}>
             {hasEdit && (
@@ -234,6 +244,25 @@ export default function Team() {
                     confirmLabel={r.ownerAccount ? 'Clear owner account' : 'Mark as owner account'}
                     run={() => api.put(`/staff/${r.id}/owner-account`, { ownerAccount: !r.ownerAccount })}
                     success={r.ownerAccount ? `${r.name} is a normal agent again` : `${r.name} is now an owner account`}
+                  />
+                )}
+                {canLane && (
+                  <ActionButton
+                    label="Call lane"
+                    title={`Call lane · ${r.name}`}
+                    description="Supply works the job seekers. Matchmaker works the interview results and the fee chase with businesses. 'All lists' keeps every call list, as today. Only you can change this."
+                    choice={{
+                      label: 'Lane',
+                      options: [
+                        { value: 'all', label: CALL_LANE_LABELS.all },
+                        { value: 'supply', label: CALL_LANE_LABELS.supply },
+                        { value: 'matchmaker', label: CALL_LANE_LABELS.matchmaker },
+                      ],
+                      initial: r.callLane ?? 'all',
+                    }}
+                    confirmLabel="Save lane"
+                    run={({ choice }) => api.put(`/staff/${r.id}/call-lane`, { callLane: choice === 'all' ? null : choice })}
+                    success={`${r.name}'s call lane is saved`}
                   />
                 )}
                 {canLanguages && (
