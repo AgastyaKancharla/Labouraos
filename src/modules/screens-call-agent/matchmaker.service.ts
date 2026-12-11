@@ -84,10 +84,9 @@ export class MatchmakerService {
     if (!task || !isMatchmakerChaseKind(task.kind)) throw new NotFoundException('Chase task not found');
     if (task.status !== 'pending') throw new BadRequestException('This chase is already closed');
     if (task.assignedStaffId && task.assignedStaffId !== user.sub) throw new ForbiddenException('This chase is with another agent');
-    const data = { ...(note ? { notes: note } : {}), ...(nextCallAt ? { dueAt: nextCallAt } : {}), assignedStaffId: user.sub };
     const claimed = await this.prisma.followUpTask.updateMany({
       where: { id: task.id, status: 'pending', assignedStaffId: task.assignedStaffId },
-      data,
+      data: { notes: note ?? task.notes, dueAt: nextCallAt ?? task.dueAt, assignedStaffId: user.sub },
     });
     if (claimed.count !== 1) throw new BadRequestException('This chase just changed; open the list again');
     await this.audit.log({

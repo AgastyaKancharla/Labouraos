@@ -117,6 +117,14 @@ describe('UpiCollectionService', () => {
     expect(resent.paymentLink).toBe(first.paymentLink);
   });
 
+  it('the resend answer (used by the matchmaker console for call agents) carries no amount and no money key', async () => {
+    findUnique.mockResolvedValue(payment);
+    identityFindFirst.mockResolvedValue(null);
+    const resent = await service.resendRequest(payment.id);
+    expect(Object.keys(resent).filter((k) => /amount|paise|fee|gst|rupee/i.test(k))).toEqual([]);
+    expect(JSON.stringify(resent)).not.toMatch(/₹|49900|\bam=/);
+  });
+
   it('does not send a ₹499 again past an under-18 stop; no verified ID is needed any more (L-5, rev 211)', async () => {
     findUnique.mockResolvedValue(payment);
     identityFindFirst.mockImplementation(async (args: { where: Record<string, unknown> }) => ('under18LiftedAt' in args.where ? { id: 'stop-1' } : { id: 'idv-1' }));
