@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { mockApi, renderScreen, signInAs } from '../../../test/utils';
+import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import HrOpenings from './index';
 import HrCandidates from '../HR-Candidates';
 import CHrOpenings from '../../ceo/C-HrOpenings';
@@ -41,5 +41,144 @@ describe('Hiring screens', () => {
     renderScreen(<CHrOpenings />, { portal: 'ceo', path: '/ceo/team/hiring' });
     expect(await screen.findByText('₹18,000 to ₹22,000')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Approve Call agent opening' })).toBeInTheDocument();
+  });
+
+  const candidate = (over: Record<string, unknown> = {}) => ({ id: 'c1', openingId: null, name: 'Asha K', role: 'call_agent', source: 'walk_in', stage: 'interview', reasonCategory: null, phoneLast4: '4321', consentGiven: true, deleteAfter: null, joinedStaffId: null, createdAt: '2026-12-10T00:00:00Z', ...over });
+  const optionsOf = (name: string) => within(screen.getByRole('combobox', { name })).getAllByRole('option').map((o) => o.textContent);
+
+  it('never offers "Joined" in the Move to list, and points an accepted offer to New joiners', async () => {
+    signInAs('hr');
+    mockApi({
+      'GET /hr/hiring/candidates': { rows: [candidate({ id: 'c1', name: 'Asha K', stage: 'offer_accepted' }), candidate({ id: 'c2', name: 'Ravi T', stage: 'offer_sent' })] },
+      'GET /hr/hiring/openings': { rows: [] },
+    });
+    renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
+    await screen.findByText('Asha K');
+    expect(optionsOf('Move Asha K')).toEqual(['Change…', 'Withdrew']);
+    expect(optionsOf('Move Ravi T')).toEqual(['Change…', 'Offer accepted', 'Rejected', 'Withdrew']);
+    expect(screen.getByRole('link', { name: 'Make the login on New joiners' })).toBeInTheDocument();
+  });
+
+  it('rejecting asks for a reason in a form (no browser pop-up) and sends the chosen key', async () => {
+    signInAs('hr');
+    const prompt = vi.spyOn(window, 'prompt');
+    const api = mockApi({
+      'GET /hr/hiring/candidates': { rows: [candidate()] },
+      'GET /hr/hiring/openings': { rows: [] },
+      'PUT /hr/hiring/candidates/c1/stage': { id: 'c1' },
+    });
+    renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
+    await screen.findByText('Asha K');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Move Asha K' }), 'rejected');
+    const dialog = await screen.findByRole('dialog', { name: 'Why is Asha K rejected?' });
+    // Plain-English labels, never the raw keys.
+    expect(within(dialog).getByRole('option', { name: 'Skills not suitable' })).toBeInTheDocument();
+    expect(within(dialog).queryByText('not_suitable_skills')).toBeNull();
+    // No reason chosen: a clear error and nothing is sent.
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reject candidate' }));
+    expect(within(dialog).getByText('Pick a reason from the list before saving')).toBeInTheDocument();
+    expect(api.calls('PUT /hr/hiring/candidates/c1/stage')).toHaveLength(0);
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: /Reason/ }), 'not_suitable_skills');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Reject candidate' }));
+    await vi.waitFor(() => expect(api.calls('PUT /hr/hiring/candidates/c1/stage')).toHaveLength(1));
+    expect(api.calls('PUT /hr/hiring/candidates/c1/stage')[0]?.body).toEqual({ stage: 'rejected', reasonCategory: 'not_suitable_skills' });
+    expect(prompt).not.toHaveBeenCalled();
+  });
+
+  it('withdrawing also asks for a reason in the form; a move with no reason sends no reason', async () => {
+    signInAs('hr');
+    const api = mockApi({
+      'GET /hr/hiring/candidates': { rows: [candidate({ stage: 'applied' })] },
+      'GET /hr/hiring/openings': { rows: [] },
+      'PUT /hr/hiring/candidates/c1/stage': { id: 'c1' },
+    });
+    renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
+    await screen.findByText('Asha K');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Move Asha K' }), 'screening');
+    await vi.waitFor(() => expect(api.calls('PUT /hr/hiring/candidates/c1/stage')).toHaveLength(1));
+    expect(api.calls('PUT /hr/hiring/candidates/c1/stage')[0]?.body).toEqual({ stage: 'screening' });
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Move Asha K' }), 'withdrawn');
+    const dialog = await screen.findByRole('dialog', { name: 'Why did Asha K withdraw?' });
+    await userEvent.selectOptions(within(dialog).getByRole('combobox', { name: /Reason/ }), 'took_another_job');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mark as withdrew' }));
+    await vi.waitFor(() => expect(api.calls('PUT /hr/hiring/candidates/c1/stage')).toHaveLength(2));
+    expect(api.calls('PUT /hr/hiring/candidates/c1/stage')[1]?.body).toEqual({ stage: 'withdrawn', reasonCategory: 'took_another_job' });
+  });
+
+  it('cancelling the reason form sends nothing', async () => {
+    signInAs('hr');
+    const api = mockApi({ 'GET /hr/hiring/candidates': { rows: [candidate()] }, 'GET /hr/hiring/openings': { rows: [] } });
+    renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
+    await screen.findByText('Asha K');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Move Asha K' }), 'rejected');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.calls('PUT /hr/hiring/candidates/c1/stage')).toHaveLength(0);
+  });
+
+  describe('CEO approval form', () => {
+    const open = async () => {
+      signInAs('ceo');
+      const prompt = vi.spyOn(window, 'prompt');
+      const api = mockApi({
+        'GET /hr/hiring/openings': { rows: [opening()] },
+        'POST /hr/hiring/openings/o1/approve': { id: 'o1' },
+      });
+      renderScreen(<CHrOpenings />, { portal: 'ceo', path: '/ceo/team/hiring' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Approve Call agent opening' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Approve the Call agent opening' });
+      return { api, dialog, prompt };
+    };
+    const type = async (dialog: HTMLElement, label: string, text: string) => userEvent.type(within(dialog).getByLabelText(new RegExp(label)), text);
+    const approveCalls = (api: Awaited<ReturnType<typeof open>>['api']) => api.calls('POST /hr/hiring/openings/o1/approve');
+
+    it('sends the typed rupees as integer paise, with no browser pop-up', async () => {
+      const { api, dialog, prompt } = await open();
+      await type(dialog, 'Lowest monthly pay', '18,000');
+      await type(dialog, 'Highest monthly pay', '22000');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+      await vi.waitFor(() => expect(approveCalls(api)).toHaveLength(1));
+      expect(approveCalls(api)[0]?.body).toEqual({ salaryMinPaise: 1_800_000, salaryMaxPaise: 2_200_000 });
+      expect(prompt).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+
+    it('asks for both amounts and sends nothing while one is empty', async () => {
+      const { api, dialog } = await open();
+      await type(dialog, 'Lowest monthly pay', '18000');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+      expect(within(dialog).getByText('Enter the highest monthly pay')).toBeInTheDocument();
+      expect(approveCalls(api)).toHaveLength(0);
+    });
+
+    it('refuses a lowest pay above the highest, and an amount over the limit, with a clear message', async () => {
+      const { api, dialog } = await open();
+      await type(dialog, 'Lowest monthly pay', '25000');
+      await type(dialog, 'Highest monthly pay', '20000');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+      expect(within(dialog).getByText('The lowest pay cannot be more than the highest')).toBeInTheDocument();
+      await userEvent.clear(within(dialog).getByLabelText(/Highest monthly pay/));
+      await type(dialog, 'Highest monthly pay', '1000001');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+      expect(within(dialog).getByText('The highest monthly pay cannot be more than ₹10,00,000')).toBeInTheDocument();
+      expect(approveCalls(api)).toHaveLength(0);
+    });
+
+    it('keeps the form open and shows the server message when the server refuses', async () => {
+      signInAs('ceo');
+      const api = mockApi({
+        'GET /hr/hiring/openings': { rows: [opening()] },
+        'POST /hr/hiring/openings/o1/approve': apiError(409, 'Only a requested opening can be approved'),
+      });
+      renderScreen(<CHrOpenings />, { portal: 'ceo', path: '/ceo/team/hiring' });
+      await userEvent.click(await screen.findByRole('button', { name: 'Approve Call agent opening' }));
+      const dialog = await screen.findByRole('dialog');
+      await type(dialog, 'Lowest monthly pay', '18000');
+      await type(dialog, 'Highest monthly pay', '22000');
+      await userEvent.click(within(dialog).getByRole('button', { name: 'Approve' }));
+      expect(await within(dialog).findByText('Only a requested opening can be approved')).toBeInTheDocument();
+      expect(approveCalls(api)).toHaveLength(1);
+    });
   });
 });

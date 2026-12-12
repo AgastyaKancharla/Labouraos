@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { StatusPill } from '../../../components/Badge';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
+import { Modal } from '../../../components/Modal';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { SelectField, TextField } from '../../../components/fields';
 import { useToast } from '../../../components/Toast';
@@ -11,7 +12,7 @@ import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { CALL_TRACK_NAME, HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGE_MOVES, STAGE_NAME, type HrCandidateRow, type HrOpeningRow } from '../_kit/hiring';
+import { CALL_TRACK_NAME, HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGES_NEEDING_REASON, STAGE_NAME, pickableMoves, type HrCandidateRow, type HrOpeningRow } from '../_kit/hiring';
 
 /**
  * HR-Candidates (HR wave 4) on GET /hr/hiring/candidates: the pipeline list with the next move of each person.
@@ -43,20 +44,29 @@ export default function HrCandidates() {
     onSuccess: refresh,
     onError,
   });
+  /** The move waiting for a reason: rejecting or withdrawing asks "why" in a form, never a typed key. */
+  const [reasonFor, setReasonFor] = useState<{ candidate: HrCandidateRow; stage: string } | null>(null);
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
+  const closeReason = () => {
+    setReasonFor(null);
+    setReason('');
+    setReasonError('');
+  };
   const askMove = (c: HrCandidateRow, next: string) => {
-    const body: Record<string, unknown> = { stage: next };
-    if (next === 'rejected' || next === 'withdrawn') {
-      const keys = Object.keys(REASON_NAME);
-      const answer = (window.prompt(`Reason? Type one of: ${keys.join(', ')}`) ?? '').trim();
-      if (!answer) return;
-      body.reasonCategory = answer;
+    if (STAGES_NEEDING_REASON.includes(next)) {
+      setReasonFor({ candidate: c, stage: next });
+      return;
     }
-    if (next === 'joined') {
-      const id = (window.prompt('Paste the staff id of the new joiner (from People)') ?? '').trim();
-      if (!id) return;
-      body.joinedStaffId = id;
+    move.mutate({ id: c.id, body: { stage: next } });
+  };
+  const confirmReason = () => {
+    if (!reasonFor) return;
+    if (!reason) {
+      setReasonError('Pick a reason from the list before saving');
+      return;
     }
-    move.mutate({ id: c.id, body });
+    move.mutate({ id: reasonFor.candidate.id, body: { stage: reasonFor.stage, reasonCategory: reason } }, { onSuccess: closeReason });
   };
   const columns: Column<HrCandidateRow>[] = [
     { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => <Link to={to('HR-Candidate', { id: r.id })}>{r.name}</Link>, csv: (r) => r.name },
@@ -68,15 +78,22 @@ export default function HrCandidates() {
       key: 'next',
       header: 'Move to',
       cell: (r) =>
-        STAGE_MOVES[r.stage]?.length ? (
+        r.stage === 'offer_accepted' || pickableMoves(r.stage).length ? (
+          <>
           <select aria-label={`Move ${r.name}`} value="" disabled={move.isPending} onChange={(e) => e.target.value && askMove(r, e.target.value)}>
             <option value="">Change…</option>
-            {STAGE_MOVES[r.stage].map((s) => (
+            {pickableMoves(r.stage).map((s) => (
               <option key={s} value={s}>
                 {STAGE_NAME[s]}
               </option>
             ))}
           </select>
+          {r.stage === 'offer_accepted' ? (
+            <div>
+              <Link to={to('HR-Joiners')}>Make the login on New joiners</Link>
+            </div>
+          ) : null}
+          </>
         ) : null,
     },
   ];
@@ -110,6 +127,35 @@ export default function HrCandidates() {
           <SelectField label="Stage" value={stage} onChange={setStage} placeholder="Any" options={Object.entries(STAGE_NAME).map(([value, label]) => ({ value, label }))} />
         </div>
       </Card>
+      <Modal
+        open={reasonFor !== null}
+        onClose={closeReason}
+        dismissible={!move.isPending}
+        title={reasonFor ? `${reasonFor.stage === 'withdrawn' ? 'Why did' : 'Why is'} ${reasonFor.candidate.name} ${reasonFor.stage === 'withdrawn' ? 'withdraw?' : 'rejected?'}` : ''}
+        footer={
+          <>
+            <Button onClick={closeReason} disabled={move.isPending}>
+              Cancel
+            </Button>
+            <Button onClick={confirmReason} loading={move.isPending}>
+              {reasonFor?.stage === 'withdrawn' ? 'Mark as withdrew' : 'Reject candidate'}
+            </Button>
+          </>
+        }
+      >
+        <SelectField
+          label="Reason"
+          value={reason}
+          onChange={(v) => {
+            setReason(v);
+            setReasonError('');
+          }}
+          placeholder="Choose a reason"
+          options={Object.entries(REASON_NAME).map(([value, label]) => ({ value, label }))}
+          required
+          error={reasonError || undefined}
+        />
+      </Modal>
       <DataTable caption="Candidates" columns={columns} rows={list.data?.rows} rowKey={(r) => r.id} loading={list.isPending} error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} emptyTitle="No candidates" emptyBody="Add one above, or change the filter." pageSize={25} />
     </div>
   );
