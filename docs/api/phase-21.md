@@ -906,3 +906,14 @@ Money rule: HR never sees money. HR and the CEO start and track an exit (dates, 
 - `PUT /finance/settlements/:id/paid` (Finance only) body `{ paidRef, paidOn?, paidFrom? }`: a UTR is needed when the net is above zero (same shape check, uniqueness, closed bank day and month lock rules as salaries); a nil or owed net needs none. It sets the exit `settled` and ticks the checklist's "Final pay paid".
 - `GET /finance/settlements/settings`, `PUT /finance/settlements/settings` (CEO) `{ gratuityQualifyingYears (1 to 30), leavePayEnabled }`.
 - Audit rows (`settlement.prepared`, `.approved`, `.paid`, `.settings_set`) hold field names only, never an amount. Bells: `settlement_to_prepare` (Finance, from the last working day), `settlement_needs_ceo` (CEO), `settlement_to_pay` (Finance); none carries an amount.
+
+## HR Today (12 Dec 2026, plan package P0-A)
+
+`GET /hr/today` (`@RequireRoles('hr','ceo')`, PII masking and HR audit interceptors on; every other role 403, no token 401). One read-only call for the HR landing page. `GET /hr/overview` is unchanged and stays as the page's fallback. No migration.
+
+Answer:
+- `asOf`: the IST day, `yyyy-mm-dd`.
+- `rows[]`: only rows with `count > 0`, ordered late, due, then info; inside a tone, the order of the keys below. Each is `{ key, tone, count, detail, people[] }`; `people` has at most 5 entries `{ id, code, name, role, dueOn, daysLeft }`, soonest first (`daysLeft` is negative when late, null without a date). A saved joiner with no login yet has `code: ''` and the joiner request's id.
+- Keys: `joining_soon`, `not_signed_in`, `week1_test_due`, `week1_training`, `esi_due`, `papers_missing`, `paper_expiring`, `probation_ending`, `confirmed_pay_waiting`, `policies_unsigned`, `wording_drafts` (`count` = letter templates + policies with no approved version, `detail` = how many of them are policies), `final_pay_due`, `exit_letters_due`, `discipline_overdue`, `grievances_open` (`detail` = past due), `complaints_open`, `leave_waiting`, `training_overdue`, `insurance_renewal` (`detail` = days to the soonest renewal), `insurance_not_enrolled`. Grievances, complaints, leave waiting, wording drafts and training overdue are counts with `people: []`.
+- `people`: `working`, `joiningSoon`, `notSignedInYet`, `onProbation`, `leftThisMonth`. `byRole[]`: role, working, not signed in yet. `attendance`: `{ signedIn, onLeave, notIn, off }` or null before anyone has signed in today (owner accounts and roles without attendance left out). `hiring`: `{ openings, openSeats, byStage }` (seven funnel stages, zero when empty). `month`: `{ month, joined, left, attritionPercent, absenteeismPercent }`.
+- Never in the answer: any `*Paise` field, salary, phone, PAN, address, email, a leave kind, or the text of a case, grievance or complaint. Audit: one `hr.viewed` row naming the route.
