@@ -130,6 +130,8 @@ export interface HomeData {
   /** 9 Dec 2026: WhatsApp / partner leads waiting for him; `waitingForYou` were given to him while he was off shift. Older answers leave it out. */
   whatsapp?: { waiting: WaitingRow[]; waitingForYou: WaitingRow[] };
   nearRefund: { count: number; windowDays: number };
+  /** 12 Dec 2026: the matchmaker tiles (counts only). Null for a supply-lane agent; older answers leave it out. */
+  matchmaker?: { lane: string | null; resultsWaiting: { count: number; chaseDueCount: number; oldestDays: number }; feeUnpaid: { count: number; pastWindowCount: number; oldestDays: number } } | null;
   /** `ref` (23 Nov): the person the row opens (a vacancy opens its business). */
   doneToday: Array<{ kind: string; at: string; name: string; code: string | null; ref?: string | null; status: string; extra: string | null }>;
 }

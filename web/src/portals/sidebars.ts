@@ -230,6 +230,8 @@ export const callAgentSidebar: SidebarConfig = {
         { screen: 'CA-MyJobSeekers', label: 'screen.CA-MyJobSeekers', icon: 'jobSeekers' },
         { screen: 'CA-MyBusinesses', label: 'screen.CA-MyBusinesses', icon: 'businesses' },
         { screen: 'CA-MyPartners', label: 'screen.CA-MyPartners', icon: 'referrals' },
+        // 12 Dec 2026: the matchmaker's lists. Shown only on the matchmaker lane (the server refuses the supply lane, 403).
+        { screen: 'CA20-Matchmaker', label: 'screen.CA20-Matchmaker', icon: 'interviews', onlyForLane: 'matchmaker' },
         { screen: 'CA10-FollowUps', label: 'screen.CA10-FollowUps', icon: 'workList' },
         { screen: 'CA-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'CA-Playbook', label: 'nav.playbook', icon: 'workList' },
