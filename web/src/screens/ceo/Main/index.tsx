@@ -15,6 +15,7 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { Bars, HBar, humanize } from '../_kit/kit';
 import '../_kit/ceo.css';
+import { CeoToday, useCeoToday } from './CeoToday';
 import { useCommandCenter, type NearSide } from './useCommandCenter';
 
 /**
@@ -164,8 +165,14 @@ export default function CommandCenter() {
   const to = useScreenPath();
   const [period, setPeriod] = useState<Period>(() => periodFor('month', now));
   const { money, pipeline, verticals, insights, guarantee, firstInterview, health } = useCommandCenter(period);
-  const all = [money, pipeline, verticals, insights, guarantee, firstInterview, health];
-  const refreshAll = () => all.forEach((q) => void q.refetch());
+  // C-1: the "Today" block asks for three more things (HR today, complaints, the bell). The bell is refreshed by Refresh
+  // too but does not drive the button's spinner: it also reloads by itself every 30 seconds.
+  const today = useCeoToday();
+  const all = [money, pipeline, verticals, insights, guarantee, firstInterview, health, today.hr, today.complaints];
+  const refreshAll = () => {
+    all.forEach((q) => void q.refetch());
+    void today.bell.refetch();
+  };
   const refreshing = all.some((q) => q.isFetching);
 
   const firstName = session?.staff.name.split(/\s+/)[0] ?? '';
@@ -198,6 +205,9 @@ export default function CommandCenter() {
           </Button>
         }
       />
+
+      {/* Today (C-1): what is waiting for the CEO, then four numbers for today ---- */}
+      <CeoToday verticals={verticals} pipeline={pipeline} today={today} filledWhen={inPeriod} />
 
       {/* Money ------------------------------------------------------------ */}
       <section className="lb-section" aria-labelledby="cc-money">

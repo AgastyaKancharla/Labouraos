@@ -67,3 +67,15 @@
 /* Aadhaar check: live selfie next to the photo from the Aadhaar QR. */
 .lb-idphoto { border-radius: 10px; background: linear-gradient(160deg, #2a3b66, #0b1e4a); color: #cfe4ff; aspect-ratio: 4/3; display: flex; align-items: center; justify-content: center; font-size: 11.5px; text-align: center; overflow: hidden; padding: 6px; }
 .lb-idphoto img { width: 100%; height: 100%; object-fit: cover; }
+/* C-1: "Today" block on top of the Command Center. */
+.ceo-today-head { margin: 0; }
+.ceo-today-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ceo-today-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--radius-md, 10px); background: var(--panel); color: var(--text); text-decoration: none; font-weight: 600; }
+.ceo-today-row:hover { border-color: var(--royal); }
+.ceo-today-row--red { border-left-color: var(--red-raw); }
+.ceo-today-row--amber { border-left-color: var(--gold-raw); }
+.ceo-today-row--grey { border-left-color: var(--line-strong); }
+.ceo-today-row__text { min-width: 0; overflow-wrap: anywhere; }
+.ceo-today-clear { margin: 0; padding: 12px 14px; border: 1px solid rgba(28, 154, 108, 0.40); border-radius: var(--radius-md, 10px); background: var(--good-bg); }
+.ceo-today-clear strong { color: var(--good); }
+.ceo-today-note { margin: 0; font-size: 12px; color: var(--text-faint); }
