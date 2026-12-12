@@ -209,7 +209,7 @@ export default function TeamLeadWork() {
       </Card>
       <Card title="Interviews" flush>
         <DataTable columns={interviewColumns} rows={w?.interviews} rowKey={(r) => r.id} caption="Interviews" loading={work.isPending} error={work.error} emptyTitle="No interviews today and no results overdue." />
-        <div className="tl-note" style={{ padding: '0 18px 14px' }}>Owners record the result by 8 PM · if they don't, the agent calls them and after 24 hours it shows here</div>
+        <div className="tl-note" style={{ padding: '0 18px 14px' }}>Owners give the result by OTP or when we call · if there is none, the agent calls them and after 24 hours it shows here</div>
       </Card>
       <MoveBusiness work={w} managerName={mgr} />
     </div>
