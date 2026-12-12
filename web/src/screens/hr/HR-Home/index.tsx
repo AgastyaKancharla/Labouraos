@@ -19,7 +19,7 @@ export interface HrOverview {
   headcount: { active: number; notSignedInYet: number; deactivated: number };
   byRole: Record<string, number>;
   joinedLast30Days: number;
-  due: { missingDocuments: number | null; esiTimers: number | null; probationEnding: number | null; insuranceRenewalDays?: number | null; insuranceNotEnrolled?: number | null; exitsInProgress: number | null };
+  due: { missingDocuments: number | null; esiTimers: number | null; probationEnding: number | null; insuranceRenewalDays?: number | null; insuranceNotEnrolled?: number | null; confirmedPayWaiting?: number | null; exitsInProgress: number | null };
 }
 
 const ROLE_LABEL: Record<string, string> = {
@@ -35,6 +35,7 @@ const DUE_LABEL: Record<keyof HrOverview['due'], string> = {
   missingDocuments: 'Joining documents missing',
   esiTimers: 'ESI registrations due',
   probationEnding: 'Probation ending',
+  confirmedPayWaiting: 'Waiting for the CEO (confirmed pay)',
   insuranceRenewalDays: 'Insurance renews in (days)',
   insuranceNotEnrolled: 'Not enrolled in insurance',
   exitsInProgress: 'Exits in progress',

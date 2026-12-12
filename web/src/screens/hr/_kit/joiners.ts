@@ -19,6 +19,9 @@ export interface HrJoinerRow {
   payApproved: boolean;
   staffId: string | null;
   paySet: boolean;
+  /** Only a yes or no (no amount): probation is confirmed and the CEO has not applied the confirmed pay. */
+  confirmedPayWaiting?: boolean;
+  confirmedPayAppliedAt?: string | null;
   probationPaise?: number | null;
   confirmedPaise?: number | null;
   requestedByStaffId?: string;

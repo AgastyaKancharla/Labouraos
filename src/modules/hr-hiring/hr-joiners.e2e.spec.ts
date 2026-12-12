@@ -316,4 +316,59 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     createdStaffIds.push(res.body.staff.id);
     expect(await prisma.staffSalary.findFirst({ where: { staffId: res.body.staff.id } })).toMatchObject({ setByStaffId: people.ceo.id });
   });
+
+  async function joinerWithLogin(label: string) {
+    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `${label} ${stamp}`, role: 'call_agent', reportsToId: people.team_lead.id, joinedOn: '2026-12-14', ...pay }).expect(201);
+    requestIds.push(made.body.id);
+    const res = await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')).expect(201);
+    createdStaffIds.push(res.body.staff.id);
+    return { id: made.body.id as string, staffId: res.body.staff.id as string };
+  }
+
+  it('the CEO applies the confirmed pay once, only after probation is confirmed', async () => {
+    const { id, staffId } = await joinerWithLogin('Confirmed Pay');
+    const url = `/hr/joiners/${id}/apply-confirmed-pay`;
+    for (const key of ['hr', 'manager', 'finance', 'team_lead', 'agent']) {
+      await request(server()).post(url).set(as(key)).send({ effectiveFromMonth: '2027-01' }).expect(403);
+      await request(server()).get('/hr/joiners/confirmed-pay-due').set(as(key)).expect(403);
+    }
+    // Not confirmed yet.
+    await request(server()).post(url).set(as('ceo')).send({ effectiveFromMonth: '2027-01' }).expect(409);
+    const before = await request(server()).get('/hr/joiners').set(as('hr')).expect(200);
+    expect(before.body.rows.find((r: { id: string }) => r.id === id).confirmedPayWaiting).toBe(false);
+    await prisma.staffProfile.upsert({ where: { staffId }, create: { staffId, confirmedOn: new Date('2027-01-13T00:00:00Z') }, update: { confirmedOn: new Date('2027-01-13T00:00:00Z') } });
+    const forHr = await request(server()).get('/hr/joiners').set(as('hr')).expect(200);
+    expect(forHr.body.rows.find((r: { id: string }) => r.id === id).confirmedPayWaiting).toBe(true);
+    const due = await request(server()).get('/hr/joiners/confirmed-pay-due').set(as('ceo')).expect(200);
+    expect(due.body.rows.find((r: { id: string }) => r.id === id)).toMatchObject({ suggestedMonth: '2027-01' });
+    await request(server()).post(url).set(as('ceo')).send({ effectiveFromMonth: '2027-01' }).expect(201);
+    const salary = await prisma.staffSalary.findFirstOrThrow({ where: { staffId, effectiveFromMonth: '2027-01' } });
+    expect(salary.monthlyPaise).toBe(CONFIRMED);
+    await request(server()).post(url).set(as('ceo')).send({ effectiveFromMonth: '2027-02' }).expect(409);
+    const audits = await prisma.auditLog.findMany({ where: { entityCode: id, action: 'hr.confirmed_pay_applied' } });
+    expect(audits).toHaveLength(1);
+    expect(JSON.stringify(audits)).not.toContain(String(CONFIRMED));
+  });
+
+  it('confirmed pay: pay set earlier on the salary screen is not waiting, a fresh claim blocks, a dead claim can be retried', async () => {
+    const { id, staffId } = await joinerWithLogin('Old Flow');
+    await prisma.staffProfile.upsert({ where: { staffId }, create: { staffId, confirmedOn: new Date('2027-01-13T00:00:00Z') }, update: { confirmedOn: new Date('2027-01-13T00:00:00Z') } });
+    await prisma.staffSalary.deleteMany({ where: { staffId } });
+    const listed = async () => (await request(server()).get('/hr/joiners/confirmed-pay-due').set(as('ceo')).expect(200)).body.rows.map((r: { id: string }) => r.id);
+    expect(await listed()).toContain(id);
+    // A salary row at the confirmed amount (set on the salary screen) counts as applied.
+    await prisma.staffSalary.create({ data: { staffId, monthlyPaise: CONFIRMED, effectiveFromMonth: '2027-01', setByStaffId: people.ceo.id } });
+    expect(await listed()).not.toContain(id);
+    await prisma.staffSalary.deleteMany({ where: { staffId } });
+    // A claim taken a minute ago (no salary row yet) is in progress: not listed, a second apply is refused.
+    await prisma.hrJoinerRequest.update({ where: { id }, data: { confirmedPayAppliedAt: new Date(Date.now() - 60_000), confirmedPayAppliedMonth: '2027-01' } });
+    expect(await listed()).not.toContain(id);
+    await request(server()).post(`/hr/joiners/${id}/apply-confirmed-pay`).set(as('ceo')).send({ effectiveFromMonth: '2027-01' }).expect(409);
+    // A claim older than the stale window with no salary row died half way: listed again and can be applied.
+    await prisma.hrJoinerRequest.update({ where: { id }, data: { confirmedPayAppliedAt: new Date(Date.now() - 20 * 60_000) } });
+    expect(await listed()).toContain(id);
+    await request(server()).post(`/hr/joiners/${id}/apply-confirmed-pay`).set(as('ceo')).send({ effectiveFromMonth: '2027-01' }).expect(201);
+    expect((await prisma.staffSalary.findFirstOrThrow({ where: { staffId } })).monthlyPaise).toBe(CONFIRMED);
+    expect(await listed()).not.toContain(id);
+  });
 });

@@ -9,7 +9,7 @@ const overview = {
   headcount: { active: 12, notSignedInYet: 2, deactivated: 3 },
   byRole: { call_agent: 7, field_agent: 4, hr: 1 },
   joinedLast30Days: 5,
-  due: { missingDocuments: null, esiTimers: null, probationEnding: null, exitsInProgress: null },
+  due: { missingDocuments: null, esiTimers: null, probationEnding: null, confirmedPayWaiting: null, exitsInProgress: null },
 };
 
 describe('HR-Home', () => {

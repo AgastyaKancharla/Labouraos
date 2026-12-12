@@ -3,6 +3,8 @@ import { AuditService } from '../../common/audit/audit.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { DEFAULT_NOTICE_DAYS, probationEndFor } from '../hr/hr-defaults';
+import { pendingConfirmedPay } from './confirmed-pay';
+import { HrClock } from '../hr-letters/hr-clock';
 import { PayrollService } from '../finance/payroll.service';
 import { StaffService } from '../staff/staff.service';
 import {
@@ -69,6 +71,8 @@ interface JoinerRow {
   loginCreatedByStaffId: string | null;
   loginCreatedAt: Date | null;
   paySet: boolean;
+  confirmedPayAppliedAt: Date | null;
+  confirmedPayAppliedMonth: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -87,6 +91,7 @@ export class HrJoinersService {
     private readonly audit: AuditService,
     private readonly staff: StaffService,
     private readonly payroll: PayrollService,
+    private readonly clock: HrClock,
   ) {}
 
   private assertActor(actor: Actor) {
@@ -105,7 +110,7 @@ export class HrJoinersService {
   }
 
   /** HR and the CEO both see the two pay figures of a joiner (owner decision 12 Dec 2026); nobody else reaches these routes. */
-  private view(r: JoinerRow, names: Map<string, string>) {
+  private view(r: JoinerRow, names: Map<string, string>, waitingIds: ReadonlySet<string> = new Set()) {
     const bossId = r.reportsToId ?? r.teamLeadId;
     const payReady = r.probationPaise !== null && r.confirmedPaise !== null;
     return {
@@ -134,12 +139,66 @@ export class HrJoinersService {
       loginCreatedByName: r.loginCreatedByStaffId ? (names.get(r.loginCreatedByStaffId) ?? null) : null,
       loginCreatedAt: r.loginCreatedAt ? r.loginCreatedAt.toISOString() : null,
       paySet: r.paySet,
+      // True once probation is confirmed and the CEO has not applied the confirmed pay yet.
+      confirmedPayWaiting: waitingIds.has(r.id),
+      confirmedPayAppliedAt: r.confirmedPayAppliedAt ? r.confirmedPayAppliedAt.toISOString() : null,
       createdAt: r.createdAt.toISOString(),
     };
   }
 
   private async viewOne(r: JoinerRow) {
-    return this.view(r, await this.names([r]));
+    return this.view(r, await this.names([r]), await this.waitingIds());
+  }
+
+  /** Of these requests, the ids whose confirmed pay is waiting (see `pendingConfirmedPay`). */
+  private async waitingIds(): Promise<Set<string>> {
+    const { rows } = await pendingConfirmedPay(this.prisma, this.clock.now());
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /** CEO only (route): joiners whose probation is confirmed and whose confirmed pay is not applied yet. */
+  async confirmedPayDue(actor: Actor) {
+    this.assertActor(actor);
+    const { rows, confirmedOn } = await pendingConfirmedPay(this.prisma, this.clock.now());
+    const waiting = new Set(rows.map((r) => r.id));
+    const names = await this.names(rows);
+    return {
+      total: rows.length,
+      rows: rows.map((r) => {
+        const on = confirmedOn.get(r.staffId as string) as Date;
+        return { ...this.view(r, names, waiting), confirmedOn: day(on), suggestedMonth: istMonth(on) };
+      }),
+    };
+  }
+
+  /**
+   * The CEO applies the confirmed pay once, from the month he picks. The claim (a timestamp) is taken first with a
+   * compare-and-swap so two clicks cannot both go on; if the call dies before the salary row is written, the claim
+   * goes stale after a few minutes and the joiner shows again (a salary row at the amount counts as applied).
+   */
+  async applyConfirmedPay(id: string, body: Record<string, unknown>, actor: Actor) {
+    const input = body ?? {};
+    onlyKeys(input, ['effectiveFromMonth']);
+    const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('Joiner request not found');
+    if (r.status !== JOINER_STATUS.loginCreated || !r.staffId || r.confirmedPaise === null) throw new ConflictException('This person has no confirmed pay waiting');
+    const profile = await this.prisma.staffProfile.findUnique({ where: { staffId: r.staffId }, select: { confirmedOn: true } });
+    if (!profile?.confirmedOn) throw new ConflictException('Probation is not confirmed yet');
+    const now = this.clock.now();
+    const pending = await pendingConfirmedPay(this.prisma, now, id);
+    if (pending.rows.length !== 1) throw new ConflictException('The confirmed pay was already applied');
+    if (typeof input.effectiveFromMonth !== 'string') throw new BadRequestException('Choose the month the confirmed pay starts from');
+    const month = input.effectiveFromMonth;
+    const claimed = await this.prisma.hrJoinerRequest.updateMany({ where: { id, confirmedPayAppliedAt: r.confirmedPayAppliedAt }, data: { confirmedPayAppliedAt: now, confirmedPayAppliedMonth: month } });
+    if (claimed.count !== 1) throw new ConflictException('The confirmed pay was already applied');
+    try {
+      await this.payroll.setSalary(r.staffId, { monthlyPaise: r.confirmedPaise, effectiveFromMonth: month, note: 'Confirmed pay' }, { id: actor.id, role: actor.role });
+    } catch (e) {
+      await this.prisma.hrJoinerRequest.updateMany({ where: { id }, data: { confirmedPayAppliedAt: r.confirmedPayAppliedAt, confirmedPayAppliedMonth: r.confirmedPayAppliedMonth } });
+      throw e;
+    }
+    await this.audit.log({ actorId: actor.id, action: 'hr.confirmed_pay_applied', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['confirmedPayAppliedAt', 'confirmedPayAppliedMonth'] });
+    return { id, staffId: r.staffId, appliedMonth: month };
   }
 
   async list(actor: Actor, status?: string) {
@@ -147,7 +206,8 @@ export class HrJoinersService {
     if (status !== undefined && !(JOINER_STATUSES as readonly string[]).includes(status)) throw new BadRequestException(`Status must be one of ${JOINER_STATUSES.join(', ')}`);
     const rows = await this.prisma.hrJoinerRequest.findMany({ where: { status }, orderBy: { createdAt: 'desc' }, take: MAX_JOINER_ROWS });
     const names = await this.names(rows);
-    return { total: rows.length, rows: rows.map((r) => this.view(r, names)) };
+    const waiting = await this.waitingIds();
+    return { total: rows.length, rows: rows.map((r) => this.view(r, names, waiting)) };
   }
 
   /** The people a joiner of this role can report to (the boss picker): Team Leads for agents, Managers for Team Leads and auditors, the CEO for Manager and Finance. */
