@@ -173,7 +173,7 @@ export const appv3En = {
   'faq.biz.replaceQ': 'A worker left. What now?',
   'faq.biz.replaceA': 'With the 15% guarantee, tell us within 7 days in My staff. We find a replacement for free, up to 2 times in 60 days.',
   'faq.biz.resultQ': 'How do I give an interview result?',
-  'faq.biz.resultA': 'After each interview, open Hiring or Home and tap "Give the result" before 8 PM the same day.',
+  'faq.biz.resultA': 'After each interview, open Hiring or Home and tap "Give the result". Or our team will call you the next morning to note it.',
   'faq.ref.earnQ': 'How much do I earn?',
   'faq.ref.earnA': '{amount} for every person you refer who joins a job. Nothing is paid for sign-ups alone.',
   'faq.ref.whenQ': 'When am I paid?',

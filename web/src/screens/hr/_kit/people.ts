@@ -56,6 +56,8 @@ export interface HrPersonResponse {
   profile: HrProfile;
   /** Whether she declared menstrual leave (never when by whom or why; HR and the CEO only). */
   menstrualLeave?: { declared: boolean; declaredAt: string | null };
+  /** What the "1 month from joining" and "30 days" buttons fill in (owner decision 11 Dec 2026). */
+  defaults?: { probationEndsOn: string | null; noticeDays: number };
   joiningFile: { items: HrChecklistItem[]; requiredCount: number; requiredDone: number };
 }
 
@@ -89,6 +91,8 @@ export interface HrChecklistStep {
   note: string | null;
   onDate: string | null;
   dueOn: string | null;
+  /** Days to the due date (negative when late); absent for a step without a due date. */
+  daysLeft?: number | null;
   late: boolean;
   doneAt: string | null;
   detail: string | null;

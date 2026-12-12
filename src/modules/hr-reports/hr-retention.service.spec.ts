@@ -101,3 +101,31 @@ describe('HrRetentionService: ID, address and police papers after the person lef
     await expect(service.sweep(NOW, { dryRun: true })).resolves.toMatchObject({ peopleDue: 1 });
   });
 });
+
+describe('HrRetentionService: insurance nominees 12 months after the cover ended', () => {
+  function buildInsurance(due: number) {
+    const member = { count: jest.fn().mockResolvedValue(due), updateMany: jest.fn().mockResolvedValue({ count: due }) };
+    const audit = { log: jest.fn().mockResolvedValue(undefined) };
+    const service = new HrRetentionService({ staffInsuranceMember: member } as never, audit as never);
+    return { service, member, audit };
+  }
+
+  it('looks only at covers that ended on or before the 12-month cutoff and clears name and member reference', async () => {
+    const { service, member, audit } = buildInsurance(2);
+    const res = await service.sweepInsurance(NOW, false);
+    expect(res).toEqual({ due: 2, cleared: 2 });
+    expect(member.count.mock.calls[0][0].where.coveredTo).toEqual({ not: null, lte: new Date('2025-12-10T10:00:00.000Z') });
+    expect(member.updateMany.mock.calls[0][0].data).toEqual({ nomineeNameEnc: null, memberRefEnc: null, memberRefLast4: null });
+    expect(audit.log.mock.calls[0][0].changedFields).toEqual(['nomineeName', 'memberRef']);
+    expect(JSON.stringify(audit.log.mock.calls[0][0])).not.toMatch(/[Ee]nc"/);
+  });
+
+  it('counts only in a dry run and writes nothing when nothing is due', async () => {
+    const dry = buildInsurance(3);
+    expect(await dry.service.sweepInsurance(NOW, true)).toEqual({ due: 3, cleared: 0 });
+    expect(dry.member.updateMany).not.toHaveBeenCalled();
+    const none = buildInsurance(0);
+    await none.service.sweepInsurance(NOW, false);
+    expect(none.audit.log).not.toHaveBeenCalled();
+  });
+});
