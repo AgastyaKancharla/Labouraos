@@ -15,6 +15,7 @@ describe('HR-Probation', () => {
     expect(screen.getByText('Ravi Kumar')).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Confirmed/ })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: /^Review/ })).toBeNull();
-    expect(screen.queryByText(/14 days before|extend by up to 3 months/i)).toBeNull();
+    expect(screen.getByText('There is no probation review to hold. Open a person to see their record.')).toBeInTheDocument();
+    expect(screen.queryByText(/14 days before|extend by up to 3 months|write the review|extending moves/i)).toBeNull();
   });
 });
