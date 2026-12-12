@@ -380,10 +380,18 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     const differentRole = await prisma.hrCandidate.create({ data: { name: other.name, role: 'field_agent', source: 'walk_in', stage: 'offer_accepted', createdByStaffId: people.hr.id } });
     const earlier = await prisma.hrCandidate.create({ data: { name: other.name, role: 'call_agent', source: 'walk_in', stage: 'interview', createdByStaffId: people.hr.id } });
     candidateIds.push(candidate.id, differentRole.id, earlier.id);
+    // Extra spaces inside a name, on either side, do not hide the match.
+    const spaced = await makeStaff('call_agent', 'dupspace');
+    await prisma.staff.update({ where: { id: spaced.id }, data: { name: `HRJ    dupspace   ${stamp}` } });
+    const spacedCandidate = await prisma.hrCandidate.create({ data: { name: `hrj dupspace ${stamp}`, role: 'call_agent', source: 'walk_in', stage: 'offer_accepted', createdByStaffId: people.hr.id } });
+    const doubleCandidate = await prisma.hrCandidate.create({ data: { name: other.name.replace(' ', '   '), role: 'call_agent', source: 'walk_in', stage: 'offer_accepted', createdByStaffId: people.hr.id } });
+    candidateIds.push(spacedCandidate.id, doubleCandidate.id);
     const list = await request(server()).get('/hr/hiring/candidates?stage=offer_accepted').set(as('hr')).expect(200);
     const find = (id: string) => list.body.rows.find((r: { id: string }) => r.id === id);
     expect(find(candidate.id).possibleLogin).toEqual({ id: other.id, code: other.code });
     expect(find(differentRole.id).possibleLogin).toBeNull();
+    expect(find(spacedCandidate.id).possibleLogin).toEqual({ id: spaced.id, code: spaced.code });
+    expect(find(doubleCandidate.id).possibleLogin).toEqual({ id: other.id, code: other.code });
     const all = await request(server()).get('/hr/hiring/candidates').set(as('hr')).expect(200);
     expect(all.body.rows.find((r: { id: string }) => r.id === earlier.id).possibleLogin).toBeNull();
     // Never linked by itself.

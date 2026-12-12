@@ -199,7 +199,11 @@ export class HrHiringService {
     if (rows.length === 0) return out;
     const key = (role: string, name: string) => `${role}:${name.trim().replace(/\s+/g, ' ').toLowerCase()}`;
     const found = await this.prisma.staff.findMany({
-      where: { status: { not: 'deactivated' }, OR: rows.map((r) => ({ role: r.role, name: { equals: r.name.trim(), mode: 'insensitive' as const } })) },
+      // Each word must appear (any case): extra spaces inside either name cannot hide a match; the exact comparison follows below.
+      where: {
+        status: { not: 'deactivated' },
+        OR: rows.map((r) => ({ role: r.role, AND: r.name.trim().split(/\s+/).map((word) => ({ name: { contains: word, mode: 'insensitive' as const } })) })),
+      },
       select: { id: true, code: true, name: true, role: true },
       orderBy: { createdAt: 'asc' },
       take: LIST_LIMIT,
