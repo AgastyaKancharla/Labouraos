@@ -661,6 +661,7 @@ export const en = {
   "screen.HR-Home": "Today",
   "screen.HR-People": "People",
   "screen.HR-Training": "Training",
+  "screen.HR-Certification": "Week 1",
   "screen.HR-Person": "Person",
   "screen.HR-Letters": "Letters",
   "screen.HR-Policies": "Policies",
