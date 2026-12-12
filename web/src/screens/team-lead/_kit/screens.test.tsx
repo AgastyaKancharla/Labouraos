@@ -169,6 +169,8 @@ describe('Team Lead home (T-Home)', () => {
     // The menu badges and the home share one request each.
     expect(api.calls('GET /login-codes/pending')).toHaveLength(1);
     expect(api.calls('GET /team-lead/registrations')).toHaveLength(1);
+    // Visits: the page's own request plus the menu badge's, as before; the new row adds none.
+    expect(api.calls('GET /team-lead/visits')).toHaveLength(2);
   });
 
   it('12 Dec (T-2): hides each row when its count is 0 or its request fails', async () => {

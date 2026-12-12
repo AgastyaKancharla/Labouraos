@@ -37,7 +37,7 @@ interface WorkSummary {
   stuck: Array<{ agent: { name: string } | null }>;
 }
 interface VisitsSummary {
-  summary: { toCheck: number };
+  summary: { toCheck: number; toCheckAllDays?: number };
   rows: Array<{ agent: { name: string } | null; shop: string; durationSeconds: number | null; flags: unknown[]; check: unknown }>;
 }
 
@@ -55,9 +55,9 @@ export default function TeamLeadHome() {
   const work = useQuery({ queryKey: ['team-lead', 'work'], queryFn: () => api.get<WorkSummary>('/team-lead/work') });
   const visits = useQuery({ queryKey: ['team-lead', 'visits', 'today'], queryFn: () => api.get<VisitsSummary>('/team-lead/visits') });
   // Same numbers as the menu badges (one shared request); null while loading or if the request fails.
+  // Visit proof is read from the page's own visits result below, so /team-lead/visits is not asked for twice.
   const loginCodes = useBadgeCount('login-codes');
   const registrations = useBadgeCount('registrations-to-check');
-  const visitProof = useBadgeCount('visit-proof-to-check');
   const quality = useQuery({ queryKey: ['team-lead', 'quality'], queryFn: () => api.get<{ summary: { auditsLeft: number } }>('/team-lead/quality') });
 
   const info = team.data;
@@ -73,6 +73,8 @@ export default function TeamLeadHome() {
   const shortage = Array.isArray(n3.data) ? n3.data : (n3.data?.rows ?? []);
 
   const overBreak = live.data?.people.filter((p) => p.overBreak) ?? [];
+  // Same number as the menu badge (M-2, 5 Dec): every unchecked flagged visit of the last 30 days; hidden if the request failed.
+  const visitProof = visits.data ? (visits.data.summary.toCheckAllDays ?? visits.data.summary.toCheck) : null;
   const shortVisits = visits.data?.rows.filter((v) => v.flags.length && !v.check) ?? [];
   const stuckByAgent = Object.entries(
     (work.data?.stuck ?? []).reduce<Record<string, number>>((acc, row) => {
