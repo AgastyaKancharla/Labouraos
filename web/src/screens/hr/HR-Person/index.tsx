@@ -18,6 +18,7 @@ import { ChecklistCard } from '../_kit/ChecklistCard';
 import { formatDateIST } from '../../../lib/format/date';
 import { InsurancePanel } from '../_kit/InsurancePanel';
 import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
+import { CALL_TRACK_NAME } from '../_kit/hiring';
 
 /**
  * HR-Person (HR wave 1d) on GET /hr/people/:id: the staff master, the HR profile and the joining file.
@@ -49,6 +50,7 @@ interface Form {
   dateOfBirth: string;
   probationEndsOn: string;
   noticeDays: string;
+  callTrack: string;
   uanKycDone: boolean;
   esiRegisteredOn: string;
   uan: string;
@@ -58,7 +60,7 @@ interface Form {
   emergencyName: string;
   emergencyPhone: string;
 }
-const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', probationEndsOn: '', noticeDays: '', uanKycDone: false, esiRegisteredOn: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
+const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', probationEndsOn: '', noticeDays: '', callTrack: '', uanKycDone: false, esiRegisteredOn: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
 
 type Revealed = { pan?: string | null; address?: string | null; emergencyName?: string | null; emergencyPhone?: string | null };
 
@@ -77,7 +79,7 @@ export default function HrPerson() {
   useEffect(() => {
     if (!d) return;
     // The typed boxes start empty for the three encrypted fields; the page never holds them until "Show".
-    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', probationEndsOn: d.profile.probationEndsOn ?? '', noticeDays: d.profile.noticeDays === null ? '' : String(d.profile.noticeDays), uanKycDone: d.profile.uanKycDone, esiRegisteredOn: d.profile.esiRegisteredOn ?? '', uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
+    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', probationEndsOn: d.profile.probationEndsOn ?? '', noticeDays: d.profile.noticeDays === null ? '' : String(d.profile.noticeDays), callTrack: d.profile.callTrack ?? '', uanKycDone: d.profile.uanKycDone, esiRegisteredOn: d.profile.esiRegisteredOn ?? '', uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
   }, [d]);
 
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
@@ -98,6 +100,7 @@ export default function HrPerson() {
         esiRegisteredOn: form.esiRegisteredOn || null,
         esiNumber: form.esiNumber.trim() || null,
       };
+      if (d?.staff.role === 'call_agent') body.callTrack = form.callTrack || null;
       if (form.pan.trim()) body.pan = form.pan.trim();
       if (form.address.trim()) body.address = form.address.trim();
       if (form.emergencyName.trim()) body.emergencyName = form.emergencyName.trim();
@@ -297,6 +300,7 @@ export default function HrPerson() {
               <Button type="button" size="compact" onClick={() => set('noticeDays')(String(d.defaults?.noticeDays ?? 30))}>
                 30 days
               </Button>
+              {d.staff.role === 'call_agent' ? <SelectField label="Call track" value={form.callTrack} onChange={set('callTrack')} placeholder="Not set" options={Object.entries(CALL_TRACK_NAME).map(([value, label]) => ({ value, label }))} hint="Which calls this agent was hired for." /> : null}
               <TextField label="UAN (PF number)" value={form.uan} onChange={set('uan')} inputMode="numeric" hint="The 12 digit PF number. Never type an Aadhaar number anywhere." />
               <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input type="checkbox" checked={form.uanKycDone} onChange={(e) => setForm((f) => ({ ...f, uanKycDone: e.target.checked }))} />

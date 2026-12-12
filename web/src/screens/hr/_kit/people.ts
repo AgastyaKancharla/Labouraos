@@ -43,6 +43,8 @@ export interface HrProfile {
   noticeDays: number | null;
   uan: string | null;
   uanKycDone: boolean;
+  /** Call agents only: job_seeker or business. */
+  callTrack?: string | null;
   esiNumber: string | null;
   esiRegisteredOn: string | null;
   dlExpiry: string | null;

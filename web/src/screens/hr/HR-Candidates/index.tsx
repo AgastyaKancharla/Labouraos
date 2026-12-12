@@ -11,7 +11,7 @@ import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGE_MOVES, STAGE_NAME, type HrCandidateRow, type HrOpeningRow } from '../_kit/hiring';
+import { CALL_TRACK_NAME, HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGE_MOVES, STAGE_NAME, type HrCandidateRow, type HrOpeningRow } from '../_kit/hiring';
 
 /**
  * HR-Candidates (HR wave 4) on GET /hr/hiring/candidates: the pipeline list with the next move of each person.
@@ -23,14 +23,14 @@ export default function HrCandidates() {
   const queryClient = useQueryClient();
   const [stage, setStage] = useState('');
   const [q, setQ] = useState('');
-  const [form, setForm] = useState({ name: '', role: 'call_agent', source: 'walk_in', phone: '', openingId: '' });
+  const [form, setForm] = useState({ name: '', role: 'call_agent', source: 'walk_in', phone: '', openingId: '', track: '' });
   const [consent, setConsent] = useState(false);
   const list = useQuery({ queryKey: ['hr', 'candidates', { stage, q }], queryFn: () => api.get<{ rows: HrCandidateRow[] }>('/hr/hiring/candidates', { query: { stage: stage || undefined, q: q.trim() || undefined } }) });
   const openings = useQuery({ queryKey: ['hr', 'openings'], queryFn: () => api.get<{ rows: HrOpeningRow[] }>('/hr/hiring/openings', { query: { status: 'approved' } }) });
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Could not save');
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['hr'] });
   const add = useMutation({
-    mutationFn: () => api.post('/hr/hiring/candidates', { name: form.name.trim(), role: form.role, source: form.source, phone: form.phone.trim() || undefined, openingId: form.openingId || undefined, consent }),
+    mutationFn: () => api.post('/hr/hiring/candidates', { name: form.name.trim(), role: form.role, source: form.source, phone: form.phone.trim() || undefined, openingId: form.openingId || undefined, track: form.role === 'call_agent' && form.track ? form.track : undefined, consent }),
     onSuccess: () => {
       toast.success('Candidate added');
       setForm({ ...form, name: '', phone: '' });
@@ -91,7 +91,8 @@ export default function HrCandidates() {
           }}
         >
           <TextField label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
-          <SelectField label="Applying for" value={form.role} onChange={(v) => setForm({ ...form, role: v })} options={Object.entries(HIRING_ROLE_NAME).map(([value, label]) => ({ value, label }))} />
+          <SelectField label="Applying for" value={form.role} onChange={(v) => setForm({ ...form, role: v, track: v === 'call_agent' ? form.track : '' })} options={Object.entries(HIRING_ROLE_NAME).map(([value, label]) => ({ value, label }))} />
+          {form.role === 'call_agent' ? <SelectField label="Track" value={form.track} onChange={(v) => setForm({ ...form, track: v })} placeholder="Not set (general interview)" options={Object.entries(CALL_TRACK_NAME).map(([value, label]) => ({ value, label }))} hint="Picks the interview kit. Field agents always have one." /> : null}
           <SelectField label="Source" value={form.source} onChange={(v) => setForm({ ...form, source: v })} options={Object.entries(SOURCE_NAME).map(([value, label]) => ({ value, label }))} />
           <TextField label="Mobile number" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} inputMode="tel" />
           <SelectField label="Opening" value={form.openingId} onChange={(v) => setForm({ ...form, openingId: v })} placeholder="None" options={(openings.data?.rows ?? []).map((o) => ({ value: o.id, label: `${HIRING_ROLE_NAME[o.role] ?? o.role} · ${o.headcount} needed` }))} />
