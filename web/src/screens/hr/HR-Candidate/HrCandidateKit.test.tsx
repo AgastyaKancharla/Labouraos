@@ -40,7 +40,7 @@ const detail = (kitRounds: unknown[], allGo = false, stage = 'interview') => ({
   rounds: [{ id: 'r4', candidateId: 'c1', kind: 'manager', kitKey: 'field_agent', roundNo: 4, interviewerStaffId: 'p1', scheduledAt: '2026-12-11T10:00:00Z', result: null, scores: null, reasonCategory: null, note: null, decidedAt: null }],
   kit: { key: 'field_agent', title: 'Field agent', track: null, rounds: kitRounds, averagePercent: null, allGo },
 });
-const people = { 'GET /hr/people': { rows: [{ id: 'p1', name: 'Meera Manager' }] } };
+const people = { 'GET /hr/people': { rows: [{ id: 'p1', name: 'Meera Manager' }] }, 'GET /hr/hiring/interviewers': { rows: [{ id: 'p1', code: 'MG-0001', name: 'Meera Manager', role: 'manager' }] } };
 
 describe('HR-Candidate interview kit', () => {
   it('shows the four round cards and keeps Selected closed until every round is Go', async () => {

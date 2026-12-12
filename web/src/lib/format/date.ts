@@ -105,6 +105,27 @@ export function addDaysToKey(dateKey: string, days: number): string {
   return istDateKey(new Date(start.getTime() + days * 24 * 60 * 60 * 1000));
 }
 
+/**
+ * An `<input type="datetime-local">` value ("2026-12-14T18:00", the wall clock the person typed) read as IST and
+ * turned into the UTC instant the API stores ("2026-12-14T12:30:00.000Z"). The browser's own time zone is never used.
+ * Anything that is not yyyy-mm-ddThh:mm (or with seconds) gives '' so the server asks for the time.
+ */
+export function istLocalInputToIso(local: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::\d{2})?$/.exec(local.trim());
+  if (!m) return '';
+  const hour = Number(m[2]);
+  const minute = Number(m[3]);
+  if (hour > 23 || minute > 59) return '';
+  let start: Date;
+  try {
+    start = istStartOfDay(m[1]);
+  } catch {
+    return '';
+  }
+  if (Number.isNaN(start.getTime()) || istDateKey(start) !== m[1]) return '';
+  return new Date(start.getTime() + (hour * 60 + minute) * 60 * 1000).toISOString();
+}
+
 /** "morning" before 12:00 IST, "afternoon" before 17:00, then "evening". */
 export function istPartOfDay(value: DateInput): 'morning' | 'afternoon' | 'evening' {
   const h = parts(value).hour;

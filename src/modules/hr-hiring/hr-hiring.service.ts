@@ -10,6 +10,7 @@ import {
   CandidateStage,
   HIRING_ROLES,
   INTERVIEW_KINDS,
+  INTERVIEWER_ROLES,
   INTERVIEW_RESULTS,
   OPENING_STATUSES,
   REASON_CATEGORIES,
@@ -271,6 +272,16 @@ export class HrHiringService {
     return this.candidateView(row);
   }
 
+  /** Everyone who can be chosen as an interviewer: the same roles the scheduling check accepts, the CEO included. Names and codes only. */
+  async interviewers() {
+    const rows = await this.prisma.staff.findMany({
+      where: { status: { not: 'deactivated' }, role: { in: [...INTERVIEWER_ROLES] } },
+      select: { id: true, code: true, name: true, role: true },
+      orderBy: { name: 'asc' },
+    });
+    return { rows };
+  }
+
   /** The fixed kits with every question, what a 5 looks like and what a 1 looks like (for the scorecard screen). */
   kits() {
     return { kits: Object.values(KITS), roundNumbers: KIT_ROUND_NUMBERS, minScore: 1, maxScore: 5, noteMin: KIT_NOTE_MIN, noteMax: KIT_NOTE_MAX, callTracks: CALL_TRACKS };
@@ -389,8 +400,10 @@ export class HrHiringService {
     }
     if (['joined', 'rejected', 'withdrawn'].includes(c.stage)) throw new ConflictException('This candidate is no longer in the process');
     if (typeof input.interviewerStaffId !== 'string') throw new BadRequestException('Choose the interviewer');
-    const interviewer = await this.prisma.staff.findFirst({ where: { id: input.interviewerStaffId, status: { not: 'deactivated' }, role: { in: ['ceo', 'manager', 'team_lead', 'hr', 'call_agent', 'field_agent'] } }, select: { id: true } });
+    const interviewer = await this.prisma.staff.findUnique({ where: { id: input.interviewerStaffId }, select: { id: true, role: true, status: true } });
     if (!interviewer) throw new BadRequestException('Unknown interviewer');
+    if (interviewer.status === 'deactivated') throw new BadRequestException('This person has left, choose another interviewer');
+    if (!(INTERVIEWER_ROLES as readonly string[]).includes(interviewer.role)) throw new BadRequestException('This person cannot be an interviewer, choose another');
     const when = typeof input.scheduledAt === 'string' ? new Date(input.scheduledAt) : null;
     if (!when || Number.isNaN(when.getTime())) throw new BadRequestException('Give the date and time of the interview');
     if (when.getTime() < now.getTime() - 24 * 3600_000) throw new BadRequestException('The interview time is in the past');
