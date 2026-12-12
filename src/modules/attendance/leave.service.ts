@@ -18,8 +18,43 @@ import {
 import { WorkingDaysService } from './working-days.service';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
 
-export const LEAVE_KINDS = ['casual', 'emergency'] as const;
+export const LEAVE_KINDS = ['casual', 'emergency', 'menstrual'] as const;
 export type LeaveKind = (typeof LEAVE_KINDS)[number];
+/** Kinds that earn a balance on the 1st of each month (LeaveAccrual). Menstrual leave earns none: each month has its own allowance. */
+export type AccruedLeaveKind = 'casual' | 'emergency';
+
+/**
+ * Paid menstrual leave days a month when Settings has no value (owner decision, 11 Dec 2026).
+ * 0 in Settings turns the leave off; it never carries forward.
+ */
+export const DEFAULT_MENSTRUAL_LEAVE_PER_MONTH = 1;
+
+/**
+ * A stored leave kind as one of the known kinds. An unknown kind is a bug, not "casual":
+ * the old `=== 'emergency' ? 'emergency' : 'casual'` quietly charged a new kind to the
+ * casual balance. (A day with no kind at all, from old rows, is still read as casual by
+ * the callers that said so.)
+ */
+export function leaveKindOf(value: unknown): LeaveKind {
+  if (typeof value === 'string' && (LEAVE_KINDS as readonly string[]).includes(value)) return value as LeaveKind;
+  throw new Error(`Unknown leave kind "${String(value)}"`);
+}
+
+/** Menstrual leave in one calendar month, in half days (Settings: days a month, default 1). */
+export interface MenstrualMonth {
+  /** She declared it and Settings has it on. */
+  eligible: boolean;
+  declared: boolean;
+  perMonth: number;
+  /** What the month allows, in half days (twice the days). */
+  allowedHalves: number;
+  /** Paid menstrual halves already on the record that month. */
+  paidHalves: number;
+  /** All menstrual halves on the record that month, paid or not. */
+  usedHalves: number;
+  /** Days asked for and not decided yet (a menstrual request is decided at once, so normally 0). */
+  pendingDays: number;
+}
 
 /** Leave fields cleared: the day carries no leave any more. */
 export const NO_LEAVE = {
@@ -68,11 +103,20 @@ export interface KindBalance {
   left: number;
 }
 
+/** This month's menstrual leave (days). Not part of the casual/emergency balance: it has no earned total and no carry-forward. */
+export interface MenstrualBalance {
+  eligible: boolean;
+  perMonth: number;
+  thisMonth: { taken: number; left: number };
+}
+
 export interface LeaveBalance {
   staffId: string;
   asOfMonth: string;
   casual: KindBalance;
   emergency: KindBalance;
+  /** Only her, the CEO and HR may be shown this block (AttendanceRequestsService.balanceFor drops it for everyone else). */
+  menstrual: MenstrualBalance;
 }
 
 
@@ -236,7 +280,7 @@ export class LeaveService {
   }
 
   /** Paid leave earned so far (from the first earning month), in half days. */
-  private async earnedHalves(staffId: string, kind: LeaveKind): Promise<number> {
+  private async earnedHalves(staffId: string, kind: AccruedLeaveKind): Promise<number> {
     await this.ensureAccrued(staffId);
     const first = await this.firstEarningMonth(staffId);
     // Rows before the first earning month stay in the table but never count.
@@ -244,9 +288,54 @@ export class LeaveService {
     return 2 * accruals.reduce((sum, row) => sum + (kind === 'casual' ? row.casual : row.emergency), 0);
   }
 
+  /** What one calendar month allows of menstrual leave, in half days (Settings, default 1 day). */
+  private async menstrualAllowanceHalves(): Promise<number> {
+    const policy = await this.pricing.current();
+    return 2 * (policy.menstrualLeavePerMonth ?? DEFAULT_MENSTRUAL_LEAVE_PER_MONTH);
+  }
+
   /** Attendance days carrying leave: full leave days and days with a half day of leave. */
   private leaveRowsWhere(staffId: string): Prisma.AttendanceDayWhereInput {
     return { staffId, OR: [{ dayType: 'leave' }, { leaveHalf: { not: null } }, { otherLeaveRequestId: { not: null } }] };
+  }
+
+  /** The month's menstrual leave: what is allowed, what is on the record, what she declared. */
+  async menstrualMonth(staffId: string, month: string): Promise<MenstrualMonth> {
+    const range = monthRange(month);
+    const [profile, policy] = await Promise.all([
+      this.prisma.staffProfile.findUnique({ where: { staffId }, select: { menstrualLeaveDeclaredAt: true } }),
+      this.pricing.current(),
+    ]);
+    const perMonth = policy.menstrualLeavePerMonth ?? DEFAULT_MENSTRUAL_LEAVE_PER_MONTH;
+    const declared = Boolean(profile?.menstrualLeaveDeclaredAt);
+    let paidHalves = 0;
+    let usedHalves = 0;
+    let pendingDays = 0;
+    if (range) {
+      const rows = await this.prisma.attendanceDay.findMany({
+        where: { ...this.leaveRowsWhere(staffId), leaveKind: 'menstrual', date: { gte: range.from, lte: range.to } },
+        select: { dayType: true, leaveKind: true, leaveUnpaid: true, leaveHalf: true, leavePartUnpaid: true, otherLeaveRequestId: true },
+      });
+      for (const row of rows) {
+        const halves = leaveHalvesOf(row);
+        paidHalves += halves.paid;
+        usedHalves += halves.total;
+      }
+      const pending = await this.prisma.leaveRequest.findMany({
+        where: { staffId, kind: 'menstrual', status: 'pending', fromDate: { lte: range.to }, toDate: { gte: range.from } },
+        select: { days: true },
+      });
+      pendingDays = pending.reduce((sum, row) => sum + row.days, 0);
+    }
+    return {
+      eligible: declared && perMonth > 0,
+      declared,
+      perMonth,
+      allowedHalves: 2 * perMonth,
+      paidHalves,
+      usedHalves,
+      pendingDays,
+    };
   }
 
   /**
@@ -259,7 +348,7 @@ export class LeaveService {
       where: this.leaveRowsWhere(staffId),
       select: { dayType: true, leaveKind: true, leaveUnpaid: true, leaveHalf: true, leavePartUnpaid: true, otherLeaveRequestId: true },
     });
-    const build = (kind: LeaveKind, earnedHalves: number): KindBalance => {
+    const build = (kind: AccruedLeaveKind, earnedHalves: number): KindBalance => {
       let paid = 0;
       let unpaid = 0;
       for (const row of leaveDays) {
@@ -276,11 +365,19 @@ export class LeaveService {
         left: halvesToDays(Math.max(0, earnedHalves - paid)),
       };
     };
+    const asOfMonth = monthOf(this.todayIst());
+    const menstrual = await this.menstrualMonth(staffId, asOfMonth);
+    const takenHalves = menstrual.usedHalves + menstrual.pendingDays * 2;
     return {
       staffId,
-      asOfMonth: monthOf(this.todayIst()),
+      asOfMonth,
       casual: build('casual', casualEarned),
       emergency: build('emergency', emergencyEarned),
+      menstrual: {
+        eligible: menstrual.eligible,
+        perMonth: menstrual.perMonth,
+        thisMonth: { taken: halvesToDays(takenHalves), left: halvesToDays(Math.max(0, menstrual.allowedHalves - takenHalves)) },
+      },
     };
   }
 
@@ -377,6 +474,11 @@ export class LeaveService {
    * advisory transaction lock, as payroll and payments use): two approvals for
    * the same person never read the same balance or write the same day at once.
    */
+  /** The same lock for callers outside this service (a request's count-and-reserve step); the lock ends with the transaction. */
+  async withLeaveLock<T>(staffId: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.underLeaveLock(staffId, work);
+  }
+
   private async underLeaveLock<T>(staffId: string, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(
       async (tx) => {
@@ -387,11 +489,15 @@ export class LeaveService {
     );
   }
 
-  /** Earned paid leave in halves, and paid halves already used, read inside the lock. */
-  private async paidLeftHalves(tx: Prisma.TransactionClient, staffId: string, kind: LeaveKind): Promise<number> {
-    const earned = await this.earnedHalves(staffId, kind);
+  /**
+   * Earned paid leave in halves, and paid halves already used, read inside the lock. Menstrual leave
+   * has no earned total: the paid balance is that calendar month's allowance only, never carried forward.
+   */
+  private async paidLeftHalves(tx: Prisma.TransactionClient, staffId: string, kind: LeaveKind, date: Date): Promise<number> {
+    const month = kind === 'menstrual' ? monthRange(monthOf(date)) : null;
+    const earned = kind === 'menstrual' ? await this.menstrualAllowanceHalves() : await this.earnedHalves(staffId, kind);
     const rows = await tx.attendanceDay.findMany({
-      where: { ...this.leaveRowsWhere(staffId), leaveKind: kind },
+      where: { ...this.leaveRowsWhere(staffId), leaveKind: kind, ...(month ? { date: { gte: month.from, lte: month.to } } : {}) },
       select: { dayType: true, leaveKind: true, leaveUnpaid: true, leaveHalf: true, leavePartUnpaid: true, otherLeaveRequestId: true },
     });
     return Math.max(0, earned - rows.reduce((sum, row) => sum + leaveHalvesOf(row).paid, 0));
@@ -481,11 +587,11 @@ export class LeaveService {
    * can't interleave with another approval.
    */
   async applyApproval(request: LeaveRequest): Promise<{ paidDays: number; unpaidDays: number }> {
-    const kind: LeaveKind = request.kind === 'emergency' ? 'emergency' : 'casual';
+    const kind = leaveKindOf(request.kind);
     const dates = await this.leaveDates(request.fromDate, request.toDate);
     await this.ensureAccrued(request.staffId);
     const { totals, worked } = await this.underLeaveLock(request.staffId, async (tx) => {
-      let left = await this.paidLeftHalves(tx, request.staffId, kind);
+      let left = await this.paidLeftHalves(tx, request.staffId, kind, dates[0] ?? request.fromDate);
       const worked: string[] = [];
       const partners = new Set<string>();
       for (const date of dates) {
@@ -559,11 +665,13 @@ export class LeaveService {
    */
   async reallocate(requestId: string): Promise<{ paidDays: number; unpaidDays: number }> {
     const request = await this.prisma.leaveRequest.findUniqueOrThrow({ where: { id: requestId } });
-    const kind: LeaveKind = request.kind === 'emergency' ? 'emergency' : 'casual';
-    const earned = await this.earnedHalves(request.staffId, kind);
+    const kind = leaveKindOf(request.kind);
+    // Menstrual leave: this calendar month's allowance only, and only this month's days count against it.
+    const month = kind === 'menstrual' ? monthRange(monthOf(request.fromDate)) : null;
+    const earned = kind === 'menstrual' ? await this.menstrualAllowanceHalves() : await this.earnedHalves(request.staffId, kind);
     const result = await this.underLeaveLock(request.staffId, async (tx) => {
       const all = await tx.attendanceDay.findMany({
-        where: { ...this.leaveRowsWhere(request.staffId), leaveKind: request.kind },
+        where: { ...this.leaveRowsWhere(request.staffId), leaveKind: request.kind, ...(month ? { date: { gte: month.from, lte: month.to } } : {}) },
         orderBy: { date: 'asc' },
       });
       const mine = all.filter((row) => this.shareOf(row, requestId).halves > 0);

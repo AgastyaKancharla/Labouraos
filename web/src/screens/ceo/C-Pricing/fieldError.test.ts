@@ -13,4 +13,11 @@ describe('C2-13: pricing form checks (CEO check 5 Dec 2026)', () => {
     expect(fieldError({ key: 'shiftStart', label: 'Start', kind: 'time' }, '09:30')).toBeNull();
     expect(fieldError({ key: 'shiftStart', label: 'Start', kind: 'time' }, '9')).toBe('Pick a time');
   });
+
+  it('menstrual leave is 0 (off), 1 or 2 a month', () => {
+    const f = { key: 'menstrualLeavePerMonth', label: 'Menstrual a month', kind: 'int' as const, max: 2 };
+    expect(fieldError(f, 0)).toBeNull();
+    expect(fieldError(f, 2)).toBeNull();
+    expect(fieldError(f, 3)).toBe('Between 0 and 2');
+  });
 });

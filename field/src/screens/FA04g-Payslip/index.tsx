@@ -13,7 +13,7 @@ import { AppHeader } from '../_shared/AppHeader';
 import { formatRupees, KeyValue } from '../_selling';
 import { formatDateKey } from '../_visits/format';
 
-const EARN_KEY: Record<string, MessageKey> = { basic: 'fa04g.basic', hra: 'fa04g.hra', special: 'fa04g.special' };
+const EARN_KEY: Record<string, MessageKey> = { basic: 'fa04g.basic', hra: 'fa04g.hra', special: 'fa04g.special', petrol: 'fa04g.petrol' };
 const STAT_KEY: Record<string, MessageKey> = { pf: 'fa04g.pf', esi: 'fa04g.esi', professional_tax: 'fa04g.pt' };
 
 function hm(minutes: number): string {

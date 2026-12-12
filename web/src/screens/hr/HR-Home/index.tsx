@@ -19,7 +19,7 @@ export interface HrOverview {
   headcount: { active: number; notSignedInYet: number; deactivated: number };
   byRole: Record<string, number>;
   joinedLast30Days: number;
-  due: { missingDocuments: number | null; esiTimers: number | null; probationEnding: number | null; trainingOpen?: number | null; certificationTestDue?: number | null; exitsInProgress: number | null };
+  due: { missingDocuments: number | null; esiTimers: number | null; probationEnding: number | null; trainingOpen?: number | null; certificationTestDue?: number | null; insuranceRenewalDays?: number | null; insuranceNotEnrolled?: number | null; confirmedPayWaiting?: number | null; exitsInProgress: number | null };
 }
 
 const ROLE_LABEL: Record<string, string> = {
@@ -37,8 +37,18 @@ const DUE_LABEL: Record<keyof HrOverview['due'], string> = {
   probationEnding: 'Probation ending',
   trainingOpen: 'In week-1 training',
   certificationTestDue: 'Week-1 test due',
+  confirmedPayWaiting: 'Waiting for the CEO (confirmed pay)',
+  insuranceRenewalDays: 'Insurance renews in (days)',
+  insuranceNotEnrolled: 'Not enrolled in insurance',
   exitsInProgress: 'Exits in progress',
 };
+
+/** One line of "Needs HR today". Insurance renewal reads as a sentence; a negative number means overdue. */
+function dueText(k: keyof HrOverview['due'], n: number): string {
+  if (k === 'insuranceRenewalDays') return n < 0 ? `Insurance renewal is ${-n} days overdue` : `Insurance renews in ${n} days`;
+  if (k === 'insuranceNotEnrolled') return `Not enrolled: ${n}`;
+  return `${DUE_LABEL[k]}: ${n}`;
+}
 
 export default function HrHome() {
   const t = useT();
@@ -71,7 +81,7 @@ export default function HrHome() {
               <ul aria-label="Needs HR today">
                 {due.map((k) => (
                   <li key={k}>
-                    {DUE_LABEL[k]}: {d.due[k]}
+                    {dueText(k, d.due[k] as number)}
                   </li>
                 ))}
               </ul>

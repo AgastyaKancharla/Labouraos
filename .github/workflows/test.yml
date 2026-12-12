@@ -98,9 +98,15 @@ jobs:
       - name: Build field app (installable web app)
         run: npm run field:build-web
 
+      # The backend suite is one long process (jest --runInBand) and runs out of
+      # memory on CI ("heap out of memory", exit 134), even with a bigger heap.
+      # So run it in 4 shards, one after another, each in a fresh process. Tests
+      # still run one at a time (they share one database, which is reset between
+      # shards), the full suite still runs, and memory is given back between shards.
       - name: Run tests
         env:
           NODE_ENV: test
+          NODE_OPTIONS: "--max-old-space-size=4096"
           DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/laboura_test?schema=public"
           DIRECT_URL: "postgresql://postgres:postgres@localhost:5432/laboura_test?schema=public"
           JWT_SECRET: "ci_jwt_secret_testing_only_32_characters_minimum"
@@ -119,7 +125,17 @@ jobs:
           PAYOUT_WEBHOOK_SECRET: "ci_payout_webhook_secret_32_characters"
           TELEPHONY_WEBHOOK_SECRET: "ci_telephony_webhook_secret_32_characters"
           MESSAGE_WEBHOOK_SECRET: "ci_message_webhook_secret_32_characters"
-        run: npm test
+        run: |
+          for shard in 1 2 3 4; do
+            echo "::group::backend tests, shard $shard of 4"
+            if [ "$shard" != "1" ]; then
+              # The tests expect an empty database (the full run starts on one),
+              # so give each later shard a fresh one.
+              npx prisma migrate reset --force --skip-seed --skip-generate || exit 1
+            fi
+            npx jest --runInBand --shard=$shard/4 || exit 1
+            echo "::endgroup::"
+          done
 
   # The Laboura customer app (customer/, Expo) — its own job, no database needed.
   customer-app:

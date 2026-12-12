@@ -6,6 +6,7 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { ALL_STAFF_ROLES } from '../../common/rbac/rbac.types';
 import { CallWorkService } from './call-work.service';
+import { MatchmakerService, MarkChasingBody } from './matchmaker.service';
 import { CallPeopleService } from './call-people.service';
 import { queryText } from '../../common/http/plain-query';
 import { SearchService } from './search.service';
@@ -32,6 +33,7 @@ export class CallWorkController {
   constructor(
     private readonly work: CallWorkService,
     private readonly people: CallPeopleService,
+    private readonly matchmaker: MatchmakerService,
   ) {}
 
   /**
@@ -55,6 +57,23 @@ export class CallWorkController {
   @RequireRoles('call_agent')
   myReferrals(@Req() req: AuthedRequest, @Query('q') q?: unknown, @Query('filter') filter?: unknown, @Query('offset') offset?: unknown, @Query('limit') limit?: unknown) {
     return this.people.referrals(req.user, listQuery(q, filter, offset, limit));
+  }
+
+  /**
+   * 12 Dec 2026 (matchmaker console): interviews today, interviews waiting for the owner's result, and selections whose
+   * fee is not paid. Phones as the last 4 digits, no rupees. A supply-lane agent gets 403.
+   */
+  @Get('matchmaker')
+  @RequireRoles('call_agent')
+  matchmakerLists(@Req() req: AuthedRequest) {
+    return this.matchmaker.lists(req.user);
+  }
+
+  /** "Mark chasing": a note and the next call time on a chase task (his own, or one nobody holds yet). */
+  @Post('matchmaker/chases/:taskId/mark')
+  @RequireRoles('call_agent')
+  markChasing(@Req() req: AuthedRequest, @Param('taskId') taskId: string, @Body() body: MarkChasingBody) {
+    return this.matchmaker.markChasing(req.user, taskId, body ?? {});
   }
 
   @Get('home')
@@ -86,8 +105,8 @@ export class CallWorkController {
 
   @Get('people/:ref/jobs')
   @RequireRoles('call_agent')
-  jobs(@Param('ref') ref: string, @Query('page') page?: string, @Query('vacancy') vacancy?: string) {
-    return this.work.jobs(ref, page ? Number.parseInt(page, 10) || 1 : 1, vacancy || undefined);
+  jobs(@Req() req: AuthedRequest, @Param('ref') ref: string, @Query('page') page?: string, @Query('vacancy') vacancy?: string) {
+    return this.work.jobs(ref, page ? Number.parseInt(page, 10) || 1 : 1, vacancy || undefined, req.user);
   }
 
   @Get('calls/:id')

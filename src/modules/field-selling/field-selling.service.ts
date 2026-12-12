@@ -34,12 +34,14 @@ import { TELEPHONY_PROVIDER, TelephonyProvider } from '../telephony/telephony.in
 import { MatchingService } from '../vacancy/matching.service';
 import { InterviewService, NOT_SELECTED_REASONS } from '../vacancy/interview.service';
 import { isUnconfirmedVacancyStatus, isVacancyWaitingForTeamLead, VACANCY_WAITS_FOR_TEAM_LEAD_MESSAGE } from '../vacancy/vacancy-confirmation.service';
+import { resultChaseFrom } from '../vacancy/interview-result-chase';
 import { businessAccessMessage, businessCandidateAccess } from '../business/business-candidate-access';
 import { FieldVisitService } from '../field-visit/field-visit.service';
 import { testModeFields } from '../../common/otp/otp-test-mode';
 import { interviewResultOtpPurpose } from '../../common/otp/bound-otp-purposes';
 import { BOOKED_SLOT_MINUTES, PHONE_INTERVIEW_END, PHONE_INTERVIEW_START, inPersonStartWindow, insideInPersonWindow, isInPersonType } from './in-person-window';
 import { joiningDateText } from '../placement/joining-text';
+import { RESULT_SOURCE_FIELD_OTP } from '../vacancy/interview-result-source';
 
 export interface SellingActor {
   id: string;
@@ -226,14 +228,6 @@ export class FieldSellingService {
       };
   }
 
-  private async resultDueAt(day: Date): Promise<Date> {
-    const policy = await this.pricing.current();
-    const deadline = CLOCK.exec(policy.interviewResultDeadline);
-    if (!deadline) throw new Error('PricingPolicy interviewResultDeadline must be HH:mm');
-    const p = getCalendarPartsInTimezone(day, 'Asia/Kolkata');
-    return localCalendarToUtc(p.year, p.month, p.day, Number(deadline[1]), Number(deadline[2]), 0, 0, 'Asia/Kolkata');
-  }
-
   // ------------------------------------------------- calling the candidate
 
   /** FA15e: the masked, recorded call from the agent's own phone to a candidate who suits the vacancy. */
@@ -338,7 +332,8 @@ export class FieldSellingService {
 
     const now = this.clock.now();
     const status = answer === 'yes' ? 'confirmed' : 'declined';
-    const resultDueAt = await this.resultDueAt(now);
+    // 12 Dec 2026: chase from the next morning (the in-shop slot is the next IN_SHOP_SLOT_MINUTES).
+    const resultDueAt = resultChaseFrom(new Date(now.getTime() + IN_SHOP_SLOT_MINUTES * 60_000));
     const interview = await this.prisma.$transaction(async (tx) => {
       const slot = await tx.vacancyInterviewSlot.create({
         data: { vacancyId: vacancy.id, startsAt: now, endsAt: new Date(now.getTime() + IN_SHOP_SLOT_MINUTES * 60_000), capacity: 1 },
@@ -587,6 +582,7 @@ export class FieldSellingService {
       otpRequestId: body.otpRequestId,
       recordedByStaffId: actor.id,
       reason: 'Owner confirmed in the shop by OTP on his own phone',
+      source: RESULT_SOURCE_FIELD_OTP,
     });
     const placement = result.placement as { id: string; code: string; placementFee: number; gstAmount: number; status: string } | null;
     return {

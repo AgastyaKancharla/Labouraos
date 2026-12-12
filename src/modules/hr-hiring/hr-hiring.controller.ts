@@ -61,6 +61,12 @@ export class HrHiringController {
     return this.hiring.createCandidate(body, this.actor(req), new Date());
   }
 
+  @Get('kits')
+  @RequireRoles('hr', 'ceo')
+  kits() {
+    return this.hiring.kits();
+  }
+
   @Get('candidates/:id')
   @RequireRoles('hr', 'ceo')
   candidate(@Param('id', ParseUUIDPipe) id: string) {
@@ -71,6 +77,12 @@ export class HrHiringController {
   @RequireRoles('hr', 'ceo')
   stage(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
     return this.hiring.moveStage(id, body, this.actor(req), new Date());
+  }
+
+  @Put('candidates/:id/track')
+  @RequireRoles('hr', 'ceo')
+  track(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    return this.hiring.setTrack(id, body, this.actor(req));
   }
 
   @Post('candidates/:id/rounds')

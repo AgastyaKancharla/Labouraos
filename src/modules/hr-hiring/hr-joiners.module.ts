@@ -3,6 +3,7 @@ import { PrismaModule } from '../../common/prisma/prisma.module';
 import { FinanceModule } from '../finance/finance.module';
 import { HrAuditInterceptor } from '../hr/hr-audit.interceptor';
 import { StaffModule } from '../staff/staff.module';
+import { HrClock } from '../hr-letters/hr-clock';
 import { HrJoinersController } from './hr-joiners.controller';
 import { HrJoinersService } from './hr-joiners.service';
 
@@ -13,6 +14,6 @@ import { HrJoinersService } from './hr-joiners.service';
 @Module({
   imports: [PrismaModule, StaffModule, FinanceModule],
   controllers: [HrJoinersController],
-  providers: [HrJoinersService, HrAuditInterceptor],
+  providers: [HrJoinersService, HrAuditInterceptor, HrClock],
 })
 export class HrJoinersModule {}

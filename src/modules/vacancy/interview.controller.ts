@@ -10,12 +10,16 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { InterviewService, publicOwnerResult } from './interview.service';
 import { Public } from '../../common/rbac/public.decorator';
+import { InterviewStaffResultService, StaffResultBody } from './interview-staff-result.service';
 
 type AuthenticatedRequest = Request & { user: JwtPayload };
 
 @Controller('interviews')
 export class InterviewController {
-  constructor(private readonly interviews: InterviewService) {}
+  constructor(
+    private readonly interviews: InterviewService,
+    private readonly staffResults: InterviewStaffResultService,
+  ) {}
 
   @Get()
   @UseGuards(JwtAuthGuard, RbacGuard)
@@ -161,6 +165,28 @@ export class InterviewController {
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo')
   resendResultLink(@Param('id') id: string, @Req() req: AuthenticatedRequest) {
     return this.interviews.resendOwnerResultLink(id, { id: req.user.sub, role: req.user.role });
+  }
+
+  /**
+   * 12 Dec 2026 (matchmaker console): sends the owner his code for the result an office agent is about to record.
+   * Same flow and the same approved text as the field agent's in-shop code. Scope: InterviewService.assertCanResendResultLink.
+   */
+  @Post(':id/staff-result/otp')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  sendStaffResultOtp(@Param('id') id: string, @Body() body: StaffResultBody, @Req() req: AuthenticatedRequest) {
+    return this.staffResults.sendOtp(id, { id: req.user.sub, role: req.user.role }, body ?? {});
+  }
+
+  /**
+   * 12 Dec 2026 (matchmaker console): an office agent records the owner's result. Mode A: the owner's code. Mode B: no code,
+   * only on the agent's own answered call to the business after the slot ended, with a note. The answer carries no money.
+   */
+  @Post(':id/staff-result')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  recordStaffResult(@Param('id') id: string, @Body() body: StaffResultBody, @Req() req: AuthenticatedRequest) {
+    return this.staffResults.record(id, { id: req.user.sub, role: req.user.role }, body ?? {});
   }
 
   @Post(':id/call-reply')

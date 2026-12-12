@@ -12,6 +12,7 @@ import { FollowUpService } from './follow-up.service';
 import { FollowUpController } from './follow-up.controller';
 import { FollowUpHandoverService } from './follow-up-handover.service';
 import { WorkHandoverService } from './work-handover.service';
+import { MatchmakerChaseService } from './matchmaker-chase.service';
 import { FieldVisitModule } from '../field-visit/field-visit.module';
 
 @Module({
@@ -28,7 +29,7 @@ import { FieldVisitModule } from '../field-visit/field-visit.module';
     PlacementModule,
   ],
   controllers: [FollowUpController],
-  providers: [FollowUpService, FollowUpHandoverService, WorkHandoverService],
-  exports: [FollowUpService, FollowUpHandoverService, WorkHandoverService],
+  providers: [FollowUpService, FollowUpHandoverService, WorkHandoverService, MatchmakerChaseService],
+  exports: [FollowUpService, FollowUpHandoverService, WorkHandoverService, MatchmakerChaseService],
 })
 export class FollowUpModule {}

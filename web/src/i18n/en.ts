@@ -23,6 +23,7 @@ import { bizAutoEn } from './bizAuto';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
+import { matchmakerEn } from '../screens/call-agent/CA20-Matchmaker/i18n';
 import { myQualityEn } from '../screens/call-agent/_quality/i18n';
 import { statementEn } from './statement';
 import { interviewChangeEn } from './interviewChange';
@@ -294,8 +295,7 @@ export const en = {
   "pub.agree.download": "Open (print or save as PDF)",
   "pub.agree.next": "Thank you. Your Laboura agent will take you through the next step to start showing you candidates.",
   "pub.result.title": "How did {name}'s interview go?",
-  "pub.result.sub": "Interview {day} at {business} · please answer by {time}",
-  "pub.result.subAsap": "Interview {day} at {business} · please answer as soon as possible",
+  "pub.result.sub": "Interview {day} at {business} · please give the result when you can",
   "pub.result.selected": "Selected",
   "pub.result.salary": "Monthly salary you'll pay",
   "pub.result.salaryHint": "In rupees. Our fee is worked out from this.",
@@ -693,11 +693,13 @@ export const en = {
   "screen.HR-Candidate": "Candidate",
   "screen.C-HrOpenings": "Hiring requests",
   "screen.C-HrJoiners": "New joiners",
+  "screen.C-HrInsurance": "Staff insurance",
   "screen.HR-Joiners": "New joiners",
   "nav.hrOpenings": "Openings",
   "nav.hrCandidates": "Candidates",
   "nav.cHrOpenings": "Hiring requests",
   "nav.cHrJoiners": "New joiners",
+  "nav.cHrInsurance": "Staff insurance",
   "nav.hrJoiners": "New joiners",
   "nav.hrTraining": "Training",
   "nav.hrReports": "HR numbers",
@@ -779,6 +781,7 @@ export const en = {
   ...callTabEn,
   ...workerLeftEn,
   ...consoleListsEn,
+  ...matchmakerEn,
   ...myQualityEn,
   ...statementEn,
 } as const;

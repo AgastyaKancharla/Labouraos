@@ -23,6 +23,9 @@ export interface SheetRow {
   lossOfPayDays: number;
   shortfallMinutes: number;
   grossPaise: number;
+  /** Petrol allowance (field agents): the monthly amount in force and what this month pays. Not part of grossPaise. */
+  petrolMonthlyPaise?: number;
+  petrolPaise?: number;
   notEmployedPaise: number;
   lossOfPayPaise: number;
   shortfallPaise: number;
@@ -67,9 +70,11 @@ export interface SalarySheet {
     paidAt: string | null;
     netPaise: number;
   } | null;
-  totals: { people: number; grossPaise: number; deductionsPaise: number; lossOfPayAndShortfallPaise: number; correctionsPaise: number; carryForwardPaise?: number; netPaise: number; paidCount: number; paidPaise: number; unpaidCount: number };
+  totals: { people: number; grossPaise: number; petrolPaise?: number; deductionsPaise: number; lossOfPayAndShortfallPaise: number; correctionsPaise: number; carryForwardPaise?: number; netPaise: number; paidCount: number; paidPaise: number; unpaidCount: number };
   missingSalary: { staffId: string; staffCode: string; name: string }[];
   openDays: { name: string; days: string[] }[];
+  /** Petrol counted in PF and ESI wages when the sheet was worked out. */
+  petrolInStatutoryWages?: boolean;
   statutory: { lines: { key: string; label: string; paise: number; deducting?: boolean }[]; employer?: { pfPaise: number; esiPaise: number; lwfPaise: number }; note: string };
   rows: SheetRow[];
 }

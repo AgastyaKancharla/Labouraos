@@ -25,6 +25,7 @@ export const payslipEn = {
   'payslip.basic': 'Basic',
   'payslip.hra': 'House rent allowance',
   'payslip.special': 'Special allowance',
+  'payslip.petrol': 'Petrol allowance',
   'payslip.gross': 'Gross',
   'payslip.pf': 'Provident fund (PF)',
   'payslip.esi': 'ESI',

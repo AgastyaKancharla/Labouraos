@@ -12,6 +12,7 @@ import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { teamShort } from '../_kit/kit';
 import { RunButton } from '../_kit/RunButton';
+import { MatchmakerOversight, type MatchmakerView } from '../../shared/MatchmakerOversight';
 
 /** GET /manager/pipeline. */
 export interface PipelineResponse {
@@ -36,6 +37,8 @@ export interface PipelineResponse {
     }[];
   };
   stuck: { kind: string; label: string; count: number; why: string | null; agents: number }[];
+  /** 12 Dec 2026: counts and ages of waiting results and unpaid fees in his tree, and who recorded each result lately. */
+  matchmaker?: MatchmakerView;
   oldestVacancies: {
     id: string;
     code: string;
@@ -170,6 +173,8 @@ export default function Pipeline() {
               </table>
             </div>
           </Card>
+
+          <MatchmakerOversight view={d?.matchmaker} loading={!d} />
 
           <Card title="Vacancies open longest">
             <div className="scrollx">
