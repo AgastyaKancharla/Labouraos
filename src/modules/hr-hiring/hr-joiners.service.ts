@@ -325,12 +325,16 @@ export class HrJoinersService {
       await this.prisma.hrJoinerRequest.update({ where: { id }, data: { status: r.status, loginCreatedByStaffId: null, loginCreatedAt: null } });
       throw e;
     }
+    // A call agent keeps the track the candidate was interviewed on (Supply Hunter or Matchmaker).
+    const trackRow = r.candidateId && r.role === 'call_agent' ? await this.prisma.hrCandidate.findUnique({ where: { id: r.candidateId }, select: { track: true } }) : null;
     // Owner decision 11 Dec 2026: every new joiner starts with the default probation end and notice (HR may change both).
     await this.prisma.staffProfile.upsert({
       where: { staffId: created.staff.id },
-      create: { staffId: created.staff.id, probationEndsOn: probationEndFor(r.joinedOn), noticeDays: DEFAULT_NOTICE_DAYS, updatedByStaffId: actor.id },
+      create: { staffId: created.staff.id, probationEndsOn: probationEndFor(r.joinedOn), noticeDays: DEFAULT_NOTICE_DAYS, callTrack: trackRow?.track ?? null, updatedByStaffId: actor.id },
       update: {},
     });
+    // The profile may already exist (the staff service makes it with the defaults), so the track is written on its own.
+    if (trackRow?.track) await this.prisma.staffProfile.update({ where: { staffId: created.staff.id }, data: { callTrack: trackRow.track } });
     let paySet = false;
     if (needsPay && r.probationPaise !== null) {
       try {

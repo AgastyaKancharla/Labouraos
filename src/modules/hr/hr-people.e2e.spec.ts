@@ -172,6 +172,15 @@ describe('HR people and profiles (HR wave 1d)', () => {
       expect([cleared.panEnc, cleared.panLast4]).toEqual([null, null]);
     });
 
+    it('sets the call track of a call agent only, from the fixed list, and clears it with null', async () => {
+      await request(server()).put(url('agent', '/profile')).set(as('hr')).send({ callTrack: 'job_seeker' }).expect(200);
+      expect((await request(server()).get(url('agent')).set(as('hr')).expect(200)).body.profile.callTrack).toBe('job_seeker');
+      await request(server()).put(url('agent', '/profile')).set(as('hr')).send({ callTrack: 'everything' }).expect(400);
+      await request(server()).put(url('field', '/profile')).set(as('hr')).send({ callTrack: 'business' }).expect(400);
+      await request(server()).put(url('agent', '/profile')).set(as('hr')).send({ callTrack: null }).expect(200);
+      expect((await request(server()).get(url('agent')).set(as('hr')).expect(200)).body.profile.callTrack).toBeNull();
+    });
+
     it('refuses an Aadhaar number anywhere, fields that have no place, and bad values', async () => {
       const bad: Array<[Record<string, unknown>, RegExp?]> = [
         [{ address: 'Flat 4, 1234 5678 9012, Bengaluru' }, /Aadhaar/],
