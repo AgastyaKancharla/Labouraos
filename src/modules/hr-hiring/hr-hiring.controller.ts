@@ -63,8 +63,8 @@ export class HrHiringController {
 
   @Post('candidates/phone-check')
   @RequireRoles('hr', 'ceo')
-  phoneCheck(@Body() body: Record<string, unknown>) {
-    return this.hiring.phoneCheck(body);
+  phoneCheck(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    return this.hiring.phoneCheck(body, this.actor(req));
   }
 
   @Get('kits')

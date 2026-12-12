@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
+import { FULL_NUMBER_SEARCHES_PER_HOUR } from '../../common/phone/full-number-search';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 /** HR wave 4 against a real database: openings, candidates and interview rounds. */
@@ -346,7 +347,6 @@ describe('HR hiring pipeline (HR wave 4)', () => {
     it('warns about the same mobile number on the same opening only, with name and stage and never the number', async () => {
       const first = await add({ name: `Phone One ${stamp}`, phone: `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`, openingId: approved }).expect(201);
       candidateIds.push(first.body.id);
-      expect(first.body.samePhone).toEqual([]);
       const check = (body: Record<string, unknown>) => request(server()).post('/hr/hiring/candidates/phone-check').set(as('hr')).send(body);
       const hit = await check({ phone, openingId: approved }).expect(201);
       expect(hit.body.matches).toEqual([{ id: first.body.id, name: `Phone One ${stamp}`, stage: 'applied' }]);
@@ -358,15 +358,38 @@ describe('HR hiring pipeline (HR wave 4)', () => {
       expect((await check({ phone: sameEnding, openingId: approved }).expect(201)).body.matches).toEqual([]);
       await check({ phone: '12345' }).expect(400);
       await check({ phone, religion: 'x' }).expect(400);
-      // Not blocked: the same number is added again and the answer says who else has it.
+      // Not blocked: the same number is added again and the answer still saved.
       const second = await add({ name: `Phone Two ${stamp}`, phone, openingId: approved }).expect(201);
       candidateIds.push(second.body.id);
-      expect(second.body.samePhone).toEqual([{ id: first.body.id, name: `Phone One ${stamp}`, stage: 'applied' }]);
       const elsewhere = await add({ name: `Phone Three ${stamp}`, phone, openingId: otherOpening }).expect(201);
       candidateIds.push(elsewhere.body.id);
-      expect(elsewhere.body.samePhone).toEqual([]);
+      expect(elsewhere.body).not.toHaveProperty('samePhone');
       const audits = await prisma.auditLog.findMany({ where: { entityCode: { in: [first.body.id, second.body.id] } } });
       expect(JSON.stringify(audits)).not.toMatch(new RegExp(`Phone One|Phone Two|${phone}`));
+    });
+
+    it('is a full-number lookup: each hit leaves a last-4 audit row, and the 31st lookup in an hour is refused with 429', async () => {
+      // A fresh HR account, so the hour's count starts at zero.
+      const lookupHr = await makeStaff('hr', 'lookup_hr');
+      const check = (body: Record<string, unknown>) => request(server()).post('/hr/hiring/candidates/phone-check').set(as('lookup_hr')).send(body);
+      const probePhone = `91${stamp.slice(-8).split('').reverse().join('')}`;
+      const mine = await add({ name: `Phone Probe ${stamp}`, phone: probePhone, openingId: approved }).expect(201);
+      candidateIds.push(mine.body.id);
+      // A miss is answered and not counted; a hit is counted and audited with the last 4 digits only.
+      expect((await check({ phone: `98${stamp.slice(-8)}`, openingId: approved }).expect(201)).body.matches).toEqual([]);
+      expect(await prisma.auditLog.count({ where: { actorId: lookupHr.id, action: 'search.full_number' } })).toBe(0);
+      expect((await check({ phone: probePhone, openingId: approved }).expect(201)).body.matches).toHaveLength(1);
+      const rows = await prisma.auditLog.findMany({ where: { actorId: lookupHr.id, action: 'search.full_number' } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].entityCode).toBe('hr_candidate_phone_check');
+      expect(JSON.stringify(rows[0])).toContain(probePhone.slice(-4));
+      expect(JSON.stringify(rows[0])).not.toContain(probePhone);
+      for (let i = 1; i < FULL_NUMBER_SEARCHES_PER_HOUR; i += 1) await check({ phone: probePhone, openingId: approved }).expect(201);
+      expect(await prisma.auditLog.count({ where: { actorId: lookupHr.id, action: 'search.full_number' } })).toBe(FULL_NUMBER_SEARCHES_PER_HOUR);
+      const refused = await check({ phone: probePhone, openingId: approved }).expect(429);
+      expect(JSON.stringify(refused.body)).not.toContain(probePhone);
+      // At the limit a miss is refused too, so the refusal does not tell hit from miss.
+      await check({ phone: `98${stamp.slice(-8)}`, openingId: approved }).expect(429);
     });
   });
 });

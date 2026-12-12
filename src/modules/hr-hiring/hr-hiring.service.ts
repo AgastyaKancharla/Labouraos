@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
+import { lookupAsFullNumberSearch } from '../../common/phone/full-number-search';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { decryptHrValue, encryptHrValue, last4 } from '../hr/hr-pii';
 import {
@@ -27,6 +28,8 @@ export interface Actor {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const AADHAAR_SHAPE = /(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/;
 const LIST_LIMIT = 300;
+/** The screen name written on the full-number search audit row of the Add form's same-phone check. */
+const PHONE_CHECK_SCREEN = 'hr_candidate_phone_check';
 /** The most people with the same last 4 digits that are opened to compare a full number (a small table, so plenty). */
 const PHONE_COMPARE_LIMIT = 200;
 
@@ -210,11 +213,9 @@ export class HrHiringService {
     const track = this.trackFrom(input.track, role);
     let phoneEnc: string | null = null;
     let phoneLast4: string | null = null;
-    let phoneDigits: string | null = null;
     if (input.phone !== undefined && input.phone !== null && input.phone !== '') {
       const digits = mobileDigits(input.phone);
       if (!digits) throw new BadRequestException('Phone must be a 10-digit Indian mobile number');
-      phoneDigits = digits;
       phoneEnc = encryptHrValue(digits);
       phoneLast4 = last4(digits);
     }
@@ -236,7 +237,6 @@ export class HrHiringService {
       throw new BadRequestException('A referrer only goes with the source "referral"');
     }
     const consent = input.consent === true;
-    const samePhone = phoneDigits ? await this.samePhoneCandidates(phoneDigits, openingId) : [];
     const row = await this.prisma.hrCandidate.create({
       data: {
         name,
@@ -253,7 +253,7 @@ export class HrHiringService {
       },
     });
     await this.audit.log({ actorId: actor.id, action: 'hr.candidate_added', entityType: 'HrCandidate', entityCode: row.id, changedFields: ['name', 'role', 'source', ...(track ? ['track'] : []), ...(phoneEnc ? ['phone'] : [])] });
-    return { ...this.candidateView(row), samePhone };
+    return this.candidateView(row);
   }
 
   /**
@@ -261,8 +261,8 @@ export class HrHiringService {
    * The number is stored encrypted with random padding, so the last 4 digits narrow the list and the full number is
    * compared after opening each. Only what the candidates list already shows HR comes back: id, name and stage.
    */
-  private async samePhoneCandidates(digits: string, openingId: string | null) {
-    const rows = await this.prisma.hrCandidate.findMany({
+  private async samePhoneCandidates(client: Prisma.TransactionClient, digits: string, openingId: string | null) {
+    const rows = await client.hrCandidate.findMany({
       where: { phoneLast4: last4(digits), phoneEnc: { not: null }, openingId },
       select: { id: true, name: true, stage: true, phoneEnc: true },
       orderBy: { createdAt: 'desc' },
@@ -280,7 +280,7 @@ export class HrHiringService {
   }
 
   /** The Add form asks this once a full number is typed: who already has it on the same opening. Nothing is saved. */
-  async phoneCheck(body: Record<string, unknown>) {
+  async phoneCheck(body: Record<string, unknown>, actor: Actor) {
     const input = body ?? {};
     onlyKeys(input, ['phone', 'openingId']);
     const digits = mobileDigits(input.phone);
@@ -290,7 +290,13 @@ export class HrHiringService {
       if (typeof input.openingId !== 'string') throw new BadRequestException('Opening must be an id');
       openingId = input.openingId;
     }
-    return { matches: await this.samePhoneCandidates(digits, openingId) };
+    // A full-number lookup like any other (AGENTS.md AC-2): 30 an hour per person, 429 beyond it, and each lookup that
+    // finds someone leaves a `search.full_number` audit row holding the last 4 digits only.
+    const matches = await lookupAsFullNumberSearch(this.prisma, this.audit, actor, PHONE_CHECK_SCREEN, digits, async (tx) => {
+      const found = await this.samePhoneCandidates(tx, digits, openingId);
+      return found.length ? found : null;
+    });
+    return { matches: matches ?? [] };
   }
 
   /**
