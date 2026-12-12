@@ -6,7 +6,7 @@ describe('Phase 15 Task 6 screens', () => {
     const details = { firstName: 'Ramesh', job: 'Electrician', area: 'HSR Layout' };
     const controller = new InterviewController({
       candidateReplyDetails: jest.fn().mockResolvedValue(details),
-    } as never);
+    } as never, {} as never);
     const redirect = jest.fn();
     await controller.replyPage('single-use-token', 'text/html', { redirect } as never);
     expect(redirect).toHaveBeenCalledWith(302, expect.stringMatching(/\/\/[^/]+\/p\/offer\/single-use-token$/));
