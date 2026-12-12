@@ -2,7 +2,8 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { HR_ID_DOCUMENT_KINDS, hrRetentionDryRun, idDocumentsCutoff } from '../hr/hr-retention';
+import { HR_ID_DOCUMENT_KINDS, hrRetentionDryRun, idDocumentsCutoff, monthsBefore } from '../hr/hr-retention';
+import { INSURANCE_NOMINEE_KEEP_MONTHS } from '../hr-insurance/insurance-rules';
 
 /**
  * Where the stored files of a person's papers are deleted (the private store, `AgreementDocumentStorage`).
@@ -117,10 +118,36 @@ export class HrRetentionService {
     }
 
     await this.auditRun(result);
+    await this.sweepInsurance(now, dryRun);
     this.logger.log(
       `HR retention ${dryRun ? '(dry run) ' : ''}due: ${result.peopleDue} people, ${result.documentRowsDue} rows; cleared ${result.documentRowsCleared} rows, ${result.filesRemoved} files, ${result.failed} failed`,
     );
     return result;
+  }
+
+  /**
+   * The nominee's name and the member reference are cleared INSURANCE_NOMINEE_KEEP_MONTHS (12, lawyer to confirm) after
+   * the cover ended. The cover row stays (who was covered and when). Never stops the rest of the sweep; one audit row
+   * (counts and field names) only when something is due.
+   */
+  async sweepInsurance(now: Date, dryRun: boolean): Promise<{ due: number; cleared: number }> {
+    try {
+      const cutoff = monthsBefore(now, INSURANCE_NOMINEE_KEEP_MONTHS);
+      const where = { coveredTo: { not: null, lte: cutoff }, OR: [{ nomineeNameEnc: { not: null } }, { memberRefEnc: { not: null } }] };
+      const due = await this.prisma.staffInsuranceMember.count({ where });
+      let cleared = 0;
+      if (!dryRun && due > 0) {
+        const res = await this.prisma.staffInsuranceMember.updateMany({ where, data: { nomineeNameEnc: null, memberRefEnc: null, memberRefLast4: null } });
+        cleared = res.count;
+      }
+      if (due > 0) {
+        await this.audit.log({ actorId: SYSTEM_ACTOR_ID, action: HR_RETENTION_AUDIT_ACTION, entityType: 'HrRetention', entityCode: 'insurance-nominees', after: { dryRun, rowsDue: due, rowsCleared: cleared }, changedFields: cleared > 0 ? ['nomineeName', 'memberRef'] : [] });
+      }
+      return { due, cleared };
+    } catch (error) {
+      this.logger.error(`HR retention: insurance nominees step failed: ${error instanceof Error ? error.message : String(error)}`);
+      return { due: 0, cleared: 0 };
+    }
   }
 
   /** One row per run: counts and the names of the fields cleared, nothing that identifies a person. */
