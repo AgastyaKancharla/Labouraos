@@ -51,6 +51,17 @@ export interface BoardRow {
   next: { label: string; dueOn: string | null; late: boolean } | null;
 }
 
+/** One person with their open required steps (`HrChecklistService.openSteps`). */
+export interface OpenStepsRow {
+  id: string;
+  code: string;
+  name: string;
+  role: string;
+  status: string;
+  joinedOn: string | null;
+  steps: { key: string; dueOn: string | null; daysLeft: number | null; late: boolean }[];
+}
+
 function day(value: Date | null): string | null {
   return value ? value.toISOString().slice(0, 10) : null;
 }
@@ -120,31 +131,52 @@ export class HrChecklistService {
     return (await this.viewsFor([staff], now)).get(staff.id)![kind];
   }
 
-  /** The board: everyone whose onboarding (or exit) still has an open step, most late first. */
-  async board(list: unknown, now: Date): Promise<{ list: ChecklistList; total: number; rows: BoardRow[] }> {
-    const kind = this.parseList(list);
+  /** The people on a board: everyone who may still have an open step (the list's own window and cap). */
+  private async boardPeople(kind: ChecklistList, now: Date): Promise<PersonRow[]> {
     const today = istDate(now);
     const roleFilter = { in: [...CHECKLIST_ROLES] };
-    let people: PersonRow[];
     if (kind === 'onboarding') {
-      people = await this.prisma.staff.findMany({
+      return this.prisma.staff.findMany({
         where: { role: roleFilter, status: { not: 'deactivated' }, OR: [{ status: 'pending_invite' }, { joinedOn: { gte: addCalendarDays(today, -ONBOARDING_WINDOW_DAYS) } }] },
         select: { id: true, code: true, name: true, role: true, status: true, joinedOn: true, deactivatedAt: true },
         orderBy: { name: 'asc' },
         take: BOARD_LIMIT,
       });
-    } else {
-      const resigned = await this.prisma.staffChecklistItem.findMany({ where: { list: 'exit', key: 'resignation_recorded', status: 'done' }, select: { staffId: true } });
-      people = await this.prisma.staff.findMany({
-        where: {
-          role: roleFilter,
-          OR: [{ id: { in: resigned.map((r) => r.staffId) } }, { status: 'deactivated', deactivatedAt: { gte: addCalendarDays(today, -EXIT_WINDOW_DAYS) } }],
-        },
-        select: { id: true, code: true, name: true, role: true, status: true, joinedOn: true, deactivatedAt: true },
-        orderBy: { name: 'asc' },
-        take: BOARD_LIMIT,
-      });
     }
+    const resigned = await this.prisma.staffChecklistItem.findMany({ where: { list: 'exit', key: 'resignation_recorded', status: 'done' }, select: { staffId: true } });
+    return this.prisma.staff.findMany({
+      where: {
+        role: roleFilter,
+        OR: [{ id: { in: resigned.map((r) => r.staffId) } }, { status: 'deactivated', deactivatedAt: { gte: addCalendarDays(today, -EXIT_WINDOW_DAYS) } }],
+      },
+      select: { id: true, code: true, name: true, role: true, status: true, joinedOn: true, deactivatedAt: true },
+      orderBy: { name: 'asc' },
+      take: BOARD_LIMIT,
+    });
+  }
+
+  /**
+   * Who has which required step still open, with each step's due date (the Today page's inbox rows read this).
+   * Same people and same cap as `board()`; read-only; no notes and no free text.
+   */
+  async openSteps(list: unknown, now: Date): Promise<OpenStepsRow[]> {
+    const kind = this.parseList(list);
+    const people = await this.boardPeople(kind, now);
+    const views = await this.viewsFor(people, now);
+    const rows: OpenStepsRow[] = [];
+    for (const p of people) {
+      const v = views.get(p.id)![kind];
+      if (v.complete) continue;
+      const steps = v.steps.filter((s) => s.required && s.state === 'open').map((s) => ({ key: s.key, dueOn: s.dueOn, daysLeft: s.daysLeft, late: s.late }));
+      rows.push({ id: p.id, code: p.code, name: p.name, role: p.role, status: p.status, joinedOn: day(p.joinedOn), steps });
+    }
+    return rows;
+  }
+
+  /** The board: everyone whose onboarding (or exit) still has an open step, most late first. */
+  async board(list: unknown, now: Date): Promise<{ list: ChecklistList; total: number; rows: BoardRow[] }> {
+    const kind = this.parseList(list);
+    const people = await this.boardPeople(kind, now);
     const views = await this.viewsFor(people, now);
     const rows: BoardRow[] = [];
     for (const p of people) {

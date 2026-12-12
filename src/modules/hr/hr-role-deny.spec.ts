@@ -31,6 +31,8 @@ const ADMITTED = [
   'POST /complaints/:id/reroute',
   // The HR console.
   'GET /hr/overview',
+  // HR Today (12 Dec 2026): the action-first landing page, names and dates, never money.
+  'GET /hr/today',
   'GET /hr/checklists',
   'GET /hr/people/',
   'GET /hr/people/:id',

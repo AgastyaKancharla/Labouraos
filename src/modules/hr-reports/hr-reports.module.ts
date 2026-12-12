@@ -13,6 +13,6 @@ import { HrRetentionService } from './hr-retention.service';
   imports: [PrismaModule],
   controllers: [HrReportsController],
   providers: [HrReportsService, HrRetentionService, HrAuditInterceptor],
-  exports: [HrRetentionService],
+  exports: [HrRetentionService, HrReportsService],
 })
 export class HrReportsModule {}

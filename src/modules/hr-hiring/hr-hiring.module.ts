@@ -9,5 +9,7 @@ import { HrHiringService } from './hr-hiring.service';
   imports: [PrismaModule],
   controllers: [HrHiringController],
   providers: [HrHiringService, HrAuditInterceptor],
+  /** HR Today reads `pipelineCounts()`. */
+  exports: [HrHiringService],
 })
 export class HrHiringModule {}

@@ -14,6 +14,6 @@ import { HrTrainingService } from './hr-training.service';
   imports: [PrismaModule, PricingModule],
   controllers: [HrTrainingController, HrCertificationController],
   providers: [HrTrainingService, HrCertificationService, HrTrainingSeedService, HrClock, HrAuditInterceptor],
-  exports: [HrCertificationService],
+  exports: [HrCertificationService, HrTrainingService],
 })
 export class HrTrainingModule {}
