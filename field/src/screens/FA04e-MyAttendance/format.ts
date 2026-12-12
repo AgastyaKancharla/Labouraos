@@ -63,7 +63,8 @@ export function dayChip(day: AttendanceDayRow): { main: Chip; extras: Chip[] } {
       return { main: { key: 'fa04e.absent', tone: 'tomato' }, extras: [] };
     case 'leave':
       if (day.leaveUnpaid) return { main: { key: 'fa04e.unpaidLeave', tone: 'neutral' }, extras: [] };
-      return { main: { key: day.leaveKind === 'emergency' ? 'fa04e.emergencyLeave' : 'fa04e.plannedLeave', tone: 'cyan' }, extras: [] };
+      const key = day.leaveKind === 'emergency' ? 'fa04e.emergencyLeave' : day.leaveKind === 'menstrual' ? 'fa04e.menstrualLeave' : day.leaveKind === 'paid_other' ? 'fa04e.paidLeave' : 'fa04e.plannedLeave';
+      return { main: { key, tone: 'cyan' }, extras: [] };
     case 'off':
       return { main: { key: 'fa04e.offWorked', tone: 'neutral' }, extras };
     default:

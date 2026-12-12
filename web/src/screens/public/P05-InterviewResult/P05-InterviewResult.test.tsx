@@ -25,7 +25,7 @@ describe('P05-InterviewResult', () => {
     });
     const { container } = render();
     expect(await screen.findByRole('heading', { name: "How did Ramesh's interview go?" })).toBeInTheDocument();
-    expect(screen.getByText(/at Sri Sai Hotel · please answer by 8:00 PM/)).toBeInTheDocument();
+    expect(screen.getByText(/at Sri Sai Hotel · please give the result when you can/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/request id/i)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: 'Selected' }));
     const salary = screen.getByRole('textbox', { name: /Monthly salary you'll pay/ });
@@ -69,17 +69,12 @@ describe('P05-InterviewResult', () => {
     expect(api.calls('POST /interviews/result/rtok')[0]!.body).toEqual({ otpRequestId: 'rreq', otpCode: '441072', result: 'candidate_no_show' });
   });
 
-  it('4 Dec 2026: a link resent after the 8 PM deadline asks for an answer as soon as possible, never "by 8:00 PM"', async () => {
-    mockApi({ 'GET /interviews/result/rtok': { ...details, answerBy: null, resultOverdue: true } });
-    renderScreen(<InterviewResult />, { portal: 'public', path: '/p/interview-result/rtok', route: '/p/interview-result/:token', now: new Date('2026-11-11T18:31:00Z') });
-    expect(await screen.findByText(/at Sri Sai Hotel · please answer as soon as possible/)).toBeInTheDocument();
-    expect(screen.queryByText(/please answer by/)).not.toBeInTheDocument();
-  });
-
-  it('a page left open past the deadline stops showing it too (an older server without answerBy)', async () => {
-    mockApi({ 'GET /interviews/result/rtok': details });
+  it('12 Dec 2026: no answer-by time is shown, early, late or on a page left open, whatever the server sends', async () => {
+    mockApi({ 'GET /interviews/result/rtok': { ...details, answerBy: '2026-11-11T14:30:00Z', resultOverdue: false } });
     renderScreen(<InterviewResult />, { portal: 'public', path: '/p/interview-result/rtok', route: '/p/interview-result/:token', now: new Date('2026-11-11T15:00:00Z') });
-    expect(await screen.findByText(/please answer as soon as possible/)).toBeInTheDocument();
+    expect(await screen.findByText(/at Sri Sai Hotel · please give the result when you can/)).toBeInTheDocument();
+    expect(screen.queryByText(/please answer by/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/8:00 PM|8 PM/)).not.toBeInTheDocument();
   });
 
   it('says when the result is already recorded', async () => {

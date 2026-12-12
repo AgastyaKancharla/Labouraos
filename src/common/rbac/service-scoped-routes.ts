@@ -390,6 +390,21 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/vacancy/interview-resend-result.spec.ts',
     proof: "// resend result link: another agent's business is refused (403)",
   },
+  'CallWorkController.markChasing': {
+    reason: "12 Dec 2026 (matchmaker console): MatchmakerService.markChasing lets a call agent mark only his OWN chase task (403 for another agent's); an unassigned one is claimed by the first matchmaker or no-lane agent; the supply lane is refused (403); a task that is not a chase is 404.",
+    test: 'modules/screens-call-agent/matchmaker.e2e.spec.ts',
+    proof: "// matchmaker mark chasing: another agent's chase is refused (403)",
+  },
+  'InterviewController.sendStaffResultOtp': {
+    reason: "12 Dec 2026 (matchmaker console): scope is InterviewService.assertCanResendResultLink inside InterviewStaffResultService — call agents and the CEO any, a Team Lead only his team's (403), a Manager only his tree's (404); a field agent has no route.",
+    test: 'modules/vacancy/interview-staff-result.spec.ts',
+    proof: "// staff result otp: a Team Lead of another team is refused (403)",
+  },
+  'InterviewController.recordStaffResult': {
+    reason: "12 Dec 2026 (matchmaker console): scope is InterviewService.assertCanResendResultLink; without the owner's code only on the agent's OWN answered call to that business after the slot ended (403 otherwise), a note is required, and a no-show also needs no field arrival mark and no 'offered yes' answer (409).",
+    test: 'modules/vacancy/interview-staff-result.spec.ts',
+    proof: "// staff result: another agent's call is refused (403)",
+  },
   'FollowUpController.getIntroducedBusinesses': {
     reason: 'Only introductions by the caller or their team, unless the task is theirs (FollowUpService).',
     test: 'modules/follow-up/introduced-businesses-scope.spec.ts',

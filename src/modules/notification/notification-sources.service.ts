@@ -20,6 +20,7 @@ import { ClearInfo, NotificationDraft, NotificationService } from './notificatio
 import { DirectoryRow, StaffDirectory } from './staff-directory';
 import { businessCheckRoute } from '../business/business-check-route';
 import { addWorkingDays } from '../hr/staff-checklist';
+import { MENSTRUAL_LEAVE_KIND } from '../attendance/leave-kind-visibility';
 
 export type RequestKind = 'leave' | 'correction';
 type AnyRequest = LeaveRequest | AttendanceCorrection;
@@ -75,8 +76,12 @@ export function startOfDayBellDue(signedInAt: Date, shiftStartsAt: Date | null, 
 // "Sun 29 Nov, 12:30 PM" in IST: one formatter for every bell (src/common/time/ist-text.ts).
 export { istDateTimeLabel };
 
-/** The leave kind as people say it: "planned" for casual. */
+/**
+ * The leave kind as people say it: "planned" for casual. Menstrual leave is only ever "paid" in a bell: bells
+ * reach a Team Lead's or Manager's phone, and only she, the CEO and HR may know the kind (leave-kind-visibility.ts).
+ */
 function leaveKindWord(kind: string): string {
+  if (kind === MENSTRUAL_LEAVE_KIND) return 'paid';
   return kind === 'casual' ? 'planned' : kind;
 }
 
@@ -92,10 +97,11 @@ function leaveKindWord(kind: string): string {
  */
 /** "Deepa Nair asks for 2 days of casual leave"; a half day says which half (owner decision 12 Nov). */
 export function leaveAsk(who: string, request: Pick<LeaveRequest, 'days' | 'kind' | 'half'>): string {
+  const kind = request.kind === MENSTRUAL_LEAVE_KIND ? 'paid' : request.kind;
   if (request.half === 'first' || request.half === 'second') {
-    return `${who} asks for a half day (${request.half} half) of ${request.kind} leave`;
+    return `${who} asks for a half day (${request.half} half) of ${kind} leave`;
   }
-  return `${who} asks for ${daysLabel(request.days)} day${request.days === 1 ? '' : 's'} of ${request.kind} leave`;
+  return `${who} asks for ${daysLabel(request.days)} day${request.days === 1 ? '' : 's'} of ${kind} leave`;
 }
 
 /** 1 Dec (owner): review flags that are security alerts — for the Manager only. */

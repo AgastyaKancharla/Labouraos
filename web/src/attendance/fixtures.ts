@@ -133,7 +133,7 @@ export function monthFixture(over: Partial<AttendanceMonth> = {}): AttendanceMon
     fullDays: 2,
     halfDays: 1,
     absentDays: 0,
-    paidLeaveDays: { casual: 1, emergency: 0, total: 1 },
+    paidLeaveDays: { casual: 1, emergency: 0, other: 0, total: 1 },
     unpaidLeaveDays: 0,
     lateLogins: { count: 1, days: [{ date: '2026-11-06', minutes: 22 }] },
     productionSeconds: (36 * 60 + 9) * 60,

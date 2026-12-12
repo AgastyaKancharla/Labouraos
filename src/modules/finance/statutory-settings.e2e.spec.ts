@@ -154,4 +154,18 @@ describe('Statutory settings (HR wave 1)', () => {
     const cleared = await request(server()).put('/payroll/statutory/registrations').set(as('ceo')).send({ tan: null }).expect(200);
     expect(cleared.body.company.tan).toBeNull();
   });
+  it('petrol in PF and ESI wages (11 Dec 2026): off by default with "CA to confirm", CEO only, reason needed, 403 for everyone else', async () => {
+    const view = await request(server()).get('/payroll/statutory').set(as('finance')).expect(200);
+    expect(view.body).toEqual(expect.objectContaining({ petrolInPfEsiWages: false, petrolNote: 'CA to confirm' }));
+    for (const key of ['finance', 'manager', 'team_lead', 'call_agent', 'field_agent', 'unknown']) {
+      await request(server()).put('/payroll/statutory/petrol-in-wages').set(as(key)).send({ included: true, reason: 'CA confirmed' }).expect(403);
+    }
+    await request(server()).put('/payroll/statutory/petrol-in-wages').set(as('ceo')).send({ included: true }).expect(400);
+    await request(server()).put('/payroll/statutory/petrol-in-wages').set(as('ceo')).send({ included: 'yes', reason: 'CA confirmed' }).expect(400);
+    const on = await request(server()).put('/payroll/statutory/petrol-in-wages').set(as('ceo')).send({ included: true, reason: 'CA confirmed' }).expect(200);
+    expect(on.body.petrolInPfEsiWages).toBe(true);
+    expect(await statutory.petrolInWages()).toBe(true);
+    const off = await request(server()).put('/payroll/statutory/petrol-in-wages').set(as('ceo')).send({ included: false, reason: 'CA changed advice' }).expect(200);
+    expect(off.body.petrolInPfEsiWages).toBe(false);
+  });
 });

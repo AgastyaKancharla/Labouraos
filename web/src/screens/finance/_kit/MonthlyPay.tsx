@@ -20,6 +20,11 @@ interface StaffSalaryRow {
   effectiveFromMonth: string | null;
   upcoming: { monthlyPaise: number; effectiveFromMonth: string } | null;
   history: { monthlyPaise: number; effectiveFromMonth: string; note: string | null; setBy: string | null; setAt: string }[];
+  /** Petrol allowance: only field agents have one (the CEO sets it). */
+  petrolAllowed?: boolean;
+  petrolMonthlyPaise?: number;
+  petrolEffectiveFromMonth?: string | null;
+  petrolUpcoming?: { monthlyPaise: number; effectiveFromMonth: string } | null;
 }
 
 /**
@@ -35,6 +40,13 @@ export function MonthlyPay({ months, canEdit }: { months: string[]; canEdit: boo
       { key: 'role', header: 'Role', cell: (r) => STAFF_ROLE[r.role] ?? r.role, csv: (r) => STAFF_ROLE[r.role] ?? r.role },
       { key: 'joined', header: 'Joined', cell: (r) => (r.joinedOn ? formatDateIST(`${r.joinedOn}T00:00:00+05:30`) : <span className="fin-sub">First login</span>), csv: (r) => r.joinedOn, hideOnPhone: true },
       { key: 'pay', header: 'Monthly pay', cell: (r) => (r.monthlyPaise === null ? <StatusPill tone="warn">Not set</StatusPill> : formatINR(r.monthlyPaise)), csv: (r) => (r.monthlyPaise === null ? '' : r.monthlyPaise / 100), sortValue: (r) => r.monthlyPaise ?? -1 },
+      {
+        key: 'petrol',
+        header: 'Petrol a month',
+        cell: (r) => (r.petrolAllowed ? ((r.petrolMonthlyPaise ?? 0) > 0 ? <>{formatINR(r.petrolMonthlyPaise ?? 0)}{r.petrolUpcoming && <span className="fin-sub">{formatINR(r.petrolUpcoming.monthlyPaise)} from {monthName(r.petrolUpcoming.effectiveFromMonth, true)}</span>}</> : <span className="fin-sub">None</span>) : '—'),
+        csv: (r) => (r.petrolAllowed ? (r.petrolMonthlyPaise ?? 0) / 100 : ''),
+        sortValue: (r) => r.petrolMonthlyPaise ?? 0,
+      },
       { key: 'from', header: 'From', cell: (r) => (r.effectiveFromMonth ? monthName(r.effectiveFromMonth, true) : '—'), csv: (r) => r.effectiveFromMonth, hideOnPhone: true },
       { key: 'next', header: 'Change coming', cell: (r) => (r.upcoming ? `${formatINR(r.upcoming.monthlyPaise)} from ${monthName(r.upcoming.effectiveFromMonth, true)}` : '—'), hideOnPhone: true },
     ];
@@ -57,6 +69,26 @@ export function MonthlyPay({ months, canEdit }: { months: string[]; canEdit: boo
             success={`Pay saved for ${r.name}`}
           />
         ),
+      });
+      cols.push({
+        key: 'setPetrol',
+        header: '',
+        cell: (r) =>
+          r.petrolAllowed ? (
+            <FormAction
+              label={(r.petrolMonthlyPaise ?? 0) > 0 ? 'Change petrol' : 'Set petrol'}
+              size="compact"
+              title={`Petrol allowance · ${r.name}`}
+              description="A fixed amount a month on top of the salary, for field agents only. It is paid in full when on the staff the whole month, otherwise for the days on the staff, and is not cut for absence. Enter 0 to stop it. It applies from the month you choose; a month you already approved can't change."
+              fields={[
+                { name: 'monthlyPaise', kind: 'money', label: 'Petrol a month', required: true, hint: 'Usually ₹2,000–₹3,000', initial: r.petrolMonthlyPaise ?? 0 },
+                { name: 'effectiveFromMonth', kind: 'select', label: 'From', options: months.map((m) => ({ value: m, label: monthName(m, true) })) },
+                { name: 'note', kind: 'text', label: 'Note (optional)', placeholder: 'Reason for the change' },
+              ]}
+              run={(v) => api.put(`/finance/staff-allowances/${r.staffId}`, { monthlyPaise: v.monthlyPaise ?? 0, effectiveFromMonth: v.effectiveFromMonth, note: v.note || undefined })}
+              success={`Petrol saved for ${r.name}`}
+            />
+          ) : null,
       });
     }
     return cols;

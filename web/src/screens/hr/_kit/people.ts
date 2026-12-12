@@ -43,6 +43,8 @@ export interface HrProfile {
   noticeDays: number | null;
   uan: string | null;
   uanKycDone: boolean;
+  /** Call agents only: job_seeker or business. */
+  callTrack?: string | null;
   esiNumber: string | null;
   esiRegisteredOn: string | null;
   dlExpiry: string | null;
@@ -54,6 +56,8 @@ export interface HrProfile {
 export interface HrPersonResponse {
   staff: { id: string; code: string; name: string; role: string; status: string; email: string | null; city: string; isIntern: boolean; joinedOn: string | null; reportsToName: string | null; teamLeadName: string | null };
   profile: HrProfile;
+  /** Whether she declared menstrual leave (never when by whom or why; HR and the CEO only). */
+  menstrualLeave?: { declared: boolean; declaredAt: string | null };
   /** What the "1 month from joining" and "30 days" buttons fill in (owner decision 11 Dec 2026). */
   defaults?: { probationEndsOn: string | null; noticeDays: number };
   joiningFile: { items: HrChecklistItem[]; requiredCount: number; requiredDone: number };

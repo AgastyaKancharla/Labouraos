@@ -21,6 +21,8 @@ export interface HrCandidateRow {
   role: string;
   source: string;
   stage: string;
+  /** Call agents only: which interview kit applies. */
+  track?: string | null;
   reasonCategory: string | null;
   phoneLast4: string | null;
   consentGiven: boolean;
@@ -33,6 +35,8 @@ export interface HrRoundRow {
   id: string;
   candidateId: string;
   kind: string;
+  kitKey?: string | null;
+  roundNo?: number | null;
   interviewerStaffId: string;
   scheduledAt: string;
   result: string | null;
@@ -42,7 +46,66 @@ export interface HrRoundRow {
   decidedAt: string | null;
 }
 
-export type HrCandidateDetail = HrCandidateRow & { rounds: HrRoundRow[] };
+/** One round of the candidate's role kit with its state (GET /hr/hiring/candidates/:id, `kit`). */
+export interface HrKitRoundState {
+  roundNo: number;
+  kind: string;
+  title: string;
+  interviewerRoles: string[];
+  status: 'not_scheduled' | 'scheduled' | 'go' | 'no_go' | 'hold';
+  roundId: string | null;
+  interviewerStaffId: string | null;
+  scheduledAt: string | null;
+  averagePercent: number | null;
+}
+
+export interface HrKitBlock {
+  key: string;
+  title: string;
+  track: string | null;
+  rounds: HrKitRoundState[];
+  averagePercent: number | null;
+  allGo: boolean;
+}
+
+export type HrCandidateDetail = HrCandidateRow & { rounds: HrRoundRow[]; kit?: HrKitBlock | null };
+
+/** GET /hr/hiring/kits: the questions with what a 5 and a 1 look like. */
+export interface KitQuestionDef {
+  key: string;
+  text: string;
+  good: string;
+  poor: string;
+}
+export interface KitRoundDef {
+  roundNo: number;
+  kind: string;
+  title: string;
+  interviewerRoles: string[];
+  questions: KitQuestionDef[];
+}
+export interface KitDef {
+  key: string;
+  role: string;
+  track: string | null;
+  title: string;
+  rounds: KitRoundDef[];
+}
+export interface KitsResponse {
+  kits: KitDef[];
+  noteMin: number;
+  noteMax: number;
+}
+
+export const CALL_TRACK_NAME: Record<string, string> = { job_seeker: 'Job seeker calls (Supply Hunter)', business: 'Business calls (Inbound B2B + Matchmaker)' };
+
+export const KIT_STATUS_NAME: Record<string, string> = { not_scheduled: 'Not scheduled', scheduled: 'Scheduled', go: 'Go', no_go: 'No go', hold: 'Hold' };
+
+/** A kit round's average as a whole percentage of the best possible total (the same sum the server does). */
+export function kitRoundPercent(questionCount: number, scores: Record<string, number>): number {
+  const total = Object.values(scores).reduce((sum, n) => sum + n, 0);
+  return questionCount ? Math.round((total / (questionCount * 5)) * 100) : 0;
+}
 
 export const HIRING_ROLE_NAME: Record<string, string> = {
   call_agent: 'Call agent',

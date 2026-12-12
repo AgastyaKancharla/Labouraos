@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { encryptHrValue, last4 } from '../hr/hr-pii';
@@ -16,6 +17,7 @@ import {
   SCORE_QUESTIONS,
   STAGE_MOVES,
 } from './hiring-rules';
+import { CALL_TRACKS, KIT_NOTE_MAX, KIT_NOTE_MIN, KIT_ROUND_NUMBERS, KITS, InterviewKit, KitRound, kitByKey, kitFor, kitRound, roundPercent } from './interview-kits';
 
 export interface Actor {
   id: string;
@@ -157,7 +159,7 @@ export class HrHiringService {
 
   // ------------------------------------------------------------------ candidates
 
-  private candidateView(c: { id: string; openingId: string | null; name: string; role: string; source: string; stage: string; reasonCategory: string | null; phoneLast4: string | null; consentAt: Date | null; deleteAfter: Date | null; joinedStaffId: string | null; createdAt: Date; referredByStaffId: string | null }) {
+  private candidateView(c: { id: string; openingId: string | null; name: string; role: string; source: string; stage: string; track: string | null; reasonCategory: string | null; phoneLast4: string | null; consentAt: Date | null; deleteAfter: Date | null; joinedStaffId: string | null; createdAt: Date; referredByStaffId: string | null }) {
     return {
       id: c.id,
       openingId: c.openingId,
@@ -165,6 +167,7 @@ export class HrHiringService {
       role: c.role,
       source: c.source,
       stage: c.stage,
+      track: c.track,
       reasonCategory: c.reasonCategory,
       phoneLast4: c.phoneLast4,
       consentGiven: c.consentAt !== null,
@@ -188,11 +191,12 @@ export class HrHiringService {
 
   async createCandidate(body: Record<string, unknown>, actor: Actor, now: Date) {
     const input = body ?? {};
-    onlyKeys(input, ['name', 'role', 'source', 'phone', 'openingId', 'referredByStaffId', 'consent']);
+    onlyKeys(input, ['name', 'role', 'source', 'phone', 'openingId', 'referredByStaffId', 'consent', 'track']);
     const name = text(input.name, 'Name', 2, 80);
     if (!name) throw new BadRequestException('Name is needed');
     const role = oneOf(input.role, HIRING_ROLES, 'Role');
     const source = oneOf(input.source, CANDIDATE_SOURCES, 'Source');
+    const track = this.trackFrom(input.track, role);
     let phoneEnc: string | null = null;
     let phoneLast4: string | null = null;
     if (input.phone !== undefined && input.phone !== null && input.phone !== '') {
@@ -224,6 +228,7 @@ export class HrHiringService {
         name,
         role,
         source,
+        track,
         phoneEnc,
         phoneLast4,
         openingId,
@@ -233,14 +238,74 @@ export class HrHiringService {
         createdByStaffId: actor.id,
       },
     });
-    await this.audit.log({ actorId: actor.id, action: 'hr.candidate_added', entityType: 'HrCandidate', entityCode: row.id, changedFields: ['name', 'role', 'source', ...(phoneEnc ? ['phone'] : [])] });
+    await this.audit.log({ actorId: actor.id, action: 'hr.candidate_added', entityType: 'HrCandidate', entityCode: row.id, changedFields: ['name', 'role', 'source', ...(track ? ['track'] : []), ...(phoneEnc ? ['phone'] : [])] });
     return this.candidateView(row);
   }
 
   async candidate(id: string) {
     const c = await this.prisma.hrCandidate.findUnique({ where: { id }, include: { rounds: { orderBy: { scheduledAt: 'asc' } } } });
     if (!c) throw new NotFoundException('Candidate not found');
-    return { ...this.candidateView(c), rounds: c.rounds.map((r) => this.roundView(r)) };
+    return { ...this.candidateView(c), rounds: c.rounds.map((r) => this.roundView(r)), kit: this.kitBlock(c.role, c.track, c.rounds) };
+  }
+
+  /** The call track is for call agents only (it picks the interview kit); empty clears it. */
+  private trackFrom(value: unknown, role: string): string | null {
+    if (value === undefined || value === null || value === '') return null;
+    if (role !== 'call_agent') throw new BadRequestException('A call track only goes with the call agent role');
+    return oneOf(value, CALL_TRACKS, 'Track');
+  }
+
+  /** HR or the CEO sets or changes the call track of a call agent candidate, until a kit round has been scheduled. */
+  async setTrack(id: string, body: Record<string, unknown>, actor: Actor) {
+    const input = body ?? {};
+    onlyKeys(input, ['track']);
+    if (!Object.prototype.hasOwnProperty.call(input, 'track')) throw new BadRequestException('Send the track (or null to clear it)');
+    const c = await this.prisma.hrCandidate.findUnique({ where: { id }, select: { id: true, role: true, stage: true } });
+    if (!c) throw new NotFoundException('Candidate not found');
+    const track = this.trackFrom(input.track, c.role);
+    if (['joined', 'rejected', 'withdrawn'].includes(c.stage)) throw new ConflictException('This candidate is no longer in the process');
+    const kitRounds = await this.prisma.hrInterviewRound.count({ where: { candidateId: id, kitKey: { not: null } } });
+    if (kitRounds > 0) throw new ConflictException('The track cannot change once an interview round of its kit has been scheduled');
+    const row = await this.prisma.hrCandidate.update({ where: { id }, data: { track } });
+    await this.audit.log({ actorId: actor.id, action: 'hr.candidate_track_set', entityType: 'HrCandidate', entityCode: id, changedFields: ['track'] });
+    return this.candidateView(row);
+  }
+
+  /** The fixed kits with every question, what a 5 looks like and what a 1 looks like (for the scorecard screen). */
+  kits() {
+    return { kits: Object.values(KITS), roundNumbers: KIT_ROUND_NUMBERS, minScore: 1, maxScore: 5, noteMin: KIT_NOTE_MIN, noteMax: KIT_NOTE_MAX, callTracks: CALL_TRACKS };
+  }
+
+  /** The four rounds of the candidate's kit with their state and average (null when no kit applies to this role and track). */
+  private kitBlock(role: string, track: string | null, rounds: { id: string; roundNo: number | null; kitKey: string | null; interviewerStaffId: string; scheduledAt: Date; result: string | null; scores: unknown }[]) {
+    const kit: InterviewKit | null = kitFor(role, track);
+    if (!kit) return null;
+    const view = kit.rounds.map((kr: KitRound) => {
+      const mine = rounds.filter((r) => r.roundNo === kr.roundNo && r.kitKey === kit.key);
+      const r = mine.length ? mine[mine.length - 1] : null;
+      const scores = (r?.scores as Record<string, number> | null) ?? null;
+      const decided = r !== null && (r.result === 'go' || r.result === 'no_go');
+      return {
+        roundNo: kr.roundNo,
+        kind: kr.kind,
+        title: kr.title,
+        interviewerRoles: kr.interviewerRoles,
+        status: r === null ? 'not_scheduled' : (r.result ?? 'scheduled'),
+        roundId: r?.id ?? null,
+        interviewerStaffId: r?.interviewerStaffId ?? null,
+        scheduledAt: r ? r.scheduledAt.toISOString() : null,
+        averagePercent: decided && scores ? roundPercent(kr, scores) : null,
+      };
+    });
+    const percents = view.map((v) => v.averagePercent).filter((v): v is number => v !== null);
+    return {
+      key: kit.key,
+      title: kit.title,
+      track: kit.track,
+      rounds: view,
+      averagePercent: percents.length ? Math.round(percents.reduce((a, b) => a + b, 0) / percents.length) : null,
+      allGo: view.every((v) => v.status === 'go'),
+    };
   }
 
   /** Moves a candidate one step along the pipeline. Joined needs the staff record; rejected and withdrawn need a reason category. */
@@ -255,8 +320,13 @@ export class HrHiringService {
       if (!c.consentAt) throw new BadRequestException('Record the candidate\'s consent before selecting them');
     }
     if (to === 'selected') {
-      const rounds = await this.prisma.hrInterviewRound.findMany({ where: { candidateId: id }, select: { result: true } });
+      const rounds = await this.prisma.hrInterviewRound.findMany({ where: { candidateId: id }, select: { result: true, kitKey: true, roundNo: true } });
       if (!rounds.some((r) => r.result === 'go')) throw new BadRequestException('At least one interview round must end in "go" first');
+      // A candidate interviewed with a role kit needs all four rounds to end in "go" (owner decision 11 Dec 2026).
+      if (rounds.some((r) => r.kitKey !== null)) {
+        const missing = KIT_ROUND_NUMBERS.filter((n) => !rounds.some((r) => r.roundNo === n && r.result === 'go'));
+        if (missing.length) throw new ConflictException({ message: `Rounds ${missing.join(', ')} of the interview kit are not done with "go" yet`, code: 'ROUNDS_NOT_DONE' });
+      }
     }
     let reasonCategory: string | null = null;
     let deleteAfter: Date | null = null;
@@ -279,11 +349,13 @@ export class HrHiringService {
 
   // ------------------------------------------------------------------ interview rounds
 
-  private roundView(r: { id: string; candidateId: string; kind: string; interviewerStaffId: string; scheduledAt: Date; result: string | null; scores: unknown; reasonCategory: string | null; note: string | null; decidedAt: Date | null }) {
+  private roundView(r: { id: string; candidateId: string; kind: string; kitKey: string | null; roundNo: number | null; interviewerStaffId: string; scheduledAt: Date; result: string | null; scores: unknown; reasonCategory: string | null; note: string | null; decidedAt: Date | null }) {
     return {
       id: r.id,
       candidateId: r.candidateId,
       kind: r.kind,
+      kitKey: r.kitKey,
+      roundNo: r.roundNo,
       interviewerStaffId: r.interviewerStaffId,
       scheduledAt: r.scheduledAt.toISOString(),
       result: r.result,
@@ -296,10 +368,25 @@ export class HrHiringService {
 
   async scheduleRound(candidateId: string, body: Record<string, unknown>, actor: Actor, now: Date) {
     const input = body ?? {};
-    onlyKeys(input, ['kind', 'interviewerStaffId', 'scheduledAt']);
-    const kind = oneOf(input.kind, INTERVIEW_KINDS, 'Kind');
-    const c = await this.prisma.hrCandidate.findUnique({ where: { id: candidateId }, select: { id: true, stage: true } });
+    onlyKeys(input, ['kind', 'interviewerStaffId', 'scheduledAt', 'roundNo']);
+    const c = await this.prisma.hrCandidate.findUnique({ where: { id: candidateId }, select: { id: true, stage: true, role: true, track: true } });
     if (!c) throw new NotFoundException('Candidate not found');
+    // A round number picks a round of the role kit; the kind then comes from the kit. Without one the round is a generic round, as before.
+    let roundNo: number | null = null;
+    let kit: InterviewKit | null = null;
+    let kind: string;
+    if (input.roundNo !== undefined && input.roundNo !== null) {
+      if (typeof input.roundNo !== 'number' || !(KIT_ROUND_NUMBERS as readonly number[]).includes(input.roundNo)) throw new BadRequestException('Round number must be 1, 2, 3 or 4');
+      kit = kitFor(c.role, c.track);
+      if (!kit) throw new BadRequestException('Round numbers are for field agents and for call agents with a track set');
+      roundNo = input.roundNo;
+      kind = (kitRound(kit, roundNo) as KitRound).kind;
+      if (input.kind !== undefined && input.kind !== kind) throw new BadRequestException(`Round ${roundNo} of this kit is a "${kind}" round`);
+      const same = await this.prisma.hrInterviewRound.findMany({ where: { candidateId, roundNo }, select: { result: true } });
+      if (same.some((r) => r.result !== 'hold')) throw new ConflictException(`Round ${roundNo} is already scheduled or done for this candidate`);
+    } else {
+      kind = oneOf(input.kind, INTERVIEW_KINDS, 'Kind');
+    }
     if (['joined', 'rejected', 'withdrawn'].includes(c.stage)) throw new ConflictException('This candidate is no longer in the process');
     if (typeof input.interviewerStaffId !== 'string') throw new BadRequestException('Choose the interviewer');
     const interviewer = await this.prisma.staff.findFirst({ where: { id: input.interviewerStaffId, status: { not: 'deactivated' }, role: { in: ['ceo', 'manager', 'team_lead', 'hr', 'call_agent', 'field_agent'] } }, select: { id: true } });
@@ -307,11 +394,17 @@ export class HrHiringService {
     const when = typeof input.scheduledAt === 'string' ? new Date(input.scheduledAt) : null;
     if (!when || Number.isNaN(when.getTime())) throw new BadRequestException('Give the date and time of the interview');
     if (when.getTime() < now.getTime() - 24 * 3600_000) throw new BadRequestException('The interview time is in the past');
-    const row = await this.prisma.hrInterviewRound.create({ data: { candidateId, kind, interviewerStaffId: interviewer.id, scheduledAt: when, createdByStaffId: actor.id } });
+    let row;
+    try {
+      row = await this.prisma.hrInterviewRound.create({ data: { candidateId, kind, kitKey: kit ? kit.key : null, roundNo, interviewerStaffId: interviewer.id, scheduledAt: when, createdByStaffId: actor.id } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException(`Round ${roundNo ?? ''} is already scheduled for this candidate`);
+      throw error;
+    }
     if (c.stage === 'applied' || c.stage === 'screening') {
       await this.prisma.hrCandidate.update({ where: { id: candidateId }, data: { stage: 'interview' } });
     }
-    await this.audit.log({ actorId: actor.id, action: 'hr.interview_scheduled', entityType: 'HrInterviewRound', entityCode: row.id, changedFields: ['kind', 'interviewer', 'scheduledAt'] });
+    await this.audit.log({ actorId: actor.id, action: 'hr.interview_scheduled', entityType: 'HrInterviewRound', entityCode: row.id, changedFields: ['kind', 'interviewer', 'scheduledAt', ...(roundNo !== null ? ['roundNo'] : [])] });
     return this.roundView(row);
   }
 
@@ -323,12 +416,39 @@ export class HrHiringService {
     const round = await this.prisma.hrInterviewRound.findUnique({ where: { id: roundId } });
     if (!round) throw new NotFoundException('Interview round not found');
     if (round.scheduledAt.getTime() > now.getTime() + 24 * 3600_000) throw new BadRequestException('This interview has not happened yet');
-    const scores = this.scoresFrom(input.scores);
+    const kit = kitByKey(round.kitKey);
+    const kitRoundOf = kit && round.roundNo !== null ? kitRound(kit, round.roundNo) : null;
+    const scores = kitRoundOf ? this.kitScoresFrom(input.scores, kitRoundOf) : this.scoresFrom(input.scores);
+    if (kitRoundOf && result === 'hold') throw new BadRequestException('A role kit round ends in "go" or "no go"');
     const reasonCategory = input.reasonCategory === undefined || input.reasonCategory === null || input.reasonCategory === '' ? null : oneOf(input.reasonCategory, REASON_CATEGORIES, 'Reason');
     if (result === 'no_go' && !reasonCategory) throw new BadRequestException('Give a reason for "no go"');
-    const row = await this.prisma.hrInterviewRound.update({ where: { id: roundId }, data: { result, scores, reasonCategory, note: text(input.note, 'Note', 2, 300), decidedAt: now } });
+    let note: string | null;
+    if (kitRoundOf) {
+      note = text(input.note, 'Note', KIT_NOTE_MIN, KIT_NOTE_MAX);
+      if (!note) throw new BadRequestException(`A note of ${KIT_NOTE_MIN} to ${KIT_NOTE_MAX} characters is needed on every role kit round`);
+    } else {
+      note = text(input.note, 'Note', 2, 300);
+    }
+    const row = await this.prisma.hrInterviewRound.update({ where: { id: roundId }, data: { result, scores, reasonCategory, note, decidedAt: now } });
     await this.audit.log({ actorId: actor.id, action: 'hr.interview_result', entityType: 'HrInterviewRound', entityCode: roundId, changedFields: ['result', 'scores'] });
     return this.roundView(row);
+  }
+
+  /** A kit round scores exactly its own questions, each 1 to 5. */
+  private kitScoresFrom(value: unknown, kr: KitRound): Record<string, number> {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new BadRequestException('Scores must be an object of question and 1 to 5');
+    const given = value as Record<string, unknown>;
+    const keys = kr.questions.map((qn) => qn.key);
+    const unknown = Object.keys(given).filter((k) => !keys.includes(k));
+    if (unknown.length) throw new BadRequestException(`Unknown question: ${unknown.join(', ')}`);
+    const out: Record<string, number> = {};
+    for (const k of keys) {
+      const v = given[k];
+      if (v === undefined) throw new BadRequestException(`Score every question of this round: ${k} is missing`);
+      if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 5) throw new BadRequestException(`${k} must be a whole number from 1 to 5`);
+      out[k] = v;
+    }
+    return out;
   }
 
   private scoresFrom(value: unknown): Record<string, number> {

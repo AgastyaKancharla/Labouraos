@@ -16,6 +16,8 @@ const facts = (over: Partial<ChecklistFacts> = {}): ChecklistFacts => ({
   uanKycDone: false,
   locationConsentSigned: false,
   week1Certified: false,
+  insurancePolicyActive: false,
+  insuranceEnrolled: false,
   hasEsiNumber: false,
   joiningFile: { required: 10, done: 10 },
   ...over,
@@ -119,5 +121,18 @@ describe('staff checklist rules', () => {
     expect(step(open, 'week1_certified').state).toBe('open');
     const done = buildChecklist('onboarding', facts({ week1Certified: true }), [], cal, NOW);
     expect(step(done, 'week1_certified').state).toBe('done');
+  });
+
+  it('asks the insurance steps only while the company has an active group policy', () => {
+    const none = buildChecklist('onboarding', facts(), [], cal, NOW);
+    expect(step(none, 'insurance_enrolled')).toMatchObject({ state: 'open', required: false });
+    const active = buildChecklist('onboarding', facts({ insurancePolicyActive: true }), [], cal, NOW);
+    expect(step(active, 'insurance_enrolled')).toMatchObject({ state: 'open', required: true });
+    const enrolled = buildChecklist('onboarding', facts({ insurancePolicyActive: true, insuranceEnrolled: true }), [], cal, NOW);
+    expect(step(enrolled, 'insurance_enrolled').state).toBe('done');
+    const exit = buildChecklist('exit', facts({ insurancePolicyActive: true }), [], cal, NOW);
+    expect(step(exit, 'insurance_ended')).toMatchObject({ state: 'open', required: true, kind: 'manual' });
+    const exitNone = buildChecklist('exit', facts(), [], cal, NOW);
+    expect(step(exitNone, 'insurance_ended').required).toBe(false);
   });
 });

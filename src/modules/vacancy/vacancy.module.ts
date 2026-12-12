@@ -16,6 +16,7 @@ import { CandidateIntroductionService } from './candidate-introduction.service';
 import { CandidateIntroductionController } from './candidate-introduction.controller';
 import { InterviewController } from './interview.controller';
 import { InterviewService } from './interview.service';
+import { InterviewStaffResultService } from './interview-staff-result.service';
 import { PricingModule } from '../pricing/pricing.module';
 import { CallModule } from '../call/call.module';
 import { BusinessVerificationModule } from '../business/business-verification.module';
@@ -30,7 +31,7 @@ import { TelephonyModule } from '../telephony/telephony.module';
 @Module({
   imports: [PrismaModule, IdModule, AuditModule, ReviewFlagModule, ConsentModule, JobSeekerModule, MessageModule, PricingModule, CallModule, BusinessVerificationModule, PlacementModule, TradeModule, CustomerNotificationModule, LegalModule, NotificationModule, TelephonyModule],
   controllers: [VacancyController, CandidateIntroductionController, InterviewController, VacancyConfirmController, InterviewChangeController],
-  providers: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService, InterviewChangeService],
+  providers: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, InterviewStaffResultService, VacancyConfirmationService, InterviewChangeService],
   exports: [VacancyService, MatchingService, CandidateIntroductionService, InterviewService, VacancyConfirmationService, InterviewChangeService],
 })
 export class VacancyModule {}

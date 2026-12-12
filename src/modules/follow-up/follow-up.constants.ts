@@ -15,6 +15,11 @@ export const FOLLOW_UP_KINDS = [
   'interview_time_change',
   // 5 Dec 2026: the fee was paid after the joining date; call the job seeker and agree a new date.
   'joining_date_agree',
+  // 12 Dec 2026 (matchmaker console): chase the owner for an interview result nobody has recorded (from the next
+  // morning, interview-result-chase.ts), and chase the owner to pay the fee of a selection (a selection is never
+  // cancelled for being unpaid). Both close themselves; see matchmaker-chase.service.ts.
+  'interview_result_chase',
+  'fee_chase',
 ] as const;
 
 export type FollowUpKind = (typeof FOLLOW_UP_KINDS)[number];
@@ -69,3 +74,19 @@ export const ALLOWED_FOLLOW_UP_CALL_PURPOSES = [
   'refund_check',
   'exit_call',
 ] as const;
+
+/**
+ * The two matchmaker chase kinds (owner decision 12 Dec 2026). They go to a call agent in the matchmaker lane
+ * (never handed to a teammate on leave: the sweep re-routes them); a field agent who booked the interview only sees them.
+ */
+export const INTERVIEW_RESULT_CHASE_KIND = 'interview_result_chase';
+export const FEE_CHASE_KIND = 'fee_chase';
+export const MATCHMAKER_FOLLOW_UP_KINDS = [INTERVIEW_RESULT_CHASE_KIND, FEE_CHASE_KIND] as const;
+export function isMatchmakerChaseKind(kind: string): boolean {
+  return (MATCHMAKER_FOLLOW_UP_KINDS as readonly string[]).includes(kind);
+}
+
+/** "Mark chasing": the note kept on the task, at most this long (never copied into the audit log). */
+export const CHASE_NOTE_MAX_LENGTH = 300;
+/** "Mark chasing": the next call time may not be further away than this. */
+export const CHASE_NEXT_CALL_MAX_DAYS = 14;

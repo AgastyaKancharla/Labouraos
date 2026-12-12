@@ -254,6 +254,8 @@ describe('Phase 17 Task 4: Follow-up calls, the refund check and catching bypass
         where: {
           status: 'pending',
           dueAt: { lt: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000) },
+          // matchmaker chase tasks (12 Dec 2026) close by themselves and are never marked missed
+          kind: { notIn: ['interview_result_chase', 'fee_chase'] },
         },
         data: { status: 'missed' },
       });

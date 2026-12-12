@@ -53,7 +53,7 @@ export function unpaidLine(request: Pick<RequestView, 'kind' | 'details'>): stri
   const left = request.details.leaveLeftDays;
   if (!unpaid || left === null || left === undefined) return '';
   const days = Number(request.details.days ?? 0);
-  const kind = request.details.leaveKind === 'emergency' ? 'emergency' : 'planned';
+  const kind = request.details.leaveKind === 'emergency' ? 'emergency' : request.details.leaveKind === 'paid_other' ? 'paid' : 'planned';
   const dayWord = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
   const split = unpaid >= days ? (days === 1 ? 'This day is unpaid' : `All ${dayWord(days)} are unpaid`) : `${dayWord(unpaid)} of ${dayWord(days)} unpaid`;
   return `${split} — ${dayWord(Number(left))} of ${kind} leave left`;

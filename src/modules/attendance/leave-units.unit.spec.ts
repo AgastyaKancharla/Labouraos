@@ -53,6 +53,18 @@ describe('half-day leave rules', () => {
     expect(dayTally({ dayType: 'absent', leaveKind: null, leaveUnpaid: false })).toMatchObject({ absentHalves: 2 });
   });
 
+  it('tallies a full paid menstrual leave day as two paid halves of its own, so casual is paid minus emergency minus menstrual', () => {
+    const day = dayTally({ dayType: 'leave', leaveKind: 'menstrual', leaveUnpaid: false });
+    expect(day).toMatchObject({ paidLeaveHalves: 2, unpaidLeaveHalves: 0, emergencyPaidHalves: 0, menstrualPaidHalves: 2, fullHalves: 0, absentHalves: 0 });
+    // The name another person sees on the same day counts the same, so a masked row adds up too.
+    expect(dayTally({ dayType: 'leave', leaveKind: 'paid_other', leaveUnpaid: false })).toMatchObject({ paidLeaveHalves: 2, menstrualPaidHalves: 2 });
+    // Other kinds never count as menstrual.
+    expect(dayTally({ dayType: 'leave', leaveKind: 'casual', leaveUnpaid: false })).toMatchObject({ paidLeaveHalves: 2, menstrualPaidHalves: 0 });
+    expect(dayTally({ dayType: 'leave', leaveKind: 'emergency', leaveUnpaid: false })).toMatchObject({ emergencyPaidHalves: 2, menstrualPaidHalves: 0 });
+    // Paid is paid: the same one half unpaid rule applies, nothing is lost to loss of pay while it is within the month's allowance.
+    expect(dayTally({ dayType: 'leave', leaveKind: 'menstrual', leaveUnpaid: true })).toMatchObject({ paidLeaveHalves: 0, unpaidLeaveHalves: 2, menstrualPaidHalves: 0 });
+  });
+
   it('payroll: an unpaid half day of leave is half a day of loss of pay (÷ 26 ÷ 2), a paid one nothing, in whole paise', () => {
     const base = { monthlyPaise: 2_600_000, salaryDays: 26, employedWorkingDays: 26, notEmployedWorkingDays: 0, shortfallMinutes: 0, fullDayMinutes: 480 };
     const unpaidHalf = lossOfPayHalfDays({ absentDays: 0, unpaidLeaveDays: 0.5, halfDays: 0 });

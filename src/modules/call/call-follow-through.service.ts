@@ -9,6 +9,7 @@ import { FINAL_CALL_STATUSES } from './call-status';
 import { nextDayRetryAt, nextRetryAt } from './call-retry-time';
 import { CALL_TASK_KIND_SIGNUP_HELP } from '../../common/customer-auth/customer-app.constants';
 import { NO_ANSWER_OUTCOMES } from './call-outcomes';
+import { isMatchmakerChaseKind } from '../follow-up/follow-up.constants';
 import { messagesBlocked } from './contact-block';
 
 /** Purposes whose call belongs to a follow-up task (retried the next day, Team Lead told after 3). */
@@ -317,7 +318,8 @@ export class CallFollowThroughService {
     const dueAt = nextDayRetryAt(missedAt, policy.shiftStart);
     // 21 Nov fixes: retries stop after 3 tries — the follow-up is closed as missed
     // (as the follow-up sweep does after the grace days) and the Team Lead is told.
-    if (unanswered >= FOLLOW_UP_UNANSWERED_LIMIT) {
+    // A matchmaker chase is never closed as missed: it stays until the result is recorded or the fee is paid (12 Dec 2026).
+    if (unanswered >= FOLLOW_UP_UNANSWERED_LIMIT && !isMatchmakerChaseKind(task.kind)) {
       await this.prisma.followUpTask.updateMany({ where: { id: task.id, status: 'pending' }, data: { status: 'missed' } });
     } else {
       await this.prisma.followUpTask.update({ where: { id: task.id }, data: { dueAt } });

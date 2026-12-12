@@ -149,4 +149,17 @@ describe('service years, notice and the due date', () => {
     expect(gratuityPaise(2_600_000, 6, 5)).toBe(6 * 750_000);
     expect(gratuityPaise(2_600_000, 6, 0)).toBe(0);
   });
+  it('adds a petrol line for the last month (never in notice pay or gratuity) only when petrol is paid and the month is not on a sheet', () => {
+    const fm = { month: '2026-12', onSheet: false, earnedPaise: 1_500_000, petrolPaise: 125_000, paidDays: 15, pfPaise: 0, esiPaise: 0, professionalTaxPaise: 0, lwfPaise: 0 };
+    const r = computeSettlement(input({ finalMonth: fm, notice: { outcome: 'pay_in_lieu', shortfallDays: 12 } }));
+    expect(line(r, 'petrol')).toMatchObject({ kind: 'earning', label: 'Petrol allowance (last month)', paise: 125_000 });
+    expect(r.earningsPaise).toBe(1_500_000 + 125_000);
+    // Notice pay is worked out on the monthly pay only.
+    expect(line(r, 'notice_recovery')?.paise).toBe(1_040_000);
+    // Already on that month's sheet: the sheet pays petrol, not the settlement.
+    expect(line(computeSettlement(input({ finalMonth: { ...fm, onSheet: true } })), 'petrol')).toBeUndefined();
+    // No petrol (0 or not given): no line and the other lines are as before.
+    expect(line(computeSettlement(input({ finalMonth: { ...fm, petrolPaise: 0 } })), 'petrol')).toBeUndefined();
+    expect(computeSettlement(input({ finalMonth: { ...fm, petrolPaise: undefined } }))).toEqual(computeSettlement(input()));
+  });
 });

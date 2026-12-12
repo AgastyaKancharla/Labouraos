@@ -10,7 +10,7 @@ import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { interviewApi, type OwnerResult } from '../shared/api';
-import { dayLabel, dayTimeLabel, timeLabel } from '../shared/format';
+import { dayLabel } from '../shared/format';
 import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Warn } from '../shared/ui';
 
 /**
@@ -50,9 +50,6 @@ export default function InterviewResult() {
   if (details.error || !details.data) return <LinkProblem error={details.error} onRetry={() => void details.refetch()} />;
   const d = details.data;
   const name = d.candidateFirstName;
-  // 4 Dec 2026: never a deadline already past (a link resent after 8 PM); the page may also stay open past it.
-  const deadline = d.resultOverdue ? null : (d.answerBy === undefined ? d.resultDueAt : d.answerBy);
-  const answerBy = deadline && new Date(deadline).getTime() > now.getTime() ? deadline : null;
 
   if (recorded) {
     return (
@@ -108,14 +105,7 @@ export default function InterviewResult() {
     <>
       <PageTitle emoji="💬">{t('pub.result.title', { name })}</PageTitle>
       <span className="sub">
-        {answerBy
-          ? t('pub.result.sub', {
-              day: dayLabel(d.slotStartsAt, language),
-              business: d.businessName,
-              // Another day than today (rare): say which day too.
-              time: istDateKey(answerBy) === today ? timeLabel(answerBy, language) : dayTimeLabel(answerBy, language),
-            })
-          : t('pub.result.subAsap', { day: dayLabel(d.slotStartsAt, language), business: d.businessName })}
+        {t('pub.result.sub', { day: dayLabel(d.slotStartsAt, language), business: d.businessName })}
       </span>
       <Choice type="radio" name="result" checked={result === 'selected'} onChange={() => setResult('selected')} title={t('pub.result.selected')} />
       {result === 'selected' && (

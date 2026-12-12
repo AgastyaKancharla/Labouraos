@@ -615,6 +615,7 @@ describe('Phase 8 Task 9: Staff account management', () => {
       for (const row of res.body) {
         expect(Object.keys(row).sort()).toEqual(
           [
+            'callLane',
             'code',
             'createdAt',
             'deactivatedAt',

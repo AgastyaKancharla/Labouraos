@@ -24,7 +24,7 @@ import { InterviewChangeSection } from '../_selling/InterviewChange';
  * distance from the shop's pin), then "Did he come?": Arrived (recorded with
  * GPS and the time) or Didn't come (only once the interview time is over —
  * a hit for him; show the owner the next matches on the spot). The owner
- * records the result himself by OTP by 8 PM. Needs signal (the time comes
+ * records the result himself by OTP. Needs signal (the time comes
  * from the server).
  *
  * 21 Nov: Arrived also while the offer is unanswered (turning up counts as
@@ -79,10 +79,6 @@ function Day({ interview: i }: { interview: InterviewView }) {
   const offered = i.status === 'offered';
   // A moved or cancelled interview (and one waiting for a new time) has no arrival to record.
   const decided = (i.status !== 'confirmed' && !offered) || !!i.needsNewTime;
-  // 4 Dec 2026: the interview's own result deadline (IST), not the settings clock (empty while it loads).
-  const deadline = formatDayIst(i.resultDueAt) === formatDayIst(i.slotStartsAt)
-    ? formatTimeIst(i.resultDueAt)
-    : `${formatDayIst(i.resultDueAt)} ${formatTimeIst(i.resultDueAt)}`;
   // 4 Dec 2026: "Resend the result link to the owner" once the slot is over and the request went, no result yet.
   const resendable = i.status === 'confirmed' && !!i.resultRequestSentAt && !i.resultRecordedAt && !i.result;
   const resend = useMutation({
@@ -143,7 +139,7 @@ function Day({ interview: i }: { interview: InterviewView }) {
       )}
       <ErrorBanner error={save.error} />
       <Card title={t('fa16.after')} icon="clock" accent="cyan">
-        <StepRow label={t('fa16.ownerResult', { time: deadline })} chip={i.resultRecordedAt ? t('fa16.done') : t('fa16.waiting')} tone={i.resultRecordedAt ? 'green' : 'amber'} />
+        <StepRow label={t('fa16.ownerResult')} chip={i.resultRecordedAt ? t('fa16.done') : t('fa16.waiting')} tone={i.resultRecordedAt ? 'green' : 'amber'} />
         <StepRow
           label={t('fa16.candidateAsked', { name: i.candidate.firstName })}
           chip={i.candidateCheckAnswer === 'offered_yes' || i.candidateCheckAnswer === 'offered_no' ? t('fa16.done') : t('fa16.waiting')}

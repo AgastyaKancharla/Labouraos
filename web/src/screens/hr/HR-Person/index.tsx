@@ -15,7 +15,10 @@ import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { PersonLetters, PersonPolicyPanel } from '../_kit/PersonLettersPanels';
 import { ChecklistCard } from '../_kit/ChecklistCard';
+import { formatDateIST } from '../../../lib/format/date';
+import { InsurancePanel } from '../_kit/InsurancePanel';
 import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
+import { CALL_TRACK_NAME } from '../_kit/hiring';
 
 /**
  * HR-Person (HR wave 1d) on GET /hr/people/:id: the staff master, the HR profile and the joining file.
@@ -23,6 +26,11 @@ import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } f
  * and limited to a number an hour. No salary, no Aadhaar field (the server refuses an Aadhaar number anywhere).
  */
 const GROUP_NAME: Record<HrChecklistItem['group'], string> = { identity: 'Identity, address, bank', education: 'Education and past jobs', agreements: 'Agreements and policies' };
+const MENSTRUAL_REASONS = [
+  { value: 'asked_by_staff', label: 'She asked me to' },
+  { value: 'recorded_by_mistake', label: 'Recorded by mistake' },
+  { value: 'other', label: 'Other' },
+];
 const EMPLOYMENT = [
   { value: 'full_time', label: 'Full time' },
   { value: 'intern', label: 'Intern' },
@@ -42,6 +50,7 @@ interface Form {
   dateOfBirth: string;
   probationEndsOn: string;
   noticeDays: string;
+  callTrack: string;
   uanKycDone: boolean;
   esiRegisteredOn: string;
   uan: string;
@@ -51,7 +60,7 @@ interface Form {
   emergencyName: string;
   emergencyPhone: string;
 }
-const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', probationEndsOn: '', noticeDays: '', uanKycDone: false, esiRegisteredOn: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
+const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', probationEndsOn: '', noticeDays: '', callTrack: '', uanKycDone: false, esiRegisteredOn: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
 
 type Revealed = { pan?: string | null; address?: string | null; emergencyName?: string | null; emergencyPhone?: string | null };
 
@@ -64,12 +73,13 @@ export default function HrPerson() {
   const d = query.data;
   const [form, setForm] = useState<Form>(EMPTY);
   const [revealed, setRevealed] = useState<Revealed>({});
+  const [menstrualReason, setMenstrualReason] = useState('asked_by_staff');
   const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   useEffect(() => {
     if (!d) return;
     // The typed boxes start empty for the three encrypted fields; the page never holds them until "Show".
-    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', probationEndsOn: d.profile.probationEndsOn ?? '', noticeDays: d.profile.noticeDays === null ? '' : String(d.profile.noticeDays), uanKycDone: d.profile.uanKycDone, esiRegisteredOn: d.profile.esiRegisteredOn ?? '', uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
+    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', probationEndsOn: d.profile.probationEndsOn ?? '', noticeDays: d.profile.noticeDays === null ? '' : String(d.profile.noticeDays), callTrack: d.profile.callTrack ?? '', uanKycDone: d.profile.uanKycDone, esiRegisteredOn: d.profile.esiRegisteredOn ?? '', uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
   }, [d]);
 
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
@@ -90,6 +100,7 @@ export default function HrPerson() {
         esiRegisteredOn: form.esiRegisteredOn || null,
         esiNumber: form.esiNumber.trim() || null,
       };
+      if (d?.staff.role === 'call_agent') body.callTrack = form.callTrack || null;
       if (form.pan.trim()) body.pan = form.pan.trim();
       if (form.address.trim()) body.address = form.address.trim();
       if (form.emergencyName.trim()) body.emergencyName = form.emergencyName.trim();
@@ -132,6 +143,16 @@ export default function HrPerson() {
     onSuccess: (next) => {
       refresh(next);
       toast.success('File removed');
+    },
+    onError,
+  });
+
+  // Menstrual leave (11 Dec 2026): she ticks it herself; HR clears a wrong one or records one on her request.
+  const menstrual = useMutation({
+    mutationFn: (declared: boolean) => api.put<HrPersonResponse>(`/hr/people/${id}/menstrual-leave`, { declared, reasonCategory: menstrualReason }),
+    onSuccess: (next) => {
+      refresh(next);
+      toast.success('Saved');
     },
     onError,
   });
@@ -279,6 +300,7 @@ export default function HrPerson() {
               <Button type="button" size="compact" onClick={() => set('noticeDays')(String(d.defaults?.noticeDays ?? 30))}>
                 30 days
               </Button>
+              {d.staff.role === 'call_agent' ? <SelectField label="Call track" value={form.callTrack} onChange={set('callTrack')} placeholder="Not set" options={Object.entries(CALL_TRACK_NAME).map(([value, label]) => ({ value, label }))} hint="Which calls this agent was hired for." /> : null}
               <TextField label="UAN (PF number)" value={form.uan} onChange={set('uan')} inputMode="numeric" hint="The 12 digit PF number. Never type an Aadhaar number anywhere." />
               <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <input type="checkbox" checked={form.uanKycDone} onChange={(e) => setForm((f) => ({ ...f, uanKycDone: e.target.checked }))} />
@@ -336,8 +358,24 @@ export default function HrPerson() {
               </li>
             </ul>
           </Card>
+          {d.menstrualLeave ? (
+            <Card title="Menstrual leave">
+              <p>{d.menstrualLeave.declared ? `Menstrual leave: declared${d.menstrualLeave.declaredAt ? ` on ${formatDateIST(d.menstrualLeave.declaredAt)}` : ''}` : 'Menstrual leave: not declared'}</p>
+              <SelectField label="Reason" value={menstrualReason} onChange={setMenstrualReason} options={MENSTRUAL_REASONS} />
+              {d.menstrualLeave.declared ? (
+                <Button onClick={() => menstrual.mutate(false)} disabled={menstrual.isPending}>
+                  Clear
+                </Button>
+              ) : (
+                <Button onClick={() => menstrual.mutate(true)} disabled={menstrual.isPending}>
+                  Record on request
+                </Button>
+              )}
+            </Card>
+          ) : null}
           <ChecklistCard personId={s.id} list="onboarding" />
           <ChecklistCard personId={s.id} list="exit" />
+          <InsurancePanel personId={s.id} joinedOn={s.joinedOn} />
           <Card title={`Joining file · ${d.joiningFile.requiredDone} of ${d.joiningFile.requiredCount} needed papers in`}>
             <DataTable caption="Joining file" columns={columns} rows={d.joiningFile.items} rowKey={(r) => r.key} pageSize={40} />
           </Card>

@@ -14,6 +14,7 @@ import { AttendanceClock } from './attendance-clock';
 import { AttendanceService } from './attendance.service';
 import { dayResultFor, deductibleShortfall, monthRange } from './day-rules';
 import { dayTally } from './leave-units';
+import { LeaveViewer, shownLeaveKind } from './leave-kind-visibility';
 import { WorkingDaysService } from './working-days.service';
 import { assertPayrollCanCorrect, monthOfDay } from '../finance/payroll-window';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
@@ -111,7 +112,8 @@ export interface MonthSummary {
   halfDays: number;
   absentDays: number;
   offDaysWorked: number;
-  paidLeaveDays: { casual: number; emergency: number; total: number };
+  /** `other` is a paid leave kind that is not named (menstrual leave): shown to everyone as "Paid leave". */
+  paidLeaveDays: { casual: number; emergency: number; other: number; total: number };
   unpaidLeaveDays: number;
   lateLogins: { count: number; days: Array<{ date: string; minutes: number }> };
   productionSeconds: number;
@@ -275,7 +277,7 @@ export class AttendanceDaysService {
       after: { date: this.label(day.date), dayType, shortfallSeconds: 0 },
       reason,
     });
-    return this.dayRow(updated, policy);
+    return this.maskRow(this.dayRow(updated, policy), actor, day.staffId);
   }
 
   /** History of Change day for one day, newest first. */
@@ -350,11 +352,11 @@ export class AttendanceDaysService {
     if (!(await this.canSee(actor, staffId))) {
       throw new ForbiddenException('You cannot see this attendance');
     }
-    return this.summaryFor(staffId, month);
+    return this.summaryFor(staffId, month, actor);
   }
 
   /** The month summary without an access check. Callers check access first. */
-  async summaryFor(staffId: string, month: string): Promise<MonthSummary> {
+  async summaryFor(staffId: string, month: string, viewer?: LeaveViewer | null): Promise<MonthSummary> {
     const range = monthRange(month);
     if (!range) throw new BadRequestException('month must look like 2026-11');
     const staff = await this.prisma.staff.findUnique({
@@ -362,7 +364,8 @@ export class AttendanceDaysService {
       select: { id: true, code: true, name: true, role: true },
     });
     if (!staff) throw new NotFoundException('Staff account not found');
-    const rows = await this.rowsBetween(staffId, range.from, range.to);
+    // The tally reads the true kind; only the days that go out are masked for the viewer.
+    const rows = await this.rawRowsBetween(staffId, range.from, range.to);
     const summary: MonthSummary = {
       staff,
       month,
@@ -370,7 +373,7 @@ export class AttendanceDaysService {
       halfDays: 0,
       absentDays: 0,
       offDaysWorked: 0,
-      paidLeaveDays: { casual: 0, emergency: 0, total: 0 },
+      paidLeaveDays: { casual: 0, emergency: 0, other: 0, total: 0 },
       unpaidLeaveDays: 0,
       lateLogins: { count: 0, days: [] },
       productionSeconds: 0,
@@ -383,7 +386,7 @@ export class AttendanceDaysService {
       deductibleShortfallSeconds: 0,
       workingDays: 0,
       holidays: [],
-      days: rows,
+      days: rows.map((row) => this.maskRow(row, viewer, staffId)),
     };
     const todayKey = this.label(this.attendance.istDate(this.clock.now()));
     for (const row of rows) {
@@ -397,7 +400,8 @@ export class AttendanceDaysService {
         summary.absentDays += tally.absentHalves / 2;
         summary.unpaidLeaveDays += tally.unpaidLeaveHalves / 2;
         summary.paidLeaveDays.emergency += tally.emergencyPaidHalves / 2;
-        summary.paidLeaveDays.casual += (tally.paidLeaveHalves - tally.emergencyPaidHalves) / 2;
+        summary.paidLeaveDays.other += tally.menstrualPaidHalves / 2;
+        summary.paidLeaveDays.casual += (tally.paidLeaveHalves - tally.emergencyPaidHalves - tally.menstrualPaidHalves) / 2;
       }
       if (row.lateMinutes > 0) {
         summary.lateLogins.days.push({ date: row.date, minutes: row.lateMinutes });
@@ -413,7 +417,7 @@ export class AttendanceDaysService {
       }
     }
     summary.paidLeaveDays.total =
-      summary.paidLeaveDays.casual + summary.paidLeaveDays.emergency;
+      summary.paidLeaveDays.casual + summary.paidLeaveDays.emergency + summary.paidLeaveDays.other;
     summary.lateLogins.count = summary.lateLogins.days.length;
     summary.deductibleShortfallSeconds = deductibleShortfall(
       summary.shortfallSeconds,
@@ -428,8 +432,23 @@ export class AttendanceDaysService {
     return summary;
   }
 
-  /** Day rows for one person between two IST dates (inclusive), oldest first. */
-  async rowsBetween(staffId: string, from: Date, to: Date): Promise<DayRow[]> {
+  /**
+   * Day rows for one person between two IST dates (inclusive), oldest first. The leave kind is
+   * masked for the viewer (menstrual leave shows as "paid_other" unless she, the CEO or HR
+   * looks); with no viewer it is always masked.
+   */
+  async rowsBetween(staffId: string, from: Date, to: Date, viewer?: LeaveViewer | null): Promise<DayRow[]> {
+    return (await this.rawRowsBetween(staffId, from, to)).map((row) => this.maskRow(row, viewer, staffId));
+  }
+
+  /** A day row with its leave kind as this viewer may see it (leave-kind-visibility.ts). */
+  maskRow(row: DayRow, viewer: LeaveViewer | null | undefined, ownerId: string): DayRow {
+    const leaveKind = shownLeaveKind(row.leaveKind, viewer, ownerId);
+    return leaveKind === row.leaveKind ? row : { ...row, leaveKind };
+  }
+
+  /** Day rows with the true leave kind: for the tally and nothing that leaves the server. */
+  private async rawRowsBetween(staffId: string, from: Date, to: Date): Promise<DayRow[]> {
     const policy = await this.pricing.current();
     const days = await this.prisma.attendanceDay.findMany({
       where: { staffId, date: { gte: from, lte: to } },

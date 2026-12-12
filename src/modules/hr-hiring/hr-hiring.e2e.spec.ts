@@ -175,4 +175,117 @@ describe('HR hiring pipeline (HR wave 4)', () => {
     expect(closed.body.status).toBe('filled');
     await request(server()).post(`/hr/hiring/openings/${openingId}/close`).set(as('hr')).send({}).expect(409);
   });
+
+  describe('role-specific interview kits (11 Dec 2026)', () => {
+    const KIT_ROUTES = ['GET /hr/hiring/kits', 'PUT /hr/hiring/candidates/00000000-0000-4000-8000-000000000000/track'];
+    const makeCandidate = async (role: string, extra: Record<string, unknown> = {}) => {
+      const res = await request(server()).post('/hr/hiring/candidates').set(as('hr')).send({ name: `Kit Person ${stamp} ${candidateIds.length}`, role, source: 'walk_in', consent: true, ...extra }).expect(201);
+      candidateIds.push(res.body.id);
+      return res.body.id as string;
+    };
+    const past = () => new Date(Date.now() - 3600_000).toISOString();
+    const answers = (round: number, kit: 'cs' | 'fa', value = 4): Record<string, number> => {
+      const keys: Record<string, string[]> = {
+        'cs1': ['cs1_clarity', 'cs1_languages', 'cs1_shift_fit', 'cs1_motivation', 'cs1_reliability'],
+        'fa1': ['fa1_two_wheeler_licence', 'fa1_area_knowledge', 'fa1_languages', 'fa1_shift_fit', 'fa1_reliability'],
+        'fa2': ['fa2_route_planning', 'fa2_map_use', 'fa2_safety', 'fa2_time_keeping'],
+        'fa3': ['fa3_opening', 'fa3_explain_agreement', 'fa3_objection', 'fa3_photo_proof_discipline', 'fa3_no_cash'],
+        'fa4': ['fa4_honesty', 'fa4_learning', 'fa4_overall'],
+      };
+      return Object.fromEntries(keys[`${kit}${round}`].map((k) => [k, value]));
+    };
+
+    it('lists the kits for HR and the CEO only', async () => {
+      for (const key of ['hr', 'ceo']) {
+        const res = await request(server()).get('/hr/hiring/kits').set(as(key)).expect(200);
+        expect(res.body.kits.map((k: { key: string }) => k.key).sort()).toEqual(['call_agent_matchmaker', 'call_agent_supply', 'field_agent']);
+        expect(res.body.kits[0].rounds[0].questions[0]).toHaveProperty('good');
+        expect(res.body.kits[0].rounds[0].questions[0]).toHaveProperty('poor');
+      }
+      for (const key of ['manager', 'team_lead', 'agent', 'field', 'finance']) {
+        await request(server()).get('/hr/hiring/kits').set(as(key)).expect(403);
+        await request(server()).put('/hr/hiring/candidates/00000000-0000-4000-8000-000000000000/track').set(as(key)).send({ track: 'business' }).expect(403);
+      }
+      expect(KIT_ROUTES).toHaveLength(2);
+    });
+
+    it('the call track is for call agents only and cannot change once a kit round exists', async () => {
+      await request(server()).post('/hr/hiring/candidates').set(as('hr')).send({ name: 'Wrong Track', role: 'field_agent', source: 'walk_in', track: 'business' }).expect(400);
+      await request(server()).post('/hr/hiring/candidates').set(as('hr')).send({ name: 'Bad Track', role: 'call_agent', source: 'walk_in', track: 'sales' }).expect(400);
+      const id = await makeCandidate('call_agent', { track: 'job_seeker' });
+      expect((await request(server()).get(`/hr/hiring/candidates/${id}`).set(as('hr')).expect(200)).body.kit.key).toBe('call_agent_supply');
+      await request(server()).put(`/hr/hiring/candidates/${id}/track`).set(as('hr')).send({ track: 'business' }).expect(200);
+      expect((await request(server()).get(`/hr/hiring/candidates/${id}`).set(as('ceo')).expect(200)).body.kit.key).toBe('call_agent_matchmaker');
+      await request(server()).put(`/hr/hiring/candidates/${id}/track`).set(as('hr')).send({ track: 'nope' }).expect(400);
+      await request(server()).put(`/hr/hiring/candidates/${id}/track`).set(as('hr')).send({ track: 'business', extra: 1 }).expect(400);
+      await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ roundNo: 1, interviewerStaffId: people.hr.id, scheduledAt: past() }).expect(201);
+      await request(server()).put(`/hr/hiring/candidates/${id}/track`).set(as('hr')).send({ track: 'job_seeker' }).expect(409);
+      const fieldId = await makeCandidate('field_agent');
+      await request(server()).put(`/hr/hiring/candidates/${fieldId}/track`).set(as('hr')).send({ track: 'business' }).expect(400);
+      const audits = await prisma.auditLog.findMany({ where: { entityCode: id } });
+      expect(JSON.stringify(audits)).not.toMatch(/Kit Person/);
+    });
+
+    it('a call agent with no track has no kit: round numbers are refused and generic rounds still work', async () => {
+      const id = await makeCandidate('call_agent');
+      expect((await request(server()).get(`/hr/hiring/candidates/${id}`).set(as('hr')).expect(200)).body.kit).toBeNull();
+      await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ roundNo: 1, interviewerStaffId: people.hr.id, scheduledAt: past() }).expect(400);
+      const generic = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ kind: 'voice', interviewerStaffId: people.hr.id, scheduledAt: past() }).expect(201);
+      expect(generic.body).toMatchObject({ kind: 'voice', kitKey: null, roundNo: null });
+      await request(server()).put(`/hr/hiring/rounds/${generic.body.id}/result`).set(as('hr')).send({ result: 'hold', scores: { communication: 3 } }).expect(200);
+    });
+
+    it('a field agent goes through four kit rounds; "Selected" waits until all four are go', async () => {
+      const id = await makeCandidate('field_agent');
+      const schedule = (body: Record<string, unknown>) => request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ interviewerStaffId: people.hr.id, scheduledAt: past(), ...body });
+      await schedule({ roundNo: 5 }).expect(400);
+      await schedule({ roundNo: 0 }).expect(400);
+      await schedule({ roundNo: 1, kind: 'manager' }).expect(400);
+      const r1 = await schedule({ roundNo: 1 }).expect(201);
+      expect(r1.body).toMatchObject({ kind: 'screen', kitKey: 'field_agent', roundNo: 1 });
+      await schedule({ roundNo: 1 }).expect(409);
+      const result = (roundId: string, body: Record<string, unknown>) => request(server()).put(`/hr/hiring/rounds/${roundId}/result`).set(as('hr')).send(body);
+      const note = 'Rides daily and knows the area well';
+      await result(r1.body.id, { result: 'go', scores: answers(1, 'fa'), note: 'short' }).expect(400);
+      await result(r1.body.id, { result: 'go', scores: answers(1, 'fa') }).expect(400);
+      await result(r1.body.id, { result: 'hold', scores: answers(1, 'fa'), note }).expect(400);
+      await result(r1.body.id, { result: 'go', scores: { fa1_area_knowledge: 4 }, note }).expect(400);
+      await result(r1.body.id, { result: 'go', scores: { ...answers(1, 'fa'), communication: 3 }, note }).expect(400);
+      await result(r1.body.id, { result: 'go', scores: answers(1, 'fa', 6), note }).expect(400);
+      await result(r1.body.id, { result: 'no_go', scores: answers(1, 'fa'), note }).expect(400);
+      const ok = await result(r1.body.id, { result: 'go', scores: answers(1, 'fa', 5), note }).expect(200);
+      expect(ok.body).toMatchObject({ result: 'go', kitKey: 'field_agent', roundNo: 1 });
+      const afterOne = (await request(server()).get(`/hr/hiring/candidates/${id}`).set(as('hr')).expect(200)).body.kit;
+      expect(afterOne.rounds[0]).toMatchObject({ status: 'go', averagePercent: 100 });
+      expect(afterOne.rounds[1].status).toBe('not_scheduled');
+      expect(afterOne.allGo).toBe(false);
+      const move = (stage: string) => request(server()).put(`/hr/hiring/candidates/${id}/stage`).set(as('hr')).send({ stage });
+      const refused = await move('selected').expect(409);
+      expect(refused.body.code).toBe('ROUNDS_NOT_DONE');
+      for (const n of [2, 3, 4]) {
+        const r = await schedule({ roundNo: n }).expect(201);
+        expect(r.body.kind).toBe(n === 4 ? 'manager' : 'field_roleplay');
+        await result(r.body.id, { result: 'go', scores: answers(n, 'fa', n === 2 ? 3 : 4), note }).expect(200);
+        if (n < 4) await move('selected').expect(409);
+      }
+      const done = (await request(server()).get(`/hr/hiring/candidates/${id}`).set(as('hr')).expect(200)).body.kit;
+      expect(done.allGo).toBe(true);
+      expect(done.averagePercent).toBe(Math.round((100 + 60 + 80 + 80) / 4));
+      await move('selected').expect(200);
+    });
+
+    it('a no go round is final for its number, and the audit rows never hold names or notes', async () => {
+      const id = await makeCandidate('call_agent', { track: 'job_seeker' });
+      const r1 = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ roundNo: 1, interviewerStaffId: people.hr.id, scheduledAt: past() }).expect(201);
+      const bad = { cs1_clarity: 2, cs1_languages: 2, cs1_shift_fit: 1, cs1_motivation: 2, cs1_reliability: 2 };
+      const note = 'Could not commit to the shift pattern';
+      await request(server()).put(`/hr/hiring/rounds/${r1.body.id}/result`).set(as('hr')).send({ result: 'no_go', scores: bad, note }).expect(400);
+      const ok = await request(server()).put(`/hr/hiring/rounds/${r1.body.id}/result`).set(as('hr')).send({ result: 'no_go', scores: bad, reasonCategory: 'distance_or_shift', note }).expect(200);
+      expect(ok.body.result).toBe('no_go');
+      await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ roundNo: 1, interviewerStaffId: people.hr.id, scheduledAt: past() }).expect(409);
+      await request(server()).put(`/hr/hiring/candidates/${id}/stage`).set(as('hr')).send({ stage: 'selected' }).expect(400);
+      const audits = await prisma.auditLog.findMany({ where: { OR: [{ entityCode: id }, { entityCode: r1.body.id }] } });
+      expect(JSON.stringify(audits)).not.toMatch(/Kit Person|shift pattern/);
+    });
+  });
 });

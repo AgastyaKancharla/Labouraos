@@ -5,7 +5,6 @@ import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { InterviewView } from '@/api/endpoints';
 import { Banner, Button, Card, Screen } from '@/components';
-import { formatClock } from '@/components/form';
 import { useI18n } from '@/i18n';
 import { formatDayIst, formatTimeIst } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
@@ -18,7 +17,7 @@ import { InterviewChangeSection } from '../_selling/InterviewChange';
  * FA15h — Interview booked. What happens next, all automatic: the candidate
  * gets the offer (time, then the address once he says yes) by SMS and
  * WhatsApp; the agent attends and marks "candidate arrived" (if attending);
- * the owner records the result by 8 PM by OTP; selected → the fee + GST is
+ * the owner gives the result by OTP; selected → the fee + GST is
  * paid within 24 hours. His other offers are paused while this one is live.
  */
 export default function BookedScreen() {
@@ -44,7 +43,6 @@ function Booked({ interview: i }: { interview: InterviewView }) {
   const when = i.interviewType === 'walk_in'
     ? `${day}, ${formatTimeIst(i.slotStartsAt)} – ${formatTimeIst(i.slotEndsAt)}`
     : `${day}, ${formatTimeIst(i.slotStartsAt)}`;
-  const deadline = settings.data ? formatClock(settings.data.interviewResultDeadline) : '';
   const hours = settings.data?.placementPaymentDueHours ?? '';
   const dayShort = day.split(' ')[0];
   return (
@@ -59,7 +57,7 @@ function Booked({ interview: i }: { interview: InterviewView }) {
           tone={i.offerMessagesSent > 0 ? 'green' : 'amber'}
         />
         {i.agentWillAttend ? <StepRow label={t('fa15h.youAttend')} chip={dayShort} tone="blue" /> : null}
-        <StepRow label={t('fa15h.ownerResult', { time: deadline })} chip={dayShort} tone="blue" />
+        <StepRow label={t('fa15h.ownerResult')} chip={dayShort} tone="blue" />
         <StepRow label={t('fa15h.payWithin', { hours })} chip={t('fa15h.then')} last />
       </Card>
       <Note>{t('fa15h.note', { name: i.candidate.firstName })}</Note>

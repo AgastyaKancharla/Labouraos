@@ -132,4 +132,68 @@ describe('Request leave (CA14f)', () => {
     expect(await screen.findByText('Leave request sent · Fri 13 Nov – Sat 14 Nov · 2 days')).toBeInTheDocument();
     expect(screen.getByText(/It is with the person you report to now\./)).toBeInTheDocument();
   });
+  describe('menstrual leave (11 Dec 2026)', () => {
+    const status = (over: Record<string, unknown> = {}) => ({ declared: false, declaredAt: null, available: true, eligible: false, perMonth: 1, thisMonth: { month: '2026-11', taken: 0, left: 1 }, ...over });
+
+    it('is hidden until she declares: only the card shows, with no third option', async () => {
+      mockApi({ 'GET /attendance/today': openToday(), 'GET /attendance/leave/balance': balanceFixture, 'GET /attendance/leave/menstrual': status() });
+      signInAs('call_agent');
+      renderScreen(<RequestLeave />, path);
+      expect(await screen.findByText('Menstrual leave (women staff)')).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /Menstrual leave/ })).toBeNull();
+    });
+
+    it('stays out of sight when settings turn it off, or when the status cannot be read', async () => {
+      mockApi({ 'GET /attendance/today': openToday(), 'GET /attendance/leave/balance': balanceFixture, 'GET /attendance/leave/menstrual': status({ available: false }) });
+      signInAs('call_agent');
+      renderScreen(<RequestLeave />, path);
+      expect(await screen.findByRole('option', { name: 'Casual leave (1 left)' })).toBeInTheDocument();
+      expect(screen.queryByText('Menstrual leave (women staff)')).toBeNull();
+    });
+
+    it('declares once with a tick, which calls the declare route', async () => {
+      const api = mockApi({
+        'GET /attendance/today': openToday(),
+        'GET /attendance/leave/balance': balanceFixture,
+        'GET /attendance/leave/menstrual': status(),
+        'POST /attendance/leave/menstrual/declare': { declared: true },
+      });
+      signInAs('call_agent');
+      renderScreen(<RequestLeave />, path);
+      await userEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+      const save = screen.getByRole('button', { name: 'Save' });
+      expect(save).toBeDisabled();
+      await userEvent.click(screen.getByRole('checkbox', { name: /I confirm this/ }));
+      await userEvent.click(save);
+      await waitFor(() => expect(api.calls('POST /attendance/leave/menstrual/declare')).toHaveLength(1));
+      expect(api.calls('POST /attendance/leave/menstrual/declare')[0]!.body).toEqual({ confirm: true });
+    });
+
+    it('after the declaration it is the third option: one date, no half day, no reason, no approval wording', async () => {
+      const api = mockApi({
+        'GET /attendance/today': openToday(),
+        'GET /attendance/leave/balance': balanceFixture,
+        'GET /attendance/leave/menstrual': status({ declared: true, declaredAt: ATT_NOW.toISOString() }),
+        'POST /attendance/leave': ({ body }: { body: Record<string, string> }) => ({
+          kind: 'leave', id: 'l11', status: 'approved', reason: 'Menstrual leave', where: 'decided', routeReason: 'team_lead', createdAt: ATT_NOW.toISOString(), decided: null,
+          leaveKind: body.kind, fromDate: body.fromDate, toDate: body.toDate, days: 1,
+        }),
+      });
+      signInAs('call_agent');
+      renderScreen(<RequestLeave />, path);
+      expect(await screen.findByRole('option', { name: 'Menstrual leave · 1 left this month' })).toBeInTheDocument();
+      expect(screen.queryByText('Menstrual leave (women staff)')).toBeNull();
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: /Type/ }), 'menstrual');
+      expect(screen.queryByRole('group', { name: 'Half day?' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: /Reason/ })).toBeNull();
+      expect(screen.queryByLabelText(/^To/)).toBeNull();
+      expect(screen.getByText('No approval, reason or certificate needed.')).toBeInTheDocument();
+      expect(screen.queryByText(/Goes to your Team Lead/)).toBeNull();
+      fireEvent.change(screen.getByLabelText(/^From/), { target: { value: '2026-11-13' } });
+      await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+      await waitFor(() => expect(api.calls('POST /attendance/leave')).toHaveLength(1));
+      expect(api.calls('POST /attendance/leave')[0]!.body).toEqual({ kind: 'menstrual', fromDate: '2026-11-13', toDate: '2026-11-13' });
+      expect(await screen.findByText('Menstrual leave added · Fri 13 Nov · paid')).toBeInTheDocument();
+    });
+  });
 });

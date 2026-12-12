@@ -118,7 +118,7 @@ describe('InterviewService booking', () => {
       { generateCode: jest.fn().mockResolvedValue('INT-00001') } as never,
       { log: jest.fn().mockResolvedValue(undefined) } as never,
       { current: jest.fn().mockResolvedValue({
-        offerReplyHours: 48, interviewResultDeadline: '20:00', interviewResultCloseHours: 48,
+        offerReplyHours: 48, interviewResultCloseHours: 48,
         interviewResultEscalateHours: 24,
       }) } as never,
       { now: () => now } as never,
@@ -204,6 +204,8 @@ describe('InterviewService booking', () => {
       expect(call[0].variables.interviewTime).toBeTruthy();
     }
     expect(tx.interview.create.mock.calls[0][0].data.replyDueAt).toEqual(new Date('2026-11-08T09:00:00.000Z'));
+    // 12 Dec 2026: chase from the next morning 10:30 IST (11 Nov), not 8 PM on the slot day.
+    expect(tx.interview.create.mock.calls[0][0].data.resultDueAt).toEqual(new Date('2026-11-11T05:00:00.000Z'));
     expect(tx.candidateIntroduction.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ channel: 'interview', businessId: 'business-id', jobSeekerId: 'seeker-id' }),
     }));
@@ -452,7 +454,7 @@ describe('InterviewService booking', () => {
 
   const confirmedInterview = () => ({
     id: 'interview-id', code: 'INT-00001', status: 'confirmed', resultRecordedAt: null,
-    slotStartsAt: slot.startsAt, slotEndsAt: slot.endsAt, resultDueAt: new Date('2026-11-10T14:30:00.000Z'),
+    slotStartsAt: slot.startsAt, slotEndsAt: slot.endsAt, resultDueAt: new Date('2026-11-11T05:00:00.000Z'), // next morning 10:30 IST
     resultRequestSentAt: null, candidateCheckAnswer: null, businessId: 'business-id',
     jobSeekerId: 'seeker-id', proposedByStaffId: 'call-1',
     business: { ...vacancy.business, phone: '+911234567890' },
@@ -558,6 +560,20 @@ describe('InterviewService booking', () => {
     }));
   });
 
+  it('12 Dec 2026: the "call the owner" notice is not raised at 8 PM the same day, only from the next morning 10:30 IST', async () => {
+    prisma.interview.findMany.mockResolvedValue([{ ...confirmedInterview(), resultRequestSentAt: new Date('2026-11-10T07:00:00.000Z') }]);
+    // 10 Nov 20:00 IST = 14:30Z: the old deadline. Nothing is raised, nothing closes.
+    const evening = await service.processResultDeadlines(new Date('2026-11-10T14:30:00.000Z'));
+    expect(evening).toMatchObject({ dueNotices: 0, overdueFlags: 0, closed: 0 });
+    expect(reviewFlags.raise).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
+    // 11 Nov 10:29 IST: still not. 10:30 IST: raised, still no Team Lead step and no close.
+    await service.processResultDeadlines(new Date('2026-11-11T04:59:00.000Z'));
+    expect(reviewFlags.raise).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
+    const morning = await service.processResultDeadlines(new Date('2026-11-11T05:00:00.000Z'));
+    expect(morning).toMatchObject({ dueNotices: 1, overdueFlags: 0, closed: 0 });
+    expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
+  });
+
   it('sends the owner result request, due notice, overdue flag and no-result close once at their deadlines', async () => {
     const interview = confirmedInterview();
     prisma.interview.findMany.mockResolvedValue([interview]);
@@ -574,6 +590,67 @@ describe('InterviewService booking', () => {
       data: expect.objectContaining({ status: 'no_result', candidateCheckAnswer: 'no_answer' }),
     }));
     expect(hits.recordHit).not.toHaveBeenCalled();
+  });
+
+  describe('12 Dec 2026: who recorded a result and how (matchmaker console)', () => {
+    const auditLog = () => (service as unknown as { auditService: { log: jest.Mock } }).auditService.log;
+
+    it('the owner\'s link stores owner_link and the audit row names the source, never a note', async () => {
+      prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
+      await service.submitOwnerResult('single-use-token', {
+        otpRequestId: 'otp-request-id', otpCode: '123456', result: 'not_selected', resultReason: 'skills',
+      });
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ resultSource: 'owner_link', resultCallRecordId: null, resultNote: null }),
+      }));
+      const row = auditLog().mock.calls.map(([r]) => r).find((r) => r.action === 'interview.result_recorded');
+      expect(row.after).toMatchObject({ resultSource: 'owner_link', resultCallRecordId: null });
+      expect(row.changedFields).toEqual(expect.arrayContaining(['resultSource', 'resultCallRecordId', 'resultNote']));
+    });
+
+    it('an agent\'s call-recorded no-show stores source, call id and note, audits ids only, and the hit fires once', async () => {
+      const past = { ...confirmedInterview(), slotEndsAt: new Date('2026-11-05T05:30:00.000Z') };
+      await service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, {
+        otpRequestId: null, recordedByStaffId: 'call-1', reason: 'Agent recorded the result on his own answered call to the owner, without a code',
+        source: 'agent_call', callRecordId: 'call-record-1', note: 'Owner said he never came, SECRET-NOTE-TEXT',
+      }, past as never);
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        data: expect.objectContaining({ status: 'no_show', result: 'candidate_no_show', resultSource: 'agent_call', resultCallRecordId: 'call-record-1', resultNote: 'Owner said he never came, SECRET-NOTE-TEXT' }),
+      }));
+      expect(hits.recordHit).toHaveBeenCalledTimes(1);
+      expect(hits.recordHit).toHaveBeenCalledWith('seeker-id', 'interview_no_show', undefined, 'system', undefined, { interviewId: 'interview-id' });
+      const row = auditLog().mock.calls.map(([r]) => r).find((r) => r.action === 'interview.result_recorded');
+      expect(row.actorId).toBe('call-1');
+      expect(JSON.stringify(row)).not.toContain('SECRET-NOTE-TEXT');
+      expect(row.after).toMatchObject({ resultSource: 'agent_call', resultCallRecordId: 'call-record-1' });
+    });
+
+    it('a guarded no-show asks the write itself to refuse an arrived or "offered yes" candidate, and fires no hit when it does', async () => {
+      const past = { ...confirmedInterview(), slotEndsAt: new Date('2026-11-05T05:30:00.000Z') };
+      const meta = { otpRequestId: null, recordedByStaffId: 'call-1', reason: 'x', source: 'agent_call' as const, callRecordId: 'c', note: 'n', guardNoShowAgainstCandidate: true };
+      await service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, meta, past as never);
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+        where: { id: 'interview-id', status: 'confirmed', resultRecordedAt: null, candidateArrivedAt: null, OR: [{ candidateCheckAnswer: null }, { candidateCheckAnswer: { not: 'offered_yes' } }] },
+      }));
+      hits.recordHit.mockClear();
+      tx.interview.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, meta, past as never)).rejects.toThrow('no longer awaiting');
+      expect(hits.recordHit).not.toHaveBeenCalled();
+      // Not guarded (the owner's code) or not a no-show: the plain condition.
+      tx.interview.updateMany.mockClear();
+      tx.interview.updateMany.mockResolvedValue({ count: 1 });
+      await service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, { ...meta, guardNoShowAgainstCandidate: false }, past as never);
+      expect(tx.interview.updateMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'interview-id', status: 'confirmed', resultRecordedAt: null } }));
+    });
+
+    it('a second record changes nothing and fires no second hit', async () => {
+      const past = { ...confirmedInterview(), slotEndsAt: new Date('2026-11-05T05:30:00.000Z') };
+      tx.interview.updateMany.mockResolvedValue({ count: 0 });
+      await expect(service.applyOwnerResult('interview-id', { result: 'candidate_no_show' }, {
+        otpRequestId: null, recordedByStaffId: 'call-1', reason: 'x', source: 'agent_call', callRecordId: 'c', note: 'n',
+      }, past as never)).rejects.toThrow('no longer awaiting');
+      expect(hits.recordHit).not.toHaveBeenCalled();
+    });
   });
 
   describe('4 Dec 2026 (live test): a recorded result closes the "result due" reminders', () => {
@@ -601,7 +678,7 @@ describe('InterviewService booking', () => {
 
     it('a field agent recording the owner\'s "Not selected" in the shop (same applyOwnerResult path) closes them too', async () => {
       await service.applyOwnerResult('interview-id', { result: 'not_selected', resultReason: 'skills' },
-        { otpRequestId: 'otp-1', recordedByStaffId: 'field-1', reason: 'Owner confirmed in the shop' }, confirmedInterview() as never);
+        { otpRequestId: 'otp-1', recordedByStaffId: 'field-1', reason: 'Owner confirmed in the shop', source: 'field_otp' }, confirmedInterview() as never);
       expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (not selected)');
     });
 
@@ -620,7 +697,7 @@ describe('InterviewService booking', () => {
       // Read once at the sweep's start (no result), then again after raising: the owner answered meanwhile.
       prisma.interview.findUnique.mockResolvedValue({ resultRecordedAt: new Date('2026-11-10T14:31:00.000Z'), result: 'selected' });
       flagFindMany.mockResolvedValue([{ id: 'flag-due' }]);
-      await service.processResultDeadlines(new Date('2026-11-10T14:31:00.000Z'));
+      await service.processResultDeadlines(new Date('2026-11-11T05:01:00.000Z'));
       expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
       expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (selected)');
     });
@@ -628,7 +705,7 @@ describe('InterviewService booking', () => {
     it('the sweep does not re-read interviews it raised nothing for', async () => {
       prisma.interview.findMany.mockResolvedValue([{ ...confirmedInterview(), resultRequestSentAt: new Date('2026-11-10T05:31:00.000Z') }]);
       prisma.reviewFlag.findFirst.mockResolvedValue({ id: 'already-raised' });
-      await service.processResultDeadlines(new Date('2026-11-10T14:31:00.000Z'));
+      await service.processResultDeadlines(new Date('2026-11-11T05:01:00.000Z'));
       expect(prisma.interview.findUnique).not.toHaveBeenCalled();
       expect(resolveAutomatically).not.toHaveBeenCalled();
     });
@@ -766,15 +843,12 @@ describe('InterviewService booking', () => {
       expect(JSON.stringify(details)).not.toContain('+919876543210');
     });
 
-    it('4 Dec 2026: gives the answer-by time only while it is ahead; once passed (a link resent after 8 PM) it is overdue', async () => {
+    it('12 Dec 2026: never gives the owner an answer-by time, early, on the day or long after', async () => {
       linkService.validateInterviewActionToken.mockReturnValue({ interviewId: 'interview-id', phone: '+911234568812' });
-      // The clock in these tests is 6 Nov: a deadline on 10 Nov is ahead.
       prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
-      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({
-        answerBy: new Date('2026-11-10T14:30:00.000Z'), resultOverdue: false,
-      });
-      prisma.interview.findUnique.mockResolvedValue({ ...confirmedInterview(), resultDueAt: new Date('2026-11-05T14:30:00.000Z') });
-      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({ answerBy: null, resultOverdue: true });
+      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({ answerBy: null, resultOverdue: false });
+      prisma.interview.findUnique.mockResolvedValue({ ...confirmedInterview(), resultDueAt: new Date('2026-11-05T05:00:00.000Z') });
+      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({ answerBy: null, resultOverdue: false });
     });
 
     it('the public owner result never carries the candidate record, only his first name', () => {

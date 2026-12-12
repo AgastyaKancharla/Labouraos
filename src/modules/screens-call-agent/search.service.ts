@@ -2,6 +2,7 @@ import { OwnTeam, businessesOwnedBy, peopleOwnedBy } from '../../common/rbac/own
 import { AgentViewer, agentViewerFor, heldByAgent } from '../business/business-agent-view';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { callLaneOf, seesJobSeekerLists } from './call-lane-scope';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
@@ -123,7 +124,9 @@ export class SearchService {
     const team = await this.teamIds(user);
     const mgr = user.role === 'manager' ? await managerRecordWheres(this.prisma, user.sub) : null;
     const viewer = await agentViewerFor(this.prisma, user.sub, user.role);
-    const types = (onlyType ? [onlyType] : SEARCH_TYPES) as SearchType[];
+    // A matchmaker-lane call agent searches no job seekers (owner decision 12 Dec 2026), whatever he types.
+    const noSeekers = user.role === 'call_agent' && !seesJobSeekerLists(await callLaneOf(this.prisma, user.sub));
+    const types = ((onlyType ? [onlyType] : SEARCH_TYPES) as SearchType[]).filter((t) => !(noSeekers && t === 'job_seeker'));
     const wanted = types.filter((t) => parsed.kind !== 'id' || parsed.idType === t);
     const limit = onlyType ? ONE_TYPE_LIMIT : PER_TYPE;
 
