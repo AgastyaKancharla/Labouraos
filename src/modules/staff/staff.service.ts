@@ -38,6 +38,7 @@ import { TargetSplitHooks } from '../company-plan/target-split.hooks';
 import { assertPayrollCanCorrect, frozenMonthsWithoutLine, monthOfDay, monthsBetween } from '../finance/payroll-window';
 import { monthLabel } from '../finance/payroll-rules';
 import { OWNER_ACCOUNT_HAS_PAY, OWNER_ACCOUNT_ROLES } from './owner-account';
+import { CALL_LANE_ROLE, isCallLane } from './call-lane';
 import { AUTHENTICATOR_ROLES } from '../../common/auth/sign-in-roles';
 import {
   generateTemporaryPassword,
@@ -182,6 +183,7 @@ const STAFF_VIEW_SELECT = {
   status: true,
   isIntern: true,
   isOwnerAccount: true,
+  callLane: true,
   joinedOn: true,
   createdAt: true,
   deactivatedAt: true,
@@ -1653,6 +1655,40 @@ export class StaffService {
     if (TEAM_MEMBER_ROLES.includes(target.role)) {
       await this.splitHooks?.staffChanged(value ? { kind: 'left', staffId, actorId: actor.sub } : { kind: 'joined', staffId, actorId: actor.sub, fromToday: true });
     }
+    return staff;
+  }
+
+  /**
+   * The CEO puts a call agent in a lane ('supply' or 'matchmaker') or clears it
+   * (null: the agent sees every call list, as before). Owner decision 12 Dec 2026.
+   * Audited with the field name and the two lane names only, no personal data.
+   */
+  async setCallLane(staffId: string, value: unknown, actor: JwtPayload) {
+    if (actor.role !== 'ceo') throw new ForbiddenException('Only the CEO can set a call lane');
+    if (value !== null && !isCallLane(value)) throw new BadRequestException("callLane must be 'supply', 'matchmaker' or null");
+    const target = await this.prisma.staff.findUnique({
+      where: { id: staffId },
+      select: { id: true, code: true, role: true, callLane: true },
+    });
+    if (!target) throw new NotFoundException('Staff account not found');
+    if (target.role !== CALL_LANE_ROLE) throw new BadRequestException('Only call agent accounts have a lane');
+    if (target.callLane === value) {
+      return this.prisma.staff.findUniqueOrThrow({ where: { id: staffId }, select: STAFF_VIEW_SELECT });
+    }
+    const staff = await this.prisma.staff.update({
+      where: { id: staffId },
+      data: { callLane: value },
+      select: STAFF_VIEW_SELECT,
+    });
+    await this.auditService.log({
+      actorId: actor.sub,
+      action: 'staff.call_lane_set',
+      entityType: 'staff',
+      entityCode: target.code,
+      before: { callLane: target.callLane },
+      after: { callLane: value },
+      changedFields: ['callLane'],
+    });
     return staff;
   }
 

@@ -143,6 +143,7 @@ export class CeoTeamService {
           deactivatedAt: true,
           joinedOn: true,
           isOwnerAccount: true,
+          callLane: true,
         },
         orderBy: [{ createdAt: 'asc' }],
       }),
@@ -179,6 +180,8 @@ export class CeoTeamService {
         joinedOn: s.joinedOn ? s.joinedOn.toISOString().slice(0, 10) : null,
         /** Owner account: their work counts in the lists, not in targets, leaderboard, attendance or salary. */
         ownerAccount: s.isOwnerAccount,
+        /** Call agent lane ('supply' | 'matchmaker'), null = all lists (owner decision 12 Dec 2026). */
+        callLane: s.callLane,
       };
     });
     const leads = live.filter((s) => s.role === 'team_lead');

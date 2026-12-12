@@ -1111,6 +1111,9 @@ model Staff {
   /// its name, but it is left out of targets, leaderboards, attendance, salary
   /// and incentives. Only call_agent and field_agent accounts can be one.
   isOwnerAccount    Boolean          @default(false)
+  /// Call agent lane (owner decision 12 Dec 2026): 'supply' (job seekers) or 'matchmaker' (interview results and fee chase).
+  /// Null = no lane: the agent sees every call list as before. Set only by the CEO (PUT /staff/:id/call-lane); call agents only.
+  callLane          String?
   /// HR cases (plan PR 26): member of the POSH Internal Committee. Set only by the CEO; with the CEO it is the
   /// only way to open the POSH case log (src/modules/hr-cases/posh-committee.guard.ts).
   poshCommittee     Boolean          @default(false)
