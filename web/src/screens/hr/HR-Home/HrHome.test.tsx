@@ -33,6 +33,15 @@ describe('HR-Home', () => {
     expect(await screen.findByText('Joining documents missing: 3')).toBeInTheDocument();
   });
 
+  it('shows the insurance renewal days and who is not enrolled, as counts only', async () => {
+    mockApi({ 'GET /hr/overview': { ...overview, due: { ...overview.due, insuranceRenewalDays: 12, insuranceNotEnrolled: 3 } } });
+    signInAs('hr');
+    renderScreen(<HrHome />, { portal: 'hr', path: '/hr' });
+    expect(await screen.findByText('Insurance renews in 12 days')).toBeInTheDocument();
+    expect(screen.getByText('Not enrolled: 3')).toBeInTheDocument();
+    expect(screen.queryByText(/₹/)).toBeNull();
+  });
+
   it('is its own portal that only the hr role opens', () => {
     const portal = portalByKey('hr');
     expect(portal.root).toBe('/hr');

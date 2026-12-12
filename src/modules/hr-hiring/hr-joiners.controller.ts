@@ -5,13 +5,17 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
+import { JOINER_PAY_ANSWER } from '../../common/rbac/money-visibility';
+import { queryText } from '../../common/http/plain-query';
 import { HrAuditInterceptor } from '../hr/hr-audit.interceptor';
 import { HrJoinersService } from './hr-joiners.service';
 
 type AuthedRequest = Request & { user: JwtPayload };
 
 /**
- * "Create login" (10 Dec 2026). HR and the CEO. Only the CEO approves (and so sets the pay); HR never sees an amount.
+ * HR onboards end to end (owner decision, 12 Dec 2026): HR and the CEO save a joiner with the boss and the pay, set or
+ * change the pay, and make the login. Nothing waits for the CEO. Only turning a request down (`reject`) is the CEO's.
+ * HR sees the joiner's two pay figures on these routes only (`JOINER_PAY_ANSWER`); the rest of the money stays hidden from HR.
  * Every route is audited by `HrAuditInterceptor`.
  */
 @Controller('hr/joiners')
@@ -22,18 +26,32 @@ export class HrJoinersController {
   constructor(private readonly joiners: HrJoinersService) {}
 
   private actor(req: AuthedRequest) {
-    return { id: req.user.sub, role: req.user.role };
+    return { id: req.user.sub, role: req.user.role, email: req.user.email, code: req.user.code };
+  }
+
+  /** The answer is joiner rows: their two pay figures reach HR (see `JOINER_PAY_ANSWER`). */
+  private payAnswer(req: AuthedRequest) {
+    (req as unknown as Record<string, unknown>)[JOINER_PAY_ANSWER] = true;
   }
 
   @Get()
   @RequireRoles('hr', 'ceo')
   list(@Req() req: AuthedRequest, @Query('status') status?: string) {
-    return this.joiners.list(this.actor(req), status);
+    this.payAnswer(req);
+    return this.joiners.list(this.actor(req), queryText(status, 'status'));
+  }
+
+  /** The boss picker: who a joiner of this role can report to. */
+  @Get('bosses')
+  @RequireRoles('hr', 'ceo')
+  bosses(@Req() req: AuthedRequest, @Query('role') role?: string) {
+    return this.joiners.bosses(queryText(role, 'role'), this.actor(req));
   }
 
   @Post()
   @RequireRoles('hr', 'ceo')
   request(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    this.payAnswer(req);
     return this.joiners.request(body, this.actor(req));
   }
 
@@ -49,21 +67,25 @@ export class HrJoinersController {
     return this.joiners.applyConfirmedPay(id, body, this.actor(req));
   }
 
+  /** Set or change the pay (HR or the CEO, the last write wins) until the login is made. */
   @Post(':id/approve')
-  @RequireRoles('ceo')
+  @RequireRoles('hr', 'ceo')
   approve(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
-    return this.joiners.approve(id, body, this.actor(req));
+    this.payAnswer(req);
+    return this.joiners.setPay(id, body, this.actor(req));
   }
 
   @Post(':id/reject')
   @RequireRoles('ceo')
   reject(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest) {
+    this.payAnswer(req);
     return this.joiners.reject(id, this.actor(req));
   }
 
   @Post(':id/cancel')
   @RequireRoles('hr', 'ceo')
   cancel(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest) {
+    this.payAnswer(req);
     return this.joiners.cancel(id, this.actor(req));
   }
 

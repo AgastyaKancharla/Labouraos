@@ -12,7 +12,7 @@ import { mergeMap } from 'rxjs/operators';
 import { Request } from 'express';
 import { JwtPayload } from '../auth/jwt-payload.interface';
 import { AuditService } from '../audit/audit.service';
-import { OWN_PAY_ANSWER, PHOTO_LINK_ANSWER, seesMoney, stripManagerMoney } from './money-visibility';
+import { JOINER_PAY_ANSWER, OWN_PAY_ANSWER, PHOTO_LINK_ANSWER, seesMoney, stripManagerMoney } from './money-visibility';
 
 /** Identity details Finance never sees (phone-like keys are matched by `isPhoneLikeKey`). */
 const PII_KEYS = new Set([
@@ -301,6 +301,9 @@ export function collectFullPhoneRecords(
   return found;
 }
 
+/** The one role that is not money-blind but reads joiner pay (the flag above); the CEO sees money anyway. */
+const JOINER_PAY_ROLE = 'hr';
+
 @Injectable()
 export class PiiMaskingInterceptor implements NestInterceptor {
   constructor(@Optional() private readonly auditService?: AuditService) {}
@@ -332,7 +335,7 @@ export class PiiMaskingInterceptor implements NestInterceptor {
           }
         }
         const flags = request as unknown as Record<string, unknown>;
-        if (!seesMoney(role) && !flags[OWN_PAY_ANSWER] && !flags[PHOTO_LINK_ANSWER]) {
+        if (!seesMoney(role) && !flags[OWN_PAY_ANSWER] && !flags[PHOTO_LINK_ANSWER] && !(flags[JOINER_PAY_ANSWER] && role === JOINER_PAY_ROLE)) {
           out = stripManagerMoney(out);
         }
         return out;

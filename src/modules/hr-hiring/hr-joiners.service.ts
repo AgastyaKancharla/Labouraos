@@ -7,15 +7,36 @@ import { pendingConfirmedPay } from './confirmed-pay';
 import { HrClock } from '../hr-letters/hr-clock';
 import { PayrollService } from '../finance/payroll.service';
 import { StaffService } from '../staff/staff.service';
-import { JOINER_ROLES, JOINER_STATUSES, assertPayPair, istMonth, JoinerRole } from './joiner-rules';
+import {
+  BOSS_ROLE_FOR,
+  HR_CREATABLE_ROLES,
+  JOINER_BOSS_STATUSES,
+  JOINER_STATUS,
+  JOINER_STATUSES,
+  JoinerRole,
+  OPEN_JOINER_STATUSES,
+  assertPayPair,
+  isJoinerRole,
+  istMonth,
+  joinerNeedsPay,
+} from './joiner-rules';
 
 export interface Actor {
   id: string;
   role: string;
+  email?: string | null;
+  code?: string;
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_BOSSES = 200;
+const MAX_JOINER_ROWS = 300;
+const NAME_MIN = 2;
+const NAME_MAX = 80;
+const PAY_NOTE = 'Probation pay';
+/** The roles allowed on every joiner route (the controller says the same; the service checks it again). */
+const JOINER_ACTOR_ROLES: readonly string[] = ['hr', 'ceo'];
 
 function onlyKeys(input: Record<string, unknown>, allowed: readonly string[]) {
   const unknown = Object.keys(input).filter((k) => !allowed.includes(k));
@@ -26,31 +47,42 @@ function day(value: Date): string {
   return value.toISOString().slice(0, 10);
 }
 
+function given(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== '';
+}
+
 interface JoinerRow {
   id: string;
   candidateId: string | null;
   name: string;
   role: string;
   teamLeadId: string | null;
+  reportsToId: string | null;
   email: string | null;
   joinedOn: Date;
   status: string;
   probationPaise: number | null;
   confirmedPaise: number | null;
+  requestedByStaffId: string;
+  paySetByStaffId: string | null;
+  paySetAt: Date | null;
   decidedAt: Date | null;
   staffId: string | null;
+  loginCreatedByStaffId: string | null;
   loginCreatedAt: Date | null;
   paySet: boolean;
   confirmedPayAppliedAt: Date | null;
   confirmedPayAppliedMonth: string | null;
   createdAt: Date;
+  updatedAt: Date;
 }
 
 /**
- * "Create login" for HR (10 Dec 2026). HR raises a joiner request, the CEO approves it with the probation pay and
- * the confirmed pay (only the CEO sets pay), and HR then creates the login once. The login itself is made by the
- * normal staff service on the approving CEO's authority, so every rule of the staff screen still applies; HR can
- * only ask for roles that HR hires (call agent, field agent, team lead). The audit rows hold field names only.
+ * HR onboards end to end (owner decision, 12 Dec 2026). HR (or the CEO) saves a joiner with the boss, the joining date and
+ * both pay figures, and makes the login in the same go or later. Nothing waits for the CEO; he can see and change the pay
+ * until the login is made and look at every login afterwards. The login is made by the normal staff service on the
+ * caller's own authority, so HR is named in the audit, and every rule of the staff screen still applies (HR cannot make a CEO
+ * or HR account, an intern or an owner account). The audit rows here hold field names only.
  */
 @Injectable()
 export class HrJoinersService {
@@ -62,28 +94,60 @@ export class HrJoinersService {
     private readonly clock: HrClock,
   ) {}
 
-  /** HR never sees an amount: only whether the CEO has set the pay. */
-  private view(r: JoinerRow, actor: Actor, waitingIds: ReadonlySet<string> = new Set()) {
-    const base = {
+  private assertActor(actor: Actor) {
+    if (!JOINER_ACTOR_ROLES.includes(actor.role)) throw new ForbiddenException('Only HR and the CEO use joiner requests');
+  }
+
+  /** Names of the people a row points to (who made it, who the boss is), looked up in one query. */
+  private async names(rows: JoinerRow[]): Promise<Map<string, string>> {
+    const ids = new Set<string>();
+    for (const r of rows) {
+      for (const id of [r.requestedByStaffId, r.reportsToId ?? r.teamLeadId, r.paySetByStaffId, r.loginCreatedByStaffId]) if (id) ids.add(id);
+    }
+    if (ids.size === 0) return new Map();
+    const found = await this.prisma.staff.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } });
+    return new Map(found.map((p) => [p.id, p.name]));
+  }
+
+  /** HR and the CEO both see the two pay figures of a joiner (owner decision 12 Dec 2026); nobody else reaches these routes. */
+  private view(r: JoinerRow, names: Map<string, string>, waitingIds: ReadonlySet<string> = new Set()) {
+    const bossId = r.reportsToId ?? r.teamLeadId;
+    const payReady = r.probationPaise !== null && r.confirmedPaise !== null;
+    return {
       id: r.id,
       candidateId: r.candidateId,
       name: r.name,
       role: r.role,
       teamLeadId: r.teamLeadId,
+      reportsToId: bossId,
+      reportsToName: bossId ? (names.get(bossId) ?? null) : null,
       email: r.email,
       joinedOn: day(r.joinedOn),
       status: r.status,
-      payApproved: r.probationPaise !== null && r.confirmedPaise !== null,
+      needsPay: joinerNeedsPay(r.role),
+      payApproved: payReady,
+      probationPaise: r.probationPaise,
+      confirmedPaise: r.confirmedPaise,
+      requestedByStaffId: r.requestedByStaffId,
+      requestedByName: names.get(r.requestedByStaffId) ?? null,
+      paySetByStaffId: r.paySetByStaffId,
+      paySetByName: r.paySetByStaffId ? (names.get(r.paySetByStaffId) ?? null) : null,
+      paySetAt: r.paySetAt ? r.paySetAt.toISOString() : null,
       decidedAt: r.decidedAt ? r.decidedAt.toISOString() : null,
       staffId: r.staffId,
+      loginCreatedByStaffId: r.loginCreatedByStaffId,
+      loginCreatedByName: r.loginCreatedByStaffId ? (names.get(r.loginCreatedByStaffId) ?? null) : null,
       loginCreatedAt: r.loginCreatedAt ? r.loginCreatedAt.toISOString() : null,
       paySet: r.paySet,
-      // Only a yes or no: HR never sees the amount. True once probation is confirmed and the CEO has not applied the confirmed pay.
+      // True once probation is confirmed and the CEO has not applied the confirmed pay yet.
       confirmedPayWaiting: waitingIds.has(r.id),
       confirmedPayAppliedAt: r.confirmedPayAppliedAt ? r.confirmedPayAppliedAt.toISOString() : null,
       createdAt: r.createdAt.toISOString(),
     };
-    return actor.role === 'ceo' ? { ...base, probationPaise: r.probationPaise, confirmedPaise: r.confirmedPaise } : base;
+  }
+
+  private async viewOne(r: JoinerRow) {
+    return this.view(r, await this.names([r]), await this.waitingIds());
   }
 
   /** Of these requests, the ids whose confirmed pay is waiting (see `pendingConfirmedPay`). */
@@ -94,13 +158,15 @@ export class HrJoinersService {
 
   /** CEO only (route): joiners whose probation is confirmed and whose confirmed pay is not applied yet. */
   async confirmedPayDue(actor: Actor) {
+    this.assertActor(actor);
     const { rows, confirmedOn } = await pendingConfirmedPay(this.prisma, this.clock.now());
     const waiting = new Set(rows.map((r) => r.id));
+    const names = await this.names(rows);
     return {
       total: rows.length,
       rows: rows.map((r) => {
         const on = confirmedOn.get(r.staffId as string) as Date;
-        return { ...this.view(r, actor, waiting), confirmedOn: day(on), suggestedMonth: istMonth(on) };
+        return { ...this.view(r, names, waiting), confirmedOn: day(on), suggestedMonth: istMonth(on) };
       }),
     };
   }
@@ -115,7 +181,7 @@ export class HrJoinersService {
     onlyKeys(input, ['effectiveFromMonth']);
     const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('Joiner request not found');
-    if (r.status !== 'login_created' || !r.staffId || r.confirmedPaise === null) throw new ConflictException('This person has no confirmed pay waiting');
+    if (r.status !== JOINER_STATUS.loginCreated || !r.staffId || r.confirmedPaise === null) throw new ConflictException('This person has no confirmed pay waiting');
     const profile = await this.prisma.staffProfile.findUnique({ where: { staffId: r.staffId }, select: { confirmedOn: true } });
     if (!profile?.confirmedOn) throw new ConflictException('Probation is not confirmed yet');
     const now = this.clock.now();
@@ -136,15 +202,46 @@ export class HrJoinersService {
   }
 
   async list(actor: Actor, status?: string) {
+    this.assertActor(actor);
     if (status !== undefined && !(JOINER_STATUSES as readonly string[]).includes(status)) throw new BadRequestException(`Status must be one of ${JOINER_STATUSES.join(', ')}`);
-    const rows = await this.prisma.hrJoinerRequest.findMany({ where: { status }, orderBy: { createdAt: 'desc' }, take: 300 });
+    const rows = await this.prisma.hrJoinerRequest.findMany({ where: { status }, orderBy: { createdAt: 'desc' }, take: MAX_JOINER_ROWS });
+    const names = await this.names(rows);
     const waiting = await this.waitingIds();
-    return { total: rows.length, rows: rows.map((r) => this.view(r, actor, waiting)) };
+    return { total: rows.length, rows: rows.map((r) => this.view(r, names, waiting)) };
   }
 
-  async request(body: Record<string, unknown>, actor: Actor) {
+  /** The people a joiner of this role can report to (the boss picker): Team Leads for agents, Managers for Team Leads and auditors, the CEO for Manager and Finance. */
+  async bosses(role: string | undefined, actor: Actor) {
+    this.assertActor(actor);
+    if (!role || !isJoinerRole(role)) throw new BadRequestException(`role must be one of ${HR_CREATABLE_ROLES.join(', ')}`);
+    const bossRole = BOSS_ROLE_FOR[role];
+    const rows = await this.prisma.staff.findMany({
+      where: { role: bossRole, status: { in: JOINER_BOSS_STATUSES } },
+      select: { id: true, name: true, code: true, role: true },
+      orderBy: { name: 'asc' },
+      take: MAX_BOSSES,
+    });
+    return { role, bossRole, rows };
+  }
+
+  /** The boss named in the request: the new `reportsToId`, or the old `teamLeadId` the first screen sent. Must hold the role this joiner reports to. */
+  private async resolveBoss(role: JoinerRole, input: Record<string, unknown>): Promise<string> {
+    const reportsTo = given(input.reportsToId) ? input.reportsToId : undefined;
+    const teamLead = given(input.teamLeadId) ? input.teamLeadId : undefined;
+    if ((reportsTo !== undefined && typeof reportsTo !== 'string') || (teamLead !== undefined && typeof teamLead !== 'string')) throw new BadRequestException('Boss must be an id');
+    if (reportsTo !== undefined && teamLead !== undefined && reportsTo !== teamLead) throw new BadRequestException('reportsToId and teamLeadId must be the same person');
+    const bossId = (reportsTo ?? teamLead) as string | undefined;
+    const bossRole = BOSS_ROLE_FOR[role];
+    if (!bossId) throw new BadRequestException(`Pick who this joiner reports to (a ${bossRole.replace('_', ' ')})`);
+    const boss = await this.prisma.staff.findFirst({ where: { id: bossId, role: bossRole, status: { in: JOINER_BOSS_STATUSES } }, select: { id: true } });
+    if (!boss) throw new BadRequestException(`Unknown boss: a ${role.replace('_', ' ')} reports to a ${bossRole.replace('_', ' ')}`);
+    return boss.id;
+  }
+
+  async request(body: Record<string, unknown>, actor: Actor, now: Date = new Date()) {
+    this.assertActor(actor);
     const input = body ?? {};
-    onlyKeys(input, ['candidateId', 'name', 'role', 'teamLeadId', 'email', 'joinedOn']);
+    onlyKeys(input, ['candidateId', 'name', 'role', 'teamLeadId', 'reportsToId', 'email', 'joinedOn', 'probationPaise', 'confirmedPaise']);
     if (typeof input.joinedOn !== 'string' || !DAY.test(input.joinedOn)) throw new BadRequestException('Joining date must be a date like 2026-12-31');
     const joinedOn = new Date(`${input.joinedOn}T00:00:00.000Z`);
     if (Number.isNaN(joinedOn.getTime()) || day(joinedOn) !== input.joinedOn) throw new BadRequestException('Joining date is not a real date');
@@ -152,97 +249,140 @@ export class HrJoinersService {
     let name: string;
     let role: string;
     let candidateId: string | null = null;
-    if (input.candidateId !== undefined && input.candidateId !== null && input.candidateId !== '') {
+    if (given(input.candidateId)) {
       if (typeof input.candidateId !== 'string') throw new BadRequestException('Candidate must be an id');
       const candidate = await this.prisma.hrCandidate.findUnique({ where: { id: input.candidateId }, select: { id: true, name: true, role: true, stage: true } });
       if (!candidate) throw new NotFoundException('Candidate not found');
       if (candidate.stage !== 'offer_accepted') throw new ConflictException('Only a candidate who accepted the offer can be asked to join');
-      const open = await this.prisma.hrJoinerRequest.findFirst({ where: { candidateId: candidate.id, status: { in: ['requested', 'approved'] } }, select: { id: true } });
+      const open = await this.prisma.hrJoinerRequest.findFirst({ where: { candidateId: candidate.id, status: { in: [...OPEN_JOINER_STATUSES] } }, select: { id: true } });
       if (open) throw new ConflictException('There is already a joiner request for this candidate');
       candidateId = candidate.id;
       name = candidate.name;
       role = candidate.role;
     } else {
-      if (typeof input.name !== 'string' || input.name.trim().length < 2 || input.name.trim().length > 80) throw new BadRequestException('Name must be 2 to 80 characters');
+      if (typeof input.name !== 'string' || input.name.trim().length < NAME_MIN || input.name.trim().length > NAME_MAX) throw new BadRequestException(`Name must be ${NAME_MIN} to ${NAME_MAX} characters`);
       name = input.name.trim();
       role = typeof input.role === 'string' ? input.role : '';
     }
-    if (!(JOINER_ROLES as readonly string[]).includes(role)) throw new BadRequestException(`HR can ask for a login for: ${JOINER_ROLES.join(', ')}. Other roles are added by the CEO`);
+    if (!isJoinerRole(role)) throw new BadRequestException(`HR can make a login for: ${HR_CREATABLE_ROLES.join(', ')}. CEO and HR accounts are made by the CEO`);
 
     let email: string | null = null;
-    if (input.email !== undefined && input.email !== null && input.email !== '') {
+    if (given(input.email)) {
       if (typeof input.email !== 'string' || !EMAIL.test(input.email.trim())) throw new BadRequestException('A valid email is needed');
       email = input.email.trim().toLowerCase();
     }
-    let teamLeadId: string | null = null;
-    if (input.teamLeadId !== undefined && input.teamLeadId !== null && input.teamLeadId !== '') {
-      if (typeof input.teamLeadId !== 'string') throw new BadRequestException('Team lead must be an id');
-      const lead = await this.prisma.staff.findFirst({ where: { id: input.teamLeadId, role: 'team_lead', status: { not: 'deactivated' } }, select: { id: true } });
-      if (!lead) throw new BadRequestException('Unknown team lead');
-      teamLeadId = lead.id;
+    const bossId = await this.resolveBoss(role, input);
+    const teamLeadId = BOSS_ROLE_FOR[role] === 'team_lead' ? bossId : null;
+    if (role === 'quality_auditor') {
+      const other = await this.prisma.staff.findFirst({ where: { role: 'quality_auditor', reportsToId: bossId, status: { not: 'deactivated' } }, select: { id: true } });
+      if (other) throw new ConflictException('This Manager already has a quality auditor. Only one per Manager');
     }
-    if ((role === 'call_agent' || role === 'field_agent') && !teamLeadId) throw new BadRequestException('Pick the team lead this agent reports to');
-    if (role === 'team_lead' && teamLeadId) throw new BadRequestException('A team lead does not have a team lead');
 
-    const row = await this.prisma.hrJoinerRequest.create({ data: { candidateId, name, role, teamLeadId, email, joinedOn, requestedByStaffId: actor.id } });
-    await this.audit.log({ actorId: actor.id, action: 'hr.joiner_requested', entityType: 'HrJoinerRequest', entityCode: row.id, changedFields: ['role', 'joinedOn'] });
-    return this.view(row, actor);
+    let pay: { probationPaise: number; confirmedPaise: number } | null = null;
+    if (given(input.probationPaise) || given(input.confirmedPaise)) {
+      if (!joinerNeedsPay(role)) throw new BadRequestException('A quality auditor has no pay on the salary sheet');
+      pay = assertPayPair(input.probationPaise, input.confirmedPaise);
+    }
+
+    const row = await this.prisma.hrJoinerRequest.create({
+      data: {
+        candidateId,
+        name,
+        role,
+        teamLeadId,
+        reportsToId: bossId,
+        email,
+        joinedOn,
+        requestedByStaffId: actor.id,
+        status: pay ? JOINER_STATUS.approved : JOINER_STATUS.requested,
+        probationPaise: pay ? pay.probationPaise : null,
+        confirmedPaise: pay ? pay.confirmedPaise : null,
+        paySetByStaffId: pay ? actor.id : null,
+        paySetAt: pay ? now : null,
+        decidedByStaffId: pay ? actor.id : null,
+        decidedAt: pay ? now : null,
+      },
+    });
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'hr.joiner_requested',
+      entityType: 'HrJoinerRequest',
+      entityCode: row.id,
+      changedFields: pay ? ['role', 'joinedOn', 'reportsToId', 'probationPaise', 'confirmedPaise'] : ['role', 'joinedOn', 'reportsToId'],
+    });
+    return this.viewOne(row);
   }
 
-  /** CEO only: sets the probation pay and the confirmed pay (whole rupees, in paise). */
-  async approve(id: string, body: Record<string, unknown>, actor: Actor) {
-    if (actor.role !== 'ceo') throw new ForbiddenException('Only the CEO approves a joiner and sets the pay');
+  /** HR or the CEO sets or changes the probation pay and the confirmed pay (whole rupees, in paise); the last write wins, until the login is made. */
+  async setPay(id: string, body: Record<string, unknown>, actor: Actor, now: Date = new Date()) {
+    this.assertActor(actor);
     const input = body ?? {};
     onlyKeys(input, ['probationPaise', 'confirmedPaise']);
     const { probationPaise, confirmedPaise } = assertPayPair(input.probationPaise, input.confirmedPaise);
     const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('Joiner request not found');
-    if (r.status !== 'requested' && r.status !== 'approved') throw new ConflictException('This request is already closed');
-    const row = await this.prisma.hrJoinerRequest.update({ where: { id }, data: { status: 'approved', probationPaise, confirmedPaise, decidedByStaffId: actor.id, decidedAt: new Date() } });
-    await this.audit.log({ actorId: actor.id, action: 'hr.joiner_approved', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['status', 'probationPaise', 'confirmedPaise'] });
-    return this.view(row, actor);
+    if (!OPEN_JOINER_STATUSES.includes(r.status)) throw new ConflictException('This request is already closed');
+    if (!joinerNeedsPay(r.role)) throw new BadRequestException('A quality auditor has no pay on the salary sheet');
+    const claimed = await this.prisma.hrJoinerRequest.updateMany({
+      where: { id, status: { in: [...OPEN_JOINER_STATUSES] } },
+      data: { status: JOINER_STATUS.approved, probationPaise, confirmedPaise, paySetByStaffId: actor.id, paySetAt: now, decidedByStaffId: actor.id, decidedAt: now },
+    });
+    if (claimed.count !== 1) throw new ConflictException('This request is already closed');
+    await this.audit.log({ actorId: actor.id, action: 'hr.joiner_pay_set', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['status', 'probationPaise', 'confirmedPaise'] });
+    return this.viewOne(await this.prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id } }));
   }
 
   async reject(id: string, actor: Actor) {
     if (actor.role !== 'ceo') throw new ForbiddenException('Only the CEO can turn a joiner request down');
-    return this.close(id, 'rejected', actor);
+    return this.close(id, JOINER_STATUS.rejected, actor);
   }
 
   async cancel(id: string, actor: Actor) {
-    return this.close(id, 'cancelled', actor);
+    this.assertActor(actor);
+    return this.close(id, JOINER_STATUS.cancelled, actor);
   }
 
-  private async close(id: string, to: 'rejected' | 'cancelled', actor: Actor) {
+  private async close(id: string, to: typeof JOINER_STATUS.rejected | typeof JOINER_STATUS.cancelled, actor: Actor) {
     const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('Joiner request not found');
-    if (r.status !== 'requested' && r.status !== 'approved') throw new ConflictException('This request is already closed');
-    const row = await this.prisma.hrJoinerRequest.update({ where: { id }, data: { status: to, decidedByStaffId: actor.id, decidedAt: new Date() } });
+    if (!OPEN_JOINER_STATUSES.includes(r.status)) throw new ConflictException('This request is already closed');
+    const claimed = await this.prisma.hrJoinerRequest.updateMany({
+      where: { id, status: { in: [...OPEN_JOINER_STATUSES] } },
+      data: { status: to, decidedByStaffId: actor.id, decidedAt: new Date() },
+    });
+    if (claimed.count !== 1) throw new ConflictException('This request is already closed');
     await this.audit.log({ actorId: actor.id, action: `hr.joiner_${to}`, entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['status'] });
-    return this.view(row, actor);
+    return this.viewOne(await this.prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id } }));
   }
 
   /**
-   * Makes the login, once, for an approved request. The staff service runs on the approving CEO's authority (the CEO
-   * approved this exact person, role and pay); the temporary password comes back here and is shown once.
+   * Makes the login, once. The staff service runs on the caller's own authority (HR or the CEO), so the audit rows and the
+   * temporary password's issuer name the real person; the temporary password comes back here and is shown once. A role on
+   * the salary sheet needs its pay set first; a quality auditor needs none.
    */
   async createLogin(id: string, actor: Actor, now: Date = new Date()) {
+    this.assertActor(actor);
     const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('Joiner request not found');
-    if (r.status === 'login_created') throw new ConflictException('The login for this request was already created');
-    if (r.status !== 'approved' || r.probationPaise === null || r.confirmedPaise === null || !r.decidedByStaffId) throw new ConflictException('The CEO has not approved this joiner yet');
-    const approver = await this.prisma.staff.findFirst({ where: { id: r.decidedByStaffId, role: 'ceo', status: { not: 'deactivated' } }, select: { id: true, role: true, email: true, code: true } });
-    if (!approver) throw new ConflictException('The approving CEO account is no longer active. Ask the CEO to approve again');
+    if (r.status === JOINER_STATUS.loginCreated) throw new ConflictException('The login for this request was already created');
+    if (!OPEN_JOINER_STATUSES.includes(r.status)) throw new ConflictException('This request is closed');
+    const needsPay = joinerNeedsPay(r.role);
+    if (needsPay && (r.status !== JOINER_STATUS.approved || r.probationPaise === null || r.confirmedPaise === null)) throw new ConflictException('Pay not set yet: enter the probation pay and the confirmed pay first');
     // Claim the request first so two clicks cannot make two logins.
-    const claimed = await this.prisma.hrJoinerRequest.updateMany({ where: { id, status: 'approved' }, data: { status: 'login_created', loginCreatedByStaffId: actor.id, loginCreatedAt: now } });
-    if (claimed.count !== 1) throw new ConflictException('The login for this request was already created');
+    const claimed = await this.prisma.hrJoinerRequest.updateMany({
+      // Also unchanged since it was read: a pay change made meanwhile (setPay leaves the status as it is) must not be lost.
+      where: { id, status: r.status, updatedAt: r.updatedAt },
+      data: { status: JOINER_STATUS.loginCreated, loginCreatedByStaffId: actor.id, loginCreatedAt: now },
+    });
+    if (claimed.count !== 1) throw new ConflictException('This request was just changed or its login was already created. Check the list and try again');
 
-    const ceo: JwtPayload = { sub: approver.id, role: 'ceo', email: approver.email, code: approver.code };
+    const caller: JwtPayload = { sub: actor.id, role: actor.role, email: actor.email ?? null, code: actor.code ?? '' };
     let created;
     try {
-      created = await this.staff.createStaff({ name: r.name, email: r.email ?? undefined, role: r.role, teamLeadId: r.teamLeadId ?? undefined, joinedOn: day(r.joinedOn) }, ceo, now);
+      created = await this.staff.createStaff({ name: r.name, email: r.email ?? undefined, role: r.role, reportsToId: r.reportsToId ?? r.teamLeadId ?? undefined, joinedOn: day(r.joinedOn) }, caller, now);
     } catch (e) {
       // Nothing was made: put the request back so HR can fix the cause (for example a used email) and try again.
-      await this.prisma.hrJoinerRequest.update({ where: { id }, data: { status: 'approved', loginCreatedByStaffId: null, loginCreatedAt: null } });
+      await this.prisma.hrJoinerRequest.update({ where: { id }, data: { status: r.status, loginCreatedByStaffId: null, loginCreatedAt: null } });
       throw e;
     }
     // Owner decision 11 Dec 2026: every new joiner starts with the default probation end and notice (HR may change both).
@@ -252,11 +392,14 @@ export class HrJoinersService {
       update: {},
     });
     let paySet = false;
-    try {
-      await this.payroll.setSalary(created.staff.id, { monthlyPaise: r.probationPaise, effectiveFromMonth: istMonth(r.joinedOn), note: 'Probation pay' }, { id: approver.id, role: 'ceo' });
-      paySet = true;
-    } catch {
-      paySet = false;
+    if (needsPay && r.probationPaise !== null) {
+      try {
+        await this.payroll.setStartingSalary(created.staff.id, { monthlyPaise: r.probationPaise, effectiveFromMonth: istMonth(r.joinedOn), note: PAY_NOTE }, { id: actor.id, role: actor.role });
+        paySet = true;
+      } catch {
+        // A frozen or locked month: the login stays made; the CEO sets the salary on the pay screen.
+        paySet = false;
+      }
     }
     await this.prisma.hrJoinerRequest.update({ where: { id }, data: { staffId: created.staff.id, paySet } });
     if (r.candidateId) {
@@ -268,8 +411,8 @@ export class HrJoinersService {
       tempPassword: created.tempPassword,
       tempPasswordExpiresAt: created.tempPasswordExpiresAt,
       signIn: created.signIn,
-      paySet: actor.role === 'ceo' ? paySet : undefined,
-      payPending: !paySet,
+      paySet,
+      payPending: needsPay && !paySet,
     };
   }
 }
