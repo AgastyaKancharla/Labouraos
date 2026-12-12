@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
+import { PrismaService } from '../../common/prisma/prisma.service';
+import { callLaneOf, seesJobSeekerLists } from './call-lane-scope';
 import { agentOwnedWheres } from '../profile-stuck/profile-stuck.service';
 import { FieldPeopleService, ListGroup } from '../screens-field/field-people.service';
 
@@ -34,9 +36,14 @@ type ListSort = (typeof SORTS)[number];
  */
 @Injectable()
 export class CallPeopleService {
-  constructor(private readonly people: FieldPeopleService) {}
+  constructor(
+    private readonly people: FieldPeopleService,
+    private readonly prisma: PrismaService,
+  ) {}
 
   async jobSeekers(user: JwtPayload, query: ListQuery) {
+    // 12 Dec 2026: a matchmaker-lane agent works businesses, not job seekers: his job seeker list is empty (server-side).
+    if (!seesJobSeekerLists(await callLaneOf(this.prisma, user.sub))) return page({ query: query.q ?? '', results: [] }, query);
     const owned = agentOwnedWheres(user.sub);
     const list = await this.people.jobSeekers({ sub: user.sub, role: user.role }, query.q, { viewer: 'call_agent', seekers: owned.seeker, take: CAP });
     return page(list, query);

@@ -101,6 +101,19 @@ function useTestModeNav(portal: PortalDef, role: string | undefined): boolean {
   return wanted && status.data?.enabled === true;
 }
 
+/** The signed-in call agent's call lane, from the Home answer (the same query Home uses), only when the sidebar has a lane-only item. */
+function useCallLaneNav(portal: PortalDef, role: string | undefined): string | null {
+  const wanted = role === "call_agent" && Boolean(portal.sidebar?.sections.some((s) => s.items.some((i) => i.onlyForLane)));
+  const home = useQuery({
+    queryKey: ["call-work", "home"],
+    queryFn: () => api.get<{ matchmaker?: { lane: string | null } | null }>("/call-work/home"),
+    enabled: wanted,
+    staleTime: 60_000,
+    retry: false,
+  });
+  return wanted ? (home.data?.matchmaker?.lane ?? null) : null;
+}
+
 function Sidebar({
   portal,
   onNavigate,
@@ -112,6 +125,7 @@ function Sidebar({
   const { session, signOut } = useAuth();
   const counts = useNavBadgeCounts(portal.sidebar);
   const testMode = useTestModeNav(portal, session?.staff.role);
+  const callLane = useCallLaneNav(portal, session?.staff.role);
   if (!portal.sidebar) return null;
   const staff = session?.staff;
   const management = staff ? MANAGEMENT_ROLES.includes(staff.role) : false;
@@ -144,6 +158,7 @@ function Sidebar({
             </div>
             {section.items
               .filter((item) => !item.testOnly || testMode)
+              .filter((item) => !item.onlyForLane || item.onlyForLane === callLane)
               .map((item) => {
                 const to = screenPath(portal, item.screen);
                 const count = item.badge

@@ -58,7 +58,7 @@ export const REPORT_DOWNLOADS: readonly { report: string; label: string }[] = [
   { report: 'tenure', label: 'Tenure' },
 ];
 
-export const LEAVE_KIND_NAME: Record<string, string> = { casual: 'Casual leave', emergency: 'Emergency leave' };
+export const LEAVE_KIND_NAME: Record<string, string> = { casual: 'Casual leave', emergency: 'Emergency leave', menstrual: 'Menstrual leave', paid_other: 'Paid leave' };
 
 /** "12.5%", or a dash when there was nothing to divide by. */
 export function percentText(value: number | null | undefined): string {

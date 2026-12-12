@@ -1,3 +1,4 @@
+import { MATCHMAKER_FOLLOW_UP_KINDS } from './follow-up.constants';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { PAID_WAITING_ID } from '../job-seeker/job-seeker.status';
 import { ModuleRef } from '@nestjs/core';
@@ -363,7 +364,7 @@ export class WorkHandoverService {
 
     if (p.includeFollowUps) {
       const followUps = await this.prisma.followUpTask.findMany({
-        where: { assignedStaffId: p.fromStaffId, status: 'pending', dueAt: { lt: p.dueBefore } },
+        where: { assignedStaffId: p.fromStaffId, status: 'pending', dueAt: { lt: p.dueBefore }, kind: { notIn: [...MATCHMAKER_FOLLOW_UP_KINDS] } },
         orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
         select: { id: true },
       });

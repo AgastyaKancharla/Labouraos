@@ -123,8 +123,10 @@ export interface DayTally {
   absentHalves: number;
   paidLeaveHalves: number;
   unpaidLeaveHalves: number;
-  /** Paid leave halves that were emergency leave (the rest is casual). */
+  /** Paid leave halves that were emergency leave. */
   emergencyPaidHalves: number;
+  /** Paid leave halves that were menstrual leave (a day shown to others as "paid_other" counts here too). The rest is casual. */
+  menstrualPaidHalves: number;
 }
 
 /**
@@ -143,11 +145,12 @@ export interface DayTally {
  * reached has no absent working half (the person may still come in).
  */
 export function dayTally(row: LeaveDayFields, past = true): DayTally {
-  const tally: DayTally = { fullHalves: 0, halfDays: 0, absentHalves: 0, paidLeaveHalves: 0, unpaidLeaveHalves: 0, emergencyPaidHalves: 0 };
+  const tally: DayTally = { fullHalves: 0, halfDays: 0, absentHalves: 0, paidLeaveHalves: 0, unpaidLeaveHalves: 0, emergencyPaidHalves: 0, menstrualPaidHalves: 0 };
   const leave = leaveHalvesOf(row);
   tally.paidLeaveHalves = leave.paid;
   tally.unpaidLeaveHalves = leave.unpaid;
   if (row.leaveKind === 'emergency') tally.emergencyPaidHalves = leave.paid;
+  if (row.leaveKind === 'menstrual' || row.leaveKind === 'paid_other') tally.menstrualPaidHalves = leave.paid;
   if (row.leaveHalf && leave.total > 0) {
     if (row.dayType === 'full') tally.fullHalves = 1;
     else if (row.dayType === 'half') tally.absentHalves = 1;

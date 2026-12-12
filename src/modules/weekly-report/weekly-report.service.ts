@@ -1,3 +1,5 @@
+import { managerRecordWheres } from '../../common/rbac/manager-scope';
+import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -116,7 +118,10 @@ export class WeeklyReportService {
   async managerContent(managerId: string, week: ReportWeek, now: Date) {
     const tree = await this.tree.load(managerId);
     const report = await this.plan.weekReport(tree, week, now);
-    return { week: { start: week.start, end: week.end, label: weekLabel(week) }, ...report };
+    // 12 Dec 2026: results waiting and selections unpaid in this Manager's records, counts and ages only (no money).
+    const scope = await managerRecordWheres(this.prisma, managerId);
+    const matchmaker = await matchmakerWaitingCounts(this.prisma, now, { interview: scope.interview, placement: scope.placement });
+    return { week: { start: week.start, end: week.end, label: weekLabel(week) }, ...report, matchmaker };
   }
 
   /** The CEO's report for one week: the whole company's weekly counts and the C-Reports content. */

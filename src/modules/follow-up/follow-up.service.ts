@@ -27,6 +27,10 @@ import {
   RepeatBusinessAnswer,
   TIME_CHANGE_ANSWERS,
   JOINING_DATE_ANSWERS,
+  MATCHMAKER_FOLLOW_UP_KINDS,
+  INTERVIEW_RESULT_CHASE_KIND,
+  FEE_CHASE_KIND,
+  isMatchmakerChaseKind,
 } from './follow-up.constants';
 import { CompleteFollowUpTaskDto } from './dto/complete-follow-up-task.dto';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
@@ -86,13 +90,18 @@ export class FollowUpService {
       where.assignedStaffId = query?.assignedStaffId && memberIds.includes(query.assignedStaffId)
         ? query.assignedStaffId
         : { in: memberIds };
-    } else if (['call_agent', 'field_agent'].includes(actor.role)) {
+    } else if (actor.role === 'call_agent') {
       where.assignedStaffId = actor.id;
+    } else if (actor.role === 'field_agent') {
+      // 12 Dec 2026: a field agent also SEES (never owns) the matchmaker chase of an interview he booked or a selection at his own business.
+      const watched = await this.watchedChaseWhere(actor.id);
+      const mine: Prisma.FollowUpTaskWhereInput = { assignedStaffId: actor.id };
+      Object.assign(where, { OR: [mine, ...(watched ? [watched] : [])] });
     } else {
       throw new ForbiddenException('Access denied');
     }
 
-    return this.prisma.followUpTask.findMany({
+    const rows = await this.prisma.followUpTask.findMany({
       where,
       orderBy: { dueAt: 'asc' },
       include: {
@@ -105,6 +114,28 @@ export class FollowUpService {
         callRecord: true,
       },
     });
+    // Only the field agent's own rows can be worked: the watched chase tasks are read-only.
+    return actor.role === 'field_agent' ? rows.map((row) => ({ ...row, readOnly: row.assignedStaffId !== actor.id })) : rows;
+  }
+
+  /** The matchmaker chase tasks (result and fee) of interviews this field agent booked or businesses he is account agent of. */
+  private async watchedChaseWhere(fieldAgentId: string): Promise<Prisma.FollowUpTaskWhereInput | null> {
+    const [interviews, placements] = await Promise.all([
+      this.prisma.interview.findMany({
+        where: { OR: [{ proposedByStaffId: fieldAgentId }, { business: { accountAgentId: fieldAgentId } }], status: 'confirmed', resultRecordedAt: null },
+        select: { id: true },
+        take: 500,
+      }),
+      this.prisma.placement.findMany({
+        where: { status: 'awaiting_payment', OR: [{ createdByStaffId: fieldAgentId }, { business: { accountAgentId: fieldAgentId } }] },
+        select: { id: true },
+        take: 500,
+      }),
+    ]);
+    const or: Prisma.FollowUpTaskWhereInput[] = [];
+    if (interviews.length) or.push({ kind: INTERVIEW_RESULT_CHASE_KIND, relatedType: 'interview', relatedId: { in: interviews.map((i) => i.id) } });
+    if (placements.length) or.push({ kind: FEE_CHASE_KIND, relatedType: 'placement', relatedId: { in: placements.map((p) => p.id) } });
+    return or.length ? { status: 'pending', OR: or } : null;
   }
 
   /**
@@ -210,6 +241,10 @@ export class FollowUpService {
       );
     }
 
+    if (isMatchmakerChaseKind(task.kind)) {
+      // 12 Dec 2026: a chase closes by itself when the result is recorded or the fee is paid ("Mark chasing" keeps the note and the next call time).
+      throw new BadRequestException('This chase closes by itself when the result is recorded or the fee is paid. Use "Mark chasing" to note the call.');
+    }
     if (!dto.callRecordId) {
       throw new BadRequestException('callRecordId is required');
     }
@@ -421,6 +456,8 @@ export class FollowUpService {
       where: {
         status: 'pending',
         dueAt: { lt: missedCutoff },
+        // A matchmaker chase stays open until the result is recorded or the fee is paid (owner decision 12 Dec 2026).
+        kind: { notIn: [...MATCHMAKER_FOLLOW_UP_KINDS] },
       },
       data: {
         status: 'missed',

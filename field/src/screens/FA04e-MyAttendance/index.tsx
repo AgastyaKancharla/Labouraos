@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import type { AttendanceDayRow, MyRequest } from '@/api/endpoints';
@@ -50,6 +50,14 @@ export default function MyAttendanceScreen() {
   const [month, setMonth] = useState(current);
   const summary = useQuery({ queryKey: queryKeys.myMonth(month), queryFn: () => myAttendance.month(month) });
   const balance = useQuery({ queryKey: queryKeys.leaveBalance, queryFn: () => myAttendance.balance() });
+  const menstrual = useQuery({ queryKey: queryKeys.menstrual, queryFn: () => myAttendance.menstrual(), retry: false });
+  const withdraw = useMutation({
+    mutationFn: () => myAttendance.withdrawMenstrual(),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.menstrual });
+      void client.invalidateQueries({ queryKey: queryKeys.leaveBalance });
+    },
+  });
   const requests = useQuery({ queryKey: queryKeys.myRequests, queryFn: () => myAttendance.requests() });
   const monthNumber = Number(month.slice(5, 7));
   const monthName = t(`month.${monthNumber}` as 'month.1');
@@ -156,6 +164,9 @@ export default function MyAttendanceScreen() {
                 </Text>
               ) : null}
               <Text variant="muted">{t('fa04e.carryForward')}</Text>
+              {menstrual.data?.declared ? (
+                <Button label={t('fa04e.withdrawMenstrual')} variant="secondary" onPress={() => withdraw.mutate()} loading={withdraw.isPending} testID="fa04e-withdraw-menstrual" />
+              ) : null}
             </>
           )}
         </Card>
@@ -195,7 +206,7 @@ function RequestRow({ request: r, last }: { request: MyRequest; last: boolean })
   const chip = requestChip(r);
   const title =
     r.kind === 'leave'
-      ? `${r.leaveKind === 'emergency' ? t('fa04e.req.emergency') : t('fa04e.req.planned')} · ${dateRange(r.fromDate ?? '', r.toDate ?? '')}`
+      ? `${r.leaveKind === 'emergency' ? t('fa04e.req.emergency') : r.leaveKind === 'menstrual' ? t('fa04e.req.menstrual') : r.leaveKind === 'paid_other' ? t('fa04e.req.paid') : t('fa04e.req.planned')} · ${dateRange(r.fromDate ?? '', r.toDate ?? '')}`
       : `${t('fa04e.req.correction')} · ${formatDateKey(r.date ?? '')}, ${hhmmIst(r.startAt)}–${hhmmIst(r.endAt)}`;
   const note = r.status !== 'pending' && r.decided?.reason && r.decided.reason !== 'Approved' ? r.decided.reason : undefined;
   return (

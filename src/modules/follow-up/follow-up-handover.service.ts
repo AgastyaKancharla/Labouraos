@@ -1,3 +1,4 @@
+import { MATCHMAKER_FOLLOW_UP_KINDS } from './follow-up.constants';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -97,7 +98,7 @@ export class FollowUpHandoverService {
     const leave = await this.prisma.leaveRequest.findUniqueOrThrow({ where: { id: leaveId } });
     const w = this.window(leave);
     const [planned, teammates, handedOver] = await Promise.all([
-      this.prisma.followUpTask.count({ where: { assignedStaffId: leave.staffId, status: 'pending', dueAt: { gte: w.start, lt: w.end } } }),
+      this.prisma.followUpTask.count({ where: { assignedStaffId: leave.staffId, status: 'pending', dueAt: { gte: w.start, lt: w.end }, kind: { notIn: [...MATCHMAKER_FOLLOW_UP_KINDS] } } }),
       this.teammates(leave.staffId, w.from, w.to),
       this.prisma.followUpHandover.findMany({ where: { leaveRequestId: leaveId }, select: { toStaffId: true, returnedAt: true } }),
     ]);
@@ -170,7 +171,7 @@ export class FollowUpHandoverService {
     const mates = await this.teammates(leave.staffId, w.from, w.to);
     const takers = mode === 'teammate' ? mates.filter((m) => m.id === choice?.staffId) : mates;
     const tasks = await this.prisma.followUpTask.findMany({
-      where: { assignedStaffId: leave.staffId, status: 'pending', dueAt: { gte: w.start, lt: w.end } },
+      where: { assignedStaffId: leave.staffId, status: 'pending', dueAt: { gte: w.start, lt: w.end }, kind: { notIn: [...MATCHMAKER_FOLLOW_UP_KINDS] } },
       orderBy: [{ dueAt: 'asc' }, { id: 'asc' }],
       select: { id: true, code: true },
     });

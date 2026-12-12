@@ -127,7 +127,7 @@ export interface AttendanceMonth {
   fullDays: number;
   halfDays: number;
   absentDays: number;
-  paidLeaveDays: { casual: number; emergency: number; total: number };
+  paidLeaveDays: { casual: number; emergency: number; /** Menstrual leave (shown to the person, the CEO and HR) or "paid leave" (everyone else). */ other: number; total: number };
   unpaidLeaveDays: number;
   lateLogins: { count: number; days: { date: string; minutes: number }[] };
   productionSeconds: number;
@@ -152,6 +152,25 @@ export interface LeaveBalance {
   asOfMonth: string;
   casual: KindBalance;
   emergency: KindBalance;
+  /** Only the person, the CEO and HR get this block; the server leaves it out for everyone else. */
+  menstrual?: MenstrualBalance;
+}
+
+export interface MenstrualBalance {
+  eligible: boolean;
+  perMonth: number;
+  thisMonth: { taken: number; left: number };
+}
+
+/** GET /attendance/leave/menstrual (the person's own). */
+export interface MenstrualStatus {
+  declared: boolean;
+  declaredAt: string | null;
+  /** Settings has it on (0 a month turns it off). */
+  available: boolean;
+  eligible: boolean;
+  perMonth: number;
+  thisMonth: { month: string; taken: number; left: number };
 }
 
 /** One of GET /attendance/requests/mine. */
@@ -165,7 +184,7 @@ export interface MyRequest {
   routeReason: string;
   createdAt: string;
   decided: { at: string; by: { id: string; code: string; name: string; role: string } | null; role: string | null; reason: string | null } | null;
-  leaveKind?: 'casual' | 'emergency';
+  leaveKind?: 'casual' | 'emergency' | 'menstrual' | 'paid_other';
   fromDate?: string;
   toDate?: string;
   /** "first" / "second" for a half day of leave; null for full days. */
@@ -183,7 +202,7 @@ export interface MyRequest {
 export type LeaveHalf = 'first' | 'second';
 
 export interface LeaveBody {
-  kind: 'casual' | 'emergency';
+  kind: 'casual' | 'emergency' | 'menstrual';
   fromDate: string;
   toDate: string;
   reason: string;
@@ -207,6 +226,7 @@ export const attendanceKeys = {
   today: ['attendance', 'today'] as const,
   month: (month: string) => ['attendance', 'month', month] as const,
   balance: ['attendance', 'leave-balance'] as const,
+  menstrual: ['attendance', 'leave-menstrual'] as const,
   mine: ['attendance', 'requests', 'mine'] as const,
 };
 
@@ -226,6 +246,10 @@ export function useAttendanceMonth(month: string) {
 
 export function useLeaveBalance() {
   return useQuery({ queryKey: attendanceKeys.balance, queryFn: () => api.get<LeaveBalance>('/attendance/leave/balance') });
+}
+
+export function useMenstrualStatus() {
+  return useQuery({ queryKey: attendanceKeys.menstrual, queryFn: () => api.get<MenstrualStatus>('/attendance/leave/menstrual'), retry: false });
 }
 
 export function useMyRequests() {
