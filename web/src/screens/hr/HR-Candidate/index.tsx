@@ -31,6 +31,7 @@ export default function HrCandidate() {
   const [reason, setReason] = useState('');
   const [scores, setScores] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
+  const [consentTicked, setConsentTicked] = useState(false);
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Could not save');
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['hr'] });
   const schedule = useMutation({
@@ -68,6 +69,15 @@ export default function HrCandidate() {
     mutationFn: () => api.put(`/hr/hiring/candidates/${id}/stage`, { stage: 'selected' }),
     onSuccess: () => {
       toast.success('Moved to Selected');
+      refresh();
+    },
+    onError,
+  });
+  const recordConsent = useMutation({
+    mutationFn: () => api.put(`/hr/hiring/candidates/${id}/consent`, { consent: true }),
+    onSuccess: () => {
+      toast.success('Consent recorded');
+      setConsentTicked(false);
       refresh();
     },
     onError,
@@ -113,6 +123,30 @@ export default function HrCandidate() {
         back={{ to: to('HR-Candidates'), label: 'Candidates' }}
         showSearch={false}
       />
+      {d ? (
+        <Card title="Consent">
+          {d.consentGiven ? (
+            <p>Consent recorded. The candidate agreed that Laboura may keep these details for hiring.</p>
+          ) : ['rejected', 'withdrawn', 'joined'].includes(d.stage) ? (
+            <p>Consent was not recorded, and this candidate is no longer in the process.</p>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                recordConsent.mutate();
+              }}
+            >
+              <p>Consent is not recorded yet. Laboura cannot select this candidate until it is.</p>
+              <label>
+                <input type="checkbox" checked={consentTicked} onChange={(e) => setConsentTicked(e.target.checked)} /> The candidate agreed that Laboura may keep these details for hiring
+              </label>
+              <Button type="submit" disabled={!consentTicked || recordConsent.isPending}>
+                Record consent
+              </Button>
+            </form>
+          )}
+        </Card>
+      ) : null}
       {d?.role === 'call_agent' && !kit ? (
         <Card title="Call track">
           <p>Pick the track to use the role interview kit. Without a track the general rounds below are used.</p>

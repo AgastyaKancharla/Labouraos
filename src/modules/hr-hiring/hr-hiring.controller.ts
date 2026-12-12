@@ -61,6 +61,12 @@ export class HrHiringController {
     return this.hiring.createCandidate(body, this.actor(req), new Date());
   }
 
+  @Post('candidates/phone-check')
+  @RequireRoles('hr', 'ceo')
+  phoneCheck(@Body() body: Record<string, unknown>) {
+    return this.hiring.phoneCheck(body);
+  }
+
   @Get('kits')
   @RequireRoles('hr', 'ceo')
   kits() {
@@ -77,6 +83,12 @@ export class HrHiringController {
   @RequireRoles('hr', 'ceo')
   stage(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
     return this.hiring.moveStage(id, body, this.actor(req), new Date());
+  }
+
+  @Put('candidates/:id/consent')
+  @RequireRoles('hr', 'ceo')
+  consent(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    return this.hiring.recordConsent(id, body, this.actor(req), new Date());
   }
 
   @Put('candidates/:id/track')

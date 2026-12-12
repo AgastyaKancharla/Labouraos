@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import HrCandidate from './index';
 import HrCandidates from '../HR-Candidates';
+import { mobileDigits } from '../_kit/hiring';
 
 const FA_KEYS = ['fa4_honesty', 'fa4_learning', 'fa4_overall'];
 const kits = {
@@ -107,6 +108,86 @@ describe('HR-Candidate interview kit', () => {
     expect(screen.getByRole('button', { name: 'Save result' })).toBeDisabled();
     await userEvent.selectOptions(screen.getByLabelText('Reason'), 'not_suitable_attitude');
     expect(screen.getByRole('button', { name: 'Save result' })).toBeEnabled();
+  });
+});
+
+const noConsent = (stage = 'interview') => ({ ...detail([], false, stage), consentGiven: false });
+
+describe('HR-Candidate consent', () => {
+  it('shows a Record consent action that stays closed until the box is ticked, then sends it', async () => {
+    signInAs('hr');
+    const api = mockApi({ ...people, 'GET /hr/hiring/kits': kits, 'GET /hr/hiring/candidates/c1': noConsent(), 'PUT /hr/hiring/candidates/c1/consent': {} });
+    renderScreen(<HrCandidate />, { portal: 'hr', path: '/hr/candidates/c1', route: '/hr/candidates/:id' });
+    expect(await screen.findByText(/Consent is not recorded yet/)).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Record consent' });
+    expect(button).toBeDisabled();
+    await userEvent.click(screen.getByRole('checkbox', { name: /The candidate agreed/ }));
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(api.calls('PUT /hr/hiring/candidates/c1/consent')[0]?.body).toEqual({ consent: true });
+  });
+
+  it('shows no action once consent is recorded, and none for someone no longer in the process', async () => {
+    signInAs('hr');
+    mockApi({ ...people, 'GET /hr/hiring/kits': kits, 'GET /hr/hiring/candidates/c1': detail([], false) });
+    const first = renderScreen(<HrCandidate />, { portal: 'hr', path: '/hr/candidates/c1', route: '/hr/candidates/:id' });
+    expect(await screen.findByText(/Consent recorded/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record consent' })).toBeNull();
+    first.unmount();
+    mockApi({ ...people, 'GET /hr/hiring/kits': kits, 'GET /hr/hiring/candidates/c1': noConsent('rejected') });
+    renderScreen(<HrCandidate />, { portal: 'hr', path: '/hr/candidates/c1', route: '/hr/candidates/:id' });
+    expect(await screen.findByText(/no longer in the process/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record consent' })).toBeNull();
+  });
+});
+
+describe('HR-Candidates same-phone warning and consent hint', () => {
+  const row = (over: Record<string, unknown> = {}) => ({ id: 'c9', openingId: null, name: 'Sita Devi', role: 'field_agent', source: 'walk_in', stage: 'applied', reasonCategory: null, phoneLast4: '2345', consentGiven: false, deleteAfter: null, joinedStaffId: null, createdAt: '2026-12-10T00:00:00Z', ...over });
+
+  it('warns with the existing name and stage when the typed number is already on the opening, and still lets HR add', async () => {
+    signInAs('hr');
+    const api = mockApi({
+      'GET /hr/hiring/candidates': { rows: [] },
+      'GET /hr/hiring/openings': { rows: [{ id: 'o1', role: 'field_agent', headcount: 2, status: 'approved' }] },
+      'POST /hr/hiring/candidates/phone-check': { matches: [{ id: 'c9', name: 'Sita Devi', stage: 'screening' }] },
+      'POST /hr/hiring/candidates': {},
+    });
+    renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
+    await screen.findByRole('option', { name: /2 needed/ });
+    await userEvent.selectOptions(screen.getByLabelText('Opening'), 'o1');
+    await userEvent.type(screen.getByLabelText('Mobile number'), '98450 12345');
+    const warning = await screen.findByRole('alert');
+    expect(warning).toHaveTextContent('Sita Devi (Screening)');
+    expect(api.calls('POST /hr/hiring/candidates/phone-check')[0]?.body).toEqual({ phone: '9845012345', openingId: 'o1' });
+    await userEvent.type(screen.getByLabelText('Name', { selector: 'form input' }), 'Asha K');
+    await userEvent.click(screen.getByRole('button', { name: 'Add candidate' }));
+    expect(api.calls('POST /hr/hiring/candidates')[0]?.body).toMatchObject({ name: 'Asha K', phone: '98450 12345' });
+  });
+
+  it('shows no warning for a short number or when nobody has it, and checks nothing until the number is complete', async () => {
+    signInAs('hr');
+    const api = mockApi({ 'GET /hr/hiring/candidates': { rows: [] }, 'GET /hr/hiring/openings': { rows: [] }, 'POST /hr/hiring/candidates/phone-check': { matches: [] } });
+    renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
+    await userEvent.type(await screen.findByLabelText('Mobile number'), '98450');
+    expect(api.calls('POST /hr/hiring/candidates/phone-check')).toHaveLength(0);
+    await userEvent.type(screen.getByLabelText('Mobile number'), '12345');
+    await waitFor(() => expect(api.calls('POST /hr/hiring/candidates/phone-check')).toHaveLength(1));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('reads a typed mobile the way the server does, including one that itself starts with 91', () => {
+    expect(mobileDigits('+91 98450 12345')).toBe('9845012345');
+    expect(mobileDigits('9178901234')).toBe('9178901234');
+    expect(mobileDigits('919178901234')).toBe('9178901234');
+    expect(mobileDigits('12345')).toBeNull();
+  });
+
+  it('marks a candidate without consent in the list', async () => {
+    signInAs('hr');
+    mockApi({ 'GET /hr/hiring/candidates': { rows: [row(), row({ id: 'c8', name: 'Ravi K', consentGiven: true })] }, 'GET /hr/hiring/openings': { rows: [] } });
+    renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
+    expect(await screen.findByText('Sita Devi')).toBeInTheDocument();
+    expect(screen.getAllByText('Consent not recorded')).toHaveLength(1);
   });
 });
 

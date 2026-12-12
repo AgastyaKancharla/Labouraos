@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { encryptHrValue, last4 } from '../hr/hr-pii';
+import { decryptHrValue, encryptHrValue, last4 } from '../hr/hr-pii';
 import {
   CANDIDATE_CONSENT_VERSION,
   CANDIDATE_SOURCES,
@@ -27,6 +27,8 @@ export interface Actor {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const AADHAAR_SHAPE = /(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/;
 const LIST_LIMIT = 300;
+/** The most people with the same last 4 digits that are opened to compare a full number (a small table, so plenty). */
+const PHONE_COMPARE_LIMIT = 200;
 
 function day(value: Date | null): string | null {
   return value ? value.toISOString().slice(0, 10) : null;
@@ -58,6 +60,15 @@ function date(value: unknown, label: string): Date | null {
   const d = new Date(`${value}T00:00:00.000Z`);
   if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) throw new BadRequestException(`${label} is not a real date`);
   return d;
+}
+
+/** A typed mobile number as the 10 digits it stands for; null when it is not a 10-digit Indian mobile number. */
+function mobileDigits(value: unknown): string | null {
+  const typed = typeof value === 'string' ? value.replace(/[\s-]/g, '') : '';
+  // Only a country code in front of all 10 digits is dropped: a mobile that itself starts with 91 stays whole.
+  const withCode = /^\+?91(\d{10})$/.exec(typed);
+  const digits = withCode ? withCode[1] : typed;
+  return /^[6-9]\d{9}$/.test(digits) ? digits : null;
 }
 
 function istToday(now: Date): Date {
@@ -199,9 +210,11 @@ export class HrHiringService {
     const track = this.trackFrom(input.track, role);
     let phoneEnc: string | null = null;
     let phoneLast4: string | null = null;
+    let phoneDigits: string | null = null;
     if (input.phone !== undefined && input.phone !== null && input.phone !== '') {
-      const digits = typeof input.phone === 'string' ? input.phone.replace(/[\s-]/g, '').replace(/^\+?91/, '') : '';
-      if (!/^[6-9]\d{9}$/.test(digits)) throw new BadRequestException('Phone must be a 10-digit Indian mobile number');
+      const digits = mobileDigits(input.phone);
+      if (!digits) throw new BadRequestException('Phone must be a 10-digit Indian mobile number');
+      phoneDigits = digits;
       phoneEnc = encryptHrValue(digits);
       phoneLast4 = last4(digits);
     }
@@ -223,6 +236,7 @@ export class HrHiringService {
       throw new BadRequestException('A referrer only goes with the source "referral"');
     }
     const consent = input.consent === true;
+    const samePhone = phoneDigits ? await this.samePhoneCandidates(phoneDigits, openingId) : [];
     const row = await this.prisma.hrCandidate.create({
       data: {
         name,
@@ -239,6 +253,62 @@ export class HrHiringService {
       },
     });
     await this.audit.log({ actorId: actor.id, action: 'hr.candidate_added', entityType: 'HrCandidate', entityCode: row.id, changedFields: ['name', 'role', 'source', ...(track ? ['track'] : []), ...(phoneEnc ? ['phone'] : [])] });
+    return { ...this.candidateView(row), samePhone };
+  }
+
+  /**
+   * Candidates already on the same opening (or, with no opening, also without one) with this same mobile number.
+   * The number is stored encrypted with random padding, so the last 4 digits narrow the list and the full number is
+   * compared after opening each. Only what the candidates list already shows HR comes back: id, name and stage.
+   */
+  private async samePhoneCandidates(digits: string, openingId: string | null) {
+    const rows = await this.prisma.hrCandidate.findMany({
+      where: { phoneLast4: last4(digits), phoneEnc: { not: null }, openingId },
+      select: { id: true, name: true, stage: true, phoneEnc: true },
+      orderBy: { createdAt: 'desc' },
+      take: PHONE_COMPARE_LIMIT,
+    });
+    const same: { id: string; name: string; stage: string }[] = [];
+    for (const r of rows) {
+      try {
+        if (r.phoneEnc && decryptHrValue(r.phoneEnc) === digits) same.push({ id: r.id, name: r.name, stage: r.stage });
+      } catch {
+        // A value that cannot be opened is skipped; it can never be the same number.
+      }
+    }
+    return same;
+  }
+
+  /** The Add form asks this once a full number is typed: who already has it on the same opening. Nothing is saved. */
+  async phoneCheck(body: Record<string, unknown>) {
+    const input = body ?? {};
+    onlyKeys(input, ['phone', 'openingId']);
+    const digits = mobileDigits(input.phone);
+    if (!digits) throw new BadRequestException('Phone must be a 10-digit Indian mobile number');
+    let openingId: string | null = null;
+    if (input.openingId !== undefined && input.openingId !== null && input.openingId !== '') {
+      if (typeof input.openingId !== 'string') throw new BadRequestException('Opening must be an id');
+      openingId = input.openingId;
+    }
+    return { matches: await this.samePhoneCandidates(digits, openingId) };
+  }
+
+  /**
+   * HR or the CEO records the candidate's consent on a candidate added without it (the same consent text and version
+   * as when it is ticked on the Add form). Safe to repeat: a candidate who already has consent keeps the time it was
+   * first given and no second audit row is written.
+   */
+  async recordConsent(id: string, body: Record<string, unknown>, actor: Actor, now: Date) {
+    const input = body ?? {};
+    onlyKeys(input, ['consent']);
+    if (input.consent !== true) throw new BadRequestException('Send consent as true to record it');
+    const c = await this.prisma.hrCandidate.findUnique({ where: { id } });
+    if (!c) throw new NotFoundException('Candidate not found');
+    if (c.consentAt) return this.candidateView(c);
+    if (['joined', 'rejected', 'withdrawn'].includes(c.stage)) throw new ConflictException('This candidate is no longer in the process');
+    const done = await this.prisma.hrCandidate.updateMany({ where: { id, consentAt: null }, data: { consentAt: now, consentVersion: CANDIDATE_CONSENT_VERSION } });
+    const row = await this.prisma.hrCandidate.findUniqueOrThrow({ where: { id } });
+    if (done.count > 0) await this.audit.log({ actorId: actor.id, action: 'hr.candidate_consent_recorded', entityType: 'HrCandidate', entityCode: id, changedFields: ['consentAt', 'consentVersion'] });
     return this.candidateView(row);
   }
 
@@ -317,7 +387,7 @@ export class HrHiringService {
     if (!c) throw new NotFoundException('Candidate not found');
     if (!STAGE_MOVES[c.stage as CandidateStage]?.includes(to)) throw new ConflictException(`A candidate at "${c.stage}" cannot move to "${to}"`);
     if (to === 'selected' || to === 'offer_sent') {
-      if (!c.consentAt) throw new BadRequestException('Record the candidate\'s consent before selecting them');
+      if (!c.consentAt) throw new BadRequestException('Consent is not recorded for this candidate yet. Open the candidate (click the name) and use Record consent, then try again.');
     }
     if (to === 'selected') {
       const rounds = await this.prisma.hrInterviewRound.findMany({ where: { candidateId: id }, select: { result: true, kitKey: true, roundNo: true } });

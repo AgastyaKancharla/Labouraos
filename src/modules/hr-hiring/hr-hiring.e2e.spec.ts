@@ -288,4 +288,85 @@ describe('HR hiring pipeline (HR wave 4)', () => {
       expect(JSON.stringify(audits)).not.toMatch(/Kit Person|shift pattern/);
     });
   });
+
+  describe('consent recorded later and the same-phone warning (13 Dec 2026)', () => {
+    const phone = `91${stamp.slice(-8)}`;
+    let approved = '';
+    let otherOpening = '';
+    const add = (body: Record<string, unknown>) => request(server()).post('/hr/hiring/candidates').set(as('hr')).send({ role: 'field_agent', source: 'walk_in', ...body });
+
+    beforeAll(async () => {
+      for (const target of ['approved', 'other'] as const) {
+        const made = await request(server()).post('/hr/hiring/openings').set(as('hr')).send({ role: 'field_agent', headcount: 2 }).expect(201);
+        openingIds.push(made.body.id);
+        await request(server()).post(`/hr/hiring/openings/${made.body.id}/approve`).set(as('ceo')).send({ salaryMinPaise: 1500000, salaryMaxPaise: 2000000 }).expect(201);
+        if (target === 'approved') approved = made.body.id;
+        else otherOpening = made.body.id;
+      }
+    });
+
+    it('HR records consent on a candidate added without it, and then can select; repeating it changes nothing', async () => {
+      const res = await add({ name: `Later Consent ${stamp}` }).expect(201);
+      candidateIds.push(res.body.id);
+      expect(res.body.consentGiven).toBe(false);
+      const stage = (to: string) => request(server()).put(`/hr/hiring/candidates/${res.body.id}/stage`).set(as('hr')).send({ stage: to });
+      await stage('interview').expect(200);
+      const refused = await stage('selected').expect(400);
+      expect(refused.body.message).toMatch(/Record consent/);
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('hr')).send({}).expect(400);
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('hr')).send({ consent: true, extra: 1 }).expect(400);
+      const first = await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('hr')).send({ consent: true }).expect(200);
+      expect(first.body.consentGiven).toBe(true);
+      const stored = await prisma.hrCandidate.findUniqueOrThrow({ where: { id: res.body.id } });
+      expect(stored.consentAt).not.toBeNull();
+      expect(stored.consentVersion).toBe('1.0');
+      const again = await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('ceo')).send({ consent: true }).expect(200);
+      expect(again.body.consentGiven).toBe(true);
+      expect((await prisma.hrCandidate.findUniqueOrThrow({ where: { id: res.body.id } })).consentAt?.getTime()).toBe(stored.consentAt?.getTime());
+      const audits = await prisma.auditLog.findMany({ where: { entityCode: res.body.id, action: 'hr.candidate_consent_recorded' } });
+      expect(audits).toHaveLength(1);
+      expect(JSON.stringify(audits)).not.toMatch(/Later Consent/);
+      expect(audits[0].changedFields).toEqual(['consentAt', 'consentVersion']);
+    });
+
+    it('consent cannot be recorded by anyone but HR and the CEO, nor on a closed candidate', async () => {
+      const res = await add({ name: `Closed Consent ${stamp}` }).expect(201);
+      candidateIds.push(res.body.id);
+      for (const key of ['finance', 'manager', 'team_lead', 'agent', 'field']) {
+        await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as(key)).send({ consent: true }).expect(403);
+        await request(server()).post('/hr/hiring/candidates/phone-check').set(as(key)).send({ phone }).expect(403);
+      }
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).send({ consent: true }).expect(401);
+      expect((await prisma.hrCandidate.findUniqueOrThrow({ where: { id: res.body.id } })).consentAt).toBeNull();
+      await request(server()).put('/hr/hiring/candidates/00000000-0000-4000-8000-000000000000/consent').set(as('hr')).send({ consent: true }).expect(404);
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/stage`).set(as('hr')).send({ stage: 'withdrawn', reasonCategory: 'took_another_job' }).expect(200);
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('hr')).send({ consent: true }).expect(409);
+    });
+
+    it('warns about the same mobile number on the same opening only, with name and stage and never the number', async () => {
+      const first = await add({ name: `Phone One ${stamp}`, phone: `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`, openingId: approved }).expect(201);
+      candidateIds.push(first.body.id);
+      expect(first.body.samePhone).toEqual([]);
+      const check = (body: Record<string, unknown>) => request(server()).post('/hr/hiring/candidates/phone-check').set(as('hr')).send(body);
+      const hit = await check({ phone, openingId: approved }).expect(201);
+      expect(hit.body.matches).toEqual([{ id: first.body.id, name: `Phone One ${stamp}`, stage: 'applied' }]);
+      expect(JSON.stringify(hit.body)).not.toContain(phone);
+      expect((await check({ phone, openingId: otherOpening }).expect(201)).body.matches).toEqual([]);
+      expect((await check({ phone }).expect(201)).body.matches).toEqual([]);
+      // Same last 4 digits, different number: not a match.
+      const sameEnding = `${phone.slice(0, 5)}${phone[5] === '1' ? '2' : '1'}${phone.slice(6)}`;
+      expect((await check({ phone: sameEnding, openingId: approved }).expect(201)).body.matches).toEqual([]);
+      await check({ phone: '12345' }).expect(400);
+      await check({ phone, religion: 'x' }).expect(400);
+      // Not blocked: the same number is added again and the answer says who else has it.
+      const second = await add({ name: `Phone Two ${stamp}`, phone, openingId: approved }).expect(201);
+      candidateIds.push(second.body.id);
+      expect(second.body.samePhone).toEqual([{ id: first.body.id, name: `Phone One ${stamp}`, stage: 'applied' }]);
+      const elsewhere = await add({ name: `Phone Three ${stamp}`, phone, openingId: otherOpening }).expect(201);
+      candidateIds.push(elsewhere.body.id);
+      expect(elsewhere.body.samePhone).toEqual([]);
+      const audits = await prisma.auditLog.findMany({ where: { entityCode: { in: [first.body.id, second.body.id] } } });
+      expect(JSON.stringify(audits)).not.toMatch(new RegExp(`Phone One|Phone Two|${phone}`));
+    });
+  });
 });
