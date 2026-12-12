@@ -379,6 +379,14 @@ export const SEED_POLICIES: readonly SeedPolicy[] = [
     optionalFor: [],
   },
   {
+    key: 'field_location_shift_only',
+    title: 'Location only during your shift (field staff)',
+    summary:
+      "Laboura Field reads your phone's location only while your working day is open: when you sign in, when you start and finish a shop visit (board photo and proof), and when you check in at a business. It never tracks you in the background, after you log out, on your weekly off, on a holiday or on leave. Your Team Lead, Manager and the CEO see these points to check visits and for your safety. How long they are kept is in the Staff data notice.",
+    appliesTo: ['field_agent'],
+    optionalFor: ['team_lead'],
+  },
+  {
     key: 'call_recording_monitoring',
     title: 'Call recording and monitoring',
     summary:

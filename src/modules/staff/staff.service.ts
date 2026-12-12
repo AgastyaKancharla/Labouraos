@@ -1,4 +1,6 @@
 import { ownOwnerAccount } from '../../common/rbac/own-owner-account';
+import { DEFAULT_NOTICE_DAYS, probationEndFor } from '../hr/hr-defaults';
+import { isChecklistRole } from '../hr/joining-checklist';
 import { StaffSignInAddresses, staffSignInAddresses } from '../../common/auth/staff-app';
 import { OwnTeam } from '../../common/rbac/own-team';
 import {
@@ -31,6 +33,7 @@ import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { encryptCallRoutingPhone, getCallRoutingKey } from './call-routing-key';
 import { requireIndianMobile } from '../../common/phone/indian-mobile';
 import { ReportingScopeService } from './reporting-scope.service';
+import { ALWAYS_CEO_ONLY_ROLES, HR_CREATABLE_ROLES } from '../hr-hiring/joiner-rules';
 import { TargetSplitHooks } from '../company-plan/target-split.hooks';
 import { assertPayrollCanCorrect, frozenMonthsWithoutLine, monthOfDay, monthsBetween } from '../finance/payroll-window';
 import { monthLabel } from '../finance/payroll-rules';
@@ -157,6 +160,8 @@ const CEO_ONLY_ROLES: readonly string[] = ['ceo', 'manager', 'hr', 'quality_audi
  * Finance, who reports to the CEO and sits outside every Manager's tree.
  */
 const NOT_CREATED_BY_MANAGER: readonly string[] = ['ceo', 'manager', 'finance', 'hr', 'quality_auditor'];
+/** Who may call createStaff at all: the CEO, a Manager (inside his tree) and HR (the roles HR creates). */
+const ACCOUNT_CREATOR_ROLES: readonly string[] = ['ceo', 'manager', 'hr'];
 /** Roles that sit in a team and can therefore have a team lead. */
 const TEAM_MEMBER_ROLES: readonly string[] = ['call_agent', 'field_agent'];
 
@@ -383,7 +388,18 @@ export class StaffService {
     if (!ROLES.includes(role as Role)) {
       throw new BadRequestException(`role must be one of: ${ROLES.join(', ')}`);
     }
-    if (CEO_ONLY_ROLES.includes(role) && actor.role !== 'ceo') {
+    if (!ACCOUNT_CREATOR_ROLES.includes(actor.role)) {
+      throw new ForbiddenException('Only the CEO, a Manager or HR can create accounts');
+    }
+    if (actor.role === 'hr') {
+      // HR onboards every role except the CEO and HR accounts (owner decision 12 Dec 2026). No intern or owner account either.
+      if ((ALWAYS_CEO_ONLY_ROLES as readonly string[]).includes(role) || !(HR_CREATABLE_ROLES as readonly string[]).includes(role)) {
+        throw new ForbiddenException(`Only a CEO can create '${role}' accounts`);
+      }
+      if (dto.ownerAccount === true || dto.intern === true) {
+        throw new ForbiddenException('Only a CEO can make an owner account or an intern');
+      }
+    } else if (CEO_ONLY_ROLES.includes(role) && actor.role !== 'ceo') {
       throw new ForbiddenException(
         `Only a CEO can create '${role}' accounts`,
       );
@@ -491,6 +507,23 @@ export class StaffService {
       }),
       actor.sub,
     );
+
+    // Owner decision 11 Dec 2026: a new person starts with probation 1 month from joining and 30 days notice.
+    // Idempotent (update is empty), so a profile that already exists is never overwritten. Roles HR does not manage get none.
+    // Without a joining date there is no honest probation end (an invitation is not a start), so only the notice default is
+    // set; setJoinedOn fills the probation end when the real date is entered.
+    if (isChecklistRole(role as string)) {
+      await this.prisma.staffProfile.upsert({
+        where: { staffId: staff.id },
+        create: {
+          staffId: staff.id,
+          probationEndsOn: joinedOn ? probationEndFor(joinedOn) : null,
+          noticeDays: DEFAULT_NOTICE_DAYS,
+          updatedByStaffId: actor.sub,
+        },
+        update: {},
+      });
+    }
 
     await this.auditService.log({
       actorId: actor.sub,
@@ -1708,6 +1741,12 @@ export class StaffService {
       }
     }
     const staff = await this.prisma.staff.update({ where: { id: staffId }, data: { joinedOn }, select: STAFF_VIEW_SELECT });
+    // Probation runs from the real joining date. Fill the end only where none is set (HR may have chosen a date), and only
+    // for a person HR manages who has a profile.
+    await this.prisma.staffProfile.updateMany({
+      where: { staffId, probationEndsOn: null },
+      data: { probationEndsOn: probationEndFor(joinedOn), updatedByStaffId: actor.sub },
+    });
     await this.auditService.log({
       actorId: actor.sub,
       action: 'staff.joined_on_set',
