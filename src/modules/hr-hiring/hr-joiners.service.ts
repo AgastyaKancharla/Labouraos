@@ -333,6 +333,8 @@ export class HrJoinersService {
       create: { staffId: created.staff.id, probationEndsOn: probationEndFor(r.joinedOn), noticeDays: DEFAULT_NOTICE_DAYS, callTrack: trackRow?.track ?? null, updatedByStaffId: actor.id },
       update: {},
     });
+    // The profile may already exist (the staff service makes it with the defaults), so the track is written on its own.
+    if (trackRow?.track) await this.prisma.staffProfile.update({ where: { staffId: created.staff.id }, data: { callTrack: trackRow.track } });
     let paySet = false;
     if (needsPay && r.probationPaise !== null) {
       try {
