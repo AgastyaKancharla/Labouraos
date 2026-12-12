@@ -11,14 +11,21 @@ import type { HrChecklist, HrChecklistListKey, HrChecklistStep } from './people'
 
 const TITLE: Record<HrChecklistListKey, string> = { onboarding: 'Onboarding', exit: 'Leaving' };
 
+/** "N days left", red at 3 or fewer. */
+function DaysLeft({ days }: { days: number }) {
+  const text = days === 1 ? '1 day left' : `${days} days left`;
+  return <span style={days <= 3 ? { color: 'var(--lb-crit, #b00020)', fontWeight: 600 } : undefined}> · {text}</span>;
+}
+
 function pill(step: HrChecklistStep) {
   if (step.state === 'done') return <StatusPill tone="good">Done{step.detail ? ` · ${step.detail}` : ''}</StatusPill>;
   if (step.state === 'not_needed') return <StatusPill tone="muted">Not needed</StatusPill>;
-  if (step.late) return <StatusPill tone="crit">Late{step.dueOn ? ` · was due ${step.dueOn}` : ''}</StatusPill>;
+  if (step.late) return <StatusPill tone="crit">Late{step.dueOn ? ` · was due ${step.dueOn}` : ''}{step.daysLeft !== null && step.daysLeft !== undefined ? ` · ${Math.abs(step.daysLeft)} days over` : ''}</StatusPill>;
   return (
     <StatusPill tone={step.required ? 'warn' : 'muted'}>
       Open{step.detail ? ` · ${step.detail}` : ''}
       {step.dueOn ? ` · due ${step.dueOn}` : ''}
+      {step.daysLeft !== null && step.daysLeft !== undefined && step.dueOn ? <DaysLeft days={step.daysLeft} /> : null}
     </StatusPill>
   );
 }

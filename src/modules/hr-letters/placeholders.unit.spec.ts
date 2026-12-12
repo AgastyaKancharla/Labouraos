@@ -71,7 +71,7 @@ describe('letter placeholders and renderer (HR wave 3)', () => {
       }
       expect(SEED_TEMPLATES.filter((t) => t.needsMoney).map((t) => t.key).sort()).toEqual(['appointment_letter', 'offer_letter']);
       expect(new Set(SEED_TEMPLATES.map((t) => t.key)).size).toBe(SEED_TEMPLATES.length);
-      expect(SEED_POLICIES.map((p) => p.key)).toHaveLength(10);
+      expect(SEED_POLICIES.map((p) => p.key)).toHaveLength(11);
       for (const p of SEED_POLICIES) expect(p.appliesTo.length).toBeGreaterThan(0);
     });
 
