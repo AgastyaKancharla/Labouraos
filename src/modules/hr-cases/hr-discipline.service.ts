@@ -20,6 +20,14 @@ export interface CaseActor {
   role: string;
 }
 
+/** Who may see a discipline case about `subject`: never the subject, and HR never one about an HR person (the CEO sees all). */
+export function canSeeDisciplineCase(actor: CaseActor, subject: { id: string; role: string } | undefined): boolean {
+  if (!subject) return false;
+  if (subject.id === actor.id) return false;
+  if (subject.role === 'hr' && actor.role !== 'ceo') return false;
+  return true;
+}
+
 const LIST_LIMIT = 300;
 
 const iso = (d: Date | null): string | null => (d ? d.toISOString() : null);
@@ -210,10 +218,7 @@ export class HrDisciplineService {
 
   /** HR sees no case about itself or about the HR person; the CEO sees all (the CEO is never the subject: CEO has no joining file). */
   private canSee(actor: CaseActor, subject: { id: string; role: string } | undefined): boolean {
-    if (!subject) return false;
-    if (subject.id === actor.id) return false;
-    if (subject.role === 'hr' && actor.role !== 'ceo') return false;
-    return true;
+    return canSeeDisciplineCase(actor, subject);
   }
 
   /** The case, for a step: it must exist and be visible to the actor. */

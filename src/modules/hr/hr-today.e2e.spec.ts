@@ -58,7 +58,7 @@ describe('HR Today (GET /hr/today)', () => {
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
 
-    for (const [role, key] of [['ceo', 'ceo'], ['hr', 'hr'], ['finance', 'finance'], ['manager', 'manager'], ['team_lead', 'team_lead'], ['quality_auditor', 'qa']] as const) {
+    for (const [role, key] of [['ceo', 'ceo'], ['hr', 'hr'], ['hr', 'hr2'], ['finance', 'finance'], ['manager', 'manager'], ['team_lead', 'team_lead'], ['quality_auditor', 'qa']] as const) {
       await makeStaff(role, key, dayFromToday(-100));
     }
     // Working and signed in today.
@@ -105,6 +105,9 @@ describe('HR Today (GET /hr/today)', () => {
     // Cases: a show-cause reply that is overdue, a grievance past due, a complaint routed to HR.
     await prisma.staffDisciplinaryCase.create({ data: { staffId: people.field.id, category: 'conduct', summary: 'Secret summary text', raisedByStaffId: people.hr.id, showCauseIssuedAt: dayFromToday(-6), replyDueAt: dayFromToday(-1) } });
     await prisma.staffGrievance.create({ data: { raisedByStaffId: people.agent.id, category: 'other', summary: 'Secret grievance text', ownerStaffId: people.hr.id, dueAt: dayFromToday(-1), createdByStaffId: people.hr.id } });
+    // The same kinds of case about another HR employee: the CEO's alone (HR must not see them, in a name, a date or a count).
+    await prisma.staffDisciplinaryCase.create({ data: { staffId: people.hr2.id, category: 'conduct', summary: 'Secret summary text', raisedByStaffId: people.ceo.id, showCauseIssuedAt: dayFromToday(-6), replyDueAt: dayFromToday(-2) } });
+    await prisma.staffGrievance.create({ data: { raisedByStaffId: people.agent.id, aboutStaffId: people.hr2.id, category: 'other', summary: 'Secret grievance text', ownerStaffId: people.ceo.id, dueAt: dayFromToday(-3), createdByStaffId: people.ceo.id } });
     const complaint = await prisma.complaint.create({ data: { code: `CP-T${stamp.slice(-8)}`, complainantKind: 'staff', category: 'other', channel: 'other', summary: 'Secret complaint text', routedTo: 'hr', loggedByStaffId: people.agent.id, ackDueAt: dayFromToday(1), dueAt: dayFromToday(5) } });
     cleanup.complaint = complaint.id;
 
@@ -268,6 +271,24 @@ describe('HR Today (GET /hr/today)', () => {
       expect(rowOf(body, 'complaints_open')).toMatchObject({ count: 1, people: [] });
     });
 
+    it('keeps cases about an HR employee from HR, and shows them to the CEO', async () => {
+      const hrView = await fetchToday('hr');
+      expect(namesOf(rowOf(hrView, 'discipline_overdue'))).toEqual([people.field.name]);
+      expect(JSON.stringify(hrView)).not.toContain(people.hr2.name);
+      expect(rowOf(hrView, 'grievances_open')).toMatchObject({ count: 1, detail: 1 });
+      const ceoView = await fetchToday('ceo');
+      expect(namesOf(rowOf(ceoView, 'discipline_overdue'))).toEqual([people.hr2.name, people.field.name]);
+      expect(rowOf(ceoView, 'discipline_overdue')?.count).toBe(2);
+      expect(rowOf(ceoView, 'grievances_open')).toMatchObject({ count: 2, detail: 2, tone: 'late' });
+    });
+
+    it('never shows a person a case about himself', async () => {
+      // hr2 is the subject of one discipline case and one grievance: both are hidden from hr2, the others stay.
+      const own = await fetchToday('hr2');
+      expect(namesOf(rowOf(own, 'discipline_overdue'))).toEqual([people.field.name]);
+      expect(rowOf(own, 'grievances_open')?.count).toBe(1);
+    });
+
     it('counts leave waiting more than 48 hours without names and leaves the owner account out', async () => {
       const row = rowOf(await fetchToday(), 'leave_waiting');
       expect(row).toMatchObject({ count: 1, detail: null, people: [], tone: 'info' });
@@ -305,6 +326,26 @@ describe('HR Today (GET /hr/today)', () => {
       expect(hiring.byStage.applied).toBeGreaterThanOrEqual(1);
       expect(hiring.openings).toBeGreaterThanOrEqual(1);
       expect(hiring.openSeats).toBeGreaterThanOrEqual(3);
+    });
+
+    it('counts someone as enrolled in the insurance only once a nominee is saved (the onboarding rule)', async () => {
+      const policy = await prisma.groupInsurancePolicy.create({ data: { insurer: 'Test Insurer', policyNumberEnc: 'enc', policyNumberLast4: '0000', sumInsuredPaise: 10_000_000, startsOn: dayFromToday(-200), renewsOn: dayFromToday(200), createdByStaffId: people.ceo.id } });
+      try {
+        const agentCover = await prisma.staffInsuranceMember.create({ data: { policyId: policy.id, staffId: people.agent.id, nomineeNameEnc: 'enc', coveredFrom: dayFromToday(-200), createdByStaffId: people.hr.id } });
+        const fieldCover = await prisma.staffInsuranceMember.create({ data: { policyId: policy.id, staffId: people.field.id, coveredFrom: dayFromToday(-200), createdByStaffId: people.hr.id } });
+        const before = rowOf(await fetchToday(), 'insurance_not_enrolled');
+        // A cover with no nominee is not enrolled: the field agent is still on the list, the agent is not.
+        await prisma.staffInsuranceMember.update({ where: { id: fieldCover.id }, data: { nomineeNameEnc: 'enc' } });
+        const after = rowOf(await fetchToday(), 'insurance_not_enrolled');
+        expect(before?.count).toBe((after?.count ?? 0) + 1);
+        expect(JSON.stringify(before)).not.toContain(people.agent.name);
+        expect(agentCover.id).toBeTruthy();
+        // No amount comes out: the sum insured stays with the CEO.
+        expect(JSON.stringify(before)).not.toMatch(/sumInsured|10000000/);
+      } finally {
+        await prisma.staffInsuranceMember.deleteMany({ where: { policyId: policy.id } });
+        await prisma.groupInsurancePolicy.delete({ where: { id: policy.id } });
+      }
     });
 
     it('names at most five people on a row but counts them all', async () => {

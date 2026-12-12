@@ -3,6 +3,9 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { ATTENDANCE_ROLES } from '../attendance/attendance.constants';
 import { OPEN_STATUSES as OPEN_COMPLAINT_STATUSES } from '../complaints/complaint-rules';
 import { pendingConfirmedPay } from '../hr-hiring/confirmed-pay';
+import { canSeeDisciplineCase } from '../hr-cases/hr-discipline.service';
+import { canSeeGrievance } from '../hr-cases/grievance-routing';
+import { loadLine } from '../hr-cases/reporting-line';
 import { HrHiringService } from '../hr-hiring/hr-hiring.service';
 import { INSURANCE_RENEWAL_REMINDER_DAYS, daysUntil } from '../hr-insurance/insurance-rules';
 import { HrPoliciesService } from '../hr-letters/hr-policies.service';
@@ -68,7 +71,11 @@ export class HrTodayService {
     private readonly reports: HrReportsService,
   ) {}
 
-  async today(now: Date): Promise<HrToday> {
+  /**
+   * `viewer` is who asked: discipline cases and grievances follow the same visibility rules as the HR case screens
+   * (a case about an HR person is the CEO's alone; nobody sees one about himself), applied before any count or name.
+   */
+  async today(now: Date, viewer: { id: string; role: string }): Promise<HrToday> {
     const today = istDate(now);
     const todayText = today.toISOString().slice(0, 10);
     const month = istMonth(now);
@@ -99,7 +106,7 @@ export class HrTodayService {
     });
     const startsAfterToday = (joinedOn: string | null) => joinedOn !== null && joinedOn > todayText;
 
-    const [profiles, docs, joinerRequests, onboarding, exits, certs, cal, confirmedPay, policyRows, templateRows, discipline, grievancesOpen, grievancesPastDue, complaintsOpen, leaveWaiting, trainingSummary, insurancePolicies, insuranceMembers, funnelCounts, openings, movement, absenteeism] = await Promise.all([
+    const [profiles, docs, joinerRequests, onboarding, exits, certs, cal, confirmedPay, policyRows, templateRows, discipline, grievanceRows, reportingLine, complaintsOpen, leaveWaiting, trainingSummary, insurancePolicies, insuranceMembers, funnelCounts, openings, movement, absenteeism] = await Promise.all([
       this.prisma.staffProfile.findMany({ where: { staffId: { in: liveIds } }, select: { staffId: true, probationEndsOn: true, confirmedOn: true, dlExpiry: true } }),
       this.prisma.staffDocument.findMany({
         where: { staffId: { in: liveIds }, expiresOn: { not: null, lte: addDays(today, PAPER_EXPIRY_WARN_DAYS) }, status: { in: ['received', 'verified'] } },
@@ -117,13 +124,14 @@ export class HrTodayService {
       this.prisma.hrPolicy.findMany({ select: { key: true, status: true } }),
       this.prisma.hrLetterTemplate.findMany({ select: { key: true, status: true } }),
       this.prisma.staffDisciplinaryCase.findMany({ where: { status: 'show_cause', replyDueAt: { lt: now } }, select: { staffId: true, replyDueAt: true } }),
-      this.prisma.staffGrievance.count({ where: { status: { in: ['open', 'in_progress'] } } }),
-      this.prisma.staffGrievance.count({ where: { status: { in: ['open', 'in_progress'] }, dueAt: { lt: now } } }),
+      this.prisma.staffGrievance.findMany({ where: { status: { in: ['open', 'in_progress'] } }, select: { aboutStaffId: true, ownerStaffId: true, dueAt: true } }),
+      loadLine(this.prisma),
       this.prisma.complaint.count({ where: { routedTo: 'hr', status: { in: [...OPEN_COMPLAINT_STATUSES] } } }),
       this.prisma.leaveRequest.count({ where: { status: 'pending', createdAt: { lt: leaveWaitingBefore(now) }, staff: { isOwnerAccount: false, role: { in: [...ATTENDANCE_ROLES] } } } }),
       this.training.summary(now),
       this.prisma.groupInsurancePolicy.findMany({ where: { status: 'active' }, select: { renewsOn: true } }),
-      this.prisma.staffInsuranceMember.findMany({ where: { coveredTo: null, policy: { status: 'active' } }, select: { staffId: true } }),
+      // Same rule as the onboarding step: enrolled only counts with a nominee saved.
+      this.prisma.staffInsuranceMember.findMany({ where: { coveredTo: null, nomineeNameEnc: { not: null }, policy: { status: 'active' } }, select: { staffId: true, coveredFrom: true } }),
       this.hiring.pipelineCounts(),
       this.prisma.hrOpening.findMany({ where: { status: 'approved' }, select: { id: true, headcount: true } }),
       this.reports.movement(month),
@@ -234,12 +242,15 @@ export class HrTodayService {
     const overdue: TodayPerson[] = [];
     for (const d of discipline) {
       const s = byId.get(d.staffId);
-      if (s) overdue.push(person(s, istDate(d.replyDueAt)));
+      if (s && canSeeDisciplineCase(viewer, s)) overdue.push(person(s, istDate(d.replyDueAt)));
     }
     rows.push(peopleRow('discipline_overdue', 'late', overdue));
 
     // 13 to 16: counts only (no names: a grievance or a complaint may name the person who raised it).
-    rows.push(countRow('grievances_open', grievancesPastDue > 0 ? 'late' : 'due', grievancesOpen, grievancesPastDue));
+    const lineById = new Map(reportingLine.map((l) => [l.id, l]));
+    const grievances = grievanceRows.filter((g) => canSeeGrievance(viewer, g.aboutStaffId ? (lineById.get(g.aboutStaffId) ?? null) : null, reportingLine, g.ownerStaffId));
+    const grievancesPastDue = grievances.filter((g) => g.dueAt.getTime() < now.getTime()).length;
+    rows.push(countRow('grievances_open', grievancesPastDue > 0 ? 'late' : 'due', grievances.length, grievancesPastDue));
     rows.push(countRow('complaints_open', 'due', complaintsOpen));
     rows.push(countRow('leave_waiting', 'info', leaveWaiting));
     rows.push(countRow('training_overdue', 'late', trainingSummary.overdue));
@@ -249,8 +260,13 @@ export class HrTodayService {
       const renewalDays = insurancePolicies.map((p) => daysUntil(p.renewsOn, today));
       const soonest = Math.min(...renewalDays);
       rows.push(countRow('insurance_renewal', soonest < 0 ? 'late' : 'info', renewalDays.filter((d) => d <= INSURANCE_RENEWAL_REMINDER_DAYS).length, soonest));
-      const covered = new Set(insuranceMembers.map((m) => m.staffId));
-      const notEnrolled = live.filter((s) => (CHECKLIST_ROLES as readonly string[]).includes(s.role) && !isJoiningSoon(s, today) && !covered.has(s.id));
+      // Enrolled = a cover with a nominee that starts on the joining day or earlier (as in the onboarding checklist).
+      const coveredFrom = new Map(insuranceMembers.map((m) => [m.staffId, m.coveredFrom]));
+      const enrolled = (s: StaffRow) => {
+        const from = coveredFrom.get(s.id);
+        return from !== undefined && (!s.joinedOn || from.getTime() <= s.joinedOn.getTime());
+      };
+      const notEnrolled = live.filter((s) => (CHECKLIST_ROLES as readonly string[]).includes(s.role) && !isJoiningSoon(s, today) && !enrolled(s));
       rows.push(peopleRow('insurance_not_enrolled', 'info', notEnrolled.map((s) => person(s, null))));
     }
 
