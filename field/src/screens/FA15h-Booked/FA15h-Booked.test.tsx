@@ -7,7 +7,7 @@ import BookedScreen from '.';
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
 
 describe('FA15h Interview booked', () => {
-  it('lists what happens next (messages sent, you attend, result by 8 PM, fee within 24 hours)', async () => {
+  it('lists what happens next (messages sent, you attend, owner gives the result, fee within 24 hours)', async () => {
     (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'iv-2' });
     const { route } = routeTable({
       '/screens/field-selling/interviews/iv-2': interview({ id: 'iv-2', status: 'offered', interviewType: 'at_shop', agentWillAttend: true, slotStartsAt: '2026-11-10T05:30:00Z', slotEndsAt: '2026-11-10T06:30:00Z' }),
@@ -18,7 +18,7 @@ describe('FA15h Interview booked', () => {
     expect(screen.getByTestId('booked')).toHaveTextContent('Interview booked · Tue 10 Nov, 11:00 AM');
     expect(screen.getByText('Manjunath gets the address and time by SMS and WhatsApp')).toBeTruthy();
     expect(screen.getByText('You attend and mark “candidate arrived”')).toBeTruthy();
-    await waitFor(() => screen.getByText('Owner records the result by 8:00 PM (OTP)'));
+    await waitFor(() => screen.getByText('Owner gives the result by OTP (in the app, or when we call)'));
     expect(screen.getByText('Selected → owner pays fee + GST within 24 hours')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('book-another'));
     expect(router.replace).toHaveBeenCalledWith('/businesses/candidates/biz-1?vacancyId=vac-1');

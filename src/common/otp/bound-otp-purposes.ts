@@ -14,3 +14,12 @@ export function interviewResultOtpPurpose(interviewId: string): string {
 export function ownerVisitOtpPurpose(assignmentId: string): string {
   return `owner_visit:${assignmentId}`;
 }
+
+/**
+ * Matchmaker console (12 Dec 2026): an office agent records the result. The code the owner reads out is bound to the interview AND to
+ * the exact details he was told (decision, salary, joining date, reason), so changing them after the owner saw the message
+ * makes his code useless: `details` is a short hash of those fields (interview-staff-result.service.ts).
+ */
+export function interviewStaffResultOtpPurpose(interviewId: string, details: string): string {
+  return `interview_result_staff:${interviewId}:${details}`;
+}

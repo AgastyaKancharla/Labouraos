@@ -145,6 +145,24 @@ describe('Team & access', () => {
     await waitFor(() => expect(api.calls('POST /staff')[0].body).toEqual(expect.objectContaining({ name: 'Kavya R', joinedOn: '2026-11-16' })));
   });
 
+  it('sets a call agent\'s lane from Edit, "All lists" clears it, and only call agents get the item (owner decision 12 Dec 2026)', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /ceo/team': teamResponse,
+      'PUT /staff/ca1/call-lane': { id: 'ca1', callLane: 'matchmaker' },
+    });
+    render(<Team />, '/ceo/team');
+    await screen.findByText('Deepa Nair');
+    const lead = screen.getByText('Ravi Shankar').closest('tr') as HTMLElement;
+    expect(within(lead).queryByRole('menuitem', { name: /call lane/i, hidden: true })).toBeNull();
+    const row = screen.getByText('Deepa Nair').closest('tr') as HTMLElement;
+    await userEvent.click(await menuItem(row, 'Edit', 'Call lane'));
+    const d = await dialog();
+    await userEvent.selectOptions(within(d).getByLabelText('Lane'), 'matchmaker');
+    await userEvent.click(within(d).getByRole('button', { name: 'Save lane' }));
+    await waitFor(() => expect(api.calls('PUT /staff/ca1/call-lane')[0]?.body).toEqual({ callLane: 'matchmaker' }));
+  });
+
   it('marks an owner account when inviting an agent and later, with the explanation (owner decision 14 Nov)', async () => {
     const api = mockApi({
       ...common,
@@ -769,7 +787,7 @@ describe('Audit, flags, privacy, system and notifications', () => {
   });
 });
 
-const policy = { id: 'p1', activationFeePaise: 49900, placementFeePercent: 50, gstPercent: 18, jobSeekerGuaranteeDays: 30, maxHits: 3, offerReplyHours: 48, interviewResultDeadline: '20:00', placementPaymentDueHours: 24, replacementWindowDays: 60, maxFreeReplacements: 2, replacementSearchDays: 15, noBypassMonths: 12, noBypassPenaltyPercent: 50, referralPayoutPaise: 20000, joiningRewardPaise: 20000, joiningRewardAfterDays: 30, callingHoursStart: '09:00', callingHoursEnd: '21:00', shiftStart: '09:30', shiftEnd: '18:30', productionHoursFullDay: 8, halfDayBelowHours: 4.5, dayToleranceMinutes: 10, lateGraceMinutes: 10, shortBreakMinutes: 15, lunchMinutes: 30, idleAfterMinutes: 10, casualLeavePerMonth: 1, emergencyLeavePerMonth: 1, financeBusinessRefundLimitPaise: 1500000, financeExpenseLimitPaise: 1000000, weeklyOffDays: [0], registrationLinkValidHours: 48, paymentOnlyLinkMinutes: 20, behindPaceStartDay: 8, behindPaceThresholdPercent: 80 };
+const policy = { id: 'p1', activationFeePaise: 49900, placementFeePercent: 50, gstPercent: 18, jobSeekerGuaranteeDays: 30, maxHits: 3, offerReplyHours: 48, placementPaymentDueHours: 24, replacementWindowDays: 60, maxFreeReplacements: 2, replacementSearchDays: 15, noBypassMonths: 12, noBypassPenaltyPercent: 50, referralPayoutPaise: 20000, joiningRewardPaise: 20000, joiningRewardAfterDays: 30, callingHoursStart: '09:00', callingHoursEnd: '21:00', shiftStart: '09:30', shiftEnd: '18:30', productionHoursFullDay: 8, halfDayBelowHours: 4.5, dayToleranceMinutes: 10, lateGraceMinutes: 10, shortBreakMinutes: 15, lunchMinutes: 30, idleAfterMinutes: 10, casualLeavePerMonth: 1, emergencyLeavePerMonth: 1, financeBusinessRefundLimitPaise: 1500000, financeExpenseLimitPaise: 1000000, weeklyOffDays: [0], registrationLinkValidHours: 48, paymentOnlyLinkMinutes: 20, behindPaceStartDay: 8, behindPaceThresholdPercent: 80 };
 
 describe('Pricing & policy', () => {
   it('shows every rule in force, schedules a change for a later date, sets the weekly day off and adds a holiday', async () => {

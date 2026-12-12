@@ -24,8 +24,7 @@ const clockText = (minute: number) => `${String(Math.floor(minute / 60)).padStar
 /**
  * 4 Dec (live test): Laboura Field offered in-person interview times up to 9 PM (the calling
  * hours). Interviews are walk-in, 10:30 AM–6:00 PM by default (Master Guide §6,
- * `PricingPolicy.walkInStart` / `walkInEnd`), and the owner's result is due by 8 PM the same
- * day, so an in-person interview at a set time lies inside that window: it starts no earlier
+ * `PricingPolicy.walkInStart` / `walkInEnd`), so an in-person interview at a set time lies inside that window: it starts no earlier
  * than `walkInStart` and its hour ends by `walkInEnd` (as phone interviews fit inside
  * PHONE_INTERVIEW_START–END). Returns the first and the last start time ("HH:mm"), or null when the
  * policy's times are unusable.

@@ -69,11 +69,11 @@ describe('FA16 fixes of 4 Dec 2026', () => {
     (useLocalSearchParams as jest.Mock).mockReturnValue({ id: 'iv-6' });
     const { route } = routeTable({
       '/screens/field-selling/interviews/iv-6': interview({ id: 'iv-6', resultDueAt: '2026-11-11T14:30:00Z' }),
-      // The settings never answer: the deadline must not depend on them.
+      // The settings never answer: this screen must not depend on them.
       '/screens/field-selling/settings': () => ({ status: 500, body: { message: 'down' } }),
     });
     await renderWithApp(<InterviewDayScreen />, { signedInAs: kiran, route });
-    expect(await screen.findByText('Owner records the result by 8:00 PM (OTP)')).toBeTruthy();
+    expect(await screen.findByText('Owner gives the result by OTP (in the app, or when we call)')).toBeTruthy();
     expect(screen.queryByTestId('resend-result-link')).toBeNull(); // no result request yet
   });
 
@@ -98,7 +98,7 @@ describe('FA16 fixes of 4 Dec 2026', () => {
       '/screens/field-selling/settings': settings,
     });
     await renderWithApp(<InterviewDayScreen />, { signedInAs: kiran, route });
-    await screen.findByText(/Owner records the result by/);
+    await screen.findByText(/Owner gives the result by OTP/);
     expect(screen.queryByTestId('resend-result-link')).toBeNull();
   });
 });

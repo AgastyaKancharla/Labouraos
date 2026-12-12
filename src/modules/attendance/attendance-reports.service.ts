@@ -172,7 +172,7 @@ export class AttendanceReportsService {
     });
     if (!staff) throw new NotFoundException('Staff account not found');
     const { from, to } = this.range(fromText, toText);
-    const rows = await this.days.rowsBetween(staffId, from, to);
+    const rows = await this.days.rowsBetween(staffId, from, to, actor);
     const totals = this.totals(rows);
     return {
       staff,

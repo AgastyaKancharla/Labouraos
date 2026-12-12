@@ -123,7 +123,7 @@ Replace the in-memory policy with a table. One row per version; the newest row w
 | jobSeekerGuaranteeDays | 30 |
 | offerReplyHours | 48 |
 | maxHits | 3 |
-| interviewResultDeadline | "20:00" — same day as the interview (walk-ins run 10:30–18:00) |
+| interviewResultDeadline | "20:00" — no longer read (12 Dec 2026): the 8 PM same-day rule is removed; the chase time is the constant in `interview-result-chase.ts` (next morning 10:30 IST). Column kept. |
 | interviewResultEscalateHours | 24 |
 | placementPaymentDueHours | 24 |
 | replacementWindowDays | 60 |
@@ -361,7 +361,7 @@ Rule: no candidate is shown to a business unless `verificationStatus = verified`
 | capturedChannel | **new** — field_visit, phone_call |
 
 ### `VacancyInterviewSlot` — new
-`vacancyId`, `startsAt`, `endsAt`, `capacity`. **Default (decided 2 Nov): walk-in, 10:30 AM to 6:00 PM** on the chosen day; fixed times are possible but not the default. The interview result is due by `interviewResultDeadline` (8:00 PM) the same day.
+`vacancyId`, `startsAt`, `endsAt`, `capacity`. **Default (decided 2 Nov): walk-in, 10:30 AM to 6:00 PM** on the chosen day; fixed times are possible but not the default. There is no result deadline for the owner (12 Dec 2026); staff chase from the next morning 10:30 IST (`resultDueAt`).
 
 ---
 
@@ -400,7 +400,7 @@ Unique: none — every showing is logged. The no-bypass window runs from the **f
 | result | string? | `selected`, `not_selected`, `candidate_no_show` |
 | resultReason | string? | closed list: skills, experience, communication, salary_expectation, not_suitable, other |
 | resultOtpRequestId | string? | the owner's OTP |
-| resultDueAt | datetime | 8:00 PM IST on the interview day (`interviewResultDeadline`) |
+| resultDueAt | datetime | The next morning 10:30 IST after the slot (12 Dec 2026; "staff chase from", `interview-result-chase.ts`; was 8:00 PM on the interview day) |
 | resultRecordedAt | datetime? | |
 | candidateCheckAnswer | string? | offered_yes, offered_no, no_answer — asked at the same time |
 | candidateCheckAt | datetime? | |
@@ -410,7 +410,7 @@ Rules:
 - `declined` → hit `offer_declined`. `no_reply` after documented attempts → hit `offer_no_reply`. `no_show` → hit `interview_no_show`. All three end the refund.
 - `result = not_selected` is never a hit, and that business is never shown that candidate again.
 - Owner says `not_selected` and candidate says `offered_yes` → `interview_result_mismatch` flag.
-- No result by `resultDueAt` → the agent is asked to call; no result 24 hours after the slot → `interview_result_overdue` flag to the team lead.
+- No result by `resultDueAt` (next morning 10:30 IST) → the agent is asked to call; no result 24 hours after the slot → `interview_result_overdue` flag to the team lead.
 
 ### `Placement` — changes
 | Column | Change |
@@ -601,6 +601,6 @@ Matches the "Suggested build order" in the code check doc. Each step is its own 
 ## 17. Open points for Agastya
 
 1. ~~Direct bank transfer~~ — **decided 2 Nov:** all money by UPI straight into the company current account (§10); a payment gateway only for card payments. Still open: which bank, and whether it offers a "UPI Collection API with real-time callback" (otherwise Finance matches by hand).
-2. ~~Interview slots~~ — **decided 2 Nov:** walk-in, 10:30 AM–6:00 PM by default (§6); result due by 8:00 PM the same day.
+2. ~~Interview slots~~ — **decided 2 Nov:** walk-in, 10:30 AM–6:00 PM by default (§6); no 8 PM rule since 12 Dec 2026 (chase from the next morning 10:30 IST).
 3. ~~Candidate's UPI for the joining reward~~ — **decided 2 Nov:** collected at joining, with the same name check.
 4. ~~Retention~~ — **decided 2 Nov:** 23 months after last activity; the lawyer can change the number later (§13).

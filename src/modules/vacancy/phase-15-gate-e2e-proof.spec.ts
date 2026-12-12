@@ -1,4 +1,5 @@
 import { INestApplication, Injectable } from '@nestjs/common';
+import { resultChaseFrom } from './interview-result-chase';
 import { payPageTokenByReference } from '../../test-support/pay-page';
 import { Test, TestingModule } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
@@ -347,6 +348,10 @@ describe('Phase 15 gate end-to-end proof', () => {
     expect(await prisma.jobSeekerHit.count({ where: { jobSeekerId: candidates[1].id, reason: 'offer_no_reply', interviewId: booked[1].id } })).toBe(1);
 
     const resultDueAt = await prisma.interview.findUniqueOrThrow({ where: { id: booked[2].id } }).then((row) => row.resultDueAt);
+    // 12 Dec 2026: the chase starts the next morning at 10:30 IST, never at 8 PM on the interview day.
+    expect(resultChaseFrom(slotEndsAt)).toEqual(resultDueAt);
+    clock.current = new Date(resultDueAt.getTime() - 60_000);
+    expect(await interviews.processResultDeadlines(clock.now())).toMatchObject({ dueNotices: 0, overdueFlags: 0, closed: 0 });
     clock.current = resultDueAt;
     expect(await interviews.processResultDeadlines(clock.now())).toMatchObject({ dueNotices: 1, overdueFlags: 0, closed: 0 });
     expect(await prisma.reviewFlag.count({ where: { kind: 'interview_result_due', subjectId: booked[2].id, status: 'open' } })).toBe(1);
