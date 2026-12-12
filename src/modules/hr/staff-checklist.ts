@@ -53,6 +53,7 @@ const DEFS: readonly Def[] = [
   { key: 'pf_enrolment', label: 'UAN active and KYC done (employee did it on UMANG; we keep only the UAN and KYC yes/no)', list: 'onboarding', kind: 'auto', allowNotNeeded: true, help: 'Mark it not needed while PF is off or does not apply.' },
   { key: 'esi_enrolment', label: 'ESI enrolment (ESI number recorded, within 10 days of joining)', list: 'onboarding', kind: 'auto', allowNotNeeded: true, help: 'Only if ESI applies to this person (the CA says who). Otherwise mark it not needed.' },
   { key: 'location_consent', label: 'Location policy signed (location only during the shift)', list: 'onboarding', kind: 'auto', roles: ['field_agent'], help: 'Signed on the policy sign-off once the CEO has approved the text.' },
+  { key: 'insurance_enrolled', label: 'Group accident insurance: enrolled, nominee recorded', list: 'onboarding', kind: 'auto', allowNotNeeded: true, help: 'Asked only while the company has an active group policy.' },
   { key: 'first_day_training', label: 'First-day training done', list: 'onboarding', kind: 'manual' },
   { key: 'police_check', label: 'Police check (only if the owner says yes)', list: 'onboarding', kind: 'manual', optional: true, allowNotNeeded: true },
   // ---------------------------------------------------------------- exit (plan 4.9)
@@ -62,6 +63,7 @@ const DEFS: readonly Def[] = [
   { key: 'access_removed', label: 'Access removed (TeleCMI entry and Cloudflare Access email)', list: 'exit', kind: 'manual', help: 'HR asks the CEO. Closing the account already ended all sign-ins.' },
   { key: 'final_pay_done', label: 'Final pay paid (within 2 working days of the last day)', list: 'exit', kind: 'manual' },
   { key: 'exit_letters_issued', label: 'Relieving and experience letters issued', list: 'exit', kind: 'manual' },
+  { key: 'insurance_ended', label: 'Group accident insurance cover ended', list: 'exit', kind: 'manual', allowNotNeeded: true, help: 'Asked only while the company has an active group policy.' },
   { key: 'documents_on_timer', label: 'Documents put on the deletion timer', list: 'exit', kind: 'manual' },
 ];
 
@@ -90,6 +92,10 @@ export interface ChecklistFacts {
   uanKycDone: boolean;
   /** A signed acceptance of the field location policy exists (`field_location_shift_only`). */
   locationConsentSigned: boolean;
+  /** The company has an active group accident policy (the insurance steps are asked only then). */
+  insurancePolicyActive: boolean;
+  /** The person has an active cover with a nominee recorded and no end date. */
+  insuranceEnrolled: boolean;
   hasEsiNumber: boolean;
   joiningFile: { required: number; done: number };
 }
@@ -220,6 +226,8 @@ export function buildChecklist(list: ChecklistList, facts: ChecklistFacts, store
             return facts.joiningFile.done >= facts.joiningFile.required;
           case 'pf_enrolment':
             return facts.hasUan && facts.uanKycDone;
+          case 'insurance_enrolled':
+            return facts.insuranceEnrolled;
           case 'location_consent':
             return facts.locationConsentSigned;
           case 'esi_enrolment':
@@ -238,7 +246,8 @@ export function buildChecklist(list: ChecklistList, facts: ChecklistFacts, store
       label: def.label,
       help: def.help ?? null,
       kind: def.kind,
-      required: !def.optional,
+      // The insurance steps are not asked of anyone while the company has no active group policy.
+      required: !def.optional && !((def.key === 'insurance_enrolled' || def.key === 'insurance_ended') && !facts.insurancePolicyActive),
       allowNotNeeded: Boolean(def.allowNotNeeded),
       needsDate: Boolean(def.needsDate),
       state,

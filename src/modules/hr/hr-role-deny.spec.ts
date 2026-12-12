@@ -34,6 +34,12 @@ const ADMITTED = [
   'GET /hr/checklists',
   'GET /hr/people/',
   'GET /hr/people/:id',
+  // Group accident insurance (11 Dec 2026): HR enrols people and records the nominee; only the CEO keeps the company policy.
+  'GET /hr/insurance/policies',
+  'GET /hr/people/:id/insurance',
+  'PUT /hr/people/:id/insurance',
+  'POST /hr/people/:id/insurance/end',
+  'POST /hr/people/:id/insurance/reveal',
   'PUT /hr/people/:id/profile',
   'PUT /hr/people/:id/documents/:kind',
   'POST /hr/people/:id/documents/:kind/file',
