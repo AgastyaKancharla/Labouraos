@@ -143,6 +143,21 @@ export const STAGE_MOVES: Record<string, string[]> = {
   withdrawn: [],
 };
 
+/**
+ * Stages the "Move to" list never offers. A candidate becomes Joined only when HR makes the login on New joiners
+ * (the server marks the candidate joined by itself, `hr-joiners.service.ts`); the server's own "joined" move
+ * (which needs a pasted staff id) stays for the API but is not a button.
+ */
+export const STAGES_NOT_PICKED_BY_HAND: readonly string[] = ['joined'];
+
+/** The moves HR can pick in the "Move to" list for a candidate at `stage`. */
+export function pickableMoves(stage: string): string[] {
+  return (STAGE_MOVES[stage] ?? []).filter((s) => !STAGES_NOT_PICKED_BY_HAND.includes(s));
+}
+
+/** Stages that ask for a reason (the server asks for `reasonCategory` on exactly these two). */
+export const STAGES_NEEDING_REASON: readonly string[] = ['rejected', 'withdrawn'];
+
 export const REASON_NAME: Record<string, string> = {
   not_suitable_skills: 'Skills not suitable',
   not_suitable_communication: 'Communication not suitable',
