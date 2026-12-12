@@ -145,6 +145,24 @@ describe('Team & access', () => {
     await waitFor(() => expect(api.calls('POST /staff')[0].body).toEqual(expect.objectContaining({ name: 'Kavya R', joinedOn: '2026-11-16' })));
   });
 
+  it('sets a call agent\'s lane from Edit, "All lists" clears it, and only call agents get the item (owner decision 12 Dec 2026)', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /ceo/team': teamResponse,
+      'PUT /staff/ca1/call-lane': { id: 'ca1', callLane: 'matchmaker' },
+    });
+    render(<Team />, '/ceo/team');
+    await screen.findByText('Deepa Nair');
+    const lead = screen.getByText('Ravi Shankar').closest('tr') as HTMLElement;
+    expect(within(lead).queryByRole('menuitem', { name: /call lane/i, hidden: true })).toBeNull();
+    const row = screen.getByText('Deepa Nair').closest('tr') as HTMLElement;
+    await userEvent.click(await menuItem(row, 'Edit', 'Call lane'));
+    const d = await dialog();
+    await userEvent.selectOptions(within(d).getByLabelText('Lane'), 'matchmaker');
+    await userEvent.click(within(d).getByRole('button', { name: 'Save lane' }));
+    await waitFor(() => expect(api.calls('PUT /staff/ca1/call-lane')[0]?.body).toEqual({ callLane: 'matchmaker' }));
+  });
+
   it('marks an owner account when inviting an agent and later, with the explanation (owner decision 14 Nov)', async () => {
     const api = mockApi({
       ...common,

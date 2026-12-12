@@ -135,6 +135,7 @@ function fakePrisma() {
     attendanceDay: table(DAY_DEFAULTS),
     leaveRequest: table(() => ({ paidDays: 0, unpaidDays: 0, half: null, approvedFromDate: null, approvedToDate: null, approvedDays: null })),
     leaveAccrual: table(),
+    staffProfile: table(),
     holiday: table(),
     $executeRaw: async () => 0,
     $transaction: async <T>(work: (tx: unknown) => Promise<T>) => work(prisma),

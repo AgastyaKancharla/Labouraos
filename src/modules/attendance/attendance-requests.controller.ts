@@ -37,6 +37,25 @@ export class AttendanceRequestsController {
     return this.requests.balanceFor(this.actor(req), staffId || req.user.sub);
   }
 
+  /** Menstrual leave (owner decision, 11 Dec 2026): her own declaration and this month's allowance. Never for anyone else. */
+  @Get('leave/menstrual')
+  @RequireRoles(...ATTENDANCE_STAFF)
+  menstrual(@Req() req: Authed) {
+    return this.requests.menstrualStatus(this.actor(req));
+  }
+
+  @Post('leave/menstrual/declare')
+  @RequireRoles(...ATTENDANCE_STAFF)
+  declareMenstrual(@Req() req: Authed, @Body() body: { confirm?: unknown }) {
+    return this.requests.declareMenstrual(this.actor(req), body ?? {});
+  }
+
+  @Post('leave/menstrual/withdraw')
+  @RequireRoles(...ATTENDANCE_STAFF)
+  withdrawMenstrual(@Req() req: Authed) {
+    return this.requests.withdrawMenstrual(this.actor(req));
+  }
+
   @Post('corrections')
   @RequireRoles(...ATTENDANCE_STAFF)
   requestCorrection(

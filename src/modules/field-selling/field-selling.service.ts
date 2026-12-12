@@ -41,6 +41,7 @@ import { testModeFields } from '../../common/otp/otp-test-mode';
 import { interviewResultOtpPurpose } from '../../common/otp/bound-otp-purposes';
 import { BOOKED_SLOT_MINUTES, PHONE_INTERVIEW_END, PHONE_INTERVIEW_START, inPersonStartWindow, insideInPersonWindow, isInPersonType } from './in-person-window';
 import { joiningDateText } from '../placement/joining-text';
+import { RESULT_SOURCE_FIELD_OTP } from '../vacancy/interview-result-source';
 
 export interface SellingActor {
   id: string;
@@ -581,6 +582,7 @@ export class FieldSellingService {
       otpRequestId: body.otpRequestId,
       recordedByStaffId: actor.id,
       reason: 'Owner confirmed in the shop by OTP on his own phone',
+      source: RESULT_SOURCE_FIELD_OTP,
     });
     const placement = result.placement as { id: string; code: string; placementFee: number; gstAmount: number; status: string } | null;
     return {

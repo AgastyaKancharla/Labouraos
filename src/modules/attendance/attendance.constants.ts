@@ -93,6 +93,7 @@ export const ATTENDANCE_SETTING_KEYS = [
   'idleAfterMinutes',
   'casualLeavePerMonth',
   'emergencyLeavePerMonth',
+  'menstrualLeavePerMonth',
   'refundPriorityWindowDays',
   'weeklyOffDays',
 ] as const;
