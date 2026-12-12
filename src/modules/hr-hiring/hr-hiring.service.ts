@@ -186,7 +186,31 @@ export class HrHiringService {
       orderBy: { createdAt: 'desc' },
       take: LIST_LIMIT,
     });
-    return { total: rows.length, rows: rows.map((r) => this.candidateView(r)) };
+    const logins = await this.sameNameLogins(rows.filter((r) => r.stage === 'offer_accepted'));
+    return { total: rows.length, rows: rows.map((r) => ({ ...this.candidateView(r), possibleLogin: logins.get(r.id) ?? null })) };
+  }
+
+  /**
+   * For candidates who accepted the offer: a login that already exists for the same name and role (made on Team & Access,
+   * not linked to the candidate). Only a hint so nobody makes a second login; the two are never linked by themselves.
+   */
+  private async sameNameLogins(rows: { id: string; name: string; role: string }[]): Promise<Map<string, { id: string; code: string }>> {
+    const out = new Map<string, { id: string; code: string }>();
+    if (rows.length === 0) return out;
+    const key = (role: string, name: string) => `${role}:${name.trim().replace(/\s+/g, ' ').toLowerCase()}`;
+    const found = await this.prisma.staff.findMany({
+      where: { status: { not: 'deactivated' }, OR: rows.map((r) => ({ role: r.role, name: { equals: r.name.trim(), mode: 'insensitive' as const } })) },
+      select: { id: true, code: true, name: true, role: true },
+      orderBy: { createdAt: 'asc' },
+      take: LIST_LIMIT,
+    });
+    const byKey = new Map<string, { id: string; code: string }>();
+    for (const s of found) if (!byKey.has(key(s.role, s.name))) byKey.set(key(s.role, s.name), { id: s.id, code: s.code });
+    for (const r of rows) {
+      const hit = byKey.get(key(r.role, r.name));
+      if (hit) out.set(r.id, hit);
+    }
+    return out;
   }
 
   async createCandidate(body: Record<string, unknown>, actor: Actor, now: Date) {

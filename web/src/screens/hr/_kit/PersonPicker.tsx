@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { SelectField } from '../../../components/fields';
 import { api } from '../../../lib/api/client';
-import { ROLE_NAME, type HrPeopleResponse } from './people';
+import { type HrPeopleResponse } from './people';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /** Choose one person from GET /hr/people (everyone with a joining file; never the CEO's own record). */
 export function PersonPicker({ value, onChange, label = 'Person' }: { value: string; onChange: (id: string) => void; label?: string }) {
@@ -12,7 +13,7 @@ export function PersonPicker({ value, onChange, label = 'Person' }: { value: str
       value={value}
       onChange={onChange}
       placeholder={query.isPending ? 'Loading…' : 'Choose a person'}
-      options={(query.data?.rows ?? []).map((r) => ({ value: r.id, label: `${r.name} · ${r.code} · ${ROLE_NAME[r.role] ?? r.role}` }))}
+      options={(query.data?.rows ?? []).map((r) => ({ value: r.id, label: `${r.name} · ${r.code} · ${staffRoleLabel(r.role)}` }))}
     />
   );
 }

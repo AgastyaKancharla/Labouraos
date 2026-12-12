@@ -7,7 +7,8 @@ import { api } from '../../../lib/api/client';
 import { formatDateIST } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { FormAction } from './kit';
-import { STAFF_ROLE, monthName } from './payroll';
+import { monthName } from './payroll';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 interface StaffSalaryRow {
   staffId: string;
@@ -37,7 +38,7 @@ export function MonthlyPay({ months, canEdit }: { months: string[]; canEdit: boo
   const columns = useMemo<Column<StaffSalaryRow>[]>(() => {
     const cols: Column<StaffSalaryRow>[] = [
       { key: 'name', header: 'Name', cell: (r) => <><span className="fin-strong">{r.name}</span><span className="fin-sub">{r.staffCode}</span></>, csv: (r) => r.name, sortValue: (r) => r.name, filter: 'text', filterValue: (r) => `${r.name} ${r.staffCode}` },
-      { key: 'role', header: 'Role', cell: (r) => STAFF_ROLE[r.role] ?? r.role, csv: (r) => STAFF_ROLE[r.role] ?? r.role },
+      { key: 'role', header: 'Role', cell: (r) => staffRoleLabel(r.role), csv: (r) => staffRoleLabel(r.role) },
       { key: 'joined', header: 'Joined', cell: (r) => (r.joinedOn ? formatDateIST(`${r.joinedOn}T00:00:00+05:30`) : <span className="fin-sub">First login</span>), csv: (r) => r.joinedOn, hideOnPhone: true },
       { key: 'pay', header: 'Monthly pay', cell: (r) => (r.monthlyPaise === null ? <StatusPill tone="warn">Not set</StatusPill> : formatINR(r.monthlyPaise)), csv: (r) => (r.monthlyPaise === null ? '' : r.monthlyPaise / 100), sortValue: (r) => r.monthlyPaise ?? -1 },
       {

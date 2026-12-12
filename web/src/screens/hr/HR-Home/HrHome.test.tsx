@@ -23,6 +23,7 @@ const today = (over: Partial<HrToday> = {}): HrToday => ({
   byRole: [
     { role: 'call_agent', working: 6, notSignedInYet: 1 },
     { role: 'field_agent', working: 3, notSignedInYet: 1 },
+    { role: 'quality_auditor', working: 1, notSignedInYet: 0 },
   ],
   attendance: { signedIn: 5, onLeave: 1, notIn: 2, off: 1 },
   hiring: { openings: 2, openSeats: 4, byStage: { applied: 6, screening: 4, interview: 2, selected: 1, offer_sent: 1, offer_accepted: 0, joined: 0, rejected: 3 } },
@@ -147,6 +148,8 @@ describe('HR-Home: Today page', () => {
     expect(screen.getByRole('link', { name: /Left this month/ })).toHaveAttribute('href', '/hr/people?status=deactivated&filter=left_this_month');
     const roles = screen.getByRole('table', { name: 'Headcount by role' });
     expect(within(roles).getByRole('row', { name: /Call agent 6 1/ })).toBeInTheDocument();
+    expect(within(roles).getByRole('row', { name: /Quality auditor 1 0/ })).toBeInTheDocument();
+    expect(within(roles).queryByText('quality_auditor')).toBeNull();
     expect(screen.getByText('4.5%')).toBeInTheDocument();
     expect(screen.getByText('Absenteeism').closest('div')).toHaveTextContent('—');
     expect(screen.getByRole('link', { name: 'Open HR numbers' })).toHaveAttribute('href', '/hr/reports');

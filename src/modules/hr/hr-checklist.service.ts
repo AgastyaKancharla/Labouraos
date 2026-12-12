@@ -255,7 +255,7 @@ export class HrChecklistService {
   /** Both lists for each person, from a handful of queries (not one per person). */
   private async viewsFor(people: PersonRow[], now: Date): Promise<Map<string, Record<ChecklistList, ChecklistView>>> {
     const ids = people.map((p) => p.id);
-    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned, certified, insurancePolicy, insuranceMembers] = await Promise.all([
+    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned, certified, insurancePolicy, insuranceMembers, candidates] = await Promise.all([
       this.prisma.staffDocument.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, kind: true, status: true, note: true, expiresOn: true, checkedAt: true } }),
       this.prisma.staffProfile.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, dateOfBirth: true, emergencyNameEnc: true, emergencyPhoneEnc: true, uan: true, uanKycDone: true, esiNumber: true } }),
       this.prisma.staffDevice.findMany({ where: { staffId: { in: ids }, status: 'approved' }, select: { staffId: true } }),
@@ -267,6 +267,8 @@ export class HrChecklistService {
       this.prisma.hrCertification.findMany({ where: { staffId: { in: ids }, status: 'passed' }, select: { staffId: true } }).then((rows) => new Set(rows.map((r) => r.staffId))),
       this.prisma.groupInsurancePolicy.count({ where: { status: 'active' } }),
       this.prisma.staffInsuranceMember.findMany({ where: { staffId: { in: ids }, coveredTo: null, nomineeNameEnc: { not: null }, policy: { status: 'active' } }, select: { staffId: true, coveredFrom: true } }),
+      // A candidate who accepted the offer and then joined is linked to the staff record (`joinedStaffId`).
+      this.prisma.hrCandidate.findMany({ where: { joinedStaffId: { in: ids } }, select: { joinedStaffId: true } }),
     ]);
     const docsBy = new Map<string, DocRow[]>();
     for (const d of docs) docsBy.set(d.staffId, [...(docsBy.get(d.staffId) ?? []), d]);
@@ -274,6 +276,7 @@ export class HrChecklistService {
     const deviceSet = new Set(devices.map((d) => d.staffId));
     const bankSet = new Set(banks.map((b) => b.staffId));
     const routingSet = new Set(routing.map((r) => r.id));
+    const fromCandidate = new Set(candidates.flatMap((c) => (c.joinedStaffId ? [c.joinedStaffId] : [])));
     const storedBy = new Map<string, StoredStep[]>();
     for (const s of stored) storedBy.set(`${s.staffId}:${s.list}`, [...(storedBy.get(`${s.staffId}:${s.list}`) ?? []), s]);
 
@@ -298,6 +301,7 @@ export class HrChecklistService {
         insurancePolicyActive: insurancePolicy > 0,
         insuranceEnrolled: insuredFrom.has(p.id) && (!p.joinedOn || (insuredFrom.get(p.id) as Date).getTime() <= p.joinedOn.getTime()),
         hasEsiNumber: Boolean(profile?.esiNumber),
+        offerAcceptedByCandidate: fromCandidate.has(p.id),
         joiningFile: { required: file.requiredCount, done: file.requiredDone },
       };
       out.set(p.id, {

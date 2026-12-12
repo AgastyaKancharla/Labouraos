@@ -244,4 +244,23 @@ describe('Match: the real line of a payment whose credit was voided (Codex P1)',
     await userEvent.click(screen.getByRole('button', { name: 'Link the credit' }));
     await waitFor(() => expect(api.calls('POST /finance/bank-credits/c9/relink-voided')[0]?.body).toEqual({ paymentId: 'p1' }));
   });
+
+  it('names every role in words on the salary accounts list (quality auditor, HR), never the code', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/staff-salary-accounts': {
+        rows: [
+          { staffId: 's3', code: 'QA-00001', name: 'Qura', role: 'quality_auditor', active: true, account: null },
+          { staffId: 's4', code: 'HR-00001', name: 'Hema', role: 'hr', active: true, account: null },
+        ],
+      },
+    });
+    signInAs('finance');
+    renderScreen(<Salaries />, { portal: 'finance', path: '/finance/salaries', now: NOW });
+    expect(await screen.findByText('QA-00001 · Qura')).toBeInTheDocument();
+    expect(screen.getByText('Quality auditor')).toBeInTheDocument();
+    expect(screen.getAllByText('HR').length).toBeGreaterThan(0);
+    expect(screen.queryByText('quality_auditor')).toBeNull();
+    expect(screen.queryByText('hr')).toBeNull();
+  });
 });

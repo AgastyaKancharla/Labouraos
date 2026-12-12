@@ -13,8 +13,9 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST } from '../../../lib/format/date';
 import { GRIEVANCE_STATUS_NAME, OUTCOME_NAME, type Grievance, type GrievanceList } from '../_kit/cases';
-import { ROLE_NAME, type HrPeopleResponse } from '../_kit/people';
+import { type HrPeopleResponse } from '../_kit/people';
 import { useAuth } from '../../../auth/AuthProvider';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /**
  * HR-Grievances (HR cases, plan PR 26) on /hr/grievances: a staff complaint with an owner and a due date.
@@ -82,7 +83,7 @@ export default function HrGrievances() {
   ];
 
   const mine = Boolean(selected && me && selected.owner?.id === me.id);
-  const options = (people.data?.rows ?? []).map((p) => ({ value: p.id, label: `${p.name} (${ROLE_NAME[p.role] ?? p.role})` }));
+  const options = (people.data?.rows ?? []).map((p) => ({ value: p.id, label: `${p.name} (${staffRoleLabel(p.role)})` }));
 
   if (query.isError && !query.data) {
     return (

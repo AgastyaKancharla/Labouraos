@@ -10,10 +10,11 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatINR } from '../../../lib/format/money';
 import { JoinerForm } from './JoinerForm';
-import { JOINER_ROLE_NAME, JOINER_STATUS_NAME, joinerNeedsPay, payPairProblem, type CreatedLogin, type HrJoinerRow } from './joiners';
+import { JOINER_STATUS_NAME, joinerNeedsPay, mayMakeJoinerRole, payPairProblem, type CreatedLogin, type HrJoinerRow } from './joiners';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 const payText = (r: HrJoinerRow) =>
-  !joinerNeedsPay(r.role) ? 'No pay (auditor)' : r.probationPaise != null && r.confirmedPaise != null ? `${formatINR(r.probationPaise)} then ${formatINR(r.confirmedPaise)}` : 'Pay not set yet';
+  !joinerNeedsPay(r.role) ? 'No pay on the salary sheet' : r.probationPaise != null && r.confirmedPaise != null ? `${formatINR(r.probationPaise)} then ${formatINR(r.confirmedPaise)}` : 'Pay not set yet';
 
 const NEW_LOGINS_SHOWN = 10;
 
@@ -62,6 +63,8 @@ function PayCard({ row, onDone }: { row: HrJoinerRow; onDone: () => void }) {
  * and the list of joiners with who made each one. `canTurnDown` adds the CEO's "Turn down" button; `extra` is shown after the list.
  */
 export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra }: { canTurnDown?: boolean; showNewLogins?: boolean; extra?: ReactNode }) {
+  // Only the CEO has the "Turn down" button, so it also says who is looking: the CEO may make an HR login, HR may not.
+  const isCeo = canTurnDown;
   const toast = useToast();
   const queryClient = useQueryClient();
   const [created, setCreated] = useState<CreatedLogin | null>(null);
@@ -81,10 +84,10 @@ export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra
   const reject = useMutation({ mutationFn: (id: string) => api.post(`/hr/joiners/${id}/reject`), onSuccess: refresh, onError });
   const rows = list.data?.rows;
   const open = (r: HrJoinerRow) => r.status === 'requested' || r.status === 'approved';
-  const canMake = (r: HrJoinerRow) => r.status === 'approved' || (r.status === 'requested' && !joinerNeedsPay(r.role));
+  const canMake = (r: HrJoinerRow) => mayMakeJoinerRole(r.role, isCeo) && (r.status === 'approved' || (r.status === 'requested' && !joinerNeedsPay(r.role)));
   const columns: Column<HrJoinerRow>[] = [
     { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => r.name, csv: (r) => r.name },
-    { key: 'role', header: 'Role', cell: (r) => JOINER_ROLE_NAME[r.role] ?? r.role },
+    { key: 'role', header: 'Role', cell: (r) => staffRoleLabel(r.role) },
     { key: 'boss', header: 'Reports to', cell: (r) => r.reportsToName ?? '—' },
     { key: 'joinedOn', header: 'Joins on', cell: (r) => r.joinedOn },
     { key: 'pay', header: 'Pay', cell: payText },
@@ -100,15 +103,19 @@ export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra
               <Button size="compact" aria-label={`Create login for ${r.name}`} disabled={make.isPending} onClick={() => make.mutate(r.id)}>
                 Create login
               </Button>
+            ) : !mayMakeJoinerRole(r.role, isCeo) ? (
+              <span>The CEO makes this login</span>
             ) : null}
             {joinerNeedsPay(r.role) ? (
               <Button size="compact" variant="secondary" aria-label={`${r.payApproved ? 'Change' : 'Set'} pay for ${r.name}`} onClick={() => setEditing(r)}>
                 {r.payApproved ? 'Change pay' : 'Set pay'}
               </Button>
             ) : null}
-            <Button size="compact" variant="secondary" aria-label={`Cancel request for ${r.name}`} disabled={cancel.isPending} onClick={() => cancel.mutate(r.id)}>
-              Cancel
-            </Button>
+            {mayMakeJoinerRole(r.role, isCeo) ? (
+              <Button size="compact" variant="secondary" aria-label={`Cancel request for ${r.name}`} disabled={cancel.isPending} onClick={() => cancel.mutate(r.id)}>
+                Cancel
+              </Button>
+            ) : null}
             {canTurnDown ? (
               <Button size="compact" variant="secondary" aria-label={`Turn down ${r.name}`} disabled={reject.isPending} onClick={() => reject.mutate(r.id)}>
                 Turn down
@@ -135,7 +142,7 @@ export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra
           </Button>
         </Card>
       ) : null}
-      <JoinerForm onLoginCreated={setCreated} />
+      <JoinerForm asCeo={isCeo} onLoginCreated={setCreated} />
       {editing ? <PayCard key={editing.id} row={editing} onDone={() => setEditing(null)} /> : null}
       <DataTable caption="Joiners" columns={columns} rows={rows} rowKey={(r) => r.id} loading={list.isPending} error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} emptyTitle="No joiners yet" emptyBody="Add a joiner above." pageSize={25} />
       {showNewLogins ? (
@@ -146,7 +153,7 @@ export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra
             <ul>
               {newLogins.map((r) => (
                 <li key={r.id}>
-                  {r.name} ({JOINER_ROLE_NAME[r.role] ?? r.role}), made by {r.loginCreatedByName ?? 'HR'}, pay {payText(r)}
+                  {r.name} ({staffRoleLabel(r.role)}), made by {r.loginCreatedByName ?? 'HR'}, pay {payText(r)}
                 </li>
               ))}
             </ul>

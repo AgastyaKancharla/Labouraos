@@ -18,8 +18,9 @@ import { ChecklistCard } from '../_kit/ChecklistCard';
 import { Week1Panel } from '../_kit/Week1Panel';
 import { formatDateIST } from '../../../lib/format/date';
 import { InsurancePanel } from '../_kit/InsurancePanel';
-import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
+import { STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
 import { CALL_TRACK_NAME } from '../_kit/hiring';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /**
  * HR-Person (HR wave 1d) on GET /hr/people/:id: the staff master, the HR profile and the joining file.
@@ -258,7 +259,7 @@ export default function HrPerson() {
       <TopBar
         eyebrow="HR"
         title={s?.name ?? 'Person'}
-        subtitle={s ? `${s.code} · ${ROLE_NAME[s.role] ?? s.role} · ${STATUS_NAME[s.status] ?? s.status}` : undefined}
+        subtitle={s ? `${s.code} · ${staffRoleLabel(s.role)} · ${STATUS_NAME[s.status] ?? s.status}` : undefined}
         back={{ to: to('HR-People'), label: 'People' }}
         showSearch={false}
       />

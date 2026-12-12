@@ -7,6 +7,8 @@ import { AppModule } from '../../app.module';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PayrollService } from '../finance/payroll.service';
+import { HrChecklistService } from '../hr/hr-checklist.service';
+import { PricingService } from '../pricing/pricing.service';
 import { StaffService } from '../staff/staff.service';
 
 const PROBATION = 1200000;
@@ -315,6 +317,79 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     const res = await request(server()).post(`/hr/joiners/${byCeo.body.id}/create-login`).set(as('ceo')).expect(201);
     createdStaffIds.push(res.body.staff.id);
     expect(await prisma.staffSalary.findFirst({ where: { staffId: res.body.staff.id } })).toMatchObject({ setByStaffId: people.ceo.id });
+  });
+
+  /** The onboarding list of one person; the due-date calendar needs a pricing policy, which a fresh test database may not have. */
+  async function onboardingOf(staffId: string) {
+    const spy = jest.spyOn(app.get(PricingService), 'current').mockResolvedValue({ weeklyOffDays: [0] } as never);
+    try {
+      return await app.get(HrChecklistService).forPerson(staffId, 'onboarding', new Date());
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it('an accepted HR candidate: HR is refused everywhere, the CEO makes the login from the candidate, the candidate becomes Joined and "Offer accepted" ticks itself', async () => {
+    const candidate = await prisma.hrCandidate.create({ data: { name: `Hira Devi ${stamp}`, role: 'hr', source: 'walk_in', stage: 'offer_accepted', createdByStaffId: people.hr.id } });
+    candidateIds.push(candidate.id);
+    const hrBody = { candidateId: candidate.id, reportsToId: people.ceo.id, joinedOn: '2026-12-15' };
+    // HR may not make an HR login: refused at the request and at the boss picker (policy unchanged).
+    await request(server()).post('/hr/joiners').set(as('hr')).send(hrBody).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Hira Typed ${stamp}`, role: 'hr', reportsToId: people.ceo.id, joinedOn: '2026-12-15' }).expect(400);
+    await request(server()).get('/hr/joiners/bosses?role=hr').set(as('hr')).expect(400);
+    await request(server()).post('/hr/joiners').set(as('hr')).send({ ...hrBody, role: 'ceo' }).expect(400);
+    // Nobody else may use the CEO's way in either.
+    for (const key of ['finance', 'manager', 'team_lead', 'agent']) await request(server()).post('/hr/joiners').set(as(key)).send(hrBody).expect(403);
+    expect(await prisma.hrJoinerRequest.count({ where: { candidateId: candidate.id } })).toBe(0);
+
+    // The CEO can: the boss picker offers the CEO, the request is saved (an HR login has no pay on the salary sheet).
+    const bosses = await request(server()).get('/hr/joiners/bosses?role=hr').set(as('ceo')).expect(200);
+    expect(bosses.body.bossRole).toBe('ceo');
+    expect(bosses.body.rows.map((r: { id: string }) => r.id)).toContain(people.ceo.id);
+    await request(server()).post('/hr/joiners').set(as('ceo')).send({ ...hrBody, reportsToId: people.manager.id }).expect(400);
+    await request(server()).post('/hr/joiners').set(as('ceo')).send({ ...hrBody, ...pay }).expect(400);
+    const made = await request(server()).post('/hr/joiners').set(as('ceo')).send(hrBody).expect(201);
+    requestIds.push(made.body.id);
+    expect(made.body).toMatchObject({ role: 'hr', status: 'requested', needsPay: false, candidateId: candidate.id, reportsToId: people.ceo.id });
+    // HR may look at the list but cannot close the request or make its login; nothing changes.
+    await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')).expect(403);
+    await request(server()).post(`/hr/joiners/${made.body.id}/cancel`).set(as('hr')).expect(403);
+    expect((await prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id: made.body.id } })).status).toBe('requested');
+    expect(await prisma.staff.count({ where: { name: `Hira Devi ${stamp}` } })).toBe(0);
+
+    const res = await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('ceo')).expect(201);
+    createdStaffIds.push(res.body.staff.id);
+    expect(res.body).toMatchObject({ payPending: false, staff: { role: 'hr' } });
+    const staff = await prisma.staff.findUniqueOrThrow({ where: { id: res.body.staff.id } });
+    expect(staff).toMatchObject({ role: 'hr', reportsToId: people.ceo.id, tempPasswordIssuedByStaffId: people.ceo.id });
+    expect(await prisma.staffSalary.count({ where: { staffId: staff.id } })).toBe(0);
+    expect(await prisma.hrCandidate.findUniqueOrThrow({ where: { id: candidate.id } })).toMatchObject({ stage: 'joined', joinedStaffId: staff.id });
+    // The picker no longer lists the candidate, and a second login is refused.
+    await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('ceo')).expect(409);
+    await request(server()).post('/hr/joiners').set(as('ceo')).send(hrBody).expect(409);
+    // Bug 7: the onboarding step "Offer accepted" ticks itself for a person who came from a candidate.
+    const view = await onboardingOf(staff.id);
+    expect(view.steps.find((st) => st.key === 'offer_accepted')?.state).toBe('done');
+    const nextOpen = view.steps.find((st) => st.required && st.state === 'open');
+    expect(nextOpen?.key).not.toBe('offer_accepted');
+  });
+
+  it('a login already made on Team & Access for the same name is only shown as a hint on the candidate: nothing is linked by itself', async () => {
+    const other = await makeStaff('call_agent', 'dupname');
+    const candidate = await prisma.hrCandidate.create({ data: { name: ` ${other.name.toUpperCase()} `, role: 'call_agent', source: 'walk_in', stage: 'offer_accepted', createdByStaffId: people.hr.id } });
+    const differentRole = await prisma.hrCandidate.create({ data: { name: other.name, role: 'field_agent', source: 'walk_in', stage: 'offer_accepted', createdByStaffId: people.hr.id } });
+    const earlier = await prisma.hrCandidate.create({ data: { name: other.name, role: 'call_agent', source: 'walk_in', stage: 'interview', createdByStaffId: people.hr.id } });
+    candidateIds.push(candidate.id, differentRole.id, earlier.id);
+    const list = await request(server()).get('/hr/hiring/candidates?stage=offer_accepted').set(as('hr')).expect(200);
+    const find = (id: string) => list.body.rows.find((r: { id: string }) => r.id === id);
+    expect(find(candidate.id).possibleLogin).toEqual({ id: other.id, code: other.code });
+    expect(find(differentRole.id).possibleLogin).toBeNull();
+    const all = await request(server()).get('/hr/hiring/candidates').set(as('hr')).expect(200);
+    expect(all.body.rows.find((r: { id: string }) => r.id === earlier.id).possibleLogin).toBeNull();
+    // Never linked by itself.
+    expect(await prisma.hrCandidate.findUniqueOrThrow({ where: { id: candidate.id } })).toMatchObject({ stage: 'offer_accepted', joinedStaffId: null });
+    const view = await onboardingOf(other.id);
+    expect(view.steps.find((st) => st.key === 'offer_accepted')?.state).toBe('open');
   });
 
   async function joinerWithLogin(label: string) {

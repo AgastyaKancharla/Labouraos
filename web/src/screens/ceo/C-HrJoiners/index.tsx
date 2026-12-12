@@ -52,7 +52,7 @@ function ConfirmedPayCard() {
 export default function CHrJoiners() {
   return (
     <div className="lb-page">
-      <TopBar eyebrow="CEO" title="New joiners" subtitle="HR adds joiners and makes their logins; nothing waits for you. You can add one yourself, change the pay until the login is made, and see every new login below." showSearch={false} />
+      <TopBar eyebrow="CEO" title="New joiners" subtitle="HR adds joiners and makes their logins; nothing waits for you, except HR and CEO logins: only you make those, here. You can add one yourself, change the pay until the login is made, and see every new login below." showSearch={false} />
       <ConfirmedPayCard />
       <JoinersBoard canTurnDown showNewLogins />
     </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import HrJoiners from './index';
@@ -142,4 +142,73 @@ describe('Add a joiner screens', () => {
     await screen.findByText('Ravi Kumar');
     expect(screen.queryByRole('button', { name: /Turn down/ })).toBeNull();
   });
+
+  const cand = (over: Record<string, unknown> = {}) => ({ id: 'c1', openingId: null, name: 'ZTEST HR 1', role: 'hr', source: 'walk_in', stage: 'offer_accepted', reasonCategory: null, phoneLast4: null, consentGiven: true, deleteAfter: null, joinedStaffId: null, createdAt: '2026-12-10T00:00:00Z', ...over });
+
+  it('HR is not offered an accepted HR candidate: a plain line says the CEO makes HR and CEO logins, and no raw code shows', async () => {
+    signInAs('hr');
+    mockApi({
+      'GET /hr/joiners': { rows: [] },
+      'GET /hr/hiring/candidates': { rows: [cand(), cand({ id: 'c2', name: 'Asha Rao', role: 'call_agent' })] },
+      'GET /hr/joiners/bosses': bosses('team_lead', [{ id: 't1', name: 'Team Lead One' }]),
+    });
+    renderScreen(<HrJoiners />, { portal: 'hr', path: '/hr/joiners' });
+    expect(await screen.findByText(/HR and CEO logins are made by the CEO\./)).toHaveTextContent('Waiting for the CEO: ZTEST HR 1 (HR)');
+    const picker = screen.getByLabelText(/Candidate who accepted the offer/);
+    expect(within(picker).getByRole('option', { name: 'Asha Rao (Call agent)' })).toBeInTheDocument();
+    expect(within(picker).queryByRole('option', { name: /ZTEST HR 1/ })).toBeNull();
+    expect(screen.queryByText(/\(hr\)/)).toBeNull();
+    // The role list a typed name uses has no HR for HR.
+    expect(within(screen.getByLabelText('Role')).queryByRole('option', { name: 'HR' })).toBeNull();
+  });
+
+  it('a candidate who has a login for the same name already is flagged before a second login is made', async () => {
+    signInAs('hr');
+    mockApi({
+      'GET /hr/joiners': { rows: [] },
+      'GET /hr/hiring/candidates': { rows: [cand({ id: 'c2', name: 'Asha Rao', role: 'call_agent', possibleLogin: { id: 's7', code: 'CA-00007' } })] },
+      'GET /hr/joiners/bosses': bosses('team_lead', [{ id: 't1', name: 'Team Lead One' }]),
+    });
+    renderScreen(<HrJoiners />, { portal: 'hr', path: '/hr/joiners' });
+    await screen.findByRole('option', { name: 'Asha Rao (Call agent)' });
+    await userEvent.selectOptions(screen.getByLabelText(/Candidate who accepted the offer/), 'c2');
+    expect(await screen.findByText(/A login with this name already exists \(CA-00007\)/)).toBeInTheDocument();
+  });
+
+  it('the CEO is offered the accepted HR candidate, reports to the CEO, has no pay to set, and makes the login from the candidate', async () => {
+    signInAs('ceo');
+    const api = mockApi({
+      'GET /hr/joiners': { rows: [] },
+      'GET /hr/joiners/confirmed-pay-due': { total: 0, rows: [] },
+      'GET /hr/hiring/candidates': { rows: [cand()] },
+      'GET /hr/joiners/bosses': { role: 'hr', bossRole: 'ceo', rows: [{ id: 'c1', name: 'The CEO', code: 'CEO-1', role: 'ceo' }] },
+      'POST /hr/joiners': row({ id: 'j8', name: 'ZTEST HR 1', role: 'hr', status: 'requested', payApproved: false, probationPaise: null, confirmedPaise: null }),
+      'POST /hr/joiners/j8/create-login': { ...login, staff: { id: 's8', code: 'HR-9', name: 'ZTEST HR 1', role: 'hr' }, payPending: false },
+    });
+    renderScreen(<CHrJoiners />, { portal: 'ceo', path: '/ceo/team/joiners' });
+    await screen.findByRole('option', { name: 'ZTEST HR 1 (HR)' });
+    await userEvent.selectOptions(screen.getByLabelText(/Candidate who accepted the offer/), 'c1');
+    expect(screen.queryByText(/Waiting for the CEO/)).toBeNull();
+    expect(await screen.findByLabelText('CEO')).toHaveValue('c1');
+    expect(screen.getByText('HR is not on the salary sheet, so there is no pay to set.')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Joining date'), '2026-12-20');
+    await userEvent.click(screen.getByRole('button', { name: 'Create login' }));
+    expect(await screen.findByTestId('temp-password')).toBeInTheDocument();
+    expect(api.calls('POST /hr/joiners')[0]?.body).toEqual({ candidateId: 'c1', reportsToId: 'c1', joinedOn: '2026-12-20' });
+    expect(api.calls('POST /hr/joiners/j8/create-login')).toHaveLength(1);
+  });
+
+  it('an HR joiner the CEO saved shows HR the words "The CEO makes this login", with no Create login or Cancel button', async () => {
+    signInAs('hr');
+    mockApi({
+      'GET /hr/joiners': { rows: [row({ id: 'j8', name: 'ZTEST HR 1', role: 'hr', status: 'requested', payApproved: false, probationPaise: null, confirmedPaise: null })] },
+      'GET /hr/hiring/candidates': { rows: [] },
+      'GET /hr/joiners/bosses': bosses('team_lead', []),
+    });
+    renderScreen(<HrJoiners />, { portal: 'hr', path: '/hr/joiners' });
+    expect(await screen.findByText('The CEO makes this login')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Create login for ZTEST HR 1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancel request for ZTEST HR 1' })).toBeNull();
+  });
 });
+

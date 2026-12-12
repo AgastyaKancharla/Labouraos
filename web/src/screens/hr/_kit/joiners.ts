@@ -54,7 +54,7 @@ export interface JoinerBossesResponse {
   rows: JoinerBoss[];
 }
 
-/** The six roles HR makes a login for. CEO and HR accounts are made by the CEO on the team screen. */
+/** The six roles HR makes a login for. CEO and HR accounts are made by the CEO. */
 export const JOINER_ROLE_NAME: Record<string, string> = {
   call_agent: 'Call agent',
   field_agent: 'Field agent',
@@ -64,6 +64,17 @@ export const JOINER_ROLE_NAME: Record<string, string> = {
   quality_auditor: 'Quality auditor',
 };
 
+/** The role only the CEO makes a login for through New joiners (an accepted HR candidate). HR is never offered it. */
+export const CEO_ONLY_JOINER_ROLE_NAME: Record<string, string> = { hr: 'HR' };
+
+/** Shown to HR in place of a candidate whose login HR may not make. */
+export const CEO_MAKES_THESE_LOGINS = 'HR and CEO logins are made by the CEO.';
+
+/** Whether this person may make a login for the role: HR the six in the list, the CEO those and HR. */
+export function mayMakeJoinerRole(role: string, isCeo: boolean): boolean {
+  return role in JOINER_ROLE_NAME || (isCeo && role in CEO_ONLY_JOINER_ROLE_NAME);
+}
+
 /** What the joiner reports to, by role (the label of the boss picker). */
 export const JOINER_BOSS_LABEL: Record<string, string> = {
   call_agent: 'Team lead',
@@ -72,6 +83,7 @@ export const JOINER_BOSS_LABEL: Record<string, string> = {
   quality_auditor: 'Manager',
   manager: 'CEO',
   finance: 'CEO',
+  hr: 'CEO',
 };
 
 export const JOINER_STATUS_NAME: Record<string, string> = {
@@ -82,9 +94,9 @@ export const JOINER_STATUS_NAME: Record<string, string> = {
   cancelled: 'Cancelled',
 };
 
-/** The quality auditor is not on the salary sheet, so he has no pay. */
+/** The quality auditor and HR are not on the salary sheet, so they have no pay here. */
 export function joinerNeedsPay(role: string): boolean {
-  return role !== 'quality_auditor';
+  return role !== 'quality_auditor' && role !== 'hr';
 }
 
 const PAISE_PER_RUPEE = 100;

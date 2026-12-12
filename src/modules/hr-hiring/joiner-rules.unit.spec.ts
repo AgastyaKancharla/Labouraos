@@ -1,4 +1,4 @@
-import { ALWAYS_CEO_ONLY_ROLES, BOSS_ROLE_FOR, HR_CREATABLE_ROLES, PAID_JOINER_ROLES, assertPayPair, isJoinerRole, istMonth, joinerNeedsPay } from './joiner-rules';
+import { ALWAYS_CEO_ONLY_ROLES, BOSS_ROLE_FOR, CEO_ONLY_JOINER_ROLES, HR_CREATABLE_ROLES, PAID_JOINER_ROLES, assertPayPair, isJoinerRole, istMonth, joinerNeedsPay, joinerRolesFor, mayMakeJoinerRole } from './joiner-rules';
 
 describe('joiner rules', () => {
   it('accepts probation pay at or below the confirmed pay', () => {
@@ -37,5 +37,20 @@ describe('joiner rules', () => {
     expect(joinerNeedsPay('quality_auditor')).toBe(false);
     for (const role of PAID_JOINER_ROLES) expect(joinerNeedsPay(role)).toBe(true);
     expect(joinerNeedsPay('hr')).toBe(false);
+  });
+
+  it('HR makes the six roles only; the CEO makes those and an HR login; nobody else makes any (owner policy: HR and CEO logins are the CEO\'s)', () => {
+    expect([...CEO_ONLY_JOINER_ROLES]).toEqual(['hr']);
+    for (const role of HR_CREATABLE_ROLES) {
+      expect(mayMakeJoinerRole(role, 'hr')).toBe(true);
+      expect(mayMakeJoinerRole(role, 'ceo')).toBe(true);
+    }
+    expect(mayMakeJoinerRole('hr', 'hr')).toBe(false);
+    expect(mayMakeJoinerRole('hr', 'ceo')).toBe(true);
+    expect(mayMakeJoinerRole('ceo', 'hr')).toBe(false);
+    expect(mayMakeJoinerRole('ceo', 'ceo')).toBe(false);
+    expect(joinerRolesFor('manager')).toEqual([]);
+    expect(joinerRolesFor('finance')).toEqual([]);
+    expect(BOSS_ROLE_FOR.hr).toBe('ceo');
   });
 });

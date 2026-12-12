@@ -8,7 +8,8 @@ import { DataTable, type Column } from '../../../components/DataTable';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { ROLE_NAME, STATUS_NAME, type HrBoardResponse, type HrBoardRow, type HrChecklistListKey } from '../_kit/people';
+import { STATUS_NAME, type HrBoardResponse, type HrBoardRow, type HrChecklistListKey } from '../_kit/people';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /**
  * HR-Onboarding (HR wave 3) on GET /hr/checklists: everyone whose onboarding (joiners) or exit (leavers)
@@ -22,7 +23,7 @@ export default function HrOnboarding() {
   const columns: Column<HrBoardRow>[] = [
     { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => <Link to={to('HR-Person', { id: r.id })}>{r.name}</Link>, csv: (r) => r.name },
     { key: 'code', header: 'Code', sortValue: (r) => r.code },
-    { key: 'role', header: 'Role', cell: (r) => ROLE_NAME[r.role] ?? r.role },
+    { key: 'role', header: 'Role', cell: (r) => staffRoleLabel(r.role) },
     { key: 'status', header: 'Status', cell: (r) => STATUS_NAME[r.status] ?? r.status, hideOnPhone: true },
     { key: 'date', header: leaving ? 'Last day' : 'Joined', cell: (r) => (leaving ? r.lastWorkingOn : r.joinedOn) ?? '—', sortValue: (r) => (leaving ? r.lastWorkingOn : r.joinedOn) ?? '' },
     {

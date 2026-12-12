@@ -9,16 +9,16 @@ import { PayrollService } from '../finance/payroll.service';
 import { StaffService } from '../staff/staff.service';
 import {
   BOSS_ROLE_FOR,
-  HR_CREATABLE_ROLES,
   JOINER_BOSS_STATUSES,
   JOINER_STATUS,
   JOINER_STATUSES,
   JoinerRole,
   OPEN_JOINER_STATUSES,
   assertPayPair,
-  isJoinerRole,
   istMonth,
   joinerNeedsPay,
+  joinerRolesFor,
+  mayMakeJoinerRole,
 } from './joiner-rules';
 
 export interface Actor {
@@ -96,6 +96,11 @@ export class HrJoinersService {
 
   private assertActor(actor: Actor) {
     if (!JOINER_ACTOR_ROLES.includes(actor.role)) throw new ForbiddenException('Only HR and the CEO use joiner requests');
+  }
+
+  /** A joiner for a role this caller may not make (an HR joiner, for HR) is the CEO's: HR can see it but not close it or make its login. */
+  private assertMayHandle(role: string, actor: Actor) {
+    if (!mayMakeJoinerRole(role, actor.role)) throw new ForbiddenException('HR and CEO logins are made by the CEO');
   }
 
   /** Names of the people a row points to (who made it, who the boss is), looked up in one query. */
@@ -213,7 +218,7 @@ export class HrJoinersService {
   /** The people a joiner of this role can report to (the boss picker): Team Leads for agents, Managers for Team Leads and auditors, the CEO for Manager and Finance. */
   async bosses(role: string | undefined, actor: Actor) {
     this.assertActor(actor);
-    if (!role || !isJoinerRole(role)) throw new BadRequestException(`role must be one of ${HR_CREATABLE_ROLES.join(', ')}`);
+    if (!role || !mayMakeJoinerRole(role, actor.role)) throw new BadRequestException(`role must be one of ${joinerRolesFor(actor.role).join(', ')}`);
     const bossRole = BOSS_ROLE_FOR[role];
     const rows = await this.prisma.staff.findMany({
       where: { role: bossRole, status: { in: JOINER_BOSS_STATUSES } },
@@ -264,7 +269,7 @@ export class HrJoinersService {
       name = input.name.trim();
       role = typeof input.role === 'string' ? input.role : '';
     }
-    if (!isJoinerRole(role)) throw new BadRequestException(`HR can make a login for: ${HR_CREATABLE_ROLES.join(', ')}. CEO and HR accounts are made by the CEO`);
+    if (!mayMakeJoinerRole(role, actor.role)) throw new BadRequestException(`${actor.role === 'ceo' ? 'The CEO' : 'HR'} can make a login for: ${joinerRolesFor(actor.role).join(', ')}. CEO and HR accounts are made by the CEO`);
 
     let email: string | null = null;
     if (given(input.email)) {
@@ -280,7 +285,7 @@ export class HrJoinersService {
 
     let pay: { probationPaise: number; confirmedPaise: number } | null = null;
     if (given(input.probationPaise) || given(input.confirmedPaise)) {
-      if (!joinerNeedsPay(role)) throw new BadRequestException('A quality auditor has no pay on the salary sheet');
+      if (!joinerNeedsPay(role)) throw new BadRequestException('This role has no pay on the salary sheet');
       pay = assertPayPair(input.probationPaise, input.confirmedPaise);
     }
 
@@ -322,7 +327,7 @@ export class HrJoinersService {
     const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('Joiner request not found');
     if (!OPEN_JOINER_STATUSES.includes(r.status)) throw new ConflictException('This request is already closed');
-    if (!joinerNeedsPay(r.role)) throw new BadRequestException('A quality auditor has no pay on the salary sheet');
+    if (!joinerNeedsPay(r.role)) throw new BadRequestException('This role has no pay on the salary sheet');
     const claimed = await this.prisma.hrJoinerRequest.updateMany({
       where: { id, status: { in: [...OPEN_JOINER_STATUSES] } },
       data: { status: JOINER_STATUS.approved, probationPaise, confirmedPaise, paySetByStaffId: actor.id, paySetAt: now, decidedByStaffId: actor.id, decidedAt: now },
@@ -345,6 +350,7 @@ export class HrJoinersService {
   private async close(id: string, to: typeof JOINER_STATUS.rejected | typeof JOINER_STATUS.cancelled, actor: Actor) {
     const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('Joiner request not found');
+    this.assertMayHandle(r.role, actor);
     if (!OPEN_JOINER_STATUSES.includes(r.status)) throw new ConflictException('This request is already closed');
     const claimed = await this.prisma.hrJoinerRequest.updateMany({
       where: { id, status: { in: [...OPEN_JOINER_STATUSES] } },
@@ -364,6 +370,7 @@ export class HrJoinersService {
     this.assertActor(actor);
     const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
     if (!r) throw new NotFoundException('Joiner request not found');
+    this.assertMayHandle(r.role, actor);
     if (r.status === JOINER_STATUS.loginCreated) throw new ConflictException('The login for this request was already created');
     if (!OPEN_JOINER_STATUSES.includes(r.status)) throw new ConflictException('This request is closed');
     const needsPay = joinerNeedsPay(r.role);

@@ -11,7 +11,9 @@ import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
+import { useAuth } from '../../../auth/AuthProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
+import { mayMakeJoinerRole } from '../_kit/joiners';
 import { CALL_TRACK_NAME, HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGES_NEEDING_REASON, STAGE_NAME, pickableMoves, type HrCandidateRow, type HrOpeningRow } from '../_kit/hiring';
 
 /**
@@ -20,6 +22,8 @@ import { CALL_TRACK_NAME, HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGES_NEE
  */
 export default function HrCandidates() {
   const to = useScreenPath();
+  const { session } = useAuth();
+  const isCeo = session?.staff.role === 'ceo';
   const toast = useToast();
   const queryClient = useQueryClient();
   const [stage, setStage] = useState('');
@@ -68,6 +72,12 @@ export default function HrCandidates() {
     }
     move.mutate({ id: reasonFor.candidate.id, body: { stage: reasonFor.stage, reasonCategory: reason } }, { onSuccess: closeReason });
   };
+  /** What to do next for a person who accepted the offer: the right place, or the right person, for this role. */
+  const loginHint = (r: HrCandidateRow) => {
+    if (r.possibleLogin) return `A login for this name already exists (${r.possibleLogin.code}). Check it is the same person before making another one.`;
+    if (!mayMakeJoinerRole(r.role, isCeo)) return 'The CEO makes this login. HR and CEO logins are made by the CEO.';
+    return <Link to={to('HR-Joiners')}>Make the login on New joiners</Link>;
+  };
   const columns: Column<HrCandidateRow>[] = [
     { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => <Link to={to('HR-Candidate', { id: r.id })}>{r.name}</Link>, csv: (r) => r.name },
     { key: 'role', header: 'For', cell: (r) => HIRING_ROLE_NAME[r.role] ?? r.role },
@@ -88,11 +98,7 @@ export default function HrCandidates() {
               </option>
             ))}
           </select>
-          {r.stage === 'offer_accepted' ? (
-            <div>
-              <Link to={to('HR-Joiners')}>Make the login on New joiners</Link>
-            </div>
-          ) : null}
+          {r.stage === 'offer_accepted' ? <div>{loginHint(r)}</div> : null}
           </>
         ) : null,
     },

@@ -8,7 +8,7 @@ import { api } from '../../../lib/api/client';
 import { PersonPolicyPanel } from '../_kit/PersonLettersPanels';
 import { PersonPicker } from '../_kit/PersonPicker';
 import type { PendingCount, PoliciesResponse, PolicyRow } from '../_kit/letters';
-import { ROLE_NAME } from '../_kit/people';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /**
  * HR-Policies (HR wave 3) on GET /hr/policies, /hr/policies/pending-count and /hr/people/:id/policy-acceptances:
@@ -27,7 +27,7 @@ export default function HrPolicies() {
       header: 'Wording',
       cell: (r) => (r.latestApprovedVersion === null ? <StatusPill tone="warn">Draft: waiting for the CEO</StatusPill> : <StatusPill tone="good">Approved · version {r.latestApprovedVersion}</StatusPill>),
     },
-    { key: 'roles', header: 'Who signs', cell: (r) => latest(r).appliesTo.map((x) => ROLE_NAME[x] ?? x).join(', '), hideOnPhone: true },
+    { key: 'roles', header: 'Who signs', cell: (r) => latest(r).appliesTo.map((x) => staffRoleLabel(x)).join(', '), hideOnPhone: true },
     { key: 'summary', header: 'What staff agree to', cell: (r) => latest(r).summary, hideOnPhone: true },
   ];
   return (
