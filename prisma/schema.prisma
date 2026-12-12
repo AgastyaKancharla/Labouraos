@@ -5038,6 +5038,33 @@ model HrJoinerRequest {
   @@index([candidateId])
 }
 
+/// Week-1 certification (11 Dec 2026): a new call or field agent trains for a few days, takes the quiz, and HR passes
+/// them on the evidence (scored calls or checked visits). One open attempt per person (a partial unique index in SQL).
+model HrCertification {
+  id                String    @id @default(uuid())
+  staffId           String
+  /// call_agent, field_agent
+  track             String
+  attempt           Int
+  /// open, passed, failed
+  status            String    @default("open")
+  trainingStartsOn  DateTime  @db.Date
+  trainingDays      Int
+  quizRecordId      String?
+  trainingRecordId  String?
+  auditIds          String[]  @default([])
+  visitIds          String[]  @default([])
+  decidedByStaffId  String?
+  decidedAt         DateTime?
+  note              String?
+  createdByStaffId  String
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@unique([staffId, attempt])
+  @@index([status])
+}
+
 /// Group personal accident insurance (11 Dec 2026): one company policy, the same sum insured for each person. The policy
 /// number is kept encrypted (last 4 for display). HR never sees the sum insured.
 model GroupInsurancePolicy {

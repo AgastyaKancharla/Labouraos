@@ -34,6 +34,11 @@ const ADMITTED = [
   'GET /hr/checklists',
   'GET /hr/people/',
   'GET /hr/people/:id',
+  // Week-1 certification (11 Dec 2026): HR starts, tests and passes new agents.
+  'GET /hr/certifications/',
+  'POST /hr/certifications/',
+  'GET /hr/certifications/:id',
+  'POST /hr/certifications/:id/decide',
   // Group accident insurance (11 Dec 2026): HR enrols people and records the nominee; only the CEO keeps the company policy.
   'GET /hr/insurance/policies',
   'GET /hr/people/:id/insurance',

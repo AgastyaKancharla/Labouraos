@@ -223,7 +223,7 @@ export class HrChecklistService {
   /** Both lists for each person, from a handful of queries (not one per person). */
   private async viewsFor(people: PersonRow[], now: Date): Promise<Map<string, Record<ChecklistList, ChecklistView>>> {
     const ids = people.map((p) => p.id);
-    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned, insurancePolicy, insuranceMembers] = await Promise.all([
+    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned, certified, insurancePolicy, insuranceMembers] = await Promise.all([
       this.prisma.staffDocument.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, kind: true, status: true, note: true, expiresOn: true, checkedAt: true } }),
       this.prisma.staffProfile.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, dateOfBirth: true, emergencyNameEnc: true, emergencyPhoneEnc: true, uan: true, uanKycDone: true, esiNumber: true } }),
       this.prisma.staffDevice.findMany({ where: { staffId: { in: ids }, status: 'approved' }, select: { staffId: true } }),
@@ -232,6 +232,7 @@ export class HrChecklistService {
       this.prisma.staffChecklistItem.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, list: true, key: true, status: true, note: true, onDate: true, doneAt: true } }),
       this.calendar(now),
       this.locationPolicySigners(ids),
+      this.prisma.hrCertification.findMany({ where: { staffId: { in: ids }, status: 'passed' }, select: { staffId: true } }).then((rows) => new Set(rows.map((r) => r.staffId))),
       this.prisma.groupInsurancePolicy.count({ where: { status: 'active' } }),
       this.prisma.staffInsuranceMember.findMany({ where: { staffId: { in: ids }, coveredTo: null, nomineeNameEnc: { not: null }, policy: { status: 'active' } }, select: { staffId: true, coveredFrom: true } }),
     ]);
@@ -261,6 +262,7 @@ export class HrChecklistService {
         hasUan: Boolean(profile?.uan),
         uanKycDone: Boolean(profile?.uanKycDone),
         locationConsentSigned: locationSigned.has(p.id),
+        week1Certified: certified.has(p.id),
         insurancePolicyActive: insurancePolicy > 0,
         insuranceEnrolled: insuredFrom.has(p.id) && (!p.joinedOn || (insuredFrom.get(p.id) as Date).getTime() <= p.joinedOn.getTime()),
         hasEsiNumber: Boolean(profile?.esiNumber),

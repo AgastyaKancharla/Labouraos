@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { HrCertificationService } from '../hr-training/hr-certification.service';
 import { pendingConfirmedPay } from '../hr-hiring/confirmed-pay';
 import { INSURANCE_RENEWAL_REMINDER_DAYS, daysUntil } from '../hr-insurance/insurance-rules';
 import { CHECKLIST_ROLES } from './joining-checklist';
@@ -21,6 +22,7 @@ export class HrOverviewService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly checklists: HrChecklistService,
+    private readonly certifications: HrCertificationService,
   ) {}
 
   async overview(now: Date) {
@@ -30,6 +32,7 @@ export class HrOverviewService {
       this.prisma.staff.count({ where: { ...where, status: { not: 'deactivated' }, joinedOn: { gte: daysAgoDate(now, 30) } } }),
     ]);
     const dueCounts = await this.checklists.dueCounts(now);
+    const certificationCounts = await this.certifications.dueCounts(now);
     const confirmedPayWaiting = (await pendingConfirmedPay(this.prisma, now)).rows.length;
     const istToday = new Date(now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
     // Group accident insurance: only while the company has an active policy (null hides the line).
@@ -60,7 +63,7 @@ export class HrOverviewService {
       joinedLast30Days: joinedRecently,
       // The rest of HR-Home (missing documents, ESI 10-day timers, probation due, exits, final pay) fills in
       // as those pieces are built (plan sections 4.2 and 6.3); each is a count with no names.
-      due: { missingDocuments: null, esiTimers: dueCounts.esiTimers, probationEnding: null, confirmedPayWaiting, insuranceRenewalDays, insuranceNotEnrolled, exitsInProgress: dueCounts.exitsInProgress },
+      due: { missingDocuments: null, esiTimers: dueCounts.esiTimers, probationEnding: null, trainingOpen: certificationCounts.trainingOpen, certificationTestDue: certificationCounts.certificationTestDue, confirmedPayWaiting, insuranceRenewalDays, insuranceNotEnrolled, exitsInProgress: dueCounts.exitsInProgress },
     };
   }
 }

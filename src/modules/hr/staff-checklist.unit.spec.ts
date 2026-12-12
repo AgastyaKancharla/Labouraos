@@ -15,6 +15,7 @@ const facts = (over: Partial<ChecklistFacts> = {}): ChecklistFacts => ({
   hasUan: false,
   uanKycDone: false,
   locationConsentSigned: false,
+  week1Certified: false,
   insurancePolicyActive: false,
   insuranceEnrolled: false,
   hasEsiNumber: false,
@@ -57,7 +58,7 @@ describe('staff checklist rules', () => {
 
   it('a manual step follows its stored row, and the optional step never blocks being ready', () => {
     const rows = ['offer_accepted', 'salary_approved', 'first_day_training'].map((k) => row(k, 'done'));
-    const v = buildChecklist('onboarding', facts({ hasUan: true, uanKycDone: true, hasEsiNumber: true }), rows, cal, NOW);
+    const v = buildChecklist('onboarding', facts({ hasUan: true, uanKycDone: true, week1Certified: true, hasEsiNumber: true }), rows, cal, NOW);
     expect(step(v, 'police_check').required).toBe(false);
     expect(v.complete).toBe(true);
     expect(v.openCount).toBe(0);
@@ -110,6 +111,16 @@ describe('staff checklist rules', () => {
     const soon = buildChecklist('onboarding', facts({ joinedOn: d('2026-12-12') }), [], cal, NOW);
     expect(step(soon, 'esi_enrolment')).toMatchObject({ dueOn: '2026-12-22', daysLeft: 2, late: false });
     expect(step(soon, 'bank_account_set').daysLeft).toBeNull();
+  });
+
+  it('asks the week-1 step of call and field agents only, ticked by a passed certification', () => {
+    expect(defsFor('onboarding', 'call_agent').some((s) => s.key === 'week1_certified')).toBe(true);
+    expect(defsFor('onboarding', 'field_agent').some((s) => s.key === 'week1_certified')).toBe(true);
+    expect(defsFor('onboarding', 'team_lead').some((s) => s.key === 'week1_certified')).toBe(false);
+    const open = buildChecklist('onboarding', facts(), [], cal, NOW);
+    expect(step(open, 'week1_certified').state).toBe('open');
+    const done = buildChecklist('onboarding', facts({ week1Certified: true }), [], cal, NOW);
+    expect(step(done, 'week1_certified').state).toBe('done');
   });
 
   it('asks the insurance steps only while the company has an active group policy', () => {
