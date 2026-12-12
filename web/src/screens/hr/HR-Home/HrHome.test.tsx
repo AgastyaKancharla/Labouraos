@@ -227,6 +227,49 @@ describe('HR-Home: fallback to the old page', () => {
     expect(await screen.findByText('Call agents: 7')).toBeInTheDocument();
   });
 
+  const partial = (over: Record<string, unknown>) => ({ ...today(), ...over });
+  const MALFORMED: [string, unknown][] = [
+    ['a row without people', partial({ rows: [{ key: 'papers_missing', count: 1 }] })],
+    ['a row with people null', partial({ rows: [{ key: 'papers_missing', tone: 'due', count: 1, detail: null, people: null }] })],
+    ['a row with a text count', partial({ rows: [{ key: 'papers_missing', tone: 'due', count: '1', detail: null, people: [] }] })],
+    ['a row with an unknown tone', partial({ rows: [{ key: 'papers_missing', tone: 'red', count: 1, detail: null, people: [] }] })],
+    ['a row that is null', partial({ rows: [null] })],
+    ['a person without a name', partial({ rows: [row('esi_due', { people: [{ id: 'p1', code: 'X', role: 'call_agent', dueOn: null, daysLeft: null } as unknown as TodayPerson] })] })],
+    ['rows that are not a list', partial({ rows: {} })],
+    ['people counts missing', partial({ people: { working: 1 } })],
+    ['people null', partial({ people: null })],
+    ['byRole missing', partial({ byRole: undefined })],
+    ['byRole with a bad entry', partial({ byRole: [{ role: 'hr' }] })],
+    ['attendance with a bad count', partial({ attendance: { signedIn: 'x', onLeave: 0, notIn: 0, off: 0 } })],
+    ['hiring null', partial({ hiring: null })],
+    ['hiring byStage with text', partial({ hiring: { openings: 1, openSeats: 1, byStage: { applied: 'many' } } })],
+    ['month null', partial({ month: null })],
+    ['month without counts', partial({ month: { month: '2026-12' } })],
+    ['no asOf', partial({ asOf: undefined })],
+    ['null', null],
+    ['a list', []],
+  ];
+  it.each(MALFORMED)('falls back to the old page for %s', async (_name, payload) => {
+    mockApi({ 'GET /hr/today': payload, 'GET /hr/overview': overview });
+    renderHome();
+    expect(await screen.findByText('Call agents: 7')).toBeInTheDocument();
+    expect(screen.queryByText('Needs you today')).toBeNull();
+  });
+
+  it('skips a row key it does not know instead of failing', async () => {
+    mockApi({ 'GET /hr/today': partial({ rows: [{ key: 'toString', tone: 'info', count: 2, detail: null, people: [] }, row('complaints_open', { count: 2 })] }) });
+    renderHome();
+    expect(await screen.findByText('Staff complaints for HR: 2')).toBeInTheDocument();
+  });
+
+  it('accepts a missing detail and a missing attendance block', async () => {
+    const r = { key: 'grievances_open', tone: 'due', count: 3, people: [] };
+    mockApi({ 'GET /hr/today': partial({ rows: [r], attendance: undefined }) });
+    renderHome();
+    expect(await screen.findByText('Grievances open: 3')).toBeInTheDocument();
+    expect(screen.queryByText("Today's attendance")).toBeNull();
+  });
+
   it('does not ask /hr/overview while the new page works', async () => {
     const api = mockApi({ 'GET /hr/today': today(), 'GET /hr/overview': overview });
     renderHome();

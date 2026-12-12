@@ -20,7 +20,7 @@ const TONE_PILL: Record<TodayTone, StatusTone> = { late: 'crit', due: 'warn', in
 
 /** A row with nothing to do is never drawn, whatever the server sent. */
 export function visibleRows(rows: TodayRow[]): TodayRow[] {
-  return rows.filter((r) => r.count > 0 && r.key in ROW_TEXT);
+  return rows.filter((r) => r.count > 0 && Object.hasOwn(ROW_TEXT, r.key));
 }
 
 /**
@@ -60,7 +60,7 @@ export function TodayInbox({ rows }: { rows: TodayRow[] }) {
             <li key={row.key} className={`hr-today-row hr-today-row--${row.tone}`} data-row={row.key}>
               <div className="hr-today-row__head">
                 <StatusPill tone={TONE_PILL[row.tone]}>{TONE_LABEL[row.tone]}</StatusPill>
-                <span className="hr-today-row__text">{ROW_TEXT[row.key](row.count, row.detail)}</span>
+                <span className="hr-today-row__text">{ROW_TEXT[row.key](row.count, row.detail ?? null)}</span>
               </div>
               {people.length > 0 ? (
                 <ul className="hr-today-names" aria-label="Names">

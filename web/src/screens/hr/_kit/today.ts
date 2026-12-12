@@ -60,22 +60,43 @@ export interface HrToday {
 /** Same number the API caps a row's names at; the page also stops here if a server sent more. */
 export const TODAY_PEOPLE_PER_ROW = 5;
 
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isNumOrNull = (v: unknown): boolean => v === null || isNum(v);
+const isStr = (v: unknown): v is string => typeof v === 'string';
+
+function isTodayPerson(v: unknown): boolean {
+  return isObj(v) && isStr(v.id) && isStr(v.code) && isStr(v.name) && isStr(v.role) && (v.dueOn === null || isStr(v.dueOn)) && isNumOrNull(v.daysLeft);
+}
+
+function isTodayRow(v: unknown): boolean {
+  return (
+    isObj(v) &&
+    isStr(v.key) &&
+    (v.tone === 'late' || v.tone === 'due' || v.tone === 'info') &&
+    isNum(v.count) &&
+    (v.detail === undefined || isNumOrNull(v.detail)) &&
+    Array.isArray(v.people) &&
+    v.people.every(isTodayPerson)
+  );
+}
+
 /**
- * A server that is older than this page (or a proxy answering with a web page) must not break the screen:
- * anything that is not the agreed shape counts as "no answer" and the page shows the old tiles.
+ * A server that is older than this page (or a proxy answering with a web page, or a partly filled answer) must not
+ * break the screen: every field the page reads is checked here, and anything that is not the agreed shape counts as
+ * "no answer", so the page shows the old tiles. Row keys this page does not know are skipped when drawing, not refused.
  */
 export function isHrToday(value: unknown): value is HrToday {
-  if (typeof value !== 'object' || value === null) return false;
-  const v = value as Partial<HrToday>;
-  return (
-    Array.isArray(v.rows) &&
-    typeof v.people === 'object' &&
-    v.people !== null &&
-    typeof v.hiring === 'object' &&
-    v.hiring !== null &&
-    typeof v.month === 'object' &&
-    v.month !== null
-  );
+  if (!isObj(value)) return false;
+  const { rows, people, byRole, attendance, hiring, month } = value;
+  if (!isStr(value.asOf) || !Array.isArray(rows) || !rows.every(isTodayRow)) return false;
+  if (!isObj(people) || !['working', 'joiningSoon', 'notSignedInYet', 'onProbation', 'leftThisMonth'].every((k) => isNum(people[k]))) return false;
+  if (!Array.isArray(byRole) || !byRole.every((r) => isObj(r) && isStr(r.role) && isNum(r.working) && isNum(r.notSignedInYet))) return false;
+  if (attendance !== null && attendance !== undefined && !(isObj(attendance) && ['signedIn', 'onLeave', 'notIn', 'off'].every((k) => isNum(attendance[k])))) return false;
+  if (!isObj(hiring) || !isNum(hiring.openings) || !isNum(hiring.openSeats) || !isObj(hiring.byStage) || !Object.values(hiring.byStage).every(isNum)) return false;
+  if (!isObj(month) || !isNum(month.joined) || !isNum(month.left)) return false;
+  if (!(month.attritionPercent === undefined || isNumOrNull(month.attritionPercent)) || !(month.absenteeismPercent === undefined || isNumOrNull(month.absenteeismPercent))) return false;
+  return true;
 }
 
 function plural(n: number, one: string, many: string): string {
