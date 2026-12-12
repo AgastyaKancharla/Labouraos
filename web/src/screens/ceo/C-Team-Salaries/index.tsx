@@ -14,6 +14,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { FormAction } from '../../finance/_kit/kit';
 import { ServerDownload } from '../../finance/_kit/download';
 import { MonthlyPay } from '../../finance/_kit/MonthlyPay';
+import { PetrolWagesSwitch } from '../../finance/_kit/PetrolWagesSwitch';
 import { PayrollCorrections } from '../../finance/_kit/PayrollCorrections';
 import { paidDaysText, shortTime, type SalarySheet, type SheetRow } from '../../finance/_kit/payroll';
 import { roleLabel } from '../_kit/format';
@@ -95,6 +96,7 @@ export default function Salaries() {
     { key: 'lop', header: 'Loss of pay', cell: (r) => r.lossOfPayDays, sortValue: (r) => r.lossOfPayDays, csv: (r) => r.lossOfPayDays, align: 'right' },
     { key: 'short', header: 'Shortfall', cell: (r) => shortTime(r.shortfallMinutes), sortValue: (r) => r.shortfallMinutes, csv: (r) => r.shortfallMinutes, align: 'right' },
     { key: 'gross', header: 'Gross', cell: (r) => (r.correctionOnly ? <StatusPill tone="muted">No longer on the staff</StatusPill> : r.monthlyPaise === null ? <StatusPill tone="warn">Not set</StatusPill> : formatINR(r.grossPaise)), sortValue: (r) => r.grossPaise, csv: (r) => r.grossPaise / 100, align: 'right' },
+    { key: 'petrol', header: 'Petrol', cell: (r) => ((r.petrolPaise ?? 0) > 0 ? formatINR(r.petrolPaise ?? 0) : '—'), sortValue: (r) => r.petrolPaise ?? 0, csv: (r) => (r.petrolPaise ?? 0) / 100, align: 'right' },
     { key: 'ded', header: 'Deductions', cell: (r) => <>{formatINR(r.deductionsPaise)}{r.correctionPaise !== 0 && <div className="ceo-cell-sub" title={r.correctionNote ?? undefined}>Correction {r.correctionPaise > 0 ? '+' : ''}{formatINR(r.correctionPaise)}</div>}{(r.carryForwardPaise ?? 0) < 0 && <div className="ceo-cell-sub">{formatINR(-(r.carryForwardPaise ?? 0))} more to take back next sheet</div>}</>, sortValue: (r) => r.deductionsPaise, csv: (r) => r.deductionsPaise / 100, align: 'right' },
     { key: 'net', header: 'Net', cell: (r) => <strong>{formatINR(r.netPaise)}</strong>, sortValue: (r) => r.netPaise, csv: (r) => r.netPaise / 100, align: 'right' },
     {
@@ -152,6 +154,7 @@ export default function Salaries() {
         />
         <div className="ceo-note">Worked out from attendance and approved leave (weekly offs and holidays are paid) · a day's pay is the monthly pay ÷ 26 · joined, left or away part of the month: paid ÷ 26 × (working days + holidays on the staff), never more than the monthly pay · Finance checks and releases · each person downloads their own payslip · PF, ESI and professional tax start after company registration</div>
       </div>
+      <PetrolWagesSwitch canEdit />
       <PayrollCorrections canAdd />
       <MonthlyPay months={[...new Set([month, istDateKey(now).slice(0, 7), shiftMonth(istDateKey(now).slice(0, 7), 1)])].sort()} canEdit />
     </div>

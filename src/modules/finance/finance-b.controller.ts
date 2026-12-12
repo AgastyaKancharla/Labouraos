@@ -113,6 +113,13 @@ export class FinanceBController {
     return this.payroll.setSalary(staffId, body ?? {}, this.actor(req));
   }
 
+  /** Petrol allowance of a field agent (owner decision 11 Dec 2026): the CEO only; Finance reads it in GET staff-salaries. */
+  @Put('staff-allowances/:staffId')
+  @RequireRoles('ceo')
+  setAllowance(@Param('staffId') staffId: string, @Body() body: { monthlyPaise?: unknown; effectiveFromMonth?: unknown; note?: unknown }, @Req() req: AuthedRequest) {
+    return this.payroll.setAllowance(staffId, body ?? {}, this.actor(req));
+  }
+
   // Tax · reports · CA downloads -----------------------------------------
 
   @Get('tax')

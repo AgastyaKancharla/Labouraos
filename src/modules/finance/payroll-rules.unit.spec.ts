@@ -406,4 +406,84 @@ describe('payroll rules', () => {
       expect(p.esiPaise).toBe(7500);
     });
   });
+  describe('petrol allowance (owner decision 11 Dec 2026)', () => {
+    const all: StatutoryConfig = { pf: PROPOSED_DEFAULTS.pf, esi: PROPOSED_DEFAULTS.esi, pt: PROPOSED_DEFAULTS.pt, lwf: PROPOSED_DEFAULTS.lwf };
+    const base = { monthlyPaise: 2000000, salaryDays: 26, employedWorkingDays: 26, notEmployedWorkingDays: 0, lossOfPayHalfDays: 0, shortfallMinutes: 0, fullDayMinutes: 480, month: '2027-01' };
+
+    it('a whole month on staff pays the full ₹2,500 on top of the salary; gross stays the salary', () => {
+      const p = computePay({ ...base, petrolMonthlyPaise: 250000 });
+      expect(p.petrolPaise).toBe(250000);
+      expect(p.grossPaise).toBe(2000000);
+      expect(p.netPaise).toBe(2250000);
+    });
+
+    it('joined halfway (13 of 26 days on staff) pays half the petrol', () => {
+      const p = computePay({ ...base, employedWorkingDays: 13, notEmployedWorkingDays: 13, petrolMonthlyPaise: 250000 });
+      expect(p.earnedPaise).toBe(1000000);
+      expect(p.petrolPaise).toBe(125000);
+      expect(p.netPaise).toBe(1125000);
+    });
+
+    it('is never cut for absence, loss of pay or shortfall', () => {
+      const p = computePay({ ...base, lossOfPayHalfDays: 10, shortfallMinutes: 600, petrolMonthlyPaise: 250000 });
+      expect(p.lossOfPayPaise).toBeGreaterThan(0);
+      expect(p.petrolPaise).toBe(250000);
+      expect(p.netPaise).toBe(2000000 - p.lossOfPayPaise - p.shortfallPaise + 250000);
+    });
+
+    it('no petrol (0 or omitted) changes nothing, with or without statutory lines or the switch', () => {
+      for (const statutory of [undefined, all]) {
+        const plain = computePay({ ...base, statutory });
+        expect(computePay({ ...base, statutory, petrolMonthlyPaise: 0 })).toEqual(plain);
+        expect(computePay({ ...base, statutory, petrolMonthlyPaise: 0, petrolInStatutoryWages: true })).toEqual(plain);
+        expect(plain.petrolPaise).toBe(0);
+      }
+    });
+
+    it('with the switch off the statutory lines are exactly those of the salary alone', () => {
+      const without = computePay({ ...base, statutory: all });
+      const withPetrol = computePay({ ...base, statutory: all, petrolMonthlyPaise: 250000 });
+      for (const key of ['pfPaise', 'esiPaise', 'professionalTaxPaise', 'lwfPaise', 'employerPfPaise', 'employerEsiPaise', 'pfWagesPaise', 'esiWagesPaise', 'deductionsPaise'] as const) {
+        expect(withPetrol[key]).toBe(without[key]);
+      }
+      expect(withPetrol.netPaise).toBe(without.netPaise + 250000);
+    });
+
+    it('with the switch on, PF and ESI wages include petrol (PF after the basic share, ESI cover on pay plus petrol)', () => {
+      // ₹15,000 + ₹2,500 petrol: PF wages = basic ₹7,500 + ₹2,500 = ₹10,000; ESI wages ₹17,500, covered (≤ ₹21,000).
+      const p = computePay({ ...base, monthlyPaise: 1500000, statutory: all, petrolMonthlyPaise: 250000, petrolInStatutoryWages: true });
+      expect(p.pfWagesPaise).toBe(1000000);
+      expect(p.pfPaise).toBe(120000);
+      expect(p.esiWagesPaise).toBe(1750000);
+      expect(p.esiPaise).toBe(13200);
+      expect(p.deductionsPaise).toBe(p.pfPaise + p.esiPaise + p.professionalTaxPaise + p.lwfPaise);
+      expect(p.netPaise).toBe(1500000 - p.deductionsPaise + 250000);
+    });
+
+    it('with the switch on, salary plus petrol over the ESI ceiling takes the person out of ESI', () => {
+      // ₹20,000 is covered alone; ₹20,000 + ₹2,500 is over ₹21,000.
+      expect(computePay({ ...base, statutory: all }).esiPaise).toBeGreaterThan(0);
+      const p = computePay({ ...base, statutory: all, petrolMonthlyPaise: 250000, petrolInStatutoryWages: true });
+      expect(p.esiPaise).toBe(0);
+      expect(p.esiWagesPaise).toBe(0);
+    });
+
+    it('with the switch on, a half-month joiner counts only the petrol paid', () => {
+      const p = computePay({ ...base, monthlyPaise: 1500000, employedWorkingDays: 13, notEmployedWorkingDays: 13, statutory: all, petrolMonthlyPaise: 250000, petrolInStatutoryWages: true });
+      expect(p.petrolPaise).toBe(125000);
+      expect(p.esiWagesPaise).toBe(750000 + 125000);
+    });
+
+    it('a take-back is applied against pay plus petrol, and net is never below zero', () => {
+      const p = computePay({ ...base, petrolMonthlyPaise: 250000, correctionPaise: -2500000 });
+      expect(p.netPaise).toBe(0);
+      expect(p.correctionPaise).toBe(-2250000);
+      expect(p.carryForwardPaise).toBe(-250000);
+    });
+
+    it('refuses a petrol amount that is not whole paise', () => {
+      expect(() => computePay({ ...base, petrolMonthlyPaise: 250.5 })).toThrow();
+      expect(() => computePay({ ...base, petrolMonthlyPaise: -100 })).toThrow();
+    });
+  });
 });
