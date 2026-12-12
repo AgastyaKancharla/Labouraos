@@ -21,6 +21,7 @@ import { useNow } from '../../../lib/useNow';
 import { PersonRow } from '../_lib/PersonRow';
 import { MyQualityCard } from '../_quality/MyQualityCard';
 import { HomeSections } from './HomeSections';
+import { MatchmakerTiles } from './MatchmakerTiles';
 
 /**
  * Call agent Home — designs CA03-Home and CallAgentConsole. Call next (one
@@ -91,6 +92,7 @@ export default function CallAgentHome() {
       <MyQualityCard />
 
       {data && <HomeSections data={data} />}
+      {data?.matchmaker && <MatchmakerTiles counts={data.matchmaker} />}
 
       <div className="card lb-ca-stats" aria-label={t('ca.stat.title')}>
         {!data ? (

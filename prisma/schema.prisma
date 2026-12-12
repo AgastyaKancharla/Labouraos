@@ -2938,6 +2938,22 @@ model StaffSalary {
   @@index([staffId, effectiveFromMonth])
 }
 
+/// Petrol allowance (owner, 11 Dec 2026): a fixed monthly amount for a field agent, set by the CEO only,
+/// from a month onwards. Every change is a new row (history kept); the latest row on or before a month applies;
+/// monthlyPaise 0 = stopped. `kind` is 'petrol' for now. Frozen on PayrollLine when a sheet is prepared.
+model StaffAllowance {
+  id                 String   @id @default(uuid())
+  staffId            String
+  kind               String // petrol
+  monthlyPaise       Int
+  effectiveFromMonth String // IST yyyy-mm
+  note               String?
+  setByStaffId       String
+  createdAt          DateTime @default(now())
+
+  @@index([staffId, kind, effectiveFromMonth])
+}
+
 /// HR wave 1 (9 Dec 2026): a statutory rate set (PF, ESI, professional tax, labour welfare fund)
 /// from a month onwards. Rates are settings with an effective date, never literals in code; every
 /// change is a new row (history kept) and the latest row on or before a month applies. The CA
@@ -2972,6 +2988,8 @@ model CompanyStatutory {
   lwfNo                String?
   tan                  String?
   shopsEstablishmentNo String?
+  /// Petrol allowance (11 Dec 2026): petrol counts in PF and ESI wages. Null = no. The CA confirms; only the CEO sets it.
+  petrolInPfEsiWages   Boolean?
   updatedByStaffId     String?
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
@@ -3010,6 +3028,9 @@ model PayrollRun {
   /// HR wave 1: the statutory deductions that were switched on (with numbers in force) when the
   /// sheet was prepared: any of pf, esi, pt, lwf. Empty = none was deducted.
   statutoryApplied  String[]      @default([])
+  /// Petrol allowance (11 Dec 2026): whether petrol counted in PF and ESI wages when the sheet was prepared.
+  /// Null = prepared before petrol existed (counted as not included).
+  petrolInStatutoryWages Boolean?
   lines             PayrollLine[]
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
@@ -3071,6 +3092,10 @@ model PayrollLine {
   correctionNote       String?
   /// A take-back larger than this month's pay (≤ 0), carried to the next sheet on approval.
   carryForwardPaise    Int        @default(0)
+  /// Petrol allowance (11 Dec 2026), frozen at Prepare: the monthly amount in force and what this
+  /// month pays (full, or pro rata for the days not on the staff; never cut for absence). Null = none.
+  petrolMonthlyPaise   Int?
+  petrolPaise          Int?
   netPaise             Int
   status               String     @default("unpaid") // unpaid, paid
   paidAt               DateTime?

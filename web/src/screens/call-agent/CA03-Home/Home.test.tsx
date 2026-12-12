@@ -221,4 +221,21 @@ describe('Call agent Home (CA03)', () => {
     expect(screen.getByText('WhatsApp waiting (0)')).toBeInTheDocument();
     expect(screen.getByText('Missed calls (0)')).toBeInTheDocument();
   });
+  it('shows the matchmaker tiles (counts only) for a matchmaker, and none for a supply-lane agent', async () => {
+    const counts = { lane: 'matchmaker', resultsWaiting: { count: 3, chaseDueCount: 2, oldestDays: 4 }, feeUnpaid: { count: 5, pastWindowCount: 1, oldestDays: 9 } };
+    mockApi({ 'GET /call-work/home': homeData({ matchmaker: counts }), ...stuckList() });
+    signInAs('call_agent');
+    const { unmount } = renderScreen(<Home />, path);
+    const tiles = await screen.findByTestId('matchmaker-tiles');
+    expect(tiles).toHaveTextContent('3 waiting');
+    expect(tiles).toHaveTextContent('2 to chase now');
+    expect(tiles).toHaveTextContent('5 unpaid');
+    expect(tiles).toHaveTextContent('1 past 24 hours');
+    expect(tiles.textContent).not.toMatch(/₹/);
+    unmount();
+    mockApi({ 'GET /call-work/home': homeData({ matchmaker: null }), ...stuckList() });
+    renderScreen(<Home />, path);
+    await screen.findByText('Waiting for you (0)');
+    expect(screen.queryByTestId('matchmaker-tiles')).toBeNull();
+  });
 });

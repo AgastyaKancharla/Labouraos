@@ -25,6 +25,9 @@ interface Actor {
   role: string;
 }
 
+/** Shown beside the petrol switch: whether petrol counts in PF and ESI wages is a question for the CA (owner decision 11 Dec 2026). */
+export const PETROL_WAGES_NOTE = 'CA to confirm';
+
 /** The company's registration numbers (company data, never a person's). */
 export const REGISTRATION_FIELDS = ['pfCode', 'esiCode', 'ptRegistrationNo', 'lwfNo', 'tan', 'shopsEstablishmentNo'] as const;
 export type RegistrationField = (typeof REGISTRATION_FIELDS)[number];
@@ -95,6 +98,15 @@ export class StatutoryService {
     };
   }
 
+  /**
+   * Whether the petrol allowance counts in PF and ESI wages (CEO's switch, off until set; null = off).
+   * A sheet keeps the value it was prepared with (`PayrollRun.petrolInStatutoryWages`).
+   */
+  async petrolInWages(): Promise<boolean> {
+    const row = await this.prisma.companyStatutory.findUnique({ where: { id: 'company' }, select: { petrolInPfEsiWages: true } });
+    return row?.petrolInPfEsiWages === true;
+  }
+
   /** The rate set in force for a kind in a month: the latest row from a month on or before it. */
   private async inForce(kind: StatutoryKind, month: string) {
     return this.prisma.statutoryRate.findFirst({
@@ -140,6 +152,8 @@ export class StatutoryService {
     return {
       month,
       company,
+      petrolInPfEsiWages: await this.petrolInWages(),
+      petrolNote: PETROL_WAGES_NOTE,
       kinds: STATUTORY_KINDS.map((kind) => {
         const mine = rows.filter((r) => r.kind === kind);
         const current = mine.find((r) => r.effectiveFromMonth <= month) ?? null;
@@ -231,6 +245,36 @@ export class StatutoryService {
         before: { pf: before.pfEnabled, esi: before.esiEnabled, pt: before.ptEnabled, lwf: before.lwfEnabled },
         after: { pf: next.pfEnabled, esi: next.esiEnabled, pt: next.ptEnabled, lwf: next.lwfEnabled },
         changedFields: changed.map((k) => SWITCH_FIELDS[k]),
+        reason,
+      });
+    }
+    return this.view(now);
+  }
+
+  /**
+   * The CEO switches the petrol allowance into PF and ESI wages, or out of them (the CA confirms first). Months already
+   * prepared are frozen: the switch only changes sheets prepared after it. Needs a reason; audited with the field name.
+   */
+  async setPetrolInWages(input: { included?: unknown; reason?: unknown }, actor: Actor, now: Date) {
+    this.requireCeo(actor, 'decides whether petrol counts in PF and ESI wages');
+    if (typeof input.included !== 'boolean') throw new BadRequestException('included must be true or false');
+    const reason = typeof input.reason === 'string' ? input.reason.trim().slice(0, 300) : '';
+    if (reason.length < 3) throw new BadRequestException('Write the reason (for example "CA confirmed petrol counts in PF wages")');
+    const before = await this.petrolInWages();
+    if (before !== input.included) {
+      await this.prisma.companyStatutory.upsert({
+        where: { id: 'company' },
+        create: { id: 'company', petrolInPfEsiWages: input.included, updatedByStaffId: actor.id },
+        update: { petrolInPfEsiWages: input.included, updatedByStaffId: actor.id },
+      });
+      await this.audit.log({
+        actorId: actor.id,
+        action: 'statutory.petrol_in_wages_changed',
+        entityType: 'CompanyStatutory',
+        entityCode: 'company',
+        before: { petrolInPfEsiWages: before },
+        after: { petrolInPfEsiWages: input.included },
+        changedFields: ['petrolInPfEsiWages'],
         reason,
       });
     }

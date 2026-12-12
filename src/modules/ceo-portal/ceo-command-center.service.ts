@@ -1,3 +1,4 @@
+import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { AUTHENTICATOR_ROLES } from '../../common/auth/sign-in-roles';
 import { averageDaysToFill } from './days-to-fill';
 import { Injectable } from '@nestjs/common';
@@ -408,6 +409,8 @@ export class CeoCommandCenterService {
       },
       totals,
       monthly,
+      // 12 Dec 2026: results waiting and selections unpaid, as counts and ages at the time of the report (never cancelled for being unpaid).
+      matchmaker: await matchmakerWaitingCounts(this.prisma, now),
       funnel: {
         registered: funnel.registered,
         paid: funnel.paid,

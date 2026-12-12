@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAttendance } from '../../../attendance/AttendanceProvider';
-import { useAttendanceMonth, useLeaveBalance, useMyRequests } from '../../../attendance/api';
+import { attendanceKeys, useAttendanceMonth, useLeaveBalance, useMenstrualStatus, useMyRequests } from '../../../attendance/api';
 import { dayLabel, dayMonth, hm, clockTime, lastDayOf, monthName, shiftMonth } from '../../../attendance/format';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
 import { Skeleton, SkeletonCard } from '../../../components/Skeleton';
 import { TopBar } from '../../../components/TopBar';
+import { useToast } from '../../../components/Toast';
+import { api } from '../../../lib/api/client';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { istDateKey } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
@@ -35,6 +38,18 @@ export default function MyAttendance() {
   const summary = useAttendanceMonth(month);
   const balance = useLeaveBalance();
   const requests = useMyRequests();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const menstrual = useMenstrualStatus();
+  const withdraw = useMutation<unknown, Error>({
+    mutationFn: () => api.post('/attendance/leave/menstrual/withdraw', {}),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: attendanceKeys.menstrual });
+      void qc.invalidateQueries({ queryKey: attendanceKeys.balance });
+      toast.success(t('att.leave.withdrawn'));
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const oldest = shiftMonth(current, -MONTHS_BACK);
 
   const data = summary.data;
@@ -97,6 +112,11 @@ export default function MyAttendance() {
           <span className="lbl">{t('att.mine.leave')}</span>
           <b>{balance.data ? t('att.mine.leaveLeft', { count: balance.data.casual.left + balance.data.emergency.left }) : <Skeleton height={26} />}</b>
           <span className="sub">{balance.data ? t('att.mine.leaveLine', { casual: balance.data.casual.left, emergency: balance.data.emergency.left }) : ''}</span>
+          {menstrual.data?.declared && (
+            <button type="button" className="btn bs lb-btn" onClick={() => withdraw.mutate()} disabled={withdraw.isPending}>
+              {t('att.leave.withdraw')}
+            </button>
+          )}
         </div>
       </div>
 

@@ -25,7 +25,7 @@ export interface Payslip {
   note: string;
 }
 
-const EARN_KEY: Record<string, 'payslip.basic' | 'payslip.hra' | 'payslip.special'> = { basic: 'payslip.basic', hra: 'payslip.hra', special: 'payslip.special' };
+const EARN_KEY: Record<string, 'payslip.basic' | 'payslip.hra' | 'payslip.special' | 'payslip.petrol'> = { basic: 'payslip.basic', hra: 'payslip.hra', special: 'payslip.special', petrol: 'payslip.petrol' };
 const STAT_KEY: Record<string, 'payslip.pf' | 'payslip.esi' | 'payslip.pt' | 'payslip.lwf'> = { pf: 'payslip.pf', esi: 'payslip.esi', professional_tax: 'payslip.pt', lwf: 'payslip.lwf' };
 
 function hm(minutes: number): string {
