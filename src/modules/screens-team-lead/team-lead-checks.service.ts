@@ -1,4 +1,6 @@
 import { canChange } from '../vacancy/interview-change';
+import { agentNoShowsToReview, interviewsOfPeople, placementsOfPeople, recentResults } from '../vacancy/matchmaker-oversight';
+import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
@@ -199,6 +201,14 @@ export class TeamLeadChecksService {
       // A job seeker by first name only, like every Team Lead list; a business by its name.
       return found ? { type, id: found.id, code: found.code, name: type === 'job_seeker' ? found.name.split(' ')[0] : found.name } : { type, id, code: null, name: null };
     };
+    // 12 Dec 2026 (matchmaker console): his team's waiting results and unpaid selections as counts and ages, who recorded each
+    // result and how, and the no-shows an agent recorded without the owner's code (for him to review). No rupees.
+    const matchmakerScope = { interview: interviewsOfPeople(people), placement: placementsOfPeople(people) };
+    const [matchmaker, recent, noShowReview] = await Promise.all([
+      matchmakerWaitingCounts(this.prisma, now, matchmakerScope),
+      recentResults(this.prisma, now, matchmakerScope.interview),
+      agentNoShowsToReview(this.prisma, now, matchmakerScope.interview),
+    ]);
     const lead = { id: actor.id };
     const interviewRow = (row: (typeof interviewsToday)[number] | (typeof overdue)[number], late: boolean) => ({
       id: row.id,
@@ -232,6 +242,7 @@ export class TeamLeadChecksService {
       interviews: [...interviewsToday.map((row) => interviewRow(row, false)), ...overdue.map((row) => interviewRow(row, true))],
       businesses: businesses.map((row) => ({ id: row.id, code: row.code, name: row.name, locality: row.locality, accountAgent: nameOf(row.accountAgentId) })),
       fieldAgents: team.filter((row) => row.role === 'field_agent'),
+      matchmaker: { counts: matchmaker, recentResults: recent, noShowReview },
     };
   }
 

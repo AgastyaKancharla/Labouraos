@@ -18,6 +18,7 @@ import '../../ceo/_kit/ceo.css';
 import { firstName, useTeam, type Brief } from '../_kit/api';
 import { ErrorState } from '../../../components/ErrorState';
 import { StuckList, useStuckList } from '../../shared/StuckList';
+import { MatchmakerOversight, type MatchmakerView } from '../../shared/MatchmakerOversight';
 import { InterviewChangeButtons } from '../../../interviews/InterviewChange';
 
 /** Work list — design T-Work.dc.html, plus N2 (paid, no interview 10+ days) and N3 shortage tasks. */
@@ -30,6 +31,8 @@ interface Work {
   interviews: Array<{ id: string; at: string; jobSeeker: { code: string; firstName: string }; trade: string | null; business: string; fieldAgent: Brief | null; status: string; canChange?: boolean }>;
   businesses: Array<{ id: string; code: string; name: string; locality: string | null; accountAgent: Brief | null }>;
   fieldAgents: Brief[];
+  /** 12 Dec 2026: the matchmaker's waiting results and unpaid fees (counts and ages), who recorded results and how, and the no-shows to review. Older servers leave it out. */
+  matchmaker?: MatchmakerView;
 }
 interface OverdueFollowUp {
   id: string;
@@ -207,6 +210,7 @@ export default function TeamLeadWork() {
           }}
         />
       </Card>
+      <MatchmakerOversight view={w?.matchmaker} loading={work.isPending} />
       <Card title="Interviews" flush>
         <DataTable columns={interviewColumns} rows={w?.interviews} rowKey={(r) => r.id} caption="Interviews" loading={work.isPending} error={work.error} emptyTitle="No interviews today and no results overdue." />
         <div className="tl-note" style={{ padding: '0 18px 14px' }}>Owners give the result by OTP or when we call · if there is none, the agent calls them and after 24 hours it shows here</div>

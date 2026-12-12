@@ -30,7 +30,7 @@ import { scriptHintKey } from '../signup-tracker/signup-stage';
 import { CALL_TASK_KIND_SIGNUP_HELP } from '../../common/customer-auth/customer-app.constants';
 import { CallWorkClock, DAY_MS, istDayStart, istMinuteOfDay } from './call-work-clock';
 import { joiningRemindersForCallAgent } from './joining-reminder';
-import { callLaneOf, MATCHMAKER_HIDDEN_WORK_KINDS, mayUseMatchmakerLists, SUPPLY_HIDDEN_FOLLOW_UP_KINDS } from './call-lane-scope';
+import { callLaneOf, MATCHMAKER_HIDDEN_WORK_KINDS, mayUseMatchmakerLists, seesJobSeekerLists, SUPPLY_HIDDEN_FOLLOW_UP_KINDS } from './call-lane-scope';
 import { CALL_LANE_MATCHMAKER, CALL_LANE_SUPPLY } from '../staff/call-lane';
 import { matchmakerWaitingCounts } from '../vacancy/matchmaker-waiting';
 import { isMatchmakerChaseKind, MATCHMAKER_FOLLOW_UP_KINDS } from '../follow-up/follow-up.constants';
@@ -1034,8 +1034,14 @@ export class CallWorkService {
   }
 
   /** The one full profile opened from Home, follow-ups, search or an incoming call. */
+  /** A matchmaker-lane agent reads no job seeker profile (owner decision 12 Dec 2026); businesses and partners stay open. */
+  private async assertLaneMayRead(staffId: string, type: SubjectType): Promise<void> {
+    if (type === 'job_seeker' && !seesJobSeekerLists(await callLaneOf(this.prisma, staffId))) throw new ForbiddenException('Job seekers are not part of the matchmaker lane');
+  }
+
   async profile(user: JwtPayload, ref: string) {
     const { type, id } = await this.resolveRef(ref);
+    await this.assertLaneMayRead(user.sub, type);
     const { ctx, items } = await this.queue(user.sub);
     const onList = items.find((i) => i.subjectType === type && i.subjectId === id) ?? null;
     const available = await this.attendance.isAvailable(user.sub);
@@ -1301,8 +1307,9 @@ export class CallWorkService {
     return rows.sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 40);
   }
 
-  async jobs(ref: string, page: number, vacancyId?: string) {
+  async jobs(ref: string, page: number, vacancyId?: string, user?: JwtPayload) {
     const { type, id } = await this.resolveRef(ref);
+    if (user) await this.assertLaneMayRead(user.sub, type);
     if (type !== 'job_seeker') throw new NotFoundException('Matching jobs are only for job seekers');
     return this.matching.jobsForSeeker(id, { page, vacancyId });
   }

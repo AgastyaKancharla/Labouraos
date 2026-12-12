@@ -269,6 +269,28 @@ describe('Matchmaker lists and chase tasks', () => {
     });
   });
 
+  describe('review fixes (Codex on #404)', () => {
+    it('a matchmaker cannot find or open a job seeker (search, profile, matching jobs); supply and no lane are unaffected; businesses stay open', async () => {
+      const code = `JS-MM-${tail}-A`;
+      const searchSeekers = async (who: string) => ((await get(who, `/search?q=${encodeURIComponent('Mm Seeker A')}`).expect(200)).body.results as Array<{ type: string }>).filter((r) => r.type === 'job_seeker');
+      expect(await searchSeekers('mm1')).toEqual([]);
+      const byName = (await get('mm1', '/search?q=Mm%20Seeker&type=job_seeker').expect(200)).body;
+      expect(byName.results).toEqual([]);
+      expect(byName.counts.job_seeker).toBe(0);
+      expect((await searchSeekers('sup')).length).toBe(1);
+      expect((await searchSeekers('free')).length).toBe(1);
+      expect((await searchSeekers('mm1'))).toEqual([]);
+      await get('mm1', `/call-work/people/${code}`).expect(403);
+      await get('mm1', `/call-work/people/${rec.js}`).expect(403);
+      await get('mm1', `/call-work/people/${code}/jobs`).expect(403);
+      await get('sup', `/call-work/people/${code}`).expect(200);
+      await get('free', `/call-work/people/${code}`).expect(200);
+      await get('mm1', `/call-work/people/BZ-MM-${tail}-A`).expect(200);
+      const biz = (await get('mm1', `/search?q=${encodeURIComponent('Mm Shop A')}`).expect(200)).body.results as Array<{ type: string }>;
+      expect(biz.some((r) => r.type === 'business')).toBe(true);
+    });
+  });
+
   describe('GET /call-work/matchmaker', () => {
     it('gives a matchmaker the three lists with masked phones, oldest first, the candidate\'s answer, and no money', async () => {
       const iv = await interview('R3', rec.biz, rec.js, people.sup.id, 50, { candidateCheckAnswer: 'offered_yes' });

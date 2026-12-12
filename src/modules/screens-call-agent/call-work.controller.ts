@@ -105,8 +105,8 @@ export class CallWorkController {
 
   @Get('people/:ref/jobs')
   @RequireRoles('call_agent')
-  jobs(@Param('ref') ref: string, @Query('page') page?: string, @Query('vacancy') vacancy?: string) {
-    return this.work.jobs(ref, page ? Number.parseInt(page, 10) || 1 : 1, vacancy || undefined);
+  jobs(@Req() req: AuthedRequest, @Param('ref') ref: string, @Query('page') page?: string, @Query('vacancy') vacancy?: string) {
+    return this.work.jobs(ref, page ? Number.parseInt(page, 10) || 1 : 1, vacancy || undefined, req.user);
   }
 
   @Get('calls/:id')

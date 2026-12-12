@@ -250,7 +250,7 @@ describe('Manager portal endpoints', () => {
     const res = await get('mgrA', '/manager/pipeline');
     expect(res.status).toBe(200);
     expect(res.body.funnel).toMatchObject({ registered: registeredThisMonth, paid: 1 });
-    expect(res.body.stuck.map((s: { kind: string }) => s.kind)).toEqual(['registrations', 'vacancies', 'interview_results', 'offers', 'no_vacancy']);
+    expect(res.body.stuck.map((s: { kind: string }) => s.kind)).toEqual(['registrations', 'vacancies', 'interview_results', 'offers', 'no_vacancy', 'fees_unpaid']);
     expect(JSON.stringify(res.body)).not.toMatch(/Paise|atStake/);
 
     const mine = await send('mgrA', 'post', '/manager/pipeline/remind', { kind: 'job_seeker', id: seekerIds[0] });
