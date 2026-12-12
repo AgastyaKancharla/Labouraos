@@ -216,7 +216,8 @@ export class HrTodayService {
     });
     rows.push(peopleRow('policies_unsigned', 'due', unsigned.map((s) => person(s, null))));
 
-    // 10. Letter and policy wording that has no approved version yet. count = letters + policies; detail = policies.
+    // 10. Letter and policy wording that has no approved version yet. count = letter templates, detail = policies
+    // (the page's contract). A row with no letter drafts is not shown, as for every row with a zero count.
     const withoutApproved = (list: { key: string; status: string }[]) => {
       const keys = new Set(list.map((r) => r.key));
       const approved = new Set(list.filter((r) => r.status === 'approved').map((r) => r.key));
@@ -224,7 +225,7 @@ export class HrTodayService {
     };
     const letterDrafts = withoutApproved(templateRows);
     const policyDrafts = withoutApproved(policyRows);
-    rows.push(countRow('wording_drafts', 'info', letterDrafts + policyDrafts, policyDrafts));
+    rows.push(countRow('wording_drafts', 'info', letterDrafts, policyDrafts));
 
     // 11. Exits: final pay and exit letters.
     const finalPay: TodayPerson[] = [];

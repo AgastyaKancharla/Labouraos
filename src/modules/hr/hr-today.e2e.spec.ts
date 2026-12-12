@@ -256,8 +256,13 @@ describe('HR Today (GET /hr/today)', () => {
       const body = await fetchToday();
       expect(namesOf(rowOf(body, 'policies_unsigned'))).toContain(people.agent.name);
       const drafts = rowOf(body, 'wording_drafts');
-      expect(drafts?.count).toBeGreaterThanOrEqual(1);
-      expect(drafts?.detail).not.toBeNull();
+      // count = letter templates with no approved version, detail = policies with none (the page's contract).
+      const letterKeys = await prisma.hrLetterTemplate.findMany({ select: { key: true, status: true } });
+      const policyKeys = await prisma.hrPolicy.findMany({ select: { key: true, status: true } });
+      const unapproved = (rows: { key: string; status: string }[]) => new Set(rows.map((r) => r.key)).size - new Set(rows.filter((r) => r.status === 'approved').map((r) => r.key)).size;
+      expect(unapproved(letterKeys)).toBeGreaterThanOrEqual(1);
+      expect(drafts?.count).toBe(unapproved(letterKeys));
+      expect(drafts?.detail).toBe(unapproved(policyKeys));
       expect(drafts?.people).toEqual([]);
     });
 
