@@ -12,8 +12,8 @@ import { ApiError } from '../../../lib/api/errors';
 import { HIRING_ROLE_NAME, OPENING_STATUS_NAME, type HrOpeningRow } from '../_kit/hiring';
 
 /**
- * HR-Openings (HR wave 4) on GET /hr/hiring/openings: HR asks to hire, the CEO approves and sets the pay (HR
- * never sees an amount, only that a range is set).
+ * HR-Openings (HR wave 4) on GET /hr/hiring/openings: HR asks to hire and the CEO approves the opening (pay is
+ * set on the joiner; HR never sees an amount here, only that a range is set).
  */
 export default function HrOpenings() {
   const toast = useToast();
@@ -64,7 +64,7 @@ export default function HrOpenings() {
   ];
   return (
     <div className="lb-page">
-      <TopBar eyebrow="HR" title="Openings" subtitle="Ask to hire. The CEO approves and sets the pay." showSearch={false} />
+      <TopBar eyebrow="HR" title="Openings" subtitle="Ask to hire. The CEO approves the opening. Pay is set on the joiner." showSearch={false} />
       <Card title="Ask to hire">
         <form
           onSubmit={(e) => {

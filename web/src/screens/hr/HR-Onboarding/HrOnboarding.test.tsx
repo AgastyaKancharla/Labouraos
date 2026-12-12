@@ -17,6 +17,7 @@ describe('HR-Onboarding', () => {
     signInAs('hr');
     renderScreen(<HrOnboarding />, { portal: 'hr', path: '/hr/onboarding' });
     expect(await screen.findByText('Deepa Nair')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Onboarding and exit steps' })).toBeInTheDocument();
     expect(screen.getByText(/4 of 11 · 1 late/)).toBeInTheDocument();
     expect(screen.getByText(/ESI enrolment \(due 2026-12-11\)/)).toBeInTheDocument();
     expect(screen.queryByText(/salary|₹/i)).toBeNull();
