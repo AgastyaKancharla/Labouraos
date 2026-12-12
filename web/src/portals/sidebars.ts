@@ -53,6 +53,7 @@ export const ceoSidebar: SidebarConfig = {
         { screen: 'C-Team', label: 'nav.teamAndAccess', icon: 'teamAndAccess' },
         { screen: 'C-HrOpenings', label: 'nav.cHrOpenings', icon: 'vacancies' },
         { screen: 'C-HrJoiners', label: 'nav.cHrJoiners', icon: 'teamAndAccess' },
+        { screen: 'C-HrInsurance', label: 'nav.cHrInsurance', icon: 'teamAndAccess' },
         { screen: 'C-LoginCodes', label: 'nav.loginCodes', icon: 'loginCodes', badge: { tone: 'gold', source: 'login-codes' } },
         { screen: 'C-CallAgents', label: 'nav.callingAgents', icon: 'callCenter' },
         { screen: 'C-Audit-Flags', label: 'nav.flags', icon: 'flags', badge: { tone: 'tomato', source: 'review-flags' } },

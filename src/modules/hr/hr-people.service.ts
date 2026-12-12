@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { DEFAULT_NOTICE_DAYS, probationEndFor } from './hr-defaults';
 import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -292,6 +293,8 @@ export class HrPeopleService {
         teamLeadName: teamLead?.name ?? null,
       },
       profile: profileView(profile),
+      // What the buttons "1 month from joining" and "30 days" fill in (owner decision 11 Dec 2026).
+      defaults: { probationEndsOn: staff.joinedOn ? day(probationEndFor(staff.joinedOn)) : null, noticeDays: DEFAULT_NOTICE_DAYS },
       joiningFile: checklistView(staff.role, docs, profile),
     };
   }

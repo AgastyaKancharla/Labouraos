@@ -61,6 +61,9 @@ function day(value: Date | null): string | null {
  * records only: no salary, no customer data, never the CEO's own record. Every change is audited by list,
  * step and answer (never a note's text).
  */
+/** The policy a field agent signs for location use (seeded as a draft; the CEO approves after the lawyer). */
+const LOCATION_POLICY_KEY = 'field_location_shift_only';
+
 @Injectable()
 export class HrChecklistService {
   constructor(
@@ -206,17 +209,31 @@ export class HrChecklistService {
     return out;
   }
 
+  /**
+   * Who signed the field location policy at its LATEST APPROVED version (an acceptance of an older version does not
+   * count, as in the policy sign-off screen, where it shows "older version"). Nobody counts while no version is approved.
+   */
+  private async locationPolicySigners(ids: string[]): Promise<Set<string>> {
+    const latest = await this.prisma.hrPolicy.findFirst({ where: { key: LOCATION_POLICY_KEY, status: 'approved' }, orderBy: { version: 'desc' }, select: { version: true } });
+    if (!latest) return new Set();
+    const rows = await this.prisma.staffPolicyAcceptance.findMany({ where: { staffId: { in: ids }, policyKey: LOCATION_POLICY_KEY, policyVersion: latest.version }, select: { staffId: true } });
+    return new Set(rows.map((r) => r.staffId));
+  }
+
   /** Both lists for each person, from a handful of queries (not one per person). */
   private async viewsFor(people: PersonRow[], now: Date): Promise<Map<string, Record<ChecklistList, ChecklistView>>> {
     const ids = people.map((p) => p.id);
-    const [docs, profiles, devices, banks, routing, stored, cal] = await Promise.all([
+    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned, insurancePolicy, insuranceMembers] = await Promise.all([
       this.prisma.staffDocument.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, kind: true, status: true, note: true, expiresOn: true, checkedAt: true } }),
-      this.prisma.staffProfile.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, dateOfBirth: true, emergencyNameEnc: true, emergencyPhoneEnc: true, uan: true, esiNumber: true } }),
+      this.prisma.staffProfile.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, dateOfBirth: true, emergencyNameEnc: true, emergencyPhoneEnc: true, uan: true, uanKycDone: true, esiNumber: true } }),
       this.prisma.staffDevice.findMany({ where: { staffId: { in: ids }, status: 'approved' }, select: { staffId: true } }),
       this.prisma.staffSalaryAccount.findMany({ where: { staffId: { in: ids } }, select: { staffId: true } }),
       this.prisma.staff.findMany({ where: { id: { in: ids }, callRoutingPhone: { not: null } }, select: { id: true } }),
       this.prisma.staffChecklistItem.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, list: true, key: true, status: true, note: true, onDate: true, doneAt: true } }),
       this.calendar(now),
+      this.locationPolicySigners(ids),
+      this.prisma.groupInsurancePolicy.count({ where: { status: 'active' } }),
+      this.prisma.staffInsuranceMember.findMany({ where: { staffId: { in: ids }, coveredTo: null, nomineeNameEnc: { not: null }, policy: { status: 'active' } }, select: { staffId: true, coveredFrom: true } }),
     ]);
     const docsBy = new Map<string, DocRow[]>();
     for (const d of docs) docsBy.set(d.staffId, [...(docsBy.get(d.staffId) ?? []), d]);
@@ -227,6 +244,8 @@ export class HrChecklistService {
     const storedBy = new Map<string, StoredStep[]>();
     for (const s of stored) storedBy.set(`${s.staffId}:${s.list}`, [...(storedBy.get(`${s.staffId}:${s.list}`) ?? []), s]);
 
+    // Enrolled only counts when the cover starts on the joining day (or earlier), under the policy that is active now.
+    const insuredFrom = new Map(insuranceMembers.map((m) => [m.staffId, m.coveredFrom]));
     const out = new Map<string, Record<ChecklistList, ChecklistView>>();
     for (const p of people) {
       const profile = profileBy.get(p.id);
@@ -240,6 +259,10 @@ export class HrChecklistService {
         routingSet: routingSet.has(p.id),
         bankSet: bankSet.has(p.id),
         hasUan: Boolean(profile?.uan),
+        uanKycDone: Boolean(profile?.uanKycDone),
+        locationConsentSigned: locationSigned.has(p.id),
+        insurancePolicyActive: insurancePolicy > 0,
+        insuranceEnrolled: insuredFrom.has(p.id) && (!p.joinedOn || (insuredFrom.get(p.id) as Date).getTime() <= p.joinedOn.getTime()),
         hasEsiNumber: Boolean(profile?.esiNumber),
         joiningFile: { required: file.requiredCount, done: file.requiredDone },
       };

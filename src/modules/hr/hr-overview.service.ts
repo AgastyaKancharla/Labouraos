@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { INSURANCE_RENEWAL_REMINDER_DAYS, daysUntil } from '../hr-insurance/insurance-rules';
+import { CHECKLIST_ROLES } from './joining-checklist';
 import { HrChecklistService } from './hr-checklist.service';
 
 /** The IST day (yyyy-mm-dd) `days` before `now`, as the UTC date a `joinedOn` column holds. */
@@ -27,6 +29,20 @@ export class HrOverviewService {
       this.prisma.staff.count({ where: { ...where, status: { not: 'deactivated' }, joinedOn: { gte: daysAgoDate(now, 30) } } }),
     ]);
     const dueCounts = await this.checklists.dueCounts(now);
+    const istToday = new Date(now.getTime() + 5.5 * 3600_000).toISOString().slice(0, 10);
+    // Group accident insurance: only while the company has an active policy (null hides the line).
+    const policies = await this.prisma.groupInsurancePolicy.findMany({ where: { status: 'active' }, select: { renewsOn: true } });
+    let insuranceRenewalDays: number | null = null;
+    let insuranceNotEnrolled: number | null = null;
+    if (policies.length > 0) {
+      const today = new Date(`${istToday}T00:00:00.000Z`);
+      const soonest = Math.min(...policies.map((p) => daysUntil(p.renewsOn, today)));
+      insuranceRenewalDays = soonest <= INSURANCE_RENEWAL_REMINDER_DAYS ? soonest : null;
+      const covered = await this.prisma.staffInsuranceMember.findMany({ where: { coveredTo: null, policy: { status: 'active' } }, select: { staffId: true } });
+      const coveredIds = new Set(covered.map((c) => c.staffId));
+      const active = await this.prisma.staff.findMany({ where: { role: { in: [...CHECKLIST_ROLES] }, status: { not: 'deactivated' } }, select: { id: true } });
+      insuranceNotEnrolled = active.filter((s) => !coveredIds.has(s.id)).length;
+    }
     const headcount = { active: 0, notSignedInYet: 0, deactivated: 0 };
     const byRole: Record<string, number> = {};
     for (const row of byStatusRole) {
@@ -42,7 +58,7 @@ export class HrOverviewService {
       joinedLast30Days: joinedRecently,
       // The rest of HR-Home (missing documents, ESI 10-day timers, probation due, exits, final pay) fills in
       // as those pieces are built (plan sections 4.2 and 6.3); each is a count with no names.
-      due: { missingDocuments: null, esiTimers: dueCounts.esiTimers, probationEnding: null, exitsInProgress: dueCounts.exitsInProgress },
+      due: { missingDocuments: null, esiTimers: dueCounts.esiTimers, probationEnding: null, insuranceRenewalDays, insuranceNotEnrolled, exitsInProgress: dueCounts.exitsInProgress },
     };
   }
 }

@@ -19,7 +19,7 @@ export interface HrOverview {
   headcount: { active: number; notSignedInYet: number; deactivated: number };
   byRole: Record<string, number>;
   joinedLast30Days: number;
-  due: { missingDocuments: number | null; esiTimers: number | null; probationEnding: number | null; exitsInProgress: number | null };
+  due: { missingDocuments: number | null; esiTimers: number | null; probationEnding: number | null; insuranceRenewalDays?: number | null; insuranceNotEnrolled?: number | null; exitsInProgress: number | null };
 }
 
 const ROLE_LABEL: Record<string, string> = {
@@ -35,8 +35,17 @@ const DUE_LABEL: Record<keyof HrOverview['due'], string> = {
   missingDocuments: 'Joining documents missing',
   esiTimers: 'ESI registrations due',
   probationEnding: 'Probation ending',
+  insuranceRenewalDays: 'Insurance renews in (days)',
+  insuranceNotEnrolled: 'Not enrolled in insurance',
   exitsInProgress: 'Exits in progress',
 };
+
+/** One line of "Needs HR today". Insurance renewal reads as a sentence; a negative number means overdue. */
+function dueText(k: keyof HrOverview['due'], n: number): string {
+  if (k === 'insuranceRenewalDays') return n < 0 ? `Insurance renewal is ${-n} days overdue` : `Insurance renews in ${n} days`;
+  if (k === 'insuranceNotEnrolled') return `Not enrolled: ${n}`;
+  return `${DUE_LABEL[k]}: ${n}`;
+}
 
 export default function HrHome() {
   const t = useT();
@@ -45,7 +54,7 @@ export default function HrHome() {
   const query = useQuery({ queryKey: ['hr', 'overview'], queryFn: () => api.get<HrOverview>('/hr/overview') });
   const d = query.data;
   const name = firstName(session?.staff.name);
-  const due = d ? (Object.keys(DUE_LABEL) as (keyof HrOverview['due'])[]).filter((k) => d.due[k] !== null) : [];
+  const due = d ? (Object.keys(DUE_LABEL) as (keyof HrOverview['due'])[]).filter((k) => d.due[k] !== null && d.due[k] !== undefined) : [];
   return (
     <div className="lb-page">
       <TopBar
@@ -69,7 +78,7 @@ export default function HrHome() {
               <ul aria-label="Needs HR today">
                 {due.map((k) => (
                   <li key={k}>
-                    {DUE_LABEL[k]}: {d.due[k]}
+                    {dueText(k, d.due[k] as number)}
                   </li>
                 ))}
               </ul>

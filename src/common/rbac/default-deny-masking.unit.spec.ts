@@ -2,7 +2,7 @@ import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
 import { PiiMaskingInterceptor } from './pii-masking.interceptor';
 import { ALL_STAFF_ROLES, RBAC_MATRIX } from './rbac.types';
-import { seesMoney } from './money-visibility';
+import { JOINER_PAY_ANSWER, seesMoney } from './money-visibility';
 
 /**
  * Default-deny (security, 9 Dec 2026): phone numbers and money are masked for every role that is not
@@ -11,9 +11,9 @@ import { seesMoney } from './money-visibility';
  */
 const FULL = '+919876543210';
 
-async function run(role: string | undefined, body: unknown): Promise<Record<string, unknown>> {
+async function run(role: string | undefined, body: unknown, flags: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const interceptor = new PiiMaskingInterceptor();
-  const req: Record<string, unknown> = role === undefined ? {} : { user: { role, sub: 'x' } };
+  const req: Record<string, unknown> = role === undefined ? { ...flags } : { user: { role, sub: 'x' }, ...flags };
   const context = { switchToHttp: () => ({ getRequest: () => req }) } as unknown as ExecutionContext;
   const next: CallHandler = { handle: () => of(JSON.parse(JSON.stringify(body))) };
   return (await lastValueFrom(await interceptor.intercept(context, next))) as Record<string, unknown>;
@@ -27,6 +27,21 @@ describe('default-deny phone and money masking', () => {
 
   it('knows the six staff roles, HR and the Quality Auditor', () => {
     expect(KNOWN_ROLES.sort()).toEqual(['call_agent', 'ceo', 'field_agent', 'finance', 'hr', 'manager', 'quality_auditor', 'team_lead']);
+  });
+
+  it('HR reads a joiner\'s two pay figures only on a request flagged JOINER_PAY_ANSWER; HR is still money-blind everywhere else (12 Dec 2026)', async () => {
+    const joiner = { name: 'A', probationPaise: 1200000, confirmedPaise: 1800000 };
+    expect(seesMoney('hr')).toBe(false);
+    const plain = await run('hr', joiner);
+    expect(plain.probationPaise).toBeUndefined();
+    expect(plain.confirmedPaise).toBeUndefined();
+    const flagged = await run('hr', joiner, { [JOINER_PAY_ANSWER]: true });
+    expect(flagged).toMatchObject({ probationPaise: 1200000, confirmedPaise: 1800000 });
+    // The flag opens nothing for any other money-blind role.
+    for (const role of ['manager', 'quality_auditor', 'future_role']) {
+      const out = await run(role, joiner, { [JOINER_PAY_ANSWER]: true });
+      expect(out.probationPaise).toBeUndefined();
+    }
   });
 
   it('the Quality Auditor is a known role with every resource denied, masked phones and no money', async () => {

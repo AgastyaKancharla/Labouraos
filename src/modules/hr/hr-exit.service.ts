@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { DEFAULT_NOTICE_DAYS } from './hr-defaults';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -122,7 +123,7 @@ export class HrExitService {
     let noticeDays: number;
     if (input.noticeDays === undefined || input.noticeDays === null) {
       const profile = await this.prisma.staffProfile.findUnique({ where: { staffId: person.id }, select: { noticeDays: true } });
-      noticeDays = profile?.noticeDays ?? 0;
+      noticeDays = profile?.noticeDays ?? DEFAULT_NOTICE_DAYS;
     } else {
       noticeDays = this.parseNoticeDays(input.noticeDays);
     }
