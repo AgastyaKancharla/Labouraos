@@ -156,6 +156,18 @@ export class StaffController {
     return this.staffService.setOwnerAccount(id, ownerAccount, req.user);
   }
 
+  /**
+   * The CEO puts a call agent in a lane ('supply' or 'matchmaker'), or clears
+   * it with null so he sees every list as before (owner decision 12 Dec 2026).
+   */
+  @Put(':id/call-lane')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequirePermission('staff', 'write')
+  @RequireRoles('ceo')
+  setCallLane(@Param('id') id: string, @Body('callLane') callLane: unknown, @Req() req: AuthenticatedRequest) {
+    return this.staffService.setCallLane(id, callLane === undefined ? 'invalid' : callLane, req.user);
+  }
+
   @Put(':id/call-routing-phone')
   @UseGuards(JwtAuthGuard, RbacGuard)
   @RequireRoles('ceo', 'manager', 'team_lead', 'call_agent', 'field_agent', 'finance')
