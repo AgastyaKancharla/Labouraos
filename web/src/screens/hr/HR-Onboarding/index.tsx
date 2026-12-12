@@ -42,7 +42,7 @@ export default function HrOnboarding() {
     <div className="lb-page">
       <TopBar
         eyebrow="HR"
-        title="Joiners and leavers"
+        title="Onboarding and exit steps"
         subtitle="Everyone with a step still open. Late ones come first (ESI registration, final pay)."
         showSearch={false}
       />

@@ -17,6 +17,7 @@ describe('Hiring screens', () => {
     });
     renderScreen(<HrOpenings />, { portal: 'hr', path: '/hr/openings' });
     expect(await screen.findByText('Set by the CEO')).toBeInTheDocument();
+    expect(screen.getByText('Ask to hire. The CEO approves the opening. Pay is set on the joiner.')).toBeInTheDocument();
     expect(screen.queryByText(/₹/)).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
     expect(api.calls('POST /hr/hiring/openings')[0]?.body).toMatchObject({ role: 'call_agent', headcount: 1 });
