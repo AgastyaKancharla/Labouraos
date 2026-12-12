@@ -1,0 +1,26 @@
+/* HR Today page. Phone first: one column, 44 px touch targets, nothing wider than the screen. */
+.hr-today { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.hr-today__main, .hr-today__side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+@media (min-width: 960px) {
+  .hr-today { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
+}
+.hr-today-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.hr-today-row { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--radius-md); background: var(--panel); min-width: 0; }
+.hr-today-row--late { border-left-color: var(--red-raw); }
+.hr-today-row--due { border-left-color: var(--gold-raw); }
+.hr-today-row--info { border-left-color: var(--line-strong); }
+.hr-today-row__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hr-today-row__text { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.hr-today-names { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hr-today-names li { display: flex; flex-wrap: wrap; align-items: center; min-height: 44px; font-size: 13px; color: var(--text-soft); overflow-wrap: anywhere; }
+.hr-today-names a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
+.hr-today-more { font-size: 12px; color: var(--text-faint); }
+.hr-today-row .lb-btn { align-self: flex-start; min-height: 44px; }
+.hr-today-empty { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid rgba(28, 154, 108, 0.40); border-radius: var(--radius-md); background: var(--good-bg); color: var(--text); }
+.hr-today-empty strong { color: var(--good); }
+.hr-today-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.hr-today-actions .lb-btn { min-height: 44px; }
+.hr-today-note { font-size: 12px; color: var(--text-faint); }
+.hr-today-roles { width: 100%; border-collapse: collapse; font-size: 13px; }
+.hr-today-roles th, .hr-today-roles td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line); }
+.hr-today-roles th:not(:first-child), .hr-today-roles td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
