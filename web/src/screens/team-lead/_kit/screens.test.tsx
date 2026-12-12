@@ -127,6 +127,64 @@ describe('Team Lead home (T-Home)', () => {
     expect(screen.getByText(/1 paid job seekers with no interview booked 10\+ days after paying/)).toBeInTheDocument();
   });
 
+  const homeRoutes = {
+    ...common,
+    'GET /team-lead/targets': { year: 2026, month: 11, dayOfMonth: 9, daysInMonth: 30, daysLeft: 21, team: [], agents: [] },
+    'GET /attendance/live': { asOf: NOW.toISOString(), counts: {}, people: [] },
+    'GET /team-lead/today': { totals: {}, agents: [] },
+    'GET /growth/days-to-first-interview': { total: 0, rows: [] },
+    'GET /growth/shortage-tasks': [],
+    'GET /team-lead/work': { summary: { stuck: 0, followUpsOverdue: 0, interviewsToday: 0, resultsOverdue: 0 }, stuck: [] },
+  };
+
+  it('12 Dec (T-1): "Needs your attention" and "Waiting for you" sit right under "Right now"', async () => {
+    mockApi(homeRoutes);
+    signInAs('team_lead');
+    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
+    const titles = (await screen.findAllByRole('heading', { level: 2 })).map((h) => h.textContent ?? '');
+    const at = (text: string) => titles.findIndex((t) => t.includes(text));
+    expect(at('Right now')).toBeGreaterThan(-1);
+    expect(at('Needs your attention')).toBe(at('Right now') + 1);
+    expect(at('Waiting for you')).toBe(at('Right now') + 2);
+    expect(at('Team targets')).toBeGreaterThan(at('Waiting for you'));
+  });
+
+  it('12 Dec (T-2): shows login codes, registrations and visit proof waiting, each opening its screen', async () => {
+    const api = mockApi({
+      ...homeRoutes,
+      'GET /login-codes/pending': [{ id: 'l1' }, { id: 'l2' }],
+      'GET /password-resets/pending': [{ id: 'p1' }],
+      'GET /team-lead/registrations': { summary: { toCheck: 1, possibleDuplicates: 0, checkedThisMonth: 0, fakesThisMonth: 0 }, rows: [] },
+      'GET /team-lead/visits': { date: '2026-11-11', summary: { visits: 4, toCheck: 2, toCheckAllDays: 5, signedUp: 0 }, rows: [] },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
+    expect(await screen.findByText('3 people are waiting for a login code or password reset')).toBeInTheDocument();
+    expect(screen.getByText('1 registration to check')).toBeInTheDocument();
+    expect(screen.getByText('5 shop visits to check for proof')).toBeInTheDocument();
+    const card = screen.getByRole('heading', { name: 'Needs your attention' }).closest('section') as HTMLElement;
+    expect(within(card).getByRole('link', { name: 'Login codes' })).toHaveAttribute('href', '/team-lead/login-codes');
+    expect(within(card).getByRole('link', { name: 'Check registrations' })).toHaveAttribute('href', '/team-lead/verify');
+    expect(within(card).getByRole('link', { name: 'Visit proof' })).toHaveAttribute('href', '/team-lead/visits');
+    // The menu badges and the home share one request each.
+    expect(api.calls('GET /login-codes/pending')).toHaveLength(1);
+    expect(api.calls('GET /team-lead/registrations')).toHaveLength(1);
+  });
+
+  it('12 Dec (T-2): hides each row when its count is 0 or its request fails', async () => {
+    mockApi({
+      ...homeRoutes,
+      'GET /login-codes/pending': apiError(500, 'Internal server error'),
+      'GET /team-lead/registrations': { summary: { toCheck: 0, possibleDuplicates: 0, checkedThisMonth: 0, fakesThisMonth: 0 }, rows: [] },
+      'GET /team-lead/visits': apiError(500, 'Internal server error'),
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadHome />, { portal: 'team-lead', path: '/team-lead', now: NOW });
+    expect(await screen.findByText('Nothing needs you right now.')).toBeInTheDocument();
+    expect(screen.queryByText(/waiting for a login code/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/registrations? to check|visits? to check for proof/)).not.toBeInTheDocument();
+  });
+
   it('shows an error with retry when the targets fail', async () => {
     const api = mockApi({ ...common, 'GET /team-lead/targets': apiError(500, 'Internal server error'), 'GET /attendance/live': { people: [] }, 'GET /team-lead/today': { totals: {}, agents: [] }, 'GET /growth/days-to-first-interview': { total: 0, rows: [] }, 'GET /growth/shortage-tasks': [], 'GET /team-lead/work': { summary: { stuck: 0, resultsOverdue: 0 }, stuck: [] } });
     signInAs('team_lead');

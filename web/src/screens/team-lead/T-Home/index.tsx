@@ -11,6 +11,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { api } from '../../../lib/api/client';
 import { istPartOfDay } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
+import { useBadgeCount } from '../../../portals/badges';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { firstName, liveText, statusTone, useLive, useTargets, useTeam, useToday, useWaiting, waitedFor } from '../_kit/api';
 import { RequestActions, RequestWants, RequestWho } from '../_kit/requests';
@@ -53,6 +54,10 @@ export default function TeamLeadHome() {
   const n3 = useQuery({ queryKey: ['growth', 'shortage-tasks'], queryFn: () => api.get<ShortageTask[] | { rows: ShortageTask[] }>('/growth/shortage-tasks') });
   const work = useQuery({ queryKey: ['team-lead', 'work'], queryFn: () => api.get<WorkSummary>('/team-lead/work') });
   const visits = useQuery({ queryKey: ['team-lead', 'visits', 'today'], queryFn: () => api.get<VisitsSummary>('/team-lead/visits') });
+  // Same numbers as the menu badges (one shared request); null while loading or if the request fails.
+  const loginCodes = useBadgeCount('login-codes');
+  const registrations = useBadgeCount('registrations-to-check');
+  const visitProof = useBadgeCount('visit-proof-to-check');
   const quality = useQuery({ queryKey: ['team-lead', 'quality'], queryFn: () => api.get<{ summary: { auditsLeft: number } }>('/team-lead/quality') });
 
   const info = team.data;
@@ -79,6 +84,10 @@ export default function TeamLeadHome() {
     .map(([name, n]) => `${name} ${n}`)
     .join(', ');
   const attention: Array<{ label: string; color: string; text: string; link: string; linkLabel: string }> = [];
+  // The busiest jobs first: people who cannot start work until you act.
+  if (loginCodes) attention.push({ label: 'Login', color: 'var(--red-raw)', text: `${loginCodes} ${loginCodes === 1 ? 'person is' : 'people are'} waiting for a login code or password reset`, link: to('T-LoginCodes'), linkLabel: 'Login codes' });
+  if (registrations) attention.push({ label: 'Registrations', color: 'var(--orange-raw)', text: `${registrations} ${registrations === 1 ? 'registration' : 'registrations'} to check`, link: to('T-Verify'), linkLabel: 'Check registrations' });
+  if (visitProof) attention.push({ label: 'Proof', color: 'var(--orange-raw)', text: `${visitProof} shop ${visitProof === 1 ? 'visit' : 'visits'} to check for proof`, link: to('T-Visits'), linkLabel: 'Visit proof' });
   for (const p of overBreak) attention.push({ label: 'Break', color: 'var(--red-raw)', text: `${p.staff.name} is over the break`, link: to('T-Attendance-Live'), linkLabel: 'Live board' });
   if (work.data?.summary.stuck) attention.push({ label: 'Stuck', color: 'var(--orange-raw)', text: `${work.data.summary.stuck} registration links not finished for over 24 hours (${stuckByAgent})`, link: to('T-Work'), linkLabel: 'Work list' });
   if (work.data?.summary.resultsOverdue) attention.push({ label: 'Owners', color: 'var(--gold-raw)', text: `${work.data.summary.resultsOverdue} interview results overdue from owners`, link: to('T-Work'), linkLabel: 'Work list' });
@@ -172,31 +181,21 @@ export default function TeamLeadHome() {
         )}
       </Card>
 
-      <WhatsAppOverview />
-
-      <StatGrid>
-        <StatTile label="Calls today" value={today.data?.totals.calls ?? '—'} tone="royal" loading={today.isPending} />
-        <StatTile label="Registered today" value={today.data?.totals.registered ?? '—'} tone="cyan" loading={today.isPending} />
-        <StatTile label="Paid and ID checked today" value={today.data?.totals.paid ?? '—'} tone="good" loading={today.isPending} />
-        <StatTile label="Shop visits today" value={today.data?.totals.visits ?? '—'} tone="orange" loading={today.isPending} />
-        <StatTile label="Interviews today" value={today.data?.totals.interviews ?? '—'} tone="gold" loading={today.isPending} />
-      </StatGrid>
-      {/* 5 Dec (S-2/S-3): the same rule as Reports, said once under the tiles. */}
-      <p className="tl-note" data-testid="today-rule">
-        Your agents plus your own work
-        {today.data?.lead ? ` (you: ${today.data.lead.calls} calls · ${today.data.lead.registered} registered · ${today.data.lead.paid} paid · ${today.data.lead.interviews} interviews)` : ''}
-        , the same as Reports. Paid = paid the ₹499 and ID checked (his 30 days started), for the agent each job seeker belongs to. Each interview counts once, for the agent who booked it, so the rows add up to the tile.
-      </p>
-
-      <BusinessNumbers />
-
-      <CloseToRefund selfId={session?.staff.id} />
-
-      <Card icon="targets" tone="gold" title={`Team targets · ${t ? monthName(t.month) : ''}`} aside={<ButtonLink to={to('T-Targets')}>Each agent</ButtonLink>}>
-        {targets.error ? <ErrorState error={targets.error} compact /> : t ? <TeamTargetsTable rows={t.team} month={t.month} daysInMonth={t.daysInMonth} /> : <SkeletonCard />}
-        <div className="tl-note">
-          At this speed = where the team ends on {t?.daysInMonth ?? 30} {t ? monthName(t.month).slice(0, 3) : ''} if it keeps doing the same amount every day
-        </div>
+      <Card icon="flags" tone="red" title="Needs your attention">
+        {attention.length === 0 ? (
+          <p className="tl-sub">Nothing needs you right now.</p>
+        ) : (
+          <div>
+            {attention.map((a, i) => (
+              <div className="tl-attn" key={i}>
+                <span className="tl-sub">{a.label}</span>
+                <span className="dot" style={{ background: a.color }} />
+                <span>{a.text}</span>
+                <Link to={a.link}>{a.linkLabel}</Link>
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card icon="requests" tone="orange" title="Waiting for you" aside={<ButtonLink to={to('T-Requests')}>All requests ({waitingRows.length})</ButtonLink>}>
@@ -242,21 +241,31 @@ export default function TeamLeadHome() {
         <div className="tl-note">Requests you don't answer in 24 hours also go to {manager ? `${firstName(manager.name)} (Manager)` : 'the Manager'}</div>
       </Card>
 
-      <Card icon="flags" tone="red" title="Needs your attention">
-        {attention.length === 0 ? (
-          <p className="tl-sub">Nothing needs you right now.</p>
-        ) : (
-          <div>
-            {attention.map((a, i) => (
-              <div className="tl-attn" key={i}>
-                <span className="tl-sub">{a.label}</span>
-                <span className="dot" style={{ background: a.color }} />
-                <span>{a.text}</span>
-                <Link to={a.link}>{a.linkLabel}</Link>
-              </div>
-            ))}
-          </div>
-        )}
+      <WhatsAppOverview />
+
+      <StatGrid>
+        <StatTile label="Calls today" value={today.data?.totals.calls ?? '—'} tone="royal" loading={today.isPending} />
+        <StatTile label="Registered today" value={today.data?.totals.registered ?? '—'} tone="cyan" loading={today.isPending} />
+        <StatTile label="Paid and ID checked today" value={today.data?.totals.paid ?? '—'} tone="good" loading={today.isPending} />
+        <StatTile label="Shop visits today" value={today.data?.totals.visits ?? '—'} tone="orange" loading={today.isPending} />
+        <StatTile label="Interviews today" value={today.data?.totals.interviews ?? '—'} tone="gold" loading={today.isPending} />
+      </StatGrid>
+      {/* 5 Dec (S-2/S-3): the same rule as Reports, said once under the tiles. */}
+      <p className="tl-note" data-testid="today-rule">
+        Your agents plus your own work
+        {today.data?.lead ? ` (you: ${today.data.lead.calls} calls · ${today.data.lead.registered} registered · ${today.data.lead.paid} paid · ${today.data.lead.interviews} interviews)` : ''}
+        , the same as Reports. Paid = paid the ₹499 and ID checked (his 30 days started), for the agent each job seeker belongs to. Each interview counts once, for the agent who booked it, so the rows add up to the tile.
+      </p>
+
+      <BusinessNumbers />
+
+      <CloseToRefund selfId={session?.staff.id} />
+
+      <Card icon="targets" tone="gold" title={`Team targets · ${t ? monthName(t.month) : ''}`} aside={<ButtonLink to={to('T-Targets')}>Each agent</ButtonLink>}>
+        {targets.error ? <ErrorState error={targets.error} compact /> : t ? <TeamTargetsTable rows={t.team} month={t.month} daysInMonth={t.daysInMonth} /> : <SkeletonCard />}
+        <div className="tl-note">
+          At this speed = where the team ends on {t?.daysInMonth ?? 30} {t ? monthName(t.month).slice(0, 3) : ''} if it keeps doing the same amount every day
+        </div>
       </Card>
 
       {n2.data && n2.data.rows.length > 0 && (
