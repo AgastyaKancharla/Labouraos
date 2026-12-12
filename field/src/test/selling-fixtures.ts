@@ -11,7 +11,6 @@ export const settings: SellingSettings = {
   walkInEnd: '18:00',
   phoneInterviewStart: '09:00',
   phoneInterviewEnd: '21:00',
-  interviewResultDeadline: '20:00',
   placementPaymentDueHours: 24,
   maxFreeReplacements: 2,
   replacementWindowDays: 60,

@@ -812,7 +812,7 @@ Screen: HR `HR-Training`.
 HR and the CEO only; audited; no money in any answer. The CEO's own record is never reachable (404).
 
 - `GET /hr/performance/probation?withinDays=`: people still on probation, soonest end first, with `daysLeft`, `reminderDue` (14 days) and `overdue`.
-- `GET/POST /hr/performance/people/:id/reviews`: kinds probation, yearly, adhoc; ratings 1 to 5 on five fixed question keys. A probation review needs a `decision`: `confirm` stamps `StaffProfile.confirmedOn`; `extend` needs `extendedTo` (after the current end, at most 1 month later (owner decision 11 Dec 2026)) and moves `probationEndsOn`; `end` is recorded only (the exit itself is the CEO's step). `POST /hr/performance/reviews/:id/share` releases it to the person.
+- `GET/POST /hr/performance/people/:id/reviews`: kinds probation, yearly, adhoc; ratings 1 to 5 on five fixed question keys. A probation review needs a `decision`: `confirm` stamps `StaffProfile.confirmedOn`; `extend` needs `extendedTo` (after the current end, at most 3 months later) and moves `probationEndsOn`; `end` is recorded only (the exit itself is the CEO's step). `POST /hr/performance/reviews/:id/share` releases it to the person.
 - `GET/POST /hr/performance/people/:id/pips`, `POST /hr/performance/pips/:id/check-ins`, `PUT /hr/performance/pips/:id/close`: plans run 30 to 60 days, 1 to 5 goals, one running plan per person; closing with `exit` is CEO only.
 - `GET /hr/performance/scorecards?year&month` and `GET /hr/performance/people/:id/scorecard`: attendance days, late minutes, call-quality average and the month's targets as set. Nothing is recomputed; actual against target stays on the manager screens.
 - Not built: Manager/Team Lead writing reviews, the person acknowledging in the Field app, confirmation/extension letters (need lawyer templates), the reminder bell for probation ending (the board shows it).
@@ -876,15 +876,16 @@ Roles `hr` and `ceo` only (finance, manager, team lead, agents get 403).
 - `DELETE /hr/people/:id/documents/:kind/file` — removes the file; the paper becomes `rejected` (unless it was `not_needed`), note "File removed". Audited as `hr.document_file_removed`.
 - The checklist items carry `hasFile`, `fileName`, `fileUploadedAt` and never the storage path.
 
-## HR "Create login" (joiner requests)
+## HR onboards end to end (joiner requests; changed 12 Dec 2026, owner decision: no CEO approval)
 
 HR and the CEO (`@RequireRoles('hr','ceo')`, PII masking and HR audit interceptors on). Its own module, `HrJoinersModule`, listed after `StaffModule` in `AppModule` on purpose: importing the staff module any earlier registers `/staff/:id` before `/staff/sessions`.
 
-- `GET/POST /hr/joiners`: HR asks for a login (name, role, joining date, team lead for agents, optional email), or gives the id of a candidate whose offer was accepted. HR may ask for call agent, field agent and team lead only; manager, finance, HR and quality auditor logins stay with the CEO.
-- `POST /hr/joiners/:id/approve` is **CEO only** and sets `probationPaise` and `confirmedPaise` (whole rupees; the probation pay may not exceed the confirmed pay). HR only ever sees `payApproved`.
-- `POST /hr/joiners/:id/reject` (CEO) and `POST /hr/joiners/:id/cancel` (HR or CEO) close a request that is not yet made into a login.
-- `POST /hr/joiners/:id/create-login` makes the login once, through `StaffService.createStaff` on the approving CEO's authority (every rule of the staff screen applies), sets the probation pay as the salary from the joining month, and moves the candidate (if any) to `joined`. The temporary password is in this one answer only. A failure creating the login puts the request back to `approved`; a failure setting the pay leaves the login made with `paySet: false` for the CEO to fix on the pay screen.
-- The confirmed pay is kept on the request. It is not scheduled as a salary row: the CEO sets it when the probation is confirmed.
+- `GET /hr/joiners` and `POST /hr/joiners`: HR saves a joiner: `name` (or the `candidateId` of a candidate whose offer was accepted), `role` (call agent, field agent, team lead, manager, finance, quality auditor; never `ceo` or `hr`), `reportsToId` (the boss; `teamLeadId` is still read for agents), `joinedOn`, optional `email`, and optional `probationPaise` and `confirmedPaise` (both, whole rupees; probation may not exceed confirmed). With the pay the request is `approved` at once ("ready: make the login"), without it `requested` ("pay not set yet"). A Quality Auditor has no pay (400 if given) and only one per Manager (409).
+- `GET /hr/joiners/bosses?role=` lists who a joiner of that role can report to: Team Leads for agents, Managers for Team Leads and auditors, the CEO for Manager and Finance.
+- `POST /hr/joiners/:id/approve` (HR or CEO) is now "set or change the pay": `probationPaise` and `confirmedPaise`, the last write wins while the request is open; it records `paySetByStaffId` and `paySetAt`. Both roles see the two figures on joiner answers; HR sees no other money.
+- `POST /hr/joiners/:id/reject` (CEO only) and `POST /hr/joiners/:id/cancel` (HR or CEO) close a request that is not yet made into a login.
+- `POST /hr/joiners/:id/create-login` makes the login once, through `StaffService.createStaff` on the caller's own authority (HR creates every role except CEO and HR accounts, interns and owner accounts; every other rule of the staff screen applies), sets the probation pay as the starting salary from the joining month (`PayrollService.setStartingSalary`, only when no salary exists), and moves the candidate (if any) to `joined`. A role on the salary sheet needs its pay first (409 "Pay not set yet"). The temporary password is in this one answer only. A failure creating the login puts the request back; a failure setting the pay (a closed month) leaves the login made with `paySet: false` for the CEO to fix on the pay screen. Two clicks make one login (the second is 409).
+- Audit: `hr.joiner_requested`, `hr.joiner_pay_set`, `hr.joiner_login_created` (and `_cancelled`, `_rejected`) hold field names only; `staff.created` names HR.
 
 Screens: HR `HR-Joiners`; CEO `C-HrJoiners`.
 

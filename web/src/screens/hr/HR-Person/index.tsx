@@ -15,6 +15,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { PersonLetters, PersonPolicyPanel } from '../_kit/PersonLettersPanels';
 import { ChecklistCard } from '../_kit/ChecklistCard';
+import { InsurancePanel } from '../_kit/InsurancePanel';
 import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
 
 /**
@@ -42,6 +43,8 @@ interface Form {
   dateOfBirth: string;
   probationEndsOn: string;
   noticeDays: string;
+  uanKycDone: boolean;
+  esiRegisteredOn: string;
   uan: string;
   esiNumber: string;
   pan: string;
@@ -49,7 +52,7 @@ interface Form {
   emergencyName: string;
   emergencyPhone: string;
 }
-const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', probationEndsOn: '', noticeDays: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
+const EMPTY: Form = { legalName: '', designation: '', employmentType: '', dateOfBirth: '', probationEndsOn: '', noticeDays: '', uanKycDone: false, esiRegisteredOn: '', uan: '', esiNumber: '', pan: '', address: '', emergencyName: '', emergencyPhone: '' };
 
 type Revealed = { pan?: string | null; address?: string | null; emergencyName?: string | null; emergencyPhone?: string | null };
 
@@ -67,7 +70,7 @@ export default function HrPerson() {
   useEffect(() => {
     if (!d) return;
     // The typed boxes start empty for the three encrypted fields; the page never holds them until "Show".
-    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', probationEndsOn: d.profile.probationEndsOn ?? '', noticeDays: d.profile.noticeDays === null ? '' : String(d.profile.noticeDays), uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
+    setForm({ ...EMPTY, legalName: d.profile.legalName ?? '', designation: d.profile.designation ?? '', employmentType: d.profile.employmentType ?? '', dateOfBirth: d.profile.dateOfBirth ?? '', probationEndsOn: d.profile.probationEndsOn ?? '', noticeDays: d.profile.noticeDays === null ? '' : String(d.profile.noticeDays), uanKycDone: d.profile.uanKycDone, esiRegisteredOn: d.profile.esiRegisteredOn ?? '', uan: d.profile.uan ?? '', esiNumber: d.profile.esiNumber ?? '' });
   }, [d]);
 
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
@@ -84,6 +87,8 @@ export default function HrPerson() {
         probationEndsOn: form.probationEndsOn || null,
         noticeDays: form.noticeDays.trim() === '' ? null : Number(form.noticeDays),
         uan: form.uan.trim() || null,
+        uanKycDone: form.uanKycDone,
+        esiRegisteredOn: form.esiRegisteredOn || null,
         esiNumber: form.esiNumber.trim() || null,
       };
       if (form.pan.trim()) body.pan = form.pan.trim();
@@ -276,6 +281,10 @@ export default function HrPerson() {
                 30 days
               </Button>
               <TextField label="UAN (PF number)" value={form.uan} onChange={set('uan')} inputMode="numeric" hint="The 12 digit PF number. Never type an Aadhaar number anywhere." />
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={form.uanKycDone} onChange={(e) => setForm((f) => ({ ...f, uanKycDone: e.target.checked }))} />
+                UAN KYC done (the employee did it on UMANG)
+              </label>
               <TextField label="ESI number" value={form.esiNumber} onChange={set('esiNumber')} inputMode="numeric" />
               <TextField
                 label="PAN"
@@ -284,6 +293,7 @@ export default function HrPerson() {
                 placeholder={d.profile.pan.set ? `Saved, ends ${d.profile.pan.last4}` : 'ABCDE1234F'}
                 hint="Kept encrypted. Leave empty to keep what is saved."
               />
+              <DateField label="ESI registered on" value={form.esiRegisteredOn} onChange={set('esiRegisteredOn')} />
               <TextField label="Address" value={form.address} onChange={set('address')} placeholder={d.profile.address.set ? 'Saved' : undefined} hint="Kept encrypted. Leave empty to keep what is saved." />
               <TextField label="Emergency contact name" value={form.emergencyName} onChange={set('emergencyName')} placeholder={d.profile.emergencyContact.set ? 'Saved' : undefined} />
               <TextField
@@ -329,6 +339,7 @@ export default function HrPerson() {
           </Card>
           <ChecklistCard personId={s.id} list="onboarding" />
           <ChecklistCard personId={s.id} list="exit" />
+          <InsurancePanel personId={s.id} joinedOn={s.joinedOn} />
           <Card title={`Joining file · ${d.joiningFile.requiredDone} of ${d.joiningFile.requiredCount} needed papers in`}>
             <DataTable caption="Joining file" columns={columns} rows={d.joiningFile.items} rowKey={(r) => r.key} pageSize={40} />
           </Card>

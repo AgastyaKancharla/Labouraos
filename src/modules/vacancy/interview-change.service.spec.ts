@@ -8,7 +8,7 @@ jest.mock('../../common/rbac/manager-scope', () => ({
 
 const POLICY = {
   walkInStart: '10:30', walkInEnd: '18:00', callingHoursStart: '09:00', callingHoursEnd: '21:00',
-  offerReplyHours: 48, interviewResultDeadline: '20:00',
+  offerReplyHours: 48,
 };
 
 async function statusOf(promise: Promise<unknown>): Promise<{ status: number; code?: string; message: string }> {
@@ -123,7 +123,7 @@ describe('InterviewChangeService: Change time and Cancel interview (4 Dec 2026)'
         code: 'INT-00002', vacancyId: 'vac-1', jobSeekerId: 'js-1', status: 'offered',
         slotStartsAt: new Date('2026-11-11T05:30:00.000Z'), slotEndsAt: new Date('2026-11-11T06:30:00.000Z'),
         offerSentAt: now, replyDueAt: new Date(now.getTime() + 48 * 3600 * 1000),
-        resultDueAt: new Date('2026-11-11T14:30:00.000Z'),
+        resultDueAt: new Date('2026-11-12T05:00:00.000Z'), // next morning 10:30 IST
         rescheduledFromId: 'iv-1', rescheduleCount: 1,
         // The first-interview attendance flag and the booking agent carry over.
         agentAttendanceRequired: true, agentWillAttend: true, proposedByStaffId: 'field-1', interviewType: 'at_shop',

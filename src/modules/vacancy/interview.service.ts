@@ -27,7 +27,8 @@ import { ConsentClock } from '../consent/consent-clock';
 import { ConsentLinkService } from '../consent/consent-link.service';
 import { MessagingService } from '../message/messaging.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
-import { localCalendarToUtc, getCalendarPartsInTimezone } from '../../common/time/period-boundary';
+import { localCalendarToUtc } from '../../common/time/period-boundary';
+import { resultChaseFrom } from './interview-result-chase';
 import { formatINR } from '../../common/money/money';
 import { MatchingService } from './matching.service';
 import { publicPageLink } from '../../common/public-pages';
@@ -322,19 +323,8 @@ export class InterviewService {
     }
 
     const replyDueAt = new Date(now.getTime() + policy.offerReplyHours * 60 * 60 * 1000);
-    const slotDay = getCalendarPartsInTimezone(slot.startsAt, 'Asia/Kolkata');
-    const deadline = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(policy.interviewResultDeadline);
-    if (!deadline) throw new Error('PricingPolicy interviewResultDeadline must be HH:mm');
-    const resultDueAt = localCalendarToUtc(
-      slotDay.year,
-      slotDay.month,
-      slotDay.day,
-      Number(deadline[1]),
-      Number(deadline[2]),
-      0,
-      0,
-      'Asia/Kolkata',
-    );
+    // 12 Dec 2026: chase from the next morning (no 8 PM same-day rule), see interview-result-chase.ts.
+    const resultDueAt = resultChaseFrom(slot.endsAt);
     const agentAttendanceRequired = await this.requiresAttendance(vacancy.business);
 
     const created = await this.prisma.$transaction(async (tx) => {
@@ -673,16 +663,15 @@ export class InterviewService {
     };
   }
 
-  /** What the owner's result page (P05) shows: who, where, when, and the deadline. */
+  /** What the owner's result page (P05) shows: who, where, when, and the slot. */
   async ownerResultDetails(token: string) {
     const link = await this.validateOwnerResultLink(token);
     const interview = await this.prisma.interview.findUnique({
       where: { id: link.interviewId }, include: { business: true, jobSeeker: true, vacancy: true },
     });
     if (!interview) throw new NotFoundException('Interview not found');
-    // 4 Dec 2026 (live test): a link resent after the 8 PM deadline must not ask for an answer
-    // "by 8:00 PM" (already past): the page gets the deadline only while it is still ahead.
-    const overdue = interview.resultDueAt.getTime() <= this.clock.now().getTime();
+    // 12 Dec 2026: no answer-by time is shown to the owner. `answerBy` stays null and `resultOverdue`
+    // false so an older page never asks for a time; `resultDueAt` is the staff chase-from time only.
     return {
       candidateFirstName: firstNameOf(interview.jobSeeker.name),
       businessName: interview.business.name,
@@ -690,8 +679,8 @@ export class InterviewService {
       slotStartsAt: interview.slotStartsAt,
       slotEndsAt: interview.slotEndsAt,
       resultDueAt: interview.resultDueAt,
-      answerBy: overdue ? null : interview.resultDueAt,
-      resultOverdue: overdue,
+      answerBy: null,
+      resultOverdue: false,
       vacancySalaryMinPaise: interview.vacancy.salaryPeriod === 'daily' ? null : interview.vacancy.salaryMinPaise,
       maskedPhone: `******${link.phone.replace(/\D/g, '').slice(-4)}`,
       awaitingResult: interview.status === 'confirmed' && !interview.resultRecordedAt,

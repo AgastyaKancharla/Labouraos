@@ -22,7 +22,7 @@ export default function HrProbation() {
   ];
   return (
     <div className="lb-page">
-      <TopBar eyebrow="HR" title="Probation" subtitle="Reviews are due 14 days before probation ends. Confirm, extend by up to 1 month, or end." showSearch={false} />
+      <TopBar eyebrow="HR" title="Probation" subtitle="Reviews are due 14 days before probation ends. Confirm, extend by up to 3 months, or end." showSearch={false} />
       <Card>Open a person to write the review. Confirming stamps the confirmation date; extending moves the end date.</Card>
       <DataTable caption="On probation" columns={columns} rows={query.data?.rows} rowKey={(r) => r.staffId} loading={query.isPending} error={query.isError ? query.error : undefined} onRetry={() => void query.refetch()} emptyTitle="Nobody is on probation" emptyBody="Set a probation end date on a person's record." pageSize={25} />
     </div>

@@ -81,7 +81,6 @@ export class FieldSellingScreensService {
       phoneInterviewEnd: PHONE_INTERVIEW_END,
       callingHoursStart: PHONE_INTERVIEW_START,
       callingHoursEnd: PHONE_INTERVIEW_END,
-      interviewResultDeadline: policy.interviewResultDeadline,
       placementPaymentDueHours: policy.placementPaymentDueHours,
       maxFreeReplacements: policy.maxFreeReplacements,
       replacementWindowDays: policy.replacementWindowDays,

@@ -71,8 +71,7 @@ function InterviewRow({ iv, onPress, now }: { iv: BusinessInterview; onPress: ()
 
 /**
  * Redesign (7 Dec 2026), business Home once hiring has started: the pipeline (open vacancies ›
- * shown › interviews › hired), the one action that is due ("Did you hire Ravi?" with the result by
- * 8 PM), today's interviews (a tap opens the candidate sheet), the staff strip and Talk to Laboura.
+ * shown › interviews › hired), the one action that is due ("Did you hire Ravi?" with the result to give), today's interviews (a tap opens the candidate sheet), the staff strip and Talk to Laboura.
  * Candidates by first name, age, trade, years and languages only.
  */
 export function BizHome({ profileId, home, onRefresh, refreshing, notice }: { profileId: string; home: BusinessHome; onRefresh: () => void; refreshing: boolean; notice?: ReactNode }) {
@@ -125,7 +124,7 @@ export function BizHome({ profileId, home, onRefresh, refreshing, notice }: { pr
             {first ? (
               <Card testID="biz-home-action">
                 <View style={kitStyles.gap}>
-                  <StatusChip label={isTodayIst(first.startsAt, now) ? t('bp.home.resultBy') : t('bp.home.resultDue')} tone="amber" dot />
+                  <StatusChip label={t('bp.home.resultDue')} tone="amber" dot />
                   <View style={kitStyles.row}>
                     <Avatar name={first.candidate.firstName} photoUrl={first.candidate.photoUrl} size={44} tone="gold" />
                     <View style={kitStyles.flex}>
