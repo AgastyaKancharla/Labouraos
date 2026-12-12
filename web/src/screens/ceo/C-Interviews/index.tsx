@@ -73,7 +73,7 @@ type View = 'all' | 'today' | 'due_today' | 'overdue' | 'mismatch' | 'awaiting' 
 const VIEW_CAPTION: Record<View, string> = {
   all: 'Interviews in the period',
   today: 'Interviews today',
-  due_today: 'Results due by 8 PM',
+  due_today: 'Results to chase today',
   overdue: 'Results overdue (owner)',
   mismatch: '"Did they offer?" mismatches',
   awaiting: 'Offers awaiting reply',
@@ -269,7 +269,7 @@ export default function Interviews() {
       {sections && <SectionSwitch value={section} onChange={setSection} noun="interviews" />}
       <StatGrid>
         <StatTile label="Interviews today" value={s?.today ?? '—'} tone="cyan" loading={loading} onClick={tile('today', 'today')} active={view === 'today'} />
-        <StatTile label="Results due by 8 PM" value={s?.resultsDueToday ?? '—'} tone="gold" loading={loading} onClick={tile('due_today')} active={view === 'due_today'} />
+        <StatTile label="Results to chase today" value={s?.resultsDueToday ?? '—'} tone="gold" loading={loading} onClick={tile('due_today')} active={view === 'due_today'} />
         <StatTile label="Result overdue (owner)" value={s?.resultsOverdue ?? '—'} tone="orange" loading={loading} onClick={tile('overdue')} active={view === 'overdue'} />
         <StatTile label={'"Did they offer?" mismatch'} value={s?.mismatches ?? '—'} tone="red" loading={loading} onClick={tile('mismatch')} active={view === 'mismatch'} />
         <StatTile label="Offers awaiting reply (48 h)" value={s?.awaitingReply ?? '—'} tone="royal" loading={loading} onClick={tile('awaiting')} active={view === 'awaiting'} />
@@ -289,7 +289,7 @@ export default function Interviews() {
           initialSort={{ key: 'time', direction: 'asc' }}
           onRowClick={(r) => navigate(to('C-Vacancy', { id: r.vacancy.id }))}
         />
-        <div className="ceo-note">Owners record the result by OTP by 8 PM; if they don't, the agent calls and after 24 hours the Team Lead is told.</div>
+        <div className="ceo-note">Owners give the result by OTP, or by telling us when we call; if there is none, the agent calls and after 24 hours the Team Lead is told.</div>
       </div>
       <div className="two-col">
         <SmallTable
