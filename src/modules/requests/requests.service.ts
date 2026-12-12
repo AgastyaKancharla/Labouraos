@@ -51,6 +51,7 @@ import { RequestBellsService } from './request-bells.service';
 import { FollowUpHandoverService, type HandoverChoice } from '../follow-up/follow-up-handover.service';
 import { WorkHandoverService } from '../follow-up/work-handover.service';
 import { assertPayrollCanCorrect, monthOfDay } from '../finance/payroll-window';
+import { MENSTRUAL_LEAVE_KIND, PAID_OTHER_LEAVE_KIND, shownLeaveKind, shownLeaveReason } from '../attendance/leave-kind-visibility';
 
 export interface Actor {
   id: string;
@@ -1045,9 +1046,13 @@ export class RequestsService {
     let summary: string;
     let alert: string | null = null;
     const details: Record<string, unknown> = {};
+    // Menstrual leave reads "paid leave" to everyone but her, the CEO and HR: masked again here for the person looking,
+    // because a request read on someone's behalf (an old one) comes back as if she were looking.
+    const shownKind = row.kind === 'leave' ? shownLeaveKind(row.leaveKind, actor, row.staff?.id) : undefined;
+    const shownReason = row.kind === 'leave' ? shownLeaveReason(row.leaveKind, row.reason, actor, row.staff?.id) : row.reason;
     if (row.kind === 'leave') {
       const planned = row.leaveKind === 'casual';
-      title = planned ? 'Planned leave' : 'Emergency leave';
+      title = planned ? 'Planned leave' : row.leaveKind === 'emergency' ? 'Emergency leave' : shownKind === MENSTRUAL_LEAVE_KIND ? 'Menstrual leave' : 'Paid leave';
       const dates = row.fromDate === row.toDate ? dayLabel(row.fromDate ?? '') : `${dayLabel(row.fromDate ?? '')} – ${dayLabel(row.toDate ?? '')}`;
       // A half day of leave (owner decision 12 Nov) says so, and which half.
       summary = row.half
@@ -1068,7 +1073,7 @@ export class RequestsService {
         }
       }
       Object.assign(details, {
-        leaveKind: row.leaveKind,
+        leaveKind: shownKind,
         fromDate: row.fromDate,
         toDate: row.toDate,
         half: row.half ?? null,
@@ -1099,7 +1104,7 @@ export class RequestsService {
       summary,
       person: row.staff,
       requestedBy: row.staff,
-      reason: row.reason,
+      reason: shownReason,
       status,
       where: whereLabel(placement, status) as RequestView['where'],
       withTeamLead: row.withTeamLead,
@@ -1126,7 +1131,9 @@ export class RequestsService {
       view.canSendBack = Boolean((await this.scope.chainOf(row.staff.id)).teamLead);
     }
     // A leave cancelled because the person came to work is not a decision to overturn.
-    if (row.kind === 'leave' && status !== 'pending' && status !== 'cancelled' && row.decided && actor.id !== row.decided.by?.id && actor.id !== row.staff?.id) {
+    // Menstrual leave is approved at once by nobody: there is no decision to overturn.
+    const noApproval = row.leaveKind === MENSTRUAL_LEAVE_KIND || row.leaveKind === PAID_OTHER_LEAVE_KIND;
+    if (row.kind === 'leave' && !noApproval && status !== 'pending' && status !== 'cancelled' && row.decided && actor.id !== row.decided.by?.id && actor.id !== row.staff?.id) {
       view.canOverturn = canOverturnLevel(actor.role, row.decided.role) && (actor.role === 'ceo' || this.inScopeSync(ctx, row.staff?.id));
     }
     return view;

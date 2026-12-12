@@ -24,12 +24,20 @@ export const FOLLOW_UP_GROUPS: { key: string; label: string; kinds: string[] }[]
   { key: 'checkins', label: 'Joining day 7 / 30 check-ins', kinds: ['placement_check_in_day_7', 'placement_check_in_day_30'] },
 ];
 
+/** The leave kind as a word: "paid_other" (menstrual leave seen by someone who may not know) is just "Paid". */
+function leaveWord(kind: string): string {
+  return kind === 'paid_other' ? 'Paid' : kind.charAt(0).toUpperCase() + kind.slice(1);
+}
+
+/** The CEO portal's reader: the CEO may see menstrual leave by name (leave-kind-visibility.ts). */
+const CEO_VIEWER = { id: 'ceo-portal', role: 'ceo' } as const;
+
 /** What a person's day "counts as" on the Attendance screen. */
 export function countsAs(row: Pick<DayRow, 'dayType' | 'leaveKind' | 'leaveUnpaid' | 'shortfallSeconds' | 'lateMinutes' | 'change'> & { leaveHalf?: string | null }): string {
   const late = row.lateMinutes > 0 ? 'Late · ' : '';
   if (row.leaveHalf && row.leaveKind) {
     // A half day of leave (owner decision 12 Nov): half leave, half a working day.
-    const leave = `${row.leaveHalf === 'first' ? 'First' : 'Second'} half ${row.leaveKind} leave${row.leaveUnpaid ? ' (unpaid)' : ''}`;
+    const leave = `${row.leaveHalf === 'first' ? 'First' : 'Second'} half ${row.leaveKind === 'paid_other' ? 'paid' : row.leaveKind} leave${row.leaveUnpaid ? ' (unpaid)' : ''}`;
     if (row.dayType === 'full') return row.shortfallSeconds > 0 ? `${leave} · ${late}${Math.round(row.shortfallSeconds / 60)}m short` : `${leave} · ${late}worked half`;
     if (row.dayType === 'half') return `${leave} · working half not worked`;
     if (row.dayType === 'leave' || row.dayType === 'absent') return `${leave} · not logged in`;
@@ -45,7 +53,7 @@ export function countsAs(row: Pick<DayRow, 'dayType' | 'leaveKind' | 'leaveUnpai
     case 'absent':
       return 'Absent · no leave';
     case 'leave':
-      return `${row.leaveKind ? row.leaveKind.charAt(0).toUpperCase() + row.leaveKind.slice(1) : 'Paid'} leave${row.leaveUnpaid ? ' (unpaid)' : ''}`;
+      return `${row.leaveKind ? leaveWord(row.leaveKind) : 'Paid'} leave${row.leaveUnpaid ? ' (unpaid)' : ''}`;
     case 'holiday':
       return 'Holiday';
     case 'weekly_off':
@@ -120,8 +128,8 @@ export class CeoOpsService {
     let productionSeconds = 0;
     let workedDays = 0;
     for (const person of people) {
-      const days = await this.days.rowsBetween(person.id, from, to);
-      const month = await this.days.rowsBetween(person.id, monthFrom, today);
+      const days = await this.days.rowsBetween(person.id, from, to, CEO_VIEWER);
+      const month = await this.days.rowsBetween(person.id, monthFrom, today, CEO_VIEWER);
       for (const d of month) makeUpOwedSeconds += Math.max(0, d.shortfallSeconds - d.makeUpSeconds);
       if (month.some((d) => d.date === istDayKey(now) && d.loginAt)) loggedInToday += 1;
       const worked = days.filter((d) => d.loginAt);

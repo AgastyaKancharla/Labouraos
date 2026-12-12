@@ -50,7 +50,7 @@ const ROLE_NAME: Record<string, string> = {
   field_agent: 'Field agent',
   quality_auditor: 'Quality auditor',
 };
-const LEAVE_NAME: Record<string, string> = { casual: 'Casual leave', emergency: 'Emergency leave' };
+const LEAVE_NAME: Record<string, string> = { casual: 'Casual leave', emergency: 'Emergency leave', menstrual: 'Menstrual leave' };
 
 const roleName = (role: string) => ROLE_NAME[role] ?? role;
 

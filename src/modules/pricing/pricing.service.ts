@@ -26,6 +26,10 @@ export function goLiveDayOf(policy: { goLiveDate?: Date | null } | null | undefi
   return date instanceof Date && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : null;
 }
 
+/** Paid menstrual leave days a month the CEO may set (0 = off). */
+export const MENSTRUAL_LEAVE_MIN_PER_MONTH = 0;
+export const MENSTRUAL_LEAVE_MAX_PER_MONTH = 2;
+
 /** Customer app sign-up tracker settings (PricingPolicy.signup*) and their allowed ranges; the database checks the same. */
 export const SIGNUP_SETTING_RANGES: Record<string, [number, number]> = {
       signupFirstReminderMinutes: [1, 10080],
@@ -124,6 +128,14 @@ export class PricingService {
       }
     }
 
+    // Menstrual leave a month (owner decision, 11 Dec 2026): 0 turns it off, 1 is the default, at most 2; null = the default in code.
+    {
+      const value = (updates as Record<string, unknown>).menstrualLeavePerMonth;
+      if (value !== undefined && value !== null && (typeof value !== 'number' || !Number.isSafeInteger(value) || value < MENSTRUAL_LEAVE_MIN_PER_MONTH || value > MENSTRUAL_LEAVE_MAX_PER_MONTH)) {
+        throw new BadRequestException(`menstrualLeavePerMonth must be a whole number from ${MENSTRUAL_LEAVE_MIN_PER_MONTH} to ${MENSTRUAL_LEAVE_MAX_PER_MONTH}`);
+      }
+    }
+
     // Audit feedback to agents (9 Dec 2026): the review window, the chat window and the three audit targets,
     // whole numbers in a sane range, or null for the default in quality.ts.
     for (const [field, [min, max]] of Object.entries(QUALITY_SETTING_RANGES)) {
@@ -189,6 +201,7 @@ export class PricingService {
         idleAfterMinutes: updates.idleAfterMinutes ?? before.idleAfterMinutes,
         casualLeavePerMonth: updates.casualLeavePerMonth ?? before.casualLeavePerMonth,
         emergencyLeavePerMonth: updates.emergencyLeavePerMonth ?? before.emergencyLeavePerMonth,
+        menstrualLeavePerMonth: updates.menstrualLeavePerMonth === undefined ? before.menstrualLeavePerMonth : updates.menstrualLeavePerMonth,
         refundPriorityWindowDays:
           updates.refundPriorityWindowDays ?? before.refundPriorityWindowDays,
         weeklyOffDays: updates.weeklyOffDays ?? before.weeklyOffDays,
