@@ -17,7 +17,6 @@ export const bpEn = {
   'bp.home.shown': 'Shown',
   'bp.home.interviews': 'Interviews',
   'bp.home.hired': 'Hired',
-  'bp.home.resultBy': 'Give the result by 8 PM today',
   'bp.home.resultDue': 'Give the result',
   'bp.home.didYouHire': 'Did you hire {name}?',
   'bp.home.interviewWas': '{trade} · interview at {time}',
@@ -35,7 +34,7 @@ export const bpEn = {
   'bp.cand.today': 'Today · {time}',
   'bp.cand.on': '{day} · {time}',
   'bp.cand.howDidItGo': 'How did it go?',
-  'bp.cand.resultBy': 'Tell us by 8 PM today. We send a code to your number to confirm.',
+  'bp.cand.resultBy': 'Tell us here. We send a code to your number to confirm.',
   'bp.cand.privacy': 'We share first name, age, trade and languages. The full name is on your invoice after you pay the fee. Hiring someone we introduced outside Laboura costs extra under your agreement.',
   'bp.cand.privacyMonths': 'We share first name, age, trade and languages. The full name is on your invoice after you pay the fee. Hiring someone we introduced outside Laboura within {months} months costs extra under your agreement.',
 

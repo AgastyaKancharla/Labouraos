@@ -66,13 +66,13 @@ One task after another, in order, each on its own branch; build on the latest `m
 **Branch:** `phase-15/task-4-result` · **Migration folder:** `20261108120000_interview_result`
 
 **Acceptance:**
-- `resultDueAt` = `interviewResultDeadline` (20:00 IST) on the slot's day.
+- `resultDueAt` = the next morning 10:30 IST after the slot (12 Dec 2026; was `interviewResultDeadline`, 20:00 IST on the slot's day). It only means "staff chase from"; nothing is shown to the owner.
 - When the slot ends, the owner gets a single-use link (template `interview_result_request`). On their own phone, after OTP, they choose: **selected** (and confirm the monthly salary and the joining date), **not selected** with a reason from the closed list (skills, experience, communication, salary_expectation, not_suitable, other), or **candidate didn't come**. `result`, `resultReason`, `resultOtpRequestId`, `resultRecordedAt` set; status → `completed` (or `no_show`). **No staff route can record a result** — the owner's OTP is the signature on a "not selected".
 - **At the same moment** the candidate gets an automatic message (template `candidate_offer_check`) with a Yes/No link: "Did they offer you the job?" → `candidateCheckAnswer` (`offered_yes`, `offered_no`; `no_answer` if never tapped), `candidateCheckAt`.
 - **Mismatch:** owner `not_selected` (or no result) **and** candidate `offered_yes` → `interview_result_mismatch` `ReviewFlag` to the Team Lead, the same day.
 - **Candidate didn't come** → hit `interview_no_show` with `interviewId`.
 - **Not selected** is never a hit. Extend the Phase 14 helper `businessRejected` so this business is never shown this candidate again.
-- **Deadline jobs:** at `resultDueAt` with no result → a notice to the account agent to call the owner; at slot end + `interviewResultEscalateHours` (24) → `interview_result_overdue` flag to the Team Lead; at slot end + `interviewResultCloseHours` (48) → status `no_result`, **no hit**, the candidate is free for matching again, and an `interview_no_result` flag on the business (add it to the `ReviewFlag` closed list).
+- **Deadline jobs:** from `resultDueAt` (next morning 10:30 IST) with no result → a notice to the account agent to call the owner; at slot end + `interviewResultEscalateHours` (24) → `interview_result_overdue` flag to the Team Lead; at slot end + `interviewResultCloseHours` (48) → status `no_result`, **no hit**, the candidate is free for matching again, and an `interview_no_result` flag on the business (add it to the `ReviewFlag` closed list).
 - Tests: only the owner's OTP submission records a result; a no-show records a hit, not-selected doesn't; a not-selected candidate is never matched to that business again; the mismatch flag is raised; each deadline fires at the right time and only once; after 48 hours the interview is `no_result`, no hit, and the candidate appears in matching again.
 
 ### [x] Task 5 — Selected becomes a placement waiting for payment
@@ -106,7 +106,7 @@ One task after another, in order, each on its own branch; build on the latest `m
 - [x] A reply counts only from the candidate's own link tap or an answered, recorded offer call — by test
 - [x] Declined, no reply after a documented call, and no-show each record one hit; not selected and `no_result` never do — by test
 - [x] Only the owner, by OTP on their own phone, records a result; a mismatch with the candidate's answer is flagged — by test
-- [x] The 8 PM notice, the 24-hour flag and the 48-hour close each fire once at the right time — by test
+- [x] The chase notice (next morning 10:30 IST; was 8 PM), the 24-hour flag and the 48-hour close each fire once at the right time — by test
 - [x] The fee comes from the signed agreement; the worker is `placed` only after payment succeeds — by test
 - [x] The old `POST /placements` and `/respond` are gone — by test
 - [x] **End-to-end proof, recorded in the report:** a matched candidate is offered a walk-in slot; the SMS has no business name; they tap Yes and receive the business address; the first-interview attendance visit is assigned; after the slot the owner selects them by OTP with ₹16,000 salary and a joining date; the candidate answers "yes, offered"; a placement appears `awaiting_payment` with the fee from the agreement; the job seeker is still `active`; the payment succeeds; the job seeker is `placed` and receives the joining date. Separately: a second candidate never replies after a recorded call → `no_reply` and a hit; a third interview gets no owner result → overdue flag at 24 hours, `no_result` at 48 hours, no hit, and that candidate reappears in matching.

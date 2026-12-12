@@ -108,7 +108,7 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
     en: { title: 'New candidates for you', body: 'Laboura shared candidates for your vacancy. Open Laboura to see them.' },
   },
   interview_result_due: {
-    en: { title: 'Record today\'s interview result', body: 'Please record the result in Laboura by 8 PM today.' },
+    en: { title: 'Record the interview result', body: 'Please record the interview result in Laboura.' },
   },
   selected_pay_fee: {
     en: { title: 'Candidate selected: pay to confirm', body: 'Pay the fee within {hours} hours to confirm the joining. Open Laboura.' },
