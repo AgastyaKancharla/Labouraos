@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { DEFAULT_NOTICE_DAYS } from '../hr/hr-defaults';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { AuditService } from '../../common/audit/audit.service';
@@ -319,7 +320,7 @@ export class HrLettersService {
       place_of_work: staff.role === 'field_agent' ? 'the areas assigned to you in Bengaluru' : office,
       nature_of_work: staff.role === 'call_agent' ? 'call handling and registration of job seekers and businesses' : staff.role === 'field_agent' ? 'field visits, business onboarding and vacancy collection' : undefined,
       offer_date: offer ? istLongDate(offer.issuedAt) : undefined,
-      notice_days: profile?.noticeDays !== null && profile?.noticeDays !== undefined ? String(profile.noticeDays) : undefined,
+      notice_days: String(profile?.noticeDays ?? DEFAULT_NOTICE_DAYS),
       issuer_name: issuer?.name,
       issuer_designation: issuer?.designation ?? (issuer?.role === 'ceo' ? 'Director' : issuer?.role === 'hr' ? 'HR' : undefined),
       policy_list: policyList,

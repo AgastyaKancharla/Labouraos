@@ -7,7 +7,7 @@ import { codedError } from '../../common/http/coded-error';
 import { OwnTeam, businessOwners } from '../../common/rbac/own-team';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
-import { getCalendarPartsInTimezone, localCalendarToUtc } from '../../common/time/period-boundary';
+import { resultChaseFrom } from './interview-result-chase';
 import { publicPageLink } from '../../common/public-pages';
 import { PricingService } from '../pricing/pricing.service';
 import { PHONE_INTERVIEW_END, PHONE_INTERVIEW_START } from '../field-selling/in-person-window';
@@ -162,10 +162,8 @@ export class InterviewChangeService {
       throw new BadRequestException('Pick a different time');
     }
     const replyDueAt = new Date(now.getTime() + policy.offerReplyHours * 60 * 60 * 1000);
-    const deadline = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(policy.interviewResultDeadline);
-    if (!deadline) throw new Error('PricingPolicy interviewResultDeadline must be HH:mm');
-    const day = getCalendarPartsInTimezone(startsAt, 'Asia/Kolkata');
-    const resultDueAt = localCalendarToUtc(day.year, day.month, day.day, Number(deadline[1]), Number(deadline[2]), 0, 0, 'Asia/Kolkata');
+    // 12 Dec 2026: chase from the next morning, same helper as booking.
+    const resultDueAt = resultChaseFrom(endsAt);
     const code = await this.ids.generateCode('interview');
 
     // One transaction, the old interview locked first: it changes only if still offered or booked with no result.

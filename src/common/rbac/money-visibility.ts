@@ -28,6 +28,14 @@
 export const OWN_PAY_ANSWER = '__labouraOwnPayAnswer';
 
 /**
+ * Set on a request whose answer is a joiner request's own two pay figures (probation pay and confirmed pay), for HR and
+ * the CEO (owner decision 12 Dec 2026: HR sets the joining pay). Set only by `HrJoinersController`, only on routes that
+ * answer joiner rows. `seesMoney('hr')` stays false: HR still never sees the salary sheet, payslips, payroll,
+ * settlements, petrol, insurance sums or money in the audit log.
+ */
+export const JOINER_PAY_ANSWER = '__labouraJoinerPayAnswer';
+
+/**
  * Set on a request whose answer is only private photo links (profile photos,
  * rev 194): no money in it, and the rupee-text rule could change characters
  * inside a signed link or a data: URI, so stripMoney is not run on it.

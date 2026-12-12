@@ -321,6 +321,22 @@ export class PayrollService {
   /** Only the CEO sets or changes a salary (owner decision 11 Nov), from a month onwards. */
   async setSalary(staffId: string, input: { monthlyPaise?: unknown; effectiveFromMonth?: unknown; note?: unknown }, actor: Actor) {
     if (actor.role !== 'ceo') throw new ForbiddenException('Only the CEO sets or changes salaries');
+    return this.writeSalary(staffId, input, actor);
+  }
+
+  /**
+   * A new joiner's first salary (owner decision 12 Dec 2026): the CEO or HR, and only while the person has no salary row
+   * at all. HR can never change an existing employee's pay; that stays `setSalary`, CEO only. Same whole-rupee,
+   * month-lock and approved-run checks as `setSalary`; the audit row names the real actor.
+   */
+  async setStartingSalary(staffId: string, input: { monthlyPaise?: unknown; effectiveFromMonth?: unknown; note?: unknown }, actor: Actor) {
+    if (actor.role !== 'ceo' && actor.role !== 'hr') throw new ForbiddenException('Only the CEO or HR sets a joiner\'s starting salary');
+    const existing = await this.prisma.staffSalary.findFirst({ where: { staffId }, select: { id: true } });
+    if (existing) throw new ConflictException('This person already has a salary. Only the CEO changes it, on the pay screen');
+    return this.writeSalary(staffId, input, actor);
+  }
+
+  private async writeSalary(staffId: string, input: { monthlyPaise?: unknown; effectiveFromMonth?: unknown; note?: unknown }, actor: Actor) {
     const effectiveFromMonth = this.month(input.effectiveFromMonth);
     let monthlyPaise: number;
     try {
