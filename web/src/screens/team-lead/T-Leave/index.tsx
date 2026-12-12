@@ -8,6 +8,7 @@ import { api } from '../../../lib/api/client';
 import { formatDateIST } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { firstName, type Brief } from '../_kit/api';
+import { leaveKindColumn } from '../../../attendance/leaveKind';
 
 /** Leave — design T-Leave.dc.html. */
 interface ScheduleRow {
@@ -49,7 +50,7 @@ export default function TeamLeadLeave() {
   const schedule: Column<ScheduleRow>[] = [
     { key: 'date', header: 'Date', cell: (r) => (r.fromDate === r.toDate ? `${day(r.fromDate)}${r.half ? ` · half day (${r.half} half)` : ''}` : `${day(r.fromDate)} – ${day(r.toDate)}`), sortValue: (r) => r.fromDate },
     { key: 'who', header: 'Who', cell: (r) => `${r.staff.name}${r.isYou ? ' (you)' : ''}`, filter: 'text', filterValue: (r) => r.staff.name },
-    { key: 'type', header: 'Type', cell: (r) => (r.kind === 'casual' ? 'Planned' : 'Emergency'), filter: 'select', filterValue: (r) => (r.kind === 'casual' ? 'Planned' : 'Emergency') },
+    { key: 'type', header: 'Type', cell: (r) => leaveKindColumn(r.kind), filter: 'select', filterValue: (r) => leaveKindColumn(r.kind) },
     { key: 'where', header: 'Where the request is', cell: (r) => (r.waitingForYou ? <Link to={to('T-Req-Sneha', { id: r.ref })}>{r.where}</Link> : r.where) },
   ];
   const balances: Column<BalanceRow>[] = [

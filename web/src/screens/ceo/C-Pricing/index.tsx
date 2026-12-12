@@ -59,7 +59,10 @@ interface Rule {
   save?: (values: Record<string, unknown>) => Promise<unknown>;
 }
 
-const n = (p: Policy, k: string) => Number(p[k]);
+/** A column left empty means this number (menstrual leave: 1 a month until the CEO sets it). */
+const DEFAULTS: Record<string, number> = { menstrualLeavePerMonth: 1 };
+const valueOf = (p: Policy, k: string): unknown => p[k] ?? DEFAULTS[k];
+const n = (p: Policy, k: string) => Number(valueOf(p, k));
 const t12 = (hhmm: unknown) => {
   const [h, m] = String(hhmm).split(':').map(Number);
   const suffix = h >= 12 ? 'PM' : 'AM';
@@ -118,7 +121,16 @@ export const RULES: Rule[] = [
     fields: [{ key: 'areaAutoFillMaxMeters', label: 'Fill in the nearest area when its centre is within (metres)', kind: 'int' }],
     show: (p) => `Nearest area within ${(n(p, 'areaAutoFillMaxMeters') || 1000).toLocaleString('en-IN')} m of the pin · farther, the agent picks it`,
   },
-  { name: 'Paid leave', fields: [{ key: 'casualLeavePerMonth', label: 'Casual a month', kind: 'int' }, { key: 'emergencyLeavePerMonth', label: 'Emergency a month', kind: 'int' }], show: (p) => `${n(p, 'casualLeavePerMonth') + n(p, 'emergencyLeavePerMonth')} a month (${n(p, 'casualLeavePerMonth')} casual, ${n(p, 'emergencyLeavePerMonth')} emergency) · carries forward` },
+  {
+    name: 'Paid leave',
+    fields: [
+      { key: 'casualLeavePerMonth', label: 'Casual a month', kind: 'int' },
+      { key: 'emergencyLeavePerMonth', label: 'Emergency a month', kind: 'int' },
+      { key: 'menstrualLeavePerMonth', label: 'Menstrual a month (women staff; never carries forward)', kind: 'int', max: 2 },
+    ],
+    show: (p) =>
+      `${n(p, 'casualLeavePerMonth') + n(p, 'emergencyLeavePerMonth')} a month (${n(p, 'casualLeavePerMonth')} casual, ${n(p, 'emergencyLeavePerMonth')} emergency) · carries forward · menstrual ${n(p, 'menstrualLeavePerMonth') === 0 ? 'off' : `${n(p, 'menstrualLeavePerMonth')} a month`}, never carries forward`,
+  },
   {
     name: 'Approval limits (Finance)',
     fields: [{ key: 'financeBusinessRefundLimitPaise', label: 'Business refund up to', kind: 'paise' }, { key: 'financeExpenseLimitPaise', label: 'Expense limit (this and above: the CEO)', kind: 'paise' }],
@@ -138,7 +150,7 @@ function show(v: unknown, key: string): string {
   if (key.endsWith('Paise') && typeof v === 'number') return formatINR(v);
   if (key === 'weeklyOffDays' && Array.isArray(v)) return v.map((d) => WEEKDAYS[d as number]?.slice(0, 3)).join(', ') || 'none';
   if (key === 'goLiveDate') return typeof v === 'string' && v ? formatDateIST(v) : 'not set';
-  return String(v);
+  return String(v ?? DEFAULTS[key] ?? v);
 }
 
 export default function Pricing() {
@@ -236,7 +248,7 @@ export default function Pricing() {
 
 function ChangeRule({ rule, policy, onPick, onClose }: { rule: Rule; policy: Policy; onPick: (r: Rule) => void; onClose: () => void }) {
   const today = istDateKey(useNow());
-  const [values, setValues] = useState<Record<string, unknown>>(() => Object.fromEntries(rule.fields.map((f) => [f.key, policy[f.key]])));
+  const [values, setValues] = useState<Record<string, unknown>>(() => Object.fromEntries(rule.fields.map((f) => [f.key, valueOf(policy, f.key)])));
   const [from, setFrom] = useState(today);
   const toast = useToast();
   const qc = useQueryClient();
@@ -256,7 +268,7 @@ function ChangeRule({ rule, policy, onPick, onClose }: { rule: Rule; policy: Pol
   const set = (k: string, v: unknown) => setValues((x) => ({ ...x, [k]: v }));
   const invalid = rule.fields.some((f) => fieldError(f, values[f.key]) !== null);
   // C2-13: "Change now" stays grey until something was changed.
-  const unchanged = rule.fields.every((f) => values[f.key] === policy[f.key]);
+  const unchanged = rule.fields.every((f) => values[f.key] === valueOf(policy, f.key));
   return (
     <Modal
       open
@@ -296,7 +308,7 @@ function ChangeRule({ rule, policy, onPick, onClose }: { rule: Rule; policy: Pol
             inputMode="decimal"
             value={values[f.key] === undefined || values[f.key] === null || Number.isNaN(values[f.key]) ? '' : String(values[f.key])}
             onChange={(v) => set(f.key, v.trim() === '' ? NaN : f.kind === 'hours' ? Number(v) : Math.trunc(Number(v.replace(/\D/g, ''))))}
-            error={values[f.key] === policy[f.key] ? undefined : (fieldError(f, values[f.key]) ?? undefined)}
+            error={values[f.key] === valueOf(policy, f.key) ? undefined : (fieldError(f, values[f.key]) ?? undefined)}
             required
           />
         ),

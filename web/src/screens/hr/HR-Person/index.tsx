@@ -15,6 +15,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { PersonLetters, PersonPolicyPanel } from '../_kit/PersonLettersPanels';
 import { ChecklistCard } from '../_kit/ChecklistCard';
+import { formatDateIST } from '../../../lib/format/date';
 import { InsurancePanel } from '../_kit/InsurancePanel';
 import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } from '../_kit/people';
 
@@ -24,6 +25,11 @@ import { ROLE_NAME, STATUS_NAME, type HrChecklistItem, type HrPersonResponse } f
  * and limited to a number an hour. No salary, no Aadhaar field (the server refuses an Aadhaar number anywhere).
  */
 const GROUP_NAME: Record<HrChecklistItem['group'], string> = { identity: 'Identity, address, bank', education: 'Education and past jobs', agreements: 'Agreements and policies' };
+const MENSTRUAL_REASONS = [
+  { value: 'asked_by_staff', label: 'She asked me to' },
+  { value: 'recorded_by_mistake', label: 'Recorded by mistake' },
+  { value: 'other', label: 'Other' },
+];
 const EMPLOYMENT = [
   { value: 'full_time', label: 'Full time' },
   { value: 'intern', label: 'Intern' },
@@ -65,6 +71,7 @@ export default function HrPerson() {
   const d = query.data;
   const [form, setForm] = useState<Form>(EMPTY);
   const [revealed, setRevealed] = useState<Revealed>({});
+  const [menstrualReason, setMenstrualReason] = useState('asked_by_staff');
   const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   useEffect(() => {
@@ -133,6 +140,16 @@ export default function HrPerson() {
     onSuccess: (next) => {
       refresh(next);
       toast.success('File removed');
+    },
+    onError,
+  });
+
+  // Menstrual leave (11 Dec 2026): she ticks it herself; HR clears a wrong one or records one on her request.
+  const menstrual = useMutation({
+    mutationFn: (declared: boolean) => api.put<HrPersonResponse>(`/hr/people/${id}/menstrual-leave`, { declared, reasonCategory: menstrualReason }),
+    onSuccess: (next) => {
+      refresh(next);
+      toast.success('Saved');
     },
     onError,
   });
@@ -337,6 +354,21 @@ export default function HrPerson() {
               </li>
             </ul>
           </Card>
+          {d.menstrualLeave ? (
+            <Card title="Menstrual leave">
+              <p>{d.menstrualLeave.declared ? `Menstrual leave: declared${d.menstrualLeave.declaredAt ? ` on ${formatDateIST(d.menstrualLeave.declaredAt)}` : ''}` : 'Menstrual leave: not declared'}</p>
+              <SelectField label="Reason" value={menstrualReason} onChange={setMenstrualReason} options={MENSTRUAL_REASONS} />
+              {d.menstrualLeave.declared ? (
+                <Button onClick={() => menstrual.mutate(false)} disabled={menstrual.isPending}>
+                  Clear
+                </Button>
+              ) : (
+                <Button onClick={() => menstrual.mutate(true)} disabled={menstrual.isPending}>
+                  Record on request
+                </Button>
+              )}
+            </Card>
+          ) : null}
           <ChecklistCard personId={s.id} list="onboarding" />
           <ChecklistCard personId={s.id} list="exit" />
           <InsurancePanel personId={s.id} joinedOn={s.joinedOn} />

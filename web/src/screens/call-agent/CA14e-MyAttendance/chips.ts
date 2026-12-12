@@ -35,7 +35,7 @@ export function dayChips(day: AttendanceDayRow): Chip[] {
       return [{ key: 'att.day.absent', tone: 'tt' }];
     case 'leave':
       if (day.leaveUnpaid) return [{ key: 'att.day.unpaid', tone: 'tn' }];
-      return [{ key: day.leaveKind === 'emergency' ? 'att.day.emergency' : 'att.day.casual', tone: 'tc' }];
+      return [{ key: day.leaveKind === 'emergency' ? 'att.day.emergency' : day.leaveKind === 'menstrual' ? 'att.day.menstrual' : day.leaveKind === 'paid_other' ? 'att.day.paid_other' : 'att.day.casual', tone: 'tc' }];
     case 'off':
       return [{ key: 'att.day.off', tone: 'tn' }, ...extras];
     default:
@@ -66,7 +66,8 @@ export function requestTitle(t: Translate, r: MyRequest): string {
     return t('att.req.correction', { date: r.date ? dayLabel(r.date) : '', from: r.startAt ? hhmm(r.startAt) : '', to: r.endAt ? hhmm(r.endAt) : '' });
   }
   const dates = r.fromDate ? dateRange(r.fromDate, r.toDate) : '';
-  return t(r.leaveKind === 'emergency' ? 'att.req.emergency' : 'att.req.casual', { dates });
+  const key = r.leaveKind === 'emergency' ? 'att.req.emergency' : r.leaveKind === 'menstrual' ? 'att.req.menstrual' : r.leaveKind === 'paid_other' ? 'att.req.paid_other' : 'att.req.casual';
+  return t(key, { dates });
 }
 
 /**
