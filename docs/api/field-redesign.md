@@ -567,7 +567,7 @@ leave / correction / payslip endpoints as today (FA04e–h), `POST /auth/logout`
 { "feePercent": 50, "gstPercent": 18, "maxFreeReplacements": 2, "replacementWindowDays": 60,
   "noBypassMonths": 12, "noBypassPenaltyPercent": 50, "jobSeekerGuaranteeDays": 30,
   "walkInStart": "10:30", "walkInEnd": "18:00", "callingHoursStart": "09:00", "callingHoursEnd": "21:00",
-  "interviewResultDeadline": "20:00", "placementPaymentDueHours": 24, "threeWayCalls": false, "notSelectedReasons": ["…"] }
+  "placementPaymentDueHours": 24, "threeWayCalls": false, "notSelectedReasons": ["…"] }
 ```
 
 The same numbers are also in `GET /screens/call-registration/options` → `scriptTerms` (already used by the

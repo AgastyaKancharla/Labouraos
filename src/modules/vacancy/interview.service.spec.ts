@@ -118,7 +118,7 @@ describe('InterviewService booking', () => {
       { generateCode: jest.fn().mockResolvedValue('INT-00001') } as never,
       { log: jest.fn().mockResolvedValue(undefined) } as never,
       { current: jest.fn().mockResolvedValue({
-        offerReplyHours: 48, interviewResultDeadline: '20:00', interviewResultCloseHours: 48,
+        offerReplyHours: 48, interviewResultCloseHours: 48,
         interviewResultEscalateHours: 24,
       }) } as never,
       { now: () => now } as never,
@@ -204,6 +204,8 @@ describe('InterviewService booking', () => {
       expect(call[0].variables.interviewTime).toBeTruthy();
     }
     expect(tx.interview.create.mock.calls[0][0].data.replyDueAt).toEqual(new Date('2026-11-08T09:00:00.000Z'));
+    // 12 Dec 2026: chase from the next morning 10:30 IST (11 Nov), not 8 PM on the slot day.
+    expect(tx.interview.create.mock.calls[0][0].data.resultDueAt).toEqual(new Date('2026-11-11T05:00:00.000Z'));
     expect(tx.candidateIntroduction.create).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ channel: 'interview', businessId: 'business-id', jobSeekerId: 'seeker-id' }),
     }));
@@ -452,7 +454,7 @@ describe('InterviewService booking', () => {
 
   const confirmedInterview = () => ({
     id: 'interview-id', code: 'INT-00001', status: 'confirmed', resultRecordedAt: null,
-    slotStartsAt: slot.startsAt, slotEndsAt: slot.endsAt, resultDueAt: new Date('2026-11-10T14:30:00.000Z'),
+    slotStartsAt: slot.startsAt, slotEndsAt: slot.endsAt, resultDueAt: new Date('2026-11-11T05:00:00.000Z'), // next morning 10:30 IST
     resultRequestSentAt: null, candidateCheckAnswer: null, businessId: 'business-id',
     jobSeekerId: 'seeker-id', proposedByStaffId: 'call-1',
     business: { ...vacancy.business, phone: '+911234567890' },
@@ -558,6 +560,20 @@ describe('InterviewService booking', () => {
     }));
   });
 
+  it('12 Dec 2026: the "call the owner" notice is not raised at 8 PM the same day, only from the next morning 10:30 IST', async () => {
+    prisma.interview.findMany.mockResolvedValue([{ ...confirmedInterview(), resultRequestSentAt: new Date('2026-11-10T07:00:00.000Z') }]);
+    // 10 Nov 20:00 IST = 14:30Z: the old deadline. Nothing is raised, nothing closes.
+    const evening = await service.processResultDeadlines(new Date('2026-11-10T14:30:00.000Z'));
+    expect(evening).toMatchObject({ dueNotices: 0, overdueFlags: 0, closed: 0 });
+    expect(reviewFlags.raise).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
+    // 11 Nov 10:29 IST: still not. 10:30 IST: raised, still no Team Lead step and no close.
+    await service.processResultDeadlines(new Date('2026-11-11T04:59:00.000Z'));
+    expect(reviewFlags.raise).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
+    const morning = await service.processResultDeadlines(new Date('2026-11-11T05:00:00.000Z'));
+    expect(morning).toMatchObject({ dueNotices: 1, overdueFlags: 0, closed: 0 });
+    expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
+  });
+
   it('sends the owner result request, due notice, overdue flag and no-result close once at their deadlines', async () => {
     const interview = confirmedInterview();
     prisma.interview.findMany.mockResolvedValue([interview]);
@@ -620,7 +636,7 @@ describe('InterviewService booking', () => {
       // Read once at the sweep's start (no result), then again after raising: the owner answered meanwhile.
       prisma.interview.findUnique.mockResolvedValue({ resultRecordedAt: new Date('2026-11-10T14:31:00.000Z'), result: 'selected' });
       flagFindMany.mockResolvedValue([{ id: 'flag-due' }]);
-      await service.processResultDeadlines(new Date('2026-11-10T14:31:00.000Z'));
+      await service.processResultDeadlines(new Date('2026-11-11T05:01:00.000Z'));
       expect(reviewFlags.raise).toHaveBeenCalledWith(expect.objectContaining({ kind: 'interview_result_due' }));
       expect(resolveAutomatically).toHaveBeenCalledWith('flag-due', 'The interview result was recorded (selected)');
     });
@@ -628,7 +644,7 @@ describe('InterviewService booking', () => {
     it('the sweep does not re-read interviews it raised nothing for', async () => {
       prisma.interview.findMany.mockResolvedValue([{ ...confirmedInterview(), resultRequestSentAt: new Date('2026-11-10T05:31:00.000Z') }]);
       prisma.reviewFlag.findFirst.mockResolvedValue({ id: 'already-raised' });
-      await service.processResultDeadlines(new Date('2026-11-10T14:31:00.000Z'));
+      await service.processResultDeadlines(new Date('2026-11-11T05:01:00.000Z'));
       expect(prisma.interview.findUnique).not.toHaveBeenCalled();
       expect(resolveAutomatically).not.toHaveBeenCalled();
     });
@@ -766,15 +782,12 @@ describe('InterviewService booking', () => {
       expect(JSON.stringify(details)).not.toContain('+919876543210');
     });
 
-    it('4 Dec 2026: gives the answer-by time only while it is ahead; once passed (a link resent after 8 PM) it is overdue', async () => {
+    it('12 Dec 2026: never gives the owner an answer-by time, early, on the day or long after', async () => {
       linkService.validateInterviewActionToken.mockReturnValue({ interviewId: 'interview-id', phone: '+911234568812' });
-      // The clock in these tests is 6 Nov: a deadline on 10 Nov is ahead.
       prisma.interview.findUnique.mockResolvedValue(confirmedInterview());
-      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({
-        answerBy: new Date('2026-11-10T14:30:00.000Z'), resultOverdue: false,
-      });
-      prisma.interview.findUnique.mockResolvedValue({ ...confirmedInterview(), resultDueAt: new Date('2026-11-05T14:30:00.000Z') });
-      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({ answerBy: null, resultOverdue: true });
+      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({ answerBy: null, resultOverdue: false });
+      prisma.interview.findUnique.mockResolvedValue({ ...confirmedInterview(), resultDueAt: new Date('2026-11-05T05:00:00.000Z') });
+      expect(await service.ownerResultDetails('single-use-token')).toMatchObject({ answerBy: null, resultOverdue: false });
     });
 
     it('the public owner result never carries the candidate record, only his first name', () => {
