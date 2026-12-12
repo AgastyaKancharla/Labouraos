@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { sessionStore } from '../auth/session';
 import { api } from '../lib/api/client';
 import type { BadgeSource, SidebarConfig } from './types';
@@ -93,6 +93,27 @@ export function badgeQueryKey(source: BadgeSource) {
   return ['nav-badge', source] as const;
 }
 
+/** The one definition of a badge's request, so the sidebar and a home page share it (same key, one request). */
+function badgeQueryOptions(source: BadgeSource) {
+  return {
+    queryKey: badgeQueryKey(source),
+    queryFn: FETCHERS[source] as () => Promise<number>,
+    refetchInterval: BADGE_REFRESH_MS,
+    staleTime: 30_000,
+    retry: false,
+  };
+}
+
+/**
+ * One badge's number for a screen's own use (the Team Lead home, 12 Dec 2026). It shares the sidebar's
+ * query key, so the sidebar and the screen make one request between them. `null` while it loads and when
+ * the request fails, so the screen can hide the row instead of showing a wrong number.
+ */
+export function useBadgeCount(source: BadgeSource): number | null {
+  const query = useQuery({ ...badgeQueryOptions(source), enabled: !!FETCHERS[source] });
+  return typeof query.data === 'number' ? query.data : null;
+}
+
 /** Counts for every badge in a sidebar, refreshed every 90 seconds. */
 export function useNavBadgeCounts(sidebar: SidebarConfig | undefined): Partial<Record<BadgeSource, number>> {
   const sources = Array.from(
@@ -104,13 +125,7 @@ export function useNavBadgeCounts(sidebar: SidebarConfig | undefined): Partial<R
     ),
   );
   const results = useQueries({
-    queries: sources.map((source) => ({
-      queryKey: badgeQueryKey(source),
-      queryFn: FETCHERS[source] as () => Promise<number>,
-      refetchInterval: BADGE_REFRESH_MS,
-      staleTime: 30_000,
-      retry: false,
-    })),
+    queries: sources.map(badgeQueryOptions),
   });
   const counts: Partial<Record<BadgeSource, number>> = {};
   sources.forEach((source, i) => {
