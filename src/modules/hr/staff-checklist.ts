@@ -43,7 +43,7 @@ interface Def {
 const DEFS: readonly Def[] = [
   // ---------------------------------------------------------------- onboarding (plan 4.5)
   { key: 'offer_accepted', label: 'Offer accepted', list: 'onboarding', kind: 'manual' },
-  { key: 'salary_approved', label: 'CEO approved the salary', list: 'onboarding', kind: 'manual', help: 'HR does not see the amount. Tick it when the CEO has said yes.' },
+  { key: 'salary_approved', label: 'Pay set (by HR or the CEO)', list: 'onboarding', kind: 'manual', help: 'Tick it once the pay is set on the joiner. HR or the CEO can set it.' },
   { key: 'login_created', label: 'Login created', list: 'onboarding', kind: 'auto' },
   { key: 'first_sign_in', label: 'Selfie and password done (first sign-in)', list: 'onboarding', kind: 'auto' },
   { key: 'device_approved', label: 'Device approved', list: 'onboarding', kind: 'auto' },

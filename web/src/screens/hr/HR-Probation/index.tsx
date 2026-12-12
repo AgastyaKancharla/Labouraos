@@ -18,12 +18,12 @@ export default function HrProbation() {
     { key: 'lead', header: 'Team lead', cell: (r) => r.teamLeadName ?? '—', hideOnPhone: true },
     { key: 'ends', header: 'Probation ends', sortValue: (r) => r.probationEndsOn, cell: (r) => r.probationEndsOn },
     { key: 'left', header: 'Days left', sortValue: (r) => r.daysLeft, cell: (r) => (r.overdue ? <StatusPill tone="crit">{`${-r.daysLeft} days late`}</StatusPill> : r.reminderDue ? <StatusPill tone="warn">{`${r.daysLeft} days`}</StatusPill> : `${r.daysLeft} days`) },
-    { key: 'review', header: 'Review', cell: (r) => (r.reviewDone ? `Done${r.lastDecision ? `: ${DECISION_NAME[r.lastDecision]}` : ''}` : 'Not yet') },
+    { key: 'review', header: 'Confirmed', cell: (r) => (r.reviewDone ? `Done${r.lastDecision ? `: ${DECISION_NAME[r.lastDecision]}` : ''}` : 'Not yet') },
   ];
   return (
     <div className="lb-page">
-      <TopBar eyebrow="HR" title="Probation" subtitle="Reviews are due 14 days before probation ends. Confirm, extend by up to 3 months, or end." showSearch={false} />
-      <Card>Open a person to write the review. Confirming stamps the confirmation date; extending moves the end date.</Card>
+      <TopBar eyebrow="HR" title="Probation" subtitle="Probation is 1 month. After that the person continues unless HR or the CEO ends the employment." showSearch={false} />
+      <Card>There is no probation review to hold. Open a person to see their record.</Card>
       <DataTable caption="On probation" columns={columns} rows={query.data?.rows} rowKey={(r) => r.staffId} loading={query.isPending} error={query.isError ? query.error : undefined} onRetry={() => void query.refetch()} emptyTitle="Nobody is on probation" emptyBody="Set a probation end date on a person's record." pageSize={25} />
     </div>
   );

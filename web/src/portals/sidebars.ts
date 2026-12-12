@@ -248,32 +248,54 @@ export const callAgentSidebar: SidebarConfig = {
 
 export const hrSidebar: SidebarConfig = {
   subtitle: 'subtitle.hr',
+  // 12 Dec 2026 (HR plan P0-C): 7 groups, same 16 screens, no route changes.
   sections: [
+    {
+      label: 'navSection.hrToday',
+      items: [{ screen: 'HR-Home', label: 'nav.hrToday', icon: 'commandCenter' }],
+    },
     {
       label: 'navSection.hrPeople',
       items: [
-        { screen: 'HR-Home', label: 'nav.hrToday', icon: 'commandCenter' },
         { screen: 'HR-People', label: 'nav.hrPeople', icon: 'teamAndAccess' },
-        { screen: 'HR-Letters', label: 'nav.hrLetters', icon: 'reports' },
-        { screen: 'HR-Policies', label: 'nav.hrPolicies', icon: 'consentAndPrivacy' },
+        { screen: 'HR-Joiners', label: 'nav.hrJoiners', icon: 'teamAndAccess' },
+        { screen: 'HR-Onboarding', label: 'nav.hrOnboarding', icon: 'workList' },
+        { screen: 'HR-Exits', label: 'nav.hrExits', icon: 'leave' },
+      ],
+    },
+    {
+      label: 'navSection.hrHiring',
+      items: [
+        { screen: 'HR-Openings', label: 'nav.hrOpenings', icon: 'vacancies' },
+        { screen: 'HR-Candidates', label: 'nav.hrCandidates', icon: 'jobSeekers' },
+      ],
+    },
+    {
+      label: 'navSection.hrGrowth',
+      items: [
         { screen: 'HR-Training', label: 'nav.hrTraining', icon: 'teamAndAccess' },
         { screen: 'HR-Probation', label: 'nav.hrProbation', icon: 'attendance' },
         { screen: 'HR-Reviews', label: 'nav.hrReviews', icon: 'targets' },
-        { screen: 'HR-Reports', label: 'nav.hrReports', icon: 'reports' },
-        { screen: 'HR-Openings', label: 'nav.hrOpenings', icon: 'vacancies' },
-        { screen: 'HR-Candidates', label: 'nav.hrCandidates', icon: 'jobSeekers' },
-        { screen: 'HR-Onboarding', label: 'nav.hrOnboarding', icon: 'workList' },
-        { screen: 'HR-Complaints', label: 'nav.complaints', icon: 'flags' },
+      ],
+    },
+    {
+      label: 'navSection.hrPaperwork',
+      items: [
+        { screen: 'HR-Letters', label: 'nav.hrLetters', icon: 'reports' },
+        { screen: 'HR-Policies', label: 'nav.hrPolicies', icon: 'consentAndPrivacy' },
       ],
     },
     {
       label: 'navSection.hrCases',
       items: [
-        { screen: 'HR-Discipline', label: 'nav.hrDiscipline', icon: 'flags' },
+        { screen: 'HR-Complaints', label: 'nav.complaints', icon: 'flags' },
         { screen: 'HR-Grievances', label: 'nav.hrGrievances', icon: 'requests' },
-        { screen: 'HR-Joiners', label: 'nav.hrJoiners', icon: 'teamAndAccess' },
-        { screen: 'HR-Exits', label: 'nav.hrExits', icon: 'leave' },
+        { screen: 'HR-Discipline', label: 'nav.hrDiscipline', icon: 'flags' },
       ],
+    },
+    {
+      label: 'navSection.hrNumbers',
+      items: [{ screen: 'HR-Reports', label: 'nav.hrReports', icon: 'reports' }],
     },
   ],
 };

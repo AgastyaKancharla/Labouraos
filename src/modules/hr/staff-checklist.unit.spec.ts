@@ -44,6 +44,12 @@ describe('staff checklist rules', () => {
     expect(step(ok, 'joining_file_complete').state).toBe('done');
   });
 
+  it('the pay step reads "Pay set (by HR or the CEO)" (owner decision: HR can set pay, not only the CEO)', () => {
+    const v = buildChecklist('onboarding', facts(), [], cal, NOW);
+    expect(step(v, 'salary_approved').label).toBe('Pay set (by HR or the CEO)');
+    expect(step(v, 'salary_approved').kind).toBe('manual');
+  });
+
   it('shows the ESI timer: due 10 days after joining and late the day after', () => {
     const open = buildChecklist('onboarding', facts({ joinedOn: d('2026-12-10') }), [], cal, NOW);
     expect(step(open, 'esi_enrolment')).toMatchObject({ state: 'open', dueOn: '2026-12-20', late: false });
