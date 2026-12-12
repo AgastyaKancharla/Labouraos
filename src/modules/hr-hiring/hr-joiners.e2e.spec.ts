@@ -117,6 +117,10 @@ describe('HR create login (joiner requests)', () => {
     expect(staff.joinedOn?.toISOString().slice(0, 10)).toBe('2026-12-14');
     const salary = await prisma.staffSalary.findFirstOrThrow({ where: { staffId: staff.id } });
     expect(salary).toMatchObject({ monthlyPaise: 1200000, effectiveFromMonth: '2026-12', setByStaffId: people.ceo.id });
+    // Owner decision 11 Dec 2026: the profile starts with probation 1 month from joining and 30 days notice.
+    const profile = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: staff.id } });
+    expect(profile.probationEndsOn?.toISOString().slice(0, 10)).toBe('2027-01-13');
+    expect(profile.noticeDays).toBe(30);
     const stored = await prisma.hrJoinerRequest.findUniqueOrThrow({ where: { id } });
     expect(stored).toMatchObject({ status: 'login_created', staffId: staff.id, paySet: true, confirmedPaise: 1800000, loginCreatedByStaffId: people.hr.id });
     await request(server()).post(`/hr/joiners/${id}/create-login`).set(as('hr')).expect(409);
@@ -124,6 +128,10 @@ describe('HR create login (joiner requests)', () => {
     const audits = await prisma.auditLog.findMany({ where: { entityCode: id } });
     expect(audits.map((a) => a.action)).toEqual(expect.arrayContaining(['hr.joiner_requested', 'hr.joiner_approved', 'hr.joiner_login_created']));
     expect(JSON.stringify(audits)).not.toMatch(/Ravi|tempPassword/);
+    // The defaults written at login creation are named in the audit row (field names only, never the values).
+    const loginAudit = audits.find((a) => a.action === 'hr.joiner_login_created');
+    expect(loginAudit?.changedFields).toEqual(expect.arrayContaining(['probationEndsOn', 'noticeDays']));
+    expect(JSON.stringify(loginAudit)).not.toMatch(/2027-01-13/);
   });
 
   it('a candidate who accepted the offer becomes joined; a used email puts the request back', async () => {

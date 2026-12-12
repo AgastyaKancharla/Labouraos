@@ -104,6 +104,7 @@ describe('HR people and profiles (HR wave 1d)', () => {
     it('returns the staff master, an empty profile and the role\'s checklist; the CEO and an unknown id are not found', async () => {
       const res = await request(server()).get(url('field')).set(as('hr')).expect(200);
       expect(res.body.staff).toMatchObject({ code: people.field.code, role: 'field_agent', status: 'active', joinedOn: '2026-12-01' });
+      expect(res.body.defaults).toEqual({ probationEndsOn: '2026-12-31', noticeDays: 30 });
       expect(res.body.profile.pan).toEqual({ set: false, last4: null });
       const keys = res.body.joiningFile.items.map((i: { key: string }) => i.key);
       expect(keys).toEqual(expect.arrayContaining(['driving_licence', 'field_safety', 'pan_card']));

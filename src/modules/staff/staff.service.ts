@@ -1,4 +1,6 @@
 import { ownOwnerAccount } from '../../common/rbac/own-owner-account';
+import { DEFAULT_NOTICE_DAYS, probationEndFor } from '../hr/hr-defaults';
+import { isChecklistRole } from '../hr/joining-checklist';
 import { StaffSignInAddresses, staffSignInAddresses } from '../../common/auth/staff-app';
 import { OwnTeam } from '../../common/rbac/own-team';
 import {
@@ -489,6 +491,23 @@ export class StaffService {
       }),
       actor.sub,
     );
+
+    // Owner decision 11 Dec 2026: a new person starts with probation 1 month from joining and 30 days notice.
+    // Idempotent (update is empty), so a profile that already exists is never overwritten. Roles HR does not manage get none.
+    // Without a joining date there is no honest probation end (an invitation is not a start), so only the notice default is
+    // set; setJoinedOn fills the probation end when the real date is entered.
+    if (isChecklistRole(role as string)) {
+      await this.prisma.staffProfile.upsert({
+        where: { staffId: staff.id },
+        create: {
+          staffId: staff.id,
+          probationEndsOn: joinedOn ? probationEndFor(joinedOn) : null,
+          noticeDays: DEFAULT_NOTICE_DAYS,
+          updatedByStaffId: actor.sub,
+        },
+        update: {},
+      });
+    }
 
     await this.auditService.log({
       actorId: actor.sub,
@@ -1672,6 +1691,12 @@ export class StaffService {
       }
     }
     const staff = await this.prisma.staff.update({ where: { id: staffId }, data: { joinedOn }, select: STAFF_VIEW_SELECT });
+    // Probation runs from the real joining date. Fill the end only where none is set (HR may have chosen a date), and only
+    // for a person HR manages who has a profile.
+    await this.prisma.staffProfile.updateMany({
+      where: { staffId, probationEndsOn: null },
+      data: { probationEndsOn: probationEndFor(joinedOn), updatedByStaffId: actor.sub },
+    });
     await this.auditService.log({
       actorId: actor.sub,
       action: 'staff.joined_on_set',

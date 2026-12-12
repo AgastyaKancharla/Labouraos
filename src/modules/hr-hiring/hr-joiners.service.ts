@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { AuditService } from '../../common/audit/audit.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { DEFAULT_NOTICE_DAYS, probationEndFor } from '../hr/hr-defaults';
 import { PayrollService } from '../finance/payroll.service';
 import { StaffService } from '../staff/staff.service';
 import { JOINER_ROLES, JOINER_STATUSES, assertPayPair, istMonth, JoinerRole } from './joiner-rules';
@@ -186,6 +187,12 @@ export class HrJoinersService {
       await this.prisma.hrJoinerRequest.update({ where: { id }, data: { status: 'approved', loginCreatedByStaffId: null, loginCreatedAt: null } });
       throw e;
     }
+    // Owner decision 11 Dec 2026: every new joiner starts with the default probation end and notice (HR may change both).
+    await this.prisma.staffProfile.upsert({
+      where: { staffId: created.staff.id },
+      create: { staffId: created.staff.id, probationEndsOn: probationEndFor(r.joinedOn), noticeDays: DEFAULT_NOTICE_DAYS, updatedByStaffId: actor.id },
+      update: {},
+    });
     let paySet = false;
     try {
       await this.payroll.setSalary(created.staff.id, { monthlyPaise: r.probationPaise, effectiveFromMonth: istMonth(r.joinedOn), note: 'Probation pay' }, { id: approver.id, role: 'ceo' });
@@ -197,7 +204,7 @@ export class HrJoinersService {
     if (r.candidateId) {
       await this.prisma.hrCandidate.updateMany({ where: { id: r.candidateId, stage: 'offer_accepted' }, data: { stage: 'joined', joinedStaffId: created.staff.id, deleteAfter: null } });
     }
-    await this.audit.log({ actorId: actor.id, action: 'hr.joiner_login_created', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['status', 'staffId'] });
+    await this.audit.log({ actorId: actor.id, action: 'hr.joiner_login_created', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['status', 'staffId', 'probationEndsOn', 'noticeDays'] });
     return {
       staff: { id: created.staff.id, code: created.staff.code, name: created.staff.name, role: created.staff.role },
       tempPassword: created.tempPassword,
