@@ -46,6 +46,13 @@ export class HrPeopleController {
     return this.people.updateProfile(id, body, { id: req.user.sub, role: req.user.role }, new Date());
   }
 
+  /** Records or clears a person's menstrual leave declaration (HR and the CEO only). */
+  @Put(':id/menstrual-leave')
+  @RequireRoles('hr', 'ceo')
+  setMenstrualLeave(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    return this.people.setMenstrualLeave(id, body, { id: req.user.sub, role: req.user.role }, new Date());
+  }
+
   @Put(':id/documents/:kind')
   @RequireRoles('hr', 'ceo')
   setDocument(@Param('id', ParseUUIDPipe) id: string, @Param('kind') kind: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {

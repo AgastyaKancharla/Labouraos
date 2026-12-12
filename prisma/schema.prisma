@@ -2012,6 +2012,8 @@ model PricingPolicy {
   idleAfterMinutes                        Int       @default(30)
   casualLeavePerMonth                     Int       @default(1)
   emergencyLeavePerMonth                  Int       @default(1)
+  /// Paid menstrual leave days a month for women staff who declared it (owner decision, 11 Dec 2026). Null = the default in code (1); 0 = off. Never carries forward.
+  menstrualLeavePerMonth                  Int?
   refundPriorityWindowDays                Int       @default(15)
   // Shop-visit checks for the Team Lead (field agent app, decided 9 Nov). The
   // guide names the checks; these numbers are settings, not rules.
@@ -2182,7 +2184,7 @@ model LeaveRequest {
   id                  String    @id @default(uuid())
   staffId             String
   staff               Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
-  kind                String // casual, emergency
+  kind                String // casual, emergency, menstrual
   fromDate            DateTime  @db.Date
   toDate              DateTime  @db.Date
   /// A half day (owner decision 12 Nov): "first" or "second" half of the one
@@ -4413,6 +4415,10 @@ model StaffProfile {
   esiRegisteredOn     DateTime? @db.Date
   /// Two-wheeler licence expiry (field staff): the timer on the HR screens.
   dlExpiry            DateTime? @db.Date
+  /// Menstrual leave (owner decision, 11 Dec 2026): when the person declared it (or HR/CEO recorded it on her request). Null = not declared.
+  menstrualLeaveDeclaredAt DateTime?
+  /// "self", or the HR/CEO staff id who recorded it on her request.
+  menstrualLeaveDeclaredBy String?
   panEnc              String?
   panLast4            String?
   addressEnc          String?

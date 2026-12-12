@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { LEAVE_TYPE_AUDIT_ACTIONS, LEAVE_TYPE_AUDIT_ROUTE_PART } from './leave-type-rows';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { IdService } from '../id/id.service';
@@ -295,14 +296,20 @@ export class AuditService {
 
   private scopeWhere(scope: AuditScope): Prisma.AuditLogWhereInput {
     return {
-      OR: [
-        { actorId: { in: scope.actorIds } },
-        ...scope.subjects
-          .filter((subject) => subject.entityCodes.length > 0)
-          .map((subject) => ({
-            entityType: subject.entityType,
-            entityCode: { in: subject.entityCodes },
-          })),
+      AND: [
+        {
+          OR: [
+            { actorId: { in: scope.actorIds } },
+            ...scope.subjects
+              .filter((subject) => subject.entityCodes.length > 0)
+              .map((subject) => ({
+                entityType: subject.entityType,
+                entityCode: { in: subject.entityCodes },
+              })),
+          ],
+        },
+        // Menstrual leave is seen by name only by her, the CEO and HR: its rows never reach a Team Lead or a Manager.
+        { NOT: { OR: [{ action: { in: [...LEAVE_TYPE_AUDIT_ACTIONS] } }, { entityCode: { contains: LEAVE_TYPE_AUDIT_ROUTE_PART } }] } },
       ],
     };
   }
