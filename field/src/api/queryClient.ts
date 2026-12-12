@@ -57,6 +57,7 @@ export const queryKeys = {
   // My attendance, leave, corrections and payslips (CA14e–CA14h for the field app)
   myMonth: (month: string) => ['attendance', 'month', month] as const,
   leaveBalance: ['attendance', 'leave', 'balance'] as const,
+  menstrual: ['attendance', 'leave', 'menstrual'] as const,
   myRequests: ['attendance', 'requests', 'mine'] as const,
   // My call reviews (audit feedback to agents)
   myReviews: ['me', 'quality'] as const,

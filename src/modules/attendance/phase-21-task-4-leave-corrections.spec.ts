@@ -231,7 +231,7 @@ describe('Phase 21 Task 4: leave and corrections', () => {
     expect(byManager.body).toMatchObject({ paidDays: 0, unpaidDays: 1 });
 
     const month = await get(leadA, `/attendance/month?month=2027-05&staffId=${agent.id}`).expect(200);
-    expect(month.body.paidLeaveDays).toEqual({ casual: 1, emergency: 1, total: 2 });
+    expect(month.body.paidLeaveDays).toEqual({ casual: 1, emergency: 1, other: 0, total: 2 });
     expect(month.body.unpaidLeaveDays).toBe(3);
     const sms = await prisma.messageLog.findMany({
       // WhatsApp first, SMS as backup (rev 211): one WhatsApp per decision.

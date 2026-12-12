@@ -15,6 +15,7 @@ import { DAY_MS, DateRange, average, countBy, istDayKey, istStartOfDay, percent 
 import { FOLLOW_UP_GROUPS } from '../ceo-portal/ceo-ops.service';
 import { ManagerTree, ManagerTreeService } from './manager-tree.service';
 import { dbDate } from './manager-plan.service';
+import { shownLeaveKind } from '../attendance/leave-kind-visibility';
 
 type Actor = { id: string; role: string };
 
@@ -537,7 +538,7 @@ export class ManagerOpsService {
         id: l.id,
         staff: p ? { id: p.id, name: p.name, role: p.role, isIntern: p.isIntern } : { id: l.staffId, name: '—', role: '', isIntern: false },
         team: p?.team ?? null,
-        kind: l.kind,
+        kind: shownLeaveKind(l.kind, actor, l.staffId),
         from: istDayKey(l.fromDate),
         to: istDayKey(l.toDate),
         days: l.days,

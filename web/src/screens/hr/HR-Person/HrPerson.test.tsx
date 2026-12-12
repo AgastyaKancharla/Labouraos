@@ -169,4 +169,19 @@ describe('HR-Person', () => {
     expect(init.method).toBe('POST');
     expect((init.body as FormData).get('file')).toBeInstanceOf(File);
   });
+
+  it('shows whether menstrual leave is declared and lets HR clear it with a reason category', async () => {
+    const api = mockApi({
+      'GET /hr/people/p1': person({ menstrualLeave: { declared: true, declaredAt: '2026-12-01T05:00:00.000Z' } }),
+      'PUT /hr/people/p1/menstrual-leave': person({ menstrualLeave: { declared: false, declaredAt: null } }),
+    });
+    open();
+    expect(await screen.findByText(/Menstrual leave: declared on/)).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Reason' }), 'recorded_by_mistake');
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    await waitFor(() => expect(api.calls('PUT /hr/people/p1/menstrual-leave')).toHaveLength(1));
+    expect(api.calls('PUT /hr/people/p1/menstrual-leave')[0]!.body).toEqual({ declared: false, reasonCategory: 'recorded_by_mistake' });
+    expect(await screen.findByText('Menstrual leave: not declared')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Record on request' })).toBeInTheDocument();
+  });
 });

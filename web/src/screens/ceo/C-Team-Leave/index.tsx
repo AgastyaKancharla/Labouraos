@@ -10,6 +10,7 @@ import { ActionButton } from '../_kit/actions';
 import { roleLabel } from '../_kit/format';
 import { AttendanceTabs } from '../_kit/tabs';
 import { CANCELLED_CAME_TO_WORK } from '../../../attendance/requestStatus';
+import { leaveKindWord } from '../../../attendance/leaveKind';
 
 /** Leave & corrections — design C-Team-Leave.dc.html. */
 export interface RequestRow {
@@ -42,7 +43,7 @@ interface Balance {
 
 export function requestText(r: RequestRow): string {
   if (r.kind === 'leave') {
-    const kind = r.leaveKind ? r.leaveKind.charAt(0).toUpperCase() + r.leaveKind.slice(1) : 'Leave';
+    const kind = r.leaveKind ? leaveKindWord(r.leaveKind) : 'Leave';
     const dates = r.fromDate === r.toDate ? formatDateIST(`${r.fromDate}T06:00:00Z`) : `${formatDateIST(`${r.fromDate}T06:00:00Z`)} – ${formatDateIST(`${r.toDate}T06:00:00Z`)}`;
     const span = r.half ? ` (half day, ${r.half} half)` : r.days && r.days > 1 ? ` (${r.days} days)` : '';
     return `${kind} · ${dates}${span}${r.unpaidDays ? ` · ${r.unpaidDays} unpaid` : ''}`;

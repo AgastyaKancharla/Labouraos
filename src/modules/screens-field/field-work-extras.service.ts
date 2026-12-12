@@ -40,6 +40,8 @@ export const FOLLOW_UP_KIND_LABELS: Record<string, string> = {
   refund_priority_call: 'Priority call (close to a refund)',
   interview_time_change: 'Change the interview time',
   joining_date_agree: 'Joining date passed — agree a new date',
+  interview_result_chase: 'Interview result not recorded yet',
+  fee_chase: 'Selected, fee not paid yet',
 };
 
 /** One open verification visit as a job card (21 Nov): where, who, and how to reach the owner. */
