@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -220,5 +220,157 @@ describe('CEO Command Center (Main.dc.html)', () => {
     await waitFor(() => expect(api.calls('GET /ceo/command-center/money').length).toBeGreaterThan(1));
     const last = api.calls('GET /ceo/command-center/money').at(-1)!.query;
     expect(last.get('fromDate')).toBe('2026-11-10T18:30:00.000Z');
+  });
+});
+
+// C-1: the "Today" block on top of the Command Center.
+const hrRow = (key: string, tone: 'late' | 'due' | 'info', count: number, detail: number | null = null) => ({ key, tone, count, detail, people: [] });
+function hrToday(overrides: Record<string, unknown> = {}) {
+  return {
+    asOf: '2026-11-11',
+    rows: [hrRow('confirmed_pay_waiting', 'due', 2), hrRow('wording_drafts', 'info', 3, 1), hrRow('leave_waiting', 'late', 1), hrRow('final_pay_due', 'due', 1), hrRow('papers_missing', 'late', 4)],
+    people: { working: 9, joiningSoon: 1, notSignedInYet: 0, onProbation: 2, leftThisMonth: 0 },
+    byRole: [{ role: 'call_agent', working: 5, notSignedInYet: 0 }],
+    attendance: { signedIn: 8, onLeave: 1, notIn: 2, off: 0 },
+    hiring: { openings: 1, openSeats: 2, byStage: { applied: 3 } },
+    month: { month: '2026-11', joined: 2, left: 0, attritionPercent: null, absenteeismPercent: null },
+    ...overrides,
+  };
+}
+const todayRoutes = (overrides: Record<string, unknown> = {}) =>
+  ccRoutes({
+    'GET /hr/today': hrToday(),
+    'GET /complaints/summary': { open: 3, overdue: 1, toAcknowledge: 1, escalated: 0 },
+    'GET /notifications/bell': { openCount: 7, unseenCount: 1, todoCount: 5, infoCount: 2, latest: [], doneToday: [], asOf: '2026-11-11T13:00:00Z' },
+    ...overrides,
+  });
+const hrefOf = (box: HTMLElement, name: RegExp) => within(box).getByRole('link', { name }).getAttribute('href');
+
+describe('CEO Command Center: Today block (C-1)', () => {
+  it('lists what is waiting, worst first, each row opening the screen that handles it', async () => {
+    mockApi(todayRoutes());
+    renderCC();
+    const box = await screen.findByTestId('ceo-today');
+    await within(box).findByText('1 leave request has waited more than 2 days');
+    const rows = within(box).getAllByRole('listitem').map((li) => li.textContent);
+    // Red rows come first (refunds, failed payouts, complaints with late ones, late leave), then amber, then grey.
+    expect(rows).toEqual([
+      '4 refunds are waiting for your decision→',
+      '2 payouts failed at the bank→',
+      '3 complaints are open, 1 of them late→',
+      '1 leave request has waited more than 2 days→',
+      '27 people are 0 to 5 days from a refund→',
+      '2 people are waiting for you to set their confirmed pay→',
+      '1 person who left has final pay due or late→',
+      '5 to-dos are waiting in your bell→',
+      '3 letters and 1 policy cannot be used until you approve the wording→',
+    ]);
+    expect(hrefOf(box, /refunds are waiting/)).toBe('/ceo/refunds');
+    expect(hrefOf(box, /payouts failed/)).toBe('/ceo/payments/out');
+    expect(hrefOf(box, /complaints are open/)).toBe('/ceo/complaints');
+    expect(hrefOf(box, /leave request/)).toBe('/ceo/team/leave');
+    expect(hrefOf(box, /0 to 5 days from a refund/)).toBe('/ceo/job-seekers/near-refund');
+    expect(hrefOf(box, /confirmed pay/)).toBe('/ceo/team/joiners');
+    expect(hrefOf(box, /final pay/)).toBe('/ceo/team/settlements');
+    expect(hrefOf(box, /to-dos are waiting/)).toBe('/ceo/notifications');
+    expect(hrefOf(box, /approve the wording/)).toBe('/ceo/hr-letters');
+    // HR rows the CEO does not handle (papers missing) stay on the HR page.
+    expect(within(box).queryByText(/papers/i)).toBeNull();
+  });
+
+  it('shows staff present, jobs, calls and field numbers as links, using only numbers the server sent', async () => {
+    mockApi(todayRoutes());
+    renderCC();
+    const box = await screen.findByTestId('ceo-today');
+    const staff = await within(box).findByRole('link', { name: /Staff today/ });
+    expect(staff).toHaveAttribute('href', '/ceo/attendance/live');
+    expect(staff).toHaveTextContent('8 signed in');
+    expect(staff).toHaveTextContent('1 on leave');
+    expect(staff).toHaveTextContent('2 not in yet');
+    const jobs = within(box).getByRole('link', { name: /Jobs/ });
+    expect(jobs).toHaveAttribute('href', '/ceo/vacancies');
+    expect(jobs).toHaveTextContent('12 open · 20 positions');
+    expect(jobs).toHaveTextContent('40 filled in November');
+    const calls = within(box).getByRole('link', { name: /Calls today/ });
+    expect(calls).toHaveAttribute('href', '/ceo/call-center');
+    expect(calls).toHaveTextContent('63 calls');
+    expect(calls).toHaveTextContent('38% connected');
+    expect(calls).toHaveTextContent('5 missed to call back');
+    expect(within(box).getByRole('link', { name: /Field today/ })).toHaveAttribute('href', '/ceo/field-ops');
+  });
+
+  it('adds only the two new requests (HR today and complaints) and shares the bell with the top bar', async () => {
+    const api = mockApi(todayRoutes());
+    renderCC();
+    await screen.findByTestId('cc-net');
+    await within(await screen.findByTestId('ceo-today')).findByRole('link', { name: /Staff today/ });
+    expect(api.calls('GET /hr/today')).toHaveLength(1);
+    expect(api.calls('GET /complaints/summary')).toHaveLength(1);
+    expect(api.calls('GET /notifications/bell')).toHaveLength(1);
+    // The seven requests the page always made are still made once each, and no list is downloaded.
+    for (const key of ['money', 'pipeline', 'verticals', 'insights']) expect(api.calls(`GET /ceo/command-center/${key}`)).toHaveLength(1);
+    expect(api.calls('GET /growth/money-under-guarantee')).toHaveLength(1);
+    expect(api.calls('GET /growth/days-to-first-interview/summary')).toHaveLength(1);
+    expect(api.calls('GET /system/status/details')).toHaveLength(1);
+    expect(api.calls('GET /complaints')).toHaveLength(0);
+  });
+
+  it('hides the rows of a request that failed and never breaks the rest of the page', async () => {
+    mockApi(todayRoutes({ 'GET /hr/today': apiError(403, 'Forbidden'), 'GET /complaints/summary': apiError(500, 'Internal server error'), 'GET /notifications/bell': apiError(500, 'Internal server error') }));
+    renderCC();
+    const box = await screen.findByTestId('ceo-today');
+    // What the Command Center's own requests gave is still there.
+    expect(await within(box).findByText('4 refunds are waiting for your decision')).toBeInTheDocument();
+    expect(await within(box).findByText(/could not be checked just now/)).toBeInTheDocument();
+    expect(within(box).queryByText(/complaint/)).toBeNull();
+    expect(within(box).queryByRole('link', { name: /Staff today/ })).toBeNull();
+    expect(within(box).queryByText(/leave request/)).toBeNull();
+    expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹8,499');
+  });
+
+  it('ignores an HR answer in the wrong shape', async () => {
+    mockApi(todayRoutes({ 'GET /hr/today': { rows: 'nope' } }));
+    renderCC();
+    const box = await screen.findByTestId('ceo-today');
+    await within(box).findByText('4 refunds are waiting for your decision');
+    expect(within(box).queryByRole('link', { name: /Staff today/ })).toBeNull();
+    expect(within(box).queryByText(/confirmed pay/)).toBeNull();
+  });
+
+  it('says nothing is waiting only when every source answered and every count is zero', async () => {
+    const base = ccRoutes();
+    const v = base['GET /ceo/command-center/verticals'] as unknown as Record<string, Record<string, unknown>>;
+    const pipe = base['GET /ceo/command-center/pipeline'] as unknown as Record<string, Record<string, unknown>>;
+    const none = { count: 0, atStakePaise: 0, buckets: { '0-5': 0, '6-10': 0, '11-15': 0 } };
+    mockApi(
+      todayRoutes({
+        'GET /ceo/command-center/verticals': { ...v, refunds: { ...v.refunds, waiting: 0 }, payments: { ...v.payments, failed: 0 } },
+        'GET /ceo/command-center/pipeline': { ...pipe, jobSeekers: { ...pipe.jobSeekers, closeToRefund: none }, businesses: { ...pipe.businesses, closeToRefund: none } },
+        'GET /hr/today': hrToday({ rows: [] }),
+        'GET /complaints/summary': { open: 0, overdue: 0, toAcknowledge: 0, escalated: 0 },
+        'GET /notifications/bell': { openCount: 0, unseenCount: 0, todoCount: 0, infoCount: 0, latest: [], doneToday: [], asOf: '2026-11-11T13:00:00Z' },
+      }),
+    );
+    renderCC();
+    expect(await within(await screen.findByTestId('ceo-today')).findByText('Nothing is waiting for you.')).toBeInTheDocument();
+  });
+
+  it('does not claim nothing is waiting when a source failed', async () => {
+    const base = ccRoutes();
+    const v = base['GET /ceo/command-center/verticals'] as unknown as Record<string, Record<string, unknown>>;
+    mockApi(todayRoutes({ 'GET /ceo/command-center/verticals': { ...v, refunds: { ...v.refunds, waiting: 0 }, payments: { ...v.payments, failed: 0 } }, 'GET /ceo/command-center/pipeline': apiError(500, 'Internal server error'), 'GET /hr/today': hrToday({ rows: [] }), 'GET /complaints/summary': { open: 0, overdue: 0, toAcknowledge: 0, escalated: 0 }, 'GET /notifications/bell': { openCount: 0, unseenCount: 0, todoCount: 0, latest: [], doneToday: [], asOf: '2026-11-11T13:00:00Z' } }));
+    renderCC();
+    const box = await screen.findByTestId('ceo-today');
+    expect(await within(box).findByText(/could not be checked just now/)).toBeInTheDocument();
+    expect(within(box).queryByText('Nothing is waiting for you.')).toBeNull();
+  });
+
+  it('asks the new requests again when Refresh is pressed', async () => {
+    const api = mockApi(todayRoutes());
+    renderCC();
+    await within(await screen.findByTestId('ceo-today')).findByRole('link', { name: /Staff today/ });
+    await userEvent.click(screen.getByRole('button', { name: /Refresh/ }));
+    await waitFor(() => expect(api.calls('GET /hr/today').length).toBeGreaterThan(1));
+    expect(api.calls('GET /complaints/summary').length).toBeGreaterThan(1);
   });
 });
