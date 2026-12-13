@@ -75,7 +75,7 @@ export class ReferralRegistrationController {
       const done = await this.status(link.subjectId);
       return {
         valid: true,
-        otpRequired: gated ? false : true,
+        otpRequired: true,
         maskedPhone: this.maskPhone(link.phone ?? ''),
         language: publicLanguage(link.language),
         registrationComplete: done.currentStep === 'complete',
