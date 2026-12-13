@@ -1,14 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { isApiError } from '@/api/errors';
 import { errorCode, type BusinessHit } from '@/api/endpoints';
-import { Banner, Card, EmptyState, ErrorState, IconTile, ListRow, LoadingState, StatusChip, Text, TextField, type IconName } from '@/components';
+import { Banner, Button, Card, EmptyState, ErrorState, IconTile, ListRow, LoadingState, StatusChip, Text, TextField, type IconName } from '@/components';
 import { isNeedsSignalError } from '@/device/offline-queue';
 import { useI18n, type MessageKey } from '@/i18n';
+import { routes } from '@/navigation/routes';
 import { type Accent, accents, colors, fonts, radius, type Tone, toneAccent } from '@/theme';
 import { shiftLabel12 } from '@/lib/format';
 
@@ -171,14 +172,36 @@ export function StepRow({ label, chip, tone = 'neutral', last, testID }: {
   );
 }
 
-/** Shows a query's loading / error state, or the content. */
-export function QueryView<T>({ query, children }: {
+/**
+ * Shows a query's loading / error state, or the content. `ready` is for a
+ * query the screen disables on purpose until a required id (vacancy,
+ * candidate, business) arrives in the link: such a query never settles, so
+ * without `ready={false}` the screen would show "Loading…" forever instead
+ * of the plain `missing` state (field QA pass, 14 Dec 2026: /businesses/call,
+ * /businesses/book, /businesses/call-owner opened with no context).
+ */
+export function QueryView<T>({ query, ready = true, missing, children }: {
   query: { isPending: boolean; isError: boolean; error: unknown; data: T | undefined; refetch: () => unknown };
+  ready?: boolean;
+  missing?: ReactNode;
   children: (data: T) => ReactNode;
 }) {
+  if (!ready) return <>{missing ?? <MissingContextState />}</>;
   if (query.isPending) return <LoadingState />;
   if (query.isError || query.data === undefined) return <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   return <>{children(query.data)}</>;
+}
+
+/** Shown by `QueryView` when `ready` is false: a plain message and a way back, in place
+ * of the spinner that would otherwise never resolve. */
+export function MissingContextState({ message }: { message?: string } = {}) {
+  const { t } = useI18n();
+  return (
+    <View style={styles.missing} testID="missing-context">
+      <EmptyState message={message ?? t('common.pickBusinessFirst')} />
+      <Button label={t('fa09.title')} onPress={() => router.replace(routes.businesses)} testID="missing-context-back" />
+    </View>
+  );
 }
 
 export function ErrorBanner({ error }: { error: unknown }) {
@@ -335,6 +358,7 @@ export function Note({ children, testID }: { children: ReactNode; testID?: strin
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  missing: { gap: 16, paddingHorizontal: 16, paddingTop: 8 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: fonts.display700, color: colors.navy, fontSize: 15 },
   kv: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, minHeight: 44, paddingVertical: 8 },

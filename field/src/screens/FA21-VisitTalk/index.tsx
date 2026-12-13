@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '@/i18n';
-import { Banner, Button, Card, EmptyState, ErrorState, HeroCard, Icon, LoadingState, Screen, Text, TextField } from '@/components';
+import { Banner, Button, Card, ErrorState, HeroCard, Icon, LoadingState, Screen, Text, TextField } from '@/components';
 import { isApiError } from '@/api/errors';
 import { visitPaths } from '@/api/endpoints';
 import { queryKeys } from '@/api/queryClient';
@@ -13,6 +13,7 @@ import { useFormDraft } from '@/lib/formDraft';
 import { pageRoutes, routes } from '@/navigation/routes';
 import { colors, fonts } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
+import { NoVisitOpenState } from '../_visits/NoVisitOpenState';
 import { StepHeader } from '../_visits/StepHeader';
 import { formatTimer } from '../_visits/format';
 import { useVisit } from '../_visits/useVisit';
@@ -34,7 +35,16 @@ export default function VisitTalkScreen() {
   const { t } = useI18n();
   const { id } = useLocalSearchParams<{ id?: string }>();
   const { visit, server, loading, error } = useVisit(id);
-  if (!id) return <EmptyState message={t('common.error')} />;
+  if (!id) {
+    return (
+      <View style={styles.flex} testID="screen-FA21">
+        <AppHeader title={t('fa20.title')} />
+        <Screen>
+          <NoVisitOpenState />
+        </Screen>
+      </View>
+    );
+  }
   if (server?.outcome) return <Redirect href={pageRoutes.visitDetails(id)} />;
   if (loading) return <LoadingState />;
   if (!visit) return <ErrorState error={error} onRetry={() => router.replace(routes.visits)} />;
