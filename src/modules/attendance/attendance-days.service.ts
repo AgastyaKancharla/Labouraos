@@ -102,6 +102,18 @@ export interface DayRow {
   /** Set when two half days of leave make this a full leave day. */
   otherLeaveRequestId: string | null;
   change: { byStaffId: string | null; at: string; reason: string | null } | null;
+  /**
+   * An approved leave request covers this date, but the day never became a
+   * leave day (`dayType` stays `absent`) — a stray sign-in that day, even with
+   * no production (the "day starts at sign-in" rule, 22 Nov), stops
+   * `LeaveService.markDay` from writing `leave` on it (field QA pass, 14 Dec
+   * 2026). Display only: never changes `dayType`, never read by payroll
+   * (`payroll.service.ts` reads `AttendanceDay` rows directly), and does not
+   * say paid or unpaid — that would need re-running the leave balance split
+   * `markDay` skipped, which is a pay decision, not a display fix.
+   * TODO(owner): should such a day also be reclassified for pay purposes?
+   */
+  approvedLeaveNotApplied: { leaveRequestId: string; kind: string } | null;
 }
 
 /** Day counts are whole or half days since half-day leave (owner decision 12 Nov). */
@@ -455,7 +467,38 @@ export class AttendanceDaysService {
       include: { segments: true },
       orderBy: { date: 'asc' },
     });
-    return days.map((day) => this.dayRow(day, policy));
+    const unapplied = days.some((day) => day.dayType === 'absent')
+      ? await this.approvedLeaveNotAppliedByDate(staffId, from, to)
+      : new Map<string, { leaveRequestId: string; kind: string }>();
+    return days.map((day) => this.dayRow(day, policy, day.dayType === 'absent' ? unapplied.get(this.label(day.date)) ?? null : null));
+  }
+
+  /**
+   * Approved leave requests that cover a date in [from, to] for this staff member, keyed by
+   * date label — used only to flag an `absent` day an approved leave should have covered
+   * (`DayRow.approvedLeaveNotApplied`, field QA pass, 14 Dec 2026). A date already written as
+   * `leave` is not looked up again (the `some('absent')` check above skips the query
+   * entirely when nothing in range is `absent`).
+   */
+  private async approvedLeaveNotAppliedByDate(
+    staffId: string,
+    from: Date,
+    to: Date,
+  ): Promise<Map<string, { leaveRequestId: string; kind: string }>> {
+    const requests = await this.prisma.leaveRequest.findMany({
+      where: { staffId, status: 'approved', fromDate: { lte: to }, toDate: { gte: from } },
+      select: { id: true, kind: true, fromDate: true, toDate: true, approvedFromDate: true, approvedToDate: true },
+    });
+    const byDate = new Map<string, { leaveRequestId: string; kind: string }>();
+    const DAY_MS = 24 * 3600 * 1000;
+    for (const request of requests) {
+      const start = new Date(Math.max((request.approvedFromDate ?? request.fromDate).getTime(), from.getTime()));
+      const end = new Date(Math.min((request.approvedToDate ?? request.toDate).getTime(), to.getTime()));
+      for (let t = start.getTime(); t <= end.getTime(); t += DAY_MS) {
+        byDate.set(this.label(new Date(t)), { leaveRequestId: request.id, kind: request.kind });
+      }
+    }
+    return byDate;
   }
 
   /**
@@ -550,6 +593,7 @@ export class AttendanceDaysService {
       segments: AttendanceSegment[];
     },
     policy: PricingPolicy,
+    approvedLeaveNotApplied: { leaveRequestId: string; kind: string } | null = null,
   ): DayRow {
     return {
       id: day.id,
@@ -574,6 +618,7 @@ export class AttendanceDaysService {
       leaveHalf: day.leaveKind ? day.leaveHalf : null,
       leavePartUnpaid: day.leavePartUnpaid,
       otherLeaveRequestId: day.otherLeaveRequestId,
+      approvedLeaveNotApplied,
       change: day.dayTypeChangedAt
         ? {
             byStaffId: day.dayTypeChangedById,

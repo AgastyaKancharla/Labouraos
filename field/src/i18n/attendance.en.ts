@@ -30,6 +30,9 @@ export const attendanceEn = {
   'fa04e.fullDay': 'Full day',
   'fa04e.halfDay': 'Half day',
   'fa04e.absent': 'Absent (unpaid)',
+  // Field QA pass, 14 Dec 2026: an approved leave covers this date but the day was not
+  // updated (ask your Team Lead) — says nothing about pay, unlike "Absent (unpaid)".
+  'fa04e.approvedLeaveNotApplied': 'On approved leave (day not updated — ask your Team Lead)',
   'fa04e.plannedLeave': 'Planned leave',
   'fa04e.emergencyLeave': 'Emergency leave',
   'fa04e.menstrualLeave': 'Menstrual leave',
