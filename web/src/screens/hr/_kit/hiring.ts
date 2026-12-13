@@ -28,6 +28,8 @@ export interface HrCandidateRow {
   consentGiven: boolean;
   deleteAfter: string | null;
   joinedStaffId: string | null;
+  /** Candidates who accepted the offer: a login for the same name and role already exists (made elsewhere, not linked). */
+  possibleLogin?: { id: string; code: string } | null;
   createdAt: string;
 }
 

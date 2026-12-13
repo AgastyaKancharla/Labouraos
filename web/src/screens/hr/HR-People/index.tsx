@@ -9,6 +9,7 @@ import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { ROLE_NAME, STATUS_NAME, type HrPeopleResponse, type HrPersonRow } from '../_kit/people';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /**
  * HR-People (HR wave 1d) on GET /hr/people: everyone except the CEO, with how much of the joining file is in.
@@ -26,7 +27,7 @@ export default function HrPeople() {
   const columns: Column<HrPersonRow>[] = [
     { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => <Link to={to('HR-Person', { id: r.id })}>{r.name}</Link>, csv: (r) => r.name },
     { key: 'code', header: 'Code', sortValue: (r) => r.code },
-    { key: 'role', header: 'Role', cell: (r) => ROLE_NAME[r.role] ?? r.role, sortValue: (r) => ROLE_NAME[r.role] ?? r.role },
+    { key: 'role', header: 'Role', cell: (r) => staffRoleLabel(r.role), sortValue: (r) => staffRoleLabel(r.role) },
     { key: 'status', header: 'Status', cell: (r) => <StatusPill tone={r.status === 'active' ? 'good' : r.status === 'pending_invite' ? 'warn' : 'muted'}>{STATUS_NAME[r.status] ?? r.status}</StatusPill> },
     { key: 'joinedOn', header: 'Joined', cell: (r) => r.joinedOn ?? '—', sortValue: (r) => r.joinedOn ?? '' },
     {

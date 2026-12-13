@@ -29,6 +29,7 @@ import { istDateKey as istDayKey } from '../../../lib/format/date';
 import { PAID_FROM } from '../_kit/labels';
 import { STAFF_ROLE, addMonths, dayMonth, istMonthKey, monthName, paidDaysText, shortTime, type SalarySheet, type SheetRow } from '../_kit/payroll';
 import '../_kit/fin.css';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /**
  * Salaries — design FN-Salaries.dc.html. Each month's pay for every staff
@@ -188,7 +189,7 @@ export default function Salaries() {
   const columns = useMemo<Column<SheetRow>[]>(
     () => [
       { key: 'name', header: 'Name', cell: (r) => <><span className="fin-strong">{r.name}</span><span className="fin-sub">{r.staffCode}</span></>, csv: (r) => r.name, sortValue: (r) => r.name },
-      { key: 'role', header: 'Role', cell: (r) => STAFF_ROLE[r.role] ?? r.role, csv: (r) => STAFF_ROLE[r.role] ?? r.role, hideOnPhone: true },
+      { key: 'role', header: 'Role', cell: (r) => staffRoleLabel(r.role), csv: (r) => staffRoleLabel(r.role), hideOnPhone: true },
       { key: 'paid', header: 'Paid days', cell: paidDaysText, csv: (r) => r.paidDays, sortValue: (r) => r.paidDays },
       { key: 'lop', header: 'Loss of pay days', cell: (r) => r.lossOfPayDays, csv: (r) => r.lossOfPayDays, sortValue: (r) => r.lossOfPayDays, hideOnPhone: true },
       { key: 'short', header: 'Short time not made up', cell: (r) => shortTime(r.shortfallMinutes), csv: (r) => r.shortfallMinutes, sortValue: (r) => r.shortfallMinutes, hideOnPhone: true },

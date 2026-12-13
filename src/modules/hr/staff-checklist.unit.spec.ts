@@ -19,6 +19,7 @@ const facts = (over: Partial<ChecklistFacts> = {}): ChecklistFacts => ({
   insurancePolicyActive: false,
   insuranceEnrolled: false,
   hasEsiNumber: false,
+  offerAcceptedByCandidate: false,
   joiningFile: { required: 10, done: 10 },
   ...over,
 });
@@ -48,6 +49,18 @@ describe('staff checklist rules', () => {
     const v = buildChecklist('onboarding', facts(), [], cal, NOW);
     expect(step(v, 'salary_approved').label).toBe('Pay set (by HR or the CEO)');
     expect(step(v, 'salary_approved').kind).toBe('manual');
+  });
+
+  it('"Offer accepted" ticks itself for a person who came from a candidate who accepted, and is then never the next step', () => {
+    const open = buildChecklist('onboarding', facts(), [], cal, NOW);
+    expect(step(open, 'offer_accepted').state).toBe('open');
+    const ticked = buildChecklist('onboarding', facts({ offerAcceptedByCandidate: true }), [], cal, NOW);
+    expect(step(ticked, 'offer_accepted')).toMatchObject({ state: 'done', doneAt: null });
+    expect(ticked.steps.filter((s) => s.required && s.state === 'open')[0]?.key).not.toBe('offer_accepted');
+    // The other manual steps are not touched by it, and a manual tick still works for a person with no candidate.
+    expect(step(ticked, 'salary_approved').state).toBe('open');
+    expect(step(buildChecklist('onboarding', facts(), [row('offer_accepted', 'done')], cal, NOW), 'offer_accepted').state).toBe('done');
+    expect(ticked.requiredDone).toBe(open.requiredDone + 1);
   });
 
   it('shows the ESI timer: due 10 days after joining and late the day after', () => {

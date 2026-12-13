@@ -8,7 +8,7 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDateIST, istDateKey } from '../../../lib/format/date';
 import { FormAction } from './kit';
-import { STAFF_ROLE } from './payroll';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /**
  * Staff salary accounts (M-2, 5 Dec 2026): where each person's salary is sent — a UPI ID or a bank
@@ -120,7 +120,7 @@ export function SalaryAccountsCard() {
   const rows = accounts.data?.rows;
   const missing = rows?.filter((r) => r.active && !r.account).length ?? 0;
   const columns: Column<Row>[] = [
-    { key: 'who', header: 'Staff member', cell: (r) => <><span className="fin-strong">{r.code} · {r.name}</span><span className="fin-sub">{STAFF_ROLE[r.role] ?? r.role}{r.active ? '' : ' · no longer on the staff'}</span></>, csv: (r) => `${r.code} ${r.name}` },
+    { key: 'who', header: 'Staff member', cell: (r) => <><span className="fin-strong">{r.code} · {r.name}</span><span className="fin-sub">{staffRoleLabel(r.role)}{r.active ? '' : ' · no longer on the staff'}</span></>, csv: (r) => `${r.code} ${r.name}` },
     { key: 'account', header: 'Salary goes to', cell: (r) => (r.account ? accountText(r.account) : <StatusPill tone="warn">Not saved yet</StatusPill>), csv: (r) => accountText(r.account) },
     { key: 'set', header: 'Saved', cell: (r) => (r.account ? formatDateIST(r.account.setAt) : '—'), csv: (r) => (r.account ? istDateKey(r.account.setAt) : ''), hideOnPhone: true },
     { key: 'act', header: '', cell: (r) => <SetAccount r={r} /> },

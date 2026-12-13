@@ -18,4 +18,15 @@ describe('HR-Probation', () => {
     expect(screen.getByText('There is no probation review to hold. Open a person to see their record.')).toBeInTheDocument();
     expect(screen.queryByText(/14 days before|extend by up to 3 months|write the review|extending moves/i)).toBeNull();
   });
+
+  it('shows the role in words, never the code (quality auditor, HR)', async () => {
+    signInAs('hr');
+    mockApi({ 'GET /hr/performance/probation': { rows: [row({ staffId: 's3', name: 'Qura Auditor', role: 'quality_auditor' }), row({ staffId: 's4', code: 'HR-0002', name: 'Hema Rao', role: 'hr' })], reminderDays: 14 } });
+    renderScreen(<HrProbation />, { portal: 'hr', path: '/hr/probation' });
+    await screen.findByText('Qura Auditor');
+    expect(screen.getByRole('cell', { name: 'Quality auditor' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'HR' })).toBeInTheDocument();
+    expect(screen.queryByText('quality_auditor')).toBeNull();
+    expect(screen.queryByText('hr')).toBeNull();
+  });
 });

@@ -8,7 +8,14 @@ export const ALWAYS_CEO_ONLY_ROLES = ['ceo', 'hr'] as const;
 
 /** The roles HR creates, from "Add a joiner" (owner decision 12 Dec 2026). Every other role is the CEO's. */
 export const HR_CREATABLE_ROLES = ['call_agent', 'field_agent', 'team_lead', 'manager', 'finance', 'quality_auditor'] as const;
-export type JoinerRole = (typeof HR_CREATABLE_ROLES)[number];
+export type HrCreatableRole = (typeof HR_CREATABLE_ROLES)[number];
+/**
+ * Roles that a joiner may be for but only the CEO may make the login of (owner policy 12 Dec 2026: HR makes every login
+ * except the CEO's and HR's). An accepted HR candidate gets its login from the CEO on the same New joiners page. A CEO
+ * account is never a joiner (it is made on Team & Access).
+ */
+export const CEO_ONLY_JOINER_ROLES = ['hr'] as const;
+export type JoinerRole = HrCreatableRole | (typeof CEO_ONLY_JOINER_ROLES)[number];
 /** Kept for the callers that import the old name. */
 export const JOINER_ROLES = HR_CREATABLE_ROLES;
 
@@ -20,6 +27,7 @@ export const BOSS_ROLE_FOR: Record<JoinerRole, 'team_lead' | 'manager' | 'ceo'> 
   quality_auditor: 'manager',
   manager: 'ceo',
   finance: 'ceo',
+  hr: 'ceo',
 };
 
 /** The roles that sit on the salary sheet and so need a probation and a confirmed pay. The Quality Auditor has none. */
@@ -39,8 +47,20 @@ export const OPEN_JOINER_STATUSES: readonly string[] = [JOINER_STATUS.requested,
 /** A boss must be active or not signed in yet (the same statuses the reporting line accepts). */
 export const JOINER_BOSS_STATUSES = ['active', 'pending_invite'];
 
-export function isJoinerRole(role: string): role is JoinerRole {
+/** A role HR may make a login for. */
+export function isJoinerRole(role: string): role is HrCreatableRole {
   return (HR_CREATABLE_ROLES as readonly string[]).includes(role);
+}
+
+/** The joiner roles this caller may make a login for: HR the six in the list, the CEO those and HR. Anyone else none. */
+export function joinerRolesFor(actorRole: string): readonly JoinerRole[] {
+  if (actorRole === 'ceo') return [...HR_CREATABLE_ROLES, ...CEO_ONLY_JOINER_ROLES];
+  if (actorRole === 'hr') return HR_CREATABLE_ROLES;
+  return [];
+}
+
+export function mayMakeJoinerRole(role: string, actorRole: string): role is JoinerRole {
+  return (joinerRolesFor(actorRole) as readonly string[]).includes(role);
 }
 
 export function joinerNeedsPay(role: string): boolean {

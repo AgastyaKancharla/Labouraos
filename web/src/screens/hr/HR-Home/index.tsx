@@ -12,11 +12,11 @@ import { istPartOfDay } from '../../../lib/format/date';
 import { useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { firstName } from '../../finance/_kit/labels';
-import { ROLE_NAME } from '../_kit/people';
 import { isHrToday, percentText, type HrToday } from '../_kit/today';
 import { HiringFunnel } from './HiringFunnel';
 import { TodayInbox } from './TodayInbox';
 import './today.css';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /**
  * HR-Home. The Today page (HR portal plan 4.1, P0-B) reads GET /hr/today: an inbox of what needs HR, people tiles,
@@ -181,7 +181,7 @@ function TodayPage({ data }: { data: HrToday }) {
                 <tbody>
                   {byRole.map((r) => (
                     <tr key={r.role}>
-                      <th scope="row">{ROLE_NAME[r.role] ?? r.role}</th>
+                      <th scope="row">{staffRoleLabel(r.role)}</th>
                       <td>{r.working}</td>
                       <td>{r.notSignedInYet}</td>
                     </tr>

@@ -42,7 +42,7 @@ interface Def {
 
 const DEFS: readonly Def[] = [
   // ---------------------------------------------------------------- onboarding (plan 4.5)
-  { key: 'offer_accepted', label: 'Offer accepted', list: 'onboarding', kind: 'manual' },
+  { key: 'offer_accepted', label: 'Offer accepted', list: 'onboarding', kind: 'manual', help: 'Ticks itself when the candidate accepted the offer on the hiring list. For anyone else, HR ticks it.' },
   { key: 'salary_approved', label: 'Pay set (by HR or the CEO)', list: 'onboarding', kind: 'manual', help: 'Tick it once the pay is set on the joiner. HR or the CEO can set it.' },
   { key: 'login_created', label: 'Login created', list: 'onboarding', kind: 'auto' },
   { key: 'first_sign_in', label: 'Selfie and password done (first sign-in)', list: 'onboarding', kind: 'auto' },
@@ -100,6 +100,8 @@ export interface ChecklistFacts {
   /** The person has an active cover with a nominee recorded and no end date. */
   insuranceEnrolled: boolean;
   hasEsiNumber: boolean;
+  /** A hiring candidate who accepted the offer became this person (the candidate is linked to this staff record). */
+  offerAcceptedByCandidate: boolean;
   joiningFile: { required: number; done: number };
 }
 
@@ -210,7 +212,7 @@ export function buildChecklist(list: ChecklistList, facts: ChecklistFacts, store
     let state: StepState = 'open';
     let detail: string | null = null;
     if (row?.status === 'not_needed' && def.allowNotNeeded) state = 'not_needed';
-    else if (def.kind === 'manual') state = row?.status === 'done' ? 'done' : 'open';
+    else if (def.kind === 'manual') state = row?.status === 'done' || (def.key === 'offer_accepted' && facts.offerAcceptedByCandidate) ? 'done' : 'open';
     else {
       const autoDone = (() => {
         switch (def.key) {

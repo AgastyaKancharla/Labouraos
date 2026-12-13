@@ -16,12 +16,12 @@ import {
   EXIT_REASON_NAME,
   NOTICE_OUTCOME_NAME,
   REHIRE_NAME,
-  ROLE_NAME,
   SETTLEMENT_NAME,
   type HrExit,
   type HrExitsResponse,
   type HrPeopleResponse,
 } from '../_kit/people';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 const RATINGS = [1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: String(n) }));
 const options = (names: Record<string, string>) => Object.entries(names).map(([value, label]) => ({ value, label }));
@@ -38,12 +38,12 @@ export default function HrExits() {
   const people = useQuery({ queryKey: ['hr', 'people', 'for-exits'], queryFn: () => api.get<HrPeopleResponse>('/hr/people') });
   const staffOptions = (people.data?.rows ?? [])
     .filter((p) => p.status !== 'deactivated')
-    .map((p) => ({ value: p.id, label: `${p.name} (${p.code}) · ${ROLE_NAME[p.role] ?? p.role}` }));
+    .map((p) => ({ value: p.id, label: `${p.name} (${p.code}) · ${staffRoleLabel(p.role)}` }));
   const opened = exits.data?.rows.find((r) => r.id === openId) ?? null;
 
   const columns: Column<HrExit>[] = [
     { key: 'name', header: 'Name', sortValue: (r) => r.staff.name, cell: (r) => <Link to={to('HR-Person', { id: r.staff.id })}>{r.staff.name}</Link>, csv: (r) => r.staff.name },
-    { key: 'role', header: 'Role', cell: (r) => ROLE_NAME[r.staff.role] ?? r.staff.role, hideOnPhone: true },
+    { key: 'role', header: 'Role', cell: (r) => staffRoleLabel(r.staff.role), hideOnPhone: true },
     { key: 'why', header: 'Why', cell: (r) => EXIT_REASON_NAME[r.reasonCategory] ?? r.reasonCategory, hideOnPhone: true },
     { key: 'last', header: 'Last day', sortValue: (r) => r.lastWorkingDay, cell: (r) => r.lastWorkingDay },
     {

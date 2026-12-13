@@ -6,7 +6,8 @@ import { SelectField } from '../../../components/fields';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { MONTH_NAMES, ROLE_NAME, type ScorecardBoardRow } from '../_kit/performance';
+import { MONTH_NAMES, type ScorecardBoardRow } from '../_kit/performance';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /** HR-Reviews (HR wave 6) on GET /hr/performance/scorecards: the month's attendance and call quality for everyone. */
 export default function HrReviews() {
@@ -17,7 +18,7 @@ export default function HrReviews() {
   const query = useQuery({ queryKey: ['hr', 'scorecards', year, month], queryFn: () => api.get<{ rows: ScorecardBoardRow[] }>('/hr/performance/scorecards', { query: { year, month } }) });
   const columns: Column<ScorecardBoardRow>[] = [
     { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => <Link to={to('HR-Performance', { id: r.id })}>{r.name}</Link>, csv: (r) => r.name },
-    { key: 'role', header: 'Role', cell: (r) => ROLE_NAME[r.role] ?? r.role, hideOnPhone: true },
+    { key: 'role', header: 'Role', cell: (r) => staffRoleLabel(r.role), hideOnPhone: true },
     { key: 'worked', header: 'Days worked', sortValue: (r) => r.daysWorked, cell: (r) => r.daysWorked },
     { key: 'absent', header: 'Absent', sortValue: (r) => r.absent, cell: (r) => r.absent },
     { key: 'leave', header: 'Leave', cell: (r) => r.leave, hideOnPhone: true },

@@ -59,6 +59,27 @@ describe('Hiring screens', () => {
     expect(screen.getByRole('link', { name: 'Make the login on New joiners' })).toBeInTheDocument();
   });
 
+  it('an accepted offer names the right place or person for each role', async () => {
+    signInAs('hr');
+    mockApi({
+      'GET /hr/hiring/candidates': {
+        rows: [
+          candidate({ id: 'c1', name: 'Asha K', stage: 'offer_accepted' }),
+          candidate({ id: 'c2', name: 'ZTEST HR 1', role: 'hr', stage: 'offer_accepted' }),
+          candidate({ id: 'c3', name: 'Dup Name', stage: 'offer_accepted', possibleLogin: { id: 's1', code: 'CA-00012' } }),
+        ],
+      },
+      'GET /hr/hiring/openings': { rows: [] },
+    });
+    renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
+    await screen.findByText('Asha K');
+    // Only the ordinary role gets the link; HR is told it is the CEO's; a same-name login is flagged and is never linked.
+    expect(screen.getAllByRole('link', { name: 'Make the login on New joiners' })).toHaveLength(1);
+    expect(screen.getByText('The CEO makes this login. HR and CEO logins are made by the CEO.')).toBeInTheDocument();
+    expect(screen.getByText(/A login for this name already exists \(CA-00012\)/)).toBeInTheDocument();
+    expect(optionsOf('Move ZTEST HR 1')).toEqual(['Change…', 'Withdrew']);
+  });
+
   it('rejecting asks for a reason in a form (no browser pop-up) and sends the chosen key', async () => {
     signInAs('hr');
     const prompt = vi.spyOn(window, 'prompt');
