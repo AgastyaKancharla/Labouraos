@@ -47,6 +47,15 @@ export interface ProofOnFileInput extends ProofSubject {
 
 type ProofRow = Prisma.PhoneProofGetPayload<object>;
 
+/**
+ * Keyed hash of a number (never the number itself): PhoneProof.phoneHash and CallRecord.customerPhoneHash. A function on its own,
+ * so the call module can write it at dial time without the service.
+ */
+export function phoneProofHash(phone: string): string {
+  const digits = phone.replace(/\D/g, '').slice(-10);
+  return createHmac('sha256', getBanHashKey()).update(`proof-phone:${digits}`, 'utf8').digest('hex');
+}
+
 function baseRef(ref: string): string {
   return ref.split('|')[0];
 }
@@ -72,8 +81,7 @@ export class NumberProofService {
 
   /** Keyed hash of a number (never the number itself) for PhoneProof and CallRecord.customerPhoneHash. */
   hashPhone(phone: string): string {
-    const digits = phone.replace(/\D/g, '').slice(-10);
-    return createHmac('sha256', getBanHashKey()).update(`proof-phone:${digits}`, 'utf8').digest('hex');
+    return phoneProofHash(phone);
   }
 
   /** (1) The person's "Hi": reads the inbox's stored last inbound message of this number and records the proof. */
