@@ -265,7 +265,7 @@ export const partnerApi = {
   otherId: (token: string, requestId: string, idType: string, idNumber: string, photo: Blob, captureNonce: string) =>
     postLiveSelfie(`/referral-registration/${enc(token)}/other-id`, { requestId, idType, idNumber, captureNonce }, photo, pagePassHeaders(token), 'id-card.jpg') as Promise<OtherIdResult & { nextStep: string }>,
   payout: (token: string, requestId: string, details: PartnerPayout) =>
-    api.post<{ id: string; maskedValue: string; status: string }>(`/referral-registration/${enc(token)}/upi`, { otpRequestId: requestId, ...details }, PUBLIC),
+    api.post<{ id: string; maskedValue: string; status: string }>(`/referral-registration/${enc(token)}/upi`, { otpRequestId: requestId, ...details }, pub(token)),
 };
 
 // ---- Payment request by its pay page token (PaymentController; INF-1) ----
