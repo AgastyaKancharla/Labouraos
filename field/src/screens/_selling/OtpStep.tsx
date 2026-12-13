@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, CodeInput, Text } from '@/components';
 import type { OtpSent } from '@/api/endpoints';
-import { WhenSmsCodes } from '@/api/serverFeatures';
+import { useNoCodeProof, WhenSmsCodes, type NoCodeGate } from '@/api/serverFeatures';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
 import { formatCountdown } from '@/lib/format';
 import { colors, fonts, radius, touch } from '@/theme';
 import { ErrorBanner } from './index';
+import { ProofGreen, ProofStep } from './ProofStep';
+import { proofRequestId } from '@/lib/otp-send';
 
 export const RESEND_WAIT_MS = 30_000;
 export const MAX_RESENDS = 3;
@@ -18,7 +20,7 @@ export const MAX_RESENDS = 3;
  * signal — the owner has to be there. Codes go on WhatsApp first; with Resend,
  * "Send by SMS" asks for the code by SMS instead (rev 211).
  */
-export function OtpStep({ send, verify, intro, sendLabel, verifyLabel, codeLabel, testID = 'otp', initial = null }: {
+export function OtpStep({ send, verify, intro, sendLabel, verifyLabel, codeLabel, testID = 'otp', initial = null, proof }: {
   send: (previousRequestId?: string, channel?: 'sms') => Promise<OtpSent>;
   verify: (requestId: string, code: string) => Promise<unknown>;
   /** Text above the boxes once sent, e.g. "We sent an OTP to Ganesh (owner, ******3310)…". */
@@ -30,8 +32,17 @@ export function OtpStep({ send, verify, intro, sendLabel, verifyLabel, codeLabel
   testID?: string;
   /** A code already sent (e.g. by saving the vacancy). */
   initial?: OtpSent | null;
+  /**
+   * NO_CODE_PROOF (13 Dec 2026): when the server says the setting is on for `gate`, this step does not send
+   * a code. It asks for a WhatsApp "Hi" from `phone` (the number the link goes to), checks by itself, and calls
+   * `onProved` with a marker for the form to keep where it kept the code request id (see `withProofBody`).
+   * Off, or without this prop, the step is exactly the code step.
+   */
+  proof?: { gate: NoCodeGate; phone: string; purpose: string; onProved: (requestIdMarker: string) => void };
 }) {
   const { t } = useI18n();
+  const noCode = useNoCodeProof(proof?.gate);
+  const [provedAt, setProvedAt] = useState<string | null | undefined>(undefined);
   const queue = useOfflineQueue();
   const [sent, setSent] = useState<OtpSent | null>(initial);
   const [sentAt, setSentAt] = useState(() => (initial ? Date.now() : 0));
@@ -87,6 +98,21 @@ export function OtpStep({ send, verify, intro, sendLabel, verifyLabel, codeLabel
     }
   }
 
+  if (proof && noCode) {
+    if (provedAt !== undefined) return <ProofGreen provedAt={provedAt} testID={`${testID}-proved`} />;
+    return (
+      <ProofStep
+        key={`${proof.phone}:${proof.purpose}`}
+        testID={testID}
+        phone={proof.phone}
+        purpose={proof.purpose}
+        onProved={(p) => {
+          setProvedAt(p.provedAt);
+          proof.onProved(proofRequestId(p.method));
+        }}
+      />
+    );
+  }
   if (!sent) {
     return (
       <View style={styles.gap}>
