@@ -4,6 +4,7 @@
  * says "code" or "OTP" for a proof that was not a code, and the agent never ticks for the person.
  */
 export const noCodeProofEn = {
+  'proof.openWhatsapp': 'Laboura WhatsApp: {number} (tap to open)',
   'proof.askHi': 'Ask them to send "Hi" to the Laboura WhatsApp number from {number}.',
   'proof.linkGoesTo': 'The link goes to {number}.',
   'proof.check': 'Check',

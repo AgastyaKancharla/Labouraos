@@ -1,3 +1,4 @@
+import { Linking } from 'react-native';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { kiran, renderWithApp } from '@/test/render';
 import { routeTable } from '@/test/selling-fixtures';
@@ -5,6 +6,22 @@ import { OtpStep } from './OtpStep';
 import { PROOF_POLL_MS } from './ProofStep';
 
 jest.mock('expo-router', () => require('@/test/expo-router-mock'));
+
+// A test can hold back the next live call (the automatic check) to make the "Check pressed meanwhile" race certain.
+let mockHold: Promise<void> | null = null;
+let mockLiveCalls = 0;
+jest.mock('@/device/offline-queue/liveOnly', () => {
+  const real = jest.requireActual('@/device/offline-queue/liveOnly');
+  return {
+    ...real,
+    runLive: (online: unknown, step: unknown) => {
+      mockLiveCalls += 1;
+      const hold = mockHold;
+      mockHold = null;
+      return hold ? hold.then(() => real.runLive(online, step)) : real.runLive(online, step);
+    },
+  };
+});
 
 /** NO_CODE_PROOF (13 Dec 2026): the owner or job seeker proves the number by sending "Hi", not a code. */
 const NONE = { proved: false, method: null, label: null, provedAt: null, reason: 'none' };
@@ -84,5 +101,41 @@ describe('OtpStep with NO_CODE_PROOF', () => {
     await waitFor(() => screen.getByTestId('otp-error'));
     expect(screen.getByTestId('otp-error')).toHaveTextContent('Not allowed to check this number.');
     expect(onProved).not.toHaveBeenCalled();
+  });
+
+  it('Check pressed while the automatic check is still out is answered by that answer (the CI race of 14 Dec)', async () => {
+    // The first (automatic) check is held back until after the button is pressed.
+    let release: () => void = () => undefined;
+    mockHold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mockLiveCalls = 0;
+    const { route } = routeTable({ '/health': on, 'POST /number-proof/check': { whatsapp: NONE, call: NONE } });
+    await renderWithApp(step(), { signedInAs: kiran, route });
+    await waitFor(() => expect(mockLiveCalls).toBeGreaterThanOrEqual(1));
+    await fireEvent.press(screen.getByTestId('otp-check'));
+    expect(screen.getByTestId('otp-status')).toHaveTextContent(/checks again by itself/);
+    await act(async () => {
+      release();
+    });
+    await waitFor(() => expect(screen.getByTestId('otp-status')).toHaveTextContent('Not yet: no WhatsApp message from this number.'));
+  });
+
+  it('shows Laboura\'s WhatsApp number as +91 xxxxx xxxxx with a tap-to-open link; no number, no button', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const { route } = routeTable({ '/health': { ...on, whatsappNumber: '919876543210' }, 'POST /number-proof/check': { whatsapp: NONE, call: NONE } });
+    await renderWithApp(step(), { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('otp-whatsapp'));
+    expect(screen.getByText('Laboura WhatsApp: +91 98765 43210 (tap to open)')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('otp-whatsapp'));
+    expect(open).toHaveBeenCalledWith('https://wa.me/919876543210?text=Hi');
+    open.mockRestore();
+  });
+
+  it('without a number from the server there is no broken link', async () => {
+    const { route } = routeTable({ '/health': on, 'POST /number-proof/check': { whatsapp: NONE, call: NONE } });
+    await renderWithApp(step(), { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('otp-ask'));
+    expect(screen.queryByTestId('otp-whatsapp')).toBeNull();
   });
 });

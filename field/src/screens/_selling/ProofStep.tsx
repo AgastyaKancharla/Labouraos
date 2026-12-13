@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { useEndpoints } from '@/api/ApiProvider';
 import { isApiError } from '@/api/errors';
+import { useServerFeatures } from '@/api/serverFeatures';
 import { Banner, Button, Text } from '@/components';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
@@ -9,6 +10,12 @@ import { formatTimeIst } from '@/lib/format';
 
 const isValidMobile = (digits: string) => /^[6-9]\d{9}$/.test(digits);
 const maskNumber = (digits: string) => `******${digits.slice(-4)}`;
+/** Laboura's number from /health (91 and 10 digits) as "+91 98450 12345", or null when it is not known. */
+export function displayWhatsappNumber(raw: string | undefined): string | null {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  const m = /^91(\d{5})(\d{5})$/.exec(digits);
+  return m ? `+91 ${m[1]} ${m[2]}` : null;
+}
 
 /** Ask again this often while waiting for the "Hi" (the Check button also works by hand). */
 export const PROOF_POLL_MS = 4000;
@@ -35,11 +42,14 @@ export function ProofStep({ phone, purpose, onProved, testID = 'proof' }: {
   const { t } = useI18n();
   const { selling } = useEndpoints();
   const queue = useOfflineQueue();
+  const laboura = displayWhatsappNumber(useServerFeatures().data?.whatsappNumber);
   const [busy, setBusy] = useState(false);
   const [notYet, setNotYet] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
   const inFlight = useRef(false);
+  // A Check pressed while the automatic check is still out is answered by that same answer.
+  const manualWaiting = useRef(false);
   const alive = useRef(true);
   const onProvedRef = useRef(onProved);
   const ready = isValidMobile(phone);
@@ -56,7 +66,14 @@ export function ProofStep({ phone, purpose, onProved, testID = 'proof' }: {
 
   const check = useCallback(
     async (manual: boolean) => {
-      if (!ready || inFlight.current) return;
+      if (!ready) return;
+      if (inFlight.current) {
+        if (manual) {
+          manualWaiting.current = true;
+          setBusy(true);
+        }
+        return;
+      }
       inFlight.current = true;
       if (manual) setBusy(true);
       try {
@@ -67,10 +84,12 @@ export function ProofStep({ phone, purpose, onProved, testID = 'proof' }: {
           return;
         }
         setError(null);
-        setNotYet(manual);
+        // An automatic answer never wipes the "Not yet" the agent asked for by pressing Check.
+        if (manual || manualWaiting.current) setNotYet(true);
       } catch (e) {
-        if (alive.current && manual) setError(isApiError(e) ? e.message : t('proof.error'));
+        if (alive.current && (manual || manualWaiting.current)) setError(isApiError(e) ? e.message : t('proof.error'));
       } finally {
+        manualWaiting.current = false;
         inFlight.current = false;
         if (alive.current) setBusy(false);
       }
@@ -96,6 +115,14 @@ export function ProofStep({ phone, purpose, onProved, testID = 'proof' }: {
   return (
     <View style={styles.box} testID={`${testID}-ask`}>
       <Text>{t('proof.askHi', { number: maskNumber(phone) })}</Text>
+      {laboura ? (
+        <Button
+          variant="secondary"
+          label={t('proof.openWhatsapp', { number: laboura })}
+          onPress={() => void Linking.openURL(`https://wa.me/${laboura.replace(/\D/g, '')}?text=Hi`)}
+          testID={`${testID}-whatsapp`}
+        />
+      ) : null}
       <Button label={t('proof.check')} loading={busy} onPress={() => void check(true)} testID={`${testID}-check`} />
       <Text variant="muted" accessibilityLiveRegion="polite" testID={`${testID}-status`}>
         {notYet ? t('proof.notYet') : polling ? t('proof.autoRefresh') : t('proof.stopped')}
