@@ -79,10 +79,13 @@ export function useStepGuard(step: RegistrationStep, options: { poll?: boolean }
   const navigate = useNavigate();
   const to = useScreenPath();
   const data = query.data;
+  // NO_CODE_PROOF: an open page by page pass has no code request; the stand-in id is what steps send.
+  // This also covers the first answer (before the saved "open" flag is read again on the next render).
+  const effectiveRequestId = query.requestId ?? (data?.pageGate?.state === 'open' ? PAGE_PASS_REQUEST_ID : null);
 
   useEffect(() => {
     if (!data) return;
-    if (data.otpRequired || !query.requestId) {
+    if (data.otpRequired || !effectiveRequestId) {
       registrationSession.clear(token);
       navigate(to('P00-Open', { token }), { replace: true });
       return;
@@ -96,7 +99,7 @@ export function useStepGuard(step: RegistrationStep, options: { poll?: boolean }
     if (target !== step && !(step === 'id_check' && data.stopped === 'under_18')) {
       navigate(to(STEP_SCREEN[target], { token }), { replace: true });
     }
-  }, [data, navigate, query.requestId, step, to, token]);
+  }, [data, navigate, effectiveRequestId, step, to, token]);
 
   const backToStart = useCallback(() => {
     registrationSession.clear(token);
@@ -106,7 +109,7 @@ export function useStepGuard(step: RegistrationStep, options: { poll?: boolean }
   const open = data && !data.otpRequired && data.reconsent?.needsReconsent ? undefined : data && !data.otpRequired && targetStep(data) === step ? data : data && !data.otpRequired && step === 'id_check' && data.stopped ? data : undefined;
   return {
     token,
-    requestId: query.requestId ?? '',
+    requestId: effectiveRequestId ?? '',
     status: open,
     query,
     backToStart,

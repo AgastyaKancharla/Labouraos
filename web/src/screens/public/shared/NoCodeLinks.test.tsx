@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, renderScreen } from '../../../test/utils';
 import Agreement from '../P04-Agreement';
+import Consent from '../P01-Consent';
+import PartnerTerms from '../P-PartnerTerms';
 import RegistrationOpen from '../P00-Open';
 import PartnerOpenPage from '../P-PartnerOpen';
 import PartnerUpiPage from '../P-PartnerUPI';
 import VacancyConfirm from '../P07-VacancyConfirm';
 import { PAGE_GATE_POLL_MS, pagePass, whatsappHiHref } from './pageGate';
-import { openStatus, partnerStatus, TOKEN } from './testData';
+import { legalDocument, openStatus, partnerStatus, TOKEN } from './testData';
 
 /**
  * NO_CODE_PROOF (13 Dec 2026), link pages: no code box. The page opens, or asks for a WhatsApp "Hi" and waits.
@@ -246,5 +248,47 @@ describe('P07-VacancyConfirm without a code', () => {
     mockApi({ 'GET /vacancy-confirm/vtok': { ...details, pageGate: { state: 'not_used' } } });
     render();
     expect(await screen.findByRole('button', { name: 'Send code to confirm' })).toBeInTheDocument();
+  });
+});
+
+describe('step pages (useStepGuard) with the page gate', () => {
+  const consent = () => renderScreen(<Consent />, { portal: 'public', path: `/p/register/${TOKEN}/consent`, route: '/p/register/:token/consent' });
+  const terms = () => renderScreen(<PartnerTerms />, { portal: 'public', path: `/p/partner/${TOKEN}/terms`, route: '/p/partner/:token/terms' });
+
+  it('a fresh tab on an open page stays on its step (no request id from the server is not a reason to go back to P00)', async () => {
+    const api = mockApi({
+      [`GET /registration/${TOKEN}/status`]: { ...openStatus(), pageGate: { state: 'open', pass: 'p1' } },
+      'GET /legal/documents/job_seeker_terms': legalDocument(),
+    });
+    consent();
+    expect(await screen.findByRole('heading', { name: 'Your permission' })).toBeInTheDocument();
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
+    // The steps then ask with the stand-in id and the pass.
+    await waitFor(() => expect(api.calls(`GET /registration/${TOKEN}/status`).some((c) => c.query.get('requestId') === 'page-pass')).toBe(true));
+  });
+
+  it('a closed page (send Hi, too many browsers) on a step goes to the first page, which shows what to do', async () => {
+    mockApi({ [`GET /registration/${TOKEN}/status`]: { ...lockedBase, pageGate: sendHi } });
+    consent();
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+  });
+
+  it('without pageGate (setting off) and no code in this tab: back to the first page, as before', async () => {
+    mockApi({ [`GET /registration/${TOKEN}/status`]: { ...openStatus() } });
+    consent();
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+  });
+
+  it('partner steps: open stays, no pageGate and no code goes back', async () => {
+    const termsBody = { referralPayoutPaise: 20000, activationFeePaise: 49900, version: 'v1', language: 'en', termsHtml: '<h1>Laboura Referral Partner Terms</h1>', payoutDetailsCoolingHours: 48 };
+    mockApi({ [`GET /referral-registration/${TOKEN}/status`]: { ...partnerStatus(), pageGate: { state: 'open', pass: 'p2' } }, [`GET /referral-registration/${TOKEN}/terms`]: termsBody });
+    const first = terms();
+    expect(await screen.findByRole('heading', { name: 'Referral partner terms' })).toBeInTheDocument();
+    expect(screen.queryByTestId('navigated-away')).not.toBeInTheDocument();
+    first.unmount();
+    sessionStorage.clear();
+    mockApi({ [`GET /referral-registration/${TOKEN}/status`]: { ...partnerStatus() }, [`GET /referral-registration/${TOKEN}/terms`]: termsBody });
+    terms();
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
 });

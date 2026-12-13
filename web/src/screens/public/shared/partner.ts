@@ -67,11 +67,13 @@ export function usePartnerStepGuard(step: PartnerStep) {
   const navigate = useNavigate();
   const to = useScreenPath();
   const data = query.data;
+  // NO_CODE_PROOF: an open page by page pass has no code request; the stand-in id is what steps send.
+  const effectiveRequestId = query.requestId ?? (data?.pageGate?.state === 'open' ? PAGE_PASS_REQUEST_ID : null);
   const stoppedAtId = step === 'id_check' && data && !data.otpRequired && data.stopped === 'under_18';
 
   useEffect(() => {
     if (!data) return;
-    if (data.otpRequired || !query.requestId) {
+    if (data.otpRequired || !effectiveRequestId) {
       partnerSession.clear(token);
       navigate(to('P-PartnerOpen', { token }), { replace: true });
       return;
@@ -84,7 +86,7 @@ export function usePartnerStepGuard(step: PartnerStep) {
     if (data.currentStep !== step && !stoppedAtId) {
       navigate(to(PARTNER_STEP_SCREEN[data.currentStep], { token }), { replace: true });
     }
-  }, [data, navigate, query.requestId, step, stoppedAtId, to, token]);
+  }, [data, navigate, effectiveRequestId, step, stoppedAtId, to, token]);
 
   const backToStart = useCallback(() => {
     partnerSession.clear(token);
@@ -92,5 +94,5 @@ export function usePartnerStepGuard(step: PartnerStep) {
   }, [navigate, to, token]);
 
   const open = data && !data.otpRequired && !data.reconsent?.needsReconsent && (data.currentStep === step || stoppedAtId) ? data : undefined;
-  return { token, requestId: query.requestId ?? '', status: open, query, backToStart };
+  return { token, requestId: effectiveRequestId ?? '', status: open, query, backToStart };
 }
