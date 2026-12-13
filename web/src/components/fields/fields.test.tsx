@@ -60,6 +60,58 @@ describe('MoneyField', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Paid' }), 'day');
     expect(onPeriod).toHaveBeenCalledWith('day');
   });
+
+  // BUG-FIN-01: typing "-499" must never be silently turned into a saved ₹499,
+  // and ₹0 must explain itself instead of just greying out the button.
+  describe('mustBePositive (BUG-FIN-01)', () => {
+    it('never turns a typed minus into a positive amount, and explains why', async () => {
+      const onChange = vi.fn();
+      renderScreen(
+        <Controlled<number | null>
+          initial={null}
+          render={(v, set) => <MoneyField label="Amount credited" value={v} onChange={(p) => { set(p); onChange(p); }} mustBePositive required />}
+        />,
+      );
+      const input = screen.getByLabelText(/^Amount credited/);
+      await userEvent.type(input, '-499');
+      // The box may show the digits, but it must never hand a positive amount to the caller.
+      expect(onChange).not.toHaveBeenCalledWith(49900);
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(screen.getByRole('alert')).toHaveTextContent('Amount must be more than ₹0.');
+    });
+
+    it('explains why ₹0 cannot be saved instead of only greying out the button', async () => {
+      const onChange = vi.fn();
+      renderScreen(
+        <Controlled<number | null>
+          initial={null}
+          render={(v, set) => <MoneyField label="Amount (₹)" value={v} onChange={(p) => { set(p); onChange(p); }} mustBePositive required />}
+        />,
+      );
+      await userEvent.type(screen.getByLabelText(/^Amount \(₹\)/), '0');
+      expect(onChange).toHaveBeenLastCalledWith(0);
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount more than ₹0.');
+    });
+
+    it('clears the negative message once a valid positive amount is typed', async () => {
+      renderScreen(<Controlled<number | null> initial={null} render={(v, set) => <MoneyField label="Amount credited" value={v} onChange={set} mustBePositive required />} />);
+      const input = screen.getByLabelText(/^Amount credited/);
+      await userEvent.type(input, '-499');
+      expect(screen.getByRole('alert')).toHaveTextContent('Amount must be more than ₹0.');
+      await userEvent.clear(input);
+      await userEvent.type(input, '499');
+      expect(input).toHaveValue('499');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('does not apply to a field where ₹0 is a real value (no mustBePositive)', async () => {
+      const onChange = vi.fn();
+      renderScreen(<Controlled<number | null> initial={null} render={(v, set) => <MoneyField label="Reward" value={v} onChange={(p) => { set(p); onChange(p); }} required />} />);
+      await userEvent.type(screen.getByLabelText(/^Reward/), '0');
+      expect(onChange).toHaveBeenLastCalledWith(0);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
 });
 
 describe('DateField', () => {
