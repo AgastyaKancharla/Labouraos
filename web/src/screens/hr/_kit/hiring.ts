@@ -194,6 +194,12 @@ export const QUESTION_NAME: Record<string, string> = { communication: 'Communica
 
 export const OPENING_STATUS_NAME: Record<string, string> = { requested: 'Waiting for the CEO', approved: 'Open', filled: 'Filled', closed: 'Closed' };
 
+/** What the State column shows. An approved request whose people have all joined reads "Filled" (display only: the stored status is untouched). */
+export function openingStatusName(r: Pick<HrOpeningRow, 'status' | 'joined' | 'headcount'>): string {
+  if (r.status === 'approved' && r.headcount > 0 && r.joined >= r.headcount) return OPENING_STATUS_NAME.filled;
+  return OPENING_STATUS_NAME[r.status];
+}
+
 /** GET /hr/hiring/interviewers: everyone who can be chosen as an interviewer (the CEO included). */
 export interface HrInterviewersResponse {
   rows: { id: string; code: string; name: string; role: string }[];
