@@ -175,6 +175,18 @@ describe('Manager portal endpoints', () => {
     expect((await send('mgrA', 'post', `/manager/people/${people.caA.id}/notes`, { kind: 'bonus', text: 'x' })).status).toBe(400);
   });
 
+  it('"open flags" agrees everywhere: Command Center, the Teams table and the Flags page (QA BUG-MGR-03, 14 Dec 2026)', async () => {
+    // Only flagA is visible to Manager A here: flagMoney is a money/bypass kind (never a Manager's),
+    // flagB is raised for caB, who is in Manager B's tree, not Manager A's.
+    const overview = await get('mgrA', '/manager/overview');
+    const teams = await get('mgrA', '/manager/teams');
+    const flags = await get('mgrA', '/manager/flags');
+    const teamRow = teams.body.table.find((r: { teamLeadId: string }) => r.teamLeadId === people.tlA.id);
+    expect(overview.body.watch.openFlags).toBe(1);
+    expect(teamRow.openFlags).toBe(1);
+    expect(flags.body.summary.open).toBe(1);
+  });
+
   it('flags: the same scope as /requests/flags; money and bypass flags never go to a Manager; Send to CEO', async () => {
     // A flag about nobody in particular reaches the Managers too.
     const nobody = await prisma.reviewFlag.create({ data: { code: `RF-MGP-${tail}-4`, kind: 'duplicate_business', subjectType: 'business', subjectId: 'y', raisedForStaffId: null } });

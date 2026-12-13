@@ -57,6 +57,37 @@ export class FlagEscalationService {
     return rows.map((row) => this.view(actor, row, people, owners, about.get(row.id) ?? null));
   }
 
+  /**
+   * The count of flags in the caller's own scope (the same `scopeWhere` as `list()`, including
+   * flags sent to a Manager personally and flags about nobody in particular) — never a second,
+   * differently-filtered query. 14 Dec 2026 (QA BUG-MGR-03): the Manager's Command Center, Teams
+   * table and Flags page each used to count "open flags" with their own ad-hoc Prisma query (one
+   * including money/bypass flag kinds the Manager never otherwise sees, one missing flags sent to
+   * him personally or about nobody) and disagreed (55 vs 58 vs 59 for the same team in one QA
+   * run). The Flags page's own count (here) is the single source of truth every screen now calls.
+   */
+  async count(actor: Actor, query: { status?: string; kind?: string } = {}): Promise<number> {
+    const where = await this.scopeWhere(actor);
+    if (query?.status) where.status = queryText(query.status, 'status');
+    if (query?.kind) where.kind = queryText(query.kind, 'kind');
+    return this.prisma.reviewFlag.count({ where });
+  }
+
+  /**
+   * Open flags about specific people (e.g. one Team Lead's team), scoped by the same money/bypass
+   * kind exclusion `scopeWhere` applies for this actor's role — so a breakdown by team never
+   * silently counts a kind the actor's own total (above) leaves out. It cannot include flags that
+   * are not tied to one person (sent to the Manager personally, or about nobody in particular):
+   * those only ever show in the whole-tree `count()` above, same as the Flags page.
+   */
+  async countForPeople(actor: Actor, peopleIds: string[], status = 'open'): Promise<number> {
+    if (!peopleIds.length) return 0;
+    const excludedKinds = actor.role === 'manager' ? [...new Set([...MONEY_FLAG_KINDS, ...CEO_OWNED_FLAG_KINDS])] : actor.role === 'team_lead' ? MONEY_FLAG_KINDS : [];
+    return this.prisma.reviewFlag.count({
+      where: { status, raisedForStaffId: { in: peopleIds }, ...(excludedKinds.length ? { kind: { notIn: excludedKinds } } : {}) },
+    });
+  }
+
   async resolve(actor: Actor, id: string, body: { status?: string; resolution?: string }) {
     const flag = await this.load(id);
     const view = await this.oneView(actor, flag);

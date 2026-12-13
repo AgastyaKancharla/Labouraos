@@ -9,6 +9,7 @@ import { ManagerTree, ManagerTreeService, WorkCounts } from './manager-tree.serv
 import { CompanyPlanService, PLAN_METRICS, PlanMetricKey, PlanValues, emptyPlan, sumOrNull, valuesOf } from '../company-plan/company-plan.service';
 import { NOT_OWNER_ACCOUNT } from '../staff/owner-account';
 import { creditedTo, paidAndIdCheckedIn } from '../target/work-credit';
+import { FlagEscalationService } from '../requests/flag-escalation.service';
 
 /** IST calendar day of an instant, as the Date value an @db.Date column holds. */
 export function dbDate(instant: Date): Date {
@@ -20,7 +21,10 @@ export type PlanMetric = 'placed' | 'paid' | 'leftWithin30' | 'businessesSignedU
 
 export const PLAN_LABELS: Record<PlanMetric, { label: string; hint: string }> = {
   placed: { label: 'People placed in jobs', hint: 'Joined the job · each one earns a placement fee' },
-  paid: { label: 'Paid and ID checked', hint: 'Paid the ₹499 and the ID check passed (the 30 days started), for the agent each job seeker belongs to' },
+  // 14 Dec 2026 (QA, BUG-MGR-01): this hint is served only to the Manager portal, which never sees
+  // money (AGENTS.md §7); a literal rupee figure here used to come back from the Manager answer as
+  // "₹ (hidden)" once the money-visibility interceptor hid it. Word it with no rupee figure at all.
+  paid: { label: 'Paid and ID checked', hint: 'Paid the registration fee and the ID check passed (the 30 days started), for the agent each job seeker belongs to' },
   leftWithin30: { label: 'Placed people who left within 30 days', hint: 'Each one can mean a free replacement or a refund' },
   businessesSignedUp: { label: 'Businesses signed up', hint: 'Owner confirmed by OTP' },
   vacancies: { label: 'New job openings added', hint: 'Vacancies businesses gave us' },
@@ -113,6 +117,7 @@ export class ManagerPlanService {
     private readonly days: AttendanceDaysService,
     private readonly reports: AttendanceReportsService,
     private readonly plans: CompanyPlanService,
+    private readonly escalation: FlagEscalationService,
   ) {}
 
   /** The sum of these people's agent targets (paid, vacancies, placed, repeat businesses). */
@@ -288,14 +293,19 @@ export class ManagerPlanService {
       where: { registeredByStaffId: { in: tree.ids.length ? tree.ids : ['-'] }, status: { in: ['lead', 'consented'] }, paymentReceivedAt: null, anonymisedAt: null, createdAt: { lte: new Date(now.getTime() - DAY_MS), gte: new Date(now.getTime() - 30 * DAY_MS) } },
     });
     const losses = [
-      { step: 'Registered → paid the registration fee', now: outOfHundred(periodCounts.paid, periodCounts.registered), why: stuckLinks ? `${stuckLinks} registration links stuck over 24 h` : null },
+      // 14 Dec 2026 (QA BUG-MGR-02): of those registered in the period, how many of THAT SAME
+      // cohort have since paid (registeredAndPaid) — never periodCounts.paid, an independent cohort
+      // by guaranteeStartsAt that is not bounded by periodCounts.registered (it used to read "125 in 100").
+      { step: 'Registered → paid the registration fee', now: outOfHundred(periodCounts.registeredAndPaid, periodCounts.registered), why: stuckLinks ? `${stuckLinks} registration links stuck over 24 h` : null },
       { step: 'Paid → had an interview', now: outOfHundred(withInterview.length, paidIds.length), why: null },
       { step: 'Interview → got the job', now: outOfHundred(periodCounts.offered, periodCounts.interviewsDone), why: null },
       { step: 'Got the job → still working after 30 days', now: outOfHundred(stayed, joinedLongAgo.length), why: null },
     ];
 
     const rates = [
-      { key: 'registerToPay', label: 'Out of every 10 who register, how many pay', now: outOfTen(periodCounts.paid, periodCounts.registered), unit: 'out_of_10' },
+      // Same cohort fix as losses[0] above: registeredAndPaid is a subset of registered, so this is
+      // never more than 10 out of 10 (QA BUG-MGR-02, 14 Dec 2026).
+      { key: 'registerToPay', label: 'Out of every 10 who register, how many pay', now: outOfTen(periodCounts.registeredAndPaid, periodCounts.registered), unit: 'out_of_10' },
       { key: 'interviewToJob', label: 'Out of every 10 interviews, how many get the job', now: outOfTen(periodCounts.offered, periodCounts.interviewsDone), unit: 'out_of_10' },
       { key: 'openingsFilled', label: 'Out of every 10 job openings we closed, how many we filled', now: outOfTen(periodCounts.vacanciesFilled, periodCounts.vacanciesClosed), unit: 'out_of_10' },
       { key: 'daysToFill', label: 'Days to fill a job opening', now: periodCounts.daysToFill, unit: 'days' },
@@ -322,7 +332,11 @@ export class ManagerPlanService {
 
     // Watch list: agents behind pace, open quality flags.
     const behind = await this.agentsBehind(tree, m, now);
-    const openFlags = tree.ids.length ? await this.prisma.reviewFlag.count({ where: { status: 'open', raisedForStaffId: { in: tree.ids } } }) : 0;
+    // 14 Dec 2026 (QA BUG-MGR-03): the same scoped count the Flags page itself uses (FlagEscalationService),
+    // which already excludes money/bypass flag kinds (never a Manager's to see) and includes
+    // flags sent to him personally — the raw `raisedForStaffId: { in: tree.ids }` query this used
+    // to run on its own disagreed with both the Flags page and the Teams table.
+    const openFlags = await this.escalation.count(actor, { status: 'open' });
 
     return {
       manager: tree.manager,

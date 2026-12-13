@@ -6,7 +6,7 @@ import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { teamLabel } from '../ceo-portal/ceo-team.service';
 import { DAY_MS, DateRange } from '../ceo-portal/ceo-common';
 import { AGENT_ROLES } from './manager-common';
-import { paidAndIdCheckedBy, placedBy, registeredBy, sumOf } from '../target/work-credit';
+import { paidAndIdCheckedBy, placedBy, registeredBy, registeredThenPaidBy, sumOf } from '../target/work-credit';
 
 export interface TreePerson {
   id: string;
@@ -47,6 +47,13 @@ export interface ManagerTree {
 export interface WorkCounts {
   registered: number;
   paid: number;
+  /**
+   * Of those counted in `registered` (same period, by `createdAt`), how many have since paid and
+   * ID-checked — always `<= registered`. Use this (never `paid`) for a "registered → paid" rate or
+   * funnel step; `paid` is its own, independent cohort (by `guaranteeStartsAt`) for progress against
+   * a "paid and ID checked" target (QA BUG-MGR-02, 14 Dec 2026).
+   */
+  registeredAndPaid: number;
   interviewsDone: number;
   offered: number;
   placed: number;
@@ -187,16 +194,17 @@ export class ManagerTreeService {
 
   async counts(ids: string[], range: DateRange): Promise<WorkCounts> {
     if (!ids.length) {
-      return { registered: 0, paid: 0, interviewsDone: 0, offered: 0, placed: 0, leftWithin30: 0, businessesSignedUp: 0, vacancies: 0, vacanciesClosed: 0, vacanciesFilled: 0, daysToFill: null };
+      return { registered: 0, paid: 0, registeredAndPaid: 0, interviewsDone: 0, offered: 0, placed: 0, leftWithin30: 0, businessesSignedUp: 0, vacancies: 0, vacanciesClosed: 0, vacanciesFilled: 0, daysToFill: null };
     }
     const r = { gte: range.from, lte: range.to };
     const owner = this.placementOwner(ids);
     // 5 Dec (Manager plan S1/S5/S6, work-credit.ts): the agent targets' rules everywhere —
     // registered and "paid and ID checked" for the agent each job seeker belongs to (assigned, else
     // who registered him; assisted app sign-ups), placed = joined and fee paid, once, for who closed it.
-    const [registered, paid, interviewsDone, offered, placed, leavers, signed, vacancies, closed, selected] = await Promise.all([
+    const [registered, paid, registeredAndPaid, interviewsDone, offered, placed, leavers, signed, vacancies, closed, selected] = await Promise.all([
       registeredBy(this.prisma, ids, range.from, range.to).then(sumOf),
       paidAndIdCheckedBy(this.prisma, ids, range.from, range.to).then(sumOf),
+      registeredThenPaidBy(this.prisma, ids, range.from, range.to).then(sumOf),
       this.prisma.interview.count({ where: { proposedByStaffId: { in: ids }, slotStartsAt: r, status: 'completed' } }),
       this.prisma.interview.count({ where: { proposedByStaffId: { in: ids }, resultRecordedAt: r, result: 'selected' } }),
       placedBy(this.prisma, ids, range.from, range.to).then(sumOf),
@@ -224,6 +232,7 @@ export class ManagerTreeService {
     return {
       registered,
       paid,
+      registeredAndPaid,
       interviewsDone,
       offered,
       placed,
