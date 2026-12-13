@@ -10,7 +10,8 @@ import { api } from './client';
  *   noCodeProof   NO_CODE_PROOF is on (13 Dec 2026): a number is proved by a WhatsApp "Hi" or the
  *                 agent's own answered call, not by a code. Absent or false means every code
  *                 screen is exactly as before. `noCodeGates` (optional) lists the gates that use
- *                 it (agent_form, link_page, agreement, vacancy, partner); absent means all.
+ *                 it (agent_form, link_page, agreement, vacancy, partner); absent means all. Both are
+ *                 present only while the setting is on.
  * The answer is the same for everyone and changes only with a deploy.
  */
 export interface ServerFeatures {
@@ -18,6 +19,8 @@ export interface ServerFeatures {
   cardPayments?: boolean;
   noCodeProof?: boolean;
   noCodeGates?: string[];
+  /** Laboura's WhatsApp number (91 and 10 digits) for "Send Hi"; absent when it is not set. */
+  whatsappNumber?: string;
 }
 
 export const serverFeaturesKey = ['server-features'] as const;

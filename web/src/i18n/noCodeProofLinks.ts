@@ -11,6 +11,7 @@ export const noCodeProofLinksEn = {
   'pub.gate.step2': 'WhatsApp opens. Press Send.',
   'pub.gate.step3': 'Come back here. This page opens by itself.',
   'pub.gate.button': 'Send Hi on WhatsApp',
+  'pub.gate.noNumberButton': 'Send Hi to the Laboura WhatsApp number.',
   'pub.gate.waiting': 'Waiting for your Hi…',
   'pub.gate.checkNow': 'I sent it. Check now',
   'pub.gate.noWhatsApp': 'No WhatsApp on this phone? Tell your Laboura agent. They will call you.',

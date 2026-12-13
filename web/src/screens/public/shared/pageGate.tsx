@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useT } from '../../../i18n/I18nProvider';
+import { useServerFeatures } from '../../../lib/api/serverFeatures';
 import { PageTitle, Muted, Warn, tabMemory } from './ui';
 
 /**
@@ -100,6 +101,7 @@ export function PageGateWall({
     hi.current?.focus?.();
   }, [gate.state]);
   const check = useCallback(() => onCheck?.(), [onCheck]);
+  const features = useServerFeatures();
 
   if (gate.state === 'too_many_browsers') {
     return (
@@ -109,7 +111,8 @@ export function PageGateWall({
       </>
     );
   }
-  const href = whatsappHiHref(gate.whatsappNumber);
+  // Laboura's number comes with the gate, else from /health; without it there is no link, only the words.
+  const href = whatsappHiHref(gate.whatsappNumber ?? features.data?.whatsappNumber);
   return (
     <>
       <PageTitle emoji="💬">{t('pub.gate.title')}</PageTitle>
@@ -119,10 +122,12 @@ export function PageGateWall({
         <li>{t('pub.gate.step2')}</li>
         <li>{t('pub.gate.step3')}</li>
       </ol>
-      {href && (
+      {href ? (
         <a ref={hi} className="btn bp full" href={href} target="_blank" rel="noopener noreferrer">
           {t('pub.gate.button')}
         </a>
+      ) : (
+        <Warn>{t('pub.gate.noNumberButton')}</Warn>
       )}
       <p className="lb-pub-muted" role="status" aria-live="polite">
         {t('pub.gate.waiting')}
