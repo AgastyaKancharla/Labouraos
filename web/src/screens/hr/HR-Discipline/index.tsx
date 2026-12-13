@@ -13,7 +13,7 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST } from '../../../lib/format/date';
 import { APPEAL_NAME, DECISION_NAME, DISCIPLINE_STATUS_NAME, type DisciplineCase, type DisciplineList } from '../_kit/cases';
-import { type HrPeopleResponse } from '../_kit/people';
+import { notSignedInSuffix, pickablePeople, type HrPeopleResponse } from '../_kit/people';
 import { staffRoleLabel } from '../../../lib/format/staffRole';
 
 /**
@@ -43,7 +43,7 @@ export default function HrDiscipline() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const query = useQuery({ queryKey: ['hr', 'discipline', { status }], queryFn: () => api.get<DisciplineList>('/hr/discipline', { query: { status: status || undefined } }) });
-  const people = useQuery({ queryKey: ['hr', 'people', 'for-cases'], queryFn: () => api.get<HrPeopleResponse>('/hr/people', { query: { status: 'active' } }), enabled: dialog === 'open' || dialog === 'hearing' });
+  const people = useQuery({ queryKey: ['hr', 'people', 'for-cases-all'], queryFn: () => api.get<HrPeopleResponse>('/hr/people'), enabled: dialog === 'open' || dialog === 'hearing' });
   const selected = query.data?.rows.find((r) => r.id === selectedId) ?? null;
 
   const [staffId, setStaffId] = useState('');
@@ -87,8 +87,9 @@ export default function HrDiscipline() {
   ];
 
   const open_ = (s: string) => selected?.openSteps.includes(s as never) ?? false;
-  const staffOptions = (people.data?.rows ?? []).map((p) => ({ value: p.id, label: `${p.name} (${staffRoleLabel(p.role)})` }));
-  const officerOptions = (people.data?.rows ?? []).filter((p) => p.role === 'hr' || p.role === 'manager').map((p) => ({ value: p.id, label: `${p.name} (${staffRoleLabel(p.role)})` }));
+  // Everyone who has not left, new joiners who have not signed in yet included. A hearing officer must be signed in (the server says so too).
+  const staffOptions = pickablePeople(people.data?.rows).map((p) => ({ value: p.id, label: `${p.name} (${staffRoleLabel(p.role)})${notSignedInSuffix(p)}` }));
+  const officerOptions = pickablePeople(people.data?.rows).filter((p) => p.status === 'active' && (p.role === 'hr' || p.role === 'manager')).map((p) => ({ value: p.id, label: `${p.name} (${staffRoleLabel(p.role)})` }));
 
   if (query.isError && !query.data) {
     return (

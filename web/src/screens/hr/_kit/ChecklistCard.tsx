@@ -83,25 +83,28 @@ export function ChecklistCard({ personId, list }: { personId: string; list: HrCh
     {
       key: 'act',
       header: 'Mark',
-      cell: (r) => (
-        <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-          {r.kind === 'manual' && r.state !== 'done' ? (
-            <Button variant="secondary" size="compact" aria-label={`Mark ${r.label} done`} disabled={mark.isPending} onClick={() => markDone(r)}>
-              Done
-            </Button>
-          ) : null}
-          {r.allowNotNeeded && r.state === 'open' ? (
-            <Button variant="secondary" size="compact" aria-label={`Mark ${r.label} not needed`} disabled={mark.isPending} onClick={() => markNotNeeded(r)}>
-              Not needed
-            </Button>
-          ) : null}
-          {(r.kind === 'manual' && r.state === 'done') || r.state === 'not_needed' ? (
-            <Button variant="secondary" size="compact" aria-label={`Undo ${r.label}`} disabled={mark.isPending} onClick={() => mark.mutate({ step: r.key, status: 'open' })}>
-              Undo
-            </Button>
-          ) : null}
-        </span>
-      ),
+      cell: (r) =>
+        r.financeMarks ? (
+          <span style={{ opacity: 0.75 }}>Finance marks this</span>
+        ) : (
+          <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+            {r.kind === 'manual' && r.state !== 'done' ? (
+              <Button variant="secondary" size="compact" aria-label={`Mark ${r.label} done`} disabled={mark.isPending} onClick={() => markDone(r)}>
+                Done
+              </Button>
+            ) : null}
+            {r.allowNotNeeded && r.state === 'open' ? (
+              <Button variant="secondary" size="compact" aria-label={`Mark ${r.label} not needed`} disabled={mark.isPending} onClick={() => markNotNeeded(r)}>
+                Not needed
+              </Button>
+            ) : null}
+            {(r.kind === 'manual' && r.state === 'done') || r.state === 'not_needed' ? (
+              <Button variant="secondary" size="compact" aria-label={`Undo ${r.label}`} disabled={mark.isPending} onClick={() => mark.mutate({ step: r.key, status: 'open' })}>
+                Undo
+              </Button>
+            ) : null}
+          </span>
+        ),
     },
   ];
 

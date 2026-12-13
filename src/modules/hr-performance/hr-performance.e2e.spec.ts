@@ -148,4 +148,23 @@ describe('HR performance (probation, reviews, PIP, scorecard)', () => {
     await request(server()).get(`/hr/performance/people/${people.ceo.id}/scorecard`).set(as('hr')).expect(404);
     expect(JSON.stringify(card.body)).not.toMatch(/paise|salary|₹/);
   });
+
+  it('the scorecard list holds every person who has not left, new joiners who have not signed in yet included', async () => {
+    const joiner = await makeStaff('call_agent', 'newjoiner');
+    await prisma.staff.update({ where: { id: joiner.id }, data: { status: 'pending_invite' } });
+    const leaver = await makeStaff('call_agent', 'leaver');
+    await prisma.staff.update({ where: { id: leaver.id }, data: { status: 'deactivated', deactivatedAt: new Date() } });
+    const finance = people.finance;
+    const board = await request(server()).get('/hr/performance/scorecards').set(as('hr')).expect(200);
+    const ids = board.body.rows.map((r: { id: string }) => r.id);
+    expect(ids).toContain(people.newjoiner.id);
+    expect(board.body.rows.find((r: { id: string }) => r.id === people.newjoiner.id)).toMatchObject({ status: 'pending_invite', daysWorked: 0 });
+    expect(ids).toContain(finance.id);
+    expect(ids).not.toContain(people.leaver.id);
+    expect(ids).not.toContain(people.ceo.id);
+    // Each row opens that person's review page: the new joiner's card and reviews load.
+    await request(server()).get(`/hr/performance/people/${people.newjoiner.id}/scorecard`).set(as('hr')).expect(200);
+    await request(server()).get(`/hr/performance/people/${people.newjoiner.id}/reviews`).set(as('hr')).expect(200);
+    for (const key of ['finance', 'manager', 'team_lead', 'agent']) await request(server()).get('/hr/performance/scorecards').set(as(key)).expect(403);
+  });
 });

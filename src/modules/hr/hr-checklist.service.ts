@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PricingService } from '../pricing/pricing.service';
@@ -15,6 +15,7 @@ import {
   buildChecklist,
   checklistDef,
   isChecklistList,
+  isFinanceMarkedStep,
   istDate,
 } from './staff-checklist';
 
@@ -23,6 +24,8 @@ const BOARD_LIMIT = 300;
 const ONBOARDING_WINDOW_DAYS = 90;
 /** A person whose account was closed stays on the exit board this long while steps are open. */
 const EXIT_WINDOW_DAYS = 60;
+/** What HR is told when it tries to tick, undo or waive the final pay step. */
+export const FINANCE_MARKED_MESSAGE = 'Finance marks the final pay as paid when it pays the settlement. HR cannot tick or undo it here.';
 const STATUSES = ['done', 'not_needed', 'open'] as const;
 
 interface PersonRow {
@@ -97,6 +100,8 @@ export class HrChecklistService {
     const staff = await this.findPerson(staffId);
     const def = checklistDef(kind, key);
     if (!def) throw new BadRequestException('Unknown step');
+    // The final pay is Finance's: it ticks itself when Finance pays the settlement, and the exit's Final pay status is the one truth.
+    if (isFinanceMarkedStep(kind, key)) throw new ForbiddenException(FINANCE_MARKED_MESSAGE);
     const input = body ?? {};
     const unknown = Object.keys(input).filter((k) => !['status', 'note', 'onDate'].includes(k));
     if (unknown.length) throw new BadRequestException(`Cannot set: ${unknown.join(', ')}`);
@@ -255,7 +260,7 @@ export class HrChecklistService {
   /** Both lists for each person, from a handful of queries (not one per person). */
   private async viewsFor(people: PersonRow[], now: Date): Promise<Map<string, Record<ChecklistList, ChecklistView>>> {
     const ids = people.map((p) => p.id);
-    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned, certified, insurancePolicy, insuranceMembers, candidates] = await Promise.all([
+    const [docs, profiles, devices, banks, routing, stored, cal, locationSigned, certified, insurancePolicy, insuranceMembers, candidates, paidSettlements] = await Promise.all([
       this.prisma.staffDocument.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, kind: true, status: true, note: true, expiresOn: true, checkedAt: true } }),
       this.prisma.staffProfile.findMany({ where: { staffId: { in: ids } }, select: { staffId: true, dateOfBirth: true, emergencyNameEnc: true, emergencyPhoneEnc: true, uan: true, uanKycDone: true, esiNumber: true } }),
       this.prisma.staffDevice.findMany({ where: { staffId: { in: ids }, status: 'approved' }, select: { staffId: true } }),
@@ -269,6 +274,8 @@ export class HrChecklistService {
       this.prisma.staffInsuranceMember.findMany({ where: { staffId: { in: ids }, coveredTo: null, nomineeNameEnc: { not: null }, policy: { status: 'active' } }, select: { staffId: true, coveredFrom: true } }),
       // A candidate who accepted the offer and then joined is linked to the staff record (`joinedStaffId`).
       this.prisma.hrCandidate.findMany({ where: { joinedStaffId: { in: ids } }, select: { joinedStaffId: true } }),
+      // The final pay step follows the exit's settlement, nothing else.
+      this.prisma.staffSettlement.findMany({ where: { staffId: { in: ids }, status: 'paid' }, select: { staffId: true } }),
     ]);
     const docsBy = new Map<string, DocRow[]>();
     for (const d of docs) docsBy.set(d.staffId, [...(docsBy.get(d.staffId) ?? []), d]);
@@ -276,6 +283,7 @@ export class HrChecklistService {
     const deviceSet = new Set(devices.map((d) => d.staffId));
     const bankSet = new Set(banks.map((b) => b.staffId));
     const routingSet = new Set(routing.map((r) => r.id));
+    const finalPayPaid = new Set(paidSettlements.map((r) => r.staffId));
     const fromCandidate = new Set(candidates.flatMap((c) => (c.joinedStaffId ? [c.joinedStaffId] : [])));
     const storedBy = new Map<string, StoredStep[]>();
     for (const s of stored) storedBy.set(`${s.staffId}:${s.list}`, [...(storedBy.get(`${s.staffId}:${s.list}`) ?? []), s]);
@@ -301,6 +309,7 @@ export class HrChecklistService {
         insurancePolicyActive: insurancePolicy > 0,
         insuranceEnrolled: insuredFrom.has(p.id) && (!p.joinedOn || (insuredFrom.get(p.id) as Date).getTime() <= p.joinedOn.getTime()),
         hasEsiNumber: Boolean(profile?.esiNumber),
+        finalPayPaid: finalPayPaid.has(p.id),
         offerAcceptedByCandidate: fromCandidate.has(p.id),
         joiningFile: { required: file.requiredCount, done: file.requiredDone },
       };

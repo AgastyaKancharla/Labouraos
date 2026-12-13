@@ -41,6 +41,21 @@ describe('HR-Grievances', () => {
     expect(screen.queryByText(/₹|salary|phone/i)).toBeNull();
   });
 
+  it('offers every person who has not left, new joiners who have not signed in yet included', async () => {
+    const joiner = { id: 'a3', code: 'CA-0050', name: 'Zed New Joiner', role: 'call_agent', status: 'pending_invite', isIntern: false, joinedOn: null, joiningFile: { required: 1, done: 0 } };
+    const left = { id: 'a4', code: 'CA-0051', name: 'Old Left', role: 'call_agent', status: 'deactivated', isIntern: false, joinedOn: null, joiningFile: { required: 1, done: 1 } };
+    const api = mockApi({ 'GET /hr/grievances': { total: 0, rows: [], categories, outcomes }, 'GET /hr/people': { total: 4, rows: [...people.rows, joiner, left] } });
+    signInAs('hr');
+    renderScreen(<HrGrievances />, { portal: 'hr', path: '/hr/grievances' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Record a complaint' }));
+    const dialog = await screen.findByRole('dialog');
+    const raisedBy = await within(dialog).findByLabelText('Raised by');
+    expect(await within(raisedBy).findByRole('option', { name: /Zed New Joiner.*Not signed in yet/ })).toBeInTheDocument();
+    expect(within(raisedBy).queryByRole('option', { name: /Old Left/ })).toBeNull();
+    // It asks for everyone, not only the people who have signed in ("Working").
+    expect(api.calls('GET /hr/people')[0].query.get('status')).toBeNull();
+  });
+
   it('records a complaint without choosing an owner: the server routes it', async () => {
     const api = mockApi({ 'GET /hr/grievances': { total: 0, rows: [], categories, outcomes }, 'GET /hr/people': people, 'POST /hr/grievances': { id: 'g9', routed: true } });
     signInAs('hr');

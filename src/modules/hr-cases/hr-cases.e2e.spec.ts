@@ -99,6 +99,23 @@ describe('HR cases: discipline, grievances and POSH', () => {
     });
   });
 
+  describe('a new joiner who has not signed in yet', () => {
+    it('can be named in a discipline case and can raise or be the subject of a complaint; someone who left cannot', async () => {
+      const joiner = await makeStaff('joiner', 'call_agent', 'tl');
+      await prisma.staff.update({ where: { id: joiner.id }, data: { status: 'pending_invite' } });
+      const left = await makeStaff('leaver', 'call_agent', 'tl');
+      await prisma.staff.update({ where: { id: left.id }, data: { status: 'deactivated', deactivatedAt: new Date() } });
+      const people = await request(server()).get('/hr/people').set(as('hr1')).expect(200);
+      expect(people.body.rows.find((r: { id: string }) => r.id === ids.joiner)).toMatchObject({ status: 'pending_invite' });
+      const opened = await request(server()).post('/hr/discipline').set(as('hr1')).send({ staffId: ids.joiner, category: 'absence', summary: 'Did not report on the first day' }).expect(201);
+      caseIds.discipline.push(opened.body.id);
+      await request(server()).post('/hr/discipline').set(as('hr1')).send({ staffId: ids.leaver, category: 'absence', summary: 'Left already' }).expect(404);
+      const raised = await request(server()).post('/hr/grievances').set(as('hr1')).send({ raisedByStaffId: ids.joiner, aboutStaffId: ids.agentB, category: 'workload', summary: 'Targets are unclear in week one' }).expect(201);
+      caseIds.grievance.push(raised.body.id);
+      await request(server()).post('/hr/grievances').set(as('hr1')).send({ raisedByStaffId: ids.leaver, category: 'workload', summary: 'Left already' }).expect(404);
+    });
+  });
+
   describe('discipline', () => {
     let caseId: string;
     const valid = () => ({ staffId: ids.agentA, category: 'absence', summary: 'Absent on the 24th without telling the team lead' });

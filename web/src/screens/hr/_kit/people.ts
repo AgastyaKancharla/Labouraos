@@ -78,6 +78,19 @@ export const STATUS_NAME: Record<string, string> = {
   deactivated: 'Left',
 };
 
+/**
+ * Who HR can choose for an exit, a discipline case, a complaint or a review: everyone who has not left. That is people
+ * who are working AND new joiners who have not signed in yet ('pending_invite'); never only the first group.
+ */
+export function pickablePeople(rows: readonly HrPersonRow[] | undefined): HrPersonRow[] {
+  return (rows ?? []).filter((p) => p.status !== 'deactivated');
+}
+
+/** The word shown after a name in a picker for someone who has not signed in yet (empty for everyone else). */
+export function notSignedInSuffix(p: Pick<HrPersonRow, 'status'>): string {
+  return p.status === 'pending_invite' ? ` · ${STATUS_NAME.pending_invite}` : '';
+}
+
 /** GET /hr/people/:id/checklist/:list (HR wave 3). No salary and no file path. */
 export type HrChecklistListKey = 'onboarding' | 'exit';
 
@@ -89,6 +102,8 @@ export interface HrChecklistStep {
   required: boolean;
   allowNotNeeded: boolean;
   needsDate: boolean;
+  /** Only Finance's payment moves this step (the final pay): HR sees a status, never a button. */
+  financeMarks?: boolean;
   state: 'done' | 'open' | 'not_needed';
   note: string | null;
   onDate: string | null;

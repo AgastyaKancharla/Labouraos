@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import { ChecklistCard } from './ChecklistCard';
 import type { HrChecklist, HrChecklistStep } from './people';
@@ -16,5 +16,26 @@ describe('ChecklistCard days left', () => {
     expect(two).toHaveStyle({ fontWeight: 600 });
     const eight = await screen.findByText(/8 days left/);
     expect(eight).not.toHaveStyle({ fontWeight: 600 });
+  });
+});
+
+describe('ChecklistCard final pay', () => {
+  it('shows the final pay as "Finance marks this", with no Done or Undo button for HR, whether it is open or done', async () => {
+    const pay = (state: 'open' | 'done') => step({ key: 'final_pay_done', label: 'Final pay paid', kind: 'auto', financeMarks: true, state, dueOn: null, daysLeft: null });
+    const exit = (state: 'open' | 'done'): HrChecklist => ({ ...list([pay(state), step({ key: 'assets_returned', label: 'Assets returned', kind: 'manual', dueOn: null, daysLeft: null })]), list: 'exit', started: true });
+    mockApi({ 'GET /hr/people/p1/checklist/exit': exit('open') });
+    signInAs('hr');
+    const { unmount } = renderScreen(<ChecklistCard personId="p1" list="exit" />, { portal: 'hr', path: '/hr/people/p1' });
+    const row = (await screen.findByText(/Final pay paid/)).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Finance marks this')).toBeInTheDocument();
+    expect(within(row).queryByRole('button')).toBeNull();
+    // A manual step beside it still has its button.
+    expect(screen.getByRole('button', { name: 'Mark Assets returned done' })).toBeInTheDocument();
+    unmount();
+    mockApi({ 'GET /hr/people/p1/checklist/exit': exit('done') });
+    renderScreen(<ChecklistCard personId="p1" list="exit" />, { portal: 'hr', path: '/hr/people/p1' });
+    const done = (await screen.findByText(/Final pay paid/)).closest('tr') as HTMLElement;
+    expect(within(done).getByText('Finance marks this')).toBeInTheDocument();
+    expect(within(done).queryByRole('button', { name: /Undo/ })).toBeNull();
   });
 });

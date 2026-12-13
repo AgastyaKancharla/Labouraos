@@ -17,7 +17,7 @@ type FieldCheck = (value: string | number | null, values: FormValues) => string 
 export type FormFieldDef =
   | { name: string; kind: 'text'; label: string; required?: boolean; hint?: string; placeholder?: string; initial?: string; inputMode?: 'numeric' | 'text'; warn?: (value: string) => string | undefined; check?: FieldCheck }
   | { name: string; kind: 'money'; label: string; required?: boolean; hint?: string; initial?: number | null; check?: FieldCheck }
-  | { name: string; kind: 'select'; label: string; options: SelectOption[]; required?: boolean; initial?: string; check?: FieldCheck }
+  | { name: string; kind: 'select'; label: string; options: SelectOption[]; required?: boolean; initial?: string; check?: FieldCheck; placeholder?: string }
   | { name: string; kind: 'date'; label: string; required?: boolean; hint?: string; initial?: string; max?: string; check?: FieldCheck };
 
 /** "Keep it under N characters" (the server's limit for reasons and names). */
@@ -55,7 +55,8 @@ export function FormAction({
   success: string | ((result: unknown) => string);
   disabled?: boolean;
 }) {
-  const initial = (): FormValues => Object.fromEntries(fields.map((f) => [f.name, f.kind === 'money' ? (f.initial ?? null) : f.kind === 'select' ? (f.initial ?? f.options[0]?.value ?? '') : (f.initial ?? '')]));
+  // A select starts on its first option, unless it has a `placeholder`: then it starts empty ("Choose…") and a required one keeps the confirm button off until a real choice is made.
+  const initial = (): FormValues => Object.fromEntries(fields.map((f) => [f.name, f.kind === 'money' ? (f.initial ?? null) : f.kind === 'select' ? (f.initial ?? (f.placeholder ? '' : (f.options[0]?.value ?? ''))) : (f.initial ?? '')]));
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<FormValues>(initial);
   const toast = useToast();
@@ -102,7 +103,7 @@ export function FormAction({
             ) : f.kind === 'date' ? (
               <DateField key={f.name} label={f.label} value={String(values[f.name] ?? '')} onChange={(v) => set(f.name, v)} required={f.required} hint={f.hint} max={f.max} error={errors[f.name]} />
             ) : f.kind === 'select' ? (
-              <SelectField key={f.name} label={f.label} value={String(values[f.name] ?? '')} onChange={(v) => set(f.name, v)} options={f.options} required={f.required} />
+              <SelectField key={f.name} label={f.label} value={String(values[f.name] ?? '')} onChange={(v) => set(f.name, v)} options={f.options} required={f.required} placeholder={f.placeholder} />
             ) : (
               <TextField
                 key={f.name}

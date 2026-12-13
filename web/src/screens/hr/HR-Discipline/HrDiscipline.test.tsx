@@ -71,6 +71,22 @@ describe('HR-Discipline', () => {
     expect(api.calls('POST /hr/discipline')[0].body).toEqual({ staffId: 'p1', category: 'absence', summary: 'Absent on the 24th' });
   });
 
+  it('offers every person who has not left, new joiners who have not signed in yet included; a hearing officer must be signed in', async () => {
+    const row = (id: string, name: string, role: string, status: string) => ({ id, code: `X-${id}`, name, role, status, isIntern: false, joinedOn: null, joiningFile: { required: 1, done: 1 } });
+    const api = mockApi({
+      'GET /hr/discipline': { total: 0, rows: [], categories, decisions },
+      'GET /hr/people': { total: 4, rows: [row('p1', 'Deepa Nair', 'call_agent', 'active'), row('n1', 'Zed New Joiner', 'call_agent', 'pending_invite'), row('h2', 'Hana New HR', 'hr', 'pending_invite'), row('l1', 'Old Left', 'call_agent', 'deactivated')] },
+    });
+    signInAs('hr');
+    renderScreen(<HrDiscipline />, { portal: 'hr', path: '/hr/discipline' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Open a case' }));
+    const dialog = await screen.findByRole('dialog');
+    const person = await within(dialog).findByLabelText('Person');
+    expect(await within(person).findByRole('option', { name: /Zed New Joiner.*Not signed in yet/ })).toBeInTheDocument();
+    expect(within(person).queryByRole('option', { name: /Old Left/ })).toBeNull();
+    expect(api.calls('GET /hr/people')[0].query.get('status')).toBeNull();
+  });
+
   it('keeps "Issue show cause" off until the form is complete', async () => {
     mockApi({ 'GET /hr/discipline': { total: 0, rows: [], categories, decisions }, 'GET /hr/people': people });
     signInAs('hr');

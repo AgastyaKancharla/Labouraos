@@ -18,7 +18,7 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { ActionButton } from '../_kit/actions';
 import { NewTempPasswordButton, PasswordResetHistory, PendingResetCards, usePendingResets } from '../../shared/staffAccess';
 import { useT } from '../../../i18n/I18nProvider';
-import { roleLabel } from '../_kit/format';
+import { staffRoleLabel } from '../../../lib/format/staffRole';
 import { NoCodeSignIns } from '../../../auth/NoCodeSignIns';
 
 /** Login codes — design C-LoginCodes.dc.html. The same requests Managers and Team Leads see for their people. */
@@ -135,7 +135,7 @@ export default function LoginCodes() {
                   {a?.invites.map((i) => (
                     <tr key={`i-${i.id}`}>
                       <td>{i.name}</td>
-                      <td>{i.expired ? 'Temporary password ran out' : t('access.state.notSignedIn')} · {roleLabel(i.role)}</td>
+                      <td>{i.expired ? 'Temporary password ran out' : t('access.state.notSignedIn')} · {staffRoleLabel(i.role)}</td>
                       <td>
                         <NewTempPasswordButton id={i.id} name={i.name} />
                       </td>
@@ -178,7 +178,7 @@ function RequestCard({ request }: { request: Pending }) {
           <StatusPill tone="blue">{t('access.card.loginKind')}</StatusPill>
           <div style={{ fontWeight: 700, marginTop: 6 }}>{request.staff.name}</div>
           <div className="ceo-cell-sub">
-            {request.staff.code} · {roleLabel(request.staff.role)}
+            {request.staff.code} · {staffRoleLabel(request.staff.role)}
           </div>
           <div className="kv" style={{ marginTop: 10 }}>
             <span>Device</span>
