@@ -837,6 +837,17 @@ model Vacancy {
   confirmedByRole               String?
   confirmedPhoneLast4           String?
   confirmationRecordedByStaffId String?
+  /// 13 Dec 2026 (NO_CODE_PROOF): how the owner's yes was recorded without a code. By a recorded call: the agent's own answered
+  /// call (CallRecord id), his note and a fingerprint of the details read out. On the link page: how the number was proved
+  /// (whatsapp_inbound, recorded_call), the proof's reference (message or call id), the link, the hashed IP and the device.
+  confirmationCallRecordId      String?
+  confirmationNote              String?
+  confirmationDetailsHash       String?
+  confirmationProofMethod       String?
+  confirmationProofRef          String?
+  confirmationLinkId            String?
+  confirmationIpHash            String?
+  confirmationDevice            String?
   /// Legal minimum wage check (Phase 20 Task 8)
   belowLegalMinimum             Boolean                     @default(false)
   ownerToldMinimumWage          Boolean                     @default(false)
