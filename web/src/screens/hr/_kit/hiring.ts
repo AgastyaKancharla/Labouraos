@@ -33,6 +33,21 @@ export interface HrCandidateRow {
   createdAt: string;
 }
 
+/** POST /hr/hiring/candidates/phone-check: people already added with the same mobile number on the same opening. */
+export interface HrPhoneMatch {
+  id: string;
+  name: string;
+  stage: string;
+}
+
+/** The server accepts a 10-digit Indian mobile, with or without +91, spaces or dashes (hr-hiring.service.ts). */
+export function mobileDigits(value: string): string | null {
+  const typed = value.replace(/[\s-]/g, '');
+  const withCode = /^\+?91(\d{10})$/.exec(typed);
+  const digits = withCode ? withCode[1] : typed;
+  return /^[6-9]\d{9}$/.test(digits) ? digits : null;
+}
+
 export interface HrRoundRow {
   id: string;
   candidateId: string;
@@ -178,3 +193,8 @@ export const KIND_NAME: Record<string, string> = { screen: 'Phone screen', voice
 export const QUESTION_NAME: Record<string, string> = { communication: 'Communication', role_understanding: 'Understands the role', attitude: 'Attitude', reliability: 'Reliability', problem_solving: 'Problem solving' };
 
 export const OPENING_STATUS_NAME: Record<string, string> = { requested: 'Waiting for the CEO', approved: 'Open', filled: 'Filled', closed: 'Closed' };
+
+/** GET /hr/hiring/interviewers: everyone who can be chosen as an interviewer (the CEO included). */
+export interface HrInterviewersResponse {
+  rows: { id: string; code: string; name: string; role: string }[];
+}

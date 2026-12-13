@@ -11,8 +11,9 @@ import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
+import { formatDateTimeIST, istLocalInputToIso } from '../../../lib/format/date';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { CALL_TRACK_NAME, HIRING_ROLE_NAME, KIND_NAME, KIT_STATUS_NAME, QUESTION_NAME, REASON_NAME, SOURCE_NAME, STAGE_NAME, type HrCandidateDetail, type HrRoundRow, type KitsResponse } from '../_kit/hiring';
+import { CALL_TRACK_NAME, HIRING_ROLE_NAME, KIND_NAME, KIT_STATUS_NAME, QUESTION_NAME, REASON_NAME, SOURCE_NAME, STAGE_NAME, type HrCandidateDetail, type HrInterviewersResponse, type HrRoundRow, type KitsResponse } from '../_kit/hiring';
 import { KitScorecard } from './KitScorecard';
 import type { HrPeopleResponse } from '../_kit/people';
 
@@ -24,6 +25,7 @@ export default function HrCandidate() {
   const queryClient = useQueryClient();
   const query = useQuery({ queryKey: ['hr', 'candidate', id], queryFn: () => api.get<HrCandidateDetail>(`/hr/hiring/candidates/${id}`) });
   const people = useQuery({ queryKey: ['hr', 'people', { all: true }], queryFn: () => api.get<HrPeopleResponse>('/hr/people') });
+  const interviewers = useQuery({ queryKey: ['hr', 'interviewers'], queryFn: () => api.get<HrInterviewersResponse>('/hr/hiring/interviewers') });
   const kitsQuery = useQuery({ queryKey: ['hr', 'kits'], queryFn: () => api.get<KitsResponse>('/hr/hiring/kits'), enabled: Boolean(query.data?.kit) });
   const [round, setRound] = useState({ kind: 'voice', roundNo: '', interviewerStaffId: '', scheduledAt: '' });
   const [scoring, setScoring] = useState<string | null>(null);
@@ -31,10 +33,11 @@ export default function HrCandidate() {
   const [reason, setReason] = useState('');
   const [scores, setScores] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
+  const [consentTicked, setConsentTicked] = useState(false);
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Could not save');
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['hr'] });
   const schedule = useMutation({
-    mutationFn: () => api.post(`/hr/hiring/candidates/${id}/rounds`, { ...(query.data?.kit ? { roundNo: Number(round.roundNo) } : { kind: round.kind }), interviewerStaffId: round.interviewerStaffId, scheduledAt: round.scheduledAt ? new Date(round.scheduledAt).toISOString() : '' }),
+    mutationFn: () => api.post(`/hr/hiring/candidates/${id}/rounds`, { ...(query.data?.kit ? { roundNo: Number(round.roundNo) } : { kind: round.kind }), interviewerStaffId: round.interviewerStaffId, scheduledAt: istLocalInputToIso(round.scheduledAt) }),
     onSuccess: () => {
       toast.success('Interview scheduled');
       refresh();
@@ -72,7 +75,16 @@ export default function HrCandidate() {
     },
     onError,
   });
-  const nameOf = (staffId: string) => people.data?.rows.find((p) => p.id === staffId)?.name ?? 'Interviewer';
+  const recordConsent = useMutation({
+    mutationFn: () => api.put(`/hr/hiring/candidates/${id}/consent`, { consent: true }),
+    onSuccess: () => {
+      toast.success('Consent recorded');
+      setConsentTicked(false);
+      refresh();
+    },
+    onError,
+  });
+  const nameOf = (staffId: string) => interviewers.data?.rows.find((p) => p.id === staffId)?.name ?? people.data?.rows.find((p) => p.id === staffId)?.name ?? 'Interviewer';
   const scoreText = (r: HrRoundRow) => {
     if (r.kitKey) {
       const percent = query.data?.kit?.rounds.find((k) => k.roundId === r.id)?.averagePercent;
@@ -83,7 +95,7 @@ export default function HrCandidate() {
   const columns: Column<HrRoundRow>[] = [
     { key: 'kind', header: 'Round', cell: (r) => (r.roundNo ? `Round ${r.roundNo} · ${KIND_NAME[r.kind] ?? r.kind}` : (KIND_NAME[r.kind] ?? r.kind)) },
     { key: 'who', header: 'Interviewer', cell: (r) => nameOf(r.interviewerStaffId) },
-    { key: 'when', header: 'When', cell: (r) => r.scheduledAt.slice(0, 16).replace('T', ' ') },
+    { key: 'when', header: 'When (India time)', cell: (r) => formatDateTimeIST(r.scheduledAt) },
     { key: 'result', header: 'Result', cell: (r) => (r.result ? <StatusPill tone={r.result === 'go' ? 'good' : r.result === 'no_go' ? 'crit' : 'warn'}>{r.result === 'go' ? 'Go' : r.result === 'no_go' ? 'No go' : 'Hold'}</StatusPill> : <StatusPill tone="muted">Not recorded</StatusPill>) },
     { key: 'scores', header: 'Scores', cell: (r) => scoreText(r), hideOnPhone: true },
     { key: 'act', header: 'Record', cell: (r) => <Button variant="secondary" size="compact" aria-label={`Record result of ${KIND_NAME[r.kind]}`} onClick={() => setScoring(r.id)}>{r.result ? 'Change' : 'Record result'}</Button> },
@@ -113,6 +125,30 @@ export default function HrCandidate() {
         back={{ to: to('HR-Candidates'), label: 'Candidates' }}
         showSearch={false}
       />
+      {d ? (
+        <Card title="Consent">
+          {d.consentGiven ? (
+            <p>Consent recorded. The candidate agreed that Laboura may keep these details for hiring.</p>
+          ) : ['rejected', 'withdrawn', 'joined'].includes(d.stage) ? (
+            <p>Consent was not recorded, and this candidate is no longer in the process.</p>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                recordConsent.mutate();
+              }}
+            >
+              <p>Consent is not recorded yet. Laboura cannot select this candidate until it is.</p>
+              <label>
+                <input type="checkbox" checked={consentTicked} onChange={(e) => setConsentTicked(e.target.checked)} /> The candidate agreed that Laboura may keep these details for hiring
+              </label>
+              <Button type="submit" disabled={!consentTicked || recordConsent.isPending}>
+                Record consent
+              </Button>
+            </form>
+          )}
+        </Card>
+      ) : null}
       {d?.role === 'call_agent' && !kit ? (
         <Card title="Call track">
           <p>Pick the track to use the role interview kit. Without a track the general rounds below are used.</p>
@@ -134,7 +170,7 @@ export default function HrCandidate() {
                 <StatusPill tone={kr.status === 'go' ? 'good' : kr.status === 'no_go' ? 'crit' : kr.status === 'scheduled' ? 'warn' : 'muted'}>{KIT_STATUS_NAME[kr.status]}</StatusPill>
                 <div>
                   {kr.interviewerStaffId ? `Interviewer: ${nameOf(kr.interviewerStaffId)}` : `Usually taken by: ${kr.interviewerRoles.map((r) => HIRING_ROLE_NAME[r] ?? (r === 'ceo' ? 'CEO' : r)).join(' or ')}`}
-                  {kr.scheduledAt ? ` · ${kr.scheduledAt.slice(0, 16).replace('T', ' ')}` : ''}
+                  {kr.scheduledAt ? ` · ${formatDateTimeIST(kr.scheduledAt)} IST` : ''}
                   {kr.averagePercent !== null ? ` · ${kr.averagePercent}%` : ''}
                 </div>
                 {kr.roundId && kr.status !== 'not_scheduled' ? (
@@ -167,8 +203,8 @@ export default function HrCandidate() {
           ) : (
             <SelectField label="Round" value={round.kind} onChange={(v) => setRound({ ...round, kind: v })} options={Object.entries(KIND_NAME).map(([value, label]) => ({ value, label }))} />
           )}
-          <SelectField label="Interviewer" value={round.interviewerStaffId} onChange={(v) => setRound({ ...round, interviewerStaffId: v })} placeholder="Choose" options={(people.data?.rows ?? []).map((p) => ({ value: p.id, label: p.name }))} />
-          <TextField label="Date and time" type="datetime-local" value={round.scheduledAt} onChange={(v) => setRound({ ...round, scheduledAt: v })} />
+          <SelectField label="Interviewer" value={round.interviewerStaffId} onChange={(v) => setRound({ ...round, interviewerStaffId: v })} placeholder="Choose" options={(interviewers.data?.rows ?? []).map((p) => ({ value: p.id, label: `${p.name} · ${HIRING_ROLE_NAME[p.role] ?? (p.role === 'ceo' ? 'CEO' : p.role)}` }))} />
+          <TextField label="Date and time (India time)" type="datetime-local" value={round.scheduledAt} onChange={(v) => setRound({ ...round, scheduledAt: v })} />
           <Button type="submit" disabled={schedule.isPending || (Boolean(kit) && !round.roundNo)}>
             Schedule
           </Button>

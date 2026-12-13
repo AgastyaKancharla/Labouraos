@@ -4,8 +4,8 @@ import { api } from '../../../lib/api/client';
 import { type HrPeopleResponse } from './people';
 import { staffRoleLabel } from '../../../lib/format/staffRole';
 
-/** Choose one person from GET /hr/people (everyone with a joining file; never the CEO's own record). */
-export function PersonPicker({ value, onChange, label = 'Person' }: { value: string; onChange: (id: string) => void; label?: string }) {
+/** Choose one person from GET /hr/people (everyone with a joining file; never the CEO's own record). `roles` narrows the list to those roles. */
+export function PersonPicker({ value, onChange, label = 'Person', roles }: { value: string; onChange: (id: string) => void; label?: string; roles?: readonly string[] }) {
   const query = useQuery({ queryKey: ['hr', 'people', 'picker'], queryFn: () => api.get<HrPeopleResponse>('/hr/people') });
   return (
     <SelectField
@@ -13,7 +13,7 @@ export function PersonPicker({ value, onChange, label = 'Person' }: { value: str
       value={value}
       onChange={onChange}
       placeholder={query.isPending ? 'Loading…' : 'Choose a person'}
-      options={(query.data?.rows ?? []).map((r) => ({ value: r.id, label: `${r.name} · ${r.code} · ${staffRoleLabel(r.role)}` }))}
+      options={(query.data?.rows ?? []).filter((r) => !roles || roles.includes(r.role)).map((r) => ({ value: r.id, label: `${r.name} · ${r.code} · ${staffRoleLabel(r.role)}` }))}
     />
   );
 }

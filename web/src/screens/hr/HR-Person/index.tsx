@@ -5,6 +5,7 @@ import { openWithToken, postForm } from '../../finance/_kit/upload';
 import { StatusPill } from '../../../components/Badge';
 import { Button, buttonClass } from '../../../components/Button';
 import { Card } from '../../../components/Card';
+import { Modal } from '../../../components/Modal';
 import { DataTable, type Column } from '../../../components/DataTable';
 import { ErrorState } from '../../../components/ErrorState';
 import { DateField, SelectField, TextField } from '../../../components/fields';
@@ -45,6 +46,18 @@ const DOC_STATUS = [
   { value: 'not_needed', label: 'Not needed' },
 ];
 
+/** The same limits the server checks on the note of a paper (`setDocument`: a short reason of 2 to 200 characters). */
+const PAPER_NOTE_MIN = 2;
+const PAPER_NOTE_MAX = 200;
+
+/** A paper mark that still needs an answer from HR: a reason (rejected, not needed) and/or the date it stays valid until. */
+interface PaperAsk {
+  item: HrChecklistItem;
+  status: string;
+  needsReason: boolean;
+  needsExpiry: boolean;
+}
+
 interface Form {
   legalName: string;
   designation: string;
@@ -76,6 +89,10 @@ export default function HrPerson() {
   const [form, setForm] = useState<Form>(EMPTY);
   const [revealed, setRevealed] = useState<Revealed>({});
   const [menstrualReason, setMenstrualReason] = useState('asked_by_staff');
+  const [paperAsk, setPaperAsk] = useState<PaperAsk | null>(null);
+  const [paperReason, setPaperReason] = useState('');
+  const [paperExpiry, setPaperExpiry] = useState('');
+  const [paperReasonError, setPaperReasonError] = useState('');
   const set = (k: keyof Form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
 
   useEffect(() => {
@@ -169,15 +186,33 @@ export default function HrPerson() {
     onError,
   });
 
+  const closePaperAsk = () => {
+    setPaperAsk(null);
+    setPaperReason('');
+    setPaperExpiry('');
+    setPaperReasonError('');
+  };
+  // Rejected and not-needed ask for a short reason, and a paper with an expiry asks for the date: in a small form on the page, not a browser pop-up.
   const askFor = (item: HrChecklistItem, status: string) => {
-    let note = '';
-    if (status === 'rejected' || status === 'not_needed') {
-      note = window.prompt(status === 'rejected' ? 'Why is it rejected? (a short reason about the paper, no personal details)' : 'Why is it not needed? (a short reason)') ?? '';
-      if (!note.trim()) return;
+    const needsReason = status === 'rejected' || status === 'not_needed';
+    const needsExpiry = item.hasExpiry && (status === 'received' || status === 'verified');
+    if (!needsReason && !needsExpiry) {
+      mark.mutate({ kind: item.key, status });
+      return;
     }
-    let expiresOn = '';
-    if (item.hasExpiry && (status === 'received' || status === 'verified')) expiresOn = window.prompt('Valid until (yyyy-mm-dd)') ?? '';
-    mark.mutate({ kind: item.key, status, note: note.trim(), expiresOn: expiresOn.trim() });
+    setPaperReason('');
+    setPaperExpiry('');
+    setPaperReasonError('');
+    setPaperAsk({ item, status, needsReason, needsExpiry });
+  };
+  const confirmPaperAsk = () => {
+    if (!paperAsk) return;
+    const note = paperReason.trim();
+    if (paperAsk.needsReason && (note.length < PAPER_NOTE_MIN || note.length > PAPER_NOTE_MAX)) {
+      setPaperReasonError(note.length > PAPER_NOTE_MAX ? `Keep the reason under ${PAPER_NOTE_MAX} characters` : 'Write a short reason before saving');
+      return;
+    }
+    mark.mutate({ kind: paperAsk.item.key, status: paperAsk.status, note: paperAsk.needsReason ? note : '', expiresOn: paperAsk.needsExpiry ? paperExpiry : '' }, { onSuccess: closePaperAsk });
   };
 
   const columns: Column<HrChecklistItem>[] = [
@@ -386,6 +421,38 @@ export default function HrPerson() {
           <PersonLetters staffId={id} mode="hr" />
         </>
       ) : null}
+      <Modal
+        open={paperAsk !== null}
+        onClose={closePaperAsk}
+        dismissible={!mark.isPending}
+        title={paperAsk ? `${paperAsk.item.label}: ${paperAsk.status === 'rejected' ? 'why is it rejected?' : paperAsk.status === 'not_needed' ? 'why is it not needed?' : 'valid until when?'}` : ''}
+        footer={
+          <>
+            <Button onClick={closePaperAsk} disabled={mark.isPending}>
+              Cancel
+            </Button>
+            <Button onClick={confirmPaperAsk} loading={mark.isPending}>
+              {paperAsk?.status === 'rejected' ? 'Reject paper' : paperAsk?.status === 'not_needed' ? 'Mark not needed' : 'Save'}
+            </Button>
+          </>
+        }
+      >
+        {paperAsk?.needsReason ? (
+          <TextField
+            label="Reason"
+            hint="A short reason about the paper, no personal details"
+            value={paperReason}
+            onChange={(v) => {
+              setPaperReason(v);
+              setPaperReasonError('');
+            }}
+            maxLength={PAPER_NOTE_MAX}
+            required
+            error={paperReasonError || undefined}
+          />
+        ) : null}
+        {paperAsk?.needsExpiry ? <DateField label="Valid until (optional)" value={paperExpiry} onChange={setPaperExpiry} /> : null}
+      </Modal>
     </div>
   );
 }

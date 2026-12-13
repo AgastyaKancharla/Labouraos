@@ -14,7 +14,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { useAuth } from '../../../auth/AuthProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { mayMakeJoinerRole } from '../_kit/joiners';
-import { CALL_TRACK_NAME, HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGES_NEEDING_REASON, STAGE_NAME, pickableMoves, type HrCandidateRow, type HrOpeningRow } from '../_kit/hiring';
+import { CALL_TRACK_NAME, HIRING_ROLE_NAME, REASON_NAME, SOURCE_NAME, STAGES_NEEDING_REASON, STAGE_NAME, mobileDigits, pickableMoves, type HrCandidateRow, type HrOpeningRow, type HrPhoneMatch } from '../_kit/hiring';
 
 /**
  * HR-Candidates (HR wave 4) on GET /hr/hiring/candidates: the pipeline list with the next move of each person.
@@ -32,6 +32,14 @@ export default function HrCandidates() {
   const [consent, setConsent] = useState(false);
   const list = useQuery({ queryKey: ['hr', 'candidates', { stage, q }], queryFn: () => api.get<{ rows: HrCandidateRow[] }>('/hr/hiring/candidates', { query: { stage: stage || undefined, q: q.trim() || undefined } }) });
   const openings = useQuery({ queryKey: ['hr', 'openings'], queryFn: () => api.get<{ rows: HrOpeningRow[] }>('/hr/hiring/openings', { query: { status: 'approved' } }) });
+  const phoneDigits = mobileDigits(form.phone);
+  /** A soft warning only: the same number on the same opening is shown, never blocked (one person may apply for another role). */
+  const phoneCheck = useQuery({
+    queryKey: ['hr', 'phone-check', phoneDigits, form.openingId],
+    queryFn: () => api.post<{ matches: HrPhoneMatch[] }>('/hr/hiring/candidates/phone-check', { phone: phoneDigits, openingId: form.openingId || undefined }),
+    enabled: phoneDigits !== null,
+  });
+  const samePhone = phoneDigits ? (phoneCheck.data?.matches ?? []) : [];
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Could not save');
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['hr'] });
   const add = useMutation({
@@ -79,7 +87,16 @@ export default function HrCandidates() {
     return <Link to={to('HR-Joiners')}>Make the login on New joiners</Link>;
   };
   const columns: Column<HrCandidateRow>[] = [
-    { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => <Link to={to('HR-Candidate', { id: r.id })}>{r.name}</Link>, csv: (r) => r.name },
+    { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => (
+        <>
+          <Link to={to('HR-Candidate', { id: r.id })}>{r.name}</Link>
+          {!r.consentGiven && !['rejected', 'withdrawn', 'joined'].includes(r.stage) ? (
+            <div>
+              <StatusPill tone="warn">Consent not recorded</StatusPill>
+            </div>
+          ) : null}
+        </>
+      ), csv: (r) => r.name },
     { key: 'role', header: 'For', cell: (r) => HIRING_ROLE_NAME[r.role] ?? r.role },
     { key: 'source', header: 'Source', cell: (r) => SOURCE_NAME[r.source] ?? r.source, hideOnPhone: true },
     { key: 'phone', header: 'Phone', cell: (r) => (r.phoneLast4 ? `ends ${r.phoneLast4}` : '—'), hideOnPhone: true },
@@ -118,7 +135,13 @@ export default function HrCandidates() {
           {form.role === 'call_agent' ? <SelectField label="Track" value={form.track} onChange={(v) => setForm({ ...form, track: v })} placeholder="Not set (general interview)" options={Object.entries(CALL_TRACK_NAME).map(([value, label]) => ({ value, label }))} hint="Picks the interview kit. Field agents always have one." /> : null}
           <SelectField label="Source" value={form.source} onChange={(v) => setForm({ ...form, source: v })} options={Object.entries(SOURCE_NAME).map(([value, label]) => ({ value, label }))} />
           <TextField label="Mobile number" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} inputMode="tel" />
+          {samePhone.length ? (
+            <p role="alert">
+              {`This number is already on this opening: ${samePhone.map((m) => `${m.name} (${STAGE_NAME[m.stage] ?? m.stage})`).join(', ')}. You can still add it if this is a different person or role.`}
+            </p>
+          ) : null}
           <SelectField label="Opening" value={form.openingId} onChange={(v) => setForm({ ...form, openingId: v })} placeholder="None" options={(openings.data?.rows ?? []).map((o) => ({ value: o.id, label: `${HIRING_ROLE_NAME[o.role] ?? o.role} · ${o.headcount} needed` }))} />
+          <p>If the candidate has not agreed yet, you can add them now and record their consent later from their page.</p>
           <label>
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> The candidate agreed that Laboura may keep these details for hiring
           </label>

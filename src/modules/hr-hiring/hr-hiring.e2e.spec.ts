@@ -4,6 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
+import { FULL_NUMBER_SEARCHES_PER_HOUR } from '../../common/phone/full-number-search';
 import { PrismaService } from '../../common/prisma/prisma.service';
 
 /** HR wave 4 against a real database: openings, candidates and interview rounds. */
@@ -274,6 +275,32 @@ describe('HR hiring pipeline (HR wave 4)', () => {
       await move('selected').expect(200);
     });
 
+    it('the CEO can be the interviewer of the "Manager or CEO" round; the picker lists exactly who the check accepts', async () => {
+      const id = await makeCandidate('field_agent');
+      const round4 = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ roundNo: 4, interviewerStaffId: people.ceo.id, scheduledAt: past() }).expect(201);
+      expect(round4.body).toMatchObject({ kind: 'manager', interviewerStaffId: people.ceo.id });
+      const manager = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ kind: 'manager', interviewerStaffId: people.manager.id, scheduledAt: past() }).expect(201);
+      expect(manager.body.interviewerStaffId).toBe(people.manager.id);
+      // Finance does not interview, and a person who has left is refused with a plain reason.
+      const finance = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ kind: 'voice', interviewerStaffId: people.finance.id, scheduledAt: past() }).expect(400);
+      expect(finance.body.message).toMatch(/cannot be an interviewer/);
+      const left = await makeStaff('team_lead', 'left_lead');
+      await prisma.staff.update({ where: { id: left.id }, data: { status: 'deactivated' } });
+      const gone = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ kind: 'voice', interviewerStaffId: left.id, scheduledAt: past() }).expect(400);
+      expect(gone.body.message).toMatch(/has left/);
+      for (const key of ['hr', 'ceo']) {
+        const list = await request(server()).get('/hr/hiring/interviewers').set(as(key)).expect(200);
+        const ids = (list.body.rows as { id: string; role: string }[]).map((r) => r.id);
+        expect(ids).toEqual(expect.arrayContaining([people.ceo.id, people.manager.id, people.team_lead.id, people.hr.id, people.agent.id, people.field.id]));
+        expect(ids).not.toContain(people.finance.id);
+        expect(ids).not.toContain(left.id);
+        expect(Object.keys((list.body.rows as Record<string, unknown>[])[0]).sort()).toEqual(['code', 'id', 'name', 'role']);
+      }
+      for (const key of ['manager', 'team_lead', 'agent', 'field', 'finance']) {
+        await request(server()).get('/hr/hiring/interviewers').set(as(key)).expect(403);
+      }
+    });
+
     it('a no go round is final for its number, and the audit rows never hold names or notes', async () => {
       const id = await makeCandidate('call_agent', { track: 'job_seeker' });
       const r1 = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ roundNo: 1, interviewerStaffId: people.hr.id, scheduledAt: past() }).expect(201);
@@ -286,6 +313,109 @@ describe('HR hiring pipeline (HR wave 4)', () => {
       await request(server()).put(`/hr/hiring/candidates/${id}/stage`).set(as('hr')).send({ stage: 'selected' }).expect(400);
       const audits = await prisma.auditLog.findMany({ where: { OR: [{ entityCode: id }, { entityCode: r1.body.id }] } });
       expect(JSON.stringify(audits)).not.toMatch(/Kit Person|shift pattern/);
+    });
+  });
+
+  describe('consent recorded later and the same-phone warning (13 Dec 2026)', () => {
+    const phone = `91${stamp.slice(-8)}`;
+    let approved = '';
+    let otherOpening = '';
+    const add = (body: Record<string, unknown>) => request(server()).post('/hr/hiring/candidates').set(as('hr')).send({ role: 'field_agent', source: 'walk_in', ...body });
+
+    beforeAll(async () => {
+      for (const target of ['approved', 'other'] as const) {
+        const made = await request(server()).post('/hr/hiring/openings').set(as('hr')).send({ role: 'field_agent', headcount: 2 }).expect(201);
+        openingIds.push(made.body.id);
+        await request(server()).post(`/hr/hiring/openings/${made.body.id}/approve`).set(as('ceo')).send({ salaryMinPaise: 1500000, salaryMaxPaise: 2000000 }).expect(201);
+        if (target === 'approved') approved = made.body.id;
+        else otherOpening = made.body.id;
+      }
+    });
+
+    it('HR records consent on a candidate added without it, and then can select; repeating it changes nothing', async () => {
+      const res = await add({ name: `Later Consent ${stamp}` }).expect(201);
+      candidateIds.push(res.body.id);
+      expect(res.body.consentGiven).toBe(false);
+      const stage = (to: string) => request(server()).put(`/hr/hiring/candidates/${res.body.id}/stage`).set(as('hr')).send({ stage: to });
+      await stage('interview').expect(200);
+      const refused = await stage('selected').expect(400);
+      expect(refused.body.message).toMatch(/Record consent/);
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('hr')).send({}).expect(400);
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('hr')).send({ consent: true, extra: 1 }).expect(400);
+      const first = await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('hr')).send({ consent: true }).expect(200);
+      expect(first.body.consentGiven).toBe(true);
+      const stored = await prisma.hrCandidate.findUniqueOrThrow({ where: { id: res.body.id } });
+      expect(stored.consentAt).not.toBeNull();
+      expect(stored.consentVersion).toBe('1.0');
+      const again = await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('ceo')).send({ consent: true }).expect(200);
+      expect(again.body.consentGiven).toBe(true);
+      expect((await prisma.hrCandidate.findUniqueOrThrow({ where: { id: res.body.id } })).consentAt?.getTime()).toBe(stored.consentAt?.getTime());
+      const audits = await prisma.auditLog.findMany({ where: { entityCode: res.body.id, action: 'hr.candidate_consent_recorded' } });
+      expect(audits).toHaveLength(1);
+      expect(JSON.stringify(audits)).not.toMatch(/Later Consent/);
+      expect(audits[0].changedFields).toEqual(['consentAt', 'consentVersion']);
+    });
+
+    it('consent cannot be recorded by anyone but HR and the CEO, nor on a closed candidate', async () => {
+      const res = await add({ name: `Closed Consent ${stamp}` }).expect(201);
+      candidateIds.push(res.body.id);
+      for (const key of ['finance', 'manager', 'team_lead', 'agent', 'field']) {
+        await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as(key)).send({ consent: true }).expect(403);
+        await request(server()).post('/hr/hiring/candidates/phone-check').set(as(key)).send({ phone }).expect(403);
+      }
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).send({ consent: true }).expect(401);
+      expect((await prisma.hrCandidate.findUniqueOrThrow({ where: { id: res.body.id } })).consentAt).toBeNull();
+      await request(server()).put('/hr/hiring/candidates/00000000-0000-4000-8000-000000000000/consent').set(as('hr')).send({ consent: true }).expect(404);
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/stage`).set(as('hr')).send({ stage: 'withdrawn', reasonCategory: 'took_another_job' }).expect(200);
+      await request(server()).put(`/hr/hiring/candidates/${res.body.id}/consent`).set(as('hr')).send({ consent: true }).expect(409);
+    });
+
+    it('warns about the same mobile number on the same opening only, with name and stage and never the number', async () => {
+      const first = await add({ name: `Phone One ${stamp}`, phone: `+91 ${phone.slice(0, 5)} ${phone.slice(5)}`, openingId: approved }).expect(201);
+      candidateIds.push(first.body.id);
+      const check = (body: Record<string, unknown>) => request(server()).post('/hr/hiring/candidates/phone-check').set(as('hr')).send(body);
+      const hit = await check({ phone, openingId: approved }).expect(201);
+      expect(hit.body.matches).toEqual([{ id: first.body.id, name: `Phone One ${stamp}`, stage: 'applied' }]);
+      expect(JSON.stringify(hit.body)).not.toContain(phone);
+      expect((await check({ phone, openingId: otherOpening }).expect(201)).body.matches).toEqual([]);
+      expect((await check({ phone }).expect(201)).body.matches).toEqual([]);
+      // Same last 4 digits, different number: not a match.
+      const sameEnding = `${phone.slice(0, 5)}${phone[5] === '1' ? '2' : '1'}${phone.slice(6)}`;
+      expect((await check({ phone: sameEnding, openingId: approved }).expect(201)).body.matches).toEqual([]);
+      await check({ phone: '12345' }).expect(400);
+      await check({ phone, religion: 'x' }).expect(400);
+      // Not blocked: the same number is added again and the answer still saved.
+      const second = await add({ name: `Phone Two ${stamp}`, phone, openingId: approved }).expect(201);
+      candidateIds.push(second.body.id);
+      const elsewhere = await add({ name: `Phone Three ${stamp}`, phone, openingId: otherOpening }).expect(201);
+      candidateIds.push(elsewhere.body.id);
+      expect(elsewhere.body).not.toHaveProperty('samePhone');
+      const audits = await prisma.auditLog.findMany({ where: { entityCode: { in: [first.body.id, second.body.id] } } });
+      expect(JSON.stringify(audits)).not.toMatch(new RegExp(`Phone One|Phone Two|${phone}`));
+    });
+
+    it('is a full-number lookup: each hit leaves a last-4 audit row, and the 31st lookup in an hour is refused with 429', async () => {
+      // A fresh HR account, so the hour's count starts at zero.
+      const lookupHr = await makeStaff('hr', 'lookup_hr');
+      const check = (body: Record<string, unknown>) => request(server()).post('/hr/hiring/candidates/phone-check').set(as('lookup_hr')).send(body);
+      const probePhone = `91${stamp.slice(-8).split('').reverse().join('')}`;
+      const mine = await add({ name: `Phone Probe ${stamp}`, phone: probePhone, openingId: approved }).expect(201);
+      candidateIds.push(mine.body.id);
+      // A miss is answered and not counted; a hit is counted and audited with the last 4 digits only.
+      expect((await check({ phone: `98${stamp.slice(-8)}`, openingId: approved }).expect(201)).body.matches).toEqual([]);
+      expect(await prisma.auditLog.count({ where: { actorId: lookupHr.id, action: 'search.full_number' } })).toBe(0);
+      expect((await check({ phone: probePhone, openingId: approved }).expect(201)).body.matches).toHaveLength(1);
+      const rows = await prisma.auditLog.findMany({ where: { actorId: lookupHr.id, action: 'search.full_number' } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].entityCode).toBe('hr_candidate_phone_check');
+      expect(JSON.stringify(rows[0])).toContain(probePhone.slice(-4));
+      expect(JSON.stringify(rows[0])).not.toContain(probePhone);
+      for (let i = 1; i < FULL_NUMBER_SEARCHES_PER_HOUR; i += 1) await check({ phone: probePhone, openingId: approved }).expect(201);
+      expect(await prisma.auditLog.count({ where: { actorId: lookupHr.id, action: 'search.full_number' } })).toBe(FULL_NUMBER_SEARCHES_PER_HOUR);
+      const refused = await check({ phone: probePhone, openingId: approved }).expect(429);
+      expect(JSON.stringify(refused.body)).not.toContain(probePhone);
+      // At the limit a miss is refused too, so the refusal does not tell hit from miss.
+      await check({ phone: `98${stamp.slice(-8)}`, openingId: approved }).expect(429);
     });
   });
 });
