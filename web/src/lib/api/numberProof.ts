@@ -5,42 +5,42 @@ import { api } from './client';
  *
  * The server holds the facts (an inbound WhatsApp message from that number, or the agent's own
  * answered recorded call); these calls only ask it. Nothing here ever sends a code, and the screen
- * never ticks anything for the person. `method` is the server's proof name; `label` is the server's
- * honest wording (shown as it is when present).
+ * never ticks anything for the person. The shapes mirror `ProofCheckAnswer` in
+ * `src/common/number-proof/number-proof.types.ts` (no number, no ids): the server re-checks the proof
+ * itself when the form is saved (`resolveForSave`), so Save sends only which kind of proof the agent saw.
  *
- * The routes are kept in one place so a change in the shared core touches only this file.
+ * The route is kept in one place so a change in the shared core touches only this file.
  */
-export type ProofMethod = 'whatsapp_inbound' | 'recorded_call' | 'paper' | 'app_pin' | 'code';
+export type ProofMethod = 'whatsapp_inbound' | 'recorded_call';
 
-export interface NumberProofResult {
-  /** True once the server has the proof for this number. */
-  proven: boolean;
+export interface ProofCheckAnswer {
+  proved: boolean;
   method: ProofMethod | null;
-  /** The server's own honest label, when it sends one. */
-  label?: string | null;
-  /** When the message arrived or the call was answered (ISO). */
-  provedAt?: string | null;
-  /** The saved proof; forms send this with Save instead of a code. */
-  proofId?: string | null;
-  /** The last 4 digits the proof is for. */
-  last4?: string | null;
+  /** The server's own honest label. */
+  label: string | null;
+  /** ISO time of the message or the answered call. */
+  provedAt: string | null;
+  reason: 'none' | 'too_old' | null;
+}
+
+export interface AgentProofCheck {
+  whatsapp: ProofCheckAnswer;
+  call: ProofCheckAnswer;
 }
 
 export type ProofPurpose = 'job_seeker' | 'business_contact' | 'referral' | 'branch_contact';
 
 export const numberProofApi = {
-  /** Has this number sent "Hi" to Laboura's WhatsApp? Never sends anything. */
-  checkWhatsApp: (phone: string, purpose: ProofPurpose) =>
-    api.post<NumberProofResult>('/number-proof/whatsapp/check', { phone, purpose }),
   /**
-   * "No WhatsApp: use my call": the agent's own answered recorded call to `callPhone`; the link goes
-   * to `linkPhone` (a family member's WhatsApp when one was typed).
+   * The Check button: has `linkPhone` (the number the link goes to) sent "Hi" to Laboura's WhatsApp,
+   * and has this agent an answered recorded call to `callPhone` (the mobile number) in the last 30 minutes?
+   * Never sends anything.
    */
-  useMyCall: (callPhone: string, linkPhone: string | null, purpose: ProofPurpose) =>
-    api.post<NumberProofResult>('/number-proof/call/check', { phone: callPhone, ...(linkPhone && linkPhone !== callPhone ? { linkPhone } : {}), purpose }),
+  check: (linkPhone: string, callPhone: string, purpose: ProofPurpose) =>
+    api.post<AgentProofCheck>('/number-proof/check', { phone: linkPhone, callPhone, purpose }),
 };
 
-/** The fields that go with Save instead of `otpRequestId` once a number is proved. */
-export function proofFields(proof: { proofId: string | null; method: ProofMethod | null } | null | undefined): { numberProofId: string } | Record<string, never> {
-  return proof && proof.proofId ? { numberProofId: proof.proofId } : {};
+/** What goes with Save in place of `otpRequestId`: which proof the agent saw. The server checks it again. */
+export function proofSaveFields(method: ProofMethod | null | undefined): { proofMethod: ProofMethod } | Record<string, never> {
+  return method ? { proofMethod: method } : {};
 }

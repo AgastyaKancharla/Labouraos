@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '../../i18n/I18nProvider';
 import { isApiError } from '../../lib/api/errors';
-import { numberProofApi, type NumberProofResult, type ProofPurpose } from '../../lib/api/numberProof';
+import { numberProofApi, type ProofCheckAnswer, type ProofMethod, type ProofPurpose } from '../../lib/api/numberProof';
 import { formatTimeIST } from '../../lib/format/date';
 import { maskMobile } from '../../lib/format/phone';
 import { Button } from '../Button';
@@ -24,8 +24,9 @@ export const PROOF_POLL_MS = 4000;
 export const PROOF_POLL_MAX_MS = 10 * 60_000;
 
 export interface ProvedNumber {
-  proofId: string | null;
-  method: NumberProofResult['method'];
+  method: ProofMethod | null;
+  /** The server's own label for it. */
+  label?: string | null;
   provedAt: string | null;
   /** The 10 digits the link goes to, which the proof is for. */
   phone: string;
@@ -89,12 +90,9 @@ export function NumberProofBox({
     setPolling(true);
   }, [linkPhone, mobile]);
 
-  const finish = useCallback(
-    (result: NumberProofResult, phone: string) => {
-      onProvenRef.current({ proofId: result.proofId ?? null, method: result.method, provedAt: result.provedAt ?? null, phone });
-    },
-    [],
-  );
+  const finish = useCallback((answer: ProofCheckAnswer, phone: string) => {
+    onProvenRef.current({ method: answer.method, label: answer.label, provedAt: answer.provedAt, phone });
+  }, []);
 
   const checkWhatsApp = useCallback(
     async (manual: boolean) => {
@@ -102,10 +100,10 @@ export function NumberProofBox({
       inFlight.current = true;
       if (manual) setBusy('whatsapp');
       try {
-        const result = await numberProofApi.checkWhatsApp(linkPhone, purpose);
+        const result = await numberProofApi.check(linkPhone, mobile, purpose);
         if (!alive.current) return;
-        if (result.proven) {
-          finish(result, linkPhone);
+        if (result.whatsapp.proved) {
+          finish(result.whatsapp, linkPhone);
           return;
         }
         setError(null);
@@ -118,7 +116,7 @@ export function NumberProofBox({
         if (alive.current) setBusy(null);
       }
     },
-    [ready, linkPhone, purpose, finish, t, polling],
+    [ready, linkPhone, mobile, purpose, finish, t, polling],
   );
 
   // It refreshes itself every few seconds, and once straight away (they may have written already).
@@ -141,9 +139,11 @@ export function NumberProofBox({
     setError(null);
     setMessage(null);
     try {
-      const result = await numberProofApi.useMyCall(mobile, linkPhone, purpose);
+      const result = await numberProofApi.check(linkPhone, mobile, purpose);
       if (!alive.current) return;
-      if (result.proven) finish(result, linkPhone);
+      // A "Hi" that came meanwhile proves it too; otherwise only the agent's own answered call counts.
+      if (result.call.proved) finish(result.call, linkPhone);
+      else if (result.whatsapp.proved) finish(result.whatsapp, linkPhone);
       else setMessage(t('proof.callNotYet'));
     } catch (e) {
       if (alive.current) setError(isApiError(e) ? e.message : t('proof.error'));

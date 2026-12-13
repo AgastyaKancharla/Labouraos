@@ -103,7 +103,7 @@ export default function RegisterBusiness() {
           { ...form, mobile: mobile.mobile },
           mobile.requestId!,
           branchMobiles.map((m) => m.requestId ?? ''),
-          mobile.proof ? { main: mobile.proof.proofId, branches: branchMobiles.map((m) => m.proof?.proofId ?? null) } : undefined,
+          mobile.proof ? { main: mobile.proof.method, branches: branchMobiles.map((m) => m.proof?.method ?? null) } : undefined,
         ),
       );
       let agreementSent = true;
@@ -134,7 +134,7 @@ export default function RegisterBusiness() {
         setSaveError(t('reg.area.noneNear', { distance: distanceText(typeof meters === 'number' ? meters : DEFAULT_AREA_AUTO_FILL_MAX_METERS) }));
         return;
       }
-      if (isApiError(e) && (noCode ? /OTP|proof/i : /OTP/i).test(e.message)) setMobile((m) => ({ ...m, requestId: null, verifiedAt: null, proof: null }));
+      if (isApiError(e) && (noCode ? /OTP|proof|proved/i : /OTP/i).test(e.message)) setMobile((m) => ({ ...m, requestId: null, verifiedAt: null, proof: null }));
       setSaveError(isApiError(e) ? e.message : t('error.server'));
     },
   });

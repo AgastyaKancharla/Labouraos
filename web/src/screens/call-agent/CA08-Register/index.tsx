@@ -171,7 +171,7 @@ export default function RegisterJobSeeker() {
       }
       const message = isApiError(e) ? e.message : t('error.server');
       // The checked code is good for 5 minutes: when it ran out, ask for a fresh one (the form stays).
-      if (isApiError(e) && (noCode ? /OTP|proof/i : /OTP/i).test(e.message)) {
+      if (isApiError(e) && (noCode ? /OTP|proof|proved/i : /OTP/i).test(e.message)) {
         setMobile((m) => ({ ...m, requestId: null, verifiedAt: null, proof: null }));
         setCodeRanOut(true);
         return;

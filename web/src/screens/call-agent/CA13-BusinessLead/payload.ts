@@ -184,7 +184,7 @@ export function businessBody(
   form: BusinessForm,
   otpRequestId: string,
   branchOtps: string[],
-  /** NO_CODE_PROOF: the saved proof ids (the main contact, and each branch contact); a proved number sends its proof, never a code. */
+  /** NO_CODE_PROOF: the proof method seen for the main contact and each branch contact; a proved number sends it (the server checks again), never a code. */
   proofs?: { main: string | null; branches: (string | null)[] },
 ) {
   const household = form.businessType === 'household';
@@ -202,7 +202,7 @@ export function businessBody(
     contactPersonName: form.contactName.trim(),
     contactPersonRole: form.contactRole,
     phone: form.mobile,
-    ...(proofs?.main ? { numberProofId: proofs.main } : { otpRequestId }),
+    ...(proofs?.main ? { proofMethod: proofs.main } : { otpRequestId }),
     contactWhatsAppPhone: form.whatsappSame ? form.mobile : form.whatsapp,
     ...(form.billingEmail.trim() ? { billingEmail: form.billingEmail.trim() } : {}),
     heardFrom: form.heardFrom,
@@ -247,7 +247,7 @@ export function businessBody(
             contactPersonName: b.contactName.trim(),
             contactPersonRole: b.contactRole,
             contactPersonPhone: b.mobile,
-            ...(proofs?.branches[i] ? { numberProofId: proofs.branches[i] } : { otpRequestId: branchOtps[i] }),
+            ...(proofs?.branches[i] ? { proofMethod: proofs.branches[i] } : { otpRequestId: branchOtps[i] }),
           })),
         }
       : {}),

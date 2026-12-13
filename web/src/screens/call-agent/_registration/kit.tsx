@@ -98,8 +98,9 @@ export interface MobileState {
   requestId: string | null;
   verifiedAt: string | null;
   /**
-   * NO_CODE_PROOF only (13 Dec 2026): the number was proved without a code. `requestId` then holds the
-   * proof id (so "checked" still reads the same), and Save sends it as `numberProofId`, never as a code.
+   * NO_CODE_PROOF only (13 Dec 2026): the number was proved without a code. `requestId` then holds a
+   * marker (so "checked" still reads the same), and Save sends `proofMethod`, never a code; the server
+   * checks the proof again when it saves.
    */
   proof?: ProvedNumber | null;
 }
@@ -112,10 +113,10 @@ export function linkTarget(mobile: string, whatsapp?: { same: boolean; value: st
 
 /** What goes with Save in place of `otpRequestId` when the number was proved without a code. */
 export function proofBody(body: Record<string, unknown>, mobile: MobileState): Record<string, unknown> {
-  if (!mobile.proof || !mobile.proof.proofId) return body;
+  if (!mobile.proof || !mobile.proof.method) return body;
   const rest: Record<string, unknown> = { ...body };
   delete rest.otpRequestId;
-  rest.numberProofId = mobile.proof.proofId;
+  rest.proofMethod = mobile.proof.method;
   return rest;
 }
 
@@ -282,7 +283,7 @@ function NoCodeMobile({
         linkPhone={target}
         purpose={purpose as ProofPurpose}
         onProven={(p) =>
-          onChange({ mobile: value.mobile, requestId: p.proofId ?? `proof:${p.method ?? 'number'}`, verifiedAt: p.provedAt ?? null, proof: p })
+          onChange({ mobile: value.mobile, requestId: `proof:${p.method ?? 'number'}`, verifiedAt: p.provedAt ?? null, proof: p })
         }
       />
     </>

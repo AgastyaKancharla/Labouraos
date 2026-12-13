@@ -87,7 +87,7 @@ export default function RegisterReferral() {
         setDuplicate({ type: 'referral', code });
         return;
       }
-      if (isApiError(e) && (noCode ? /OTP|proof/i : /OTP/i).test(e.message)) setMobile((m) => ({ ...m, requestId: null, verifiedAt: null, proof: null }));
+      if (isApiError(e) && (noCode ? /OTP|proof|proved/i : /OTP/i).test(e.message)) setMobile((m) => ({ ...m, requestId: null, verifiedAt: null, proof: null }));
       setSaveError(isApiError(e) ? e.message : t('error.server'));
     },
   });
