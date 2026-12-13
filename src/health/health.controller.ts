@@ -6,6 +6,7 @@ import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
 import { RbacGuard } from '../common/rbac/rbac.guard';
 import { RequireRoles } from '../common/rbac/roles.decorator';
 import { ProxyCheck, proxyCheckFor } from '../common/http/proxy-check';
+import { noCodeGatesSetting, noCodeProofOn, whatsappDisplayNumber } from '../common/number-proof/no-code-proof';
 import { smsCodesAvailable } from '../common/otp/sms-availability';
 import { cardPaymentsEnabled } from '../modules/payment/card-payments';
 import { safetyListSummary } from '../common/safe-recipients/safe-recipients';
@@ -16,7 +17,16 @@ export class HealthController {
 
   @Get()
   @Public('liveness and readiness probes for the host and monitors')
-  getHealth(): { status: string; upiCollection: string; smsCodes: boolean; cardPayments: boolean; safetyList?: string } {
+  getHealth(): {
+    status: string;
+    upiCollection: string;
+    smsCodes: boolean;
+    cardPayments: boolean;
+    noCodeProof?: boolean;
+    noCodeGates?: string[];
+    whatsappNumber?: string;
+    safetyList?: string;
+  } {
     // Cheap liveness probe with NO external dependency checks.
     // Pointed to by Render's healthCheckPath so container boot and deploys never gate on dependency reachability.
     const configured = Boolean(process.env.COMPANY_UPI_VPA?.trim() && process.env.COMPANY_UPI_PAYEE_NAME?.trim());
@@ -29,6 +39,10 @@ export class HealthController {
       // screens only while SMS is on, and "Pay by card" only while a card gateway is set up.
       smsCodes: smsCodesAvailable(),
       cardPayments: cardPaymentsEnabled(),
+      // Number proof instead of codes (NO_CODE_PROOF; noCodeGates empty = every gate) and Laboura's WhatsApp number for "Send Hi".
+      // Present only while the setting is on (absent = off), so with NO_CODE_PROOF=off the answer is exactly what it was.
+      ...(noCodeProofOn() ? { noCodeProof: true, noCodeGates: noCodeGatesSetting() } : {}),
+      ...(whatsappDisplayNumber() ? { whatsappNumber: whatsappDisplayNumber() as string } : {}),
       ...(safetyList ? { safetyList } : {}),
     };
   }

@@ -18,6 +18,9 @@ import { vendorModeOf } from '../otp/otp-test-mode';
 export const NO_CODE_PROOF_ENV = 'NO_CODE_PROOF';
 export const NO_CODE_GATES_ENV = 'NO_CODE_GATES';
 
+/** Laboura's own WhatsApp number as people type it into WhatsApp ("Send Hi" button, wa.me link). A public number, not a secret. */
+export const WHATSAPP_DISPLAY_NUMBER_ENV = 'WHATSAPP_DISPLAY_NUMBER';
+
 /** The gates a code can be replaced at. */
 export const NO_CODE_GATE_NAMES = ['agent_form', 'link_page', 'agreement', 'vacancy', 'partner'] as const;
 export type NoCodeGate = (typeof NO_CODE_GATE_NAMES)[number];
@@ -57,6 +60,9 @@ export function assertNoCodeProofSafe(env: NodeJS.ProcessEnv = process.env): voi
   if (setting === 'bad') {
     throw new Error(`${NO_CODE_PROOF_ENV} must be on or off (it is "${env[NO_CODE_PROOF_ENV]}"). Unset means off.`);
   }
+  if ((env[WHATSAPP_DISPLAY_NUMBER_ENV] ?? '').trim() && !whatsappDisplayNumber(env)) {
+    throw new Error(`${WHATSAPP_DISPLAY_NUMBER_ENV} must be an Indian mobile number (10 digits, or 91 and 10 digits).`);
+  }
   const unknown = namedGates(env).filter((name) => !(NO_CODE_GATE_NAMES as readonly string[]).includes(name));
   if (unknown.length > 0) {
     throw new Error(`${NO_CODE_GATES_ENV} names a gate that does not exist: ${unknown.join(', ')}. Use ${NO_CODE_GATE_NAMES.join(', ')}.`);
@@ -67,4 +73,16 @@ export function assertNoCodeProofSafe(env: NodeJS.ProcessEnv = process.env): voi
         'no number could ever be proved. Set WHATSAPP_PROVIDER_MODE=meta and TELEPHONY_PROVIDER_MODE=telecmi, or set NO_CODE_PROOF=off.',
     );
   }
+}
+
+/** The gates that currently use number proof, for GET /health (empty array = every gate when on; also empty when off). */
+export function noCodeGatesSetting(env: NodeJS.ProcessEnv = process.env): string[] {
+  return rawSetting(env) === 'on' ? namedGates(env) : [];
+}
+
+/** Laboura's WhatsApp number as digits with the country code (91 and 10 digits), or null when it is not set. */
+export function whatsappDisplayNumber(env: NodeJS.ProcessEnv = process.env): string | null {
+  const digits = (env[WHATSAPP_DISPLAY_NUMBER_ENV] ?? '').replace(/\D/g, '');
+  const ten = digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits.length === 10 ? digits : '';
+  return /^[6-9]\d{9}$/.test(ten) ? `91${ten}` : null;
 }
