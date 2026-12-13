@@ -6,7 +6,7 @@ import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { PublicLinkStoreService } from '../../common/public-link-store.service';
 import { MessagingService } from '../message/messaging.service';
-import { NumberProofService, PagePassService, type PagePassState } from '../../common/number-proof';
+import { NumberProofService, PagePassService } from '../../common/number-proof';
 import { withIssuedLinkToken } from '../../test-support/issued-link-token';
 import { jobSeekerTermsHash } from '../../test-support/terms-hash';
 import { seedOwnerPhotos } from '../../test-support/owner-photos';
@@ -17,24 +17,37 @@ import { AGREEMENT_DOCUMENT_STORAGE, MemoryAgreementDocumentStorage } from './ag
  * NO_CODE_PROOF (owner decision, 13 Dec 2026), PR B1: the link pages (registration, agreement, partner terms) use the
  * page gate instead of the code, save the proof with every tick, name the signing honestly, and the codes that never
  * switch (payout details, the other-payer page, the partner's payout step) still ask for one with the setting on.
- * The page gate and the proof lookup are stubbed here: their own tests are builder A's.
+ * The page gate and the proof lookup are builder A's real services (nothing stubbed): a person's "Hi" is an inbound
+ * WhatsApp message stored the way the inbox stores it, a recorded call is an answered CallRecord of the agent.
  */
 describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let admit: jest.SpyInstance;
-  let proofOnFile: jest.SpyInstance;
+  let proofs: NumberProofService;
   let sendPrefer: jest.SpyInstance;
   let agentToken = '';
-  let gateState: PagePassState = 'open';
-  let gatePass: string | undefined;
+  const hiPhones: string[] = [];
+  let hiCount = 0;
   const savedEnv = { on: process.env.NO_CODE_PROOF, gates: process.env.NO_CODE_GATES };
   const suffix = Date.now().toString().slice(-7);
   const ids = { staff: '', seekers: [] as string[], business: '', referral: '', extraBusinesses: [] as string[] };
   const WHATSAPP = `+9195${suffix}1`.slice(0, 13);
   const server = () => app.getHttpServer();
   const auth = () => ({ Authorization: `Bearer ${agentToken}` });
-  const PROOF = { id: 'proof-1', method: 'whatsapp_inbound' as const, label: 'x', proofRef: 'wamid.TEST123', provedAt: new Date(), phoneLast4: '5551' };
+  const savedWhatsappNumber = process.env.WHATSAPP_DISPLAY_NUMBER;
+
+  /** The person's "Hi": an inbound WhatsApp message from this number, stored the way the inbox stores it. Returns its message id. */
+  async function sayHi(phone: string, agoMs = 60_000): Promise<string> {
+    const conversation = await prisma.whatsAppConversation.upsert({ where: { phone }, update: {}, create: { phone, status: 'open' } });
+    hiPhones.push(phone);
+    hiCount += 1;
+    const id = `wamid.nc.${suffix}.${hiCount}`;
+    await prisma.whatsAppMessage.create({
+      data: { conversationId: conversation.id, direction: 'in', kind: 'text', body: 'Hi', providerMessageId: id, status: 'received', createdAt: new Date(Date.now() - agoMs) },
+    });
+    return id;
+  }
 
   async function lead(n: number, extra: { whatsappPhone?: string } = {}) {
     const seeker = await prisma.jobSeeker.create({
@@ -58,8 +71,8 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
-    admit = jest.spyOn(app.get(PagePassService), 'admit').mockImplementation(async () => ({ state: gateState, ...(gatePass ? { pass: gatePass } : {}) }));
-    proofOnFile = jest.spyOn(app.get(NumberProofService), 'proofOnFile').mockImplementation(async () => ({ proved: true, proof: PROOF }));
+    admit = jest.spyOn(app.get(PagePassService), 'admitWithProof');
+    proofs = app.get(NumberProofService);
     sendPrefer = jest.spyOn(app.get(MessagingService), 'sendPreferWhatsApp');
     const staff = await prisma.staff.create({
       data: { code: `NCCA-${suffix}`, name: 'NC Agent', email: `nc_${suffix}@laboura.local`, passwordHash: 'hash', role: 'call_agent', city: 'Bengaluru' },
@@ -81,18 +94,22 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
   });
 
   beforeEach(() => {
-    gateState = 'open';
-    gatePass = undefined;
     admit.mockClear();
-    proofOnFile.mockClear();
     sendPrefer.mockClear();
+    if (savedWhatsappNumber === undefined) delete process.env.WHATSAPP_DISPLAY_NUMBER; else process.env.WHATSAPP_DISPLAY_NUMBER = savedWhatsappNumber;
   });
 
   afterAll(async () => {
     if (savedEnv.on === undefined) delete process.env.NO_CODE_PROOF; else process.env.NO_CODE_PROOF = savedEnv.on;
     if (savedEnv.gates === undefined) delete process.env.NO_CODE_GATES; else process.env.NO_CODE_GATES = savedEnv.gates;
     try {
-      const subjects = [...ids.seekers, ids.business, ids.referral];
+      const subjects = [...ids.seekers, ids.business, ids.referral, ...ids.extraBusinesses];
+      const linkRows = await prisma.publicLink.findMany({ where: { subjectId: { in: subjects } }, select: { id: true } });
+      await prisma.publicLinkPass.deleteMany({ where: { linkId: { in: linkRows.map((l) => l.id) } } }).catch(() => undefined);
+      await prisma.phoneProof.deleteMany({ where: { subjectId: { in: subjects } } }).catch(() => undefined);
+      const conversations = await prisma.whatsAppConversation.findMany({ where: { phone: { in: hiPhones } }, select: { id: true } });
+      await prisma.whatsAppConversation.deleteMany({ where: { id: { in: conversations.map((c) => c.id) } } }).catch(() => undefined);
+      await prisma.callRecord.deleteMany({ where: { staffId: ids.staff } }).catch(() => undefined);
       await prisma.consent.deleteMany({ where: { subjectId: { in: subjects } } }).catch(() => undefined);
       await prisma.legalAcceptance.deleteMany({ where: { subjectId: { in: subjects } } }).catch(() => undefined);
       await prisma.businessAgreement.deleteMany({ where: { businessId: ids.business } }).catch(() => undefined);
@@ -138,27 +155,29 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
     it('opens on the gate with no code, saves the proof on every tick, and never reads a code', async () => {
       const seeker = await lead(3);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post('/consent/links').set(auth()).send({ jobSeekerId: seeker.id }).expect(201));
-      gatePass = 'new-pass-1';
-      const status = await request(server()).get(`/registration/${token}/status`).set('x-page-pass', 'old').expect(200);
-      expect(status.body.pageGate).toEqual({ state: 'open', pass: 'new-pass-1' });
-      expect(admit).toHaveBeenCalledWith(expect.objectContaining({ gate: 'link_page', subjectType: 'job_seeker', subjectId: seeker.id, pass: 'old' }));
-      gatePass = undefined;
-      const details = await request(server()).get(`/consent/${token}`).set('Accept', 'application/json').expect(200);
-      expect(details.body).toMatchObject({ subjectType: 'job_seeker', otpRequired: false, pageGate: { state: 'open' } });
+      const wamid = await sayHi(seeker.phone);
+      const status = await request(server()).get(`/registration/${token}/status`).expect(200);
+      expect(status.body.pageGate).toMatchObject({ state: 'open', pass: expect.stringMatching(/^[0-9a-f]{64}$/) });
+      expect(admit).toHaveBeenCalledWith(expect.objectContaining({ gate: 'link_page', subjectType: 'job_seeker', subjectId: seeker.id }));
+      const pass = status.body.pageGate.pass as string;
+      // The same browser comes back with its pass: still open, and no second pass is handed out.
+      const again = await request(server()).get(`/consent/${token}`).set('Accept', 'application/json').set('x-page-pass', pass).expect(200);
+      expect(again.body).toMatchObject({ subjectType: 'job_seeker', otpRequired: false, pageGate: { state: 'open' } });
+      expect(again.body.pageGate.pass).toBeUndefined();
 
-      const submit = await request(server()).post('/consent/submit').set('User-Agent', 'TestPhone/1.0').set('x-page-pass', 'p').send({
+      const submit = await request(server()).post('/consent/submit').set('User-Agent', 'TestPhone/1.0').set('x-page-pass', pass).send({
         token, purposes: [...JOB_SEEKER_REQUIRED_CONSENT_PURPOSES], language: 'en', textHash: await jobSeekerTermsHash(app, 'en'),
       });
       expect(submit.status).toBe(201);
       const consents = await prisma.consent.findMany({ where: { subjectId: seeker.id } });
       expect(consents.length).toBe(JOB_SEEKER_REQUIRED_CONSENT_PURPOSES.length);
       for (const c of consents) {
-        expect(c).toMatchObject({ otpRequestId: null, proofMethod: 'whatsapp_inbound', proofRef: 'wamid.TEST123', proofPhoneLast4: '5551', proofDevice: 'TestPhone/1.0' });
+        expect(c).toMatchObject({ otpRequestId: null, proofMethod: 'whatsapp_inbound', proofRef: wamid, proofPhoneLast4: seeker.phone.slice(-4), proofDevice: 'TestPhone/1.0' });
         expect(c.proofLinkId).toBeTruthy();
         expect(c.proofIpHash).toMatch(/^[0-9a-f]{64}$/);
       }
       const acceptance = await prisma.legalAcceptance.findFirst({ where: { subjectId: seeker.id, documentKey: 'job_seeker_terms' } });
-      expect(acceptance).toMatchObject({ otpRequestId: null, proofMethod: 'whatsapp_inbound', proofRef: 'wamid.TEST123', proofPhoneLast4: '5551', version: expect.any(String), textHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
+      expect(acceptance).toMatchObject({ otpRequestId: null, proofMethod: 'whatsapp_inbound', proofRef: wamid, proofPhoneLast4: seeker.phone.slice(-4), version: expect.any(String), textHash: expect.stringMatching(/^[0-9a-f]{64}$/) });
       expect(acceptance?.proofLinkId).toBeTruthy();
       expect(acceptance?.acceptedAt).toBeInstanceOf(Date);
     });
@@ -166,9 +185,9 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
     it('with no proof on file the page is closed: only the masked number and what to do, and a tick is refused (403, nothing saved)', async () => {
       const seeker = await lead(4);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post('/consent/links').set(auth()).send({ jobSeekerId: seeker.id }).expect(201));
-      gateState = 'send_hi';
+      process.env.WHATSAPP_DISPLAY_NUMBER = '9876543210';
       const status = await request(server()).get(`/registration/${token}/status`).expect(200);
-      expect(status.body.pageGate).toEqual({ state: 'send_hi' });
+      expect(status.body.pageGate).toEqual({ state: 'send_hi', whatsappNumber: '919876543210' });
       const details = await request(server()).get(`/consent/${token}`).set('Accept', 'application/json').expect(200);
       expect(details.body).toMatchObject({ pageClosed: true, otpRequired: false, pageGate: { state: 'send_hi' } });
       expect(JSON.stringify(details.body)).not.toContain(seeker.phone);
@@ -186,15 +205,21 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
     it('a third browser is refused with its own state', async () => {
       const seeker = await lead(5);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post('/consent/links').set(auth()).send({ jobSeekerId: seeker.id }).expect(201));
-      gateState = 'too_many_browsers';
+      await sayHi(seeker.phone);
+      for (let browser = 0; browser < 2; browser += 1) {
+        const open = await request(server()).get(`/registration/${token}/status`).expect(200);
+        expect(open.body.pageGate.state).toBe('open');
+      }
+      const third = await request(server()).get(`/registration/${token}/status`).expect(200);
+      expect(third.body.pageGate).toEqual({ state: 'too_many_browsers' });
       const step = await request(server()).get(`/registration/${token}/terms`).query({ requestId: 'page-pass' }).expect(403);
       expect(step.body).toMatchObject({ code: 'NUMBER_NOT_PROVED', pageGate: { state: 'too_many_browsers' } });
     });
 
-    it('the proof must be on file, not just an open page: no proof, no tick', async () => {
+    it('a "Hi" that is too old proves nothing: the page stays closed and no tick is saved', async () => {
       const seeker = await lead(6);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post('/consent/links').set(auth()).send({ jobSeekerId: seeker.id }).expect(201));
-      proofOnFile.mockResolvedValueOnce({ proved: false, reason: 'none' });
+      await sayHi(seeker.phone, 25 * 3_600_000);
       const submit = await request(server()).post('/consent/submit').send({
         token, purposes: [...JOB_SEEKER_REQUIRED_CONSENT_PURPOSES], language: 'en', textHash: await jobSeekerTermsHash(app, 'en'),
       });
@@ -203,8 +228,55 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
     });
   });
 
+  describe('a link sent to a separate WhatsApp number', () => {
+    it('a "Hi" from the main phone does not open it; a "Hi" from the WhatsApp number does', async () => {
+      const wa = `+9196${suffix}8`.slice(0, 13);
+      const seeker = await lead(8, { whatsappPhone: wa });
+      const { token } = await withIssuedLinkToken(app, () => request(server()).post('/consent/links').set(auth()).send({ jobSeekerId: seeker.id }).expect(201));
+      await sayHi(seeker.phone);
+      const closed = await request(server()).get(`/registration/${token}/status`).expect(200);
+      expect(closed.body.pageGate.state).toBe('send_hi');
+      const wamid = await sayHi(wa);
+      const open = await request(server()).get(`/registration/${token}/status`).expect(200);
+      expect(open.body.pageGate.state).toBe('open');
+      const submit = await request(server()).post('/consent/submit').set('x-page-pass', open.body.pageGate.pass).send({
+        token, purposes: [...JOB_SEEKER_REQUIRED_CONSENT_PURPOSES], language: 'en', textHash: await jobSeekerTermsHash(app, 'en'),
+      });
+      expect(submit.status).toBe(201);
+      const consent = await prisma.consent.findFirstOrThrow({ where: { subjectId: seeker.id } });
+      expect(consent).toMatchObject({ proofMethod: 'whatsapp_inbound', proofRef: wamid, proofPhoneLast4: wa.slice(-4) });
+    });
+
+    it('a recorded call on the main phone, linked to this person, also opens it and is saved as a recorded call', async () => {
+      const wa = `+9196${suffix}9`.slice(0, 13);
+      const seeker = await lead(9, { whatsappPhone: wa });
+      const { token } = await withIssuedLinkToken(app, () => request(server()).post('/consent/links').set(auth()).send({ jobSeekerId: seeker.id }).expect(201));
+      const callCode = `NC-CALL-${suffix}`;
+      const call = await prisma.callRecord.create({
+        data: {
+          code: callCode, provider: 'mock', providerCallId: callCode, direction: 'outbound', staffId: ids.staff, providerStatus: 'completed',
+          answered: true, answeredAt: new Date(Date.now() - 60_000), customerPhoneHash: proofs.hashPhone(seeker.phone),
+        },
+      });
+      const checked = await proofs.checkCall(ids.staff, seeker.phone);
+      expect(checked.proved).toBe(true);
+      if (!checked.proved) return;
+      await proofs.linkRow(checked.proof, { subjectType: 'job_seeker', subjectId: seeker.id });
+      const open = await request(server()).get(`/registration/${token}/status`).expect(200);
+      expect(open.body.pageGate.state).toBe('open');
+      const submit = await request(server()).post('/consent/submit').set('x-page-pass', open.body.pageGate.pass).send({
+        token, purposes: [...JOB_SEEKER_REQUIRED_CONSENT_PURPOSES], language: 'en', textHash: await jobSeekerTermsHash(app, 'en'),
+      });
+      expect(submit.status).toBe(201);
+      const consent = await prisma.consent.findFirstOrThrow({ where: { subjectId: seeker.id } });
+      expect(consent).toMatchObject({ proofMethod: 'recorded_call', proofRef: call.id, proofPhoneLast4: seeker.phone.slice(-4) });
+    });
+  });
+
   describe('the business agreement', () => {
     it('signs with no code: honest audit name, no OTP line in the signed copy, proof saved, receipt text pending a template', async () => {
+      const business = await prisma.business.findUniqueOrThrow({ where: { id: ids.business } });
+      const wamid = await sayHi(business.phone);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post(`/businesses/${ids.business}/agreement-links`).set(auth()).send({ language: 'en' }).expect(201));
       const sign = await request(server()).post('/consent/submit').set('User-Agent', 'OwnerPhone/2.0').send({
         token, signedName: 'NC Owner', purposes: ['agreement_terms', 'agreement_authority', 'call_recording'],
@@ -212,7 +284,7 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
       expect(sign.status).toBe(201);
       expect(admit).toHaveBeenCalledWith(expect.objectContaining({ gate: 'agreement', subjectType: 'business', subjectId: ids.business }));
       const agreement = await prisma.businessAgreement.findFirstOrThrow({ where: { businessId: ids.business } });
-      expect(agreement).toMatchObject({ otpRequestId: null, proofMethod: 'whatsapp_inbound', proofRef: 'wamid.TEST123', proofPhoneLast4: '5551', proofDevice: 'OwnerPhone/2.0' });
+      expect(agreement).toMatchObject({ otpRequestId: null, proofMethod: 'whatsapp_inbound', proofRef: wamid, proofPhoneLast4: business.phone.slice(-4), proofDevice: 'OwnerPhone/2.0' });
       expect(agreement.proofLinkId).toBeTruthy();
       const copy = String((await app.get(AGREEMENT_DOCUMENT_STORAGE as never as new () => MemoryAgreementDocumentStorage).get(agreement.documentStoragePath)) ?? '');
       const record = copy.slice(copy.indexOf('lb-legal__record'));
@@ -239,7 +311,6 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
       ids.extraBusinesses.push(other.id);
       await seedOwnerPhotos(prisma, other.id);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post(`/businesses/${other.id}/agreement-links`).set(auth()).send({ language: 'en' }).expect(201));
-      gateState = 'send_hi';
       const details = await request(server()).get(`/consent/${token}`).set('Accept', 'application/json').expect(200);
       expect(details.body).toMatchObject({ pageClosed: true, subjectType: 'business' });
       expect(details.body.businessName).toBeUndefined();
@@ -252,6 +323,8 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
 
   describe('the partner terms link', () => {
     it('opens and signs on the gate; the payout step still needs a real code', async () => {
+      const referral = await prisma.referral.findUniqueOrThrow({ where: { id: ids.referral } });
+      await sayHi(referral.phone);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post(`/referrals/${ids.referral}/terms-links`).set(auth()).send({ language: 'en' }).expect(201));
       const status = await request(server()).get(`/referral-registration/${token}/status`).expect(200);
       expect(status.body).toMatchObject({ otpRequired: false, pageGate: { state: 'open' } });
@@ -259,7 +332,7 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
       const sign = await request(server()).post('/consent/submit').send({ token, purposes: ['agreement_terms', 'call_recording', 'aadhaar_verification'] });
       expect(sign.status).toBe(201);
       const consent = await prisma.consent.findFirstOrThrow({ where: { subjectId: ids.referral, purpose: 'agreement_terms' } });
-      expect(consent).toMatchObject({ otpRequestId: null, proofMethod: 'whatsapp_inbound' });
+      expect(consent).toMatchObject({ otpRequestId: null, proofMethod: 'whatsapp_inbound', proofPhoneLast4: referral.phone.slice(-4) });
       const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'referral_terms_signed', entityCode: `RF-NC-${suffix}` } });
       expect(JSON.stringify(audit)).not.toMatch(/OTP|otpRequestId/);
       // Payout details keep their code (never switchable): no code, no payout details.
@@ -307,7 +380,7 @@ describe('NO_CODE_PROOF=off (default): link pages and links behave exactly as be
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
-    admit = jest.spyOn(app.get(PagePassService), 'admit');
+    admit = jest.spyOn(app.get(PagePassService), 'admitWithProof');
     const staff = await prisma.staff.create({
       data: { code: `NCOFF-${suffix}`, name: 'NC Off Agent', email: `ncoff_${suffix}@laboura.local`, passwordHash: 'hash', role: 'call_agent', city: 'Bengaluru' },
     });
