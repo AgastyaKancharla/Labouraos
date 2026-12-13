@@ -233,14 +233,15 @@ export class NumberProofService {
    */
   async countLookupOnce(actor: { id: string; role?: string }, purpose: string, phone: string, now: Date = new Date()): Promise<void> {
     if (!this.audit) return;
-    const screen = `number_proof_${purpose}`;
+    // The same number is told apart from another by the keyed hash of the FULL number, never by its last 4 digits (two numbers can
+    // share those): the hash (cut to 24 characters, not a number) is part of the audit row's screen name.
+    const screen = `number_proof_${purpose}:${this.hashPhone(phone).slice(0, 24)}`;
     const already = await this.prisma.auditLog.findFirst({
       where: {
         actorId: actor.id,
         action: FULL_NUMBER_SEARCH_ACTION,
         entityCode: screen,
         createdAt: { gte: new Date(now.getTime() - CALL_PROOF_WINDOW_MS) },
-        after: { path: ['phoneLast4'], equals: phoneLast4(phone) },
       },
       select: { id: true },
     });

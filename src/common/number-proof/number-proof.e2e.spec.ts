@@ -527,9 +527,35 @@ describe('Number proof instead of codes (NO_CODE_PROOF): service, page gate, rou
       }
       const rows = await prisma.auditLog.findMany({ where: { actorId: agent.id, action: 'search.full_number' } });
       expect(rows).toHaveLength(1);
-      expect(rows[0].entityCode).toBe('number_proof_business');
+      expect(rows[0].entityCode).toBe(`number_proof_business:${proofs.hashPhone(phone).slice(0, 24)}`);
+      expect(rows[0].entityCode).not.toContain(phone.replace('+91', ''));
       expect(JSON.stringify(rows[0].after)).toContain(phone.slice(-4));
       expect(JSON.stringify(rows[0].after)).not.toContain(phone.replace('+91', ''));
+    });
+
+    it('two different numbers that share their last 4 digits both count against the shared limit', async () => {
+      const agent = await makeStaff('call_agent');
+      on();
+      const first = newPhone();
+      // Same last 4 digits, different number (one digit changed in the middle).
+      const sameTail = `${first.slice(0, 6)}${first[6] === '9' ? '8' : '9'}${first.slice(7)}`;
+      expect(sameTail.slice(-4)).toBe(first.slice(-4));
+      expect(sameTail).not.toBe(first);
+      phones.push(sameTail);
+      const post = (phone: string) => request(app.getHttpServer()).post('/number-proof/check').set('Authorization', bearer(agent)).send({ phone, purpose: 'job_seeker' });
+      await post(first).expect(201);
+      await post(sameTail).expect(201);
+      await post(first).expect(201);
+      await post(sameTail).expect(201);
+      const rows = await prisma.auditLog.findMany({ where: { actorId: agent.id, action: 'search.full_number' } });
+      expect(rows).toHaveLength(2);
+      expect(new Set(rows.map((r) => r.entityCode)).size).toBe(2);
+      // At the hourly limit a new number is refused with 429, a number already counted still works.
+      await prisma.auditLog.deleteMany({ where: { actorId: agent.id, action: 'search.full_number' } });
+      for (let i = 0; i < 30; i += 1) {
+        await prisma.auditLog.create({ data: { code: `NP-LIM-${stamp}-${i}`, actorId: agent.id, action: 'search.full_number', entityType: 'search', entityCode: `number_proof_x:${i}`, after: { phoneLast4: '0000' }, changedFields: [] } });
+      }
+      await post(newPhone()).expect(429);
     });
   });
 });
