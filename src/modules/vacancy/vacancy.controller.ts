@@ -131,7 +131,7 @@ export class VacancyController {
   @RequirePermission('vacancy', 'write')
   async confirm(
     @Param('id') id: string,
-    @Body() body: { otpRequestId?: string; code?: string; method?: string },
+    @Body() body: { otpRequestId?: string; code?: string; method?: string; acceptBelowMinimum?: unknown; note?: unknown; callRecordId?: unknown },
     @Req() req: Request & { user: JwtPayload },
   ) {
     return this.confirmationService.confirmWithCode(id, body ?? {}, { id: req.user.sub, role: req.user.role });
