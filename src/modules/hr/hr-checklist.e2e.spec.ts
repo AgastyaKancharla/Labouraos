@@ -243,5 +243,12 @@ describe('HR onboarding and exit checklists (HR wave 3)', () => {
       const board = await request(server()).get('/hr/checklists').query({ list: 'exit' }).set(as('hr')).expect(200);
       expect(board.body.rows.some((r: { id: string }) => r.id === people.field.id)).toBe(false);
     });
+
+    it('after a reactivation and a second exit, an earlier paid settlement does not make the new exit look paid', async () => {
+      await prisma.staffExit.create({ data: { staffId: people.field.id, reasonCategory: 'resignation', noticeDays: 30, lastWorkingDay: daysAgo(1), createdByStaffId: people.hr.id } });
+      const res = await request(server()).get(url('field', 'exit')).set(as('hr')).expect(200);
+      expect(stepOf(res.body, 'final_pay_done').state).toBe('open');
+      expect(res.body.complete).toBe(false);
+    });
   });
 });
