@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
 import HrTraining from './index';
@@ -52,5 +52,23 @@ describe('HR-Training week 1 tab', () => {
     expect(await screen.findByText('Asha K (CA-1)')).toBeInTheDocument();
     expect(screen.getByText('In training')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start week 1' })).toBeInTheDocument();
+  });
+
+  it('the start-week-1 person list holds only call agents and field agents', async () => {
+    mockApi({
+      'GET /hr/training/summary': { overdue: 0, assigned: 0, failed: 0, expired: 0, expiringSoon: 0, completed: 0, behindCourses: [] },
+      'GET /hr/training/courses': { rows: [] },
+      'GET /hr/training/records': { rows: [] },
+      'GET /hr/certifications': { rows: [] },
+      'GET /hr/people': { total: 5, rows: [['p1', 'Asha Call', 'call_agent'], ['p2', 'Ravi Field', 'field_agent'], ['p3', 'Tara Lead', 'team_lead'], ['p4', 'Meera Manager', 'manager'], ['p5', 'Hari HR', 'hr']].map(([id, name, role]) => ({ id, code: id.toUpperCase(), name, role, status: 'active', isIntern: false, joinedOn: null, joiningFile: { required: 1, done: 0 } })) },
+    });
+    signInAs('hr');
+    renderScreen(<HrTraining />, { portal: 'hr', path: '/hr/training' });
+    fireEvent.click(await screen.findByRole('tab', { name: 'Week 1' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Start week 1' }));
+    const picker = await screen.findByRole('combobox', { name: 'New call or field agent' });
+    expect(await within(picker).findByRole('option', { name: /Asha Call/ })).toBeInTheDocument();
+    expect(within(picker).getByRole('option', { name: /Ravi Field/ })).toBeInTheDocument();
+    for (const name of [/Tara Lead/, /Meera Manager/, /Hari HR/]) expect(within(picker).queryByRole('option', { name })).toBeNull();
   });
 });

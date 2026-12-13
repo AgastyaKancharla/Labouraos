@@ -13,6 +13,9 @@ import { useScreenPath } from '../../../portals/PortalContext';
 import { PersonPicker } from '../_kit/PersonPicker';
 import { PHASE_NAME, TRACK_NAME, type CertificationRow } from '../_kit/certification';
 
+/** Week 1 is only for these two roles (the server refuses anyone else). */
+const WEEK1_ROLES = ['call_agent', 'field_agent'] as const;
+
 /** The "Week 1" tab of HR-Training: new call and field agents in training or waiting for their test. */
 export function Week1Board() {
   const to = useScreenPath();
@@ -51,7 +54,7 @@ export function Week1Board() {
               start.mutate();
             }}
           >
-            <PersonPicker value={staffId} onChange={setStaffId} label="New call or field agent" />
+            <PersonPicker value={staffId} onChange={setStaffId} label="New call or field agent" roles={WEEK1_ROLES} />
             <DateField label="Training starts on" value={startsOn} onChange={setStartsOn} />
             <Button type="submit" variant="primary" disabled={start.isPending || !staffId || !startsOn}>
               Start week 1
