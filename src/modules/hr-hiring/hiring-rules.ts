@@ -31,6 +31,12 @@ export const REASON_CATEGORIES = ['not_suitable_skills', 'not_suitable_communica
 export const INTERVIEW_KINDS = ['screen', 'voice', 'mock_call', 'field_roleplay', 'manager', 'ceo'] as const;
 export const INTERVIEW_RESULTS = ['go', 'no_go', 'hold'] as const;
 
+/**
+ * Who may be chosen as the interviewer of a round. The kit says "Manager or CEO" for its last round, so the CEO is on the list
+ * even though the CEO is not in the HR people list. The scheduling check and the interviewer picker both read this one list.
+ */
+export const INTERVIEWER_ROLES = ['ceo', 'manager', 'team_lead', 'hr', 'call_agent', 'field_agent'] as const;
+
 /** The scorecard: each question is scored 1 to 5, keyed by question (same idea as the call quality form). */
 export const SCORE_QUESTIONS = ['communication', 'role_understanding', 'attitude', 'reliability', 'problem_solving'] as const;
 

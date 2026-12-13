@@ -184,4 +184,38 @@ describe('HR-Person', () => {
     expect(await screen.findByText('Menstrual leave: not declared')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Record on request' })).toBeInTheDocument();
   });
+
+  it('rejecting a paper asks for the reason in a form on the page, not a browser box, and checks the reason', async () => {
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('typed in a browser box');
+    const api = mockApi({ 'GET /hr/people/p1': person(), 'PUT /hr/people/p1/documents/pan_card': person() });
+    open();
+    const mark = await screen.findByRole('combobox', { name: 'Mark PAN card copy' });
+    await userEvent.selectOptions(mark, 'rejected');
+    expect(prompt).not.toHaveBeenCalled();
+    const form = await screen.findByRole('dialog');
+    expect(within(form).getByText(/why is it rejected/)).toBeInTheDocument();
+    // an empty reason is refused here, nothing is sent
+    await userEvent.click(within(form).getByRole('button', { name: 'Reject paper' }));
+    expect(await within(form).findByText('Write a short reason before saving')).toBeInTheDocument();
+    expect(api.calls('PUT /hr/people/p1/documents/pan_card')).toHaveLength(0);
+    await userEvent.type(within(form).getByLabelText(/Reason/), 'Photo is blurred');
+    await userEvent.click(within(form).getByRole('button', { name: 'Reject paper' }));
+    await waitFor(() => expect(api.calls('PUT /hr/people/p1/documents/pan_card')).toHaveLength(1));
+    expect(api.calls('PUT /hr/people/p1/documents/pan_card')[0]?.body).toEqual({ status: 'rejected', note: 'Photo is blurred', expiresOn: null });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    prompt.mockRestore();
+  });
+
+  it('cancelling the reason form sends nothing, and a mark with no question (checked) is sent at once', async () => {
+    const api = mockApi({ 'GET /hr/people/p1': person(), 'PUT /hr/people/p1/documents/pan_card': person() });
+    open();
+    const mark = await screen.findByRole('combobox', { name: 'Mark PAN card copy' });
+    await userEvent.selectOptions(mark, 'rejected');
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.calls('PUT /hr/people/p1/documents/pan_card')).toHaveLength(0);
+    await userEvent.selectOptions(mark, 'verified');
+    await waitFor(() => expect(api.calls('PUT /hr/people/p1/documents/pan_card')).toHaveLength(1));
+    expect(api.calls('PUT /hr/people/p1/documents/pan_card')[0]?.body).toEqual({ status: 'verified', note: null, expiresOn: null });
+  });
 });

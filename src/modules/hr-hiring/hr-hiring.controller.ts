@@ -67,6 +67,13 @@ export class HrHiringController {
     return this.hiring.phoneCheck(body, this.actor(req));
   }
 
+  /** Who the interviewer picker offers (HR and the CEO only; the CEO is on it for the "Manager or CEO" round). */
+  @Get('interviewers')
+  @RequireRoles('hr', 'ceo')
+  interviewers() {
+    return this.hiring.interviewers();
+  }
+
   @Get('kits')
   @RequireRoles('hr', 'ceo')
   kits() {

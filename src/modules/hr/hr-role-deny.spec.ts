@@ -125,6 +125,7 @@ const ADMITTED = [
   'POST /hr/hiring/candidates',
   'POST /hr/hiring/candidates/phone-check',
   'GET /hr/hiring/kits',
+  'GET /hr/hiring/interviewers',
   'GET /hr/hiring/candidates/:id',
   'PUT /hr/hiring/candidates/:id/track',
   'PUT /hr/hiring/candidates/:id/consent',

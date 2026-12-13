@@ -275,6 +275,32 @@ describe('HR hiring pipeline (HR wave 4)', () => {
       await move('selected').expect(200);
     });
 
+    it('the CEO can be the interviewer of the "Manager or CEO" round; the picker lists exactly who the check accepts', async () => {
+      const id = await makeCandidate('field_agent');
+      const round4 = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ roundNo: 4, interviewerStaffId: people.ceo.id, scheduledAt: past() }).expect(201);
+      expect(round4.body).toMatchObject({ kind: 'manager', interviewerStaffId: people.ceo.id });
+      const manager = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ kind: 'manager', interviewerStaffId: people.manager.id, scheduledAt: past() }).expect(201);
+      expect(manager.body.interviewerStaffId).toBe(people.manager.id);
+      // Finance does not interview, and a person who has left is refused with a plain reason.
+      const finance = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ kind: 'voice', interviewerStaffId: people.finance.id, scheduledAt: past() }).expect(400);
+      expect(finance.body.message).toMatch(/cannot be an interviewer/);
+      const left = await makeStaff('team_lead', 'left_lead');
+      await prisma.staff.update({ where: { id: left.id }, data: { status: 'deactivated' } });
+      const gone = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ kind: 'voice', interviewerStaffId: left.id, scheduledAt: past() }).expect(400);
+      expect(gone.body.message).toMatch(/has left/);
+      for (const key of ['hr', 'ceo']) {
+        const list = await request(server()).get('/hr/hiring/interviewers').set(as(key)).expect(200);
+        const ids = (list.body.rows as { id: string; role: string }[]).map((r) => r.id);
+        expect(ids).toEqual(expect.arrayContaining([people.ceo.id, people.manager.id, people.team_lead.id, people.hr.id, people.agent.id, people.field.id]));
+        expect(ids).not.toContain(people.finance.id);
+        expect(ids).not.toContain(left.id);
+        expect(Object.keys((list.body.rows as Record<string, unknown>[])[0]).sort()).toEqual(['code', 'id', 'name', 'role']);
+      }
+      for (const key of ['manager', 'team_lead', 'agent', 'field', 'finance']) {
+        await request(server()).get('/hr/hiring/interviewers').set(as(key)).expect(403);
+      }
+    });
+
     it('a no go round is final for its number, and the audit rows never hold names or notes', async () => {
       const id = await makeCandidate('call_agent', { track: 'job_seeker' });
       const r1 = await request(server()).post(`/hr/hiring/candidates/${id}/rounds`).set(as('hr')).send({ roundNo: 1, interviewerStaffId: people.hr.id, scheduledAt: past() }).expect(201);

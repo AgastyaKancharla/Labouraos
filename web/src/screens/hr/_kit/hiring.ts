@@ -191,3 +191,8 @@ export const KIND_NAME: Record<string, string> = { screen: 'Phone screen', voice
 export const QUESTION_NAME: Record<string, string> = { communication: 'Communication', role_understanding: 'Understands the role', attitude: 'Attitude', reliability: 'Reliability', problem_solving: 'Problem solving' };
 
 export const OPENING_STATUS_NAME: Record<string, string> = { requested: 'Waiting for the CEO', approved: 'Open', filled: 'Filled', closed: 'Closed' };
+
+/** GET /hr/hiring/interviewers: everyone who can be chosen as an interviewer (the CEO included). */
+export interface HrInterviewersResponse {
+  rows: { id: string; code: string; name: string; role: string }[];
+}
