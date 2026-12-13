@@ -206,12 +206,26 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
       const seeker = await lead(5);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post('/consent/links').set(auth()).send({ jobSeekerId: seeker.id }).expect(201));
       await sayHi(seeker.phone);
+      const passes: string[] = [];
       for (let browser = 0; browser < 2; browser += 1) {
         const open = await request(server()).get(`/registration/${token}/status`).expect(200);
         expect(open.body.pageGate.state).toBe('open');
+        passes.push(open.body.pageGate.pass as string);
       }
       const third = await request(server()).get(`/registration/${token}/status`).expect(200);
       expect(third.body.pageGate).toEqual({ state: 'too_many_browsers' });
+      // A browser that sends its own pass back is the same browser: a refresh (status, details, a step) never takes a new
+      // place, hands out no new pass, and still opens when both places are taken. A forged pass is a third browser.
+      const linkRow = await prisma.publicLink.findFirstOrThrow({ where: { subjectId: seeker.id } });
+      for (const pass of [passes[0], passes[1], passes[0], passes[1]]) {
+        const refresh = await request(server()).get(`/registration/${token}/status`).set('x-page-pass', pass).expect(200);
+        expect(refresh.body.pageGate).toEqual({ state: 'open' });
+        const details = await request(server()).get(`/consent/${token}`).set('Accept', 'application/json').set('x-page-pass', pass).expect(200);
+        expect(details.body.pageGate).toEqual({ state: 'open' });
+      }
+      const forged = await request(server()).get(`/registration/${token}/status`).set('x-page-pass', 'forged').expect(200);
+      expect(forged.body.pageGate).toEqual({ state: 'too_many_browsers' });
+      expect(await prisma.publicLinkPass.count({ where: { linkId: linkRow.id } })).toBe(2);
       const step = await request(server()).get(`/registration/${token}/terms`).query({ requestId: 'page-pass' }).expect(403);
       expect(step.body).toMatchObject({ code: 'NUMBER_NOT_PROVED', pageGate: { state: 'too_many_browsers' } });
     });
