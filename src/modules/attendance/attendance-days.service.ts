@@ -456,7 +456,12 @@ export class AttendanceDaysService {
   /** A day row with its leave kind as this viewer may see it (leave-kind-visibility.ts). */
   maskRow(row: DayRow, viewer: LeaveViewer | null | undefined, ownerId: string): DayRow {
     const leaveKind = shownLeaveKind(row.leaveKind, viewer, ownerId);
-    return leaveKind === row.leaveKind ? row : { ...row, leaveKind };
+    const unapplied = row.approvedLeaveNotApplied;
+    const maskedUnappliedKind = unapplied ? shownLeaveKind(unapplied.kind, viewer, ownerId) : null;
+    const approvedLeaveNotApplied =
+      unapplied && maskedUnappliedKind !== unapplied.kind ? { ...unapplied, kind: maskedUnappliedKind as string } : unapplied;
+    if (leaveKind === row.leaveKind && approvedLeaveNotApplied === row.approvedLeaveNotApplied) return row;
+    return { ...row, leaveKind, approvedLeaveNotApplied };
   }
 
   /** Day rows with the true leave kind: for the tally and nothing that leaves the server. */
