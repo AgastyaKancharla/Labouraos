@@ -88,6 +88,21 @@ export const STAFF_ROLE: Record<string, string> = {
   ceo: 'CEO',
 };
 
+/**
+ * What the Deductions total is made of, so the page never shows a total without its parts (CEO check 13 Dec 2026:
+ * 10.5 loss-of-pay days next to ₹10,846 hid the ₹6,000 for days not on the staff). Only the parts above zero;
+ * the amounts are the sheet's own, nothing is worked out here. A correction and a carry-forward are shown apart.
+ */
+export function deductionParts(r: Pick<SheetRow, 'notEmployedPaise' | 'lossOfPayPaise' | 'shortfallPaise' | 'pfPaise' | 'esiPaise' | 'professionalTaxPaise' | 'lwfPaise'>): { key: string; label: string; paise: number }[] {
+  const statutory = r.pfPaise + r.esiPaise + r.professionalTaxPaise + (r.lwfPaise ?? 0);
+  return [
+    { key: 'not_on_staff', label: 'days not on the staff', paise: r.notEmployedPaise },
+    { key: 'loss_of_pay', label: 'loss of pay', paise: r.lossOfPayPaise },
+    { key: 'shortfall', label: 'short time', paise: r.shortfallPaise },
+    { key: 'statutory', label: 'PF, ESI and tax', paise: statutory },
+  ].filter((p) => p.paise > 0);
+}
+
 /** "2h 49m", "—" for none. */
 export function shortTime(minutes: number): string {
   if (!minutes) return '—';

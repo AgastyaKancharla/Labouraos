@@ -116,6 +116,17 @@ export interface AreaTask {
   stages: Record<string, number>;
 }
 
+/**
+ * The stage filter's wording (CEO check 13 Dec 2026: "Stage A ... Stage E" said nothing). With a kind picked it is
+ * that kind's stage name; with every kind it is the different names, once each ("Profile filled / Business form filled").
+ */
+export function stageFilterLabel(stage: string, kind: string): string {
+  if (stage === 'done') return 'Done';
+  const names = (SIGNUP_KINDS as string[]).includes(kind) ? [STAGE_LABEL[kind as SignupKind][stage]] : SIGNUP_KINDS.map((k) => STAGE_LABEL[k][stage]);
+  const unique = [...new Set(names.filter(Boolean))];
+  return unique.length ? unique.join(' / ') : `Stage ${stage}`;
+}
+
 export function stageText(row: Pick<SignupRow, 'kind' | 'stage'>): string {
   return STAGE_LABEL[row.kind]?.[row.stage] ?? row.stage;
 }

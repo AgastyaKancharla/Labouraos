@@ -2,7 +2,7 @@ import { firstHireBalanceInvoice, firstHireFee, firstHirePaidOutsideAmount, gstI
 import { PlacementService } from '../placement/placement.service';
 import { syncVacancyFill, AUTO_FILLED_REASON } from '../placement/vacancy-fill';
 import { funnelCohort, jobSeekerFunnel } from './job-seeker-funnel';
-import { inPool } from './ceo-job-seekers.service';
+import { CeoJobSeekersService, inPool } from './ceo-job-seekers.service';
 import { CeoBreachService } from './ceo-breach.service';
 import { businessAuditHistoryRow, jobSeekerNameCorrected } from './audit-history';
 import { RetentionService, RETENTION_DRY_RUN_JOB_NAME, RETENTION_JOB_NAME } from '../retention/retention.service';
@@ -202,6 +202,15 @@ describe('CEO phase 2 fixes, 5 Dec 2026', () => {
         payments: { some: { type: { in: ['activation', 'reactivation'] }, status: { in: ['succeeded', 'completed'] } } },
       });
       expect(inPool({} as NodeJS.ProcessEnv)).toMatchObject({ NOT: { code: { startsWith: 'JS-T' } } });
+    });
+
+    it('13 Dec: the in_pool list filter is the same group the "Active in pool" tile counts; "active" stays the wider status list', () => {
+      const seekers = new CeoJobSeekersService({} as never, {} as never, {} as never, {} as never);
+      const query = { range: {}, page: { page: 1, pageSize: 50, skip: 0 } };
+      const pool = seekers['listWhere']({ ...query, status: 'in_pool' }, { maxHits: 3 });
+      expect(pool).toEqual({ AND: [{ anonymisedAt: null }, inPool()] });
+      const wide = seekers['listWhere']({ ...query, status: 'active' }, { maxHits: 3 });
+      expect(wide).toEqual({ AND: [{ anonymisedAt: null }, { status: 'active' }] });
     });
   });
 

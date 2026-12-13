@@ -471,3 +471,31 @@ describe('CEO Expenses (C-Expenses)', () => {
     await waitFor(() => expect(api.calls('PUT /finance/expense-budgets')[0].body).toMatchObject({ month: '2026-10', budgets: { salaries: 42000000, calling: 1500000 } }));
   });
 });
+
+describe('CEO Expenses, nothing entered (13 Dec check)', () => {
+  it('says so under Latest entries instead of showing only the column headings', async () => {
+    mockApi({
+      'GET /login-codes/pending': [],
+      'GET /review-flags': [],
+      'GET /refunds/due': [],
+      'GET /finance/profit': {
+        period: { from: '2026-11-30T18:30:00Z', to: '2026-12-31T18:29:59Z', month: '2026-12' },
+        revenue: { activationPaise: 0, activationCount: 0, placementFeePaise: 0, placementCount: 0, refundsPaise: 0, refundsCount: 0, netRevenuePaise: 0, gstCollectedPaise: 0 },
+        expenses: { billsPaise: 0, payoutsPaise: 0, salariesPaise: 0, salariesFromPayroll: false, totalPaise: 0 },
+        profitPaise: 0,
+        costPerPlacementPaise: null,
+        breakEvenPlacements: null,
+        placements: 0,
+        categories: [],
+        budgetTotalPaise: 0,
+        channels: [],
+        limitPaise: 1000000,
+      },
+      'GET /finance/expenses': { ...expensesResponse, rows: [], auto: [] },
+    });
+    signInAs('ceo');
+    renderScreen(<CeoExpenses />, { portal: 'ceo', path: '/ceo/expenses', now: NOW });
+    expect(await screen.findByText('No expenses entered in this period.')).toBeInTheDocument();
+  });
+});
+

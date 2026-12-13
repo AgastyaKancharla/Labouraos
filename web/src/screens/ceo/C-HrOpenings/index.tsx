@@ -9,6 +9,7 @@ import { useToast } from '../../../components/Toast';
 import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
+import { formatDateIST } from '../../../lib/format/date';
 import { HIRING_ROLE_NAME, OPENING_STATUS_NAME, type HrOpeningRow } from '../../hr/_kit/hiring';
 import { validatePayRange, type PayRangeErrors } from './payRange';
 
@@ -57,7 +58,7 @@ export default function CHrOpenings() {
   const columns: Column<HrOpeningRow>[] = [
     { key: 'role', header: 'Role', cell: (r) => HIRING_ROLE_NAME[r.role] ?? r.role },
     { key: 'headcount', header: 'People', cell: (r) => `${r.joined} of ${r.headcount} joined` },
-    { key: 'neededBy', header: 'Needed by', cell: (r) => r.neededBy ?? '—' },
+    { key: 'neededBy', header: 'Needed by', cell: (r) => (r.neededBy ? formatDateIST(`${r.neededBy}T00:00:00+05:30`) : '—') },
     { key: 'pay', header: 'Monthly pay range', cell: (r) => (r.salaryRangeSet ? `${rupees(r.salaryMinPaise)} to ${rupees(r.salaryMaxPaise)}` : '—') },
     { key: 'status', header: 'State', cell: (r) => <StatusPill tone={r.status === 'approved' ? 'good' : r.status === 'requested' ? 'warn' : 'muted'}>{OPENING_STATUS_NAME[r.status]}</StatusPill> },
     { key: 'note', header: 'Note', cell: (r) => r.note ?? '' },

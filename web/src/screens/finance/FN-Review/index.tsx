@@ -187,7 +187,7 @@ export default function MonthEndReview() {
       <Tabs label="Month" value={month} onChange={setMonth} items={tabs.map((m) => ({ key: m, label: tabLabel(m) }))} />
       {query.error && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       <StatGrid>
-        <StatTile label={`Money actions in ${monthName(month)}`} value={r?.summary.actions ?? '—'} tone="royal" loading={query.isPending} />
+        <StatTile label={`Money going out and money changes in ${monthName(month)}`} value={r?.summary.actions ?? '—'} tone="royal" detail="Payments out, set-asides and credit corrections. Money received is not counted here." loading={query.isPending} />
         <StatTile label="Done by Finance within limits" value={r?.summary.byFinanceWithinLimits ?? '—'} tone="good" loading={query.isPending} />
         <StatTile label="Approved by the CEO" value={r?.summary.approvedByCeo ?? '—'} tone="cyan" loading={query.isPending} />
         <StatTile label="Flagged" value={r?.summary.flagged ?? '—'} tone="red" loading={query.isPending} />

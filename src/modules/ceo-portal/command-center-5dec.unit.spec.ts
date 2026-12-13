@@ -54,13 +54,14 @@ describe('CEO Command Center, 5 Dec 2026 check', () => {
       placement: { findMany: spy('placement.findMany', []), count: spy('placement.count', 0) },
       businessVisit: { count: jest.fn().mockResolvedValue(0) },
       businessAgreement: { findMany: jest.fn().mockResolvedValue([]) },
-      vacancy: { aggregate: jest.fn().mockResolvedValue({ _count: { _all: 0 }, _sum: { headcount: 0 } }) },
+      vacancy: { aggregate: jest.fn().mockResolvedValue({ _count: { _all: 0 }, _sum: { headcount: 0 } }), count: jest.fn().mockResolvedValue(0) },
       replacementClaim: { count: jest.fn().mockResolvedValue(0) },
     };
     const seekers = { nearRefund: jest.fn().mockResolvedValue({ rows: [], windowDays: 15 }) };
     const service = new CeoCommandCenterService(prisma as never, {} as never, {} as never, seekers as never, {} as never, {} as never, {} as never);
     const range = { from: new Date('2026-11-30T18:30:00Z'), to: new Date('2026-12-31T18:29:59Z') };
-    await service.pipeline(range as never, new Date('2026-12-05T06:00:00Z'));
+    const out = await service.pipeline(range as never, new Date('2026-12-05T06:00:00Z'));
+    expect(out.businesses.fillPercent).toBe(0);
     // C2-34 (phase 2): paid = a received ₹499 row; each later step counts the paid people of the
     // cohort; TEST records (JS-T…) are left out off the test site.
     const cohort = { createdAt: { gte: range.from, lte: range.to }, phoneVerified: true, NOT: { code: { startsWith: 'JS-T' } } };
@@ -69,5 +70,28 @@ describe('CEO Command Center, 5 Dec 2026 check', () => {
     // Offers and acceptances: the cohort's, whenever the offer was sent (no one registered in November).
     for (const args of calls['interview.findMany'] as Array<{ where: Record<string, unknown> }>) expect(args.where.jobSeeker).toEqual(paid);
     expect((calls['placement.findMany'] as Array<{ where: Record<string, unknown> }>)[0].where).toEqual({ jobSeeker: paid, joinedDate: { not: null } });
+  });
+
+  it('13 Dec: Home fill rate is filled out of filled + cancelled, the same rule as Reports and Vacancies (not filled out of openings added)', async () => {
+    const prisma = {
+      jobSeeker: { count: jest.fn().mockResolvedValue(0) },
+      interview: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(0) },
+      placement: { findMany: jest.fn().mockResolvedValue([]), count: jest.fn().mockResolvedValue(2) },
+      businessVisit: { count: jest.fn().mockResolvedValue(0) },
+      businessAgreement: { findMany: jest.fn().mockResolvedValue([]) },
+      // Five openings were added and three are still open: the old formula said 2 of 5 = 40%.
+      vacancy: { aggregate: jest.fn().mockResolvedValue({ _count: { _all: 3 }, _sum: { headcount: 5 } }), count: jest.fn().mockResolvedValue(0) },
+      replacementClaim: { count: jest.fn().mockResolvedValue(0) },
+    };
+    const seekers = { nearRefund: jest.fn().mockResolvedValue({ rows: [], windowDays: 15 }) };
+    const service = new CeoCommandCenterService(prisma as never, {} as never, {} as never, seekers as never, {} as never, {} as never, {} as never);
+    const range = { from: new Date('2026-11-30T18:30:00Z'), to: new Date('2026-12-31T18:29:59Z') };
+    const out = await service.pipeline(range as never, new Date('2026-12-13T06:00:00Z'));
+    expect(out.businesses).toMatchObject({ openingsAdded: 5, filled: 2, fillPercent: 100 });
+    expect(prisma.vacancy.count).toHaveBeenCalledWith({ where: { status: 'cancelled', updatedAt: { gte: range.from, lte: range.to } } });
+
+    prisma.vacancy.count.mockResolvedValue(2);
+    const withCancelled = await service.pipeline(range as never, new Date('2026-12-13T06:00:00Z'));
+    expect(withCancelled.businesses.fillPercent).toBe(50);
   });
 });

@@ -39,6 +39,7 @@ import {
   peopleRow,
   pickTone,
   seatsOpen,
+  withOpenExit,
 } from './hr-today.rules';
 import { CHECKLIST_ROLES } from './joining-checklist';
 import { addWorkingDays, istDate } from './staff-checklist';
@@ -106,7 +107,7 @@ export class HrTodayService {
     });
     const startsAfterToday = (joinedOn: string | null) => joinedOn !== null && joinedOn > todayText;
 
-    const [profiles, docs, joinerRequests, onboarding, exits, certs, cal, confirmedPay, policyRows, templateRows, discipline, grievanceRows, reportingLine, complaintsOpen, leaveWaiting, trainingSummary, insurancePolicies, insuranceMembers, funnelCounts, openings, movement, absenteeism] = await Promise.all([
+    const [profiles, docs, joinerRequests, onboarding, exits, certs, cal, confirmedPay, policyRows, templateRows, discipline, grievanceRows, reportingLine, complaintsOpen, leaveWaiting, trainingSummary, insurancePolicies, insuranceMembers, funnelCounts, openings, movement, absenteeism, openExits] = await Promise.all([
       this.prisma.staffProfile.findMany({ where: { staffId: { in: liveIds } }, select: { staffId: true, probationEndsOn: true, confirmedOn: true, dlExpiry: true } }),
       this.prisma.staffDocument.findMany({
         where: { staffId: { in: liveIds }, expiresOn: { not: null, lte: addDays(today, PAPER_EXPIRY_WARN_DAYS) }, status: { in: ['received', 'verified'] } },
@@ -136,6 +137,7 @@ export class HrTodayService {
       this.prisma.hrOpening.findMany({ where: { status: 'approved' }, select: { id: true, headcount: true } }),
       this.reports.movement(month),
       this.reports.absenteeism(month),
+      this.prisma.staffExit.findMany({ where: { status: { not: 'closed' } }, select: { staffId: true } }),
     ]);
 
     const profileBy = new Map(profiles.map((p) => [p.staffId, p]));
@@ -230,7 +232,7 @@ export class HrTodayService {
     // 11. Exits: final pay and exit letters.
     const finalPay: TodayPerson[] = [];
     const exitLetters: TodayPerson[] = [];
-    for (const r of exits) {
+    for (const r of withOpenExit(exits, new Set(openExits.map((e) => e.staffId)))) {
       const pay = r.steps.find((s) => s.key === 'final_pay_done');
       if (pay) finalPay.push(stepPerson(r, pay));
       const letters = r.steps.find((s) => s.key === 'exit_letters_issued');

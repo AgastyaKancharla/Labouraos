@@ -68,6 +68,15 @@ export function monthLabel(month: string): string {
   return `${new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-IN', { month: 'long', timeZone: 'UTC' })} ${y}`;
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "2026-11-29" -> "29 Nov 2026" (the web's formatDateIST wording, for text the server writes). Anything else comes back as it was. */
+export function dayLabel(day: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return day;
+  return `${Number(m[3])} ${SHORT_MONTHS[Number(m[2]) - 1]} ${m[1]}`;
+}
+
 /**
  * The month's sheet can be prepared once the month is over (the 1st of the next
  * month, IST), when every day's attendance is final.

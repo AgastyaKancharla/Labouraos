@@ -56,7 +56,7 @@ export default function Targets() {
       <TargetTabs />
       <CompanyPlan month={month} editable={month >= thisMonth} />
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
-        <DataTable columns={columns} rows={board.data?.rows} rowKey={(r) => r.staff.id} caption={`Targets ${month}`} loading={board.isPending} error={board.error} onRetry={() => void board.refetch()} download={`targets-${month}`} emptyTitle="No agents yet." />
+        <DataTable columns={columns} rows={board.data?.rows} rowKey={(r) => r.staff.id} caption={`Targets ${monthName(month)}`} loading={board.isPending} error={board.error} onRetry={() => void board.refetch()} download={`targets-${month}`} emptyTitle="No agents yet." />
         <div className="ceo-note">Targets are set per agent each month by the CEO or a Manager · after the 10th, anyone under 80% of pace is flagged to their Team Lead and Manager</div>
         <div className="ceo-actions" style={{ marginTop: 12 }}>
           {month >= thisMonth && (

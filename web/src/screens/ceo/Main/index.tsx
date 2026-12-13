@@ -385,7 +385,7 @@ export default function CommandCenter() {
               {g.refundedPaise > 0 && (
                 // CEO check 5 Dec 2026: the parts add up to the total — a refund approved or paid is its own part.
                 <span data-testid="cc-guarantee-refunded">
-                  <b>{formatINR(g.refundedPaise)}</b> refunded or refund approved
+                  <b>{formatINR(g.refundedPaise)}</b> of the payments received are marked refunded or refund approved
                 </span>
               )}
               <span className="ceo-sub">of {formatINR(g.receivedPaise)} received (incl. GST) · ₹499s inside their 30 days, placement fees inside their 60 days, the business ₹499 inside its 15 days</span>
@@ -421,7 +421,7 @@ export default function CommandCenter() {
               <Stage to={to('C-FieldOps')} label="Field visits" value={p?.businesses.fieldVisits} foot="photo + selfie + GPS" fill={100} warm loading={!p} />
               <Stage to={to('C-Businesses')} label="Businesses signed up" value={p?.businesses.signedUp} foot="owner confirmed by OTP" fill={percent(p?.businesses.signedUp ?? 0, p?.businesses.fieldVisits ?? 0)} warm loading={!p} />
               <Stage to={to('C-Vacancies')} label="Job openings added" value={p?.businesses.openingsAdded} foot={`${p?.businesses.vacanciesAdded ?? 0} vacancies from businesses`} fill={100} warm loading={!p} />
-              <Stage to={to('C-Placements')} label="Openings filled" value={p?.businesses.filled} foot={`${p?.businesses.fillPercent ?? 0}% fill rate`} fill={p?.businesses.fillPercent ?? 0} warm goal="g" loading={!p} />
+              <Stage to={to('C-Placements')} label="Openings filled" value={p?.businesses.filled} foot={`${p?.businesses.fillPercent ?? 0}% fill rate (filled, of filled + cancelled)`} fill={p?.businesses.fillPercent ?? 0} warm goal="g" loading={!p} />
               <Stage to={to('C-Claims')} label="Workers who dropped out" value={p?.businesses.droppedOut} foot={`${p?.businesses.replacingNow ?? 0} being replaced now`} fill={percent(p?.businesses.droppedOut ?? 0, p?.businesses.filled ?? 0)} loading={!p} />
               <NearStage to={to('C-NearRefund')} side={p?.businesses.closeToRefund} noun="businesses" windowDays={windowDays} loading={!p} />
             </div>
@@ -519,7 +519,7 @@ export default function CommandCenter() {
             })()}
             {ins.supplyDemand.length === 0 && <p className="ceo-sub">No candidates or openings yet.</p>}
             {ins.shortTrades.length > 0 && (
-              <p style={{ color: 'var(--critical)', fontSize: 12 }}>Short on {ins.shortTrades.slice(0, 3).join(', ').toLowerCase()} — recruit more before new vacancies land.</p>
+              <p style={{ color: 'var(--critical)', fontSize: 12 }}>Short on {ins.shortTrades.slice(0, 3).join(', ').toLowerCase()} (fewer than 2 ready people for each opening) — recruit more before new vacancies land.</p>
             )}
           </Card>
         </div>
