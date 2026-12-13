@@ -1,3 +1,5 @@
+import { noCodeProofOn } from '../../common/number-proof/no-code-proof';
+import { linkTargetPhone } from '../../common/number-proof/link-target-phone';
 import { smsCodesAvailable } from '../../common/otp/sms-availability';
 import { OwnTeam } from '../../common/rbac/own-team';
 import {
@@ -635,6 +637,15 @@ export class MessagingService {
       return row?.phone ?? null;
     }
     return null;
+  }
+
+  /**
+   * The number a LINK goes to (owner NEW RULE, 13 Dec 2026): with NO_CODE_PROOF=off exactly `phoneFor` (the main phone);
+   * with it on, the record's WhatsApp number when one is set, else the main phone (`linkTargetPhone`). Every link send uses this.
+   */
+  async linkPhoneFor(subjectType: string, subjectId: string): Promise<string | null> {
+    if (!noCodeProofOn()) return this.phoneFor(subjectType, subjectId);
+    return (await linkTargetPhone(this.prisma, subjectType, subjectId))?.phone ?? null;
   }
 
   private async canRead(actor: MessageActor, subjectType: string, subjectId: string): Promise<boolean> {
