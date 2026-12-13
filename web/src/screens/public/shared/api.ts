@@ -1,12 +1,15 @@
 import type { LegalStatusView } from './legal';
 import { api } from '../../../lib/api/client';
 import { ApiError, apiErrorFromBody } from '../../../lib/api/errors';
+import { notePageGate, pagePassHeaders, type PageGate } from './pageGate';
 
 /**
  * The public phone pages (P00…P06) call the token endpoints without a staff
  * login. Every response type here mirrors the Nest controller it names.
  */
 const PUBLIC = { auth: false } as const;
+/** A link page's calls carry its page pass (NO_CODE_PROOF; empty, so no header, until one is issued). */
+const pub = (token: string) => ({ auth: false as const, headers: pagePassHeaders(token) });
 const enc = encodeURIComponent;
 
 /** English only (Master Guide rev 193). */
@@ -20,6 +23,8 @@ export type RegistrationPaymentState = 'not_started' | 'pending' | 'confirming' 
 
 export interface RegistrationLocked {
   otpRequired: true;
+  /** NO_CODE_PROOF (13 Dec 2026): the page gate that replaces the code box. Absent or `not_used`: the code box. */
+  pageGate?: PageGate;
   maskedPhone: string;
   language: PublicLanguage | null;
   registrationComplete: boolean;
@@ -35,6 +40,7 @@ export interface RegistrationLocked {
 
 export interface RegistrationOpen {
   otpRequired: false;
+  pageGate?: PageGate;
   maskedPhone: string;
   language: PublicLanguage | null;
   firstName: string;
@@ -129,35 +135,35 @@ export interface OtpSent {
 
 export const registrationApi = {
   status: (token: string, requestId?: string | null) =>
-    api.get<RegistrationStatus>(`/registration/${enc(token)}/status`, { ...PUBLIC, query: { requestId: requestId ?? undefined } }),
-  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>('/consent/send-otp', { token, ...(channel ? { channel } : {}) }, PUBLIC),
+    api.get<RegistrationStatus>(`/registration/${enc(token)}/status`, { ...pub(token), query: { requestId: requestId ?? undefined } }).then((d) => notePageGate(token, d)),
+  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>('/consent/send-otp', { token, ...(channel ? { channel } : {}) }, pub(token)),
   verifyOtp: (token: string, requestId: string, code: string) =>
-    api.post<RegistrationOpen>(`/registration/${enc(token)}/verify-otp`, { requestId, code }, PUBLIC),
+    api.post<RegistrationOpen>(`/registration/${enc(token)}/verify-otp`, { requestId, code }, pub(token)),
   /** textHash: the hash of the terms text the page showed (the server refuses a text that changed meanwhile). */
   consent: (token: string, requestId: string, purposes: string[], language: PublicLanguage, textHash?: string) =>
-    api.post<{ success: boolean }>('/consent/submit', { token, otpRequestId: requestId, purposes, language, textHash }, PUBLIC),
+    api.post<{ success: boolean }>('/consent/submit', { token, otpRequestId: requestId, purposes, language, textHash }, pub(token)),
   /** Only the QR's text: the card's picture and the e-Aadhaar PDF stay on the phone. */
   aadhaarQr: (token: string, requestId: string, qrText: string) =>
-    api.post<AadhaarQrResult>(`/registration/${enc(token)}/aadhaar-qr`, { requestId, qrText }, PUBLIC),
+    api.post<AadhaarQrResult>(`/registration/${enc(token)}/aadhaar-qr`, { requestId, qrText }, pub(token)),
   /** The camera for the ID card opened: a one-time token for that photo (2 minutes, one upload). */
   captureNonce: (token: string, requestId: string) =>
-    api.post<{ captureNonce: string; expiresInSeconds: number }>(`/registration/${enc(token)}/other-id/capture-nonce`, { requestId }, PUBLIC),
+    api.post<{ captureNonce: string; expiresInSeconds: number }>(`/registration/${enc(token)}/other-id/capture-nonce`, { requestId }, pub(token)),
   /** Another government ID: a live camera photo of the card and its number (pending until a Team Lead checks it). */
   otherId: (token: string, requestId: string, idType: string, idNumber: string, photo: Blob, captureNonce: string) =>
-    postLiveSelfie(`/registration/${enc(token)}/other-id`, { requestId, idType, idNumber, captureNonce }, photo, {}, 'id-card.jpg') as Promise<OtherIdResult>,
+    postLiveSelfie(`/registration/${enc(token)}/other-id`, { requestId, idType, idNumber, captureNonce }, photo, pagePassHeaders(token), 'id-card.jpg') as Promise<OtherIdResult>,
   terms: (token: string, requestId: string) =>
-    api.get<RegistrationTerms>(`/registration/${enc(token)}/terms`, { ...PUBLIC, query: { requestId } }),
+    api.get<RegistrationTerms>(`/registration/${enc(token)}/terms`, { ...pub(token), query: { requestId } }),
   /** The language goes with it: the terms version, language and exact text are recorded (rev 176). */
   acceptTerms: (token: string, requestId: string, language: PublicLanguage) =>
     api.post<{ payment: { upiReference: string; amountPaise: number } }>(
       `/registration/${enc(token)}/terms-and-payment`,
       { requestId, acceptTerms: true, language },
-      PUBLIC,
+      pub(token),
     ),
   sendPaymentOnlyLink: (token: string, requestId: string, phone: string) =>
-    api.post<{ expiresAt: string }>(`/registration/${enc(token)}/payment-only-link`, { requestId, phone }, PUBLIC),
+    api.post<{ expiresAt: string }>(`/registration/${enc(token)}/payment-only-link`, { requestId, phone }, pub(token)),
   /** Live camera frame only (the API refuses anything without captureSource=live_camera). */
-  selfie: (token: string, requestId: string, photo: Blob) => postLiveSelfie(`/registration/${enc(token)}/selfie`, { requestId }, photo),
+  selfie: (token: string, requestId: string, photo: Blob) => postLiveSelfie(`/registration/${enc(token)}/selfie`, { requestId }, photo, pagePassHeaders(token)),
 };
 
 /**
@@ -193,6 +199,7 @@ type PartnerStepState = 'done' | 'in_progress' | 'not_started' | 'stuck';
 
 export interface PartnerLocked {
   otpRequired: true;
+  pageGate?: PageGate;
   maskedPhone: string;
   language: PublicLanguage | null;
   registrationComplete: boolean;
@@ -200,6 +207,7 @@ export interface PartnerLocked {
 
 export interface PartnerOpen {
   otpRequired: false;
+  pageGate?: PageGate;
   maskedPhone: string;
   language: PublicLanguage | null;
   firstName: string;
@@ -240,22 +248,22 @@ export type PartnerPayout = { method: 'upi'; upiId: string } | { method: 'bank';
 
 export const partnerApi = {
   status: (token: string, requestId?: string | null) =>
-    api.get<PartnerStatus>(`/referral-registration/${enc(token)}/status`, { ...PUBLIC, query: { requestId: requestId ?? undefined } }),
-  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>('/consent/send-otp', { token, ...(channel ? { channel } : {}) }, PUBLIC),
+    api.get<PartnerStatus>(`/referral-registration/${enc(token)}/status`, { ...pub(token), query: { requestId: requestId ?? undefined } }).then((d) => notePageGate(token, d)),
+  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>('/consent/send-otp', { token, ...(channel ? { channel } : {}) }, pub(token)),
   verifyOtp: (token: string, requestId: string, code: string) =>
-    api.post<PartnerOpen>(`/referral-registration/${enc(token)}/verify-otp`, { requestId, code }, PUBLIC),
-  terms: (token: string, requestId: string) => api.get<PartnerTerms>(`/referral-registration/${enc(token)}/terms`, { ...PUBLIC, query: { requestId } }),
+    api.post<PartnerOpen>(`/referral-registration/${enc(token)}/verify-otp`, { requestId, code }, pub(token)),
+  terms: (token: string, requestId: string) => api.get<PartnerTerms>(`/referral-registration/${enc(token)}/terms`, { ...pub(token), query: { requestId } }),
   /** Referral terms and call-recording consent, both ticked by the partner. */
   /** Referral Partner Terms v1.0: the terms, call recording and the separate ID-check consent (S2), each ticked by the partner. */
   acceptTerms: (token: string, requestId: string, language: PublicLanguage) =>
-    api.post<{ success: boolean }>('/consent/submit', { token, otpRequestId: requestId, purposes: ['agreement_terms', 'call_recording', 'aadhaar_verification'], language }, PUBLIC),
-  selfie: (token: string, requestId: string, photo: Blob) => postLiveSelfie(`/referral-registration/${enc(token)}/selfie`, { requestId }, photo),
+    api.post<{ success: boolean }>('/consent/submit', { token, otpRequestId: requestId, purposes: ['agreement_terms', 'call_recording', 'aadhaar_verification'], language }, pub(token)),
+  selfie: (token: string, requestId: string, photo: Blob) => postLiveSelfie(`/referral-registration/${enc(token)}/selfie`, { requestId }, photo, pagePassHeaders(token)),
   aadhaarQr: (token: string, requestId: string, qrText: string) =>
-    api.post<AadhaarQrResult & { nextStep: string }>(`/referral-registration/${enc(token)}/aadhaar-qr`, { requestId, qrText }, PUBLIC),
+    api.post<AadhaarQrResult & { nextStep: string }>(`/referral-registration/${enc(token)}/aadhaar-qr`, { requestId, qrText }, pub(token)),
   captureNonce: (token: string, requestId: string) =>
-    api.post<{ captureNonce: string; expiresInSeconds: number }>(`/referral-registration/${enc(token)}/other-id/capture-nonce`, { requestId }, PUBLIC),
+    api.post<{ captureNonce: string; expiresInSeconds: number }>(`/referral-registration/${enc(token)}/other-id/capture-nonce`, { requestId }, pub(token)),
   otherId: (token: string, requestId: string, idType: string, idNumber: string, photo: Blob, captureNonce: string) =>
-    postLiveSelfie(`/referral-registration/${enc(token)}/other-id`, { requestId, idType, idNumber, captureNonce }, photo, {}, 'id-card.jpg') as Promise<OtherIdResult & { nextStep: string }>,
+    postLiveSelfie(`/referral-registration/${enc(token)}/other-id`, { requestId, idType, idNumber, captureNonce }, photo, pagePassHeaders(token), 'id-card.jpg') as Promise<OtherIdResult & { nextStep: string }>,
   payout: (token: string, requestId: string, details: PartnerPayout) =>
     api.post<{ id: string; maskedValue: string; status: string }>(`/referral-registration/${enc(token)}/upi`, { otpRequestId: requestId, ...details }, PUBLIC),
 };
@@ -440,6 +448,8 @@ export const interviewApi = {
 // ---- Business agreement (ConsentController) ----
 
 export interface AgreementDetails {
+  /** NO_CODE_PROOF: when the gate is closed (send_hi, too_many_browsers) only this and maskedPhone are filled in. */
+  pageGate?: PageGate;
   subjectType: 'business';
   businessName: string;
   maskedPhone: string;
@@ -487,25 +497,25 @@ export interface PhotoLocation {
 }
 
 /** Multipart POST of a live camera frame with extra fields (owner photos, ID card, address proof). */
-async function postPhoto<T>(path: string, fields: Record<string, string | number | undefined>, photo: Blob): Promise<T> {
+async function postPhoto<T>(path: string, fields: Record<string, string | number | undefined>, photo: Blob, token?: string): Promise<T> {
   const clean: Record<string, string> = {};
   for (const [k, v] of Object.entries(fields)) if (v !== undefined) clean[k] = String(v);
-  return (await postLiveSelfie(path, clean, photo, {}, 'photo.jpg')) as T;
+  return (await postLiveSelfie(path, clean, photo, token ? pagePassHeaders(token) : {}, 'photo.jpg')) as T;
 }
 
 export const ownerStepsApi = {
   photo: (token: string, kind: 'selfie' | 'shop', photo: Blob, location: PhotoLocation = {}, shopVariant?: 'board' | 'fssai' | 'workspace') =>
-    postPhoto<{ ownerPhotos: OwnerPhotoState }>(`/consent/${enc(token)}/owner-photo`, { kind, shopVariant, ...location }, photo),
-  smallBusiness: (token: string) => api.get<SmallBusinessState>(`/consent/${enc(token)}/small-business`, PUBLIC),
+    postPhoto<{ ownerPhotos: OwnerPhotoState }>(`/consent/${enc(token)}/owner-photo`, { kind, shopVariant, ...location }, photo, token),
+  smallBusiness: (token: string) => api.get<SmallBusinessState>(`/consent/${enc(token)}/small-business`, pub(token)),
   aadhaarQr: (token: string, qrText: string) =>
     api.post<{ result: AadhaarQrResult['result']; verified: boolean; failureReason: string | null; offerOtherId: boolean; state: SmallBusinessState }>(
-      `/consent/${enc(token)}/small-business/aadhaar-qr`, { qrText }, PUBLIC),
+      `/consent/${enc(token)}/small-business/aadhaar-qr`, { qrText }, pub(token)),
   otherId: (token: string, idType: string, idNumber: string, nameOnId: string, photo: Blob) =>
-    postPhoto<SmallBusinessState>(`/consent/${enc(token)}/small-business/other-id`, { idType, idNumber, nameOnId }, photo),
+    postPhoto<SmallBusinessState>(`/consent/${enc(token)}/small-business/other-id`, { idType, idNumber, nameOnId }, photo, token),
   addressProof: (token: string, docType: string, photo: Blob) =>
-    postPhoto<SmallBusinessState>(`/consent/${enc(token)}/small-business/address-proof`, { docType }, photo),
+    postPhoto<SmallBusinessState>(`/consent/${enc(token)}/small-business/address-proof`, { docType }, photo, token),
   businessProof: (token: string, kind: string, value: string) =>
-    api.post<SmallBusinessState>(`/consent/${enc(token)}/small-business/business-proof`, { kind, value }, PUBLIC),
+    api.post<SmallBusinessState>(`/consent/${enc(token)}/small-business/business-proof`, { kind, value }, pub(token)),
 };
 
 /** The phone's location for the shop photo (browser geolocation); refused or unavailable is said so. */
@@ -531,22 +541,27 @@ export interface SignedAgreement {
 }
 
 export const agreementApi = {
-  details: (token: string) => api.get<AgreementDetails>(`/consent/${enc(token)}`, PUBLIC),
-  signed: (token: string) => api.get<SignedAgreement>(`/consent/${enc(token)}/signed`, PUBLIC),
+  details: (token: string) => api.get<AgreementDetails>(`/consent/${enc(token)}`, pub(token)).then((d) => notePageGate(token, d)),
+  signed: (token: string) => api.get<SignedAgreement>(`/consent/${enc(token)}/signed`, pub(token)),
   copyHref: (token: string) => `/consent/${enc(token)}/signed/copy`,
-  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>('/consent/send-otp', { token, ...(channel ? { channel } : {}) }, PUBLIC),
+  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>('/consent/send-otp', { token, ...(channel ? { channel } : {}) }, pub(token)),
   sign: (token: string, otpRequestId: string, otpCode: string, signedName: string) =>
     api.post<{ signedAt: string }>(
       '/consent/submit',
       // v1.1 "Signing by OTP": terms, authority and call recording — three ticks.
       { token, otpRequestId, otpCode, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] },
-      PUBLIC,
+      pub(token),
     ),
+  /** NO_CODE_PROOF: signing with the page pass (the header) and no code: the three ticks and the typed name. */
+  signWithoutCode: (token: string, signedName: string) =>
+    api.post<{ signedAt: string }>('/consent/submit', { token, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] }, pub(token)),
 };
 
 // ---- Vacancy confirmation by the owner (VacancyConfirmController; rev 192 fix S3) ----
 
 export interface VacancyConfirmDetails {
+  /** NO_CODE_PROOF: when the gate is closed only this and maskedPhone are filled in. */
+  pageGate?: PageGate;
   vacancyCode: string;
   /** awaiting_confirmation: the page asks to confirm; open: already confirmed; anything else: no longer waiting. */
   status: string;
@@ -588,12 +603,15 @@ export const payoutApi = {
 };
 
 export const vacancyConfirmApi = {
-  details: (token: string) => api.get<VacancyConfirmDetails>(`/vacancy-confirm/${enc(token)}`, PUBLIC),
-  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/vacancy-confirm/${enc(token)}/send-otp`, channel ? { channel } : {}, PUBLIC),
+  details: (token: string) => api.get<VacancyConfirmDetails>(`/vacancy-confirm/${enc(token)}`, pub(token)).then((d) => notePageGate(token, d)),
+  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/vacancy-confirm/${enc(token)}/send-otp`, channel ? { channel } : {}, pub(token)),
   /** 1 Dec: `acceptBelowMinimum` — the owner's own tick when the salary is below the legal minimum. */
   confirm: (token: string, otpRequestId: string, code: string, acceptBelowMinimum?: boolean) =>
-    api.post<VacancyConfirmed>(`/vacancy-confirm/${enc(token)}`, { otpRequestId, code, ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }, PUBLIC),
+    api.post<VacancyConfirmed>(`/vacancy-confirm/${enc(token)}`, { otpRequestId, code, ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }, pub(token)),
+  /** NO_CODE_PROOF: confirming with the page pass (the header) and no code. */
+  confirmWithoutCode: (token: string, acceptBelowMinimum?: boolean) =>
+    api.post<VacancyConfirmed>(`/vacancy-confirm/${enc(token)}`, { ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }, pub(token)),
   /** Item 19 (3 Dec 2026): "Details are wrong" tells the agent to call; nothing on the vacancy changes. */
   detailsWrong: (token: string, note: string) =>
-    api.post<{ reported: boolean; agentTold: boolean }>(`/vacancy-confirm/${enc(token)}/details-wrong`, note.trim() ? { note: note.trim() } : {}, PUBLIC),
+    api.post<{ reported: boolean; agentTold: boolean }>(`/vacancy-confirm/${enc(token)}/details-wrong`, note.trim() ? { note: note.trim() } : {}, pub(token)),
 };

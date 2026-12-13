@@ -26,6 +26,8 @@ export interface RequestOptions {
   auth?: boolean;
   /** Use this token instead of the session's (TOTP enrolment). */
   token?: string;
+  /** Extra request headers (the public link pages send their page pass: `x-page-pass`). */
+  headers?: Record<string, string>;
 }
 
 export function buildUrl(path: string, query?: RequestOptions['query']): string {
@@ -43,7 +45,7 @@ export function buildUrl(path: string, query?: RequestOptions['query']): string 
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
   const { method = 'GET', body, query, signal, auth = true } = options;
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...(options.headers ?? {}) };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   const token = options.token ?? (auth ? sessionStore.token() : null);
   if (token) headers.Authorization = `Bearer ${token}`;

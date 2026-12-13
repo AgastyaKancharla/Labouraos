@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { partnerApi, type PartnerOpen, type PartnerStep } from './api';
+import { gatePollInterval, PAGE_PASS_REQUEST_ID, pagePass } from './pageGate';
 import { tabMemory } from './ui';
 
 /**
@@ -16,9 +17,13 @@ import { tabMemory } from './ui';
 const otpKey = (token: string) => `laboura_partner_otp:${token}`;
 
 export const partnerSession = {
-  requestId: (token: string) => tabMemory.get(otpKey(token)),
+  // NO_CODE_PROOF: with the page open by a page pass there is no code request; steps get a stand-in id.
+  requestId: (token: string) => tabMemory.get(otpKey(token)) ?? (pagePass.isOpen(token) ? PAGE_PASS_REQUEST_ID : null),
   save: (token: string, requestId: string) => tabMemory.set(otpKey(token), requestId),
-  clear: (token: string) => tabMemory.remove(otpKey(token)),
+  clear: (token: string) => {
+    tabMemory.remove(otpKey(token));
+    pagePass.setOpen(token, false);
+  },
 };
 
 export const PARTNER_STEP_SCREEN: Record<PartnerStep, string> = {
@@ -40,6 +45,8 @@ export function usePartnerStatus(token: string) {
     queryFn: () => partnerApi.status(token, requestId),
     enabled: Boolean(token),
     staleTime: 0,
+    // NO_CODE_PROOF: while the page waits for the WhatsApp Hi it asks again every 5 seconds.
+    refetchInterval: (q) => gatePollInterval(q.state.data),
   });
   return { ...query, requestId };
 }

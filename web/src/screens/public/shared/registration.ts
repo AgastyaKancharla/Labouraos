@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { registrationApi, type RegistrationOpen, type RegistrationStep } from './api';
+import { gatePollInterval, PAGE_PASS_REQUEST_ID, pagePass } from './pageGate';
 import { tabMemory } from './ui';
 
 /**
@@ -15,9 +16,13 @@ const otpKey = (token: string) => `laboura_reg_otp:${token}`;
 export const paidTappedKey = (token: string) => `laboura_reg_paid_tapped:${token}`;
 
 export const registrationSession = {
-  requestId: (token: string) => tabMemory.get(otpKey(token)),
+  // NO_CODE_PROOF: with the page open by a page pass there is no code request; steps get a stand-in id.
+  requestId: (token: string) => tabMemory.get(otpKey(token)) ?? (pagePass.isOpen(token) ? PAGE_PASS_REQUEST_ID : null),
   save: (token: string, requestId: string) => tabMemory.set(otpKey(token), requestId),
-  clear: (token: string) => tabMemory.remove(otpKey(token)),
+  clear: (token: string) => {
+    tabMemory.remove(otpKey(token));
+    pagePass.setOpen(token, false);
+  },
 };
 
 /** Rev 211 (25 Nov): Consent → Selfie → Payment → ID check. */
@@ -48,7 +53,8 @@ export function useRegistrationStatus(token: string, options: { poll?: boolean }
     queryKey: ['registration', token, requestId],
     queryFn: () => registrationApi.status(token, requestId),
     enabled: Boolean(token),
-    refetchInterval: options.poll ? 10_000 : false,
+    // NO_CODE_PROOF: while the page waits for the WhatsApp Hi it asks again every 5 seconds.
+    refetchInterval: (q) => gatePollInterval(q.state.data) || (options.poll ? 10_000 : false),
     staleTime: 0,
   });
   return { ...query, requestId };
