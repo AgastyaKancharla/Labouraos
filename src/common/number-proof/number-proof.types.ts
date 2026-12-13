@@ -57,6 +57,8 @@ export interface PagePassAnswer {
   state: PagePassState;
   /** A new pass the browser keeps and sends back with every request (only when state is open and this browser had none). */
   pass?: string;
+  /** Laboura's WhatsApp number (91 and 10 digits) for the "Send Hi" button, only when state is send_hi and the number is set. */
+  whatsappNumber?: string;
 }
 
 /** Where a link goes, and which proofs count for it (the owner's NEW RULE, 13 Dec 2026). */
