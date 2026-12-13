@@ -93,12 +93,12 @@ function setup(options: { trusted?: TrustedKey[] } = {}) {
       { id: 'consent-1', subjectType: 'job_seeker', subjectId: 'js-1', purpose: 'aadhaar_verification', granted: true, grantedAt: NOW, withdrawnAt: null, createdAt: NOW },
       { id: 'consent-3', subjectType: 'job_seeker', subjectId: 'js-2', purpose: 'aadhaar_verification', granted: true, grantedAt: NOW, withdrawnAt: null, createdAt: NOW },
       { id: 'consent-4', subjectType: 'job_seeker', subjectId: 'js-3', purpose: 'aadhaar_verification', granted: true, grantedAt: NOW, withdrawnAt: null, createdAt: NOW },
-      // The partner accepted Referral Partner Terms v1.0 with its separate ID-check consent (S2, rev 176).
+      // The partner accepted Referral Partner Terms v1.1 with its separate ID-check consent (S2, rev 176).
       { id: 'consent-2', subjectType: 'referral', subjectId: 'rf-1', purpose: 'aadhaar_verification', granted: true, grantedAt: NOW, withdrawnAt: null, createdAt: NOW },
       { id: 'consent-2t', subjectType: 'referral', subjectId: 'rf-1', purpose: 'agreement_terms', granted: true, grantedAt: NOW, withdrawnAt: null, createdAt: NOW },
     ],
     legalAcceptances: [
-      { id: 'acc-rf-1', subjectType: 'referral', subjectId: 'rf-1', documentKey: 'referral_terms', version: '1.0', language: 'en', context: 'partner_terms', noticeVersion: null, acceptedAt: NOW },
+      { id: 'acc-rf-1', subjectType: 'referral', subjectId: 'rf-1', documentKey: 'referral_terms', version: '1.1', language: 'en', context: 'partner_terms', noticeVersion: null, acceptedAt: NOW },
     ],
   });
   const auditCalls: Record<string, unknown>[] = [];
@@ -470,7 +470,7 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
     expect(prisma.idCheckDetail.rows[0]).toMatchObject({ subjectType: 'referral', photoPath: null });
   });
 
-  it('S2 (rev 176): a partner who accepted the full v1.0 terms needs the separate ID-check consent; the old short-terms tick does not count', async () => {
+  it('S2 (rev 176): a partner who accepted the full current terms needs the separate ID-check consent; the old short-terms tick does not count', async () => {
     const { service, prisma } = setup();
     prisma.consent.rows.splice(prisma.consent.rows.findIndex((r) => r.id === 'consent-2'), 1);
     await expect(service.checkReferral('rf-1', qr(), { channel: 'link', now: NOW })).rejects.toThrow('The ID-check consent is required');
@@ -479,12 +479,12 @@ describe('AadhaarQrService (guide: Aadhaar verification, 14 Nov)', () => {
     expect(prisma.referralIdentityVerification.rows[0]).toMatchObject({ referralId: 'rf-1', consentId: 'consent-9' });
   });
 
-  it('M6 / H3: a partner who signed only the older short terms must accept v1.0 first (RECONSENT_REQUIRED), for the QR and for another ID', async () => {
+  it('M6 / H3: a partner who signed only the older short terms must accept the current version first (RECONSENT_REQUIRED), for the QR and for another ID', async () => {
     const { service, otherIds, prisma, card } = setup();
     prisma.legalAcceptance.rows.splice(0, 1);
     prisma.consent.rows.splice(prisma.consent.rows.findIndex((r) => r.id === 'consent-2'), 1);
     const refused = await service.checkReferral('rf-1', qr(), { channel: 'link', now: NOW }).catch((e: HttpException) => e);
-    expect((refused as HttpException).getResponse()).toMatchObject({ code: 'RECONSENT_REQUIRED', documentKey: 'referral_terms', currentVersion: '1.0' });
+    expect((refused as HttpException).getResponse()).toMatchObject({ code: 'RECONSENT_REQUIRED', documentKey: 'referral_terms', currentVersion: '1.1' });
     await expect(otherIds.submitForReferral('rf-1', await card({}, { type: 'referral', id: 'rf-1' }), { channel: 'link', now: NOW })).rejects.toThrow('accept the updated terms');
   });
 

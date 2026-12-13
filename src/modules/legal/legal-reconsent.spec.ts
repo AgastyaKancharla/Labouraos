@@ -5,10 +5,10 @@ import { renderSignedAgreementDocument } from '../consent/business-agreement.tem
 import { renderLegalDocument } from './legal-documents';
 import { legalCompanyFrom, legalNumbersFrom } from './legal-document.service';
 
-/** The current job seeker terms and consent notice (1 Dec 2026: 1.3 and 1.3); OLD_* the versions before. */
-const JS_V = '1.3';
+/** The current job seeker terms and consent notice (13 Dec 2026 DRAFT: terms 1.4, notice 1.3); OLD_* the versions before. */
+const JS_V = '1.4';
 const NOTICE_V = '1.3';
-const OLD_JS_V = '1.2';
+const OLD_JS_V = '1.3';
 const OLD_NOTICE_V = '1.2';
 
 const POLICY = {
@@ -76,20 +76,22 @@ describe('Re-consent (rev 176): who must accept the current version', () => {
     expect(prisma.legalAcceptance.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ context: { not: 'payment_terms' } }) }));
   });
 
-  it('a business that signed agreement 1.1, 1.2 or 1.3 must sign 1.4 (2 Dec 2026: bypass 15%); one that signed 1.4 is up to date; one that never signed is not asked', async () => {
+  it('a business that signed agreement 1.1, 1.2 or 1.3 must sign 1.5 (DRAFT, HOLD for lawyer: no-code signing wording); one that signed 1.5 is up to date; one that never signed is not asked', async () => {
     const signedAt = new Date('2026-11-01T10:00:00Z');
     expect(await legalWith({ agreement: { version: '1.0', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.0', needsReconsent: true });
     expect(await legalWith({ agreement: { version: '1.1', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.1', needsReconsent: true });
     expect(await legalWith({ agreement: { version: '1.2', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.2', needsReconsent: true });
     expect(await legalWith({ agreement: { version: '1.3', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.3', needsReconsent: true });
-    expect(await legalWith({ agreement: { version: '1.4', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.4', needsReconsent: false });
+    expect(await legalWith({ agreement: { version: '1.4', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.4', needsReconsent: true });
+    expect(await legalWith({ agreement: { version: '1.5', signedAt } }).service.status('business', 'bz-1')).toMatchObject({ acceptedVersion: '1.5', needsReconsent: false });
     expect((await legalWith({}).service.status('business', 'bz-1')).needsReconsent).toBe(false);
   });
 
-  it('a partner who signed the old short terms (no ID-check consent) accepts the full v1.0 once', async () => {
+  it('a partner who signed the old short terms (no ID-check consent) accepts the full terms once (current 1.1, DRAFT)', async () => {
     expect((await legalWith({ consents: ['agreement_terms', 'call_recording'] }).service.status('referral', 'rf-1')).needsReconsent).toBe(true);
     const at = new Date();
-    expect((await legalWith({ acceptance: { version: '1.0', language: 'hi', acceptedAt: at, noticeVersion: null } }).service.status('referral', 'rf-1')).needsReconsent).toBe(false);
+    expect((await legalWith({ acceptance: { version: '1.1', language: 'hi', acceptedAt: at, noticeVersion: null } }).service.status('referral', 'rf-1')).needsReconsent).toBe(false);
+    expect((await legalWith({ acceptance: { version: '1.0', language: 'hi', acceptedAt: at, noticeVersion: null } }).service.status('referral', 'rf-1')).needsReconsent).toBe(true);
   });
 
   it('records an acceptance with version, language, OTP and the exact text (stored once per hash)', async () => {
@@ -211,7 +213,7 @@ describe('The business agreement signed copy (S1)', () => {
       ticks: ['agreement_terms', 'agreement_authority', 'call_recording'], onboardedBy: 'FA-0007', billingEmail: null,
     });
     expect(signed).toContain(terms.html);
-    for (const clause of ['9. No bypass', '10. The 60-day replacement guarantee', '11. Claim reasons', '15. Your business&#39;s data', '17. Changes, notices and law', 'Signing by OTP']) {
+    for (const clause of ['9. No bypass', '10. The 60-day replacement guarantee', '11. Claim reasons', '15. Your business&#39;s data', '17. Changes, notices and law', 'Signing']) {
       expect(signed).toContain(clause);
     }
     expect(signed).toContain('Acceptance record (filled in by the system)');
