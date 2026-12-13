@@ -46,7 +46,7 @@ export const noCodeProofOfficeEn = {
   'vacProof.noteHint': 'What did they say? At least a few words.',
   'vacProof.save': 'Save: they confirmed on the call',
   'vacProof.needCall': 'Needs your own answered call to this business, made after the last change to this vacancy.',
-  'vacProof.noteTooShort': 'Write a short note about what they said.',
+  'vacProof.noteTooShort': 'Write a short note about what they said (at least 5 letters).',
   'vacProof.confirmed': 'Confirmed on a recorded call.',
   'vacProof.orLink': 'Or send them a link to confirm by themselves.',
 } as const;

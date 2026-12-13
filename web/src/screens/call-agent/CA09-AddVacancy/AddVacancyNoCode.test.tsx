@@ -51,8 +51,13 @@ describe('CA09 vacancy confirmation without a code', () => {
     expect(screen.getByText(/We have this job for Sri Sai Hotel: 2 Cook, ₹18,000 to ₹22,000 a month/)).toBeInTheDocument();
     // No note: nothing is sent.
     await user.click(screen.getByRole('button', { name: 'Save: they confirmed on the call' }));
-    expect(screen.getByText('Write a short note about what they said.')).toBeInTheDocument();
+    expect(screen.getByText('Write a short note about what they said (at least 5 letters).')).toBeInTheDocument();
     expect(api.calls('POST /vacancies/v1/confirm')).toHaveLength(0);
+    // Four letters are too short (the server wants five).
+    await user.type(screen.getByLabelText(/Your note about the call/), 'Yes.');
+    await user.click(screen.getByRole('button', { name: 'Save: they confirmed on the call' }));
+    expect(api.calls('POST /vacancies/v1/confirm')).toHaveLength(0);
+    await user.clear(screen.getByLabelText(/Your note about the call/));
     await user.type(screen.getByLabelText(/Your note about the call/), 'Owner said yes, details right');
     await user.click(screen.getByRole('button', { name: 'Save: they confirmed on the call' }));
     await waitFor(() => expect(api.calls('POST /vacancies/v1/confirm')).toHaveLength(1));

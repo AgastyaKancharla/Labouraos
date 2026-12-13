@@ -621,7 +621,7 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates, details }: {
                   required
                   value={call.note}
                   onChange={(v) => setCall((c) => ({ ...c, note: v }))}
-                  error={call.showErrors && call.note.trim().length < 3 ? t('vacProof.noteTooShort') : undefined}
+                  error={call.showErrors && call.note.trim().length < 5 ? t('vacProof.noteTooShort') : undefined}
                   maxLength={300}
                 />
                 <div className="reg-actions">
@@ -629,7 +629,7 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates, details }: {
                     variant="primary"
                     loading={confirmOnCall.isPending}
                     onClick={() => {
-                      if (call.note.trim().length < 3) {
+                      if (call.note.trim().length < 5) {
                         setCall((c) => ({ ...c, showErrors: true }));
                         return;
                       }
