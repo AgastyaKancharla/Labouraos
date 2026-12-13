@@ -38,6 +38,17 @@ import { BusinessOwnerCheckService } from '../business/business-owner-check.serv
 import { publicPageLink, PublicPage } from '../../common/public-pages';
 import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
 import { testModeFields } from '../../common/otp/otp-test-mode';
+import { linkTargetPhone, maskedNumber, noCodeProofOn, separateNumberWarning, type ProofSubjectType } from '../../common/number-proof';
+import {
+  pageGateAnswerBody,
+  PageGateKind,
+  PageGateLink,
+  PageGateService,
+  PageRequestContext,
+  TickProof,
+} from '../../common/page-gate/page-gate.service';
+import { normaliseIndianMobile } from '../../common/phone/indian-mobile';
+import { AGREEMENT_RECEIPT_TEMPLATE, agreementReceiptText } from './agreement-receipt';
 
 /**
  * Agreement links sent to a business owner by SMS (rev 188; rev 192 fix S2): at most one a
@@ -71,6 +82,9 @@ interface ConsentLinkTokenBase {
   createdAt: Date;
   /** "customer:<accountId>" when the link was issued to the signed-in person in the Laboura app. */
   issuedTo?: string | null;
+  /** PublicLink id and the number the link was sent to (NO_CODE_PROOF: the page gate and the proof saved with each tick). */
+  linkId?: string;
+  linkPhone?: string | null;
 }
 
 /**
@@ -141,8 +155,12 @@ export type ConsentLinkTokenRecord = ConsentLinkTokenBase & (
   | InterviewActionLinkRecord
 );
 
+/** The page gate's answer as the pages get it: `state`, and a `pass` only when a new one was just issued. */
+export type PageGateBody = ReturnType<typeof pageGateAnswerBody>;
+
 export interface SubmitConsentDto {
   token: string;
+  /** Empty with NO_CODE_PROOF=on: the number proof on file replaces the code. */
   otpRequestId: string;
   otpCode?: string;
   purposes: string[];
@@ -179,6 +197,8 @@ export type ConsentLinkDetails =
       firstHire: { feePaise: number; refundDays: number } | null;
       /** 25 Nov (rev 211, B1): the owner's live photos taken so far; signing waits for both. */
       ownerPhotos: OwnerPhotoState;
+      /** NO_CODE_PROOF only: the page gate's answer (a new pass the browser keeps). Absent with the setting off. */
+      pageGate?: PageGateBody;
     }
   | {
       valid: true;
@@ -191,6 +211,7 @@ export type ConsentLinkDetails =
       otpRequired: false;
       /** Accepted an older version of the terms / consent notice: the blocking re-consent screen first. */
       reconsent: LegalStatus | null;
+      pageGate?: PageGateBody;
     }
   | {
       valid: true;
@@ -220,6 +241,20 @@ export type ConsentLinkDetails =
       version: string;
       referralPayoutPaise: number;
       reconsent: LegalStatus | null;
+      pageGate?: PageGateBody;
+    }
+  | {
+      /**
+       * NO_CODE_PROOF only: the page is closed (no proof of the number yet, or two phones already hold it). Nothing about the
+       * person is shown, only the masked number the link went to and what the browser should do (`pageGate.state`).
+       */
+      valid: true;
+      subjectType: 'business' | 'job_seeker' | 'referral';
+      otpRequired: false;
+      pageClosed: true;
+      pageGate: PageGateBody;
+      maskedPhone: string;
+      preferredLanguage: string;
     };
 
 /** How a link goes out: SMS (default) or WhatsApp with SMS as fallback (21 Nov, rev 202). */
@@ -267,6 +302,7 @@ export class ConsentLinkService {
     private readonly legal: LegalDocumentService,
     @Optional() private readonly ownerPhotos?: BusinessOwnerPhotoService,
     @Optional() private readonly ownerChecks?: BusinessOwnerCheckService,
+    @Optional() private readonly pageGate?: PageGateService,
   ) {}
 
   setTtlMs(ttlMs: number) {
@@ -383,9 +419,10 @@ export class ConsentLinkService {
     // A link opened inside the app (revokeOthers: false) leaves the agent's SMS link working.
     // A link sent on WhatsApp leaves the earlier one working too (WhatsApp may fail it later).
     if (options.revokeOthers !== false && options.channel !== 'whatsapp') await this.publicLinks.revokeActive('registration', 'job_seeker', seeker.id, now);
+    const dest = await this.linkDestination('job_seeker', seeker.id, seeker.phone, options);
     const { token, id } = await this.publicLinks.create({
       purpose: 'registration', subjectType: 'job_seeker', subjectId: seeker.id,
-      phone: seeker.phone, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}) },
+      phone: dest.phone, expiresAt, metadata: { resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}) },
     });
 
     // Send single-use link via SMS ("Send on WhatsApp", rev 202: WhatsApp first, SMS as fallback)
@@ -397,7 +434,7 @@ export class ConsentLinkService {
         token,
         link: publicPageLink('registration', token),
       },
-    }, options);
+    }, dest.extras);
 
     // NOTE: Job seeker's phone number must NEVER appear in this response. The token
     // is for the customer app (opened in-app); staff routes strip it (AC-3).
@@ -407,6 +444,7 @@ export class ConsentLinkService {
       linkId: id,
       expiresAt,
       sentBy,
+      ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}),
     };
   }
 
@@ -435,6 +473,34 @@ export class ConsentLinkService {
       reason: 'Send terms link (updated terms)',
     });
     return sent;
+  }
+
+  /**
+   * Where a link goes (owner NEW RULE, 13 Dec 2026). NO_CODE_PROOF=off: today's behaviour exactly, the record's main phone
+   * (never the WhatsApp number). NO_CODE_PROOF=on: the number the person wrote from (a conversation), else the WhatsApp number
+   * when one is set, else the main phone (`linkTargetPhone`); the link row holds that number, because the proof of the number
+   * (their "Hi", or a recorded call) is checked for it. `goesTo` is what the agent's screen shows (masked, plain warning).
+   */
+  private async linkDestination(
+    subjectType: ProofSubjectType,
+    subjectId: string,
+    mainPhone: string,
+    extras: LinkSendExtras,
+  ): Promise<{ phone: string; extras: LinkSendExtras; goesTo: { maskedPhone: string; separateNumber: boolean; warning: string | null } | null }> {
+    if (!noCodeProofOn()) return { phone: mainPhone, extras, goesTo: null };
+    const target = await linkTargetPhone(this.prisma, subjectType, subjectId);
+    const named = extras.recipientPhone ? normaliseIndianMobile(extras.recipientPhone) : null;
+    const phone = named ?? target?.phone ?? normaliseIndianMobile(mainPhone) ?? mainPhone;
+    const separate = target ? phone !== target.mainPhone : false;
+    return {
+      phone,
+      extras: { ...extras, recipientPhone: phone },
+      goesTo: {
+        maskedPhone: maskedNumber(phone),
+        separateNumber: separate,
+        warning: separate ? separateNumberWarning(phone) : null,
+      },
+    };
   }
 
   /**
@@ -496,9 +562,10 @@ export class ConsentLinkService {
     const sendsSms = options.sms !== false;
     if (sendsSms) await this.assertAgreementLinkAllowed(business.id, now);
     const expiresAt = new Date(now.getTime() + this.ttlMs);
+    const dest = await this.linkDestination('business', business.id, business.phone, options);
     const { token, id: linkId } = await this.publicLinks.create({
       purpose: 'business_agreement', subjectType: 'business', subjectId: business.id,
-      phone: business.phone, language, createdByStaffId: staffId ?? undefined, expiresAt,
+      phone: dest.phone, language, createdByStaffId: staffId ?? undefined, expiresAt,
       metadata: { ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), agreement: {
         ...numbers,
         version: rendered.version,
@@ -519,7 +586,7 @@ export class ConsentLinkService {
       subjectType: 'business',
       subjectId: business.id,
       variables: { token, link: publicPageLink('businessAgreement', token) },
-    }, options);
+    }, dest.extras);
     // smsSent keeps its name for the screens: "the link reached the owner" (by SMS or WhatsApp).
     const smsSent = sendsSms ? sentBy !== null : null;
     if (smsSent === false) {
@@ -527,7 +594,7 @@ export class ConsentLinkService {
       // never counts towards the limit and the previous link stays the live one.
       await this.prisma.publicLink.updateMany({ where: { id: linkId, usedAt: null }, data: { revokedAt: now } });
     }
-    return { success: true, token, expiresAt, linkId, smsSent, sentBy };
+    return { success: true, token, expiresAt, linkId, smsSent, sentBy, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
   }
 
   /** The business's agreement links that count towards the limit (newest first). */
@@ -577,9 +644,10 @@ export class ConsentLinkService {
     const now = this.clock.now();
     if (options.revokeOthers !== false && options.channel !== 'whatsapp') await this.publicLinks.revokeActive('referral_registration', 'referral', referral.id, now);
     const expiresAt = new Date(now.getTime() + (await this.registrationTtl(false)));
+    const dest = await this.linkDestination('referral', referral.id, referral.phone, options);
     const { token } = await this.publicLinks.create({
       purpose: 'referral_registration', subjectType: 'referral', subjectId: referral.id,
-      phone: referral.phone, language, createdByStaffId: staffId ?? undefined, expiresAt,
+      phone: dest.phone, language, createdByStaffId: staffId ?? undefined, expiresAt,
       metadata: { partnerName: referral.name, ownerName: referral.name, resumable: true, ...(options.issuedTo ? { issuedTo: options.issuedTo } : {}), terms: {
         referralPayoutPaise,
         version: rendered.version,
@@ -597,9 +665,9 @@ export class ConsentLinkService {
       subjectId: referral.id,
       // The one link that resumes (P-Partner…): terms and call-recording consent → selfie → ID check → UPI.
       variables: { token, link: publicPageLink('referralRegistration', token), referralCode: referral.code },
-    }, options);
+    }, dest.extras);
 
-    return { success: true, token, expiresAt, sentBy };
+    return { success: true, token, expiresAt, sentBy, ...(dest.goesTo ? { linkGoesTo: dest.goesTo } : {}) };
   }
 
   async getSignedAgreementDocument(businessId: string) {
@@ -689,6 +757,8 @@ export class ConsentLinkService {
     const base = {
       token, expiresAt: row.expiresAt, usedAt: row.usedAt, createdAt: row.createdAt,
       issuedTo: typeof metadata.issuedTo === 'string' ? metadata.issuedTo : null,
+      linkId: row.id,
+      linkPhone: row.phone ?? null,
     };
     if (row.subjectType === 'interview') {
       const purposeByLink: Record<string, InterviewLinkPurpose> = {
@@ -727,11 +797,34 @@ export class ConsentLinkService {
     throw new BadRequestException('Invalid consent link token');
   }
 
-  async getTokenDetails(token: string, requestId?: string): Promise<ConsentLinkDetails> {
+  /** The page gate's view of a link: which gate decides it, and the link row's id, number and subject. */
+  private gateOf(record: Exclude<ConsentLinkTokenRecord, { subjectType: 'interview' }>): { kind: PageGateKind; link: PageGateLink } {
+    const subjectType: ProofSubjectType = record.subjectType;
+    const kind: PageGateKind = record.subjectType === 'business' ? 'agreement' : record.subjectType === 'referral' ? 'partner' : 'link_page';
+    return { kind, link: { id: record.linkId ?? '', phone: record.linkPhone ?? null, subjectType, subjectId: record.subjectId } };
+  }
+
+  async getTokenDetails(token: string, requestId?: string, ctx: PageRequestContext = {}): Promise<ConsentLinkDetails> {
     const record = await this.validateToken(token);
     if (record.subjectType === 'interview') {
       throw new BadRequestException('This token is not a consent or agreement link');
     }
+    // NO_CODE_PROOF: the page gate decides instead of the code. Closed: nothing about the person, only what to do next.
+    const gated = this.pageGate && this.pageGate.on(this.gateOf(record).kind)
+      ? await this.pageGate.admit(this.gateOf(record).link, this.gateOf(record).kind, ctx)
+      : null;
+    if (gated && !gated.open) {
+      return {
+        valid: true,
+        subjectType: record.subjectType,
+        otpRequired: false,
+        pageClosed: true,
+        pageGate: pageGateAnswerBody(gated),
+        maskedPhone: maskAgreementPhone(record.linkPhone ?? ''),
+        preferredLanguage: PRODUCT_LANGUAGE,
+      };
+    }
+    const gateBody: { pageGate?: PageGateBody } = gated ? { pageGate: pageGateAnswerBody(gated) } : {};
     if (record.subjectType === 'business') {
       const business = await this.prisma.business.findUnique({ where: { id: record.businessId } });
       if (!business) throw new NotFoundException('Business not found');
@@ -774,13 +867,14 @@ export class ConsentLinkService {
         ownerPhotos: this.ownerPhotos
           ? await this.ownerPhotos.state(business.id)
           : { selfie: true, shop: true, shopKind: business.runsFromHome ? 'fssai_with_owner' : 'shop_board', shopKinds: [], smallBusiness: false, fromFieldVisit: false },
+        ...gateBody,
       };
     }
 
     if (record.subjectType === 'referral') {
       // As for job seekers: nothing about the partner (name, ID, terms, amount)
       // until a code sent to their own number is verified.
-      if (!(await this.otpService.isVerifiedForPage(requestId, record.partnerPhone, token))) {
+      if (!gated && !(await this.otpService.isVerifiedForPage(requestId, record.partnerPhone, token))) {
         return {
           valid: true,
           subjectType: 'referral',
@@ -805,6 +899,7 @@ export class ConsentLinkService {
         version: record.terms.version,
         referralPayoutPaise: record.terms.referralPayoutPaise,
         reconsent: await this.reconsentFor('referral', referral.id),
+        ...gateBody,
       };
     }
 
@@ -817,7 +912,7 @@ export class ConsentLinkService {
 
     // English only (rev 193): the page and the terms are in English.
     const preferredLanguage = PRODUCT_LANGUAGE;
-    if (!(await this.otpService.isVerifiedForPage(requestId, seeker.phone, token))) {
+    if (!gated && !(await this.otpService.isVerifiedForPage(requestId, seeker.phone, token))) {
       return {
         valid: true,
         subjectType: 'job_seeker',
@@ -864,6 +959,7 @@ export class ConsentLinkService {
       currentStep,
       otpRequired: false,
       reconsent: currentStep === 'consent' ? null : await this.reconsentFor('job_seeker', seeker.id),
+      ...gateBody,
     };
   }
 
