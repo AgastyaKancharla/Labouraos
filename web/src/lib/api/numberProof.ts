@@ -44,3 +44,16 @@ export const numberProofApi = {
 export function proofSaveFields(method: ProofMethod | null | undefined): { proofMethod: ProofMethod } | Record<string, never> {
   return method ? { proofMethod: method } : {};
 }
+
+/** Laboura's WhatsApp number from /health (91 and 10 digits) as "+91 98450 12345", or null when it is not known. */
+export function displayWhatsappNumber(raw: string | undefined): string | null {
+  const digits = (raw ?? '').replace(/\D/g, '');
+  const m = /^91(\d{5})(\d{5})$/.exec(digits);
+  return m ? `+91 ${m[1]} ${m[2]}` : null;
+}
+
+/** The tap-to-open link that starts a WhatsApp message "Hi" to Laboura; null when the number is not known. */
+export function whatsappHiLink(raw: string | undefined): string | null {
+  const shown = displayWhatsappNumber(raw);
+  return shown ? `https://wa.me/${shown.replace(/\D/g, '')}?text=Hi` : null;
+}

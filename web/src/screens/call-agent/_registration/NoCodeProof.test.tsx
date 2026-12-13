@@ -154,4 +154,18 @@ describe('Mobile box with NO_CODE_PROOF', () => {
     });
     expect(api.calls('POST /number-proof/check').length).toBeGreaterThanOrEqual(before + 3);
   });
+
+  it('on: shows Laboura\'s WhatsApp number as +91 xxxxx xxxxx with a tap-to-open link; no number, no link', async () => {
+    mockApi({ 'GET /health': health(true, { whatsappNumber: '919876543210' }), 'POST /number-proof/check': { whatsapp: NONE, call: NONE } });
+    signInAs('call_agent');
+    const first = renderScreen(<Form />, { portal: 'call-agent', path: '/call-agent/x' });
+    const link = await screen.findByRole('link', { name: 'Laboura WhatsApp: +91 98765 43210 (tap to open)' });
+    expect(link).toHaveAttribute('href', 'https://wa.me/919876543210?text=Hi');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    first.unmount();
+    mockApi({ 'GET /health': health(true), 'POST /number-proof/check': { whatsapp: NONE, call: NONE } });
+    renderScreen(<Form />, { portal: 'call-agent', path: '/call-agent/x' });
+    await screen.findByText('Is this their WhatsApp number?');
+    expect(screen.queryByRole('link', { name: /Laboura WhatsApp/ })).not.toBeInTheDocument();
+  });
 });

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '../../i18n/I18nProvider';
 import { isApiError } from '../../lib/api/errors';
-import { numberProofApi, type ProofCheckAnswer, type ProofMethod, type ProofPurpose } from '../../lib/api/numberProof';
+import { useServerFeatures } from '../../lib/api/serverFeatures';
+import { displayWhatsappNumber, numberProofApi, whatsappHiLink, type ProofCheckAnswer, type ProofMethod, type ProofPurpose } from '../../lib/api/numberProof';
 import { formatTimeIST } from '../../lib/format/date';
 import { maskMobile } from '../../lib/format/phone';
 import { Button } from '../Button';
@@ -64,12 +65,17 @@ export function NumberProofBox({
   disabled?: boolean;
 }) {
   const t = useT();
+  const features = useServerFeatures();
+  const lbNumber = displayWhatsappNumber(features.data?.whatsappNumber);
+  const lbLink = whatsappHiLink(features.data?.whatsappNumber);
   const statusId = useId();
   const [busy, setBusy] = useState<'whatsapp' | 'call' | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
   const inFlight = useRef(false);
+  // A Check pressed while the automatic check is still out is answered by that same answer.
+  const manualWaiting = useRef(false);
   const alive = useRef(true);
   const onProvenRef = useRef(onProven);
   onProvenRef.current = onProven;
@@ -96,7 +102,14 @@ export function NumberProofBox({
 
   const checkWhatsApp = useCallback(
     async (manual: boolean) => {
-      if (!ready || inFlight.current) return;
+      if (!ready) return;
+      if (inFlight.current) {
+        if (manual) {
+          manualWaiting.current = true;
+          setBusy('whatsapp');
+        }
+        return;
+      }
       inFlight.current = true;
       if (manual) setBusy('whatsapp');
       try {
@@ -107,11 +120,13 @@ export function NumberProofBox({
           return;
         }
         setError(null);
-        setMessage(manual ? t('proof.notYet') : null);
+        // An automatic answer never wipes the "Not yet" the agent asked for by pressing Check.
+        if (manual || manualWaiting.current) setMessage(t('proof.notYet'));
       } catch (e) {
         if (!alive.current) return;
-        if (manual || !polling) setError(isApiError(e) ? e.message : t('proof.error'));
+        if (manual || manualWaiting.current || !polling) setError(isApiError(e) ? e.message : t('proof.error'));
       } finally {
+        manualWaiting.current = false;
         inFlight.current = false;
         if (alive.current) setBusy(null);
       }
@@ -166,6 +181,11 @@ export function NumberProofBox({
           <span className="sub" id={statusId}>
             {t('proof.askHi', { number: maskMobile(linkPhone) })}
           </span>
+          {lbNumber && lbLink ? (
+            <a className="sub" href={lbLink} target="_blank" rel="noopener noreferrer">
+              {t('proof.openWhatsapp', { number: lbNumber })}
+            </a>
+          ) : null}
           <div className="lb-proof__row">
             <Button variant="primary" onClick={() => void checkWhatsApp(true)} loading={busy === 'whatsapp'} disabled={!ready}>
               {t('proof.check')}

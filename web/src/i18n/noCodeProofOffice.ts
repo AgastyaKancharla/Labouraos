@@ -13,6 +13,7 @@ export const noCodeProofOfficeEn = {
   'proof.linkGoesToOther': 'The link goes to {number}, not the mobile number you typed.',
   'proof.needNumber': 'Type the mobile number first.',
   'proof.needWhatsApp': 'Type their WhatsApp number first.',
+  'proof.openWhatsapp': 'Laboura WhatsApp: {number} (tap to open)',
   'proof.askHi': 'Ask them to send "Hi" to the Laboura WhatsApp number from {number}.',
   'proof.check': 'Check',
   'proof.checking': 'Checking…',
