@@ -40,7 +40,7 @@ import {
   pickTone,
   seatsOpen,
 } from './hr-today.rules';
-import { CHECKLIST_ROLES } from './joining-checklist';
+import { HR_PEOPLE_ROLES } from './joining-checklist';
 import { addWorkingDays, istDate } from './staff-checklist';
 
 interface StaffRow {
@@ -208,7 +208,7 @@ export class HrTodayService {
     rows.push(peopleRow('confirmed_pay_waiting', 'info', waitingForCeo));
 
     // 9. Policies still to sign (approved wording only; people who join in the future are left out).
-    const signers = live.filter((s) => (CHECKLIST_ROLES as readonly string[]).includes(s.role) && !isJoiningSoon(s, today));
+    const signers = live.filter((s) => (HR_PEOPLE_ROLES as readonly string[]).includes(s.role) && !isJoiningSoon(s, today));
     const signOff = signers.length ? await this.policies.signOffSummary(signers.map((s) => s.id)) : new Map<string, { required: number; signed: number }>();
     const unsigned = signers.filter((s) => {
       const row = signOff.get(s.id);
@@ -267,7 +267,7 @@ export class HrTodayService {
         const from = coveredFrom.get(s.id);
         return from !== undefined && (!s.joinedOn || from.getTime() <= s.joinedOn.getTime());
       };
-      const notEnrolled = live.filter((s) => (CHECKLIST_ROLES as readonly string[]).includes(s.role) && !isJoiningSoon(s, today) && !enrolled(s));
+      const notEnrolled = live.filter((s) => (HR_PEOPLE_ROLES as readonly string[]).includes(s.role) && !isJoiningSoon(s, today) && !enrolled(s));
       rows.push(peopleRow('insurance_not_enrolled', 'info', notEnrolled.map((s) => person(s, null))));
     }
 

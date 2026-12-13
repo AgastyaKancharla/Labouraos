@@ -5,11 +5,11 @@ import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, Not
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import {
-  CHECKLIST_ROLES,
   ChecklistItemSpec,
   DOCUMENT_KINDS,
   DOCUMENT_STATUSES,
   DocumentStatus,
+  HR_PEOPLE_ROLES,
   checklistFor,
   stateOf,
 } from './joining-checklist';
@@ -233,14 +233,14 @@ export class HrPeopleService {
   ) {}
 
   async list(filter: { q?: string; role?: string; status?: string }) {
-    const role = filter.role && (CHECKLIST_ROLES as readonly string[]).includes(filter.role) ? filter.role : undefined;
+    const role = filter.role && (HR_PEOPLE_ROLES as readonly string[]).includes(filter.role) ? filter.role : undefined;
     if (filter.role && !role) throw new BadRequestException('Unknown role');
     const status = filter.status && ['active', 'pending_invite', 'deactivated'].includes(filter.status) ? filter.status : undefined;
     if (filter.status && !status) throw new BadRequestException('Unknown status');
     const q = filter.q?.trim().slice(0, 60);
     const staff = await this.prisma.staff.findMany({
       where: {
-        role: role ?? { in: [...CHECKLIST_ROLES] },
+        role: role ?? { in: [...HR_PEOPLE_ROLES] },
         status: status ?? undefined,
         OR: q ? [{ name: { contains: q, mode: 'insensitive' } }, { code: { contains: q, mode: 'insensitive' } }] : undefined,
       },
@@ -596,8 +596,9 @@ export class HrPeopleService {
       where: { id: staffId },
       select: { id: true, code: true, name: true, role: true, status: true, email: true, city: true, isIntern: true, joinedOn: true, reportsToId: true, teamLeadId: true },
     });
-    // The CEO's record is not HR's (plan 4.3), and a role without a joining file is not in this list.
-    if (!staff || !(CHECKLIST_ROLES as readonly string[]).includes(staff.role)) throw new NotFoundException('Staff member not found');
+    // The CEO's record is not HR's (plan 4.3). Every other staff role is HR's to see (BUG-HR-04), whether or
+    // not the plan gives that role a joining-file column (checklistFor returns no items for one that does not).
+    if (!staff || !(HR_PEOPLE_ROLES as readonly string[]).includes(staff.role)) throw new NotFoundException('Staff member not found');
     return staff;
   }
 }
