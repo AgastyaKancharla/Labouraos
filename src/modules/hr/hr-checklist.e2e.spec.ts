@@ -245,6 +245,8 @@ describe('HR onboarding and exit checklists (HR wave 3)', () => {
     });
 
     it('after a reactivation and a second exit, an earlier paid settlement does not make the new exit look paid', async () => {
+      // One open exit per person (a partial unique index): the first exit is closed, as it is before a reactivation.
+      await prisma.staffExit.updateMany({ where: { staffId: people.field.id }, data: { status: 'closed', closedOn: daysAgo(5) } });
       await prisma.staffExit.create({ data: { staffId: people.field.id, reasonCategory: 'resignation', noticeDays: 30, lastWorkingDay: daysAgo(1), createdByStaffId: people.hr.id } });
       const res = await request(server()).get(url('field', 'exit')).set(as('hr')).expect(200);
       expect(stepOf(res.body, 'final_pay_done').state).toBe('open');
