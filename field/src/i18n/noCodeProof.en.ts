@@ -28,5 +28,5 @@ export const noCodeProofEn = {
   'vacProof.noteHint': 'What did they say? A few words.',
   'vacProof.save': 'Save: they confirmed on the call',
   'vacProof.needCall': 'Needs your own answered call to this business, made after the last change to this vacancy.',
-  'vacProof.noteTooShort': 'Write a short note about what they said.',
+  'vacProof.noteTooShort': 'Write a short note about what they said (at least 5 letters).',
 } as const;

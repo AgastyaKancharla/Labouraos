@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n';
 import { Script } from '../_selling';
 
 /** The shortest note that says anything. */
-export const CALL_NOTE_MIN = 3;
+export const CALL_NOTE_MIN = 5;
 
 /**
  * NO_CODE_PROOF (13 Dec 2026): the owner confirms the vacancy on the agent's own recorded call (FA18,

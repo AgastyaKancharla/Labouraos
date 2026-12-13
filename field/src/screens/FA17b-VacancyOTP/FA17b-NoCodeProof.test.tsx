@@ -31,6 +31,10 @@ describe('FA17b with NO_CODE_PROOF', () => {
     // A note is needed first.
     await fireEvent.press(screen.getByTestId('vacancy-call-save'));
     expect(calls.some((c) => c.path === '/vacancies/vac-2/confirm')).toBe(false);
+    // Four letters are too short (the server wants five).
+    await fireEvent.changeText(screen.getByTestId('vacancy-call-note'), 'Yes.');
+    await fireEvent.press(screen.getByTestId('vacancy-call-save'));
+    expect(calls.some((c) => c.path === '/vacancies/vac-2/confirm')).toBe(false);
     await fireEvent.changeText(screen.getByTestId('vacancy-call-note'), 'Owner agreed on the call');
     await fireEvent.press(screen.getByTestId('vacancy-call-save'));
     await waitFor(() => expect(calls.some((c) => c.path === '/vacancies/vac-2/confirm')).toBe(true));
