@@ -5,9 +5,11 @@ import {
   Controller,
   Get,
   Headers,
+  Optional,
   Param,
   Post,
   Query,
+  Req,
   Res,
   UploadedFile,
   UseInterceptors,
@@ -19,7 +21,8 @@ import { OtpService } from '../../common/otp/otp.service';
 import { JobSeekerService } from './job-seeker.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { UpiCollectionService } from '../payment/upi-collection.service';
-import { Response as ExpressResponse } from 'express';
+import { Request, Response as ExpressResponse } from 'express';
+import { pageContextFrom, pageGateAnswerBody, PageGateAnswer, PageGateService, PageRequestContext } from '../../common/page-gate/page-gate.service';
 import { Public } from '../../common/rbac/public.decorator';
 import { publicPageLink, wantsHtml } from '../../common/public-pages';
 import { RegistrationJourneyService } from './registration-journey.service';
@@ -49,7 +52,29 @@ export class RegistrationController {
     private readonly otpLimiter: PublicOtpLimiter,
     private readonly aadhaarQr: AadhaarQrService,
     private readonly otherIds: OtherIdService,
+    @Optional() private readonly pageGate?: PageGateService,
   ) {}
+
+  /**
+   * May this request use the page? NO_CODE_PROOF=on: the page gate (secret link, his number proved, at most 2 browsers) decides
+   * and the `requestId` the page sends is ignored. Off: his code, exactly as before.
+   */
+  private async pageOpen(link: { id: string; phone: string | null; subjectId: string }, token: string, requestId: string | undefined, ctx: PageRequestContext): Promise<PageGateAnswer> {
+    const answer = this.pageGate
+      ? await this.pageGate.admit({ id: link.id, phone: link.phone, subjectType: 'job_seeker', subjectId: link.subjectId }, 'link_page', ctx)
+      : null;
+    if (answer?.used) return answer;
+    const open = await this.otp.isVerifiedForPage(requestId, link.phone, token);
+    return { used: false, open, state: open ? 'open' : 'not_used' };
+  }
+
+  /** The step routes: open, or refused. Gate on and closed: 403 NUMBER_NOT_PROVED; off: the old "OTP ... is required". */
+  private async requirePageOpen(link: { id: string; phone: string | null; subjectId: string }, token: string, requestId: string | undefined, req: Request | undefined, oldMessage = 'OTP to the registered mobile is required'): Promise<void> {
+    const answer = await this.pageOpen(link, token, requestId, pageContextFrom(req));
+    if (answer.open) return;
+    if (answer.used && this.pageGate) throw this.pageGate.closedError(answer);
+    throw new BadRequestException(oldMessage);
+  }
 
   /**
    * Where the registration link stands (web page P00/P02r and every step after it).
@@ -57,10 +82,12 @@ export class RegistrationController {
    */
   @Get(':token/status')
   @Public(TOKEN_PAGE)
-  async status(@Param('token') token: string, @Query('requestId') requestId?: string) {
+  async status(@Param('token') token: string, @Query('requestId') requestId?: string, @Req() req?: Request) {
     const link = await this.requireRegistrationLink(token);
-    const verified = await this.otp.isVerifiedForPage(requestId, link.phone, token);
-    return this.journey.status(link.subjectId, verified);
+    const answer = await this.pageOpen(link, token, requestId, pageContextFrom(req));
+    const status = await this.journey.status(link.subjectId, answer.open);
+    // NO_CODE_PROOF: the page also learns the gate's state (open, send_hi, too_many_browsers) and any new pass.
+    return answer.used ? Object.assign({}, status, { pageGate: pageGateAnswerBody(answer) }) : status;
   }
 
   /** He types the code sent to his own number (P00); the answer is where he stands. */
@@ -80,11 +107,10 @@ export class RegistrationController {
     @Param('token') token: string,
     @UploadedFile() photo: { buffer: Buffer; mimetype: string } | undefined,
     @Body() body: { requestId?: string; captureSource?: string },
+    @Req() req?: Request,
   ) {
     const link = await this.requireRegistrationLink(token);
-    if (!(await this.otp.isVerifiedForPage(body.requestId, link.phone, token))) {
-      throw new BadRequestException('OTP to the registered mobile is required');
-    }
+    await this.requirePageOpen(link, token, body.requestId, req);
     if (body.captureSource !== 'live_camera') {
       throw new BadRequestException('A live camera capture is required; gallery uploads are refused');
     }
@@ -100,11 +126,9 @@ export class RegistrationController {
    */
   @Post(':token/aadhaar-qr')
   @Public(TOKEN_PAGE)
-  async verifyAadhaarQr(@Param('token') token: string, @Body() body: { requestId?: string; qrText?: unknown }) {
+  async verifyAadhaarQr(@Param('token') token: string, @Body() body: { requestId?: string; qrText?: unknown }, @Req() req?: Request) {
     const link = await this.requireRegistrationLink(token);
-    if (!(await this.otp.isVerifiedForPage(body?.requestId, link.phone, token))) {
-      throw new BadRequestException('OTP to the registered mobile is required');
-    }
+    await this.requirePageOpen(link, token, body?.requestId, req);
     return this.aadhaarQr.checkJobSeeker(link.subjectId, body.qrText, { channel: 'link' });
   }
 
@@ -123,11 +147,10 @@ export class RegistrationController {
     @Param('token') token: string,
     @UploadedFile() photo: { buffer: Buffer; mimetype: string } | undefined,
     @Body() body: { requestId?: string; idType?: unknown; idNumber?: unknown; captureSource?: unknown; captureNonce?: unknown },
+    @Req() req?: Request,
   ) {
     const link = await this.requireRegistrationLink(token);
-    if (!(await this.otp.isVerifiedForPage(body?.requestId, link.phone, token))) {
-      throw new BadRequestException('OTP to the registered mobile is required');
-    }
+    await this.requirePageOpen(link, token, body?.requestId, req);
     return this.otherIds.submitForJobSeeker(
       link.subjectId,
       { idType: body.idType, idNumber: body.idNumber, captureSource: body.captureSource, captureNonce: body.captureNonce, photo },
@@ -138,21 +161,17 @@ export class RegistrationController {
   /** The page opens the camera for the photo of the ID card: a one-time token for that photo (2 minutes, one upload). */
   @Post(':token/other-id/capture-nonce')
   @Public(TOKEN_PAGE)
-  async otherIdCaptureNonce(@Param('token') token: string, @Body() body: { requestId?: string }) {
+  async otherIdCaptureNonce(@Param('token') token: string, @Body() body: { requestId?: string }, @Req() req?: Request) {
     const link = await this.requireRegistrationLink(token);
-    if (!(await this.otp.isVerifiedForPage(body?.requestId, link.phone, token))) {
-      throw new BadRequestException('OTP to the registered mobile is required');
-    }
+    await this.requirePageOpen(link, token, body?.requestId, req);
     return this.otherIds.issueCaptureNonce('job_seeker', link.subjectId);
   }
 
   @Get(':token/terms')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
-  async getTerms(@Param('token') token: string, @Query('requestId') requestId: string) {
+  async getTerms(@Param('token') token: string, @Query('requestId') requestId: string, @Req() req?: Request) {
     const link = await this.requireRegistrationLink(token);
-    if (!(await this.otp.isVerifiedForPage(requestId, link.phone, token))) {
-      throw new BadRequestException('OTP to the registered mobile is required');
-    }
+    await this.requirePageOpen(link, token, requestId, req);
     return this.jobSeekers.registrationTerms(link.subjectId);
   }
 
@@ -161,15 +180,21 @@ export class RegistrationController {
   async acceptTermsAndPay(
     @Param('token') token: string,
     @Body() body: { requestId?: string; acceptTerms?: boolean; language?: string },
+    @Req() req?: Request,
   ) {
     const link = await this.requireRegistrationLink(token);
-    if (!(await this.otp.isVerifiedForPage(body.requestId, link.phone, token))) {
+    // NO_CODE_PROOF: the open page gate and his number's proof on file (saved with the tick); off: his code, as before.
+    const proof = this.pageGate
+      ? await this.pageGate.proofForTick({ id: link.id, phone: link.phone, subjectType: 'job_seeker', subjectId: link.subjectId }, 'link_page', pageContextFrom(req))
+      : null;
+    if (!proof && !(await this.otp.isVerifiedForPage(body.requestId, link.phone, token))) {
       throw new BadRequestException('OTP to the registered mobile is required');
     }
     const issuedTo = (link.metadata as { issuedTo?: unknown } | null)?.issuedTo;
     return this.jobSeekers.acceptTermsAndCreatePayment(link.subjectId, body.acceptTerms, {
       language: body.language,
-      otpRequestId: body.requestId,
+      otpRequestId: proof ? null : body.requestId,
+      proof,
       method: typeof issuedTo === 'string' && issuedTo.startsWith('customer:') ? 'in_app' : 'sms_link',
     });
   }
@@ -179,11 +204,10 @@ export class RegistrationController {
   async sendPaymentOnlyLink(
     @Param('token') token: string,
     @Body() body: { requestId?: string; phone?: string },
+    @Req() req?: Request,
   ) {
     const link = await this.requireRegistrationLink(token);
-    if (!(await this.otp.isVerifiedForPage(body.requestId, link.phone, token))) {
-      throw new BadRequestException('OTP to the registered mobile is required');
-    }
+    await this.requirePageOpen(link, token, body.requestId, req);
     if (!body.phone) throw new BadRequestException('A payment contact number is required');
     return this.jobSeekers.createPaymentOnlyLink(link.subjectId, body.phone, 'system');
   }

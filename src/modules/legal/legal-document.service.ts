@@ -1,3 +1,4 @@
+import type { TickProof } from '../../common/page-gate/page-gate.service';
 import { Injectable } from '@nestjs/common';
 import { Prisma, PricingPolicy } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -32,6 +33,8 @@ export interface RecordAcceptanceInput {
   context: 'registration' | 'payment_terms' | 'agreement' | 'partner_terms' | 'reconsent';
   method: string;
   otpRequestId?: string | null;
+  /** NO_CODE_PROOF: how the number was proved when no code was typed, with the link, hashed IP and device. Absent: as before. */
+  proof?: TickProof | null;
   noticeVersion?: string | null;
   purposes?: string[];
   acceptedAt: Date;
@@ -212,6 +215,12 @@ export class LegalDocumentService {
         context: input.context,
         method: input.method,
         otpRequestId: input.otpRequestId ?? null,
+        proofMethod: input.proof?.method ?? null,
+        proofRef: input.proof?.ref ?? null,
+        proofLinkId: input.proof?.linkId ?? null,
+        proofPhoneLast4: input.proof?.phoneLast4 ?? null,
+        proofIpHash: input.proof?.ipHash ?? null,
+        proofDevice: input.proof?.device ?? null,
         noticeVersion: input.noticeVersion ?? null,
         purposes: input.purposes ?? [],
         acceptedAt: input.acceptedAt,

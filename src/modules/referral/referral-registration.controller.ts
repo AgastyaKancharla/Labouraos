@@ -15,7 +15,10 @@ import {
   UseGuards,
   UseInterceptors,
   Optional,
+  Req,
 } from '@nestjs/common';
+import { Request } from 'express';
+import { pageContextFrom, pageGateAnswerBody, PageGateService } from '../../common/page-gate/page-gate.service';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { PublicLinkStoreService } from '../../common/public-link-store.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -54,6 +57,7 @@ export class ReferralRegistrationController {
     private readonly otherIds: OtherIdService,
     private readonly stops: Under18StopService,
     @Optional() private readonly legal?: LegalDocumentService,
+    @Optional() private readonly pageGate?: PageGateService,
   ) {}
 
   /**
@@ -63,19 +67,23 @@ export class ReferralRegistrationController {
    */
   @Get('referral-registration/:token/status')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
-  async getLinkStatus(@Param('token') token: string, @Query('requestId') requestId: string | undefined) {
+  async getLinkStatus(@Param('token') token: string, @Query('requestId') requestId: string | undefined, @Req() req?: Request) {
     const link = await this.requireLink(token);
-    if (!(await this.otp.isVerifiedForPage(requestId, link.phone, token))) {
+    // NO_CODE_PROOF: the page gate decides (his number proved, at most 2 browsers); off: the partner's code, as before.
+    const gated = await this.admit(link, req);
+    if (gated ? !gated.open : !(await this.otp.isVerifiedForPage(requestId, link.phone, token))) {
       const done = await this.status(link.subjectId);
       return {
         valid: true,
-        otpRequired: true,
+        otpRequired: gated ? false : true,
         maskedPhone: this.maskPhone(link.phone ?? ''),
         language: publicLanguage(link.language),
         registrationComplete: done.currentStep === 'complete',
+        ...(gated ? { pageGate: pageGateAnswerBody(gated) } : {}),
       };
     }
-    return this.publicStatus(link);
+    const open = await this.publicStatus(link);
+    return gated ? Object.assign({}, open, { pageGate: pageGateAnswerBody(gated) }) : open;
   }
 
   /** The partner types the code sent to their own number (POST /consent/send-otp); the answer is the open status. */
@@ -98,8 +106,8 @@ export class ReferralRegistrationController {
    */
   @Get('referral-registration/:token/terms')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
-  async getTerms(@Param('token') token: string, @Query('requestId') requestId: string | undefined) {
-    const link = await this.requireVerifiedLink(token, requestId);
+  async getTerms(@Param('token') token: string, @Query('requestId') requestId: string | undefined, @Req() req?: Request) {
+    const link = await this.requireVerifiedLink(token, requestId, req);
     const terms = ((link.metadata ?? {}) as { terms?: { referralPayoutPaise?: number; version?: string; language?: string; termsHtml?: string; summaryHtml?: string; bodyHtml?: string } }).terms ?? {};
     const policy = await this.pricing.current();
     return {
@@ -123,8 +131,9 @@ export class ReferralRegistrationController {
     @Param('token') token: string,
     @UploadedFile() photo: { buffer: Buffer; mimetype: string } | undefined,
     @Body() body: { requestId?: string; captureSource?: string },
+    @Req() req?: Request,
   ) {
-    const link = await this.requireVerifiedLink(token, body.requestId);
+    const link = await this.requireVerifiedLink(token, body.requestId, req);
     if (body.captureSource !== 'live_camera') throw new BadRequestException('A live camera capture is required; gallery uploads are refused');
     if (!photo?.buffer.length) throw new BadRequestException('A live camera image is required');
     // JPEG, PNG or WebP by the file's first bytes; the stored type is the one read from them.
@@ -160,8 +169,8 @@ export class ReferralRegistrationController {
    */
   @Post('referral-registration/:token/aadhaar-qr')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
-  async verifyAadhaarQr(@Param('token') token: string, @Body() body: { requestId?: string; qrText?: unknown }) {
-    const link = await this.requireVerifiedLink(token, body?.requestId);
+  async verifyAadhaarQr(@Param('token') token: string, @Body() body: { requestId?: string; qrText?: unknown }, @Req() req?: Request) {
+    const link = await this.requireVerifiedLink(token, body?.requestId, req);
     await this.assertReadyForIdCheck(link.subjectId);
     const outcome = await this.aadhaarQr.checkReferral(link.subjectId, body.qrText, { channel: 'link' });
     return { ...outcome, nextStep: outcome.result === 'verified' ? 'upi' : 'id_check' };
@@ -181,8 +190,9 @@ export class ReferralRegistrationController {
     @Param('token') token: string,
     @UploadedFile() photo: { buffer: Buffer; mimetype: string } | undefined,
     @Body() body: { requestId?: string; idType?: unknown; idNumber?: unknown; captureSource?: unknown; captureNonce?: unknown },
+    @Req() req?: Request,
   ) {
-    const link = await this.requireVerifiedLink(token, body?.requestId);
+    const link = await this.requireVerifiedLink(token, body?.requestId, req);
     await this.assertReadyForIdCheck(link.subjectId);
     const outcome = await this.otherIds.submitForReferral(
       link.subjectId,
@@ -195,8 +205,8 @@ export class ReferralRegistrationController {
   /** The partner's page opens the camera for the photo of the ID card: a one-time token for that photo (2 minutes, one upload). */
   @Post('referral-registration/:token/other-id/capture-nonce')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
-  async otherIdCaptureNonce(@Param('token') token: string, @Body() body: { requestId?: string }) {
-    const link = await this.requireVerifiedLink(token, body?.requestId);
+  async otherIdCaptureNonce(@Param('token') token: string, @Body() body: { requestId?: string }, @Req() req?: Request) {
+    const link = await this.requireVerifiedLink(token, body?.requestId, req);
     await this.assertReadyForIdCheck(link.subjectId);
     return this.otherIds.issueCaptureNonce('referral', link.subjectId);
   }
@@ -371,11 +381,23 @@ export class ReferralRegistrationController {
     return link;
   }
 
-  private async requireVerifiedLink(token: string, requestId?: string) {
+  private async requireVerifiedLink(token: string, requestId?: string, req?: Request) {
     const link = await this.requireLink(token);
+    const gated = await this.admit(link, req);
+    if (gated) {
+      if (!gated.open) throw this.pageGate!.closedError(gated);
+      return link;
+    }
     // AC-3: only a code sent from this link's own page (POST /consent/send-otp with this token).
     if (!(await this.otp.isVerifiedForPage(requestId, link.phone, token))) throw new BadRequestException('OTP to the registered mobile is required');
     return link;
+  }
+
+  /** NO_CODE_PROOF: the page gate's answer for a partner link; null (the code decides) with the setting off. */
+  private async admit(link: { id: string; phone: string | null; subjectId: string }, req: Request | undefined) {
+    if (!this.pageGate) return null;
+    const answer = await this.pageGate.admit({ id: link.id, phone: link.phone, subjectType: 'referral', subjectId: link.subjectId }, 'partner', pageContextFrom(req));
+    return answer.used ? answer : null;
   }
 
   private maskPhone(phone: string) {

@@ -48,6 +48,7 @@ import {
   TickProof,
 } from '../../common/page-gate/page-gate.service';
 import { normaliseIndianMobile } from '../../common/phone/indian-mobile';
+import { PROOF_LABELS } from '../../common/number-proof';
 import { AGREEMENT_RECEIPT_TEMPLATE, agreementReceiptText } from './agreement-receipt';
 
 /**
@@ -997,7 +998,7 @@ export class ConsentLinkService {
     return { success: true, requestId: otp.requestId, phone: maskAgreementPhone(phone), ...testModeFields(otp) };
   }
 
-  async submitConsent(dto: SubmitConsentDto) {
+  async submitConsent(dto: SubmitConsentDto, ctx: PageRequestContext = {}) {
     const record = await this.validateToken(dto.token);
     if (record.subjectType === 'interview') {
       throw new BadRequestException('This token is not a consent or agreement link');
@@ -1008,20 +1009,31 @@ export class ConsentLinkService {
     this.processingTokens.add(record.token);
     try {
       if (record.subjectType === 'business') {
-        return await this.submitBusinessAgreement(record, dto);
+        return await this.submitBusinessAgreement(record, dto, ctx);
       }
       if (record.subjectType === 'referral') {
-        return await this.submitReferralTerms(record, dto);
+        return await this.submitReferralTerms(record, dto, ctx);
       }
-      return await this.submitJobSeekerConsent(record, dto);
+      return await this.submitJobSeekerConsent(record, dto, ctx);
     } finally {
       this.processingTokens.delete(record.token);
     }
   }
 
+  /**
+   * NO_CODE_PROOF: the proof saved with a tick (method, message or call id, link, last 4 of the number, hashed IP, device).
+   * Null with the gate off (the code path runs as before). Refuses (403 NUMBER_NOT_PROVED) when the gate is on and closed.
+   */
+  private async tickProof(record: Exclude<ConsentLinkTokenRecord, { subjectType: 'interview' }>, ctx: PageRequestContext): Promise<TickProof | null> {
+    if (!this.pageGate) return null;
+    const { kind, link } = this.gateOf(record);
+    return this.pageGate.proofForTick(link, kind, ctx);
+  }
+
   private async submitJobSeekerConsent(
     record: Extract<ConsentLinkTokenRecord, { subjectType: 'job_seeker' }>,
     dto: SubmitConsentDto,
+    ctx: PageRequestContext = {},
   ) {
     const seeker = await this.prisma.jobSeeker.findUnique({
       where: { id: record.jobSeekerId },
@@ -1034,9 +1046,13 @@ export class ConsentLinkService {
       throw new BadRequestException('Consent link has already been used');
     }
 
+    // NO_CODE_PROOF: his own page tick on his own link, with the proof of his number on file (no code asked).
+    const proof = await this.tickProof(record, ctx);
     // Verify OTP: either through otpCode or if already verified — always a code sent to his own phone.
     // AC-3: only a code sent from this link's own page counts (never one an agent asked for).
-    if (dto.otpCode) {
+    if (proof) {
+      // Number proof is on file and the gate is open: nothing to type.
+    } else if (dto.otpCode) {
       const ok = await this.otpService.verifyOtp(dto.otpRequestId, dto.otpCode);
       if (!ok || !(await this.otpService.isVerifiedForPage(dto.otpRequestId, seeker.phone, record.token))) {
         throw new BadRequestException('Invalid or expired OTP');
@@ -1059,7 +1075,7 @@ export class ConsentLinkService {
     // A one-time link is finished by this submit, so its code is used up here. A resumable
     // registration link keeps the page's code for the next steps (selfie, ID, terms) until
     // it expires, 5 minutes after it was sent.
-    if (!record.resumable && !(await this.otpService.consumeVerifiedForPage(dto.otpRequestId, seeker.phone, record.token))) {
+    if (!proof && !record.resumable && !(await this.otpService.consumeVerifiedForPage(dto.otpRequestId, seeker.phone, record.token))) {
       throw new BadRequestException('This code has already been used. Ask for a new code.');
     }
 
@@ -1072,7 +1088,8 @@ export class ConsentLinkService {
         noticeVersion: DEFAULT_NOTICE_VERSION,
         language,
         method: consentMethodFor(record),
-        otpRequestId: dto.otpRequestId,
+        otpRequestId: proof ? null : dto.otpRequestId,
+        proof,
       });
     }
 
@@ -1093,7 +1110,8 @@ export class ConsentLinkService {
       await this.legal.recordAcceptance({
         subjectType: 'job_seeker', subjectId: seeker.id,
         rendered,
-        context: 'registration', method: consentMethodFor(record), otpRequestId: dto.otpRequestId,
+        context: 'registration', method: consentMethodFor(record), otpRequestId: proof ? null : dto.otpRequestId,
+        proof,
         noticeVersion: DEFAULT_NOTICE_VERSION, purposes: allGiven, acceptedAt: this.clock.now(),
       });
     }
@@ -1128,6 +1146,7 @@ export class ConsentLinkService {
   private async submitBusinessAgreement(
     record: Extract<ConsentLinkTokenRecord, { subjectType: 'business' }>,
     dto: SubmitConsentDto,
+    ctx: PageRequestContext = {},
   ) {
     // Business agreement v1.1, "Signing by OTP": three ticks — terms, authority, call recording.
     // agreement_terms and call_recording are consent purposes; the authority tick is kept on the acceptance.
@@ -1141,15 +1160,19 @@ export class ConsentLinkService {
     if (!signedName) throw new BadRequestException('signedName is required');
     // 25 Nov (rev 211, B1): both owner photos first — before the code is used up.
     await this.assertOwnerPhotosTaken(record.businessId);
-    const otpValid = dto.otpCode
-      ? await this.otpService.verifyOtp(dto.otpRequestId, dto.otpCode)
-      : false;
-    // AC-3: a code sent from this link's page, used up by the signature (one per agreement).
-    const otpBelongsToOwner = otpValid
-      ? await this.otpService.consumeVerifiedForPage(dto.otpRequestId, record.businessPhone, record.token)
-      : false;
-    if (!otpBelongsToOwner) {
-      throw new BadRequestException('Valid owner OTP is required to sign the agreement');
+    // NO_CODE_PROOF: the number proof on file and the open page gate replace the code (no code typed, none recorded).
+    const proof = await this.tickProof(record, ctx);
+    if (!proof) {
+      const otpValid = dto.otpCode
+        ? await this.otpService.verifyOtp(dto.otpRequestId, dto.otpCode)
+        : false;
+      // AC-3: a code sent from this link's page, used up by the signature (one per agreement).
+      const otpBelongsToOwner = otpValid
+        ? await this.otpService.consumeVerifiedForPage(dto.otpRequestId, record.businessPhone, record.token)
+        : false;
+      if (!otpBelongsToOwner) {
+        throw new BadRequestException('Valid owner OTP is required to sign the agreement');
+      }
     }
     const business = await this.prisma.business.findUnique({ where: { id: record.businessId } });
     if (!business) throw new NotFoundException('Business not found');
@@ -1172,7 +1195,8 @@ export class ConsentLinkService {
       signedName,
       signedRole: business.contactRole ?? 'owner',
       maskedPhone: maskAgreementPhone(record.businessPhone),
-      otpRequestId: dto.otpRequestId,
+      otpRequestId: proof ? null : dto.otpRequestId,
+      proofMethod: proof?.method ?? null,
       signedAtIst: formatIstDateTime(signedAt),
       version: record.agreement.version,
       language: record.agreement.language,
@@ -1196,7 +1220,13 @@ export class ConsentLinkService {
           signedName,
           signedPhone: maskAgreementPhone(record.businessPhone),
           signedRole: business.contactRole ?? 'owner',
-          otpRequestId: dto.otpRequestId,
+          otpRequestId: proof ? null : dto.otpRequestId,
+          proofMethod: proof?.method ?? null,
+          proofRef: proof?.ref ?? null,
+          proofLinkId: proof?.linkId ?? null,
+          proofPhoneLast4: proof?.phoneLast4 ?? null,
+          proofIpHash: proof?.ipHash ?? null,
+          proofDevice: proof?.device ?? null,
           signedAt,
           documentStoragePath,
         },
@@ -1219,7 +1249,8 @@ export class ConsentLinkService {
             noticeVersion: record.agreement.version,
             language: record.agreement.language,
             method: consentMethodFor(record),
-            otpRequestId: dto.otpRequestId,
+            otpRequestId: proof ? null : dto.otpRequestId,
+            proof,
           },
           tx,
         );
@@ -1227,7 +1258,8 @@ export class ConsentLinkService {
       await this.legal.recordAcceptance({
         subjectType: 'business', subjectId: business.id,
         rendered: { hash: record.agreement.termsHash, key: 'business_agreement', version: record.agreement.version, language: record.agreement.language, html: record.agreement.termsHtml },
-        context: previous ? 'reconsent' : 'agreement', method: consentMethodFor(record), otpRequestId: dto.otpRequestId,
+        context: previous ? 'reconsent' : 'agreement', method: consentMethodFor(record), otpRequestId: proof ? null : dto.otpRequestId,
+        proof,
         purposes: signedTicks, acceptedAt: signedAt,
       }, tx);
       return created;
@@ -1235,28 +1267,77 @@ export class ConsentLinkService {
 
     await this.publicLinks.markUsed(record.token, signedAt);
     await this.businessVerificationService.advanceToPendingTlCheckIfReady(business.id);
-    await this.auditService.log({
-      actorId: record.createdByStaffId,
-      action: 'business_agreement.signed_by_owner_otp',
-      entityType: 'business_agreement',
-      entityCode: agreement.id,
-      after: {
-        businessId: business.id,
-        version: agreement.version,
-        termsHash: agreement.termsHash,
-        otpRequestId: agreement.otpRequestId,
-        signedRole: agreement.signedRole,
-      },
-      changedFields: ['version', 'termsHash', 'otpRequestId', 'signedAt', 'signedRole'],
-      reason: 'Business owner signed on the SMS link after OTP verification',
-      city: business.city,
-    });
+    // Honest names: "by OTP" only when a code was typed. With no code the row says the owner signed on his link and how
+    // his number was proved (ids and field names only; the receipt below says whether it went).
+    const receipt = proof ? await this.sendAgreementReceipt(business.id, record.businessPhone, { signedName, version: record.agreement.version, signedAtIst: formatIstDateTime(signedAt) }) : null;
+    await this.auditService.log(proof
+      ? {
+        actorId: record.createdByStaffId,
+        action: 'business_agreement.signed_by_owner_on_link',
+        entityType: 'business_agreement',
+        entityCode: agreement.id,
+        after: {
+          businessId: business.id,
+          version: agreement.version,
+          termsHash: agreement.termsHash,
+          proofMethod: proof.method,
+          proofRef: proof.ref,
+          linkId: proof.linkId,
+          signedRole: agreement.signedRole,
+          receipt,
+        },
+        changedFields: ['version', 'termsHash', 'proofMethod', 'proofRef', 'signedAt', 'signedRole'],
+        reason: `Business owner signed on his link; number proved: ${PROOF_LABELS[proof.method]}`,
+        city: business.city,
+      }
+      : {
+        actorId: record.createdByStaffId,
+        action: 'business_agreement.signed_by_owner_otp',
+        entityType: 'business_agreement',
+        entityCode: agreement.id,
+        after: {
+          businessId: business.id,
+          version: agreement.version,
+          termsHash: agreement.termsHash,
+          otpRequestId: agreement.otpRequestId,
+          signedRole: agreement.signedRole,
+        },
+        changedFields: ['version', 'termsHash', 'otpRequestId', 'signedAt', 'signedRole'],
+        reason: 'Business owner signed on the SMS link after OTP verification',
+        city: business.city,
+      });
     return {
       success: true,
       agreementId: agreement.id,
       signedAt,
       grantedPurposes: requiredPurposes,
     };
+  }
+
+  /**
+   * NO_CODE_PROOF: "you signed, version, date, reply NO if this was not you", to the number the link went to, through the
+   * normal messaging service and an EXISTING template only (AGREEMENT_RECEIPT_TEMPLATE, a TODO until the owner approves one).
+   * Never stops or undoes the signing. Returns what happened, for the audit row.
+   */
+  private async sendAgreementReceipt(
+    businessId: string,
+    phone: string,
+    input: { signedName: string; version: string; signedAtIst: string },
+  ): Promise<'sent' | 'pending_template' | 'failed'> {
+    if (!AGREEMENT_RECEIPT_TEMPLATE) return 'pending_template';
+    try {
+      const result = await this.messagingService.sendPreferWhatsApp({
+        template: AGREEMENT_RECEIPT_TEMPLATE,
+        subjectType: 'business',
+        subjectId: businessId,
+        recipientPhone: phone,
+        contactAttempt: false,
+        variables: agreementReceiptText(input),
+      });
+      return result.channel ? 'sent' : 'failed';
+    } catch {
+      return 'failed';
+    }
   }
 
   /**
@@ -1349,6 +1430,7 @@ export class ConsentLinkService {
   private async submitReferralTerms(
     record: Extract<ConsentLinkTokenRecord, { subjectType: 'referral' }>,
     dto: SubmitConsentDto,
+    ctx: PageRequestContext = {},
   ) {
     // Referral Partner Terms v1.0, "Your consent": terms, call recording and (S2) the separate ID-check consent.
     const requiredPurposes = ['agreement_terms', 'call_recording', 'aadhaar_verification'];
@@ -1360,18 +1442,22 @@ export class ConsentLinkService {
       throw new BadRequestException('The terms, call recording consent and ID-check consent are all required');
     }
 
-    // A fresh code, or (as on the job seeker's link) the code the partner verified
-    // when opening this resumable link, still within its lifetime.
-    const otpValid = dto.otpCode
-      ? await this.otpService.verifyOtp(dto.otpRequestId, dto.otpCode)
-      : Boolean(dto.otpRequestId);
-    // AC-3: a code sent from this link's own page. The partner's link is resumable (ID check
-    // and payout details follow), so the code is used up when the payout details are saved.
-    const otpBelongsToPartner = otpValid
-      ? await this.otpService.isVerifiedForPage(dto.otpRequestId, record.partnerPhone, record.token)
-      : false;
-    if (!otpBelongsToPartner) {
-      throw new BadRequestException('Valid owner OTP is required to sign referral terms');
+    // NO_CODE_PROOF: the number proof on file and the open page gate replace the code (the payout details keep theirs).
+    const proof = await this.tickProof(record, ctx);
+    if (!proof) {
+      // A fresh code, or (as on the job seeker's link) the code the partner verified
+      // when opening this resumable link, still within its lifetime.
+      const otpValid = dto.otpCode
+        ? await this.otpService.verifyOtp(dto.otpRequestId, dto.otpCode)
+        : Boolean(dto.otpRequestId);
+      // AC-3: a code sent from this link's own page. The partner's link is resumable (ID check
+      // and payout details follow), so the code is used up when the payout details are saved.
+      const otpBelongsToPartner = otpValid
+        ? await this.otpService.isVerifiedForPage(dto.otpRequestId, record.partnerPhone, record.token)
+        : false;
+      if (!otpBelongsToPartner) {
+        throw new BadRequestException('Valid owner OTP is required to sign referral terms');
+      }
     }
 
     const referral = await this.prisma.referral.findUnique({ where: { id: record.referralId } });
@@ -1384,7 +1470,8 @@ export class ConsentLinkService {
       await this.legal.recordAcceptance({
         subjectType: 'referral', subjectId: referral.id,
         rendered: { hash: record.terms.termsHash, key: 'referral_terms', version: record.terms.version, language: record.terms.language, html: record.terms.termsHtml },
-        context: previousAcceptance.needsReconsent ? 'reconsent' : 'partner_terms', method: consentMethodFor(record), otpRequestId: dto.otpRequestId,
+        context: previousAcceptance.needsReconsent ? 'reconsent' : 'partner_terms', method: consentMethodFor(record), otpRequestId: proof ? null : dto.otpRequestId,
+        proof,
         purposes: requiredPurposes, acceptedAt: signedAt,
       }, tx);
       for (const purpose of requiredPurposes) {
@@ -1396,7 +1483,8 @@ export class ConsentLinkService {
             noticeVersion: record.terms.version,
             language: record.terms.language,
             method: consentMethodFor(record),
-            otpRequestId: dto.otpRequestId,
+            otpRequestId: proof ? null : dto.otpRequestId,
+            proof,
           },
           tx,
         );
@@ -1409,14 +1497,18 @@ export class ConsentLinkService {
       entityType: 'referral',
       entityCode: referral.code,
       before: { termsSigned: false },
-      after: {
-        termsSigned: true,
-        purposes: requiredPurposes,
-        otpRequestId: dto.otpRequestId,
-        version: record.terms.version,
-      },
+      after: proof
+        ? { termsSigned: true, purposes: requiredPurposes, proofMethod: proof.method, proofRef: proof.ref, linkId: proof.linkId, version: record.terms.version }
+        : {
+          termsSigned: true,
+          purposes: requiredPurposes,
+          otpRequestId: dto.otpRequestId,
+          version: record.terms.version,
+        },
       changedFields: ['consents'],
-      reason: 'Referral partner signed terms and call recording consent via SMS link OTP',
+      reason: proof
+        ? `Referral partner signed terms and call recording consent on their link; number proved: ${PROOF_LABELS[proof.method]}`
+        : 'Referral partner signed terms and call recording consent via SMS link OTP',
     });
 
     return {
@@ -1434,7 +1526,7 @@ export class ConsentLinkService {
    * running job seeker guarantee keeps the terms version it was paid under
    * (JobSeeker.termsAcceptedVersion is not touched; terms 18.2).
    */
-  async submitReconsent(dto: SubmitConsentDto) {
+  async submitReconsent(dto: SubmitConsentDto, ctx: PageRequestContext = {}) {
     const record = await this.validateToken(dto.token);
     if (record.subjectType !== 'job_seeker' && record.subjectType !== 'referral') {
       throw new BadRequestException('Re-consent is on the job seeker\'s or the partner\'s link (a business signs the new agreement on P04)');
@@ -1443,19 +1535,24 @@ export class ConsentLinkService {
       ? record.partnerPhone
       : (await this.prisma.jobSeeker.findUnique({ where: { id: record.jobSeekerId }, select: { phone: true } }))?.phone;
     if (!phone) throw new NotFoundException('Not found');
-    // AC-3: a code sent from this link's own page (never a staff-sent one).
-    const otpOk = dto.otpCode
-      ? (await this.otpService.verifyOtp(dto.otpRequestId, dto.otpCode)) && (await this.otpService.isVerifiedForPage(dto.otpRequestId, phone, record.token))
-      : await this.otpService.isVerifiedForPage(dto.otpRequestId, phone, record.token);
-    if (!otpOk) throw new BadRequestException('OTP verification is required before submission');
+    // NO_CODE_PROOF: the open page gate and the number proof on file replace the code.
+    const proof = await this.tickProof(record, ctx);
+    if (!proof) {
+      // AC-3: a code sent from this link's own page (never a staff-sent one).
+      const otpOk = dto.otpCode
+        ? (await this.otpService.verifyOtp(dto.otpRequestId, dto.otpCode)) && (await this.otpService.isVerifiedForPage(dto.otpRequestId, phone, record.token))
+        : await this.otpService.isVerifiedForPage(dto.otpRequestId, phone, record.token);
+      if (!otpOk) throw new BadRequestException('OTP verification is required before submission');
+    }
     const language: AgreementLanguage = productLanguage(dto.language);
     const subjectId = record.subjectType === 'referral' ? record.referralId : record.jobSeekerId;
     return this.recordReconsent(record.subjectType, subjectId, {
       purposes: Array.isArray(dto.purposes) ? dto.purposes : [],
       language,
       method: consentMethodFor(record),
-      otpRequestId: dto.otpRequestId,
+      otpRequestId: proof ? null : dto.otpRequestId,
       textHash: dto.textHash,
+      proof,
     });
   }
 
@@ -1467,7 +1564,7 @@ export class ConsentLinkService {
   async recordReconsent(
     subjectType: 'job_seeker' | 'referral',
     subjectId: string,
-    input: { purposes: string[]; language: AgreementLanguage; method: string; otpRequestId: string | null; textHash?: string | null },
+    input: { purposes: string[]; language: AgreementLanguage; method: string; otpRequestId: string | null; textHash?: string | null; proof?: TickProof | null },
   ) {
     const required = subjectType === 'job_seeker' ? [...JOB_SEEKER_REQUIRED_CONSENT_PURPOSES] : ['agreement_terms', 'call_recording', 'aadhaar_verification'];
     const allowed = subjectType === 'job_seeker' ? [...required, 'promotions'] : required;
@@ -1491,6 +1588,7 @@ export class ConsentLinkService {
       for (const purpose of purposes) {
         await this.consentService.grant({
           subjectType, subjectId, purpose, noticeVersion, language: input.language, method: input.method, otpRequestId: input.otpRequestId,
+          proof: input.proof ?? null,
         }, tx);
       }
       // Promotions left unticked on the new version: an earlier "yes" to promotions is withdrawn.
@@ -1502,6 +1600,7 @@ export class ConsentLinkService {
       }
       await this.legal.recordAcceptance({
         subjectType, subjectId, rendered, context: 'reconsent', method: input.method, otpRequestId: input.otpRequestId,
+        proof: input.proof ?? null,
         noticeVersion: subjectType === 'job_seeker' ? DEFAULT_NOTICE_VERSION : null, purposes, acceptedAt,
       }, tx);
     });
@@ -1511,9 +1610,11 @@ export class ConsentLinkService {
       entityType: subjectType,
       entityCode: subjectId,
       before: { version: status.acceptedVersion, noticeVersion: status.noticeVersion },
-      after: { version: rendered.version, noticeVersion: subjectType === 'job_seeker' ? DEFAULT_NOTICE_VERSION : null, language: input.language, textHash: rendered.hash, otpRequestId: input.otpRequestId },
+      after: input.proof
+        ? { version: rendered.version, noticeVersion: subjectType === 'job_seeker' ? DEFAULT_NOTICE_VERSION : null, language: input.language, textHash: rendered.hash, proofMethod: input.proof.method, proofRef: input.proof.ref, linkId: input.proof.linkId }
+        : { version: rendered.version, noticeVersion: subjectType === 'job_seeker' ? DEFAULT_NOTICE_VERSION : null, language: input.language, textHash: rendered.hash, otpRequestId: input.otpRequestId },
       changedFields: ['legalAcceptance'],
-      reason: 'Accepted the updated terms by OTP',
+      reason: input.proof ? `Accepted the updated terms on their link; number proved: ${PROOF_LABELS[input.proof.method]}` : 'Accepted the updated terms by OTP',
     });
     return { success: true, version: rendered.version, acceptedAt };
   }

@@ -1,12 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { codedError } from '../http/coded-error';
-import { OtpService } from '../otp/otp.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   linkTargetPhone,
   noCodeGateOn,
   NumberProofService,
+  PAGE_PASS_HEADER,
   PagePassService,
   PROOF_LABELS,
   proofLabel,
@@ -26,7 +26,6 @@ import {
  * The HTTP contract with the pages: the browser sends the header `x-page-pass` with every request; the status answer
  * carries `pageGate: { state, pass? }` (a pass only when a new one was just issued).
  */
-export const PAGE_PASS_HEADER = 'x-page-pass';
 /** The device text kept with a tick, cut short like the page pass's own. */
 export const TICK_DEVICE_MAX_LENGTH = 200;
 
@@ -105,7 +104,6 @@ export class PageGateService {
     private readonly prisma: PrismaService,
     private readonly pagePass: PagePassService,
     private readonly proofs: NumberProofService,
-    private readonly otp: OtpService,
   ) {}
 
   /** True when number proof (not a code) decides this kind of page. Always false with NO_CODE_PROOF=off. */
@@ -119,6 +117,7 @@ export class PageGateService {
     if (!link.phone) return { used: true, open: false, state: 'send_hi' };
     const answer = await this.pagePass.admit({
       linkId: link.id,
+      gate: kind,
       subjectType: link.subjectType,
       subjectId: link.subjectId,
       linkPhone: link.phone,
@@ -131,21 +130,10 @@ export class PageGateService {
     return { used: true, open: state === 'open', state, ...(answer.pass ? { pass: answer.pass } : {}) };
   }
 
-  /**
-   * "May this request see the page / do this step?" With the gate off it is today's code check (`requestId` sent from
-   * this link's own page to the number the link went to), unchanged.
-   */
-  async passes(link: PageGateLink, kind: PageGateKind, ctx: PageRequestContext, requestId: string | undefined, token: string): Promise<PageGateAnswer> {
-    const answer = await this.admit(link, kind, ctx);
-    if (answer.used) return answer;
-    const open = await this.otp.isVerifiedForPage(requestId, link.phone, token);
-    return { used: false, open, state: open ? 'open' : 'not_used' };
-  }
-
   /** Throws 403 NUMBER_NOT_PROVED when the gate is on and closed. Returns the answer (a new pass the caller may hand back). */
   async requireOpen(link: PageGateLink, kind: PageGateKind, ctx: PageRequestContext): Promise<PageGateAnswer> {
     const answer = await this.admit(link, kind, ctx);
-    if (answer.used && !answer.open) throw this.closed(answer);
+    if (answer.used && !answer.open) throw this.closedError(answer);
     return answer;
   }
 
@@ -177,10 +165,11 @@ export class PageGateService {
     };
   }
 
-  private closed(answer: PageGateAnswer) {
+  /** The 403 a closed page answers with (also used by controllers that already hold the answer, so the gate is asked once). */
+  closedError(answer: PageGateAnswer) {
     return codedError(HttpStatus.FORBIDDEN, 'NUMBER_NOT_PROVED', CLOSED_MESSAGES[answer.state] ?? CLOSED_MESSAGES.not_used, { pageGate: pageGateAnswerBody(answer) });
   }
 }
 
 /** The honest words of a proof, for the signed copy and staff screens (re-exported so callers import one place). */
-export { PROOF_LABELS, proofLabel };
+export { PAGE_PASS_HEADER, PROOF_LABELS, proofLabel };
