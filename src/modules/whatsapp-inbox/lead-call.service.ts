@@ -12,6 +12,8 @@ import { PricingService } from '../pricing/pricing.service';
 import { AttendanceService } from '../attendance/attendance.service';
 import { MessagingService } from '../message/messaging.service';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
+import { noCodeProofOn } from '../../common/number-proof/no-code-proof';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 
 /** Who may use the Call tab's dial pad: office staff (field agents call from their mobile). */
 export const DIAL_ROLES: readonly string[] = ['call_agent', 'team_lead', 'manager', 'ceo'];
@@ -179,6 +181,8 @@ export class LeadCallService {
         answered: false,
         // 7 Dec: saved as played only when the calling system really plays the notice.
         announcementPlayed: false,
+        // NO_CODE_PROOF: the number dialled, as a keyed hash, so this agent's answered call can prove it (null while the setting is off).
+        customerPhoneHash: noCodeProofOn() ? phoneProofHash(customerPhone) : null,
       },
     });
     const result = await this.telephony.initiateOutboundCall({

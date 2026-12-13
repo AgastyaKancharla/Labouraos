@@ -21,7 +21,10 @@ export class BusinessBranchDto {
   contactPersonPhone!: string;
   contactWhatsAppPhone?: string;
   contactLanguage?: string;
-  otpRequestId!: string;
+  /** The typed code (not sent with NO_CODE_PROOF=on). */
+  otpRequestId?: string;
+  /** NO_CODE_PROOF=on: whatsapp_inbound or recorded_call, as on the owner's number. */
+  proofMethod?: 'whatsapp_inbound' | 'recorded_call';
 }
 
 export class BusinessStaffNeedDto {
@@ -55,6 +58,10 @@ export class CreateBusinessDto {
   phone?: string;
   mobileNumber?: string;
   otpRequestId?: string;
+  /** NO_CODE_PROOF=on: a form opened from a call sends the server's 30-minute reference instead of `phone`. */
+  phonePrefillRef?: string;
+  /** NO_CODE_PROOF=on, gate agent_form: what the agent pressed instead of a code (whatsapp_inbound or recorded_call). */
+  proofMethod?: 'whatsapp_inbound' | 'recorded_call';
   gstNumber?: string;
   businessType?: string;
   /** 22 Nov: "Other (type it)" — required from staff when businessType is other. */

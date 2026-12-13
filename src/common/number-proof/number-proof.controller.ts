@@ -8,6 +8,7 @@ import { RbacGuard } from '../rbac/rbac.guard';
 import { RequireRoles } from '../rbac/roles.decorator';
 import { requireIndianMobile } from '../phone/indian-mobile';
 import { noCodeProofOn } from './no-code-proof';
+import { phoneFromPrefill } from './form-proof';
 import { NumberProofService } from './number-proof.service';
 import type { ProofCheckAnswer } from './number-proof.types';
 
@@ -18,10 +19,12 @@ export const NUMBER_PROOF_CHECK_ROLES = ['call_agent', 'field_agent', 'team_lead
 const PURPOSE_PATTERN = /^[a-z_]{1,40}$/;
 
 export interface NumberProofCheckBody {
-  /** The number the link goes to (the WhatsApp number when one is named, else the main mobile). */
-  phone: string;
+  /** The number the link goes to (the WhatsApp number when one is named, else the main mobile). Omitted with `phonePrefillRef`. */
+  phone?: string;
   /** The main mobile: an answered call by this agent to it counts. Omitted: the same as `phone`. */
   callPhone?: string;
+  /** A form opened from a call holds this 30-minute reference instead of the number: it stands in for whichever of the two is omitted. */
+  phonePrefillRef?: string;
   purpose?: string;
 }
 
@@ -42,8 +45,11 @@ export class NumberProofController {
     // Off: the route does not exist for the screens (they ask for a code).
     if (!noCodeProofOn()) throw new NotFoundException();
     if (!body || typeof body !== 'object') throw new BadRequestException('phone is required');
-    const phone = requireIndianMobile(body.phone, 'phone');
-    const callPhone = body.callPhone === undefined || body.callPhone === null || body.callPhone === '' ? phone : requireIndianMobile(body.callPhone, 'callPhone');
+    const blank = (value: unknown) => value === undefined || value === null || value === '';
+    const fromCall = !blank(body.phonePrefillRef) ? phoneFromPrefill(body.phonePrefillRef, req.user.sub) : null;
+    if (blank(body.phone) && !fromCall) throw new BadRequestException('phone is required');
+    const phone = blank(body.phone) ? (fromCall as string) : requireIndianMobile(body.phone, 'phone');
+    const callPhone = blank(body.callPhone) ? (fromCall ?? phone) : requireIndianMobile(body.callPhone, 'callPhone');
     const purpose = body.purpose === undefined ? 'form' : body.purpose;
     if (typeof purpose !== 'string' || !PURPOSE_PATTERN.test(purpose)) throw new BadRequestException('purpose is not valid');
     const actor = { id: req.user.sub, role: req.user.role };

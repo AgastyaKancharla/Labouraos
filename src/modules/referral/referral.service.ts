@@ -1,3 +1,7 @@
+import { noCodeGateOn } from '../../common/number-proof/no-code-proof';
+import { NumberProofService } from '../../common/number-proof/number-proof.service';
+import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
+import type { FormProof } from '../../common/number-proof/form-proof';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
 import { OwnTeam, peopleOwnedBy } from '../../common/rbac/own-team';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
@@ -72,6 +76,8 @@ export class ReferralService {
     private readonly editPolicyService: EditPolicyService,
     @Optional() private readonly messaging?: MessagingService,
     @Optional() private readonly customerClock?: CustomerAuthClock,
+    // Number proof instead of a code (NO_CODE_PROOF); when absent (hand-built specs) it is made from the database service.
+    @Optional() private readonly numberProof?: NumberProofService,
   ) {}
 
   async update(id: string, dto: Record<string, unknown>, actor: EditActor | string) {
@@ -183,7 +189,14 @@ export class ReferralService {
     return updated;
   }
 
-  async create(dto: CreateReferralDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+  async create(dtoIn: CreateReferralDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+    // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only);
+    // "This is their WhatsApp number" then fills the WhatsApp number with the same one, on the server.
+    let dto: CreateReferralDto = dtoIn;
+    if (noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !(dtoIn.phone ?? dtoIn.mobileNumber) && dtoIn.phonePrefillRef) {
+      const fromCall = phoneFromPrefill(dtoIn.phonePrefillRef, actorId);
+      dto = { ...dtoIn, phone: fromCall, whatsappPhone: dtoIn.whatsappPhone?.trim() ? dtoIn.whatsappPhone : (dtoIn.whatsappSameAsPhone === true ? fromCall : dtoIn.whatsappPhone) };
+    }
     // PIN sign-in (owner, 10 Dec 2026): only the customer app's own sign-up, number not checked by a code.
     const byPin = options.phoneCheck === 'pin' && Boolean(options.selfRegisteredByAccountId);
     assertNoRawAadhaar(dto);
@@ -241,13 +254,19 @@ export class ReferralService {
       }
     }
 
-    if (!dto.otpRequestId && !byPin) {
+    // NO_CODE_PROOF, gate agent_form (owner, 13 Dec 2026): an agent's form carries the number proof, not a code.
+    const byProof = !byPin && !options.selfRegisteredByAccountId && noCodeGateOn('agent_form');
+    if (!dto.otpRequestId && !byPin && !byProof) {
       throw new BadRequestException('otpRequestId is required: mobile number must pass OTP verification');
     }
 
     // 21 Nov (rev 204): a resumed call-agent draft whose mobile was checked by OTP keeps that check.
-    const viaDraft = !byPin && !options.selfRegisteredByAccountId && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId, 'referral', phone);
-    const isVerified = byPin || viaDraft || (await this.otpService.isVerified(dto.otpRequestId, phone));
+    const viaDraft = !byPin && !byProof && !options.selfRegisteredByAccountId && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId ?? '', 'referral', phone);
+    // With number proof the server finds the proof again here (their Hi, or the agent's own answered call).
+    const proofFound: FormProof | null = byProof
+      ? await resolveFormProof(this.proofService(), { staffId: actorId, phone, whatsappPhone, proofMethod: dto.proofMethod })
+      : null;
+    const isVerified = byPin || viaDraft || proofFound !== null || (await this.otpService.isVerified(dto.otpRequestId ?? '', phone));
     if (!isVerified) {
       throw new BadRequestException('Mobile number must pass OTP verification before registration');
     }
@@ -270,11 +289,11 @@ export class ReferralService {
 
     // D11 (rev 176): a permanently banned phone cannot register again.
     await assertNotBanned(this.prisma, { phone });
-    const otpConsumed = byPin
+    const otpConsumed = byPin || proofFound !== null
       ? true
       : viaDraft
       ? await consumeDraftPhoneCheck(this.prisma, actorId, 'referral', phone)
-      : await this.otpService.consumeVerified(dto.otpRequestId, phone);
+      : await this.otpService.consumeVerified(dto.otpRequestId ?? '', phone);
     if (!otpConsumed) {
       throw new BadRequestException('This verified OTP request has already been used or expired');
     }
@@ -306,12 +325,15 @@ export class ReferralService {
       },
     });
 
+    // The proof is linked to the new partner; their Hi chat follows the partner and the saving agent.
+    if (proofFound) await attachFormProof(this.proofService(), proofFound, { subjectType: 'referral', subjectId: referral.id }, actorId);
+
     await this.auditService.log({
       actorId: auditActorId,
       action: 'referral.create',
       entityType: 'referral',
       entityCode: code,
-      after: { code, type, phoneVerified: !byPin },
+      after: proofFound ? { code, type, phoneVerified: !byPin, numberProofMethod: proofFound.proof.method } : { code, type, phoneVerified: !byPin },
       changedFields: [
         'name', 'phone', 'phoneVerified', 'type', 'whatsappPhone', 'language',
         'individualRole', 'businessId', 'partnerBusinessType', 'partnerBusinessName',
@@ -322,7 +344,12 @@ export class ReferralService {
     // 21 Nov (rev 204): the agent's unfinished partner form is done.
     if (!options.selfRegisteredByAccountId) await clearDraftAfterSubmit(this.prisma, actorId, 'referral');
 
-    return referral;
+    return proofFound ? { ...referral, numberProof: formProofAnswer(proofFound) } : referral;
+  }
+
+  /** The number-proof service (injected; a hand-built spec gets one made from the database service). */
+  private proofService(): NumberProofService {
+    return this.numberProof ?? new NumberProofService(this.prisma, this.auditService);
   }
 
   async findAll(viewer?: { id: string; role: string }) {

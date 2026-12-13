@@ -1,3 +1,5 @@
+import { noCodeProofOn } from '../../common/number-proof/no-code-proof';
+import { phoneProofHash } from '../../common/number-proof/number-proof.service';
 import { coversPieceAt } from '../field-visit/field-handover.service';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { managerCallWhere, managerTreeIds } from '../../common/rbac/manager-scope';
@@ -642,6 +644,8 @@ export class CallService {
         answered: false,
         // 7 Dec: saved as played only when the calling system really plays the notice (see result.consentAnnounced below).
         announcementPlayed: false,
+        // NO_CODE_PROOF: the number dialled, as a keyed hash, so this agent's answered call can prove it (null while the setting is off).
+        customerPhoneHash: noCodeProofOn() ? phoneProofHash(subject.phone) : null,
       },
     });
 

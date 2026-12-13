@@ -143,6 +143,18 @@ export interface MessageActor {
   role: string;
 }
 
+/**
+ * The messages that carry a person's own onboarding link (the one that opens their registration, agreement, partner terms or
+ * vacancy confirmation page). With NO_CODE_PROOF on they go to the number the link was made for (owner rule, 13 Dec 2026).
+ * Payout, other-payer, interview and invoice links are not here: they keep going to the main phone.
+ */
+export const ONBOARDING_LINK_TEMPLATES: ReadonlySet<string> = new Set([
+  'consent_link', 'agreement_link', 'referral_terms_link', 'vacancy_confirm_link',
+  'registration_stopped', 'payment_stuck', 'details_saved_pay_next', 'payment_received_id_left', 'id_check_reminder',
+  'js_steps_left_details', 'js_steps_left_pay', 'biz_steps_left_agreement',
+  'rp_steps_left_terms', 'rp_steps_left_selfie', 'rp_steps_left_id', 'rp_steps_left_upi',
+]);
+
 @Injectable()
 export class MessagingService {
   constructor(
@@ -194,7 +206,7 @@ export class MessagingService {
     if (!input.agentReply && (await this.messagingBlocked(input.subjectType, input.subjectId, input.template))) {
       return { channel: null, status: 'blocked', whatsappMessageId: null, smsMessageId: null, id: null };
     }
-    const phone = normaliseIndianMobile(input.recipientPhone ?? (await this.phoneFor(input.subjectType, input.subjectId)));
+    const phone = normaliseIndianMobile(input.recipientPhone ?? (await this.defaultPhoneFor(input.template, input.subjectType, input.subjectId)));
     const withPhone = { ...input, ...(phone ? { recipientPhone: phone } : {}) };
     if (phone && (await isNoWhatsApp(this.prisma, phone))) {
       return this.smsOnly(withPhone, null);
@@ -336,7 +348,7 @@ export class MessagingService {
     });
 
     // Sent to the one stored format (+91 and 10 digits); a WhatsApp send then carries the country code.
-    const phone = normaliseIndianMobile(input.recipientPhone ?? await this.phoneFor(input.subjectType, input.subjectId));
+    const phone = normaliseIndianMobile(input.recipientPhone ?? await this.defaultPhoneFor(input.template, input.subjectType, input.subjectId));
     const attempt = input.contactAttempt !== false;
     if (!phone) {
       return { row: await this.mark(row.id, 'failed', null, attempt), errorCode: null };
@@ -637,6 +649,15 @@ export class MessagingService {
       return row?.phone ?? null;
     }
     return null;
+  }
+
+  /**
+   * Who a message with no named recipient goes to: the record's main phone, except the onboarding link messages (registration,
+   * consent, agreement, partner terms, vacancy confirmation, the steps-left and payment reminders that carry the person's own link),
+   * which follow the link rule (`linkPhoneFor`: with NO_CODE_PROOF on, the WhatsApp number when one is set). Off: always `phoneFor`.
+   */
+  async defaultPhoneFor(template: string, subjectType: string, subjectId: string): Promise<string | null> {
+    return ONBOARDING_LINK_TEMPLATES.has(template) ? this.linkPhoneFor(subjectType, subjectId) : this.phoneFor(subjectType, subjectId);
   }
 
   /**

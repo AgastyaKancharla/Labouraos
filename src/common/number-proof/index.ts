@@ -6,3 +6,4 @@ export * from './number-proof.service';
 export * from './page-pass.service';
 export * from './number-proof.module';
 export * from './number-proof.controller';
+export * from './form-proof';
