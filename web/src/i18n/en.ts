@@ -28,6 +28,7 @@ import { myQualityEn } from '../screens/call-agent/_quality/i18n';
 import { statementEn } from './statement';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
+import { noCodeProofOfficeEn } from './noCodeProofOffice';
 export const en = {
   "app.name": "Laboura",
   "common.loading": "Loading…",
@@ -765,6 +766,7 @@ export const en = {
   ...registrationEn,
   ...interviewChangeEn,
   ...hitRemovalEn,
+  ...noCodeProofOfficeEn,
   ...bizAutoEn,
   ...staffAccessEn,
   ...referralTermsEn,

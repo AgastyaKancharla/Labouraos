@@ -9,6 +9,7 @@ import { DateField, MoneyField, SelectField, TextField } from '../../../componen
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
+import { useNoCodeProof } from '../../../lib/api/serverFeatures';
 import { istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
@@ -81,6 +82,8 @@ export default function RegisterBusiness() {
   const [duplicate, setDuplicate] = useState<{ record: { type?: string; code?: string }; what: 'number' | 'document' } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // NO_CODE_PROOF (13 Dec 2026): numbers are proved by a WhatsApp "Hi" or the agent's own call, not a code.
+  const noCode = useNoCodeProof('agent_form');
 
   const set = <K extends keyof BusinessForm>(key: K, value: BusinessForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const setStaff = (i: number, patch: Partial<StaffRow>) => setForm((f) => ({ ...f, staff: f.staff.map((r, j) => (j === i ? { ...r, ...patch } : r)) }));
@@ -96,7 +99,12 @@ export default function RegisterBusiness() {
     mutationFn: async () => {
       const created = await api.post<{ id: string; code: string }>(
         '/businesses',
-        businessBody({ ...form, mobile: mobile.mobile }, mobile.requestId!, branchMobiles.map((m) => m.requestId ?? '')),
+        businessBody(
+          { ...form, mobile: mobile.mobile },
+          mobile.requestId!,
+          branchMobiles.map((m) => m.requestId ?? ''),
+          mobile.proof ? { main: mobile.proof.proofId, branches: branchMobiles.map((m) => m.proof?.proofId ?? null) } : undefined,
+        ),
       );
       let agreementSent = true;
       try {
@@ -126,7 +134,7 @@ export default function RegisterBusiness() {
         setSaveError(t('reg.area.noneNear', { distance: distanceText(typeof meters === 'number' ? meters : DEFAULT_AREA_AUTO_FILL_MAX_METERS) }));
         return;
       }
-      if (isApiError(e) && /OTP/i.test(e.message)) setMobile((m) => ({ ...m, requestId: null, verifiedAt: null }));
+      if (isApiError(e) && (noCode ? /OTP|proof/i : /OTP/i).test(e.message)) setMobile((m) => ({ ...m, requestId: null, verifiedAt: null, proof: null }));
       setSaveError(isApiError(e) ? e.message : t('error.server'));
     },
   });
@@ -182,8 +190,10 @@ export default function RegisterBusiness() {
                 set('mobile', next.mobile);
               }}
               onAlreadyRegistered={(record) => setDuplicate({ record, what: 'number' })}
+              whatsapp={{ same: form.whatsappSame, value: form.whatsapp }}
+              whatsappField={<WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />}
             />
-            {mobile.requestId && <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />}
+            {mobile.requestId && !noCode && <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />}
             <TextField label={t('reg.biz.billingEmail')} type="email" value={form.billingEmail} onChange={(v) => set('billingEmail', v)} error={showErrors && errors.includes('billingEmail') ? t('reg.err.email') : undefined} />
             <SelectField label={t('reg.heardFrom')} required value={form.heardFrom} onChange={(v) => set('heardFrom', v)} options={choiceOptions(t, HEARD_FROM)} error={err('heardFrom')} />
           </div>
@@ -402,7 +412,7 @@ export default function RegisterBusiness() {
           <Button variant="primary" onClick={onSave} loading={save.isPending} disabled={!mobile.requestId}>
             {t('reg.biz.save')}
           </Button>
-          <span className="sub">{mobile.requestId ? t('reg.biz.saveNote') : t('reg.js.saveLocked')}</span>
+          <span className="sub">{mobile.requestId ? t('reg.biz.saveNote') : t(noCode ? 'proof.saveLocked' : 'reg.js.saveLocked')}</span>
         </div>
       </Card>
     </div>

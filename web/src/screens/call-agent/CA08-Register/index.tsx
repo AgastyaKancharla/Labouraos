@@ -11,6 +11,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
+import { useNoCodeProof } from '../../../lib/api/serverFeatures';
 import { ageOn, istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
@@ -27,6 +28,7 @@ import {
   SectionHead,
   VerifiedMobile,
   WhatsAppField,
+  proofBody,
   type MobileState,
 } from '../_registration/kit';
 import {
@@ -125,6 +127,8 @@ export default function RegisterJobSeeker() {
   const [codeRanOut, setCodeRanOut] = useState(false);
   const trades = useTrades();
   const options = useFormOptions();
+  // NO_CODE_PROOF (13 Dec 2026): the number is proved by a WhatsApp "Hi" or the agent's own call, not a code.
+  const noCode = useNoCodeProof('agent_form');
 
   const set = <K extends keyof JobSeekerForm>(key: K, value: JobSeekerForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const setTrade = (i: number, patch: Partial<TradeRow>) =>
@@ -142,7 +146,7 @@ export default function RegisterJobSeeker() {
 
   const save = useMutation({
     mutationFn: async () => {
-      const created = await api.post<{ id: string; code: string }>('/job-seekers', createBody({ ...form, mobile: mobile.mobile }, mobile.requestId!));
+      const created = await api.post<{ id: string; code: string }>('/job-seekers', proofBody(createBody({ ...form, mobile: mobile.mobile }, mobile.requestId!), mobile));
       const extras = profileBody({ ...form, mobile: mobile.mobile });
       if (extras) {
         try {
@@ -167,8 +171,8 @@ export default function RegisterJobSeeker() {
       }
       const message = isApiError(e) ? e.message : t('error.server');
       // The checked code is good for 5 minutes: when it ran out, ask for a fresh one (the form stays).
-      if (isApiError(e) && /OTP/i.test(e.message)) {
-        setMobile((m) => ({ ...m, requestId: null, verifiedAt: null }));
+      if (isApiError(e) && (noCode ? /OTP|proof/i : /OTP/i).test(e.message)) {
+        setMobile((m) => ({ ...m, requestId: null, verifiedAt: null, proof: null }));
         setCodeRanOut(true);
         return;
       }
@@ -228,7 +232,7 @@ export default function RegisterJobSeeker() {
                   set('mobile', next);
                 }}
                 required
-                hint={mobile.requestId ? t('reg.checkMobile.checked') : t('reg.checkMobile.below')}
+                hint={mobile.requestId ? t(noCode ? 'proof.formChecked' : 'reg.checkMobile.checked') : t(noCode ? 'proof.formHint' : 'reg.checkMobile.below')}
               />
             </div>
             <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} />
@@ -437,10 +441,10 @@ export default function RegisterJobSeeker() {
 
         <fieldset className="sec">
           <SectionHead n={8} title={t('reg.checkMobile.title')} />
-          <span className="sub">{t('reg.checkMobile.hint')}</span>
+          <span className="sub">{t(noCode ? 'proof.sectionHint' : 'reg.checkMobile.hint')}</span>
           {codeRanOut && !mobile.requestId && (
             <div className="warn" role="alert">
-              {t('reg.checkMobile.ranOut')}
+              {t(noCode ? 'proof.expired' : 'reg.checkMobile.ranOut')}
             </div>
           )}
           {!/^[6-9]\d{9}$/.test(mobile.mobile) && !mobile.requestId ? (
@@ -449,6 +453,7 @@ export default function RegisterJobSeeker() {
             <VerifiedMobile
               purpose="job_seeker"
               codeOnly
+              whatsapp={{ same: form.whatsappSame, value: form.whatsapp }}
               value={mobile}
               onChange={(next) => {
                 setMobile(next);
@@ -468,7 +473,7 @@ export default function RegisterJobSeeker() {
         {showErrors && (errors.length > 0 || !mobile.requestId) && (
           <div className="warn" role="alert">
             {t('reg.missing.title', {
-              list: [...errors.map((e) => t(FIELD_NAMES[e])), ...(mobile.requestId ? [] : [t('reg.missing.mobileCheck')])].join(', '),
+              list: [...errors.map((e) => t(FIELD_NAMES[e])), ...(mobile.requestId ? [] : [t(noCode ? 'proof.missingMobile' : 'reg.missing.mobileCheck')])].join(', '),
             })}
           </div>
         )}
@@ -478,7 +483,7 @@ export default function RegisterJobSeeker() {
           </Button>
           <span className="sub" id="reg-save-note">
             {!mobile.requestId
-              ? t('reg.checkMobile.saveNote')
+              ? t(noCode ? 'proof.saveNote' : 'reg.checkMobile.saveNote')
               : aboveMarket && !form.keepHighSalary
                 ? t('reg.salary.decideFirst')
                 : t('reg.js.saveNote')}

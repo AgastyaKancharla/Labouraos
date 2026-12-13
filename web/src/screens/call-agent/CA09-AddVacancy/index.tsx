@@ -13,8 +13,8 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
-import { WhenSmsCodes } from '../../../lib/api/serverFeatures';
-import { formatDateTimeIST, istDateKey } from '../../../lib/format/date';
+import { useNoCodeProof, WhenSmsCodes } from '../../../lib/api/serverFeatures';
+import { formatDateIST, formatDateTimeIST, istDateKey, istStartOfDay } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -167,7 +167,24 @@ export default function AddVacancy() {
     },
   });
 
-  if (saved) return <ConfirmVacancy vacancy={saved} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} />;
+  if (saved) {
+    // NO_CODE_PROOF: what to read out on the recorded call (the details the owner confirms).
+    const salaryText =
+      form.salaryMinPaise && form.salaryMaxPaise && form.salaryMaxPaise !== form.salaryMinPaise
+        ? `${formatINR(form.salaryMinPaise)} to ${formatINR(form.salaryMaxPaise)}`
+        : form.salaryMinPaise
+          ? formatINR(form.salaryMinPaise)
+          : '';
+    const details = [
+      `${form.headcount || '1'} ${tradeName}`.trim(),
+      salaryText ? `${salaryText} a ${form.period === 'daily' ? 'day' : 'month'}` : '',
+      form.shift,
+      form.startDate ? `starting ${formatDateIST(istStartOfDay(form.startDate))}` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return <ConfirmVacancy vacancy={saved} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} details={details} />;
+  }
   if (draftId && draftVacancy.isLoading) return <div className="reg"><TopBar icon="vacancies" iconTone="gold" title={t('screen.CA09-AddVacancy')} /><SkeletonCard height={400} /></div>;
   if (draftId && draftVacancy.error) {
     return (
@@ -494,11 +511,13 @@ function BusinessPicker({ value, onChange, error, locked }: { value: BusinessHit
  * contact person and types what they read out (method code_on_call), or
  * sends a 48-hour link instead (vacancy confirmation endpoints).
  */
-function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy: Saved; businessName: string; canShowCandidates: boolean }) {
+function ConfirmVacancy({ vacancy, businessName, canShowCandidates, details }: { vacancy: Saved; businessName: string; canShowCandidates: boolean; details: string }) {
   const t = useT();
   const to = useScreenPath();
   const toast = useToast();
   const clock = useClock();
+  const noCode = useNoCodeProof('vacancy');
+  const [call, setCall] = useState({ note: '', showErrors: false });
   const [request, setRequest] = useState<{ otpRequestId: string; sentToLast4: string; contactName: string | null; resendAt: number } | null>(null);
   const [code, setCode] = useState('');
   const [confirmed, setConfirmed] = useState<string | null>(null);
@@ -544,6 +563,19 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
     },
     onError: (e) => setError(isApiError(e) || e instanceof Error ? e.message : t('error.server')),
   });
+  // NO_CODE_PROOF: the owner said yes on the agent's own recorded call; the server checks the call and keeps the note.
+  const confirmOnCall = useMutation({
+    mutationFn: () => {
+      if (needsAccept && !acceptBelow) return Promise.reject(new Error(t('reg.vac.acceptBelowFirst')));
+      return api.post(`/vacancies/${vacancy.id}/confirm`, { method: 'recorded_call', note: call.note.trim(), ...(needsAccept ? { acceptBelowMinimum: true } : {}) });
+    },
+    onSuccess: () => {
+      setError(null);
+      setConfirmed('');
+      toast.success(t('reg.vac.confirmedToast', { code: vacancy.code }));
+    },
+    onError: (e) => setError(isApiError(e) || e instanceof Error ? e.message : t('error.server')),
+  });
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS".
   const sendLink = (channel: SendChannel) => api.post<{ expiresAt: string; sentToLast4: string }>(`/vacancies/${vacancy.id}/confirmation-link`, { channel });
   const afterLink = (r: unknown) => {
@@ -565,7 +597,7 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
           </div>
         ) : (
           <>
-            <p className="muted">{t('reg.vac.confirmHelp')}</p>
+            {!noCode && <p className="muted">{t('reg.vac.confirmHelp')}</p>}
             {needsAccept && (
               <div className="warn" role="alert">
                 ⚠ <strong>{t('reg.legal.title')}</strong>
@@ -574,7 +606,44 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
                 </label>
               </div>
             )}
-            {!request ? (
+            {noCode ? (
+              <div className="sec">
+                <p className="muted">{t('vacProof.help')}</p>
+                <div className="warn" role="note" aria-label={t('vacProof.script')}>
+                  <strong>{t('vacProof.script')}</strong>
+                  <br />
+                  {t('vacProof.scriptBody', { business: businessName || t('reg.vac.theContact'), details: details || vacancy.code })}
+                </div>
+                <TextField
+                  label={t('vacProof.note')}
+                  hint={t('vacProof.noteHint')}
+                  required
+                  value={call.note}
+                  onChange={(v) => setCall((c) => ({ ...c, note: v }))}
+                  error={call.showErrors && call.note.trim().length < 3 ? t('vacProof.noteTooShort') : undefined}
+                  maxLength={300}
+                />
+                <div className="reg-actions">
+                  <Button
+                    variant="primary"
+                    loading={confirmOnCall.isPending}
+                    onClick={() => {
+                      if (call.note.trim().length < 3) {
+                        setCall((c) => ({ ...c, showErrors: true }));
+                        return;
+                      }
+                      confirmOnCall.mutate();
+                    }}
+                  >
+                    {t('vacProof.save')}
+                  </Button>
+                  <span className="sub">{t('vacProof.needCall')}</span>
+                </div>
+                <div className="reg-actions">
+                  <SendLinkButtons label={t('vacProof.orLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />
+                </div>
+              </div>
+            ) : !request ? (
               <div className="reg-actions">
                 <Button variant="primary" onClick={() => sendCode.mutate(undefined)} loading={sendCode.isPending}>
                   {t('reg.vac.sendCode')}

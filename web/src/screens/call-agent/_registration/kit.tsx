@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { PinMap } from '../../../components/PinMap';
 import { api } from '../../../lib/api/client';
@@ -7,10 +7,13 @@ import { Button, ButtonLink } from '../../../components/Button';
 import { Modal } from '../../../components/Modal';
 import { Skeleton } from '../../../components/Skeleton';
 import { MobileField, OtpVerification, PincodeField, SelectField, TextField, useStaffOtp } from '../../../components/fields';
+import { NumberProofBox, ProofGreen, type ProvedNumber } from '../../../components/fields/NumberProofBox';
+import type { ProofPurpose } from '../../../lib/api/numberProof';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatDateIST, formatTimeIST } from '../../../lib/format/date';
-import { formatMobile } from '../../../lib/format/phone';
+import { useNoCodeProof } from '../../../lib/api/serverFeatures';
+import { formatMobile, isValidMobile, maskMobile } from '../../../lib/format/phone';
 import { useClock } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { lookupRecord, useFormOptions, type ExistingRecord, type StepState } from './api';
@@ -94,6 +97,26 @@ export interface MobileState {
   mobile: string;
   requestId: string | null;
   verifiedAt: string | null;
+  /**
+   * NO_CODE_PROOF only (13 Dec 2026): the number was proved without a code. `requestId` then holds the
+   * proof id (so "checked" still reads the same), and Save sends it as `numberProofId`, never as a code.
+   */
+  proof?: ProvedNumber | null;
+}
+
+/** The number a link goes to: the separate WhatsApp number when one was typed, else the mobile. */
+export function linkTarget(mobile: string, whatsapp?: { same: boolean; value: string }): string {
+  if (whatsapp && !whatsapp.same && isValidMobile(whatsapp.value)) return whatsapp.value;
+  return mobile;
+}
+
+/** What goes with Save in place of `otpRequestId` when the number was proved without a code. */
+export function proofBody(body: Record<string, unknown>, mobile: MobileState): Record<string, unknown> {
+  if (!mobile.proof || !mobile.proof.proofId) return body;
+  const rest: Record<string, unknown> = { ...body };
+  delete rest.otpRequestId;
+  rest.numberProofId = mobile.proof.proofId;
+  return rest;
 }
 
 /**
@@ -108,6 +131,8 @@ export function VerifiedMobile({
   label,
   error,
   codeOnly,
+  whatsapp,
+  whatsappField,
 }: {
   purpose: OtpPurpose;
   value: MobileState;
@@ -117,10 +142,29 @@ export function VerifiedMobile({
   error?: ReactNode;
   /** 29 Nov: the number is typed higher up the form; here only the code is sent and checked (just before Save). */
   codeOnly?: boolean;
+  /** NO_CODE_PROOF: the WhatsApp answers typed on the form, so the proof is for the number the link goes to. */
+  whatsapp?: { same: boolean; value: string };
+  /** NO_CODE_PROOF: "Is this their WhatsApp number?" shown between the mobile box and the proof (forms that ask it here). */
+  whatsappField?: ReactNode;
 }) {
   const t = useT();
   const clock = useClock();
+  const noCode = useNoCodeProof('agent_form');
   const otp = useStaffOtp(purpose as Parameters<typeof useStaffOtp>[0]);
+  if (noCode) {
+    return (
+      <NoCodeMobile
+        purpose={purpose}
+        value={value}
+        onChange={onChange}
+        label={label}
+        error={error}
+        codeOnly={codeOnly}
+        whatsapp={whatsapp}
+        whatsappField={whatsappField}
+      />
+    );
+  }
   if (value.requestId) {
     return (
       <div className="fld lb-field reg-full">
@@ -176,6 +220,90 @@ export function VerifiedMobile({
   );
 }
 
+/**
+ * NO_CODE_PROOF (13 Dec 2026): the mobile box with a proof instead of a code. The number the link
+ * goes to is shown masked; changing the mobile or WhatsApp number makes the proof start again.
+ * Everything the form kept before (draft, duplicate check) works the same: `requestId` is set once
+ * the number is proved, and `proof` says how.
+ */
+function NoCodeMobile({
+  purpose,
+  value,
+  onChange,
+  label,
+  error,
+  codeOnly,
+  whatsapp,
+  whatsappField,
+}: {
+  purpose: OtpPurpose;
+  value: MobileState;
+  onChange: (next: MobileState) => void;
+  label?: ReactNode;
+  error?: ReactNode;
+  codeOnly?: boolean;
+  whatsapp?: { same: boolean; value: string };
+  whatsappField?: ReactNode;
+}) {
+  const t = useT();
+  const target = linkTarget(value.mobile, whatsapp);
+  const proof = value.proof ?? null;
+  const proved = Boolean(value.requestId && proof && proof.phone === target);
+
+  // A check left over from a code (a resumed draft) or for another number is not a proof of this one.
+  useEffect(() => {
+    if (value.requestId && (!proof || proof.phone !== target)) {
+      onChange({ mobile: value.mobile, requestId: null, verifiedAt: null, proof: null });
+    }
+    // Only when the number the link goes to, or the proof, changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, proof?.phone, value.requestId]);
+
+  const box = proved && proof ? (
+    <div className="lb-proof" role="status">
+      <ProofGreen proof={proof} />
+      <span className="sub">
+        {t('proof.linkGoesTo', { number: maskMobile(proof.phone) })} ·{' '}
+        <button type="button" className="reg-link-btn" onClick={() => onChange({ mobile: value.mobile, requestId: null, verifiedAt: null, proof: null })}>
+          {t('proof.change')}
+        </button>{' '}
+        {t('proof.changeNote')}
+      </span>
+    </div>
+  ) : (
+    <>
+      {target !== value.mobile && isValidMobile(target) && (
+        <span className="warn" role="status">
+          {t('proof.linkGoesToOther', { number: maskMobile(target) })}
+        </span>
+      )}
+      <NumberProofBox
+        mobile={value.mobile}
+        linkPhone={target}
+        purpose={purpose as ProofPurpose}
+        onProven={(p) =>
+          onChange({ mobile: value.mobile, requestId: p.proofId ?? `proof:${p.method ?? 'number'}`, verifiedAt: p.provedAt ?? null, proof: p })
+        }
+      />
+    </>
+  );
+
+  if (codeOnly) return <div className="reg-full">{box}</div>;
+  return (
+    <div className="reg-full">
+      <MobileField
+        label={label}
+        value={value.mobile}
+        onChange={(mobile) => onChange({ mobile, requestId: null, verifiedAt: null, proof: null })}
+        required
+        error={error}
+      />
+      {whatsappField}
+      {box}
+    </div>
+  );
+}
+
 /** "WhatsApp number — ☑ Same as mobile", or a second mobile box. */
 export function WhatsAppField({
   same,
@@ -191,6 +319,36 @@ export function WhatsAppField({
   required?: boolean;
 }) {
   const t = useT();
+  const noCode = useNoCodeProof('agent_form');
+  const nameId = useId();
+  if (noCode) {
+    // NO_CODE_PROOF: "Is this their WhatsApp number?" Yes / No; No asks for the number the link goes to.
+    return (
+      <div className="fld" role="radiogroup" aria-labelledby={nameId}>
+        <span className="reg-label" id={nameId}>
+          {t('proof.isWhatsApp')}
+        </span>
+        <div className="chk">
+          <label className={same ? 'on' : ''}>
+            <input type="radio" name={nameId} checked={same} onChange={() => onSame(true)} /> {t('proof.yes')}
+          </label>
+          <label className={!same ? 'on' : ''}>
+            <input type="radio" name={nameId} checked={!same} onChange={() => onSame(false)} /> {t('proof.no')}
+          </label>
+        </div>
+        {!same && (
+          <>
+            <MobileField label={t('proof.whatsappNumber')} value={value} onChange={onChange} required hint={t('proof.whatsappHint')} />
+            {isValidMobile(value) && (
+              <span className="warn" role="status">
+                {t('proof.linkGoesTo', { number: maskMobile(value) })}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="fld">
       <span className="reg-label">

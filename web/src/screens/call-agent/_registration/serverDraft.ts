@@ -135,7 +135,8 @@ export function useServerDraftSync(kind: DraftKind, form: object, mobile: Mobile
           data: JSON.parse(payload),
           name: name.trim() || null,
           mobile: mobile.mobile || null,
-          otpRequestId: mobile.requestId && !mobile.requestId.startsWith('draft:') ? mobile.requestId : null,
+          // A number proved without a code (NO_CODE_PROOF) has no code request to keep with the draft.
+          otpRequestId: mobile.requestId && !mobile.proof && !mobile.requestId.startsWith('draft:') ? mobile.requestId : null,
         })
         .then(() => queryClient.invalidateQueries({ queryKey: draftsKey }))
         .catch(() => undefined);
