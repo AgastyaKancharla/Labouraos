@@ -13,6 +13,8 @@ import {
   type NoCodeGate,
   type PagePassState,
   type ProofMethod,
+  type ProofStatus,
+  whatsappDisplayNumber,
   type ProofSubjectType,
 } from '../number-proof';
 
@@ -53,6 +55,8 @@ export interface PageGateAnswer {
   open: boolean;
   state: PagePassState;
   pass?: string;
+  /** The WhatsApp number to send "Hi" to (only when the page is closed waiting for the "Hi"). */
+  whatsappNumber?: string;
 }
 
 /** The proof saved with every tick (consent, legal acceptance, signed agreement). Never holds a number, only its last 4. */
@@ -88,8 +92,12 @@ export function pageContextFrom(req: { headers?: Record<string, string | string[
 }
 
 /** What a closed page answers instead of its content (no personal data). */
-export function pageGateAnswerBody(answer: PageGateAnswer): { state: PagePassState; pass?: string } {
-  return answer.pass ? { state: answer.state, pass: answer.pass } : { state: answer.state };
+export function pageGateAnswerBody(answer: PageGateAnswer): { state: PagePassState; pass?: string; whatsappNumber?: string } {
+  return {
+    state: answer.state,
+    ...(answer.pass ? { pass: answer.pass } : {}),
+    ...(answer.whatsappNumber ? { whatsappNumber: answer.whatsappNumber } : {}),
+  };
 }
 
 const CLOSED_MESSAGES: Record<string, string> = {
@@ -113,21 +121,38 @@ export class PageGateService {
 
   /** The gate's answer for one request. With the gate off nothing is read or written. */
   async admit(link: PageGateLink, kind: PageGateKind, ctx: PageRequestContext): Promise<PageGateAnswer> {
-    if (!this.on(kind)) return { used: false, open: false, state: 'not_used' };
-    if (!link.phone) return { used: true, open: false, state: 'send_hi' };
-    const answer = await this.pagePass.admit({
+    return (await this.run(link, kind, ctx)).answer;
+  }
+
+  private async run(link: PageGateLink, kind: PageGateKind, ctx: PageRequestContext): Promise<{ answer: PageGateAnswer; proofStatus?: ProofStatus }> {
+    if (!this.on(kind)) return { answer: { used: false, open: false, state: 'not_used' } };
+    if (!link.phone) return { answer: { used: true, open: false, state: 'send_hi' } };
+    // A separate WhatsApp number: a recorded call on the record's main phone also counts (the core decides).
+    const target = await linkTargetPhone(this.prisma, link.subjectType, link.subjectId);
+    const result = await this.pagePass.admitWithProof({
       linkId: link.id,
       gate: kind,
       subjectType: link.subjectType,
       subjectId: link.subjectId,
       linkPhone: link.phone,
+      ...(target?.mainPhone ? { mainPhone: target.mainPhone } : {}),
       pass: ctx.pass ?? null,
       ipHash: hashPageIp(ctx.ip),
       userAgent: pageDevice(ctx.userAgent),
     });
     // The gate is on here, so a "not used" from the pass service is a mismatch: stay closed, never open by accident.
-    const state: PagePassState = answer.state === 'not_used' ? 'send_hi' : answer.state;
-    return { used: true, open: state === 'open', state, ...(answer.pass ? { pass: answer.pass } : {}) };
+    const state: PagePassState = result.state === 'not_used' ? 'send_hi' : result.state;
+    const whatsappNumber = state === 'send_hi' ? result.whatsappNumber ?? whatsappDisplayNumber() ?? undefined : undefined;
+    return {
+      answer: {
+        used: true,
+        open: state === 'open',
+        state,
+        ...(result.pass ? { pass: result.pass } : {}),
+        ...(whatsappNumber ? { whatsappNumber } : {}),
+      },
+      proofStatus: result.proofStatus,
+    };
   }
 
   /** Throws 403 NUMBER_NOT_PROVED when the gate is on and closed. Returns the answer (a new pass the caller may hand back). */
@@ -143,23 +168,16 @@ export class PageGateService {
    */
   async proofForTick(link: PageGateLink, kind: PageGateKind, ctx: PageRequestContext): Promise<TickProof | null> {
     if (!this.on(kind)) return null;
-    const answer = await this.requireOpen(link, kind, ctx);
-    void answer;
-    const target = await linkTargetPhone(this.prisma, link.subjectType, link.subjectId);
-    const status = await this.proofs.proofOnFile({
-      subjectType: link.subjectType,
-      subjectId: link.subjectId,
-      linkPhone: link.phone as string,
-      ...(target ? { mainPhone: target.mainPhone } : {}),
-    });
-    if (!status.proved) {
+    const { answer, proofStatus } = await this.run(link, kind, ctx);
+    if (!answer.open) throw this.closedError(answer);
+    if (!proofStatus || !proofStatus.proved) {
       throw codedError(HttpStatus.FORBIDDEN, 'NUMBER_NOT_PROVED', CLOSED_MESSAGES.send_hi, { pageGate: { state: 'send_hi' } });
     }
     return {
-      method: status.proof.method,
-      ref: status.proof.proofRef,
+      method: proofStatus.proof.method,
+      ref: proofStatus.proof.proofRef,
       linkId: link.id,
-      phoneLast4: status.proof.phoneLast4,
+      phoneLast4: proofStatus.proof.phoneLast4,
       ipHash: hashPageIp(ctx.ip),
       device: pageDevice(ctx.userAgent),
     };
