@@ -133,7 +133,7 @@ export function NumberProofBox({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, polling, linkPhone, purpose]);
 
-  const useCall = async () => {
+  const askMyCall = async () => {
     if (!ready || busy) return;
     setBusy('call');
     setError(null);
@@ -175,7 +175,7 @@ export function NumberProofBox({
             </span>
           </div>
           <div className="lb-proof__row">
-            <Button onClick={() => void useCall()} loading={busy === 'call'} disabled={!ready}>
+            <Button onClick={() => void askMyCall()} loading={busy === 'call'} disabled={!ready}>
               {t('proof.noWhatsApp')}
             </Button>
             <span className="sub">{t('proof.callHelp')}</span>

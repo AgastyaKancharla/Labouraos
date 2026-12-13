@@ -142,7 +142,7 @@ export function useServerDraftSync(kind: DraftKind, form: object, mobile: Mobile
         .catch(() => undefined);
     }, 800);
     return () => clearTimeout(id);
-  }, [enabled, kind, payload, formKey, name, mobile.mobile, mobile.requestId, staffId, queryClient]);
+  }, [enabled, kind, payload, formKey, name, mobile.mobile, mobile.requestId, mobile.proof, staffId, queryClient]);
 
   return {
     /**

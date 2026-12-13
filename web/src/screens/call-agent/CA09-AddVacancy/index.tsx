@@ -608,6 +608,7 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates, details }: {
             )}
             {noCode ? (
               <div className="sec">
+                <h3 className="reg-label">{t('vacProof.title')}</h3>
                 <p className="muted">{t('vacProof.help')}</p>
                 <div className="warn" role="note" aria-label={t('vacProof.script')}>
                   <strong>{t('vacProof.script')}</strong>
