@@ -27,7 +27,7 @@ export const JOB_SEEKER_TERMS_EN: LegalDocumentSource = {
 | **GSTIN** | {{company.gstin}} |
 | **Grievance Officer** | {{grievance}} |
 | **Document** | Job Seeker Terms, Consent and Privacy Notice |
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **Effective date** | {{company.effective}} |
 | **Languages** | Kannada, Hindi and English. You choose the language. If the versions differ, the version in the language you chose is the one you agreed to. |
 
@@ -56,13 +56,13 @@ export const JOB_SEEKER_TERMS_EN: LegalDocumentSource = {
 
 3.2 If the date of birth you give shows you are under 18, **registration stops before any payment is taken**. If the ID check (which comes after the payment) shows you are under 18, registration stops there, and you can ask for the full {{fee}} back (clause 9.5). The stop stays even if you try another ID. Only a Laboura Manager or the CEO can lift it, for example if the date on the card was wrong or a family member's card was used by mistake.
 
-3.3 **If you cannot read these terms**, a Laboura agent will read them aloud to you in your language on a recorded call before you give your OTP. The recording is kept as proof that the terms were explained to you.
+3.3 **If you cannot read these terms**, a Laboura agent will read them aloud to you in your language on a recorded call before you accept them. The recording is kept as proof that the terms were explained to you.
 
 ### 4. How registration works
 
-4.1 **With an agent.** A Laboura agent checks your mobile number with an OTP, fills in your profile with you, and reads you the consent explanation and the call-recording notice in your language. You get a Laboura ID (it starts with JS-).
+4.1 **With an agent.** A Laboura agent checks your mobile number (with an OTP, with a WhatsApp message you send from it, or on a recorded call), fills in your profile with you, and reads you the consent explanation and the call-recording notice in your language. You get a Laboura ID (it starts with JS-).
 
-4.2 **The registration link.** We send one link by SMS. It works for **{{linkHours}} hours** and opens only after an OTP sent to your registered number. You can open it on any smartphone (yours, a family member's or the agent's), but the OTP always goes to your number. It takes you through four steps in this order:
+4.2 **The registration link.** We send one link to your number, by WhatsApp or SMS. It works for **{{linkHours}} hours** and opens only after Laboura has proved your number (with an OTP, with a WhatsApp message you sent from it, or on an answered recorded call). You can open it on any smartphone (yours or a family member's), but the link goes only to your number. A Laboura agent never ticks or submits for you. It takes you through four steps in this order:
 1. **Consent**: you tick each permission separately (Part B).
 2. **Selfie**: a live camera photo. Gallery photos are not accepted.
 3. **Terms and payment**: you see your exact guarantee terms, tick to agree, and pay {{fee}}.
@@ -287,7 +287,7 @@ Read each permission and tick it separately. **The first five are required**: wi
 
 **How to withdraw a permission.** Call Laboura. The withdrawal is recorded by an agent on an **answered, recorded call**, so that nobody can withdraw it for you by mistake or without your knowledge. You can switch **Promotions** on or off at any time in the Laboura app. Withdrawing a permission does not undo anything Laboura lawfully did before you withdrew it.
 
-**How you give consent.** Only by an **OTP**: on your Laboura registration link, or in the Laboura app.
+**How you give consent.** You give it yourself, by ticking each permission on your Laboura registration link (opened after your number is proved) or in the Laboura app. A Laboura agent never ticks for you.
 
 ---
 
@@ -303,7 +303,7 @@ This notice stands on its own. You can ask for it at any time in **Kannada, Hind
 
 | Group | Data |
 | --- | --- |
-| **About you** | Full name; mobile number (OTP verified); optional WhatsApp number; language for messages; best time to call; date of birth; gender (used only to match jobs that genuinely need it, and never shown on your card) |
+| **About you** | Full name; mobile number (proved); optional WhatsApp number; language for messages; best time to call; date of birth; gender (used only to match jobs that genuinely need it, and never shown on your card) |
 | **Where you are** | Current area, pincode and map pin; how far you will travel; preferred areas (optional). **We do not collect your full home address.** |
 | **Work** | Trade(s) and years of experience; available from; how long you have been looking; expected salary; shift preference; job type; languages spoken. Optional: willing to relocate or needs accommodation; last employer, role and salary (or current salary); highest qualification; driving licence and own vehicle; police verification (if you choose to tell us); whether you have a smartphone; for office jobs, CV, key skills and current salary |
 | **Photo and ID** | Live selfie; the ID check result and the items listed in Part A, clause 13 |

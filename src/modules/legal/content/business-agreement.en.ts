@@ -30,7 +30,7 @@ export const BUSINESS_AGREEMENT_EN: LegalDocumentSource = {
 | **GSTIN** | {{company.gstin}} |
 | **Grievance Officer** | {{grievance}} |
 | **Document** | Business Hiring Agreement |
-| **Version** | 1.4 |
+| **Version** | 1.5 |
 | **Effective date** | {{company.effective}} |
 | **Languages** | Kannada, Hindi and English. If the versions differ, the version in the language the signer chose is the one agreed. |
 
@@ -41,7 +41,7 @@ This agreement is between **Laboura Private Limited** and the business, shop, fi
 
 ### 1. Who signs and what this covers
 
-1.1 The **contact person** (the owner, a manager, HR or another person the business authorises) signs this agreement **by OTP** on their own verified mobile and ticks to confirm that they **have authority to agree on the business's behalf**.
+1.1 The **contact person** (the owner, a manager, HR or another person the business authorises) signs this agreement on the link sent to their own mobile, by ticking each box and typing their name, and ticks to confirm that they **have authority to agree on the business's behalf**. Their mobile is proved by an OTP, by a WhatsApp message sent from that number to Laboura, or on a recorded call with a Laboura agent.
 
 1.2 **One agreement covers all your branches.** Each branch can have its own address, map pin and contact person, who receives that branch's interview results and payment links.
 
@@ -59,7 +59,7 @@ This agreement is between **Laboura Private Limited** and the business, shop, fi
 
 3.2 **Owner photos and proofs.** Before signing, the person signing takes, with the phone's camera (not from the gallery), **a live selfie** and **a live photo of your shop's name board**; the phone's location is recorded with the shop photo. If your business runs from your home, the second photo is **you holding your FSSAI licence with your face visible**. You also give **at least 2 of these proofs**: your **GST number**, your **FSSAI licence, trade licence or Udyam registration**, and a **Google Maps link** to your shop. When a field agent registers you at your shop, the agent takes the same photos in the Laboura Field app.
 
-3.3 **Automatic verification.** Right after you sign, Laboura checks automatically that: your mobile and this agreement were confirmed **by OTP**; both photos were taken; at least 2 proofs are valid (GST and FSSAI numbers are checked for the right format); if you gave a Google Maps link, the shop photo was taken **within about 200 metres** of the place on the map; and no other business already uses the same GST, licence, Maps place or mobile number, and you are not blocked. If everything is in order your business is **verified straight away, without a visit**. **If you can't give 2 proofs** (for example a home-run, new or unregistered business), Laboura verifies **you as a person and the place you work from** instead: your **government ID** (Aadhaar QR, or a live photo of your PAN, driving licence or voter ID checked by a Team Lead), a live photo of your **workspace**, **one business proof** (a registration, a business bank or UPI account, or a website or listing page), **one address proof** (such as a bank statement, electricity bill or rent agreement) and a **short video call with a Team Lead** showing your workspace. We keep only the ID type, its last 4 characters, the name and the result, and that your address proof was checked with the address it shows; the card and document images are deleted after the check (within 30 days at most). If anything is missing or does not match, a **Team Lead** checks it (and may call you or send a field agent) before your business is verified. **No candidates are shown until your business is verified.** A vacancy with an unusually high salary for the job, or more than 5 openings, is also checked by a Team Lead before candidates are shown for it.
+3.3 **Automatic verification.** Right after you sign, Laboura checks automatically that: your mobile was proved (by an OTP, by a WhatsApp message sent from that number to Laboura, or on a recorded call with a Laboura agent) and this agreement was signed on your link; both photos were taken; at least 2 proofs are valid (GST and FSSAI numbers are checked for the right format); if you gave a Google Maps link, the shop photo was taken **within about 200 metres** of the place on the map; and no other business already uses the same GST, licence, Maps place or mobile number, and you are not blocked. If everything is in order your business is **verified straight away, without a visit**. **If you can't give 2 proofs** (for example a home-run, new or unregistered business), Laboura verifies **you as a person and the place you work from** instead: your **government ID** (Aadhaar QR, or a live photo of your PAN, driving licence or voter ID checked by a Team Lead), a live photo of your **workspace**, **one business proof** (a registration, a business bank or UPI account, or a website or listing page), **one address proof** (such as a bank statement, electricity bill or rent agreement) and a **short video call with a Team Lead** showing your workspace. We keep only the ID type, its last 4 characters, the name and the result, and that your address proof was checked with the address it shows; the card and document images are deleted after the check (within 30 days at most). If anything is missing or does not match, a **Team Lead** checks it (and may call you or send a field agent) before your business is verified. **No candidates are shown until your business is verified.** A vacancy with an unusually high salary for the job, or more than 5 openings, is also checked by a Team Lead before candidates are shown for it.
 
 3.4 **Households and later checks.** A **household** hiring a maid, cook, driver or other help at home is verified by a **field agent's visit** (GPS location, live photos and your OTP) and a **Team Lead's check**. Businesses with no documents get the Team Lead's check and call. If the job is **inside your home**, candidates are told so before the interview, and the **first interview is by phone or at Laboura's office**. After a candidate's first interview with you, Laboura also asks the candidate: **"Was the shop real, at this address, and was the job as described?"** If the answer is no, your business is **paused at once** (no new candidates or interviews) while a Team Lead and a field agent check it; it is unpaused if everything is in order.
 
@@ -69,7 +69,7 @@ This agreement is between **Laboura Private Limited** and the business, shop, fi
 
 4.1 Each vacancy records the role, number of openings, salary range, extras, hours, shift, weekly off, job location, requirements, start date and interview window.
 
-4.2 **Every vacancy is confirmed by your contact person's OTP.** Nobody can add a vacancy for you without it.
+4.2 **Every vacancy is confirmed by your contact person**: by an OTP, by a yes on a recorded call with a Laboura agent that reads the vacancy details out, or on the confirmation link sent to their own mobile. Nobody can add a vacancy for you without it.
 
 4.3 **Minimum wage.** If the salary offered is below the legal minimum wage, Laboura shows you the legal minimum and records that you were told about it before the vacancy is saved. **Paying at least the legal minimum wage is your responsibility** (clause 13).
 
@@ -283,13 +283,13 @@ You are the employer, and you are responsible for:
 
 ---
 
-## Signing by OTP
+## Signing
 
-The contact person ticks each box, then enters the OTP sent to their verified mobile.
+The contact person opens the link sent to their own mobile, ticks each box and types their name. Their mobile is proved by an OTP, by a WhatsApp message sent from that number to Laboura, or on a recorded call with a Laboura agent.
 
 - ☐ **I agree to these terms** on behalf of the business, including the {{firstHireFee}} first hire paid now, the {{feePercent}}% fee{{gstWords}} for every later hire (or a first hire with the guarantee) paid at selection, the {{windowDays}}-day guarantee and its claim reasons, and the no-bypass rule.
 - ☐ **I have authority** to agree on the business's behalf (as owner, manager, HR or an authorised person).
 - ☐ **I agree my calls with Laboura are recorded**, including calls Laboura connects with candidates, for quality, service and resolving disputes.
 
-A Laboura agent can read this agreement aloud on a recorded call before the OTP is entered.`,
+A Laboura agent can read this agreement aloud on a recorded call before the contact person signs. The agent never ticks or signs for them.`,
 };
