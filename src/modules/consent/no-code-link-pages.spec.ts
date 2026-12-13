@@ -338,8 +338,16 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
   describe('the partner terms link', () => {
     it('opens and signs on the gate; the payout step still needs a real code', async () => {
       const referral = await prisma.referral.findUniqueOrThrow({ where: { id: ids.referral } });
-      await sayHi(referral.phone);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post(`/referrals/${ids.referral}/terms-links`).set(auth()).send({ language: 'en' }).expect(201));
+      // Not sent "Hi" yet: the status answer is the closed shape the partner page expects (a code-style answer with the masked
+      // number, otpRequired true, never the open shape: no steps, nothing personal), plus the gate's state.
+      process.env.WHATSAPP_DISPLAY_NUMBER = '9876543210';
+      const closed = await request(server()).get(`/referral-registration/${token}/status`).expect(200);
+      expect(closed.body).toMatchObject({ valid: true, otpRequired: true, maskedPhone: `******${referral.phone.slice(-4)}`, pageGate: { state: 'send_hi', whatsappNumber: '919876543210' } });
+      expect(closed.body.steps).toBeUndefined();
+      expect(closed.body.partnerName).toBeUndefined();
+      expect(JSON.stringify(closed.body)).not.toContain(referral.phone);
+      await sayHi(referral.phone);
       const status = await request(server()).get(`/referral-registration/${token}/status`).expect(200);
       expect(status.body).toMatchObject({ otpRequired: false, pageGate: { state: 'open' } });
       expect(admit).toHaveBeenCalledWith(expect.objectContaining({ gate: 'partner', subjectType: 'referral', subjectId: ids.referral }));
