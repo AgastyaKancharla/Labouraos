@@ -22,6 +22,14 @@ describe('Manager portal endpoints', () => {
   const seekerIds: string[] = [];
   const flagIds: string[] = [];
   const people: Record<string, { id: string; code: string; token: string }> = {};
+  // Baseline open-flag counts for mgrA before this file's own flags are created, so BUG-MGR-03's
+  // test below can assert the +1 its own flagA contributes without assuming a clean shared test DB:
+  // the full-suite CI run shares one Postgres database across hundreds of spec files, and scopeWhere()
+  // intentionally includes open flags with no raisedForStaffId (sent to a Manager personally, or about
+  // nobody in particular — LESSONS.md "The same 'open flags' count disagreed..."), which other spec
+  // files' own business-logic side effects can leave open. The point of this test is that the three
+  // screens agree with each other, not that the company-wide total happens to be exactly 1.
+  let openFlagsBaseline = { overview: 0, flagsOpen: 0 };
   const now = new Date();
   const year = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric' }).format(now));
   const month = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', month: 'numeric' }).format(now));
@@ -97,6 +105,10 @@ describe('Manager portal endpoints', () => {
       });
       seekerIds.push(s.id);
     }
+    const baselineOverview = await get('mgrA', '/manager/overview');
+    const baselineFlags = await get('mgrA', '/manager/flags');
+    openFlagsBaseline = { overview: baselineOverview.body.watch.openFlags, flagsOpen: baselineFlags.body.summary.open };
+
     const flagA = await prisma.reviewFlag.create({ data: { code: `RF-MGP-${tail}-1`, kind: 'visit_short', subjectType: 'staff', subjectId: people.faA.id, raisedForStaffId: people.faA.id } });
     const flagMoney = await prisma.reviewFlag.create({ data: { code: `RF-MGP-${tail}-2`, kind: 'bypass_suspected', subjectType: 'business', subjectId: 'x', raisedForStaffId: people.faA.id } });
     const flagB = await prisma.reviewFlag.create({ data: { code: `RF-MGP-${tail}-3`, kind: 'visit_short', subjectType: 'staff', subjectId: people.caB.id, raisedForStaffId: people.caB.id } });
@@ -182,9 +194,15 @@ describe('Manager portal endpoints', () => {
     const teams = await get('mgrA', '/manager/teams');
     const flags = await get('mgrA', '/manager/flags');
     const teamRow = teams.body.table.find((r: { teamLeadId: string }) => r.teamLeadId === people.tlA.id);
-    expect(overview.body.watch.openFlags).toBe(1);
+    // teamRow.openFlags is scoped strictly to tlA's own team (countForPeople), so it is exactly 1
+    // (flagA) regardless of company-wide noise. overview and the Flags page both use the whole-scope
+    // count(), which by design also includes open flags with no raisedForStaffId anywhere in the
+    // company (see the baseline comment above) — so they're asserted against the pre-flagA baseline,
+    // not a hard-coded company-wide total. The point of BUG-MGR-03 is that all three agree with each
+    // other on the same +1, not that the absolute number happens to be 1.
+    expect(overview.body.watch.openFlags).toBe(openFlagsBaseline.overview + 1);
     expect(teamRow.openFlags).toBe(1);
-    expect(flags.body.summary.open).toBe(1);
+    expect(flags.body.summary.open).toBe(openFlagsBaseline.flagsOpen + 1);
   });
 
   it('flags: the same scope as /requests/flags; money and bypass flags never go to a Manager; Send to CEO', async () => {
