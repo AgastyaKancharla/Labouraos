@@ -89,12 +89,6 @@ export const CUSTOMER_NOTIFICATION_WORDING: Record<CustomerEventKind, Record<Cus
   refund_paid: {
     en: { title: 'Refund paid', body: 'Your refund has been paid. The UPI reference is in Laboura.' },
   },
-  reward_approved: {
-    en: { title: 'Joining reward approved', body: 'Your joining reward is approved. Laboura will pay it to your UPI soon.' },
-  },
-  reward_paid: {
-    en: { title: 'Joining reward paid', body: 'Your joining reward has been paid. The UPI reference is in Laboura.' },
-  },
   visit_booked: {
     en: { title: 'Visit booked', body: '{agentFirstName} from Laboura will visit you on {when}.' },
   },

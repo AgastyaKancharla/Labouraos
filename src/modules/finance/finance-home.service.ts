@@ -7,12 +7,11 @@ import { FinanceBooksService } from './finance-books.service';
 import { owedOnPlacement } from '../placement/placement-invoice';
 import { FinancePayoutsService } from './finance-payouts.service';
 
-const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout', 'joining_reward'];
+const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout'];
 
 /**
  * "Paid out" on Money today (owner, 4 Dec 2026): all money that actually left the company in the
- * period — salaries paid, refunds paid, referral payouts (and any joining reward still owed from
- * before) and expenses paid, from the bank or in cash — with the parts that add up to it. Anything
+ * period — salaries paid, refunds paid, referral payouts and expenses paid, from the bank or in cash — with the parts that add up to it. Anything
  * approved but not paid is left out; money returned to a payer was never Laboura's.
  */
 export function paidOutThisPeriod(input: {
@@ -22,7 +21,7 @@ export function paidOutThisPeriod(input: {
 }) {
   const salariesPaise = sumPaise(input.salaries.map((l) => l.netPaise));
   const refundsPaise = sumPaise(input.out.filter((p) => p.type === 'refund' || p.type === 'duplicate_refund').map((p) => p.amount));
-  const payoutsPaise = sumPaise(input.out.filter((p) => p.type === 'referral_payout' || p.type === 'joining_reward').map((p) => p.amount));
+  const payoutsPaise = sumPaise(input.out.filter((p) => p.type === 'referral_payout').map((p) => p.amount));
   const expensesPaise = sumPaise(input.expenses.map((e) => e.amountPaise));
   return { salariesPaise, refundsPaise, payoutsPaise, expensesPaise, totalPaise: salariesPaise + refundsPaise + payoutsPaise + expensesPaise };
 }
@@ -102,7 +101,7 @@ export class FinanceHomeService {
     const refunds = allRefunds.filter((r) => !WAITING.includes(r.state));
     const refundsWaitingDetails = allRefunds.filter((r) => WAITING.includes(r.state));
     const withCeo = payoutView.rows.filter((r) => r.state === 'with_ceo');
-    const payoutsReady = payoutView.rows.filter((r) => r.state === 'ready' && (r.type === 'referral_payout' || r.type === 'joining_reward'));
+    const payoutsReady = payoutView.rows.filter((r) => r.state === 'ready' && r.type === 'referral_payout');
     const failed = payoutView.rows.filter((r) => r.state === 'failed');
     const paidOutBreakdown = paidOutThisPeriod({ out: paidOut, expenses: expensesPaid, salaries: salariesPaid });
     return {

@@ -50,6 +50,7 @@ describe('CA month-end pack', () => {
   const creditIds: string[] = [];
   let businessId = '';
   let seekerId = '';
+  let partnerId = '';
   let vacancyId = '';
   let placementId = '';
   const INV_PL = `INV-CAP-${tail}-1`;
@@ -93,7 +94,9 @@ describe('CA month-end pack', () => {
     creditIds.push(c1.id, c2.id);
     await pay({ code: `PAY-CAP-${tail}-2`, type: 'first_hire_fee', amount: 49900, businessId, invoiceCode: INV_FH, invoiceFeePaise: 49900, invoiceGstPaise: 0, confirmedAt: new Date('2004-06-15T06:00:00.000Z'), paidAt: new Date('2004-06-15T06:00:00.000Z') });
     await pay({ code: `PAY-CAP-${tail}-3`, type: 'refund', amount: 1000000, placementId, businessId, paidAt: new Date('2004-06-20T06:00:00.000Z'), bankUtr: `UTRCAP${tail}R` });
-    await pay({ code: `PAY-CAP-${tail}-4`, type: 'joining_reward', amount: 20000, subjectType: 'job_seeker', subjectId: seekerId, jobSeekerId: seekerId, businessId: undefined, paidAt: new Date('2004-06-21T06:00:00.000Z') });
+    const partner = await prisma.referral.create({ data: { code: `RF-CAP-${tail}`, name: 'Cap Partner', phone: `+9196${tail}3` } });
+    partnerId = partner.id;
+    await pay({ code: `PAY-CAP-${tail}-4`, type: 'referral_payout', amount: 20000, subjectType: 'referral', subjectId: partnerId, referralId: partnerId, businessId: undefined, paidAt: new Date('2004-06-21T06:00:00.000Z') });
   }, 120000);
 
   afterAll(async () => {
@@ -104,6 +107,7 @@ describe('CA month-end pack', () => {
     await prisma.placement.deleteMany({ where: { id: { in: [placementId] } } });
     await prisma.vacancy.deleteMany({ where: { id: vacancyId } });
     await prisma.jobSeeker.deleteMany({ where: { id: seekerId } });
+    await prisma.referral.deleteMany({ where: { id: partnerId } });
     await prisma.business.deleteMany({ where: { id: businessId } });
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
     await prisma.staff.deleteMany({ where: { id: { in: staffIds } } });
@@ -152,10 +156,12 @@ describe('CA month-end pack', () => {
     expect(line).toContain('Not issued yet');
   });
 
-  it('payouts: the reward paid in the month', async () => {
+  it('payouts: the referral payout paid in the month', async () => {
     const text = (await request(server()).get(`${base}/payouts.csv?month=${MONTH}`).set(as('ceo')).expect(200)).text;
     expect(text).toContain(`PAY-CAP-${tail}-4`);
-    expect(text).toContain('Joining reward');
+    expect(text).toContain('Referral payout');
+    expect(text).toContain(`RF-CAP-${tail}`);
+    expect(text).not.toContain('Joining reward');
     expect(text).toContain('Total');
   });
 

@@ -14,7 +14,7 @@ import { RECEIVED_STATUSES, contains, sumPaise } from '../ceo-portal/ceo-common'
 import { financialYear, payoutState, tdsWarning } from './finance-rules';
 import { refundWhy } from './finance-refunds.service';
 
-export const PAYOUT_LIST_TYPES = ['referral_payout', 'joining_reward', 'refund', 'duplicate_refund'];
+export const PAYOUT_LIST_TYPES = ['referral_payout', 'refund', 'duplicate_refund'];
 const OPEN_STATUSES = ['pending', 'approved', 'processing', 'failed'];
 
 type PayoutPayment = Prisma.PaymentGetPayload<{
@@ -41,13 +41,12 @@ function istWhen(at: Date): string {
 /** Who receives a payout, as recordPayout resolves it. */
 function receiver(p: PayoutPayment): { ownerType: string; ownerId: string } {
   if (p.type === 'referral_payout') return { ownerType: 'referral', ownerId: p.referralId || p.subjectId };
-  if (p.type === 'joining_reward') return { ownerType: 'job_seeker', ownerId: p.jobSeekerId || p.subjectId };
   if (p.jobSeekerId || p.subjectType === 'job_seeker') return { ownerType: 'job_seeker', ownerId: p.jobSeekerId || p.subjectId };
   return { ownerType: 'business', ownerId: p.businessId || p.placement?.businessId || p.subjectId };
 }
 
 /**
- * Payouts paid daily (FN-Payouts): referral payouts, joining rewards and the
+ * Payouts paid daily (FN-Payouts): referral payouts and the
  * refunds Finance may pay, each with whether it can be paid today. Paying runs
  * the existing approval checks (refund eligibility, limits, referral terms) and
  * records the UTR with the name the UPI app showed (PaymentService).
@@ -68,7 +67,7 @@ export class FinancePayoutsService {
     if (filters.who === 'referral') and.push({ type: 'referral_payout' });
     // NB-12 (5 Dec 2026): a job seeker's refund is a job seeker's payout even when only its subject says so
     // (as receiver() decides who is paid).
-    if (filters.who === 'job_seeker') and.push({ OR: [{ type: 'joining_reward' }, { type: { in: ['refund', 'duplicate_refund'] }, OR: [{ jobSeekerId: { not: null } }, { subjectType: 'job_seeker' }] }] });
+    if (filters.who === 'job_seeker') and.push({ type: { in: ['refund', 'duplicate_refund'] }, OR: [{ jobSeekerId: { not: null } }, { subjectType: 'job_seeker' }] });
     if (filters.who === 'business') and.push({ type: 'refund', jobSeekerId: null, NOT: { subjectType: 'job_seeker' } });
     if (filters.who === 'refunds') and.push({ type: { in: ['refund', 'duplicate_refund'] } });
     if (filters.search) {
@@ -169,8 +168,6 @@ export class FinancePayoutsService {
       summary: {
         referralDuePaise: sumPaise(due.filter((r) => r.type === 'referral_payout').map((r) => r.amountPaise)),
         referralDueCount: due.filter((r) => r.type === 'referral_payout').length,
-        rewardDuePaise: sumPaise(due.filter((r) => r.type === 'joining_reward').map((r) => r.amountPaise)),
-        rewardDueCount: due.filter((r) => r.type === 'joining_reward').length,
         refundsDuePaise: sumPaise(due.filter((r) => r.type === 'refund' || r.type === 'duplicate_refund').map((r) => r.amountPaise)),
         refundsDueCount: due.filter((r) => r.type === 'refund' || r.type === 'duplicate_refund').length,
         failedCount: rows.filter((r) => r.state === 'failed').length,
