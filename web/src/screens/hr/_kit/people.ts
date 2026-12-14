@@ -63,6 +63,8 @@ export interface HrPersonResponse {
   joiningFile: { items: HrChecklistItem[]; requiredCount: number; requiredDone: number };
 }
 
+// BUG-HR-04: every HR-managed role belongs here, including one with no joining-file column of its own
+// (quality_auditor) — this list feeds the People screen's Role filter.
 export const ROLE_NAME: Record<string, string> = {
   manager: 'Manager',
   team_lead: 'Team lead',
@@ -70,6 +72,7 @@ export const ROLE_NAME: Record<string, string> = {
   hr: 'HR',
   call_agent: 'Call agent',
   field_agent: 'Field agent',
+  quality_auditor: 'Quality auditor',
 };
 
 export const STATUS_NAME: Record<string, string> = {

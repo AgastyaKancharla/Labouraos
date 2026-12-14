@@ -416,6 +416,8 @@ export const en = {
   "form.money.perDay": "per day",
   "form.money.period": "Paid",
   "form.money.invalid": "Enter an amount in rupees, like 15,000.",
+  "form.money.negative": "Amount must be more than ₹0.",
+  "form.money.zero": "Enter an amount more than ₹0.",
   "form.date.underage": "Must be 18 or older.",
   "form.select.placeholder": "Choose…",
   "auth.signIn.title": "Staff sign in",

@@ -10,6 +10,17 @@
 export type ChecklistRole = 'call_agent' | 'field_agent' | 'team_lead' | 'manager' | 'finance' | 'hr';
 export const CHECKLIST_ROLES: readonly ChecklistRole[] = ['call_agent', 'field_agent', 'team_lead', 'manager', 'finance', 'hr'];
 
+/**
+ * Every staff role HR manages (every role but the CEO's own record): the People list, the Role filter, the
+ * Today page's counts and headcount-by-role all read this, not {@link CHECKLIST_ROLES}. BUG-HR-04: the
+ * Quality Auditor role has no joining-file column of its own yet (nobody has written one), so it is rightly
+ * left out of {@link CHECKLIST_ROLES} — but that is a reason to skip its joining-file items, never a reason
+ * to leave the person out of who HR sees and counts. Add a role here, never to {@link CHECKLIST_ROLES},
+ * unless the plan also gives it a joining-file column.
+ */
+export type HrPersonRole = ChecklistRole | 'quality_auditor';
+export const HR_PEOPLE_ROLES: readonly HrPersonRole[] = [...CHECKLIST_ROLES, 'quality_auditor'];
+
 export type Need = 'R' | 'C' | '-';
 export type ChecklistGroup = 'identity' | 'education' | 'agreements';
 

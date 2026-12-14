@@ -129,10 +129,16 @@ export default function MyAttendance() {
         {requests.data && requests.data.length === 0 && <p className="lb-att-muted">{t('att.mine.noRequests')}</p>}
         {requests.data?.map((r) => {
           const chip = requestChip(r);
+          // BUG-CA-06 (live QA): the Team Lead's rejection note is on `decided.reason`
+          // already — show it here instead of leaving the agent with only "Rejected by X".
+          const rejectionNote = r.status === 'rejected' ? r.decided?.reason?.trim() : '';
           return (
-            <div key={`${r.kind}-${r.id}`} className="lb-att-row lb-att-row--split">
-              <span>{requestTitle(t, r)}</span>
-              <span className={`tag ${chip.tone}`}>{t(chip.key, chip.vars)}</span>
+            <div key={`${r.kind}-${r.id}`} className="lb-att-request">
+              <div className="lb-att-row lb-att-row--split">
+                <span>{requestTitle(t, r)}</span>
+                <span className={`tag ${chip.tone}`}>{t(chip.key, chip.vars)}</span>
+              </div>
+              {rejectionNote && <p className="sub lb-att-rejection-note">{t('att.mine.rejectionReason', { reason: rejectionNote })}</p>}
             </div>
           );
         })}
