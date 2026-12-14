@@ -9,7 +9,7 @@ import CHrOpenings from '../../ceo/C-HrOpenings';
 const opening = (over: Record<string, unknown> = {}) => ({ id: 'o1', role: 'call_agent', teamLeadId: null, headcount: 2, neededBy: null, status: 'requested', salaryRangeSet: false, note: null, joined: 0, createdAt: '2026-12-10T00:00:00Z', ...over });
 
 describe('Hiring screens', () => {
-  it('HR sees that a pay range is set but never an amount, and can ask to hire', async () => {
+  it('HR sees that a pay range is set but never an amount, and can ask to hire once needed-by and a note are given', async () => {
     signInAs('hr');
     const api = mockApi({
       'GET /hr/hiring/openings': { rows: [opening({ status: 'approved', salaryRangeSet: true })] },
@@ -19,8 +19,26 @@ describe('Hiring screens', () => {
     expect(await screen.findByText('Set by the CEO')).toBeInTheDocument();
     expect(screen.getByText('Ask to hire. The CEO approves the opening. Pay is set on the joiner.')).toBeInTheDocument();
     expect(screen.queryByText(/₹/)).toBeNull();
+    // BUG-HR-03: Send stays off until HR gives a needed-by date and a note, not just the role/headcount defaults.
+    expect(screen.getByRole('button', { name: 'Send request' })).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/Needed by/), '2027-01-15');
+    await userEvent.type(screen.getByLabelText(/Note \(about the job only\)/), 'Covering an upcoming leaver');
+    expect(screen.getByRole('button', { name: 'Send request' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
-    expect(api.calls('POST /hr/hiring/openings')[0]?.body).toMatchObject({ role: 'call_agent', headcount: 1 });
+    expect(api.calls('POST /hr/hiring/openings')[0]?.body).toMatchObject({ role: 'call_agent', headcount: 1, neededBy: '2027-01-15', note: 'Covering an upcoming leaver' });
+  });
+
+  it('BUG-HR-03: pressing Send on a pristine, unedited form (defaults only) sends no request', async () => {
+    signInAs('hr');
+    const api = mockApi({
+      'GET /hr/hiring/openings': { rows: [] },
+      'POST /hr/hiring/openings': opening(),
+    });
+    renderScreen(<HrOpenings />, { portal: 'hr', path: '/hr/openings' });
+    await screen.findByRole('button', { name: 'Send request' });
+    // Nothing was typed: role and headcount are still only their silent defaults.
+    await userEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    expect(api.calls('POST /hr/hiring/openings')).toHaveLength(0);
   });
 
   it('lists candidates with the phone as last 4 digits only and a next-move menu', async () => {

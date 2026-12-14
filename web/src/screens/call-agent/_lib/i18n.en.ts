@@ -371,6 +371,7 @@ export const callAgentEn = {
   'ca.book.guarantee':
     'This counts as “the offer” for their 30-day guarantee. Saying no, not replying in 48 hours after a recorded call, or not turning up would each be a hit and end their refund.',
 
+  'ca.sent.none': 'No offer sent yet.',
   'ca.sent.banner': 'Offer sent to {name} by SMS and WhatsApp · reply due {time}',
   'ca.sent.bannerBeforeInterview': 'Offer sent to {name} by SMS and WhatsApp · they must reply before the interview ({time})',
   'ca.sent.next': 'What happens next, automatically',
