@@ -1908,10 +1908,6 @@ model PricingPolicy {
   placementFeePercent                     Int
   gstPercent                              Int
   referralPayoutPaise                     Int
-  /// Removed 15 Dec 2026 (owner: no joining reward). Nothing reads or writes these two columns any more;
-  /// the defaults let new rows be made without them until migration 20270105000100 drops them.
-  joiningRewardPaise                      Int       @default(0)
-  joiningRewardAfterDays                  Int       @default(30)
   jobSeekerGuaranteeDays                  Int
   offerReplyHours                         Int
   maxHits                                 Int

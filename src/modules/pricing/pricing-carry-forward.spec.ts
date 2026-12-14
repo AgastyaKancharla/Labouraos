@@ -9,9 +9,7 @@ import { PricingService } from './pricing.service';
  * fails here.
  */
 describe('PricingService.createVersion carries every setting forward', () => {
-  // joiningRewardPaise / joiningRewardAfterDays: removed 15 Dec 2026 (owner). Nothing reads or writes them; new rows
-  // take the database default until the next migration drops the two columns, on purpose.
-  const skip = new Set(['id', 'createdAt', 'effectiveFrom', 'setByStaffId', 'joiningRewardPaise', 'joiningRewardAfterDays']);
+  const skip = new Set(['id', 'createdAt', 'effectiveFrom', 'setByStaffId']);
   const fields = Prisma.dmmf.datamodel.models
     .find((m) => m.name === 'PricingPolicy')!
     .fields.filter((f) => f.kind === 'scalar' && !skip.has(f.name));
