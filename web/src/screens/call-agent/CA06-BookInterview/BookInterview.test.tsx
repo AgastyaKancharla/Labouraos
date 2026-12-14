@@ -81,4 +81,23 @@ describe('Offer sent (CA06b)', () => {
     expect(await screen.findByText(/Offer sent to Ramesh by SMS and WhatsApp · they must reply before the interview \(11 Nov, 12 PM\)/)).toBeInTheDocument();
     expect(screen.queryByText(/reply due 13 Nov/)).not.toBeInTheDocument();
   });
+
+  // BUG-CA-02 (2 Dec, live QA): opening the screen with no sent-offer data
+  // (e.g. a bare /call-agent/interviews/sent) must show a plain empty state,
+  // never the "Offer sent to  by..." sentence with blank values.
+  it('shows a plain empty state when there is no sent-offer data to show', async () => {
+    signInAs('call_agent');
+    renderScreen(<OfferSent />, { portal: 'call-agent', path: '/call-agent/interviews/sent', now: NOW });
+    expect(await screen.findByText('No offer sent yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/Offer sent to/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/reply due/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/is asked/)).not.toBeInTheDocument();
+  });
+
+  it('shows the empty state when the person is given but no reply-due time', async () => {
+    signInAs('call_agent');
+    renderScreen(<OfferSent />, { portal: 'call-agent', path: '/call-agent/interviews/sent?person=JS-00198', now: NOW });
+    expect(await screen.findByText('No offer sent yet.')).toBeInTheDocument();
+    expect(screen.queryByText(/Offer sent to/)).not.toBeInTheDocument();
+  });
 });

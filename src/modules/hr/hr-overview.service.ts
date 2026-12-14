@@ -3,7 +3,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { HrCertificationService } from '../hr-training/hr-certification.service';
 import { pendingConfirmedPay } from '../hr-hiring/confirmed-pay';
 import { INSURANCE_RENEWAL_REMINDER_DAYS, daysUntil } from '../hr-insurance/insurance-rules';
-import { CHECKLIST_ROLES } from './joining-checklist';
+import { HR_PEOPLE_ROLES } from './joining-checklist';
 import { HrChecklistService } from './hr-checklist.service';
 
 /** The IST day (yyyy-mm-dd) `days` before `now`, as the UTC date a `joinedOn` column holds. */
@@ -45,7 +45,7 @@ export class HrOverviewService {
       insuranceRenewalDays = soonest <= INSURANCE_RENEWAL_REMINDER_DAYS ? soonest : null;
       const covered = await this.prisma.staffInsuranceMember.findMany({ where: { coveredTo: null, policy: { status: 'active' } }, select: { staffId: true } });
       const coveredIds = new Set(covered.map((c) => c.staffId));
-      const active = await this.prisma.staff.findMany({ where: { role: { in: [...CHECKLIST_ROLES] }, status: { not: 'deactivated' } }, select: { id: true } });
+      const active = await this.prisma.staff.findMany({ where: { role: { in: [...HR_PEOPLE_ROLES] }, status: { not: 'deactivated' } }, select: { id: true } });
       insuranceNotEnrolled = active.filter((s) => !coveredIds.has(s.id)).length;
     }
     const headcount = { active: 0, notSignedInYet: 0, deactivated: 0 };
