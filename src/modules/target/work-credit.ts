@@ -103,6 +103,34 @@ export async function registeredBy(prisma: Reader, staffIds: string[], from: Dat
   return out;
 }
 
+/**
+ * Of the job seekers registered in a period (the same cohort `registeredBy` counts — by
+ * `createdAt`), how many have since paid and passed their ID check, whenever that happened. Always
+ * a subset of `registeredBy`'s own count for the same ids and period, never more.
+ *
+ * 14 Dec 2026 (QA BUG-MGR-02): "Out of every 10 who register, how many pay" and "Registered → paid
+ * the registration fee" used to divide `paidAndIdCheckedBy` (whose 30 days started in the period,
+ * by `guaranteeStartsAt` — any registration date) by `registeredBy` (created in the period, by
+ * `createdAt`) — two independently filtered cohorts of the same table, on two different date
+ * columns, so the numerator was not a subset of the denominator: someone who registered last month
+ * and paid this month counted in the first but not the second, producing "12.5 out of 10" and
+ * "125 in 100". Use this cohort-bound count wherever the question is "of the people who registered
+ * in this period, how many paid" — never the independent `paidAndIdCheckedBy` count for that.
+ */
+export async function registeredThenPaidBy(prisma: Reader, staffIds: string[], from: Date, to: Date): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  if (!staffIds.length) return out;
+  const rows = await prisma.jobSeeker.findMany({
+    where: { AND: [creditedTo(staffIds), { createdAt: { gte: from, lte: to } }, { paymentReceivedAt: { not: null }, guaranteeStartsAt: { not: null } }] },
+    select: { registeredByStaffId: true, assignedStaffId: true },
+  });
+  for (const row of rows) {
+    const owner = creditOwner(row);
+    if (owner) out.set(owner, (out.get(owner) ?? 0) + 1);
+  }
+  return out;
+}
+
 export interface ClosedPlacement {
   id: string;
   code: string;
