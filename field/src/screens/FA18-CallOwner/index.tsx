@@ -46,7 +46,9 @@ export default function CallOwnerScreen() {
     <View style={styles.flex}>
       <AppHeader title={t('fa03.headerTitle')} subtitle={t('fa15e.subtitle')} />
       <Screen testID="screen-FA18">
-        <QueryView query={business}>{(b) => <CallOwner business={b} />}</QueryView>
+        {/* businessId missing means a stale link or a flow opened out of order, never a case to
+            keep waiting for (field QA pass, 14 Dec 2026: this spun on "Loading…" forever). */}
+        <QueryView query={business} ready={!!businessId}>{(b) => <CallOwner business={b} />}</QueryView>
       </Screen>
     </View>
   );
