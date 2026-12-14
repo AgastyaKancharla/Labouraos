@@ -211,7 +211,7 @@ export function AddBill({ prefill }: { prefill?: { category?: string; supplier?:
         )}
         <TextField label="Supplier" value={supplier} onChange={setSupplier} placeholder="Exotel, landlord, petrol pump…" required error={supplierError} />
         <TextField label="What" value={description} onChange={setDescription} placeholder="What it was for" required error={descriptionError} />
-        <MoneyField label="Amount (₹)" value={amount} onChange={setAmount} required />
+        <MoneyField label="Amount (₹)" value={amount} onChange={setAmount} required mustBePositive />
         <MoneyField label="GST in it (₹, if any)" value={gst} onChange={setGst} error={gstError} />
         <DateField label="Bill date" value={date} onChange={setDate} max={today} error={dateError} />
         <label className="field">

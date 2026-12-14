@@ -242,11 +242,13 @@ export class HrHiringService {
     const track = this.trackFrom(input.track, role);
     let phoneEnc: string | null = null;
     let phoneLast4: string | null = null;
+    let phoneDigits: string | null = null;
     if (input.phone !== undefined && input.phone !== null && input.phone !== '') {
       const digits = mobileDigits(input.phone);
       if (!digits) throw new BadRequestException('Phone must be a 10-digit Indian mobile number');
       phoneEnc = encryptHrValue(digits);
       phoneLast4 = last4(digits);
+      phoneDigits = digits;
     }
     let openingId: string | null = null;
     if (input.openingId) {
@@ -255,6 +257,27 @@ export class HrHiringService {
       if (!opening) throw new BadRequestException('Unknown opening');
       if (opening.status !== 'approved') throw new BadRequestException('Candidates can only be added to an approved opening');
       openingId = opening.id;
+    }
+    if (phoneDigits) {
+      // BUG-HR-01: the same mobile number on the same opening (same.openingId reading, i.e. including
+      // "no opening" for both) is a duplicate pipeline entry, not a second application. The Add form already
+      // asked this as a soft hint before submit (phoneCheck below); here it is enforced so a duplicate can
+      // never be created even when that hint was missed or ignored. A different opening stays allowed
+      // (one person may apply for another role/opening) — unchanged from before.
+      const dupe = await lookupAsFullNumberSearch(this.prisma, this.audit, actor, 'hr_candidate_create', phoneDigits, async (tx) => {
+        const found = await this.samePhoneCandidates(tx, phoneDigits as string, openingId);
+        return found.length ? found[0] : null;
+      });
+      if (dupe) {
+        throw new ConflictException({
+          statusCode: 409,
+          error: 'Conflict',
+          message: `This mobile number is already a candidate: ${dupe.name}, stage ${dupe.stage}`,
+          existingCandidateId: dupe.id,
+          existingCandidateName: dupe.name,
+          existingCandidateStage: dupe.stage,
+        });
+      }
     }
     let referredByStaffId: string | null = null;
     if (source === 'referral' && input.referredByStaffId) {
@@ -308,7 +331,11 @@ export class HrHiringService {
     return same;
   }
 
-  /** The Add form asks this once a full number is typed: who already has it on the same opening. Nothing is saved. */
+  /**
+   * The Add form asks this once a full number is typed, as an early hint of who already has it on the same
+   * opening (before the person finishes the rest of the form). Nothing is saved. `createCandidate` runs the
+   * same check again and enforces it (BUG-HR-01): this route only shows the hint sooner.
+   */
   async phoneCheck(body: Record<string, unknown>, actor: Actor) {
     const input = body ?? {};
     onlyKeys(input, ['phone', 'openingId']);
