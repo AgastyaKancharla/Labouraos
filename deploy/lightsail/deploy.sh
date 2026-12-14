@@ -148,11 +148,14 @@ database_is_empty_of_people() {
       }
       console.log(bad.length ? "NOT_EMPTY " + bad.join(" ") : "EMPTY");
       await p.$disconnect();
-    })().catch(() => { console.log("CHECK_FAILED"); process.exit(2); });' 2>/dev/null | tail -1 || true)"
+    })().catch((e) => { console.error(String(e && e.message || e).split("\n").slice(-3).join(" | ")); console.log("CHECK_FAILED"); process.exit(2); });' 2>"$STATE_DIR/count.err" | tail -1 || true)"
   case "$out" in
     EMPTY) return 0 ;;
     NOT_EMPTY*) say "The database already holds records ($out)."; return 1 ;;
-    *) say "Could not count the records in the database."; return 2 ;;
+    *) say "Could not count the records in the database."
+       # Reason only (connection addresses are masked): this log is public.
+       tail -n 3 "$STATE_DIR/count.err" 2>/dev/null | sed -E 's#postgres(ql)?://[^ ]*#<address>#g' | cut -c1-300 | sed 's/^/[count] /' || true
+       return 2 ;;
   esac
 }
 
