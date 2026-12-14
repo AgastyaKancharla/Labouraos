@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { AttendanceClock } from '../attendance/attendance-clock';
 import { eitherWheres, RecordWheres } from '../ceo-portal/record-scope';
 import { JobSeekerService } from '../job-seeker/job-seeker.service';
 import { PAID_WAITING_ID, PAID_WAITING_ID_LABEL } from '../job-seeker/job-seeker.status';
@@ -41,6 +42,17 @@ export interface StuckView {
   actions: StuckAction[];
   /** The owner's staff id (assigned ?? registered; business: account agent ?? lead creator), for "Remind". */
   ownerId?: string | null;
+  /**
+   * Business only: whether `owner` above is the business's own Account agent
+   * (the field agent who onboarded or verified it, §6 "Account agent") or, with
+   * none set yet, the agent who created the lead instead. The two are different
+   * concepts (a Team Lead profile shows the real Account agent separately,
+   * "Not assigned" until one is set) and must never be shown under the same
+   * word, or a Team Lead cannot tell who to actually contact as the account
+   * agent. Undefined for a job seeker or referral partner, where there is no
+   * separate "account agent" field to collide with.
+   */
+  isAccountAgent?: boolean;
   /** Rev 211: a job seeker who has paid and waits for the ID check — shown as "Paid, waiting for ID". */
   stage?: 'paid_waiting_id';
 }
@@ -56,6 +68,15 @@ const OPEN_SEEKER_STATUSES = ['lead', 'consented', 'pending_activation'];
 /** Rev 211: paid, but the ID check has not passed — still stuck (at the ID check), "Paid, waiting for ID". */
 /** At most this many of each kind are looked at (newest first). */
 const LIST_CAP = 40;
+/**
+ * BUG-TL-03 (QA, 14 Dec): the Team Lead Home card "Needs your attention" counts a registration
+ * link as stuck only once it has sat for over 24 hours (`team-lead-checks.service.ts`'s own
+ * `work()` query). The Work list's "Stuck registrations" card reads `list()` below, which held no
+ * such threshold at all, so a record created minutes ago showed up as "stuck" there while Home
+ * correctly left it out — the same record, two different counts. `list()` now applies the same
+ * 24-hour threshold.
+ */
+const STUCK_AFTER_MS = 24 * 3600 * 1000;
 
 type Actor = { id: string; role: string };
 
@@ -109,6 +130,7 @@ export class ProfileStuckService {
     private readonly jobSeekers: JobSeekerService,
     private readonly managerRecords: ManagerRecordsService,
     private readonly teamLeadRecords: TeamLeadRecordsService,
+    private readonly clock: AttendanceClock,
   ) {}
 
   async stuck(actor: Actor, kind: unknown, ref: unknown): Promise<StuckView> {
@@ -145,12 +167,15 @@ export class ProfileStuckService {
    */
   async list(actor: Actor): Promise<{ rows: StuckListRow[] }> {
     const scope = await this.ownerScope(actor);
+    // Not "stuck" until it has sat for over 24 hours, same as Home's "Needs your attention"
+    // (BUG-TL-03): a record made minutes ago is still being worked on, not stuck.
+    const stuckBefore = new Date(this.clock.now().getTime() - STUCK_AFTER_MS);
     const [seekers, businesses, referrals] = await Promise.all([
       this.prisma.jobSeeker.findMany({
         where: {
           AND: [
             scope.seeker,
-            { anonymisedAt: null },
+            { anonymisedAt: null, createdAt: { lte: stuckBefore } },
             { OR: [{ status: { in: OPEN_SEEKER_STATUSES }, paymentReceivedAt: null }, { status: PAID_WAITING_ID }] },
           ],
         },
@@ -159,13 +184,13 @@ export class ProfileStuckService {
         take: LIST_CAP,
       }),
       this.prisma.business.findMany({
-        where: { AND: [scope.business, { anonymisedAt: null, agreements: { none: {} } }] },
+        where: { AND: [scope.business, { anonymisedAt: null, createdAt: { lte: stuckBefore }, agreements: { none: {} } }] },
         select: { id: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
         take: LIST_CAP,
       }),
       this.prisma.referral.findMany({
-        where: { AND: [scope.referral, { anonymisedAt: null, pausedAt: null }] },
+        where: { AND: [scope.referral, { anonymisedAt: null, createdAt: { lte: stuckBefore }, pausedAt: null }] },
         select: { id: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
         take: LIST_CAP,
@@ -299,7 +324,17 @@ export class ProfileStuckService {
     if (!business) throw new NotFoundException('Business not found');
     const ownerId = business.accountAgentId ?? business.leadCreatedByStaffId;
     const owner = ownerId ? await this.prisma.staff.findUnique({ where: { id: ownerId }, select: { name: true, code: true } }) : null;
-    const base = { kind: 'business' as const, id: business.id, code: business.code, name: business.name, owner: staffLabel(owner), ownerId: ownerId ?? null };
+    const base = {
+      kind: 'business' as const,
+      id: business.id,
+      code: business.code,
+      name: business.name,
+      owner: staffLabel(owner),
+      ownerId: ownerId ?? null,
+      // No account agent is set yet: `owner` above is the lead creator, a stand-in for "who to
+      // follow up with", never the business's own Account agent (§6).
+      isAccountAgent: Boolean(business.accountAgentId),
+    };
     const status = business.verificationStatus ?? 'lead';
     const verified = status === 'verified' || Boolean(business.inPersonOnboardedAt);
     if (!business.agreements[0]) {
