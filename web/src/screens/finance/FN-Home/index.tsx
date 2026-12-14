@@ -139,7 +139,11 @@ export default function MoneyToday() {
       ) : (
         <>
           <StatGrid>
-            <StatTile label={`Received in ${formatMonthIST(now).split(' ')[0]}`} value={d ? formatINR(d.stats.receivedThisMonthPaise) : '—'} tone="good" loading={loading} to={to('FN-MoneyIn')} />
+            {/* BUG-FIN-09 (14 Dec 2026): only matched/confirmed revenue — "Received" alone reads the
+                same as Money in's tile, which also counts an unmatched bank credit. The word stays the
+                same there on purpose (it is bank cash received); here the label says "matched" so the
+                two numbers never look like the same thing. */}
+            <StatTile label={`Received in ${formatMonthIST(now).split(' ')[0]} (matched)`} value={d ? formatINR(d.stats.receivedThisMonthPaise) : '—'} tone="good" loading={loading} to={to('FN-MoneyIn')} detail="Matched to what it was for — a bank credit not yet matched is not counted here" />
             <StatTile
               label={`Paid out in ${formatMonthIST(now).split(' ')[0]}`}
               value={d ? formatINR(d.stats.paidOutThisMonthPaise) : '—'}

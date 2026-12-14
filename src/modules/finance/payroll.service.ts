@@ -526,12 +526,21 @@ export class PayrollService {
     return out;
   }
 
-  /** Everyone who could be on a month's sheet (attendance roles, invite accepted). */
+  /**
+   * Everyone who could be on a month's sheet (attendance roles, invite
+   * accepted or not). BUG-FIN-06: a new joiner is a login HR or the CEO
+   * already created (`Staff` only exists from `create-login` onward), so a
+   * `pending_invite` account (not yet signed in for the first time) is a
+   * real person who may already be owed pay — never filtered out here just
+   * because they have no attendance yet. `draft()` below already copes with
+   * nothing to show for the days before they signed in (unmarked, so no pay
+   * for those days) without needing them excluded as a row entirely.
+   */
   private async candidates(month: string): Promise<Person[]> {
     const { to } = monthBounds(month);
     return this.prisma.staff.findMany({
       // Owner accounts are never on the salary sheet (owner decision 14 Nov).
-      where: { role: { in: SALARY_ROLES }, status: { not: 'pending_invite' }, ...NOT_OWNER_ACCOUNT, OR: [{ joinedOn: { lte: new Date(`${monthDays(month).last}T00:00:00.000Z`) } }, { joinedOn: null, createdAt: { lte: to } }] },
+      where: { role: { in: SALARY_ROLES }, ...NOT_OWNER_ACCOUNT, OR: [{ joinedOn: { lte: new Date(`${monthDays(month).last}T00:00:00.000Z`) } }, { joinedOn: null, createdAt: { lte: to } }] },
       select: PERSON_SELECT,
       orderBy: { code: 'asc' },
     });

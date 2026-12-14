@@ -26,16 +26,31 @@ export interface MoneyFieldProps {
   error?: ReactNode;
   required?: boolean;
   disabled?: boolean;
+  /**
+   * This amount can never be ₹0 or negative (e.g. a real money record such as
+   * a bank credit or a bill — BUG-FIN-01). A typed "-" is never silently
+   * turned into a positive number: it is refused with an inline message, and
+   * ₹0 gets its own explanation instead of just a greyed-out button. Leave
+   * unset for a field where 0 is a meaningful value (e.g. "no GST").
+   */
+  mustBePositive?: boolean;
 }
 
-/** Re-formats what was typed: keeps digits and one dot, groups the rupees. */
-export function formatMoneyTyping(raw: string): string {
+/**
+ * Re-formats what was typed: keeps digits and one dot, groups the rupees.
+ * A leading "-" is dropped (the field never hands out a negative amount) —
+ * unless `keepMinus` is set (BUG-FIN-01), when it is kept in the display so a
+ * negative attempt stays visibly negative while the person keeps typing,
+ * rather than quietly turning into a smaller positive amount key by key.
+ */
+export function formatMoneyTyping(raw: string, options: { keepMinus?: boolean } = {}): string {
+  const negative = !!options.keepMinus && /^\s*-/.test(raw);
   const cleaned = raw.replace(/[^\d.]/g, '');
   const [whole, ...rest] = cleaned.split('.');
   const rupees = whole.replace(/^0+(?=\d)/, '');
   const grouped = rupees ? groupIndian(rupees) : rest.length ? '0' : '';
-  if (rest.length === 0) return grouped;
-  return `${grouped}.${rest.join('').slice(0, 2)}`;
+  const body = rest.length === 0 ? grouped : `${grouped}.${rest.join('').slice(0, 2)}`;
+  return negative ? `-${body}` : body;
 }
 
 export function MoneyField({
@@ -50,6 +65,7 @@ export function MoneyField({
   error,
   required,
   disabled,
+  mustBePositive,
 }: MoneyFieldProps) {
   const t = useT();
   const [text, setText] = useState(() => (value === null ? '' : paiseToRupeesInput(value)));
@@ -66,9 +82,22 @@ export function MoneyField({
   const outOfRange =
     parsed !== null && ((minPaise !== undefined && parsed < minPaise) || (maxPaise !== undefined && parsed > maxPaise));
   const showInvalid = touched && ((text !== '' && parsed === null) || outOfRange);
+  // BUG-FIN-01: a "-" the person typed stays visible in the box (kept there
+  // by formatMoneyTyping) instead of quietly vanishing into a positive
+  // amount, so this is shown the moment it is typed, not only on blur — a
+  // silently-disabled button with no explanation is exactly what was reported.
+  const showNegative = !!mustBePositive && text.startsWith('-');
+  const showZero = !!mustBePositive && !showNegative && parsed === 0;
+  const fieldError = showNegative
+    ? t('form.money.negative')
+    : showZero
+      ? t('form.money.zero')
+      : showInvalid
+        ? t('form.money.invalid')
+        : undefined;
 
   return (
-    <FieldShell label={label} hint={hint} error={error ?? (showInvalid ? t('form.money.invalid') : undefined)} required={required}>
+    <FieldShell label={label} hint={hint} error={error ?? fieldError} required={required}>
       {({ inputId, describedBy, invalid }) => (
         <div className="inrow">
           <div className="lb-prefixed">
@@ -82,9 +111,10 @@ export function MoneyField({
               autoComplete="off"
               value={text}
               onChange={(e) => {
-                const next = formatMoneyTyping(e.target.value);
+                const next = formatMoneyTyping(e.target.value, { keepMinus: mustBePositive });
                 setText(next);
-                onChange(next === '' ? null : parseRupeesToPaise(next));
+                // A leading "-" is never parsed into a (positive) amount and handed to the caller.
+                onChange(next === '' || next.startsWith('-') ? null : parseRupeesToPaise(next));
               }}
               onBlur={() => setTouched(true)}
               aria-describedby={describedBy}
