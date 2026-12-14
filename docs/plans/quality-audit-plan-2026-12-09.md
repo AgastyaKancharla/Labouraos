@@ -543,7 +543,7 @@ Not before freeze: agent view, disputes, Manager/CEO, Settings editor, calibrati
 - review-flag kinds; retention clean-up of recordings
 - manager-people (agent, agentCalls); ceo-ops recordings
 - call agent registration scripts (they start with "This call is recorded"; other call types have no such line)
-- job seeker terms 12.1 (promises every call starts with the notice)
+- job seeker terms 12.1 (promises every call starts with the notice; 11.1 since terms 1.4, 15 Dec 2026)
 - `/home/claude/audit-company-gaps-2026-12-09.md`
 
 **Web research:** MaestroQA (scorecard sections, auto-fail, scales), SQM Group (calibration monthly or weekly, 5% variance), Verint (dispute steps), Call Centre Helper (4–10 audits per agent per month).

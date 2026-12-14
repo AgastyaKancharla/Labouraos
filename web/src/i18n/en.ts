@@ -486,7 +486,7 @@ export const en = {
   "cc.atRisk": "at risk if not resolved",
   "cc.payoutsDue": "Payouts due",
   "cc.failed": "{count} failed",
-  "cc.payoutsDetail": "{count} referral payouts and joining rewards",
+  "cc.payoutsDetail": "{count} referral payouts",
   "cc.payoutsRule": "Released by the CEO or Finance",
   "cc.gst": "GST collected",
   "cc.toRemit": "To remit",
