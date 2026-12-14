@@ -150,4 +150,15 @@ describe('FA15g Book interview', () => {
     await fireEvent.press(screen.getByTestId(`date-day-${later}`));
     expect(screen.getByTestId('fa15g-note')).toHaveTextContent(/have 48 hours to reply/);
   });
+
+  // Field QA pass, 14 Dec 2026: opened with no vacancy/candidate in the link, this used to spin
+  // on "Loading…" forever (the query stayed disabled, so it never left isPending).
+  it('with no vacancy or candidate in the link, says so at once instead of spinning forever', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({});
+    const { route } = routeTable({});
+    await renderWithApp(<BookInterviewScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('missing-context'));
+    await fireEvent.press(screen.getByTestId('missing-context-back'));
+    expect(router.replace).toHaveBeenCalledWith('/businesses');
+  });
 });

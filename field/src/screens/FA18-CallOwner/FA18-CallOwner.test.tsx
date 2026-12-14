@@ -77,4 +77,16 @@ describe('FA18 Call the owner', () => {
   it('turns an IST date and time into an instant', () => {
     expect(istIso('2026-11-16', '11:00')).toBe('2026-11-16T05:30:00.000Z');
   });
+
+  // Field QA pass, 14 Dec 2026: opened with no businessId in the link, this used to spin on
+  // "Loading…" forever (the query stayed disabled, so it never left isPending).
+  it('with no business in the link, says so at once instead of spinning forever', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({});
+    const { route } = routeTable({});
+    await renderWithApp(<CallOwnerScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('missing-context'));
+    expect(screen.queryByTestId('call-owner')).toBeNull();
+    await fireEvent.press(screen.getByTestId('missing-context-back'));
+    expect(router.replace).toHaveBeenCalledWith('/businesses');
+  });
 });

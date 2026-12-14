@@ -3,7 +3,7 @@ import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { MatchingService } from './matching.service';
-import { CandidateIntroductionService } from './candidate-introduction.service';
+import { CandidateIntroductionService, INTRODUCTION_DEDUPE_WINDOW_MINUTES } from './candidate-introduction.service';
 
 describe('CandidateIntroductionService', () => {
   const shownAt = new Date('2026-11-06T03:00:00.000Z');
@@ -23,7 +23,11 @@ describe('CandidateIntroductionService', () => {
     prisma = {
       vacancy: { findFirst: jest.fn().mockResolvedValue({ id: 'vacancy-1', businessId: 'business-1' }) },
       business: { findFirst: jest.fn().mockResolvedValue({ id: 'business-1', code: 'BZ-00001' }) },
-      candidateIntroduction: { createMany: jest.fn().mockResolvedValue({ count: 2 }), findFirst: jest.fn(), findMany: jest.fn() },
+      candidateIntroduction: {
+        createMany: jest.fn().mockResolvedValue({ count: 2 }),
+        findFirst: jest.fn(),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       candidateIntroductionLink: { create: jest.fn(), delete: jest.fn(), findUnique: jest.fn(), updateMany: jest.fn() },
       $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma)),
     };
@@ -145,6 +149,76 @@ describe('CandidateIntroductionService', () => {
     });
     expect(matching.match).toHaveBeenNthCalledWith(1, 'vacancy-1', { page: 1 });
     expect(matching.match).toHaveBeenNthCalledWith(2, 'vacancy-1', { page: 2 });
+  });
+
+  it('BUG-CEO-02: does not log a second in-person introduction for a candidate already shown moments ago', async () => {
+    matching.match.mockResolvedValue({ page: 1, pageSize: 3, total: 1, matches: [
+      { jobSeekerId: 'seeker-1', score: 91, matchReasons: ['Electrician, 4 yrs'] },
+    ] });
+    prisma.candidateIntroduction.findMany.mockResolvedValue([{ jobSeekerId: 'seeker-1' }]);
+
+    await expect(service.showInPerson('vacancy-1', ['seeker-1'], 'staff-1')).resolves.toEqual({
+      count: 1, channel: 'in_person',
+    });
+    expect(prisma.candidateIntroduction.createMany).not.toHaveBeenCalled();
+    expect(prisma.candidateIntroduction.findMany).toHaveBeenCalledWith({
+      where: {
+        vacancyId: 'vacancy-1',
+        channel: 'in_person',
+        jobSeekerId: { in: ['seeker-1'] },
+        shownAt: { gte: new Date(shownAt.getTime() - INTRODUCTION_DEDUPE_WINDOW_MINUTES * 60_000) },
+      },
+      select: { jobSeekerId: true },
+    });
+  });
+
+  it('BUG-CEO-02: in a mixed batch, only logs the candidates not already shown recently', async () => {
+    matching.match.mockResolvedValue({ page: 1, pageSize: 3, total: 2, matches: [
+      { jobSeekerId: 'seeker-1', score: 91, matchReasons: ['Electrician, 4 yrs'] },
+      { jobSeekerId: 'seeker-2', score: 80, matchReasons: ['Electrician, 2 yrs'] },
+    ] });
+    prisma.candidateIntroduction.findMany.mockResolvedValue([{ jobSeekerId: 'seeker-1' }]);
+
+    await expect(service.showInPerson('vacancy-1', ['seeker-1', 'seeker-2'], 'staff-1')).resolves.toEqual({
+      count: 2, channel: 'in_person',
+    });
+    expect(prisma.candidateIntroduction.createMany).toHaveBeenCalledWith({
+      data: [expect.objectContaining({ jobSeekerId: 'seeker-2', channel: 'in_person' })],
+    });
+  });
+
+  it('BUG-CEO-02 regression: a remount or retry of the same "show in person" tap only logs the introduction once', async () => {
+    matching.match.mockResolvedValue({ page: 1, pageSize: 1, total: 1, matches: [
+      { jobSeekerId: 'seeker-1', score: 80, matchReasons: ['Salary fits'] },
+    ] });
+    // A fake table: createMany really adds rows, findMany really reads them back, so the second
+    // call sees what the first one wrote — exactly what re-running the flow twice does for real.
+    const logged: { jobSeekerId: string }[] = [];
+    prisma.candidateIntroduction.findMany.mockImplementation(async () => [...logged]);
+    prisma.candidateIntroduction.createMany.mockImplementation(async ({ data }: { data: { jobSeekerId: string }[] }) => {
+      logged.push(...data.map((row) => ({ jobSeekerId: row.jobSeekerId })));
+      return { count: data.length };
+    });
+
+    await service.showInPerson('vacancy-1', ['seeker-1'], 'staff-1');
+    await service.showInPerson('vacancy-1', ['seeker-1'], 'staff-1'); // the app remounted / the request was retried
+
+    expect(prisma.candidateIntroduction.createMany).toHaveBeenCalledTimes(1);
+    expect(logged).toEqual([{ jobSeekerId: 'seeker-1' }]);
+  });
+
+  it('BUG-CEO-02: a retried share still sends the link but does not log the introduction twice', async () => {
+    matching.match.mockResolvedValue({ page: 1, pageSize: 1, total: 1, matches: [
+      { jobSeekerId: 'seeker-1', score: 80, matchReasons: ['Salary fits'] },
+    ] });
+    prisma.candidateIntroduction.findMany.mockResolvedValue([{ jobSeekerId: 'seeker-1' }]);
+
+    await expect(service.shareByLink('vacancy-1', ['seeker-1'], 'staff-1')).resolves.toEqual({
+      count: 1, channel: 'share_link', messageLogId: 'message-1', sentBy: 'whatsapp',
+    });
+    expect(prisma.candidateIntroduction.createMany).not.toHaveBeenCalled();
+    // the link itself is still (re)issued; only the audit-log row is deduped
+    expect(prisma.candidateIntroductionLink.create).toHaveBeenCalled();
   });
 
   it('refuses a candidate who no longer passes the current matching rules', async () => {

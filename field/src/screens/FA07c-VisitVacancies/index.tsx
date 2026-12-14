@@ -10,6 +10,7 @@ import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { FinishLaterButton } from '../_visits/FinishLater';
+import { NoVisitOpenState } from '../_visits/NoVisitOpenState';
 import { StepHeader } from '../_visits/StepHeader';
 import { VacancyStep } from '../_business/VacancyStep';
 
@@ -34,7 +35,7 @@ export default function VisitVacanciesScreen() {
       <Screen onRefresh={() => void q.refetch()} refreshing={q.isRefetching}>
         <StepHeader step={6} />
         {!businessId ? (
-          <EmptyState message={t('common.error')} />
+          <NoVisitOpenState />
         ) : q.isPending ? (
           <LoadingState />
         ) : q.isError ? (
