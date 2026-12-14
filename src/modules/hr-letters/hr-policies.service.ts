@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { CHECKLIST_ROLES } from '../hr/joining-checklist';
+import { CHECKLIST_ROLES, HR_PEOPLE_ROLES } from '../hr/joining-checklist';
 import { HrClock } from './hr-clock';
 import { HrActor, findHrPerson } from './hr-person';
 import { MAX_SCAN_BYTES, SCAN_CONTENT_TYPES, STAFF_LETTER_STORAGE, ScanUpload, StaffLetterStorage, scanMatchesType } from './letter.storage';
@@ -184,9 +184,13 @@ export class HrPoliciesService {
     );
   }
 
-  /** Counts for a future staff sign-in gate and for HR-Home: how many people still owe a signature. */
+  /**
+   * Counts for a future staff sign-in gate and for HR-Home: how many people still owe a signature. Every HR-managed
+   * role is counted (BUG-HR-04), not only one with a joining-file column: a role no policy applies to simply has
+   * `required: 0` from `signOffSummary` and so is never counted as missing one.
+   */
   async pendingCount() {
-    const staff = await this.prisma.staff.findMany({ where: { role: { in: [...CHECKLIST_ROLES] }, status: { not: 'deactivated' } }, select: { id: true, role: true } });
+    const staff = await this.prisma.staff.findMany({ where: { role: { in: [...HR_PEOPLE_ROLES] }, status: { not: 'deactivated' } }, select: { id: true, role: true } });
     const summary = await this.signOffSummary(staff.map((s) => s.id));
     const approved = await this.latestApproved();
     let people = 0;

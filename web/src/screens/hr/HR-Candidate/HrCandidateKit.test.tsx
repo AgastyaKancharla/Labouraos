@@ -144,7 +144,7 @@ describe('HR-Candidate consent', () => {
 describe('HR-Candidates same-phone warning and consent hint', () => {
   const row = (over: Record<string, unknown> = {}) => ({ id: 'c9', openingId: null, name: 'Sita Devi', role: 'field_agent', source: 'walk_in', stage: 'applied', reasonCategory: null, phoneLast4: '2345', consentGiven: false, deleteAfter: null, joinedStaffId: null, createdAt: '2026-12-10T00:00:00Z', ...over });
 
-  it('warns with the existing name and stage when the typed number is already on the opening, and still lets HR add', async () => {
+  it('warns with the existing name and stage when the typed number is already on the opening, and blocks adding it again (BUG-HR-01)', async () => {
     signInAs('hr');
     const api = mockApi({
       'GET /hr/hiring/candidates': { rows: [] },
@@ -160,6 +160,31 @@ describe('HR-Candidates same-phone warning and consent hint', () => {
     expect(warning).toHaveTextContent('Sita Devi (Screening)');
     expect(api.calls('POST /hr/hiring/candidates/phone-check')[0]?.body).toEqual({ phone: '9845012345', openingId: 'o1' });
     await userEvent.type(screen.getByLabelText('Name', { selector: 'form input' }), 'Asha K');
+    expect(screen.getByRole('button', { name: 'Add candidate' })).toBeDisabled();
+    expect(api.calls('POST /hr/hiring/candidates')).toHaveLength(0);
+  });
+
+  it('clears the warning and allows adding once a different opening with no match is chosen', async () => {
+    signInAs('hr');
+    const api = mockApi({
+      'GET /hr/hiring/candidates': { rows: [] },
+      'GET /hr/hiring/openings': { rows: [
+        { id: 'o1', role: 'field_agent', headcount: 2, status: 'approved' },
+        { id: 'o2', role: 'call_agent', headcount: 1, status: 'approved' },
+      ] },
+      'POST /hr/hiring/candidates/phone-check': ({ body }: { body: { openingId?: string } }) =>
+        body.openingId === 'o1' ? { matches: [{ id: 'c9', name: 'Sita Devi', stage: 'screening' }] } : { matches: [] },
+      'POST /hr/hiring/candidates': {},
+    });
+    renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
+    await screen.findByRole('option', { name: /2 needed/ });
+    await userEvent.selectOptions(screen.getByLabelText('Opening'), 'o1');
+    await userEvent.type(screen.getByLabelText('Mobile number'), '98450 12345');
+    await screen.findByRole('alert');
+    await userEvent.selectOptions(screen.getByLabelText('Opening'), 'o2');
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await userEvent.type(screen.getByLabelText('Name', { selector: 'form input' }), 'Asha K');
+    expect(screen.getByRole('button', { name: 'Add candidate' })).toBeEnabled();
     await userEvent.click(screen.getByRole('button', { name: 'Add candidate' }));
     expect(api.calls('POST /hr/hiring/candidates')[0]?.body).toMatchObject({ name: 'Asha K', phone: '98450 12345' });
   });
