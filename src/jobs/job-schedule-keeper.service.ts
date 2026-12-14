@@ -12,7 +12,7 @@ import { NoPickupEvaluationJob } from './no-pickup-evaluation.job';
 import { ForgottenLogoutJob } from './forgotten-logout.job';
 import { PlacementCompletionJob } from './placement-completion.job';
 import { ClaimOverdueJob } from './claim-overdue.job';
-import { JoiningRewardJob } from './joining-reward.job';
+import { FirstHireDailyJob } from './first-hire-daily.job';
 import { PatternFlagsJob } from './pattern-flags.job';
 import { RetentionCleanupJob } from './retention-cleanup.job';
 import { FileBackupJob } from './file-backup.job';
@@ -110,7 +110,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
     forgottenLogout: ForgottenLogoutJob,
     placementCompletion: PlacementCompletionJob,
     claimOverdue: ClaimOverdueJob,
-    joiningReward: JoiningRewardJob,
+    firstHireDaily: FirstHireDailyJob,
     patternFlags: PatternFlagsJob,
     retentionCleanup: RetentionCleanupJob,
     followUp: FollowUpJob,
@@ -135,7 +135,7 @@ export class JobScheduleKeeper implements OnApplicationBootstrap, OnModuleDestro
       forgottenLogout: { schedule: () => forgottenLogout.schedule(), run: () => forgottenLogout.process() },
       placementCompletion: { schedule: () => placementCompletion.schedule(), run: () => placementCompletion.process() },
       claimOverdue: { schedule: () => claimOverdue.schedule(), run: () => claimOverdue.process() },
-      joiningReward: { schedule: () => joiningReward.schedule(), run: () => joiningReward.process() },
+      firstHireDaily: { schedule: () => firstHireDaily.schedule(), run: () => firstHireDaily.process() },
       patternFlags: { schedule: () => patternFlags.schedule(), run: () => patternFlags.process() },
       retentionCleanup: { schedule: () => retentionCleanup.schedule(), run: () => retentionCleanup.process(), recordsItself: true },
       followUp: { schedule: () => followUp.schedule(), run: () => followUp.process() },
