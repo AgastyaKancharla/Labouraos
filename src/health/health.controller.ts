@@ -9,6 +9,7 @@ import { ProxyCheck, proxyCheckFor } from '../common/http/proxy-check';
 import { smsCodesAvailable } from '../common/otp/sms-availability';
 import { cardPaymentsEnabled } from '../modules/payment/card-payments';
 import { safetyListSummary } from '../common/safe-recipients/safe-recipients';
+import { testSiteNotice, TestSiteNotice } from '../common/test-site-notice';
 
 @Controller('health')
 export class HealthController {
@@ -16,12 +17,17 @@ export class HealthController {
 
   @Get()
   @Public('liveness and readiness probes for the host and monitors')
-  getHealth(): { status: string; upiCollection: string; smsCodes: boolean; cardPayments: boolean; safetyList?: string } {
+  getHealth(): { status: string; upiCollection: string; smsCodes: boolean; cardPayments: boolean; safetyList?: string; testSite?: TestSiteNotice } {
     // Cheap liveness probe with NO external dependency checks.
     // Pointed to by Render's healthCheckPath so container boot and deploys never gate on dependency reachability.
     const configured = Boolean(process.env.COMPANY_UPI_VPA?.trim() && process.env.COMPANY_UPI_PAYEE_NAME?.trim());
     // Test site safety list (TEST_SAFE_RECIPIENTS): "Safety list on: N numbers", only the count; absent when off.
     const safetyList = safetyListSummary();
+    // Laboura Field has no signed-in portal bell to carry the "TEST SITE" strip (B17) like the web
+    // consoles do, and reads `GET /health` already (serverFeatures.ts) with no session, so the field
+    // app's banner (field QA pass, 14 Dec 2026) reads it from here instead — same words, same rule:
+    // never on the live system (`testSiteNotice` returns null there, so the key is left out).
+    const testSite = testSiteNotice();
     return {
       status: 'ok',
       upiCollection: configured ? 'configured' : 'UPI collection not configured',
@@ -30,6 +36,7 @@ export class HealthController {
       smsCodes: smsCodesAvailable(),
       cardPayments: cardPaymentsEnabled(),
       ...(safetyList ? { safetyList } : {}),
+      ...(testSite ? { testSite } : {}),
     };
   }
 

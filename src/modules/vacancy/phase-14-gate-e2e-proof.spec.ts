@@ -138,6 +138,7 @@ describe('Phase 14 gate end-to-end proof', () => {
           introductionRows.push(...data);
           return { count: data.length };
         }),
+        findMany: jest.fn().mockResolvedValue([]),
       },
       candidateIntroductionLink: {
         create: jest.fn().mockResolvedValue({ id: 'link-1' }),

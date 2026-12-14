@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useI18n, type MessageKey } from '@/i18n';
-import { Banner, Button, Card, Emoji, EmptyState, ErrorState, IconTile, ListRow, LoadingState, Screen, StatusChip, Text } from '@/components';
+import { Banner, Button, Card, Emoji, ErrorState, IconTile, ListRow, LoadingState, Screen, StatusChip, Text } from '@/components';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { formatTimeIst } from '@/lib/format';
@@ -12,6 +12,7 @@ import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { StepHeader } from '../_visits/StepHeader';
 import { FinishLaterButton } from '../_visits/FinishLater';
+import { NoVisitOpenState } from '../_visits/NoVisitOpenState';
 import { vacancyLine } from '../_business/VacancyStep';
 
 const HIDDEN_KEYS: Record<string, MessageKey> = {
@@ -43,7 +44,16 @@ export default function VisitDoneScreen() {
     enabled: Boolean(businessId),
     refetchInterval: (query) => (query.state.data?.checklist.agreement.state === 'signed' ? false : 10_000),
   });
-  if (!businessId) return <EmptyState message={t('common.error')} />;
+  if (!businessId) {
+    return (
+      <View style={styles.flex} testID="screen-FA06b">
+        <AppHeader title={t('fa06b.title')} />
+        <Screen>
+          <NoVisitOpenState />
+        </Screen>
+      </View>
+    );
+  }
   if (q.isPending) return <LoadingState />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const b = q.data;
