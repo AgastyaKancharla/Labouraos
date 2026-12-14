@@ -185,6 +185,39 @@ describe('Add a vacancy (CA09)', () => {
     expect(screen.queryByText(/Bengaluru’s legal minimum/)).not.toBeInTheDocument();
   });
 
+  // BUG-CA-01 (live QA, 2 Dec): a max salary below the min only said
+  // "Fill this in.", same as every other empty field, with no clear reason.
+  it('a maximum salary below the minimum shows the clear message, not "Fill this in."', async () => {
+    const user = userEvent.setup();
+    mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning] });
+    signInAs('call_agent');
+    // Both filled, max below min: vacancyErrors() reports 'salaryOrder', not 'salaryMin'.
+    sessionStorage.setItem('laboura.draft.vacancy.staff-ca', JSON.stringify({ ...form, salaryMinPaise: 2500000, salaryMaxPaise: 2000000 }));
+    renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
+    await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
+    expect(await screen.findByText('The maximum can’t be lower than the minimum.')).toBeInTheDocument();
+    expect(screen.queryByText('Fill this in.')).not.toBeInTheDocument();
+    // The "Still needed" summary names the same clear problem, like the job seeker form.
+    expect(screen.getByText('Still needed: The maximum can’t be lower than the minimum')).toBeInTheDocument();
+  });
+
+  // BUG-CA-01: with another field also missing, the summary must read as a
+  // plain comma list — never "…the minimum., Weekly off" (a stray "., ").
+  it('the "Still needed" summary has no stray "., " when the salary order error sits beside another missing field', async () => {
+    const user = userEvent.setup();
+    mockApi({ 'GET /trades': [cook], 'GET /businesses/b1/shifts': [morning] });
+    signInAs('call_agent');
+    sessionStorage.setItem(
+      'laboura.draft.vacancy.staff-ca',
+      JSON.stringify({ ...form, salaryMinPaise: 2500000, salaryMaxPaise: 2000000, weeklyOff: '' }),
+    );
+    renderScreen(<AddVacancy />, { portal: 'call-agent', path: '/call-agent/vacancies/new', now: NOW });
+    await user.click(await screen.findByRole('button', { name: 'Save vacancy' }));
+    const summary = await screen.findByText(/^Still needed:/);
+    expect(summary.textContent).toBe('Still needed: The maximum can’t be lower than the minimum, Weekly off');
+    expect(summary.textContent).not.toMatch(/\.\s*,/);
+  });
+
   it('books a fixed-time interview as one slot in IST', () => {
     const body = vacancyBody({ ...form, interviewType: 'scheduled', slotStart: '11:00', slotEnd: '13:00' }, 'Cook');
     expect(body).toMatchObject({ interviewType: 'scheduled', interviewSlots: [{ startsAt: '2026-11-12T05:30:00.000Z', endsAt: '2026-11-12T07:30:00.000Z' }] });
