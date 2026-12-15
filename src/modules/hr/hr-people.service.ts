@@ -345,11 +345,15 @@ export class HrPeopleService {
       this.prisma.staffProfile.findUnique({ where: { staffId } }),
       this.prisma.staffDocument.findMany({ where: { staffId }, select: { kind: true, status: true, note: true, expiresOn: true, checkedAt: true, fileName: true, fileUploadedAt: true } }),
     ]);
-    const [reportsTo, teamLead] = await Promise.all([
+    const [reportsTo, teamLead, joinerRow] = await Promise.all([
       staff.reportsToId ? this.prisma.staff.findUnique({ where: { id: staff.reportsToId }, select: { name: true } }) : null,
       staff.teamLeadId ? this.prisma.staff.findUnique({ where: { id: staff.teamLeadId }, select: { name: true } }) : null,
+      // The joiner request that made this person's record (for "New temporary password" on the journey's last step). No pay, no names.
+      this.prisma.hrJoinerRequest.findFirst({ where: { staffId, status: 'login_created' }, orderBy: { createdAt: 'desc' }, select: { id: true } }),
     ]);
     return {
+      // Id of the joiner request and whether the person is still waiting for the first sign-in; null when nobody joined through New joiners.
+      joiner: joinerRow ? { id: joinerRow.id, waitingForFirstSignIn: staff.status === 'pending_invite' } : null,
       staff: {
         id: staff.id,
         code: staff.code,
@@ -426,7 +430,7 @@ export class HrPeopleService {
     const changed: string[] = [];
     const has = (k: string) => Object.prototype.hasOwnProperty.call(input, k);
 
-    if (has('legalName')) { next.legalName = parseText(input.legalName, 'Legal name', 2, 120); changed.push('legalName'); }
+    if (has('legalName')) { next.legalName = parseText(input.legalName, 'Full name (as on Aadhaar / PAN)', 2, 120); changed.push('legalName'); }
     if (has('designation')) { next.designation = parseText(input.designation, 'Designation', 2, 80); changed.push('designation'); }
     if (has('dateOfBirth')) {
       const born = parseDay(input.dateOfBirth, 'Date of birth');

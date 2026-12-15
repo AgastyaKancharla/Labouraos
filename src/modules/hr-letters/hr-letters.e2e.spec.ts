@@ -166,6 +166,16 @@ describe('HR letters and policy sign-off (HR wave 3)', () => {
   });
 
   describe('issuing a letter that carries no pay (HR)', () => {
+    it('does not stop on "designation missing": an empty designation reads as the role label', async () => {
+      await prisma.staffProfile.update({ where: { staffId: people.agent.id }, data: { designation: null } });
+      try {
+        const preview = await request(server()).post(url('agent', '/letters/preview')).set(as('hr')).send({ templateKey: 'relieving_letter' }).expect(201);
+        expect(preview.body.missing.map((m: { key: string }) => m.key)).not.toContain('designation');
+      } finally {
+        await prisma.staffProfile.update({ where: { staffId: people.agent.id }, data: { designation: 'Call Agent' } });
+      }
+    });
+
     it('lists the details that are missing, and uses no letter number for it', async () => {
       const before = await prisma.hrLetterCounter.findMany({ where: { id: { startsWith: 'REL-' } } });
       const preview = await request(server()).post(url('agent', '/letters/preview')).set(as('hr')).send({ templateKey: 'relieving_letter' }).expect(201);

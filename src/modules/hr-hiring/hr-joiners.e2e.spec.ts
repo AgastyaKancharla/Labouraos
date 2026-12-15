@@ -173,6 +173,8 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     const profile = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: staff.id } });
     expect(profile.probationEndsOn?.toISOString().slice(0, 10)).toBe('2027-01-13');
     expect(profile.noticeDays).toBe(30);
+    // Designation fills itself from the role (owner, 15 Dec 2026).
+    expect(profile.designation).toBe('Call Agent');
     await request(server()).post(`/hr/joiners/${id}/create-login`).set(as('hr')).expect(409);
     await request(server()).post(`/hr/joiners/${id}/cancel`).set(as('hr')).expect(409);
     // HR can never change an existing employee's pay: the joiner route is closed and the payroll service refuses.
@@ -407,6 +409,23 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     createdStaffIds.push(res.body.staff.id);
     return { id: made.body.id as string, staffId: res.body.staff.id as string };
   }
+
+  it('the person page names the joiner request and says the person is still waiting for the first sign-in', async () => {
+    const { id, staffId } = await joinerWithLogin('Journey Login');
+    const page = await request(server()).get(`/hr/people/${staffId}`).set(as('hr')).expect(200);
+    expect(page.body.joiner).toEqual({ id, waitingForFirstSignIn: true });
+    expect(JSON.stringify(page.body.joiner)).not.toMatch(/Paise/);
+  });
+
+  it('HR\'s own designation is kept: making the record never writes over it', async () => {
+    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Kept Title ${stamp}`, role: 'call_agent', reportsToId: people.team_lead.id, joinedOn: '2026-12-14', ...pay }).expect(201);
+    requestIds.push(made.body.id);
+    const res = await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')).expect(201);
+    createdStaffIds.push(res.body.staff.id);
+    await request(server()).put(`/hr/people/${res.body.staff.id}/profile`).set(as('hr')).send({ designation: 'Senior Caller' }).expect(200);
+    const profile = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: res.body.staff.id } });
+    expect(profile.designation).toBe('Senior Caller');
+  });
 
   it('the CEO applies the confirmed pay once, only after probation is confirmed', async () => {
     const { id, staffId } = await joinerWithLogin('Confirmed Pay');
