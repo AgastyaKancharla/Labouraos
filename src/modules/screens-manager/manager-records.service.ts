@@ -155,7 +155,7 @@ export class ManagerRecordsService {
   async placementIn(scope: Prisma.PlacementWhereInput, id: string) {
     await this.assertFound(this.prisma.placement.count({ where: { AND: [{ OR: [{ id }, { code: id }] }, scope] } }), 'Placement', id);
     const detail = await this.placements.detail(id);
-    drop(detail, ['paidAt', 'invoiceCode', 'invoices', 'feePayment', 'joiningReward', 'refund', 'referral.payment']);
+    drop(detail, ['paidAt', 'invoiceCode', 'invoices', 'feePayment', 'refund', 'referral.payment']);
     // The fee payment (with its invoice) and any refund are money: left out of the timeline too.
     detail.timeline = detail.timeline.filter((e) => e.text !== 'fee_paid' && !e.text.startsWith('refund_'));
     return detail;

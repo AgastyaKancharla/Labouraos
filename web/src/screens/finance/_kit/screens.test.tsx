@@ -94,10 +94,10 @@ const payoutsResponse = {
   rows: [
     payout({}),
     payout({ id: 'p2', code: 'PAY-00102', to: { kind: 'referral', code: 'RF-00026', name: 'Naveen S' }, state: 'waiting_48h', payableAt: '2026-11-11T05:30:00Z' }),
-    payout({ id: 'p3', code: 'PAY-00103', type: 'joining_reward', to: { kind: 'job_seeker', code: 'JS-00160', name: 'Meena J' }, owner: { ownerType: 'job_seeker', ownerId: 'js160' }, status: 'failed', state: 'failed', failureReason: 'account closed' }),
+    payout({ id: 'p3', code: 'PAY-00103', type: 'refund', to: { kind: 'job_seeker', code: 'JS-00160', name: 'Meena J' }, owner: { ownerType: 'job_seeker', ownerId: 'js160' }, status: 'failed', state: 'failed', failureReason: 'account closed' }),
     payout({ id: 'p4', code: 'PAY-00104', to: { kind: 'referral', code: 'RF-00031', name: 'Sri Krishna Agencies' }, amountPaise: 40000, tds: { paidThisYearPaise: 1980000, afterPaise: 2020000, limitPaise: 2000000, alreadyOver: false } }),
   ],
-  summary: { referralDuePaise: 120000, referralDueCount: 5, rewardDuePaise: 60000, rewardDueCount: 3, refundsDuePaise: 0, refundsDueCount: 0, failedCount: 2, tdsCount: 1, readyCount: 2, readyPaise: 60000, tdsLimitPaise: 2000000, businessRefundLimitPaise: 1500000, financialYear: '2026-27' },
+  summary: { referralDuePaise: 120000, referralDueCount: 5, refundsDuePaise: 0, refundsDueCount: 0, failedCount: 2, tdsCount: 1, readyCount: 2, readyPaise: 60000, tdsLimitPaise: 2000000, businessRefundLimitPaise: 1500000, financialYear: '2026-27' },
 };
 
 describe('Payouts (FN-Payouts)', () => {
@@ -124,7 +124,7 @@ describe('Payouts (FN-Payouts)', () => {
     const api = mockApi({ ...common, 'GET /finance/payouts': payoutsResponse, 'POST /finance/payouts/p3/retry': { id: 'p3', status: 'approved' } });
     signInAs('finance');
     renderScreen(<Payouts />, { portal: 'finance', path: '/finance/payouts?status=failed', now: NOW });
-    expect(await screen.findByText('Meena J · PL-00071')).toBeInTheDocument();
+    expect(await screen.findByText('Meena J · JS-00160')).toBeInTheDocument();
     expect(api.calls('GET /finance/payouts')[0].query.get('status')).toBe('failed');
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await userEvent.click(screen.getByRole('button', { name: 'Retry this payout' }));

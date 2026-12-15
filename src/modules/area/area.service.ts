@@ -81,10 +81,14 @@ export class AreaService {
       ...(query.status === 'inactive' ? { active: false } : {}),
       ...(search ? { OR: [{ nameKey: { contains: search } }, { pincode: { contains: search } }] } : {}),
     };
+    // BUG-CEO-01 (QA, 14 Dec 2026): these three counts must match the Job Seekers and Businesses
+    // list pages exactly (anonymisedAt: null is the one filter every CEO list applies by default,
+    // e.g. CeoJobSeekersService.listWhere and CeoBusinessesService.listBusinesses), so an anonymised
+    // profile — dropped from both list pages — is not still counted here under its last area.
     const [areas, businesses, seekers, vacancies] = await Promise.all([
       this.prisma.area.findMany({ where, orderBy: { name: 'asc' } }),
-      this.prisma.business.groupBy({ by: ['locality'], _count: { _all: true } }),
-      this.prisma.jobSeeker.groupBy({ by: ['locality'], _count: { _all: true } }),
+      this.prisma.business.groupBy({ by: ['locality'], where: { anonymisedAt: null }, _count: { _all: true } }),
+      this.prisma.jobSeeker.groupBy({ by: ['locality'], where: { anonymisedAt: null }, _count: { _all: true } }),
       this.prisma.vacancy.groupBy({ by: ['locality'], where: { status: 'open' }, _count: { _all: true } }),
     ]);
     const tally = (groups: { locality: string | null; _count: { _all: number } }[]) => {

@@ -115,7 +115,7 @@ export function AddFromStatement({ variant = 'primary' }: { variant?: 'primary' 
               {({ inputId, describedBy }) => <input id={inputId} type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-describedby={describedBy} />}
             </FieldShell>
           </div>
-          <MoneyField label="Amount credited" value={amountPaise} onChange={setAmountPaise} required />
+          <MoneyField label="Amount credited" value={amountPaise} onChange={setAmountPaise} required mustBePositive />
           <TextField label="UTR / reference" value={utr} onChange={setUtr} required placeholder="12-digit UTR" hint={utrWarning(utr) ?? "The bank's reference for this line (spaces are ignored). The same UTR is never added twice."} />
           <TextField label="Payer name (if shown)" value={payerName} onChange={setPayerName} />
           <TextField label="Narration / note" value={remark} onChange={setRemark} hint="Copy it as written; a payment reference here matches it automatically" />

@@ -59,7 +59,9 @@ const VACANCY_FIELD_NAMES: Record<string, MessageKey> = {
   business: 'reg.vac.business',
   trade: 'reg.vac.trade',
   salaryMin: 'reg.vac.salaryFromMonth',
-  salaryOrder: 'reg.vac.salaryTo',
+  // BUG-CA-01: named like the job seeker form's own "Still needed" list, which
+  // names this same problem with the clear sentence, not just the field label.
+  salaryOrder: 'reg.err.salaryOrder',
   ownerTold: 'reg.legal.tick',
   shift: 'reg.vac.shiftPick',
   startsAt: 'reg.vac.starts',
@@ -71,6 +73,29 @@ const VACANCY_FIELD_NAMES: Record<string, MessageKey> = {
   slot: 'reg.vac.slotFrom',
   genderReason: 'reg.vac.genderReason',
 };
+
+/**
+ * BUG-CA-01 (live QA, 2 Dec): a max salary below the min only said "Fill this
+ * in." under the field, same as every other empty field — same clear message
+ * the job seeker form (CA08-Register) already shows for this (`reg.err.salaryOrder`).
+ */
+const VACANCY_ERROR_TEXT: Partial<Record<string, MessageKey>> = {
+  salaryOrder: 'reg.err.salaryOrder',
+};
+
+/**
+ * Join the "Still needed" items the way a sentence reads, never the way a
+ * data list prints: drop any blank item (BUG-CA-01, "Still needed: Salary up
+ * to, …" with a stray "., ") and strip a trailing full stop from an item
+ * before the comma, since `reg.err.salaryOrder` is a full sentence but every
+ * other item here is a bare field name.
+ */
+function joinMissing(items: string[]): string {
+  return items
+    .map((item) => item.trim().replace(/\.+$/, ''))
+    .filter((item) => item.length > 0)
+    .join(', ');
+}
 
 export default function AddVacancy() {
   const t = useT();
@@ -141,7 +166,7 @@ export default function AddVacancy() {
   const legalMinimum = trade?.legalMinimumPaise ?? legalFromApi;
   const aboveMarket = isAboveMarket(trade, form.salaryMinPaise, form.period);
   const errors = vacancyErrors(form, tradeName, belowLegal, Boolean(draftId));
-  const err = (k: string) => (showErrors && errors.includes(k) ? t('reg.err.required') : undefined);
+  const err = (k: string) => (showErrors && errors.includes(k) ? t(VACANCY_ERROR_TEXT[k] ?? 'reg.err.required') : undefined);
 
   const save = useMutation({
     mutationFn: async (): Promise<Saved> => {
@@ -347,7 +372,7 @@ export default function AddVacancy() {
         )}
         {showErrors && errors.length > 0 && (
           <div className="warn" role="alert">
-            {t('reg.missing.title', { list: errors.map((e) => (VACANCY_FIELD_NAMES[e] ? t(VACANCY_FIELD_NAMES[e]) : e)).join(', ') })}
+            {t('reg.missing.title', { list: joinMissing(errors.map((e) => (VACANCY_FIELD_NAMES[e] ? t(VACANCY_FIELD_NAMES[e]) : e))) })}
           </div>
         )}
         <div className="reg-actions">

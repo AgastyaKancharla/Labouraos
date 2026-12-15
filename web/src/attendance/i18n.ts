@@ -223,6 +223,8 @@ export const attendanceEn = {
   'att.mine.leaveLine': '{casual} casual · {emergency} emergency · unused leave keeps adding up month to month',
   'att.mine.requests': 'My requests',
   'att.mine.noRequests': 'No leave or correction requests yet.',
+  // BUG-CA-06: the Team Lead's own reason, shown next to his rejection.
+  'att.mine.rejectionReason': 'Reason: “{reason}”',
   'att.mine.col.day': 'Day',
   'att.mine.col.login': 'Login',
   'att.mine.col.logout': 'Logout',

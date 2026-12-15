@@ -60,6 +60,10 @@ export function dayChip(day: AttendanceDayRow): { main: Chip; extras: Chip[] } {
     case 'half':
       return { main: { key: 'fa04e.halfDay', tone: 'crit' }, extras };
     case 'absent':
+      // Field QA pass, 14 Dec 2026: an approved leave covers this date but the day never
+      // became a leave day (a stray sign-in with no work that day). Says nothing about
+      // paid or unpaid — that is not known here (see the server's `approvedLeaveNotApplied`).
+      if (day.approvedLeaveNotApplied) return { main: { key: 'fa04e.approvedLeaveNotApplied', tone: 'neutral' }, extras: [] };
       return { main: { key: 'fa04e.absent', tone: 'tomato' }, extras: [] };
     case 'leave':
       if (day.leaveUnpaid) return { main: { key: 'fa04e.unpaidLeave', tone: 'neutral' }, extras: [] };

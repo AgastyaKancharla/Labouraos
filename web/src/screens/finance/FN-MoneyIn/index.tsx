@@ -253,7 +253,11 @@ export default function MoneyIn() {
         }
       />
       <StatGrid>
-        <StatTile label="Received" value={s ? formatINR(s.receivedPaise) : '—'} tone="good" loading={loading} detail={s ? `${s.receivedCount} payment${s.receivedCount === 1 ? '' : 's'}${s.returnedCount ? ` · ${formatINR(s.returnedPaise ?? 0)} returned (${s.returnedCount})` : ''}` : undefined} />
+        {/* BUG-FIN-09 (14 Dec 2026): this counts a bank credit the moment it lands, even before it is
+            matched to anything — on purpose, it is bank cash received. "Money today" and "Reports" count
+            only matched/confirmed revenue, so the label says so here too, to stop the two looking like
+            the same number. */}
+        <StatTile label="Received into the bank (incl. not yet matched)" value={s ? formatINR(s.receivedPaise) : '—'} tone="good" loading={loading} detail={s ? `${s.receivedCount} payment${s.receivedCount === 1 ? '' : 's'}${s.returnedCount ? ` · ${formatINR(s.returnedPaise ?? 0)} returned (${s.returnedCount})` : ''}` : undefined} />
         <StatTile label="Matched automatically" value={s?.matchedAutoCount ?? '—'} tone="royal" loading={loading} detail="Bank feed and card only; credits added from the statement count as Finance's" />
         <StatTile label="Need you" value={s?.needYouCount ?? '—'} tone="red" loading={loading} />
         <StatTile label="TDS taken by businesses (this month)" value={s ? formatINR(s.tdsThisMonthPaise) : '—'} tone="gold" loading={loading} to={`${to('FN-Invoices')}?status=tds_due`} />

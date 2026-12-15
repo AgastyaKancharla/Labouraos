@@ -3,6 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Request, Response } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
+import { JOINER_LETTER_ANSWER } from '../../common/rbac/money-visibility';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
@@ -13,6 +14,10 @@ import { MAX_SCAN_BYTES, ScanUpload } from './letter.storage';
 
 type AuthedRequest = Request & { user: JwtPayload };
 const actorOf = (req: AuthedRequest) => ({ id: req.user.sub, role: req.user.role });
+/** The answer is letters: HR keeps the amounts on the offer and appointment letter only (the service decides which). */
+const letterAnswer = (req: AuthedRequest) => {
+  (req as unknown as Record<string, unknown>)[JOINER_LETTER_ANSWER] = true;
+};
 
 /**
  * One person's letters and policy sign-off (HR wave 3), under /hr/people/:id. HR and the CEO, audited. HR makes
@@ -32,6 +37,7 @@ export class HrPersonLettersController {
   @Get(':id/letters')
   @RequireRoles('hr', 'ceo')
   list(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest) {
+    letterAnswer(req);
     return this.letters.listForPerson(id, actorOf(req));
   }
 
@@ -39,6 +45,7 @@ export class HrPersonLettersController {
   @Post(':id/letters/preview')
   @RequireRoles('hr', 'ceo')
   preview(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    letterAnswer(req);
     return this.letters.preview(id, body, actorOf(req));
   }
 
@@ -46,6 +53,7 @@ export class HrPersonLettersController {
   @Post(':id/letters')
   @RequireRoles('hr', 'ceo')
   issue(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    letterAnswer(req);
     return this.letters.issue(id, body, actorOf(req));
   }
 

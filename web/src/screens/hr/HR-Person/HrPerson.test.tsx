@@ -27,7 +27,7 @@ const checklist = (list: string, over: Record<string, unknown> = {}) => ({
   steps: [
     { key: 'offer_accepted', label: 'Offer accepted', help: null, kind: 'manual', required: true, allowNotNeeded: false, needsDate: false, state: 'open', note: null, onDate: null, dueOn: null, late: false, doneAt: null, detail: null },
     { key: 'esi_enrolment', label: 'ESI enrolment', help: 'Only if ESI applies', kind: 'auto', required: true, allowNotNeeded: true, needsDate: false, state: 'open', note: null, onDate: null, dueOn: '2026-12-05', late: true, doneAt: null, detail: null },
-    { key: 'login_created', label: 'Login created', help: null, kind: 'auto', required: true, allowNotNeeded: false, needsDate: false, state: 'done', note: null, onDate: null, dueOn: null, late: false, doneAt: null, detail: null },
+    { key: 'login_created', label: 'Employee record made', help: null, kind: 'auto', required: true, allowNotNeeded: false, needsDate: false, state: 'done', note: null, onDate: null, dueOn: null, late: false, doneAt: null, detail: null },
   ],
   requiredCount: 3,
   requiredDone: 1,
@@ -37,21 +37,23 @@ const checklist = (list: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-function open() {
+/** The page opens on the step named in the address, so each test opens the step it is about. */
+function open(step: number | 'other' = 1) {
   signInAs('hr');
-  renderScreen(<HrPerson />, { portal: 'hr', path: '/hr/people/p1', route: '/hr/people/:id' });
+  renderScreen(<HrPerson />, { portal: 'hr', path: `/hr/people/p1?step=${step}`, route: '/hr/people/:id' });
 }
 
 describe('HR-Person', () => {
   it('shows the master record, the last 4 of PAN and the joining file, and nothing in full', async () => {
     mockApi({ 'GET /hr/people/p1': person() });
-    open();
+    open(2);
     expect(await screen.findByText('CA-0007 · Call agent · Working')).toBeInTheDocument();
     expect(screen.getByText(/PAN: ends 234F/)).toBeInTheDocument();
     expect(screen.getByText(/number ends 3210/)).toBeInTheDocument();
     expect(screen.queryByText(/ABCDE/)).toBeNull();
     expect(screen.queryByText(/salary|₹|aadhaar number:/i)).toBeNull();
-    expect(screen.getByText(/2 of 3 needed papers in/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Documents/ }));
+    expect(await screen.findByText(/2 of 3 needed papers in/)).toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'Joining file' });
     expect(within(table).getByText('PAN card copy')).toBeInTheDocument();
     expect(within(table).getByText('Missing')).toBeInTheDocument();
@@ -62,7 +64,7 @@ describe('HR-Person', () => {
       'GET /hr/people/p1': person(),
       'POST /hr/people/p1/reveal': { field: 'pan', pan: 'ABCDE1234F', remainingThisHour: 19 },
     });
-    open();
+    open(2);
     await userEvent.click(await screen.findByRole('button', { name: 'Show PAN' }));
     expect(await screen.findByText(/PAN: ABCDE1234F/)).toBeInTheDocument();
     expect(api.calls('POST /hr/people/p1/reveal')[0]?.body).toEqual({ field: 'pan' });
@@ -70,25 +72,32 @@ describe('HR-Person', () => {
 
   it('saves only what was typed: empty encrypted boxes are not sent', async () => {
     const api = mockApi({ 'GET /hr/people/p1': person(), 'PUT /hr/people/p1/profile': person() });
-    open();
+    open(1);
     const designation = await screen.findByLabelText('Designation');
     await userEvent.clear(designation);
     await userEvent.type(designation, 'Senior call agent');
-    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await waitFor(() => expect(api.calls('PUT /hr/people/p1/profile')).toHaveLength(1));
     const body = api.calls('PUT /hr/people/p1/profile')[0]?.body as Record<string, unknown>;
     expect(body.designation).toBe('Senior call agent');
     expect(body).not.toHaveProperty('pan');
-    expect(body).not.toHaveProperty('address');
-    expect(body).not.toHaveProperty('emergencyPhone');
-    expect(JSON.stringify(body)).not.toMatch(/aadhaar/i);
+    // Step 2 sends the private boxes only when something was typed in them.
+    await userEvent.type(await screen.findByLabelText('Father\'s or spouse\'s name'), 'Mohan');
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    await waitFor(() => expect(api.calls('PUT /hr/people/p1/profile')).toHaveLength(2));
+    const second = api.calls('PUT /hr/people/p1/profile')[1]?.body as Record<string, unknown>;
+    expect(second.fatherSpouseName).toBe('Mohan');
+    expect(second).not.toHaveProperty('pan');
+    expect(second).not.toHaveProperty('address');
+    expect(second).not.toHaveProperty('emergencyPhone');
+    expect(JSON.stringify([body, second])).not.toMatch(/aadhaar/i);
   });
 
   it('a call agent has a Call track; a field agent does not', async () => {
     const api = mockApi({ 'GET /hr/people/p1': person(), 'PUT /hr/people/p1/profile': person() });
-    open();
+    open(1);
     await userEvent.selectOptions(await screen.findByLabelText('Call track'), 'business');
-    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await waitFor(() => expect(api.calls('PUT /hr/people/p1/profile')).toHaveLength(1));
     expect(api.calls('PUT /hr/people/p1/profile')[0]?.body).toMatchObject({ callTrack: 'business' });
   });
@@ -96,17 +105,17 @@ describe('HR-Person', () => {
   it('a field agent has no Call track box and sends none', async () => {
     const base = person();
     const api = mockApi({ 'GET /hr/people/p1': person({ staff: { ...base.staff, role: 'field_agent' } }), 'PUT /hr/people/p1/profile': person() });
-    open();
+    open(1);
     await screen.findByLabelText('Designation');
     expect(screen.queryByLabelText('Call track')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     await waitFor(() => expect(api.calls('PUT /hr/people/p1/profile')).toHaveLength(1));
     expect(api.calls('PUT /hr/people/p1/profile')[0]?.body).not.toHaveProperty('callTrack');
   });
 
   it('marks a paper as received', async () => {
     const api = mockApi({ 'GET /hr/people/p1': person(), 'PUT /hr/people/p1/documents/bank_proof': person() });
-    open();
+    open(4);
     await userEvent.selectOptions(await screen.findByLabelText('Mark Bank proof (cancelled cheque or passbook page)'), 'received');
     await waitFor(() => expect(api.calls('PUT /hr/people/p1/documents/bank_proof')).toHaveLength(1));
     expect(api.calls('PUT /hr/people/p1/documents/bank_proof')[0]?.body).toEqual({ status: 'received', note: null, expiresOn: null });
@@ -125,7 +134,7 @@ describe('HR-Person', () => {
       'GET /hr/letter-templates': { templates: [], placeholders: [] },
       'GET /hr/people/p1/letters': { letters: [{ id: 'l1', refNo: 'APPT-2026-000001', templateKey: 'appointment_letter', templateVersion: 1, title: 'Appointment letter', kind: 'appointment', needsMoney: true, sha256: 'a', issuedAt: '2026-12-10T05:00:00.000Z', issuedByName: 'Agastya Kancharla', acknowledgedAt: null, canDownload: false, text: null }] },
     });
-    open();
+    open(5);
     expect(await screen.findByText('Policies · 0 of 1 required signed')).toBeInTheDocument();
     expect(await screen.findByText('APPT-2026-000001')).toBeInTheDocument();
     expect(screen.getByText('Only the CEO can open this one')).toBeInTheDocument();
@@ -140,10 +149,10 @@ describe('HR-Person', () => {
       'PUT /hr/people/p1/checklist/onboarding/offer_accepted': checklist('onboarding'),
       'PUT /hr/people/p1/checklist/onboarding/esi_enrolment': checklist('onboarding'),
     });
-    open();
+    open('other');
     expect(await screen.findByText(/Onboarding · 1 of 3 steps done · 1 late/)).toBeInTheDocument();
     expect(screen.getByText(/Late · was due 2026-12-05/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mark Login created done' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mark Employee record made done' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Mark Offer accepted done' }));
     await waitFor(() => expect(api.calls('PUT /hr/people/p1/checklist/onboarding/offer_accepted')).toHaveLength(1));
     expect(api.calls('PUT /hr/people/p1/checklist/onboarding/offer_accepted')[0]?.body).toEqual({ status: 'done', note: null, onDate: null });
@@ -157,7 +166,7 @@ describe('HR-Person', () => {
   it('uploads a scan for a paper and shows Open and Remove once a file is there', async () => {
     const withFile = person({ joiningFile: { items: [item({ key: 'pan_card', label: 'PAN card copy', state: 'done', status: 'received', hasFile: true, fileName: 'pan.pdf' }), item({ key: 'bank_proof', label: 'Bank proof', hasFile: false })], requiredCount: 2, requiredDone: 1 } });
     const { fetch: fetchMock } = mockApi({ 'GET /hr/people/p1': withFile, 'POST /hr/people/p1/documents/bank_proof/file': withFile });
-    open();
+    open(4);
     expect(await screen.findByRole('button', { name: 'Open PAN card copy file' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Remove PAN card copy file' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Open Bank proof file' })).toBeNull();
@@ -175,7 +184,7 @@ describe('HR-Person', () => {
       'GET /hr/people/p1': person({ menstrualLeave: { declared: true, declaredAt: '2026-12-01T05:00:00.000Z' } }),
       'PUT /hr/people/p1/menstrual-leave': person({ menstrualLeave: { declared: false, declaredAt: null } }),
     });
-    open();
+    open('other');
     expect(await screen.findByText(/Menstrual leave: declared on/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Reason' }), 'recorded_by_mistake');
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
@@ -188,7 +197,7 @@ describe('HR-Person', () => {
   it('rejecting a paper asks for the reason in a form on the page, not a browser box, and checks the reason', async () => {
     const prompt = vi.spyOn(window, 'prompt').mockReturnValue('typed in a browser box');
     const api = mockApi({ 'GET /hr/people/p1': person(), 'PUT /hr/people/p1/documents/pan_card': person() });
-    open();
+    open(4);
     const mark = await screen.findByRole('combobox', { name: 'Mark PAN card copy' });
     await userEvent.selectOptions(mark, 'rejected');
     expect(prompt).not.toHaveBeenCalled();
@@ -208,7 +217,7 @@ describe('HR-Person', () => {
 
   it('cancelling the reason form sends nothing, and a mark with no question (checked) is sent at once', async () => {
     const api = mockApi({ 'GET /hr/people/p1': person(), 'PUT /hr/people/p1/documents/pan_card': person() });
-    open();
+    open(4);
     const mark = await screen.findByRole('combobox', { name: 'Mark PAN card copy' });
     await userEvent.selectOptions(mark, 'rejected');
     await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));

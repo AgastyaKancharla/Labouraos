@@ -9,7 +9,7 @@ import { booksStartDay } from './books-start';
 import { CsvValue, rupees, toCsv } from './finance-csv';
 import { calendarDaysIn, isMonthKey, monthBounds, monthDays, monthEnded, monthLabel, nextMonth } from './payroll-rules';
 
-const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout', 'joining_reward'];
+const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout'];
 const OPEN_OUT_STATUSES = ['pending', 'approved', 'processing', 'failed'];
 const EXPENSE_PAID = 'Expense paid';
 
@@ -205,7 +205,7 @@ export class MonthEndService {
         doneBy: person(p.paidByStaffId ?? p.approvedByStaffId),
         approvedByCeo: isCeo(p.approvedByStaffId),
         type: isRefund ? 'refund' : 'payout',
-        what: business ? 'Business refund paid' : isRefund ? 'Refund paid' : p.type === 'referral_payout' ? 'Referral payout sent' : 'Joining reward sent',
+        what: business ? 'Business refund paid' : isRefund ? 'Refund paid' : 'Referral payout sent',
         record: p.placement?.code ?? p.jobSeeker?.code ?? p.referral?.code ?? p.code,
         amountPaise: p.amount,
         proof: p.bankUtr ? `UTR ${p.bankUtr}` : null,

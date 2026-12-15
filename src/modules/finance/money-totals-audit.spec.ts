@@ -359,12 +359,11 @@ describe('money totals audit (owner decisions 4 Dec): FN-Home "Paid out"', () =>
         { type: 'refund', amount: 49_900 },
         { type: 'duplicate_refund', amount: 49_900 },
         { type: 'referral_payout', amount: 15_000 },
-        { type: 'joining_reward', amount: 20_000 },
       ],
       expenses: [{ amountPaise: 100_000 }, { amountPaise: 5_000 }],
       salaries: [{ netPaise: 2_600_000 }, { netPaise: 1_800_000 }],
     });
-    expect(out).toEqual({ salariesPaise: 4_400_000, refundsPaise: 99_800, payoutsPaise: 35_000, expensesPaise: 105_000, totalPaise: 4_400_000 + 99_800 + 35_000 + 105_000 });
+    expect(out).toEqual({ salariesPaise: 4_400_000, refundsPaise: 99_800, payoutsPaise: 15_000, expensesPaise: 105_000, totalPaise: 4_400_000 + 99_800 + 15_000 + 105_000 });
   });
 });
 

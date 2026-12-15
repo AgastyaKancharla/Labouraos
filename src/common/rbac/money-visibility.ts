@@ -36,6 +36,15 @@ export const OWN_PAY_ANSWER = '__labouraOwnPayAnswer';
 export const JOINER_PAY_ANSWER = '__labouraJoinerPayAnswer';
 
 /**
+ * Set on a request whose answer is a person's letters (owner decision 15 Dec 2026: "HR makes offer and appointment
+ * letters, so HR sees that person's pay on those letters"). Set only by `HrPersonLettersController`, on the list,
+ * preview and make routes. The letters service itself lets HR read an amount only on an `offer_letter` or
+ * `appointment_letter` of a person who has a joiner request; every other pay letter reaches HR with no text.
+ * `seesMoney('hr')` stays false: nothing else changes for HR.
+ */
+export const JOINER_LETTER_ANSWER = '__labouraJoinerLetterAnswer';
+
+/**
  * Set on a request whose answer is only private photo links (profile photos,
  * rev 194): no money in it, and the rupee-text rule could change characters
  * inside a signed link or a data: URI, so stripMoney is not run on it.

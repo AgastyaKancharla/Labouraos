@@ -4,7 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '@/i18n';
-import { Banner, Button, Card, EmptyState, ErrorState, IconTile, ListRow, LoadingState, Screen, StatusChip, Text } from '@/components';
+import { Banner, Button, Card, ErrorState, IconTile, ListRow, LoadingState, Screen, StatusChip, Text } from '@/components';
 import { isApiError } from '@/api/errors';
 import { visitPaths } from '@/api/endpoints';
 import { useOfflineQueue } from '@/device/offline-queue';
@@ -15,6 +15,7 @@ import { pageRoutes, routes } from '@/navigation/routes';
 import { colors, heroGradient, radius } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { CameraSheet } from '../_visits/CameraSheet';
+import { NoVisitOpenState } from '../_visits/NoVisitOpenState';
 import { StepHeader } from '../_visits/StepHeader';
 import { minutesOf } from '../_visits/format';
 import { photoRequest } from '../_visits/photo';
@@ -44,7 +45,16 @@ export default function VisitProofScreen() {
   const [busy, setBusy] = useState(false);
   const [openedAt] = useState(() => Date.now());
 
-  if (!id) return <EmptyState message={t('common.error')} />;
+  if (!id) {
+    return (
+      <View style={styles.flex} testID="screen-FA22">
+        <AppHeader title={t('fa20.title')} />
+        <Screen>
+          <NoVisitOpenState />
+        </Screen>
+      </View>
+    );
+  }
   if (loading) return <LoadingState />;
   if (!visit) return <ErrorState error={error} onRetry={() => router.replace(routes.visits)} />;
 

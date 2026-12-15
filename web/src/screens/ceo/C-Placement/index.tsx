@@ -48,7 +48,6 @@ interface Detail {
   canChangeJoiningDate?: boolean;
   joiningCallsAnswered: boolean;
   referral: { partner: { id: string; code: string; name: string }; payment?: Pay | null } | null;
-  joiningReward?: Pay | null;
   guarantee: {
     /** 4 Dec 2026: a ₹499 first hire ("starter") has no guarantee, replacement or clock. */
     none?: boolean;
@@ -200,7 +199,6 @@ export default function PlacementDetail() {
               ...(ceo
                 ? ([
                     ['Referral payout', d.referral ? <>{`${d.referral.partner.code} · `}{payPill(d.referral.payment ?? null)}</> : 'No referral partner'],
-                    ['Joining reward', payPill(d.joiningReward ?? null)],
                   ] as [string, ReactNode][])
                 : ([['Referred by', d.referral ? <Link to={to('C-Partner', { id: d.referral.partner.id })}>{`${d.referral.partner.code} · ${d.referral.partner.name}`}</Link> : 'No referral partner']] as [string, ReactNode][])),
             ]}

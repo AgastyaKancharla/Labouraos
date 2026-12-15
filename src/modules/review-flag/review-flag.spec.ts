@@ -542,4 +542,60 @@ describe('Phase 9 Task 8: Review Flags', () => {
         .expect(403);
     });
   });
+
+  /**
+   * QA BUG-MGR-03 / BUG-MGR-04 / BUG-TL-04 (14 Dec 2026): a check that re-runs and still finds the
+   * same problem on the same entity (e.g. the Aadhaar QR name check, run again on a later scan)
+   * must never create a second open flag row — "Name check needed" and "Same Aadhaar as another
+   * person" were each showing as several identical rows for the same job seeker.
+   */
+  describe('Idempotent raise: one open flag per (entity, flag kind)', () => {
+    it('re-running the same check twice does not create two flag rows', async () => {
+      const subjectId = `js-dedup-${Date.now()}`;
+      const first = await reviewFlagService.raise({ kind: 'name_check', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId });
+      const second = await reviewFlagService.raise({ kind: 'name_check', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId });
+      const third = await reviewFlagService.raise({ kind: 'name_check', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId });
+
+      expect(second.id).toBe(first.id);
+      expect(third.id).toBe(first.id);
+      const rows = await prisma.reviewFlag.findMany({ where: { kind: 'name_check', subjectType: 'job_seeker', subjectId } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].status).toBe('open');
+    });
+
+    it('a different flag kind on the same entity is its own row (dedup is per kind, not per entity alone)', async () => {
+      const subjectId = `js-dedup-kind-${Date.now()}`;
+      const nameCheck = await reviewFlagService.raise({ kind: 'name_check', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId });
+      const duplicateAadhaar = await reviewFlagService.raise({ kind: 'aadhaar_duplicate_person', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId });
+      expect(duplicateAadhaar.id).not.toBe(nameCheck.id);
+      const rows = await prisma.reviewFlag.findMany({ where: { subjectType: 'job_seeker', subjectId } });
+      expect(rows).toHaveLength(2);
+    });
+
+    it('once the open flag is resolved, the check running again raises a fresh one', async () => {
+      const subjectId = `js-dedup-resolved-${Date.now()}`;
+      const first = await reviewFlagService.raise({ kind: 'name_check', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId });
+      const ceo = await prisma.staff.findFirstOrThrow({ where: { role: 'ceo' } });
+      await reviewFlagService.resolve(first.id, { id: ceo.id, role: 'ceo' }, { resolution: 'Checked by hand', status: 'resolved' });
+
+      const second = await reviewFlagService.raise({ kind: 'name_check', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId });
+      expect(second.id).not.toBe(first.id);
+      const rows = await prisma.reviewFlag.findMany({ where: { kind: 'name_check', subjectType: 'job_seeker', subjectId }, orderBy: { raisedAt: 'asc' } });
+      expect(rows).toHaveLength(2);
+      expect(rows[0].status).toBe('resolved');
+      expect(rows[1].status).toBe('open');
+    });
+
+    it('raised concurrently (a race between two parallel checks), only one open row survives', async () => {
+      const subjectId = `js-dedup-race-${Date.now()}`;
+      const [a, b, c] = await Promise.all([
+        reviewFlagService.raise({ kind: 'name_check', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId }),
+        reviewFlagService.raise({ kind: 'name_check', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId }),
+        reviewFlagService.raise({ kind: 'name_check', subjectType: 'job_seeker', subjectId, raisedForStaffId: fieldAgent1StaffId }),
+      ]);
+      expect(new Set([a.id, b.id, c.id]).size).toBe(1);
+      const rows = await prisma.reviewFlag.findMany({ where: { kind: 'name_check', subjectType: 'job_seeker', subjectId } });
+      expect(rows).toHaveLength(1);
+    });
+  });
 });

@@ -375,7 +375,9 @@ function PaymentStep({ token, requestId, status, onCodeExpired, refresh, onPaid 
           <Text variant="muted">{t('pay.rules')}</Text>
         </View>
       </Card>
-      {legal.data ? <LegalBox summaryHtml={legal.data.summaryHtml} bodyHtml={legal.data.bodyHtml} version={legal.data.version} testID="reg-pay-legal" /> : null}
+      {/* 14 Dec (owner): the full terms were already shown and agreed to on the consent step — only
+          the version he is agreeing to again here, not the whole text a second time. */}
+      {legal.data?.version ? <Text variant="muted" testID="reg-pay-legal">{t('verify.version', { version: legal.data.version })}</Text> : null}
       <Checkbox
         label={t('pay.agree')}
         checked={accepted}

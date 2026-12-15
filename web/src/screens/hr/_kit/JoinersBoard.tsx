@@ -80,6 +80,14 @@ export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra
     },
     onError,
   });
+  const again = useMutation({
+    mutationFn: (id: string) => api.post<CreatedLogin>(`/hr/joiners/${id}/new-temp-password`),
+    onSuccess: (res) => {
+      setCreated({ ...res, again: true });
+      refresh();
+    },
+    onError,
+  });
   const cancel = useMutation({ mutationFn: (id: string) => api.post(`/hr/joiners/${id}/cancel`), onSuccess: refresh, onError });
   const reject = useMutation({ mutationFn: (id: string) => api.post(`/hr/joiners/${id}/reject`), onSuccess: refresh, onError });
   const rows = list.data?.rows;
@@ -100,11 +108,11 @@ export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra
         open(r) ? (
           <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             {canMake(r) ? (
-              <Button size="compact" aria-label={`Create login for ${r.name}`} disabled={make.isPending} onClick={() => make.mutate(r.id)}>
-                Create login
+              <Button size="compact" aria-label={`Make employee record for ${r.name}`} disabled={make.isPending} onClick={() => make.mutate(r.id)}>
+                Make employee record
               </Button>
             ) : !mayMakeJoinerRole(r.role, isCeo) ? (
-              <span>The CEO makes this login</span>
+              <span>The CEO makes this employee record</span>
             ) : null}
             {joinerNeedsPay(r.role) ? (
               <Button size="compact" variant="secondary" aria-label={`${r.payApproved ? 'Change' : 'Set'} pay for ${r.name}`} onClick={() => setEditing(r)}>
@@ -122,8 +130,15 @@ export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra
               </Button>
             ) : null}
           </span>
-        ) : r.status === 'login_created' && joinerNeedsPay(r.role) && !r.paySet ? (
-          'Pay not set: the CEO sets it on the pay screen'
+        ) : r.status === 'login_created' ? (
+          <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            {r.waitingForFirstSignIn && mayMakeJoinerRole(r.role, isCeo) ? (
+              <Button size="compact" variant="secondary" aria-label={`New temporary password for ${r.name}`} disabled={again.isPending} onClick={() => again.mutate(r.id)}>
+                New temporary password
+              </Button>
+            ) : null}
+            {joinerNeedsPay(r.role) && !r.paySet ? <span>Pay not set: the CEO sets it on the pay screen</span> : null}
+          </span>
         ) : null,
     },
   ];
@@ -131,11 +146,22 @@ export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra
   return (
     <>
       {created ? (
-        <Card title={`Login made for ${created.staff.name}`}>
-          <p>
-            Staff code <strong>{created.staff.code}</strong>. Temporary password: <strong data-testid="temp-password">{created.tempPassword}</strong>
-          </p>
-          <p>Give this to the person now. It is shown only once, expires, and they choose their own password on first sign-in.</p>
+        <Card title={created.again ? `New temporary password for ${created.staff.name}` : `Employee record made for ${created.staff.name}`}>
+          {created.tempPassword ? (
+            <>
+              <p>
+                Staff code <strong>{created.staff.code}</strong>. Temporary password: <strong data-testid="temp-password">{created.tempPassword}</strong>
+              </p>
+              <p>
+                Give this to the person now. It is shown only once and works for 72 hours; they choose their own password on first sign-in.
+                {created.again ? ' The earlier temporary password no longer works.' : ''}
+              </p>
+            </>
+          ) : (
+            <p>
+              Employee record made. Staff code <strong>{created.staff.code}</strong>. Give the login on the joining day with &quot;New temporary password&quot;.
+            </p>
+          )}
           {created.payPending ? <p>The pay could not be set automatically (the pay month may be closed). Tell the CEO to set it on the pay screen.</p> : null}
           <Button variant="secondary" onClick={() => setCreated(null)}>
             Done
@@ -146,9 +172,9 @@ export function JoinersBoard({ canTurnDown = false, showNewLogins = false, extra
       {editing ? <PayCard key={editing.id} row={editing} onDone={() => setEditing(null)} /> : null}
       <DataTable caption="Joiners" columns={columns} rows={rows} rowKey={(r) => r.id} loading={list.isPending} error={list.isError ? list.error : undefined} onRetry={() => void list.refetch()} emptyTitle="No joiners yet" emptyBody="Add a joiner above." pageSize={25} />
       {showNewLogins ? (
-        <Card title="New logins to look at">
+        <Card title="New employee records to look at">
           {newLogins.length === 0 ? (
-            <p>No new logins yet.</p>
+            <p>No new employee records yet.</p>
           ) : (
             <ul>
               {newLogins.map((r) => (
