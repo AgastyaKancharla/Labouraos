@@ -181,7 +181,7 @@ export default function Pricing() {
       ) : (
         <Card flush>
           <div className="scrollx">
-            <table>
+            <table className="rules-table">
               <thead><tr><th>Rule</th><th>In force</th><th>Since</th><th /></tr></thead>
               <tbody>
                 {p &&

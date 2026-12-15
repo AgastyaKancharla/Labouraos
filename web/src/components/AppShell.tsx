@@ -36,11 +36,11 @@ const OFFICE_ATTENDANCE_PORTALS: readonly PortalKey[] = [
   "manager",
   "finance",
 ];
+// The CEO never calls (owner decision, 15 Dec 2026): no phone bar, no "Phone: not set up" message and no Call tab for the CEO.
 const BROWSER_PHONE_PORTALS: readonly PortalKey[] = [
   "call-agent",
   "team-lead",
   "manager",
-  "ceo",
 ];
 
 /**
