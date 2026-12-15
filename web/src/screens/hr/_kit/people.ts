@@ -18,10 +18,12 @@ export interface HrPeopleResponse {
 export interface HrChecklistItem {
   key: string;
   label: string;
-  group: 'identity' | 'education' | 'agreements';
+  group: 'identity' | 'education' | 'statutory' | 'agreements';
   source: 'document' | 'profile';
   required: boolean;
   hasExpiry: boolean;
+  /** A short line shown where the paper is uploaded (the PF forms: cover the Aadhaar number). */
+  hint?: string | null;
   state: 'done' | 'missing' | 'rejected' | 'not_needed';
   status: string | null;
   note: string | null;
@@ -51,6 +53,34 @@ export interface HrProfile {
   pan: { set: boolean; last4: string | null };
   address: { set: boolean };
   emergencyContact: { set: boolean; phoneLast4: string | null };
+  // Pre-joining details (15 Dec 2026). The personal ones are only "set"; "Show" opens one at a time.
+  gender?: string | null;
+  fatherSpouseName?: { set: boolean };
+  personalEmail?: { set: boolean; masked: string | null };
+  permanentAddress?: { set: boolean; sameAsCurrent: boolean };
+  educationLevel?: string | null;
+  educationYear?: number | null;
+  /** The last monthly pay is in each line for the CEO only. */
+  previousJobs?: PreviousJob[];
+  previousUan?: string | null;
+  pfNominees?: { set: boolean; count: number };
+  gratuityNominees?: { set: boolean; count: number };
+  esiFamily?: { set: boolean; count: number };
+  taxRegime?: string | null;
+}
+
+export interface PreviousJob {
+  company: string;
+  role: string;
+  from: string;
+  to: string;
+  lastMonthlyPayPaise?: number | null;
+}
+export interface Nominee {
+  name: string;
+  relation: string;
+  dateOfBirth: string;
+  sharePercent?: number;
 }
 
 export interface HrPersonResponse {

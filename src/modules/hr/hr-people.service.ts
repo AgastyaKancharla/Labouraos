@@ -15,6 +15,23 @@ import {
 } from './joining-checklist';
 import { decryptHrValue, encryptHrValue, last4 } from './hr-pii';
 import {
+  EDUCATION_LEVELS,
+  EXTRA_PROFILE_KEYS,
+  EXTRA_REVEAL_FIELDS,
+  GENDERS,
+  PreviousJob,
+  TAX_REGIMES,
+  maskEmail,
+  openJson,
+  parseEducationYear,
+  parseEmail,
+  parseFamily,
+  parseNominees,
+  parsePreviousJobs,
+  previousJobsView,
+  sealJson,
+} from './hr-profile-extra';
+import {
   MAX_STAFF_DOCUMENT_BYTES,
   STAFF_DOCUMENT_CONTENT_TYPES,
   STAFF_DOCUMENT_STORAGE,
@@ -30,7 +47,7 @@ export interface HrActor {
 /** Most reveals of PAN, address or emergency contact one person may make in an hour (plan 6.3, PR 6). */
 export const REVEAL_LIMIT_PER_HOUR = 20;
 export const REVEAL_ACTION = 'hr.profile_revealed';
-export const REVEAL_FIELDS = ['pan', 'address', 'emergency'] as const;
+export const REVEAL_FIELDS = ['pan', 'address', 'emergency', ...EXTRA_REVEAL_FIELDS] as const;
 export type RevealField = (typeof REVEAL_FIELDS)[number];
 
 const EMPLOYMENT_TYPES = ['full_time', 'intern', 'fixed_term'] as const;
@@ -40,6 +57,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const AADHAAR_SHAPE = /(?<!\d)\d{4}[\s-]?\d{4}[\s-]?\d{4}(?!\d)/;
 
 const SEARCH_LIMIT = 500;
+
+function oneOfText<T extends string>(value: unknown, list: readonly T[], label: string): T {
+  if (typeof value !== 'string' || !(list as readonly string[]).includes(value)) throw new BadRequestException(`${label} must be one of ${list.join(', ')}`);
+  return value as T;
+}
 
 function day(value: Date | null): string | null {
   return value ? value.toISOString().slice(0, 10) : null;
@@ -108,6 +130,20 @@ export interface ProfileRow {
   emergencyNameEnc: string | null;
   emergencyPhoneEnc: string | null;
   emergencyPhoneLast4: string | null;
+  gender: string | null;
+  fatherSpouseNameEnc: string | null;
+  personalEmailEnc: string | null;
+  personalEmailMasked: string | null;
+  permanentAddressEnc: string | null;
+  permanentSameAsCurrent: boolean | null;
+  educationLevel: string | null;
+  educationYear: number | null;
+  previousJobsEnc: string | null;
+  previousUan: string | null;
+  pfNomineesEnc: string | null;
+  gratuityNomineesEnc: string | null;
+  esiFamilyEnc: string | null;
+  taxRegime: string | null;
 }
 
 const EMPTY_PROFILE: ProfileRow = {
@@ -130,10 +166,24 @@ const EMPTY_PROFILE: ProfileRow = {
   emergencyNameEnc: null,
   emergencyPhoneEnc: null,
   emergencyPhoneLast4: null,
+  gender: null,
+  fatherSpouseNameEnc: null,
+  personalEmailEnc: null,
+  personalEmailMasked: null,
+  permanentAddressEnc: null,
+  permanentSameAsCurrent: null,
+  educationLevel: null,
+  educationYear: null,
+  previousJobsEnc: null,
+  previousUan: null,
+  pfNomineesEnc: null,
+  gratuityNomineesEnc: null,
+  esiFamilyEnc: null,
+  taxRegime: null,
 };
 
 /** What the screens get: values that identify someone are never in it, only whether they are set and the last 4. */
-function profileView(row: ProfileRow | null) {
+function profileView(row: ProfileRow | null, viewerRole: string) {
   const p = row ?? EMPTY_PROFILE;
   return {
     legalName: p.legalName,
@@ -152,6 +202,19 @@ function profileView(row: ProfileRow | null) {
     pan: { set: Boolean(p.panEnc), last4: p.panLast4 },
     address: { set: Boolean(p.addressEnc) },
     emergencyContact: { set: Boolean(p.emergencyNameEnc && p.emergencyPhoneEnc), phoneLast4: p.emergencyPhoneLast4 },
+    gender: p.gender,
+    fatherSpouseName: { set: Boolean(p.fatherSpouseNameEnc) },
+    personalEmail: { set: Boolean(p.personalEmailEnc), masked: p.personalEmailMasked },
+    permanentAddress: { set: Boolean(p.permanentAddressEnc), sameAsCurrent: p.permanentSameAsCurrent === true },
+    educationLevel: p.educationLevel,
+    educationYear: p.educationYear,
+    // The last monthly pay of an earlier job is in this list for the CEO only.
+    previousJobs: previousJobsView(p.previousJobsEnc, viewerRole),
+    previousUan: p.previousUan,
+    pfNominees: { set: Boolean(p.pfNomineesEnc), count: openJson(p.pfNomineesEnc).length },
+    gratuityNominees: { set: Boolean(p.gratuityNomineesEnc), count: openJson(p.gratuityNomineesEnc).length },
+    esiFamily: { set: Boolean(p.esiFamilyEnc), count: openJson(p.esiFamilyEnc).length },
+    taxRegime: p.taxRegime,
   };
 }
 
@@ -190,7 +253,7 @@ export function checklistView(role: string, docs: DocRow[], profile: ProfileRow 
   const items = checklistFor(role).map((spec: ChecklistItemSpec) => {
     if (spec.source === 'profile') {
       const done = spec.key === 'date_of_birth' ? Boolean(profile?.dateOfBirth) : Boolean(profile?.emergencyNameEnc && profile?.emergencyPhoneEnc);
-      return { key: spec.key, label: spec.label, group: spec.group, source: spec.source, required: spec.required, hasExpiry: false, state: done ? 'done' : 'missing', status: null as string | null, note: null as string | null, expiresOn: null as string | null, checkedAt: null as string | null, hasFile: false, fileName: null as string | null, fileUploadedAt: null as string | null };
+      return { key: spec.key, label: spec.label, group: spec.group, source: spec.source, required: spec.required, hasExpiry: false, hint: null as string | null, state: done ? 'done' : 'missing', status: null as string | null, note: null as string | null, expiresOn: null as string | null, checkedAt: null as string | null, hasFile: false, fileName: null as string | null, fileUploadedAt: null as string | null };
     }
     const doc = byKind.get(spec.key);
     return {
@@ -200,6 +263,7 @@ export function checklistView(role: string, docs: DocRow[], profile: ProfileRow 
       source: spec.source,
       required: spec.required,
       hasExpiry: spec.hasExpiry,
+      hint: spec.hint,
       state: stateOf(doc?.status as DocumentStatus | undefined),
       status: doc?.status ?? null,
       note: doc?.note ?? null,
@@ -222,7 +286,7 @@ export function checklistView(role: string, docs: DocRow[], profile: ProfileRow 
  * HR-People (HR wave 1d): the staff list and one person's file for HR and the CEO. Staff records only: no
  * salary, no customer data, never the CEO's own record. Identifying fields (PAN, address, emergency
  * contact) are encrypted at rest and shown in full only through `reveal`, which writes its own audit row and
- * has an hourly limit. Aadhaar numbers and copies are refused, and no health or family detail has a field.
+ * has an hourly limit. Aadhaar numbers and copies are refused, and no health, religion, caste or marital status has a field (family details are only the PF, gratuity and ESI nominees the forms need, owner decision 15 Dec 2026).
  */
 @Injectable()
 export class HrPeopleService {
@@ -275,7 +339,7 @@ export class HrPeopleService {
   }
 
   /** One person's file. The CEO and any role without a joining file are "not found" here. */
-  async person(staffId: string) {
+  async person(staffId: string, viewerRole = 'hr') {
     const staff = await this.findPerson(staffId);
     const [profile, docs] = await Promise.all([
       this.prisma.staffProfile.findUnique({ where: { staffId } }),
@@ -299,7 +363,7 @@ export class HrPeopleService {
         reportsToName: reportsTo?.name ?? null,
         teamLeadName: teamLead?.name ?? null,
       },
-      profile: profileView(profile),
+      profile: profileView(profile, viewerRole),
       // Whether she declared menstrual leave (HR and the CEO only see this screen). Never when, by whom or why.
       menstrualLeave: { declared: Boolean(profile?.menstrualLeaveDeclaredAt), declaredAt: profile?.menstrualLeaveDeclaredAt?.toISOString() ?? null },
       // What the buttons "1 month from joining" and "30 days" fill in (owner decision 11 Dec 2026).
@@ -346,13 +410,13 @@ export class HrPeopleService {
         reason: category,
       });
     }
-    return this.person(staffId);
+    return this.person(staffId, actor.role);
   }
 
   async updateProfile(staffId: string, body: Record<string, unknown>, actor: HrActor, now: Date) {
     const staff = await this.findPerson(staffId);
     const input = body ?? {};
-    const allowed = new Set(['legalName', 'dateOfBirth', 'designation', 'employmentType', 'probationEndsOn', 'confirmedOn', 'noticeDays', 'uan', 'uanKycDone', 'callTrack', 'esiNumber', 'esiRegisteredOn', 'dlExpiry', 'pan', 'address', 'emergencyName', 'emergencyPhone']);
+    const allowed = new Set(['legalName', 'dateOfBirth', 'designation', 'employmentType', 'probationEndsOn', 'confirmedOn', 'noticeDays', 'uan', 'uanKycDone', 'callTrack', 'esiNumber', 'esiRegisteredOn', 'dlExpiry', 'pan', 'address', 'emergencyName', 'emergencyPhone', ...EXTRA_PROFILE_KEYS]);
     const unknown = Object.keys(input).filter((k) => !allowed.has(k));
     if (unknown.length) throw new BadRequestException(`Cannot set: ${unknown.join(', ')}`);
     if (!Object.keys(input).length) throw new BadRequestException('Send at least one field');
@@ -432,10 +496,26 @@ export class HrPeopleService {
       changed.push('emergencyPhone');
     }
 
+    this.applyExtraFields(input, has, next, changed, existing, actor, now);
+
     await this.prisma.staffProfile.upsert({
       where: { staffId },
       create: {
         staffId,
+        gender: next.gender,
+        fatherSpouseNameEnc: next.fatherSpouseNameEnc,
+        personalEmailEnc: next.personalEmailEnc,
+        personalEmailMasked: next.personalEmailMasked,
+        permanentAddressEnc: next.permanentAddressEnc,
+        permanentSameAsCurrent: next.permanentSameAsCurrent,
+        educationLevel: next.educationLevel,
+        educationYear: next.educationYear,
+        previousJobsEnc: next.previousJobsEnc,
+        previousUan: next.previousUan,
+        pfNomineesEnc: next.pfNomineesEnc,
+        gratuityNomineesEnc: next.gratuityNomineesEnc,
+        esiFamilyEnc: next.esiFamilyEnc,
+        taxRegime: next.taxRegime,
         legalName: next.legalName,
         dateOfBirth: next.dateOfBirth,
         designation: next.designation,
@@ -458,6 +538,20 @@ export class HrPeopleService {
         updatedByStaffId: actor.id,
       },
       update: {
+        gender: next.gender,
+        fatherSpouseNameEnc: next.fatherSpouseNameEnc,
+        personalEmailEnc: next.personalEmailEnc,
+        personalEmailMasked: next.personalEmailMasked,
+        permanentAddressEnc: next.permanentAddressEnc,
+        permanentSameAsCurrent: next.permanentSameAsCurrent,
+        educationLevel: next.educationLevel,
+        educationYear: next.educationYear,
+        previousJobsEnc: next.previousJobsEnc,
+        previousUan: next.previousUan,
+        pfNomineesEnc: next.pfNomineesEnc,
+        gratuityNomineesEnc: next.gratuityNomineesEnc,
+        esiFamilyEnc: next.esiFamilyEnc,
+        taxRegime: next.taxRegime,
         legalName: next.legalName,
         dateOfBirth: next.dateOfBirth,
         designation: next.designation,
@@ -482,7 +576,83 @@ export class HrPeopleService {
     });
     // The row names the person by code and the fields by name: never a value (no personal data in audit rows).
     await this.audit.log({ actorId: actor.id, action: 'hr.profile_changed', entityType: 'StaffProfile', entityCode: staff.code, changedFields: changed });
-    return this.person(staffId);
+    return this.person(staffId, actor.role);
+  }
+
+  /** The pre-joining details (plan A2): checked, then encrypted where they identify someone. Writes into `next`; `changed` names fields only. */
+  private applyExtraFields(input: Record<string, unknown>, has: (k: string) => boolean, next: ProfileRow, changed: string[], existing: ProfileRow | null, actor: HrActor, now: Date) {
+    const clear = (v: unknown) => v === null || v === '';
+    if (has('gender')) {
+      next.gender = clear(input.gender) ? null : oneOfText(input.gender, GENDERS, 'Gender');
+      changed.push('gender');
+    }
+    if (has('fatherSpouseName')) {
+      const t = parseText(input.fatherSpouseName, "Father's or spouse's name", 2, 80);
+      next.fatherSpouseNameEnc = t ? encryptHrValue(t) : null;
+      changed.push('fatherSpouseName');
+    }
+    if (has('personalEmail')) {
+      if (clear(input.personalEmail)) {
+        next.personalEmailEnc = null;
+        next.personalEmailMasked = null;
+      } else {
+        const email = parseEmail(input.personalEmail);
+        next.personalEmailEnc = encryptHrValue(email);
+        next.personalEmailMasked = maskEmail(email);
+      }
+      changed.push('personalEmail');
+    }
+    if (has('permanentAddress')) {
+      const t = parseText(input.permanentAddress, 'Permanent address', 8, 300);
+      next.permanentAddressEnc = t ? encryptHrValue(t) : null;
+      if (t) next.permanentSameAsCurrent = false;
+      changed.push('permanentAddress');
+    }
+    if (has('permanentSameAsCurrent')) {
+      if (typeof input.permanentSameAsCurrent !== 'boolean') throw new BadRequestException('Same as current must be true or false');
+      next.permanentSameAsCurrent = input.permanentSameAsCurrent;
+      // Ticked: the permanent address becomes a copy of the current one, as it is now.
+      if (input.permanentSameAsCurrent) {
+        if (!next.addressEnc) throw new BadRequestException('Save the current address first');
+        next.permanentAddressEnc = next.addressEnc;
+      }
+      changed.push('permanentSameAsCurrent');
+    }
+    if (has('educationLevel')) {
+      next.educationLevel = clear(input.educationLevel) ? null : oneOfText(input.educationLevel, EDUCATION_LEVELS, 'Highest education');
+      changed.push('educationLevel');
+    }
+    if (has('educationYear')) {
+      next.educationYear = clear(input.educationYear) ? null : parseEducationYear(input.educationYear, now);
+      changed.push('educationYear');
+    }
+    if (has('previousJobs')) {
+      const jobs = parsePreviousJobs(input.previousJobs, now, actor.role === 'ceo', openJson<PreviousJob>(existing?.previousJobsEnc));
+      next.previousJobsEnc = sealJson(jobs);
+      changed.push('previousJobs');
+    }
+    if (has('previousUan')) {
+      const uan = parseDigits(input.previousUan, 'Previous UAN', [12]);
+      if (uan && !uan.startsWith('1')) throw new BadRequestException('That does not look like a UAN (the PF number). Never type an Aadhaar number here');
+      next.previousUan = uan;
+      changed.push('previousUan');
+    }
+    if (has('pfNominees')) {
+      next.pfNomineesEnc = sealJson(parseNominees(input.pfNominees, 'PF nominee', now));
+      changed.push('pfNominees');
+    }
+    if (has('gratuityNominees')) {
+      next.gratuityNomineesEnc = sealJson(parseNominees(input.gratuityNominees, 'Gratuity nominee', now));
+      changed.push('gratuityNominees');
+    }
+    if (has('esiFamily')) {
+      next.esiFamilyEnc = sealJson(parseFamily(input.esiFamily, 'ESI family member', now));
+      changed.push('esiFamily');
+    }
+    if (has('taxRegime')) {
+      next.taxRegime = clear(input.taxRegime) ? null : oneOfText(input.taxRegime, TAX_REGIMES, 'Tax regime');
+      changed.push('taxRegime');
+    }
   }
 
   /** HR saw (or did not need) one paper. Free text is limited to a short note about the job. */
@@ -506,7 +676,7 @@ export class HrPeopleService {
       update: { status, note, expiresOn, checkedByStaffId: actor.id, checkedAt: new Date() },
     });
     await this.audit.log({ actorId: actor.id, action: 'hr.document_marked', entityType: 'StaffDocument', entityCode: staff.code, changedFields: [kind, status] });
-    return this.person(staffId);
+    return this.person(staffId, actor.role);
   }
 
   /** The kind must be a paper this person's role is asked for. */
@@ -543,7 +713,7 @@ export class HrPeopleService {
     // The replaced file goes only after the new one is safely recorded.
     if (existing?.filePath && existing.filePath !== path) await this.files.delete(existing.filePath).catch(() => undefined);
     await this.audit.log({ actorId: actor.id, action: 'hr.document_file_uploaded', entityType: 'StaffDocument', entityCode: staff.code, after: { kind, contentType: file.mimetype }, changedFields: [kind] });
-    return this.person(staffId);
+    return this.person(staffId, actor.role);
   }
 
   /** The file itself, for HR or the CEO. Every opening is an audit row (who, whose file by code, which paper; never the contents). */
@@ -568,7 +738,7 @@ export class HrPeopleService {
       data: { filePath: null, fileName: null, fileContentType: null, fileSizeBytes: null, fileUploadedAt: null, fileUploadedByStaffId: null, status: doc.status === 'not_needed' ? 'not_needed' : 'rejected', note: doc.status === 'not_needed' ? doc.note : 'File removed', checkedByStaffId: actor.id, checkedAt: new Date() },
     });
     await this.audit.log({ actorId: actor.id, action: 'hr.document_file_removed', entityType: 'StaffDocument', entityCode: staff.code, after: { kind }, changedFields: [kind] });
-    return this.person(staffId);
+    return this.person(staffId, actor.role);
   }
 
   /**
@@ -586,9 +756,21 @@ export class HrPeopleService {
     let answer: Record<string, string | null>;
     if (f === 'pan') answer = { pan: profile?.panEnc ? decryptHrValue(profile.panEnc) : null };
     else if (f === 'address') answer = { address: profile?.addressEnc ? decryptHrValue(profile.addressEnc) : null };
+    else if (f === 'fatherSpouse') answer = { fatherSpouseName: profile?.fatherSpouseNameEnc ? decryptHrValue(profile.fatherSpouseNameEnc) : null };
+    else if (f === 'personalEmail') answer = { personalEmail: profile?.personalEmailEnc ? decryptHrValue(profile.personalEmailEnc) : null };
+    else if (f === 'permanentAddress') answer = { permanentAddress: profile?.permanentAddressEnc ? decryptHrValue(profile.permanentAddressEnc) : null };
+    else if (f === 'pfNominees') return this.revealList(staff.code, f, profile?.pfNomineesEnc, actor, used);
+    else if (f === 'gratuityNominees') return this.revealList(staff.code, f, profile?.gratuityNomineesEnc, actor, used);
+    else if (f === 'esiFamily') return this.revealList(staff.code, f, profile?.esiFamilyEnc, actor, used);
     else answer = { emergencyName: profile?.emergencyNameEnc ? decryptHrValue(profile.emergencyNameEnc) : null, emergencyPhone: profile?.emergencyPhoneEnc ? decryptHrValue(profile.emergencyPhoneEnc) : null };
     await this.audit.log({ actorId: actor.id, action: REVEAL_ACTION, entityType: 'StaffProfile', entityCode: staff.code, changedFields: [f] });
     return { field: f, ...answer, remainingThisHour: REVEAL_LIMIT_PER_HOUR - used - 1 };
+  }
+
+  /** The same showing as above for a list (nominees, ESI family): one audit row, the limit already checked by the caller. */
+  private async revealList(code: string, field: RevealField, stored: string | null | undefined, actor: HrActor, used: number) {
+    await this.audit.log({ actorId: actor.id, action: REVEAL_ACTION, entityType: 'StaffProfile', entityCode: code, changedFields: [field] });
+    return { field, rows: openJson<Record<string, unknown>>(stored), remainingThisHour: REVEAL_LIMIT_PER_HOUR - used - 1 };
   }
 
   private async findPerson(staffId: string) {

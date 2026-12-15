@@ -1,3 +1,4 @@
+import { isFutureJoiner } from '../staff/future-joiner';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { averageDaysToFill } from '../ceo-portal/days-to-fill';
 import { Prisma } from '@prisma/client';
@@ -100,7 +101,7 @@ export class ManagerTreeService {
     const rows = under.length
       ? await this.prisma.staff.findMany({
           where: { id: { in: under }, status: { not: 'deactivated' } },
-          select: { id: true, code: true, name: true, role: true, isIntern: true, isOwnerAccount: true, status: true, teamLeadId: true, reportsToId: true, teamName: true },
+          select: { id: true, code: true, name: true, role: true, isIntern: true, isOwnerAccount: true, status: true, joinedOn: true, teamLeadId: true, reportsToId: true, teamName: true },
           orderBy: { name: 'asc' },
         })
       : [];
@@ -122,13 +123,16 @@ export class ManagerTreeService {
         team: lead ? teamLabel(lead) : null,
       };
     });
+    // A person whose record is made but whose joining day has not come yet stays on the People list but is not an agent
+    // for targets, leaderboards or work yet.
+    const notJoined = new Set(rows.filter((r) => isFutureJoiner(r)).map((r) => r.id));
     return {
       manager: me,
       leads,
       people,
-      agents: people.filter((p) => AGENT_ROLES.includes(p.role)),
+      agents: people.filter((p) => AGENT_ROLES.includes(p.role) && !notJoined.has(p.id)),
       ids: people.map((p) => p.id),
-      trackedIds: people.filter((p) => !p.isOwnerAccount).map((p) => p.id),
+      trackedIds: people.filter((p) => !p.isOwnerAccount && !notJoined.has(p.id)).map((p) => p.id),
     };
   }
 
