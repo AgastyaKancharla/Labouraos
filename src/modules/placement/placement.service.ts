@@ -138,7 +138,7 @@ export class PlacementService {
    * C2-05 (CEO check 5 Dec 2026): every fresh vacancy whose filled count reached its headcount closes
    * as filled; one this rule closed opens again when a hire was refunded or the worker left with no
    * replacement search (vacancy-fill.ts). Audited as the System. After a fee is paid, daily
-   * (joining-reward job) and at start, so VC-00018-like rows already full are put right.
+   * (first hire daily job) and at start, so VC-00018-like rows already full are put right.
    */
   async syncVacancies(ids?: string[], now = new Date()): Promise<{ filled: number; reopened: number }> {
     const list = ids ?? (await vacanciesToSync(this.prisma));
@@ -1027,7 +1027,7 @@ export class PlacementService {
    * revenue and the books. Since 4 Dec it is recorded as a payment (FirstHireService.recordPaidOutside);
    * this gives the older ones the same payment, once: dated when it was recorded, "other" as how it
    * was paid (the note is in the audit log), its own invoice, attributed to the System. A business
-   * that already has a received ₹499 payment is skipped, so it is counted once. Daily (joining-reward
+   * that already has a received ₹499 payment is skipped, so it is counted once. Daily (first hire daily
    * job) and when the worker starts.
    */
   async recordEarlierPaidOutsideFirstHires(now = new Date()): Promise<number> {
@@ -1095,7 +1095,7 @@ export class PlacementService {
    * Only rows that are exactly "₹499 + GST on top" and recorded outside are touched, so it is
    * idempotent (a corrected row is ₹499 and no longer matches) and safe on any site. A row already
    * linked to a bank credit (which needs equal amounts) or in a closed month is left alone and
-   * logged. Audited as the System, with before and after. Daily (joining-reward job) and at start.
+   * logged. Audited as the System, with before and after. Daily (first hire daily job) and at start.
    */
   async correctPaidOutsideFirstHireAmounts(now = new Date()): Promise<number> {
     const rows = await this.prisma.payment.findMany({
@@ -1189,7 +1189,7 @@ export class PlacementService {
    * ₹499 without an invoice code its invoice: the fee and GST inside what was paid (in the app:
    * the ₹499 first, the rest its GST; recorded outside: GST inside at the agreement's rate).
    * Idempotent: only rows with no invoice code, claimed with `invoiceCode: null`. A closed month is
-   * left alone (logged). Audited as the System. Daily (joining-reward job) and at start.
+   * left alone (logged). Audited as the System. Daily (first hire daily job) and at start.
    */
   async issueMissingFirstHireInvoices(): Promise<number> {
     const rows = await this.prisma.payment.findMany({
@@ -1235,7 +1235,7 @@ export class PlacementService {
    * 1 Dec 2026 (owner): the ₹499 first-hire payment is refunded in full when no one was selected
    * within Settings' firstHireRefundDays (15) of the payment, unless the business turned down
    * firstHireRefundTurnDowns (2) suitable people. Raised once per business as a refund waiting for
-   * Finance or the CEO, who release it by hand like every refund. Daily (joining-reward job).
+   * Finance or the CEO, who release it by hand like every refund. Daily (first hire daily job).
    */
   async queueFirstHireRefunds(now = new Date()): Promise<number> {
     const policy = await this.pricingService.current();
@@ -1282,110 +1282,6 @@ export class PlacementService {
       raised += 1;
     }
     return raised;
-  }
-
-  async queueJoiningRewards(now = new Date()): Promise<number> {
-    const policy = await this.pricingService.current();
-    const rewardDays = policy.joiningRewardAfterDays;
-    const rewardAmount = policy.joiningRewardPaise;
-    // 1 Dec 2026 (owner): no joining reward for job seekers any more; Settings keeps it at ₹0.
-    if (!Number.isSafeInteger(rewardAmount) || rewardAmount <= 0) return 0;
-
-    const placements = await this.prisma.placement.findMany({
-      where: {
-        status: 'active',
-        joinedDate: { not: null },
-      },
-      include: {
-        replacementClaims: {
-          where: { decision: 'accepted' },
-        },
-      },
-    });
-
-    let queuedCount = 0;
-
-    for (const placement of placements) {
-      if (!placement.joinedDate) continue;
-
-      const daysElapsed = Math.floor(
-        (now.getTime() - placement.joinedDate.getTime()) / (24 * 60 * 60 * 1000),
-      );
-      if (daysElapsed < rewardDays) {
-        continue;
-      }
-
-      // Worker is still there: no accepted replacement claim on this placement
-      if (placement.replacementClaims && placement.replacementClaims.length > 0) {
-        continue;
-      }
-
-      // Once per placement: check if joining_reward already exists
-      const existing = await this.prisma.payment.findFirst({
-        where: { placementId: placement.id, type: 'joining_reward' },
-      });
-      if (existing) {
-        continue;
-      }
-
-      const payment = await this.createJoiningReward(placement, rewardAmount);
-      if (!payment) continue;
-
-      await this.auditService.log({
-        action: 'joining_reward_queued',
-        entityType: 'payment',
-        entityCode: payment.code,
-        actorId: placement.createdByStaffId ?? placement.jobSeekerId,
-        city: placement.city,
-        after: {
-          code: payment.code,
-          placementId: placement.id,
-          jobSeekerId: placement.jobSeekerId,
-          amount: rewardAmount,
-          status: 'pending',
-        },
-      });
-
-      queuedCount++;
-    }
-
-    return queuedCount;
-  }
-
-  /**
-   * Queues the ₹200 joining reward for one placement, once. H2: two runs of the job
-   * at once (or a manual run during the nightly one) still queue one reward: the lock
-   * makes the second wait and look again, and the partial unique index on placementId
-   * refuses a second reward in any case. Null when the placement already has one.
-   */
-  async createJoiningReward(
-    placement: { id: string; city: string; jobSeekerId: string },
-    rewardAmountPaise: number,
-  ) {
-    const existingWhere = { placementId: placement.id, type: 'joining_reward' };
-    const code = await this.idService.generateCode('payment');
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        await lockSubject(tx, `joining_reward:${placement.id}`);
-        if (await tx.payment.findFirst({ where: existingWhere })) return null;
-        return tx.payment.create({
-          data: {
-            code,
-            city: placement.city,
-            type: 'joining_reward',
-            amount: rewardAmountPaise,
-            status: 'pending',
-            subjectType: 'job_seeker',
-            subjectId: placement.jobSeekerId,
-            jobSeekerId: placement.jobSeekerId,
-            placementId: placement.id,
-          },
-        });
-      });
-    } catch (error) {
-      if (isDuplicatePayout(error)) return null;
-      throw error;
-    }
   }
 
   async triggerReferralPayout(placementId: string, actorId?: string) {

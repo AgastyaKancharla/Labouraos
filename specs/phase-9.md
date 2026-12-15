@@ -1,5 +1,7 @@
 # Phase 9 — Rulebook and Foundations
 
+> **Removed 15 Dec 2026 (owner): the joining reward.** What this spec says about a joining reward is history and is not built any more; do not rebuild it. The referral partner reward is separate and stays.
+
 **Goal:** the coding rulebook matches the Laboura Master Guide, the six problems found in the 2 November code check are fixed, every rule number lives in one settings table, and the two shared tables later phases need (status history and review flags) exist.
 
 **Why this is next:** a review on 2 November 2026 compared the code with the Master Guide (the business's agreed rulebook). The foundation is sound, but `AGENTS.md` still carries old locked rules that the business has since changed, so any new work would be built against the wrong rules. Six problems were also found that are wrong under any version of the rules. This phase is step 1 of the build order in `specs/data-design.md` §16.

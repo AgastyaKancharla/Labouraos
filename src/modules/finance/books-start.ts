@@ -1,7 +1,7 @@
 import { RECEIVED_STATUSES as RECEIVED } from '../ceo-portal/ceo-common';
 import { istDay } from './finance-rules';
 
-const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout', 'joining_reward'];
+const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout'];
 
 type Row<K extends string> = Promise<Partial<Record<K, Date | null>> | null>;
 type Db = {

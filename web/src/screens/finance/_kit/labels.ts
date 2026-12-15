@@ -9,7 +9,7 @@ export const EXPENSE_CATEGORY: Record<string, string> = {
   field_travel: "Field agents' travel",
   office_other: 'Office & other',
   salaries: 'Salaries',
-  payouts_rewards: 'Referral payouts & joining rewards',
+  payouts_rewards: 'Referral payouts',
 };
 
 export const EXPENSE_CATEGORY_OPTIONS = ['office_other', 'calling', 'sms_whatsapp', 'hosting', 'ads_marketing', 'field_travel', 'rent', 'id_checks'] as const;

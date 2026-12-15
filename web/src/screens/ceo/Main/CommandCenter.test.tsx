@@ -22,7 +22,7 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
       receivedInclGstPaise: 1043800,
       changePercent: 18,
       refundExposure: { owedNowPaise: 849900, owedNowCount: 2, atRiskPaise: 249500, totalPaise: 1099400 },
-      payouts: { duePaise: 40000, dueCount: 2, referralDueCount: 1, rewardDueCount: 1, failedCount: 1 },
+      payouts: { duePaise: 40000, dueCount: 2, referralDueCount: 1, failedCount: 1 },
     },
     'GET /ceo/command-center/pipeline': {
       jobSeekers: { registered: 412, stuckBeforePaying: 92, paid: 320, paidPercent: 78, offered: 96, accepted: 52, declined: 44, acceptedPercent: 54, joined: 40, joinedPercent: 77, closeToRefund: near(23, 1147700) },

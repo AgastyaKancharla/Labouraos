@@ -40,8 +40,6 @@ interface Summary {
   refundsWithCeoCount: number;
   referralDuePaise: number;
   referralDueCount: number;
-  rewardDuePaise: number;
-  rewardDueCount: number;
   failedCount: number;
 }
 
@@ -127,7 +125,7 @@ export default function PaymentsOut() {
       <TopBar
         back={{ to: to('Main'), label: 'Command Center' }}
         title="Payments"
-        subtitle={`Money going out: refunds, referral payouts and joining rewards. Showing ${periodRangeLabel(period)}.`}
+        subtitle={`Money going out: refunds and referral payouts. Showing ${periodRangeLabel(period)}.`}
         period={period}
         onPeriodChange={setPeriod}
       />
@@ -136,7 +134,6 @@ export default function PaymentsOut() {
         <StatTile label="Refunds paid in the period" value={s ? formatINR(s.refundsPaidPaise) : '—'} tone="royal" loading={loading} />
         <StatTile label={`Refunds waiting for you · ${s?.refundsWithCeoCount ?? 0}`} value={s ? formatINR(s.refundsWithCeoPaise) : '—'} tone="orange" loading={loading} to={to('C-Refunds')} />
         <StatTile label={`Referral payouts due · ${s?.referralDueCount ?? 0}`} value={s ? formatINR(s.referralDuePaise) : '—'} tone="gold" loading={loading} />
-        <StatTile label={`Joining rewards due · ${s?.rewardDueCount ?? 0}`} value={s ? formatINR(s.rewardDuePaise) : '—'} tone="cyan" loading={loading} />
         <StatTile label="Failed payouts" value={s?.failedCount ?? '—'} tone="red" loading={loading} />
       </StatGrid>
       <FilterPanel>
@@ -149,7 +146,6 @@ export default function PaymentsOut() {
             { value: 'refund', label: 'Refunds' },
             { value: 'duplicate_refund', label: 'Duplicate payment refunds' },
             { value: 'referral_payout', label: 'Referral payouts' },
-            { value: 'joining_reward', label: 'Joining rewards' },
           ]}
         />
         <SelectFilter

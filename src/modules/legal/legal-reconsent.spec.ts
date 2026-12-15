@@ -5,15 +5,14 @@ import { renderSignedAgreementDocument } from '../consent/business-agreement.tem
 import { renderLegalDocument } from './legal-documents';
 import { legalCompanyFrom, legalNumbersFrom } from './legal-document.service';
 
-/** The current job seeker terms and consent notice (1 Dec 2026: 1.3 and 1.3); OLD_* the versions before. */
-const JS_V = '1.3';
+/** The current job seeker terms and consent notice (15 Dec 2026: terms 1.4, notice 1.3); OLD_* the versions before. */
+const JS_V = '1.4';
 const NOTICE_V = '1.3';
-const OLD_JS_V = '1.2';
+const OLD_JS_V = '1.3';
 const OLD_NOTICE_V = '1.2';
 
 const POLICY = {
-  activationFeePaise: 49_900, jobSeekerGuaranteeDays: 30, offerReplyHours: 48, maxHits: 3, joiningRewardPaise: 20_000, joiningRewardAfterDays: 30,
-  registrationLinkValidHours: 48, paymentOnlyLinkMinutes: 15, placementFeePercent: 50, gstPercent: 18, placementPaymentDueHours: 24,
+  activationFeePaise: 49_900, jobSeekerGuaranteeDays: 30, offerReplyHours: 48, maxHits: 3,   registrationLinkValidHours: 48, paymentOnlyLinkMinutes: 15, placementFeePercent: 50, gstPercent: 18, placementPaymentDueHours: 24,
   interviewResultEscalateHours: 24, replacementWindowDays: 60, maxFreeReplacements: 2, maxReplacementRejections: 2, replacementSearchDays: 15,
   claimReportDays: 7, claimDecisionHours: 48, noBypassMonths: 12, noBypassPenaltyPercent: 50, referralPayoutPaise: 20_000, payoutDetailsCoolingHours: 48,
   firstHireFeePaise: 49_900, firstHireRefundDays: 15, firstHireRefundTurnDowns: 2,

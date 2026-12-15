@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '@/i18n';
-import { Banner, Button, Card, Emoji, EmptyState, ErrorState, LoadingState, Screen, Text, TextField, type IconName } from '@/components';
+import { Banner, Button, Card, Emoji, ErrorState, LoadingState, Screen, Text, TextField, type IconName } from '@/components';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { isApiError } from '@/api/errors';
@@ -17,6 +17,7 @@ import { type Accent, colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { ChipChoices, ChoiceList } from '../_visits/ChoiceList';
 import { DatePicker } from '../_visits/DatePicker';
+import { NoVisitOpenState } from '../_visits/NoVisitOpenState';
 import { forgetDraft, useDraft } from '../_visits/visitDraft';
 
 /** The results picked here. Onboarded is never picked: saving the business form sets it. */
@@ -63,7 +64,16 @@ export default function VisitOutcomeScreen() {
     if (finished) router.replace(pageRoutes.visitDetails(id));
   }, [finished, id]);
 
-  if (!id) return <EmptyState message={t('common.error')} />;
+  if (!id) {
+    return (
+      <View style={styles.flex} testID="screen-FA06c">
+        <AppHeader title={t('fa06c.title')} />
+        <Screen>
+          <NoVisitOpenState />
+        </Screen>
+      </View>
+    );
+  }
   // Fresh from the server; only without signal does the phone's copy of the visit stand in.
   if (server.isPending || finished) return <LoadingState />;
   if (server.isError && !draft) return <ErrorState error={server.error} onRetry={() => void server.refetch()} />;

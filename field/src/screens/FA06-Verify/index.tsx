@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '@/i18n';
-import { Banner, Button, Card, CodeInput, EmptyState, ErrorState, IconTile, LoadingState, Screen, SendBySms, StatusChip, Text, TextField } from '@/components';
+import { Banner, Button, Card, CodeInput, ErrorState, IconTile, LoadingState, Screen, SendBySms, StatusChip, Text, TextField } from '@/components';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
@@ -18,6 +18,7 @@ import { routes } from '@/navigation/routes';
 import { colors, fonts } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { CameraSheet } from '../_visits/CameraSheet';
+import { NoVisitOpenState } from '../_visits/NoVisitOpenState';
 import { photoRequest } from '../_visits/photo';
 import { SAME_SPOT_METERS } from '../FA22-VisitProof';
 import { VerificationJobCard } from '../_visits/VerificationJobCard';
@@ -89,7 +90,16 @@ export default function VerifyScreen() {
     void read();
   }, [read]);
 
-  if (!params.businessId || !params.assignmentId) return <EmptyState message={t('common.error')} />;
+  if (!params.businessId || !params.assignmentId) {
+    return (
+      <View style={styles.flex} testID="screen-FA06">
+        <AppHeader title={t('fa06.title')} />
+        <Screen>
+          <NoVisitOpenState />
+        </Screen>
+      </View>
+    );
+  }
   if (business.isPending) return <LoadingState />;
   if (business.isError) return <ErrorState error={business.error} onRetry={() => void business.refetch()} />;
   const b = business.data;

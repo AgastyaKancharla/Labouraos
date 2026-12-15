@@ -23,8 +23,6 @@ const NUMBERS: LegalNumbers = {
   jobSeekerGuaranteeDays: 30,
   offerReplyHours: 48,
   maxHits: 3,
-  joiningRewardPaise: 20_000,
-  joiningRewardAfterDays: 30,
   registrationLinkValidHours: 48,
   paymentOnlyLinkMinutes: 15,
   placementFeePercent: 50,
@@ -49,9 +47,9 @@ const EMPTY_COMPANY: LegalCompanyDetails = legalCompanyFrom({ companyLegalName: 
 
 const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 
-describe('Legal documents (Master Guide rev 176; job seeker terms v1.3, 1 Dec 2026; business agreement v1.4, 2 Dec 2026)', () => {
-  it('has the approved versions: job seeker terms 1.3 (1 Dec 2026), business agreement 1.4 (2 Dec 2026), referral partner terms 1.0, consent notice 1.3 (rev 211)', () => {
-    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.3', business_agreement: '1.4', referral_terms: '1.0' });
+describe('Legal documents (Master Guide rev 176; job seeker terms v1.4, 15 Dec 2026; business agreement v1.4, 2 Dec 2026)', () => {
+  it('has the approved versions: job seeker terms 1.4 (15 Dec 2026), business agreement 1.4 (2 Dec 2026), referral partner terms 1.0, consent notice 1.3 (rev 211)', () => {
+    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.4', business_agreement: '1.4', referral_terms: '1.0' });
     expect(BUSINESS_AGREEMENT_VERSION).toBe('1.4');
     expect(REFERRAL_TERMS_VERSION).toBe('1.0');
     expect(DEFAULT_NOTICE_VERSION).toBe('1.3');
@@ -93,9 +91,12 @@ describe('Legal documents (Master Guide rev 176; job seeker terms v1.3, 1 Dec 20
     expect(js).toContain('A forged or altered ID also means no refund of the ₹499 before your ID check passed');
     expect(js).toContain('3 hits switch off (deactivate) your profile.');
     expect(js).toContain('You have 48 hours to reply.');
-    // v1.3 (1 Dec 2026): no joining reward for job seekers.
+    // v1.4 (15 Dec 2026): the joining reward clause is removed completely; clauses 11-19 became 10-18.
+    expect(js).not.toMatch(/joining reward/i);
     expect(js).not.toContain('Laboura pays you ₹200');
-    expect(js).toContain('Laboura does not pay a joining reward to job seekers.');
+    expect(js).toContain('10. Interviews');
+    expect(js).toContain('14.4 Permanent ban.');
+    expect(js).toContain('(clause 14.4)');
     expect(js).toContain('A screenshot is not proof of payment.');
     expect(js).toContain('Permanent ban.');
     expect(js).toContain('Data Protection Board of India');
@@ -118,6 +119,8 @@ describe('Legal documents (Master Guide rev 176; job seeker terms v1.3, 1 Dec 20
     // When the owner's source files are on this machine, every numbered clause is in the software.
     for (const [file, key] of [['jobseeker-terms-v1.1.md', 'job_seeker_terms'], ['business-agreement-v1.1.md', 'business_agreement'], ['referral-partner-terms-v1.0.md', 'referral_terms']] as const) {
       if (!existsSync(`${src}/${file}`)) continue;
+      // Job seeker terms 1.4 (15 Dec 2026) renumbered clauses 11-19 to 10-18; the 1.1 file has the old numbers.
+      if (key === 'job_seeker_terms') continue;
       const clauses = [...readFileSync(`${src}/${file}`, 'utf8').matchAll(/^(\d+\.\d+) /gm)].map((m) => m[1]);
       const body = legalDocumentSource(key, 'en').body;
       for (const clause of clauses) expect(body).toMatch(new RegExp(`^${clause.replace('.', '\\.')} `, 'm'));

@@ -805,6 +805,39 @@ export class StaffService {
     actor: JwtPayload,
     now: Date = new Date(),
   ): Promise<TempPasswordResult> {
+    const target = await this.tempPasswordTarget(staffId);
+    await this.assertMayResetSignIn(actor, target);
+    return this.writeTempPassword(target, actor, now);
+  }
+
+  /**
+   * HR gives a NEW JOINER a fresh first-login password when the first one was lost or ran out (owner, 15 Dec 2026:
+   * "HR should not contact the CEO every time"). Only before the person's first sign-in: the account is still
+   * "Not signed in yet" and no reset is waiting on it. Anyone who has signed in, or whose sign-in a senior reset, is
+   * left to their Team Lead, Manager or the CEO (issueTempPassword), so HR can never take over a working account.
+   * Which roles HR may do this for is checked by the caller (HR's joiner rules). Never oneself.
+   */
+  async issueNewJoinerTempPassword(
+    staffId: string,
+    actor: JwtPayload,
+    now: Date = new Date(),
+  ): Promise<TempPasswordResult> {
+    const target = await this.tempPasswordTarget(staffId);
+    if (target.id === actor.sub) {
+      throw new ForbiddenException('You cannot reset your own sign-in; ask a senior');
+    }
+    const openReset = await this.prisma.staffPasswordReset.count({
+      where: { staffId, usedAt: null, cancelledAt: null, kind: { not: 'link' } },
+    });
+    if (target.status !== STAFF_STATUS.PENDING_INVITE || openReset > 0) {
+      throw new ConflictException(
+        'This person has already signed in (or their sign-in was reset). A new password for them comes from their Team Lead, Manager or the CEO',
+      );
+    }
+    return this.writeTempPassword(target, actor, now);
+  }
+
+  private async tempPasswordTarget(staffId: string) {
     const target = await this.prisma.staff.findUnique({
       where: { id: staffId },
       select: { ...STAFF_VIEW_SELECT, tempPasswordExpiresAt: true },
@@ -812,7 +845,16 @@ export class StaffService {
     if (!target) {
       throw new NotFoundException('Staff account not found');
     }
-    await this.assertMayResetSignIn(actor, target);
+    return target;
+  }
+
+  /** Writes a fresh temporary password (the checks of who may are done by the caller) and audits it. */
+  private async writeTempPassword(
+    target: Awaited<ReturnType<StaffService['tempPasswordTarget']>>,
+    actor: JwtPayload,
+    now: Date,
+  ): Promise<TempPasswordResult> {
+    const staffId = target.id;
     if (target.status === STAFF_STATUS.DEACTIVATED) {
       throw new BadRequestException('This account is deactivated. Reactivate it first.');
     }

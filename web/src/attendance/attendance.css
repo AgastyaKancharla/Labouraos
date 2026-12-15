@@ -377,6 +377,22 @@
   flex: 1;
   min-width: 0;
 }
+/* BUG-CA-06: "My requests" wraps the row with the Team Lead's rejection note
+   below it, so the border and bottom spacing move to the wrapper. */
+.lb-att-request {
+  border-bottom: 1px solid var(--border);
+  padding: 10px 0;
+}
+.lb-att-request:last-child {
+  border-bottom: none;
+}
+.lb-att-request .lb-att-row {
+  padding: 0;
+  border-bottom: none;
+}
+.lb-att-rejection-note {
+  margin: 4px 0 0;
+}
 .lb-att-actions {
   display: flex;
   gap: 10px;

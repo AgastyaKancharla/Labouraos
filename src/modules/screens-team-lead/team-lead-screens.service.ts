@@ -1,3 +1,4 @@
+import { notFutureJoiner } from '../staff/future-joiner';
 import { paidAndIdCheckedBy, placedBy, registeredBy, sumOf } from '../target/work-credit';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { teamLabel } from '../ceo-portal/ceo-team.service';
@@ -6,6 +7,7 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException,
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AttendanceClock } from '../attendance/attendance-clock';
 import { AttendanceReportsService } from '../attendance/attendance-reports.service';
+import { AttendanceService } from '../attendance/attendance.service';
 import { LeaveService } from '../attendance/leave.service';
 import { placementOf } from '../attendance/request-routing';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
@@ -45,6 +47,7 @@ export class TeamLeadScreensService {
     private readonly scope: ReportingScopeService,
     private readonly clock: AttendanceClock,
     private readonly reports: AttendanceReportsService,
+    private readonly attendanceService: AttendanceService,
     private readonly leave: LeaveService,
     private readonly callMetrics: CallAgentMetricsService,
     private readonly fieldMetrics: FieldAgentMetricsService,
@@ -54,13 +57,13 @@ export class TeamLeadScreensService {
 
   // -------------------------------------------------------------- the team
 
-  /** The Team Lead's agents (active, not deactivated), in code order. */
+  /** The Team Lead's agents (active, not deactivated, already joined), in code order. */
   async members(actor: Actor): Promise<Member[]> {
     this.assertTeamLead(actor);
     // The shared own-team definition (OwnTeam), the Team Lead left out.
     const under = (await new OwnTeam(this.prisma).memberIds(actor.id)).filter((id) => id !== actor.id);
     return this.prisma.staff.findMany({
-      where: { id: { in: under }, role: { in: AGENT_ROLES }, status: { not: 'deactivated' } },
+      where: { id: { in: under }, role: { in: AGENT_ROLES }, status: { not: 'deactivated' }, ...notFutureJoiner() },
       select: { id: true, code: true, name: true, role: true, isOwnerAccount: true },
       orderBy: [{ role: 'asc' }, { name: 'asc' }],
     });
@@ -346,27 +349,34 @@ export class TeamLeadScreensService {
       where: { staffId: { in: team.map((row) => row.id) }, date: { gte: new Date(`${month}-01T00:00:00.000Z`), lte: new Date(`${date}T00:00:00.000Z`) }, dayTypeChangedAt: { not: null } },
       _count: true,
     });
-    const rows = team.map((member) => {
-      const day = days.find((row) => row.staffId === member.id) ?? null;
-      const now2 = live?.people.find((row) => row.staff.id === member.id) ?? null;
-      return {
-        staff: member,
-        dayId: day?.id ?? null,
-        dayType: day?.dayType ?? null,
-        loginAt: day?.loginAt?.toISOString() ?? null,
-        logoutAt: day?.logoutAt?.toISOString() ?? null,
-        lateMinutes: day?.lateMinutes ?? 0,
-        productionSeconds: now2 ? now2.productionSeconds : (day?.productionSeconds ?? 0),
-        breakSeconds: now2 ? now2.breakSeconds : (day?.breakSeconds ?? 0),
-        overBreak: now2?.overBreak ?? false,
-        shortfallSeconds: day?.shortfallSeconds ?? 0,
-        idleSeconds: now2 ? now2.idleSeconds : (day?.idleSeconds ?? 0),
-        startOfDaySeconds: now2 ? now2.startOfDaySeconds : (day?.startOfDaySeconds ?? 0),
-        status: now2?.status ?? null,
-        since: now2?.since ?? null,
-        changesThisMonth: changes.find((row) => row.staffId === member.id)?._count ?? 0,
-      };
-    });
+    const rows = await Promise.all(
+      team.map(async (member) => {
+        const day = days.find((row) => row.staffId === member.id) ?? null;
+        const now2 = live?.people.find((row) => row.staff.id === member.id) ?? null;
+        // A day still open (today, not yet closed) has its late minutes worked out live from the
+        // login and the shift, not only the stored value: that value is only ever as fresh as the
+        // last write (login, a correction, or the night job that closes the day), so a Team Lead
+        // watching an in-progress day could see "On time" until something else wrote to the row.
+        const lateMinutes = day ? await this.attendanceService.liveLateMinutes(member.id, day) : 0;
+        return {
+          staff: member,
+          dayId: day?.id ?? null,
+          dayType: day?.dayType ?? null,
+          loginAt: day?.loginAt?.toISOString() ?? null,
+          logoutAt: day?.logoutAt?.toISOString() ?? null,
+          lateMinutes,
+          productionSeconds: now2 ? now2.productionSeconds : (day?.productionSeconds ?? 0),
+          breakSeconds: now2 ? now2.breakSeconds : (day?.breakSeconds ?? 0),
+          overBreak: now2?.overBreak ?? false,
+          shortfallSeconds: day?.shortfallSeconds ?? 0,
+          idleSeconds: now2 ? now2.idleSeconds : (day?.idleSeconds ?? 0),
+          startOfDaySeconds: now2 ? now2.startOfDaySeconds : (day?.startOfDaySeconds ?? 0),
+          status: now2?.status ?? null,
+          since: now2?.since ?? null,
+          changesThisMonth: changes.find((row) => row.staffId === member.id)?._count ?? 0,
+        };
+      }),
+    );
     const lost = rows.reduce((sum, row) => sum + row.shortfallSeconds + row.idleSeconds, 0);
     return {
       date,

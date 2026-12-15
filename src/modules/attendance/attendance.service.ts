@@ -1297,6 +1297,31 @@ export class AttendanceService implements OnApplicationBootstrap {
     return lateMinutesFor(loginAt, policy, leaveHalf);
   }
 
+  /**
+   * Minutes late right now, for a day still open (today, not yet closed by
+   * Log out or the night job): the Team Lead's Attendance · today screen
+   * showed "On time" and an empty Late column for an in-progress day until
+   * the stored `AttendanceDay.lateMinutes` caught up with a later write
+   * (shift change, grace change, the night job). Lateness only needs the
+   * login time, the person's shift and the grace, all known the moment they
+   * log in, so a Team Lead never needs to wait for a batch job to see it.
+   * Returns the stored value as-is once the day is closed (a closed day's
+   * number is never recomputed here, so a finished day never moves on
+   * screen). Nobody is late on a non-working day or with no login yet.
+   */
+  async liveLateMinutes(
+    staffId: string,
+    day: { loginAt: Date | null; logoutAt: Date | null; date: Date; leaveKind: string | null; leaveHalf: string | null; lateMinutes: number },
+  ): Promise<number> {
+    if (day.logoutAt || !day.loginAt) return day.lateMinutes;
+    const staff = await this.requireStaff(staffId);
+    if (isOwnerAccount(staff)) return 0;
+    if (await this.workingDays.isNonWorking(day.date)) return 0;
+    const policy = await this.pricing.current();
+    const shift = shiftFor(staff, policy);
+    return this.lateMinutes(day.loginAt, withShift(policy, shift), day.leaveKind ? day.leaveHalf : null);
+  }
+
   istDate(now: Date): Date {
     const parts = getCalendarPartsInTimezone(now);
     return new Date(Date.UTC(parts.year, parts.month - 1, parts.day));

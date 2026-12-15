@@ -1,4 +1,4 @@
-import { closedPlacements, creditOwner, creditedTo, paidAndIdCheckedBy, placedBy, registeredBy, sumOf } from './work-credit';
+import { closedPlacements, creditOwner, creditedTo, paidAndIdCheckedBy, placedBy, registeredBy, registeredThenPaidBy, sumOf } from './work-credit';
 import { cameToWork, weekShare } from '../screens-manager/manager-plan.service';
 
 /**
@@ -90,6 +90,60 @@ describe('work-credit', () => {
     const prisma = prismaWith([]);
     expect((await paidAndIdCheckedBy(prisma as never, [], from, to)).size).toBe(0);
     expect(await closedPlacements(prisma as never, [], from, to)).toEqual([]);
+    expect(prisma.jobSeeker.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('registeredThenPaidBy (QA BUG-MGR-02, 14 Dec 2026)', () => {
+  const from = new Date('2026-12-01T00:00:00Z');
+  const to = new Date('2026-12-31T23:59:59Z');
+
+  /**
+   * The old "Out of every 10 who register, how many pay" read `outOfTen(paidAndIdCheckedBy,
+   * registeredBy)` for the same period — two independent cohorts of the same table on two
+   * different date columns (`guaranteeStartsAt` vs `createdAt`), so someone who registered last
+   * month and paid this month inflated the numerator without ever being in the denominator,
+   * producing "12.5 out of 10". registeredThenPaidBy must always stay a true subset of
+   * registeredBy for the same ids and period.
+   */
+  function prismaFiltering(seekers: Array<{ registeredByStaffId: string | null; assignedStaffId: string | null; createdAt: Date; paymentReceivedAt: Date | null; guaranteeStartsAt: Date | null }>) {
+    return {
+      jobSeeker: {
+        findMany: jest.fn(async (args: { where: { AND: Array<Record<string, unknown>> } }) => {
+          const createdAtClause = args.where.AND.find((c) => 'createdAt' in c) as { createdAt: { gte: Date; lte: Date } } | undefined;
+          const paidClause = args.where.AND.find((c) => 'paymentReceivedAt' in c) as { paymentReceivedAt?: unknown } | undefined;
+          return seekers.filter((s) => {
+            if (s.registeredByStaffId === null) return false;
+            if (createdAtClause && !(s.createdAt >= createdAtClause.createdAt.gte && s.createdAt <= createdAtClause.createdAt.lte)) return false;
+            if (paidClause && (!s.paymentReceivedAt || !s.guaranteeStartsAt)) return false;
+            return true;
+          });
+        }),
+      },
+    };
+  }
+
+  it('is always a subset of registeredBy for the same ids and period — never more "paid" than "registered"', async () => {
+    const prisma = prismaFiltering([
+      // Registered in December, paid in December: counts in both.
+      { registeredByStaffId: 'a', assignedStaffId: null, createdAt: new Date('2026-12-05T00:00:00Z'), paymentReceivedAt: new Date('2026-12-06T00:00:00Z'), guaranteeStartsAt: new Date('2026-12-06T00:00:00Z') },
+      // Registered in December, not yet paid: registeredBy only.
+      { registeredByStaffId: 'a', assignedStaffId: null, createdAt: new Date('2026-12-10T00:00:00Z'), paymentReceivedAt: null, guaranteeStartsAt: null },
+      // Registered in November, paid in December — the case that used to inflate the ratio above
+      // its own denominator ("125 in 100"): excluded here because he is not in this period's
+      // registeredBy cohort either.
+      { registeredByStaffId: 'a', assignedStaffId: null, createdAt: new Date('2026-11-20T00:00:00Z'), paymentReceivedAt: new Date('2026-12-07T00:00:00Z'), guaranteeStartsAt: new Date('2026-12-07T00:00:00Z') },
+    ]);
+    const registered = sumOf(await registeredBy(prisma as never, ['a'], from, to));
+    const registeredAndPaid = sumOf(await registeredThenPaidBy(prisma as never, ['a'], from, to));
+    expect(registered).toBe(2);
+    expect(registeredAndPaid).toBe(1);
+    expect(registeredAndPaid).toBeLessThanOrEqual(registered);
+  });
+
+  it('nobody asked: no query', async () => {
+    const prisma = prismaFiltering([]);
+    expect((await registeredThenPaidBy(prisma as never, [], from, to)).size).toBe(0);
     expect(prisma.jobSeeker.findMany).not.toHaveBeenCalled();
   });
 });

@@ -63,6 +63,10 @@ export const reg21NovEn = {
   'stuck.list.none': 'No stuck registrations.',
   'stuck.list.agent': 'Agent',
   'stuck.owner': 'Account owner',
+  /** BUG-TL-02 (14 Dec): a business with no Account agent yet shows the agent who created the
+   * lead instead, for "who to follow up with" — never under the "Account owner" label, which a
+   * Team Lead could read as the same thing as the profile's own "Account agent" field below. */
+  'stuck.ownerNotAccountAgent': 'Follow up with (no account agent yet)',
   'stuck.noOwner': 'No owner yet',
   'stuck.step': 'Current step',
   'stuck.step.consent': 'Consent',

@@ -52,6 +52,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The Lightsail deploy files drifted once without any test noticing (14 Dec 2026), and then
+      # the Deploy button stopped at its first check. Run the same static check here.
+      - name: Check the Lightsail deploy files
+        run: bash deploy/lightsail/check.sh
+
       # backup-restore.spec.ts shells out to pg_dump/psql; the client must be
       # at least as new as the postgres:17 service or pg_dump refuses to run.
       - name: Install PostgreSQL 17 client

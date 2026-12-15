@@ -22,6 +22,22 @@ export default function OfferSent() {
   const beforeInterview = Boolean(slot && due && interviewComesFirst({ slotStartsAt: slot, replyDueAt: due }));
   const profile = useProfile(person);
   const name = profile.data?.name.split(/\s+/)[0] ?? '';
+  // BUG-CA-02 (2 Dec, live QA): opening this screen with no sent-offer to
+  // show (no person, no reply-due time) must never render the "Offer sent"
+  // success sentence with blank values — show a plain empty state instead.
+  if (!person || !due) {
+    return (
+      <div className="lb-page lb-ca">
+        <TopBar title={t('screen.CA06b-OfferSent')} titleHidden />
+        <div className="card" style={{ maxWidth: 760 }}>
+          <p className="muted">{t('ca.sent.none')}</p>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link className="btn bp lb-btn" to={to('CA03-Home')}>{t('ca.sent.back')}</Link>
+        </div>
+      </div>
+    );
+  }
   const steps: Array<[string, string]> = [
     [t('ca.sent.s1'), t('ca.sent.s1r')],
     [t('ca.sent.s2'), t('ca.sent.s2r')],

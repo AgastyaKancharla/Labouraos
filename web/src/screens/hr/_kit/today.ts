@@ -106,7 +106,7 @@ function plural(n: number, one: string, many: string): string {
 /** The sentence of each inbox row. `detail` is the row's second number (see TodayRow). Counts only, never an amount. */
 export const ROW_TEXT: Record<TodayRowKey, (count: number, detail: number | null) => string> = {
   joining_soon: (n) => `Joining today or this week: ${n}`,
-  not_signed_in: (n) => `Login made, not signed in yet: ${n}`,
+  not_signed_in: (n) => `Employee record made, not signed in yet: ${n}`,
   week1_test_due: (n) => `Week-1 test due: ${n}`,
   week1_training: (n) => `In week-1 training: ${n}`,
   esi_due: (n) => `ESI registration late or due in 3 days: ${n}`,

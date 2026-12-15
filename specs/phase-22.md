@@ -1,5 +1,7 @@
 # Phase 22 — The Finance back office
 
+> **Removed 15 Dec 2026 (owner): the joining reward.** What this spec says about a joining reward is history and is not built any more; do not rebuild it. The referral partner reward is separate and stays.
+
 The Finance portal designed on 9 Nov (design canvas v62): Money today · Money in (+ Match a payment) · Invoices · Credit notes · Refunds (+ one refund detail) · Payouts (paid daily) · Expenses & bills · Salaries · Bank · Tax · Reports & CA downloads · Approval limits · Month-end review · Notifications.
 
 Built in two parts by separate agents. Part B (salaries/payroll from attendance, month-end review, tax and reports & CA downloads) is written by its own agent below Part A.
