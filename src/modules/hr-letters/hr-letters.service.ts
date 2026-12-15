@@ -26,6 +26,11 @@ import {
 } from './placeholders';
 
 export const TEMPLATE_KINDS = ['offer', 'appointment', 'acceptance', 'relieving', 'certificate', 'termination', 'confirmation', 'extension', 'show_cause', 'transfer', 'warning', 'acknowledgement'] as const;
+/**
+ * The two letters HR may make although they carry pay (owner decision 15 Dec 2026), only for a person who has a joiner
+ * request. The amounts come from that request, never from HR.
+ */
+export const JOINER_LETTER_KEYS: readonly string[] = ['offer_letter', 'appointment_letter'];
 const KEY = /^[a-z][a-z0-9_]{2,59}$/;
 const PREFIX = /^[A-Z]{2,6}$/;
 const MAX_PAY_PAISE = 1_000_000_00; // Rs 10 lakh a month, a typing-slip ceiling
@@ -224,6 +229,26 @@ export class HrLettersService {
     return out;
   }
 
+  /** The joiner request that made this person's employee record (the newest), or null. */
+  private joinerRequestOf(staffId: string) {
+    return this.prisma.hrJoinerRequest.findFirst({ where: { staffId }, orderBy: { createdAt: 'desc' }, select: { probationPaise: true, confirmedPaise: true } });
+  }
+
+  /**
+   * The pay HR's offer or appointment letter carries, from the joiner request. Basic is half of the gross, rounded up to a
+   * whole rupee (the letter says basic is not less than 50% of gross), no house rent allowance, the rest "other".
+   */
+  private async joinerPay(staffId: string): Promise<PayInput> {
+    const request = await this.joinerRequestOf(staffId);
+    if (!request) throw new ConflictException('HR makes the offer and appointment letters only for a person who has a joiner request');
+    if (request.probationPaise === null || request.confirmedPaise === null) throw new ConflictException('Pay not set on the joiner yet');
+    const phase = (gross: number) => {
+      const basicPaise = Math.ceil(gross / 2 / 100) * 100;
+      return { basicPaise, hraPaise: 0, otherPaise: gross - basicPaise };
+    };
+    return { probation: phase(request.probationPaise), confirmed: phase(request.confirmedPaise) };
+  }
+
   private payValues(pay: PayInput): Record<string, string> {
     const values: Record<string, string> = {};
     const text = (paise: number, optional: boolean) => (optional && paise === 0 ? '-' : rupeesText(paise));
@@ -256,9 +281,12 @@ export class HrLettersService {
     const unknownKeys = Object.keys(input).filter((k) => !['templateKey', 'templateVersion', 'inputs', 'pay'].includes(k));
     if (unknownKeys.length) throw new BadRequestException(`Cannot set: ${unknownKeys.join(', ')}`);
     const template = await this.usableTemplate(input.templateKey, input.templateVersion);
-    if (template.needsMoney && actor.role !== 'ceo') throw new ForbiddenException('Only the CEO can make a letter that carries pay');
+    const joinerLetter = template.needsMoney && actor.role === 'hr' && JOINER_LETTER_KEYS.includes(template.key);
+    if (template.needsMoney && actor.role !== 'ceo' && !joinerLetter) throw new ForbiddenException('Only the CEO can make a letter that carries pay');
     if (!template.needsMoney && input.pay !== undefined) throw new BadRequestException('This letter does not carry pay');
+    if (joinerLetter && input.pay !== undefined) throw new BadRequestException('HR does not type the pay: it comes from the joiner');
     const staff = await findHrPerson(this.prisma, staffId);
+    const serverPay = joinerLetter ? await this.joinerPay(staff.id) : null;
 
     const problems = this.bodyProblems(template.body, template.needsMoney);
     if (problems.length) throw new HttpException(`This template cannot be used: ${problems.join('; ')}`, HttpStatus.UNPROCESSABLE_ENTITY);
@@ -288,7 +316,7 @@ export class HrLettersService {
     flags.field_role = staff.role === 'field_agent';
 
     const values: Record<string, string | undefined> = { ...typed };
-    if (template.needsMoney) Object.assign(values, input.pay === undefined ? {} : this.payValues(this.parsePay(input.pay)));
+    if (template.needsMoney) Object.assign(values, serverPay ? this.payValues(serverPay) : input.pay === undefined ? {} : this.payValues(this.parsePay(input.pay)));
     const needed = namesNeeded(template.body, flags);
     if (template.needsMoney && needed.includes('pay_petrol') && values.pay_petrol === undefined) {
       const petrol = await this.currentPetrolPaise(staff.id, now);
@@ -413,7 +441,7 @@ export class HrLettersService {
         { timeout: 20_000 },
       );
       await this.audit.log({ actorId: actor.id, action: 'hr.letter_issued', entityType: 'StaffLetter', entityCode: dry.staff.code, changedFields: [letter.templateKey, `version ${letter.templateVersion}`, letter.refNo] });
-      return this.rowFor(letter, actor, dry.template.title);
+      return this.rowFor(letter, actor, dry.template.title, null, await this.hrMayReadPay(actor, staffId));
     } catch (error) {
       if (storedKey) await this.files.delete(storedKey).catch(() => undefined);
       throw error;
@@ -425,8 +453,10 @@ export class HrLettersService {
     actor: HrActor,
     title: string,
     issuerName: string | null = null,
+    hrMayReadPay = false,
   ) {
-    const canSee = actor.role === 'ceo' || !l.needsMoney;
+    // HR reads the pay only on an offer or appointment letter of a person who has a joiner request.
+    const canSee = actor.role === 'ceo' || !l.needsMoney || (actor.role === 'hr' && hrMayReadPay && JOINER_LETTER_KEYS.includes(l.templateKey));
     return {
       id: l.id,
       refNo: l.refNo,
@@ -445,8 +475,14 @@ export class HrLettersService {
     };
   }
 
+  /** True when this person has a joiner request, so HR may read the pay on their offer and appointment letters. */
+  private async hrMayReadPay(actor: HrActor, staffId: string): Promise<boolean> {
+    return actor.role === 'hr' && (await this.joinerRequestOf(staffId)) !== null;
+  }
+
   async listForPerson(staffId: string, actor: HrActor) {
     await findHrPerson(this.prisma, staffId);
+    const mayReadPay = await this.hrMayReadPay(actor, staffId);
     const letters = await this.prisma.staffLetter.findMany({ where: { staffId }, orderBy: { issuedAt: 'desc' } });
     const [templates, issuers] = await Promise.all([
       this.prisma.hrLetterTemplate.findMany({ where: { key: { in: [...new Set(letters.map((l) => l.templateKey))] } }, select: { key: true, version: true, title: true } }),
@@ -454,7 +490,7 @@ export class HrLettersService {
     ]);
     const titleOf = new Map(templates.map((t) => [`${t.key}|${t.version}`, t.title]));
     const nameOf = new Map(issuers.map((s) => [s.id, s.name]));
-    return { letters: letters.map((l) => this.rowFor(l, actor, titleOf.get(`${l.templateKey}|${l.templateVersion}`) ?? l.templateKey, nameOf.get(l.issuedByStaffId) ?? null)) };
+    return { letters: letters.map((l) => this.rowFor(l, actor, titleOf.get(`${l.templateKey}|${l.templateVersion}`) ?? l.templateKey, nameOf.get(l.issuedByStaffId) ?? null, mayReadPay)) };
   }
 
   /** The PDF. Audited on every download; a letter that carries pay is for the CEO only. */
@@ -462,7 +498,8 @@ export class HrLettersService {
     const letter = await this.prisma.staffLetter.findUnique({ where: { id: letterId } });
     if (!letter) throw new NotFoundException('Letter not found');
     const staff = await findHrPerson(this.prisma, letter.staffId);
-    if (letter.needsMoney && actor.role !== 'ceo') throw new ForbiddenException('Only the CEO can open a letter that carries pay');
+    const joinerLetter = letter.needsMoney && JOINER_LETTER_KEYS.includes(letter.templateKey) && (await this.hrMayReadPay(actor, letter.staffId));
+    if (letter.needsMoney && actor.role !== 'ceo' && !joinerLetter) throw new ForbiddenException('Only the CEO can open a letter that carries pay');
     const body = await this.files.get(letter.fileKey);
     if (!body) throw new NotFoundException('The file could not be found');
     await this.audit.log({ actorId: actor.id, action: 'hr.letter_downloaded', entityType: 'StaffLetter', entityCode: staff.code, changedFields: [letter.templateKey, letter.refNo] });
