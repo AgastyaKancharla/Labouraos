@@ -9,9 +9,11 @@ import { personRef, whenShort } from '../_lib/format';
 const SHOWN = 5;
 
 /**
- * The five "what is waiting for me" sections at the top of the call agent Home (owner decision, 9 Dec 2026):
- * Missed calls, WhatsApp waiting, New app sign-ups, Follow-ups due, and Waiting for you (given to the agent
- * while off shift: his own people's messages and partner leads that came in before he signed in).
+ * The four "what is waiting for me" sections at the top of the call agent Home (owner decision, 16 Dec 2026):
+ * WhatsApp waiting, Missed calls, Signed up in the app — call them, Follow-ups due. WhatsApp waiting is one box
+ * for every WhatsApp message and partner lead given to the agent: those that came in while he was off shift
+ * (before he signed in) come first, with a "came before your shift" tag. They were a separate "Waiting for you"
+ * box until 16 Dec 2026, which read as a second WhatsApp list.
  * Every number comes from data Home already has plus `whatsapp` (additive fields of GET /call-work/home).
  */
 export function HomeSections({ data }: { data: HomeData }) {
@@ -26,12 +28,15 @@ export function HomeSections({ data }: { data: HomeData }) {
   const waiting = data.whatsapp?.waiting ?? [];
   const waitingForYou = data.whatsapp?.waitingForYou ?? [];
 
-  const waRow = (row: WaitingRow) => (
+  const allWaiting = [...waitingForYou.map((row) => ({ row, early: true })), ...waiting.map((row) => ({ row, early: false }))];
+
+  const waRow = (row: WaitingRow, early = false) => (
     <Link key={`${row.kind}:${row.id}`} className="qc" to={row.kind === 'referral_lead' ? `${to('CA18-WhatsApp')}?tab=leads` : to('CA18-WhatsApp')} data-testid="wa-row">
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="nm">{row.name}</div>
         <div className="sub">{row.kind === 'referral_lead' ? t('ca.sections.partnerLead') : t('ca.sections.whatsapp')} · {row.maskedPhone}</div>
       </div>
+      {early && <span className="tag ta" data-testid="before-shift">{t('ca.sections.beforeShift')}</span>}
       <span className="tag tn">{t('ca.sections.since', { time: whenShort(row.waitingSince, now, t) })}</span>
     </Link>
   );
@@ -52,10 +57,10 @@ export function HomeSections({ data }: { data: HomeData }) {
 
   return (
     <div className="grid2 lb-ca-sections" aria-label={t('ca.sections.title')} data-testid="home-sections" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(280px,100%),1fr))' }}>
-      <section className="card" aria-labelledby="ca-sec-forme" data-testid="sec-waiting-for-you">
-        <div className="lbl" id="ca-sec-forme">{t('ca.sections.forYou', { count: waitingForYou.length })}</div>
-        {waitingForYou.length === 0 ? empty : waitingForYou.slice(0, SHOWN).map(waRow)}
-        {more(waitingForYou.length)}
+      <section className="card" aria-labelledby="ca-sec-wa" data-testid="sec-whatsapp-waiting">
+        <div className="lbl" id="ca-sec-wa">{t('ca.sections.whatsappWaiting', { count: allWaiting.length })}</div>
+        {allWaiting.length === 0 ? empty : allWaiting.slice(0, SHOWN).map(({ row, early }) => waRow(row, early))}
+        {more(allWaiting.length)}
         {waitingForYou.length > 0 && <span className="sub">{t('ca.sections.forYouNote')}</span>}
       </section>
       <section className="card" aria-labelledby="ca-sec-missed" data-testid="sec-missed-calls">
@@ -71,11 +76,6 @@ export function HomeSections({ data }: { data: HomeData }) {
           </Link>
         ))}
         {more(missedCount)}
-      </section>
-      <section className="card" aria-labelledby="ca-sec-wa" data-testid="sec-whatsapp-waiting">
-        <div className="lbl" id="ca-sec-wa">{t('ca.sections.whatsappWaiting', { count: waiting.length })}</div>
-        {waiting.length === 0 ? empty : waiting.slice(0, SHOWN).map(waRow)}
-        {more(waiting.length)}
       </section>
       <section className="card" aria-labelledby="ca-sec-signups" data-testid="sec-app-signups">
         <div className="lbl" id="ca-sec-signups">{t('ca.sections.signups', { count: signups.length })}</div>

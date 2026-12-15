@@ -180,7 +180,7 @@ describe('Call agent Home (CA03)', () => {
     expect(within(bizDone!).getByRole('link', { name: /Zoom food court/ })).toHaveAttribute('href', '/call-agent/people/BZ-00005');
     expect(within(partnerDone!).getByTestId('row-status')).toHaveTextContent(/^Referral partner registered · /);
   });
-  it('shows the five waiting sections with counts and lists, and "Waiting for you" for what came while he was off shift (9 Dec 2026)', async () => {
+  it('shows the four waiting sections; WhatsApp waiting holds what came while he was off shift first, tagged (16 Dec 2026)', async () => {
     const base = homeData();
     const missed = { ...base.work.items[2]!, key: 'inbound:m1', kind: 'missed_call' as const, name: 'Imran Khan', code: 'JS-00500', subjectId: 'js5' };
     const followUp = { ...base.work.items[2]!, key: 'fu:f1', kind: 'follow_up' as const, category: 'follow_ups' as const, name: 'Geeta Rao', code: 'JS-00501', subjectId: 'js6' };
@@ -200,15 +200,15 @@ describe('Call agent Home (CA03)', () => {
     });
     signInAs('call_agent');
     renderScreen(<Home />, path);
-    const forYou = await screen.findByTestId('sec-waiting-for-you');
-    expect(within(forYou).getByText('Waiting for you (2)')).toBeInTheDocument();
-    expect(within(forYou).getByText('Sunita Rao')).toBeInTheDocument();
-    expect(within(forYou).getByText('Anil Kumar')).toBeInTheDocument();
+    const wa = await screen.findByTestId('sec-whatsapp-waiting');
+    expect(within(wa).getByText('WhatsApp waiting (3)')).toBeInTheDocument();
+    const names = within(wa).getAllByTestId('wa-row').map((r) => r.querySelector('.nm')?.textContent);
+    expect(names).toEqual(['Sunita Rao', 'Anil Kumar', 'Mohan Das']);
+    expect(within(wa).getAllByTestId('before-shift')).toHaveLength(2);
+    expect(screen.queryByTestId('sec-waiting-for-you')).toBeNull();
     expect(within(screen.getByTestId('sec-missed-calls')).getByText('Missed calls (2)')).toBeInTheDocument();
     expect(within(screen.getByTestId('sec-missed-calls')).getByText('Imran Khan')).toBeInTheDocument();
-    expect(within(screen.getByTestId('sec-whatsapp-waiting')).getByText('WhatsApp waiting (1)')).toBeInTheDocument();
-    expect(within(screen.getByTestId('sec-whatsapp-waiting')).getByText('Mohan Das')).toBeInTheDocument();
-    expect(within(screen.getByTestId('sec-app-signups')).getByText('New app sign-ups (1)')).toBeInTheDocument();
+    expect(within(screen.getByTestId('sec-app-signups')).getByText('Signed up in the app — call them (1)')).toBeInTheDocument();
     expect(within(screen.getByTestId('sec-follow-ups')).getByText('Follow-ups due (1)')).toBeInTheDocument();
     expect(within(screen.getByTestId('sec-follow-ups')).getByText('Geeta Rao')).toBeInTheDocument();
   });
@@ -217,8 +217,8 @@ describe('Call agent Home (CA03)', () => {
     mockApi({ 'GET /call-work/home': homeData() });
     signInAs('call_agent');
     renderScreen(<Home />, path);
-    expect(await screen.findByText('Waiting for you (0)')).toBeInTheDocument();
-    expect(screen.getByText('WhatsApp waiting (0)')).toBeInTheDocument();
+    expect(await screen.findByText('WhatsApp waiting (0)')).toBeInTheDocument();
+    expect(screen.queryByText(/Waiting for you/)).toBeNull();
     expect(screen.getByText('Missed calls (0)')).toBeInTheDocument();
   });
   it('shows the matchmaker tiles (counts only) for a matchmaker, and none for a supply-lane agent', async () => {
@@ -235,7 +235,7 @@ describe('Call agent Home (CA03)', () => {
     unmount();
     mockApi({ 'GET /call-work/home': homeData({ matchmaker: null }), ...stuckList() });
     renderScreen(<Home />, path);
-    await screen.findByText('Waiting for you (0)');
+    await screen.findByText('WhatsApp waiting (0)');
     expect(screen.queryByTestId('matchmaker-tiles')).toBeNull();
   });
 });
