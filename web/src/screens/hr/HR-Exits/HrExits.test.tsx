@@ -38,6 +38,32 @@ describe('HR-Exits', () => {
     expect(document.body.textContent).not.toMatch(/₹|paise/i);
   });
 
+  it('starts "Who is leaving" empty, offers new joiners too, and keeps Start off until a person is picked', async () => {
+    const person = (id: string, name: string, status: string) => ({ id, code: `CA-${id}`, name, role: 'call_agent', status, isIntern: false, joinedOn: null, joiningFile: { required: 1, done: 1 } });
+    const api = mockApi({
+      'GET /hr/exits': { total: 0, rows: [] },
+      'GET /hr/people': { total: 3, rows: [person('1', 'Asha Working', 'active'), person('2', 'Zed Joiner', 'pending_invite'), person('3', 'Old Left', 'deactivated')] },
+      'POST /hr/exits': { id: 'x9' },
+    });
+    signInAs('hr');
+    renderScreen(<HrExits />, { portal: 'hr', path: '/hr/exits' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Start an exit' }));
+    const dialog = await screen.findByRole('dialog');
+    const who = within(dialog).getByLabelText(/Who is leaving/) as HTMLSelectElement;
+    expect(who.value).toBe('');
+    expect(within(who).getByRole('option', { name: 'Choose…' })).toBeInTheDocument();
+    expect(within(who).getByRole('option', { name: /Zed Joiner.*Not signed in yet/ })).toBeInTheDocument();
+    expect(within(who).queryByRole('option', { name: /Old Left/ })).toBeNull();
+    const start = within(dialog).getByRole('button', { name: 'Start the exit' });
+    // Everything else filled in: still off while nobody is chosen.
+    await userEvent.selectOptions(within(dialog).getByLabelText(/Why/), 'resignation');
+    await userEvent.type(within(dialog).getByLabelText(/Last working day/), '2026-12-20');
+    expect(start).toBeDisabled();
+    await userEvent.selectOptions(who, '2');
+    expect(start).toBeEnabled();
+    expect(api.calls('POST /hr/exits')).toHaveLength(0);
+  });
+
   it('opens one exit: the interview and the rehire mark are saved, and closing waits for the final pay', async () => {
     const api = mockApi({
       'GET /hr/exits': { total: 1, rows: [exit()] },

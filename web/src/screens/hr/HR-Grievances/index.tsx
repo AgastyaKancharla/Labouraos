@@ -13,7 +13,7 @@ import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { formatDateTimeIST } from '../../../lib/format/date';
 import { GRIEVANCE_STATUS_NAME, OUTCOME_NAME, type Grievance, type GrievanceList } from '../_kit/cases';
-import { type HrPeopleResponse } from '../_kit/people';
+import { notSignedInSuffix, pickablePeople, type HrPeopleResponse } from '../_kit/people';
 import { useAuth } from '../../../auth/AuthProvider';
 import { staffRoleLabel } from '../../../lib/format/staffRole';
 
@@ -33,7 +33,7 @@ export default function HrGrievances() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const query = useQuery({ queryKey: ['hr', 'grievances', { status }], queryFn: () => api.get<GrievanceList>('/hr/grievances', { query: { status: status || undefined } }) });
-  const people = useQuery({ queryKey: ['hr', 'people', 'for-cases'], queryFn: () => api.get<HrPeopleResponse>('/hr/people', { query: { status: 'active' } }), enabled: dialog === 'raise' });
+  const people = useQuery({ queryKey: ['hr', 'people', 'for-cases-all'], queryFn: () => api.get<HrPeopleResponse>('/hr/people'), enabled: dialog === 'raise' });
   const selected = query.data?.rows.find((r) => r.id === selectedId) ?? null;
 
   const [raisedBy, setRaisedBy] = useState('');
@@ -83,7 +83,8 @@ export default function HrGrievances() {
   ];
 
   const mine = Boolean(selected && me && selected.owner?.id === me.id);
-  const options = (people.data?.rows ?? []).map((p) => ({ value: p.id, label: `${p.name} (${staffRoleLabel(p.role)})` }));
+  // Everyone who has not left, new joiners who have not signed in yet included.
+  const options = pickablePeople(people.data?.rows).map((p) => ({ value: p.id, label: `${p.name} (${staffRoleLabel(p.role)})${notSignedInSuffix(p)}` }));
 
   if (query.isError && !query.data) {
     return (

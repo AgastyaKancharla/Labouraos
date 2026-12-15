@@ -57,6 +57,13 @@ describe('HR-Person', () => {
     expect(within(table).getByText('Missing')).toBeInTheDocument();
   });
 
+  it('links to the person\'s reviews and improvement plans', async () => {
+    mockApi({ 'GET /hr/people/p1': person() });
+    open();
+    const link = await screen.findByRole('link', { name: 'Reviews and improvement plans' });
+    expect(link).toHaveAttribute('href', '/hr/performance/p1');
+  });
+
   it('shows PAN in full only after Show, which calls the audited reveal', async () => {
     const api = mockApi({
       'GET /hr/people/p1': person(),

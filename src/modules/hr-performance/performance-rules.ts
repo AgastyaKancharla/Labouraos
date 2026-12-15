@@ -14,3 +14,5 @@ export const PIP_MIN_DAYS = 30;
 export const PIP_MAX_DAYS = 60;
 export const PIP_MAX_GOALS = 5;
 export const REVIEW_TEXT_MAX = 600;
+/** The most people one scorecard table lists. */
+export const SCORECARD_BOARD_LIMIT = 300;

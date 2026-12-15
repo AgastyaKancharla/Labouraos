@@ -38,6 +38,8 @@ interface Def {
   needsDate?: boolean;
   /** Short help shown under the label. */
   help?: string;
+  /** Only Finance's payment moves it: no one on the HR screen ticks, un-ticks or waives it (it follows the exit's settlement). */
+  financeMarks?: boolean;
 }
 
 const DEFS: readonly Def[] = [
@@ -62,13 +64,18 @@ const DEFS: readonly Def[] = [
   { key: 'work_handed_over', label: 'Work handed over (the account is closed and their work moves to teammates)', list: 'exit', kind: 'auto' },
   { key: 'assets_returned', label: 'Assets returned (phone, SIM, ID card)', list: 'exit', kind: 'manual', allowNotNeeded: true },
   { key: 'access_removed', label: 'Access removed (TeleCMI entry and Cloudflare Access email)', list: 'exit', kind: 'manual', help: 'HR asks the CEO. Closing the account already ended all sign-ins.' },
-  { key: 'final_pay_done', label: 'Final pay paid (within 2 working days of the last day)', list: 'exit', kind: 'manual' },
+  { key: 'final_pay_done', label: 'Final pay paid (within 2 working days of the last day)', list: 'exit', kind: 'auto', financeMarks: true, help: 'Finance marks this when the final pay is paid. It follows the exit\'s Final pay status; HR cannot tick it.' },
   { key: 'exit_letters_issued', label: 'Relieving and experience letters issued', list: 'exit', kind: 'manual' },
   { key: 'insurance_ended', label: 'Group accident insurance cover ended', list: 'exit', kind: 'manual', allowNotNeeded: true, help: 'Asked only while the company has an active group policy.' },
   { key: 'documents_on_timer', label: 'Documents put on the deletion timer', list: 'exit', kind: 'manual' },
 ];
 
 const BY_KEY = new Map(DEFS.map((d) => [`${d.list}:${d.key}`, d]));
+
+/** True for a step only Finance's payment moves (the final pay): the HR route refuses every write to it. */
+export function isFinanceMarkedStep(list: ChecklistList, key: string): boolean {
+  return Boolean(checklistDef(list, key)?.financeMarks);
+}
 
 export function checklistDef(list: ChecklistList, key: string): Def | undefined {
   return BY_KEY.get(`${list}:${key}`);
@@ -100,6 +107,8 @@ export interface ChecklistFacts {
   /** The person has an active cover with a nominee recorded and no end date. */
   insuranceEnrolled: boolean;
   hasEsiNumber: boolean;
+  /** The exit's settlement is paid (Finance recorded it): the one truth for the "final pay paid" step. */
+  finalPayPaid: boolean;
   /** A hiring candidate who accepted the offer became this person (the candidate is linked to this staff record). */
   offerAcceptedByCandidate: boolean;
   joiningFile: { required: number; done: number };
@@ -123,6 +132,8 @@ export interface ChecklistStep {
   required: boolean;
   allowNotNeeded: boolean;
   needsDate: boolean;
+  /** Finance marks this step by paying the settlement; HR sees it as a status only. */
+  financeMarks: boolean;
   state: StepState;
   note: string | null;
   /** The date the step is about (the last working day). */
@@ -241,6 +252,8 @@ export function buildChecklist(list: ChecklistList, facts: ChecklistFacts, store
             return facts.hasEsiNumber;
           case 'work_handed_over':
             return facts.status === 'deactivated';
+          case 'final_pay_done':
+            return facts.finalPayPaid;
           default:
             return false;
         }
@@ -257,6 +270,7 @@ export function buildChecklist(list: ChecklistList, facts: ChecklistFacts, store
       required: !def.optional && !((def.key === 'insurance_enrolled' || def.key === 'insurance_ended') && !facts.insurancePolicyActive),
       allowNotNeeded: Boolean(def.allowNotNeeded),
       needsDate: Boolean(def.needsDate),
+      financeMarks: Boolean(def.financeMarks),
       state,
       note: row?.note ?? null,
       onDate: row?.onDate ? dayKey(row.onDate) : null,

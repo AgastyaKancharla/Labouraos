@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { openWithToken, postForm } from '../../finance/_kit/upload';
 import { StatusPill } from '../../../components/Badge';
 import { Button, buttonClass } from '../../../components/Button';
@@ -315,6 +315,11 @@ export default function HrPerson() {
               <dt>Work email</dt>
               <dd>{s.email ?? '—'}</dd>
             </dl>
+            <p>
+              <Link className={buttonClass('secondary', 'compact')} to={to('HR-Performance', { id: s.id })}>
+                Reviews and improvement plans
+              </Link>
+            </p>
           </Card>
           <Card title="HR profile">
             <form

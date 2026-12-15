@@ -18,6 +18,8 @@ export interface ScorecardBoardRow {
   code: string;
   name: string;
   role: string;
+  /** 'active', or 'pending_invite' for a new joiner who has not signed in yet. */
+  status?: string;
   daysWorked: number;
   absent: number;
   leave: number;

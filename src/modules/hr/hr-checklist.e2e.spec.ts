@@ -58,6 +58,8 @@ describe('HR onboarding and exit checklists (HR wave 3)', () => {
   afterAll(async () => {
     if (!prisma) return;
     await prisma.auditLog.deleteMany({ where: { OR: [{ actorId: { in: staffIds } }, { entityCode: { in: Object.values(people).map((p) => p.code) } }] } });
+    await prisma.staffSettlement.deleteMany({ where: { staffId: { in: staffIds } } });
+    await prisma.staffExit.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staffChecklistItem.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staffPolicyAcceptance.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.staffDevice.deleteMany({ where: { staffId: { in: staffIds } } });
@@ -208,14 +210,47 @@ describe('HR onboarding and exit checklists (HR wave 3)', () => {
       expect(stepOf(res.body, 'work_handed_over').state).toBe('done');
     });
 
-    it('finishing every step takes the person off the exit board', async () => {
-      for (const key of ['assets_returned', 'access_removed', 'final_pay_done', 'exit_letters_issued', 'documents_on_timer']) {
+    it('HR and the CEO cannot tick, undo or waive the final pay; it follows the exit settlement only', async () => {
+      const path = url('field', 'exit', '/final_pay_done');
+      for (const key of ['hr', 'ceo']) {
+        for (const body of [{ status: 'done' }, { status: 'open' }, { status: 'not_needed', note: 'Not owed' }]) {
+          const res = await request(server()).put(path).set(as(key)).send(body).expect(403);
+          expect(res.body.message).toMatch(/Finance marks the final pay/);
+        }
+      }
+      const view = await request(server()).get(url('field', 'exit')).set(as('hr')).expect(200);
+      expect(stepOf(view.body, 'final_pay_done')).toMatchObject({ state: 'open', kind: 'auto', financeMarks: true });
+      // Nothing was stored by the refused calls, and an old manual tick left in the data does not count either.
+      expect(await prisma.staffChecklistItem.count({ where: { staffId: people.field.id, list: 'exit', key: 'final_pay_done' } })).toBe(0);
+      await prisma.staffChecklistItem.create({ data: { staffId: people.field.id, list: 'exit', key: 'final_pay_done', status: 'done', doneByStaffId: people.hr.id, doneAt: new Date() } });
+      const stale = await request(server()).get(url('field', 'exit')).set(as('hr')).expect(200);
+      expect(stepOf(stale.body, 'final_pay_done').state).toBe('open');
+    });
+
+    it('finishing every step takes the person off the exit board once Finance has paid the final pay', async () => {
+      for (const key of ['assets_returned', 'access_removed', 'exit_letters_issued', 'documents_on_timer']) {
         await request(server()).put(url('field', 'exit', `/${key}`)).set(as('hr')).send({ status: 'done' }).expect(200);
       }
+      const notYet = await request(server()).get(url('field', 'exit')).set(as('hr')).expect(200);
+      expect(notYet.body.complete).toBe(false);
+      // Finance pays the settlement (the same rows the Finance route writes): the step follows it.
+      const exit = await prisma.staffExit.create({ data: { staffId: people.field.id, reasonCategory: 'resignation', noticeDays: 30, lastWorkingDay: daysAgo(10), status: 'settled', createdByStaffId: people.hr.id } });
+      await prisma.staffSettlement.create({
+        data: { exitId: exit.id, staffId: people.field.id, lines: [], earningsPaise: 0, deductionsPaise: 0, netPaise: 0, dueOn: daysAgo(8), status: 'paid', preparedByStaffId: people.finance.id, paidByStaffId: people.finance.id, paidOn: daysAgo(8) },
+      });
       const res = await request(server()).get(url('field', 'exit')).set(as('hr')).expect(200);
       expect(res.body.complete).toBe(true);
       const board = await request(server()).get('/hr/checklists').query({ list: 'exit' }).set(as('hr')).expect(200);
       expect(board.body.rows.some((r: { id: string }) => r.id === people.field.id)).toBe(false);
+    });
+
+    it('after a reactivation and a second exit, an earlier paid settlement does not make the new exit look paid', async () => {
+      // One open exit per person (a partial unique index): the first exit is closed, as it is before a reactivation.
+      await prisma.staffExit.updateMany({ where: { staffId: people.field.id }, data: { status: 'closed', closedOn: daysAgo(5) } });
+      await prisma.staffExit.create({ data: { staffId: people.field.id, reasonCategory: 'resignation', noticeDays: 30, lastWorkingDay: daysAgo(1), createdByStaffId: people.hr.id } });
+      const res = await request(server()).get(url('field', 'exit')).set(as('hr')).expect(200);
+      expect(stepOf(res.body, 'final_pay_done').state).toBe('open');
+      expect(res.body.complete).toBe(false);
     });
   });
 });

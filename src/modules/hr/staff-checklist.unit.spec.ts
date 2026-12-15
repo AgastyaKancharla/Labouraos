@@ -1,4 +1,4 @@
-import { addWorkingDays, buildChecklist, ChecklistFacts, defsFor, DueCalendar, StoredStep } from './staff-checklist';
+import { addWorkingDays, buildChecklist, ChecklistFacts, defsFor, DueCalendar, isFinanceMarkedStep, StoredStep } from './staff-checklist';
 
 const cal: DueCalendar = { weeklyOffDays: [0], holidays: new Set(['2026-12-25']) };
 const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
@@ -19,6 +19,7 @@ const facts = (over: Partial<ChecklistFacts> = {}): ChecklistFacts => ({
   insurancePolicyActive: false,
   insuranceEnrolled: false,
   hasEsiNumber: false,
+  finalPayPaid: false,
   offerAcceptedByCandidate: false,
   joiningFile: { required: 10, done: 10 },
   ...over,
@@ -96,6 +97,18 @@ describe('staff checklist rules', () => {
     expect(step(v, 'final_pay_done')).toMatchObject({ dueOn: '2026-12-19', late: true });
     expect(step(v, 'exit_letters_issued')).toMatchObject({ dueOn: '2026-12-27', late: false });
     expect(step(v, 'work_handed_over').state).toBe('open');
+  });
+
+  it('the final pay step is Finance\'s: it follows the paid settlement and ignores a stored tick', () => {
+    const lwd = [row('resignation_recorded', 'done', { onDate: d('2026-12-17') })];
+    const ticked = [...lwd, row('final_pay_done', 'done')];
+    const open = buildChecklist('exit', facts(), ticked, cal, NOW);
+    expect(step(open, 'final_pay_done')).toMatchObject({ kind: 'auto', financeMarks: true, state: 'open', late: true });
+    const paid = buildChecklist('exit', facts({ finalPayPaid: true }), lwd, cal, NOW);
+    expect(step(paid, 'final_pay_done')).toMatchObject({ state: 'done', late: false, dueOn: null });
+    expect(buildChecklist('exit', facts(), [], cal, NOW).steps.filter((s) => s.financeMarks).map((s) => s.key)).toEqual(['final_pay_done']);
+    expect(isFinanceMarkedStep('exit', 'final_pay_done')).toBe(true);
+    expect(isFinanceMarkedStep('exit', 'assets_returned')).toBe(false);
   });
 
   it('an exit has not started until a resignation is recorded or the account is closed', () => {

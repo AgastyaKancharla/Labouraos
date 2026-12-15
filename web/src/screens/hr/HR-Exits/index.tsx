@@ -17,6 +17,8 @@ import {
   NOTICE_OUTCOME_NAME,
   REHIRE_NAME,
   SETTLEMENT_NAME,
+  notSignedInSuffix,
+  pickablePeople,
   type HrExit,
   type HrExitsResponse,
   type HrPeopleResponse,
@@ -36,9 +38,7 @@ export default function HrExits() {
   const [openId, setOpenId] = useState<string | null>(null);
   const exits = useQuery({ queryKey: ['hr', 'exits'], queryFn: () => api.get<HrExitsResponse>('/hr/exits') });
   const people = useQuery({ queryKey: ['hr', 'people', 'for-exits'], queryFn: () => api.get<HrPeopleResponse>('/hr/people') });
-  const staffOptions = (people.data?.rows ?? [])
-    .filter((p) => p.status !== 'deactivated')
-    .map((p) => ({ value: p.id, label: `${p.name} (${p.code}) · ${staffRoleLabel(p.role)}` }));
+  const staffOptions = pickablePeople(people.data?.rows).map((p) => ({ value: p.id, label: `${p.name} (${p.code}) · ${staffRoleLabel(p.role)}${notSignedInSuffix(p)}` }));
   const opened = exits.data?.rows.find((r) => r.id === openId) ?? null;
 
   const columns: Column<HrExit>[] = [
@@ -80,7 +80,7 @@ export default function HrExits() {
             confirmLabel="Start the exit"
             variant="primary"
             fields={[
-              { name: 'staffId', kind: 'select', label: 'Who is leaving', options: staffOptions, required: true },
+              { name: 'staffId', kind: 'select', label: 'Who is leaving', options: staffOptions, required: true, placeholder: 'Choose…' },
               { name: 'reasonCategory', kind: 'select', label: 'Why', options: options(EXIT_REASON_NAME), required: true },
               { name: 'resignedOn', kind: 'date', label: 'Resigned on', hint: 'Needed for a resignation' },
               { name: 'noticeDays', kind: 'text', label: 'Notice days owed', inputMode: 'numeric', hint: 'Leave empty to use the number on their HR record', check: (v) => (!v || /^\d{1,3}$/.test(String(v)) ? undefined : 'A whole number of days') },

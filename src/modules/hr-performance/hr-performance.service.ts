@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { CHECKLIST_ROLES } from '../hr/joining-checklist';
 import {
   PIP_MAX_DAYS,
   PIP_MAX_GOALS,
@@ -12,6 +13,7 @@ import {
   RATING_QUESTIONS,
   REVIEW_KINDS,
   REVIEW_TEXT_MAX,
+  SCORECARD_BOARD_LIMIT,
 } from './performance-rules';
 
 export interface Actor {
@@ -341,10 +343,14 @@ export class HrPerformanceService {
     };
   }
 
-  /** The whole team in one table for a month: attendance and quality only (targets are on the person's card). */
+  /**
+   * Everyone on staff in one table for a month: attendance and quality only (targets are on the person's card). The list is the
+   * same people HR sees on the People page: every role with a joining file, active or not yet signed in (`pending_invite`), never
+   * a deactivated account or an owner account, so a new joiner can be opened for a review on day one.
+   */
   async scorecardBoard(year: number, month: number) {
     const { from, to } = this.monthRange(year, month);
-    const people = await this.prisma.staff.findMany({ where: { role: { in: ['call_agent', 'field_agent', 'team_lead'] }, status: 'active', isOwnerAccount: false }, select: { id: true, code: true, name: true, role: true }, orderBy: { name: 'asc' }, take: 300 });
+    const people = await this.prisma.staff.findMany({ where: { role: { in: [...CHECKLIST_ROLES] }, status: { not: 'deactivated' }, isOwnerAccount: false }, select: { id: true, code: true, name: true, role: true, status: true }, orderBy: { name: 'asc' }, take: SCORECARD_BOARD_LIMIT });
     const ids = people.map((p) => p.id);
     const [att, qual] = await Promise.all([
       this.prisma.attendanceDay.groupBy({ by: ['staffId', 'dayType'], where: { staffId: { in: ids }, date: { gte: from, lt: to } }, _count: { _all: true }, _sum: { lateMinutes: true } }),
@@ -359,6 +365,7 @@ export class HrPerformanceService {
         code: p.code,
         name: p.name,
         role: p.role,
+        status: p.status,
         daysWorked: n('full') + n('half'),
         absent: n('absent'),
         leave: n('leave'),
