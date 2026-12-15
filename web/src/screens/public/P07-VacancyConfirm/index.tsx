@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { vacancyConfirmApi } from '../shared/api';
 import { dateTimeLabel, dayLabel, rupeeRange, shiftText } from '../shared/format';
+import { gatePollInterval, isGateClosed, PageGateWall } from '../shared/pageGate';
 import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row, Warn } from '../shared/ui';
 
 /**
@@ -18,7 +19,14 @@ import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTit
 export default function VacancyConfirm() {
   const { t, language } = useI18n();
   const token = useParams<{ token: string }>().token ?? '';
-  const details = useQuery({ queryKey: ['vacancy-confirm', token], queryFn: () => vacancyConfirmApi.details(token), enabled: Boolean(token), retry: false });
+  const details = useQuery({
+    queryKey: ['vacancy-confirm', token],
+    queryFn: () => vacancyConfirmApi.details(token),
+    enabled: Boolean(token),
+    retry: false,
+    // NO_CODE_PROOF: while the page waits for the owner's WhatsApp Hi it asks again every 5 seconds.
+    refetchInterval: (query) => gatePollInterval(query.state.data),
+  });
   const [requestId, setRequestId] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -46,6 +54,11 @@ export default function VacancyConfirm() {
   if (details.isLoading) return <Loading />;
   if (details.error || !details.data) return <LinkProblem error={details.error} onRetry={() => void details.refetch()} />;
   const d = details.data;
+  // NO_CODE_PROOF (13 Dec 2026): no Hi yet, or too many browsers: nothing about the vacancy shows.
+  if (isGateClosed(d) && d.pageGate) {
+    return <PageGateWall gate={d.pageGate} maskedPhone={d.maskedPhone} onCheck={() => void details.refetch()} checking={details.isFetching} />;
+  }
+  const withoutCode = d.pageGate?.state === 'open';
   const job = d.roleTitle ? `${d.roleTitle} · ${d.trade}` : d.trade;
 
   if (d.status !== 'awaiting_confirmation') {
@@ -59,11 +72,12 @@ export default function VacancyConfirm() {
 
   // Rev 193: one button. "Send code to confirm" sends the code; typing it confirms in the same step.
   const confirm = async (typed: string) => {
-    if (!requestId || typed.length !== 6) return;
+    if (!withoutCode && (!requestId || typed.length !== 6)) return;
     setBusy(true);
     setError(null);
     try {
-      await vacancyConfirmApi.confirm(token, requestId, typed, d.belowLegalMinimum ? acceptBelow : undefined);
+      if (withoutCode) await vacancyConfirmApi.confirmWithoutCode(token, d.belowLegalMinimum ? acceptBelow : undefined);
+      else await vacancyConfirmApi.confirm(token, requestId ?? '', typed, d.belowLegalMinimum ? acceptBelow : undefined);
       setConfirmed(true);
     } catch (e) {
       setError(e);
@@ -132,22 +146,49 @@ export default function VacancyConfirm() {
           {t('pub.vac.wrongButton')}
         </button>
       )}
-      <OtpBlock
-        maskedPhone={d.maskedPhone}
-        send={(channel) => vacancyConfirmApi.sendOtp(token, channel)}
-        requestId={requestId}
-        onRequestId={setRequestId}
-        code={code}
-        onCode={setCode}
-        invalid={Boolean(error)}
-        sendLabel={t('pub.vac.sendToConfirm')}
-        checkBeforeSend={() => (d.belowLegalMinimum && !acceptBelow ? t('pub.vac.acceptBelowFirst') : null)}
-        onBlocked={() => setTriedWithoutTick(true)}
-        hint={t('pub.vac.codeConfirms')}
-        onComplete={(typed) => void confirm(typed)}
-        submitting={busy}
-        submittingLabel={t('pub.vac.confirming')}
-      />
+      {withoutCode ? (
+        <div className="fld">
+          <button
+            type="button"
+            className="btn bp full"
+            disabled={busy}
+            aria-busy={busy || undefined}
+            onClick={() => {
+              if (d.belowLegalMinimum && !acceptBelow) {
+                setTriedWithoutTick(true);
+                return;
+              }
+              void confirm('');
+            }}
+          >
+            {busy ? t('pub.vac.confirming') : t('pub.vac.confirmNow')}
+          </button>
+          {triedWithoutTick && d.belowLegalMinimum && !acceptBelow ? (
+            <span className="lb-pub-blocked" role="alert" data-testid="send-blocked">
+              {t('pub.vac.acceptBelowFirst')}
+            </span>
+          ) : (
+            <span className="sub">{t('pub.vac.confirmNote')}</span>
+          )}
+        </div>
+      ) : (
+        <OtpBlock
+          maskedPhone={d.maskedPhone}
+          send={(channel) => vacancyConfirmApi.sendOtp(token, channel)}
+          requestId={requestId}
+          onRequestId={setRequestId}
+          code={code}
+          onCode={setCode}
+          invalid={Boolean(error)}
+          sendLabel={t('pub.vac.sendToConfirm')}
+          checkBeforeSend={() => (d.belowLegalMinimum && !acceptBelow ? t('pub.vac.acceptBelowFirst') : null)}
+          onBlocked={() => setTriedWithoutTick(true)}
+          hint={t('pub.vac.codeConfirms')}
+          onComplete={(typed) => void confirm(typed)}
+          submitting={busy}
+          submittingLabel={t('pub.vac.confirming')}
+        />
+      )}
       <ActionError error={error} />
       <Muted>{t('pub.vac.expires', { when: dateTimeLabel(d.expiresAt, language) })}</Muted>
     </>

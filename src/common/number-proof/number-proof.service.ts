@@ -47,6 +47,15 @@ export interface ProofOnFileInput extends ProofSubject {
 
 type ProofRow = Prisma.PhoneProofGetPayload<object>;
 
+/**
+ * Keyed hash of a number (never the number itself): PhoneProof.phoneHash and CallRecord.customerPhoneHash. A function on its own,
+ * so the call module can write it at dial time without the service.
+ */
+export function phoneProofHash(phone: string): string {
+  const digits = phone.replace(/\D/g, '').slice(-10);
+  return createHmac('sha256', getBanHashKey()).update(`proof-phone:${digits}`, 'utf8').digest('hex');
+}
+
 function baseRef(ref: string): string {
   return ref.split('|')[0];
 }
@@ -72,8 +81,7 @@ export class NumberProofService {
 
   /** Keyed hash of a number (never the number itself) for PhoneProof and CallRecord.customerPhoneHash. */
   hashPhone(phone: string): string {
-    const digits = phone.replace(/\D/g, '').slice(-10);
-    return createHmac('sha256', getBanHashKey()).update(`proof-phone:${digits}`, 'utf8').digest('hex');
+    return phoneProofHash(phone);
   }
 
   /** (1) The person's "Hi": reads the inbox's stored last inbound message of this number and records the proof. */
@@ -225,14 +233,15 @@ export class NumberProofService {
    */
   async countLookupOnce(actor: { id: string; role?: string }, purpose: string, phone: string, now: Date = new Date()): Promise<void> {
     if (!this.audit) return;
-    const screen = `number_proof_${purpose}`;
+    // The same number is told apart from another by the keyed hash of the FULL number, never by its last 4 digits (two numbers can
+    // share those): the hash (cut to 24 characters, not a number) is part of the audit row's screen name.
+    const screen = `number_proof_${purpose}:${this.hashPhone(phone).slice(0, 24)}`;
     const already = await this.prisma.auditLog.findFirst({
       where: {
         actorId: actor.id,
         action: FULL_NUMBER_SEARCH_ACTION,
         entityCode: screen,
         createdAt: { gte: new Date(now.getTime() - CALL_PROOF_WINDOW_MS) },
-        after: { path: ['phoneLast4'], equals: phoneLast4(phone) },
       },
       select: { id: true },
     });
