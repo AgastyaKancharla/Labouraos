@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { StatusPill } from '../../../components/Badge';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
@@ -17,6 +17,7 @@ import { staffRoleLabel } from '../../../lib/format/staffRole';
  */
 export default function HrOnboarding() {
   const to = useScreenPath();
+  const navigate = useNavigate();
   const [list, setList] = useState<HrChecklistListKey>('onboarding');
   const query = useQuery({ queryKey: ['hr', 'checklists', list], queryFn: () => api.get<HrBoardResponse>('/hr/checklists', { query: { list } }) });
   const leaving = list === 'exit';
@@ -62,6 +63,7 @@ export default function HrOnboarding() {
         columns={columns}
         rows={query.data?.rows}
         rowKey={(r) => r.id}
+        onRowClick={(r) => navigate(to('HR-Person', { id: r.id }))}
         loading={query.isPending}
         error={query.isError ? query.error : undefined}
         onRetry={() => void query.refetch()}
