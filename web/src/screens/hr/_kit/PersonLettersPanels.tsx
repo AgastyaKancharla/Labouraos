@@ -8,7 +8,7 @@ import { DateField, MoneyField, SelectField, TextField } from '../../../componen
 import { useToast } from '../../../components/Toast';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
-import { openWithToken, postForm } from '../../finance/_kit/upload';
+import { downloadWithToken, openWithToken, postForm } from '../../finance/_kit/upload';
 import {
   POLICY_STATE_NAME,
   typedNamesIn,
@@ -121,9 +121,14 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
       header: 'PDF',
       cell: (r) =>
         r.canDownload ? (
-          <Button size="compact" variant="secondary" aria-label={`Open PDF of ${r.refNo}`} onClick={() => openWithToken(`/hr/letters/${r.id}/file`).catch((e) => toast.error(errorText(e)))}>
-            Open PDF
-          </Button>
+          <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+            <Button size="compact" variant="secondary" aria-label={`Open PDF of ${r.refNo}`} onClick={() => openWithToken(`/hr/letters/${r.id}/file`).catch((e) => toast.error(errorText(e)))}>
+              Open PDF
+            </Button>
+            <Button size="compact" aria-label={`Download PDF of ${r.refNo} to print`} onClick={() => downloadWithToken(`/hr/letters/${r.id}/file`, `${r.refNo}.pdf`).catch((e) => toast.error(errorText(e)))}>
+              Download to print
+            </Button>
+          </span>
         ) : (
           <span>Only the CEO can open this one</span>
         ),

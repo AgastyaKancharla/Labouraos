@@ -54,7 +54,22 @@ describe('HR-Letters', () => {
     expect(await screen.findByText('APPT-2026-000001')).toBeInTheDocument();
     expect(screen.getByText('Only the CEO can open this one')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Open PDF of APPT/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Download PDF of APPT/ })).toBeNull();
     expect(screen.queryByText(/₹|Rs\s?\d|salary|basic pay/i)).toBeNull();
+  });
+
+  it('a letter HR may open also has "Download to print" (owner, 16 Dec 2026)', async () => {
+    signInAs('hr');
+    mockApi({
+      'GET /hr/letter-templates': templates,
+      'GET /hr/people': people,
+      'GET /hr/people/p1/letters': { letters: [letter({ refNo: 'REL-2026-000002', title: 'Relieving letter', needsMoney: false, canDownload: true, text: 'Relieved' })] },
+    });
+    open();
+    await screen.findByRole('option', { name: /Deepa Nair/ });
+    await userEvent.selectOptions(screen.getByLabelText('Person'), 'p1');
+    expect(await screen.findByRole('button', { name: 'Open PDF of REL-2026-000002' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download PDF of REL-2026-000002 to print' })).toHaveTextContent('Download to print');
   });
 
   it('"Make offer letter" picks the offer letter, says the pay comes from the joiner, and sends no amount', async () => {
