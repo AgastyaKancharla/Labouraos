@@ -67,6 +67,46 @@ model PublicOtpSend {
   @@index([phoneHash, sentAt])
 }
 
+/// 13 Dec 2026 (NO_CODE_PROOF, owner decision): a phone number proved without a code. Either the person wrote to our WhatsApp
+/// first (method whatsapp_inbound, proofRef = Meta's message id) or an agent's own recorded call to that number was answered
+/// (method recorded_call, proofRef = the call record's id, written only from the TeleCMI report). Keyed hash of the number only.
+/// subjectType and subjectId are filled when the agent saves the record. See src/common/number-proof.
+model PhoneProof {
+  id          String   @id @default(uuid())
+  phoneHash   String
+  phoneLast4  String
+  /// whatsapp_inbound, recorded_call
+  method      String
+  proofRef    String
+  /// The agent whose answered call made the proof (recorded_call).
+  staffId     String?
+  /// When the message arrived, or when the call was answered.
+  provedAt    DateTime
+  /// job_seeker, business, referral (set when the record is saved)
+  subjectType String?
+  subjectId   String?
+  createdAt   DateTime @default(now())
+
+  @@unique([method, proofRef])
+  @@index([phoneHash, provedAt])
+  @@index([subjectType, subjectId])
+}
+
+/// 13 Dec 2026 (NO_CODE_PROOF): the "page pass" of a link page. The first browsers to open a link page with a number proof on file
+/// each get a random pass (only its hash is kept); at most 2 per link (WhatsApp's browser, then Chrome); a third is refused.
+model PublicLinkPass {
+  id          String   @id @default(uuid())
+  linkId      String
+  passHash    String
+  ipHash      String?
+  /// Short device text (the browser's own description, cut to 200 characters).
+  device      String?
+  createdAt   DateTime @default(now())
+
+  @@unique([linkId, passHash])
+  @@index([linkId])
+}
+
 model OtpSession {
   id                String    @id @default(uuid())
   requestId         String    @unique
@@ -2357,6 +2397,9 @@ model CallRecord {
   recordingStoragePath        String?
   recordingDeletedAt          DateTime?
   announcementPlayed          Boolean            @default(false)
+  /// 13 Dec 2026 (NO_CODE_PROOF): keyed hash of the number dialled, set when the call is placed, so an answered call by
+  /// this agent to a number can prove it (src/common/number-proof). Null on older calls and on calls placed with the setting off.
+  customerPhoneHash           String?
   agentOutcome                String?
   agentOutcomeReason          String?
   agentOutcomeAt              DateTime?
@@ -2374,6 +2417,7 @@ model CallRecord {
   @@index([staffId])
   @@index([staffId, createdAt])
   @@index([subjectType, subjectId])
+  @@index([staffId, customerPhoneHash, answeredAt])
 }
 
 model MessageLog {
@@ -2500,6 +2544,14 @@ model Consent {
   language              String // kn, hi, en
   method                String // sms_link, in_app, contract
   otpRequestId          String?
+  /// 13 Dec 2026 (NO_CODE_PROOF): how the number was proved when no code was typed (code, whatsapp_inbound, recorded_call, paper, app_pin),
+  /// the proof's reference (WhatsApp message id or call id), and the hashed IP and short device text of the page, the link page (PublicLink id) it was given on and the last 4 digits of the proved number. All null on older rows.
+  proofMethod           String?
+  proofRef              String?
+  proofIpHash           String?
+  proofDevice           String?
+  proofLinkId           String?
+  proofPhoneLast4       String?
   grantedAt             DateTime?
   withdrawnAt           DateTime?
   withdrawnMethod       String?
@@ -2530,9 +2582,17 @@ model BusinessAgreement {
   signedName             String
   signedPhone            String
   signedRole             String?
-  otpRequestId           String
+  /// Null when no code was typed (NO_CODE_PROOF): the proof columns below say how the number was proved.
+  otpRequestId           String?
   signedAt               DateTime
   documentStoragePath    String
+  /// 13 Dec 2026 (NO_CODE_PROOF): code, whatsapp_inbound, recorded_call, paper or app_pin; the proof's reference; hashed IP; short device text.
+  proofMethod            String?
+  proofRef               String?
+  proofIpHash            String?
+  proofDevice            String?
+  proofLinkId            String?
+  proofPhoneLast4        String?
   createdAt              DateTime @default(now())
 
   @@index([businessId, signedAt])
@@ -4139,6 +4199,14 @@ model LegalAcceptance {
   context       String
   method        String // sms_link, in_app
   otpRequestId  String?
+  /// 13 Dec 2026 (NO_CODE_PROOF): how the number was proved (code, whatsapp_inbound, recorded_call, paper, app_pin), the proof's
+  /// reference (WhatsApp message id or call id), the hashed IP and a short device text. All null on older rows.
+  proofMethod   String?
+  proofRef      String?
+  proofIpHash   String?
+  proofDevice   String?
+  proofLinkId   String?
+  proofPhoneLast4 String?
   /// The consent notice version the ticks were given under (job seekers).
   noticeVersion String?
   purposes      String[]          @default([])

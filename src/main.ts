@@ -11,6 +11,7 @@ import { assertDurableUploadStorage } from './common/storage/durable-storage';
 import { assertNoMockIdCheck } from './common/process/no-mock-id-check';
 import { assertNoPretendSmsOnLive } from './common/process/no-pretend-sms';
 import { assertNoPretendOtpOnLive } from './common/process/no-pretend-otp';
+import { assertNoCodeProofSafe } from './common/number-proof/no-code-proof';
 import { assertStoreReviewLoginSafe } from './common/otp/store-review-login';
 import { assertSafeRecipientsSafe } from './common/safe-recipients/safe-recipients';
 import { assertUidaiCertificatesPinned } from './modules/aadhaar-qr/uidai-certificates';
@@ -24,6 +25,7 @@ export async function bootstrap() {
   assertNoMockIdCheck();
   assertNoPretendSmsOnLive();
   assertNoPretendOtpOnLive();
+  assertNoCodeProofSafe();
   assertStoreReviewLoginSafe();
   assertSafeRecipientsSafe();
   assertUidaiCertificatesPinned();
