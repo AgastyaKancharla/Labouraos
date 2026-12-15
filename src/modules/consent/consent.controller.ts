@@ -31,6 +31,7 @@ import { publicPageLink, wantsHtml } from '../../common/public-pages';
 import { PRINTABLE_PAGE_CSP, withPrintButton } from '../../common/printable-page';
 import { Public } from '../../common/rbac/public.decorator';
 import { withoutLinkToken } from '../../common/public-link-response';
+import { pageContextFrom } from '../../common/page-gate/page-gate.service';
 
 type AuthenticatedRequest = Request & { user: JwtPayload };
 
@@ -92,6 +93,7 @@ export class ConsentController {
     @Query('requestId') requestId: string | undefined,
     @Headers('accept') accept: string | undefined,
     @Res({ passthrough: true }) res: Response,
+    @Req() req?: Request,
   ) {
     // Links already sent by SMS open the new phone pages (/p/...) in a browser.
     if (wantsHtml(accept)) {
@@ -101,16 +103,16 @@ export class ConsentController {
         return;
       }
     }
-    const details = await this.consentLinkService.getTokenDetails(token, requestId);
+    const details = await this.consentLinkService.getTokenDetails(token, requestId, pageContextFrom(req));
 
     if (wantsHtml(accept) && details.subjectType === 'referral') {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       // Only reached when the new page could not be chosen; before the code it names nobody.
       return renderReferralTermsPageHtml(
         token,
-        details.otpRequired ? '' : details.partnerName,
+        'partnerName' in details ? details.partnerName : '',
         details.maskedPhone,
-        details.otpRequired ? '' : details.termsHtml,
+        'termsHtml' in details ? details.termsHtml : '',
       );
     }
 
@@ -166,8 +168,8 @@ export class ConsentController {
    */
   @Post('submit')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
-  async submitConsent(@Body() body: SubmitConsentDto) {
-    return this.consentLinkService.submitConsent(body);
+  async submitConsent(@Body() body: SubmitConsentDto, @Req() req?: Request) {
+    return this.consentLinkService.submitConsent(body, pageContextFrom(req));
   }
 
   /**
@@ -252,7 +254,7 @@ export class ConsentController {
   /** "We've updated our terms": accept the current version on the job seeker's or partner's link (rev 176). */
   @Post('reconsent')
   @Public('token page: the job seeker or partner accepts the updated terms with the link token and their OTP')
-  async submitReconsent(@Body() body: SubmitConsentDto) {
-    return this.consentLinkService.submitReconsent(body);
+  async submitReconsent(@Body() body: SubmitConsentDto, @Req() req?: Request) {
+    return this.consentLinkService.submitReconsent(body, pageContextFrom(req));
   }
 }

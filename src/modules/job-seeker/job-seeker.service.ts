@@ -1,3 +1,4 @@
+import type { TickProof } from '../../common/page-gate/page-gate.service';
 import { staffPartlyVerifiedOf } from '../aadhaar-qr/aadhaar-review';
 import { SYSTEM_ACTOR_ID } from '../../common/audit/system-actor';
 import { PRODUCT_LANGUAGE, productLanguage } from '../../common/language/english-only';
@@ -625,7 +626,7 @@ export class JobSeekerService {
   async acceptTermsAndCreatePayment(
     jobSeekerId: string,
     acceptTerms: unknown,
-    options: { language?: string; otpRequestId?: string | null; method?: string } = {},
+    options: { language?: string; otpRequestId?: string | null; method?: string; proof?: TickProof | null } = {},
   ) {
     if (acceptTerms !== true) throw new BadRequestException('Tick to agree to the terms before paying');
     await this.assertTermsCurrent(jobSeekerId);
@@ -649,6 +650,7 @@ export class JobSeekerService {
       await this.legalDocuments.recordAcceptance({
         subjectType: 'job_seeker', subjectId: jobSeekerId, rendered, context: 'payment_terms',
         method: options.method ?? 'sms_link', otpRequestId: options.otpRequestId ?? null,
+        proof: options.proof ?? null,
         purposes: ['guarantee_terms'], acceptedAt: now,
       });
     }

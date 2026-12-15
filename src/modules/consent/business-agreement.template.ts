@@ -1,5 +1,6 @@
 import { escapeHtml } from '../legal/legal-markdown';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
+import { proofLabel } from '../../common/number-proof/proof-methods';
 
 /**
  * The Business Hiring Agreement (S1, Master Guide rev 176): the FULL v1.1 text
@@ -25,7 +26,9 @@ export interface AgreementAcceptanceRecord {
   signedName: string;
   signedRole: string;
   maskedPhone: string;
-  otpRequestId: string;
+  /** The code request's id; null when no code was typed (NO_CODE_PROOF), and then `proofMethod` says how the number was proved. */
+  otpRequestId: string | null;
+  proofMethod?: string | null;
   signedAtIst: string;
   version: string;
   language: AgreementLanguage;
@@ -37,7 +40,7 @@ export interface AgreementAcceptanceRecord {
 const RECORD_LABELS: Record<AgreementLanguage, Record<string, string>> = {
   en: {
     title: 'Acceptance record (filled in by the system)', business: 'Business', code: 'Laboura ID (BZ-)', branches: 'Branches covered', all: 'All branches',
-    name: 'Contact person name', role: 'Role', mobile: 'Verified mobile', otp: 'OTP reference', at: 'Date and time (IST)', version: 'Agreement version',
+    name: 'Contact person name', role: 'Role', mobile: 'Verified mobile', mobileProved: 'Mobile number', otp: 'OTP reference', proof: 'How the number was proved', at: 'Date and time (IST)', version: 'Agreement version',
     language: 'Language', ticks: 'Ticks', onboarded: 'Onboarded by (field agent staff code)', billing: 'Billing email (copy sent to)',
   },
 };
@@ -56,8 +59,10 @@ export function renderSignedAgreementDocument(termsHtml: string, record?: Agreem
     [l.branches, l.all],
     [l.name, record.signedName],
     [l.role, record.signedRole],
-    [l.mobile, record.maskedPhone],
-    [l.otp, record.otpRequestId],
+    // With no code typed the copy never says OTP or "verified": it says how the number was proved, in the honest words.
+    ...(record.otpRequestId
+      ? ([[l.mobile, record.maskedPhone], [l.otp, record.otpRequestId]] as [string, string][])
+      : ([[l.mobileProved, record.maskedPhone], [l.proof, proofLabel(record.proofMethod)]] as [string, string][])),
     [l.at, record.signedAtIst],
     [l.version, record.version],
     [l.language, record.language],

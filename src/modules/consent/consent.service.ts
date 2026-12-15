@@ -6,6 +6,7 @@ import { ConsentClock } from './consent-clock';
 import { REQUIRED_CONSENT_PURPOSES_BY_SUBJECT } from './consent.constants';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
 import { AuditService } from '../../common/audit/audit.service';
+import type { TickProof } from '../../common/page-gate/page-gate.service';
 
 export interface GrantConsentDto {
   subjectType: string;
@@ -15,6 +16,8 @@ export interface GrantConsentDto {
   language: string;
   method: string;
   otpRequestId?: string | null;
+  /** NO_CODE_PROOF: how the number was proved when no code was typed (saved on the consent row). Absent: as before. */
+  proof?: TickProof | null;
 }
 
 export interface WithdrawConsentDto {
@@ -59,8 +62,23 @@ export class ConsentService {
         where: { id },
         data: { granted: true, language: dto.language, method: dto.method, otpRequestId: dto.otpRequestId ?? null, grantedAt: now },
       });
+    // NO_CODE_PROOF: the proof of the number goes on the row that was just granted (written out field by field).
+    const withProof = async (row: Awaited<ReturnType<typeof grantRow>>) => {
+      if (!dto.proof) return row;
+      return client.consent.update({
+        where: { id: row.id },
+        data: {
+          proofMethod: dto.proof.method,
+          proofRef: dto.proof.ref,
+          proofLinkId: dto.proof.linkId,
+          proofPhoneLast4: dto.proof.phoneLast4,
+          proofIpHash: dto.proof.ipHash,
+          proofDevice: dto.proof.device,
+        },
+      });
+    };
     const existing = await current();
-    if (existing) return existing.granted && existing.grantedAt ? existing : grantRow(existing.id);
+    if (existing) return existing.granted && existing.grantedAt ? existing : withProof(await grantRow(existing.id));
 
     // Given again after an agent withdrew it on a call: the withdrawal stays in its own row; the audit log says so.
     const previous = await client.consent.findFirst({
@@ -92,7 +110,7 @@ export class ConsentService {
     // Ours, or the one a request at the same moment stored.
     const row = await current();
     if (!row) throw new Error('Consent could not be recorded');
-    return row.granted && row.grantedAt ? row : grantRow(row.id);
+    return withProof(row.granted && row.grantedAt ? row : await grantRow(row.id));
   }
 
   /**
