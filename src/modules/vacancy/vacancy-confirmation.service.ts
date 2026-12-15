@@ -24,11 +24,17 @@ import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { NotificationService } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { VACANCY_PENDING_TL_CHECK, vacancyCheckReasons } from './vacancy-tl-check';
+import { linkTargetPhone, noCodeGateOn, noCodeProofOn } from '../../common/number-proof';
+import { normaliseIndianMobile } from '../../common/phone/indian-mobile';
+import { pageGateAnswerBody, PageGateService, PageRequestContext, TickProof } from '../../common/page-gate/page-gate.service';
+import { RECORDED_CALL_NOTE_MAX_LENGTH, RECORDED_CALL_NOTE_MIN_LENGTH, callCoversEdit, vacancyDetailsHash } from './vacancy-recorded-call';
 
 /** A vacancy may only be matched, introduced or interviewed for once it is `open`. */
 export const UNCONFIRMED_VACANCY_STATUSES = ['draft', 'awaiting_confirmation'] as const;
 // in_app: the contact person confirmed in the Laboura app with a fresh OTP on their own verified mobile (customer app, C8).
-export const VACANCY_CONFIRMATION_METHODS = ['code_on_call', 'code_on_visit', 'sms_link', 'in_app'] as const;
+// NO_CODE_PROOF (13 Dec 2026), no code typed: recorded_call = the agent's own answered call, details read out, his note;
+// link_proved = the contact person's tick on his link page, his number proved (their "Hi" or a recorded call).
+export const VACANCY_CONFIRMATION_METHODS = ['code_on_call', 'code_on_visit', 'sms_link', 'in_app', 'recorded_call', 'link_proved'] as const;
 export type VacancyConfirmationMethod = (typeof VACANCY_CONFIRMATION_METHODS)[number];
 
 const LINK_VALID_HOURS = 48;
@@ -39,6 +45,19 @@ export const MAX_VACANCY_BATCH = 10;
 export interface ConfirmationActor {
   id: string;
   role: string;
+}
+
+/** What a confirmation without a code keeps with the vacancy (NO_CODE_PROOF). */
+interface ConfirmationRecord {
+  callRecordId?: string | null;
+  note?: string | null;
+  detailsHash?: string | null;
+  proof?: TickProof | null;
+}
+
+/** True when number proof (not a code) decides vacancy confirmation. Always false with NO_CODE_PROOF=off. */
+function noCodeGateOnVacancy(): boolean {
+  return noCodeGateOn('vacancy');
 }
 
 export interface VacancyContact {
@@ -93,6 +112,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     @Optional() private readonly customerNotifications?: CustomerNotificationHooks,
     @Optional() private readonly reviewFlags?: ReviewFlagService,
     @Optional() private readonly notifications?: NotificationService,
+    @Optional() private readonly pageGate?: PageGateService,
   ) {}
 
   /**
@@ -281,9 +301,12 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
   /** The agent types the code the contact person reads out on the call or at the visit. */
   async confirmWithCode(
     vacancyRef: string,
-    body: { otpRequestId?: string; code?: string; method?: string; acceptBelowMinimum?: unknown },
+    body: { otpRequestId?: string; code?: string; method?: string; acceptBelowMinimum?: unknown; note?: unknown; callRecordId?: unknown },
     actor: ConfirmationActor,
   ) {
+    // NO_CODE_PROOF=on (vacancy gate): "recorded_call" needs no code, only the agent's own answered call and his note.
+    // With the setting off this branch never runs and the method is refused below exactly as before.
+    if (body.method === 'recorded_call' && noCodeGateOnVacancy()) return this.confirmOnRecordedCall(vacancyRef, body, actor);
     const method = body.method ?? 'code_on_call';
     if (method !== 'code_on_call' && method !== 'code_on_visit') {
       throw new BadRequestException('method must be code_on_call or code_on_visit');
@@ -303,6 +326,64 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
       throw new BadRequestException("This code was not sent to the vacancy's contact person for these details. Send a new code.");
     }
     return this.markConfirmed(vacancy, contact, method, actor.id, undefined, round, body.acceptBelowMinimum === true);
+  }
+
+  /**
+   * NO_CODE_PROOF: the owner said yes on the agent's OWN answered call to this business, after the vacancy's last edit, with the
+   * details read out. Refused (403) without such a call; the call id, a fingerprint of the details and the agent's note are
+   * kept with the vacancy. No code, none recorded.
+   */
+  private async confirmOnRecordedCall(
+    vacancyRef: string,
+    body: { acceptBelowMinimum?: unknown; note?: unknown; callRecordId?: unknown },
+    actor: ConfirmationActor,
+  ) {
+    const vacancy = await this.loadForConfirmation(vacancyRef);
+    if (vacancy.status !== 'awaiting_confirmation') {
+      throw new BadRequestException(`This vacancy is not awaiting confirmation (it is ${vacancy.status})`);
+    }
+    this.requireOwnerAccepted([vacancy], body.acceptBelowMinimum);
+    const note = typeof body.note === 'string' ? body.note.trim().slice(0, RECORDED_CALL_NOTE_MAX_LENGTH) : '';
+    if (note.length < RECORDED_CALL_NOTE_MIN_LENGTH) {
+      throw new BadRequestException('Write what the owner told you on the call (a note is required)');
+    }
+    const contact = this.contactOf(vacancy);
+    // M2-R1: the round the call is checked against; the confirm below holds only if it is still current.
+    const round = await this.currentRound(vacancy.id);
+    const call = await this.ownAnsweredCall(vacancy, actor, body.callRecordId, round);
+    return this.markConfirmed(vacancy, contact, 'recorded_call', actor.id, undefined, round, body.acceptBelowMinimum === true, {
+      callRecordId: call.id,
+      note,
+      detailsHash: vacancyDetailsHash(this.detailsFor(vacancy)),
+    });
+  }
+
+  /** When the vacancy's details were last changed: the later of its current round starting and its last write. */
+  private async lastEditAt(vacancy: { id: string; updatedAt: Date }, round: string): Promise<Date> {
+    const started = round === 'first'
+      ? null
+      : await this.prisma.statusHistory.findUnique({ where: { id: round }, select: { changedAt: true } });
+    return started && started.changedAt.getTime() > vacancy.updatedAt.getTime() ? started.changedAt : vacancy.updatedAt;
+  }
+
+  /** The agent's own answered call to this business that came after the last edit (his latest, or the one he names). */
+  private async ownAnsweredCall(vacancy: { id: string; businessId: string; updatedAt: Date }, actor: ConfirmationActor, callRecordId: unknown, round: string) {
+    const refusal = new ForbiddenException('Record it on your own answered call to this business, after the vacancy details were last changed, with the details read out');
+    const now = new Date();
+    const lastEditAt = await this.lastEditAt(vacancy, round);
+    const wanted = typeof callRecordId === 'string' && callRecordId ? callRecordId : null;
+    const candidates = wanted
+      ? [await this.prisma.callRecord.findUnique({ where: { id: wanted } })]
+      : await this.prisma.callRecord.findMany({
+        where: { staffId: actor.id, subjectType: 'business', subjectId: vacancy.businessId, answered: true },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      });
+    const call = candidates.find((c) => c
+      && c.staffId === actor.id && c.subjectType === 'business' && c.subjectId === vacancy.businessId && c.answered
+      && callCoversEdit(c, lastEditAt, now));
+    if (!call) throw refusal;
+    return call;
   }
 
   /**
@@ -438,6 +519,9 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
       throw new BadRequestException(`Only a vacancy awaiting confirmation can be sent a link (this one is ${vacancy.status})`);
     }
     const contact = this.contactOf(vacancy);
+    // NO_CODE_PROOF (owner NEW RULE): the link goes to the contact person's WhatsApp number when one is set, and the proof of
+    // the number is checked for that same number. Off: the contact's phone, exactly as before.
+    const linkPhone = await this.linkPhoneFor(vacancy, contact);
     const now = new Date();
     await this.publicLinks.revokeActive('vacancy_confirm', 'vacancy', vacancy.id, now);
     const expiresAt = new Date(now.getTime() + LINK_VALID_HOURS * 60 * 60 * 1000);
@@ -445,7 +529,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
       purpose: 'vacancy_confirm',
       subjectType: 'vacancy',
       subjectId: vacancy.id,
-      phone: contact.phone,
+      phone: linkPhone,
       language: contact.language,
       expiresAt,
       createdByStaffId: actor.id,
@@ -459,7 +543,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
       subjectId: vacancy.businessId,
       relatedType: 'vacancy',
       relatedId: vacancy.id,
-      recipientPhone: contact.phone,
+      recipientPhone: linkPhone,
       // Rev 192 fix S3: the owner's phone page (P07-VacancyConfirm), like the agreement link.
       variables: { link: publicPageLink('vacancyConfirm', token), ...this.messageDetailsFor(vacancy) },
     });
@@ -468,11 +552,22 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
       action: 'vacancy.confirmation_link_sent',
       entityType: 'vacancy',
       entityCode: vacancy.code,
-      after: { expiresAt: expiresAt.toISOString(), sentToLast4: last4(contact.phone) },
+      after: { expiresAt: expiresAt.toISOString(), sentToLast4: last4(linkPhone) },
       changedFields: ['confirmationLink'],
       city: vacancy.city,
     });
-    return { success: true, expiresAt, sentToLast4: last4(contact.phone), sentBy: sent.channel };
+    return { success: true, expiresAt, sentToLast4: last4(linkPhone), sentBy: sent.channel };
+  }
+
+  /** The number a vacancy link goes to: the contact's phone (off), or their WhatsApp number when set (NO_CODE_PROOF=on). */
+  private async linkPhoneFor(
+    vacancy: { businessId: string; branch: { contactWhatsAppPhone: string | null } | null },
+    contact: VacancyContact,
+  ): Promise<string> {
+    if (!noCodeProofOn()) return contact.phone;
+    if (vacancy.branch) return normaliseIndianMobile(vacancy.branch.contactWhatsAppPhone ?? contact.phone) ?? contact.phone;
+    const target = await linkTargetPhone(this.prisma, 'business', vacancy.businessId);
+    return target?.phone ?? normaliseIndianMobile(contact.phone) ?? contact.phone;
   }
 
   private async requireLink(token: string) {
@@ -488,10 +583,25 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
    * The phone page (P07-VacancyConfirm) shows role, how many people, salary range, shift, start date and
    * the business name, in English (rev 193).
    */
-  async linkDetails(token: string) {
+  async linkDetails(token: string, ctx: PageRequestContext = {}) {
     const link = await this.requireLink(token);
     const vacancy = await this.loadForConfirmation(link.subjectId);
+    // NO_CODE_PROOF: the page gate decides. Closed: nothing about the vacancy, only the masked number and what to do next.
+    const gated = this.pageGate && this.pageGate.on('vacancy')
+      ? await this.pageGate.admit(this.gateLinkOf(link, vacancy), 'vacancy', ctx)
+      : null;
+    if (gated && !gated.open) {
+      return {
+        pageClosed: true as const,
+        pageGate: pageGateAnswerBody(gated),
+        sentToLast4: last4(link.phone!),
+        maskedPhone: `******${last4(link.phone!)}`,
+        expiresAt: link.expiresAt,
+        preferredLanguage: PRODUCT_LANGUAGE,
+      };
+    }
     return {
+      ...(gated ? { pageGate: pageGateAnswerBody(gated) } : {}),
       vacancyCode: vacancy.code,
       status: vacancy.status,
       sentToLast4: last4(link.phone!),
@@ -547,6 +657,11 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     return { reported: true, agentTold: staff.length > 0 };
   }
 
+  /** The page gate's view of a vacancy link: a vacancy link is admitted as its business (ProofSubject), at the vacancy gate. */
+  private gateLinkOf(link: { id: string; phone: string | null }, vacancy: { businessId: string }) {
+    return { id: link.id, phone: link.phone, subjectType: 'business' as const, subjectId: vacancy.businessId };
+  }
+
   async sendLinkOtp(token: string, otpRequestId?: string, channel?: 'whatsapp' | 'sms') {
     const link = await this.requireLink(token);
     // Every public "Send code" costs an SMS: limited per link and per phone on the server,
@@ -573,8 +688,11 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     token: string,
     body: { otpRequestId?: string; code?: string; acceptBelowMinimum?: unknown },
     context: { userAgent?: string; ipHash?: string } = {},
+    page: PageRequestContext = {},
   ) {
-    if (!body.otpRequestId || !body.code) throw new BadRequestException('otpRequestId and code are required');
+    // NO_CODE_PROOF: no code is asked at all (the number proof on file and the open page gate replace it).
+    const gated = this.pageGate?.on('vacancy') === true;
+    if (!gated && (!body.otpRequestId || !body.code)) throw new BadRequestException('otpRequestId and code are required');
     const link = await this.requireLink(token);
     const vacancy = await this.loadForConfirmation(link.subjectId);
     if (vacancy.status !== 'awaiting_confirmation') {
@@ -586,14 +704,18 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     if (typeof round !== 'string') {
       throw new BadRequestException('This confirmation link is out of date. Ask Laboura for a new link.');
     }
-    const valid = await this.otpService.verifyOtp(body.otpRequestId, body.code);
-    if (!valid) throw new BadRequestException('Wrong or expired code');
-    if (!(await this.otpService.consumeVerifiedForPage(body.otpRequestId, link.phone!, token))) {
-      throw new BadRequestException('This code was not sent to the number this link was sent to');
+    const proof = gated ? await this.pageGate!.proofForTick(this.gateLinkOf(link, vacancy), 'vacancy', page) : null;
+    if (!proof) {
+      const valid = await this.otpService.verifyOtp(body.otpRequestId!, body.code!);
+      if (!valid) throw new BadRequestException('Wrong or expired code');
+      if (!(await this.otpService.consumeVerifiedForPage(body.otpRequestId!, link.phone!, token))) {
+        throw new BadRequestException('This code was not sent to the number this link was sent to');
+      }
     }
     await this.publicLinks.markUsed(token, new Date(), context);
     const contact = this.contactOf(vacancy);
-    return this.markConfirmed(vacancy, contact, 'sms_link', null, undefined, round, body.acceptBelowMinimum === true);
+    return this.markConfirmed(vacancy, contact, proof ? 'link_proved' : 'sms_link', null, undefined, round, body.acceptBelowMinimum === true,
+      proof ? { proof, detailsHash: vacancyDetailsHash(this.detailsFor(vacancy)) } : null);
   }
 
   /**
@@ -624,6 +746,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     auditActorId: string | undefined,
     expectedRound: string,
     ownerAcceptedBelowMinimum = false,
+    record: ConfirmationRecord | null = null,
   ) {
     const now = new Date();
     const acceptedBelow = vacancy.belowLegalMinimum === true && ownerAcceptedBelowMinimum;
@@ -662,6 +785,14 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
           confirmedByRole: contact.role,
           confirmedPhoneLast4: last4(contact.phone),
           confirmationRecordedByStaffId: recordedByStaffId,
+          confirmationCallRecordId: record?.callRecordId ?? null,
+          confirmationNote: record?.note ?? null,
+          confirmationDetailsHash: record?.detailsHash ?? null,
+          confirmationProofMethod: record?.proof?.method ?? null,
+          confirmationProofRef: record?.proof?.ref ?? null,
+          confirmationLinkId: record?.proof?.linkId ?? null,
+          confirmationIpHash: record?.proof?.ipHash ?? null,
+          confirmationDevice: record?.proof?.device ?? null,
         },
       });
       if (changed.count !== 1) {
@@ -689,6 +820,9 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
         confirmationMethod: method,
         confirmedByRole: contact.role,
         confirmedPhoneLast4: last4(contact.phone),
+        // Ids and field names only (never the agent's note): the call, how the number was proved, which link.
+        ...(record?.callRecordId ? { confirmationCallRecordId: record.callRecordId, confirmationDetailsHash: record.detailsHash ?? null } : {}),
+        ...(record?.proof ? { proofMethod: record.proof.method, proofRef: record.proof.ref, linkId: record.proof.linkId } : {}),
         ...(acceptedBelow ? { ownerAcceptedBelowMinimum: true, legalMinimumPaise: vacancy.legalMinimumPaise } : {}),
       },
       changedFields: ['status', 'confirmedAt', 'confirmationMethod'],

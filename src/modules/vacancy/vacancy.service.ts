@@ -234,6 +234,15 @@ export class VacancyService {
         confirmedByRole: null,
         confirmedPhoneLast4: null,
         confirmationRecordedByStaffId: null,
+        // NO_CODE_PROOF: the recorded call, note and link proof of the old confirmation do not carry over to the edited details.
+        confirmationCallRecordId: null,
+        confirmationNote: null,
+        confirmationDetailsHash: null,
+        confirmationProofMethod: null,
+        confirmationProofRef: null,
+        confirmationLinkId: null,
+        confirmationIpHash: null,
+        confirmationDevice: null,
       });
     }
 
