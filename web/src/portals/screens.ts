@@ -47,7 +47,6 @@ export const ceoScreens: readonly ScreenDef[] = [
   { id: 'C-CallCenter', path: 'call-center', title: 'screen.C-CallCenter' },
   // WhatsApp inbox for seniors (owner decision 1 Dec): the call agent's CA18 screen, every chat (CEO) or the own tree plus unassigned.
   { id: 'CA18-WhatsApp', path: 'whatsapp', title: 'screen.CA18-WhatsApp' },
-  { id: 'CA19-Call', path: 'call', title: 'screen.CA19-Call' },
   { id: 'C-FieldOps', path: 'field-ops', title: 'screen.C-FieldOps' },
   { id: 'C-Team-Attendance', path: 'attendance', title: 'screen.C-Team-Attendance' },
   { id: 'C-Att-Live', path: 'attendance/live', title: 'screen.C-Att-Live' },

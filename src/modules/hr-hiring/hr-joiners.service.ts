@@ -115,7 +115,7 @@ export class HrJoinersService {
   }
 
   /** HR and the CEO both see the two pay figures of a joiner (owner decision 12 Dec 2026); nobody else reaches these routes. */
-  private view(r: JoinerRow, names: Map<string, string>, waitingIds: ReadonlySet<string> = new Set()) {
+  private view(r: JoinerRow, names: Map<string, string>, waitingIds: ReadonlySet<string> = new Set(), notSignedIn: ReadonlySet<string> = new Set()) {
     const bossId = r.reportsToId ?? r.teamLeadId;
     const payReady = r.probationPaise !== null && r.confirmedPaise !== null;
     return {
@@ -143,6 +143,8 @@ export class HrJoinersService {
       loginCreatedByStaffId: r.loginCreatedByStaffId,
       loginCreatedByName: r.loginCreatedByStaffId ? (names.get(r.loginCreatedByStaffId) ?? null) : null,
       loginCreatedAt: r.loginCreatedAt ? r.loginCreatedAt.toISOString() : null,
+      // The login is made but the person has not finished the first sign-in yet: HR may give a new temporary password.
+      waitingForFirstSignIn: r.staffId !== null && notSignedIn.has(r.staffId),
       paySet: r.paySet,
       // True once probation is confirmed and the CEO has not applied the confirmed pay yet.
       confirmedPayWaiting: waitingIds.has(r.id),
@@ -152,7 +154,15 @@ export class HrJoinersService {
   }
 
   private async viewOne(r: JoinerRow) {
-    return this.view(r, await this.names([r]), await this.waitingIds());
+    return this.view(r, await this.names([r]), await this.waitingIds(), await this.notSignedInIds([r]));
+  }
+
+  /** Of these rows' logins, the people who have not finished their first sign-in yet ("Not signed in yet"). */
+  private async notSignedInIds(rows: JoinerRow[]): Promise<Set<string>> {
+    const ids = rows.flatMap((r) => (r.staffId ? [r.staffId] : []));
+    if (!ids.length) return new Set();
+    const found = await this.prisma.staff.findMany({ where: { id: { in: ids }, status: 'pending_invite' }, select: { id: true } });
+    return new Set(found.map((f) => f.id));
   }
 
   /** Of these requests, the ids whose confirmed pay is waiting (see `pendingConfirmedPay`). */
@@ -212,7 +222,8 @@ export class HrJoinersService {
     const rows = await this.prisma.hrJoinerRequest.findMany({ where: { status }, orderBy: { createdAt: 'desc' }, take: MAX_JOINER_ROWS });
     const names = await this.names(rows);
     const waiting = await this.waitingIds();
-    return { total: rows.length, rows: rows.map((r) => this.view(r, names, waiting)) };
+    const notSignedIn = await this.notSignedInIds(rows);
+    return { total: rows.length, rows: rows.map((r) => this.view(r, names, waiting, notSignedIn)) };
   }
 
   /** The people a joiner of this role can report to (the boss picker): Team Leads for agents, Managers for Team Leads and auditors, the CEO for Manager and Finance. */
@@ -424,6 +435,30 @@ export class HrJoinersService {
       signIn: created.signIn,
       paySet,
       payPending: needsPay && !paySet,
+    };
+  }
+
+  /**
+   * A new temporary password for a joiner whose login is made but who has not signed in yet (the first one was lost
+   * or ran out after 72 hours). HR or the CEO, for the roles they may make logins for; never after the first sign-in
+   * (then it is a reset, which stays with the Team Lead, Manager or CEO). Shown once, like the first one.
+   */
+  async newTempPassword(id: string, actor: Actor, now: Date = new Date()) {
+    this.assertActor(actor);
+    const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('Joiner request not found');
+    this.assertMayHandle(r.role, actor);
+    if (r.status !== JOINER_STATUS.loginCreated || !r.staffId) throw new ConflictException('Make the login first');
+    const caller: JwtPayload = { sub: actor.id, role: actor.role, email: actor.email ?? null, code: actor.code ?? '' };
+    const issued = await this.staff.issueNewJoinerTempPassword(r.staffId, caller, now);
+    await this.audit.log({ actorId: actor.id, action: 'hr.joiner_temp_password', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['tempPassword'] });
+    return {
+      staff: { id: issued.staff.id, code: issued.staff.code, name: issued.staff.name, role: issued.staff.role },
+      tempPassword: issued.tempPassword,
+      tempPasswordExpiresAt: issued.tempPasswordExpiresAt,
+      signIn: issued.signIn,
+      paySet: r.paySet,
+      payPending: false,
     };
   }
 }

@@ -10,6 +10,29 @@ const bosses = (bossRole: string, rows: Array<{ id: string; name: string }>) => 
 const login = { staff: { id: 's1', code: 'CA-9', name: 'Ravi Kumar', role: 'call_agent' }, tempPassword: 'Temp-Pass-123', tempPasswordExpiresAt: '2026-12-12T00:00:00Z', paySet: true, payPending: false };
 
 describe('Add a joiner screens', () => {
+  it('HR gives a new temporary password to a joiner who has not signed in yet, and only then (15 Dec 2026)', async () => {
+    signInAs('hr');
+    const api = mockApi({
+      'GET /hr/joiners': {
+        rows: [
+          row({ id: 'j1', status: 'login_created', staffId: 's1', paySet: true, waitingForFirstSignIn: true }),
+          row({ id: 'j2', name: 'Anil Rao', status: 'login_created', staffId: 's2', paySet: true, waitingForFirstSignIn: false }),
+        ],
+      },
+      'GET /hr/hiring/candidates': { rows: [] },
+      'GET /hr/joiners/bosses': bosses('team_lead', [{ id: 't1', name: 'Team Lead One' }]),
+      'POST /hr/joiners/j1/new-temp-password': { ...login, tempPassword: 'NEW2-PASS' },
+    });
+    renderScreen(<HrJoiners />, { portal: 'hr', path: '/hr/joiners' });
+    await userEvent.click(await screen.findByRole('button', { name: 'New temporary password for Ravi Kumar' }));
+    expect(await screen.findByTestId('temp-password')).toHaveTextContent('NEW2-PASS');
+    expect(screen.getByText('New temporary password for Ravi Kumar')).toBeInTheDocument();
+    expect(screen.getByText(/earlier temporary password no longer works/)).toBeInTheDocument();
+    expect(api.calls('POST /hr/joiners/j1/new-temp-password')).toHaveLength(1);
+    // Someone who has already signed in gets no such button: a reset is their Team Lead's, Manager's or the CEO's.
+    expect(screen.queryByRole('button', { name: 'New temporary password for Anil Rao' })).toBeNull();
+  });
+
   it('HR sees the pay and who added each joiner, and makes the login once, seeing the temporary password', async () => {
     signInAs('hr');
     const api = mockApi({
