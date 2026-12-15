@@ -561,6 +561,14 @@ describe('HR letters and policy sign-off (HR wave 3)', () => {
       expect(list.body.letters.find((l: { id: string }) => l.id === res.body.id)).toMatchObject({ canDownload: true });
     });
 
+    it('splits the pay the same way as the payslip where a letter shows the parts (basic 50%, house rent 20%, the rest other)', async () => {
+      // Version 1 of the offer shows basic, house rent allowance and other; version 2 (lawyer-approved) shows only the gross.
+      const v1 = await request(server()).post(url('caller', '/letters/preview')).set(as('hr')).send({ templateKey: 'offer_letter', templateVersion: 1, inputs }).expect(201);
+      expect(v1.body.text).toMatch(/Basic pay \(not less than 50% of gross\) \| Rs 7,500 \| Rs 9,000/);
+      expect(v1.body.text).toMatch(/House rent allowance \| Rs 3,000 \| Rs 3,600/);
+      expect(v1.body.text).toMatch(/Other allowance \| Rs 4,500 \| Rs 5,400/);
+    });
+
     it('makes the appointment letter the same way, and the audit row names HR and holds no amount', async () => {
       const res = await request(server()).post(url('caller', '/letters')).set(as('hr')).send({ templateKey: 'appointment_letter' }).expect(201);
       expect(res.body.refNo).toMatch(/^APPT-/);

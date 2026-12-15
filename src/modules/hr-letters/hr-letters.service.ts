@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DEFAULT_NOTICE_DAYS } from '../hr/hr-defaults';
+import { earningsSplit } from '../finance/payroll-rules';
 import { decryptHrValue } from '../hr/hr-pii';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
@@ -235,16 +236,17 @@ export class HrLettersService {
   }
 
   /**
-   * The pay HR's offer or appointment letter carries, from the joiner request. Basic is half of the gross, rounded up to a
-   * whole rupee (the letter says basic is not less than 50% of gross), no house rent allowance, the rest "other".
+   * The pay HR's offer or appointment letter carries, from the joiner request. Where a letter shows the pay in parts, it uses
+   * the same split as the payslip (`earningsSplit`: basic 50%, house rent allowance 20%, the rest "other"), so the letter and
+   * the payslip never disagree (owner, 15 Dec 2026). The lawyer-approved letters (version 2) show only the gross amounts.
    */
   private async joinerPay(staffId: string): Promise<PayInput> {
     const request = await this.joinerRequestOf(staffId);
     if (!request) throw new ConflictException('HR makes the offer and appointment letters only for a person who has a joiner request');
     if (request.probationPaise === null || request.confirmedPaise === null) throw new ConflictException('Pay not set on the joiner yet');
     const phase = (gross: number) => {
-      const basicPaise = Math.ceil(gross / 2 / 100) * 100;
-      return { basicPaise, hraPaise: 0, otherPaise: gross - basicPaise };
+      const { basicPaise, hraPaise, specialPaise } = earningsSplit(gross);
+      return { basicPaise, hraPaise, otherPaise: specialPaise };
     };
     return { probation: phase(request.probationPaise), confirmed: phase(request.confirmedPaise) };
   }
