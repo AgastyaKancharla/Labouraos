@@ -66,8 +66,8 @@ const ITEMS: readonly ItemDef[] = [
   { key: 'experience_letter', label: 'Experience letter', group: 'education', source: 'document', need: ['C', 'C', 'R', 'R', 'R'] },
   { key: 'reference_check', label: 'Reference from a past manager (note only "OK" or "not OK")', group: 'education', source: 'document', need: ['-', 'C', 'R', 'R', 'R'] },
   // PF, ESI, gratuity and tax papers (pre-joining plan A3, 15 Dec 2026). The Aadhaar number must be covered before scanning.
-  { key: 'pf_form_11', label: 'PF Form 11 (Aadhaar masked)', group: 'statutory', source: 'document', need: R5, hint: COVER_AADHAAR_HINT },
-  { key: 'pf_form_2', label: 'PF and pension nomination (Form 2)', group: 'statutory', source: 'document', need: R5, hint: COVER_AADHAAR_HINT },
+  { key: 'pf_form_11', label: 'PF Form 11 (Aadhaar masked; once PF applies, from 20 staff)', group: 'statutory', source: 'document', need: C5, hint: COVER_AADHAAR_HINT },
+  { key: 'pf_form_2', label: 'PF and pension nomination (Form 2; once PF applies)', group: 'statutory', source: 'document', need: C5, hint: COVER_AADHAAR_HINT },
   { key: 'esi_declaration', label: 'ESI declaration (if ESI applies)', group: 'statutory', source: 'document', need: C5 },
   { key: 'gratuity_form_f', label: 'Gratuity nomination (if it applies)', group: 'statutory', source: 'document', need: C5 },
   { key: 'previous_form_16', label: 'Form 16 from the earlier job (if joining in the middle of a year)', group: 'statutory', source: 'document', need: C5 },

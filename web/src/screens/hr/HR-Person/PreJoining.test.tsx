@@ -87,7 +87,7 @@ describe('HR-Person: before-joining details', () => {
 
 describe('HR-Person: PF, ESI and tax papers', () => {
   const papers = [
-    paper({ key: 'pf_form_11', label: 'PF Form 11 (Aadhaar masked)', hint: 'Cover the Aadhaar number before scanning' }),
+    paper({ key: 'pf_form_11', label: 'PF Form 11 (Aadhaar masked; once PF applies, from 20 staff)', hint: 'Cover the Aadhaar number before scanning' }),
     paper({ key: 'esi_declaration', label: 'ESI declaration (if ESI applies)', required: false }),
   ];
 
@@ -103,7 +103,7 @@ describe('HR-Person: PF, ESI and tax papers', () => {
   it('HR can reject a PF copy with one tap on "Aadhaar not masked"', async () => {
     const api = mockApi({ 'GET /hr/people/p1': person({}, papers), 'PUT /hr/people/p1/documents/pf_form_11': person({}, papers) });
     open();
-    await userEvent.selectOptions(await screen.findByLabelText('Mark PF Form 11 (Aadhaar masked)'), 'rejected');
+    await userEvent.selectOptions(await screen.findByLabelText('Mark PF Form 11 (Aadhaar masked; once PF applies, from 20 staff)'), 'rejected');
     await userEvent.click(await screen.findByRole('button', { name: 'Aadhaar not masked' }));
     await userEvent.click(screen.getByRole('button', { name: 'Reject paper' }));
     expect(api.calls('PUT /hr/people/p1/documents/pf_form_11')[0]?.body).toMatchObject({ status: 'rejected', note: 'Aadhaar not masked' });

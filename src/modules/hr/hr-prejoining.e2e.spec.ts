@@ -175,16 +175,17 @@ describe('HR pre-joining profile fields and statutory papers', () => {
     await request(server()).post(url('agent', '/reveal')).set(as('hr')).send({ field: 'esiFamily' }).expect(429);
   });
 
-  it('accepts the new PF, ESI, gratuity and Form 16 papers for every role and counts the two PF papers as required', async () => {
+  it('accepts the new PF, ESI, gratuity and Form 16 papers for every role, none of them required yet (PF from 20 staff)', async () => {
     const before = (await request(server()).get(url('other')).set(as('hr')).expect(200)).body.joiningFile;
     const keys = before.items.map((i: { key: string }) => i.key);
     expect(keys).toEqual(expect.arrayContaining(['pf_form_11', 'pf_form_2', 'esi_declaration', 'gratuity_form_f', 'previous_form_16']));
-    expect(before.items.find((i: { key: string }) => i.key === 'pf_form_11')).toMatchObject({ group: 'statutory', required: true, hint: 'Cover the Aadhaar number before scanning', label: 'PF Form 11 (Aadhaar masked)' });
+    expect(before.items.find((i: { key: string }) => i.key === 'pf_form_11')).toMatchObject({ group: 'statutory', required: false, hint: 'Cover the Aadhaar number before scanning', label: 'PF Form 11 (Aadhaar masked; once PF applies, from 20 staff)' });
     await request(server()).put(url('other', '/documents/pf_form_11')).set(as('hr')).send({ status: 'received' }).expect(200);
     await request(server()).put(url('other', '/documents/pf_form_2')).set(as('hr')).send({ status: 'rejected', note: 'Aadhaar not masked' }).expect(200);
     await request(server()).put(url('other', '/documents/esi_declaration')).set(as('hr')).send({ status: 'not_needed', note: 'Salary above the ESI limit' }).expect(200);
     const after = (await request(server()).get(url('other')).set(as('hr')).expect(200)).body.joiningFile;
-    expect(after.requiredDone).toBe(before.requiredDone + 1);
+    // "If it applies" papers never move the required count (owner, 15 Dec 2026: PF only from 20 staff).
+    expect(after.requiredDone).toBe(before.requiredDone);
     expect(after.items.find((i: { key: string }) => i.key === 'pf_form_2')).toMatchObject({ state: 'rejected', note: 'Aadhaar not masked' });
   });
 });

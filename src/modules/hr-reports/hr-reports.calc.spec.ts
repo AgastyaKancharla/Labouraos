@@ -195,7 +195,7 @@ describe('documents missing (the joining file, in counts)', () => {
       role: 'finance',
       documents: [
         'passport_photo', 'pan_card', 'id_proof', 'address_proof', 'bank_proof', 'education_certificate', 'relieving_letter', 'experience_letter', 'reference_check',
-        'pf_form_11', 'pf_form_2', 'offer_letter', 'appointment_letter', 'nda', 'code_of_conduct', 'data_privacy_notice', 'it_device_policy', 'posh_acknowledgement', 'leave_policy', 'money_handling', 'bgv_consent',
+        'offer_letter', 'appointment_letter', 'nda', 'code_of_conduct', 'data_privacy_notice', 'it_device_policy', 'posh_acknowledgement', 'leave_policy', 'money_handling', 'bgv_consent',
       ].map((kind) => ({ kind, status: 'verified' })),
       hasDateOfBirth: true,
       hasEmergencyContact: true,
