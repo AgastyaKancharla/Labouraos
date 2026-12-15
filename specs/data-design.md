@@ -118,8 +118,6 @@ Replace the in-memory policy with a table. One row per version; the newest row w
 | placementFeePercent | 50 |
 | gstPercent | 18 |
 | referralPayoutPaise | 20000 |
-| joiningRewardPaise | 20000 |
-| joiningRewardAfterDays | 30 |
 | jobSeekerGuaranteeDays | 30 |
 | offerReplyHours | 48 |
 | maxHits | 3 |
@@ -462,12 +460,14 @@ A late report or an unpaid fee is rejected automatically, with the reason record
 
 ---
 
-## 10. Money out: refunds, payouts and the joining reward
+## 10. Money out: refunds and payouts
+
+> **Removed 15 Dec 2026 (owner): the joining reward.** The payment type `joining_reward`, `PricingPolicy.joiningRewardPaise` / `joiningRewardAfterDays` and the daily queueing of it are gone from the software and the database. Read the lines below that mention it as history.
 
 ### `Payment` — changes (money collected by UPI straight into the company account — decided 2 Nov)
 | Column | Change |
 | --- | --- |
-| type | add `joining_reward` |
+| type | add `joining_reward` *(removed 15 Dec 2026)* |
 | method | **new** — `upi_direct` (default for everything), `gateway_card` (only when the payer chooses to pay by card — decided 2 Nov) |
 | upiReference | **new** — the reference put in the QR code or UPI link (the candidate or placement code plus a short suffix); unique |
 | expectedAmountPaise | **new** — the exact amount in the QR code |
@@ -485,9 +485,9 @@ Rules:
 - An amount that doesn't match `expectedAmountPaise` is not auto-confirmed; it raises a `payment_mismatch` ReviewFlag (add to the §1 list).
 - Outgoing money (refunds, payouts, rewards) is sent by UPI from the company account by the CEO or Finance, who record the UTR. The UPI app shows the receiver's name before sending; Finance confirms it matches `PayoutAccount.verifiedName`.
 
-Release rule: `refund`, `referral_payout` and `joining_reward` can only be released by **ceo or finance** (change 17).
+Release rule: `refund` and `referral_payout` (and, until 15 Dec 2026, `joining_reward`) can only be released by **ceo or finance** (change 17).
 
-Joining reward: queued when the placement has been `active` for `joiningRewardAfterDays` (30) and the worker is still there; released manually.
+Joining reward (removed 15 Dec 2026): it was queued when the placement had been `active` for `joiningRewardAfterDays` (30) and the worker was still there; released manually.
 
 ### `PayoutAccount` — new (fixes Problem 5)
 | Column | Type | Notes |

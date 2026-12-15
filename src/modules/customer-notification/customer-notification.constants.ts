@@ -74,8 +74,6 @@ export const CUSTOMER_EVENTS = {
   guarantee_countdown: { category: 'service', priority: 'normal', audience: ['job_seeker', 'business'], deepLink: '/home', vars: ['daysLeft'] },
   refund_approved: { category: 'service', priority: 'normal', businessOwnersOnly: true, audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
   refund_paid: { category: 'service', priority: 'normal', businessOwnersOnly: true, audience: ['job_seeker', 'business'], deepLink: '/home', vars: [] },
-  reward_approved: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
-  reward_paid: { category: 'service', priority: 'normal', audience: ['job_seeker'], deepLink: '/home', vars: [] },
 
   // --- Business journey ---
   visit_booked: { category: 'service', priority: 'normal', audience: ['business'], deepLink: '/home', vars: ['agentFirstName', 'when'] },

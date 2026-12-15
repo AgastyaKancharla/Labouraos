@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n/I18nProvider';
 import { addDaysToKey, ageOn, istDateKey } from '../../lib/format/date';
 import { dobTextProblem, dobTextToKey, keyToDobText, maskDobDigits } from '../../lib/format/dobTyping';
@@ -79,7 +79,8 @@ function DobField({ label, value, onChange, min, hint, error, required, disabled
   const dobMax = eighteenYearsAgo(today);
   const [text, setText] = useState(() => keyToDobText(value));
   const [touched, setTouched] = useState(false);
-  const [calendarOpen, setCalendarOpen] = useState(false);
+  // A hidden date box the 📅 button opens straight away (15 Dec 2026): no second visible box under the typed one.
+  const pickerRef = useRef<HTMLInputElement>(null);
 
   // A value set from outside (the calendar, a restored draft, Discard) shows as typed text.
   useEffect(() => {
@@ -100,6 +101,19 @@ function DobField({ label, value, onChange, min, hint, error, required, disabled
     setText(next);
     const key = usableKey(next, today);
     if (key !== value) onChange(key);
+  };
+
+  const openCalendar = () => {
+    const box = pickerRef.current;
+    if (!box) return;
+    try {
+      if (typeof box.showPicker !== 'function') throw new Error('no showPicker');
+      box.showPicker();
+    } catch {
+      // An older browser, or one that refuses: focus the hidden box and click it, which opens the same calendar.
+      box.focus();
+      box.click();
+    }
   };
 
   return (
@@ -123,22 +137,15 @@ function DobField({ label, value, onChange, min, hint, error, required, disabled
               required={required}
               disabled={disabled}
             />
-            <button
-              type="button"
-              className="btn bs lb-dob__calendar"
-              aria-label={t('form.dob.calendar')}
-              aria-expanded={calendarOpen}
-              onClick={() => setCalendarOpen((open) => !open)}
-              disabled={disabled}
-            >
+            <button type="button" className="btn bs lb-dob__calendar" aria-label={t('form.dob.calendar')} onClick={openCalendar} disabled={disabled}>
               <span aria-hidden="true">📅</span>
             </button>
-          </div>
-          {calendarOpen && (
             <input
+              ref={pickerRef}
               type="date"
               className="lb-dob__picker"
-              aria-label={t('form.dob.calendarPick')}
+              aria-hidden="true"
+              tabIndex={-1}
               value={value}
               min={min ?? '1940-01-01'}
               max={dobMax}
@@ -146,11 +153,10 @@ function DobField({ label, value, onChange, min, hint, error, required, disabled
                 const key = e.target.value;
                 setText(keyToDobText(key));
                 if (key !== value) onChange(key);
-                if (key) setCalendarOpen(false);
               }}
               disabled={disabled}
             />
-          )}
+          </div>
         </>
       )}
     </FieldShell>

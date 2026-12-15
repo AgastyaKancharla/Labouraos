@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card } from '../../../components/Card';
 import { ErrorState } from '../../../components/ErrorState';
@@ -35,11 +36,18 @@ interface FlagRow {
   escalated: { at: string; by: { id: string; name: string; role: string } | null; note: string | null } | null;
   canResolve: boolean;
   canEscalate: boolean;
+  resolvedAt?: string | null;
+  resolution?: string | null;
 }
 interface FlagsResponse {
   summary: { open: number; forCeo: number; resolvedThisMonth: number };
   rows: FlagRow[];
+  /** Resolved or dismissed this month, same scope as `rows` (BUG-MGR-04, 14 Dec 2026). */
+  resolvedRows: FlagRow[];
 }
+
+/** Which tile is active on MG-Flags (BUG-MGR-04, 14 Dec 2026): the tiles are filters on the list below, not decoration. */
+type FlagFilter = 'open' | 'money' | 'resolved';
 
 const ABOUT_BY = { job_seeker: 'Registered by', referral: 'Registered by', business: 'Agent:' } as const;
 const ABOUT_WORDS = { job_seeker: 'Job seeker', referral: 'Referral partner', business: 'Business' } as const;
@@ -78,98 +86,111 @@ export default function ManagerFlags() {
   const now = useNow();
   const q = useQuery({ queryKey: ['manager', 'flags'], queryFn: () => api.get<FlagsResponse>('/manager/flags') });
   const d = q.data;
+  // BUG-MGR-04 (14 Dec 2026): the three tiles above the table are filters on it, not decoration.
+  // "Open" is the default view; clicking the active tile again goes back to it.
+  const [filter, setFilter] = useState<FlagFilter>('open');
+  const toggle = (next: FlagFilter) => setFilter((current) => (current === next ? 'open' : next));
+  const rows = filter === 'resolved' ? (d?.resolvedRows ?? []) : filter === 'open' ? (d?.rows ?? []) : [];
   return (
     <div className="lb-page">
       <TopBar back={{ to: to('MG-Home'), label: 'Command Center' }} title="Flags" subtitle="Quality and fraud flags for your teams." />
       <StatGrid>
-        <StatTile label="Open for your teams" value={d?.summary.open ?? '—'} tone="red" loading={q.isPending} />
-        <StatTile label="Money-related · CEO decides" value={d?.summary.forCeo ?? '—'} tone="gold" loading={q.isPending} />
-        <StatTile label="Resolved this month" value={d?.summary.resolvedThisMonth ?? '—'} tone="good" loading={q.isPending} />
+        <StatTile label="Open for your teams" value={d?.summary.open ?? '—'} tone="red" loading={q.isPending} onClick={() => toggle('open')} active={filter === 'open'} />
+        <StatTile label="Money-related · CEO decides" value={d?.summary.forCeo ?? '—'} tone="gold" loading={q.isPending} onClick={() => toggle('money')} active={filter === 'money'} />
+        <StatTile label="Resolved this month" value={d?.summary.resolvedThisMonth ?? '—'} tone="good" loading={q.isPending} onClick={() => toggle('resolved')} active={filter === 'resolved'} />
       </StatGrid>
       <OtherIdWaiting />
       {q.error ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} />
       ) : (
         <Card>
-          <div className="scrollx">
-            <table>
-              <thead>
-                <tr>
-                  <th>Flag</th>
-                  <th>About</th>
-                  <th>What happened</th>
-                  <th>Raised</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {d?.rows.map((f) => (
-                  <tr key={f.id}>
-                    <td>
-                      <StatusPill tone={f.goesToCeo ? 'crit' : 'warn'}>{flagWords(f.kind)}</StatusPill>
-                    </td>
-                    <td className="mg-what">
-                      {f.about ? (
-                        <>
-                          <b>
-                            {f.about.code}
-                            {f.about.name ? ` · ${f.about.name}` : ''}
-                          </b>
-                          <span>{f.staff ? `${ABOUT_BY[f.about.type]} ${f.staff.name} · ${roleTeam(f.staff.role, f.team, f.isIntern)}` : ABOUT_WORDS[f.about.type]}</span>
-                        </>
-                      ) : (
-                        <>
-                          <b>{f.staff?.name ?? 'No one in particular'}</b>
-                          <span>{f.staff ? roleTeam(f.staff.role, f.team, f.isIntern) : f.subjectType.replace(/_/g, ' ')}</span>
-                        </>
-                      )}
-                    </td>
-                    <td style={{ whiteSpace: 'normal', maxWidth: 320 }}>{whatHappened(f)}</td>
-                    <td>{raised(f.raisedAt, now)}</td>
-                    <td>
-                      {f.goesToCeo ? (
-                        <StatusPill tone="muted" title={f.escalated?.note ? `"${f.escalated.note}"` : undefined}>
-                          {f.escalated ? 'Sent to the CEO' : 'Goes to CEO'}
-                        </StatusPill>
-                      ) : (
-                        <div className="ceo-actions">
-                          {f.canResolve && f.kind === POSSIBLE_BAN_KIND && <PossibleBanDecision flagId={f.id} />}
-                          {f.canResolve && f.kind !== POSSIBLE_BAN_KIND && (
-                            <ActionButton
-                              label="Resolve"
-                              variant="success"
-                              title={`Resolve: ${flagWords(f.kind)}`}
-                              reason={{ label: 'What you found and did', required: true }}
-                              run={({ reason }) => api.post(`/manager/flags/${f.id}/resolve`, { resolution: reason, status: 'resolved' })}
-                              success="Flag resolved"
-                              confirmLabel="Resolve"
-                            />
-                          )}
-                          {f.canEscalate && (
-                            <ActionButton
-                              label="Send to CEO"
-                              title={`Send to the CEO: ${flagWords(f.kind)}`}
-                              description="It moves to the CEO's flags with your note. Only the CEO closes it after that."
-                              reason={{ label: 'Note for the CEO', required: true }}
-                              run={({ reason }) => api.post(`/manager/flags/${f.id}/escalate`, { note: reason })}
-                              success="Sent to the CEO"
-                              confirmLabel="Send to CEO"
-                            />
-                          )}
-                          {!f.canResolve && !f.canEscalate && <StatusPill tone="muted">{f.ownerRole === 'team_lead' ? 'With the Team Lead' : 'Not yours to close'}</StatusPill>}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {d && !d.rows.length && (
+          {filter === 'money' ? (
+            <div className="mg-note">Flags about money or bypass go straight to the CEO — they never reach a Manager, so there is nothing to show here.</div>
+          ) : (
+            <div className="scrollx">
+              <table>
+                <thead>
                   <tr>
-                    <td colSpan={5}>No open flags for your teams.</td>
+                    <th>Flag</th>
+                    <th>About</th>
+                    <th>What happened</th>
+                    <th>{filter === 'resolved' ? 'Resolved' : 'Raised'}</th>
+                    <th />
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {rows.map((f) => (
+                    <tr key={f.id}>
+                      <td>
+                        <StatusPill tone={f.goesToCeo ? 'crit' : 'warn'}>{flagWords(f.kind)}</StatusPill>
+                      </td>
+                      <td className="mg-what">
+                        {f.about ? (
+                          <>
+                            <b>
+                              {f.about.code}
+                              {f.about.name ? ` · ${f.about.name}` : ''}
+                            </b>
+                            <span>{f.staff ? `${ABOUT_BY[f.about.type]} ${f.staff.name} · ${roleTeam(f.staff.role, f.team, f.isIntern)}` : ABOUT_WORDS[f.about.type]}</span>
+                          </>
+                        ) : (
+                          <>
+                            <b>{f.staff?.name ?? 'No one in particular'}</b>
+                            <span>{f.staff ? roleTeam(f.staff.role, f.team, f.isIntern) : f.subjectType.replace(/_/g, ' ')}</span>
+                          </>
+                        )}
+                      </td>
+                      <td style={{ whiteSpace: 'normal', maxWidth: 320 }}>{whatHappened(f)}</td>
+                      <td>{raised(filter === 'resolved' ? (f.resolvedAt ?? f.raisedAt) : f.raisedAt, now)}</td>
+                      <td>
+                        {filter === 'resolved' ? (
+                          <StatusPill tone="muted" title={f.resolution ?? undefined}>
+                            {f.escalated?.by ? 'Sent to the CEO' : 'Resolved'}
+                          </StatusPill>
+                        ) : f.goesToCeo ? (
+                          <StatusPill tone="muted" title={f.escalated?.note ? `"${f.escalated.note}"` : undefined}>
+                            {f.escalated ? 'Sent to the CEO' : 'Goes to CEO'}
+                          </StatusPill>
+                        ) : (
+                          <div className="ceo-actions">
+                            {f.canResolve && f.kind === POSSIBLE_BAN_KIND && <PossibleBanDecision flagId={f.id} />}
+                            {f.canResolve && f.kind !== POSSIBLE_BAN_KIND && (
+                              <ActionButton
+                                label="Resolve"
+                                variant="success"
+                                title={`Resolve: ${flagWords(f.kind)}`}
+                                reason={{ label: 'What you found and did', required: true }}
+                                run={({ reason }) => api.post(`/manager/flags/${f.id}/resolve`, { resolution: reason, status: 'resolved' })}
+                                success="Flag resolved"
+                                confirmLabel="Resolve"
+                              />
+                            )}
+                            {f.canEscalate && (
+                              <ActionButton
+                                label="Send to CEO"
+                                title={`Send to the CEO: ${flagWords(f.kind)}`}
+                                description="It moves to the CEO's flags with your note. Only the CEO closes it after that."
+                                reason={{ label: 'Note for the CEO', required: true }}
+                                run={({ reason }) => api.post(`/manager/flags/${f.id}/escalate`, { note: reason })}
+                                success="Sent to the CEO"
+                                confirmLabel="Send to CEO"
+                              />
+                            )}
+                            {!f.canResolve && !f.canEscalate && <StatusPill tone="muted">{f.ownerRole === 'team_lead' ? 'With the Team Lead' : 'Not yours to close'}</StatusPill>}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                  {d && !rows.length && (
+                    <tr>
+                      <td colSpan={5}>{filter === 'resolved' ? 'Nothing resolved for your teams this month.' : 'No open flags for your teams.'}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
           <div className="mg-note">You resolve flags about work quality and logins · anything about money or bypass goes to the CEO</div>
         </Card>
       )}

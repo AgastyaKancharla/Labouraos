@@ -11,7 +11,7 @@ import { NoPickupEvaluationJob } from './no-pickup-evaluation.job';
 import { ForgottenLogoutJob } from './forgotten-logout.job';
 import { PlacementCompletionJob } from './placement-completion.job';
 import { ClaimOverdueJob } from './claim-overdue.job';
-import { JoiningRewardJob } from './joining-reward.job';
+import { FirstHireDailyJob } from './first-hire-daily.job';
 import { PatternFlagsJob } from './pattern-flags.job';
 import { RetentionCleanupJob } from './retention-cleanup.job';
 import { FollowUpJob } from './follow-up.job';
@@ -108,13 +108,13 @@ describe('H3: JobScheduleKeeper keeps every schedule in Redis and runs any job o
 
   it('run now calls the job\'s own work directly and records a JobRun row', async () => {
     const { keeper, jobs, prisma } = buildWithFakes();
-    jobs[4].process.mockResolvedValue({ queued: 2 });
-    const { job, result } = await keeper.run('joiningReward');
-    expect(job.key).toBe('joiningReward');
-    expect(result).toEqual({ queued: 2 });
+    jobs[4].process.mockResolvedValue({ firstHireRefunds: 2, firstHiresRecorded: 1 });
+    const { job, result } = await keeper.run('firstHireDaily');
+    expect(job.key).toBe('firstHireDaily');
+    expect(result).toEqual({ firstHireRefunds: 2, firstHiresRecorded: 1 });
     expect(jobs[4].process).toHaveBeenCalledTimes(1);
     expect(prisma.jobRun.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ jobName: 'daily-joining-reward', outcome: 'success', details: { queued: 2 } }),
+      data: expect.objectContaining({ jobName: 'daily-first-hire', outcome: 'success', details: { firstHireRefunds: 2, firstHiresRecorded: 1 } }),
     });
   });
 
@@ -172,7 +172,7 @@ describe('H3 with a real Redis: a Key Value restart wipes the schedules; the hea
     construct(ForgottenLogoutJob),
     construct(PlacementCompletionJob),
     construct(ClaimOverdueJob),
-    construct(JoiningRewardJob),
+    construct(FirstHireDailyJob),
     construct(PatternFlagsJob),
     construct(RetentionCleanupJob),
     construct(FollowUpJob),

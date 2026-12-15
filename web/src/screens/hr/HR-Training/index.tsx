@@ -10,6 +10,7 @@ import { TopBar } from '../../../components/TopBar';
 import { api } from '../../../lib/api/client';
 import { ApiError } from '../../../lib/api/errors';
 import { Tabs } from '../../../components/Tabs';
+import { PersonPicker } from '../_kit/PersonPicker';
 import { Week1Board } from './Week1Board';
 import { COURSE_KIND_NAME, TRAINING_ROLE_NAME, TRAINING_STATUS_NAME, type HrCourseRow, type HrTrainingRecordRow, type HrTrainingSummary } from '../_kit/training';
 
@@ -42,6 +43,8 @@ function TrainingBoard() {
   const [status, setStatus] = useState('');
   const [course, setCourse] = useState({ key: '', title: '', kind: 'orientation', role: '', validForMonths: '', passMarkPercent: '' });
   const [assignCourse, setAssignCourse] = useState('');
+  const [personCourse, setPersonCourse] = useState('');
+  const [personId, setPersonId] = useState('');
   const summary = useQuery({ queryKey: ['hr', 'training', 'summary'], queryFn: () => api.get<HrTrainingSummary>('/hr/training/summary') });
   const courses = useQuery({ queryKey: ['hr', 'training', 'courses'], queryFn: () => api.get<{ rows: HrCourseRow[] }>('/hr/training/courses') });
   const records = useQuery({ queryKey: ['hr', 'training', 'records', status], queryFn: () => api.get<{ rows: HrTrainingRecordRow[] }>('/hr/training/records', { query: { status: status || undefined } }) });
@@ -72,6 +75,16 @@ function TrainingBoard() {
     },
     onError,
   });
+  /** BUG-HR-02: a course with no role (or any course, for one named person) can be assigned without "everyone in its role". */
+  const assignOne = useMutation({
+    mutationFn: () => api.post<{ assigned: number; skipped: number }>('/hr/training/assign', { courseId: personCourse, staffIds: [personId] }),
+    onSuccess: (res) => {
+      toast.success(res.assigned ? 'Assigned' : 'Already assigned to this person');
+      setPersonId('');
+      refresh();
+    },
+    onError,
+  });
   const complete = useMutation({
     mutationFn: ({ id, score }: { id: string; score?: number }) => api.put(`/hr/training/records/${id}/complete`, { scorePercent: score }),
     onSuccess: refresh,
@@ -85,6 +98,15 @@ function TrainingBoard() {
     complete.mutate({ id: r.id, score });
   };
   const tone = (s: string) => (s === 'completed' ? 'good' : s === 'overdue' || s === 'failed' || s === 'expired' ? 'danger' : 'warn');
+  const courseColumns: Column<HrCourseRow>[] = [
+    { key: 'title', header: 'Course', sortValue: (c) => c.title, cell: (c) => c.title, csv: (c) => c.title },
+    { key: 'key', header: 'Key', cell: (c) => c.key, hideOnPhone: true },
+    { key: 'kind', header: 'Kind', cell: (c) => COURSE_KIND_NAME[c.kind] ?? c.kind },
+    { key: 'roles', header: 'For role', cell: (c) => (c.roles.length ? c.roles.map((r) => TRAINING_ROLE_NAME[r] ?? r).join(', ') : 'Anyone (assign by name)') },
+    { key: 'pass', header: 'Pass mark', cell: (c) => (c.passMarkPercent === null ? '—' : `${c.passMarkPercent}%`), hideOnPhone: true },
+    { key: 'valid', header: 'Valid for', cell: (c) => (c.validForMonths === null ? '—' : `${c.validForMonths} months`), hideOnPhone: true },
+    { key: 'status', header: 'State', cell: (c) => <StatusPill tone={c.active ? 'good' : 'muted'}>{c.active ? 'Active' : 'Retired'}</StatusPill> },
+  ];
   const columns: Column<HrTrainingRecordRow>[] = [
     { key: 'person', header: 'Person', sortValue: (r) => r.staffName ?? '', cell: (r) => `${r.staffName ?? '—'} (${r.staffCode ?? ''})`, csv: (r) => r.staffName ?? '' },
     { key: 'course', header: 'Course', cell: (r) => r.course ?? '—' },
@@ -132,10 +154,31 @@ function TrainingBoard() {
           </Button>
         </form>
       </Card>
+      <Card title="All courses">
+        <DataTable
+          caption="Courses"
+          columns={courseColumns}
+          rows={courses.data?.rows}
+          rowKey={(c) => c.id}
+          loading={courses.isPending}
+          error={courses.isError ? courses.error : undefined}
+          onRetry={() => void courses.refetch()}
+          emptyTitle="No courses yet"
+          emptyBody="Add one above."
+          pageSize={25}
+        />
+      </Card>
       <Card title="Assign a course to everyone in its role">
         <SelectField label="Course" value={assignCourse} onChange={setAssignCourse} placeholder="Pick a course" options={(courses.data?.rows ?? []).filter((c) => c.roles.length > 0).map((c) => ({ value: c.id, label: c.title }))} />
         <Button disabled={!assignCourse || assign.isPending} onClick={() => assign.mutate()}>
           Assign to everyone
+        </Button>
+      </Card>
+      <Card title="Assign a course to one person">
+        <SelectField label="Course" value={personCourse} onChange={setPersonCourse} placeholder="Pick a course" options={(courses.data?.rows ?? []).map((c) => ({ value: c.id, label: c.title }))} />
+        <PersonPicker value={personId} onChange={setPersonId} label="Person" />
+        <Button disabled={!personCourse || !personId || assignOne.isPending} onClick={() => assignOne.mutate()}>
+          Assign to this person
         </Button>
       </Card>
       <Card>

@@ -45,4 +45,28 @@ describe('playbook', () => {
     const steps = buildPlaybook(numbers).sections.flatMap((s) => s.items.flatMap((i) => i.steps ?? []));
     expect(steps.join(' ')).not.toMatch(/send (a|the) screenshot|aadhaar number\b(?!.*never)/i);
   });
+
+  // QA BUG-MGR-01 (14 Dec 2026): a Manager's answer goes through the money-visibility interceptor,
+  // which replaces every rupee amount with the literal text "₹ (hidden)". Built with showAmounts
+  // false (as the controller does for a Manager), the playbook must never embed a rupee figure in
+  // the first place, so that substitution has nothing to do and nothing reads "₹ (hidden)".
+  it('reads naturally with no rupee figure at all when built for a money-blind role (showAmounts false)', () => {
+    const book = buildPlaybook(numbers, false);
+    const text = flat(book);
+    expect(text).not.toContain('₹');
+    expect(text).not.toContain('(hidden)');
+    const steps = book.sections.flatMap((s) => s.items.flatMap((i) => i.steps ?? []));
+    expect(steps).toContain("Pay the registration fee by Laboura's link only.");
+    const scamAnswer = book.sections.find((s) => s.id === 'faq')!.items.find((i) => i.id === 'faq-scam')!.answer!;
+    expect(scamAnswer).toMatch(/^The registration fee is paid only by Laboura's own link/);
+    const payoutAnswer = book.sections.find((s) => s.id === 'partner')!.items.find((i) => i.id === 'partner-payout')!.answer!;
+    expect(payoutAnswer).toMatch(/^The referral payout is paid when/);
+  });
+
+  it('still quotes the real prices when built for a role that sees money (showAmounts true, the default)', () => {
+    const text = flat(buildPlaybook(numbers));
+    expect(text).toContain('₹499');
+    expect(text).toContain('₹150');
+    expect(text).not.toContain('(hidden)');
+  });
 });

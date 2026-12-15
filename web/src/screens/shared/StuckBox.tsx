@@ -34,6 +34,13 @@ export interface StuckView {
   reason: string | null;
   waitingForTeamLead: boolean;
   actions: StuckAction[];
+  /**
+   * Business only: whether `owner` above is the business's own Account agent,
+   * or (with none set yet) the agent who created the lead instead — a
+   * different person from a different field. Undefined for a job seeker or
+   * referral partner.
+   */
+  isAccountAgent?: boolean;
 }
 
 export const STEP: Record<string, MessageKey> = {
@@ -88,11 +95,15 @@ export function StuckBox({ kind, id }: { kind: StuckKind; id: string }) {
   if (stuck.isLoading || stuck.error || !stuck.data) return null;
   const s = stuck.data;
   const stepLabel = t(STEP[s.step] ?? 'stuck.step.unknown');
+  // A business with no Account agent yet shows the lead creator here instead (for "who to follow
+  // up with"), never under the same label as the profile's own "Account agent" field, or a Team
+  // Lead could mistake one agent for the other (BUG-TL-02).
+  const ownerLabel = s.kind === 'business' && s.owner && s.isAccountAgent === false ? t('stuck.ownerNotAccountAgent') : t('stuck.owner');
   return (
     <section className="card lb-stuck" aria-label={t('stuck.title')} data-testid="stuck-box">
       <h2 className="h2">{t('stuck.title')}</h2>
       <div className="row">
-        <span>{t('stuck.owner')}</span>
+        <span>{ownerLabel}</span>
         <b data-testid="stuck-owner">{s.owner ? `${s.owner.name} · ${s.owner.code}` : t('stuck.noOwner')}</b>
       </div>
       <div className="row">

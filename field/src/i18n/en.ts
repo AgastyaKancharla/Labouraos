@@ -74,6 +74,14 @@ export const en = {
   'common.error': 'Something went wrong. Please try again.',
   'common.networkError': 'Could not reach Laboura. Check the signal and try again.',
   'common.empty': 'Nothing here yet.',
+  // Field QA pass, 14 Dec 2026: a step opened with no visit open for this agent (a stale
+  // tab, a shared link, or the back button after the visit closed) said "Something went
+  // wrong" — now it says plainly what happened, with a way back.
+  'common.noVisitOpen': 'No visit is open. Start a visit from Today or a business page.',
+  'common.backToToday': 'Back to Today',
+  // The same pass: a call or booking step opened with no vacancy, candidate or business in
+  // the link spun on "Loading…" forever instead of saying so.
+  'common.pickBusinessFirst': 'Pick a business first, from Today or My businesses.',
   'common.comingSoon': 'Coming soon',
   'common.placeholderValue': '—',
   'common.notAvailableYet': 'Not counted yet — these numbers arrive with the visit screens.',

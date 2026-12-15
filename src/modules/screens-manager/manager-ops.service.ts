@@ -455,50 +455,58 @@ export class ManagerOpsService {
     // The same scope as GET /requests/flags: flags about people in the tree, flags
     // sent to this Manager, and flags about nobody in particular. Money and bypass
     // flags never go to a Manager (FlagEscalationService leaves them out).
-    const [open, resolvedThisMonth, forCeo] = await Promise.all([
+    // 14 Dec 2026 (QA BUG-MGR-03): "open" is the actual row count from FlagEscalationService's own
+    // scope (never list(...).length, which silently caps at 500) — the same count the Command
+    // Center and the Teams table now call too, so all three can never disagree again.
+    const [open, openCount, resolved, dismissed, forCeo] = await Promise.all([
       this.escalation.list(actor, { status: 'open' }),
-      this.prisma.reviewFlag.count({
-        where: {
-          status: { in: ['resolved', 'dismissed'] },
-          resolvedAt: { gte: monthStart },
-          kind: { notIn: CEO_FLAG_KINDS as string[] },
-          OR: [{ raisedForStaffId: { in: ids } }, { ownerStaffId: actor.id }, { raisedForStaffId: null }],
-        },
-      }),
-      // Only how many: the flags themselves (money, bypass) go to the CEO.
+      this.escalation.count(actor, { status: 'open' }),
+      this.escalation.list(actor, { status: 'resolved' }),
+      this.escalation.list(actor, { status: 'dismissed' }),
+      // Only how many: the flags themselves (money, bypass) go straight to the CEO — never listed
+      // here at all, so the "Money-related" tile has a count but, correctly, no rows to show.
       this.prisma.reviewFlag.count({ where: { status: 'open', raisedForStaffId: { in: ids }, kind: { in: CEO_FLAG_KINDS as string[] } } }),
     ]);
     const teamOf = new Map(tree.people.map((p) => [p.id, p]));
+    const toRow = (f: (typeof open)[number]) => {
+      const person = f.raisedFor?.id ? teamOf.get(f.raisedFor.id) : undefined;
+      return {
+        id: f.id,
+        code: f.code,
+        kind: f.kind,
+        title: f.title,
+        subjectType: f.subjectType,
+        subjectId: f.subjectId,
+        details: f.details,
+        raisedAt: f.raisedAt,
+        staff: f.raisedFor,
+        about: f.about,
+        summary: f.summary,
+        team: person?.team ?? null,
+        isIntern: person?.isIntern ?? false,
+        ownerRole: f.ownerRole,
+        /** Sent up to the CEO (by this Manager or above): only the CEO closes it now. */
+        goesToCeo: f.ownerRole === 'ceo',
+        escalated: f.escalated,
+        canResolve: f.canResolve,
+        canEscalate: f.canEscalate,
+        resolvedAt: f.resolvedAt,
+        resolution: f.resolution,
+      };
+    };
+    // "Resolved this month" (BUG-MGR-04): the same resolved/dismissed flags the summary tile
+    // counts, this month only, so the tile is a real filter and not just a number.
+    const resolvedThisMonthRows = [...resolved, ...dismissed]
+      .filter((f) => f.resolvedAt && new Date(f.resolvedAt) >= monthStart)
+      .sort((a, b) => new Date(b.resolvedAt as string).getTime() - new Date(a.resolvedAt as string).getTime());
     return {
       summary: {
-        open: open.length,
+        open: openCount,
         forCeo,
-        resolvedThisMonth,
+        resolvedThisMonth: resolvedThisMonthRows.length,
       },
-      rows: open.map((f) => {
-        const person = f.raisedFor?.id ? teamOf.get(f.raisedFor.id) : undefined;
-        return {
-          id: f.id,
-          code: f.code,
-          kind: f.kind,
-          title: f.title,
-          subjectType: f.subjectType,
-          subjectId: f.subjectId,
-          details: f.details,
-          raisedAt: f.raisedAt,
-          staff: f.raisedFor,
-          about: f.about,
-          summary: f.summary,
-          team: person?.team ?? null,
-          isIntern: person?.isIntern ?? false,
-          ownerRole: f.ownerRole,
-          /** Sent up to the CEO (by this Manager or above): only the CEO closes it now. */
-          goesToCeo: f.ownerRole === 'ceo',
-          escalated: f.escalated,
-          canResolve: f.canResolve,
-          canEscalate: f.canEscalate,
-        };
-      }),
+      rows: open.map(toRow),
+      resolvedRows: resolvedThisMonthRows.map(toRow),
     };
   }
 

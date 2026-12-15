@@ -173,6 +173,8 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     const profile = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: staff.id } });
     expect(profile.probationEndsOn?.toISOString().slice(0, 10)).toBe('2027-01-13');
     expect(profile.noticeDays).toBe(30);
+    // Designation fills itself from the role (owner, 15 Dec 2026).
+    expect(profile.designation).toBe('Call Agent');
     await request(server()).post(`/hr/joiners/${id}/create-login`).set(as('hr')).expect(409);
     await request(server()).post(`/hr/joiners/${id}/cancel`).set(as('hr')).expect(409);
     // HR can never change an existing employee's pay: the joiner route is closed and the payroll service refuses.
@@ -408,6 +410,23 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     return { id: made.body.id as string, staffId: res.body.staff.id as string };
   }
 
+  it('the person page names the joiner request and says the person is still waiting for the first sign-in', async () => {
+    const { id, staffId } = await joinerWithLogin('Journey Login');
+    const page = await request(server()).get(`/hr/people/${staffId}`).set(as('hr')).expect(200);
+    expect(page.body.joiner).toEqual({ id, waitingForFirstSignIn: true });
+    expect(JSON.stringify(page.body.joiner)).not.toMatch(/Paise/);
+  });
+
+  it('HR\'s own designation is kept: making the record never writes over it', async () => {
+    const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Kept Title ${stamp}`, role: 'call_agent', reportsToId: people.team_lead.id, joinedOn: '2026-12-14', ...pay }).expect(201);
+    requestIds.push(made.body.id);
+    const res = await request(server()).post(`/hr/joiners/${made.body.id}/create-login`).set(as('hr')).expect(201);
+    createdStaffIds.push(res.body.staff.id);
+    await request(server()).put(`/hr/people/${res.body.staff.id}/profile`).set(as('hr')).send({ designation: 'Senior Caller' }).expect(200);
+    const profile = await prisma.staffProfile.findUniqueOrThrow({ where: { staffId: res.body.staff.id } });
+    expect(profile.designation).toBe('Senior Caller');
+  });
+
   it('the CEO applies the confirmed pay once, only after probation is confirmed', async () => {
     const { id, staffId } = await joinerWithLogin('Confirmed Pay');
     const url = `/hr/joiners/${id}/apply-confirmed-pay`;
@@ -453,5 +472,75 @@ describe('HR onboards a joiner (no CEO approval)', () => {
     await request(server()).post(`/hr/joiners/${id}/apply-confirmed-pay`).set(as('ceo')).send({ effectiveFromMonth: '2027-01' }).expect(201);
     expect((await prisma.staffSalary.findFirstOrThrow({ where: { staffId } })).monthlyPaise).toBe(CONFIRMED);
     expect(await listed()).not.toContain(id);
+  });
+
+  describe('a new temporary password from HR, for a joiner who has not signed in yet (owner, 15 Dec 2026)', () => {
+    let joinerId: string;
+    let staffId: string;
+    let firstHash: string | null;
+
+    beforeAll(async () => {
+      const made = await request(server()).post('/hr/joiners').set(as('hr')).send({ name: `Lost Password ${stamp}`, role: 'field_agent', reportsToId: people.team_lead.id, joinedOn: '2026-12-16', ...pay }).expect(201);
+      joinerId = made.body.id;
+      requestIds.push(joinerId);
+    });
+
+    it('is refused before the login is made, and for anyone but HR and the CEO', async () => {
+      await request(server()).post(`/hr/joiners/${joinerId}/new-temp-password`).set(as('hr')).expect(409);
+      for (const key of ['finance', 'manager', 'team_lead', 'agent']) await request(server()).post(`/hr/joiners/${joinerId}/new-temp-password`).set(as(key)).expect(403);
+      await request(server()).post(`/hr/joiners/${NO_SUCH_ID}/new-temp-password`).set(as('hr')).expect(404);
+    });
+
+    it('lets HR give a new one while the person is still "Not signed in yet": shown once, never cached, the old one stops working', async () => {
+      const created = await request(server()).post(`/hr/joiners/${joinerId}/create-login`).set(as('hr')).expect(201);
+      staffId = created.body.staff.id;
+      createdStaffIds.push(staffId);
+      expect(created.headers['cache-control']).toBe('no-store');
+      // Owner decision 15 Dec 2026: "Make employee record" gives no password, shows none and leaves none that works.
+      expect(created.body.recordMade).toBe(true);
+      expect(created.body).not.toHaveProperty('tempPassword');
+      expect(created.body).not.toHaveProperty('tempPasswordExpiresAt');
+      firstHash = (await prisma.staff.findUniqueOrThrow({ where: { id: staffId } })).tempPasswordHash;
+      expect(firstHash).toBeNull();
+      const row = (await request(server()).get('/hr/joiners').set(as('hr')).expect(200)).body.rows.find((r: { id: string }) => r.id === joinerId);
+      expect(row.waitingForFirstSignIn).toBe(true);
+
+      const again = await request(server()).post(`/hr/joiners/${joinerId}/new-temp-password`).set(as('hr')).expect(201);
+      expect(again.headers['cache-control']).toBe('no-store');
+      expect(again.body.staff).toMatchObject({ id: staffId, role: 'field_agent' });
+      expect(again.body.tempPassword).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+      expect(JSON.stringify(again.body)).not.toMatch(/Paise|1200000|1800000/);
+      const staff = await prisma.staff.findUniqueOrThrow({ where: { id: staffId } });
+      expect(staff.tempPasswordHash).not.toBe(firstHash);
+      expect(await bcrypt.compare(String(again.body.tempPassword).replace('-', ''), staff.tempPasswordHash as string)).toBe(true);
+      expect(staff).toMatchObject({ status: 'pending_invite', tempPasswordIssuedByStaffId: people.hr.id });
+      const audits = await prisma.auditLog.findMany({ where: { OR: [{ entityCode: joinerId, action: 'hr.joiner_temp_password' }, { entityCode: staff.code, action: 'staff.temp_password_issued' }] } });
+      expect(audits.map((a) => a.action).sort()).toEqual(['hr.joiner_temp_password', 'staff.temp_password_issued']);
+      expect(audits.every((a) => a.actorId === people.hr.id)).toBe(true);
+      expect(JSON.stringify(audits)).not.toContain(again.body.tempPassword);
+      // The CEO can do the same from the same page.
+      await request(server()).post(`/hr/joiners/${joinerId}/new-temp-password`).set(as('ceo')).expect(201);
+    });
+
+    it('stops once the person has signed in: a reset then stays with the Team Lead, Manager or CEO', async () => {
+      await prisma.staff.update({ where: { id: staffId }, data: { status: 'active' } });
+      const refused = await request(server()).post(`/hr/joiners/${joinerId}/new-temp-password`).set(as('hr')).expect(409);
+      expect(String(refused.body.message)).toMatch(/already signed in/);
+      const row = (await request(server()).get('/hr/joiners').set(as('hr')).expect(200)).body.rows.find((r: { id: string }) => r.id === joinerId);
+      expect(row.waitingForFirstSignIn).toBe(false);
+      // A sign-in a senior reset (back to "Not signed in yet" with a reset waiting) is not HR's either.
+      await request(server()).post(`/staff/${staffId}/temp-password`).set(as('ceo')).expect(200);
+      await prisma.staff.update({ where: { id: staffId }, data: { status: 'pending_invite' } });
+      await request(server()).post(`/hr/joiners/${joinerId}/new-temp-password`).set(as('hr')).expect(409);
+      await prisma.staffPasswordReset.deleteMany({ where: { staffId } });
+    });
+
+    it("never for an HR or CEO account's joiner (the CEO's logins), and never for oneself", async () => {
+      const service = app.get(StaffService);
+      await expect(service.issueNewJoinerTempPassword(people.hr.id, hrCaller())).rejects.toBeInstanceOf(ForbiddenException);
+      const hrJoiner = await prisma.hrJoinerRequest.create({ data: { name: `HR joiner ${stamp}`, role: 'hr', joinedOn: new Date('2026-12-16T00:00:00Z'), status: 'login_created', requestedByStaffId: people.ceo.id, staffId } });
+      requestIds.push(hrJoiner.id);
+      await request(server()).post(`/hr/joiners/${hrJoiner.id}/new-temp-password`).set(as('hr')).expect(403);
+    });
   });
 });

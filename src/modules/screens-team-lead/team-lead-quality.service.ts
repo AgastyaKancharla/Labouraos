@@ -1,3 +1,4 @@
+import { notFutureJoiner } from '../staff/future-joiner';
 import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
@@ -189,7 +190,7 @@ export class TeamLeadQualityService {
       const tree = (await managerTreeIds(this.prisma, actor.id)).filter((id) => id !== actor.id);
       members = await this.byTypeMembers(tree);
     } else {
-      const everyone = await this.prisma.staff.findMany({ where: { role: { in: AUDITABLE_ROLES }, status: { not: 'deactivated' } }, select: { id: true } });
+      const everyone = await this.prisma.staff.findMany({ where: { role: { in: AUDITABLE_ROLES }, status: { not: 'deactivated' }, ...notFutureJoiner() }, select: { id: true } });
       members = await this.byTypeMembers(everyone.map((r) => r.id));
     }
     const wanted = single(query.staffId, 'staffId');
@@ -231,7 +232,7 @@ export class TeamLeadQualityService {
 
   private async byTypeMembers(candidateIds: string[]) {
     const rows = await this.prisma.staff.findMany({
-      where: { id: { in: candidateIds }, role: { in: AUDITABLE_ROLES }, status: { not: 'deactivated' } },
+      where: { id: { in: candidateIds }, role: { in: AUDITABLE_ROLES }, status: { not: 'deactivated' }, ...notFutureJoiner() },
       select: { id: true, code: true, name: true, role: true, reportsToId: true },
       orderBy: [{ role: 'desc' }, { name: 'asc' }],
     });

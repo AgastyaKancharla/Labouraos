@@ -36,8 +36,8 @@ export class HrPeopleController {
 
   @Get(':id')
   @RequireRoles('hr', 'ceo')
-  person(@Param('id', ParseUUIDPipe) id: string) {
-    return this.people.person(id);
+  person(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest) {
+    return this.people.person(id, req.user.role);
   }
 
   @Put(':id/profile')

@@ -3,8 +3,8 @@ import { Prisma } from '@prisma/client';
 import { isUniqueViolation } from './utr-registry';
 
 /**
- * H2 (security check, 12 Nov): refunds, referral payouts and joining rewards
- * were created by "look for one, then create", so two requests at the same
+ * H2 (security check, 12 Nov): refunds and referral payouts (and, until 15 Dec 2026,
+ * joining rewards) were created by "look for one, then create", so two requests at the same
  * moment (a double tap, a retry, two job runs) both passed the look and both
  * created a row. Every such create now runs inside a transaction that first
  * takes a Postgres advisory lock on the subject and looks again, and the

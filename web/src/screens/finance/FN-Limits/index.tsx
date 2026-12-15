@@ -103,7 +103,7 @@ export default function ApprovalLimits() {
                   <td>—</td>
                 </tr>
                 <tr>
-                  <td>Referral payout · joining reward</td>
+                  <td>Referral payout</td>
                   <td className="fin-strong">Any (paid daily, after any 48-hour wait)</td>
                   <td>—</td>
                   <td>Warned when a partner crosses the TDS limit (CA to confirm)</td>

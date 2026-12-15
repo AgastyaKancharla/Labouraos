@@ -28,6 +28,13 @@ export interface AttendanceDayRow {
   /** "first" / "second" on a day with a half day of leave (owner decision 12 Nov). */
   leaveHalf?: string | null;
   change: { byStaffId: string | null; at: string; reason: string | null } | null;
+  /**
+   * An approved leave request covers this date but the day is still `absent` (field
+   * QA pass, 14 Dec 2026 — see the server's `DayRow.approvedLeaveNotApplied`). Says
+   * nothing about paid or unpaid: shown as a neutral "On approved leave", never as
+   * "Absent (unpaid)".
+   */
+  approvedLeaveNotApplied?: { leaveRequestId: string; kind: string } | null;
 }
 
 /** GET /attendance/month?month=YYYY-MM (MonthSummary). */

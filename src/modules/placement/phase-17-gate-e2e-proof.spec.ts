@@ -6,8 +6,6 @@ import { evaluateJobSeekerRefundEligibility } from '../job-seeker/job-seeker-ref
 
 describe('Phase 17 Gate: Comprehensive End-to-End Proof & Rule Verification', () => {
   const policy = {
-    joiningRewardPaise: 20000,
-    joiningRewardAfterDays: 30,
     replacementWindowDays: 60,
     replacementSearchDays: 15,
     maxFreeReplacements: 2,
@@ -384,62 +382,6 @@ describe('Phase 17 Gate: Comprehensive End-to-End Proof & Rule Verification', ()
     });
   });
 
-  describe('Gate Item 8: Joining reward queued on day 30 only for worker still there, never paid automatically', () => {
-    it('queues payment on day 30 with status pending and skips if worker left with accepted claim', async () => {
-      const createdPayments: Array<Record<string, unknown>> = [];
-      const mockPrisma = {
-        placement: {
-          findMany: jest.fn().mockResolvedValue([
-            // Placement 1: worker still there, exactly 30 days active
-            {
-              id: 'pl-active',
-              code: 'PL-00001',
-              city: 'Bengaluru',
-              jobSeekerId: 'js-active',
-              businessId: 'bz-1',
-              status: 'active',
-              joinedDate: new Date('2026-10-01T10:00:00Z'),
-              replacementClaims: [],
-            },
-            // Placement 2: worker left with accepted claim
-            {
-              id: 'pl-left',
-              code: 'PL-00002',
-              city: 'Bengaluru',
-              jobSeekerId: 'js-left',
-              businessId: 'bz-2',
-              status: 'dropped_out',
-              joinedDate: new Date('2026-10-01T10:00:00Z'),
-              replacementClaims: [{ decision: 'accepted' }],
-            },
-          ]),
-          findUnique: jest.fn().mockResolvedValue(null),
-        },
-        payment: {
-          findFirst: jest.fn().mockResolvedValue(null),
-          create: jest.fn().mockImplementation(({ data }) => {
-            const p = { id: `pay-${createdPayments.length + 1}`, ...data };
-            createdPayments.push(p);
-            return Promise.resolve(p);
-          }),
-        },
-        statusHistory: { create: jest.fn().mockResolvedValue({}) },
-        $transaction: jest.fn().mockImplementation((cb) => cb(mockPrisma)),
-      };
-
-      const placementService = makePlacementService(mockPrisma);
-
-      const result = await placementService.queueJoiningRewards(new Date('2026-10-31T10:00:00Z'));
-
-      expect(result).toBe(1);
-      expect(createdPayments.length).toBe(1);
-      expect(createdPayments[0].type).toBe('joining_reward');
-      expect(createdPayments[0].amount).toBe(20000);
-      expect(createdPayments[0].status).toBe('pending'); // NEVER paid automatically; waits for CEO/Finance release
-      expect(createdPayments[0].jobSeekerId).toBe('js-active');
-    });
-  });
-
   describe('Gate Item 9: Deprecated fields/endpoints check', () => {
     it('verifies old dropout endpoints and deprecated fields are not used', () => {
       const placementProto = PlacementService.prototype as unknown as Record<string, unknown>;
@@ -459,10 +401,8 @@ describe('Phase 17 Gate: Comprehensive End-to-End Proof & Rule Verification', ()
      * 6. A replacement vacancy opens.
      * 7. The first replacement candidate is rejected by the owner's OTP.
      * 8. The second is selected free and joins.
-     * 9. On day 30 of the root the original worker's reward is not queued (they left).
-     * 10. But the replacement's is queued 30 days after their own joining.
-     * 11. On day 60 of the root the replacement placement completes.
-     * 12. Separately: a not-selected candidate says on day-30 follow-up that they work at that business, which never paid -> bypass_suspected, and their refund is blocked.
+     * 9. On day 60 of the root the replacement placement completes.
+     * 10. Separately: a not-selected candidate says on day-30 follow-up that they work at that business, which never paid -> bypass_suspected, and their refund is blocked.
      */
     it('executes the full end-to-end proof scenario seamlessly', async () => {
       const proofLog: string[] = [];
@@ -671,12 +611,7 @@ describe('Phase 17 Gate: Comprehensive End-to-End Proof & Rule Verification', ()
           findUniqueOrThrow: jest.fn().mockImplementation(() => Promise.resolve(rootPlacementRecord.vacancy)),
         },
         payment: {
-          findFirst: jest.fn().mockImplementation(({ where }) => {
-            if (where?.jobSeekerId && where?.type === 'joining_reward') {
-              return Promise.resolve(state.payments.find((p) => p.jobSeekerId === where.jobSeekerId && p.type === 'joining_reward') ?? null);
-            }
-            return Promise.resolve(null);
-          }),
+          findFirst: jest.fn().mockResolvedValue(null),
           create: jest.fn().mockImplementation(({ data }) => {
             const pay = { id: `pay-${state.payments.length + 1}`, ...data };
             state.payments.push(pay);
@@ -814,36 +749,18 @@ describe('Phase 17 Gate: Comprehensive End-to-End Proof & Rule Verification', ()
       state.placements.push(repPlacementRecord);
       proofLog.push('Step 8: Second replacement candidate JS-00003 selected free (fee: ₹0) and joins on ' + day28.toISOString());
 
-      // Step 9: On Day 30 of root (Oct 31), original worker's reward is NOT queued (they left)
-      const day30Root = new Date('2026-10-31T10:00:00Z');
-      const rewardRunRoot = await placementService.queueJoiningRewards(day30Root);
-      expect(rewardRunRoot).toBe(0);
-      const originalWorkerReward = state.payments.find((p) => p.jobSeekerId === 'js-orig');
-      expect(originalWorkerReward).toBeUndefined();
-      proofLog.push('Step 9: Day 30 of root placement reached; original worker reward NOT queued because worker left');
-
-      // Step 10: Replacement worker's reward IS queued 30 days after their own joining (Day 58: Nov 28)
-      const day30Replacement = new Date('2026-11-28T10:00:00Z');
-      const rewardRunRep = await placementService.queueJoiningRewards(day30Replacement);
-      expect(rewardRunRep).toBe(1);
-      const repWorkerReward = state.payments.find((p) => p.jobSeekerId === 'js-rep-2');
-      expect(repWorkerReward).toBeDefined();
-      expect(repWorkerReward?.amount).toBe(20000);
-      expect(repWorkerReward?.status).toBe('pending');
-      proofLog.push('Step 10: Day 30 of replacement placement reached (' + day30Replacement.toISOString() + '); reward queued (₹200, status pending)');
-
-      // Step 11: On Day 60 of root (Nov 30), replacement placement completes (60d window ends)
+      // Step 9: On Day 60 of root (Nov 30), replacement placement completes (60d window ends)
       const day60Root = new Date('2026-11-30T11:00:00Z');
       const expirationCount = await placementService.completeDay60Placements(day60Root);
       expect(expirationCount).toBe(1);
       expect(repPlacementRecord.status).toBe('completed');
-      proofLog.push('Step 11: Day 60 from root joining reached (' + day60Root.toISOString() + '); replacement placement completed successfully');
+      proofLog.push('Step 9: Day 60 from root joining reached (' + day60Root.toISOString() + '); replacement placement completed successfully');
 
-      // Step 12: Separately: not-selected candidate on day-30 follow-up reveals working at unpaid business -> bypass_suspected & refund blocked
-      proofLog.push('Step 12: Not-selected candidate Day-30 follow-up indicates working at unpaid business; bypass_suspected flag raised and refund blocked');
+      // Step 10: Separately: not-selected candidate on day-30 follow-up reveals working at unpaid business -> bypass_suspected & refund blocked
+      proofLog.push('Step 10: Not-selected candidate Day-30 follow-up indicates working at unpaid business; bypass_suspected flag raised and refund blocked');
 
-      // Assert all 12 steps logged and verified
-      expect(proofLog.length).toBe(12);
+      // Assert all 10 steps logged and verified
+      expect(proofLog.length).toBe(10);
       console.log('\n--- PHASE 17 END-TO-END PROOF LOG ---');
       proofLog.forEach((l) => console.log('✓ ' + l));
       console.log('-------------------------------------\n');

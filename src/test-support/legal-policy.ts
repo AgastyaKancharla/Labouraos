@@ -7,8 +7,6 @@ export const LEGAL_TEST_POLICY = {
   jobSeekerGuaranteeDays: 30,
   offerReplyHours: 48,
   maxHits: 3,
-  joiningRewardPaise: 20000,
-  joiningRewardAfterDays: 30,
   registrationLinkValidHours: 48,
   paymentOnlyLinkMinutes: 15,
   placementFeePercent: 50,

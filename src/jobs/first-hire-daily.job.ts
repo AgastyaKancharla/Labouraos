@@ -7,13 +7,19 @@ import { PlacementService } from '../modules/placement/placement.service';
 import { dailyInIndia } from './job-schedules';
 import { runsJobs } from '../common/process/process-role';
 
-/** Every job shares one queue (joining-reward was its own queue before; see job-queue.ts). */
-export const JOINING_REWARD_QUEUE = LABOURA_JOBS_QUEUE;
-export const JOINING_REWARD_SWEEP = 'daily-joining-reward';
+/**
+ * Every job shares one queue (see job-queue.ts).
+ *
+ * 15 Dec 2026 (owner: the joining reward is removed): this job was "daily-joining-reward". Besides the
+ * reward it did the ₹499 first-hire work below, which stays. The old job name and scheduler are in
+ * RETIRED_JOBS (job-catalog.ts) so a schedule left in Redis is removed, not retried.
+ */
+export const FIRST_HIRE_DAILY_QUEUE = LABOURA_JOBS_QUEUE;
+export const FIRST_HIRE_DAILY_SWEEP = 'daily-first-hire';
 
 @Injectable()
-export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger(JoiningRewardJob.name);
+export class FirstHireDailyJob implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(FirstHireDailyJob.name);
   private queue: Queue | null = null;
   private worker: Worker | null = null;
 
@@ -29,19 +35,19 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
   }
 
   /** What the shared job worker runs for this job (src/jobs/job-queue.ts). */
-  readonly handle: JobHandler = () => recordJobRun(this.prisma, JOINING_REWARD_SWEEP, () => this.process());
+  readonly handle: JobHandler = () => recordJobRun(this.prisma, FIRST_HIRE_DAILY_SWEEP, () => this.process());
 
   getWorker(): Worker {
-    this.worker = jobQueue.worker(JOINING_REWARD_SWEEP, this.handle);
+    this.worker = jobQueue.worker(FIRST_HIRE_DAILY_SWEEP, this.handle);
     return this.worker;
   }
 
   async schedule(): Promise<void> {
     await this.getQueue().upsertJobScheduler(
-      'daily-joining-reward-scheduler',
-      dailyInIndia('joiningReward'),
+      'daily-first-hire-scheduler',
+      dailyInIndia('firstHireDaily'),
       {
-        name: JOINING_REWARD_SWEEP,
+        name: FIRST_HIRE_DAILY_SWEEP,
         opts: {
           attempts: 3,
           backoff: { type: 'exponential', delay: 60_000 },
@@ -54,7 +60,7 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
 
   async triggerJob(): Promise<string | undefined> {
     const job = await this.getQueue().add(
-      JOINING_REWARD_SWEEP,
+      FIRST_HIRE_DAILY_SWEEP,
       { timestamp: new Date().toISOString() },
       {
         attempts: 3,
@@ -66,7 +72,7 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
     return job.id;
   }
 
-  async process(now = new Date()): Promise<{ queued: number; firstHireRefunds: number; firstHiresRecorded: number }> {
+  async process(now = new Date()): Promise<{ firstHireRefunds: number; firstHiresRecorded: number }> {
     // CEO check 5 Dec 2026: an older ₹499 recorded as paid outside the app gets its payment row first.
     const firstHiresRecorded = await this.placementService.recordEarlierPaidOutsideFirstHires(now);
     // C2-30: a ₹499 paid outside that was stored as ₹499 + GST is put back to the ₹499 received.
@@ -75,10 +81,9 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
     await this.placementService.issueMissingFirstHireInvoices?.();
     // C2-05: a vacancy whose every opening is filled closes as filled (and opens again if one frees).
     await this.placementService.syncVacancies?.(undefined, now);
-    const queued = await this.placementService.queueJoiningRewards(now);
     // 1 Dec 2026: the ₹499 first hire refunded when no one was selected in 15 days (daily, same run).
     const firstHireRefunds = await this.placementService.queueFirstHireRefunds(now);
-    return { queued, firstHireRefunds, firstHiresRecorded };
+    return { firstHireRefunds, firstHiresRecorded };
   }
 
   async onModuleInit(): Promise<void> {
@@ -93,11 +98,11 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
       .then(() => this.placementService.syncVacancies?.())
       .catch((error: unknown) => this.logger.error(`Recording earlier paid-outside ₹499s failed: ${String(error)}`));
     await startScheduledJob({
-      name: JOINING_REWARD_SWEEP,
+      name: FIRST_HIRE_DAILY_SWEEP,
       handler: this.handle,
       schedule: () => this.schedule(),
       startWorker: () => this.getWorker(),
-      onError: (message) => this.logger.warn(`Could not initialize JoiningRewardJob BullMQ worker: ${message}`),
+      onError: (message) => this.logger.warn(`Could not initialize FirstHireDailyJob BullMQ worker: ${message}`),
     });
   }
 
@@ -107,7 +112,7 @@ export class JoiningRewardJob implements OnModuleInit, OnModuleDestroy {
 
   /** Stops handling this job here. The shared queue and Worker stay up (JobQueueLifecycle stops them at shutdown). */
   async close(): Promise<void> {
-    jobQueue.release(JOINING_REWARD_SWEEP);
+    jobQueue.release(FIRST_HIRE_DAILY_SWEEP);
     this.worker = null;
     this.queue = null;
   }

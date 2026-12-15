@@ -1,5 +1,7 @@
 # Phase 16 — Collecting Money (UPI straight to the bank)
 
+> **Removed 15 Dec 2026 (owner): the joining reward.** What this spec says about a joining reward is history and is not built any more; do not rebuild it. The referral partner reward is separate and stays.
+
 **Goal:** every payment into Laboura — the ₹499 registration and the placement fee — is a UPI payment straight into the company current account, through a QR code and link made for that one payment, with the exact amount and its own reference. A payment counts **only when the money is seen in the bank**: by the bank's automatic notice if it offers one, otherwise by Finance matching the UTR from the statement. **A screenshot is never proof.** Card payments go through the payment gateway, only when the payer chooses card.
 
 **Why this is next:** the money-in half of `specs/data-design.md` §10 (`Payment` changes), and the Master Guide's "How money is collected (decided 2 Nov)" and "Money rules at a glance". Phase 15 left the placement fee on the old gateway path "until Phase 16" — this phase replaces that one step.
