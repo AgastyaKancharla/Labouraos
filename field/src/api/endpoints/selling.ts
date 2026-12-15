@@ -2,6 +2,7 @@ import type { ApiClient } from '../client';
 import type { Area, Trade } from './registration';
 import type { CapturedPhoto } from '@/device/camera';
 import { appendFile } from '@/device/offline-queue/formFile';
+import { withProofBody } from '@/lib/otp-send';
 
 /**
  * Laboura Field selling: src/modules/field-selling (reads under
@@ -382,6 +383,15 @@ export interface MissedCall {
   retry: { dueAt: string; byName: string | null; byRole: string | null; byMe: boolean } | null;
 }
 
+/** What `POST /number-proof/check` answers for one proof (no number, no ids). */
+export interface ProofCheckAnswer {
+  proved: boolean;
+  method: 'whatsapp_inbound' | 'recorded_call' | null;
+  label: string | null;
+  provedAt: string | null;
+  reason: 'none' | 'too_old' | null;
+}
+
 export interface OtpSent {
   otpRequestId: string;
   sentToLast4: string;
@@ -474,6 +484,15 @@ export const sellingApi = (api: ApiClient) => ({
   /** 1 Dec: `acceptBelowMinimum` — the owner's own tick (on this phone) for a salary below the legal minimum. */
   confirmVacancy: (vacancyId: string, otpRequestId: string, code: string, acceptBelowMinimum?: boolean) =>
     api.post(`/vacancies/${enc(vacancyId)}/confirm`, { otpRequestId, code, method: 'code_on_visit', ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }),
+  /** NO_CODE_PROOF: the owner said yes on the agent's own recorded call (FA18); the server checks that call and keeps the note. */
+  confirmVacancyOnCall: (vacancyId: string, note: string, acceptBelowMinimum?: boolean) =>
+    api.post(`/vacancies/${enc(vacancyId)}/confirm`, { method: 'recorded_call', note, ...(acceptBelowMinimum ? { acceptBelowMinimum: true } : {}) }),
+  /**
+   * NO_CODE_PROOF: has this number sent "Hi" to Laboura's WhatsApp? (POST /number-proof/check; never sends anything.)
+   * A shop visit cannot place a recorded call to a person who is not yet on file, so only the Hi is asked here.
+   */
+  checkNumberProof: (phone: string, purpose: string) =>
+    api.post<{ whatsapp: ProofCheckAnswer; call: ProofCheckAnswer }>('/number-proof/check', { phone, purpose }),
   vacancyLink: (vacancyId: string, channel?: 'whatsapp' | 'sms') =>
     api.post<{ expiresAt: string; sentToLast4: string; sentBy?: 'whatsapp' | 'sms' | null }>(`/vacancies/${enc(vacancyId)}/confirmation-link`, channel ? { channel } : undefined),
   /** With a business, each trade's legal minimum is the one for that business's zone (rev 193); else Zone 1's. */
@@ -496,7 +515,7 @@ export const sellingApi = (api: ApiClient) => ({
   sendOtp: (phone: string, previousRequestId?: string, channel?: 'sms') =>
     api.post<SeekerOtpSendResult>('/otp/send', { phone, purpose: 'job_seeker', requestId: previousRequestId, ...(channel ? { channel } : {}) }),
   verifyOtp: (requestId: string, code: string) => api.post('/otp/verify', { requestId, code }),
-  createJobSeeker: (body: Record<string, unknown>) => api.post<{ id: string; code: string }>('/job-seekers', body),
+  createJobSeeker: (body: Record<string, unknown>) => api.post<{ id: string; code: string }>('/job-seekers', withProofBody(body)),
   updateProfile: (id: string, body: Record<string, unknown>) => api.patch(`/job-seekers/${enc(id)}/profile`, body),
   seekerStatus: (id: string) => api.get<JobSeekerStatus>(`/screens/call-registration/job-seekers/${enc(id)}`),
   /** Rev 211: WhatsApp first (SMS as backup), or `channel: 'sms'` ("Send by SMS"). */
