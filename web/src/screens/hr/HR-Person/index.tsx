@@ -16,6 +16,7 @@ import { ApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { PersonLetters, PersonPolicyPanel } from '../_kit/PersonLettersPanels';
 import { ChecklistCard } from '../_kit/ChecklistCard';
+import { PreJoiningPanel } from '../_kit/PreJoiningPanel';
 import { Week1Panel } from '../_kit/Week1Panel';
 import { formatDateIST } from '../../../lib/format/date';
 import { InsurancePanel } from '../_kit/InsurancePanel';
@@ -28,7 +29,7 @@ import { staffRoleLabel } from '../../../lib/format/staffRole';
  * PAN, address and the emergency contact are never on the page until HR presses "Show": that call is audited
  * and limited to a number an hour. No salary, no Aadhaar field (the server refuses an Aadhaar number anywhere).
  */
-const GROUP_NAME: Record<HrChecklistItem['group'], string> = { identity: 'Identity, address, bank', education: 'Education and past jobs', agreements: 'Agreements and policies' };
+const GROUP_NAME: Record<HrChecklistItem['group'], string> = { identity: 'Identity, address, bank', education: 'Education and past jobs', statutory: 'PF, ESI, gratuity and tax papers', agreements: 'Agreements and policies' };
 const MENSTRUAL_REASONS = [
   { value: 'asked_by_staff', label: 'She asked me to' },
   { value: 'recorded_by_mistake', label: 'Recorded by mistake' },
@@ -216,7 +217,16 @@ export default function HrPerson() {
   };
 
   const columns: Column<HrChecklistItem>[] = [
-    { key: 'label', header: 'Paper', cell: (r) => (r.required ? `${r.label}` : `${r.label} (if it applies)`) },
+    {
+      key: 'label',
+      header: 'Paper',
+      cell: (r) => (
+        <>
+          {r.required ? r.label : r.label.includes('(if') ? r.label : `${r.label} (if it applies)`}
+          {r.hint ? <small style={{ display: 'block' }}>{r.hint}</small> : null}
+        </>
+      ),
+    },
     { key: 'group', header: 'Part', cell: (r) => GROUP_NAME[r.group], hideOnPhone: true },
     {
       key: 'state',
@@ -366,6 +376,7 @@ export default function HrPerson() {
               </Button>
             </form>
           </Card>
+          <PreJoiningPanel personId={s.id} profile={d.profile} hasCurrentAddress={d.profile.address.set} />
           <Card title="Saved details">
             <p>Every time you press Show it is written to the audit log, and you can open only a few an hour.</p>
             <ul aria-label="Saved details">
@@ -437,6 +448,11 @@ export default function HrPerson() {
           </>
         }
       >
+        {paperAsk?.needsReason && paperAsk.status === 'rejected' && paperAsk.item.hint ? (
+          <Button size="compact" variant="secondary" onClick={() => setPaperReason('Aadhaar not masked')}>
+            Aadhaar not masked
+          </Button>
+        ) : null}
         {paperAsk?.needsReason ? (
           <TextField
             label="Reason"

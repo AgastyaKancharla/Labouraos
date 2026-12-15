@@ -99,9 +99,9 @@ export default function HrCandidates() {
   };
   /** What to do next for a person who accepted the offer: the right place, or the right person, for this role. */
   const loginHint = (r: HrCandidateRow) => {
-    if (r.possibleLogin) return `A login for this name already exists (${r.possibleLogin.code}). Check it is the same person before making another one.`;
-    if (!mayMakeJoinerRole(r.role, isCeo)) return 'The CEO makes this login. HR and CEO logins are made by the CEO.';
-    return <Link to={to('HR-Joiners')}>Make the login on New joiners</Link>;
+    if (r.possibleLogin) return `An employee record for this name already exists (${r.possibleLogin.code}). Check it is the same person before making another one.`;
+    if (!mayMakeJoinerRole(r.role, isCeo)) return 'The CEO makes this employee record. HR and CEO records are made by the CEO.';
+    return <Link to={to('HR-Joiners')}>Make the employee record on New joiners</Link>;
   };
   const columns: Column<HrCandidateRow>[] = [
     { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => (

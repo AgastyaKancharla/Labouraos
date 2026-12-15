@@ -477,7 +477,12 @@ describe('HR onboards a joiner (no CEO approval)', () => {
       staffId = created.body.staff.id;
       createdStaffIds.push(staffId);
       expect(created.headers['cache-control']).toBe('no-store');
+      // Owner decision 15 Dec 2026: "Make employee record" gives no password, shows none and leaves none that works.
+      expect(created.body.recordMade).toBe(true);
+      expect(created.body).not.toHaveProperty('tempPassword');
+      expect(created.body).not.toHaveProperty('tempPasswordExpiresAt');
       firstHash = (await prisma.staff.findUniqueOrThrow({ where: { id: staffId } })).tempPasswordHash;
+      expect(firstHash).toBeNull();
       const row = (await request(server()).get('/hr/joiners').set(as('hr')).expect(200)).body.rows.find((r: { id: string }) => r.id === joinerId);
       expect(row.waitingForFirstSignIn).toBe(true);
 
@@ -485,11 +490,10 @@ describe('HR onboards a joiner (no CEO approval)', () => {
       expect(again.headers['cache-control']).toBe('no-store');
       expect(again.body.staff).toMatchObject({ id: staffId, role: 'field_agent' });
       expect(again.body.tempPassword).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
-      expect(again.body.tempPassword).not.toBe(created.body.tempPassword);
       expect(JSON.stringify(again.body)).not.toMatch(/Paise|1200000|1800000/);
       const staff = await prisma.staff.findUniqueOrThrow({ where: { id: staffId } });
       expect(staff.tempPasswordHash).not.toBe(firstHash);
-      expect(await bcrypt.compare(String(created.body.tempPassword).replace('-', ''), staff.tempPasswordHash as string)).toBe(false);
+      expect(await bcrypt.compare(String(again.body.tempPassword).replace('-', ''), staff.tempPasswordHash as string)).toBe(true);
       expect(staff).toMatchObject({ status: 'pending_invite', tempPasswordIssuedByStaffId: people.hr.id });
       const audits = await prisma.auditLog.findMany({ where: { OR: [{ entityCode: joinerId, action: 'hr.joiner_temp_password' }, { entityCode: staff.code, action: 'staff.temp_password_issued' }] } });
       expect(audits.map((a) => a.action).sort()).toEqual(['hr.joiner_temp_password', 'staff.temp_password_issued']);

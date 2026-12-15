@@ -27,7 +27,7 @@ const checklist = (list: string, over: Record<string, unknown> = {}) => ({
   steps: [
     { key: 'offer_accepted', label: 'Offer accepted', help: null, kind: 'manual', required: true, allowNotNeeded: false, needsDate: false, state: 'open', note: null, onDate: null, dueOn: null, late: false, doneAt: null, detail: null },
     { key: 'esi_enrolment', label: 'ESI enrolment', help: 'Only if ESI applies', kind: 'auto', required: true, allowNotNeeded: true, needsDate: false, state: 'open', note: null, onDate: null, dueOn: '2026-12-05', late: true, doneAt: null, detail: null },
-    { key: 'login_created', label: 'Login created', help: null, kind: 'auto', required: true, allowNotNeeded: false, needsDate: false, state: 'done', note: null, onDate: null, dueOn: null, late: false, doneAt: null, detail: null },
+    { key: 'login_created', label: 'Employee record made', help: null, kind: 'auto', required: true, allowNotNeeded: false, needsDate: false, state: 'done', note: null, onDate: null, dueOn: null, late: false, doneAt: null, detail: null },
   ],
   requiredCount: 3,
   requiredDone: 1,
@@ -143,7 +143,7 @@ describe('HR-Person', () => {
     open();
     expect(await screen.findByText(/Onboarding · 1 of 3 steps done · 1 late/)).toBeInTheDocument();
     expect(screen.getByText(/Late · was due 2026-12-05/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mark Login created done' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mark Employee record made done' })).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Mark Offer accepted done' }));
     await waitFor(() => expect(api.calls('PUT /hr/people/p1/checklist/onboarding/offer_accepted')).toHaveLength(1));
     expect(api.calls('PUT /hr/people/p1/checklist/onboarding/offer_accepted')[0]?.body).toEqual({ status: 'done', note: null, onDate: null });

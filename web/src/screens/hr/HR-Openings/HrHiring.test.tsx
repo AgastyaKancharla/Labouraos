@@ -74,7 +74,7 @@ describe('Hiring screens', () => {
     await screen.findByText('Asha K');
     expect(optionsOf('Move Asha K')).toEqual(['Change…', 'Withdrew']);
     expect(optionsOf('Move Ravi T')).toEqual(['Change…', 'Offer accepted', 'Rejected', 'Withdrew']);
-    expect(screen.getByRole('link', { name: 'Make the login on New joiners' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Make the employee record on New joiners' })).toBeInTheDocument();
   });
 
   it('an accepted offer names the right place or person for each role', async () => {
@@ -92,9 +92,9 @@ describe('Hiring screens', () => {
     renderScreen(<HrCandidates />, { portal: 'hr', path: '/hr/candidates' });
     await screen.findByText('Asha K');
     // Only the ordinary role gets the link; HR is told it is the CEO's; a same-name login is flagged and is never linked.
-    expect(screen.getAllByRole('link', { name: 'Make the login on New joiners' })).toHaveLength(1);
-    expect(screen.getByText('The CEO makes this login. HR and CEO logins are made by the CEO.')).toBeInTheDocument();
-    expect(screen.getByText(/A login for this name already exists \(CA-00012\)/)).toBeInTheDocument();
+    expect(screen.getAllByRole('link', { name: 'Make the employee record on New joiners' })).toHaveLength(1);
+    expect(screen.getByText('The CEO makes this employee record. HR and CEO records are made by the CEO.')).toBeInTheDocument();
+    expect(screen.getByText(/An employee record for this name already exists \(CA-00012\)/)).toBeInTheDocument();
     expect(optionsOf('Move ZTEST HR 1')).toEqual(['Change…', 'Withdrew']);
   });
 

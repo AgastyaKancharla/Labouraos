@@ -4429,6 +4429,29 @@ model StaffProfile {
   emergencyNameEnc    String?
   emergencyPhoneEnc   String?
   emergencyPhoneLast4 String?
+  /// Pre-joining details (15 Dec 2026). All optional. Aadhaar, religion, caste, marital status and health are never stored.
+  /// male, female, other, prefer_not_to_say. Used on forms only.
+  gender              String?
+  fatherSpouseNameEnc String?
+  personalEmailEnc    String?
+  /// Shown instead of the email, for example "a***@gmail.com".
+  personalEmailMasked String?
+  permanentAddressEnc String?
+  /// True when the permanent address was copied from the current address.
+  permanentSameAsCurrent Boolean?
+  /// below_10th, tenth, twelfth, diploma, graduate, post_graduate, other
+  educationLevel      String?
+  educationYear       Int?
+  /// Encrypted JSON list: company, role, from, to, lastMonthlyPayPaise (the pay is for the CEO only).
+  previousJobsEnc     String?
+  /// The PF number from an earlier job. `uan` stays the Laboura one.
+  previousUan         String?
+  /// Encrypted JSON lists of nominees (name, relation, dateOfBirth, sharePercent) and of ESI family (name, relation, dateOfBirth).
+  pfNomineesEnc       String?
+  gratuityNomineesEnc String?
+  esiFamilyEnc        String?
+  /// new or old
+  taxRegime           String?
   updatedByStaffId    String?
   createdAt           DateTime  @default(now())
   updatedAt           DateTime  @updatedAt

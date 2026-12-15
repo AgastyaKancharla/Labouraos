@@ -22,7 +22,12 @@ export type HrPersonRole = ChecklistRole | 'quality_auditor';
 export const HR_PEOPLE_ROLES: readonly HrPersonRole[] = [...CHECKLIST_ROLES, 'quality_auditor'];
 
 export type Need = 'R' | 'C' | '-';
-export type ChecklistGroup = 'identity' | 'education' | 'agreements';
+export type ChecklistGroup = 'identity' | 'education' | 'statutory' | 'agreements';
+
+/** The note HR writes when a PF paper shows an Aadhaar number (it must be covered before scanning). */
+export const AADHAAR_NOT_MASKED_NOTE = 'Aadhaar not masked';
+/** The line shown where a PF form is uploaded. */
+export const COVER_AADHAAR_HINT = 'Cover the Aadhaar number before scanning';
 
 /** Where the answer lives: a paper HR has seen (StaffDocument) or a field on the HR profile. */
 export type ChecklistSource = 'document' | 'profile';
@@ -36,6 +41,8 @@ interface ItemDef {
   need: readonly [Need, Need, Need, Need, Need];
   /** The paper has an end date HR should track (two-wheeler licence). */
   hasExpiry?: boolean;
+  /** A short line shown where the paper is uploaded. */
+  hint?: string;
 }
 
 const R5: ItemDef['need'] = ['R', 'R', 'R', 'R', 'R'];
@@ -58,6 +65,12 @@ const ITEMS: readonly ItemDef[] = [
   { key: 'last_three_payslips', label: 'Last 3 payslips (only for salary talks; delete after the offer)', group: 'education', source: 'document', need: ['-', '-', 'C', 'C', 'C'] },
   { key: 'experience_letter', label: 'Experience letter', group: 'education', source: 'document', need: ['C', 'C', 'R', 'R', 'R'] },
   { key: 'reference_check', label: 'Reference from a past manager (note only "OK" or "not OK")', group: 'education', source: 'document', need: ['-', 'C', 'R', 'R', 'R'] },
+  // PF, ESI, gratuity and tax papers (pre-joining plan A3, 15 Dec 2026). The Aadhaar number must be covered before scanning.
+  { key: 'pf_form_11', label: 'PF Form 11 (Aadhaar masked; once PF applies, from 20 staff)', group: 'statutory', source: 'document', need: C5, hint: COVER_AADHAAR_HINT },
+  { key: 'pf_form_2', label: 'PF and pension nomination (Form 2; once PF applies)', group: 'statutory', source: 'document', need: C5, hint: COVER_AADHAAR_HINT },
+  { key: 'esi_declaration', label: 'ESI declaration (if ESI applies)', group: 'statutory', source: 'document', need: C5 },
+  { key: 'gratuity_form_f', label: 'Gratuity nomination (if it applies)', group: 'statutory', source: 'document', need: C5 },
+  { key: 'previous_form_16', label: 'Form 16 from the earlier job (if joining in the middle of a year)', group: 'statutory', source: 'document', need: C5 },
   // 3.4 Agreements and policies (signed at joining)
   { key: 'offer_letter', label: 'Offer letter (accepted)', group: 'agreements', source: 'document', need: R5 },
   { key: 'appointment_letter', label: 'Appointment letter', group: 'agreements', source: 'document', need: R5 },
@@ -84,6 +97,7 @@ export interface ChecklistItemSpec {
   source: ChecklistSource;
   required: boolean;
   hasExpiry: boolean;
+  hint: string | null;
 }
 
 /** Every key a document row may carry (the plan's fixed list): anything else is refused. */
@@ -103,7 +117,7 @@ export function checklistFor(role: string): ChecklistItemSpec[] {
   return ITEMS.flatMap((i) => {
     const need = i.need[col];
     if (need === '-') return [];
-    return [{ key: i.key, label: i.label, group: i.group, source: i.source, required: need === 'R', hasExpiry: Boolean(i.hasExpiry) }];
+    return [{ key: i.key, label: i.label, group: i.group, source: i.source, required: need === 'R', hasExpiry: Boolean(i.hasExpiry), hint: i.hint ?? null }];
   });
 }
 

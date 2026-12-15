@@ -373,9 +373,11 @@ export class HrJoinersService {
   }
 
   /**
-   * Makes the login, once. The staff service runs on the caller's own authority (HR or the CEO), so the audit rows and the
-   * temporary password's issuer name the real person; the temporary password comes back here and is shown once. A role on
-   * the salary sheet needs its pay set first; a quality auditor needs none.
+   * Makes the employee record, once ("Make employee record"; owner decision 15 Dec 2026: no login before the joining day).
+   * The staff service runs on the caller's own authority (HR or the CEO), so the audit rows name the real person. The
+   * Staff row is made as before (status pending_invite, a password nobody knows), but the temporary password it makes is
+   * thrown away and never returned: HR gives the login on the joining day with "New temporary password". A role on the
+   * salary sheet needs its pay set first; a quality auditor needs none.
    */
   async createLogin(id: string, actor: Actor, now: Date = new Date()) {
     this.assertActor(actor);
@@ -403,6 +405,8 @@ export class HrJoinersService {
       await this.prisma.hrJoinerRequest.update({ where: { id }, data: { status: r.status, loginCreatedByStaffId: null, loginCreatedAt: null } });
       throw e;
     }
+    // No login yet: drop the temporary password the staff service made, so nothing can sign in before the joining day.
+    await this.prisma.staff.update({ where: { id: created.staff.id }, data: { tempPasswordHash: null, tempPasswordExpiresAt: null } });
     // A call agent keeps the track the candidate was interviewed on (Supply Hunter or Matchmaker).
     const trackRow = r.candidateId && r.role === 'call_agent' ? await this.prisma.hrCandidate.findUnique({ where: { id: r.candidateId }, select: { track: true } }) : null;
     // Owner decision 11 Dec 2026: every new joiner starts with the default probation end and notice (HR may change both).
@@ -430,17 +434,15 @@ export class HrJoinersService {
     await this.audit.log({ actorId: actor.id, action: 'hr.joiner_login_created', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['status', 'staffId', 'probationEndsOn', 'noticeDays'] });
     return {
       staff: { id: created.staff.id, code: created.staff.code, name: created.staff.name, role: created.staff.role },
-      tempPassword: created.tempPassword,
-      tempPasswordExpiresAt: created.tempPasswordExpiresAt,
-      signIn: created.signIn,
+      recordMade: true,
       paySet,
       payPending: needsPay && !paySet,
     };
   }
 
   /**
-   * A new temporary password for a joiner whose login is made but who has not signed in yet (the first one was lost
-   * or ran out after 72 hours). HR or the CEO, for the roles they may make logins for; never after the first sign-in
+   * The temporary password for a joiner whose employee record is made but who has not signed in yet: the day-1 login
+   * (also a new one when the first was lost or ran out after 72 hours). HR or the CEO, for the roles they may make logins for; never after the first sign-in
    * (then it is a reset, which stays with the Team Lead, Manager or CEO). Shown once, like the first one.
    */
   async newTempPassword(id: string, actor: Actor, now: Date = new Date()) {
