@@ -46,7 +46,7 @@ describe('HR people and profiles (HR wave 1d)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     jwt = app.get(JwtService);
-    for (const [role, key] of [['ceo', 'ceo'], ['hr', 'hr'], ['finance', 'finance'], ['manager', 'manager'], ['team_lead', 'team_lead'], ['call_agent', 'agent'], ['field_agent', 'field']] as const) {
+    for (const [role, key] of [['ceo', 'ceo'], ['hr', 'hr'], ['finance', 'finance'], ['manager', 'manager'], ['team_lead', 'team_lead'], ['call_agent', 'agent'], ['field_agent', 'field'], ['quality_auditor', 'qa']] as const) {
       await makeStaff(role, key);
     }
   }, 120000);
@@ -82,7 +82,8 @@ describe('HR people and profiles (HR wave 1d)', () => {
     it('lists staff by role with the joining-file count, never the CEO, never a salary or a phone', async () => {
       const res = await request(server()).get('/hr/people').query({ q: stamp }).set(as('hr')).expect(200);
       const roles = res.body.rows.map((r: { role: string }) => r.role).sort();
-      expect(roles).toEqual(['call_agent', 'field_agent', 'finance', 'hr', 'manager', 'team_lead']);
+      // BUG-HR-04: quality_auditor is staff like any other role and belongs in this list.
+      expect(roles).toEqual(['call_agent', 'field_agent', 'finance', 'hr', 'manager', 'quality_auditor', 'team_lead']);
       expect(res.body.rows.every((r: { role: string }) => r.role !== 'ceo')).toBe(true);
       const agent = res.body.rows.find((r: { role: string }) => r.role === 'call_agent');
       expect(agent.joiningFile.done).toBe(0);
@@ -97,6 +98,13 @@ describe('HR people and profiles (HR wave 1d)', () => {
       expect(none.body.rows).toEqual([]);
       await request(server()).get('/hr/people').query({ role: 'ceo' }).set(as('hr')).expect(400);
       await request(server()).get('/hr/people').query({ status: 'sacked' }).set(as('hr')).expect(400);
+    });
+
+    it('BUG-HR-04: the Role filter accepts quality_auditor and finds the auditor, who also opens as one person', async () => {
+      const onlyQa = await request(server()).get('/hr/people').query({ q: stamp, role: 'quality_auditor' }).set(as('hr')).expect(200);
+      expect(onlyQa.body.rows.map((r: { id: string }) => r.id)).toEqual([people.qa.id]);
+      const person = await request(server()).get(url('qa')).set(as('hr')).expect(200);
+      expect(person.body.staff).toMatchObject({ code: people.qa.code, role: 'quality_auditor', status: 'active' });
     });
   });
 

@@ -143,7 +143,6 @@ describe('H1: Finance never receives a phone number', () => {
     refundId = refund.id;
     await pay({ type: 'placement_fee', amount: 1180000, status: 'succeeded', subjectType: 'placement', subjectId: placementId, placementId, businessId, confirmedAt: new Date(Date.now() - 10 * DAY) });
     await pay({ type: 'referral_payout', amount: 20000, status: 'pending', subjectType: 'referral', subjectId: referralId, referralId, placementId, jobSeekerId: seekerId, businessId });
-    await pay({ type: 'joining_reward', amount: 20000, status: 'pending', subjectType: 'job_seeker', subjectId: seekerId, jobSeekerId: seekerId, placementId });
   }, 60000);
 
   afterAll(async () => {

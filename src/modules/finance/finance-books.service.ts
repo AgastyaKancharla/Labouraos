@@ -17,7 +17,7 @@ import { assertUtrUnused, isUniqueViolation, utrUsed } from '../../common/money/
 import { FIRST_HIRE_OUTSIDE_CONFIRMED_BY } from '../first-hire/first-hire.rules';
 import { MONEY_IN_NEEDS_YOU, MoneyInStatus, bankDay, istDay, istDayBounds, matchHints, matchedByReference, moneyInStatus, parsePaise } from './finance-rules';
 
-const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout', 'joining_reward'];
+const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout'];
 const MAX_BANK_DAYS = 62;
 /** A statement credit is offered for a ₹499 recorded outside the app within this many days either side. */
 const PAID_OUTSIDE_LINK_DAYS = 45;
@@ -500,7 +500,7 @@ export class FinanceBooksService {
         at: p.paidAt!.toISOString(),
         direction: 'debit' as const,
         amountPaise: p.amount,
-        what: `${p.type === 'referral_payout' ? 'Referral payout' : p.type === 'joining_reward' ? 'Joining reward' : 'Refund'} · ${p.referral?.code ?? p.jobSeeker?.code ?? p.placement?.code ?? p.business?.name ?? p.code}`,
+        what: `${p.type === 'referral_payout' ? 'Referral payout' : 'Refund'} · ${p.referral?.code ?? p.jobSeeker?.code ?? p.placement?.code ?? p.business?.name ?? p.code}`,
         status: 'matched',
         reference: p.bankUtr,
         source: 'payment',

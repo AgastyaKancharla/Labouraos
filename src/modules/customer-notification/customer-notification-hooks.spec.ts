@@ -112,7 +112,6 @@ describe('Customer app notification hooks on existing events', () => {
     ['refund', { jobSeekerId: 'js-1' }, { jobSeekerId: 'js-1' }, 'refund_approved', 'refund_paid'],
     ['refund', { businessId: 'bz-1', subjectType: 'placement' }, { businessId: 'bz-1' }, 'refund_approved', 'refund_paid'],
     ['referral_payout', { referralId: 'rf-1' }, { referralId: 'rf-1' }, 'payout_approved', 'payout_paid'],
-    ['joining_reward', { jobSeekerId: 'js-1' }, { jobSeekerId: 'js-1' }, 'reward_approved', 'reward_paid'],
   ])('%s: approved and paid go to the right person', async (type, ids, target, approved, paid) => {
     const base = { id: 'pay-3', type, subjectType: 'job_seeker', subjectId: 'x', jobSeekerId: null, businessId: null, referralId: null, placement: null, ...ids };
     const a = build({ payment: { ...base, status: 'approved' } });
@@ -121,6 +120,16 @@ describe('Customer app notification hooks on existing events', () => {
     const p = build({ payment: { ...base, status: 'succeeded' } });
     await p.hooks.paymentPaid('pay-3');
     expect(p.notify).toHaveBeenCalledWith(target, paid, {}, { dedupeKey: `${paid}:pay-3` });
+  });
+
+  it('a payment of a kind that no longer exists (joining_reward, removed 15 Dec 2026) tells nobody', async () => {
+    const base = { id: 'pay-4', type: 'joining_reward', subjectType: 'job_seeker', subjectId: 'js-1', jobSeekerId: 'js-1', businessId: null, referralId: null, placement: null };
+    const a = build({ payment: { ...base, status: 'approved' } });
+    await a.hooks.paymentApproved('pay-4');
+    expect(a.notify).not.toHaveBeenCalled();
+    const p = build({ payment: { ...base, status: 'succeeded' } });
+    await p.hooks.paymentPaid('pay-4');
+    expect(p.notify).not.toHaveBeenCalled();
   });
 
   it('an offer is an urgent push with the reply hours; a non-offered interview sends nothing', async () => {

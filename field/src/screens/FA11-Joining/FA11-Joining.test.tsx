@@ -34,7 +34,7 @@ describe('FA11 Confirm joining', () => {
     const { route } = routeTable({
       '/screens/field-selling/placements/pl-1': placement({
         status: 'active', paidAt: '2026-12-04T18:25:00Z', joinedDate: '2026-12-07T04:30:00Z', coveredByFirstHire: true, noGuarantee: true,
-        comingUp: { dayCheckIn7: '2026-12-14T04:30:00Z', dayCheckIn30: '2027-01-06T04:30:00Z', joiningRewardAfterDays: 30, completesAt: null },
+        comingUp: { dayCheckIn7: '2026-12-14T04:30:00Z', dayCheckIn30: '2027-01-06T04:30:00Z', completesAt: null },
       }),
     });
     await renderWithApp(<JoiningScreen />, { signedInAs: kiran, route });

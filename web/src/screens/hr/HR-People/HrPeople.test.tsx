@@ -24,6 +24,15 @@ describe('HR-People', () => {
     expect(api.calls('GET /hr/people')).toHaveLength(1);
   });
 
+  it('opens the person when HR taps anywhere on the row, not only the name', async () => {
+    mockApi({ 'GET /hr/people': { total: 2, rows } });
+    signInAs('hr');
+    renderScreen(<HrPeople />, { portal: 'hr', path: '/hr/people' });
+    await screen.findByRole('link', { name: 'Kiran Kumar' });
+    await userEvent.click(within(screen.getByRole('table', { name: 'People' })).getByText('3 of 16'));
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+  });
+
   it('sends the name and role filters to the server', async () => {
     const api = mockApi({ 'GET /hr/people': { total: 0, rows: [] } });
     signInAs('hr');

@@ -13,8 +13,8 @@ import { JwtPayload } from '../common/auth/jwt-payload.interface';
 describe('H3: POST /jobs/:job/run-now (CEO only) really runs the job', () => {
   function build() {
     const keeper = {
-      keys: jest.fn().mockReturnValue(['joiningReward', 'winBack']),
-      run: jest.fn().mockResolvedValue({ job: findJob('joiningReward'), result: { queued: 4, ids: ['a', 'b'] } }),
+      keys: jest.fn().mockReturnValue(['firstHireDaily', 'winBack']),
+      run: jest.fn().mockResolvedValue({ job: findJob('firstHireDaily'), result: { firstHireRefunds: 4, ids: ['a', 'b'] } }),
       status: jest.fn().mockResolvedValue([{ key: 'winBack', label: 'Win-back call list', queue: 'win-back', present: false }]),
       ensureAll: jest.fn().mockResolvedValue({ registered: ['winBack'], failed: [] }),
     };
@@ -33,14 +33,14 @@ describe('H3: POST /jobs/:job/run-now (CEO only) really runs the job', () => {
 
   it('runs the job in this process and answers with its counts (no personal data), audited', async () => {
     const { keeper, audit, controller, req } = build();
-    const res = await controller.runNow('joiningReward', req);
-    expect(keeper.run).toHaveBeenCalledWith('joiningReward');
-    expect(res).toMatchObject({ job: 'joiningReward', label: 'Joining rewards due', result: { queued: 4, idsCount: 2 } });
+    const res = await controller.runNow('firstHireDaily', req);
+    expect(keeper.run).toHaveBeenCalledWith('firstHireDaily');
+    expect(res).toMatchObject({ job: 'firstHireDaily', label: 'First hire ₹499 checks and full vacancies', result: { firstHireRefunds: 4, idsCount: 2 } });
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({
       actorId: 'ceo-1',
       action: 'job.manual_trigger',
-      entityCode: 'joining-reward',
-      after: { ranNow: true, queued: 4, idsCount: 2 },
+      entityCode: 'firstHireDaily',
+      after: { ranNow: true, firstHireRefunds: 4, idsCount: 2 },
     }));
   });
 

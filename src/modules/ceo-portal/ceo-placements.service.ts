@@ -183,7 +183,6 @@ export class CeoPlacementsService {
         .map((x) => ({ code: x.invoiceCode as string, what: 'Guarantee added', amountPaise: x.amount, at: (x.confirmedAt ?? x.paidAt)?.toISOString() ?? null })),
     ];
     const referral = p.payments.find((x) => x.type === 'referral_payout');
-    const reward = p.payments.find((x) => x.type === 'joining_reward');
     const refund = [...p.payments].reverse().find((x) => x.type === 'refund');
     const claim = p.replacementClaims[0] ?? null;
     const root = chain.find((c) => c.id === rootId);
@@ -232,7 +231,6 @@ export class CeoPlacementsService {
       canChangeJoiningDate: p.status === 'confirmed' && Boolean(p.joiningDate) && !p.joinedDate,
       joiningCallsAnswered: Boolean(p.joiningWorkerCallId && p.joiningBusinessCallId),
       referral: p.jobSeeker.referredBy ? { partner: p.jobSeeker.referredBy, payment: referral ? { code: referral.code, status: referral.status, amountPaise: referral.amount } : null } : null,
-      joiningReward: reward ? { code: reward.code, status: reward.status, amountPaise: reward.amount } : null,
       guarantee: {
         /**
          * 4 Dec 2026 (live test): a ₹499 first hire ("starter") has no guarantee, no replacement and no

@@ -74,9 +74,9 @@ export default function HrOpenings() {
         >
           <SelectField label="Role" value={role} onChange={setRole} options={Object.entries(HIRING_ROLE_NAME).map(([value, label]) => ({ value, label }))} />
           <TextField label="How many people" value={headcount} onChange={setHeadcount} inputMode="numeric" />
-          <DateField label="Needed by" value={neededBy} onChange={setNeededBy} />
-          <TextField label="Note (about the job only)" value={note} onChange={setNote} />
-          <Button type="submit" disabled={create.isPending}>
+          <DateField label="Needed by" value={neededBy} onChange={setNeededBy} required />
+          <TextField label="Note (about the job only)" value={note} onChange={setNote} required hint="Why this role is needed now, so the CEO is not asked to approve a blank, default-filled request." />
+          <Button type="submit" disabled={create.isPending || !neededBy || !note.trim()}>
             Send request
           </Button>
         </form>

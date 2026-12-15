@@ -5,8 +5,22 @@ import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { AttendanceClock } from '../attendance/attendance-clock';
 
 jest.setTimeout(180000);
+
+// `list()`'s 24-hour "stuck" threshold (BUG-TL-03) reads the clock, not `new Date()`, so a fixed
+// test clock keeps every fixture created "now" (real wall-clock time) comfortably past that
+// threshold throughout the suite, and the dedicated BUG-TL-03 test below moves it on demand.
+const shared = { at: new Date(Date.now() + 25 * 3600 * 1000) };
+class TestClock extends AttendanceClock {
+  now(): Date {
+    return new Date(shared.at.getTime());
+  }
+}
+const at = (iso: string) => {
+  shared.at = new Date(iso);
+};
 
 /**
  * "Where they're stuck" on every profile (Master Guide rev 204, 21 Nov): the
@@ -59,7 +73,10 @@ describe("GET /profile-stuck — where they're stuck", () => {
   }
 
   beforeAll(async () => {
-    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef: TestingModule = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(AttendanceClock)
+      .useClass(TestClock)
+      .compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
@@ -87,6 +104,10 @@ describe("GET /profile-stuck — where they're stuck", () => {
     // A business with no agreement yet, one waiting for the Team Lead's approval.
     rec.bLead = (await prisma.business.create({ data: { code: `BZ-PS-${tail}-L`, name: 'Stuck Shop L', phone: phone(5), ownerName: 'Owner', accountAgentId: people.faA.id, verificationStatus: 'lead' } })).id;
     businesses.push(rec.bLead);
+    // BUG-TL-02: no Account agent set yet — the lead creator (a call agent) stands in for "who to
+    // follow up with" only, never the Account agent itself.
+    rec.bNoAgent = (await prisma.business.create({ data: { code: `BZ-PS-${tail}-NA`, name: 'Stuck Shop NA', phone: phone(15), ownerName: 'Owner', leadCreatedByStaffId: people.caA.id, verificationStatus: 'lead' } })).id;
+    businesses.push(rec.bNoAgent);
     // A partner who has not accepted the terms yet.
     rec.rNew = (await prisma.referral.create({ data: { code: `RF-PS-${tail}-N`, name: 'Stuck Partner', phone: phone(6), registeredByStaffId: people.caA.id } })).id;
     referrals.push(rec.rNew);
@@ -121,6 +142,23 @@ describe("GET /profile-stuck — where they're stuck", () => {
     expect((await get('tlA', 'business', rec.bLead).expect(200)).body).toMatchObject({ step: 'agreement', owner: { name: 'Stuck faA', code: people.faA.code }, actions: [] });
     expect((await get('mgr', 'referral', rec.rNew).expect(200)).body).toMatchObject({ step: 'terms', owner: { code: people.caA.code }, actions: [] });
     expect((await get('caA', 'referral', rec.rNew).expect(200)).body).toMatchObject({ step: 'terms', actions: ['partner_terms_link'] });
+  });
+
+  it('BUG-TL-02: a business profile says whether its owner is the real Account agent, so the two are never confused', async () => {
+    // An Account agent is set: owner is him, and it says so.
+    expect((await get('tlA', 'business', rec.bLead).expect(200)).body).toMatchObject({
+      owner: { name: 'Stuck faA', code: people.faA.code },
+      isAccountAgent: true,
+    });
+    // No Account agent yet: owner falls back to the lead creator (a call agent), and the view
+    // says this is NOT the Account agent — the profile's own "Account agent" field stays
+    // "Not assigned" until a field agent is actually set, so the two must not collide.
+    expect((await get('tlA', 'business', rec.bNoAgent).expect(200)).body).toMatchObject({
+      owner: { name: 'Stuck caA', code: people.caA.code },
+      isAccountAgent: false,
+    });
+    const profile = await request(app.getHttpServer()).get(`/team-lead/businesses/${rec.bNoAgent}`).set('Authorization', `Bearer ${people.tlA.token}`).expect(200);
+    expect(profile.body.accountAgent).toBeNull();
   });
 
   it('5 Dec (B7): an app sign-up given to an agent names that agent as the owner, not "No owner yet"', async () => {
@@ -208,5 +246,26 @@ describe("GET /profile-stuck — where they're stuck", () => {
     expect(find(team, rec.sB)).toBeUndefined();
     // Finance and the CEO have no such list.
     await request(app.getHttpServer()).get('/profile-stuck/list').set('Authorization', `Bearer ${people.fin.token}`).expect(403);
+  });
+
+  it("BUG-TL-03: the Work list's stuck list uses the same 24-hour threshold as Home's \"Needs your attention\"", async () => {
+    const list = async (who: string) =>
+      (await request(app.getHttpServer()).get('/profile-stuck/list').set('Authorization', `Bearer ${people[who].token}`).expect(200)).body.rows as Array<{ id: string }>;
+
+    // A registration link made 23 hours ago (by the clock): not finished, but not over 24 hours yet
+    // — Home would not call this stuck, so neither should the Work list.
+    const createdAt = new Date(shared.at.getTime() - 23 * 3600 * 1000);
+    const bFresh = (
+      await prisma.business.create({
+        data: { code: `BZ-PS-${tail}-FRESH`, name: 'Stuck Shop Fresh', phone: phone(20), ownerName: 'Owner', leadCreatedByStaffId: people.caA.id, verificationStatus: 'lead', createdAt },
+      })
+    ).id;
+    businesses.push(bFresh);
+    expect((await list('caA')).find((r) => r.id === bFresh)).toBeUndefined();
+
+    // Two hours later (the clock moves on, the record does not) it is 25 hours old — over the
+    // threshold — and now belongs in the stuck list.
+    at(new Date(shared.at.getTime() + 2 * 3600 * 1000).toISOString());
+    expect((await list('caA')).find((r) => r.id === bFresh)).toMatchObject({ kind: 'business', step: 'agreement' });
   });
 });

@@ -32,6 +32,19 @@ type CurrentMatch = {
  */
 export const SHARE_LINK_REOPEN_HOURS = 48;
 
+/**
+ * BUG-CEO-02 (QA, 14 Dec 2026): Laboura Field's Matches screen re-ran `showInPerson` for the same
+ * page every time it remounted (its "already recorded" guard was only an in-memory ref, lost on
+ * remount), so a field agent flipping between a candidate card and the shop's Matches list logged
+ * the same (business, candidate) pair again seconds later — "Lakshmi Devi" x3 for one business on
+ * the CEO's Introductions register, each inheriting the business's real placement as "Selected".
+ * AGENTS.md §2.7: a repeat of the same write must be a no-op. This window absorbs a retry, a
+ * double tap or a remount without weakening `specs/data-design.md` §7 ("Unique: none — every
+ * showing is logged"): a genuinely new showing — a later visit, hours or days on — still gets its
+ * own row, and the no-bypass clock (first `shownAt`) is unaffected either way.
+ */
+export const INTRODUCTION_DEDUPE_WINDOW_MINUTES = 30;
+
 @Injectable()
 export class CandidateIntroductionService {
   constructor(
@@ -74,22 +87,26 @@ export class CandidateIntroductionService {
       throw new ServiceUnavailableException('The candidate link could not be sent');
     }
     const shownAt = this.clock.now();
-    await this.prisma.$transaction(async (tx) => {
-      await tx.candidateIntroduction.createMany({
-        data: selected.map(({ jobSeekerId, match, rank }) => ({
-          businessId: vacancy.businessId,
-          vacancyId: vacancy.id,
-          jobSeekerId,
-          shownByStaffId: staffId,
-          shownAt,
-          rank,
-          score: match.score,
-          matchReasons: match.matchReasons as unknown as Prisma.InputJsonValue,
-          channel: 'share_link',
-          messageLogId: message.id,
-        })),
+    const alreadyLogged = await this.recentlyShown(vacancy.id, 'share_link', jobSeekerIds, shownAt);
+    const toLog = selected.filter(({ jobSeekerId }) => !alreadyLogged.has(jobSeekerId));
+    if (toLog.length) {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.candidateIntroduction.createMany({
+          data: toLog.map(({ jobSeekerId, match, rank }) => ({
+            businessId: vacancy.businessId,
+            vacancyId: vacancy.id,
+            jobSeekerId,
+            shownByStaffId: staffId,
+            shownAt,
+            rank,
+            score: match.score,
+            matchReasons: match.matchReasons as unknown as Prisma.InputJsonValue,
+            channel: 'share_link',
+            messageLogId: message.id,
+          })),
+        });
       });
-    });
+    }
     return { count: selected.length, channel: 'share_link' as const, messageLogId: message.id, sentBy: message.channel };
   }
 
@@ -136,7 +153,9 @@ export class CandidateIntroductionService {
       };
     });
 
-    await this.prisma.candidateIntroduction.createMany({ data: rows });
+    const alreadyLogged = await this.recentlyShown(vacancy.id, 'in_person', jobSeekerIds, shownAt);
+    const toInsert = rows.filter((row) => !alreadyLogged.has(row.jobSeekerId));
+    if (toInsert.length) await this.prisma.candidateIntroduction.createMany({ data: toInsert });
     return { count: rows.length, channel: 'in_person' as const };
   }
 
@@ -206,6 +225,16 @@ export class CandidateIntroductionService {
       matches.push(...result.matches);
     }
     return { vacancy, matches };
+  }
+
+  /** BUG-CEO-02: which of these candidates already have a same-channel row for this vacancy inside the dedupe window. */
+  private async recentlyShown(vacancyId: string, channel: string, jobSeekerIds: string[], at: Date): Promise<Set<string>> {
+    const since = new Date(at.getTime() - INTRODUCTION_DEDUPE_WINDOW_MINUTES * 60_000);
+    const rows = await this.prisma.candidateIntroduction.findMany({
+      where: { vacancyId, channel, jobSeekerId: { in: jobSeekerIds }, shownAt: { gte: since } },
+      select: { jobSeekerId: true },
+    });
+    return new Set(rows.map((row) => row.jobSeekerId));
   }
 
   private rankMatches(matches: CurrentMatch[]) {

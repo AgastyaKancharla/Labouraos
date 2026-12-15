@@ -352,7 +352,6 @@ As the CEO, open **`app.laboura.in/ceo/pricing`** (Pricing & policy). Set these 
 | Placement fee, "% of first month's salary" | 50 | **15** |
 | Placement fee, "GST %" | 18 | **0** (until Laboura is GST-registered) |
 | Referral payout | ₹200 | **₹150** |
-| Joining reward | ₹200 | **₹0** (none) |
 | No-bypass, "Penalty % on top of the fee" | 50 | **0** |
 | First hire: fee / refund days / turned down | ₹499 / 15 / 2 | check they are **₹499 / 15 / 2** |
 | Activation fee (job seeker) | ₹499 | check it is **₹499** |
@@ -634,7 +633,7 @@ Up to here production may hold **no** real record. Tick every line before the fi
 **Company, money and rules**
 - [ ] `COMPANY_LEGAL_NAME` (`LABOURA PRIVATE LIMITED`), `COMPANY_CIN` (`U78100KA2026PTC232414`), `COMPANY_GSTIN` (once issued) and `COMPANY_ADDRESS` are the real values, otherwise invoices print placeholders. The Grievance Officer is set (`GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_OFFICER_EMAIL`, or C-Privacy in Settings). Company details on C-Privacy are filled (F3).
 - [ ] `COMPANY_UPI_VPA` and `COMPANY_UPI_PAYEE_NAME` are set; `/health` no longer says "UPI collection not configured".
-- [ ] **Pricing & policy matches the owner's current rules** (F1): 15%, GST 0, referral ₹150, joining reward ₹0, no-bypass penalty 50% on top of the fee (owner 5 Dec), first hire ₹499 / 15 days / 2. Trades, areas and minimum wage compared with the test server.
+- [ ] **Pricing & policy matches the owner's current rules** (F1): 15%, GST 0, referral ₹150, no-bypass penalty 50% on top of the fee (owner 5 Dec), first hire ₹499 / 15 days / 2. Trades, areas and minimum wage compared with the test server.
 - [ ] The **go-live date** is set (F2).
 
 **Messages and calls**
@@ -708,7 +707,7 @@ Each one blocks something. The answers go to Claude (never a secret: Agastya typ
 | 8 | **Card payments:** set up Razorpay now, or hide the card option on production until later? | Payers who tap "card" on a pay page (it leads nowhere today); a decision before real payments |
 | 9 | **The app in Play review:** which build is it (profile, date), and does it talk to app.laboura.com (test)? After approval, switch it to production with a new store build or an over-the-air update? | The customer launch on production |
 | 10 | **Push notifications:** has the Firebase key (FCM V1 service account) been uploaded to the Expo project, so `CUSTOMER_PUSH_PROVIDER_MODE` can be `real`? | App notifications to customers (the in-app inbox works without it) |
-| 11 | **Production prices:** confirm the values in F1 (15%, GST 0, referral ₹150, joining reward ₹0, no-bypass penalty 50% on top of the fee (owner 5 Dec), first hire ₹499 / 15 days / 2) and the go-live date (7 or 8 Dec). | Correct fees, agreements and payroll from day one |
+| 11 | **Production prices:** confirm the values in F1 (15%, GST 0, referral ₹150, no-bypass penalty 50% on top of the fee (owner 5 Dec), first hire ₹499 / 15 days / 2) and the go-live date (7 or 8 Dec). | Correct fees, agreements and payroll from day one |
 | 12 | **GitHub repository:** it is **public** today. DEPLOY.md requires it private before real data. OK to make it private (Render keeps access through its GitHub connection; GitHub Actions minutes for private repos may cost)? | The go-live checklist |
 | 13 | **Database region:** Singapore (next to Render, as DEPLOY.md says) or Mumbai (like the test database)? It cannot be changed after the project is created. | Part A1 |
 | 14 | **Alerts and uptime:** which Slack channel (or other) for `ALERT_WEBHOOK_URL`, and which email for the uptime monitor? | Someone being told when production fails |

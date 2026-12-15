@@ -553,7 +553,6 @@ export class FieldSellingScreensService {
       comingUp: {
         dayCheckIn7: after(7),
         dayCheckIn30: after(30),
-        joiningRewardAfterDays: policy.joiningRewardAfterDays,
         completesAt: placement.firstHirePlan === 'starter' ? null : after(policy.replacementWindowDays),
       },
       nextVacancies: otherOpen.map((v) => ({ id: v.id, trade: v.tradeSkill, headcount: v.headcount })),

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
+import type { MyRequest } from '../../../attendance/api';
 import { ATT_NOW, balanceFixture, monthFixture, notStartedToday, openToday, requestsFixture } from '../../../attendance/fixtures';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import MyAttendance from './index';
@@ -103,6 +104,51 @@ describe('My attendance (CA14e)', () => {
     expect(within(today).getByText(/Active/)).toBeInTheDocument();
     // The month is still below it.
     expect(screen.getByRole('table', { name: 'Each day this month' })).toBeInTheDocument();
+  });
+
+  // BUG-CA-06 (live QA): the agent's own view only said "Rejected by tl",
+  // with the Team Lead's actual reason nowhere visible.
+  it('shows the Team Lead\'s rejection reason on a rejected leave request', async () => {
+    const rejected: MyRequest[] = [
+      {
+        kind: 'leave',
+        id: 'l2',
+        status: 'rejected',
+        reason: 'Family function',
+        where: 'decided',
+        routeReason: 'team_lead',
+        createdAt: '2026-11-28T10:00:00.000Z',
+        decided: { at: '2026-11-29T10:00:00.000Z', by: { id: 'tl', code: 'TL-0003', name: 'Ravi Shankar', role: 'team_lead' }, role: 'team_lead', reason: 'test reject' },
+        leaveKind: 'casual',
+        fromDate: '2026-12-30',
+        toDate: '2026-12-30',
+        days: 1,
+      },
+    ];
+    mockApi({
+      'GET /attendance/today': openToday(),
+      'GET /attendance/month': monthFixture(),
+      'GET /attendance/leave/balance': balanceFixture,
+      'GET /attendance/requests/mine': rejected,
+    });
+    signInAs('call_agent');
+    renderScreen(<MyAttendance />, path);
+    expect(await screen.findByText('Casual leave · Wed 30 Dec')).toBeInTheDocument();
+    expect(screen.getByText('Rejected by Ravi')).toHaveClass('tt');
+    expect(screen.getByText('Reason: “test reject”')).toBeInTheDocument();
+  });
+
+  it('shows no rejection-reason line when a request is approved, pending, or the reason is blank', async () => {
+    mockApi({
+      'GET /attendance/today': openToday(),
+      'GET /attendance/month': monthFixture(),
+      'GET /attendance/leave/balance': balanceFixture,
+      'GET /attendance/requests/mine': requestsFixture,
+    });
+    signInAs('call_agent');
+    renderScreen(<MyAttendance />, path);
+    expect(await screen.findByText('Emergency leave · Fri 13 Nov')).toBeInTheDocument();
+    expect(screen.queryByText(/^Reason: /)).not.toBeInTheDocument();
   });
 
   it('says "Not logged in yet today" with the way to start, and shows no Today on an earlier month', async () => {

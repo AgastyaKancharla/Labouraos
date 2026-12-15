@@ -225,8 +225,6 @@ export class CeoMoneyService {
       dueCount: due.length,
       referralDuePaise: sumPaise(due.filter((r) => r.type === 'referral_payout').map((r) => r.amount)),
       referralDueCount: due.filter((r) => r.type === 'referral_payout').length,
-      rewardDuePaise: sumPaise(due.filter((r) => r.type === 'joining_reward').map((r) => r.amount)),
-      rewardDueCount: due.filter((r) => r.type === 'joining_reward').length,
       failedCount: rows.filter((r) => r.status === 'failed').length,
     };
   }
@@ -401,8 +399,6 @@ export class CeoMoneyService {
         refundsWithCeoCount: withCeo.length,
         referralDuePaise: payouts.referralDuePaise,
         referralDueCount: payouts.referralDueCount,
-        rewardDuePaise: payouts.rewardDuePaise,
-        rewardDueCount: payouts.rewardDueCount,
         failedCount: payouts.failedCount,
       },
     };

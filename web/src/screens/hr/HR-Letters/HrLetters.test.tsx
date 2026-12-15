@@ -35,10 +35,10 @@ describe('HR-Letters', () => {
     const table = screen.getByRole('table', { name: 'Letter wording' });
     expect(within(table).getAllByText('Approved · version 1')[0]).toBeInTheDocument();
     expect(within(table).getByText('Draft: waiting for the CEO')).toBeInTheDocument();
-    expect(within(table).getByText('The CEO (it carries pay)')).toBeInTheDocument();
+    expect(within(table).queryByText('The CEO (it carries pay)')).toBeNull();
   });
 
-  it('offers HR only approved letters that carry no pay, and never shows an amount', async () => {
+  it('offers HR the approved letters that carry no pay and the offer letter, and shows no amount on a letter HR cannot open', async () => {
     mockApi({
       'GET /hr/letter-templates': templates,
       'GET /hr/people': people,
@@ -49,12 +49,32 @@ describe('HR-Letters', () => {
     await userEvent.selectOptions(screen.getByLabelText('Person'), 'p1');
     const choose = await screen.findByLabelText('Letter');
     const labels = within(choose).getAllByRole('option').map((o) => o.textContent);
-    expect(labels).toEqual(['Choose a letter', 'Relieving letter (wording v1)']);
+    expect(labels).toEqual(['Choose a letter', 'Relieving letter (wording v1)', 'Offer letter (wording v1)']);
     // The offer letter row is there, but HR gets no text and no file for it.
     expect(await screen.findByText('APPT-2026-000001')).toBeInTheDocument();
     expect(screen.getByText('Only the CEO can open this one')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Open PDF of APPT/ })).toBeNull();
     expect(screen.queryByText(/₹|Rs\s?\d|salary|basic pay/i)).toBeNull();
+  });
+
+  it('"Make offer letter" picks the offer letter, says the pay comes from the joiner, and sends no amount', async () => {
+    const api = mockApi({
+      'GET /hr/letter-templates': templates,
+      'GET /hr/people': people,
+      'GET /hr/people/p1/letters': { letters: [] },
+      'POST /hr/people/p1/letters': letter({ refNo: 'OFFER-2026-000001', title: 'Offer letter', canDownload: true, text: 'Offer' }),
+    });
+    open();
+    await screen.findByRole('option', { name: /Deepa Nair/ });
+    await userEvent.selectOptions(screen.getByLabelText('Person'), 'p1');
+    expect(screen.queryByRole('button', { name: 'Make appointment letter' })).toBeNull();
+    await userEvent.click(await screen.findByRole('button', { name: 'Make offer letter' }));
+    expect(screen.getByText('The pay on this letter comes from the joiner. You cannot change it here.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Basic pay')).toBeNull();
+    await userEvent.type(await screen.findByLabelText('Offer valid until'), '2026-12-31');
+    await userEvent.click(screen.getByRole('button', { name: 'Make the letter' }));
+    await waitFor(() => expect(api.calls('POST /hr/people/p1/letters')).toHaveLength(1));
+    expect(api.calls('POST /hr/people/p1/letters')[0]?.body).toEqual({ templateKey: 'offer_letter', inputs: { offer_valid_until: '2026-12-31' } });
   });
 
   it('asks for the typed details of the chosen letter and sends them to make it', async () => {

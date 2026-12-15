@@ -69,7 +69,9 @@ export default function BookInterviewScreen() {
     <View style={styles.flex}>
       <AppHeader title={t('fa03.headerTitle')} subtitle={t('fa15g.subtitle')} />
       <Screen testID="screen-FA15g">
-        <QueryView query={ctx}>{(c) => <Book ctx={c} jobSeekerId={jobSeekerId} />}</QueryView>
+        {/* vacancyId and jobSeekerId missing means a stale link or a flow opened out of order,
+            never a case to keep waiting for (field QA pass, 14 Dec 2026). */}
+        <QueryView query={ctx} ready={!!vacancyId && !!jobSeekerId}>{(c) => <Book ctx={c} jobSeekerId={jobSeekerId} />}</QueryView>
       </Screen>
     </View>
   );

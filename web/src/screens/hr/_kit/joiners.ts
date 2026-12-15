@@ -30,13 +30,20 @@ export interface HrJoinerRow {
   paySetAt?: string | null;
   loginCreatedByName?: string | null;
   loginCreatedAt?: string | null;
+  /** The login is made and the person has not finished the first sign-in yet (HR may give a new temporary password). */
+  waitingForFirstSignIn?: boolean;
   createdAt: string;
 }
 
 export interface CreatedLogin {
   staff: { id: string; code: string; name: string; role: string };
-  tempPassword: string;
-  tempPasswordExpiresAt: string;
+  /** Only on "New temporary password": making the employee record gives no password. */
+  tempPassword?: string;
+  tempPasswordExpiresAt?: string;
+  /** True when the employee record was made (no login yet). */
+  recordMade?: boolean;
+  /** True when this is a new temporary password for a login made earlier, not a new login. */
+  again?: boolean;
   paySet?: boolean;
   payPending: boolean;
 }
@@ -88,9 +95,9 @@ export const JOINER_BOSS_LABEL: Record<string, string> = {
 
 export const JOINER_STATUS_NAME: Record<string, string> = {
   requested: 'Pay not set yet',
-  approved: 'Ready: make the login',
+  approved: 'Ready: make the employee record',
   rejected: 'Turned down',
-  login_created: 'Login made',
+  login_created: 'Employee record made',
   cancelled: 'Cancelled',
 };
 
