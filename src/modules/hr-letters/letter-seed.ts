@@ -261,6 +261,370 @@ Policy versions acknowledged: {{policy_list}}
 
 Name: ____________ · Signature: ____________ · Date: ____________ · Witness (HR): ____________`;
 
+// ---- Version 2 of the offer and appointment letters (15 Dec 2026) ----------------------------------------------
+// The final wording after the lawyer's two rounds of comments (14 Dec: working hours of 9 a day including the break
+// and 48 a week with overtime beyond, a short incentive clause with the Rs 15 lakh cap, the removal-of-employee
+// clause, the closing paragraph, the company letterhead and page layout; 15 Dec: no Act named in the hours clause,
+// formatting). Word for word the same as the Word files "Laboura Offer Letter / Appointment Letter - Call Agent /
+// Field Agent". One template serves every role: the {{#field_role}} lines (field travel, petrol allowance, location
+// notice, two-wheeler licence) appear only when the person is a field agent. The letterhead is drawn by the PDF.
+
+const OFFICE_ADDRESS = 'Shop No. 39, 4th Floor, FFK Tower, near Sagar Hospital, Bannerughatta Approach Road Layout, 4th T Block East, Tilak Nagar, Jayanagar, Bengaluru, Karnataka 560041';
+
+const SIGN_OFF_V2 = `Yours sincerely,
+**For Laboura Private Limited**
+Signature: ____________
+Name: {{issuer_name}}
+Designation: {{issuer_designation}}
+Authorised Signatory`;
+
+const OFFER_V2 = `# OFFER LETTER
+
+Ref. No.: {{ref_no}}
+Date: {{issue_date}}
+
+To,
+{{employee_name}}
+{{employee_address}}
+
+**Subject: Offer of Employment - {{designation}}**
+
+Dear {{employee_name}},
+
+Following your recent interview with us, we are pleased to offer you employment with Laboura Private Limited ("Laboura" or "the Company") on the terms set out below.
+
+## 1. Position
+
+You are offered the position of {{designation}}. You will report to {{team_lead_name}}, or to any other person the Company nominates.
+
+## 2. Date and place of joining
+
+Your date of joining will be {{joining_date}}. Please report at 9:30 AM on that day at the Company's office at ${OFFICE_ADDRESS}.{{#field_role}} Your work will also involve visiting businesses and locations in the areas of Bengaluru assigned to you.{{/field_role}}
+
+## 3. Salary
+
+(a) During your probation period (your first month): {{pay_probation_gross}} per month (gross).
+
+(b) From your second month onwards: {{pay_confirmed_gross}} per month (gross).
+
+{{#field_role}}(c) In addition, you will receive a flat petrol/travel allowance of {{pay_petrol}} per month.{{/field_role}}
+
+Salary is paid monthly by bank transfer, on or before the 7th of the following month, subject to statutory deductions and tax as applicable under law.
+
+## 4. Incentive
+
+The Company will also provide an incentive if the respective target is achieved, but such incentive will be limited to a maximum revenue of Rs. 15,00,000 (Rupees Fifteen Lakhs) per month. Incentives do not form part of your fixed salary, and their details will be communicated to you separately.
+
+## 5. Probation
+
+You will be on probation for one (1) month from your date of joining. On completing the probation period, your employment continues automatically on the confirmed salary stated above, without a separate review or confirmation letter, unless it has been ended in writing by the Company's HR or CEO.
+
+## 6. Working hours
+
+The Company works six (6) days a week, and your weekly off will be Sunday. You are required to sign in between 9:30 AM and 10:00 AM for a working day of nine (9) hours, including a rest interval of one (1) hour (approximately 9:30 AM to 6:30 PM). Your normal working hours, including the rest interval, will not exceed nine (9) hours in a day or forty-eight (48) hours in a week. If the Company requires you to work beyond these limits, you will be paid overtime wages for the additional hours as required under applicable law. Full details are set out in your Appointment Letter.
+
+## 7. Benefits
+
+(a) You will be enrolled in the Company's group personal accident insurance policy from your date of joining, subject to the terms of the policy.
+
+(b) Leave, including the Company's paid menstrual leave, and holidays will be as per the Company's leave policy, summarised in your Appointment Letter.
+
+## 8. Conditions of this offer
+
+This offer is subject to:
+
+(a) your meeting the minimum educational qualification for the role (12th standard pass for call agent, field agent and team lead roles) and producing proof of it;
+
+(b) your submitting, on or before your date of joining, self-attested copies (with originals for verification) of: government photo identity proof, address proof, PAN card, 12th standard certificate or marksheet, bank account details (cancelled cheque or passbook copy), two passport-size photographs{{#field_role}}, a valid two-wheeler driving licence{{/field_role}}, and previous employment documents, if any;
+
+(c) the information and documents you have given the Company being true and complete; and
+
+(d) satisfactory completion of any verification checks the Company chooses to carry out, to which you consent.
+
+If any information given by you is found to be false or incomplete, the Company may withdraw this offer or end your employment.
+
+## 9. Appointment Letter
+
+On joining, you will be issued an Appointment Letter containing the detailed terms and conditions of your employment, including confidentiality, data protection, call recording, conduct, notice and termination. Your employment will be governed by that Appointment Letter and the Company's policies. If there is any difference between this Offer Letter and the Appointment Letter, the Appointment Letter will apply.
+
+## 10. Validity of this offer
+
+Please confirm your acceptance by signing and returning a copy of this letter on or before {{offer_valid_until}}. If we do not receive your acceptance by that date, or if you do not join on the date of joining, this offer will lapse automatically unless the Company extends it in writing.
+
+## 11. Confidentiality of this offer
+
+The terms of this offer are personal to you and are to be kept confidential.
+
+## 12. Governing law
+
+This offer is governed by the laws of India, and the courts at Bengaluru, Karnataka will have jurisdiction.
+
+We are excited about your joining Laboura and look forward to a beneficial and productive relationship. We also ask that, if you have not already done so, you forthwith fully disclose to Laboura any and all agreements prior to joining that may affect your eligibility to be engaged with Laboura or limit the manner in which you are able to comply with the terms hereof.
+
+We look forward to working together and will provide more details as we finalize our plan. Please indicate your acceptance of the above terms by signing in the space set forth below. Thank you very much, and we look forward to your favorable reply!
+
+${SIGN_OFF_V2}
+
+## ACCEPTANCE BY THE EMPLOYEE
+
+I, {{employee_name}}, have read and understood this Offer Letter and accept the terms stated above. I will join on {{joining_date}}.
+
+Signature: ____________
+Name: {{employee_name}}
+Date: ____________
+Place: ____________`;
+
+const APPOINTMENT_V2 = `# APPOINTMENT LETTER
+
+Ref. No.: {{ref_no}}
+Date: {{issue_date}}
+Employee ID: {{employee_code}}
+
+To,
+{{employee_name}}
+{{employee_address}}
+
+**Subject: Letter of Appointment - {{designation}}**
+
+Dear {{employee_name}},
+
+Further to our Offer Letter dated {{offer_date}} and your acceptance of it, we are pleased to appoint you in Laboura Private Limited ("Laboura" or "the Company") on the following terms and conditions.
+
+## 1. Appointment and commencement
+
+1.1 You are appointed as {{designation}} with effect from {{joining_date}} ("Joining Date").
+
+1.2 This appointment is based on the information and documents you have given the Company, and on your meeting the minimum educational qualification for the role (12th standard pass for call agent, field agent and team lead roles).
+
+## 2. Place of work
+
+2.1 Your place of work will be the Company's office at ${OFFICE_ADDRESS}.{{#field_role}} Your work will also require you to travel to and work in the areas of Bengaluru assigned to you from time to time.{{/field_role}}
+
+2.2 The Company may, as its business requires, change your place of work or assigned area (within Bengaluru), with reasonable prior intimation.
+
+## 3. Duties and reporting
+
+3.1 You will report to {{team_lead_name}}, or to any other person the Company nominates from time to time.
+
+3.2 You will carry out the duties of your role as explained to you, and any other reasonable duties assigned to you, honestly, diligently and to the best of your ability.
+
+3.3 The Company may set work targets and performance measures for your role and may revise them from time to time.
+
+## 4. Probation
+
+4.1 You will be on probation for one (1) month from your Joining Date.
+
+4.2 On completing the probation period, your employment will continue automatically and the confirmed salary in Schedule A will apply. No separate confirmation letter or review is required.
+
+4.3 Your employment continues unless and until it is formally ended in writing by the Company's HR or CEO, or by you, in accordance with Clause 18.
+
+## 5. Working hours and attendance
+
+5.1 The Company works six (6) days a week. Your weekly off will be Sunday.
+
+5.2 You are required to sign in between 9:30 AM and 10:00 AM for a working day of nine (9) hours (approximately 9:30 AM to 6:30 PM), including a rest interval of one (1) hour. Your normal working hours, including the rest interval, will not exceed nine (9) hours in a day or forty-eight (48) hours in a week.
+
+5.3 If you are required by the Company to work beyond the daily or weekly limits in Clause 5.2, you will be paid overtime wages for the additional hours worked, calculated and paid as required under applicable law.
+
+5.4 You must record your attendance by signing in and out on the Company's software, and inform your reporting manager in advance, wherever possible, of any absence.
+
+## 6. Remuneration
+
+6.1 Your remuneration is set out in Schedule A to this letter. A reduced salary applies during the one-month probation period, and the confirmed salary applies from your second month.
+
+6.2 Salary will be paid monthly, on or before the 7th of the following month, by bank transfer to the account you provide.
+
+6.3 Salary for a part month will be calculated in proportion to the days you were in employment in that month, as per the Company's payroll policy.
+
+6.4 Any future revision in salary will be at the Company's discretion, based on performance and the Company's policies, and is not automatic.
+
+6.5 Your remuneration is confidential between you and the Company.
+
+## 7. Incentive
+
+7.1 The Company will also provide an incentive if the respective target is achieved, but such incentive will be limited to a maximum revenue of Rs. 15,00,000 (Rupees Fifteen Lakhs) per month.
+
+7.2 Incentives are not part of your fixed salary. Their details will be communicated to you separately, and the Company may change or withdraw them, with notice to you.
+
+## 8. Statutory deductions and tax
+
+8.1 Statutory deductions and contributions will apply as applicable under law.
+
+8.2 Income tax, if any, on your remuneration will be deducted as required by law. You are responsible for your own tax liabilities.
+
+## 9. Leave and holidays
+
+9.1 You will be entitled to one (1) day of casual leave and one (1) day of emergency leave for each month of service, paid holidays as per the Company's holiday list, and any other leave required under applicable law, as per the Company's leave policy communicated from time to time.
+
+9.2 Menstrual leave: As a Company policy, employees who menstruate are entitled to one (1) day of paid menstrual leave per month. This leave is taken on the employee's own declaration; no approval, medical certificate or explanation is required.
+
+9.3 Other leave should be applied for in advance in the manner the Company prescribes, except in an emergency.
+
+9.4 Absence without leave or intimation will be dealt with under the Company's policies.
+
+## 10. Insurance
+
+You will be enrolled in the Company's group personal accident insurance policy from your Joining Date. The cover is subject to the terms and conditions of the policy and of the insurer, as in force from time to time.
+
+## 11. Company policies and code of conduct
+
+11.1 You must follow the Company's rules, policies, procedures and code of conduct, as in force and as amended from time to time and communicated to you. These form part of the terms of your employment.
+
+11.2 You must behave honestly, courteously and professionally with job seekers, businesses, colleagues and the public, and must not do anything that harms the Company's reputation.
+
+11.3 You must not make any promise, statement or commitment on behalf of the Company that you are not authorised to make.
+
+## 12. Full-time employment and conflict of interest
+
+12.1 Your employment is full-time. During your employment you must not take up any other employment, business or paid work without the Company's prior written permission.
+
+12.2 You must not ask for or accept any money, gift or other benefit, directly or indirectly, from any job seeker, business or other person dealing with the Company, other than payments collected for the Company in the manner the Company authorises. All such payments belong to the Company and must be accounted for immediately.
+
+12.3 You must not deal privately or for your own benefit with the Company's job seekers or businesses in respect of services the Company provides.
+
+12.4 You must inform the Company promptly of any situation in which your personal interests conflict with those of the Company.
+
+## 13. Confidentiality and data protection
+
+13.1 In the course of your work you will have access to confidential information of the Company, and to personal information of job seekers, businesses and their representatives, including names, phone numbers, addresses, identity and employment details, and business and payment information ("Confidential Information").
+
+13.2 You must:
+
+(a) use Confidential Information only for carrying out your duties for the Company;
+
+(b) access only the information you need for your work;
+
+(c) not disclose Confidential Information to any person outside the Company, or to any person within the Company who does not need it for work, unless the Company authorises it or the law requires it;
+
+(d) not copy, photograph, download, forward or store Confidential Information on any personal phone, personal email, messaging application, storage device or account, except through the systems and applications provided or approved by the Company;
+
+(e) not contact any job seeker or business using their details for any purpose other than the Company's work;
+
+(f) follow the Company's data-protection and information-security instructions and applicable law; and
+
+(g) report immediately to your reporting manager or HR any loss, misuse or unauthorised access to Confidential Information that you become aware of.
+
+13.3 These obligations apply during your employment and continue after it ends, for any reason.
+
+13.4 You consent to the Company collecting, storing and using your own personal information and documents for purposes connected with your employment, such as payroll, insurance, statutory compliance and verification, and sharing it with service providers and authorities for those purposes.
+
+13.5 A breach of this clause is a serious matter and may result in action under the Company's policies, including termination of employment, in addition to any other remedy available to the Company under law.
+
+## 14. Call recording and monitoring
+
+14.1 Calls made and received on the Company's telephone systems, numbers and applications are recorded and may be monitored and reviewed by the Company for quality, training, compliance, dispute-resolution and security purposes.
+
+14.2 The Company may also monitor your use of its software, applications, systems and devices for the same purposes.
+
+{{#field_role}}14.3 The Company's field application records your location only while your working day is open: when you sign in, at the start and end of each visit, and when you check in at a business. It does not record your location after you log out, on your weekly off, on a holiday or while you are on leave.
+
+14.4 By accepting this letter, you acknowledge this notice and consent to such recording and monitoring as a normal part of your work.{{/field_role}}{{^field_role}}14.3 By accepting this letter, you acknowledge this notice and consent to such recording and monitoring as a normal part of your work.{{/field_role}}
+
+## 15. Company property and system access
+
+15.1 Any device, SIM card, identity card, document, data, login credential or other item given to you by the Company remains the Company's property and is to be used only for the Company's work.
+
+15.2 You must keep your login credentials secret and must not share them or use another person's credentials.
+
+15.3 You must take reasonable care of Company property and return it on request and when your employment ends.
+
+## 16. Intellectual property
+
+All work, material, data, lists, scripts, documents and ideas that you create or contribute to in the course of your employment, or using the Company's resources or information, belong to the Company. You assign all rights in them to the Company, to the extent permitted by law, and will sign any document reasonably needed to give effect to this.
+
+## 17. Verification and accuracy of information
+
+17.1 You confirm that the information and documents you have given the Company are true and complete.
+
+17.2 You consent to the Company carrying out, itself or through an agency, such verification checks as it considers appropriate at any time during your employment.
+
+17.3 If any information or document is found to be false, misleading or deliberately withheld, the Company may take action under its policies, including ending your employment.
+
+17.4 You must inform the Company in writing within seven (7) days of any change in your address, phone number or other personal details. Any communication sent to your last address or phone number on record will be treated as delivered to you.
+
+## 18. Notice and termination
+
+18.1 Either you or the Company may end the employment by giving thirty (30) days' written notice, or salary in lieu of the notice period (or of the part of it not served). This applies both during and after the probation period.
+
+18.2 Your resignation must be given in writing to HR (hello@laboura.com) and will take effect in accordance with this clause.
+
+18.3 Removal of employee: Nothing in this clause limits the Company's right to end your employment, with or without notice or pay in lieu of notice (depending on applicable law and the terms of this letter), where you commit a material breach of this letter or the Company's policies, misconduct, fraud, or wilful neglect of duties, in accordance with the Company's policies and applicable law.
+
+## 19. Obligations on leaving
+
+19.1 On your last working day, or earlier if asked, you must return all Company property, documents and data, hand over your work, and stop using all Company systems and credentials.
+
+19.2 You must not keep any copy of Confidential Information in any form.
+
+19.3 Your final dues will be settled in accordance with the Company's policies and applicable law, after adjusting any amount lawfully recoverable from you.
+
+## 20. Changes and entire agreement
+
+20.1 This letter, its Schedule, and the Company's policies as in force from time to time contain the terms of your employment and replace any earlier discussion, offer or understanding, including the Offer Letter, to the extent of any difference.
+
+20.2 The Company may change its policies, and your duties, targets, reporting line and working arrangements, as its business requires, in accordance with applicable law. Changes will be communicated to you.
+
+20.3 If any part of this letter is found to be unenforceable, the rest will continue to apply.
+
+## 21. Governing law and jurisdiction
+
+This letter is governed by the laws of India. The courts at Bengaluru, Karnataka will have exclusive jurisdiction over any dispute arising from your employment.
+
+Please sign the duplicate copy of this letter, including each page and Schedule A, and return it to us as confirmation of your acceptance.
+
+We welcome you to Laboura and wish you a successful career with us.
+
+${SIGN_OFF_V2}
+
+[[page break]]
+
+# SCHEDULE A - REMUNERATION
+
+Employee: {{employee_name}}
+Employee ID: {{employee_code}}
+Designation: {{designation}}
+Joining Date: {{joining_date}}
+
+|* Item | Amount
+| Gross monthly salary during probation (first month) | {{pay_probation_gross}}
+| Gross monthly salary from the second month (confirmed salary) | {{pay_confirmed_gross}}
+{{#field_role}}| Petrol / travel allowance (flat, per month) | {{pay_petrol}}
+{{/field_role}}| Incentive | As per Clause 7
+
+**Notes:**
+
+1. All amounts are gross and are subject to statutory deductions and tax as applicable under law.
+
+{{#field_role}}2. The petrol/travel allowance is a fixed monthly amount towards local travel for work and is not a per-kilometre reimbursement.
+
+3. Incentives, if any, are governed by Clause 7 and the details communicated separately.{{/field_role}}{{^field_role}}2. Incentives, if any, are governed by Clause 7 and the details communicated separately.{{/field_role}}
+
+## ACCEPTANCE BY THE EMPLOYEE
+
+I, {{employee_name}}, have read and understood the terms and conditions of this Appointment Letter and Schedule A, which have been explained to me in a language I understand, and I accept them. I specifically acknowledge and consent to Clause 13 (Confidentiality and data protection) and Clause 14 (Call recording and monitoring).
+
+Signature: ____________
+Name: {{employee_name}}
+Date: ____________
+Place: ____________`;
+
+const V2_NOTES =
+  '15 Dec 2026: the final wording after the lawyer\'s two rounds of comments (14 Dec: working hours, short incentive clause with the Rs 15 lakh cap, removal-of-employee clause, closing paragraph, company letterhead and layout; 15 Dec: no Act named in the hours clause, formatting). The same text as the Word letters given to the owner. One template for every role: the field-agent lines (travel, petrol allowance, location notice, two-wheeler licence) appear only for a field agent. Company choices filled in from the owner\'s earlier decisions: Sunday weekly off, 1-hour rest interval, salary by the 7th, part-month pay in proportion to days employed, 1 casual and 1 emergency leave a month plus menstrual leave, 30 days notice or salary in lieu during and after probation. Not yet seen by the lawyer: the field location line, the two-wheeler licence, and the qualification line naming call agent, field agent and team lead roles (so the letter also fits managers and Finance). Letters that carry pay are issued by the CEO only.';
+
+/** Later versions of seeded templates, added as DRAFTS for the CEO to approve. Never changes a version already saved. */
+export interface SeedTemplateVersion {
+  key: string;
+  version: number;
+  title: string;
+  body: string;
+  reviewNotes: string;
+}
+
+export const SEED_TEMPLATE_VERSIONS: readonly SeedTemplateVersion[] = [
+  { key: 'offer_letter', version: 2, title: 'Offer letter', body: OFFER_V2, reviewNotes: V2_NOTES },
+  { key: 'appointment_letter', version: 2, title: 'Appointment letter', body: APPOINTMENT_V2, reviewNotes: V2_NOTES },
+];
+
 export const SEED_TEMPLATES: readonly SeedTemplate[] = [
   {
     key: 'offer_letter',
