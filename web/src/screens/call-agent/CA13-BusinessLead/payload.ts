@@ -180,7 +180,13 @@ export function businessErrors(
 }
 
 /** Body for POST /businesses. */
-export function businessBody(form: BusinessForm, otpRequestId: string, branchOtps: string[]) {
+export function businessBody(
+  form: BusinessForm,
+  otpRequestId: string,
+  branchOtps: string[],
+  /** NO_CODE_PROOF: the proof method seen for the main contact and each branch contact; a proved number sends it (the server checks again), never a code. */
+  proofs?: { main: string | null; branches: (string | null)[] },
+) {
   const household = form.businessType === 'household';
   const docs = household || form.noDocuments;
   const address = [form.shopNumber, form.street, form.landmark, form.place.area, form.place.pincode].map((s) => s.trim()).filter(Boolean).join(', ');
@@ -196,7 +202,7 @@ export function businessBody(form: BusinessForm, otpRequestId: string, branchOtp
     contactPersonName: form.contactName.trim(),
     contactPersonRole: form.contactRole,
     phone: form.mobile,
-    otpRequestId,
+    ...(proofs?.main ? { proofMethod: proofs.main } : { otpRequestId }),
     contactWhatsAppPhone: form.whatsappSame ? form.mobile : form.whatsapp,
     ...(form.billingEmail.trim() ? { billingEmail: form.billingEmail.trim() } : {}),
     heardFrom: form.heardFrom,
@@ -241,7 +247,7 @@ export function businessBody(form: BusinessForm, otpRequestId: string, branchOtp
             contactPersonName: b.contactName.trim(),
             contactPersonRole: b.contactRole,
             contactPersonPhone: b.mobile,
-            otpRequestId: branchOtps[i],
+            ...(proofs?.branches[i] ? { proofMethod: proofs.branches[i] } : { otpRequestId: branchOtps[i] }),
           })),
         }
       : {}),

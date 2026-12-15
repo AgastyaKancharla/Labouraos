@@ -10,6 +10,7 @@ import { SelectField, TextField } from '../../../components/fields';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
+import { useNoCodeProof } from '../../../lib/api/serverFeatures';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { errorDetail, useScriptTerms, type BusinessHit } from '../_registration/api';
 import {
@@ -22,6 +23,7 @@ import {
   SectionHead,
   VerifiedMobile,
   WhatsAppField,
+  proofBody,
   type MobileState,
 } from '../_registration/kit';
 import { HEARD_FROM, INDIVIDUAL_ROLES } from '../_registration/options';
@@ -58,6 +60,8 @@ export default function RegisterReferral() {
   const [duplicate, setDuplicate] = useState<{ type?: string; code?: string } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // NO_CODE_PROOF (13 Dec 2026): numbers are proved by a WhatsApp "Hi" or the agent's own call, not a code.
+  const noCode = useNoCodeProof('agent_form');
   const [bizQuery, setBizQuery] = useState('');
   const set = <K extends keyof ReferralForm>(key: K, value: ReferralForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const errors = referralErrors(form);
@@ -70,7 +74,7 @@ export default function RegisterReferral() {
   });
 
   const save = useMutation({
-    mutationFn: () => api.post<{ id: string; code: string; registrationLinkSent?: boolean }>('/referrals', referralBody({ ...form, mobile: mobile.mobile }, mobile.requestId!)),
+    mutationFn: () => api.post<{ id: string; code: string; registrationLinkSent?: boolean }>('/referrals', proofBody(referralBody({ ...form, mobile: mobile.mobile }, mobile.requestId!), mobile)),
     onSuccess: (r) => {
       draft.clear();
       serverDraft.forget();
@@ -83,7 +87,7 @@ export default function RegisterReferral() {
         setDuplicate({ type: 'referral', code });
         return;
       }
-      if (isApiError(e) && /OTP/i.test(e.message)) setMobile((m) => ({ ...m, requestId: null, verifiedAt: null }));
+      if (isApiError(e) && (noCode ? /OTP|proof|proved/i : /OTP/i).test(e.message)) setMobile((m) => ({ ...m, requestId: null, verifiedAt: null, proof: null }));
       setSaveError(isApiError(e) ? e.message : t('error.server'));
     },
   });
@@ -134,8 +138,10 @@ export default function RegisterReferral() {
                 set('mobile', next.mobile);
               }}
               onAlreadyRegistered={(record) => setDuplicate(record)}
+              whatsapp={{ same: form.whatsappSame, value: form.whatsapp }}
+              whatsappField={<WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} required />}
             />
-            {mobile.requestId && <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} required />}
+            {mobile.requestId && !noCode && <WhatsAppField same={form.whatsappSame} onSame={(v) => set('whatsappSame', v)} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} required />}
           </div>
           <div className="fld" role="radiogroup" aria-label={t('reg.ref.partnerIs')}>
             <span className="reg-label">{t('reg.ref.partnerIs')}</span>
@@ -224,7 +230,7 @@ export default function RegisterReferral() {
           <Button variant="primary" onClick={onSave} loading={save.isPending} disabled={!mobile.requestId}>
             {t('reg.ref.save')}
           </Button>
-          {!mobile.requestId && <span className="sub">{t('reg.js.saveLocked')}</span>}
+          {!mobile.requestId && <span className="sub">{t(noCode ? 'proof.saveLocked' : 'reg.js.saveLocked')}</span>}
         </div>
       </Card>
     </div>

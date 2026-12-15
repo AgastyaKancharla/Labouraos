@@ -2033,6 +2033,20 @@ img.lb-staffphoto {
 .lb-testsite { font-weight: 600; }
 .lb-testsite--real { background: #fde2e2; border-color: #d33; color: #7a1010; }
 
+/* NO_CODE_PROOF: prove a number by a WhatsApp "Hi" or the agent's own call (NumberProofBox) */
+.lb-proof {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+}
+.lb-proof__row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
 /* ---------- HR-Person onboarding journey (15 Dec 2026): steps on the left, content on the right; stacks when narrow ---------- */
 .lb-journey__top {
   display: flex;
