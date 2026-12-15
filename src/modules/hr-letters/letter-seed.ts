@@ -62,9 +62,9 @@ Thank you for the time you gave us during the selection process. We are pleased 
 
 **Date of joining.** {{joining_date}}, 9:30 am, at the office. If you cannot join on this date, tell us in writing before it.
 
-**Training and probation.** Your first 1 to 2 days are training. Your first 1 month is a probation period. At its end we will tell you in writing whether you are confirmed, or whether probation is extended or ends.
+**Training and probation.** Your first 1 to 2 days are training. Your first 1 month is a probation period, after which you move automatically to confirmed employment — Laboura does not hold a review and does not send a confirmation letter. You continue in employment unless Laboura ends it, under the notice terms explained in your appointment letter.
 
-**Pay.** Your monthly pay is in Annexure A. During probation you are paid the probation pay shown there; from confirmation you are paid the confirmed pay shown there. The probation pay is not paid up later. Incentives, where they apply, follow the written incentive plan given to you on joining and are not guaranteed. Deductions are only those required by law or agreed with you in writing.
+**Pay.** Your monthly pay is in Annexure A. During probation you are paid the probation pay shown there; from the end of probation you are paid the confirmed pay shown there. The probation pay is not paid up later. Incentives, where they apply, follow the written incentive plan given to you on joining and are not guaranteed. Deductions are only those required by law or agreed with you in writing.
 
 **Working hours and leave.** About 9:30 am to 7:00 pm, six days a week, with Sunday as the weekly off, and leave as set out in your appointment letter and the leave policy.
 
@@ -108,9 +108,9 @@ Further to our offer dated {{offer_date}}, Laboura Private Limited ("Laboura") a
 
 **2. Start and place.** Your employment starts on {{joining_date}}. Your place of work is {{place_of_work}}. Laboura may change the place of work within Bengaluru with reasonable notice.
 
-**3. Training and probation.** You are on probation for 1 month from the start date, including 1 to 2 days of training. At the end Laboura will confirm you in writing, extend probation (by up to one more month) or end the employment under clause 15. Until Laboura confirms you in writing, you are on probation.
+**3. Training and probation.** You are on probation for 1 month from the start date, including 1 to 2 days of training. Probation ends automatically at the end of that month: Laboura does not hold a review and does not send a confirmation letter. You continue in employment after probation unless Laboura ends it, earlier or later, under clause 15.
 
-**4. Pay.** Pay is in Annexure A: the probation pay during probation and the confirmed pay after written confirmation. Salary is paid by bank transfer on or before the 7th of the following month. The probation pay is not paid up later. Incentives follow the written incentive plan and are not guaranteed.
+**4. Pay.** Pay is in Annexure A: the probation pay during probation and the confirmed pay once probation ends. Salary is paid by bank transfer on or before the 7th of the following month. The probation pay is not paid up later. Incentives follow the written incentive plan and are not guaranteed.
 
 **5. Deductions.** Only deductions required by law (such as income tax, and provident fund, ESI and professional tax where they apply to you) and amounts you agree to in writing.
 
@@ -128,7 +128,7 @@ Further to our offer dated {{offer_date}}, Laboura Private Limited ("Laboura") a
 
 **12. Laboura property and data.** Equipment, log-ins, call recordings, lead lists and records belong to Laboura. Return them when you leave. Work you create for Laboura in your job belongs to Laboura.
 
-**13. Monitoring notice.** For quality, training, safety and dispute handling, Laboura records calls, logs work activity and attendance in its app, and records location at sign-in for field staff. Only people with a work reason can see these. Details and retention periods are in the Staff Data Notice (Annexure D).
+**13. Monitoring notice.** For quality, training, safety and dispute handling, Laboura records calls, logs work activity and attendance in its app, and, for field staff, records location only while your working day is open — at sign-in, at the start and finish of each shop visit, and at check-in with a business, never in the background, after you log out, or on a day off. Only people with a work reason can see these. Details and retention periods are in the Staff Data Notice (Annexure D).
 
 **14. Safe workplace.** Laboura has a policy and an internal committee against sexual harassment. Complaints can be made as the policy states.
 
@@ -270,7 +270,7 @@ export const SEED_TEMPLATES: readonly SeedTemplate[] = [
     needsMoney: true,
     body: OFFER,
     reviewNotes:
-      'Flag 1: probation of 1 month (Model Standing Orders 2026 say 6 months, extendable by 3). Flag 2: lower pay during probation, the Karnataka minimum wage floor and the line that the difference is not paid back. Flag 3: 30 days notice either side during probation. Flag 4: PF, ESI and professional tax wording. Confirm the training days (1 to 2), hours, weekly off, place of work, the signatory and board authority, and add the CIN, e-mail and phone to the letterhead once confirmed. Letters that carry pay are issued by the CEO only.',
+      '15 Dec 2026: how probation ENDS is now settled by the owner (1 month, automatic, no review, no confirmation letter — clause text updated to match) and needs no lawyer sign-off; that is a business rule, not a statutory question. Still open for the lawyer — Flag 1: whether 1 month of probation is itself long enough under the Model Standing Orders 2026 (which default to 6 months, extendable by 3) is independent of how it ends, and is unresolved. Flag 2: lower pay during probation, the Karnataka minimum wage floor and the line that the difference is not paid back. Flag 3: 30 days notice either side during probation. Flag 4: PF, ESI and professional tax wording. Confirm the training days (1 to 2), hours, weekly off, place of work, the signatory and board authority, and add the CIN, e-mail and phone to the letterhead once confirmed. Letters that carry pay are issued by the CEO only.',
   },
   {
     key: 'appointment_letter',
@@ -280,7 +280,7 @@ export const SEED_TEMPLATES: readonly SeedTemplate[] = [
     needsMoney: true,
     body: APPOINTMENT,
     reviewNotes:
-      'Flags 1 to 4 as in the offer letter. Clause 15(c): whether a shorter probation notice or pay in lieu is allowed. Clause 5: wording on recovery of advances. Clause 8: which statutory benefits apply at our headcount (lawyer and CA). Karnataka law needs the letter within 30 days of joining; we issue it on day one. Do we also need a Kannada copy? Annexure C (role duties) is attached from the job description and is not generated. Annexure D lists the approved policies for the role. Letters that carry pay are issued by the CEO only.',
+      'Flags 1 to 4 as in the offer letter (Flag 1 on probation LENGTH is still open for the lawyer; probation ending automatically, with no confirmation letter, is already settled — 15 Dec 2026). Clause 15(c): whether a shorter probation notice or pay in lieu is allowed. Clause 5: wording on recovery of advances. Clause 8: which statutory benefits apply at our headcount (lawyer and CA). Karnataka law needs the letter within 30 days of joining; we issue it on day one. Do we also need a Kannada copy? Annexure C (role duties) is attached from the job description and is not generated. Annexure D lists the approved policies for the role. Letters that carry pay are issued by the CEO only.',
   },
   {
     key: 'resignation_acceptance',
