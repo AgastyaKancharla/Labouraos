@@ -24,14 +24,19 @@ export type LegalDocumentKey = (typeof LEGAL_DOCUMENT_KEYS)[number];
 export const LEGAL_DOCUMENT_VERSIONS: Record<LegalDocumentKey, string> = {
   // 1.2 (rev 211, 25 Nov): Consent → Selfie → Payment → ID check; the 30 days start after the ID check.
   // 1.3 (owner, 1 Dec 2026): no joining reward for job seekers (clause 10).
-  job_seeker_terms: '1.3',
+  // 1.4 (DRAFT, HOLD for lawyer, 13 Dec 2026): consent is by ticks on the person's own link after the number
+  // is proved (OTP, a WhatsApp message from the number, or a recorded call), not "only by an OTP".
+  job_seeker_terms: '1.4',
   // 1.2 (rev 211, 25 Nov): clauses 3.2–3.4, automatic verification.
   // 1.3 (owner, 1 Dec 2026): the first hire ₹499 or the percentage fee with the guarantee (clauses 7, 8, 10).
   // 1.4 (owner, 2 Dec 2026): the no-bypass charge is one percent of the first month's salary in total
   // (bypassPercent = fee percent × (100 + penalty) / 100). Owner, 5 Dec 2026: the penalty stays 50%
   // on top of the fee (15% × 1.5 = 22.5%), from PricingPolicy.noBypassPenaltyPercent.
-  business_agreement: '1.4',
-  referral_terms: '1.0',
+  // 1.5 (DRAFT, HOLD for lawyer, 13 Dec 2026): "Signing by OTP" becomes "Signing": ticks and typed name on the
+  // link; the number is proved by an OTP, a WhatsApp message from it, or a recorded call.
+  business_agreement: '1.5',
+  // 1.1 (DRAFT, HOLD for lawyer, 13 Dec 2026): same wording change as above.
+  referral_terms: '1.1',
 };
 
 /** Who accepts which document. */

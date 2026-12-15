@@ -385,7 +385,7 @@ describe('Phase 18 Task 2: Referral partners sign their terms', () => {
       expect(res.body.termsHtml).toContain('Referral Partner Terms');
       // v1.0 full text (rev 176): "In short" first, then the full terms.
       expect(res.body.summaryHtml).toContain('In short');
-      expect(res.body.version).toBe('1.0');
+      expect(res.body.version).toBe('1.1');
       expect(res.body.termsHtml).toContain('₹200');
     });
 
@@ -513,7 +513,7 @@ describe('Phase 18 Task 2: Referral partners sign their terms', () => {
 
       // The signed copy: the exact text shown on the link, version 1.0, with the OTP.
       expect(mockPrisma.legalAcceptance.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({ subjectType: 'referral', subjectId: referralId, documentKey: 'referral_terms', version: '1.0', otpRequestId: 'otp-req-999' }),
+        data: expect.objectContaining({ subjectType: 'referral', subjectId: referralId, documentKey: 'referral_terms', version: '1.1', otpRequestId: 'otp-req-999' }),
       });
       expect(mockPrisma.legalDocumentText.upsert).toHaveBeenCalledWith(expect.objectContaining({ where: { hash: expect.stringMatching(/^[0-9a-f]{64}$/) } }));
 

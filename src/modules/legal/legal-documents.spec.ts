@@ -51,9 +51,10 @@ const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '
 
 describe('Legal documents (Master Guide rev 176; job seeker terms v1.3, 1 Dec 2026; business agreement v1.4, 2 Dec 2026)', () => {
   it('has the approved versions: job seeker terms 1.3 (1 Dec 2026), business agreement 1.4 (2 Dec 2026), referral partner terms 1.0, consent notice 1.3 (rev 211)', () => {
-    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.3', business_agreement: '1.4', referral_terms: '1.0' });
-    expect(BUSINESS_AGREEMENT_VERSION).toBe('1.4');
-    expect(REFERRAL_TERMS_VERSION).toBe('1.0');
+    // 13 Dec 2026 DRAFT (HOLD for lawyer): no-code signing wording, new versions 1.4, 1.5 and 1.1. The notice stays 1.3.
+    expect(LEGAL_DOCUMENT_VERSIONS).toEqual({ job_seeker_terms: '1.4', business_agreement: '1.5', referral_terms: '1.1' });
+    expect(BUSINESS_AGREEMENT_VERSION).toBe('1.5');
+    expect(REFERRAL_TERMS_VERSION).toBe('1.1');
     expect(DEFAULT_NOTICE_VERSION).toBe('1.3');
   });
 

@@ -20,7 +20,7 @@ export const REFERRAL_TERMS_EN: LegalDocumentSource = {
 | **GSTIN** | {{company.gstin}} |
 | **Grievance Officer** | {{grievance}} |
 | **Document** | Referral Partner Terms |
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Effective date** | {{company.effective}} |
 | **Languages** | Kannada, Hindi and English. If the versions differ, the version in the language you chose is the one you agreed to. |
 
@@ -35,7 +35,7 @@ export const REFERRAL_TERMS_EN: LegalDocumentSource = {
 
 ### 2. How you register
 
-2.1 A Laboura call agent or field agent registers you: your mobile is checked by OTP, and your type (individual or business), area, pincode, location and message language are recorded. You get an **RF- ID** by SMS.
+2.1 A Laboura call agent or field agent registers you: your mobile is checked (by an OTP, by a WhatsApp message you send from it, or on a recorded call), and your type (individual or business), area, pincode, location and message language are recorded. You get an **RF- ID** by SMS.
 
 2.2 You then get **one link that resumes where you stopped**. It takes you through:
 1. these **terms** and the **call-recording consent**;
@@ -45,7 +45,7 @@ export const REFERRAL_TERMS_EN: LegalDocumentSource = {
 
 2.3 You must be **18 or older**.
 
-2.4 If you cannot read these terms, a Laboura agent will read them aloud to you on a recorded call before you give your OTP.
+2.4 If you cannot read these terms, a Laboura agent will read them aloud to you on a recorded call before you accept them.
 
 ### 3. What earns money
 
@@ -148,5 +148,5 @@ export const REFERRAL_TERMS_EN: LegalDocumentSource = {
 | ☐ | **I consent to Laboura checking my ID** (Aadhaar Secure QR or another ID) and taking a live selfie, keeping only what clause 9.2 lists. | **Required** |
 | ☐ | **Laboura app only:** Laboura may call, SMS or WhatsApp me to help me finish registering. | *Optional* |
 
-Consent is given **only by an OTP** on your registration link or in the Laboura app.`,
+You give consent yourself, by ticking on your registration link (opened after your number is proved) or in the Laboura app. A Laboura agent never ticks for you.`,
 };

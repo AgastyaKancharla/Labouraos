@@ -14,7 +14,7 @@ describe('Public referral partner terms', () => {
     };
     const controller = new ReferralTermsController(pricing as never);
     expect(await controller.terms()).toEqual({
-      version: '1.0',
+      version: '1.1',
       referralPayoutPaise: 20000,
       activationFeePaise: 49900,
       payoutDetailsCoolingHours: 48,
