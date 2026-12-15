@@ -97,3 +97,42 @@ describe('final offer and appointment letters (version 2)', () => {
     }
   });
 });
+
+describe('offer and appointment letters version 3 (16 Dec 2026: no insurance)', () => {
+  const v = (key: string, version: number) => {
+    const t = SEED_TEMPLATE_VERSIONS.find((s) => s.key === key && s.version === version);
+    if (!t) throw new Error(`no version ${version} of ${key}`);
+    return t;
+  };
+
+  it.each(['offer_letter', 'appointment_letter'])('%s version 3 mentions no insurance and is otherwise valid', (key) => {
+    const t = v(key, 3);
+    expect(t.body).not.toMatch(/insur/i);
+    expect(scanBody(t.body).problems).toEqual([]);
+    expect(t.body).toContain('limited to a maximum revenue of Rs. 15,00,000 (Rupees Fifteen Lakhs) per month');
+  });
+
+  it('offer version 3 differs from version 2 only in clause 7', () => {
+    expect(v('offer_letter', 3).body).toContain('## 7. Leave and holidays\n\nLeave, including the Company\'s paid menstrual leave');
+    expect(v('offer_letter', 3).body.replace(/## 7\.[\s\S]*?## 8\./, '')).toBe(v('offer_letter', 2).body.replace(/## 7\.[\s\S]*?## 8\./, ''));
+  });
+
+  it('appointment version 3 numbers its clauses 1 to 20 in order and points at the right clauses', () => {
+    const body = v('appointment_letter', 3).body;
+    const headings = [...body.matchAll(/^## (\d+)\. /gm)].map((m) => Number(m[1]));
+    expect(headings).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    for (const n of headings) {
+      const subs = [...body.matchAll(new RegExp(`(?:^|\\}\\})(${n})\\.(\\d+) `, 'gm'))];
+      for (const s of subs) expect(body.indexOf(`## ${n}. `)).toBeLessThan(body.indexOf(`${n}.${s[2]} `, body.indexOf(`## ${n}. `)) + 1);
+    }
+    expect(body).toMatch(/^## 10\. Company policies and code of conduct/m);
+    expect(body).toMatch(/^## 17\. Notice and termination/m);
+    expect(body).toContain('in accordance with Clause 17.');
+    expect(body).toContain('Clause 12 (Confidentiality and data protection) and Clause 13 (Call recording and monitoring)');
+    expect(body).toMatch(/^12\.4 You consent to the Company collecting, storing and using your own personal information and documents for purposes connected with your employment, such as payroll, statutory compliance/m);
+    expect(body).toMatch(/\{\{#field_role\}\}13\.3 The Company's field application/);
+    expect(body).toMatch(/\{\{\^field_role\}\}13\.3 By accepting this letter/);
+    expect(body).not.toMatch(/^21\./m);
+    for (const role of [true, false]) expect(renderBody(body, { field_role: role }, VALUES).missing).toEqual([]);
+  });
+});
