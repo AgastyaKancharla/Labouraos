@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useT } from '../../../i18n/I18nProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { registrationApi } from '../shared/api';
+import { isGateClosed, PageGateWall } from '../shared/pageGate';
 import { registrationSession, STEP_SCREEN, useRegistrationStatus, useRegistrationToken } from '../shared/registration';
 import { ActionError, LinkProblem, Loading, Muted, NoSmartphoneHint, OtpBlock, PageTitle, Row, Warn } from '../shared/ui';
 
@@ -41,6 +42,12 @@ export default function RegistrationOpen() {
 
   if (status.isLoading) return <Loading />;
   if (status.error || !data) return <LinkProblem error={status.error} onRetry={() => void status.refetch()} />;
+
+  // NO_CODE_PROOF (13 Dec 2026): no code box. Without a WhatsApp Hi from his number the page shows only
+  // "Send Hi on WhatsApp" and waits (it asks again every 5 seconds); too many browsers says to ask the agent.
+  if (data.otpRequired && data.pageGate && isGateClosed(data)) {
+    return <PageGateWall gate={data.pageGate} maskedPhone={data.maskedPhone} onCheck={() => void status.refetch()} checking={status.isFetching} />;
+  }
 
   if (open) return <Loading />;
 

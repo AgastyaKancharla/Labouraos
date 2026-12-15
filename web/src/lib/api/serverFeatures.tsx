@@ -7,11 +7,20 @@ import { api } from './client';
  *   smsCodes      "Send by SMS" on the code screens (false while SMS_PROVIDER_MODE=off,
  *                 production: codes go on WhatsApp only);
  *   cardPayments  "Pay by card" (false while no card gateway is set up).
+ *   noCodeProof   NO_CODE_PROOF is on (13 Dec 2026): a number is proved by a WhatsApp "Hi" or the
+ *                 agent's own answered call, not by a code. Absent or false means every code
+ *                 screen is exactly as before. `noCodeGates` (optional) lists the gates that use
+ *                 it (agent_form, link_page, agreement, vacancy, partner); absent means all. Both are
+ *                 present only while the setting is on.
  * The answer is the same for everyone and changes only with a deploy.
  */
 export interface ServerFeatures {
   smsCodes?: boolean;
   cardPayments?: boolean;
+  noCodeProof?: boolean;
+  noCodeGates?: string[];
+  /** Laboura's WhatsApp number (91 and 10 digits) for "Send Hi"; absent when it is not set. */
+  whatsappNumber?: string;
 }
 
 export const serverFeaturesKey = ['server-features'] as const;
@@ -39,4 +48,17 @@ export function useSmsCodes(): boolean {
 /** Renders its children (the "Send by SMS" button) only while SMS codes can be sent. */
 export function WhenSmsCodes({ children }: { children: ReactNode }) {
   return useSmsCodes() ? <>{children}</> : null;
+}
+
+export type NoCodeGate = 'agent_form' | 'link_page' | 'agreement' | 'vacancy' | 'partner';
+
+/**
+ * True only when the server said NO_CODE_PROOF is on for this gate. While the answer is loading, or
+ * if it could not be read (an older server), it is false: the code screens show exactly as before.
+ */
+export function useNoCodeProof(gate: NoCodeGate): boolean {
+  const features = useServerFeatures();
+  if (!features.isSuccess || features.data?.noCodeProof !== true) return false;
+  const gates = features.data.noCodeGates;
+  return !gates || gates.length === 0 || gates.includes(gate);
 }

@@ -1,8 +1,9 @@
 import { useId, useState } from 'react';
 import { useT } from '../../../i18n/I18nProvider';
 import { partnerApi, type PartnerPayout } from '../shared/api';
+import { PAGE_PASS_REQUEST_ID } from '../shared/pageGate';
 import { usePartnerStepGuard } from '../shared/partner';
-import { ActionError, Choice, isOtpExpired, LinkProblem, Loading, Muted, PageTitle, Row, StepsBar, Warn } from '../shared/ui';
+import { ActionError, Choice, isOtpExpired, LinkProblem, Loading, Muted, OtpBlock, PageTitle, Row, StepsBar, Warn } from '../shared/ui';
 
 /**
  * Step 4 of the partner's link: where the ₹ rewards go (guide, "Bank and UPI
@@ -31,6 +32,10 @@ export default function PartnerUpiPage() {
   const [ifsc, setIfsc] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  // NO_CODE_PROOF: the page opened by a page pass, with no code earlier. Payout details keep their code
+  // (money can go to the wrong account), so this one step asks for it: "Send code to save".
+  const [payoutRequestId, setPayoutRequestId] = useState<string | null>(null);
+  const [payoutCode, setPayoutCode] = useState('');
 
   if (query.error) return <LinkProblem error={query.error} onRetry={() => void query.refetch()} />;
   if (!status) return <Loading />;
@@ -41,18 +46,24 @@ export default function PartnerUpiPage() {
   const cleanIfsc = ifsc.trim().toUpperCase();
   const valid = method === 'upi' ? UPI_PATTERN.test(cleanUpi) : ACCOUNT_PATTERN.test(account) && IFSC_PATTERN.test(cleanIfsc);
 
-  const save = async () => {
+  const needsOwnCode = requestId === PAGE_PASS_REQUEST_ID;
+  const save = async (typedCode?: string) => {
     if (!valid) return;
+    if (needsOwnCode && (!payoutRequestId || !typedCode || typedCode.length !== 6)) return;
     setSaving(true);
     setError(null);
     const details: PartnerPayout = method === 'upi' ? { method: 'upi', upiId: cleanUpi } : { method: 'bank', accountNumber: account, ifsc: cleanIfsc };
     try {
-      const result = await partnerApi.payout(token, requestId, details);
+      if (needsOwnCode) await partnerApi.verifyOtp(token, payoutRequestId as string, typedCode as string);
+      const result = await partnerApi.payout(token, needsOwnCode ? (payoutRequestId as string) : requestId, details);
       setUpiId('');
       setAccount('');
       setSaved({ maskedValue: result.maskedValue, status: result.status });
     } catch (e) {
-      if (isOtpExpired(e)) backToStart();
+      if (needsOwnCode) {
+        setPayoutCode('');
+        setError(e);
+      } else if (isOtpExpired(e)) backToStart();
       else setError(e);
     } finally {
       setSaving(false);
@@ -115,10 +126,29 @@ export default function PartnerUpiPage() {
           </>
         )}
         <ActionError error={error} />
-        <button type="submit" className="btn bp full" disabled={!valid || saving} aria-busy={saving || undefined}>
-          {t('partner.upi.save')}
-        </button>
+        {needsOwnCode ? null : (
+          <button type="submit" className="btn bp full" disabled={!valid || saving} aria-busy={saving || undefined}>
+            {t('partner.upi.save')}
+          </button>
+        )}
       </form>
+      {needsOwnCode && (
+        <OtpBlock
+          maskedPhone={status.maskedPhone}
+          send={(channel) => partnerApi.sendOtp(token, channel)}
+          requestId={payoutRequestId}
+          onRequestId={setPayoutRequestId}
+          code={payoutCode}
+          onCode={setPayoutCode}
+          invalid={Boolean(error)}
+          sendLabel={t('pub.payout.sendToSave')}
+          checkBeforeSend={() => (valid ? null : t('pub.payout.fillFirst'))}
+          hint={t('pub.payout.codeSaves')}
+          onComplete={(typed) => void save(typed)}
+          submitting={saving}
+          submittingLabel={t('pub.payout.saving')}
+        />
+      )}
     </>
   );
 }

@@ -10,6 +10,7 @@ import { OwnerPhotos } from './OwnerPhotos';
 import { SmallBusinessSteps } from './SmallBusinessSteps';
 import { LegalSummary } from '../shared/legal';
 import { dateTimeLabel } from '../shared/format';
+import { gatePollInterval, isGateClosed, PageGateWall } from '../shared/pageGate';
 import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row } from '../shared/ui';
 
 /**
@@ -27,7 +28,14 @@ function bypassPercent(feePercent: number, penaltyPercent: number): number {
 export default function Agreement() {
   const { t, language } = useI18n();
   const token = useParams<{ token: string }>().token ?? '';
-  const details = useQuery({ queryKey: ['agreement', token], queryFn: () => agreementApi.details(token), enabled: Boolean(token), retry: false });
+  const details = useQuery({
+    queryKey: ['agreement', token],
+    queryFn: () => agreementApi.details(token),
+    enabled: Boolean(token),
+    retry: false,
+    // NO_CODE_PROOF: while the page waits for the owner's WhatsApp Hi it asks again every 5 seconds.
+    refetchInterval: (query) => gatePollInterval(query.state.data),
+  });
   const used = isApiError(details.error) && /already been used/i.test(details.error.message);
   const signedQuery = useQuery({ queryKey: ['agreement-signed', token], queryFn: () => agreementApi.signed(token), enabled: used, retry: false });
   const [signed, setSigned] = useState<SignedAgreement | null>(null);
@@ -77,6 +85,12 @@ export default function Agreement() {
   if (details.isLoading || (used && signedQuery.isLoading)) return <Loading />;
   if (details.error || !details.data) return <LinkProblem error={signedQuery.error ?? details.error} onRetry={() => void details.refetch()} />;
   const d = details.data;
+  // NO_CODE_PROOF (13 Dec 2026): no Hi yet, or too many browsers: nothing about the business shows.
+  if (isGateClosed(d) && d.pageGate) {
+    return <PageGateWall gate={d.pageGate} maskedPhone={d.maskedPhone} onCheck={() => void details.refetch()} checking={details.isFetching} />;
+  }
+  // With the page open and no code, the owner's own tap on "Sign the agreement" signs (the page pass is the header).
+  const withoutCode = d.pageGate?.state === 'open';
 
   // Rev 193: one button. The name and the three ticks come first; "Send code to sign" sends the
   // owner's code, and typing it signs in the same step (no separate "Sign agreement" button).
@@ -94,11 +108,11 @@ export default function Agreement() {
     return t('pub.agree.missing', { what: parts.join(t('pub.agree.missingAnd')) });
   };
   const sign = async (typed: string) => {
-    if (!ready || !requestId || typed.length !== 6) return;
+    if (!ready || (!withoutCode && (!requestId || typed.length !== 6))) return;
     setBusy(true);
     setError(null);
     try {
-      const result = await agreementApi.sign(token, requestId, typed, name.trim());
+      const result = withoutCode ? await agreementApi.signWithoutCode(token, name.trim()) : await agreementApi.sign(token, requestId ?? '', typed, name.trim());
       setSigned({ signedAt: result.signedAt, signedName: name.trim(), businessName: d.businessName, preferredLanguage: d.preferredLanguage });
     } catch (e) {
       setError(e);
@@ -158,23 +172,51 @@ export default function Agreement() {
       <Choice checked={agreeTerms} onChange={setAgreeTerms} title={t('pub.agree.agreeTerms')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
       <Choice checked={agreeAuthority} onChange={setAgreeAuthority} title={t('legal.agree.authority')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
       <Choice checked={agreeRecording} onChange={setAgreeRecording} title={t('pub.agree.agreeRecording')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
-      <OtpBlock
-        maskedPhone={d.maskedPhone}
-        send={(channel) => agreementApi.sendOtp(token, channel)}
-        requestId={requestId}
-        onRequestId={setRequestId}
-        code={code}
-        onCode={setCode}
-        invalid={Boolean(error)}
-        sendLabel={t('pub.agree.sendToSign')}
-        sendDisabled={!ready}
-        checkBeforeSend={missingReason}
-        onBlocked={() => setShowMissing(true)}
-        hint={ready ? t('pub.agree.codeSigns') : t('pub.agree.fillFirst')}
-        onComplete={(typed) => void sign(typed)}
-        submitting={busy}
-        submittingLabel={t('pub.agree.signing')}
-      />
+      {withoutCode ? (
+        <div className="fld">
+          <button
+            type="button"
+            className="btn bp full"
+            disabled={busy}
+            aria-busy={busy || undefined}
+            onClick={() => {
+              const missing = missingReason();
+              if (missing) {
+                setShowMissing(true);
+                return;
+              }
+              void sign('');
+            }}
+          >
+            {busy ? t('pub.agree.signing') : t('pub.agreement.signNow')}
+          </button>
+          {showMissing && missingReason() ? (
+            <span className="lb-pub-blocked" role="alert" data-testid="send-blocked">
+              {missingReason()}
+            </span>
+          ) : (
+            <span className="sub">{ready ? t('pub.agreement.signNote') : t('pub.agree.fillFirst')}</span>
+          )}
+        </div>
+      ) : (
+        <OtpBlock
+          maskedPhone={d.maskedPhone}
+          send={(channel) => agreementApi.sendOtp(token, channel)}
+          requestId={requestId}
+          onRequestId={setRequestId}
+          code={code}
+          onCode={setCode}
+          invalid={Boolean(error)}
+          sendLabel={t('pub.agree.sendToSign')}
+          sendDisabled={!ready}
+          checkBeforeSend={missingReason}
+          onBlocked={() => setShowMissing(true)}
+          hint={ready ? t('pub.agree.codeSigns') : t('pub.agree.fillFirst')}
+          onComplete={(typed) => void sign(typed)}
+          submitting={busy}
+          submittingLabel={t('pub.agree.signing')}
+        />
+      )}
       <ActionError error={error} />
     </>
   );
