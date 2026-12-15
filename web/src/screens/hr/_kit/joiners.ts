@@ -30,6 +30,8 @@ export interface HrJoinerRow {
   paySetAt?: string | null;
   loginCreatedByName?: string | null;
   loginCreatedAt?: string | null;
+  /** The login is made and the person has not finished the first sign-in yet (HR may give a new temporary password). */
+  waitingForFirstSignIn?: boolean;
   createdAt: string;
 }
 
@@ -37,6 +39,8 @@ export interface CreatedLogin {
   staff: { id: string; code: string; name: string; role: string };
   tempPassword: string;
   tempPasswordExpiresAt: string;
+  /** True when this is a new temporary password for a login made earlier, not a new login. */
+  again?: boolean;
   paySet?: boolean;
   payPending: boolean;
 }
