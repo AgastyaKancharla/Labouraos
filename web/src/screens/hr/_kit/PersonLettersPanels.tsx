@@ -22,6 +22,8 @@ import {
 
 const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
 const shortDate = (iso: string) => iso.slice(0, 10);
+/** The two pay letters HR may make; the server fills the amounts from the joiner. */
+const JOINER_LETTER_KEYS = ['offer_letter', 'appointment_letter'];
 const NO_PAY: { probation: PayPhase; confirmed: PayPhase } = {
   probation: { basicPaise: null, hraPaise: null, otherPaise: null },
   confirmed: { basicPaise: null, hraPaise: null, otherPaise: null },
@@ -29,7 +31,7 @@ const NO_PAY: { probation: PayPhase; confirmed: PayPhase } = {
 
 /**
  * The letters of one person: the ones already made, and a form to make another from an approved template.
- * `mode="hr"` offers only letters that carry no pay (HR never sees an amount). `mode="ceo"` offers only the letters that
+ * `mode="hr"` offers the letters that carry no pay, and the offer and appointment letter (the server fills their pay from the joiner; HR types none). `mode="ceo"` offers only the letters that
  * carry the pay annexure, with the pay entered here in rupees and sent as whole paise. The server decides who may do
  * what; the choice of templates here is only so nobody is offered what would be refused.
  */
@@ -41,13 +43,18 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
   const [templateKey, setTemplateKey] = useState('');
   const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const [pay, setPay] = useState(NO_PAY);
+  const [petrolPaise, setPetrolPaise] = useState<number | null>(null);
   const [preview, setPreview] = useState<LetterPreview | null>(null);
 
-  const issuable = useMemo(() => (templates.data?.templates ?? []).filter((t) => t.issuableVersion !== null && t.needsMoney === (mode === 'ceo')), [templates.data, mode]);
-  const drafts = (templates.data?.templates ?? []).filter((t) => t.issuableVersion === null && t.needsMoney === (mode === 'ceo'));
+  // HR also makes the offer and appointment letter: their pay comes from the joiner, HR types no amount (owner decision 15 Dec 2026).
+  const offered = (t: { key: string; needsMoney: boolean }) => (mode === 'ceo' ? t.needsMoney : !t.needsMoney || JOINER_LETTER_KEYS.includes(t.key));
+  const issuable = useMemo(() => (templates.data?.templates ?? []).filter((t) => t.issuableVersion !== null && offered(t)), [templates.data, mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drafts = (templates.data?.templates ?? []).filter((t) => t.issuableVersion === null && offered(t));
   const chosen = issuable.find((t) => t.key === templateKey);
   const body = chosen?.versions.find((v) => v.version === chosen.issuableVersion)?.body ?? '';
   const fields = useMemo(() => typedNamesIn(body, templates.data?.placeholders ?? []), [body, templates.data]);
+  /** The letter has a petrol allowance line (field agents only; the server adds it for a field agent). */
+  const hasPetrol = /\{\{\s*pay_petrol\s*\}\}/.test(body);
 
   const request = () => {
     const inputs: Record<string, string | number | boolean> = {};
@@ -61,6 +68,7 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
       payload.pay = {
         probation: { basicPaise: pay.probation.basicPaise ?? 0, hraPaise: pay.probation.hraPaise ?? 0, otherPaise: pay.probation.otherPaise ?? 0 },
         confirmed: { basicPaise: pay.confirmed.basicPaise ?? 0, hraPaise: pay.confirmed.hraPaise ?? 0, otherPaise: pay.confirmed.otherPaise ?? 0 },
+        ...(hasPetrol && petrolPaise ? { petrolPaise } : {}),
       };
     }
     return payload;
@@ -78,6 +86,7 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
       setPreview(null);
       setTyped({});
       setPay(NO_PAY);
+      setPetrolPaise(null);
       void client.invalidateQueries({ queryKey: ['hr', 'letters', staffId] });
     },
     onError: (e) => {
@@ -149,6 +158,27 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
               issue.mutate();
             }}
           >
+            {mode === 'hr' ? (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {([['offer_letter', 'Make offer letter'], ['appointment_letter', 'Make appointment letter']] as const).map(([key, label]) =>
+                  issuable.some((t) => t.key === key) ? (
+                    <Button
+                      key={key}
+                      type="button"
+                      variant={templateKey === key ? 'primary' : 'secondary'}
+                      onClick={() => {
+                        setTemplateKey(key);
+                        setTyped({});
+                        setPreview(null);
+                      }}
+                    >
+                      {label}
+                    </Button>
+                  ) : null,
+                )}
+              </div>
+            ) : null}
+            {mode === 'hr' && JOINER_LETTER_KEYS.includes(templateKey) ? <p>The pay on this letter comes from the joiner. You cannot change it here.</p> : null}
             <SelectField
               label="Letter"
               value={templateKey}
@@ -184,6 +214,14 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
                     <MoneyField label="Other allowance" value={pay[phase].otherPaise} onChange={setPayPart(phase, 'otherPaise')} />
                   </div>
                 ))}
+                {hasPetrol ? (
+                  <MoneyField
+                    label="Petrol allowance a month (field agents only)"
+                    value={petrolPaise}
+                    onChange={setPetrolPaise}
+                    hint="Leave empty to use the amount set on the Salaries page. Not used for other roles."
+                  />
+                ) : null}
               </fieldset>
             ) : null}
             {preview ? (

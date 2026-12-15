@@ -1,3 +1,4 @@
+import { isFutureJoiner } from '../staff/future-joiner';
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { averageDaysToFill } from '../ceo-portal/days-to-fill';
 import { Prisma } from '@prisma/client';
@@ -6,7 +7,7 @@ import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { teamLabel } from '../ceo-portal/ceo-team.service';
 import { DAY_MS, DateRange } from '../ceo-portal/ceo-common';
 import { AGENT_ROLES } from './manager-common';
-import { paidAndIdCheckedBy, placedBy, registeredBy, sumOf } from '../target/work-credit';
+import { paidAndIdCheckedBy, placedBy, registeredBy, registeredThenPaidBy, sumOf } from '../target/work-credit';
 
 export interface TreePerson {
   id: string;
@@ -47,6 +48,13 @@ export interface ManagerTree {
 export interface WorkCounts {
   registered: number;
   paid: number;
+  /**
+   * Of those counted in `registered` (same period, by `createdAt`), how many have since paid and
+   * ID-checked — always `<= registered`. Use this (never `paid`) for a "registered → paid" rate or
+   * funnel step; `paid` is its own, independent cohort (by `guaranteeStartsAt`) for progress against
+   * a "paid and ID checked" target (QA BUG-MGR-02, 14 Dec 2026).
+   */
+  registeredAndPaid: number;
   interviewsDone: number;
   offered: number;
   placed: number;
@@ -93,7 +101,7 @@ export class ManagerTreeService {
     const rows = under.length
       ? await this.prisma.staff.findMany({
           where: { id: { in: under }, status: { not: 'deactivated' } },
-          select: { id: true, code: true, name: true, role: true, isIntern: true, isOwnerAccount: true, status: true, teamLeadId: true, reportsToId: true, teamName: true },
+          select: { id: true, code: true, name: true, role: true, isIntern: true, isOwnerAccount: true, status: true, joinedOn: true, teamLeadId: true, reportsToId: true, teamName: true },
           orderBy: { name: 'asc' },
         })
       : [];
@@ -115,13 +123,16 @@ export class ManagerTreeService {
         team: lead ? teamLabel(lead) : null,
       };
     });
+    // A person whose record is made but whose joining day has not come yet stays on the People list but is not an agent
+    // for targets, leaderboards or work yet.
+    const notJoined = new Set(rows.filter((r) => isFutureJoiner(r)).map((r) => r.id));
     return {
       manager: me,
       leads,
       people,
-      agents: people.filter((p) => AGENT_ROLES.includes(p.role)),
+      agents: people.filter((p) => AGENT_ROLES.includes(p.role) && !notJoined.has(p.id)),
       ids: people.map((p) => p.id),
-      trackedIds: people.filter((p) => !p.isOwnerAccount).map((p) => p.id),
+      trackedIds: people.filter((p) => !p.isOwnerAccount && !notJoined.has(p.id)).map((p) => p.id),
     };
   }
 
@@ -187,16 +198,17 @@ export class ManagerTreeService {
 
   async counts(ids: string[], range: DateRange): Promise<WorkCounts> {
     if (!ids.length) {
-      return { registered: 0, paid: 0, interviewsDone: 0, offered: 0, placed: 0, leftWithin30: 0, businessesSignedUp: 0, vacancies: 0, vacanciesClosed: 0, vacanciesFilled: 0, daysToFill: null };
+      return { registered: 0, paid: 0, registeredAndPaid: 0, interviewsDone: 0, offered: 0, placed: 0, leftWithin30: 0, businessesSignedUp: 0, vacancies: 0, vacanciesClosed: 0, vacanciesFilled: 0, daysToFill: null };
     }
     const r = { gte: range.from, lte: range.to };
     const owner = this.placementOwner(ids);
     // 5 Dec (Manager plan S1/S5/S6, work-credit.ts): the agent targets' rules everywhere —
     // registered and "paid and ID checked" for the agent each job seeker belongs to (assigned, else
     // who registered him; assisted app sign-ups), placed = joined and fee paid, once, for who closed it.
-    const [registered, paid, interviewsDone, offered, placed, leavers, signed, vacancies, closed, selected] = await Promise.all([
+    const [registered, paid, registeredAndPaid, interviewsDone, offered, placed, leavers, signed, vacancies, closed, selected] = await Promise.all([
       registeredBy(this.prisma, ids, range.from, range.to).then(sumOf),
       paidAndIdCheckedBy(this.prisma, ids, range.from, range.to).then(sumOf),
+      registeredThenPaidBy(this.prisma, ids, range.from, range.to).then(sumOf),
       this.prisma.interview.count({ where: { proposedByStaffId: { in: ids }, slotStartsAt: r, status: 'completed' } }),
       this.prisma.interview.count({ where: { proposedByStaffId: { in: ids }, resultRecordedAt: r, result: 'selected' } }),
       placedBy(this.prisma, ids, range.from, range.to).then(sumOf),
@@ -224,6 +236,7 @@ export class ManagerTreeService {
     return {
       registered,
       paid,
+      registeredAndPaid,
       interviewsDone,
       offered,
       placed,

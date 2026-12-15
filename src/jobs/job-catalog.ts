@@ -36,7 +36,7 @@ export const JOB_CATALOG: readonly JobCatalogEntry[] = [
   { key: 'forgottenLogout', queue: SHARED_JOB_QUEUE, jobName: 'close-forgotten-days', schedulerId: 'nightly-forgotten-logout', runName: 'close-forgotten-days', label: 'Attendance: close forgotten days', legacyQueue: 'forgotten-logout' },
   { key: 'placementCompletion', queue: SHARED_JOB_QUEUE, jobName: 'daily-placement-completion', schedulerId: 'daily-placement-completion-scheduler', runName: 'daily-placement-completion', label: '60-day guarantee clocks', legacyQueue: 'placement-completion' },
   { key: 'claimOverdue', queue: SHARED_JOB_QUEUE, jobName: 'daily-claim-overdue', schedulerId: 'daily-claim-overdue-scheduler', runName: 'daily-claim-overdue', label: 'Replacement claims overdue', legacyQueue: 'claim-overdue' },
-  { key: 'joiningReward', queue: SHARED_JOB_QUEUE, jobName: 'daily-joining-reward', schedulerId: 'daily-joining-reward-scheduler', runName: 'daily-joining-reward', label: 'Joining rewards due', legacyQueue: 'joining-reward' },
+  { key: 'firstHireDaily', queue: SHARED_JOB_QUEUE, jobName: 'daily-first-hire', schedulerId: 'daily-first-hire-scheduler', runName: 'daily-first-hire', label: 'First hire ₹499 checks and full vacancies' },
   { key: 'patternFlags', queue: SHARED_JOB_QUEUE, jobName: 'daily-pattern-flags', schedulerId: 'daily-pattern-flags-scheduler', runName: 'daily-pattern-flags', label: 'Pattern flags (bypass, rejections)', legacyQueue: 'pattern-flags' },
   { key: 'retentionCleanup', queue: SHARED_JOB_QUEUE, jobName: 'daily-retention-cleanup', schedulerId: 'daily-retention-cleanup-scheduler', runName: 'retention-cleanup', label: 'Keeping data clean-up', legacyQueue: 'retention-cleanup' },
   { key: 'fileBackup', queue: SHARED_JOB_QUEUE, jobName: 'nightly-file-backup', schedulerId: 'nightly-file-backup-scheduler', runName: 'nightly-file-backup', label: 'Uploaded files copied to the backup place' },
@@ -69,9 +69,14 @@ export interface RetiredJob {
  * Jobs that no longer exist (plain data, read by legacy-queues.ts and the shared worker).
  * - kycRecovery: the outside ID company's outage probe (retired with the company, PR #135:
  *   Aadhaar is checked in-house, other IDs by a Team Lead).
+ * - joiningReward: the daily joining reward job, retired 15 Dec 2026 (owner: joining reward removed). Its other
+ *   daily work (₹499 first-hire refunds and records, invoices, full vacancies) moved to firstHireDaily.
+ *   This entry is on purpose the one place the old job name lives on: a schedule left in Redis (test and
+ *   production) would otherwise fire into a worker with no handler and be retried until it failed.
  */
 export const RETIRED_JOBS: readonly RetiredJob[] = [
   { key: 'kycRecovery', jobName: 'probe-id-check-recovery', schedulerId: 'kyc-recovery-scheduler', queues: ['kyc-recovery', SHARED_JOB_QUEUE] },
+  { key: 'joiningReward', jobName: 'daily-joining-reward', schedulerId: 'daily-joining-reward-scheduler', queues: ['joining-reward', SHARED_JOB_QUEUE] },
 ];
 
 /** BullMQ keeps each queue's schedulers in this sorted set (default `bull` prefix). */

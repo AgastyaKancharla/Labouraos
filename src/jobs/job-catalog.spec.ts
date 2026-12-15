@@ -5,7 +5,7 @@ import { CLAIM_OVERDUE_QUEUE, CLAIM_OVERDUE_SWEEP } from './claim-overdue.job';
 import { FOLLOW_UP_QUEUE, FOLLOW_UP_SWEEP } from './follow-up.job';
 import { FORGOTTEN_LOGOUT_QUEUE, FORGOTTEN_LOGOUT_SWEEP } from './forgotten-logout.job';
 import { INTERVIEW_REPLY_QUEUE, INTERVIEW_REPLY_SWEEP } from './interview-reply.job';
-import { JOINING_REWARD_QUEUE, JOINING_REWARD_SWEEP } from './joining-reward.job';
+import { FIRST_HIRE_DAILY_QUEUE, FIRST_HIRE_DAILY_SWEEP } from './first-hire-daily.job';
 import { NO_PICKUP_EVALUATION_QUEUE, NO_PICKUP_EVALUATION_JOB } from './no-pickup-evaluation.job';
 import { NOTIFICATION_SWEEP_QUEUE, NOTIFICATION_SWEEP } from './notification-sweep.job';
 import { CUSTOMER_PUSH_QUEUE, CUSTOMER_PUSH_ROUND } from './customer-push.job';
@@ -35,7 +35,7 @@ describe('Job catalog: every repeating job, as plain data for the schedule keepe
       followUp: [FOLLOW_UP_QUEUE, FOLLOW_UP_SWEEP],
       forgottenLogout: [FORGOTTEN_LOGOUT_QUEUE, FORGOTTEN_LOGOUT_SWEEP],
       interviewReply: [INTERVIEW_REPLY_QUEUE, INTERVIEW_REPLY_SWEEP],
-      joiningReward: [JOINING_REWARD_QUEUE, JOINING_REWARD_SWEEP],
+      firstHireDaily: [FIRST_HIRE_DAILY_QUEUE, FIRST_HIRE_DAILY_SWEEP],
       noPickupEvaluation: [NO_PICKUP_EVALUATION_QUEUE, NO_PICKUP_EVALUATION_JOB],
       notificationSweep: [NOTIFICATION_SWEEP_QUEUE, NOTIFICATION_SWEEP],
       customerPush: [CUSTOMER_PUSH_QUEUE, CUSTOMER_PUSH_ROUND],
@@ -66,7 +66,7 @@ describe('Job catalog: every repeating job, as plain data for the schedule keepe
       followUp: FOLLOW_UP_SWEEP,
       forgottenLogout: FORGOTTEN_LOGOUT_SWEEP,
       interviewReply: INTERVIEW_REPLY_SWEEP,
-      joiningReward: JOINING_REWARD_SWEEP,
+      firstHireDaily: FIRST_HIRE_DAILY_SWEEP,
       noPickupEvaluation: NO_PICKUP_EVALUATION_JOB,
       notificationSweep: NOTIFICATION_SWEEP,
       customerPush: CUSTOMER_PUSH_ROUND,

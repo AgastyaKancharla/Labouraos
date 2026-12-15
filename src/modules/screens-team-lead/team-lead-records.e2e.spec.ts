@@ -16,7 +16,7 @@ function moneyKeys(data: unknown, path = '$', found: string[] = []): string[] {
   else if (data && typeof data === 'object') {
     for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
       const lower = key.toLowerCase();
-      const pricing = ['feepercent', 'gstpercent', 'nobypasspenaltypercent', 'utr', 'activation', 'refunds', 'refund', 'payouts', 'payoutaccount', 'feepayment', 'joiningreward', 'invoicecode', 'payment'].includes(lower);
+      const pricing = ['feepercent', 'gstpercent', 'nobypasspenaltypercent', 'utr', 'activation', 'refunds', 'refund', 'payouts', 'payoutaccount', 'feepayment', 'invoicecode', 'payment'].includes(lower);
       if ((isMoneyKey(key) && !isJobSalaryKey(key)) || pricing) found.push(`${path}.${key}`);
       moneyKeys(value, `${path}.${key}`, found);
     }

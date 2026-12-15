@@ -10,6 +10,7 @@ import { OfflineQueueProvider } from '@/device/offline-queue';
 import { I18nProvider } from '@/i18n';
 import { colors, useAppFonts } from '@/theme';
 import { TestModeBanner } from '@/components/TestModeBanner';
+import { TestSiteBanner } from '@/components/TestSiteBanner';
 
 /** Records taps for the 1-hour idle limit, without stealing them. */
 function ActivityTracker({ children }: { children: React.ReactNode }) {
@@ -33,10 +34,14 @@ export default function RootLayout() {
             <OfflineQueueProvider>
               <ActivityTracker>
                 <StatusBar style="light" />
-                {/* The test-mode strip takes its own space above the header (fix list A7). */}
-                <TestModeBanner>
-                  <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
-                </TestModeBanner>
+                {/* Both strips take their own space above the header (fix list A7); the
+                    "TEST SITE" strip (field QA pass, 14 Dec 2026) sits above the test-mode
+                    one, on every screen, like the web consoles' banner (B17, 5 Dec). */}
+                <TestSiteBanner>
+                  <TestModeBanner>
+                    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }} />
+                  </TestModeBanner>
+                </TestSiteBanner>
               </ActivityTracker>
             </OfflineQueueProvider>
           </AuthProvider>

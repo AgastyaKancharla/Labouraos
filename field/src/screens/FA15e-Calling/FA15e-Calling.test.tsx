@@ -91,4 +91,16 @@ describe('FA15e Calling the job seeker from the phone dial pad', () => {
     await fireEvent.press(screen.getByTestId('owner-busy'));
     expect(router.push).toHaveBeenCalledWith('/businesses/book?vacancyId=vac-1&jobSeekerId=js-1');
   });
+
+  // Field QA pass, 14 Dec 2026: opened with no vacancy/candidate in the link, this used to spin
+  // on "Loading…" forever (the query stayed disabled, so it never left isPending).
+  it('with no vacancy or candidate in the link, says so at once instead of spinning forever', async () => {
+    (useLocalSearchParams as jest.Mock).mockReturnValue({});
+    const { route } = routeTable({});
+    await renderWithApp(<CallingScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('missing-context'));
+    expect(screen.queryByTestId('ask-owner')).toBeNull();
+    await fireEvent.press(screen.getByTestId('missing-context-back'));
+    expect(router.replace).toHaveBeenCalledWith('/businesses');
+  });
 });

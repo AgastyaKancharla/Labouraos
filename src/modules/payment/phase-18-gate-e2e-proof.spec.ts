@@ -233,8 +233,10 @@ describe('Phase 18 Gate End-to-End Proof', () => {
     }
   }, 120000);
 
-  describe('Scenario 1: Worker Joining Reward Flow (E2E Proof)', () => {
-    it('worker joins -> payout link sent -> enters UPI on phone by OTP -> 30 days later ₹200 owed -> Finance approves, reveals UPI ID, records UTR -> paid, account verified', async () => {
+  // 15 Dec 2026 (owner: the joining reward is removed): this scenario used to go on to a ₹200 reward paid by
+  // Finance. The payout link a worker gets at joining, and the OTP-checked UPI entry, are unchanged.
+  describe('Scenario 1: Worker payout details at joining (E2E Proof)', () => {
+    it('worker joins -> payout link sent -> enters UPI on phone by OTP -> stored encrypted, waiting for validation', async () => {
       // 1. Worker setup
       const workerPhone = nextPhone();
       const seeker = await prisma.jobSeeker.create({
@@ -368,76 +370,6 @@ describe('Phase 18 Gate End-to-End Proof', () => {
       const rawDbAccount = await prisma.payoutAccount.findUniqueOrThrow({ where: { id: accountId } });
       expect(rawDbAccount.upiIdEncrypted).not.toContain(`rajesh.kumar.${suffix.toLowerCase()}`);
       expect(rawDbAccount.status).toBe('pending_validation');
-
-      // 3. 30 days later, ₹200 joining reward is created as owed (status: pending)
-      const rewardPayment = await prisma.payment.create({
-        data: {
-          code: `PAY-REW-${suffix}-1`,
-          amount: 20000, // ₹200
-          type: 'joining_reward',
-          status: 'pending',
-          subjectType: 'job_seeker',
-          subjectId: seeker.id,
-          jobSeekerId: seeker.id,
-          placementId: placement.id,
-        },
-      });
-      paymentIds.push(rewardPayment.id);
-
-      // Verify cannot record payment directly before approval
-      await request(app.getHttpServer())
-        .post(`/payments/${rewardPayment.id}/record-payout`)
-        .set('Authorization', `Bearer ${financeToken}`)
-        .send({
-          bankUtr: `UTRREW${suffix}1`,
-          receiverNameShown: seeker.name,
-          paidAt: new Date().toISOString(),
-        })
-        .expect(400);
-
-      // 4. Finance approves the reward payment
-      const approveRes = await request(app.getHttpServer())
-        .post(`/payments/${rewardPayment.id}/approve`)
-        .set('Authorization', `Bearer ${financeToken}`)
-        .expect(201);
-
-      expect(approveRes.body.status).toBe('approved');
-      expect(approveRes.body.approvedByStaffId).toBe(financeId);
-
-      // 5. Finance reveals the UPI ID (audited access)
-      const revealRes = await request(app.getHttpServer())
-        .post(`/payments/${rewardPayment.id}/reveal-payout-details`)
-        .set('Authorization', `Bearer ${financeToken}`)
-        .expect(201);
-
-      expect(revealRes.body.upiId).toBe(`rajesh.kumar.${suffix.toLowerCase()}@oksbi`);
-      expect(revealRes.body.ownerName).toBe(seeker.name);
-
-      // Call Agent cannot reveal
-      await request(app.getHttpServer())
-        .post(`/payments/${rewardPayment.id}/reveal-payout-details`)
-        .set('Authorization', `Bearer ${callAgentToken}`)
-        .expect(403);
-
-      // 6. Finance records the UTR with receiver name shown in bank app
-      const recordRes = await request(app.getHttpServer())
-        .post(`/payments/${rewardPayment.id}/record-payout`)
-        .set('Authorization', `Bearer ${financeToken}`)
-        .send({
-          bankUtr: `UTRREW${suffix}1`,
-          receiverNameShown: seeker.name,
-          paidAt: new Date().toISOString(),
-        })
-        .expect(201);
-
-      const payment1 = recordRes.body.payment ?? recordRes.body;
-      expect(payment1.status).toBe('succeeded');
-      expect(payment1.bankUtr).toBe(`UTRREW${suffix}1`);
-
-      // Account verified
-      const verifiedAcc = await prisma.payoutAccount.findUniqueOrThrow({ where: { id: accountId } });
-      expect(verifiedAcc.status).toBe('verified');
-      expect(verifiedAcc.verifiedName).toBe(seeker.name);
     });
   });
 
@@ -988,7 +920,7 @@ describe('Phase 18 Gate End-to-End Proof', () => {
 
     it('verifies GET /payments/:id and list endpoints never return plain decrypted UPI ID or bank account number', async () => {
       const payments = await request(app.getHttpServer())
-        .get('/payments?type=joining_reward')
+        .get('/payments?type=referral_payout')
         .set('Authorization', `Bearer ${financeToken}`)
         .expect(200);
 

@@ -42,7 +42,9 @@ export default function CallingScreen() {
     <View style={styles.flex}>
       <AppHeader title={t('fa03.headerTitle')} subtitle={t('fa15e.subtitle')} />
       <Screen testID="screen-FA15e">
-        <QueryView query={card}>{(c) => <Calling card={c} vacancyId={vacancyId} />}</QueryView>
+        {/* vacancyId and jobSeekerId come from the candidate's "Call" button: missing here means a
+            stale link or a flow opened out of order, never a case to keep waiting for (field QA, 14 Dec 2026). */}
+        <QueryView query={card} ready={!!jobSeekerId && !!vacancyId}>{(c) => <Calling card={c} vacancyId={vacancyId} />}</QueryView>
       </Screen>
     </View>
   );

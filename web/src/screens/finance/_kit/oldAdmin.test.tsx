@@ -326,7 +326,7 @@ describe('Finance resolves payment and payout flags', () => {
     };
     const api = mockApi({
       ...common,
-      'GET /finance/payouts': { rows: [row], summary: { referralDuePaise: 20000, referralDueCount: 1, rewardDuePaise: 0, rewardDueCount: 0, refundsDuePaise: 0, refundsDueCount: 0, failedCount: 0, tdsCount: 0, readyCount: 0, readyPaise: 0, tdsLimitPaise: 2000000, businessRefundLimitPaise: 1500000, financialYear: '2026-27' } },
+      'GET /finance/payouts': { rows: [row], summary: { referralDuePaise: 20000, referralDueCount: 1, refundsDuePaise: 0, refundsDueCount: 0, failedCount: 0, tdsCount: 0, readyCount: 0, readyPaise: 0, tdsLimitPaise: 2000000, businessRefundLimitPaise: 1500000, financialYear: '2026-27' } },
       'GET /payments/review-flags': [flag(), flag({ id: 'rf2', code: 'RF-00012', kind: 'payout_shared_account', subjectType: 'referral', subjectId: 'r14', details: { payoutAccountCode: 'PA-00031', sharedWithAccountCode: 'PA-00007' } })],
       'POST /payments/review-flags/rf2/resolve': { id: 'rf2', status: 'dismissed', outcome: 'genuine', payoutDetailsReleased: 1 },
     });
@@ -361,7 +361,7 @@ describe('Finance resolves payment and payout flags', () => {
     };
     const api = mockApi({
       ...common,
-      'GET /finance/payouts': { rows: [row], summary: { referralDuePaise: 0, referralDueCount: 0, rewardDuePaise: 0, rewardDueCount: 0, refundsDuePaise: 0, refundsDueCount: 0, failedCount: 0, tdsCount: 0, readyCount: 0, readyPaise: 0, tdsLimitPaise: 2000000, businessRefundLimitPaise: 1500000, financialYear: '2026-27' } },
+      'GET /finance/payouts': { rows: [row], summary: { referralDuePaise: 0, referralDueCount: 0, refundsDuePaise: 0, refundsDueCount: 0, failedCount: 0, tdsCount: 0, readyCount: 0, readyPaise: 0, tdsLimitPaise: 2000000, businessRefundLimitPaise: 1500000, financialYear: '2026-27' } },
       'GET /payments/review-flags': [
         flag({ id: 'rf2', code: 'RF-00012', kind: 'payout_shared_account', subjectType: 'referral', subjectId: 'r14' }),
         flag({ id: 'rf3', code: 'RF-00013', kind: 'payout_matches_staff', subjectType: 'referral', subjectId: 'r14' }),

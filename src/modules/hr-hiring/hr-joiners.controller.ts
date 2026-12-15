@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Query, Req, UseGuards, UseInterceptors } from '@nestjs/common';
 import { Request } from 'express';
 import { JwtAuthGuard } from '../../common/auth/jwt-auth.guard';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -91,7 +91,16 @@ export class HrJoinersController {
 
   @Post(':id/create-login')
   @RequireRoles('hr', 'ceo')
+  @Header('Cache-Control', 'no-store')
   createLogin(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest) {
     return this.joiners.createLogin(id, this.actor(req), new Date());
+  }
+
+  /** A new temporary password for a joiner who has not signed in yet (HR or the CEO). Shown once, never cached. */
+  @Post(':id/new-temp-password')
+  @RequireRoles('hr', 'ceo')
+  @Header('Cache-Control', 'no-store')
+  newTempPassword(@Param('id', ParseUUIDPipe) id: string, @Req() req: AuthedRequest) {
+    return this.joiners.newTempPassword(id, this.actor(req), new Date());
   }
 }

@@ -62,7 +62,7 @@ describe('C2-01 / C2-02: CEO Money out', () => {
     const row = (over: Record<string, unknown>) => ({ id: 'p1', code: 'PAY-00018', type: 'refund', amountPaise: 49900, status: 'approved', withCeo: false, approvedBy: null, paidAt: null, utr: null, to: { id: 'j1', code: 'JS-00006', name: 'Ravi' }, toKind: 'job_seeker', placement: null, ceoApprovalReason: null, payState: 'no_details', ...over });
     const api = mockApi({
       ...common,
-      'GET /ceo/payments/out': { rows: [row({})], total: 1, page: 1, pageSize: 50, summary: { refundsPaidPaise: 0, refundsWithCeoPaise: 0, refundsWithCeoCount: 0, referralDuePaise: 0, referralDueCount: 0, rewardDuePaise: 0, rewardDueCount: 0, failedCount: 0 } },
+      'GET /ceo/payments/out': { rows: [row({})], total: 1, page: 1, pageSize: 50, summary: { refundsPaidPaise: 0, refundsWithCeoPaise: 0, refundsWithCeoCount: 0, referralDuePaise: 0, referralDueCount: 0, failedCount: 0 } },
       'POST /finance/refunds/pay-p1/reject': { ref: 'pay-p1', status: 'rejected' },
     });
     signInAs('ceo');

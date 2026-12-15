@@ -975,4 +975,32 @@ describe('Finance back office (Phase 22 Part B)', () => {
       expect(closed.returnedAt).not.toBeNull();
     });
   });
+
+  // BUG-FIN-06 (real QA pass, 14 Dec 2026): a new joiner with a monthly pay figure
+  // already set did not appear on that month's salary sheet at all, only on
+  // "Monthly pay per person" — because the sheet's own candidate query excluded
+  // anyone still `pending_invite` (a login HR or the CEO already created, but the
+  // person has not yet done their first sign-in, so there is no attendance row of
+  // any kind). Fixed in PayrollService.candidates (payroll.service.ts).
+  describe('BUG-FIN-06: a new joiner with no attendance yet', () => {
+    const JOIN_MONTH = '2026-02';
+    it('a newly-joined staff member with monthly pay set but no attendance history yet still appears as a row on that month’s salary sheet', async () => {
+      const newJoiner = await makeStaff('call_agent', 'newjoiner', { joinedOn: day(`${JOIN_MONTH}-20`) });
+      // Exactly the real scenario: the login exists but the person has never signed in,
+      // so the account is still `pending_invite` and has no attendance of any kind.
+      await prisma.staff.update({ where: { id: newJoiner.id }, data: { status: 'pending_invite' } });
+      await request(server())
+        .put(`/finance/staff-salaries/${newJoiner.id}`)
+        .set(as('ceo'))
+        .send({ monthlyPaise: 1500000, effectiveFromMonth: JOIN_MONTH })
+        .expect(200);
+      const sheet = (await request(server()).get(`/finance/salaries?month=${JOIN_MONTH}`).set(as('finance')).expect(200)).body;
+      const row = sheet.rows.find((r: { staffId: string }) => r.staffId === newJoiner.id);
+      expect(row).toBeDefined();
+      expect(row.monthlyPaise).toBe(1500000);
+      expect(row.joinedOn).toBe(`${JOIN_MONTH}-20`);
+      // ₹0 earned so far is fine — the row existing at all is the point of this bug.
+      expect(row.paidDays).toBeGreaterThanOrEqual(0);
+    });
+  });
 });

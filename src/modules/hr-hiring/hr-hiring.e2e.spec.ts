@@ -384,14 +384,33 @@ describe('HR hiring pipeline (HR wave 4)', () => {
       expect((await check({ phone: sameEnding, openingId: approved }).expect(201)).body.matches).toEqual([]);
       await check({ phone: '12345' }).expect(400);
       await check({ phone, religion: 'x' }).expect(400);
-      // Not blocked: the same number is added again and the answer still saved.
-      const second = await add({ name: `Phone Two ${stamp}`, phone, openingId: approved }).expect(201);
-      candidateIds.push(second.body.id);
+      // BUG-HR-01: the same number on the SAME opening is now refused, not silently saved a second time.
+      const second = await add({ name: `Phone Two ${stamp}`, phone, openingId: approved }).expect(409);
+      expect(second.body.existingCandidateId).toBe(first.body.id);
+      expect(second.body.existingCandidateName).toBe(`Phone One ${stamp}`);
+      expect(second.body.existingCandidateStage).toBe('applied');
+      expect(second.body.message).toContain('already a candidate');
+      // A different opening is still a different application (one person may apply for another role) — unchanged.
       const elsewhere = await add({ name: `Phone Three ${stamp}`, phone, openingId: otherOpening }).expect(201);
       candidateIds.push(elsewhere.body.id);
       expect(elsewhere.body).not.toHaveProperty('samePhone');
-      const audits = await prisma.auditLog.findMany({ where: { entityCode: { in: [first.body.id, second.body.id] } } });
-      expect(JSON.stringify(audits)).not.toMatch(new RegExp(`Phone One|Phone Two|${phone}`));
+      const audits = await prisma.auditLog.findMany({ where: { entityCode: { in: [first.body.id, elsewhere.body.id] } } });
+      expect(JSON.stringify(audits)).not.toMatch(new RegExp(`Phone One|Phone Three|${phone}`));
+      // Only the one row was ever created for this number on this opening.
+      const rows = await prisma.hrCandidate.findMany({ where: { openingId: approved, phoneLast4: phone.slice(-4) } });
+      expect(rows).toHaveLength(1);
+      expect(rows[0].id).toBe(first.body.id);
+    });
+
+    it('BUG-HR-01: adding the same name and mobile number twice (no opening picked either time) never creates a second row', async () => {
+      const dupPhone = `9${stamp.slice(-9)}`;
+      const first = await add({ name: `Dup Person ${stamp}`, phone: dupPhone }).expect(201);
+      candidateIds.push(first.body.id);
+      const again = await add({ name: `Dup Person ${stamp}`, phone: dupPhone }).expect(409);
+      expect(again.body.existingCandidateId).toBe(first.body.id);
+      expect(again.body.message).toBe(`This mobile number is already a candidate: Dup Person ${stamp}, stage applied`);
+      const rows = await prisma.hrCandidate.findMany({ where: { phoneLast4: dupPhone.slice(-4), openingId: null, name: `Dup Person ${stamp}` } });
+      expect(rows).toHaveLength(1);
     });
 
     it('is a full-number lookup: each hit leaves a last-4 audit row, and the 31st lookup in an hour is refused with 429', async () => {

@@ -658,7 +658,7 @@ itself in a secure browser sheet (proposal 10, question 4).
 | `registration` | job seeker | `/p/register/<token>` | consent → selfie → ID check → terms and ₹499. Does **not** switch off a link an agent sent by SMS: both resume the same steps |
 | `referral_registration` | referral | `/p/partner/<token>` | terms and recording consent → selfie → ID check → UPI |
 | `business_agreement` | business, role `owner` | `/p/agreement/<token>` | agreement signed by OTP. A non-owner: `403 NOT_ALLOWED` |
-| `payout_details` | job seeker; business, role `owner` | `/p/payout/<token>` | where Laboura sends refunds and rewards: UPI ID or bank account, saved by a code to the number on record (3 Dec 2026). A partner: `400` (partners add it in their own steps) |
+| `payout_details` | job seeker; business, role `owner` | `/p/payout/<token>` | where Laboura sends refunds: UPI ID or bank account, saved by a code to the number on record (3 Dec 2026). A partner: `400` (partners add it in their own steps) |
 
 → `201 { "url": "https://app.laboura.com/p/register/…", "purpose": "registration", "expiresAt": "…" }`.
 No SMS is sent for a link issued to the app (the existing link services are
@@ -1132,7 +1132,7 @@ notifySafely(...)   // same, never throws (for calls from other services)
   sending; a message whose profile or consent is gone is cancelled (not pushed,
   not listed).
 - `CustomerNotificationHooks` turns existing events into notifications (payment
-  confirmed, fee paid, refund/payout/reward approved and paid, offer, visit
+  confirmed, fee paid, refund/payout approved and paid, offer, visit
   booked, business approved, vacancy confirmed).
 
 Events (`kind`, placeholders, category; all `service` unless said):
@@ -1154,7 +1154,6 @@ Events (`kind`, placeholders, category; all `service` unless said):
 | `hit_recorded` | job seeker | | |
 | `guarantee_countdown` | job seeker, business | `daysLeft` | |
 | `refund_approved`, `refund_paid` | job seeker, business | | business: owners only |
-| `reward_approved`, `reward_paid` | job seeker | | ₹200 joining reward |
 | `visit_booked` | business | `agentFirstName`, `when` | |
 | `business_approved` | business | | |
 | `vacancy_confirmed` | business | `vacancyCode` | |
@@ -1454,9 +1453,9 @@ Server endpoints the app uses changed; the app (`customer/`) itself is not chang
   (no matching, offers or hits); `guarantee.paidWaitingForId: true`, `guarantee.active: false`.
 - **`guarantee.startedAt` / `endsAt` / `day`** count from when he is paid AND ID-verified (the later
   of the two), not from the payment.
-- **Legal:** job seeker terms **v1.2** and consent notice **1.3**. `GET /legal/documents/job_seeker_terms`
+- **Legal:** job seeker terms **v1.4** (15 Dec 2026: the joining reward clause is gone and later clauses are renumbered; anyone on 1.3 or older accepts again) and consent notice **1.3**. `GET /legal/documents/job_seeker_terms`
   also returns `consentNotice` ("Your 30 days start only after your government ID is verified. Until
-  then your registration is paused."): show it above the ticks. Anyone who accepted 1.1 / notice 1.2
+  then your registration is paused."): show it above the ticks. Anyone who accepted 1.1, 1.2 or 1.3 / notice 1.2
   gets the usual `RECONSENT_REQUIRED` re-consent.
 - **Messages** (WhatsApp first, SMS backup): `details_saved_pay_next`, `payment_received_id_left`,
   `guarantee_started`, `id_check_failed_refund`, `id_check_reminder` (at most 3, one a day, 9 AM–9 PM).
