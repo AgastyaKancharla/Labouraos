@@ -60,6 +60,58 @@ describe('MoneyField', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Paid' }), 'day');
     expect(onPeriod).toHaveBeenCalledWith('day');
   });
+
+  // BUG-FIN-01: typing "-499" must never be silently turned into a saved ₹499,
+  // and ₹0 must explain itself instead of just greying out the button.
+  describe('mustBePositive (BUG-FIN-01)', () => {
+    it('never turns a typed minus into a positive amount, and explains why', async () => {
+      const onChange = vi.fn();
+      renderScreen(
+        <Controlled<number | null>
+          initial={null}
+          render={(v, set) => <MoneyField label="Amount credited" value={v} onChange={(p) => { set(p); onChange(p); }} mustBePositive required />}
+        />,
+      );
+      const input = screen.getByLabelText(/^Amount credited/);
+      await userEvent.type(input, '-499');
+      // The box may show the digits, but it must never hand a positive amount to the caller.
+      expect(onChange).not.toHaveBeenCalledWith(49900);
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(screen.getByRole('alert')).toHaveTextContent('Amount must be more than ₹0.');
+    });
+
+    it('explains why ₹0 cannot be saved instead of only greying out the button', async () => {
+      const onChange = vi.fn();
+      renderScreen(
+        <Controlled<number | null>
+          initial={null}
+          render={(v, set) => <MoneyField label="Amount (₹)" value={v} onChange={(p) => { set(p); onChange(p); }} mustBePositive required />}
+        />,
+      );
+      await userEvent.type(screen.getByLabelText(/^Amount \(₹\)/), '0');
+      expect(onChange).toHaveBeenLastCalledWith(0);
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount more than ₹0.');
+    });
+
+    it('clears the negative message once a valid positive amount is typed', async () => {
+      renderScreen(<Controlled<number | null> initial={null} render={(v, set) => <MoneyField label="Amount credited" value={v} onChange={set} mustBePositive required />} />);
+      const input = screen.getByLabelText(/^Amount credited/);
+      await userEvent.type(input, '-499');
+      expect(screen.getByRole('alert')).toHaveTextContent('Amount must be more than ₹0.');
+      await userEvent.clear(input);
+      await userEvent.type(input, '499');
+      expect(input).toHaveValue('499');
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('does not apply to a field where ₹0 is a real value (no mustBePositive)', async () => {
+      const onChange = vi.fn();
+      renderScreen(<Controlled<number | null> initial={null} render={(v, set) => <MoneyField label="Reward" value={v} onChange={(p) => { set(p); onChange(p); }} required />} />);
+      await userEvent.type(screen.getByLabelText(/^Reward/), '0');
+      expect(onChange).toHaveBeenLastCalledWith(0);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    });
+  });
 });
 
 describe('DateField', () => {
@@ -114,17 +166,55 @@ describe('DateField', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Must be 18 or older.');
   });
 
-  it('keeps the calendar beside it as an option, limited to 18 years ago', async () => {
+  const hiddenCalendar = () => document.querySelector('input[type="date"]') as HTMLInputElement;
+
+  it('opens the browser calendar straight away from the 📅 button, with no second visible box', async () => {
+    const showPicker = vi.fn();
+    const original = HTMLInputElement.prototype.showPicker;
+    HTMLInputElement.prototype.showPicker = showPicker;
+    try {
+      renderScreen(<Controlled initial="" render={(v, set) => <DateField label="Date of birth" mode="dob" value={v} onChange={set} />} />, { now: new Date('2026-11-11T06:00:00Z') });
+      expect(screen.queryByLabelText('Date of birth (calendar)')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Pick the date of birth from a calendar' }));
+      expect(showPicker).toHaveBeenCalledTimes(1);
+      const hidden = hiddenCalendar();
+      expect(hidden).toHaveAttribute('aria-hidden', 'true');
+      expect(hidden).toHaveAttribute('max', '2008-11-11');
+      expect(hidden).toHaveAttribute('min', '1940-01-01');
+    } finally {
+      HTMLInputElement.prototype.showPicker = original;
+    }
+  });
+
+  it('falls back to focusing and clicking the hidden date box when showPicker is missing or throws', async () => {
+    const original = HTMLInputElement.prototype.showPicker;
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    try {
+      renderScreen(<Controlled initial="" render={(v, set) => <DateField label="Date of birth" mode="dob" value={v} onChange={set} />} />, { now: new Date('2026-11-11T06:00:00Z') });
+      // Missing.
+      (HTMLInputElement.prototype as { showPicker?: unknown }).showPicker = undefined;
+      await userEvent.click(screen.getByRole('button', { name: 'Pick the date of birth from a calendar' }));
+      expect(click.mock.instances).toContain(hiddenCalendar());
+      // Throws.
+      click.mockClear();
+      HTMLInputElement.prototype.showPicker = () => {
+        throw new DOMException('not allowed', 'NotAllowedError');
+      };
+      await userEvent.click(screen.getByRole('button', { name: 'Pick the date of birth from a calendar' }));
+      expect(click.mock.instances).toContain(hiddenCalendar());
+    } finally {
+      click.mockRestore();
+      HTMLInputElement.prototype.showPicker = original;
+    }
+  });
+
+  it('a day picked in the calendar fills the typed DD-MM-YYYY text', () => {
     const onChange = vi.fn();
     renderScreen(
       <Controlled initial="" render={(v, set) => <DateField label="Date of birth" mode="dob" value={v} onChange={(d) => { set(d); onChange(d); }} />} />,
       { now: new Date('2026-11-11T06:00:00Z') },
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Pick the date of birth from a calendar' }));
-    const picker = screen.getByLabelText('Date of birth (calendar)');
-    expect(picker).toHaveAttribute('type', 'date');
-    expect(picker).toHaveAttribute('max', '2008-11-11');
-    fireEvent.change(picker, { target: { value: '1999-05-04' } });
+    fireEvent.change(hiddenCalendar(), { target: { value: '1999-05-04' } });
     expect(onChange).toHaveBeenLastCalledWith('1999-05-04');
     expect(screen.getByLabelText(/^Date of birth/)).toHaveValue('04-05-1999');
   });

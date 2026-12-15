@@ -1,5 +1,7 @@
 # Phase 17 — After Joining
 
+> **Removed 15 Dec 2026 (owner): the joining reward.** What this spec says about a joining reward is history and is not built any more; do not rebuild it. The referral partner reward is separate and stays.
+
 **Goal:** a joining counts only when calls to both sides confirm it. The 60-day guarantee runs from the first worker's joining date and never restarts; a dropout is a claim with a fixed reason, reported within 7 days on a paid placement, decided by a Team Lead or Manager within 48 hours. Replacements go through the same interview flow as any candidate, free, at most two. Follow-up calls catch a worker about to leave and a business that quietly hired a "not selected" candidate. Pattern flags show businesses and agents that look wrong. The ₹200 joining reward is queued after 30 days in the job.
 
 **Why this is next:** step 8 of the build order in `specs/data-design.md` §16 (§8 Placement rules, §9, §10 joining reward, §11). Rules from the Master Guide: "From first visit to joining", "Stopping bypass", "The 60-day replacement guarantee", "Refunds", and the decision of 7 Nov below.

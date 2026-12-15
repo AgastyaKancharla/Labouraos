@@ -654,7 +654,7 @@ describe('Referral Registration (Phase 2 Task 3)', () => {
     await request(server).post(`/referral-registration/${token}/upi`).send({ otpRequestId: requestId, method: 'upi', upiId: `other${timestamp.toString().slice(-6)}@okaxis` }).expect(400);
   });
 
-  it('does not let a referral partner refer themselves for a joining reward', async () => {
+  it('does not let a referral partner refer themselves for a referral reward', async () => {
     const phone = `87${timestamp.toString().slice(-8)}`;
     const referralOtp = await getVerifiedOtp(phone);
     const referral = await request(app.getHttpServer())

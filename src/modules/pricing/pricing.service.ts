@@ -152,8 +152,6 @@ export class PricingService {
         placementFeePercent: updates.placementFeePercent ?? before.placementFeePercent,
         gstPercent: updates.gstPercent ?? before.gstPercent,
         referralPayoutPaise: updates.referralPayoutPaise ?? before.referralPayoutPaise,
-        joiningRewardPaise: updates.joiningRewardPaise ?? before.joiningRewardPaise,
-        joiningRewardAfterDays: updates.joiningRewardAfterDays ?? before.joiningRewardAfterDays,
         jobSeekerGuaranteeDays: updates.jobSeekerGuaranteeDays ?? before.jobSeekerGuaranteeDays,
         offerReplyHours: updates.offerReplyHours ?? before.offerReplyHours,
         maxHits: updates.maxHits ?? before.maxHits,

@@ -92,6 +92,18 @@ describe('AreaService', () => {
     expect(out.rows[0]).toMatchObject({ name: 'BTM Layout', businesses: 4, jobSeekers: 7, openVacancies: 2, active: true });
   });
 
+  it('BUG-CEO-01: counts businesses and job seekers with the same anonymisedAt filter as their list pages', async () => {
+    // CeoBusinessesService.listBusinesses and CeoJobSeekersService.listWhere both start from
+    // `{ anonymisedAt: null }`; the Areas page must drop the same rows, or its per-area total runs
+    // ahead of the Businesses and Job Seekers list pages' totals.
+    const prisma = makePrisma();
+    prisma.area.findMany.mockResolvedValue([area()]);
+    const { service } = makeService(prisma);
+    await service.manage();
+    expect(prisma.business.groupBy.mock.calls[0][0].where).toEqual({ anonymisedAt: null });
+    expect(prisma.jobSeeker.groupBy.mock.calls[0][0].where).toEqual({ anonymisedAt: null });
+  });
+
   it('adds an area with a Bengaluru pincode and centre point, and logs it', async () => {
     const prisma = makePrisma();
     const { service, audit } = makeService(prisma);

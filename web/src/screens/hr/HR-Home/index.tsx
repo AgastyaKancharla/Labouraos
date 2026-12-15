@@ -37,6 +37,7 @@ export interface HrOverview {
   due: { missingDocuments: number | null; esiTimers: number | null; probationEnding: number | null; trainingOpen?: number | null; certificationTestDue?: number | null; insuranceRenewalDays?: number | null; insuranceNotEnrolled?: number | null; confirmedPayWaiting?: number | null; exitsInProgress: number | null };
 }
 
+// BUG-HR-04: every HR-managed role appears here, including one with no joining-file column of its own.
 const ROLE_LABEL: Record<string, string> = {
   manager: 'Managers',
   team_lead: 'Team leads',
@@ -44,6 +45,7 @@ const ROLE_LABEL: Record<string, string> = {
   hr: 'HR',
   call_agent: 'Call agents',
   field_agent: 'Field agents',
+  quality_auditor: 'Quality auditors',
 };
 
 const DUE_LABEL: Record<keyof HrOverview['due'], string> = {

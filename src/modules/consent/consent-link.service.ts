@@ -1336,7 +1336,7 @@ export class ConsentLinkService {
    * the itemised ticks and the OTP they verified on opening the link. The
    * acceptance is recorded with version, language, OTP and the exact text. A
    * running job seeker guarantee keeps the terms version it was paid under
-   * (JobSeeker.termsAcceptedVersion is not touched; terms 18.2).
+   * (JobSeeker.termsAcceptedVersion is not touched; terms 17.2, was 18.2 before 1.4).
    */
   async submitReconsent(dto: SubmitConsentDto) {
     const record = await this.validateToken(dto.token);

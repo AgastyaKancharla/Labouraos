@@ -10,13 +10,13 @@ import { PaymentService } from './payment.service';
 import { recordRefundCheck } from '../../test-support/refund-check';
 
 /**
- * H2 (security check, 12 Nov): refunds, referral payouts and joining rewards were
+ * H2 (security check, 12 Nov): refunds and referral payouts (and, until 15 Dec 2026, joining rewards) were
  * "look, then create" with no lock, so a double tap or a retry created two. Each test
  * fires the same request several times at once against the real database and checks
  * that exactly one row exists afterwards; the others are refused (409, or 400 "already
  * issued" when they arrive after the first has finished) or return the existing row.
  */
-describe('H2: one refund, referral payout and joining reward per subject, even under concurrent requests', () => {
+describe('H2: one refund and referral payout per subject, even under concurrent requests', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let idService: IdService;
@@ -250,18 +250,7 @@ describe('H2: one refund, referral payout and joining reward per subject, even u
     for (const r of results) expect(r?.id).toBe(rows[0].id);
   });
 
-  it('queues one joining reward when the job runs twice at once', async () => {
-    const { placement } = await placementWith({ status: 'active', joinedDate: new Date(Date.now() - 31 * DAY) });
-    const results = await Promise.all([
-      placements.createJoiningReward(placement, 20000),
-      placements.createJoiningReward(placement, 20000),
-      placements.createJoiningReward(placement, 20000),
-    ]);
-    expect(results.filter(Boolean)).toHaveLength(1);
-    expect(await prisma.payment.count({ where: { placementId: placement.id, type: 'joining_reward' } })).toBe(1);
-  });
-
-  it('has the database refuse a second live joining reward, referral payout or business refund for one placement', async () => {
+  it('has the database refuse a second live referral payout or business refund for one placement', async () => {
     const { placement, candidate } = await placementWith({ status: 'active' });
     const row = async (type: string, status: string) =>
       prisma.payment.create({
@@ -276,7 +265,7 @@ describe('H2: one refund, referral payout and joining reward per subject, even u
           jobSeekerId: type === 'refund' ? null : candidate.id,
         },
       });
-    for (const type of ['joining_reward', 'referral_payout', 'refund']) {
+    for (const type of ['referral_payout', 'refund']) {
       await row(type, 'approved');
       const second = row(type, 'pending');
       await expect(second).rejects.toBeInstanceOf(Prisma.PrismaClientKnownRequestError);
@@ -285,6 +274,14 @@ describe('H2: one refund, referral payout and joining reward per subject, even u
       await prisma.payment.updateMany({ where: { placementId: placement.id, type }, data: { status: 'rejected' } });
       await expect(row(type, 'pending')).resolves.toBeDefined();
     }
+  });
+
+  it('has no one-per-placement rule for the joining reward any more (15 Dec 2026: the reward is removed)', async () => {
+    const indexes = await prisma.$queryRaw<{ indexname: string }[]>`SELECT indexname FROM pg_indexes WHERE indexname = 'Payment_one_joining_reward_per_placement'`;
+    expect(indexes).toEqual([]);
+    // The other two rules stay.
+    const kept = await prisma.$queryRaw<{ indexname: string }[]>`SELECT indexname FROM pg_indexes WHERE indexname LIKE 'Payment_one_%' ORDER BY indexname`;
+    expect(kept.map((i) => i.indexname)).toEqual(expect.arrayContaining(['Payment_one_live_refund_per_placement', 'Payment_one_live_refund_per_registration_fee', 'Payment_one_referral_payout_per_placement']));
   });
 
   it('has the database refuse a second live refund of the same ₹499', async () => {

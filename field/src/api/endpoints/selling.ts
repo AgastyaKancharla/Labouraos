@@ -326,7 +326,7 @@ export interface PlacementView {
   coveredByFirstHire?: boolean;
   workerCall: CallRow | null;
   ownerCall: CallRow | null;
-  comingUp: { dayCheckIn7: string | null; dayCheckIn30: string | null; joiningRewardAfterDays: number; completesAt: string | null };
+  comingUp: { dayCheckIn7: string | null; dayCheckIn30: string | null; completesAt: string | null };
   nextVacancies: { id: string; trade: string; headcount: number }[];
 }
 

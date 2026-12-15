@@ -455,7 +455,7 @@ export class ExpenseService {
       code: p.code,
       kind: 'auto' as const,
       category: 'payouts_rewards',
-      what: p.type === 'referral_payout' ? `Referral payout · ${p.referral?.code ?? ''}` : `Joining reward · ${p.placement?.code ?? p.jobSeeker?.code ?? ''}`,
+      what: `Referral payout · ${p.referral?.code ?? ''}`,
       amountPaise: p.amount,
       paidAt: p.paidAt?.toISOString() ?? null,
       utr: p.bankUtr,

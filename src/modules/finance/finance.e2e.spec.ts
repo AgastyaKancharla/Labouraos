@@ -21,6 +21,7 @@ describe('Finance back office (Phase 22 Part A)', () => {
   const stamp = `${Date.now()}`;
   const staffIds: string[] = [];
   const seekerIds: string[] = [];
+  const referralIds: string[] = [];
   const paymentIds: string[] = [];
   const accountIds: string[] = [];
   const creditUtrs: string[] = [];
@@ -88,6 +89,8 @@ describe('Finance back office (Phase 22 Part A)', () => {
     await prisma.payoutAccount.deleteMany({ where: { id: { in: accountIds } } });
     await prisma.reviewFlag.deleteMany({ where: { subjectType: 'job_seeker', subjectId: { in: seekerIds } } });
     await prisma.jobSeeker.deleteMany({ where: { id: { in: seekerIds } } });
+    await prisma.consent.deleteMany({ where: { subjectType: 'referral', subjectId: { in: referralIds } } });
+    await prisma.referral.deleteMany({ where: { id: { in: referralIds } } });
     await prisma.staffSession.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
     await prisma.staff.updateMany({ where: { id: { in: staffIds } }, data: { reportsToId: null, teamLeadId: null } });
@@ -245,27 +248,25 @@ describe('Finance back office (Phase 22 Part A)', () => {
     });
   });
 
-  async function seekerWithReward(name: string, accountActiveFrom: Date, status = 'pending') {
+  /** A referral partner who signed the partner terms, with a verified payout account and one referral payout owed. */
+  async function partnerWithPayout(name: string, accountActiveFrom: Date, status = 'pending') {
     counter += 1;
-    const seeker = await prisma.jobSeeker.create({
+    const partner = await prisma.referral.create({
       data: {
-        code: `JS-W4F-${stamp}-${counter}`,
+        code: `RF-W4F-${stamp}-${counter}`,
         name,
         phone: `+9198${stamp.slice(-6)}${String(counter).padStart(2, '0')}`,
-        phoneVerified: true,
-        minSalary: 1500000,
-        maxSalary: 2000000,
-        preferredCallWindowStart: '10:00',
-        preferredCallWindowEnd: '18:00',
-        status: 'placed',
       },
     });
-    seekerIds.push(seeker.id);
+    referralIds.push(partner.id);
+    await prisma.consent.create({
+      data: { subjectType: 'referral', subjectId: partner.id, purpose: 'agreement_terms', granted: true, grantedAt: new Date(), noticeVersion: '1.0', language: 'en', method: 'sms_link' },
+    });
     const account = await prisma.payoutAccount.create({
       data: {
         code: `PA-W4F-${stamp}-${counter}`,
-        ownerType: 'job_seeker',
-        ownerId: seeker.id,
+        ownerType: 'referral',
+        ownerId: partner.id,
         ownerNameAtEntry: name,
         method: 'upi',
         maskedValue: 'ar***@okaxis',
@@ -278,34 +279,34 @@ describe('Finance back office (Phase 22 Part A)', () => {
     const payment = await prisma.payment.create({
       data: {
         code: `PAY-W4F-${stamp}-${counter}`,
-        type: 'joining_reward',
+        type: 'referral_payout',
         status,
         amount: 20000,
-        subjectType: 'job_seeker',
-        subjectId: seeker.id,
-        jobSeekerId: seeker.id,
+        subjectType: 'referral',
+        subjectId: partner.id,
+        referralId: partner.id,
         ...(status === 'approved' ? { approvedAt: new Date(), approvedByStaffId: financeId } : {}),
       },
     });
     paymentIds.push(payment.id);
-    return { seeker, account, payment };
+    return { partner, account, payment };
   }
 
   describe('payouts paid daily', () => {
     it('waits out the 48 hours, then Finance pays and records the UTR', async () => {
-      const waiting = await seekerWithReward('Arjun Dev', new Date(Date.now() + 47 * 3600 * 1000));
-      const list = await request(server()).get('/finance/payouts').query({ search: waiting.seeker.code }).set(as('finance')).expect(200);
+      const waiting = await partnerWithPayout('Arjun Dev', new Date(Date.now() + 47 * 3600 * 1000));
+      const list = await request(server()).get('/finance/payouts').query({ search: waiting.partner.code }).set(as('finance')).expect(200);
       expect(list.body.rows).toHaveLength(1);
       expect(list.body.rows[0]).toMatchObject({ state: 'waiting_48h', amountPaise: 20000 });
       await request(server()).post(`/finance/payouts/${waiting.payment.id}/pay`).set(as('finance')).send({ utr: `431${stamp}1`, receiverNameShown: 'Arjun Dev' }).expect(400);
       expect((await prisma.payment.findUniqueOrThrow({ where: { id: waiting.payment.id } })).status).toBe('pending');
 
-      const ready = await seekerWithReward('Ramesh Kumar', new Date(Date.now() - 49 * 3600 * 1000));
-      const readyList = await request(server()).get('/finance/payouts').query({ search: ready.seeker.code }).set(as('finance')).expect(200);
+      const ready = await partnerWithPayout('Ramesh Kumar', new Date(Date.now() - 49 * 3600 * 1000));
+      const readyList = await request(server()).get('/finance/payouts').query({ search: ready.partner.code }).set(as('finance')).expect(200);
       expect(readyList.body.rows[0].state).toBe('ready');
       const paid = await request(server()).post(`/finance/payouts/${ready.payment.id}/pay`).set(as('finance')).send({ utr: `431${stamp}2`, receiverNameShown: 'Ramesh Kumar' }).expect(200);
       expect(paid.body).toMatchObject({ status: 'succeeded', bankUtr: `431${stamp}2` });
-      const after = await request(server()).get('/finance/payouts').query({ search: ready.seeker.code }).set(as('finance')).expect(200);
+      const after = await request(server()).get('/finance/payouts').query({ search: ready.partner.code }).set(as('finance')).expect(200);
       expect(after.body.rows).toHaveLength(0);
       // Paid once, so it is one automatic expense line, never entered again.
       const exp = await request(server()).get('/finance/expenses').set(as('finance')).expect(200);
@@ -313,8 +314,8 @@ describe('Finance back office (Phase 22 Part A)', () => {
     });
 
     it('pays all ready payouts, each with its own UTR, and reports each result', async () => {
-      const a = await seekerWithReward('Suma Rao', new Date(Date.now() - 72 * 3600 * 1000));
-      const b = await seekerWithReward('Kavya Reddy', new Date(Date.now() - 72 * 3600 * 1000));
+      const a = await partnerWithPayout('Suma Rao', new Date(Date.now() - 72 * 3600 * 1000));
+      const b = await partnerWithPayout('Kavya Reddy', new Date(Date.now() - 72 * 3600 * 1000));
       const res = await request(server())
         .post('/finance/payouts/pay-all')
         .set(as('finance'))
@@ -332,11 +333,11 @@ describe('Finance back office (Phase 22 Part A)', () => {
     });
 
     it('records a bank failure with its reason and retries it', async () => {
-      const p = await seekerWithReward('Meena Joshi', new Date(Date.now() - 72 * 3600 * 1000), 'approved');
+      const p = await partnerWithPayout('Meena Joshi', new Date(Date.now() - 72 * 3600 * 1000), 'approved');
       await request(server()).post(`/finance/payouts/${p.payment.id}/failed`).set(as('finance')).send({}).expect(400);
       const failed = await request(server()).post(`/finance/payouts/${p.payment.id}/failed`).set(as('finance')).send({ reason: 'Account closed' }).expect(200);
       expect(failed.body).toMatchObject({ status: 'failed', payoutFailureReason: 'Account closed' });
-      const list = await request(server()).get('/finance/payouts').query({ status: 'failed', search: p.seeker.code }).set(as('finance')).expect(200);
+      const list = await request(server()).get('/finance/payouts').query({ status: 'failed', search: p.partner.code }).set(as('finance')).expect(200);
       expect(list.body.rows[0]).toMatchObject({ state: 'failed', failureReason: 'Account closed' });
       await request(server()).post(`/finance/payouts/${p.payment.id}/pay`).set(as('finance')).send({ utr: `433${stamp}`, receiverNameShown: 'Meena Joshi' }).expect(400);
       const retried = await request(server()).post(`/finance/payouts/${p.payment.id}/retry`).set(as('finance')).expect(200);

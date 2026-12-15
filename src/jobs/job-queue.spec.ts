@@ -131,6 +131,23 @@ describe('JobQueue: one queue and one Worker for every job, dispatching by job n
     await expect(queue.dispatch(fakeJob('probe-id-check-recovery'), 'token')).resolves.toEqual({ retired: true });
   });
 
+  it('finishes a leftover daily-joining-reward job as retired and removes its schedule (15 Dec 2026), while daily-first-hire has its own handler', async () => {
+    const queue = new JobQueue();
+    jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const removeJobScheduler = jest.fn().mockResolvedValue(true);
+    jest.spyOn(queue, 'queue').mockReturnValue({ removeJobScheduler } as never);
+    const firstHire = jest.fn().mockResolvedValue('ran');
+    queue.register('daily-first-hire', firstHire);
+    const old = fakeJob('daily-joining-reward');
+    await expect(queue.dispatch(old, 'token')).resolves.toEqual({ retired: true });
+    expect(old.moveToDelayed).not.toHaveBeenCalled();
+    expect(removeJobScheduler).toHaveBeenCalledWith('daily-joining-reward-scheduler');
+    expect(firstHire).not.toHaveBeenCalled();
+    // The new job still runs under its own name and its scheduler is untouched.
+    await expect(queue.dispatch(fakeJob('daily-first-hire'), 'token')).resolves.toBe('ran');
+    expect(removeJobScheduler).toHaveBeenCalledTimes(1);
+  });
+
   it('builds no Worker in a web process', () => {
     process.env.PROCESS_ROLE = 'web';
     const queue = new JobQueue();

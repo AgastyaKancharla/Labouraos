@@ -1,3 +1,4 @@
+import { designationForRole } from '../hr/role-label';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -115,7 +116,7 @@ export class HrJoinersService {
   }
 
   /** HR and the CEO both see the two pay figures of a joiner (owner decision 12 Dec 2026); nobody else reaches these routes. */
-  private view(r: JoinerRow, names: Map<string, string>, waitingIds: ReadonlySet<string> = new Set()) {
+  private view(r: JoinerRow, names: Map<string, string>, waitingIds: ReadonlySet<string> = new Set(), notSignedIn: ReadonlySet<string> = new Set()) {
     const bossId = r.reportsToId ?? r.teamLeadId;
     const payReady = r.probationPaise !== null && r.confirmedPaise !== null;
     return {
@@ -143,6 +144,8 @@ export class HrJoinersService {
       loginCreatedByStaffId: r.loginCreatedByStaffId,
       loginCreatedByName: r.loginCreatedByStaffId ? (names.get(r.loginCreatedByStaffId) ?? null) : null,
       loginCreatedAt: r.loginCreatedAt ? r.loginCreatedAt.toISOString() : null,
+      // The login is made but the person has not finished the first sign-in yet: HR may give a new temporary password.
+      waitingForFirstSignIn: r.staffId !== null && notSignedIn.has(r.staffId),
       paySet: r.paySet,
       // True once probation is confirmed and the CEO has not applied the confirmed pay yet.
       confirmedPayWaiting: waitingIds.has(r.id),
@@ -152,7 +155,15 @@ export class HrJoinersService {
   }
 
   private async viewOne(r: JoinerRow) {
-    return this.view(r, await this.names([r]), await this.waitingIds());
+    return this.view(r, await this.names([r]), await this.waitingIds(), await this.notSignedInIds([r]));
+  }
+
+  /** Of these rows' logins, the people who have not finished their first sign-in yet ("Not signed in yet"). */
+  private async notSignedInIds(rows: JoinerRow[]): Promise<Set<string>> {
+    const ids = rows.flatMap((r) => (r.staffId ? [r.staffId] : []));
+    if (!ids.length) return new Set();
+    const found = await this.prisma.staff.findMany({ where: { id: { in: ids }, status: 'pending_invite' }, select: { id: true } });
+    return new Set(found.map((f) => f.id));
   }
 
   /** Of these requests, the ids whose confirmed pay is waiting (see `pendingConfirmedPay`). */
@@ -212,7 +223,8 @@ export class HrJoinersService {
     const rows = await this.prisma.hrJoinerRequest.findMany({ where: { status }, orderBy: { createdAt: 'desc' }, take: MAX_JOINER_ROWS });
     const names = await this.names(rows);
     const waiting = await this.waitingIds();
-    return { total: rows.length, rows: rows.map((r) => this.view(r, names, waiting)) };
+    const notSignedIn = await this.notSignedInIds(rows);
+    return { total: rows.length, rows: rows.map((r) => this.view(r, names, waiting, notSignedIn)) };
   }
 
   /** The people a joiner of this role can report to (the boss picker): Team Leads for agents, Managers for Team Leads and auditors, the CEO for Manager and Finance. */
@@ -362,9 +374,11 @@ export class HrJoinersService {
   }
 
   /**
-   * Makes the login, once. The staff service runs on the caller's own authority (HR or the CEO), so the audit rows and the
-   * temporary password's issuer name the real person; the temporary password comes back here and is shown once. A role on
-   * the salary sheet needs its pay set first; a quality auditor needs none.
+   * Makes the employee record, once ("Make employee record"; owner decision 15 Dec 2026: no login before the joining day).
+   * The staff service runs on the caller's own authority (HR or the CEO), so the audit rows name the real person. The
+   * Staff row is made as before (status pending_invite, a password nobody knows), but the temporary password it makes is
+   * thrown away and never returned: HR gives the login on the joining day with "New temporary password". A role on the
+   * salary sheet needs its pay set first; a quality auditor needs none.
    */
   async createLogin(id: string, actor: Actor, now: Date = new Date()) {
     this.assertActor(actor);
@@ -392,14 +406,21 @@ export class HrJoinersService {
       await this.prisma.hrJoinerRequest.update({ where: { id }, data: { status: r.status, loginCreatedByStaffId: null, loginCreatedAt: null } });
       throw e;
     }
+    // No login yet: drop the temporary password the staff service made, so nothing can sign in before the joining day.
+    await this.prisma.staff.update({ where: { id: created.staff.id }, data: { tempPasswordHash: null, tempPasswordExpiresAt: null } });
     // A call agent keeps the track the candidate was interviewed on (Supply Hunter or Matchmaker).
     const trackRow = r.candidateId && r.role === 'call_agent' ? await this.prisma.hrCandidate.findUnique({ where: { id: r.candidateId }, select: { track: true } }) : null;
     // Owner decision 11 Dec 2026: every new joiner starts with the default probation end and notice (HR may change both).
     await this.prisma.staffProfile.upsert({
       where: { staffId: created.staff.id },
-      create: { staffId: created.staff.id, probationEndsOn: probationEndFor(r.joinedOn), noticeDays: DEFAULT_NOTICE_DAYS, callTrack: trackRow?.track ?? null, updatedByStaffId: actor.id },
+      create: { staffId: created.staff.id, probationEndsOn: probationEndFor(r.joinedOn), noticeDays: DEFAULT_NOTICE_DAYS, designation: designationForRole(r.role) ?? null, callTrack: trackRow?.track ?? null, updatedByStaffId: actor.id },
       update: {},
     });
+    // Designation fills itself from the role (owner, 15 Dec 2026); HR can edit it. Only when it is empty, never over HR's words.
+    const designation = designationForRole(r.role);
+    if (designation) {
+      await this.prisma.staffProfile.updateMany({ where: { staffId: created.staff.id, OR: [{ designation: null }, { designation: '' }] }, data: { designation } });
+    }
     // The profile may already exist (the staff service makes it with the defaults), so the track is written on its own.
     if (trackRow?.track) await this.prisma.staffProfile.update({ where: { staffId: created.staff.id }, data: { callTrack: trackRow.track } });
     let paySet = false;
@@ -419,11 +440,33 @@ export class HrJoinersService {
     await this.audit.log({ actorId: actor.id, action: 'hr.joiner_login_created', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['status', 'staffId', 'probationEndsOn', 'noticeDays'] });
     return {
       staff: { id: created.staff.id, code: created.staff.code, name: created.staff.name, role: created.staff.role },
-      tempPassword: created.tempPassword,
-      tempPasswordExpiresAt: created.tempPasswordExpiresAt,
-      signIn: created.signIn,
+      recordMade: true,
       paySet,
       payPending: needsPay && !paySet,
+    };
+  }
+
+  /**
+   * The temporary password for a joiner whose employee record is made but who has not signed in yet: the day-1 login
+   * (also a new one when the first was lost or ran out after 72 hours). HR or the CEO, for the roles they may make logins for; never after the first sign-in
+   * (then it is a reset, which stays with the Team Lead, Manager or CEO). Shown once, like the first one.
+   */
+  async newTempPassword(id: string, actor: Actor, now: Date = new Date()) {
+    this.assertActor(actor);
+    const r = await this.prisma.hrJoinerRequest.findUnique({ where: { id } });
+    if (!r) throw new NotFoundException('Joiner request not found');
+    this.assertMayHandle(r.role, actor);
+    if (r.status !== JOINER_STATUS.loginCreated || !r.staffId) throw new ConflictException('Make the login first');
+    const caller: JwtPayload = { sub: actor.id, role: actor.role, email: actor.email ?? null, code: actor.code ?? '' };
+    const issued = await this.staff.issueNewJoinerTempPassword(r.staffId, caller, now);
+    await this.audit.log({ actorId: actor.id, action: 'hr.joiner_temp_password', entityType: 'HrJoinerRequest', entityCode: id, changedFields: ['tempPassword'] });
+    return {
+      staff: { id: issued.staff.id, code: issued.staff.code, name: issued.staff.name, role: issued.staff.role },
+      tempPassword: issued.tempPassword,
+      tempPasswordExpiresAt: issued.tempPasswordExpiresAt,
+      signIn: issued.signIn,
+      paySet: r.paySet,
+      payPending: false,
     };
   }
 }
