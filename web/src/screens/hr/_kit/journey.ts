@@ -59,10 +59,9 @@ export function journeySteps(d: HrPersonResponse): StepState[] {
   if (!p.emergencyContact.set) family.push('Emergency contact');
   if (blank(p.educationLevel)) family.push('Highest education');
 
-  // PF and ESI are compulsory only from 20 staff, and nominees and ESI details are "if it applies": they are shown but never block.
+  // PF is compulsory only from 20 staff (owner, 15 Dec 2026), so the UAN, its KYC, the nominees and the ESI details are
+  // "if it applies": they are shown but never block. Only the tax regime is asked of everyone.
   const pf: string[] = [];
-  if (blank(p.uan)) pf.push('Laboura UAN');
-  else if (!p.uanKycDone) pf.push('UAN KYC (the employee does it on UMANG)');
   if (blank(p.taxRegime)) pf.push('Tax regime');
 
   // Papers HR collects before the joining day. The agreements are signed at joining and belong to the Letters step.

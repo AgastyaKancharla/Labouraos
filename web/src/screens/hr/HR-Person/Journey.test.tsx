@@ -55,7 +55,8 @@ describe('journey rules (worked out from what is saved)', () => {
     const steps = journeySteps(p as never);
     expect(steps[0]?.missing).toEqual(['Full name (as on Aadhaar / PAN)', 'Gender']);
     expect(steps[1]?.missing).toEqual(['Current address']);
-    expect(steps[2]?.missing).toEqual(['UAN KYC (the employee does it on UMANG)']);
+    // PF applies only from 20 staff: a missing UAN KYC never blocks the step.
+    expect(steps[2]?.missing).toEqual([]);
     expect(steps[3]?.missing).toEqual(['Bank proof']);
     expect(steps[4]?.missing).toEqual(['Confidentiality agreement (rejected, ask again)']);
     expect(steps[5]?.missing).toEqual(['Has not signed in yet']);
