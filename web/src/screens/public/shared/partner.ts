@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { partnerApi, type PartnerOpen, type PartnerStep } from './api';
+import { gatePollInterval, PAGE_PASS_REQUEST_ID, pagePass } from './pageGate';
 import { tabMemory } from './ui';
 
 /**
@@ -16,9 +17,13 @@ import { tabMemory } from './ui';
 const otpKey = (token: string) => `laboura_partner_otp:${token}`;
 
 export const partnerSession = {
-  requestId: (token: string) => tabMemory.get(otpKey(token)),
+  // NO_CODE_PROOF: with the page open by a page pass there is no code request; steps get a stand-in id.
+  requestId: (token: string) => tabMemory.get(otpKey(token)) ?? (pagePass.isOpen(token) ? PAGE_PASS_REQUEST_ID : null),
   save: (token: string, requestId: string) => tabMemory.set(otpKey(token), requestId),
-  clear: (token: string) => tabMemory.remove(otpKey(token)),
+  clear: (token: string) => {
+    tabMemory.remove(otpKey(token));
+    pagePass.setOpen(token, false);
+  },
 };
 
 export const PARTNER_STEP_SCREEN: Record<PartnerStep, string> = {
@@ -40,6 +45,8 @@ export function usePartnerStatus(token: string) {
     queryFn: () => partnerApi.status(token, requestId),
     enabled: Boolean(token),
     staleTime: 0,
+    // NO_CODE_PROOF: while the page waits for the WhatsApp Hi it asks again every 5 seconds.
+    refetchInterval: (q) => gatePollInterval(q.state.data),
   });
   return { ...query, requestId };
 }
@@ -60,11 +67,13 @@ export function usePartnerStepGuard(step: PartnerStep) {
   const navigate = useNavigate();
   const to = useScreenPath();
   const data = query.data;
+  // NO_CODE_PROOF: an open page by page pass has no code request; the stand-in id is what steps send.
+  const effectiveRequestId = query.requestId ?? (data?.pageGate?.state === 'open' ? PAGE_PASS_REQUEST_ID : null);
   const stoppedAtId = step === 'id_check' && data && !data.otpRequired && data.stopped === 'under_18';
 
   useEffect(() => {
     if (!data) return;
-    if (data.otpRequired || !query.requestId) {
+    if (data.otpRequired || !effectiveRequestId) {
       partnerSession.clear(token);
       navigate(to('P-PartnerOpen', { token }), { replace: true });
       return;
@@ -77,7 +86,7 @@ export function usePartnerStepGuard(step: PartnerStep) {
     if (data.currentStep !== step && !stoppedAtId) {
       navigate(to(PARTNER_STEP_SCREEN[data.currentStep], { token }), { replace: true });
     }
-  }, [data, navigate, query.requestId, step, stoppedAtId, to, token]);
+  }, [data, navigate, effectiveRequestId, step, stoppedAtId, to, token]);
 
   const backToStart = useCallback(() => {
     partnerSession.clear(token);
@@ -85,5 +94,5 @@ export function usePartnerStepGuard(step: PartnerStep) {
   }, [navigate, to, token]);
 
   const open = data && !data.otpRequired && !data.reconsent?.needsReconsent && (data.currentStep === step || stoppedAtId) ? data : undefined;
-  return { token, requestId: query.requestId ?? '', status: open, query, backToStart };
+  return { token, requestId: effectiveRequestId ?? '', status: open, query, backToStart };
 }

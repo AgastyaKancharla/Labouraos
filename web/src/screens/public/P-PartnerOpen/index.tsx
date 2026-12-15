@@ -5,6 +5,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import { isApiError } from '../../../lib/api/errors';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { partnerApi, type PartnerOpen } from '../shared/api';
+import { isGateClosed, PageGateWall } from '../shared/pageGate';
 import { PARTNER_STEP_SCREEN, partnerSession, partnerStepsDone, usePartnerStatus, usePartnerToken } from '../shared/partner';
 import { ActionError, LinkProblem, Loading, Muted, NoSmartphoneHint, Ok, OtpBlock, PageTitle, Row } from '../shared/ui';
 
@@ -48,6 +49,11 @@ export default function PartnerOpenPage() {
     );
   }
   if (status.error || !data) return <LinkProblem error={status.error} onRetry={() => void status.refetch()} />;
+
+  // NO_CODE_PROOF (13 Dec 2026): no code box; "Send Hi on WhatsApp" and wait, or "ask the agent to resend".
+  if (data.otpRequired && data.pageGate && isGateClosed(data)) {
+    return <PageGateWall gate={data.pageGate} maskedPhone={data.maskedPhone} onCheck={() => void status.refetch()} checking={status.isFetching} />;
+  }
 
   if (open) {
     if (open.currentStep === 'complete' || nothingDone) return <Loading />;
