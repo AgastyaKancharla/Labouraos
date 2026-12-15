@@ -223,7 +223,7 @@ describe('C2-01 / C2-02: CEO Money out', () => {
       payoutAccount: { findMany: jest.fn().mockResolvedValue([{ id: 'a2', ownerType: 'job_seeker', ownerId: 'j2', status: 'verified', activeFrom: new Date('2026-11-01T00:00:00Z') }]) },
     };
     const service = new CeoMoneyService(prisma as never, {} as never);
-    jest.spyOn(service, 'payouts').mockResolvedValue({ referralDuePaise: 0, referralDueCount: 0, rewardDuePaise: 0, rewardDueCount: 0, failedCount: 0 } as never);
+    jest.spyOn(service, 'payouts').mockResolvedValue({ referralDuePaise: 0, referralDueCount: 0, failedCount: 0 } as never);
     const res = await service.moneyOut({ from: new Date('2026-12-01T00:00:00Z'), to: NOW }, { page: 1, pageSize: 50, skip: 0 });
     const by = (code: string) => res.rows.find((r: { code: string }) => r.code === code);
     expect(by('PAY-00018')).toMatchObject({ payState: 'no_details', withCeo: false });

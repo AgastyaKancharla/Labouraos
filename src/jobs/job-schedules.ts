@@ -22,7 +22,8 @@ export const DAILY_JOB_PATTERNS = {
   forgottenLogout: '0 0 * * *',
   placementCompletion: '15 0 * * *',
   claimOverdue: '30 0 * * *',
-  joiningReward: '45 0 * * *',
+  /** The ₹499 first-hire work (refunds, paid-outside records, invoices) and full vacancies. 06:15 IST; was "joiningReward" until 15 Dec 2026. */
+  firstHireDaily: '45 0 * * *',
   patternFlags: '0 1 * * *',
   /** Quiet hours: deletes and anonymises records past their keeping period. */
   retentionCleanup: '0 2 * * *',

@@ -132,7 +132,7 @@ model JobSeeker {
   termsAcceptedFloorPaise    Int? // the salary floor shown when he agreed
   /// Legal documents v1.1 (Master Guide rev 176): the job seeker terms version,
   /// language and sha256 of the exact text shown when he ticked the guarantee
-  /// terms. A running guarantee keeps this version (terms 18.2); the full text
+  /// terms. A running guarantee keeps this version (terms 17.2, was 18.2 before 1.4); the full text
   /// is in LegalDocumentText under this hash.
   termsAcceptedVersion       String?
   termsAcceptedLanguage      String?
@@ -1264,7 +1264,7 @@ model Payment {
   id                  String         @id @default(uuid())
   code                String         @unique
   city                String         @default("Bengaluru")
-  type                String // activation, placement_fee, referral_payout, refund, joining_reward, duplicate_refund
+  type                String // activation, placement_fee, referral_payout, refund, duplicate_refund
   amount              Int // paise
   status              String         @default("pending") // pending, approved, processing, succeeded, completed, failed, reversed, refunded, rejected (refund the CEO turned down)
   gatewayReference    String?        @unique
@@ -1330,8 +1330,8 @@ model Payment {
   // A job seeker's ₹499 refund: the registration payment it gives back. With the
   // partial unique indexes in migration 20261119200000 (SQL only, Prisma cannot
   // express them) a double tap or a retry can never create two live refunds for
-  // one ₹499, two live refunds for one placement, or two referral payouts or
-  // joining rewards for one placement. "Live" = any status but rejected or cancelled.
+  // one ₹499, two live refunds for one placement, or two referral payouts for
+  // one placement. "Live" = any status but rejected or cancelled.
   refundsPaymentId    String?
   createdAt           DateTime       @default(now())
   updatedAt           DateTime       @updatedAt
@@ -1908,8 +1908,10 @@ model PricingPolicy {
   placementFeePercent                     Int
   gstPercent                              Int
   referralPayoutPaise                     Int
-  joiningRewardPaise                      Int
-  joiningRewardAfterDays                  Int
+  /// Removed 15 Dec 2026 (owner: no joining reward). Nothing reads or writes these two columns any more;
+  /// the defaults let new rows be made without them until migration 20270105000100 drops them.
+  joiningRewardPaise                      Int       @default(0)
+  joiningRewardAfterDays                  Int       @default(30)
   jobSeekerGuaranteeDays                  Int
   offerReplyHours                         Int
   maxHits                                 Int

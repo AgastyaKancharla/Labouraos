@@ -44,7 +44,7 @@ describe('A replacement waiting for its salary difference (M2)', () => {
         jobSeeker: { id: 'js1', code: 'JS-00001', name: 'Prakash N' }, business: { id: 'b44', code: 'BZ-00044', name: 'Metro Mart' },
         vacancy: { id: 'v1', code: 'VC-1', tradeSkill: 'Cook', roleTitle: null },
         agreedSalaryPaise: 2200000, feePaise: 100000, gstPaise: 18000, paidAt: null, invoiceCode: null, feePayment: null, joinedDate: null, joiningCallsAnswered: false,
-        referral: null, joiningReward: null,
+        referral: null,
         guarantee: { windowDays: 60, searchDays: 15, day: null, endedReason: null, dropoutReportedAt: null, searchDaysLeft: null, maxReplacements: 2, maxRejections: 2, replacementsOffered: 1, replacementsRejected: 0 },
         claim: null, refund: null, chain: [], replacementCandidates: [], timeline: [],
       },

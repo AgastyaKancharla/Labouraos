@@ -15,7 +15,7 @@ import { WeeklyReportJob } from './weekly-report.job';
 import { ClaimOverdueJob } from './claim-overdue.job';
 import { FollowUpJob } from './follow-up.job';
 import { ForgottenLogoutJob } from './forgotten-logout.job';
-import { JoiningRewardJob } from './joining-reward.job';
+import { FirstHireDailyJob } from './first-hire-daily.job';
 import { NoPickupEvaluationJob } from './no-pickup-evaluation.job';
 import { PatternFlagsJob } from './pattern-flags.job';
 import { PlacementCompletionJob } from './placement-completion.job';
@@ -81,9 +81,9 @@ const dailyJobs: Array<{
     register: (job) => (job as ClaimOverdueJob).schedule(),
   },
   {
-    name: 'joiningReward',
-    build: () => new JoiningRewardJob({ recordEarlierPaidOutsideFirstHires: jest.fn().mockResolvedValue(0) } as never),
-    register: (job) => (job as JoiningRewardJob).schedule(),
+    name: 'firstHireDaily',
+    build: () => new FirstHireDailyJob({ recordEarlierPaidOutsideFirstHires: jest.fn().mockResolvedValue(0) } as never),
+    register: (job) => (job as FirstHireDailyJob).schedule(),
   },
   {
     name: 'patternFlags',
@@ -237,7 +237,7 @@ describe('Daily jobs start only in the worker process', () => {
     { label: 'ClaimOverdueJob', build: () => new ClaimOverdueJob({} as never) },
     { label: 'FollowUpJob', build: () => new FollowUpJob({} as never) },
     { label: 'PatternFlagsJob', build: () => new PatternFlagsJob({} as never) },
-    { label: 'JoiningRewardJob', build: () => new JoiningRewardJob({ recordEarlierPaidOutsideFirstHires: jest.fn().mockResolvedValue(0) } as never) },
+    { label: 'FirstHireDailyJob', build: () => new FirstHireDailyJob({ recordEarlierPaidOutsideFirstHires: jest.fn().mockResolvedValue(0) } as never) },
     { label: 'ShortageTasksJob', build: () => new ShortageTasksJob({} as never) },
     { label: 'WinBackJob', build: () => new WinBackJob({} as never) },
     { label: 'HrRetentionJob', build: () => new HrRetentionJob({} as never) },

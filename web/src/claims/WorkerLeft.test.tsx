@@ -50,7 +50,6 @@ const detail = (over: Record<string, unknown> = {}) => ({
   joinedDate: '2026-10-20T04:30:00Z',
   joiningCallsAnswered: true,
   referral: null,
-  joiningReward: null,
   guarantee: { windowDays: 60, searchDays: 15, day: 26, endedReason: null, dropoutReportedAt: null, searchDaysLeft: null, maxReplacements: 2, maxRejections: 2, replacementsOffered: 0, replacementsRejected: 0 },
   claim: null,
   refund: null,

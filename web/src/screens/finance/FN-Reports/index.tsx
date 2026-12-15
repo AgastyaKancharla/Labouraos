@@ -99,7 +99,7 @@ export default function Reports() {
               <Line label="Net revenue" value={s.profit.revenue.netRevenuePaise} strong />
               <Line label="Salaries (from payroll)" value={s.profit.expenses.salariesPaise} minus />
               <Line label="Bills" value={s.profit.expenses.billsPaise} minus />
-              <Line label="Referral payouts & joining rewards" value={s.profit.expenses.payoutsPaise} minus />
+              <Line label="Referral payouts" value={s.profit.expenses.payoutsPaise} minus />
               <Line label={loss ? 'Loss' : 'Profit'} value={s.profit.profitPaise} strong />
             </div>
             <Note>

@@ -214,7 +214,7 @@ export default function MoneyToday() {
                     <span>You approve up to {formatINR(d.limits.businessRefundLimitPaise)} · above goes to the CEO</span>
                     <span>Refunds outside the rules</span>
                     <span>Always the CEO</span>
-                    <span>Payouts and joining rewards</span>
+                    <span>Referral payouts</span>
                     <span>You pay them every day once due</span>
                     <span>Expenses</span>
                     <span>Below {formatINR(d.limits.expenseLimitPaise)} with a bill ({formatINR(d.limits.expenseLimitPaise)} and above: the CEO)</span>

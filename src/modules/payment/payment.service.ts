@@ -2026,16 +2026,6 @@ export class PaymentService {
           ? null
           : { rootId, placementId: placement.id, rootStatus: rootPlacement.status };
       }
-    } else if (payment.type === 'joining_reward') {
-      const placementId = payment.placementId;
-      if (placementId) {
-        const placement = await this.prisma.placement.findUnique({
-          where: { id: placementId },
-        });
-        if (!placement || ['cancelled', 'dropped_out'].includes(placement.status)) {
-          throw new BadRequestException('Placement is no longer active for joining reward');
-        }
-      }
     }
 
     const updated = await this.prisma.payment
@@ -2343,9 +2333,6 @@ export class PaymentService {
     if (payment.type === 'referral_payout') {
       ownerType = 'referral';
       ownerId = payment.referralId || payment.subjectId;
-    } else if (payment.type === 'joining_reward') {
-      ownerType = 'job_seeker';
-      ownerId = payment.jobSeekerId || payment.subjectId;
     } else if (payment.type === 'refund') {
       if (payment.jobSeekerId || payment.subjectType === 'job_seeker') {
         ownerType = 'job_seeker';
@@ -2545,9 +2532,6 @@ export class PaymentService {
     if (payment.type === 'referral_payout') {
       ownerType = 'referral';
       ownerId = payment.referralId || payment.subjectId;
-    } else if (payment.type === 'joining_reward') {
-      ownerType = 'job_seeker';
-      ownerId = payment.jobSeekerId || payment.subjectId;
     } else if (payment.type === 'refund') {
       if (payment.jobSeekerId || payment.subjectType === 'job_seeker') {
         ownerType = 'job_seeker';
@@ -2708,9 +2692,6 @@ export class PaymentService {
         if (p.type === 'referral_payout') {
           ownerType = 'referral';
           ownerId = p.referralId;
-        } else if (p.type === 'joining_reward') {
-          ownerType = 'job_seeker';
-          ownerId = p.jobSeekerId;
         } else if (p.type === 'refund') {
           if (p.jobSeekerId) {
             ownerType = 'job_seeker';

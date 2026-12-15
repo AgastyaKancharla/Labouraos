@@ -15,7 +15,7 @@ import { REFERRAL_TERMS_EN } from './content/referral-terms.en';
  * Raising a version here makes everyone who accepted an older one accept the
  * new one the next time they open their link, Laboura Field or the app
  * (legal-acceptance.service.ts). A running job seeker guarantee keeps the
- * version it was paid under (job seeker terms 18.2); a paid placement keeps
+ * version it was paid under (job seeker terms 17.2); a paid placement keeps
  * the agreement version it was paid under (business agreement 17.1).
  */
 export const LEGAL_DOCUMENT_KEYS = ['job_seeker_terms', 'business_agreement', 'referral_terms'] as const;
@@ -24,7 +24,9 @@ export type LegalDocumentKey = (typeof LEGAL_DOCUMENT_KEYS)[number];
 export const LEGAL_DOCUMENT_VERSIONS: Record<LegalDocumentKey, string> = {
   // 1.2 (rev 211, 25 Nov): Consent → Selfie → Payment → ID check; the 30 days start after the ID check.
   // 1.3 (owner, 1 Dec 2026): no joining reward for job seekers (clause 10).
-  job_seeker_terms: '1.3',
+  // 1.4 (owner, 15 Dec 2026): the joining reward clause is removed
+  // (old clause 10 is gone; old clauses 11-19 are now 10-18).
+  job_seeker_terms: '1.4',
   // 1.2 (rev 211, 25 Nov): clauses 3.2–3.4, automatic verification.
   // 1.3 (owner, 1 Dec 2026): the first hire ₹499 or the percentage fee with the guarantee (clauses 7, 8, 10).
   // 1.4 (owner, 2 Dec 2026): the no-bypass charge is one percent of the first month's salary in total
@@ -72,12 +74,10 @@ export interface LegalNumbers {
   jobSeekerGuaranteeDays: number;
   offerReplyHours: number;
   maxHits: number;
-  joiningRewardPaise: number;
   /** 1 Dec 2026: the business's first hire. */
   firstHireFeePaise: number;
   firstHireRefundDays: number;
   firstHireRefundTurnDowns: number;
-  joiningRewardAfterDays: number;
   registrationLinkValidHours: number;
   paymentOnlyLinkMinutes: number;
   placementFeePercent: number;
@@ -147,8 +147,6 @@ function placeholderValues(numbers: LegalNumbers, company: LegalCompanyDetails, 
     guaranteeDays: String(numbers.jobSeekerGuaranteeDays),
     offerReplyHours: String(numbers.offerReplyHours),
     maxHits: String(numbers.maxHits),
-    joiningReward: money(numbers.joiningRewardPaise),
-    joiningRewardDays: String(numbers.joiningRewardAfterDays),
     linkHours: String(numbers.registrationLinkValidHours),
     payOnlyMinutes: String(numbers.paymentOnlyLinkMinutes),
     feePercent: String(numbers.placementFeePercent),
