@@ -89,11 +89,11 @@ export const callAgentEn = {
 
   // 9 Dec 2026: the five "what is waiting for me" sections at the top of Home.
   'ca.sections.title': 'What is waiting for you',
-  'ca.sections.forYou': 'Waiting for you ({count})',
-  'ca.sections.forYouNote': 'Given to you while you were off shift. They stay yours.',
+  'ca.sections.forYouNote': 'Tagged "came before your shift": given to you while you were off shift. They stay yours.',
+  'ca.sections.beforeShift': 'came before your shift',
   'ca.sections.missed': 'Missed calls ({count})',
   'ca.sections.whatsappWaiting': 'WhatsApp waiting ({count})',
-  'ca.sections.signups': 'New app sign-ups ({count})',
+  'ca.sections.signups': 'Signed up in the app — call them ({count})',
   'ca.sections.followUps': 'Follow-ups due ({count})',
   'ca.sections.whatsapp': 'WhatsApp',
   'ca.sections.partnerLead': 'Partner lead',
