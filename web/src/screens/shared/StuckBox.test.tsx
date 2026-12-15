@@ -84,6 +84,27 @@ describe('Where they’re stuck', () => {
     expect(api.calls('POST /job-seekers/js-1/payment-only-link')[0]!.body).toEqual({ phone: '+919845012345', channel: 'sms' });
   });
 
+  it('BUG-TL-02: says the owner is not the Account agent when no account agent is set yet', async () => {
+    mockApi({
+      'GET /profile-stuck': view({ kind: 'business', id: 'b-2', step: 'agreement', actions: [], owner: { name: 'Lead Agent', code: 'CA-00001' }, isAccountAgent: false }),
+    });
+    signInAs('team_lead');
+    renderScreen(<StuckBox kind="business" id="b-2" />, { portal: 'team-lead', path: '/team-lead/businesses/b-2' });
+    expect(await screen.findByTestId('stuck-owner')).toHaveTextContent('Lead Agent · CA-00001');
+    expect(screen.getByText('Follow up with (no account agent yet)')).toBeInTheDocument();
+    expect(screen.queryByText('Account owner')).toBeNull();
+  });
+
+  it('a real Account agent keeps the usual "Account owner" wording', async () => {
+    mockApi({
+      'GET /profile-stuck': view({ kind: 'business', id: 'b-3', step: 'agreement', actions: [], owner: { name: 'Field Agent', code: 'FA-00002' }, isAccountAgent: true }),
+    });
+    signInAs('team_lead');
+    renderScreen(<StuckBox kind="business" id="b-3" />, { portal: 'team-lead', path: '/team-lead/businesses/b-3' });
+    expect(await screen.findByTestId('stuck-owner')).toHaveTextContent('Field Agent · FA-00002');
+    expect(screen.getByText('Account owner')).toBeInTheDocument();
+  });
+
   it('shows nothing when the record is outside the viewer’s scope (404)', async () => {
     mockApi({ 'GET /profile-stuck': { status: 404, body: { statusCode: 404, message: 'Job seeker not found' } } });
     signInAs('team_lead');

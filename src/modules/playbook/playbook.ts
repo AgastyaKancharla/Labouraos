@@ -49,11 +49,20 @@ export interface Playbook {
  * The call playbook (10 Dec 2026, owner: nothing after launch): what to say on each kind of call, answers to the
  * questions people ask, what never to say, and a practice quiz. It follows the call-audit form (the nine critical
  * fails) so what an agent learns here is what is checked. Prices and days come from Settings.
+ *
+ * `showAmounts` (default true, 14 Dec 2026, QA BUG-MGR-01): false for a role that never sees money
+ * (the Manager, and any future money-blind role) — call agents and field agents still need the real
+ * figure to read out on a call, but a Manager's answer goes through the money-visibility interceptor,
+ * which used to leave a literal "₹ (hidden)" sitting inside these sentences ("Pay ₹ (hidden) by
+ * Laboura's link only"). Rather than let that happen, these sentences are built without any rupee
+ * figure at all for a money-blind viewer — worded to read naturally either way.
  */
-export function buildPlaybook(n: PlaybookNumbers): Playbook {
-  const fee = formatINR(n.activationFeePaise);
-  const first = formatINR(n.firstHireFeePaise);
+export function buildPlaybook(n: PlaybookNumbers, showAmounts = true): Playbook {
+  const fee = showAmounts ? formatINR(n.activationFeePaise) : 'the registration fee';
+  const first = showAmounts ? formatINR(n.firstHireFeePaise) : 'the first-hire fee';
+  const payout = showAmounts ? formatINR(n.referralPayoutPaise) : 'the referral payout';
   const gst = n.gstPercent > 0 ? `${n.gstPercent}% GST is added` : 'no GST is added until Laboura is registered for GST';
+  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   const sections: PlaybookSection[] = [
     {
       id: 'start',
@@ -98,7 +107,7 @@ export function buildPlaybook(n: PlaybookNumbers): Playbook {
         {
           id: 'js-refund',
           title: 'Refund question',
-          steps: [`If no suitable offer comes within ${n.jobSeekerGuaranteeDays} days, the ${fee} is refunded in full.`, 'A person releases it after a check. Do not promise a date unless the system shows one.'],
+          steps: [`If no suitable offer comes within ${n.jobSeekerGuaranteeDays} days, ${fee} is refunded in full.`, 'A person releases it after a check. Do not promise a date unless the system shows one.'],
         },
       ],
     },
@@ -136,7 +145,7 @@ export function buildPlaybook(n: PlaybookNumbers): Playbook {
         {
           id: 'partner-payout',
           title: 'When the payout comes',
-          answer: `${formatINR(n.referralPayoutPaise)} is paid when the person the partner referred joins a job, not when they register or pay. A person who is paid cannot be claimed twice.`,
+          answer: `${cap(payout)} is paid when the person the partner referred joins a job, not when they register or pay. A person who is paid cannot be claimed twice.`,
         },
       ],
     },
@@ -145,7 +154,7 @@ export function buildPlaybook(n: PlaybookNumbers): Playbook {
       title: 'Questions people ask',
       intro: 'Answer with the facts. Never argue; offer to have a senior call back.',
       items: [
-        { id: 'faq-scam', title: '"Is this a scam? Why do I pay?"', answer: `${fee} is the registration fee, paid only by Laboura's own link and shown on a receipt. If no suitable offer comes within ${n.jobSeekerGuaranteeDays} days it is refunded in full after a check. Laboura's details are on the terms page he accepted.` },
+        { id: 'faq-scam', title: '"Is this a scam? Why do I pay?"', answer: `${cap(fee)}${showAmounts ? ' is the registration fee,' : ' is'} paid only by Laboura's own link and shown on a receipt. If no suitable offer comes within ${n.jobSeekerGuaranteeDays} days it is refunded in full after a check. Laboura's details are on the terms page he accepted.` },
         { id: 'faq-30days', title: '"When do my days start?"', answer: `The ${n.jobSeekerGuaranteeDays} days start when he has both paid and finished the ID check, whichever comes later.` },
         { id: 'faq-salary', title: '"The salary is too low."', answer: 'Offers match his trade, the salary range he gave, distance and shift. He can decline: a decline counts as a hit, and three hits pause the profile. Tell him this clearly, once.' },
         { id: 'faq-fast', title: '"Send someone faster."', answer: 'Say what is being done (matching, the interview time) and when you will call back. Do not promise a date you cannot keep.' },
@@ -183,7 +192,7 @@ export function buildPlaybook(n: PlaybookNumbers): Playbook {
     { id: 'p3', question: 'When do the job seeker\'s days to get an offer start?', options: ['When he registers', 'When he has paid and finished the ID check', 'When the first call is made'], correct: 1, why: `${n.jobSeekerGuaranteeDays} days start when he is both paid and ID-verified.` },
     { id: 'p4', question: 'A job seeker asks "will I surely get a job?"', options: ['Yes, within a week', 'Say offers match his trade and range, nothing is promised', 'Say it depends on his luck'], correct: 1, why: 'A promise beyond the terms is a critical fail.' },
     { id: 'p5', question: 'He declined the offer. What is true?', options: ['Nothing happens', 'It counts as a hit; say it clearly without pressure', 'His money is lost'], correct: 1, why: 'A decline is a hit; warn clearly, never as a threat.' },
-    { id: 'p6', question: `When is the ${formatINR(n.referralPayoutPaise)} referral payout earned?`, options: ['When the person registers', 'When the person pays', 'When the referred person joins a job'], correct: 2, why: 'The payout follows the joining, not the payment.' },
+    { id: 'p6', question: showAmounts ? `When is the ${formatINR(n.referralPayoutPaise)} referral payout earned?` : 'When is the referral payout earned?', options: ['When the person registers', 'When the person pays', 'When the referred person joins a job'], correct: 2, why: 'The payout follows the joining, not the payment.' },
     { id: 'p7', question: 'An owner says "give me his number, I will hire him myself." You say:', options: ['Here is his number', 'Hiring around Laboura carries a charge in your agreement; please go through us', 'Do what you want'], correct: 1, why: 'Helping bypass Laboura is a critical fail; the no-bypass clause is in the agreement.' },
     { id: 'p8', question: 'He said "do not call me again." You:', options: ['Call once more tomorrow', 'Mark do-not-call and stop', 'Message him on WhatsApp instead'], correct: 1, why: 'Ignoring a do-not-call is a critical fail.' },
   ];

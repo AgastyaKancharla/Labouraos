@@ -43,8 +43,6 @@ describe('Pricing & Policy Module (Phase 9 Task 2)', () => {
           placementFeePercent: 50,
           gstPercent: 18,
           referralPayoutPaise: 20000,
-          joiningRewardPaise: 20000,
-          joiningRewardAfterDays: 30,
           jobSeekerGuaranteeDays: 30,
           offerReplyHours: 48,
           maxHits: 3,

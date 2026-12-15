@@ -16,7 +16,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /**
  * "Add a joiner": one form for HR and the CEO. Pick a candidate who accepted the offer or type a name, pick the role, the boss
  * (it follows the role), the joining date, the email and the probation and confirmed pay. Save keeps the joiner on the list
- * (pay may follow); Create login saves and makes the login in one go. Nothing waits for the CEO. The server checks every rule.
+ * (pay may follow); Make employee record saves and makes the login in one go. Nothing waits for the CEO. The server checks every rule.
  * HR and CEO logins are the CEO's only: HR is not offered a candidate for those roles (a plain line says so), the CEO is.
  */
 export function JoinerForm({ onLoginCreated, asCeo = false }: { onLoginCreated: (login: CreatedLogin) => void; asCeo?: boolean }) {
@@ -25,7 +25,7 @@ export function JoinerForm({ onLoginCreated, asCeo = false }: { onLoginCreated: 
   const [form, setForm] = useState(EMPTY);
   const [probationPaise, setProbationPaise] = useState<number | null>(null);
   const [confirmedPaise, setConfirmedPaise] = useState<number | null>(null);
-  // The joiner already saved by a Create login that did not finish: a retry works on this one, never on a new request.
+  // The joiner already saved by a Make employee record that did not finish: a retry works on this one, never on a new request.
   const [savedId, setSavedId] = useState<string | null>(null);
   const candidates = useQuery({
     queryKey: ['hr', 'candidates', { stage: 'offer_accepted' }],
@@ -81,7 +81,7 @@ export function JoinerForm({ onLoginCreated, asCeo = false }: { onLoginCreated: 
   const save = useMutation({
     mutationFn: () => api.post<HrJoinerRow>('/hr/joiners', body()),
     onSuccess: (row) => {
-      toast.success(row.status === 'approved' ? 'Saved. Ready to make the login' : 'Saved. Pay not set yet');
+      toast.success(row.status === 'approved' ? 'Saved. Ready to make the employee record' : 'Saved. Pay not set yet');
       clear();
       refresh();
     },
@@ -99,15 +99,15 @@ export function JoinerForm({ onLoginCreated, asCeo = false }: { onLoginCreated: 
         if (now.rows.find((r) => r.id === id)?.status === 'login_created') {
           clear();
           refresh();
-          throw new Error('The login was already made on the earlier try. Find the person in the list; the temporary password was shown only once, so the CEO can issue a new one');
+          throw new Error('The employee record was already made on the earlier try. Find the person in the list');
         }
       }
       try {
         return await api.post<CreatedLogin>(`/hr/joiners/${id}/create-login`);
       } catch (e) {
-        // The joiner is saved; pressing Create login again retries this same joiner.
+        // The joiner is saved; pressing Make employee record again retries this same joiner.
         refresh();
-        throw new Error(`Saved, but the login was not made: ${e instanceof ApiError ? e.message : 'press Create login again'}`);
+        throw new Error(`Saved, but the employee record was not made: ${e instanceof ApiError ? e.message : 'press Make employee record again'}`);
       }
     },
     onSuccess: (login) => {
@@ -150,7 +150,7 @@ export function JoinerForm({ onLoginCreated, asCeo = false }: { onLoginCreated: 
         ) : null}
         {picked?.possibleLogin ? (
           <p role="note">
-            A login with this name already exists ({picked.possibleLogin.code}). Check whether it is the same person before you make another login.
+            An employee record with this name already exists ({picked.possibleLogin.code}). Check whether it is the same person before you make another.
           </p>
         ) : null}
         {picked ? null : <TextField label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />}
@@ -166,7 +166,7 @@ export function JoinerForm({ onLoginCreated, asCeo = false }: { onLoginCreated: 
         <TextField label="Email (optional)" value={form.email} onChange={(v) => setForm({ ...form, email: v })} inputMode="email" />
         {needsPay ? (
           <>
-            <MoneyField label="Probation pay, per month" value={probationPaise} onChange={setProbationPaise} hint="Whole rupees. Can be left for later: the login needs it." />
+            <MoneyField label="Probation pay, per month" value={probationPaise} onChange={setProbationPaise} hint="Whole rupees. Can be left for later: the employee record needs it." />
             <MoneyField label="Confirmed pay, per month" value={confirmedPaise} onChange={setConfirmedPaise} hint="Paid once the probation is confirmed. Not more than the probation pay allows: probation may equal it, never exceed it." />
           </>
         ) : (
@@ -177,7 +177,7 @@ export function JoinerForm({ onLoginCreated, asCeo = false }: { onLoginCreated: 
             Save
           </Button>
           <Button type="button" disabled={busy} onClick={() => submit('login')}>
-            Create login
+            Make employee record
           </Button>
         </div>
       </form>

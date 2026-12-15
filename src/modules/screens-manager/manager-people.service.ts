@@ -10,6 +10,7 @@ import { paceFor, staffState } from '../ceo-portal/ceo-team.service';
 import { forecast, monthWindow, outOfHundred } from './manager-common';
 import { ManagerPlanService, dbDate, lostSeconds } from './manager-plan.service';
 import { ManagerTree, ManagerTreeService, TreePerson } from './manager-tree.service';
+import { FlagEscalationService } from '../requests/flag-escalation.service';
 
 type Actor = { id: string; role: string };
 
@@ -31,6 +32,7 @@ export class ManagerPeopleService {
     private readonly plan: ManagerPlanService,
     private readonly days: AttendanceDaysService,
     private readonly leave: LeaveService,
+    private readonly escalation: FlagEscalationService,
   ) {}
 
   private monthRange(now: Date) {
@@ -107,7 +109,9 @@ export class ManagerPeopleService {
         this.plan.attendanceTotals(ids, m.from, now, now),
         this.plan.attendanceTotals(ids, week.from, week.to, now),
         this.requestStats(lead.id, now, ids),
-        this.prisma.reviewFlag.count({ where: { status: 'open', raisedForStaffId: { in: ids } } }),
+        // 14 Dec 2026 (QA BUG-MGR-03): the same money/bypass kind exclusion the Command Center and
+        // the Flags page use (FlagEscalationService), never this team's own raw count of every kind.
+        this.escalation.countForPeople(actor, ids, 'open'),
       ]);
       const placed = forecast(counts.placed, targets.placed, m);
       cards.push({
@@ -344,7 +348,9 @@ export class ManagerPeopleService {
       lateMinutes: att.lateMinutes,
       lostSeconds: att.lostSeconds,
       leaveLeft: { casual: bal.casual.left, emergency: bal.emergency.left },
-      registerToPay: outOfHundred(c.paid, c.registered),
+      // QA BUG-MGR-02 (14 Dec 2026): registeredAndPaid is bound to this same registered-in-month
+      // cohort, never periodCounts.paid's independent guaranteeStartsAt cohort (see work-credit.ts).
+      registerToPay: outOfHundred(c.registeredAndPaid, c.registered),
       targets,
       attendance: dayRows
         .filter((d) => !['weekly_off', 'holiday'].includes(d.dayType))

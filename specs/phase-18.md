@@ -1,5 +1,7 @@
 # Phase 18 — Money Going Out
 
+> **Removed 15 Dec 2026 (owner): the joining reward.** What this spec says about a joining reward is history and is not built any more; do not rebuild it. The referral partner reward is separate and stays.
+
 **Goal:** every rupee Laboura pays out — ₹499 refunds, business fee refunds, referral ₹200s and joining rewards — is approved by the CEO or Finance, sent by UPI from the company account by a person, and recorded with its UTR. It goes only to a payout account the receiver entered **on their own phone**, after a 48-hour wait if they changed it, and only after Finance has seen that the name the UPI app shows matches the receiver. Nothing leaves Laboura automatically.
 
 **Why this is next:** step 9 of the build order in `specs/data-design.md` §16 (`PayoutAccount`, the money-out half of §10). Master Guide: "Referral partners → Bank and UPI details", "Money rules at a glance", "How money is collected (decided 2 Nov)".

@@ -17,6 +17,7 @@ import { bizAutoEn } from './bizAuto.en';
 import { leave3DecEn } from './leave3Dec.en';
 import { ivChange4DecEn } from './ivChange4Dec.en';
 import { hitRemoval5DecEn } from './hitRemoval5Dec.en';
+import { noCodeProofEn } from './noCodeProof.en';
 /**
  * English — the only language of Laboura Field (Master Guide rev 193). Keys are grouped by the
  * screen that owns them: `fa03.*` belongs to FA03-Home, and so on. Shared
@@ -45,6 +46,7 @@ export const en = {
   ...leave3DecEn,
   ...ivChange4DecEn,
   ...hitRemoval5DecEn,
+  ...noCodeProofEn,
   'common.appName': 'Laboura Field',
   'common.brand': 'Laboura',
   'common.logoHome': 'Laboura — go to Home',
@@ -72,6 +74,14 @@ export const en = {
   'common.error': 'Something went wrong. Please try again.',
   'common.networkError': 'Could not reach Laboura. Check the signal and try again.',
   'common.empty': 'Nothing here yet.',
+  // Field QA pass, 14 Dec 2026: a step opened with no visit open for this agent (a stale
+  // tab, a shared link, or the back button after the visit closed) said "Something went
+  // wrong" — now it says plainly what happened, with a way back.
+  'common.noVisitOpen': 'No visit is open. Start a visit from Today or a business page.',
+  'common.backToToday': 'Back to Today',
+  // The same pass: a call or booking step opened with no vacancy, candidate or business in
+  // the link spun on "Loading…" forever instead of saying so.
+  'common.pickBusinessFirst': 'Pick a business first, from Today or My businesses.',
   'common.comingSoon': 'Coming soon',
   'common.placeholderValue': '—',
   'common.notAvailableYet': 'Not counted yet — these numbers arrive with the visit screens.',

@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useI18n, type MessageKey } from '@/i18n';
-import { Banner, Button, Card, Emoji, EmptyState, ErrorState, IconTile, ListRow, LoadingState, Screen, StatusChip, Text, SendLinkButtons, type SendChannel } from '@/components';
+import { Banner, Button, Card, Emoji, ErrorState, IconTile, ListRow, LoadingState, Screen, StatusChip, Text, SendLinkButtons, type SendChannel } from '@/components';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { errorCode, inShortText, type AgreementStatus } from '@/api/endpoints';
@@ -13,6 +13,7 @@ import { routes } from '@/navigation/routes';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { FinishLaterButton } from '../_visits/FinishLater';
+import { NoVisitOpenState } from '../_visits/NoVisitOpenState';
 import { StepHeader } from '../_visits/StepHeader';
 import { Script } from '../_selling';
 import { OwnerPhotosCard } from './OwnerPhotosCard';
@@ -60,7 +61,7 @@ export default function AgreementScreen() {
         {/* Straight after a verification visit that made him the account agent (server: becameAccountAgent). */}
         {params.accountAgent === 'new' ? <Banner tone="ok" message={t('fa06b.accountAgent')} testID="fa07b-account-agent" /> : null}
         {!businessId ? (
-          <EmptyState message={t('common.error')} />
+          <NoVisitOpenState />
         ) : q.isPending ? (
           <LoadingState />
         ) : q.isError ? (

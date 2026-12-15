@@ -26,7 +26,7 @@ export type RequestKind = 'leave' | 'correction';
 type AnyRequest = LeaveRequest | AttendanceCorrection;
 
 const AGENT_ROLES = ['call_agent', 'field_agent'];
-const OUTGOING_PAYMENT_TYPES = ['refund', 'referral_payout', 'joining_reward', 'duplicate_refund'];
+const OUTGOING_PAYMENT_TYPES = ['refund', 'referral_payout', 'duplicate_refund'];
 const DAY_MS = 24 * 3600 * 1000;
 /** A system problem older than this without approval is left to the attendance reports. */
 const SYSTEM_PROBLEM_LOOKBACK_DAYS = 31;

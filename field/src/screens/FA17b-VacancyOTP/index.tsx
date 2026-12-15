@@ -15,8 +15,10 @@ import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
 import { ErrorBanner, formatRupees, Note, QueryView, useParam, UserFacingError, vacancyShiftText } from '../_selling';
 import { OtpStep } from '../_selling/OtpStep';
+import { useNoCodeProof } from '@/api/serverFeatures';
 import { roleKey } from '../FA18-CallOwner';
 import { VacancyEdit } from './VacancyEdit';
+import { VacancyCallConfirm } from './VacancyCallConfirm';
 
 /** While the vacancy waits for the owner, look again this often (he may confirm from the SMS link). */
 export const VACANCY_POLL_MS = 4000;
@@ -121,6 +123,8 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
   const { selling, redesign } = useEndpoints();
   const queue = useOfflineQueue();
   const client = useQueryClient();
+  // NO_CODE_PROOF (13 Dec 2026): the owner confirms on the agent's own recorded call, with a note.
+  const noCode = useNoCodeProof('vacancy');
   const [told, setTold] = useState(false);
   // 1 Dec (owner): below the legal minimum, the owner himself ticks on this phone before the code confirms.
   const [ownerAccepts, setOwnerAccepts] = useState(false);
@@ -231,6 +235,18 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
               <Checkbox label={t('fa17.ownerAccepts')} checked={ownerAccepts} onChange={setOwnerAccepts} testID="vacancy-owner-accepts" />
             </>
           ) : null}
+          {noCode ? (
+            <VacancyCallConfirm
+              vacancyId={id}
+              details={details}
+              acceptBelowMinimum={needsAccept ? ownerAccepts : undefined}
+              onBlocked={() => (needsAccept && !ownerAccepts ? t('fa17.ownerAcceptsFirst') : null)}
+              onDone={async () => {
+                await client.invalidateQueries({ queryKey: ['selling'] });
+                await client.invalidateQueries({ queryKey: ['field-work'] });
+              }}
+            />
+          ) : (
           <OtpStep
             key={initial?.otpRequestId ?? 'none'}
             testID="vacancy-otp"
@@ -246,7 +262,8 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
               await client.invalidateQueries({ queryKey: ['field-work'] });
             }}
           />
-          <Note>{t('fa17b.notHere')}</Note>
+          )}
+          {noCode ? null : <Note>{t('fa17b.notHere')}</Note>}
           {isWaiting(status) ? <Note testID="vacancy-watching">{t('fa17b.watching')}</Note> : null}
           <SendLinkButtons
             label={link.isSuccess ? t('fa17b.linkSent', { last4: link.data.sentToLast4 }) : t('fa17b.sendLink')}

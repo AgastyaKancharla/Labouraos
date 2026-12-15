@@ -17,6 +17,7 @@
     "break-glass:ceo": "sh scripts/break-glass-ceo.sh",
     "backfill:pay-page-tokens": "sh scripts/backfill-pay-page-tokens.sh",
     "clear:test-data": "sh scripts/clear-test-data.sh",
+    "reset:to-ceo": "sh scripts/reset-to-ceo-only.sh",
     "whatsapp:sheet": "ts-node src/scripts/whatsapp-sheet.ts",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
     "test": "jest --runInBand",

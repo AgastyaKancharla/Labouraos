@@ -18,10 +18,12 @@ export interface HrPeopleResponse {
 export interface HrChecklistItem {
   key: string;
   label: string;
-  group: 'identity' | 'education' | 'agreements';
+  group: 'identity' | 'education' | 'statutory' | 'agreements';
   source: 'document' | 'profile';
   required: boolean;
   hasExpiry: boolean;
+  /** A short line shown where the paper is uploaded (the PF forms: cover the Aadhaar number). */
+  hint?: string | null;
   state: 'done' | 'missing' | 'rejected' | 'not_needed';
   status: string | null;
   note: string | null;
@@ -51,9 +53,39 @@ export interface HrProfile {
   pan: { set: boolean; last4: string | null };
   address: { set: boolean };
   emergencyContact: { set: boolean; phoneLast4: string | null };
+  // Pre-joining details (15 Dec 2026). The personal ones are only "set"; "Show" opens one at a time.
+  gender?: string | null;
+  fatherSpouseName?: { set: boolean };
+  personalEmail?: { set: boolean; masked: string | null };
+  permanentAddress?: { set: boolean; sameAsCurrent: boolean };
+  educationLevel?: string | null;
+  educationYear?: number | null;
+  /** The last monthly pay is in each line for the CEO only. */
+  previousJobs?: PreviousJob[];
+  previousUan?: string | null;
+  pfNominees?: { set: boolean; count: number };
+  gratuityNominees?: { set: boolean; count: number };
+  esiFamily?: { set: boolean; count: number };
+  taxRegime?: string | null;
+}
+
+export interface PreviousJob {
+  company: string;
+  role: string;
+  from: string;
+  to: string;
+  lastMonthlyPayPaise?: number | null;
+}
+export interface Nominee {
+  name: string;
+  relation: string;
+  dateOfBirth: string;
+  sharePercent?: number;
 }
 
 export interface HrPersonResponse {
+  /** The joiner request that made this person's record (for "New temporary password"); null when they did not come through New joiners. */
+  joiner?: { id: string; waitingForFirstSignIn: boolean } | null;
   staff: { id: string; code: string; name: string; role: string; status: string; email: string | null; city: string; isIntern: boolean; joinedOn: string | null; reportsToName: string | null; teamLeadName: string | null };
   profile: HrProfile;
   /** Whether she declared menstrual leave (never when by whom or why; HR and the CEO only). */
@@ -63,6 +95,8 @@ export interface HrPersonResponse {
   joiningFile: { items: HrChecklistItem[]; requiredCount: number; requiredDone: number };
 }
 
+// BUG-HR-04: every HR-managed role belongs here, including one with no joining-file column of its own
+// (quality_auditor) — this list feeds the People screen's Role filter.
 export const ROLE_NAME: Record<string, string> = {
   manager: 'Manager',
   team_lead: 'Team lead',
@@ -70,6 +104,7 @@ export const ROLE_NAME: Record<string, string> = {
   hr: 'HR',
   call_agent: 'Call agent',
   field_agent: 'Field agent',
+  quality_auditor: 'Quality auditor',
 };
 
 export const STATUS_NAME: Record<string, string> = {

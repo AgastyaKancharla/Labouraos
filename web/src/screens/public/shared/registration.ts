@@ -3,6 +3,7 @@ import { useCallback, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { registrationApi, type RegistrationOpen, type RegistrationStep } from './api';
+import { gatePollInterval, PAGE_PASS_REQUEST_ID, pagePass } from './pageGate';
 import { tabMemory } from './ui';
 
 /**
@@ -15,9 +16,13 @@ const otpKey = (token: string) => `laboura_reg_otp:${token}`;
 export const paidTappedKey = (token: string) => `laboura_reg_paid_tapped:${token}`;
 
 export const registrationSession = {
-  requestId: (token: string) => tabMemory.get(otpKey(token)),
+  // NO_CODE_PROOF: with the page open by a page pass there is no code request; steps get a stand-in id.
+  requestId: (token: string) => tabMemory.get(otpKey(token)) ?? (pagePass.isOpen(token) ? PAGE_PASS_REQUEST_ID : null),
   save: (token: string, requestId: string) => tabMemory.set(otpKey(token), requestId),
-  clear: (token: string) => tabMemory.remove(otpKey(token)),
+  clear: (token: string) => {
+    tabMemory.remove(otpKey(token));
+    pagePass.setOpen(token, false);
+  },
 };
 
 /** Rev 211 (25 Nov): Consent → Selfie → Payment → ID check. */
@@ -48,7 +53,8 @@ export function useRegistrationStatus(token: string, options: { poll?: boolean }
     queryKey: ['registration', token, requestId],
     queryFn: () => registrationApi.status(token, requestId),
     enabled: Boolean(token),
-    refetchInterval: options.poll ? 10_000 : false,
+    // NO_CODE_PROOF: while the page waits for the WhatsApp Hi it asks again every 5 seconds.
+    refetchInterval: (q) => gatePollInterval(q.state.data) || (options.poll ? 10_000 : false),
     staleTime: 0,
   });
   return { ...query, requestId };
@@ -73,10 +79,13 @@ export function useStepGuard(step: RegistrationStep, options: { poll?: boolean }
   const navigate = useNavigate();
   const to = useScreenPath();
   const data = query.data;
+  // NO_CODE_PROOF: an open page by page pass has no code request; the stand-in id is what steps send.
+  // This also covers the first answer (before the saved "open" flag is read again on the next render).
+  const effectiveRequestId = query.requestId ?? (data?.pageGate?.state === 'open' ? PAGE_PASS_REQUEST_ID : null);
 
   useEffect(() => {
     if (!data) return;
-    if (data.otpRequired || !query.requestId) {
+    if (data.otpRequired || !effectiveRequestId) {
       registrationSession.clear(token);
       navigate(to('P00-Open', { token }), { replace: true });
       return;
@@ -90,7 +99,7 @@ export function useStepGuard(step: RegistrationStep, options: { poll?: boolean }
     if (target !== step && !(step === 'id_check' && data.stopped === 'under_18')) {
       navigate(to(STEP_SCREEN[target], { token }), { replace: true });
     }
-  }, [data, navigate, query.requestId, step, to, token]);
+  }, [data, navigate, effectiveRequestId, step, to, token]);
 
   const backToStart = useCallback(() => {
     registrationSession.clear(token);
@@ -100,7 +109,7 @@ export function useStepGuard(step: RegistrationStep, options: { poll?: boolean }
   const open = data && !data.otpRequired && data.reconsent?.needsReconsent ? undefined : data && !data.otpRequired && targetStep(data) === step ? data : data && !data.otpRequired && step === 'id_check' && data.stopped ? data : undefined;
   return {
     token,
-    requestId: query.requestId ?? '',
+    requestId: effectiveRequestId ?? '',
     status: open,
     query,
     backToStart,

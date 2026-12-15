@@ -135,6 +135,7 @@ describe('Call tab (dial pad, recent calls, team)', () => {
     expect(names).not.toContain(agent.id);
     expect(res.body.find((m: { id: string }) => m.id === lead.id)).toMatchObject({ extension: '102', role: 'team_lead' });
     // Nothing that looks like a phone number leaves the server.
-    expect(JSON.stringify(res.body)).not.toMatch(/\d{10}/);
+    // (Ids are random UUIDs and can hold ten digits in a row by chance, so they are left out of the check.)
+    expect(JSON.stringify(res.body, (key, value) => (key === 'id' ? undefined : value))).not.toMatch(/\d{10}/);
   });
 });

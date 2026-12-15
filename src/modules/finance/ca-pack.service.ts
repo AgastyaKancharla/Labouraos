@@ -19,7 +19,7 @@ export const CA_PACK_AUDIT_ENTITY = 'ca_pack';
 
 const MONEY_IN_TYPES = ['activation', 'reactivation', 'placement_fee', 'replacement_upgrade', 'first_hire_fee', 'guarantee_upgrade', 'bypass_charge'];
 const REFUND_TYPES = ['refund', 'duplicate_refund'];
-const PAYOUT_TYPES = ['referral_payout', 'joining_reward'];
+const PAYOUT_TYPES = ['referral_payout'];
 const SAC_ON_INVOICE = '9985';
 
 export type CaPackFile = 'invoices-register' | 'receipts' | 'refunds' | 'payouts' | 'invoices-zip';
@@ -294,7 +294,7 @@ export class CaPackService {
     });
     const header = ['Date paid', 'Payment code', 'What', 'Paid to', 'Placement', 'Amount (Rs)', 'Bank UTR'];
     const lines = payouts.map((p) => [
-      istDay(p.paidAt!), p.code, p.type === 'referral_payout' ? 'Referral payout' : 'Joining reward',
+      istDay(p.paidAt!), p.code, 'Referral payout',
       p.referral ? `${p.referral.code} ${p.referral.name}` : `${p.jobSeeker?.code ?? ''} ${p.jobSeeker?.name ?? ''}`.trim(), p.placement?.code ?? '', rupees(p.amount), p.bankUtr ?? '',
     ] as CsvValue[]);
     const total = payouts.reduce((s, p) => s + p.amount, 0);

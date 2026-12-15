@@ -12,6 +12,7 @@ import { referralTermsEn } from './referralTerms';
 import { legalEn } from './legal';
 import { referralPartnerEn } from './referralPartner';
 import { payoutEn } from './payout';
+import { noCodeProofLinksEn } from './noCodeProofLinks';
 import { staffPhotoEn } from './staffPhoto';
 import { appSignupsEn } from './appSignups';
 
@@ -28,6 +29,7 @@ import { myQualityEn } from '../screens/call-agent/_quality/i18n';
 import { statementEn } from './statement';
 import { interviewChangeEn } from './interviewChange';
 import { hitRemovalEn } from './hitRemoval';
+import { noCodeProofOfficeEn } from './noCodeProofOffice';
 export const en = {
   "app.name": "Laboura",
   "common.loading": "Loading…",
@@ -416,6 +418,8 @@ export const en = {
   "form.money.perDay": "per day",
   "form.money.period": "Paid",
   "form.money.invalid": "Enter an amount in rupees, like 15,000.",
+  "form.money.negative": "Amount must be more than ₹0.",
+  "form.money.zero": "Enter an amount more than ₹0.",
   "form.date.underage": "Must be 18 or older.",
   "form.select.placeholder": "Choose…",
   "auth.signIn.title": "Staff sign in",
@@ -484,7 +488,7 @@ export const en = {
   "cc.atRisk": "at risk if not resolved",
   "cc.payoutsDue": "Payouts due",
   "cc.failed": "{count} failed",
-  "cc.payoutsDetail": "{count} referral payouts and joining rewards",
+  "cc.payoutsDetail": "{count} referral payouts",
   "cc.payoutsRule": "Released by the CEO or Finance",
   "cc.gst": "GST collected",
   "cc.toRemit": "To remit",
@@ -765,12 +769,14 @@ export const en = {
   ...registrationEn,
   ...interviewChangeEn,
   ...hitRemovalEn,
+  ...noCodeProofOfficeEn,
   ...bizAutoEn,
   ...staffAccessEn,
   ...referralTermsEn,
   ...legalEn,
   ...referralPartnerEn,
   ...payoutEn,
+  ...noCodeProofLinksEn,
   ...aadhaarQrEn,
   ...staffPhotoEn,
   ...appSignupsEn,

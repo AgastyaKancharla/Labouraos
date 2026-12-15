@@ -33,13 +33,19 @@ export default function HrCandidates() {
   const list = useQuery({ queryKey: ['hr', 'candidates', { stage, q }], queryFn: () => api.get<{ rows: HrCandidateRow[] }>('/hr/hiring/candidates', { query: { stage: stage || undefined, q: q.trim() || undefined } }) });
   const openings = useQuery({ queryKey: ['hr', 'openings'], queryFn: () => api.get<{ rows: HrOpeningRow[] }>('/hr/hiring/openings', { query: { status: 'approved' } }) });
   const phoneDigits = mobileDigits(form.phone);
-  /** A soft warning only: the same number on the same opening is shown, never blocked (one person may apply for another role). */
+  /**
+   * An early hint, before the rest of the form is filled: who already has this number on the same opening.
+   * The server checks the same thing again on submit and refuses a duplicate (BUG-HR-01) — this is only
+   * here so HR sees it sooner, not the only thing stopping it.
+   */
   const phoneCheck = useQuery({
     queryKey: ['hr', 'phone-check', phoneDigits, form.openingId],
     queryFn: () => api.post<{ matches: HrPhoneMatch[] }>('/hr/hiring/candidates/phone-check', { phone: phoneDigits, openingId: form.openingId || undefined }),
     enabled: phoneDigits !== null,
   });
   const samePhone = phoneDigits ? (phoneCheck.data?.matches ?? []) : [];
+  /** Set when the server itself refused the submit as a duplicate (BUG-HR-01): shown with a link to the existing candidate. */
+  const [duplicate, setDuplicate] = useState<{ id: string; name: string; stage: string } | null>(null);
   const onError = (e: unknown) => toast.error(e instanceof ApiError ? e.message : 'Could not save');
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['hr'] });
   const add = useMutation({
@@ -47,9 +53,20 @@ export default function HrCandidates() {
     onSuccess: () => {
       toast.success('Candidate added');
       setForm({ ...form, name: '', phone: '' });
+      setDuplicate(null);
       refresh();
     },
-    onError,
+    onError: (e: unknown) => {
+      const details = e instanceof ApiError && e.details && typeof e.details === 'object' ? (e.details as Record<string, unknown>) : null;
+      const existingId = details?.existingCandidateId;
+      const existingName = details?.existingCandidateName;
+      const existingStage = details?.existingCandidateStage;
+      if (typeof existingId === 'string' && typeof existingName === 'string' && typeof existingStage === 'string') {
+        setDuplicate({ id: existingId, name: existingName, stage: existingStage });
+        return;
+      }
+      onError(e);
+    },
   });
   const move = useMutation({
     mutationFn: ({ id, body }: { id: string; body: Record<string, unknown> }) => api.put(`/hr/hiring/candidates/${id}/stage`, body),
@@ -82,9 +99,9 @@ export default function HrCandidates() {
   };
   /** What to do next for a person who accepted the offer: the right place, or the right person, for this role. */
   const loginHint = (r: HrCandidateRow) => {
-    if (r.possibleLogin) return `A login for this name already exists (${r.possibleLogin.code}). Check it is the same person before making another one.`;
-    if (!mayMakeJoinerRole(r.role, isCeo)) return 'The CEO makes this login. HR and CEO logins are made by the CEO.';
-    return <Link to={to('HR-Joiners')}>Make the login on New joiners</Link>;
+    if (r.possibleLogin) return `An employee record for this name already exists (${r.possibleLogin.code}). Check it is the same person before making another one.`;
+    if (!mayMakeJoinerRole(r.role, isCeo)) return 'The CEO makes this employee record. HR and CEO records are made by the CEO.';
+    return <Link to={to('HR-Joiners')}>Make the employee record on New joiners</Link>;
   };
   const columns: Column<HrCandidateRow>[] = [
     { key: 'name', header: 'Name', sortValue: (r) => r.name, cell: (r) => (
@@ -130,22 +147,28 @@ export default function HrCandidates() {
             add.mutate();
           }}
         >
-          <TextField label="Name" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
+          <TextField label="Name" value={form.name} onChange={(v) => { setForm({ ...form, name: v }); setDuplicate(null); }} />
           <SelectField label="Applying for" value={form.role} onChange={(v) => setForm({ ...form, role: v, track: v === 'call_agent' ? form.track : '' })} options={Object.entries(HIRING_ROLE_NAME).map(([value, label]) => ({ value, label }))} />
           {form.role === 'call_agent' ? <SelectField label="Track" value={form.track} onChange={(v) => setForm({ ...form, track: v })} placeholder="Not set (general interview)" options={Object.entries(CALL_TRACK_NAME).map(([value, label]) => ({ value, label }))} hint="Picks the interview kit. Field agents always have one." /> : null}
           <SelectField label="Source" value={form.source} onChange={(v) => setForm({ ...form, source: v })} options={Object.entries(SOURCE_NAME).map(([value, label]) => ({ value, label }))} />
-          <TextField label="Mobile number" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} inputMode="tel" />
+          <TextField label="Mobile number" value={form.phone} onChange={(v) => { setForm({ ...form, phone: v }); setDuplicate(null); }} inputMode="tel" />
           {samePhone.length ? (
             <p role="alert">
-              {`This number is already on this opening: ${samePhone.map((m) => `${m.name} (${STAGE_NAME[m.stage] ?? m.stage})`).join(', ')}. You can still add it if this is a different person or role.`}
+              {`This number is already a candidate on this opening: ${samePhone.map((m) => `${m.name} (${STAGE_NAME[m.stage] ?? m.stage})`).join(', ')}. Open their page instead of adding them again, or choose a different opening if this is a different role.`}
             </p>
           ) : null}
-          <SelectField label="Opening" value={form.openingId} onChange={(v) => setForm({ ...form, openingId: v })} placeholder="None" options={(openings.data?.rows ?? []).map((o) => ({ value: o.id, label: `${HIRING_ROLE_NAME[o.role] ?? o.role} · ${o.headcount} needed` }))} />
+          {duplicate ? (
+            <p role="alert">
+              {`This mobile number is already a candidate: ${duplicate.name}, stage ${STAGE_NAME[duplicate.stage] ?? duplicate.stage}. `}
+              <Link to={to('HR-Candidate', { id: duplicate.id })}>Open it</Link>
+            </p>
+          ) : null}
+          <SelectField label="Opening" value={form.openingId} onChange={(v) => { setForm({ ...form, openingId: v }); setDuplicate(null); }} placeholder="None" options={(openings.data?.rows ?? []).map((o) => ({ value: o.id, label: `${HIRING_ROLE_NAME[o.role] ?? o.role} · ${o.headcount} needed` }))} />
           <p>If the candidate has not agreed yet, you can add them now and record their consent later from their page.</p>
           <label>
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> The candidate agreed that Laboura may keep these details for hiring
           </label>
-          <Button type="submit" disabled={add.isPending}>
+          <Button type="submit" disabled={add.isPending || samePhone.length > 0}>
             Add candidate
           </Button>
         </form>

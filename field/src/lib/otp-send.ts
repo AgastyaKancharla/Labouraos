@@ -37,3 +37,42 @@ export function duplicateMessage(
     outcome.type === 'business' ? 'otp.alreadyRegistered.business' : outcome.type === 'referral' ? 'otp.alreadyRegistered.referral' : outcome.type === 'job_seeker' ? 'otp.alreadyRegistered.jobSeeker' : 'otp.alreadyRegistered.record';
   return t(key, { code: outcome.code });
 }
+
+/**
+ * NO_CODE_PROOF (13 Dec 2026): a number proved by a WhatsApp "Hi" has no code request. The forms keep
+ * a marker where they kept `otpRequestId` ("proof:whatsapp_inbound"), so "checked" reads the same;
+ * when the form is saved the marker becomes `proofMethod` and no `otpRequestId` goes. The server
+ * checks the proof again itself (it never trusts the screen). A real request id never starts "proof:".
+ */
+export const PROOF_REQUEST_PREFIX = 'proof:';
+export type ProofKind = 'whatsapp_inbound' | 'recorded_call';
+
+export function proofRequestId(kind: ProofKind): string {
+  return `${PROOF_REQUEST_PREFIX}${kind}`;
+}
+
+export function isProofRequestId(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith(PROOF_REQUEST_PREFIX);
+}
+
+function proofKindOf(value: string): ProofKind | null {
+  const kind = value.slice(PROOF_REQUEST_PREFIX.length);
+  return kind === 'whatsapp_inbound' || kind === 'recorded_call' ? kind : null;
+}
+
+/** Turns a proof marker in `otpRequestId` into `proofMethod` (also inside `branches`). Anything else is returned as it is. */
+export function withProofBody(body: Record<string, unknown>): Record<string, unknown> {
+  const swap = (row: Record<string, unknown>): Record<string, unknown> => {
+    const id = row.otpRequestId;
+    if (!isProofRequestId(id)) return row;
+    const kind = proofKindOf(id);
+    const rest: Record<string, unknown> = { ...row };
+    delete rest.otpRequestId;
+    if (kind) rest.proofMethod = kind;
+    return rest;
+  };
+  const top = swap(body);
+  const branches = top.branches;
+  if (!Array.isArray(branches)) return top;
+  return { ...top, branches: branches.map((b) => (b && typeof b === 'object' ? swap(b as Record<string, unknown>) : b)) };
+}

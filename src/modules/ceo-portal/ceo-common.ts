@@ -13,7 +13,7 @@ const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
 export const RECEIVED_STATUSES = ['succeeded', 'completed'];
 /** Money going out that is owed but not yet paid. */
 export const PAYOUT_DUE_STATUSES = ['pending', 'approved', 'processing'];
-export const PAYOUT_TYPES = ['referral_payout', 'joining_reward'];
+export const PAYOUT_TYPES = ['referral_payout'];
 export const REFUND_TYPES = ['refund', 'duplicate_refund'];
 
 /**

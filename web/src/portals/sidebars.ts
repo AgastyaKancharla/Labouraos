@@ -40,7 +40,6 @@ export const ceoSidebar: SidebarConfig = {
       label: 'navSection.operations',
       items: [
         { screen: 'C-CallCenter', label: 'nav.callCenter', icon: 'callCenter', badge: { tone: 'gold', source: 'callbacks-waiting' } },
-        { screen: 'CA19-Call', label: 'nav.call', icon: 'callCenter' },
         { screen: 'CA18-WhatsApp', label: 'screen.CA18-WhatsApp', icon: 'chat', badge: { tone: 'tomato', source: 'whatsapp-waiting' } },
         { screen: 'C-FieldOps', label: 'nav.fieldOps', icon: 'fieldOps' },
         { screen: 'C-Team-Attendance', label: 'nav.attendance', icon: 'attendance' },

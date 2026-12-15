@@ -238,6 +238,27 @@ describe('Phase 6.5 Task 5: Health Check & Readiness Probe Split', () => {
       }
     });
 
+    it('carries the "TEST SITE" notice (Laboura Field banner, field QA pass, 14 Dec 2026) only on the test setup', async () => {
+      const saved = { setup: process.env.LABOURA_SETUP, whatsapp: process.env.WHATSAPP_PROVIDER_MODE };
+      try {
+        delete process.env.LABOURA_SETUP;
+        const live = await request(app.getHttpServer()).get('/health');
+        expect(live.status).toBe(200);
+        expect(live.body.testSite).toBeUndefined();
+
+        process.env.LABOURA_SETUP = 'test';
+        delete process.env.WHATSAPP_PROVIDER_MODE;
+        const test = await request(app.getHttpServer()).get('/health');
+        expect(test.status).toBe(200);
+        expect(test.body.testSite).toEqual({ level: 'pretend', text: 'TEST SITE — no real messages or calls.' });
+      } finally {
+        if (saved.setup === undefined) delete process.env.LABOURA_SETUP;
+        else process.env.LABOURA_SETUP = saved.setup;
+        if (saved.whatsapp === undefined) delete process.env.WHATSAPP_PROVIDER_MODE;
+        else process.env.WHATSAPP_PROVIDER_MODE = saved.whatsapp;
+      }
+    });
+
     it('GET /health/ready returns 200 when dependencies answer over HTTP', async () => {
       const svc = app.get(HealthService);
       jest.spyOn(svc, 'checkDatabase').mockResolvedValue({ healthy: true });

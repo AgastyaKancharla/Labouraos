@@ -26,7 +26,7 @@ export default function HrLetters() {
       cell: (r) =>
         r.issuableVersion === null ? <StatusPill tone="warn">Draft: waiting for the CEO</StatusPill> : <StatusPill tone="good">Approved · version {r.issuableVersion}</StatusPill>,
     },
-    { key: 'who', header: 'Made by', cell: (r) => (r.needsMoney ? 'The CEO (it carries pay)' : 'HR') },
+    { key: 'who', header: 'Made by', cell: (r) => (r.needsMoney && !['offer_letter', 'appointment_letter'].includes(r.key) ? 'The CEO (it carries pay)' : 'HR') },
   ];
   return (
     <div className="lb-page">

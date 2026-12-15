@@ -120,7 +120,7 @@ export const placement = (over: Partial<PlacementView> = {}): PlacementView => (
   trade: 'Cook', totalPaise: 1003000, paidAt: null, paymentStatus: 'pending', paymentConfirmedAt: null,
   joiningDate: '2026-11-16T00:00:00.000Z', joinedDate: null, joiningNoShowReportedAt: null, invoiceCode: null,
   workerCall: null, ownerCall: null,
-  comingUp: { dayCheckIn7: '2026-11-23T00:00:00.000Z', dayCheckIn30: '2026-12-16T00:00:00.000Z', joiningRewardAfterDays: 30, completesAt: '2027-01-15T00:00:00.000Z' },
+  comingUp: { dayCheckIn7: '2026-11-23T00:00:00.000Z', dayCheckIn30: '2026-12-16T00:00:00.000Z', completesAt: '2027-01-15T00:00:00.000Z' },
   nextVacancies: [{ id: 'vac-2', trade: 'Kitchen helper', headcount: 1 }],
   ...over,
 });

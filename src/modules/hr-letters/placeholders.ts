@@ -41,6 +41,9 @@ export const CATALOGUE: readonly PlaceholderSpec[] = [
   text('employee_name', 'Full name', 'record', 120),
   text('employee_first_name', 'First name', 'record', 60),
   text('employee_code', 'Employee code', 'record', 40),
+  text('employee_address', 'Address', 'record', 400, 'Fill in the Address in the HR profile'),
+  // Yes when the person is a field agent: keeps the field-only lines (travel, petrol, location, licence). From the role, never typed.
+  { key: 'field_role', kind: 'flag', label: 'Field agent', source: 'record' },
   text('designation', 'Designation', 'record', 80, 'Fill in Designation in the HR profile'),
   text('issuer_name', 'Signed by', 'record', 80),
   text('issuer_designation', 'Signed by (designation)', 'record', 80),
@@ -91,6 +94,8 @@ export const CATALOGUE: readonly PlaceholderSpec[] = [
   flag('pay_in_lieu', 'Relieved today with pay in place of notice'),
   // Pay (needsMoney templates only).
   ...PAY_PHASES.flatMap((phase) => PAY_PARTS.map((part) => money(`pay_${phase}_${part}`, `${phase === 'probation' ? 'Probation' : 'Confirmed'} ${part} pay`))),
+  // Field agents' flat monthly petrol allowance: typed with the pay, else the amount the CEO set for the person.
+  money('pay_petrol', 'Petrol allowance a month'),
 ];
 
 const BY_KEY = new Map(CATALOGUE.map((p) => [p.key, p]));

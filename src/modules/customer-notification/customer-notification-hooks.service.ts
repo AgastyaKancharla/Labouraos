@@ -159,19 +159,15 @@ export class CustomerNotificationHooks {
       const referralId = payment.referralId ?? (payment.subjectType === 'referral' ? payment.subjectId : null);
       return referralId ? { payment, target: { referralId }, kind: 'payout' as const } : null;
     }
-    if (payment.type === 'joining_reward') {
-      const jobSeekerId = payment.jobSeekerId ?? (payment.subjectType === 'job_seeker' ? payment.subjectId : null);
-      return jobSeekerId ? { payment, target: { jobSeekerId }, kind: 'reward' as const } : null;
-    }
     return null;
   }
 
-  /** PaymentService.approvePayment: a refund, referral payout or joining reward is approved by CEO or Finance. */
+  /** PaymentService.approvePayment: a refund or referral payout is approved by CEO or Finance. */
   async paymentApproved(paymentId: string): Promise<void> {
     await this.safely('payment_approved', async () => {
       const found = await this.payee(paymentId);
       if (!found || found.payment.status !== 'approved') return;
-      const kind = found.kind === 'refund' ? 'refund_approved' : found.kind === 'payout' ? 'payout_approved' : 'reward_approved';
+      const kind = found.kind === 'refund' ? 'refund_approved' : 'payout_approved';
       await this.notifications.notify(found.target, kind, {}, { dedupeKey: `${kind}:${paymentId}` });
     });
   }
@@ -181,7 +177,7 @@ export class CustomerNotificationHooks {
     await this.safely('payment_paid', async () => {
       const found = await this.payee(paymentId);
       if (!found || found.payment.status !== 'succeeded') return;
-      const kind = found.kind === 'refund' ? 'refund_paid' : found.kind === 'payout' ? 'payout_paid' : 'reward_paid';
+      const kind = found.kind === 'refund' ? 'refund_paid' : 'payout_paid';
       await this.notifications.notify(found.target, kind, {}, { dedupeKey: `${kind}:${paymentId}` });
     });
   }

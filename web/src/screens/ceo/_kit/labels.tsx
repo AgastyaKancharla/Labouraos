@@ -90,7 +90,6 @@ export const PAYMENT_TYPE: Record<string, string> = {
   refund: 'Refund',
   duplicate_refund: 'Duplicate payment refund',
   referral_payout: 'Referral payout',
-  joining_reward: 'Joining reward',
 };
 
 /** How money came in (Payment.method), as the books' "Paid by" says it: a ₹499 recorded outside the app keeps its own way. */

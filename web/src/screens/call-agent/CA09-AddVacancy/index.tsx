@@ -13,8 +13,8 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
-import { WhenSmsCodes } from '../../../lib/api/serverFeatures';
-import { formatDateTimeIST, istDateKey } from '../../../lib/format/date';
+import { useNoCodeProof, WhenSmsCodes } from '../../../lib/api/serverFeatures';
+import { formatDateIST, formatDateTimeIST, istDateKey, istStartOfDay } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useClock, useNow } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -59,7 +59,9 @@ const VACANCY_FIELD_NAMES: Record<string, MessageKey> = {
   business: 'reg.vac.business',
   trade: 'reg.vac.trade',
   salaryMin: 'reg.vac.salaryFromMonth',
-  salaryOrder: 'reg.vac.salaryTo',
+  // BUG-CA-01: named like the job seeker form's own "Still needed" list, which
+  // names this same problem with the clear sentence, not just the field label.
+  salaryOrder: 'reg.err.salaryOrder',
   ownerTold: 'reg.legal.tick',
   shift: 'reg.vac.shiftPick',
   startsAt: 'reg.vac.starts',
@@ -71,6 +73,29 @@ const VACANCY_FIELD_NAMES: Record<string, MessageKey> = {
   slot: 'reg.vac.slotFrom',
   genderReason: 'reg.vac.genderReason',
 };
+
+/**
+ * BUG-CA-01 (live QA, 2 Dec): a max salary below the min only said "Fill this
+ * in." under the field, same as every other empty field — same clear message
+ * the job seeker form (CA08-Register) already shows for this (`reg.err.salaryOrder`).
+ */
+const VACANCY_ERROR_TEXT: Partial<Record<string, MessageKey>> = {
+  salaryOrder: 'reg.err.salaryOrder',
+};
+
+/**
+ * Join the "Still needed" items the way a sentence reads, never the way a
+ * data list prints: drop any blank item (BUG-CA-01, "Still needed: Salary up
+ * to, …" with a stray "., ") and strip a trailing full stop from an item
+ * before the comma, since `reg.err.salaryOrder` is a full sentence but every
+ * other item here is a bare field name.
+ */
+function joinMissing(items: string[]): string {
+  return items
+    .map((item) => item.trim().replace(/\.+$/, ''))
+    .filter((item) => item.length > 0)
+    .join(', ');
+}
 
 export default function AddVacancy() {
   const t = useT();
@@ -141,7 +166,7 @@ export default function AddVacancy() {
   const legalMinimum = trade?.legalMinimumPaise ?? legalFromApi;
   const aboveMarket = isAboveMarket(trade, form.salaryMinPaise, form.period);
   const errors = vacancyErrors(form, tradeName, belowLegal, Boolean(draftId));
-  const err = (k: string) => (showErrors && errors.includes(k) ? t('reg.err.required') : undefined);
+  const err = (k: string) => (showErrors && errors.includes(k) ? t(VACANCY_ERROR_TEXT[k] ?? 'reg.err.required') : undefined);
 
   const save = useMutation({
     mutationFn: async (): Promise<Saved> => {
@@ -167,7 +192,24 @@ export default function AddVacancy() {
     },
   });
 
-  if (saved) return <ConfirmVacancy vacancy={saved} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} />;
+  if (saved) {
+    // NO_CODE_PROOF: what to read out on the recorded call (the details the owner confirms).
+    const salaryText =
+      form.salaryMinPaise && form.salaryMaxPaise && form.salaryMaxPaise !== form.salaryMinPaise
+        ? `${formatINR(form.salaryMinPaise)} to ${formatINR(form.salaryMaxPaise)}`
+        : form.salaryMinPaise
+          ? formatINR(form.salaryMinPaise)
+          : '';
+    const details = [
+      `${form.headcount || '1'} ${tradeName}`.trim(),
+      salaryText ? `${salaryText} a ${form.period === 'daily' ? 'day' : 'month'}` : '',
+      form.shift,
+      form.startDate ? `starting ${formatDateIST(istStartOfDay(form.startDate))}` : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+    return <ConfirmVacancy vacancy={saved} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} details={details} />;
+  }
   if (draftId && draftVacancy.isLoading) return <div className="reg"><TopBar icon="vacancies" iconTone="gold" title={t('screen.CA09-AddVacancy')} /><SkeletonCard height={400} /></div>;
   if (draftId && draftVacancy.error) {
     return (
@@ -330,7 +372,7 @@ export default function AddVacancy() {
         )}
         {showErrors && errors.length > 0 && (
           <div className="warn" role="alert">
-            {t('reg.missing.title', { list: errors.map((e) => (VACANCY_FIELD_NAMES[e] ? t(VACANCY_FIELD_NAMES[e]) : e)).join(', ') })}
+            {t('reg.missing.title', { list: joinMissing(errors.map((e) => (VACANCY_FIELD_NAMES[e] ? t(VACANCY_FIELD_NAMES[e]) : e))) })}
           </div>
         )}
         <div className="reg-actions">
@@ -494,11 +536,13 @@ function BusinessPicker({ value, onChange, error, locked }: { value: BusinessHit
  * contact person and types what they read out (method code_on_call), or
  * sends a 48-hour link instead (vacancy confirmation endpoints).
  */
-function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy: Saved; businessName: string; canShowCandidates: boolean }) {
+function ConfirmVacancy({ vacancy, businessName, canShowCandidates, details }: { vacancy: Saved; businessName: string; canShowCandidates: boolean; details: string }) {
   const t = useT();
   const to = useScreenPath();
   const toast = useToast();
   const clock = useClock();
+  const noCode = useNoCodeProof('vacancy');
+  const [call, setCall] = useState({ note: '', showErrors: false });
   const [request, setRequest] = useState<{ otpRequestId: string; sentToLast4: string; contactName: string | null; resendAt: number } | null>(null);
   const [code, setCode] = useState('');
   const [confirmed, setConfirmed] = useState<string | null>(null);
@@ -544,6 +588,19 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
     },
     onError: (e) => setError(isApiError(e) || e instanceof Error ? e.message : t('error.server')),
   });
+  // NO_CODE_PROOF: the owner said yes on the agent's own recorded call; the server checks the call and keeps the note.
+  const confirmOnCall = useMutation({
+    mutationFn: () => {
+      if (needsAccept && !acceptBelow) return Promise.reject(new Error(t('reg.vac.acceptBelowFirst')));
+      return api.post(`/vacancies/${vacancy.id}/confirm`, { method: 'recorded_call', note: call.note.trim(), ...(needsAccept ? { acceptBelowMinimum: true } : {}) });
+    },
+    onSuccess: () => {
+      setError(null);
+      setConfirmed('');
+      toast.success(t('reg.vac.confirmedToast', { code: vacancy.code }));
+    },
+    onError: (e) => setError(isApiError(e) || e instanceof Error ? e.message : t('error.server')),
+  });
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS".
   const sendLink = (channel: SendChannel) => api.post<{ expiresAt: string; sentToLast4: string }>(`/vacancies/${vacancy.id}/confirmation-link`, { channel });
   const afterLink = (r: unknown) => {
@@ -565,7 +622,7 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
           </div>
         ) : (
           <>
-            <p className="muted">{t('reg.vac.confirmHelp')}</p>
+            {!noCode && <p className="muted">{t('reg.vac.confirmHelp')}</p>}
             {needsAccept && (
               <div className="warn" role="alert">
                 ⚠ <strong>{t('reg.legal.title')}</strong>
@@ -574,7 +631,45 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates }: { vacancy:
                 </label>
               </div>
             )}
-            {!request ? (
+            {noCode ? (
+              <div className="sec">
+                <h3 className="reg-label">{t('vacProof.title')}</h3>
+                <p className="muted">{t('vacProof.help')}</p>
+                <div className="warn" role="note" aria-label={t('vacProof.script')}>
+                  <strong>{t('vacProof.script')}</strong>
+                  <br />
+                  {t('vacProof.scriptBody', { business: businessName || t('reg.vac.theContact'), details: details || vacancy.code })}
+                </div>
+                <TextField
+                  label={t('vacProof.note')}
+                  hint={t('vacProof.noteHint')}
+                  required
+                  value={call.note}
+                  onChange={(v) => setCall((c) => ({ ...c, note: v }))}
+                  error={call.showErrors && call.note.trim().length < 5 ? t('vacProof.noteTooShort') : undefined}
+                  maxLength={300}
+                />
+                <div className="reg-actions">
+                  <Button
+                    variant="primary"
+                    loading={confirmOnCall.isPending}
+                    onClick={() => {
+                      if (call.note.trim().length < 5) {
+                        setCall((c) => ({ ...c, showErrors: true }));
+                        return;
+                      }
+                      confirmOnCall.mutate();
+                    }}
+                  >
+                    {t('vacProof.save')}
+                  </Button>
+                  <span className="sub">{t('vacProof.needCall')}</span>
+                </div>
+                <div className="reg-actions">
+                  <SendLinkButtons label={t('vacProof.orLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />
+                </div>
+              </div>
+            ) : !request ? (
               <div className="reg-actions">
                 <Button variant="primary" onClick={() => sendCode.mutate(undefined)} loading={sendCode.isPending}>
                   {t('reg.vac.sendCode')}

@@ -24,7 +24,7 @@ import '../_kit/fin.css';
 
 /**
  * Payouts — design FN-Payouts.dc.html (decided 9 Nov night: paid daily, once
- * due and after any 48-hour wait). Referral payouts, joining rewards and the
+ * due and after any 48-hour wait). Referral payouts and the
  * refunds Finance may pay, with "Pay and record" (UTR + the name the UPI app
  * showed), "Pay all ready", failed → retry. Payout fraud and mismatch flags
  * (shared account, a staff member's number, name not matching) are resolved
@@ -34,7 +34,7 @@ import '../_kit/fin.css';
 export interface PayoutRow {
   id: string;
   code: string;
-  type: 'referral_payout' | 'joining_reward' | 'refund' | 'duplicate_refund';
+  type: 'referral_payout' | 'refund' | 'duplicate_refund';
   to: { kind: string; code: string | null; name: string | null };
   owner: { ownerType: string; ownerId: string };
   placement: { id: string; code: string; workerName: string | null } | null;
@@ -55,8 +55,6 @@ interface Response {
   summary: {
     referralDuePaise: number;
     referralDueCount: number;
-    rewardDuePaise: number;
-    rewardDueCount: number;
     refundsDuePaise: number;
     refundsDueCount: number;
     failedCount: number;
@@ -73,7 +71,6 @@ const WHO_LABEL: Record<string, string> = { referral: 'Referral partner', job_se
 
 function forText(r: PayoutRow): string {
   if (r.type === 'referral_payout') return `Referral${r.placement?.workerName ? ` · ${r.placement.workerName} joined` : ' · joined'}`;
-  if (r.type === 'joining_reward') return 'Joining reward · 30 days worked';
   if (r.type === 'duplicate_refund') return 'Paid twice · refund the extra';
   if (r.to.kind === 'business') return `Business refund${r.placement ? ` · ${r.placement.code}` : ''}${r.why ? ` · ${r.why}` : ''}`;
   return `₹499 refund · ${r.why ?? '30-day guarantee'}`;
@@ -287,7 +284,7 @@ export default function Payouts() {
         cell: (r) => (
           <>
             <span className="fin-strong">
-              {r.to.name ?? '—'} · {r.type === 'joining_reward' && r.placement ? r.placement.code : r.to.code}
+              {r.to.name ?? '—'} · {r.to.code}
             </span>
             <span className="fin-sub">{WHO_LABEL[r.to.kind] ?? r.to.kind}</span>
           </>
@@ -325,10 +322,9 @@ export default function Payouts() {
   const dl = useTableDownload(columns, 'payouts');
   return (
     <div className="lb-page">
-      <TopBar back={{ to: to('FN-Home'), label: 'Money today' }} title="Payouts" subtitle="Referral payouts and joining rewards, with the bank result for each." showSearch={false} />
+      <TopBar back={{ to: to('FN-Home'), label: 'Money today' }} title="Payouts" subtitle="Referral payouts, with the bank result for each." showSearch={false} />
       <StatGrid>
         <StatTile label={`Referral payouts due · ${s?.referralDueCount ?? 0}`} value={s ? formatINR(s.referralDuePaise) : '—'} tone="gold" loading={loading} />
-        <StatTile label={`Joining rewards due · ${s?.rewardDueCount ?? 0}`} value={s ? formatINR(s.rewardDuePaise) : '—'} tone="cyan" loading={loading} />
         <StatTile label="Failed at the bank" value={s?.failedCount ?? '—'} tone="red" loading={loading} />
         <StatTile label="Crosses the TDS limit" value={s?.tdsCount ?? '—'} tone="orange" loading={loading} />
       </StatGrid>
