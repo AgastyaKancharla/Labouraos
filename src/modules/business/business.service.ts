@@ -1,3 +1,7 @@
+import { noCodeGateOn } from '../../common/number-proof/no-code-proof';
+import { NumberProofService } from '../../common/number-proof/number-proof.service';
+import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
+import type { FormProof } from '../../common/number-proof/form-proof';
 import { codedError } from '../../common/http/coded-error';
 import { BUSINESS_TYPE_OTHER_MAX, OTHER_BUSINESS_TYPE } from './business-types';
 import { PRODUCT_LANGUAGE } from '../../common/language/english-only';
@@ -121,7 +125,13 @@ export class BusinessService {
     @Optional() private readonly fieldVisits?: FieldVisitService,
     @Optional() private readonly messaging?: MessagingService,
     @Optional() private readonly mapsLinks?: MapsLinkService,
+    // Number proof instead of a code (NO_CODE_PROOF); when absent (hand-built specs) it is made from the database service.
+    @Optional() private readonly numberProof?: NumberProofService,
   ) {}
+
+  private proofService(): NumberProofService {
+    return this.numberProof ?? new NumberProofService(this.prisma, this.auditService);
+  }
 
   async update(id: string, dto: Record<string, unknown>, actor: EditActor | string) {
     assertNoRawAadhaar(dto);
@@ -264,7 +274,11 @@ export class BusinessService {
    * agent, no visit or selfie, no branches (each needs its own OTP) and lead
    * channel "laboura_app" (customer app proposal 2.2, 5.3).
    */
-  async create(dto: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+  async create(dtoIn: CreateBusinessDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+    // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
+    const dto: CreateBusinessDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !(dtoIn.phone ?? dtoIn.mobileNumber) && dtoIn.phonePrefillRef
+      ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
+      : dtoIn;
     // PIN sign-in (owner, 10 Dec 2026): only the customer app's own sign-up, number not checked by a code.
     const byPin = options.phoneCheck === 'pin' && Boolean(options.selfRegisteredByAccountId);
     assertNoRawAadhaar(dto);
@@ -291,15 +305,21 @@ export class BusinessService {
       throw new BadRequestException('Contact person role must be owner, manager, hr, supervisor or other');
     }
 
-    if (!dto.otpRequestId && !byPin) {
+    // NO_CODE_PROOF, gate agent_form (owner, 13 Dec 2026): an agent's form carries the number proof, not a code.
+    const byProof = !byPin && !selfAccountId && noCodeGateOn('agent_form');
+    if (!dto.otpRequestId && !byPin && !byProof) {
       throw new BadRequestException(
         'otpRequestId is required: mobile number must pass OTP verification',
       );
     }
 
     // 21 Nov (rev 204): a resumed call-agent draft whose mobile was checked by OTP keeps that check.
-    const viaDraft = !byPin && !options.selfRegisteredByAccountId && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId!, 'business', phone);
-    const isVerified = byPin || viaDraft || (await this.otpService.isVerified(dto.otpRequestId!, phone));
+    const viaDraft = !byPin && !byProof && !options.selfRegisteredByAccountId && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId!, 'business', phone);
+    // With number proof the server finds the proof again here (their Hi, or the agent's own answered call).
+    const proofFound: FormProof | null = byProof
+      ? await resolveFormProof(this.proofService(), { staffId: actorId, phone, whatsappPhone: contactWhatsAppPhone, proofMethod: dto.proofMethod })
+      : null;
+    const isVerified = byPin || viaDraft || proofFound !== null || (await this.otpService.isVerified(dto.otpRequestId!, phone));
     if (!isVerified) {
       throw new BadRequestException(
         'Mobile number must pass OTP verification before registration',
@@ -377,10 +397,11 @@ export class BusinessService {
     const branchNames = new Set<string>();
     const seenPhones = new Set<string>([phone]);
     const seenOtps = new Set<string>(dto.otpRequestId ? [dto.otpRequestId] : []);
-    for (const branch of dto.branches ?? []) {
+    const branchProofs: FormProof[] = [];
+    for (const [branchIndex, branch] of (dto.branches ?? []).entries()) {
       if (!branch.name?.trim() || !branch.contactPersonName?.trim() ||
           !(BUSINESS_CONTACT_ROLES as readonly string[]).includes(branch.contactPersonRole) ||
-          !branch.contactPersonPhone?.trim() || !branch.otpRequestId) {
+          !branch.contactPersonPhone?.trim() || (!branch.otpRequestId && !byProof)) {
         throw new BadRequestException('Each branch requires a name, contact name, role and OTP-verified mobile');
       }
       this.assertOptionalPincode(branch.pincode);
@@ -389,11 +410,22 @@ export class BusinessService {
       branch.contactWhatsAppPhone = optionalIndianMobile(branch.contactWhatsAppPhone, 'branches.contactWhatsAppPhone') ?? undefined;
       if (seenPhones.has(branchPhone)) throw new BadRequestException('Each contact mobile must be different');
       seenPhones.add(branchPhone);
-      if (seenOtps.has(branch.otpRequestId)) throw new BadRequestException('Each contact needs its own verified OTP');
-      seenOtps.add(branch.otpRequestId);
       if (branchNames.has(branch.name.trim())) throw new BadRequestException('Branch names must be unique on one business');
       branchNames.add(branch.name.trim());
-      if (!(await this.otpService.isVerified(branch.otpRequestId, branch.contactPersonPhone.trim()))) {
+      if (byProof) {
+        // Each branch contact is proved on its own (their Hi, or the agent's own answered call to that contact).
+        branchProofs.push(await resolveFormProof(this.proofService(), {
+          staffId: actorId,
+          phone: branchPhone,
+          whatsappPhone: branch.contactWhatsAppPhone,
+          proofMethod: branch.proofMethod,
+          field: `branches[${branchIndex}].proofMethod`,
+        }));
+        continue;
+      }
+      if (seenOtps.has(branch.otpRequestId!)) throw new BadRequestException('Each contact needs its own verified OTP');
+      seenOtps.add(branch.otpRequestId!);
+      if (!(await this.otpService.isVerified(branch.otpRequestId!, branch.contactPersonPhone.trim()))) {
         throw new BadRequestException('Branch contact mobile must pass OTP verification');
       }
     }
@@ -544,7 +576,7 @@ export class BusinessService {
         ...(dto.pan?.trim() ? [businessIdFingerprint('pan', dto.pan)] : []),
       ],
     });
-    const mainConsumed = byPin
+    const mainConsumed = byPin || proofFound !== null
       ? true
       : viaDraft
       ? await consumeDraftPhoneCheck(this.prisma, actorId, 'business', phone)
@@ -552,8 +584,8 @@ export class BusinessService {
     if (!mainConsumed) {
       throw new BadRequestException('This verified OTP request has already been used or expired');
     }
-    for (const branch of dto.branches ?? []) {
-      if (!(await this.otpService.consumeVerified(branch.otpRequestId, branch.contactPersonPhone.trim()))) {
+    for (const branch of byProof ? [] : (dto.branches ?? [])) {
+      if (!(await this.otpService.consumeVerified(branch.otpRequestId!, branch.contactPersonPhone.trim()))) {
         throw new BadRequestException('Branch contact OTP has already been used or expired');
       }
     }
@@ -693,6 +725,9 @@ export class BusinessService {
       return { business: savedBusiness, draftVacancies };
     });
     const business = created.business;
+    // The proofs (the owner's and each branch contact's) are linked to the new business; a Hi chat follows it and the saving agent.
+    if (proofFound) await attachFormProof(this.proofService(), proofFound, { subjectType: 'business', subjectId: business.id }, actorId);
+    for (const found of branchProofs) await attachFormProof(this.proofService(), found, { subjectType: 'business', subjectId: business.id }, actorId);
     for (const branch of dto.branches ?? []) {
       await this.auditService.log({
         actorId: auditActorId, action: 'business.branch_created', entityType: 'business', entityCode: business.code,
@@ -745,6 +780,7 @@ export class BusinessService {
         verificationStatus: business.verificationStatus,
         leadChannel: business.leadChannel,
         leadCreatedByStaffId: business.leadCreatedByStaffId,
+        ...(proofFound ? { numberProofMethod: proofFound.proof.method } : {}),
         ...(business.accountAgentId ? { accountAgentId: business.accountAgentId, accountAgentAssignedAt: business.accountAgentAssignedAt?.toISOString() ?? null } : {}),
         gstVerified: business.gstVerified,
         gstStatus: business.gstStatus,
@@ -784,10 +820,14 @@ export class BusinessService {
     // 21 Nov (rev 204): the agent's unfinished business form is done.
     if (!options.selfRegisteredByAccountId) await clearDraftAfterSubmit(this.prisma, actorId, 'business');
 
-    return this.presentBusiness(await this.prisma.business.findUniqueOrThrow({
+    const presented = this.presentBusiness(await this.prisma.business.findUniqueOrThrow({
       where: { id: business.id },
       include: { branches: true, vacancies: true },
     }));
+    // What the agent's screen shows after saving (method words and, when the link goes to another number, the warning).
+    return proofFound
+      ? { ...presented, numberProof: { ...formProofAnswer(proofFound), branches: branchProofs.map((found) => formProofAnswer(found)) } }
+      : presented;
   }
 
   async uploadStorefrontPhoto(businessId: string, photo: Buffer, contentType: string, actorId: string) {

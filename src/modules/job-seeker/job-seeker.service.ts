@@ -22,6 +22,10 @@ import { decisionTime } from '../../common/time/decision-time';
 import { IdService } from '../../common/id/id.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { OtpService } from '../../common/otp/otp.service';
+import { noCodeGateOn } from '../../common/number-proof/no-code-proof';
+import { NumberProofService } from '../../common/number-proof/number-proof.service';
+import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
+import type { FormProof } from '../../common/number-proof/form-proof';
 import { clearDraftAfterSubmit, consumeDraftPhoneCheck, draftPhoneCheckHolds } from '../registration-draft/registration-draft.service';
 import { CreateJobSeekerDto } from './dto/create-job-seeker.dto';
 import {
@@ -169,6 +173,8 @@ export class JobSeekerService {
     // Required (no @Optional): the re-consent guard never fails open.
     private readonly legalDocuments?: LegalDocumentService,
     @Optional() private readonly flowEvents?: JobSeekerFlowEvents,
+    // Number proof instead of a code (NO_CODE_PROOF); when absent (hand-built specs) it is made from the database service.
+    @Optional() private readonly numberProof?: NumberProofService,
   ) {}
 
   private async getPolicy() {
@@ -234,7 +240,11 @@ export class JobSeekerService {
    * which is the control that makes field-agent candidate capture safe.
    * Do not remove or weaken it, and do not add a bypass for field agents.
    */
-  async create(dto: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+  async create(dtoIn: CreateJobSeekerDto, actorId: string, options: { selfRegisteredByAccountId?: string; phoneCheck?: 'otp' | 'pin' } = {}) {
+    // A form opened from a call carries the server's 30-minute reference instead of the number (NO_CODE_PROOF, agent forms only).
+    const dto: CreateJobSeekerDto = noCodeGateOn('agent_form') && !options.selfRegisteredByAccountId && !dtoIn.phone && dtoIn.phonePrefillRef
+      ? { ...dtoIn, phone: phoneFromPrefill(dtoIn.phonePrefillRef, actorId) }
+      : dtoIn;
     // PIN sign-in (owner, 10 Dec 2026): only the customer app's own sign-up, number not checked by a code.
     const byPin = options.phoneCheck === 'pin' && Boolean(options.selfRegisteredByAccountId);
     assertNoRawAadhaar(dto);
@@ -244,18 +254,26 @@ export class JobSeekerService {
     const policy = await this.getPolicy();
     const now = this.consentClock?.now();
     if (!now) throw new Error('ConsentClock is not configured');
+    // NO_CODE_PROOF, gate agent_form (owner, 13 Dec 2026): an agent's form carries the number proof, not a code.
+    const byProof = !byPin && !options.selfRegisteredByAccountId && noCodeGateOn('agent_form');
     const form = validateJobSeekerRegistration(
       dto,
       policy.adultMinimumAge,
       now,
-      { otpRequired: !byPin },
+      { otpRequired: !byPin && !byProof },
     );
     const phone = form.phone;
+    // The WhatsApp number the link goes to when it is not the main phone (kept only with number proof; as before otherwise).
+    const whatsappPhone = byProof ? (optionalIndianMobile(dto.whatsappPhone, 'whatsappPhone') ?? null) : null;
 
     // 21 Nov (rev 204): a resumed call-agent draft whose mobile was checked by OTP keeps that check
     // ("draft:job_seeker", the caller's own draft, the same number, used once).
-    const viaDraft = !byPin && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId, 'job_seeker', phone);
-    const isVerified = byPin || viaDraft || (await this.otpService.isVerified(dto.otpRequestId, phone));
+    const viaDraft = !byPin && !byProof && await draftPhoneCheckHolds(this.prisma, actorId, dto.otpRequestId, 'job_seeker', phone);
+    // With number proof the server finds the proof again here (their Hi, or the agent's own answered call); nothing from the screen is trusted.
+    const proofFound: FormProof | null = byProof
+      ? await resolveFormProof(this.proofService(), { staffId: actorId, phone, whatsappPhone, proofMethod: dto.proofMethod, now })
+      : null;
+    const isVerified = byPin || viaDraft || proofFound !== null || (await this.otpService.isVerified(dto.otpRequestId ?? '', phone));
     if (!isVerified) {
       throw new BadRequestException('Mobile number must pass OTP verification before registration');
     }
@@ -335,11 +353,11 @@ export class JobSeekerService {
     // D11 (rev 176): a permanently banned phone cannot register again.
     await assertNotBanned(this.prisma, { phone });
 
-    const otpConsumed = byPin
+    const otpConsumed = byPin || proofFound !== null
       ? true
       : viaDraft
       ? await consumeDraftPhoneCheck(this.prisma, actorId, 'job_seeker', phone)
-      : await this.otpService.consumeVerified(dto.otpRequestId, phone);
+      : await this.otpService.consumeVerified(dto.otpRequestId ?? '', phone);
     if (!otpConsumed) {
       throw new BadRequestException('This verified OTP request has already been used or expired');
     }
@@ -351,6 +369,7 @@ export class JobSeekerService {
           name: form.name,
           phone,
           phoneVerified: !byPin,
+          whatsappPhone,
           minSalary: dto.minSalary,
           maxSalary: dto.maxSalary,
           preferredCallWindowStart: form.preferredCallWindowStart,
@@ -414,12 +433,15 @@ export class JobSeekerService {
       return withCurrentJobSeekerFields(createdWithRelations);
     });
 
+    // The proof is linked to the new record; their Hi chat in the WhatsApp inbox follows the record and the saving agent.
+    if (proofFound) await attachFormProof(this.proofService(), proofFound, { subjectType: 'job_seeker', subjectId: jobSeeker.id }, actorId);
+
     await this.auditService.log({
       actorId: auditActorId,
       action: 'job_seeker.create',
       entityType: 'job_seeker',
       entityCode: code,
-      after: { created: true, status: 'lead' },
+      after: proofFound ? { created: true, status: 'lead', numberProofMethod: proofFound.proof.method } : { created: true, status: 'lead' },
       changedFields: [
         'name', 'phone', 'messageLanguage', 'bestTimeToCall', 'dateOfBirth', 'gender', 'heardFrom',
         'locality', 'pincode', 'latitude', 'longitude', 'travelDistanceKm', 'trades', 'availableFrom',
@@ -435,7 +457,13 @@ export class JobSeekerService {
       ...jobSeeker,
       warnings: [...warnings],
       ...(tradeSalaryRange ? { salaryRange: tradeSalaryRange } : {}),
+      ...(proofFound ? { numberProof: formProofAnswer(proofFound) } : {}),
     };
+  }
+
+  /** The number-proof service (injected; a hand-built spec gets one made from the database service). */
+  private proofService(): NumberProofService {
+    return this.numberProof ?? new NumberProofService(this.prisma, this.auditService);
   }
 
   /**

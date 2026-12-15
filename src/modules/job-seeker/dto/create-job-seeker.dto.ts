@@ -1,7 +1,20 @@
 export interface CreateJobSeekerDto {
   name: string;
   phone: string;
-  otpRequestId: string;
+  /** The typed code. Not sent with NO_CODE_PROOF=on (an agent's form then sends `proofMethod`). */
+  otpRequestId?: string;
+  /**
+   * NO_CODE_PROOF=on, gate agent_form: what the agent pressed instead of a code. The server finds the proof itself:
+   * `whatsapp_inbound` (the number sent Hi to Laboura's WhatsApp) or `recorded_call` (the agent's own answered call).
+   */
+  proofMethod?: 'whatsapp_inbound' | 'recorded_call';
+  /**
+   * NO_CODE_PROOF=on: a form opened from a call sends the server's 30-minute reference (from the dial pad's answer) instead of `phone`,
+   * so the number never reaches the browser.
+   */
+  phonePrefillRef?: string;
+  /** NO_CODE_PROOF=on: a separate WhatsApp number the registration link goes to (the person's own or a family member's). */
+  whatsappPhone?: string | null;
   /** Ignored: English only (rev 193). Older clients may still send it. */
   messageLanguage?: string;
   bestTimeToCall?: '09-12' | '12-15' | '15-18' | '18-21' | '09-21';
