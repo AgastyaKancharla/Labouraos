@@ -41,6 +41,7 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
   const [templateKey, setTemplateKey] = useState('');
   const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const [pay, setPay] = useState(NO_PAY);
+  const [petrolPaise, setPetrolPaise] = useState<number | null>(null);
   const [preview, setPreview] = useState<LetterPreview | null>(null);
 
   const issuable = useMemo(() => (templates.data?.templates ?? []).filter((t) => t.issuableVersion !== null && t.needsMoney === (mode === 'ceo')), [templates.data, mode]);
@@ -48,6 +49,8 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
   const chosen = issuable.find((t) => t.key === templateKey);
   const body = chosen?.versions.find((v) => v.version === chosen.issuableVersion)?.body ?? '';
   const fields = useMemo(() => typedNamesIn(body, templates.data?.placeholders ?? []), [body, templates.data]);
+  /** The letter has a petrol allowance line (field agents only; the server adds it for a field agent). */
+  const hasPetrol = /\{\{\s*pay_petrol\s*\}\}/.test(body);
 
   const request = () => {
     const inputs: Record<string, string | number | boolean> = {};
@@ -61,6 +64,7 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
       payload.pay = {
         probation: { basicPaise: pay.probation.basicPaise ?? 0, hraPaise: pay.probation.hraPaise ?? 0, otherPaise: pay.probation.otherPaise ?? 0 },
         confirmed: { basicPaise: pay.confirmed.basicPaise ?? 0, hraPaise: pay.confirmed.hraPaise ?? 0, otherPaise: pay.confirmed.otherPaise ?? 0 },
+        ...(hasPetrol && petrolPaise ? { petrolPaise } : {}),
       };
     }
     return payload;
@@ -78,6 +82,7 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
       setPreview(null);
       setTyped({});
       setPay(NO_PAY);
+      setPetrolPaise(null);
       void client.invalidateQueries({ queryKey: ['hr', 'letters', staffId] });
     },
     onError: (e) => {
@@ -184,6 +189,14 @@ export function PersonLetters({ staffId, mode }: { staffId: string; mode: 'hr' |
                     <MoneyField label="Other allowance" value={pay[phase].otherPaise} onChange={setPayPart(phase, 'otherPaise')} />
                   </div>
                 ))}
+                {hasPetrol ? (
+                  <MoneyField
+                    label="Petrol allowance a month (field agents only)"
+                    value={petrolPaise}
+                    onChange={setPetrolPaise}
+                    hint="Leave empty to use the amount set on the Salaries page. Not used for other roles."
+                  />
+                ) : null}
               </fieldset>
             ) : null}
             {preview ? (

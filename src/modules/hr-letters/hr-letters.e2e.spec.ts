@@ -6,6 +6,8 @@ import { createHash } from 'node:crypto';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
+import { encryptHrValue } from '../hr/hr-pii';
+import { HrLettersSeedService } from './hr-letters-seed.service';
 import { SEED_POLICIES, SEED_TEMPLATES } from './letter-seed';
 
 type Binary = { body: Buffer; headers: Record<string, string> };
@@ -441,6 +443,85 @@ describe('HR letters and policy sign-off (HR wave 3)', () => {
       expect(res.body.refNo).toMatch(/^ACK-\d{4}-\d{6}$/);
       expect(res.body.text).toContain('Code of conduct and discipline (version 2)');
       expect(res.body.text).toContain(`employee code ${people.agent.code}`);
+    });
+  });
+  describe('the final offer and appointment letters, version 2 (lawyer-reviewed, 15 Dec 2026)', () => {
+    const FIELD_PAY = { probation: { basicPaise: 2_000_000, hraPaise: 0, otherPaise: 0 }, confirmed: { basicPaise: 2_500_000, hraPaise: 0, otherPaise: 0 } };
+
+    beforeAll(async () => {
+      // The start-up seed ran before the suite reset; run it again so version 2 is there as on a real server.
+      await app.get(HrLettersSeedService).seed();
+      await makeStaff('field_agent', 'field', { teamLeadId: people.team_lead.id });
+      await makeStaff('call_agent', 'caller', { teamLeadId: people.team_lead.id });
+      await prisma.staffProfile.create({ data: { staffId: people.field.id, designation: 'Field Sales Executive', noticeDays: 30, legalName: `Hrl Field Agent ${stamp}`, addressEnc: encryptHrValue('12, 3rd Cross, JP Nagar, Bengaluru 560078') } });
+      await prisma.staffProfile.create({ data: { staffId: people.caller.id, designation: 'Call Agent', noticeDays: 30, legalName: `Hrl Call Agent ${stamp}`, addressEnc: encryptHrValue('8, 1st Main, Jayanagar, Bengaluru 560041') } });
+    });
+
+    afterAll(async () => {
+      await prisma.staffAllowance.deleteMany({ where: { staffId: { in: staffIds } } });
+    });
+
+    it('adds version 2 of both letters as drafts and leaves version 1 untouched', async () => {
+      for (const key of ['offer_letter', 'appointment_letter']) {
+        const v1 = await prisma.hrLetterTemplate.findUnique({ where: { key_version: { key, version: 1 } } });
+        const v2 = await prisma.hrLetterTemplate.findUnique({ where: { key_version: { key, version: 2 } } });
+        expect(v2).toMatchObject({ status: 'draft', needsMoney: true, kind: v1?.kind, refPrefix: v1?.refPrefix });
+        expect(v2?.body).not.toMatch(/Shops and Commercial Establishments/);
+        expect(v1?.status).toBe('approved'); // approved earlier in this suite: the seed never changes it
+      }
+      // Seeding again changes nothing.
+      const before = await prisma.hrLetterTemplate.findMany({ where: { key: 'offer_letter' }, orderBy: { version: 'asc' } });
+      await app.get(HrLettersSeedService).seed();
+      expect(await prisma.hrLetterTemplate.findMany({ where: { key: 'offer_letter' }, orderBy: { version: 'asc' } })).toEqual(before);
+    });
+
+    it('once the CEO approves version 2, a field agent gets the field lines and the petrol allowance, on letterhead', async () => {
+      await approve('offer_letter', 2).expect(200);
+      await approve('appointment_letter', 2).expect(200);
+      const inputs = { offer_valid_until: '2026-12-19' };
+      // No petrol allowance typed and none set on the Salaries page: the letter is refused, never left blank.
+      const missing = await request(server()).post(url('field', '/money-letters')).set(as('ceo')).send({ templateKey: 'offer_letter', inputs, pay: FIELD_PAY }).expect(422);
+      expect(missing.body.missing.map((m: { key: string }) => m.key)).toEqual(['pay_petrol']);
+      const offer = await request(server()).post(url('field', '/money-letters')).set(as('ceo')).send({ templateKey: 'offer_letter', inputs, pay: { ...FIELD_PAY, petrolPaise: 250_000 } }).expect(201);
+      expect(offer.body).toMatchObject({ templateVersion: 2, needsMoney: true });
+      expect(offer.body.text).toContain('Offer of Employment - Field Sales Executive');
+      expect(offer.body.text).toContain('12, 3rd Cross, JP Nagar, Bengaluru 560078');
+      expect(offer.body.text).toContain('Rs 20,000 per month (gross)');
+      expect(offer.body.text).toContain('flat petrol/travel allowance of Rs 2,500 per month');
+      expect(offer.body.text).toContain('a valid two-wheeler driving licence');
+      expect(offer.body.text).toContain('19 December 2026');
+      expect(offer.body.text).not.toMatch(/\{\{|\}\}/);
+      const pdf = (await request(server()).get(`/hr/letters/${offer.body.id}/file`).set(as('ceo')).buffer(true).parse(binary).expect(200)) as unknown as Binary;
+      expect(pdf.body.toString('latin1')).toContain('/Logo Do');
+      expect(pdf.body.toString('latin1')).toContain('CIN: U78100KA2026PTC232414');
+
+      // The appointment letter takes the petrol allowance the CEO set on the Salaries page when none is typed.
+      await prisma.staffAllowance.create({ data: { staffId: people.field.id, kind: 'petrol', monthlyPaise: 300_000, effectiveFromMonth: '2026-01', setByStaffId: people.ceo.id } });
+      const appt = await request(server()).post(url('field', '/money-letters')).set(as('ceo')).send({ templateKey: 'appointment_letter', pay: FIELD_PAY }).expect(201);
+      expect(appt.body.templateVersion).toBe(2);
+      expect(appt.body.text).toContain('| Petrol / travel allowance (flat, per month) | Rs 3,000');
+      expect(appt.body.text).toContain("14.3 The Company's field application records your location");
+      expect(appt.body.text).toContain('14.4 By accepting this letter');
+      expect(appt.body.text).toMatch(/Further to our Offer Letter dated \d{1,2} \w+ \d{4}/);
+    });
+
+    it("gives a call agent the same letters without any field line", async () => {
+      const pay = { probation: { basicPaise: 1_500_000 }, confirmed: { basicPaise: 1_800_000 } };
+      const offer = await request(server()).post(url('caller', '/money-letters')).set(as('ceo')).send({ templateKey: 'offer_letter', inputs: { offer_valid_until: '2026-12-19' }, pay }).expect(201);
+      expect(offer.body.text).toContain('8, 1st Main, Jayanagar, Bengaluru 560041');
+      expect(offer.body.text).not.toMatch(/petrol|two-wheeler|areas of Bengaluru assigned/i);
+      const appt = await request(server()).post(url('caller', '/money-letters')).set(as('ceo')).send({ templateKey: 'appointment_letter', pay }).expect(201);
+      expect(appt.body.text).toContain('14.3 By accepting this letter');
+      expect(appt.body.text).not.toMatch(/petrol|records your location|14\.4/i);
+      // A field-only value cannot be forced from outside: the role decides.
+      await request(server()).post(url('caller', '/money-letters')).set(as('ceo')).send({ templateKey: 'offer_letter', inputs: { offer_valid_until: '2026-12-19', field_role: true }, pay }).expect(400);
+    });
+
+    it('still keeps HR out of letters that carry pay', async () => {
+      await request(server()).post(url('field', '/money-letters')).set(as('hr')).send({ templateKey: 'offer_letter', pay: FIELD_PAY }).expect(403);
+      const hrList = await request(server()).get(url('field', '/letters')).set(as('hr')).expect(200);
+      expect(hrList.body.letters.every((l: { text: string | null; canDownload: boolean }) => l.text === null && !l.canDownload)).toBe(true);
+      expect(JSON.stringify(hrList.body)).not.toMatch(/2,500|3,000|20,000|JP Nagar/);
     });
   });
 });

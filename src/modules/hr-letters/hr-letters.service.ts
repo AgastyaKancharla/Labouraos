@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DEFAULT_NOTICE_DAYS } from '../hr/hr-defaults';
+import { decryptHrValue } from '../hr/hr-pii';
 import { Prisma } from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { AuditService } from '../../common/audit/audit.service';
@@ -32,6 +33,8 @@ const MAX_PAY_PAISE = 1_000_000_00; // Rs 10 lakh a month, a typing-slip ceiling
 interface PayInput {
   probation: Record<string, number>;
   confirmed: Record<string, number>;
+  /** Field agents' flat monthly petrol allowance, when typed with the pay. */
+  petrolPaise?: number;
 }
 
 export interface MissingValue {
@@ -197,9 +200,14 @@ export class HrLettersService {
   private parsePay(pay: unknown): PayInput {
     if (!pay || typeof pay !== 'object' || Array.isArray(pay)) throw new BadRequestException('Send the pay for probation and for confirmed staff');
     const input = pay as Record<string, unknown>;
-    const unknown = Object.keys(input).filter((k) => !(PAY_PHASES as readonly string[]).includes(k));
+    const unknown = Object.keys(input).filter((k) => !(PAY_PHASES as readonly string[]).includes(k) && k !== 'petrolPaise');
     if (unknown.length) throw new BadRequestException(`Cannot set pay for: ${unknown.join(', ')}`);
     const out: PayInput = { probation: {}, confirmed: {} };
+    if (input.petrolPaise !== undefined && input.petrolPaise !== null) {
+      const v = input.petrolPaise;
+      if (typeof v !== 'number' || !Number.isSafeInteger(v) || v < 0 || v > MAX_PAY_PAISE) throw new BadRequestException('Petrol allowance must be a whole number of paise (an integer, never a decimal)');
+      if (v > 0) out.petrolPaise = v;
+    }
     for (const phase of PAY_PHASES) {
       const row = input[phase];
       if (!row || typeof row !== 'object' || Array.isArray(row)) throw new BadRequestException(`Send the ${phase} pay`);
@@ -226,6 +234,7 @@ export class HrLettersService {
       values[`pay_${phase}_other`] = text(otherPaise, true);
       values[`pay_${phase}_gross`] = text(basicPaise + hraPaise + otherPaise, false);
     }
+    if (pay.petrolPaise) values.pay_petrol = rupeesText(pay.petrolPaise);
     return values;
   }
 
@@ -275,10 +284,16 @@ export class HrLettersService {
       }
     }
     if (invalid.length) throw new BadRequestException(invalid.join('; '));
+    // Flags the records decide (never typed): a field agent's letter keeps its field-only lines.
+    flags.field_role = staff.role === 'field_agent';
 
     const values: Record<string, string | undefined> = { ...typed };
     if (template.needsMoney) Object.assign(values, input.pay === undefined ? {} : this.payValues(this.parsePay(input.pay)));
     const needed = namesNeeded(template.body, flags);
+    if (template.needsMoney && needed.includes('pay_petrol') && values.pay_petrol === undefined) {
+      const petrol = await this.currentPetrolPaise(staff.id, now);
+      if (petrol) values.pay_petrol = rupeesText(petrol);
+    }
     const unresolved = needed.filter((n) => values[n] === undefined);
     if (unresolved.length) {
       const record = await this.recordValues(staff, actor, now, unresolved);
@@ -292,16 +307,23 @@ export class HrLettersService {
     const rendered = renderBody(p.template.body, p.flags, { ...p.values, ref_no: refNo });
     const missing: MissingValue[] = rendered.missing.map((name) => {
       const spec = specOf(name);
-      return { key: name, label: spec?.label ?? name, hint: isMoneyPlaceholder(name) ? 'Enter the pay for probation and for confirmed staff' : (spec?.fixHint ?? (spec?.source === 'input' || spec?.source === 'both' ? 'Fill this in when you issue the letter' : null)) };
+      return { key: name, label: spec?.label ?? name, hint: name === 'pay_petrol' ? 'Enter the petrol allowance a month (field agents), or set it on the Salaries page' : isMoneyPlaceholder(name) ? 'Enter the pay for probation and for confirmed staff' : (spec?.fixHint ?? (spec?.source === 'input' || spec?.source === 'both' ? 'Fill this in when you issue the letter' : null)) };
     });
     return { template: p.template, staff: p.staff, text: rendered.text, missing };
+  }
+
+  /** The petrol allowance the CEO set for this person (Salaries page), in force this month; null when none. */
+  private async currentPetrolPaise(staffId: string, now: Date): Promise<number | null> {
+    const month = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format(now).slice(0, 7);
+    const row = await this.prisma.staffAllowance.findFirst({ where: { staffId, kind: 'petrol', effectiveFromMonth: { lte: month } }, orderBy: [{ effectiveFromMonth: 'desc' }, { createdAt: 'desc' }], select: { monthlyPaise: true } });
+    return row && row.monthlyPaise > 0 ? row.monthlyPaise : null;
   }
 
   /** Values the records hold, for the names that were not typed. */
   private async recordValues(staff: Awaited<ReturnType<typeof findHrPerson>>, actor: HrActor, now: Date, names: string[]): Promise<Record<string, string | undefined>> {
     const wants = (n: string) => names.includes(n);
     const [profile, issuer, offer, policyList] = await Promise.all([
-      this.prisma.staffProfile.findUnique({ where: { staffId: staff.id }, select: { legalName: true, designation: true, noticeDays: true } }),
+      this.prisma.staffProfile.findUnique({ where: { staffId: staff.id }, select: { legalName: true, designation: true, noticeDays: true, addressEnc: wants('employee_address') } }),
       wants('issuer_name') || wants('issuer_designation') ? this.issuerOf(actor.id) : null,
       wants('offer_date') ? this.prisma.staffLetter.findFirst({ where: { staffId: staff.id, kind: 'offer' }, orderBy: { issuedAt: 'desc' }, select: { issuedAt: true } }) : null,
       wants('policy_list') ? this.policies.requiredTextFor(staff.role) : undefined,
@@ -313,6 +335,7 @@ export class HrLettersService {
       employee_name: fullName,
       employee_first_name: fullName.split(/\s+/)[0],
       employee_code: staff.code,
+      employee_address: profile?.addressEnc ? decryptHrValue(profile.addressEnc).replace(/\s+/g, ' ').trim() || undefined : undefined,
       designation: profile?.designation ?? undefined,
       team_lead_name: staff.teamLead?.name ?? staff.reportsTo?.name ?? undefined,
       joining_date: staff.joinedOn ? longDate(staff.joinedOn) : undefined,
