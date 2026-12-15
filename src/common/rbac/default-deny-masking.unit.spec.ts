@@ -2,7 +2,7 @@ import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
 import { PiiMaskingInterceptor } from './pii-masking.interceptor';
 import { ALL_STAFF_ROLES, RBAC_MATRIX } from './rbac.types';
-import { JOINER_PAY_ANSWER, seesMoney } from './money-visibility';
+import { JOINER_LETTER_ANSWER, JOINER_PAY_ANSWER, seesMoney } from './money-visibility';
 
 /**
  * Default-deny (security, 9 Dec 2026): phone numbers and money are masked for every role that is not
@@ -41,6 +41,21 @@ describe('default-deny phone and money masking', () => {
     for (const role of ['manager', 'quality_auditor', 'future_role']) {
       const out = await run(role, joiner, { [JOINER_PAY_ANSWER]: true });
       expect(out.probationPaise).toBeUndefined();
+    }
+  });
+
+  it('HR keeps the amounts on a request flagged JOINER_LETTER_ANSWER (the offer and appointment letter, 15 Dec 2026); the flag opens nothing for any other role and seesMoney(hr) stays false', async () => {
+    const letter = { refNo: 'OFFER-1', text: 'Gross pay Rs 15,000 a month', probationPaise: 1500000 };
+    expect(seesMoney('hr')).toBe(false);
+    const plain = await run('hr', letter);
+    expect(plain.probationPaise).toBeUndefined();
+    expect(JSON.stringify(plain)).not.toContain('15,000');
+    const flagged = await run('hr', letter, { [JOINER_LETTER_ANSWER]: true });
+    expect(flagged).toMatchObject({ text: 'Gross pay Rs 15,000 a month', probationPaise: 1500000 });
+    for (const role of ['manager', 'quality_auditor', 'future_role']) {
+      const out = await run(role, letter, { [JOINER_LETTER_ANSWER]: true });
+      expect(out.probationPaise).toBeUndefined();
+      expect(JSON.stringify(out)).not.toContain('15,000');
     }
   });
 
