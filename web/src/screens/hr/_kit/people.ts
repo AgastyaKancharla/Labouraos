@@ -84,6 +84,8 @@ export interface Nominee {
 }
 
 export interface HrPersonResponse {
+  /** The joiner request that made this person's record (for "New temporary password"); null when they did not come through New joiners. */
+  joiner?: { id: string; waitingForFirstSignIn: boolean } | null;
   staff: { id: string; code: string; name: string; role: string; status: string; email: string | null; city: string; isIntern: boolean; joinedOn: string | null; reportsToName: string | null; teamLeadName: string | null };
   profile: HrProfile;
   /** Whether she declared menstrual leave (never when by whom or why; HR and the CEO only). */

@@ -1,3 +1,4 @@
+import { designationForRole } from '../hr/role-label';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
@@ -412,9 +413,14 @@ export class HrJoinersService {
     // Owner decision 11 Dec 2026: every new joiner starts with the default probation end and notice (HR may change both).
     await this.prisma.staffProfile.upsert({
       where: { staffId: created.staff.id },
-      create: { staffId: created.staff.id, probationEndsOn: probationEndFor(r.joinedOn), noticeDays: DEFAULT_NOTICE_DAYS, callTrack: trackRow?.track ?? null, updatedByStaffId: actor.id },
+      create: { staffId: created.staff.id, probationEndsOn: probationEndFor(r.joinedOn), noticeDays: DEFAULT_NOTICE_DAYS, designation: designationForRole(r.role) ?? null, callTrack: trackRow?.track ?? null, updatedByStaffId: actor.id },
       update: {},
     });
+    // Designation fills itself from the role (owner, 15 Dec 2026); HR can edit it. Only when it is empty, never over HR's words.
+    const designation = designationForRole(r.role);
+    if (designation) {
+      await this.prisma.staffProfile.updateMany({ where: { staffId: created.staff.id, OR: [{ designation: null }, { designation: '' }] }, data: { designation } });
+    }
     // The profile may already exist (the staff service makes it with the defaults), so the track is written on its own.
     if (trackRow?.track) await this.prisma.staffProfile.update({ where: { staffId: created.staff.id }, data: { callTrack: trackRow.track } });
     let paySet = false;

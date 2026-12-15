@@ -1,3 +1,4 @@
+import { designationForRole } from '../hr/role-label';
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { DEFAULT_NOTICE_DAYS } from '../hr/hr-defaults';
 import { earningsSplit } from '../finance/payroll-rules';
@@ -366,7 +367,7 @@ export class HrLettersService {
       employee_first_name: fullName.split(/\s+/)[0],
       employee_code: staff.code,
       employee_address: profile?.addressEnc ? decryptHrValue(profile.addressEnc).replace(/\s+/g, ' ').trim() || undefined : undefined,
-      designation: profile?.designation ?? undefined,
+      designation: profile?.designation?.trim() || designationForRole(staff.role),
       team_lead_name: staff.teamLead?.name ?? staff.reportsTo?.name ?? undefined,
       joining_date: staff.joinedOn ? longDate(staff.joinedOn) : undefined,
       probation_start_date: staff.joinedOn ? longDate(staff.joinedOn) : undefined,

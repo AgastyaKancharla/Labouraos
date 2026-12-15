@@ -166,17 +166,55 @@ describe('DateField', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Must be 18 or older.');
   });
 
-  it('keeps the calendar beside it as an option, limited to 18 years ago', async () => {
+  const hiddenCalendar = () => document.querySelector('input[type="date"]') as HTMLInputElement;
+
+  it('opens the browser calendar straight away from the 📅 button, with no second visible box', async () => {
+    const showPicker = vi.fn();
+    const original = HTMLInputElement.prototype.showPicker;
+    HTMLInputElement.prototype.showPicker = showPicker;
+    try {
+      renderScreen(<Controlled initial="" render={(v, set) => <DateField label="Date of birth" mode="dob" value={v} onChange={set} />} />, { now: new Date('2026-11-11T06:00:00Z') });
+      expect(screen.queryByLabelText('Date of birth (calendar)')).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Pick the date of birth from a calendar' }));
+      expect(showPicker).toHaveBeenCalledTimes(1);
+      const hidden = hiddenCalendar();
+      expect(hidden).toHaveAttribute('aria-hidden', 'true');
+      expect(hidden).toHaveAttribute('max', '2008-11-11');
+      expect(hidden).toHaveAttribute('min', '1940-01-01');
+    } finally {
+      HTMLInputElement.prototype.showPicker = original;
+    }
+  });
+
+  it('falls back to focusing and clicking the hidden date box when showPicker is missing or throws', async () => {
+    const original = HTMLInputElement.prototype.showPicker;
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click');
+    try {
+      renderScreen(<Controlled initial="" render={(v, set) => <DateField label="Date of birth" mode="dob" value={v} onChange={set} />} />, { now: new Date('2026-11-11T06:00:00Z') });
+      // Missing.
+      (HTMLInputElement.prototype as { showPicker?: unknown }).showPicker = undefined;
+      await userEvent.click(screen.getByRole('button', { name: 'Pick the date of birth from a calendar' }));
+      expect(click.mock.instances).toContain(hiddenCalendar());
+      // Throws.
+      click.mockClear();
+      HTMLInputElement.prototype.showPicker = () => {
+        throw new DOMException('not allowed', 'NotAllowedError');
+      };
+      await userEvent.click(screen.getByRole('button', { name: 'Pick the date of birth from a calendar' }));
+      expect(click.mock.instances).toContain(hiddenCalendar());
+    } finally {
+      click.mockRestore();
+      HTMLInputElement.prototype.showPicker = original;
+    }
+  });
+
+  it('a day picked in the calendar fills the typed DD-MM-YYYY text', () => {
     const onChange = vi.fn();
     renderScreen(
       <Controlled initial="" render={(v, set) => <DateField label="Date of birth" mode="dob" value={v} onChange={(d) => { set(d); onChange(d); }} />} />,
       { now: new Date('2026-11-11T06:00:00Z') },
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Pick the date of birth from a calendar' }));
-    const picker = screen.getByLabelText('Date of birth (calendar)');
-    expect(picker).toHaveAttribute('type', 'date');
-    expect(picker).toHaveAttribute('max', '2008-11-11');
-    fireEvent.change(picker, { target: { value: '1999-05-04' } });
+    fireEvent.change(hiddenCalendar(), { target: { value: '1999-05-04' } });
     expect(onChange).toHaveBeenLastCalledWith('1999-05-04');
     expect(screen.getByLabelText(/^Date of birth/)).toHaveValue('04-05-1999');
   });
