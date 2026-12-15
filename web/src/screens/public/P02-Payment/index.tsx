@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { MobileField } from '../../../components/fields/MobileField';
 import { useI18n } from '../../../i18n/I18nProvider';
-import { LegalSummary, useLegalDocument } from '../shared/legal';
+import { useLegalDocument } from '../shared/legal';
 import type { MessageKey } from '../../../i18n/en';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { paymentApi, registrationApi } from '../shared/api';
@@ -39,7 +39,6 @@ export default function Payment() {
   const navigate = useNavigate();
   const to = useScreenPath();
   const queryClient = useQueryClient();
-  const [read, setRead] = useState(false);
   const [accepting, setAccepting] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [otherOpen, setOtherOpen] = useState(false);
@@ -161,10 +160,12 @@ export default function Payment() {
           <span>{t('pub.pay.rules')}</span>
         </div>
       </div>
-      {legal.data && <LegalSummary summaryHtml={legal.data.summaryHtml} bodyHtml={legal.data.bodyHtml} version={legal.data.version} onRead={() => setRead(true)} />}
+      {/* 14 Dec (owner): the full terms were already shown and agreed to on the consent step —
+          only the version he is agreeing to again here, not the whole text a second time. */}
+      {legal.data?.version && <Muted>{t('legal.version', { version: legal.data.version })}</Muted>}
       <Choice
         checked={accepted}
-        disabled={accepting || (Boolean(legal.data?.bodyHtml) && !read)}
+        disabled={accepting}
         onChange={(checked) => {
           // Once agreed it is recorded; the box stays ticked.
           if (checked && !accepted) void accept();
