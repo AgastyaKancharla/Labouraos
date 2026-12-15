@@ -141,6 +141,8 @@ const ADMITTED = [
   'POST /hr/joiners/:id/approve',
   'POST /hr/joiners/:id/cancel',
   'POST /hr/joiners/:id/create-login',
+  // Owner, 15 Dec 2026: a new joiner's new temporary password, only before the first sign-in (StaffService.issueNewJoinerTempPassword).
+  'POST /hr/joiners/:id/new-temp-password',
   // Exits (HR wave 4): dates, interview, rehire mark and the settlement's status only; the amounts are on /finance (refused).
   'POST /hr/exits/',
   'GET /hr/exits/',
