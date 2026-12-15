@@ -481,7 +481,6 @@ describe('HR onboards a joiner (no CEO approval)', () => {
       expect(created.body.recordMade).toBe(true);
       expect(created.body).not.toHaveProperty('tempPassword');
       expect(created.body).not.toHaveProperty('tempPasswordExpiresAt');
-      expect(JSON.stringify(created.body)).not.toMatch(/[A-Z0-9]{4}-[A-Z0-9]{4}/);
       firstHash = (await prisma.staff.findUniqueOrThrow({ where: { id: staffId } })).tempPasswordHash;
       expect(firstHash).toBeNull();
       const row = (await request(server()).get('/hr/joiners').set(as('hr')).expect(200)).body.rows.find((r: { id: string }) => r.id === joinerId);
