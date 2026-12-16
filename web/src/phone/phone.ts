@@ -97,6 +97,14 @@ export interface EndedCall extends Omit<CallContext, 'startedAt'> {
   endedAt: number;
 }
 
+/** After-call work after a call (owner, 16 Dec 2026: 1 minute, was 2). Mirrors AFTER_CALL_NOTES_MS on the server. */
+export const AFTER_CALL_SECONDS = 60;
+
+/** Whole seconds of After-call work left for a call that ended at `endedAt` (0 once it is over). */
+export function afterCallSecondsLeft(endedAt: number, nowMs: number): number {
+  return Math.max(0, Math.ceil((endedAt + AFTER_CALL_SECONDS * 1000 - nowMs) / 1000));
+}
+
 /** How long "Call ended · Save outcome" waits for the outcome before it goes away by itself. */
 export const ENDED_CALL_KEEP_MS = 10 * 60_000;
 

@@ -22,14 +22,14 @@ class TestClock extends AttendanceClock {
 }
 
 describe('After-call work hold', () => {
-  it('afterCallEndsAt: 2 minutes, then 90 seconds past the last sign, never past 10 minutes; an old sign is ignored', () => {
+  it('afterCallEndsAt: 1 minute, then 90 seconds past the last sign, never past 10 minutes; an old sign is ignored', () => {
     const start = new Date('2026-12-10T04:00:00.000Z');
     const plus = (ms: number) => new Date(start.getTime() + ms);
-    expect(afterCallEndsAt(start, null)).toEqual(plus(2 * 60_000));
+    expect(afterCallEndsAt(start, null)).toEqual(plus(60_000));
     expect(afterCallEndsAt(start, plus(30_000))).toEqual(plus(2 * 60_000));
     expect(afterCallEndsAt(start, plus(90_000))).toEqual(plus(180_000));
     expect(afterCallEndsAt(start, plus(9 * 60_000))).toEqual(plus(10 * 60_000));
-    expect(afterCallEndsAt(start, plus(-60_000))).toEqual(plus(2 * 60_000));
+    expect(afterCallEndsAt(start, plus(-60_000))).toEqual(plus(60_000));
   });
 
   describe('through the API', () => {

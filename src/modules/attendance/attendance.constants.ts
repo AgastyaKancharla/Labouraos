@@ -40,8 +40,8 @@ export function startsDayAtSignIn(staff: { role: string; isOwnerAccount?: boolea
   return Boolean(staff && !staff.isOwnerAccount && (START_OF_DAY_ROLES as readonly string[]).includes(staff.role));
 }
 
-/** After-call notes last this long, then the person is Available again. */
-export const AFTER_CALL_NOTES_MS = 2 * 60 * 1000;
+/** After-call notes last this long, then the person is Available again (owner, 16 Dec 2026: 1 minute, was 2). */
+export const AFTER_CALL_NOTES_MS = 60 * 1000;
 
 /**
  * 10 Dec 2026: while a form opened from the call is still unsaved the console says so every

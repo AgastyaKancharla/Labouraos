@@ -17,6 +17,9 @@ export function breakClock(today: AttendanceToday, status: AttendanceStatus, now
   return { left: Math.max(0, allowance - used), over: Math.max(0, used - allowance) };
 }
 
+/** After-call work, in seconds (mirrors AFTER_CALL_NOTES_MS on the server). */
+export const AFTER_CALL_CHIP_SECONDS = 60;
+
 /** What the chip says: "Available · 11:20", "Short break · 08:40 left", "Not logged in". */
 export function chipText(t: Translate, audience: AttendanceAudience, today: AttendanceToday | undefined, status: AttendanceStatus | null, nowMs: number): { text: string; dot: string; over: boolean } {
   if (!today) return { text: t('att.status.not_started'), dot: NOT_STARTED_DOT, over: false };
@@ -24,6 +27,11 @@ export function chipText(t: Translate, audience: AttendanceAudience, today: Atte
   if (!today.loginAt) return { text: t(today.dayType === 'leave' ? 'att.status.leave' : 'att.status.not_started'), dot: NOT_STARTED_DOT, over: false };
   if (!status) return { text: t('att.status.not_started'), dot: NOT_STARTED_DOT, over: false };
   const label = t(statusLabelKey(status, audience));
+  if (status === 'after_call_notes' && today.statusSince) {
+    // Owner, 16 Dec 2026: the After-call minute runs down in the chip as well (an open form may hold it longer: never "over").
+    const left = Math.max(0, AFTER_CALL_CHIP_SECONDS - (nowMs - Date.parse(today.statusSince)) / 1000);
+    return { text: t('att.chip.left', { status: label, time: countdown(Math.ceil(left)) }), dot: STATUS_DEFS[status].dot, over: false };
+  }
   const clock = breakClock(today, status, nowMs);
   if (clock) {
     if (clock.over > 0) return { text: t('att.chip.over', { status: label, time: countdown(clock.over) }), dot: '#BB232B', over: true };

@@ -36,6 +36,7 @@
 .lb-phone__who { font-weight: 600; }
 .lb-phone__note { flex-basis: 100%; font-size: 13px; color: #92400e; background: #fffbeb; border-radius: 8px; padding: 4px 8px; }
 .lb-phone__ended { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lb-phone__after { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--cyan-raw, #0a7ea4); }
 .lb-qa { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; position: relative; }
 .lb-qa--bar { flex-basis: 100%; }
 .lb-qa__btn { min-height: 32px; text-decoration: none; }
