@@ -719,6 +719,40 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
   }
 
   /**
+   * One-link business onboarding (16 Dec 2026): the owner confirms the vacancies waiting for him on his
+   * agreement link, after proving his number on that same link (a number proof, or the code that signed or
+   * a fresh one). It records exactly what the vacancy's own link records: the same statuses, the same
+   * Team Lead hold for an unusual vacancy, the same audit row, the same round check (a vacancy edited since
+   * the owner saw it is refused). Method: link_proved (number proof) or sms_link (code), like the link page.
+   */
+  async confirmFromJourney(
+    vacancyId: string,
+    input: { round: string; proof: TickProof | null; acceptBelowMinimum: boolean; linkId: string },
+  ) {
+    const vacancy = await this.loadForConfirmation(vacancyId);
+    if (vacancy.status !== 'awaiting_confirmation') {
+      throw new BadRequestException(`This vacancy is not awaiting confirmation (it is ${vacancy.status})`);
+    }
+    this.requireOwnerAccepted([vacancy], input.acceptBelowMinimum);
+    const contact = this.contactOf(vacancy);
+    const confirmed = await this.markConfirmed(
+      vacancy, contact, input.proof ? 'link_proved' : 'sms_link', null, undefined, input.round, input.acceptBelowMinimum,
+      input.proof ? { proof: input.proof, detailsHash: vacancyDetailsHash(this.detailsFor(vacancy)) } : null,
+    );
+    await this.auditService.log({
+      actorId: 'system',
+      action: 'vacancy.confirmed_on_business_journey',
+      entityType: 'vacancy',
+      entityCode: vacancy.code,
+      after: { linkId: input.linkId, confirmationMethod: input.proof ? 'link_proved' : 'sms_link' },
+      changedFields: ['confirmationMethod'],
+      reason: 'The owner confirmed this vacancy on his agreement link (one-link onboarding)',
+      city: vacancy.city,
+    });
+    return confirmed;
+  }
+
+  /**
    * Customer app (C8): the signed-in contact person confirmed with a fresh OTP on
    * their own verified mobile. The caller checks that the mobile is this
    * vacancy's contact; refused otherwise.

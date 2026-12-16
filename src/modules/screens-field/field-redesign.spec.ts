@@ -446,7 +446,8 @@ describe('Laboura Field redesign: Today, Today\'s work, businesses, agreement, j
         agreement: { state: 'signed', signedByName: 'Owner Name', canResend: false },
         teamLeadCheck: { state: 'waiting' },
       },
-      actions: { recordVisit: true, callOwner: true, addVacancy: true, resendAgreement: false, showCandidates: true },
+      // One link (16 Dec 2026): signed, but the owner's link still carries his ₹499, so "Resend link" stays until he has finished every step.
+      actions: { recordVisit: true, callOwner: true, addVacancy: true, resendAgreement: true, showCandidates: true },
     });
     expect(page.contact.phoneLast4).toMatch(/^\d{4}$|^\*{6}\d{4}$/);
     const byStatus = (status: string) => page.vacancies.filter((v: { status: string }) => v.status === status);
@@ -537,8 +538,12 @@ describe('Laboura Field redesign: Today, Today\'s work, businesses, agreement, j
     expect(await prisma.publicLink.count({ where: { subjectId: third.id, revokedAt: null } })).toBe(0);
     await post(agent, `/businesses/${third.id}/agreement-links`, { language: 'en' }).expect(201);
 
-    // Signed (current version): no resend.
+    // One link (16 Dec 2026): signed, but the ₹499 is still unpaid, so the same link is sent again and resumes there.
     await signAgreement(shop.id);
+    await prisma.publicLink.updateMany({ where: { subjectId: shop.id }, data: { createdAt: new Date(Date.now() - 25 * HOUR) } });
+    await post(agent, `/field-work/businesses/${shop.id}/agreement-link`).expect(201);
+    // Every step finished (₹499 in, nothing else waiting): no resend.
+    await prisma.business.update({ where: { id: shop.id }, data: { journeyStartedAt: new Date(), journeyDoneAt: new Date() } });
     expect((await post(agent, `/field-work/businesses/${shop.id}/agreement-link`).expect(409)).body.code).toBe('AGREEMENT_ALREADY_SIGNED');
     expect((await get(agent, `/field-work/businesses/${shop.id}/agreement`).expect(200)).body).toMatchObject({ state: 'signed', canResend: false, resendAvailableAt: null });
     clock.at = NOON;

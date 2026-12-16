@@ -29,6 +29,21 @@ describe('First hire card', () => {
     expect(await screen.findByTestId('first-hire-qr')).toBeInTheDocument();
   });
 
+  it('one link (16 Dec 2026): while the owner is on his one link there is no separate ₹499 send button', async () => {
+    mockApi({
+      'GET /businesses/bz-1/first-hire': status(),
+      'GET /businesses/bz-1/journey': {
+        businessId: 'bz-1', active: true, done: false, current: 'pay', index: 3, total: 3, ownerIsOn: 'Owner is on: Pay ₹499', stepLabel: 'Pay ₹499',
+        canResend: true, linkState: 'live', linkSentAt: '2026-12-16T05:00:00Z', coveredVacancyIds: [], hidesFirstHireLink: true, steps: ['sign', 'vacancies', 'pay'],
+      },
+    });
+    signInAs('call_agent');
+    renderScreen(<FirstHireCard businessId="bz-1" viewer="agent" />, { portal: 'call-agent', path: '/call-agent/people/bz-1' });
+    await screen.findByTestId('first-hire-card');
+    expect(await screen.findByTestId('first-hire-on-link')).toHaveTextContent(/one link/);
+    expect(screen.queryByRole('button', { name: 'Send ₹499 link' })).toBeNull();
+  });
+
   it('agent: a ₹499 first hire still in the job can add the guarantee (15% less the ₹499)', async () => {
     const user = userEvent.setup();
     const api = mockApi({

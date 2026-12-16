@@ -113,6 +113,8 @@ describe('Phase 13 gate — complete verification and consent journeys', () => {
     const businessResponse = await request(server).post('/businesses')
       .set('Authorization', `Bearer ${callAgent.token}`)
       .send({
+        // This spec sends its own agreement link below (the business form sends one on save otherwise).
+        sendAgreementLink: false,
         name: `Gate Household ${suffix}`,
         phone: businessPhone,
         businessType: 'household',

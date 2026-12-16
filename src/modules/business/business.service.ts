@@ -646,6 +646,8 @@ export class BusinessService {
           heardFrom: dto.heardFrom?.trim() || null,
           documentsStatus,
           verificationStatus: 'lead',
+          // One-link onboarding (16 Dec 2026): the owner's journey starts when the business is saved.
+          journeyStartedAt: this.clock.now(),
           leadCreatedByStaffId: staffId,
           leadChannel: capturedChannel,
           ...accountAgent,

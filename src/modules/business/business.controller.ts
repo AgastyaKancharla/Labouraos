@@ -6,6 +6,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpException,
   Param,
   Patch,
   Post,
@@ -61,7 +62,24 @@ export class BusinessController {
     @Body() body: CreateBusinessDto,
     @Req() req: Request & { user: JwtPayload },
   ) {
-    return this.businessService.create(body, req.user.sub);
+    const created = await this.businessService.create(body, req.user.sub);
+    // One-link onboarding (owner, 16 Dec 2026): wherever a business is saved by staff (Laboura Field, the call agent,
+    // Team Lead, Manager and CEO consoles), the one link goes to the owner's registered mobile on save: the same
+    // agreement link, message and template as a resend. A send that fails never undoes the saved business; the
+    // answer says so and the business page offers "Resend link".
+    if (body?.sendAgreementLink === false) return created;
+    return { ...created, agreementLink: await this.sendJourneyLinkOnSave(created.id, req.user.sub, body?.linkChannel) };
+  }
+
+  private async sendJourneyLinkOnSave(businessId: string, staffId: string, channel: unknown) {
+    try {
+      const { linkId: _linkId, token: _token, ...issued } = await this.consentLinkService.createAgreementLink(businessId, staffId, undefined, { channel: linkChannel(channel), sentByStaffId: staffId });
+      void _linkId; void _token;
+      return { sent: issued.smsSent !== false, sentBy: issued.sentBy ?? null, expiresAt: issued.expiresAt, error: null as string | null };
+    } catch (error: unknown) {
+      const body = error instanceof HttpException ? (error.getResponse() as { code?: string; message?: string }) : null;
+      return { sent: false, sentBy: null, expiresAt: null, error: body?.code ?? (error instanceof Error ? error.message : 'LINK_NOT_SENT') };
+    }
   }
 
   @Get()

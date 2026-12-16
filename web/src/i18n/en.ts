@@ -21,6 +21,7 @@ import { fixes17En } from './fixes17';
 import { reg21NovEn } from './reg21nov';
 import { visit22En } from './visit22';
 import { bizAutoEn } from './bizAuto';
+import { journeyEn } from './journey';
 import { whatsappEn } from './whatsapp';
 import { waFirst25En } from './waFirst25';
 import { consoleListsEn } from '../screens/call-agent/_lists/i18n';
@@ -771,6 +772,7 @@ export const en = {
   ...hitRemovalEn,
   ...noCodeProofOfficeEn,
   ...bizAutoEn,
+  ...journeyEn,
   ...staffAccessEn,
   ...referralTermsEn,
   ...legalEn,

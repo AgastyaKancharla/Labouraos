@@ -575,6 +575,7 @@ export const registrationEn = {
   "reg.vac.sendCode": "Send code to the owner",
   "reg.vac.sendLink": "Send a link instead",
   "reg.vac.sendLinkInstead": "Send a link instead",
+  "reg.vac.onOwnerLink": "The owner confirms this on his one link. Use Resend link on the business page if he needs it again.",
   "reg.vac.codeSent": "Code and the vacancy details sent to {name} (******{last4}). Ask them to read the code out.",
   "reg.vac.codeLabel": "Code they read out",
   "reg.vac.theContact": "the contact person",

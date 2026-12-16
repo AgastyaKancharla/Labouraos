@@ -23,6 +23,7 @@ import { ActionButton } from '../_kit/actions';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
 import { BUSINESS_STATUS, VACANCY_STATUS, businessStatusLabel } from '../_kit/labels';
 import { BypassChargesCard } from './BypassCharges';
+import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
 import { FirstHireCard } from '../../shared/FirstHireCard';
 import { useAuth } from '../../../auth/AuthProvider';
 import { BanButton, LegalAcceptanceCard, SuspendButtons, SuspensionBanner } from '../_kit/legal';
@@ -283,6 +284,8 @@ export default function BusinessDetail() {
           )}
         </Card>
       </div>
+      {/* One link for the whole onboarding (16 Dec 2026): the step the owner is on, and the one "Resend link" (CEO, Manager and Team Lead). */}
+      <BusinessJourneyCard businessId={d.id} />
       <FirstHireCard businessId={d.id} viewer={role === 'ceo' ? 'ceo' : 'view'} showMoney={role !== 'manager'} />
       {d.verification && (
         <Card title="Verification">

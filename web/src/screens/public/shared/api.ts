@@ -2,6 +2,7 @@ import type { LegalStatusView } from './legal';
 import { api } from '../../../lib/api/client';
 import { ApiError, apiErrorFromBody } from '../../../lib/api/errors';
 import { notePageGate, pagePassHeaders, type PageGate } from './pageGate';
+import { tabMemory } from './ui';
 
 /**
  * The public phone pages (P00…P06) call the token endpoints without a staff
@@ -546,7 +547,7 @@ export const agreementApi = {
   copyHref: (token: string) => `/consent/${enc(token)}/signed/copy`,
   sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>('/consent/send-otp', { token, ...(channel ? { channel } : {}) }, pub(token)),
   sign: (token: string, otpRequestId: string, otpCode: string, signedName: string) =>
-    api.post<{ signedAt: string }>(
+    api.post<{ signedAt: string; journeyProof?: string }>(
       '/consent/submit',
       // v1.1 "Signing by OTP": terms, authority and call recording — three ticks.
       { token, otpRequestId, otpCode, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] },
@@ -554,7 +555,77 @@ export const agreementApi = {
     ),
   /** NO_CODE_PROOF: signing with the page pass (the header) and no code: the three ticks and the typed name. */
   signWithoutCode: (token: string, signedName: string) =>
-    api.post<{ signedAt: string }>('/consent/submit', { token, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] }, pub(token)),
+    api.post<{ signedAt: string; journeyProof?: string }>('/consent/submit', { token, signedName, purposes: ['agreement_terms', 'agreement_authority', 'call_recording'] }, pub(token)),
+};
+
+// ---- One link for the whole business onboarding (BusinessJourneyPublicController, 16 Dec 2026) ----
+
+export type JourneyStepKey = 'sign' | 'proofs' | 'vacancies' | 'pay';
+export interface JourneyState {
+  businessName: string;
+  ownerName: string | null;
+  maskedPhone: string;
+  /** The step the owner is on, worked out from the business's records every time the page opens. */
+  current: JourneyStepKey | 'done';
+  index: number;
+  total: number;
+  steps: Array<{ key: JourneyStepKey; done: boolean }>;
+  signedAt: string | null;
+  signedName: string | null;
+  /** code: the code that signs (or a fresh one) proves the number; number_proof: his WhatsApp "Hi". */
+  proof: { mode: 'code' | 'number_proof'; ready: boolean; pageGate?: PageGate };
+}
+export interface JourneyVacancy {
+  id: string;
+  code: string;
+  round: string;
+  trade: string;
+  roleTitle: string | null;
+  headcount: number;
+  salaryMinPaise: number | null;
+  salaryMaxPaise: number | null;
+  salaryPeriod: string;
+  shift: string;
+  startDate: string;
+  belowLegalMinimum: boolean;
+  legalMinimumPaise: number | null;
+}
+export interface JourneyPayment {
+  paid: boolean;
+  amountPaise?: number;
+  upiUri?: string;
+  qrSvg?: string;
+  payeeName?: string;
+  upiReference?: string;
+  paymentCode?: string;
+}
+
+/** The journey proof of this browser session (kept for this tab only, like the page pass). */
+const JOURNEY_PROOF_KEY = (token: string) => `lb-journey-proof:${token}`;
+export const journeyProof = {
+  get: (token: string): string | null => tabMemory.get(JOURNEY_PROOF_KEY(token)),
+  set: (token: string, proof: string | undefined | null) => {
+    if (proof) tabMemory.set(JOURNEY_PROOF_KEY(token), proof);
+  },
+};
+const journeyHeaders = (token: string) => {
+  const proof = journeyProof.get(token);
+  return { auth: false as const, headers: { ...pagePassHeaders(token), ...(proof ? { 'x-journey-proof': proof } : {}) } };
+};
+
+export const journeyApi = {
+  state: (token: string) => api.get<JourneyState>(`/consent/${enc(token)}/journey`, journeyHeaders(token)).then((d) => notePageGate(token, d.proof ? { ...d, pageGate: d.proof.pageGate } : d)),
+  vacancies: (token: string) => api.get<{ vacancies: JourneyVacancy[] }>(`/consent/${enc(token)}/journey/vacancies`, journeyHeaders(token)),
+  sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/consent/${enc(token)}/journey/send-otp`, channel ? { channel } : {}, journeyHeaders(token)),
+  prove: (token: string, otpRequestId: string, code: string) =>
+    api.post<{ journeyProof: string }>(`/consent/${enc(token)}/journey/proof`, { otpRequestId, code }, journeyHeaders(token)).then((r) => {
+      journeyProof.set(token, r.journeyProof);
+      return r;
+    }),
+  confirm: (token: string, vacancies: Array<{ id: string; round: string }>, acceptBelowMinimum: boolean) =>
+    api.post<{ confirmed: number; vacancies: Array<{ id: string; code: string; confirmed: boolean; status: string; error?: string }> }>(
+      `/consent/${enc(token)}/journey/vacancies/confirm`, { vacancies, acceptBelowMinimum }, journeyHeaders(token)),
+  payment: (token: string) => api.post<JourneyPayment>(`/consent/${enc(token)}/journey/payment`, {}, journeyHeaders(token)),
 };
 
 // ---- Vacancy confirmation by the owner (VacancyConfirmController; rev 192 fix S3) ----

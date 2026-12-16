@@ -18,7 +18,7 @@ const rupees = (paise: number) => Math.round(paise / 100).toLocaleString('en-IN'
  * owner wants, sends the ₹499 link and shows its QR in the shop, and can add the guarantee while
  * the first worker is still in the job. Data: GET /businesses/:id/first-hire.
  */
-export function FirstHireCard({ businessId, canAct }: { businessId: string; canAct: boolean }) {
+export function FirstHireCard({ businessId, canAct, onOwnerLink = false }: { businessId: string; canAct: boolean; onOwnerLink?: boolean }) {
   const { t } = useI18n();
   const { redesign } = useEndpoints();
   const queue = useOfflineQueue();
@@ -77,7 +77,10 @@ export function FirstHireCard({ businessId, canAct }: { businessId: string; canA
         </View>
       ) : null}
 
-      {canAct && s.agreementSigned && !s.paid ? (
+      {canAct && s.agreementSigned && !s.paid && onOwnerLink ? (
+        <Text variant="small" color={colors.soft} testID="fa08-first-hire-on-link">{t('fh.onOwnerLink', { fee })}</Text>
+      ) : null}
+      {canAct && s.agreementSigned && !s.paid && !onOwnerLink ? (
         <SendLinkButtons
           label={shownQr ? t('fh.sent') : t('fh.send', { fee })}
           run={async (channel) => {
@@ -89,7 +92,7 @@ export function FirstHireCard({ businessId, canAct }: { businessId: string; canA
           testID="fa08-first-hire-send"
         />
       ) : null}
-      {canAct && shownQr && !s.paid ? (
+      {canAct && shownQr && !s.paid && !onOwnerLink ? (
         <View style={styles.qr} testID="fa08-first-hire-qr">
           <Text variant="small" color={colors.soft}>{t('fh.scan')}</Text>
           <SvgXml xml={shownQr} width={200} height={200} />

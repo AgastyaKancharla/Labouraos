@@ -265,6 +265,7 @@ export type BusinessNextStepKind =
   | 'suspended'
   | 'paused'
   | 'agreement_waiting'
+  | 'owner_journey'
   | 'vacancy_to_confirm'
   | 'vacancy_to_send'
   | 'candidates_hidden'
@@ -279,6 +280,9 @@ export interface BusinessNextStep {
   agreementState?: AgreementState;
   vacancyId?: string;
   reason?: string;
+  /** owner_journey: where the owner is on his one link ("Owner is on: Pay ₹499"). */
+  step?: string;
+  label?: string;
 }
 
 export interface MyBusinessRow {
@@ -309,6 +313,8 @@ export type VacancyNextStep =
   | { kind: 'send_to_owner'; missing: string[]; needsMinimumWageTick: boolean; legalMinimumPaise: number | null }
   | { kind: 'enter_code'; linkSentAt: string | null; linkExpiresAt: string | null; sentToLast4: string | null }
   | { kind: 'show_candidates'; shown: number }
+  /** One link: the owner confirms this vacancy on his link. */
+  | { kind: 'on_owner_link'; ownerIsOn: string }
   | { kind: 'none' };
 
 export interface PageVacancy {
@@ -386,6 +392,8 @@ export interface BusinessPage {
     candidatesHiddenReason: CandidatesHiddenReason;
   };
   nextStep: BusinessNextStep;
+  /** One link for the whole onboarding (null when the agent cannot act). */
+  journey?: { active: boolean; done: boolean; current: string; index: number; total: number; ownerIsOn: string; canResend: boolean; linkState: 'not_sent' | 'live' | 'expired' } | null;
   contact: { name: string | null; role: string | null; phoneLast4: string | null; language: string | null } | null;
   checklist: {
     registered: { done: boolean; at?: string | null };

@@ -1,7 +1,7 @@
-import { SendLinkButtons } from '../../../components/SendLinkButtons';
+import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Button, ButtonLink } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { EmptyState, ErrorState } from '../../../components/ErrorState';
@@ -30,10 +30,9 @@ export default function BusinessSaved() {
   const t = useT();
   const scriptTerms = useScriptTerms();
   const to = useScreenPath();
-  const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const id = params.get('id') ?? '';
-  const [justSent, setJustSent] = useState(params.get('sent') === '1');
+  const justSent = params.get('sent') === '1';
   const [preview, setPreview] = useState(false);
   const business = useQuery({
     queryKey: qk.business(id),
@@ -41,12 +40,6 @@ export default function BusinessSaved() {
     enabled: Boolean(id),
     refetchInterval: (q) => (q.state.data?.steps.verified.state === 'done' ? false : 15000),
   });
-  // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS"; the line under the buttons says which carried it.
-  const sendAgreement = (channel: 'whatsapp' | 'sms') => api.post(`/businesses/${business.data!.id}/agreement-links`, { channel });
-  const afterSend = () => {
-    setJustSent(true);
-    void queryClient.invalidateQueries({ queryKey: qk.business(id) });
-  };
 
   if (!id) return <div className="reg"><TopBar icon="businesses" iconTone="good" title={t('screen.CA13b-BusinessSaved')} /><EmptyState emoji="🏪" title={t('reg.biz.noneOpen')} /></div>;
   if (business.isLoading) return <div className="reg"><TopBar icon="businesses" iconTone="good" title={t('screen.CA13b-BusinessSaved')} /><SkeletonCard height={360} /></div>;
@@ -133,20 +126,14 @@ export default function BusinessSaved() {
           <StepRow state={s.verified.state} title={t('reg.biz.stepVerified')} detail={s.verified.state === 'done' ? at(s.verified.time) ?? '' : '–'} />
         </ul>
         <div className="reg-actions" style={{ marginTop: 14 }}>
-          {s.agreement.state !== 'done' && (
-            <SendLinkButtons
-              label={s.agreement.state === 'not_started' ? t('reg.biz.sendAgreement') : t('reg.biz.resendAgreement')}
-              run={sendAgreement}
-              onSent={afterSend}
-              disabled={!business.data?.id}
-            />
-          )}
           <ButtonLink to={to('CA03-Home')}>{t('reg.backHome')}</ButtonLink>
         </div>
         <p className="muted" style={{ marginTop: 10 }}>
           {b.paused ? t('reg.biz.paused') : t('reg.biz.noCandidates')}
         </p>
       </Card>
+      {/* One link for the whole onboarding (16 Dec 2026): where the owner is, and the one "Resend link". */}
+      <BusinessJourneyCard businessId={b.id} />
       <Card>
         <div className="lbl">{t('reg.biz.drafts')}</div>
         {b.draftVacancies.length === 0 ? (

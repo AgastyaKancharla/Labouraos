@@ -47,5 +47,5 @@ export const registrationApi = (api: ApiClient) => ({
   sendOtp: (phone: string, requestId?: string, channel?: 'sms') =>
     api.post<OtpSendResult>('/otp/send', { phone, purpose: 'business_contact', ...(requestId ? { requestId } : {}), ...(channel ? { channel } : {}) }),
   verifyOtp: (requestId: string, code: string) => api.post<{ verified: boolean }>('/otp/verify', { requestId, code }),
-  createBusiness: (body: Record<string, unknown>) => api.post<{ id: string; code: string; name: string }>('/businesses', body),
+  createBusiness: (body: Record<string, unknown>) => api.post<{ id: string; code: string; name: string; agreementLink?: { sent: boolean; sentBy?: string | null; expiresAt?: string | null; error?: string | null } }>('/businesses', body),
 });

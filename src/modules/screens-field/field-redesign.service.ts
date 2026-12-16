@@ -21,6 +21,7 @@ import {
   ConsentLinkService,
 } from '../consent/consent-link.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
+import { BusinessJourneyService } from '../business-journey/business-journey.service';
 import { allowedShopKinds, verificationPathOf } from '../business/business-paths';
 import { FieldAgentMetricsService } from '../target/field-agent-metrics.service';
 import { VacancyConfirmationService } from '../vacancy/vacancy-confirmation.service';
@@ -119,6 +120,8 @@ export type BusinessNextStep =
   | { kind: 'suspended' }
   | { kind: 'paused' }
   | { kind: 'agreement_waiting'; agreementState: AgreementState }
+  /** One-link onboarding (16 Dec 2026): the owner is working through his one link; the agent's button is "Resend link". */
+  | { kind: 'owner_journey'; step: string; label: string }
   | { kind: 'vacancy_to_confirm'; vacancyId: string }
   | { kind: 'vacancy_to_send'; vacancyId: string }
   | { kind: 'candidates_hidden'; reason: string }
@@ -211,6 +214,7 @@ export class FieldRedesignService {
     private readonly consentLinks: ConsentLinkService,
     private readonly confirmation: VacancyConfirmationService,
     private readonly extras: FieldWorkExtrasService,
+    private readonly journey: BusinessJourneyService,
   ) {}
 
   // ------------------------------------------------------------------ Today
@@ -796,7 +800,7 @@ export class FieldRedesignService {
       select: {
         id: true, code: true, name: true, locality: true, verificationStatus: true, pausedAt: true, suspendedAt: true,
         suspendedUntil: true, inPersonOnboardedAt: true, fieldVerifiedAt: true, leadChannel: true, accountAgentId: true,
-        firstHireRequired: true, firstHirePaidAt: true,
+        firstHireRequired: true, firstHirePaidAt: true, journeyStartedAt: true, journeyDoneAt: true,
         vacancies: {
           where: { status: { in: ['draft', 'awaiting_confirmation', 'open'] } },
           orderBy: { createdAt: 'asc' },
@@ -806,7 +810,7 @@ export class FieldRedesignService {
     });
     const ids = rows.map((b) => b.id);
     const dayStart = istDayStart(now);
-    const [agreements, shown, outside, interviews] = await Promise.all([
+    const [agreements, shown, outside, interviews, journeys] = await Promise.all([
       this.agreementInfos(ids, now),
       this.shownByVacancy(rows.flatMap((b) => b.vacancies.filter((v) => v.status === 'open').map((v) => v.id))),
       this.outsideAreaBusinesses(rows),
@@ -818,6 +822,7 @@ export class FieldRedesignService {
             _count: { _all: true },
           })
         : Promise.resolve([] as Array<{ businessId: string; _count: { _all: number } }>),
+      this.journeyViews(rows),
     ]);
     const interviewsToday = new Map(interviews.map((r) => [r.businessId, r._count._all]));
     return {
@@ -832,7 +837,7 @@ export class FieldRedesignService {
           verificationStatus: b.verificationStatus,
           agreementSigned: agreement.state === 'signed',
           openVacancies: b.vacancies.filter((v) => v.status === 'open').reduce((sum, v) => sum + v.headcount, 0),
-          nextStep: this.businessNextStep(b, agreement, shown, outside.has(b.id), now),
+          nextStep: this.withJourney(this.businessNextStep(b, agreement, shown, outside.has(b.id), now), journeys.get(b.id)),
           interviewsToday: interviewsToday.get(b.id) ?? 0,
           isAccountAgent: b.accountAgentId === actor.sub,
         };
@@ -870,6 +875,22 @@ export class FieldRedesignService {
     if (access.reason === 'first_hire_unpaid') return 'first_hire_unpaid';
     if (outsideArea) return 'visit_outside_area';
     return 'not_verified';
+  }
+
+  /** One-link onboarding: the journey views of the businesses whose link is still being worked through. */
+  private async journeyViews(rows: Array<{ id: string; journeyStartedAt: Date | null; journeyDoneAt: Date | null }>) {
+    const open = rows.filter((b) => b.journeyStartedAt && !b.journeyDoneAt);
+    const views = await Promise.all(open.map((b) => this.journey.agentView(b.id)));
+    return new Map(open.map((b, i) => [b.id, views[i]]));
+  }
+
+  /** While the owner is on his one link, the agreement, vacancy-confirm and ₹499 steps are one step: the link. */
+  private withJourney(step: BusinessNextStep, view: Awaited<ReturnType<BusinessJourneyService['agentView']>> | undefined): BusinessNextStep {
+    if (!view?.active) return step;
+    if (step.kind === 'agreement_waiting' || step.kind === 'vacancy_to_confirm' || step.kind === 'first_hire_unpaid') {
+      return { kind: 'owner_journey', step: view.current, label: view.ownerIsOn };
+    }
+    return step;
   }
 
   businessNextStep(
@@ -924,7 +945,7 @@ export class FieldRedesignService {
     const dayEnd = new Date(dayStart.getTime() + DAY_MS);
     const vacancyIds = business.vacancies.map((v) => v.id);
     const [agreements, accountAgent, shownTotal, shownByMe, shown, interviewTotal, interviewToday, interviewUpcoming,
-      recentInterviews, placements, inGuarantee, visits, outside, confirmLinks, vacancyEvents] = await Promise.all([
+      recentInterviews, placements, inGuarantee, visits, outside, confirmLinks, vacancyEvents, journeyView] = await Promise.all([
       this.agreementInfos([business.id], now),
       business.accountAgentId
         ? this.prisma.staff.findUnique({ where: { id: business.accountAgentId }, select: { id: true, name: true, code: true } })
@@ -959,6 +980,7 @@ export class FieldRedesignService {
           })
         : Promise.resolve([]),
       this.vacancyEvents(business.id),
+      this.journey.agentView(business.id),
     ]);
     const agreement = agreements.get(business.id)!;
     const outsideArea = outside.has(business.id);
@@ -989,6 +1011,9 @@ export class FieldRedesignService {
           needsMinimumWageTick: Boolean(check?.below),
           legalMinimumPaise: check?.legalMinimumPaise ?? null,
         };
+      } else if (canAct && v.status === 'awaiting_confirmation' && journeyView.coveredVacancyIds.includes(v.id)) {
+        // The owner confirms it on his one link: no separate confirmation link for it.
+        nextStep = { kind: 'on_owner_link', ownerIsOn: journeyView.ownerIsOn };
       } else if (canAct && v.status === 'awaiting_confirmation') {
         const link = latestConfirmLink.get(v.id);
         nextStep = {
@@ -1058,7 +1083,9 @@ export class FieldRedesignService {
         canShowCandidates: access.allowed,
         candidatesHiddenReason: hiddenReason,
       },
-      nextStep: canAct ? this.businessNextStep(business, agreement, shownMap, outsideArea, now) : { kind: 'none' },
+      nextStep: canAct ? this.withJourney(this.businessNextStep(business, agreement, shownMap, outsideArea, now), journeyView) : { kind: 'none' },
+      /** One link for the whole onboarding: where the owner is, and whether "Resend link" applies. */
+      journey: canAct ? { active: journeyView.active, done: journeyView.done, current: journeyView.current, index: journeyView.index, total: journeyView.total, ownerIsOn: journeyView.ownerIsOn, canResend: journeyView.canResend, linkState: journeyView.linkState } : null,
       contact: canAct
         ? {
             name: business.additionalContactName ?? business.ownerName,
@@ -1112,7 +1139,7 @@ export class FieldRedesignService {
         recordVisit: canAct,
         callOwner: canAct,
         addVacancy: canAct && !isBusinessSuspended(business, now),
-        resendAgreement: canAct && !this.signedCurrentVersion(agreement),
+        resendAgreement: canAct && journeyView.canResend,
         showCandidates: canAct && access.allowed && business.vacancies.some((v) => v.status === 'open'),
       },
     };
@@ -1191,8 +1218,11 @@ export class FieldRedesignService {
     const now = this.clock.now();
     const business = await this.ownBusiness(actor, ref);
     const agreement = (await this.agreementInfos([business.id], now)).get(business.id)!;
-    if (this.signedCurrentVersion(agreement)) {
-      throw codedError(HttpStatus.CONFLICT, 'AGREEMENT_ALREADY_SIGNED', 'The owner has already signed the agreement', {
+    // One link for the whole onboarding (16 Dec 2026): after signing, the same link still carries the owner's
+    // other steps (ID, vacancies, ₹499), so it is sent again until he has finished every one.
+    const journey = await this.journey.agentView(business.id);
+    if (!journey.canResend) {
+      throw codedError(HttpStatus.CONFLICT, 'AGREEMENT_ALREADY_SIGNED', 'The owner has already finished every step on his link', {
         signedAt: agreement.signedAt?.toISOString() ?? null,
       });
     }

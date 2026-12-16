@@ -95,6 +95,10 @@ export class CreateBusinessDto {
   /** 25 Nov (rev 211, B2): a Google Maps link to the shop, one of the proofs (the server reads its pin). */
   mapsLink?: string;
   noDocuments?: boolean;
+  /** One-link onboarding (16 Dec 2026): send the owner's one link on save (default true). Only `false` skips it. */
+  sendAgreementLink?: boolean;
+  /** How that link goes: WhatsApp first (default) or SMS. */
+  linkChannel?: string;
   yearsInOperation?: number;
   hiringFrequency?: string;
   billingName?: string;

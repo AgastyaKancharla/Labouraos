@@ -83,7 +83,7 @@ export default function RegisterBusinessScreen() {
 
 function RegisterForm({ visitId, visit }: { visitId: string | null; visit: VisitDraft | null }) {
   const { t } = useI18n();
-  const { registration, visits, legal, fieldOps, redesign } = useEndpoints();
+  const { registration, legal, fieldOps, redesign } = useEndpoints();
   const queue = useOfflineQueue();
   const client = useQueryClient();
   const options = useQuery({ queryKey: queryKeys.registrationOptions, queryFn: () => registration.options(), staleTime: 3_600_000 });
@@ -343,10 +343,8 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
       void client.invalidateQueries({ queryKey: ['field-work'] });
       void client.invalidateQueries({ queryKey: ['field-visits'] });
       void client.invalidateQueries({ queryKey: ['selling'] });
-      const linkSent = await visits
-        .sendAgreementLink(created.id)
-        .then((r) => r?.smsSent !== false)
-        .catch(() => false);
+      // One link (16 Dec 2026): the server sends the owner's one link when the business is saved.
+      const linkSent = created.agreementLink?.sent === true;
       router.replace({
         pathname: routes.visitAgreement,
         params: { businessId: created.id, ...(visitId ? { visitId } : {}), ...(linkSent ? {} : { linkFailed: '1' }) },

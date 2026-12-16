@@ -5,7 +5,8 @@ import { useParams } from 'react-router-dom';
 import { TextField } from '../../../components/fields/TextField';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { isApiError } from '../../../lib/api/errors';
-import { agreementApi, type OwnerPhotoState, type SignedAgreement } from '../shared/api';
+import { agreementApi, journeyApi, journeyProof, type OwnerPhotoState, type SignedAgreement } from '../shared/api';
+import { JourneyFlow, JourneyProgress } from './Journey';
 import { OwnerPhotos } from './OwnerPhotos';
 import { SmallBusinessSteps } from './SmallBusinessSteps';
 import { LegalSummary } from '../shared/legal';
@@ -36,6 +37,9 @@ export default function Agreement() {
     // NO_CODE_PROOF: while the page waits for the owner's WhatsApp Hi it asks again every 5 seconds.
     refetchInterval: (query) => gatePollInterval(query.state.data),
   });
+  // One link for the whole onboarding (16 Dec 2026): where the owner is comes from the server every time, so a reopened
+  // link continues at the step he stopped on. An older server (no journey answer) leaves the page as it was.
+  const journey = useQuery({ queryKey: ['journey', token], queryFn: () => journeyApi.state(token), enabled: Boolean(token), retry: false });
   const used = isApiError(details.error) && /already been used/i.test(details.error.message);
   const signedQuery = useQuery({ queryKey: ['agreement-signed', token], queryFn: () => agreementApi.signed(token), enabled: used, retry: false });
   const [signed, setSigned] = useState<SignedAgreement | null>(null);
@@ -57,6 +61,13 @@ export default function Agreement() {
   useEffect(() => {
     if (ownerName) setName((current) => current || ownerName);
   }, [ownerName]);
+
+  const journeyState = journey.data ?? null;
+  if (journeyState && journeyState.current !== 'sign') {
+    return <JourneyFlow token={token} state={journeyState} refetch={() => void journey.refetch()} />;
+  }
+  // Just signed: wait for the page to learn the next step instead of flashing the old "signed" note.
+  if (journey.isLoading || (signed && journey.isFetching && journeyState)) return <Loading />;
 
   const done = signed ?? signedQuery.data ?? null;
   if (done) {
@@ -113,7 +124,10 @@ export default function Agreement() {
     setError(null);
     try {
       const result = withoutCode ? await agreementApi.signWithoutCode(token, name.trim()) : await agreementApi.sign(token, requestId ?? '', typed, name.trim());
+      // His number is proved for this session by the code that signed: the vacancy step asks for no second code.
+      journeyProof.set(token, result.journeyProof);
       setSigned({ signedAt: result.signedAt, signedName: name.trim(), businessName: d.businessName, preferredLanguage: d.preferredLanguage });
+      void journey.refetch();
     } catch (e) {
       setError(e);
       setCode('');
@@ -142,6 +156,7 @@ export default function Agreement() {
   return (
     <>
       <PageTitle emoji="📝">{t('pub.agree.title', { business: d.businessName })}</PageTitle>
+      {journeyState && <JourneyProgress index={journeyState.index} total={journeyState.total} />}
       <div className="card">
         {items.map(([title, text]) => (
           <div key={title} className="row lb-pub-row-col">

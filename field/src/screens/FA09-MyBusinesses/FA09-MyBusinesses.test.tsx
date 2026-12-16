@@ -191,4 +191,15 @@ describe('FA09 first hire (owner, 1 Dec 2026)', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/businesses/b-9/first-hire/payment-request')).toBe(true));
     expect(calls.find((c) => c.path === '/businesses/b-9/first-hire/payment-request')!.body).toEqual({ channel: 'whatsapp' });
   });
+
+  it('16 Dec 2026 (one link): a business whose owner is on his one link shows where he is, with one Resend link button', async () => {
+    const withJourney = rows.map((r) =>
+      r.id === 'b-1' ? { ...r, nextStep: { kind: 'owner_journey' as const, step: 'pay', label: 'Owner is on: Pay ₹499' }, row: state({ status: 'owner_journey', journeyLabel: 'Owner is on: Pay ₹499', action: 'agreement_link', group: 'needs_action' }) } : r,
+    );
+    const { route } = api((url) => (new URL(url).pathname === '/field-work/businesses' ? { status: 200, body: { query: '', results: withJourney } } : undefined));
+    await renderWithApp(<MyBusinessesScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('fa09-business-b-1'));
+    expect(screen.getByTestId('fa09-business-b-1')).toHaveTextContent(/Owner is on: Pay/);
+    expect(screen.getByTestId('fa09-action-b-1')).toHaveTextContent('Resend link');
+  });
 });

@@ -16,6 +16,7 @@ export type BusinessRowStatus =
   | 'agreement_not_sent'
   | 'agreement_waiting'
   | 'agreement_expired'
+  | 'owner_journey'
   | 'first_hire_unpaid'
   | 'vacancy_to_confirm'
   | 'vacancy_to_send'
@@ -30,6 +31,8 @@ export type BusinessRowStatus =
 
 export interface BusinessRowState {
   status: BusinessRowStatus;
+  /** owner_journey: "Owner is on: Pay ₹499". */
+  journeyLabel?: string;
   action: BusinessRowAction | null;
   vacancyId: string | null;
   waiting: boolean;

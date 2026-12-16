@@ -1,4 +1,5 @@
 import { LegalModule } from '../legal/legal.module';
+import { BusinessJourneyModule } from '../business-journey/business-journey.module';
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../../common/prisma/prisma.module';
 import { PricingModule } from '../pricing/pricing.module';
@@ -19,7 +20,7 @@ import { JobSeekerModule } from '../job-seeker/job-seeker.module';
 import { ProfileStuckModule } from '../profile-stuck/profile-stuck.module';
 
 @Module({
-  imports: [PrismaModule, PricingModule, FieldVisitModule, AuditModule, AttendanceModule, ConsentModule, TargetModule, VacancyModule, NotificationModule, ReviewFlagModule, JobSeekerModule, ProfileStuckModule, LegalModule],
+  imports: [BusinessJourneyModule, PrismaModule, PricingModule, FieldVisitModule, AuditModule, AttendanceModule, ConsentModule, TargetModule, VacancyModule, NotificationModule, ReviewFlagModule, JobSeekerModule, ProfileStuckModule, LegalModule],
   controllers: [ScreensFieldController],
   providers: [ScreensFieldService, FieldRedesignService, FieldWorkExtrasService, FieldPeopleService],
   // The call agent console lists (23 Nov) reuse the same rows with the call agent as viewer.
