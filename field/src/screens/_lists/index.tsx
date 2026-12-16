@@ -251,7 +251,8 @@ export function PersonRow({ leading, name, status, statusTone = 'ink', lines, sm
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 },
+  // Tall enough (touch.min) that each 32 px chip's hitSlop is not clipped by its parent on a touch phone.
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: touch.min },
   controlsDivider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.border, marginHorizontal: 4 },
   sortLabel: { fontFamily: fonts.body700, fontSize: 12.5, color: colors.ink, alignSelf: 'center', marginRight: 2 },
   // 16 Dec 2026 (owner): compact chips so the filters and sort take one line; the touch area stays
