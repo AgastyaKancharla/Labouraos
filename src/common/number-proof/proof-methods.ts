@@ -3,7 +3,7 @@
  * acceptance and the business agreement; the words staff and the signed copy show come only from PROOF_LABELS.
  * Nothing may say "verified by code" or "OTP" unless a code was typed (`code`).
  */
-export const PROOF_METHODS = ['code', 'whatsapp_inbound', 'recorded_call', 'paper', 'app_pin'] as const;
+export const PROOF_METHODS = ['code', 'whatsapp_inbound', 'recorded_call', 'paper', 'app_pin', 'link_opened'] as const;
 export type ProofMethod = (typeof PROOF_METHODS)[number];
 
 /** The two methods the server can find for itself, stored as a PhoneProof row. */
@@ -17,6 +17,8 @@ export const PROOF_LABELS: Readonly<Record<ProofMethod, string>> = {
   recorded_call: 'Number proved: answered our recorded call',
   paper: 'Signed on paper, photo on file',
   app_pin: 'App PIN, number not proved',
+  // NUMBER_CHECK=off (17 Dec 2026): the page was opened from the link sent to the number; nothing else was checked.
+  link_opened: 'Opened from the link sent to their number, number not checked',
 };
 
 /** Methods that prove the phone itself (a PIN or paper does not). */

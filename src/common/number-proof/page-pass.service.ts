@@ -94,12 +94,25 @@ export class PagePassService {
     // The proof is saved against the record, so the page keeps opening for 48 hours after the "Hi".
     await this.proofs.linkRow(status.proof, { subjectType: input.subjectType, subjectId: input.subjectId });
 
+    return { ...(await this.issuePass(input)), proofStatus: status } as AdmitResult;
+  }
+
+  /**
+   * NUMBER_CHECK=off (owner, 17 Dec 2026): the page opens without any proof. The pass rules stay (a link opens on at
+   * most a few phones), so a forwarded link still cannot be opened by everybody.
+   */
+  async admitWithoutProof(input: AdmitInput): Promise<AdmitResult> {
+    if (!noCodeGateOn(input.gate)) return { state: 'not_used' };
+    return this.issuePass(input);
+  }
+
+  private async issuePass(input: AdmitInput): Promise<AdmitResult> {
     const offered = typeof input.pass === 'string' && input.pass.length > 0 && input.pass.length <= 200 ? passHash(input.linkId, input.pass) : null;
     return this.prisma.$transaction(async (tx) => {
       // Two first opens at the same moment (a tap that loads twice) must not both take the last place.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`page-pass:${input.linkId}`}))`;
       const held = await tx.publicLinkPass.findMany({ where: { linkId: input.linkId }, select: { passHash: true } });
-      if (offered && held.some((h) => h.passHash === offered)) return { state: 'open' as const, proofStatus: status };
+      if (offered && held.some((h) => h.passHash === offered)) return { state: 'open' as const };
       if (held.length >= MAX_BROWSERS_PER_LINK) return { state: 'too_many_browsers' as const };
       const fresh = randomBytes(32).toString('hex');
       await tx.publicLinkPass.create({
@@ -110,7 +123,7 @@ export class PagePassService {
           device: input.userAgent ? input.userAgent.slice(0, PAGE_DEVICE_MAX_CHARS) : null,
         },
       });
-      return { state: 'open' as const, pass: fresh, proofStatus: status };
+      return { state: 'open' as const, pass: fresh };
     });
   }
 

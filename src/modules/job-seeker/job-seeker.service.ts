@@ -22,7 +22,7 @@ import { decisionTime } from '../../common/time/decision-time';
 import { IdService } from '../../common/id/id.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { OtpService } from '../../common/otp/otp.service';
-import { noCodeGateOn } from '../../common/number-proof/no-code-proof';
+import { noCodeGateOn, numberCheckOff } from '../../common/number-proof/no-code-proof';
 import { NumberProofService } from '../../common/number-proof/number-proof.service';
 import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
 import type { FormProof } from '../../common/number-proof/form-proof';
@@ -273,7 +273,7 @@ export class JobSeekerService {
     const proofFound: FormProof | null = byProof
       ? await resolveFormProof(this.proofService(), { staffId: actorId, phone, whatsappPhone, proofMethod: dto.proofMethod, now })
       : null;
-    const isVerified = byPin || viaDraft || proofFound !== null || (await this.otpService.isVerified(dto.otpRequestId ?? '', phone));
+    const isVerified = byPin || viaDraft || proofFound !== null || (byProof && numberCheckOff()) || (await this.otpService.isVerified(dto.otpRequestId ?? '', phone));
     if (!isVerified) {
       throw new BadRequestException('Mobile number must pass OTP verification before registration');
     }
@@ -353,7 +353,7 @@ export class JobSeekerService {
     // D11 (rev 176): a permanently banned phone cannot register again.
     await assertNotBanned(this.prisma, { phone });
 
-    const otpConsumed = byPin || proofFound !== null
+    const otpConsumed = byPin || proofFound !== null || (byProof && numberCheckOff())
       ? true
       : viaDraft
       ? await consumeDraftPhoneCheck(this.prisma, actorId, 'job_seeker', phone)

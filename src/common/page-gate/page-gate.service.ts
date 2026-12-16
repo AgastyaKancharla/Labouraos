@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import {
   linkTargetPhone,
   noCodeGateOn,
+  numberCheckOff,
   NumberProofService,
   PAGE_PASS_HEADER,
   PagePassService,
@@ -126,6 +127,21 @@ export class PageGateService {
 
   private async run(link: PageGateLink, kind: PageGateKind, ctx: PageRequestContext): Promise<{ answer: PageGateAnswer; proofStatus?: ProofStatus }> {
     if (!this.on(kind)) return { answer: { used: false, open: false, state: 'not_used' } };
+    // NUMBER_CHECK=off (owner, 17 Dec 2026): no "Hi", no code: the page opens for the browser (pass rules still apply).
+    if (numberCheckOff()) {
+      const free = await this.pagePass.admitWithoutProof({
+        linkId: link.id,
+        gate: kind,
+        subjectType: link.subjectType,
+        subjectId: link.subjectId,
+        linkPhone: link.phone ?? '',
+        pass: ctx.pass ?? null,
+        ipHash: hashPageIp(ctx.ip),
+        userAgent: pageDevice(ctx.userAgent),
+      });
+      const freeState: PagePassState = free.state === 'not_used' ? 'open' : free.state;
+      return { answer: { used: true, open: freeState === 'open', state: freeState, ...(free.pass ? { pass: free.pass } : {}) } };
+    }
     if (!link.phone) return { answer: { used: true, open: false, state: 'send_hi' } };
     // A separate WhatsApp number: a recorded call on the record's main phone also counts (the core decides).
     const target = await linkTargetPhone(this.prisma, link.subjectType, link.subjectId);
@@ -170,6 +186,11 @@ export class PageGateService {
     if (!this.on(kind)) return null;
     const { answer, proofStatus } = await this.run(link, kind, ctx);
     if (!answer.open) throw this.closedError(answer);
+    if (numberCheckOff()) {
+      // Honest record: the page was opened from the link sent to the number; the number itself was not checked.
+      const digits = (link.phone ?? '').replace(/\D/g, '');
+      return { method: 'link_opened', ref: null, linkId: link.id, phoneLast4: digits ? digits.slice(-4) : null, ipHash: hashPageIp(ctx.ip), device: pageDevice(ctx.userAgent) };
+    }
     if (!proofStatus || !proofStatus.proved) {
       throw codedError(HttpStatus.FORBIDDEN, 'NUMBER_NOT_PROVED', CLOSED_MESSAGES.send_hi, { pageGate: { state: 'send_hi' } });
     }

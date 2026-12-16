@@ -12,7 +12,7 @@ import type { ProofPurpose } from '../../../lib/api/numberProof';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatDateIST, formatTimeIST } from '../../../lib/format/date';
-import { useNoCodeProof } from '../../../lib/api/serverFeatures';
+import { useNoCodeProof, useNoNumberCheck } from '../../../lib/api/serverFeatures';
 import { formatMobile, isValidMobile, maskMobile } from '../../../lib/format/phone';
 import { useClock } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
@@ -151,7 +151,12 @@ export function VerifiedMobile({
   const t = useT();
   const clock = useClock();
   const noCode = useNoCodeProof('agent_form');
+  const noCheck = useNoNumberCheck();
   const otp = useStaffOtp(purpose as Parameters<typeof useStaffOtp>[0]);
+  if (noCode && noCheck) {
+    // NUMBER_CHECK=off (owner, 17 Dec 2026): just the number, no check of any kind.
+    return <UncheckedMobile value={value} onChange={onChange} label={label} error={error} codeOnly={codeOnly} whatsapp={whatsapp} whatsappField={whatsappField} />;
+  }
   if (noCode) {
     return (
       <NoCodeMobile
@@ -301,6 +306,53 @@ function NoCodeMobile({
       />
       {whatsappField}
       {box}
+    </div>
+  );
+}
+
+/** The marker a number carries when there is no number check at all (NUMBER_CHECK=off, owner 17 Dec 2026). */
+export const UNCHECKED_MARKER = 'unchecked';
+
+/**
+ * NUMBER_CHECK=off: a valid number counts as ready to save straight away (no code, no "Hi", no call). Keeps
+ * `requestId` in step with the number so every form's "checked" logic works unchanged. Returns true when on.
+ */
+export function useUncheckedMobile(target: string, value: MobileState, onChange: (next: MobileState) => void): boolean {
+  const off = useNoNumberCheck();
+  const valid = isValidMobile(target);
+  useEffect(() => {
+    if (!off) return;
+    if (valid && value.requestId !== UNCHECKED_MARKER) onChange({ mobile: value.mobile, requestId: UNCHECKED_MARKER, verifiedAt: null, proof: null });
+    if (!valid && value.requestId) onChange({ mobile: value.mobile, requestId: null, verifiedAt: null, proof: null });
+    // Only when the switch, the number or its state changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [off, valid, target, value.requestId]);
+  return off;
+}
+
+function UncheckedMobile({
+  value,
+  onChange,
+  label,
+  error,
+  codeOnly,
+  whatsapp,
+  whatsappField,
+}: {
+  value: MobileState;
+  onChange: (next: MobileState) => void;
+  label?: ReactNode;
+  error?: ReactNode;
+  codeOnly?: boolean;
+  whatsapp?: { same: boolean; value: string };
+  whatsappField?: ReactNode;
+}) {
+  useUncheckedMobile(linkTarget(value.mobile, whatsapp), value, onChange);
+  if (codeOnly) return null;
+  return (
+    <div className="reg-full">
+      <MobileField label={label} value={value.mobile} onChange={(mobile) => onChange({ mobile, requestId: null, verifiedAt: null, proof: null })} required error={error} />
+      {whatsappField}
     </div>
   );
 }

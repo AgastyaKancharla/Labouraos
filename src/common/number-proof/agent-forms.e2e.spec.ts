@@ -236,6 +236,40 @@ describe('Agent forms with number proof instead of a code (A2)', () => {
     });
   });
 
+  describe('NUMBER_CHECK=off (owner, 17 Dec 2026): no check at all', () => {
+    afterEach(() => { delete process.env.NUMBER_CHECK; });
+
+    it('job seeker, business (with a branch contact) and partner save with just the number: no Hi, no call, no code, no proof row', async () => {
+      on();
+      process.env.NUMBER_CHECK = 'off';
+      const js = newPhone();
+      const jsRes = await api().post('/job-seekers').set('Authorization', bearer(agent)).send(seeker(js));
+      expect(jsRes.status).toBe(201);
+      const bz = newPhone();
+      const branchPhone = newPhone();
+      const bzRes = await api().post('/businesses').set('Authorization', bearer(agent)).send(business(bz, {
+        branches: [{ name: 'Second branch', contactPersonName: 'Manager', contactPersonRole: 'manager', contactPersonPhone: branchPhone, locality: 'BTM' }],
+      }));
+      expect(bzRes.status).toBe(201);
+      const rf = newPhone();
+      const rfRes = await api().post('/referrals').set('Authorization', bearer(agent)).send(partner(rf));
+      expect(rfRes.status).toBe(201);
+      expect(await prisma.phoneProof.count({ where: { staffId: agent.id, phoneHash: { in: [js, bz, branchPhone, rf].map(phoneProofHash) } } })).toBe(0);
+    });
+
+    it('a wrong number is still refused', async () => {
+      on();
+      process.env.NUMBER_CHECK = 'off';
+      expect((await api().post('/job-seekers').set('Authorization', bearer(agent)).send(seeker('12345'))).status).toBe(400);
+    });
+
+    it('NUMBER_CHECK=off without NO_CODE_PROOF does nothing: the code is still needed', async () => {
+      off();
+      process.env.NUMBER_CHECK = 'off';
+      expect((await api().post('/job-seekers').set('Authorization', bearer(agent)).send(seeker(newPhone()))).status).toBe(400);
+    });
+  });
+
   describe('business form, with branch contacts', () => {
     it('saves on the owner\'s Hi, proves each branch contact on its own, and links every proof to the business', async () => {
       on();

@@ -1,4 +1,4 @@
-import { noCodeGateOn } from '../../common/number-proof/no-code-proof';
+import { noCodeGateOn, numberCheckOff } from '../../common/number-proof/no-code-proof';
 import { NumberProofService } from '../../common/number-proof/number-proof.service';
 import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
 import type { FormProof } from '../../common/number-proof/form-proof';
@@ -319,7 +319,7 @@ export class BusinessService {
     const proofFound: FormProof | null = byProof
       ? await resolveFormProof(this.proofService(), { staffId: actorId, phone, whatsappPhone: contactWhatsAppPhone, proofMethod: dto.proofMethod })
       : null;
-    const isVerified = byPin || viaDraft || proofFound !== null || (await this.otpService.isVerified(dto.otpRequestId!, phone));
+    const isVerified = byPin || viaDraft || proofFound !== null || (byProof && numberCheckOff()) || (await this.otpService.isVerified(dto.otpRequestId!, phone));
     if (!isVerified) {
       throw new BadRequestException(
         'Mobile number must pass OTP verification before registration',
@@ -414,13 +414,15 @@ export class BusinessService {
       branchNames.add(branch.name.trim());
       if (byProof) {
         // Each branch contact is proved on its own (their Hi, or the agent's own answered call to that contact).
-        branchProofs.push(await resolveFormProof(this.proofService(), {
+        const branchProof = await resolveFormProof(this.proofService(), {
           staffId: actorId,
           phone: branchPhone,
           whatsappPhone: branch.contactWhatsAppPhone,
           proofMethod: branch.proofMethod,
           field: `branches[${branchIndex}].proofMethod`,
-        }));
+        });
+        // NUMBER_CHECK=off: no proof for a branch contact either.
+        if (branchProof) branchProofs.push(branchProof);
         continue;
       }
       if (seenOtps.has(branch.otpRequestId!)) throw new BadRequestException('Each contact needs its own verified OTP');
@@ -576,7 +578,7 @@ export class BusinessService {
         ...(dto.pan?.trim() ? [businessIdFingerprint('pan', dto.pan)] : []),
       ],
     });
-    const mainConsumed = byPin || proofFound !== null
+    const mainConsumed = byPin || proofFound !== null || (byProof && numberCheckOff())
       ? true
       : viaDraft
       ? await consumeDraftPhoneCheck(this.prisma, actorId, 'business', phone)
