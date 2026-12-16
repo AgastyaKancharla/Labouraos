@@ -44,8 +44,9 @@ describe('FA20 Visit a shop · photo', () => {
     await waitFor(() => expect(screen.getByTestId('fa20-gps')).toHaveTextContent(/GPS found you.*area shown when online/));
     expect(screen.getByTestId('fa20-gps')).not.toHaveTextContent(/12.91160/);
     await waitFor(() => screen.getByTestId('fa20-nearby'));
-    expect(screen.getByTestId('fa20-nearby')).toHaveTextContent(/Nearby already in Laboura: Lakshmi Tiffins \(40 m, Revisit due\)/);
-    await fireEvent.press(screen.getByTestId('fa20-same-shop'));
+    expect(screen.getByTestId('fa20-nearby')).toHaveTextContent(/1 shop is already registered in Laboura within 150 m of you/);
+    expect(screen.getByTestId('fa20-nearby-v-0')).toHaveTextContent(/Lakshmi Tiffins.*40 m away · Revisit due · your shop/);
+    await fireEvent.press(screen.getByTestId('fa20-same-shop-v-0'));
     await fireEvent.press(screen.getByTestId('fa20-take-photo'));
     await fireEvent.press(screen.getByTestId('fake-camera-back'));
     await fireEvent.press(screen.getByTestId('fa20-preview-continue'));
@@ -91,8 +92,25 @@ describe('FA20 Visit a shop · photo', () => {
     const theirs = { ...nearby, shops: nearby.shops.map((sh: Record<string, unknown>) => ({ ...sh, isMine: false, canAct: false })) };
     await renderWithApp(<VisitStartScreen />, { signedInAs: kiran, route: (url) => (url.includes('/field-work/map') ? { status: 200, body: theirs } : undefined) });
     await waitFor(() => screen.getByTestId('fa20-nearby'));
-    expect(screen.queryByTestId('fa20-same-shop')).toBeNull();
-    expect(screen.getByTestId('fa20-not-yours')).toHaveTextContent('Another agent’s shop: view only.');
+    expect(screen.queryByTestId('fa20-same-shop-v-0')).toBeNull();
+    expect(screen.getByTestId('fa20-nearby-v-0')).toHaveTextContent(/another agent’s shop/);
+    expect(screen.getByTestId('fa20-not-yours-v-0')).toHaveTextContent(/Another agent already registered this shop, so you cannot record a visit to it\. If it is wrong, tell your Team Lead\./);
+  });
+
+  it('16 Dec 2026: lists every shop already in Laboura around the agent, nearest first, and says how many more there are', async () => {
+    const shops = Array.from({ length: 10 }, (_, i) => ({
+      ...nearby.shops[0], id: `s-${i}`, visitId: `s-${i}`, name: `Shop ${i}`, distanceMeters: 140 - i * 10, isMine: i % 2 === 0, canAct: i % 2 === 0,
+    }));
+    await renderWithApp(<VisitStartScreen />, { signedInAs: kiran, route: (url) => (url.includes('/field-work/map') ? { status: 200, body: { ...nearby, shops } } : undefined) });
+    await waitFor(() => screen.getByTestId('fa20-nearby'));
+    expect(screen.getByTestId('fa20-nearby')).toHaveTextContent(/10 shops are already registered in Laboura within 150 m of you/);
+    // Nearest first: Shop 9 (50 m) … the 8th shown is Shop 2 (120 m); Shop 1 and Shop 0 are "2 more".
+    expect(screen.getByTestId('fa20-nearby-s-9')).toHaveTextContent(/Shop 9.*50 m away/);
+    expect(screen.getByTestId('fa20-nearby-s-2')).toBeTruthy();
+    expect(screen.queryByTestId('fa20-nearby-s-1')).toBeNull();
+    expect(screen.getByTestId('fa20-nearby-more')).toHaveTextContent('And 2 more. Open the Map to see them all.');
+    expect(screen.getByTestId('fa20-same-shop-s-8')).toBeTruthy();
+    expect(screen.getByTestId('fa20-not-yours-s-9')).toBeTruthy();
   });
 
   it('22 Nov (rev 207): the board photo is shown back (tap to enlarge) with the area in words; Retake takes it again, Continue sends it', async () => {

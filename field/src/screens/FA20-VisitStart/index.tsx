@@ -25,6 +25,9 @@ import { visitPaths, type ShopPoint } from '@/api/endpoints';
 import { statusKey } from '../_visits/labels';
 import { PhotoPreview } from '../_visits/PhotoPreview';
 
+/** How many shops around the agent are listed before "and N more on the Map". */
+const NEARBY_SHOWN = 8;
+
 /**
  * FA20 — Visit a shop, step 1 (outside, before going in). GPS is read, the
  * agent takes a live photo of the shop with its name board (camera only,
@@ -59,8 +62,10 @@ export default function VisitStartScreen() {
     queryFn: () => fieldWork.map(fix!.latitude, fix!.longitude, 150),
     enabled: Boolean(fix) && !params.businessId && !params.revisitOf,
   });
-  const close = (nearby.data?.shops ?? []).filter((s) => (s.distanceMeters ?? 0) <= (nearby.data?.duplicateRadiusMeters ?? 50) * 2);
-  const suggestion = close[0] ?? null;
+  // 16 Dec 2026 (owner): every shop already in Laboura around the agent, nearest first, not just the closest one,
+  // in plain words, so an agent new to the area sees at once what is already registered here.
+  const around = [...(nearby.data?.shops ?? [])].sort((a, b) => (a.distanceMeters ?? 0) - (b.distanceMeters ?? 0));
+  const shown = around.slice(0, NEARBY_SHOWN);
 
   async function onPhoto(photo: CapturedPhoto) {
     setError(null);
@@ -150,30 +155,44 @@ export default function VisitStartScreen() {
           {params.name ? <Text variant="small">{t('fa20.visiting', { name: params.name })}</Text> : null}
         </Card>
 
-        {suggestion ? (
-          <Banner
-            tone="warn"
-            title={t('fa20.nearby', {
-              name: suggestion.name,
-              distance: formatDistance(suggestion.distanceMeters),
-              status: t(statusKey(suggestion.status)),
+        {shown.length > 0 ? (
+          <Card testID="fa20-nearby">
+            <Text variant="bodyStrong">
+              {around.length === 1
+                ? t('fa20.nearbyOne', { radius: nearby.data?.radiusMeters ?? 150 })
+                : t('fa20.nearbyMany', { count: around.length, radius: nearby.data?.radiusMeters ?? 150 })}
+            </Text>
+            <Text variant="small">{t('fa20.nearbyHint')}</Text>
+            {shown.map((shop) => {
+              const picked = sameShop?.id === shop.id;
+              return (
+                <View key={shop.id} style={styles.nearbyRow} testID={`fa20-nearby-${shop.id}`}>
+                  <Text variant="body">{shop.name}</Text>
+                  <Text variant="small">
+                    {t('fa20.nearbyLine', {
+                      distance: formatDistance(shop.distanceMeters),
+                      status: t(statusKey(shop.status)),
+                      whose: shop.isMine ? t('fa20.whoseMine') : t('fa20.whoseOther'),
+                    })}
+                  </Text>
+                  {/* Another agent's shop is view-only: the visit cannot be recorded as its revisit (server: NOT_YOUR_VISIT / NOT_YOUR_BUSINESS). */}
+                  {shop.canAct === false ? (
+                    <Text variant="small" testID={`fa20-not-yours-${shop.id}`}>{t('fa20.notYours')}</Text>
+                  ) : (
+                    <Button
+                      label={picked ? t('fa20.isThatShop') : t('fa20.markThatShop')}
+                      variant={picked ? 'success' : 'secondary'}
+                      onPress={() => setSameShop(picked ? null : shop)}
+                      testID={`fa20-same-shop-${shop.id}`}
+                    />
+                  )}
+                </View>
+              );
             })}
-            message={t('fa20.nearbyHint')}
-            testID="fa20-nearby"
-            action={
-              // Another agent's shop is view-only: the visit cannot be recorded as its revisit (server: NOT_YOUR_VISIT / NOT_YOUR_BUSINESS).
-              suggestion.canAct === false ? (
-                <Text variant="small" testID="fa20-not-yours">{t('fa20.notYours')}</Text>
-              ) : (
-                <Button
-                  label={sameShop?.id === suggestion.id ? t('fa20.isThatShop') : t('fa20.markThatShop')}
-                  variant={sameShop?.id === suggestion.id ? 'success' : 'secondary'}
-                  onPress={() => setSameShop(sameShop?.id === suggestion.id ? null : suggestion)}
-                  testID="fa20-same-shop"
-                />
-              )
-            }
-          />
+            {around.length > shown.length ? (
+              <Text variant="small" testID="fa20-nearby-more">{t('fa20.nearbyMore', { count: around.length - shown.length })}</Text>
+            ) : null}
+          </Card>
         ) : null}
         {error ? <Banner tone="error" message={error} testID="fa20-error" /> : null}
         {taken ? null : (
@@ -192,6 +211,7 @@ export default function VisitStartScreen() {
 }
 
 const styles = StyleSheet.create({
+  nearbyRow: { gap: 4, paddingTop: 10, marginTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   flex: { flex: 1, backgroundColor: colors.bg },
   flex1: { flex: 1 },
   gps: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10, padding: 10, borderRadius: radius.md, backgroundColor: colors.green100 },
