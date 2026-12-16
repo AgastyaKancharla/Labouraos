@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Icon, Text } from '@/components';
 import type { ListGroup } from '@/api/endpoints';
 import { useI18n, type MessageKey } from '@/i18n';
@@ -17,15 +17,18 @@ export type ListFilter = 'all' | ListGroup;
 export const LIST_FILTERS: ListFilter[] = ['all', 'needs_action', 'waiting_tl', 'active', 'done'];
 
 /** The filter chips, wrapping onto a second line rather than scrolling sideways (360 px). */
-export function FilterChips({ value, onChange, counts, testID }: {
+const CHIP_HIT_SLOP = { top: Math.max(0, (touch.min - 32) / 2), bottom: Math.max(0, (touch.min - 32) / 2), left: 2, right: 2 };
+
+export function FilterChips({ value, onChange, counts, testID, inline }: {
   value: ListFilter;
   onChange: (f: ListFilter) => void;
   counts: Record<ListFilter, number>;
   testID: string;
+  inline?: boolean;
 }) {
   const { t } = useI18n();
   return (
-    <View style={styles.chips} accessibilityRole="tablist" testID={testID}>
+    <View style={inline ? styles.controls : styles.chips} accessibilityRole="tablist" testID={testID}>
       {LIST_FILTERS.map((f) => {
         const on = f === value;
         return (
@@ -35,6 +38,7 @@ export function FilterChips({ value, onChange, counts, testID }: {
             accessibilityState={{ selected: on }}
             onPress={() => onChange(f)}
             style={[styles.chip, on && styles.chipOn]}
+            hitSlop={CHIP_HIT_SLOP}
             testID={`${testID}-${f}`}
           >
             <Text style={[styles.chipText, on && styles.chipTextOn]}>
@@ -45,6 +49,27 @@ export function FilterChips({ value, onChange, counts, testID }: {
         );
       })}
     </View>
+  );
+}
+
+/**
+ * 16 Dec 2026 (owner): the filter chips and the sort chips on ONE compact line that scrolls sideways when the
+ * screen is narrow (My businesses, My job seekers), instead of two tall wrapped rows.
+ */
+export function ListControls({ filter, onFilter, counts, sort, onSort, testID }: {
+  filter: ListFilter;
+  onFilter: (f: ListFilter) => void;
+  counts: Record<ListFilter, number>;
+  sort: ListSort;
+  onSort: (s: ListSort) => void;
+  testID: string;
+}) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.controls} testID={`${testID}-controls`}>
+      <FilterChips value={filter} onChange={onFilter} counts={counts} testID={`${testID}-chips`} inline />
+      <View style={styles.controlsDivider} />
+      <SortChips value={sort} onChange={onSort} testID={`${testID}-sort`} inline />
+    </ScrollView>
   );
 }
 
@@ -72,10 +97,10 @@ export function useListSort() {
 }
 
 /** "Sort: Needs action first · Newest · Oldest · A–Z", as small chips that wrap. */
-export function SortChips({ value, onChange, testID }: { value: ListSort; onChange: (s: ListSort) => void; testID: string }) {
+export function SortChips({ value, onChange, testID, inline }: { value: ListSort; onChange: (s: ListSort) => void; testID: string; inline?: boolean }) {
   const { t } = useI18n();
   return (
-    <View style={styles.chips} accessibilityRole="radiogroup" testID={testID}>
+    <View style={inline ? styles.controls : styles.chips} accessibilityRole="radiogroup" testID={testID}>
       <Text style={styles.sortLabel}>{t('lists.sort')}</Text>
       {LIST_SORTS.map((s) => {
         const on = s === value;
@@ -86,6 +111,7 @@ export function SortChips({ value, onChange, testID }: { value: ListSort; onChan
             accessibilityState={{ selected: on }}
             onPress={() => onChange(s)}
             style={[styles.chip, on && styles.chipOn]}
+            hitSlop={CHIP_HIT_SLOP}
             testID={`${testID}-${s}`}
           >
             <Text style={[styles.chipText, on && styles.chipTextOn]}>{t(`lists.sort.${s}` as MessageKey)}</Text>
@@ -225,11 +251,15 @@ export function PersonRow({ leading, name, status, statusTone = 'ink', lines, sm
 
 const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 },
+  controlsDivider: { width: 1, alignSelf: 'stretch', backgroundColor: colors.border, marginHorizontal: 4 },
   sortLabel: { fontFamily: fonts.body700, fontSize: 12.5, color: colors.ink, alignSelf: 'center', marginRight: 2 },
+  // 16 Dec 2026 (owner): compact chips so the filters and sort take one line; the touch area stays
+  // touch.min tall through hitSlop on each chip.
   chip: {
-    minHeight: touch.min,
+    minHeight: 32,
     justifyContent: 'center',
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: radius.pill,
     borderWidth: 1,
     borderColor: colors.border,

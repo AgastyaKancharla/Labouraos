@@ -18,7 +18,7 @@ import { AppHeader } from '../_shared/AppHeader';
 import { Sheet } from '../_attendance/DayControls';
 import { AddShiftForm } from '../_business/Shifts';
 import { istDateKey } from '../_visits/format';
-import { countGroups, DoneMark, filterRows, FilterChips, PersonRow, RowButton, SortChips, sortList, useListFilter, useListSort, WaitingMark } from '../_lists';
+import { countGroups, DoneMark, filterRows, ListControls, PersonRow, RowButton, sortList, useListFilter, useListSort, WaitingMark } from '../_lists';
 
 type T = ReturnType<typeof useI18n>['t'];
 
@@ -110,8 +110,7 @@ export default function MyBusinessesScreen() {
       <AppHeader title={t('fa09.title')} root />
       <Screen onRefresh={() => void list.refetch()} refreshing={list.isRefetching}>
         <TextField label={t('fa09.filter')} value={text} onChangeText={setText} placeholder={t('fa09.filterPlaceholder')} autoCorrect={false} testID="fa09-filter" />
-        <FilterChips value={filter} onChange={setFilter} counts={countGroups(rows)} testID="fa09-chips" />
-        <SortChips value={sort} onChange={setSort} testID="fa09-sort" />
+        <ListControls filter={filter} onFilter={setFilter} counts={countGroups(rows)} sort={sort} onSort={setSort} testID="fa09" />
         <Card title={t('fa09.mine')} icon="store" accent="royal" testID="fa09-list">
           {list.isPending ? (
             <LoadingState compact />
