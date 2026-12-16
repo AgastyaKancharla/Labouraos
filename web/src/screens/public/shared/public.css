@@ -260,6 +260,10 @@
   max-height: 50vh;
   overflow: auto;
 }
+.lb-pub-terms.lb-pub-terms--open {
+  max-height: none;
+  overflow: visible;
+}
 .lb-pub-terms summary {
   font-weight: 700;
   color: var(--blue);

@@ -78,8 +78,8 @@ export function useLegalDocument(key: LegalDocumentKey, enabled = true) {
 /**
  * The "In short" box and the full terms.
  * 7 Dec (owner): where the page has boxes to tick, it passes `onRead`: the full terms then show open in a
- * scrolling box (not behind a tap) and `onRead` is called once the person has scrolled to the end. The page
- * keeps its ticks locked until then. Terms that fit without scrolling count as read at once.
+ * page (not behind a tap) and `onRead` is called once the end of the terms has come on screen. The page keeps
+ * its ticks locked until then, but the ticks sit after the terms, so by the time they are seen they are open.
  */
 export function LegalSummary({
   summaryHtml,
@@ -115,44 +115,58 @@ export function LegalSummary({
   );
 }
 
-/** The full terms, open, in a box that scrolls; tells the page when the end has been reached. */
+/**
+ * The full terms, open, as part of the page (16 Dec, owner): no inner scrolling box any more, so the page
+ * cannot scroll past the terms to locked ticks. The person scrolls the page through the whole text, and the
+ * ticks unlock as soon as the end of the terms comes on screen.
+ */
 function ScrollTerms({ bodyHtml, onRead }: { bodyHtml: string; onRead: () => void }) {
   const { t } = useI18n();
-  const box = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   const [read, setRead] = useState(false);
   const onReadRef = useRef(onRead);
   onReadRef.current = onRead;
-  const check = useCallback(() => {
-    const el = box.current;
-    if (!el) return;
-    // Within a few pixels of the bottom (or nothing to scroll): read.
-    if (el.scrollHeight - el.scrollTop - el.clientHeight <= 8) {
-      setRead(true);
-      onReadRef.current();
-    }
+  const markRead = useCallback(() => {
+    setRead((was) => {
+      if (!was) onReadRef.current();
+      return true;
+    });
   }, []);
   useEffect(() => {
+    const el = end.current;
+    if (!el || read) return;
+    if (typeof IntersectionObserver !== 'undefined') {
+      const watcher = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) markRead();
+      });
+      watcher.observe(el);
+      return () => watcher.disconnect();
+    }
+    // No IntersectionObserver (very old browsers): check on every page scroll.
+    const check = () => {
+      if (el.getBoundingClientRect().top <= window.innerHeight) markRead();
+    };
     check();
-  }, [bodyHtml, check]);
+    window.addEventListener('scroll', check, { passive: true });
+    return () => window.removeEventListener('scroll', check);
+  }, [bodyHtml, read, markRead]);
   return (
     <>
-      <div
-        ref={box}
-        className="card lb-pub-terms"
-        data-testid="legal-full"
-        role="region"
-        aria-label={t('legal.readFull')}
-        tabIndex={0}
-        onScroll={check}
-      >
-        {/* Rendered by the server from its own versioned template; no user text in it. */}
-        <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
-      </div>
       {!read && (
         <span className="sub" data-testid="terms-scroll-hint">
           {t('legal.scrollToTick')}
         </span>
       )}
+      <div
+        className="card lb-pub-terms lb-pub-terms--open"
+        data-testid="legal-full"
+        role="region"
+        aria-label={t('legal.readFull')}
+      >
+        {/* Rendered by the server from its own versioned template; no user text in it. */}
+        <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+        <div ref={end} data-testid="terms-end" aria-hidden="true" />
+      </div>
     </>
   );
 }
