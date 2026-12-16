@@ -158,9 +158,11 @@ export default function VisitStartScreen() {
         {shown.length > 0 ? (
           <Card testID="fa20-nearby">
             <Text variant="bodyStrong">
-              {around.length === 1
-                ? t('fa20.nearbyOne', { radius: nearby.data?.radiusMeters ?? 150 })
-                : t('fa20.nearbyMany', { count: around.length, radius: nearby.data?.radiusMeters ?? 150 })}
+              {t('fa20.nearbyCount', {
+                registered: around.filter((x) => x.kind === 'business').length,
+                visited: around.filter((x) => x.kind !== 'business').length,
+                radius: nearby.data?.radiusMeters ?? 150,
+              })}
             </Text>
             <Text variant="small">{t('fa20.nearbyHint')}</Text>
             {shown.map((shop) => {
@@ -172,12 +174,12 @@ export default function VisitStartScreen() {
                     {t('fa20.nearbyLine', {
                       distance: formatDistance(shop.distanceMeters),
                       status: t(statusKey(shop.status)),
-                      whose: shop.isMine ? t('fa20.whoseMine') : t('fa20.whoseOther'),
+                      whose: t(shop.kind === 'business' ? (shop.isMine ? 'fa20.whoseMine' : 'fa20.whoseOther') : shop.isMine ? 'fa20.whoseMineVisit' : 'fa20.whoseOtherVisit'),
                     })}
                   </Text>
                   {/* Another agent's shop is view-only: the visit cannot be recorded as its revisit (server: NOT_YOUR_VISIT / NOT_YOUR_BUSINESS). */}
                   {shop.canAct === false ? (
-                    <Text variant="small" testID={`fa20-not-yours-${shop.id}`}>{t('fa20.notYours')}</Text>
+                    <Text variant="small" testID={`fa20-not-yours-${shop.id}`}>{t(shop.kind === 'business' ? 'fa20.notYours' : 'fa20.notYoursVisit')}</Text>
                   ) : (
                     <Button
                       label={picked ? t('fa20.isThatShop') : t('fa20.markThatShop')}

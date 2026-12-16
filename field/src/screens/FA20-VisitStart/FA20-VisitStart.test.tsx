@@ -44,8 +44,8 @@ describe('FA20 Visit a shop · photo', () => {
     await waitFor(() => expect(screen.getByTestId('fa20-gps')).toHaveTextContent(/GPS found you.*area shown when online/));
     expect(screen.getByTestId('fa20-gps')).not.toHaveTextContent(/12.91160/);
     await waitFor(() => screen.getByTestId('fa20-nearby'));
-    expect(screen.getByTestId('fa20-nearby')).toHaveTextContent(/1 shop is already registered in Laboura within 150 m of you/);
-    expect(screen.getByTestId('fa20-nearby-v-0')).toHaveTextContent(/Lakshmi Tiffins.*40 m away · Revisit due · your shop/);
+    expect(screen.getByTestId('fa20-nearby')).toHaveTextContent(/Within 150 m of you: 0 registered in Laboura, 1 visited but not registered yet/);
+    expect(screen.getByTestId('fa20-nearby-v-0')).toHaveTextContent(/Lakshmi Tiffins.*40 m away · Revisit due · you visited it, not registered yet/);
     await fireEvent.press(screen.getByTestId('fa20-same-shop-v-0'));
     await fireEvent.press(screen.getByTestId('fa20-take-photo'));
     await fireEvent.press(screen.getByTestId('fake-camera-back'));
@@ -93,6 +93,16 @@ describe('FA20 Visit a shop · photo', () => {
     await renderWithApp(<VisitStartScreen />, { signedInAs: kiran, route: (url) => (url.includes('/field-work/map') ? { status: 200, body: theirs } : undefined) });
     await waitFor(() => screen.getByTestId('fa20-nearby'));
     expect(screen.queryByTestId('fa20-same-shop-v-0')).toBeNull();
+    // A visited shop that is not registered is not called "registered" (Codex P2 on #448).
+    expect(screen.getByTestId('fa20-nearby-v-0')).toHaveTextContent(/another agent visited it, not registered yet/);
+    expect(screen.getByTestId('fa20-not-yours-v-0')).toHaveTextContent(/Another agent visited this shop, but it is not registered yet\. You can still visit and register it/);
+  });
+
+  it('another agent’s registered business nearby: says it is registered and cannot be visited by him', async () => {
+    const theirs = { ...nearby, shops: [{ ...nearby.shops[0], kind: 'business', businessId: 'b-1', visitId: null, isMine: false, canAct: false }] };
+    await renderWithApp(<VisitStartScreen />, { signedInAs: kiran, route: (url) => (url.includes('/field-work/map') ? { status: 200, body: theirs } : undefined) });
+    await waitFor(() => screen.getByTestId('fa20-nearby'));
+    expect(screen.getByTestId('fa20-nearby')).toHaveTextContent(/Within 150 m of you: 1 registered in Laboura, 0 visited but not registered yet/);
     expect(screen.getByTestId('fa20-nearby-v-0')).toHaveTextContent(/another agent’s shop/);
     expect(screen.getByTestId('fa20-not-yours-v-0')).toHaveTextContent(/Another agent already registered this shop, so you cannot record a visit to it\. If it is wrong, tell your Team Lead\./);
   });
@@ -103,7 +113,7 @@ describe('FA20 Visit a shop · photo', () => {
     }));
     await renderWithApp(<VisitStartScreen />, { signedInAs: kiran, route: (url) => (url.includes('/field-work/map') ? { status: 200, body: { ...nearby, shops } } : undefined) });
     await waitFor(() => screen.getByTestId('fa20-nearby'));
-    expect(screen.getByTestId('fa20-nearby')).toHaveTextContent(/10 shops are already registered in Laboura within 150 m of you/);
+    expect(screen.getByTestId('fa20-nearby')).toHaveTextContent(/Within 150 m of you: 0 registered in Laboura, 10 visited but not registered yet/);
     // Nearest first: Shop 9 (50 m) … the 8th shown is Shop 2 (120 m); Shop 1 and Shop 0 are "2 more".
     expect(screen.getByTestId('fa20-nearby-s-9')).toHaveTextContent(/Shop 9.*50 m away/);
     expect(screen.getByTestId('fa20-nearby-s-2')).toBeTruthy();

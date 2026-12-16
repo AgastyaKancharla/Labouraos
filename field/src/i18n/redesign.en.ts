@@ -64,6 +64,7 @@ export const redesignEn = {
   'fa05.shopsNearMe': 'Shops near me',
   'fa13.nearMe': 'Shops near me',
   'fa20.notYours': 'Another agent already registered this shop, so you cannot record a visit to it. If it is wrong, tell your Team Lead.',
+  'fa20.notYoursVisit': 'Another agent visited this shop, but it is not registered yet. You can still visit and register it; your visit is your own, not their revisit.',
   'work.title': 'Today’s work',
   'work.yesterday': 'Yesterday',
   'work.pickDay': 'Or pick a day',
