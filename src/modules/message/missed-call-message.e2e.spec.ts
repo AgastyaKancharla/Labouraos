@@ -111,7 +111,7 @@ describe('Missed-call WhatsApp message (owner, 16 Dec 2026)', () => {
     expect(body.isDuplicate).toBe(false);
     expect(templatesTo(phone)).toEqual(['missed_call_thanks']);
     const saved = await task(callId);
-    expect(saved).toMatchObject({ phone, status: 'pending' });
+    expect(saved).toMatchObject({ phone, status: expect.stringMatching(/^(pending|assigned)$/) }); // handed out at once when an agent is logged in (17 Dec 2026)
     expect(saved.missedCallMessageAt?.toISOString()).toBe(WEDNESDAY_11.toISOString());
     const log = await prisma.messageLog.findFirstOrThrow({ where: { relatedType: 'callback_task', relatedId: saved.id } });
     expect(log).toMatchObject({ channel: 'whatsapp', template: 'missed_call_thanks', status: 'sent', subjectType: 'callback_task' });
@@ -199,7 +199,7 @@ describe('Missed-call WhatsApp message (owner, 16 Dec 2026)', () => {
     const { callId } = await missedCallGeneric(phone);
     expect(templatesTo(phone)).toEqual([]);
     const saved = await task(callId);
-    expect(saved).toMatchObject({ status: 'pending', jobSeekerId: seeker.id });
+    expect(saved).toMatchObject({ status: expect.stringMatching(/^(pending|assigned)$/), jobSeekerId: seeker.id });
     expect(saved.missedCallMessageAt).toBeNull();
   });
 
@@ -223,7 +223,7 @@ describe('Missed-call WhatsApp message (owner, 16 Dec 2026)', () => {
     const first = await missedCallGeneric(phone);
     expect(first.body.isDuplicate).toBe(false);
     const saved = await task(first.callId);
-    expect(saved).toMatchObject({ status: 'pending' });
+    expect(saved).toMatchObject({ status: expect.stringMatching(/^(pending|assigned)$/) });
     expect(saved.missedCallMessageAt).toBeNull();
     expect(templatesTo(phone)).toEqual([]);
     expect(await prisma.messageLog.findFirstOrThrow({ where: { relatedType: 'callback_task', relatedId: saved.id } })).toMatchObject({ status: 'failed' });
@@ -233,7 +233,7 @@ describe('Missed-call WhatsApp message (owner, 16 Dec 2026)', () => {
       throw new Error('network down');
     };
     const second = await missedCallGeneric(phone);
-    expect((await task(second.callId)).status).toBe('pending');
+    expect(['pending', 'assigned']).toContain((await task(second.callId)).status); // saved (and handed out at once, 17 Dec 2026)
     provider.sendTemplateMessage = original;
     provider.fail = false;
     await missedCallGeneric(phone);
