@@ -305,7 +305,8 @@ export class ReferralService {
         code,
         name: dto.name.trim(),
         phone,
-        phoneVerified: !byPin,
+        // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
+          phoneVerified: !byPin && !(byProof && numberCheckOff()),
         type,
         city: dto.city ?? 'Bengaluru',
         whatsappPhone,
@@ -333,7 +334,8 @@ export class ReferralService {
       action: 'referral.create',
       entityType: 'referral',
       entityCode: code,
-      after: proofFound ? { code, type, phoneVerified: !byPin, numberProofMethod: proofFound.proof.method } : { code, type, phoneVerified: !byPin },
+      after: proofFound ? { code, type, // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
+          phoneVerified: !byPin && !(byProof && numberCheckOff()), numberProofMethod: proofFound.proof.method } : { code, type, phoneVerified: !byPin && !(byProof && numberCheckOff()) },
       changedFields: [
         'name', 'phone', 'phoneVerified', 'type', 'whatsappPhone', 'language',
         'individualRole', 'businessId', 'partnerBusinessType', 'partnerBusinessName',

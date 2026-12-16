@@ -318,7 +318,9 @@ export const UNCHECKED_MARKER = 'unchecked';
  * `requestId` in step with the number so every form's "checked" logic works unchanged. Returns true when on.
  */
 export function useUncheckedMobile(target: string, value: MobileState, onChange: (next: MobileState) => void): boolean {
-  const off = useNoNumberCheck();
+  // Only where the agent forms use the no-code way at all (review, 17 Dec 2026: NO_CODE_GATES may leave agent_form out).
+  const gate = useNoCodeProof('agent_form');
+  const off = useNoNumberCheck() && gate;
   const valid = isValidMobile(target);
   useEffect(() => {
     if (!off) return;

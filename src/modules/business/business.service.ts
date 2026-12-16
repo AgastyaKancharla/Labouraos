@@ -608,7 +608,8 @@ export class BusinessService {
           name: dto.name.trim(),
           address: dto.address?.trim() ?? null,
           phone,
-          phoneVerified: !byPin,
+          // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
+          phoneVerified: !byPin && !(byProof && numberCheckOff()),
           city,
           legalName: isHousehold ? null : (dto.legalName?.trim() || null),
           familyName: isHousehold ? dto.familyName!.trim() : null,

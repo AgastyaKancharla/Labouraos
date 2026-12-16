@@ -255,6 +255,10 @@ describe('Agent forms with number proof instead of a code (A2)', () => {
       const rfRes = await api().post('/referrals').set('Authorization', bearer(agent)).send(partner(rf));
       expect(rfRes.status).toBe(201);
       expect(await prisma.phoneProof.count({ where: { staffId: agent.id, phoneHash: { in: [js, bz, branchPhone, rf].map(phoneProofHash) } } })).toBe(0);
+      // Typed, never checked: not marked as a verified number (review, 17 Dec 2026).
+      expect((await prisma.jobSeeker.findFirstOrThrow({ where: { phone: js }, select: { phoneVerified: true } })).phoneVerified).toBe(false);
+      expect((await prisma.business.findFirstOrThrow({ where: { phone: bz }, select: { phoneVerified: true } })).phoneVerified).toBe(false);
+      expect((await prisma.referral.findFirstOrThrow({ where: { phone: rf }, select: { phoneVerified: true } })).phoneVerified).toBe(false);
     });
 
     it('a wrong number is still refused', async () => {

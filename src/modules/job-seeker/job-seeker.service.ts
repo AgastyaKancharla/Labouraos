@@ -368,7 +368,8 @@ export class JobSeekerService {
           code,
           name: form.name,
           phone,
-          phoneVerified: !byPin,
+          // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
+          phoneVerified: !byPin && !(byProof && numberCheckOff()),
           whatsappPhone,
           minSalary: dto.minSalary,
           maxSalary: dto.maxSalary,
