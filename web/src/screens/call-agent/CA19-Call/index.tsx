@@ -10,7 +10,7 @@ import { useAuth } from '../../../auth/AuthProvider';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
-import { formatTimeIST } from '../../../lib/format/date';
+import { formatDayMonthIST, formatTimeIST, istDateKey } from '../../../lib/format/date';
 import { isSearchable, useSearch } from '../../../lib/search/searchApi';
 import { LiveCallPanel } from '../../../phone/LiveCallPanel';
 import { usePhone } from '../../../phone/PhoneProvider';
@@ -34,8 +34,13 @@ interface DialUnknown {
 }
 type DialResult = DialKnown | DialUnknown;
 
+type CallKind = 'dialled' | 'received' | 'missed';
+type LogFilter = 'all' | CallKind;
+
 interface RecentCall {
   id: string;
+  /** Older answers leave it out: then the direction says it. */
+  kind?: CallKind;
   direction: 'inbound' | 'outbound';
   status: string;
   answered: boolean;
@@ -45,7 +50,13 @@ interface RecentCall {
   subjectId: string | null;
   name: string | null;
   personCode: string | null;
+  /** The last 4 digits of a number we do not have; never the number. */
+  last4?: string | null;
+  canRedial?: boolean;
+  canRegister?: boolean;
 }
+
+const kindOf = (r: RecentCall): CallKind => r.kind ?? (r.direction === 'inbound' ? 'received' : 'dialled');
 
 const lenText = (sec: number | null): string => {
   const s = Math.max(0, Math.round(sec ?? 0));
@@ -77,6 +88,7 @@ export default function CallTab() {
   const [digits, setDigits] = useState('');
   const [tab, setTab] = useState<'recent' | 'people'>('recent');
   const [unknown, setUnknown] = useState<DialUnknown | null>(null);
+  const [filter, setFilter] = useState<LogFilter>('all');
   const placeKnown = usePlaceKnown();
   const can = (id: string) => portal.screens.some((s) => s.id === id);
 
@@ -102,6 +114,43 @@ export default function CallTab() {
     },
     onError: fail,
   });
+
+  /** "Call again" on a number we do not have: the server looks the number up, the browser never holds it. */
+  const redial = useMutation({
+    mutationFn: (row: RecentCall) =>
+      api.post<DialResult>(kindOf(row) === 'missed' ? `/call-tab/missed/${row.id}/call` : `/call-tab/recent/${row.id}/redial`, {}),
+    onSuccess: (res) => {
+      if (res.known) {
+        placeKnown.mutate({ subjectType: res.subjectType, subjectId: res.subjectId }, { onSuccess: refreshSoon, onError: fail });
+        return;
+      }
+      setUnknown(res);
+      refreshSoon();
+    },
+    onError: fail,
+  });
+  /** "Register" on a row: a registration prefill from the server, then the registration opens with it. */
+  const registerRow = useMutation({
+    mutationFn: (row: RecentCall) =>
+      api.post<{ prefill: string }>(kindOf(row) === 'missed' ? `/call-tab/missed/${row.id}/prefill` : `/call-tab/recent/${row.id}/prefill`, {}),
+    onSuccess: (res) => {
+      seedRegistrationDraft('job-seeker', session?.staff.id, { prefillRef: res.prefill });
+      navigate(to('CA08-Register'));
+    },
+    onError: fail,
+  });
+  const callRow = (row: RecentCall) => {
+    if (notReady) {
+      toast.error(t('call.dial.notReady'));
+      return;
+    }
+    if (row.subjectType && row.subjectId) {
+      placeKnown.mutate({ subjectType: row.subjectType, subjectId: row.subjectId }, { onSuccess: refreshSoon, onError: fail });
+      return;
+    }
+    setUnknown(null);
+    redial.mutate(row);
+  };
 
   const press = (k: string) => setDigits((d) => (d + k).replace(/[^\d]/g, '').slice(0, 13));
   const startDial = () => {
@@ -214,7 +263,21 @@ export default function CallTab() {
               { key: 'people', label: t('call.tab.people') },
             ]}
           >
-            {tab === 'recent' ? <Recent rows={recent.data ?? []} onCall={callPerson} to={to} can={can} /> : <People onCall={callPerson} />}
+            {tab === 'recent' ? (
+              <Recent
+                rows={recent.data ?? []}
+                filter={filter}
+                onFilter={setFilter}
+                onCall={callRow}
+                onRegister={(row) => registerRow.mutate(row)}
+                canRegister={canRegister}
+                busy={redial.isPending || placeKnown.isPending || registerRow.isPending}
+                to={to}
+                can={can}
+              />
+            ) : (
+              <People onCall={callPerson} />
+            )}
           </Tabs>
           <TodayLinks can={can} to={to} />
         </div>
@@ -223,52 +286,97 @@ export default function CallTab() {
   );
 }
 
+const FILTERS: LogFilter[] = ['all', 'dialled', 'received', 'missed'];
+
 function Recent({
   rows,
+  filter,
+  onFilter,
   onCall,
+  onRegister,
+  canRegister,
+  busy,
   to,
   can,
 }: {
   rows: RecentCall[];
-  onCall: (type: SubjectType, id: string) => void;
+  filter: LogFilter;
+  onFilter: (f: LogFilter) => void;
+  onCall: (row: RecentCall) => void;
+  onRegister: (row: RecentCall) => void;
+  canRegister: boolean;
+  busy: boolean;
   to: ReturnType<typeof useScreenPath>;
   can: (id: string) => boolean;
 }) {
   const t = useT();
   if (rows.length === 0) return <p className="ct-help">{t('call.recent.empty')}</p>;
+  const count = (f: LogFilter) => (f === 'all' ? rows.length : rows.filter((r) => kindOf(r) === f).length);
+  const shown = filter === 'all' ? rows : rows.filter((r) => kindOf(r) === filter);
+  const today = istDateKey(new Date());
+  let lastDay = '';
   return (
-    <ul className="ct-list">
-      {rows.map((r) => {
-        const state = r.answered
-          ? t('call.recent.answered', { len: lenText(r.durationSec) })
-          : r.status === 'no_answer'
-            ? t('call.recent.noAnswer')
-            : r.status === 'failed'
-              ? t('call.recent.failed')
-              : ['completed', 'busy', 'failed'].includes(r.status)
-                ? t('call.recent.noAnswer')
-                : t('call.recent.ringing');
-        const profile = r.personCode && r.subjectType === 'job_seeker' && can('CA04-Profile') ? to('CA04-Profile', { id: r.personCode }) : null;
-        return (
-          <li key={r.id} className="ct-row">
-            <span className={`ct-dir ct-dir--${r.direction}`} aria-label={r.direction === 'inbound' ? t('call.recent.in') : t('call.recent.out')}>
-              {r.direction === 'inbound' ? '↙' : '↗'}
-            </span>
-            <span className="ct-who">
-              <strong>{profile ? <Link to={profile}>{r.name}</Link> : (r.name ?? t('call.recent.unknown'))}</strong>
-              <span className="ct-sub">
-                {state} · {formatTimeIST(r.at)}
-              </span>
-            </span>
-            {r.subjectType && r.subjectId && (
-              <button type="button" className="btn bs lb-btn" onClick={() => onCall(r.subjectType as SubjectType, r.subjectId as string)}>
-                {t('call.recent.callAgain')}
-              </button>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <div className="ct-chips" role="group" aria-label={t('call.filter.label')}>
+        {FILTERS.map((f) => (
+          <button key={f} type="button" className={`ct-chip${filter === f ? ' ct-chip--on' : ''}`} aria-pressed={filter === f} onClick={() => onFilter(f)}>
+            {t(`call.filter.${f}`)} ({count(f)})
+          </button>
+        ))}
+      </div>
+      {shown.length === 0 && <p className="ct-help">{t('call.recent.emptyFilter')}</p>}
+      <ul className="ct-list">
+        {shown.map((r) => {
+          const kind = kindOf(r);
+          const day = istDateKey(r.at);
+          const header = day !== lastDay && day !== today ? formatDayMonthIST(r.at) : null;
+          const firstOfDay = day !== lastDay;
+          lastDay = day;
+          const state =
+            kind === 'missed'
+              ? t('call.recent.missed')
+              : r.answered
+                ? t('call.recent.answered', { len: lenText(r.durationSec) })
+                : r.status === 'failed'
+                  ? t('call.recent.failed')
+                  : ['initiated', 'ringing', 'in_progress', 'answered'].includes(r.status)
+                    ? t('call.recent.ringing')
+                    : t('call.recent.noAnswer');
+          const profile = r.personCode && r.subjectType === 'job_seeker' && can('CA04-Profile') ? to('CA04-Profile', { id: r.personCode }) : null;
+          const who = r.name ?? (r.last4 ? t('call.recent.unknownLast4', { last4: r.last4 }) : t('call.recent.unknown'));
+          const icon = kind === 'missed' ? '↙' : kind === 'received' ? '↙' : '↗';
+          const iconLabel = kind === 'missed' ? t('call.recent.missed') : kind === 'received' ? t('call.recent.in') : t('call.recent.out');
+          const canCall = Boolean(r.subjectType && r.subjectId) || r.canRedial !== false;
+          const newNumber = !(r.subjectType && r.subjectId);
+          return (
+            <li key={`${kind}:${r.id}`} className="ct-li">
+              {firstOfDay && header && <div className="ct-day">{header}</div>}
+              <div data-testid="call-row" className={`ct-row${kind === 'missed' ? ' ct-row--missed' : ''}`}>
+                <span className={`ct-dir ct-dir--${kind}`} role="img" aria-label={iconLabel}>
+                  {icon}
+                </span>
+                <span className="ct-who">
+                  <strong className={kind === 'missed' ? 'ct-missed' : undefined}>{profile ? <Link to={profile}>{r.name}</Link> : who}</strong>
+                  <span className="ct-sub">
+                    {state} · {formatTimeIST(r.at)}
+                  </span>
+                </span>
+                {newNumber && canRegister && r.canRegister && (
+                  <button type="button" className="btn bs lb-btn" disabled={busy} onClick={() => onRegister(r)}>
+                    {t('call.recent.register')}
+                  </button>
+                )}
+                {canCall && (
+                  <button type="button" className="btn bs lb-btn" disabled={busy} onClick={() => onCall(r)}>
+                    {t('call.recent.callAgain')}
+                  </button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

@@ -10,6 +10,7 @@ import { encryptCallRoutingPhone } from '../staff/call-routing-key';
 import { liveKeyOf, phoneHash } from '../call/contact-block';
 import { extensionOfAgent } from './call-tab.service';
 import { resolveRegistrationPrefill } from './lead-call.service';
+import { decryptDialledNumber, encryptDialledNumber } from './dialled-number';
 
 /** 7 Dec: the Call tab's dial pad, recent calls and the team to hand a call to. */
 describe('Call tab (dial pad, recent calls, team)', () => {
@@ -63,6 +64,7 @@ describe('Call tab (dial pad, recent calls, team)', () => {
   afterAll(async () => {
     delete process.env.TELECMI_AGENTS;
     await prisma.contactBlock.deleteMany({ where: { subjectId: { in: seekerIds } } });
+    await prisma.callbackTask.deleteMany({ where: { callId: { startsWith: `ct-${stamp}` } } });
     await prisma.callRecord.deleteMany({ where: { staffId: { in: staffIds } } });
     await prisma.auditLog.deleteMany({ where: { actorId: { in: staffIds } } });
     await prisma.jobSeekerTrade.deleteMany({ where: { jobSeekerId: { in: seekerIds } } });
@@ -125,6 +127,151 @@ describe('Call tab (dial pad, recent calls, team)', () => {
     expect(res.body[0]).toMatchObject({ direction: 'outbound', name: null });
     const other = await api().get('/call-tab/recent').set('Authorization', bearer(lead));
     expect(other.body).toEqual([]);
+  });
+
+  describe('the call log: dialled, received, missed, "Call again" and "Register"', () => {
+    const noTenDigits = (body: unknown) => JSON.stringify(body, (key, value) => (key === 'id' || key === 'at' ? undefined : value));
+    let dialledPhone: string;
+    let dialledRowId: string;
+    let missedTaskId: string;
+    let missedPhone: string;
+
+    it('a dialled new number keeps its number sealed on the server and the log shows only the last 4 digits', async () => {
+      dialledPhone = newPhone();
+      const res = await api().post('/call-tab/dial').set('Authorization', bearer(agent)).send({ phone: dialledPhone });
+      expect(res.status).toBe(200);
+      dialledRowId = res.body.callRecordId;
+      const record = await prisma.callRecord.findUniqueOrThrow({ where: { id: dialledRowId } });
+      expect(record.dialledPhoneEncrypted).toBeTruthy();
+      expect(record.dialledPhoneEncrypted).not.toContain(dialledPhone.slice(-10));
+      expect(decryptDialledNumber(record.dialledPhoneEncrypted as string)).toBe(dialledPhone);
+      expect(record.dialledPhoneLast4).toBe(dialledPhone.slice(-4));
+      const log = await api().get('/call-tab/recent').set('Authorization', bearer(agent));
+      const row = log.body.find((r: { id: string }) => r.id === dialledRowId);
+      expect(row).toMatchObject({ kind: 'dialled', direction: 'outbound', name: null, last4: dialledPhone.slice(-4), canRedial: true, canRegister: true });
+      expect(noTenDigits(log.body)).not.toMatch(/\d{10}/);
+      expect(noTenDigits(log.body)).not.toContain(dialledPhone.slice(-10));
+    });
+
+    it('missed incoming calls handed to this person are in the log (newest first), as the last 4 digits only; others\' are not', async () => {
+      missedPhone = newPhone();
+      const mine = await prisma.callbackTask.create({ data: { callId: `ct-${stamp}-m1`, phone: missedPhone, status: 'assigned', assignedToStaffId: agent.id, assignedAt: new Date() } });
+      missedTaskId = mine.id;
+      await prisma.callbackTask.create({ data: { callId: `ct-${stamp}-m2`, phone: newPhone(), status: 'assigned', assignedToStaffId: lead.id, assignedAt: new Date() } });
+      const log = await api().get('/call-tab/recent').set('Authorization', bearer(agent));
+      expect(log.status).toBe(200);
+      const row = log.body.find((r: { id: string }) => r.id === missedTaskId);
+      expect(row).toMatchObject({ kind: 'missed', direction: 'inbound', status: 'missed', answered: false, name: null, last4: missedPhone.slice(-4), canRedial: true, canRegister: true });
+      expect(log.body[0].id).toBe(missedTaskId);
+      expect(noTenDigits(log.body)).not.toMatch(/\d{10}/);
+      const theirs = await api().get('/call-tab/recent').set('Authorization', bearer(lead));
+      expect(theirs.body).toHaveLength(1);
+      expect(theirs.body[0]).toMatchObject({ kind: 'missed' });
+    });
+
+    it('answered incoming calls are "received"; an unanswered incoming record is not listed twice', async () => {
+      await prisma.callRecord.create({
+        data: { code: `CT-IN-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-in1`, direction: 'inbound', staffId: agent.id, providerStatus: 'completed', answered: true, durationSec: 15, startedAt: new Date(), dialledPhoneLast4: '0878', dialledPhoneEncrypted: null },
+      });
+      await prisma.callRecord.create({
+        data: { code: `CT-IN2-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-in2`, direction: 'inbound', staffId: agent.id, providerStatus: 'missed', answered: false },
+      });
+      const log = await api().get('/call-tab/recent').set('Authorization', bearer(agent));
+      const received = log.body.filter((r: { kind: string }) => r.kind === 'received');
+      expect(received).toHaveLength(1);
+      expect(received[0]).toMatchObject({ answered: true, durationSec: 15, last4: '0878', canRedial: false, canRegister: false });
+      expect(log.body.map((r: { code: string | null }) => r.code)).not.toContain(`CT-IN2-${stamp}`);
+    });
+
+    it('Call again on a dialled new number places the call from the number the server kept, with the same rules as the dial pad', async () => {
+      const before = await prisma.callRecord.count({ where: { staffId: agent.id, direction: 'outbound' } });
+      const res = await api().post(`/call-tab/recent/${dialledRowId}/redial`).set('Authorization', bearer(agent)).send({});
+      expect(res.status).toBe(200);
+      expect(res.body.known).toBe(false);
+      expect(resolveRegistrationPrefill(res.body.prefill, agent.id, new Date())).toBe(dialledPhone);
+      expect(await prisma.callRecord.count({ where: { staffId: agent.id, direction: 'outbound' } })).toBe(before + 1);
+      const fresh = await prisma.callRecord.findUniqueOrThrow({ where: { id: res.body.callRecordId } });
+      expect(decryptDialledNumber(fresh.dialledPhoneEncrypted as string)).toBe(dialledPhone);
+    });
+
+    it('only the person who owns the row can call again or register from it (anyone else gets 404), and a field agent is refused', async () => {
+      // call-tab redial: another person's row is 404
+      await api().post(`/call-tab/recent/${dialledRowId}/redial`).set('Authorization', bearer(lead)).send({}).expect(404);
+      // call-tab prefill: another person's row is 404
+      await api().post(`/call-tab/recent/${dialledRowId}/prefill`).set('Authorization', bearer(lead)).send({}).expect(404);
+      // call-tab callMissed: another person's row is 404
+      await api().post(`/call-tab/missed/${missedTaskId}/call`).set('Authorization', bearer(lead)).send({}).expect(404);
+      // call-tab prefillMissed: another person's row is 404
+      await api().post(`/call-tab/missed/${missedTaskId}/prefill`).set('Authorization', bearer(lead)).send({}).expect(404);
+      await api().post(`/call-tab/recent/${dialledRowId}/redial`).set('Authorization', bearer(field)).send({}).expect(403);
+      await api().post('/call-tab/recent/not-a-row/redial').set('Authorization', bearer(agent)).send({}).expect(404);
+    });
+
+    it('Register gives a prefill reference for the owner only, and never the number', async () => {
+      const call = await api().post(`/call-tab/recent/${dialledRowId}/prefill`).set('Authorization', bearer(agent)).send({});
+      expect(call.status).toBe(200);
+      expect(resolveRegistrationPrefill(call.body.prefill, agent.id, new Date())).toBe(dialledPhone);
+      expect(resolveRegistrationPrefill(call.body.prefill, lead.id, new Date())).toBeNull();
+      expect(JSON.stringify(call.body)).not.toContain(dialledPhone.slice(-10));
+      const missed = await api().post(`/call-tab/missed/${missedTaskId}/prefill`).set('Authorization', bearer(agent)).send({});
+      expect(resolveRegistrationPrefill(missed.body.prefill, agent.id, new Date())).toBe(missedPhone);
+    });
+
+    it('Call again on a missed call dials the missed number through the dial pad rules (not registered: dialled as a new number)', async () => {
+      const res = await api().post(`/call-tab/missed/${missedTaskId}/call`).set('Authorization', bearer(agent)).send({});
+      expect(res.status).toBe(200);
+      expect(res.body.known).toBe(false);
+      const record = await prisma.callRecord.findUniqueOrThrow({ where: { id: res.body.callRecordId } });
+      expect(decryptDialledNumber(record.dialledPhoneEncrypted as string)).toBe(missedPhone);
+    });
+
+    it('a number that has since been registered is called through the record, and a do-not-call number is refused', async () => {
+      const phone = newPhone();
+      const first = await api().post('/call-tab/dial').set('Authorization', bearer(agent)).send({ phone });
+      const seeker = await prisma.jobSeeker.create({
+        data: { code: `JS-R${stamp.slice(-5)}`, name: 'Now Registered', phone, minSalary: 1500000, maxSalary: 1800000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead', trades: { create: { trade: 'Cook', isPrimary: true } } },
+      });
+      seekerIds.push(seeker.id);
+      const again = await api().post(`/call-tab/recent/${first.body.callRecordId}/redial`).set('Authorization', bearer(agent)).send({});
+      expect(again.status).toBe(200);
+      expect(again.body).toMatchObject({ known: true, subjectType: 'job_seeker', subjectId: seeker.id });
+      const reg = await api().post(`/call-tab/recent/${first.body.callRecordId}/prefill`).set('Authorization', bearer(agent)).send({});
+      expect(reg.status).toBe(409);
+      await prisma.contactBlock.create({
+        data: { subjectType: 'job_seeker', subjectId: seeker.id, kind: 'do_not_call', phoneHash: phoneHash(phone), byStaffId: lead.id, liveKey: liveKeyOf({ subjectType: 'job_seeker', subjectId: seeker.id }, 'do_not_call') },
+      });
+      const blocked = await api().post(`/call-tab/recent/${first.body.callRecordId}/redial`).set('Authorization', bearer(agent)).send({});
+      expect(blocked.status).toBe(403);
+      expect(blocked.body.code).toBe('DO_NOT_CALL');
+    });
+
+    it('a number kept only as a record\'s WhatsApp number is that person, not a new number: no Register, Call again goes through the record', async () => {
+      const wa = newPhone();
+      const seeker = await prisma.jobSeeker.create({
+        data: { code: `JS-W${stamp.slice(-5)}`, name: 'Whatsapp Only', phone: newPhone(), whatsappPhone: wa, minSalary: 1500000, maxSalary: 1800000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead', trades: { create: { trade: 'Cook', isPrimary: true } } },
+      });
+      seekerIds.push(seeker.id);
+      const task = await prisma.callbackTask.create({ data: { callId: `ct-${stamp}-wa`, phone: wa, status: 'assigned', assignedToStaffId: agent.id, assignedAt: new Date() } });
+      await prisma.callRecord.create({
+        data: { code: `CT-WA-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-wa-in`, direction: 'inbound', staffId: agent.id, providerStatus: 'completed', answered: true, durationSec: 5, startedAt: new Date(), dialledPhoneEncrypted: encryptDialledNumber(wa), dialledPhoneLast4: wa.slice(-4) },
+      });
+      const log = await api().get('/call-tab/recent').set('Authorization', bearer(agent));
+      const missed = log.body.find((r: { id: string }) => r.id === task.id);
+      expect(missed).toMatchObject({ kind: 'missed', subjectType: 'job_seeker', subjectId: seeker.id, name: 'Whatsapp Only', canRegister: false, last4: null });
+      const received = log.body.find((r: { code: string | null }) => r.code === `CT-WA-${stamp}`);
+      expect(received).toMatchObject({ subjectId: seeker.id, canRegister: false, last4: null });
+    });
+
+    it('an older call with no kept number cannot be called again (409), not guessed', async () => {
+      const old = await prisma.callRecord.create({
+        data: { code: `CT-OLD-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-old`, direction: 'outbound', staffId: agent.id, providerStatus: 'no_answer', answered: false },
+      });
+      const res = await api().post(`/call-tab/recent/${old.id}/redial`).set('Authorization', bearer(agent)).send({});
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('NUMBER_NOT_KEPT');
+      const log = await api().get('/call-tab/recent').set('Authorization', bearer(agent));
+      expect(log.body.find((r: { id: string }) => r.id === old.id)).toMatchObject({ canRedial: false, canRegister: false });
+    });
   });
 
   it('the team to hand a call to: staff with a TeleCMI user, never the asker, with the extension and whether free', async () => {

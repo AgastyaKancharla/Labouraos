@@ -794,6 +794,27 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/customer-app/customer-detail-change.spec.ts',
     proof: "// detail changes decide: another team's Team Lead gets 404",
   },
+  // ---------------------------------------------------------------- Call tab call log (16 Dec 2026)
+  'CallTabController.redial': {
+    reason: 'The number is looked up by the service only for the staff member who owns the row ("Call again" on a call-log row: callRecord.staffId or callbackTask.assignedToStaffId must be the caller); anyone else gets 404 and the browser never holds the number.',
+    test: 'modules/whatsapp-inbox/call-tab.e2e.spec.ts',
+    proof: "// call-tab redial: another person's row is 404",
+  },
+  'CallTabController.prefill': {
+    reason: 'The number is looked up by the service only for the staff member who owns the row ("Register" on a call-log row: callRecord.staffId or callbackTask.assignedToStaffId must be the caller); anyone else gets 404 and the browser never holds the number.',
+    test: 'modules/whatsapp-inbox/call-tab.e2e.spec.ts',
+    proof: "// call-tab prefill: another person's row is 404",
+  },
+  'CallTabController.callMissed': {
+    reason: 'The number is looked up by the service only for the staff member who owns the row ("Call again" on a missed call: callRecord.staffId or callbackTask.assignedToStaffId must be the caller); anyone else gets 404 and the browser never holds the number.',
+    test: 'modules/whatsapp-inbox/call-tab.e2e.spec.ts',
+    proof: "// call-tab callMissed: another person's row is 404",
+  },
+  'CallTabController.prefillMissed': {
+    reason: 'The number is looked up by the service only for the staff member who owns the row ("Register" on a missed call: callRecord.staffId or callbackTask.assignedToStaffId must be the caller); anyone else gets 404 and the browser never holds the number.',
+    test: 'modules/whatsapp-inbox/call-tab.e2e.spec.ts',
+    proof: "// call-tab prefillMissed: another person's row is 404",
+  },
 };
 
 /**

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../../../test/utils';
@@ -11,9 +11,13 @@ vi.mock('../../../phone/PhoneProvider', async (orig) => {
   return { ...real, usePhone: () => phoneNow.value as PhoneApi };
 });
 
+// Dates are fixed in the past, so every row that is not "today" gets its date header; c1 and c2 are on 7 Dec.
 const RECENT = [
-  { id: 'c1', code: 'CALL-1', direction: 'outbound', status: 'completed', answered: true, durationSec: 95, at: '2026-12-07T10:00:00.000Z', subjectType: 'job_seeker', subjectId: 'js1', name: 'Ramesh Gowda', personCode: 'JS-00198', outcome: null },
-  { id: 'c2', code: 'CALL-2', direction: 'outbound', status: 'no_answer', answered: false, durationSec: 0, at: '2026-12-07T09:00:00.000Z', subjectType: null, subjectId: null, name: null, personCode: null, outcome: null },
+  { id: 'c1', kind: 'dialled', code: 'CALL-1', direction: 'outbound', status: 'completed', answered: true, durationSec: 95, at: '2026-12-07T10:00:00.000Z', subjectType: 'job_seeker', subjectId: 'js1', name: 'Ramesh Gowda', personCode: 'JS-00198', outcome: null, last4: null, canRedial: true, canRegister: false },
+  { id: 'c2', kind: 'dialled', code: 'CALL-2', direction: 'outbound', status: 'no_answer', answered: false, durationSec: 0, at: '2026-12-07T09:00:00.000Z', subjectType: null, subjectId: null, name: null, personCode: null, outcome: null, last4: '0878', canRedial: true, canRegister: true },
+  { id: 'c3', kind: 'received', code: 'CALL-3', direction: 'inbound', status: 'completed', answered: true, durationSec: 15, at: '2026-12-07T08:00:00.000Z', subjectType: 'business', subjectId: 'b1', name: 'Sunita Rao', personCode: 'BZ-00012', outcome: null, last4: null, canRedial: true, canRegister: false },
+  { id: 'm1', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-06T07:00:00.000Z', subjectType: null, subjectId: null, name: null, personCode: null, outcome: null, last4: '5511', canRedial: true, canRegister: true },
+  { id: 'm2', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-06T06:00:00.000Z', subjectType: 'job_seeker', subjectId: 'js9', name: 'Kiran', personCode: 'JS-00999', outcome: null, last4: null, canRedial: true, canRegister: false },
 ];
 
 function ready(extra: Partial<PhoneApi> = {}) {
@@ -69,14 +73,89 @@ describe('Call tab', () => {
     expect(api.calls('POST /call-tab/dial')).toHaveLength(0);
   });
 
-  it('lists recent calls with the person, how it went, and Call again only for people on a record', async () => {
+  it('lists recent calls with the person, how it went, the last 4 digits of a new number, and Call again on every row', async () => {
     mockApi({ 'GET /call-tab/recent': RECENT });
     signInAs('call_agent');
     renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
     expect(await screen.findByRole('link', { name: 'Ramesh Gowda' })).toHaveAttribute('href', '/call-agent/people/JS-00198');
     expect(screen.getByText(/Answered · 1 min 35 s/)).toBeInTheDocument();
-    expect(screen.getByText('New number')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Call again' })).toHaveLength(1);
+    expect(screen.getByText('New number ••••0878')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Call again' })).toHaveLength(RECENT.length);
+    // Register only on a number we do not have.
+    expect(screen.getAllByRole('button', { name: 'Register' }).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('filters like a phone: All, Dialled, Received, Missed, each with its count; a missed call shows in red as Missed', async () => {
+    mockApi({ 'GET /call-tab/recent': RECENT });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    expect(await screen.findByRole('button', { name: 'All (5)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dialled (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Received (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Missed (2)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Missed (2)' }));
+    expect(screen.getAllByTestId('call-row')).toHaveLength(2);
+    expect(screen.queryByRole('link', { name: 'Ramesh Gowda' })).toBeNull();
+    expect(screen.getAllByText(/^Missed · /).length).toBe(2);
+    await user.click(screen.getByRole('button', { name: 'Received (1)' }));
+    expect(screen.getAllByTestId('call-row')).toHaveLength(1);
+    expect(screen.getByText('Sunita Rao')).toBeInTheDocument();
+  });
+
+  it('shows a date header for a call that was not today', async () => {
+    mockApi({ 'GET /call-tab/recent': RECENT });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    expect(await screen.findByText('7 Dec')).toBeInTheDocument();
+  });
+
+  it('Call again on a new number asks the server to redial the row (the browser never holds the number)', async () => {
+    const api = mockApi({
+      'GET /call-tab/recent': RECENT,
+      'POST /call-tab/recent/c2/redial': { known: false, callRecordId: 'c10', callCode: 'CALL-10', prefill: 'ref' },
+    });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    const row = (await screen.findByText('New number ••••0878')).closest('[data-testid="call-row"]') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Call again' }));
+    await waitFor(() => expect(api.calls('POST /call-tab/recent/c2/redial')).toHaveLength(1));
+    expect(JSON.stringify(api.calls('POST /call-tab/recent/c2/redial')[0]!.body)).not.toMatch(/\d{10}/);
+    expect(await screen.findByText('A number we do not have yet')).toBeInTheDocument();
+  });
+
+  it('Call again on a missed call uses the missed-call route, and on a known person calls through the record', async () => {
+    const api = mockApi({
+      'GET /call-tab/recent': RECENT,
+      'POST /call-tab/missed/m1/call': { known: false, callRecordId: 'c11', callCode: 'CALL-11', prefill: 'ref' },
+      'POST /calls': { callRecordId: 'c12' },
+    });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Missed (2)' }));
+    const row = screen.getAllByTestId('call-row').find((r) => r.textContent?.includes('••••5511')) as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Call again' }));
+    await waitFor(() => expect(api.calls('POST /call-tab/missed/m1/call')).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'All (5)' }));
+    const known = screen.getByRole('link', { name: 'Ramesh Gowda' }).closest('[data-testid="call-row"]') as HTMLElement;
+    await user.click(within(known).getByRole('button', { name: 'Call again' }));
+    await waitFor(() => expect(api.calls('POST /calls')).toHaveLength(1));
+    expect(api.calls('POST /calls')[0]!.body).toEqual({ subjectType: 'job_seeker', subjectId: 'js1', purpose: 'general' });
+  });
+
+  it('Register on a new number gets a prefill from the server and opens the registration', async () => {
+    const api = mockApi({
+      'GET /call-tab/recent': RECENT,
+      'POST /call-tab/recent/c2/prefill': { prefill: 'ref-token' },
+    });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    const user = userEvent.setup();
+    const row = (await screen.findByText('New number ••••0878')).closest('[data-testid="call-row"]') as HTMLElement;
+    await user.click(within(row).getByRole('button', { name: 'Register' }));
+    await waitFor(() => expect(api.calls('POST /call-tab/recent/c2/prefill')).toHaveLength(1));
   });
 
   it('shows the live call controls instead of the dial pad while a call is on', async () => {

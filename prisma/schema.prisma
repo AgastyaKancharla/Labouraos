@@ -2415,6 +2415,12 @@ model CallRecord {
   /// 13 Dec 2026 (NO_CODE_PROOF): keyed hash of the number dialled, set when the call is placed, so an answered call by
   /// this agent to a number can prove it (src/common/number-proof). Null on older calls and on calls placed with the setting off.
   customerPhoneHash           String?
+  /// 16 Dec 2026 (call log): the OTHER person's number on a call with no record (a number dialled from the pad, or the caller of an
+  /// answered incoming call), sealed with AES-256-GCM (src/modules/whatsapp-inbox/dialled-number.ts), so the owner of the row can
+  /// call again without the browser ever holding the number. Cleared by the retention job after 30 days. Null on older calls.
+  dialledPhoneEncrypted       String?
+  /// The last 4 digits of that number, for the call log ("New number ••••0878").
+  dialledPhoneLast4           String?
   agentOutcome                String?
   agentOutcomeReason          String?
   agentOutcomeAt              DateTime?

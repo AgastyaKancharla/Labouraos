@@ -1,10 +1,11 @@
 import { useContext, useEffect, useState } from 'react';
 import { Link, useInRouterContext, useLocation } from 'react-router-dom';
 import { useT } from '../i18n/I18nProvider';
+import { useNow } from '../lib/useNow';
 import type { MessageKey } from '../i18n/en';
 import { screenPath } from '../portals';
 import { PortalContext } from '../portals/PortalContext';
-import { savedOutcomeLink, quickActions, type EndedCall, type QuickAction, type QuickActionKey } from './phone';
+import { afterCallSecondsLeft, clockText, savedOutcomeLink, quickActions, type EndedCall, type QuickAction, type QuickActionKey } from './phone';
 import { usePhone } from './PhoneProvider';
 
 const LABELS: Record<QuickActionKey, MessageKey> = {
@@ -117,11 +118,19 @@ function EndedWithLinks(props: { ended: EndedCall; time: string; onDismiss: () =
   return <EndedText {...props} link={target && label ? { href: target.href, label } : null} />;
 }
 
-function EndedText({ time, onDismiss, link }: { ended: EndedCall; time: string; onDismiss: () => void; link: { href: string; label: string } | null }) {
+function EndedText({ ended, time, onDismiss, link }: { ended: EndedCall; time: string; onDismiss: () => void; link: { href: string; label: string } | null }) {
   const t = useT();
+  const now = useNow(1000);
+  const left = afterCallSecondsLeft(ended.endedAt, now.getTime());
   return (
     <span className="lb-phone__ended" data-testid="call-ended">
       <span>{t('phone.ended', { time })}</span>
+      {left > 0 && (
+        // Owner, 16 Dec 2026: the agent sees the After-call minute running down (1:00, 0:59, 0:58 ...).
+        <span className="lb-phone__after" data-testid="after-call-countdown">
+          {t('phone.afterCall', { time: clockText(left) })}
+        </span>
+      )}
       {link && (
         <Link to={link.href} className="btn bg lb-btn" data-action="save-outcome">
           {link.label}

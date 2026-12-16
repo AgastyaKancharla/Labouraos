@@ -7,7 +7,7 @@ import { usePortal } from '../portals/PortalContext';
 import type { AttendanceToday } from './api';
 import { useAttendance } from './AttendanceProvider';
 import { countdown, shortClock } from './format';
-import { NOT_STARTED_DOT, STATUS_DEFS, breakAllowanceSeconds, menuStatuses, statusLabelKey, type AttendanceAudience, type AttendanceStatus } from './statuses';
+import { AFTER_CALL_SECONDS, NOT_STARTED_DOT, STATUS_DEFS, breakAllowanceSeconds, menuStatuses, statusLabelKey, type AttendanceAudience, type AttendanceStatus } from './statuses';
 
 /** Seconds into the current status, and how far past its allowance a break is (negative = time left). */
 export function breakClock(today: AttendanceToday, status: AttendanceStatus, nowMs: number): { left: number; over: number } | null {
@@ -24,6 +24,11 @@ export function chipText(t: Translate, audience: AttendanceAudience, today: Atte
   if (!today.loginAt) return { text: t(today.dayType === 'leave' ? 'att.status.leave' : 'att.status.not_started'), dot: NOT_STARTED_DOT, over: false };
   if (!status) return { text: t('att.status.not_started'), dot: NOT_STARTED_DOT, over: false };
   const label = t(statusLabelKey(status, audience));
+  if (status === 'after_call_notes' && today.statusSince) {
+    // Owner, 16 Dec 2026: the After-call minute runs down in the chip as well (an open form may hold it longer: never "over").
+    const left = Math.max(0, AFTER_CALL_SECONDS - (nowMs - Date.parse(today.statusSince)) / 1000);
+    return { text: t('att.chip.left', { status: label, time: countdown(Math.ceil(left)) }), dot: STATUS_DEFS[status].dot, over: false };
+  }
   const clock = breakClock(today, status, nowMs);
   if (clock) {
     if (clock.over > 0) return { text: t('att.chip.over', { status: label, time: countdown(clock.over) }), dot: '#BB232B', over: true };

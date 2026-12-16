@@ -16,6 +16,11 @@
 .ct-dir { width: 22px; text-align: center; color: #64748b; }
 .ct-who { display: grid; flex: 1; min-width: 0; }
 .ct-sub { color: #64748b; font-size: 12px; }
+.ct-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; }
+.ct-chip { border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; cursor: pointer; min-height: 32px; }
+.ct-chip--on { background: #0f172a; border-color: #0f172a; color: #fff; }
+.ct-day { margin: 10px 0 2px; font-size: 12px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .04em; }
+.ct-dir--missed, .ct-missed { color: #b91c1c; }
 .ct-people { display: grid; gap: 8px; }
 .ct-today { padding: 12px 14px; }
 .ct-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

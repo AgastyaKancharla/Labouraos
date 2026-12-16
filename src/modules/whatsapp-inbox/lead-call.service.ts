@@ -14,6 +14,7 @@ import { MessagingService } from '../message/messaging.service';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { noCodeProofOn } from '../../common/number-proof/no-code-proof';
 import { phoneProofHash } from '../../common/number-proof/number-proof.service';
+import { encryptDialledNumber } from './dialled-number';
 
 /** Who may use the Call tab's dial pad: office staff (field agents call from their mobile). */
 export const DIAL_ROLES: readonly string[] = ['call_agent', 'team_lead', 'manager', 'ceo'];
@@ -95,6 +96,23 @@ export class LeadCallService {
     return false;
   }
 
+  /** Who is on this number by ANY phone field a record keeps (phone or WhatsApp number), for the call log; null when nobody. */
+  async personOnNumber(phone: string): Promise<{ type: 'job_seeker' | 'business' | 'referral'; id: string; name: string; code: string } | null> {
+    const parsed = parseIndianMobile(phone);
+    if (!parsed) return null;
+    const [first] = await this.subjectsOnNumber(parsed);
+    if (!first) return null;
+    const select = { id: true, name: true, code: true };
+    const where = { id: first.id };
+    const row =
+      first.type === 'job_seeker'
+        ? await this.prisma.jobSeeker.findUnique({ where, select })
+        : first.type === 'business'
+          ? await this.prisma.business.findUnique({ where, select })
+          : await this.prisma.referral.findUnique({ where, select });
+    return row ? { type: first.type as 'job_seeker' | 'business' | 'referral', ...row } : null;
+  }
+
   private async subjectsOnNumber(phone: string): Promise<Array<{ type: string; id: string }>> {
     const values = mobileLookupValues(phone);
     if (values.length === 0) return [];
@@ -138,6 +156,16 @@ export class LeadCallService {
     // Only a real Indian mobile number is dialled from the pad (anything else is refused before any lookup).
     const customerPhone = parseIndianMobile(phone);
     if (!customerPhone) throw new BadRequestException('Type a 10-digit mobile number');
+    return this.dialNumber(actor, customerPhone, now);
+  }
+
+  /**
+   * The checks and the call of `dial`, for a number that is already canonical. The Call tab's "Call again" on a call-log row
+   * (a dialled new number, or a missed call) comes here with the number the server kept, so every rule is the same as a typed number:
+   * do not call, a number on a record is called through that record, the calling phone, Available.
+   */
+  async dialNumber(actor: LeadCallActor, customerPhone: string, now: Date) {
+    if (!DIAL_ROLES.includes(actor.role)) throw new ForbiddenException('Calls from the dial pad are placed by office staff');
     if (await this.doNotCallOnNumber(customerPhone)) {
       throw codedError(HttpStatus.FORBIDDEN, 'DO_NOT_CALL', 'This number asked not to be called (do not call). A Team Lead can lift it.');
     }
@@ -147,6 +175,21 @@ export class LeadCallService {
     }
     const placed = await this.placeToNumber(actor, customerPhone, null);
     return { known: false as const, ...placed, prefill: issueRegistrationPrefill(customerPhone, actor.id, now) };
+  }
+
+  /**
+   * "Register" on a call-log row: a 30-minute registration prefill reference for a number with no record, for the agent it is
+   * issued to (the number never reaches the browser). A number that has since been registered is refused with USE_RECORD_CALL.
+   */
+  async prefillFor(actor: LeadCallActor, customerPhone: string, now: Date): Promise<{ prefill: string }> {
+    if (!DIAL_ROLES.includes(actor.role)) throw new ForbiddenException('Calls from the dial pad are placed by office staff');
+    const parsed = parseIndianMobile(customerPhone);
+    if (!parsed) throw new BadRequestException('This number cannot be registered from here');
+    const records = await this.subjectsOnNumber(parsed);
+    if (records.length > 0) {
+      throw codedError(HttpStatus.CONFLICT, 'USE_RECORD_CALL', 'This number is already in Laboura. Use Call again.', { subjectType: records[0].type, subjectId: records[0].id });
+    }
+    return { prefill: issueRegistrationPrefill(parsed, actor.id, now) };
   }
 
   private async placeToNumber(
@@ -183,6 +226,9 @@ export class LeadCallService {
         announcementPlayed: false,
         // NO_CODE_PROOF: the number dialled, as a keyed hash, so this agent's answered call can prove it (null while the setting is off).
         customerPhoneHash: noCodeProofOn() ? phoneProofHash(customerPhone) : null,
+        // 16 Dec 2026 (call log): the number kept sealed, and its last 4 digits, so "Call again" works without the browser holding it.
+        dialledPhoneEncrypted: encryptDialledNumber(customerPhone),
+        dialledPhoneLast4: phoneLast4(customerPhone),
       },
     });
     const result = await this.telephony.initiateOutboundCall({

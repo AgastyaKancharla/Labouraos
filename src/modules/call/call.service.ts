@@ -24,7 +24,8 @@ import { Role, RBAC_MATRIX } from '../../common/rbac/rbac.types';
 import { PricingService } from '../pricing/pricing.service';
 import { TELEPHONY_PROVIDER, TelephonyProvider } from '../telephony/telephony.interface';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
-import { normaliseIndianMobile } from '../../common/phone/indian-mobile';
+import { normaliseIndianMobile, parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { encryptDialledNumber } from '../whatsapp-inbox/dialled-number';
 import { CallStatusEvent, toCallStatusEvent } from './call-status.event';
 import { canAdvanceCallStatus, FINAL_CALL_STATUSES } from './call-status';
 import { callStatusSignatureMatches } from './call-signature';
@@ -333,6 +334,8 @@ export class CallService {
     if (existing) return { id: existing.id, code: existing.code, unchanged: true };
     const staffId = await this.staffForTeleCmiAgent(report.agentId);
     const caller = report.otherPhone && this.inboundRouter ? await this.inboundRouter.identify(report.otherPhone) : null;
+    // Only a caller with no record: a known person's number stays on his record.
+    const callerNumber = caller ? null : parseIndianMobile(report.otherPhone);
     try {
       const created = await this.prisma.callRecord.create({
         data: {
@@ -350,6 +353,9 @@ export class CallService {
           endedAt: event.endedAt,
           durationSec: event.durationSec,
           announcementPlayed: false,
+          // 16 Dec 2026 (call log): the caller's number kept sealed (with its last 4 digits) so the agent can call him back from the log.
+          dialledPhoneEncrypted: callerNumber ? encryptDialledNumber(callerNumber) : null,
+          dialledPhoneLast4: callerNumber ? phoneLast4(callerNumber) : null,
         },
       });
       return { id: created.id, code: created.code, unchanged: false };

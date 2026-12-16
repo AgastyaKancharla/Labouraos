@@ -40,6 +40,7 @@ export const phoneEn = {
   'phone.caller.out': 'Outgoing call',
   'phone.caller.in': 'Incoming call',
   'phone.ended': 'Call ended · {time}',
+  'phone.afterCall': 'After-call work · {time} left',
   'phone.ended.save': 'Save outcome',
   'phone.ended.addDetails': 'Add details',
   'phone.ended.dismiss': 'Dismiss',

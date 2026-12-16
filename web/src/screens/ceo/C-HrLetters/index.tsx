@@ -64,19 +64,18 @@ export default function CHrLetters() {
     const newest = t.versions[0];
     return (
       <Card key={t.key} title={`${t.title}${t.needsMoney ? ' (carries pay: CEO only)' : ''}`}>
-        <ul aria-label={`${t.title} versions`}>
-          {t.versions.map((v) => (
-            <li key={v.version}>
-              Version {v.version}{' '}
-              <StatusPill tone={v.status === 'approved' ? 'good' : 'warn'}>{v.status === 'approved' ? `Approved${v.approvedByName ? ` by ${v.approvedByName}` : ''}` : 'Draft'}</StatusPill>{' '}
-              {v.status === 'draft' ? (
-                <Button size="compact" variant="primary" aria-label={`Approve ${t.title} version ${v.version}`} disabled={approveTemplate.isPending} onClick={() => approveTemplate.mutate({ key: t.key, version: v.version })}>
-                  Approve
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        {/* Owner, 16 Dec 2026: only the newest version is shown to act on; older ones stay on file under "Past versions". */}
+        <p aria-label={`${t.title} newest version`}>
+          Version {newest.version}{' '}
+          <StatusPill tone={newest.status === 'approved' ? 'good' : 'warn'}>{newest.status === 'approved' ? `Approved${newest.approvedByName ? ` by ${newest.approvedByName}` : ''}` : 'Waiting for your approval'}</StatusPill>{' '}
+          {newest.status === 'draft' ? (
+            <Button size="compact" variant="primary" aria-label={`Approve ${t.title} version ${newest.version}`} disabled={approveTemplate.isPending} onClick={() => approveTemplate.mutate({ key: t.key, version: newest.version })}>
+              Approve
+            </Button>
+          ) : null}
+        </p>
+        {t.issuableVersion !== null && t.issuableVersion !== newest.version ? <p>Letters are made from version {t.issuableVersion} until you approve version {newest.version}.</p> : null}
+        <PastVersions label={`${t.title} past versions`} versions={t.versions.slice(1)} />
         {newest.reviewNotes ? <p><strong>For the lawyer:</strong> {newest.reviewNotes}</p> : null}
         <details>
           <summary>Read the wording of version {newest.version}</summary>
@@ -91,19 +90,16 @@ export default function CHrLetters() {
     const newest = p.versions[0];
     return (
       <Card key={p.key} title={p.title}>
-        <ul aria-label={`${p.title} versions`}>
-          {p.versions.map((v) => (
-            <li key={v.version}>
-              Version {v.version}{' '}
-              <StatusPill tone={v.status === 'approved' ? 'good' : 'warn'}>{v.status === 'approved' ? `Approved${v.approvedByName ? ` by ${v.approvedByName}` : ''}` : 'Draft'}</StatusPill>{' '}
-              {v.status === 'draft' ? (
-                <Button size="compact" variant="primary" aria-label={`Approve policy ${p.title} version ${v.version}`} disabled={approvePolicy.isPending} onClick={() => approvePolicy.mutate({ key: p.key, version: v.version })}>
-                  Approve
-                </Button>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <p aria-label={`${p.title} newest version`}>
+          Version {newest.version}{' '}
+          <StatusPill tone={newest.status === 'approved' ? 'good' : 'warn'}>{newest.status === 'approved' ? `Approved${newest.approvedByName ? ` by ${newest.approvedByName}` : ''}` : 'Waiting for your approval'}</StatusPill>{' '}
+          {newest.status === 'draft' ? (
+            <Button size="compact" variant="primary" aria-label={`Approve policy ${p.title} version ${newest.version}`} disabled={approvePolicy.isPending} onClick={() => approvePolicy.mutate({ key: p.key, version: newest.version })}>
+              Approve
+            </Button>
+          ) : null}
+        </p>
+        <PastVersions label={`${p.title} past versions`} versions={p.versions.slice(1)} />
         <p>{newest.summary}</p>
         <NewVersion label={`New summary for ${p.title}`} initial={newest.summary} saving={newPolicy.isPending} onSave={(summary) => newPolicy.mutate({ key: p.key, summary })} />
       </Card>
@@ -126,6 +122,23 @@ export default function CHrLetters() {
       </Card>
       {staffId ? <PersonLetters key={staffId} staffId={staffId} mode="ceo" /> : null}
     </div>
+  );
+}
+
+/** Older versions, kept on file and only listed (owner, 16 Dec 2026): nothing to approve here. */
+function PastVersions({ label, versions }: { label: string; versions: { version: number; status: string; approvedByName?: string | null }[] }) {
+  if (versions.length === 0) return null;
+  return (
+    <details>
+      <summary>Past versions ({versions.length})</summary>
+      <ul aria-label={label}>
+        {versions.map((v) => (
+          <li key={v.version}>
+            Version {v.version} · {v.status === 'approved' ? `was approved${v.approvedByName ? ` by ${v.approvedByName}` : ''}` : 'not approved'}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
