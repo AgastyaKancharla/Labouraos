@@ -30,8 +30,8 @@ describe('C-HrLetters (CEO)', () => {
       'PUT /hr/policies/grievance/approve': policies,
     });
     open();
-    const list = await screen.findByRole('list', { name: 'Offer letter versions' });
-    expect(within(list).getByText('Approved by Agastya Kancharla')).toBeInTheDocument();
+    const newest = await screen.findByLabelText('Offer letter newest version');
+    expect(within(newest).getByText('Approved by Agastya Kancharla')).toBeInTheDocument();
     expect(screen.getAllByText(/Flag 1: probation of 1 month\./).length).toBeGreaterThan(0);
     await userEvent.click(screen.getByRole('button', { name: 'Approve Relieving letter version 1' }));
     await waitFor(() => expect(api.calls('PUT /hr/letter-templates/relieving_letter/approve')).toHaveLength(1));
@@ -41,10 +41,32 @@ describe('C-HrLetters (CEO)', () => {
     expect(api.calls('PUT /hr/policies/grievance/approve')[0]?.body).toEqual({ version: 1 });
   });
 
+  it('shows only the newest version to approve; older ones stay listed under Past versions (owner, 16 Dec 2026)', async () => {
+    const three = {
+      templates: [
+        {
+          key: 'appointment_letter', title: 'Appointment letter', kind: 'appointment', refPrefix: 'APPT', needsMoney: true, issuableVersion: 2,
+          versions: [v({ version: 3 }), v({ version: 2, status: 'approved', approvedByName: 'Agastya Kancharla' }), v({ version: 1 })],
+        },
+      ],
+    };
+    mockApi({ 'GET /hr/letter-templates': three, 'GET /hr/policies': { policies: [] }, 'GET /hr/people': people });
+    open();
+    const newest = await screen.findByLabelText('Appointment letter newest version');
+    expect(within(newest).getByText('Waiting for your approval')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Approve Appointment letter/ })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Approve Appointment letter version 3' })).toBeInTheDocument();
+    expect(screen.getByText('Letters are made from version 2 until you approve version 3.')).toBeInTheDocument();
+    expect(screen.getByText('Past versions (2)')).toBeInTheDocument();
+    const past = screen.getByRole('list', { name: 'Appointment letter past versions', hidden: true });
+    expect(within(past).getByText('Version 2 · was approved by Agastya Kancharla')).toBeInTheDocument();
+    expect(within(past).getByText('Version 1 · not approved')).toBeInTheDocument();
+  });
+
   it('saves new wording as a new draft version', async () => {
     const api = mockApi({ 'GET /hr/letter-templates': templates, 'GET /hr/policies': policies, 'GET /hr/people': people, 'POST /hr/letter-templates/relieving_letter/versions': templates });
     open();
-    await screen.findByRole('list', { name: 'Relieving letter versions' });
+    await screen.findByLabelText('Relieving letter newest version');
     const buttons = screen.getAllByRole('button', { name: 'Write a new version' });
     await userEvent.click(buttons[1]);
     const box = await screen.findByLabelText('New wording for Relieving letter');
