@@ -88,7 +88,8 @@ export function IdCheckPanel({
   const [number, setNumber] = useState('');
   // 22 Nov: "Done" after the card photo was sent — the page says what happens next and can be closed.
   const [finished, setFinished] = useState(false);
-  const [moreWays, setMoreWays] = useState(false);
+  // 17 Dec 2026: the other ways (e-Aadhaar PDF, PAN, driving licence, voter ID) are always shown; on a laptop the QR scan often cannot work.
+  const [moreWays, setMoreWays] = useState(true);
   const [showKeep, setShowKeep] = useState(false);
   const otherDef = OTHER_IDS.find((o) => o.id === other);
   const cleanNumber = number.toUpperCase().replace(/\s+/g, '');

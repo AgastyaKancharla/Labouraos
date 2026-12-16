@@ -221,7 +221,7 @@ const addressDone = { addressProof: { submitted: true, docType: 'electricity_bil
 describe('P04-Agreement: ID and proofs, one at a time', () => {
   beforeEach(() => window.sessionStorage.clear());
 
-  it('2a: one big Scan Aadhaar QR; other ways and "What we keep" stay folded until tapped', async () => {
+  it('2a: one big Scan Aadhaar QR, with the other ways always shown (17 Dec 2026); "What we keep" folded until tapped', async () => {
     mockApi({
       'GET /consent/atok': apiError(400, 'Consent link has already been used'),
       'GET /consent/atok/journey': journey({ current: 'proofs', index: 2 }),
@@ -231,10 +231,9 @@ describe('P04-Agreement: ID and proofs, one at a time', () => {
     expect(await screen.findByText('Your government ID')).toBeInTheDocument();
     expect(screen.getByTestId('sb-still-needed')).toHaveTextContent('Still needed: your ID, one business proof, one address proof');
     expect(screen.getByRole('button', { name: 'Scan Aadhaar QR' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /e-Aadhaar PDF/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Another ID/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId('id-privacy')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Other ways' }));
+    // On a laptop the QR scan often cannot work: the other ways are there without a tap.
+    expect(screen.queryByRole('button', { name: 'Other ways' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /e-Aadhaar PDF/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Another ID (PAN, driving licence, voter ID)' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'What we keep' }));

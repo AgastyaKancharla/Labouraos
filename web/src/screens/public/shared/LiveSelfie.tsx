@@ -86,7 +86,7 @@ export function LiveSelfie({
   return (
     <>
       <div className={facing === 'user' ? 'lb-camera' : 'lb-camera lb-camera--card'}>
-        <video ref={videoRef} playsInline muted aria-label={cameraLabel ?? t('pub.selfie.cameraLabel')} hidden={Boolean(preview)} />
+        <video ref={videoRef} className={facing === 'user' ? 'lb-camera__mirror' : undefined} playsInline muted aria-label={cameraLabel ?? t('pub.selfie.cameraLabel')} hidden={Boolean(preview)} />
         {preview && <img src={preview} alt={previewAlt ?? t('pub.selfie.previewAlt')} />}
         <div className={facing === 'user' ? 'lb-camera__oval' : 'lb-camera__card'} aria-hidden="true" />
       </div>
