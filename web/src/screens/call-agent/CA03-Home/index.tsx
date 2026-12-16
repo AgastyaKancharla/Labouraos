@@ -99,13 +99,9 @@ export default function CallAgentHome() {
           <Skeleton height={44} />
         ) : (
           <>
-            <Stat
-              bar="var(--royal)"
-              label={t('ca.stat.callsDialled')}
-              value={String(data.today.callsDialled ?? 0)}
-              extra={t('ca.stat.receivedMissed', { received: data.today.callsReceived ?? 0, missed: data.today.callsMissed ?? 0 })}
-              sub={t('ca.stat.teamAvg', { value: data.today.teamAverage.callsDialled ?? 0 })}
-            />
+            {/* Owner, 16 Dec 2026: "Dialled" and "Received" side by side instead of one big "Calls answered". */}
+            <Stat bar="var(--royal)" label={t('ca.stat.callsDialled')} value={String(data.today.callsDialled ?? 0)} sub={t('ca.stat.teamAvg', { value: data.today.teamAverage.callsDialled ?? 0 })} />
+            <Stat bar="var(--royal)" label={t('ca.stat.callsReceived')} value={String(data.today.callsReceived ?? 0)} sub={t('ca.stat.missed', { missed: data.today.callsMissed ?? 0 })} />
             <Stat bar="var(--cyan-raw)" label={t('ca.stat.talkTime')} value={durationHM(data.today.talkSeconds)} sub={t('ca.stat.teamAvg', { value: durationHM(data.today.teamAverage.talkSeconds) })} />
             <Stat bar="var(--good)" label={t('ca.stat.production')} value={durationHM(data.today.productionSeconds)} sub={t('ca.stat.of', { value: durationHM(data.today.productionTargetSeconds) })} />
             <Stat bar="var(--gold-raw)" label={t('ca.stat.registrations')} value={String(data.today.registrations)} sub={t('ca.stat.teamAvg', { value: data.today.teamAverage.registrations })} />

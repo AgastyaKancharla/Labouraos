@@ -26,12 +26,13 @@ describe('Call agent Home (CA03)', () => {
     expect(within(rows[0]!).getByText('Day 27 of 30')).toBeInTheDocument();
     expect(within(rows[1]!).getByText('Offer reply by 6 PM')).toBeInTheDocument();
     expect(within(rows[2]!).getByText('Callback 11:30 AM')).toBeInTheDocument();
-    // Like a phone (16 Dec 2026): calls dialled big, then "Received · Missed", then the team average of dialled.
-    expect(screen.getByText('Calls dialled')).toBeInTheDocument();
+    // Like a phone (16 Dec 2026): "Dialled" and "Received" side by side; missed calls under Received.
+    expect(screen.getByText('Dialled')).toBeInTheDocument();
+    expect(screen.getByText('Received')).toBeInTheDocument();
     expect(screen.queryByText('Calls answered')).toBeNull();
     expect(screen.getByText('31')).toBeInTheDocument();
-    expect(screen.getByText('Received 4 · Missed 2')).toBeInTheDocument();
     expect(screen.getByText('team avg 27')).toBeInTheDocument();
+    expect(screen.getByText('Missed 2')).toBeInTheDocument();
     expect(screen.getByText('1h 48m')).toBeInTheDocument();
     expect(screen.getByText('4%')).toBeInTheDocument();
     expect(await screen.findByText('Stuck registrations (1)')).toBeInTheDocument();
