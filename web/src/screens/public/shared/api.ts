@@ -614,7 +614,7 @@ const journeyHeaders = (token: string) => {
 };
 
 export const journeyApi = {
-  state: (token: string) => api.get<JourneyState>(`/consent/${enc(token)}/journey`, journeyHeaders(token)).then((d) => notePageGate(token, d.proof ? { ...d, pageGate: d.proof.pageGate } : d)),
+  state: (token: string) => api.get<JourneyState>(`/consent/${enc(token)}/journey`, journeyHeaders(token)).then((d) => notePageGate<JourneyState & { pageGate?: PageGate }>(token, d.proof ? { ...d, pageGate: d.proof.pageGate } : d)),
   vacancies: (token: string) => api.get<{ vacancies: JourneyVacancy[] }>(`/consent/${enc(token)}/journey/vacancies`, journeyHeaders(token)),
   sendOtp: (token: string, channel?: 'sms') => api.post<OtpSent>(`/consent/${enc(token)}/journey/send-otp`, channel ? { channel } : {}, journeyHeaders(token)),
   prove: (token: string, otpRequestId: string, code: string) =>
