@@ -612,6 +612,61 @@ const V2_NOTES =
   '15 Dec 2026: the final wording after the lawyer\'s two rounds of comments (14 Dec: working hours, short incentive clause with the Rs 15 lakh cap, removal-of-employee clause, closing paragraph, company letterhead and layout; 15 Dec: no Act named in the hours clause, formatting). The same text as the Word letters given to the owner. One template for every role: the field-agent lines (travel, petrol allowance, location notice, two-wheeler licence) appear only for a field agent. Company choices filled in from the owner\'s earlier decisions: Sunday weekly off, 1-hour rest interval, salary by the 7th, part-month pay in proportion to days employed, 1 casual and 1 emergency leave a month plus menstrual leave, 30 days notice or salary in lieu during and after probation. Not yet seen by the lawyer: the field location line, the two-wheeler licence, and the qualification line naming call agent, field agent and team lead roles (so the letter also fits managers and Finance). Letters that carry pay are issued by the CEO only.';
 
 /** Later versions of seeded templates, added as DRAFTS for the CEO to approve. Never changes a version already saved. */
+/**
+ * Version 3 (16 Dec 2026, owner): Laboura does not provide any insurance at the moment, so every insurance line is
+ * taken out of the version 2 wording and nothing else changes. Offer: clause 7 keeps only leave and holidays.
+ * Appointment: clause 10 (Insurance) goes, clauses 11-21 become 10-20 and the references follow; the data consent
+ * (now 12.4) no longer lists insurance.
+ */
+function withoutInsurance(body: string, replacements: readonly (readonly [string, string])[]): string {
+  let out = body;
+  for (const [from, to] of replacements) {
+    if (!out.includes(from)) throw new Error(`letter v3: text not found: ${from.slice(0, 60)}`);
+    out = out.split(from).join(to);
+  }
+  return out;
+}
+
+const OFFER_V3 = withoutInsurance(OFFER_V2, [
+  [
+    `## 7. Benefits
+
+(a) You will be enrolled in the Company's group personal accident insurance policy from your date of joining, subject to the terms of the policy.
+
+(b) Leave, including the Company's paid menstrual leave, and holidays will be as per the Company's leave policy, summarised in your Appointment Letter.`,
+    `## 7. Leave and holidays
+
+Leave, including the Company's paid menstrual leave, and holidays will be as per the Company's leave policy, summarised in your Appointment Letter.`,
+  ],
+]);
+
+const renumberAppointment = (body: string): string => {
+  let out = withoutInsurance(body, [
+    [
+      `## 10. Insurance
+
+You will be enrolled in the Company's group personal accident insurance policy from your Joining Date. The cover is subject to the terms and conditions of the policy and of the insurer, as in force from time to time.
+
+`,
+      '',
+    ],
+    ['such as payroll, insurance, statutory compliance and verification', 'such as payroll, statutory compliance and verification'],
+    ['in accordance with Clause 18.', 'in accordance with Clause 17.'],
+    ['I specifically acknowledge and consent to Clause 13 (Confidentiality and data protection) and Clause 14 (Call recording and monitoring).', 'I specifically acknowledge and consent to Clause 12 (Confidentiality and data protection) and Clause 13 (Call recording and monitoring).'],
+  ]);
+  // Clauses 11..21 move down by one: headings "## N." and sub-clauses "N.x " at the start of a line.
+  for (let n = 11; n <= 21; n += 1) {
+    out = out.replace(new RegExp(`^## ${n}\\. `, 'm'), `## ${n - 1}. `);
+    out = out.replace(new RegExp(`(^|\\}\\}|\\{\\{[#^/]field_role\\}\\})${n}\\.(\\d+) `, 'gm'), `$1${n - 1}.$2 `);
+  }
+  return out;
+};
+
+const APPOINTMENT_V3 = renumberAppointment(APPOINTMENT_V2);
+
+const V3_NOTES =
+  '16 Dec 2026, owner: Laboura does not provide insurance at the moment. Version 2 with every insurance line removed (offer clause 7; appointment clause 10, the later clauses renumbered, and "insurance" taken out of the data consent). Nothing else changed. If insurance is added later, it goes back in a new version.';
+
 export interface SeedTemplateVersion {
   key: string;
   version: number;
@@ -623,6 +678,8 @@ export interface SeedTemplateVersion {
 export const SEED_TEMPLATE_VERSIONS: readonly SeedTemplateVersion[] = [
   { key: 'offer_letter', version: 2, title: 'Offer letter', body: OFFER_V2, reviewNotes: V2_NOTES },
   { key: 'appointment_letter', version: 2, title: 'Appointment letter', body: APPOINTMENT_V2, reviewNotes: V2_NOTES },
+  { key: 'offer_letter', version: 3, title: 'Offer letter', body: OFFER_V3, reviewNotes: V3_NOTES },
+  { key: 'appointment_letter', version: 3, title: 'Appointment letter', body: APPOINTMENT_V3, reviewNotes: V3_NOTES },
 ];
 
 export const SEED_TEMPLATES: readonly SeedTemplate[] = [
