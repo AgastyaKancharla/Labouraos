@@ -33,6 +33,9 @@ services:
     runtime: node
     plan: free
     region: singapore
+    # Owner, 16 Dec 2026: build minutes are paid, so the testing server builds only when started by hand
+    # (once per batch), never on every merge. Also set to Off in the Render dashboard.
+    autoDeployTrigger: "off"
     # Builds the API, the web app and the field app (twice: for /field and for
     # the root of field.laboura.com), then applies every
     # database change not yet in Supabase (free services have no
