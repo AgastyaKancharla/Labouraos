@@ -18,6 +18,7 @@ import { leave3DecEn } from './leave3Dec.en';
 import { ivChange4DecEn } from './ivChange4Dec.en';
 import { hitRemoval5DecEn } from './hitRemoval5Dec.en';
 import { noCodeProofEn } from './noCodeProof.en';
+import { ownerLinkEn } from './ownerLink.en';
 /**
  * English — the only language of Laboura Field (Master Guide rev 193). Keys are grouped by the
  * screen that owns them: `fa03.*` belongs to FA03-Home, and so on. Shared
@@ -47,6 +48,7 @@ export const en = {
   ...ivChange4DecEn,
   ...hitRemoval5DecEn,
   ...noCodeProofEn,
+  ...ownerLinkEn,
   'common.appName': 'Laboura Field',
   'common.brand': 'Laboura',
   'common.logoHome': 'Laboura — go to Home',
@@ -555,10 +557,16 @@ export const en = {
   'fa20.gpsFinding': 'Finding your location…',
   'fa20.pointAt': 'Point at the shop and its name board',
   'fa20.cameraOnly': 'App camera only · gallery photos not allowed',
-  'fa20.nearby': 'Nearby already in Laboura: {name} ({distance}, {status}).',
-  'fa20.nearbyHint': 'If this is that shop, it’s recorded as a revisit.',
-  'fa20.markThatShop': 'It’s this shop',
-  'fa20.isThatShop': '✓ Revisit',
+  'fa20.nearbyCount': 'Within {radius} m of you: {registered} registered in Laboura, {visited} visited but not registered yet',
+  'fa20.nearbyHint': 'Check if the shop in front of you is one of these. If it is your own shop, tap “I am visiting this shop” and the visit is saved as a revisit. If it is not in the list, it is a new shop: take the photo.',
+  'fa20.nearbyLine': '{distance} away · {status} · {whose}',
+  'fa20.whoseMine': 'your shop',
+  'fa20.whoseOther': 'another agent’s shop',
+  'fa20.whoseMineVisit': 'you visited it, not registered yet',
+  'fa20.whoseOtherVisit': 'another agent visited it, not registered yet',
+  'fa20.nearbyMore': 'And {count} more. Open the Map to see them all.',
+  'fa20.markThatShop': 'I am visiting this shop',
+  'fa20.isThatShop': '✓ Visiting this shop (revisit)',
   'fa20.visiting': 'Visiting: {name}',
   'fa20.takePhoto': 'Take photo & go inside',
   'fa20.queueLabel': 'Shop photo',

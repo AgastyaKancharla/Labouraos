@@ -55,6 +55,7 @@ export function IdCheckPanel({
   pending,
   partner = false,
   paid = false,
+  simple = false,
 }: {
   busy: boolean;
   /** The last Aadhaar QR answer on this page. */
@@ -74,6 +75,11 @@ export function IdCheckPanel({
   partner?: boolean;
   /** A job seeker who has already paid (rev 211: payment comes first): approval starts his 30 days, nothing to pay. */
   paid?: boolean;
+  /**
+   * The owner's link (16 Dec 2026): one big "Scan Aadhaar QR"; the e-Aadhaar PDF and another ID wait under a small
+   * "Other ways" link, and the privacy text behind "What we keep". The other pages keep everything on show.
+   */
+  simple?: boolean;
 }) {
   const t = useT();
   const inputId = useId();
@@ -82,6 +88,8 @@ export function IdCheckPanel({
   const [number, setNumber] = useState('');
   // 22 Nov: "Done" after the card photo was sent — the page says what happens next and can be closed.
   const [finished, setFinished] = useState(false);
+  const [moreWays, setMoreWays] = useState(false);
+  const [showKeep, setShowKeep] = useState(false);
   const otherDef = OTHER_IDS.find((o) => o.id === other);
   const cleanNumber = number.toUpperCase().replace(/\s+/g, '');
   // The camera's one-time token: asked for when the card camera opens, and again after each try
@@ -107,7 +115,10 @@ export function IdCheckPanel({
 
   // A QR that can't be used (or a name that doesn't match) opens "Another ID".
   useEffect(() => {
-    if (qrResult && qrResult.offerOtherId) setMode('other');
+    if (qrResult && qrResult.offerOtherId) {
+      setMode('other');
+      setMoreWays(true);
+    }
     else if (qrResult) setMode('choose');
   }, [qrResult]);
 
@@ -202,16 +213,25 @@ export function IdCheckPanel({
       {busy && !other && <Muted>{t('pub.qr.checking')}</Muted>}
       {qrProblem && <Warn>{t(qrProblem)}</Warn>}
       {!qrProblem && !pending && otherIdFailed && <Warn>{t(otherIdFailed)}</Warn>}
-      <button type="button" className={mode === 'other' ? 'btn bs full' : 'btn bp full'} disabled={busy} onClick={() => setMode('scan')}>
-        {t('pub.id.scanQr')}
+      <button type="button" className={mode === 'other' && !simple ? 'btn bs full' : 'btn bp full'} disabled={busy} onClick={() => setMode('scan')}>
+        {t(simple ? 'pub.id.scanQrBig' : 'pub.id.scanQr')}
       </button>
-      <button type="button" className="btn bs full" disabled={busy} onClick={() => setMode('pdf')}>
-        {t('pub.id.openPdf')}
-      </button>
-      <button type="button" className={mode === 'other' ? 'btn bp full' : 'btn bs full'} aria-expanded={mode === 'other'} onClick={() => setMode(mode === 'other' ? 'choose' : 'other')}>
-        {t('pub.id.otherId')}
-      </button>
-      {mode === 'other' && (
+      {simple && !moreWays && (
+        <button type="button" className="lb-link-btn" aria-expanded={false} onClick={() => setMoreWays(true)} data-testid="id-other-ways">
+          {t('pub.id.otherWays')}
+        </button>
+      )}
+      {(!simple || moreWays) && (
+        <>
+          <button type="button" className="btn bs full" disabled={busy} onClick={() => setMode('pdf')}>
+            {t('pub.id.openPdf')}
+          </button>
+          <button type="button" className={mode === 'other' ? 'btn bp full' : 'btn bs full'} aria-expanded={mode === 'other'} onClick={() => setMode(mode === 'other' ? 'choose' : 'other')}>
+            {t(simple ? 'pub.id.otherIdLong' : 'pub.id.otherId')}
+          </button>
+        </>
+      )}
+      {mode === 'other' && (!simple || moreWays) && (
         <div className="card lb-pub-card" data-testid="other-id">
           <span className="sub">{t('pub.id.otherIdText')}</span>
           {OTHER_IDS.map((o) => (
@@ -253,17 +273,24 @@ export function IdCheckPanel({
           )}
         </div>
       )}
-      <div className="card lb-pub-card lb-aq__privacy" data-testid="id-privacy">
-        <span className="sub">
-          <strong>{t('pub.id.readTitle')}</strong> {t('pub.id.read')}
-        </span>
-        <span className="sub">
-          <strong>{t('pub.id.keptTitle')}</strong> {t('pub.id.kept')}
-        </span>
-        <span className="sub">
-          <strong>{t('pub.id.neverTitle')}</strong> {t('pub.id.never')}
-        </span>
-      </div>
+      {simple && (
+        <button type="button" className="lb-link-btn" aria-expanded={showKeep} onClick={() => setShowKeep((v) => !v)} data-testid="id-keep-toggle">
+          {t('pub.id.whatWeKeep')}
+        </button>
+      )}
+      {(!simple || showKeep) && (
+        <div className="card lb-pub-card lb-aq__privacy" data-testid="id-privacy">
+          <span className="sub">
+            <strong>{t('pub.id.readTitle')}</strong> {t('pub.id.read')}
+          </span>
+          <span className="sub">
+            <strong>{t('pub.id.keptTitle')}</strong> {t('pub.id.kept')}
+          </span>
+          <span className="sub">
+            <strong>{t('pub.id.neverTitle')}</strong> {t('pub.id.never')}
+          </span>
+        </div>
+      )}
     </>
   );
 }

@@ -175,7 +175,7 @@ describe('FA03 Today', () => {
     const expected: [string, unknown][] = [
       ['interview_today:iv-1', '/visit/interview/iv-1/day'],
       ['visit_unfinished:v-3', { pathname: '/visit/business', params: { visitId: 'v-3' } }],
-      ['agreement_waiting:b-1', { pathname: '/visit/agreement', params: { businessId: 'b-1' } }],
+      ['agreement_waiting:b-1', { pathname: '/visit/owner-link', params: { businessId: 'b-1' } }],
       ['vacancy_awaiting_owner:vac-2', '/businesses/vacancy/vac-2'],
       ['vacancy_draft:vac-1', '/businesses/vacancy/vac-1'],
       ['ready_show_candidates:b-4', '/businesses/candidates/b-4?vacancyId=vac-9'],

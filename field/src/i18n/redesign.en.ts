@@ -19,9 +19,7 @@ export const redesignEn = {
   'steps.talk': 'talking to the owner',
   'steps.selfie': 'selfie with the board',
   'steps.form': 'business form',
-  'steps.agreement': 'agreement',
-  'steps.vacancies': 'vacancies',
-  'steps.candidates': 'candidates',
+  'steps.ownerLink': "owner's link",
   'steps.finishLater': 'Finish later',
 
   // Today
@@ -63,7 +61,8 @@ export const redesignEn = {
   // Visits
   'fa05.shopsNearMe': 'Shops near me',
   'fa13.nearMe': 'Shops near me',
-  'fa20.notYours': 'Another agent’s shop: view only.',
+  'fa20.notYours': 'Another agent already registered this shop, so you cannot record a visit to it. If it is wrong, tell your Team Lead.',
+  'fa20.notYoursVisit': 'Another agent visited this shop, but it is not registered yet. You can still visit and register it; your visit is your own, not their revisit.',
   'work.title': 'Today’s work',
   'work.yesterday': 'Yesterday',
   'work.pickDay': 'Or pick a day',

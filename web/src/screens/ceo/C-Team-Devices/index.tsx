@@ -88,6 +88,12 @@ export default function Devices() {
       <TopBar icon="loginCodes" iconTone="navy" back={{ to: to('C-Team'), label: 'Team & access' }} title="Devices & logins" subtitle="Approved devices and every login code given." />
       <TeamTabs />
       <div className="panel" style={{ padding: '6px 18px 14px' }}>
+        {/* 16 Dec 2026: waiting devices are listed first by the server; say how many so none is missed. */}
+        {devices.data?.summary?.pending ? (
+          <p className="lb-notice" role="status" data-testid="devices-waiting">
+            {devices.data.summary.pending === 1 ? '1 device is waiting for approval: it is at the top of the list.' : `${devices.data.summary.pending} devices are waiting for approval: they are at the top of the list.`}
+          </p>
+        ) : null}
         <DataTable columns={columns} rows={devices.data?.rows} rowKey={(r) => r.id} caption="Devices" loading={devices.isPending} error={devices.error} onRetry={() => void devices.refetch()} download="devices" emptyTitle="No devices yet." />
         <div className="ceo-note">First login on a new device needs a Team Lead or Manager to approve · staff log in from any network: every login needs a one-time code from a senior or the authenticator code</div>
       </div>

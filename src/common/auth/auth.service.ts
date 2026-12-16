@@ -320,6 +320,7 @@ export class AuthService {
       loginRequestId: request.id,
       loginRequestProof: loginRequestProofFor(request.id, deviceId),
       expiresAt: request.expiresAt,
+      expiresInSeconds: Math.max(0, Math.round((request.expiresAt.getTime() - Date.now()) / 1000)),
       codeFrom: await this.agentSenior(staff),
     };
     return awaiting;

@@ -51,7 +51,7 @@ function rupees(text: string): string {
  * starts at the shop. The contact person's mobile is checked by OTP (needs
  * signal), each staff-needed row (optional) becomes a draft vacancy, and
  * after saving the agreement link goes to the contact person, who agrees on
- * his own phone (the agreement step, FA07b). Step 4 of 7 in the Visits tab.
+ * his own phone (the owner's link step, FA07d). Step 4 of 5 in the Visits tab.
  * Saving marks the visit Onboarded on the server. What was typed survives
  * going back. A visit whose business is already registered goes straight on
  * to the agreement step instead of opening a blank form.
@@ -71,7 +71,7 @@ export default function RegisterBusinessScreen() {
           <Banner tone="ok" title={t('fa07.registeredFromVisit', { name: server?.business?.name ?? visit?.businessName ?? '' })} testID="fa07-already" />
           <Button
             label={t('fa07.toAgreement')}
-            onPress={() => router.replace({ pathname: routes.visitAgreement, params: { businessId: registered, visitId } })}
+            onPress={() => router.replace({ pathname: routes.visitOwnerLink, params: { businessId: registered, visitId } })}
             testID="fa07-to-agreement"
           />
         </Screen>
@@ -346,7 +346,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
       // One link (16 Dec 2026): the server sends the owner's one link when the business is saved.
       const linkSent = created.agreementLink?.sent === true;
       router.replace({
-        pathname: routes.visitAgreement,
+        pathname: routes.visitOwnerLink,
         params: { businessId: created.id, ...(visitId ? { visitId } : {}), ...(linkSent ? {} : { linkFailed: '1' }) },
       });
     } catch (e) {

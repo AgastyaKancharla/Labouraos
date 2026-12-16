@@ -22,7 +22,7 @@ import { NoVisitOpenState } from '../_visits/NoVisitOpenState';
 import { photoRequest } from '../_visits/photo';
 import { SAME_SPOT_METERS } from '../FA22-VisitProof';
 import { VerificationJobCard } from '../_visits/VerificationJobCard';
-import { AGREEMENT_POLL_MS } from '../FA07b-Agreement';
+import { OWNER_LINK_POLL_MS as AGREEMENT_POLL_MS } from '../FA07d-OwnerLink';
 
 /**
  * FA06 — Verification visit. The agent proves he is at the business with the
@@ -178,10 +178,9 @@ export default function VerifyScreen() {
       const done = await queue.live(() => visits.verify(visitId, { ownerOtpRequestId: otp.requestId, ownerOtpCode: code }));
       afterSave(['field-visits'], ['selling']);
       // A business with no account agent gets the verifying agent (server S1): say so only then, and
-      // go on to the agreement while it is unsigned (he may act on it now), else to the finish step.
+      // end on the owner's link (step 5 of 5), the same screen as a new business.
       const next = { businessId: b.id, visitId, ...(done?.becameAccountAgent ? { accountAgent: 'new' } : {}) };
-      const mine = Boolean(done?.isAccountAgent || done?.becameAccountAgent);
-      router.replace({ pathname: mine && !b.agreement && agreement.data?.state !== 'signed' ? routes.visitAgreement : routes.visitDone, params: next });
+      router.replace({ pathname: routes.visitOwnerLink, params: next });
     } catch (e) {
       explain(e);
     } finally {

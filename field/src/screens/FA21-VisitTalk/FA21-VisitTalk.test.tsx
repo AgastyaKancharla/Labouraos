@@ -73,7 +73,7 @@ describe('FA21 Visit a shop · talking', () => {
     await first.unmount();
     await renderWithApp(<VisitTalkScreen />, { signedInAs: kiran });
     expect(screen.getByTestId('fa21-shop-name').props.value).toBe('Hotel Udupi Grand');
-    expect(screen.getByTestId('step-counter')).toHaveTextContent('Step 2 of 7 · talking to the owner');
+    expect(screen.getByTestId('step-counter')).toHaveTextContent('Step 2 of 5 · talking to the owner');
   });
 
   it('the pitch during a visit opens inside the Visits tab', async () => {

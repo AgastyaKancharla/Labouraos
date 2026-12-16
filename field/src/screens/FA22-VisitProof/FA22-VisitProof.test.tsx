@@ -40,7 +40,7 @@ describe('FA22 Visit a shop · proof', () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ path: '/field-visits/p-1/proof', files: [{ field: 'photo', name: 'selfie.jpg' }] });
     expect(router.push).toHaveBeenCalledWith({ pathname: '/visit/business', params: { visitId: 'p-1' } });
-    expect(screen.getByTestId('step-counter')).toHaveTextContent('Step 3 of 7 · selfie with the board');
+    expect(screen.getByTestId('step-counter')).toHaveTextContent('Step 3 of 5 · selfie with the board');
   });
 
   it('a selfie away from the shop is not sent', async () => {
@@ -69,7 +69,7 @@ describe('FA22 Visit a shop · proof', () => {
     await fireEvent.press(screen.getByTestId('fa22-take-selfie'));
     await fireEvent.press(screen.getByTestId('fake-camera-front'));
     await waitFor(() => expect(screen.getByTestId('fa22-preview-continue').props.accessibilityState.disabled).toBe(false));
-    // Revisit wording and its own four steps, never "register the business" or "of 7" (A8).
+    // Revisit wording and its own four steps, never "register the business" or "of 5" (A8).
     expect(screen.getByTestId('step-counter')).toHaveTextContent('Step 3 of 4 · selfie with the board');
     expect(screen.getByTestId('fa22-preview-continue')).toHaveTextContent('Continue to save the visit');
     expect(screen.queryByText(/register the business/)).toBeNull();

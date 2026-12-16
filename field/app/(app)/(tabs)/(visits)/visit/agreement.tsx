@@ -1,1 +1,1 @@
-export { default } from '@/screens/FA07b-Agreement';
+export { default } from '@/screens/_visits/RedirectToOwnerLink';

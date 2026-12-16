@@ -6,10 +6,11 @@ import { accents, colors, fonts, type Accent } from '@/theme';
 /**
  * The steps of visiting a shop and onboarding it, all inside the Visits tab
  * (Laboura Field redesign, 16 Nov): board photo → talk → selfie → business
- * form → agreement → vacancies → candidates.
+ * form → the owner's link (his agreement, ID, vacancies and ₹499 on one link, with the
+ * candidates at the end). 16 Dec 2026: five steps; it was seven.
  */
-export const ONBOARDING_STEPS = 7;
-export type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export const ONBOARDING_STEPS = 5;
+export type OnboardingStep = 1 | 2 | 3 | 4 | 5;
 /**
  * A revisit of a shop already in Laboura (fix list A8): board photo → talk →
  * selfie → save the visit (mark onboarded, or "already onboarded"). It is
@@ -18,21 +19,19 @@ export type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export const REVISIT_STEPS = 4;
 const REVISIT_LABEL: Record<1 | 2 | 3 | 4, MessageKey> = { 1: 'steps.photo', 2: 'steps.talk', 3: 'steps.selfie', 4: 'steps.save' };
 
-/** Each step has its own colour: outside royal, talking gold, proof green, form cyan, agreement orange, vacancies navy, candidates green. */
-const STEP_ACCENT: Record<OnboardingStep, Accent> = { 1: 'royal', 2: 'gold', 3: 'green', 4: 'cyan', 5: 'orange', 6: 'navy', 7: 'green' };
+/** Each step has its own colour: outside royal, talking gold, proof green, form cyan, owner's link orange. */
+const STEP_ACCENT: Record<OnboardingStep, Accent> = { 1: 'royal', 2: 'gold', 3: 'green', 4: 'cyan', 5: 'orange' };
 const STEP_LABEL: Record<OnboardingStep, MessageKey> = {
   1: 'steps.photo',
   2: 'steps.talk',
   3: 'steps.selfie',
   4: 'steps.form',
-  5: 'steps.agreement',
-  6: 'steps.vacancies',
-  7: 'steps.candidates',
+  5: 'steps.ownerLink',
 };
 
 /**
- * "Step 4 of 7 · business form" with a numbered coloured disc and a
- * seven-part colour-coded bar; on a revisit "Step 3 of 4 · selfie with the
+ * "Step 4 of 5 · business form" with a numbered coloured disc and a
+ * five-part colour-coded bar; on a revisit "Step 3 of 4 · selfie with the
  * board" and four parts.
  */
 export function StepHeader({ step, revisit = false }: { step: OnboardingStep; revisit?: boolean }) {

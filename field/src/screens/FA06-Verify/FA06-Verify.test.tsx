@@ -65,13 +65,13 @@ describe('FA06 Verification visit', () => {
     expect(screen.queryByTestId('fa06-agreement')).toBeNull();
     await complete(live);
     expect(live[0]).toEqual({ url: `https://api.test/field-visits/${queued[0].fields.id}/verify`, body: { ownerOtpRequestId: 'otp-1', ownerOtpCode: '391108' } });
-    expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/done', params: { businessId: 'b-1', visitId: queued[0].fields.id } });
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/owner-link', params: { businessId: 'b-1', visitId: queued[0].fields.id } });
   });
 
   it('became the account agent with this visit: goes on to the agreement step, which says so', async () => {
     const { queued, live } = await walk({ businessVerificationStatus: 'pending_tl_check', isAccountAgent: true, becameAccountAgent: true });
     await complete(live);
-    expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/agreement', params: { businessId: 'b-1', visitId: queued[0].fields.id, accountAgent: 'new' } });
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/owner-link', params: { businessId: 'b-1', visitId: queued[0].fields.id, accountAgent: 'new' } });
   });
 
   it('already the account agent, agreement signed: the finish step, without "You are now its account agent"', async () => {
@@ -80,7 +80,7 @@ describe('FA06 Verification visit', () => {
       { ...business, isMine: true, agreement: { signedAt: '2026-11-15T10:40:00Z', signedName: 'Manjunath' } },
     );
     await complete(live);
-    expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/done', params: { businessId: 'b-1', visitId: queued[0].fields.id } });
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/owner-link', params: { businessId: 'b-1', visitId: queued[0].fields.id } });
   });
 
   it('an agreement SMS the server could not send (502, details.code) shows a translated sentence', async () => {
