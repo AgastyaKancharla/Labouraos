@@ -8,6 +8,7 @@ import { api } from '../../lib/api/client';
 import { ApiError } from '../../lib/api/errors';
 import { formatDateIST } from '../../lib/format/date';
 import { formatINR } from '../../lib/format/money';
+import { useBusinessJourney } from './BusinessJourneyCard';
 
 /** GET /businesses/:id/first-hire (src/modules/first-hire). Managers get it with the money removed. */
 export interface FirstHireStatus {
@@ -53,6 +54,9 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
   const toast = useToast();
   const key = ['first-hire', businessId];
   const q = useQuery({ queryKey: key, queryFn: () => api.get<FirstHireStatus>(`/businesses/${encodeURIComponent(businessId)}/first-hire`) });
+  // One link (16 Dec 2026): while the owner is on his link, the ₹499 is paid there, so no separate send button here.
+  const journey = useBusinessJourney(businessId);
+  const onOwnerLink = journey.data?.hidesFirstHireLink === true;
   const [qr, setQr] = useState<string | null>(null);
   const [note, setNote] = useState('');
   // How a ₹499 paid outside the app was paid (owner, 4 Dec 2026): it is recorded as a payment with it.
@@ -165,7 +169,10 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
         </div>
       ) : null}
 
-      {agent && s.required && s.agreementSigned && !s.paid ? (
+      {agent && s.required && s.agreementSigned && !s.paid && onOwnerLink ? (
+        <p className="sub" style={{ marginTop: 12 }} data-testid="first-hire-on-link">The owner pays the ₹499 on his one link. Use “Resend link” above to send it again.</p>
+      ) : null}
+      {agent && s.required && s.agreementSigned && !s.paid && !onOwnerLink ? (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12, alignItems: 'center' }}>
           <Button size="compact" variant="primary" loading={send.isPending} disabled={busy} onClick={() => send.mutate('whatsapp')}>
             Send ₹499 link
@@ -175,7 +182,7 @@ export function FirstHireCard({ businessId, viewer, showMoney = true, canChooseP
           </Button>
         </div>
       ) : null}
-      {agent && pendingQr && !s.paid ? (
+      {agent && pendingQr && !s.paid && !onOwnerLink ? (
         <div style={{ marginTop: 12 }}>
           <p className="sub">The owner can scan this with any UPI app (exact amount and reference inside).</p>
           <div style={{ width: 180 }} dangerouslySetInnerHTML={{ __html: pendingQr }} data-testid="first-hire-qr" />

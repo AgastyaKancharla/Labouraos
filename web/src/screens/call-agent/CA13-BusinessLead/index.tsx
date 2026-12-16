@@ -97,7 +97,8 @@ export default function RegisterBusiness() {
 
   const save = useMutation({
     mutationFn: async () => {
-      const created = await api.post<{ id: string; code: string }>(
+      // One link for the whole onboarding (16 Dec 2026): the server sends it to the owner's mobile as the business is saved.
+      const created = await api.post<{ id: string; code: string; agreementLink?: { sent: boolean } }>(
         '/businesses',
         businessBody(
           { ...form, mobile: mobile.mobile },
@@ -106,12 +107,7 @@ export default function RegisterBusiness() {
           mobile.proof ? { main: mobile.proof.method, branches: branchMobiles.map((m) => m.proof?.method ?? null) } : undefined,
         ),
       );
-      let agreementSent = true;
-      try {
-        await api.post(`/businesses/${created.id}/agreement-links`, {});
-      } catch {
-        agreementSent = false;
-      }
+      const agreementSent = created.agreementLink?.sent === true;
       return { ...created, agreementSent };
     },
     onSuccess: (created) => {

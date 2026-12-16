@@ -202,6 +202,8 @@ describe('Same-visit selling, Team Lead pause and business edit rights', () => {
       .post('/businesses')
       .set(auth(tokens.fieldAgent))
       .send({ locality: 'Koramangala',
+        // This spec sends its own agreement link below (the business form sends one on save otherwise).
+        sendAgreementLink: false,
         name: `Same Visit Bakery ${suffix}`,
         phone,
         otpRequestId: await verifiedOtp(phone),

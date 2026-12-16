@@ -36,6 +36,7 @@ export function businessBadge(row: MyBusinessRow, t: T): { label: string; tone: 
     case 'paused':
       return { label: t('biz.badge.paused'), tone: 'tomato' };
     case 'agreement_waiting':
+    case 'owner_journey':
     case 'first_hire_unpaid':
       return { label: t('biz.badge.agreement'), tone: 'tomato' };
     case 'waiting_tl_check':
@@ -60,12 +61,13 @@ export function businessBadge(row: MyBusinessRow, t: T): { label: string; tone: 
 
 /** The business's one plain status line ("Agreement not signed", "No vacancy yet", "Ready to show candidates"…). */
 export function businessStatusText(row: BusinessRowState, t: T): string {
+  if (row.status === 'owner_journey' && row.journeyLabel) return row.journeyLabel;
   return t(`lists.biz.status.${row.status}` as MessageKey);
 }
 
 /** The colour of the status line: stopped or unsigned red, waiting amber, ready and all good green. */
 function statusTone(row: BusinessRowState): 'red' | 'amber' | 'green' | 'ink' {
-  if (['suspended', 'paused', 'agreement_not_sent', 'agreement_waiting', 'agreement_expired', 'first_hire_unpaid'].includes(row.status)) return 'red';
+  if (['suspended', 'paused', 'agreement_not_sent', 'agreement_waiting', 'agreement_expired', 'owner_journey', 'first_hire_unpaid'].includes(row.status)) return 'red';
   if (row.waiting || row.status === 'vacancy_to_confirm' || row.status === 'not_verified') return 'amber';
   if (row.status === 'ready' || row.done) return 'green';
   return 'ink';
@@ -172,7 +174,7 @@ export function BusinessRowEnd({ b, row, testPrefix = 'fa09' }: { b: { id: strin
   const id = `${testPrefix}-action-${b.id}`;
   if (row.waiting) return <WaitingMark testID={`${testPrefix}-waiting-${b.id}`} />;
   if (!row.action) return row.done ? <DoneMark testID={`${testPrefix}-done-${b.id}`} /> : null;
-  const label = t(`lists.biz.action.${row.action}` as MessageKey);
+  const label = t((row.status === 'owner_journey' && row.action === 'agreement_link' ? 'lists.biz.action.resend_link' : `lists.biz.action.${row.action}`) as MessageKey);
   switch (row.action) {
     case 'agreement_link':
     case 'first_hire_link':

@@ -25,7 +25,7 @@ function asQrResult(r: { result: AadhaarQrResult['result']; verified: boolean; f
  * driving licence or voter ID for the Team Lead), one business proof and one address proof
  * photo (deleted after the check). The Team Lead then calls on video and decides.
  */
-export function SmallBusinessSteps({ token, ownerName }: { token: string; ownerName: string }) {
+export function SmallBusinessSteps({ token, ownerName, onChanged }: { token: string; ownerName: string; onChanged?: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const state = useQuery({ queryKey: ['small-business', token], queryFn: () => ownerStepsApi.smallBusiness(token), retry: false });
@@ -37,7 +37,11 @@ export function SmallBusinessSteps({ token, ownerName }: { token: string; ownerN
   const [docType, setDocType] = useState<string>('electricity_bill');
   const s = state.data;
   if (!s || !s.required) return null;
-  const set = (next: SmallBusinessState) => qc.setQueryData(['small-business', token], next);
+  const set = (next: SmallBusinessState) => {
+    qc.setQueryData(['small-business', token], next);
+    // One link for the whole onboarding: the page works out the next step from the server again.
+    onChanged?.();
+  };
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setError(null);

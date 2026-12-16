@@ -265,14 +265,21 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
           )}
           {noCode ? null : <Note>{t('fa17b.notHere')}</Note>}
           {isWaiting(status) ? <Note testID="vacancy-watching">{t('fa17b.watching')}</Note> : null}
-          <SendLinkButtons
-            label={link.isSuccess ? t('fa17b.linkSent', { last4: link.data.sentToLast4 }) : t('fa17b.sendLink')}
-            disabled={link.isSuccess || link.isPending}
-            run={(channel) => link.mutateAsync(channel)}
-            onError={() => undefined}
-            testID="send-link"
-          />
-          <ErrorBanner error={link.error} />
+          {step?.kind === 'on_owner_link' ? (
+            // One link: the owner confirms this vacancy on his one link, so no separate vacancy link.
+            <Note testID="vacancy-on-owner-link">{t('fa17b.onOwnerLink', { where: step.ownerIsOn })}</Note>
+          ) : (
+            <>
+              <SendLinkButtons
+                label={link.isSuccess ? t('fa17b.linkSent', { last4: link.data.sentToLast4 }) : t('fa17b.sendLink')}
+                disabled={link.isSuccess || link.isPending}
+                run={(channel) => link.mutateAsync(channel)}
+                onError={() => undefined}
+                testID="send-link"
+              />
+              <ErrorBanner error={link.error} />
+            </>
+          )}
         </Card>
       )}
       <Button

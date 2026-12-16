@@ -122,6 +122,11 @@ export function VacancyStep({ vacancy: v, businessId, sr, canAct, last }: {
           />
           {link.error ? <Banner tone="error" message={isApiError(link.error) ? link.error.message : t('common.error')} /> : null}
         </View>
+      ) : step.kind === 'on_owner_link' ? (
+        <View style={styles.actions}>
+          <Text variant="muted" testID={`vacancy-${v.id}-on-link`}>{t('vac.onOwnerLink', { where: step.ownerIsOn })}</Text>
+          <Button label={t('vac.enterCode')} variant="secondary" onPress={() => router.push(sr.confirmVacancy(v.id))} testID={`vacancy-${v.id}-code`} />
+        </View>
       ) : step.kind === 'show_candidates' ? (
         <Button
           label={step.shown > 0 ? t('vac.showMore', { count: step.shown }) : t('vac.showCandidates')}

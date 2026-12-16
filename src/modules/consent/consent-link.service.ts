@@ -10,6 +10,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { codedError } from '../../common/http/coded-error';
+import { issueJourneyProof } from '../business-journey/journey-proof';
 import { createHash } from 'crypto';
 import { PublicLinkPurpose } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -580,6 +581,9 @@ export class ConsentLinkService {
         firstHireRefundDays: policy.firstHireRefundDays,
       } },
     });
+
+    // One-link onboarding (16 Dec 2026): the first link makes the journey start (never moved back by a resend).
+    await this.prisma.business.updateMany({ where: { id: business.id, journeyStartedAt: null }, data: { journeyStartedAt: now } });
 
     // Rev 188: the answer says whether the SMS went, so no screen has to swallow a failure.
     const sentBy = !sendsSms ? null : await this.sendLinkMessage(options.channel, {
@@ -1311,6 +1315,8 @@ export class ConsentLinkService {
       agreementId: agreement.id,
       signedAt,
       grantedPurposes: requiredPurposes,
+      // One-link onboarding: his number is proved for this session, so the vacancy step asks for no second code.
+      journeyProof: record.linkId ? issueJourneyProof(record.linkId, signedAt) : undefined,
     };
   }
 

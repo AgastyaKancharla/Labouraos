@@ -220,10 +220,8 @@ export class FirstHireService {
     return this.status(business.id, now);
   }
 
-  /** The ₹499 request, sent to the owner (WhatsApp first, SMS as backup), once the agreement is signed. */
-  async requestPayment(ref: string, actor: Actor, channel?: 'whatsapp' | 'sms', now: Date = new Date()) {
-    const business = await this.business(ref);
-    await this.assertMaySend(business.id, actor);
+  /** The signed agreement and the request amount for a business that is asked the ₹499; refuses any other. */
+  private async firstHireRequestFor(business: Awaited<ReturnType<FirstHireService['business']>>) {
     if (business.firstHirePaidAt) throw new ConflictException('The ₹499 first-hire payment is already paid');
     const agreement = await this.prisma.businessAgreement.findFirst({ where: { businessId: business.id }, orderBy: { signedAt: 'desc' }, select: { id: true, version: true, gstPercent: true } });
     if (!agreement) throw new BadRequestException('The owner signs the agreement first, then pays the ₹499');
@@ -232,12 +230,20 @@ export class FirstHireService {
       throw new ConflictException('This business signed an earlier agreement: the ₹499 first hire is not asked. It applies once the owner signs the current agreement.');
     }
     const policy = await this.pricing.current();
+    // The ₹499 plus GST at the agreement's rate: 0 until Laboura is GST-registered (owner, 4 Dec 2026).
+    return firstHireRequestAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement.gstPercent ?? policy.gstPercent).amountPaise;
+  }
+
+  /** The ₹499 request, sent to the owner (WhatsApp first, SMS as backup), once the agreement is signed. */
+  async requestPayment(ref: string, actor: Actor, channel?: 'whatsapp' | 'sms', now: Date = new Date()) {
+    const business = await this.business(ref);
+    await this.assertMaySend(business.id, actor);
+    const amountPaise = await this.firstHireRequestFor(business);
     const request = await this.upi.createRequest({
       type: FIRST_HIRE_PAYMENT_TYPE,
       subjectType: 'business',
       subjectId: business.id,
-      // The ₹499 plus GST at the agreement's rate: 0 until Laboura is GST-registered (owner, 4 Dec 2026).
-      amountPaise: firstHireRequestAmount(business.firstHireFeePaise ?? policy.firstHireFeePaise, agreement.gstPercent ?? policy.gstPercent).amountPaise,
+      amountPaise,
       city: business.city,
       businessId: business.id,
       notifySubjectType: 'business',
@@ -255,6 +261,38 @@ export class FirstHireService {
       upiUri: request.upiUri,
       qrSvg: buildUpiQr(request.upiUri).svg,
       status: await this.status(business.id, now),
+    };
+  }
+
+  /**
+   * One-link onboarding (16 Dec 2026): the same ₹499 request (same payment row, amount, GST rule and UPI link),
+   * made for the owner's own page and not sent as a message: his page shows the amount, the pay button and the QR.
+   * Opened with his agreement link, so no staff actor; the audit row names the journey.
+   */
+  async requestPaymentOnJourney(businessId: string, linkId: string) {
+    const business = await this.business(businessId);
+    const amountPaise = await this.firstHireRequestFor(business);
+    const request = await this.upi.createRequest({
+      type: FIRST_HIRE_PAYMENT_TYPE,
+      subjectType: 'business',
+      subjectId: business.id,
+      amountPaise,
+      city: business.city,
+      businessId: business.id,
+    });
+    await this.audit.log({
+      action: 'business.first_hire_payment_requested', entityType: 'Business', entityCode: business.code, actorId: SYSTEM_ACTOR_ID, city: business.city,
+      after: { paymentCode: request.paymentCode, amountPaise: request.amountPaise, onJourneyLinkId: linkId },
+      reason: 'The owner opened the ₹499 step on his agreement link',
+    });
+    return {
+      paymentCode: request.paymentCode,
+      amountPaise: request.amountPaise,
+      upiUri: request.upiUri,
+      paymentLink: request.paymentLink,
+      payeeName: request.payeeName,
+      upiReference: request.upiReference,
+      qrSvg: buildUpiQr(request.upiUri).svg,
     };
   }
 

@@ -207,9 +207,8 @@ describe('FA07 Register a business', () => {
         if (url.endsWith('/otp/verify')) return { status: 201, body: { verified: true } };
         if (url.endsWith('/businesses') && init.method === 'POST') {
           posted.push(JSON.parse(String(init.body)));
-          return { status: 201, body: { id: 'b-new', code: 'BZ-00400', name: 'Annapoorna Mess' } };
+          return { status: 201, body: { id: 'b-new', code: 'BZ-00400', name: 'Annapoorna Mess', agreementLink: { sent: true, sentBy: 'whatsapp' } } };
         }
-        if (url.endsWith('/agreement-links')) return { status: 201, body: {} };
         return undefined;
       },
     });
@@ -271,9 +270,8 @@ describe('FA07 Register a business', () => {
         }
         if (url.endsWith('/businesses') && init.method === 'POST') {
           posted.push(JSON.parse(String(init.body)));
-          return { status: 201, body: { id: 'b-new', code: 'BZ-00401', name: 'Sri Sai Tiffins' } };
+          return { status: 201, body: { id: 'b-new', code: 'BZ-00401', name: 'Sri Sai Tiffins', agreementLink: { sent: true, sentBy: 'whatsapp' } } };
         }
-        if (url.endsWith('/agreement-links')) return { status: 201, body: {} };
         return undefined;
       },
     });

@@ -588,6 +588,10 @@ model Business {
   firstHirePlanChangedAt     DateTime?
   /// The ₹499 the business agreed to when it signed 1.3 (frozen with the text; null: today's setting).
   firstHireFeePaise          Int?
+  /// One-link onboarding (16 Dec 2026): when the business's journey link was first sent, and when the owner
+  /// first finished every step the journey asked for (sticky: a vacancy added later is confirmed separately).
+  journeyStartedAt           DateTime?
+  journeyDoneAt              DateTime?
   suspendedByStaffId         String?
   suspensionReason           String?
   /// 25 Nov (rev 211, B1): the business runs from the owner's home (a home kitchen, tiffin or

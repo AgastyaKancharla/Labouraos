@@ -24,6 +24,7 @@ import { EXPERIENCE_NEEDED, HEADCOUNTS, OTHER_TRADE, VACANCY_EXTRAS, WEEKLY_OFF 
 import { isAboveMarket, isBelowLegalMinimum } from '../_registration/salary';
 import { useDraft } from '../_registration/useDraft';
 import { draftPatchBody, vacancyBody, vacancyErrors, EMPTY_VACANCY, type VacancyForm } from './payload';
+import { useBusinessJourney } from '../../shared/BusinessJourneyCard';
 import '../_registration/registration.css';
 
 /**
@@ -208,7 +209,7 @@ export default function AddVacancy() {
     ]
       .filter(Boolean)
       .join(', ');
-    return <ConfirmVacancy vacancy={saved} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} details={details} />;
+    return <ConfirmVacancy vacancy={saved} businessId={form.business?.id} businessName={form.business?.name ?? ''} canShowCandidates={Boolean(form.business?.canShowCandidates)} details={details} />;
   }
   if (draftId && draftVacancy.isLoading) return <div className="reg"><TopBar icon="vacancies" iconTone="gold" title={t('screen.CA09-AddVacancy')} /><SkeletonCard height={400} /></div>;
   if (draftId && draftVacancy.error) {
@@ -536,12 +537,15 @@ function BusinessPicker({ value, onChange, error, locked }: { value: BusinessHit
  * contact person and types what they read out (method code_on_call), or
  * sends a 48-hour link instead (vacancy confirmation endpoints).
  */
-function ConfirmVacancy({ vacancy, businessName, canShowCandidates, details }: { vacancy: Saved; businessName: string; canShowCandidates: boolean; details: string }) {
+function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, details }: { vacancy: Saved; businessId?: string; businessName: string; canShowCandidates: boolean; details: string }) {
   const t = useT();
   const to = useScreenPath();
   const toast = useToast();
   const clock = useClock();
   const noCode = useNoCodeProof('vacancy');
+  // One link (16 Dec 2026): while the owner's one link covers this vacancy, no separate confirmation link from here.
+  const journey = useBusinessJourney(businessId);
+  const onOwnerLink = journey.data?.coveredVacancyIds.includes(vacancy.id) === true;
   const [call, setCall] = useState({ note: '', showErrors: false });
   const [request, setRequest] = useState<{ otpRequestId: string; sentToLast4: string; contactName: string | null; resendAt: number } | null>(null);
   const [code, setCode] = useState('');
@@ -666,7 +670,7 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates, details }: {
                   <span className="sub">{t('vacProof.needCall')}</span>
                 </div>
                 <div className="reg-actions">
-                  <SendLinkButtons label={t('vacProof.orLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />
+                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <SendLinkButtons label={t('vacProof.orLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />}
                 </div>
               </div>
             ) : !request ? (
@@ -674,7 +678,7 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates, details }: {
                 <Button variant="primary" onClick={() => sendCode.mutate(undefined)} loading={sendCode.isPending}>
                   {t('reg.vac.sendCode')}
                 </Button>
-                <SendLinkButtons label={t('reg.vac.sendLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />
+                {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <SendLinkButtons label={t('reg.vac.sendLink')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />}
               </div>
             ) : (
               <div className="sec">
@@ -702,7 +706,7 @@ function ConfirmVacancy({ vacancy, businessName, canShowCandidates, details }: {
                   )}
                 </div>
                 <div className="reg-actions">
-                  <SendLinkButtons label={t('reg.vac.sendLinkInstead')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />
+                  {onOwnerLink ? <span className="sub">{t('reg.vac.onOwnerLink')}</span> : <SendLinkButtons label={t('reg.vac.sendLinkInstead')} run={sendLink} onSent={afterLink} disabled={Boolean(linkSent)} testId="vacancy-link-buttons" />}
                 </div>
               </div>
             )}

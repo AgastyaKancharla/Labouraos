@@ -83,6 +83,8 @@ function SeekerButton({ js }: { js: MySeeker }) {
 // ------------------------------------------------------------------ businesses
 
 export function businessStatusText(row: BusinessRowState, t: T): string {
+  // One link for the whole onboarding: the line says where the owner is ("Owner is on: Pay ₹499").
+  if (row.status === 'owner_journey' && row.journeyLabel) return row.journeyLabel;
   return t(`cl.biz.status.${row.status}` as MessageKey);
 }
 
@@ -118,7 +120,10 @@ function BusinessButton({ b }: { b: MyBusiness }) {
   const row = b.row;
   switch (row.action) {
     case 'agreement_link':
-      return <RowAction name={b.name} label={t('cl.biz.action.agreement_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/agreement-links`, { channel })} />;
+      // One link for the whole onboarding: the one "Resend link" works for any step the owner is on.
+      return row.status === 'owner_journey'
+        ? <RowAction name={b.name} label={t('cl.biz.action.resend_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/journey/resend`, { channel })} />
+        : <RowAction name={b.name} label={t('cl.biz.action.agreement_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/agreement-links`, { channel })} />;
     case 'first_hire_link':
       return <RowAction name={b.name} label={t('cl.biz.action.first_hire_link')} send={(channel) => api.post(`/businesses/${enc(b.id)}/first-hire/payment-request`, { channel })} />;
     case 'confirm_vacancy':

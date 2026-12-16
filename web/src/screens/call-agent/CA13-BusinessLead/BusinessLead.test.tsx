@@ -42,12 +42,12 @@ async function verify(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Register a new business (CA13)', () => {
-  it('sends the contact person’s role and every required field, then sends the agreement link', async () => {
+  it('sends the contact person’s role and every required field; the server sends the one link on save', async () => {
     const user = userEvent.setup();
     const api = mockApi(
       routes({
-        'POST /businesses': { id: 'biz-1', code: 'BZ-00318' },
-        'POST /businesses/biz-1/agreement-links': { success: true },
+        // One link (16 Dec 2026): the server sends it as the business is saved.
+        'POST /businesses': { id: 'biz-1', code: 'BZ-00318', agreementLink: { sent: true, sentBy: 'whatsapp' } },
       }),
     );
     signInAs('call_agent');
@@ -86,7 +86,8 @@ describe('Register a new business (CA13)', () => {
       fssaiNumber: '11223344556677',
       staffNeededRows: [{ trade: 'Cook', headcount: 2, salaryMinPaise: 1600000, salaryMaxPaise: 2000000, salaryPeriod: 'monthly', shift: 'day', startDate: '2026-11-16' }],
     });
-    await waitFor(() => expect(api.calls('POST /businesses/biz-1/agreement-links')[0]?.body).toEqual({}));
+    // The page sends no second link of its own.
+    expect(api.calls('POST /businesses/biz-1/agreement-links')).toHaveLength(0);
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
 
@@ -241,7 +242,7 @@ describe('Register a new business (CA13)', () => {
 
   it('22 Nov (rev 207–208): grouped business types with a search, Other needs the type in words, and "Same as the shop name"', async () => {
     const user = userEvent.setup();
-    const api = mockApi(routes({ 'POST /businesses': { id: 'biz-9', code: 'BZ-00319' }, 'POST /businesses/biz-9/agreement-links': { success: true } }));
+    const api = mockApi(routes({ 'POST /businesses': { id: 'biz-9', code: 'BZ-00319', agreementLink: { sent: true } } }));
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, staff: [], businessType: '' }));
     renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });

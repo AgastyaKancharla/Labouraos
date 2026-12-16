@@ -359,6 +359,10 @@ function ConfirmAll({ business, saved }: { business: BusinessDetail; saved: Crea
   const client = useQueryClient();
   const ids = saved.vacancies.map((v) => v.id);
   const n = ids.length;
+  // One link: vacancies the owner's one link already covers get no separate links from here.
+  const { redesign } = useEndpoints();
+  const pageQ = useQuery({ queryKey: queryKeys.businessPage(business.id), queryFn: () => redesign.businessPage(business.id), retry: false });
+  const onOwnerLink = ids.length > 0 && ids.every((vid) => pageQ.data?.vacancies.find((pv) => pv.id === vid)?.nextStep.kind === 'on_owner_link');
   // 1 Dec (owner): a salary below the legal minimum: the owner ticks on this phone before the code confirms.
   const needsAccept = saved.vacancies.some((v) => v.belowLegalMinimum === true);
   const [ownerAccepts, setOwnerAccepts] = useState(false);
@@ -413,6 +417,10 @@ function ConfirmAll({ business, saved }: { business: BusinessDetail; saved: Crea
               await client.invalidateQueries({ queryKey: ['field-work'] });
             }}
           />
+          {onOwnerLink ? (
+            <Note testID="vacancies-on-owner-link">{t('fa17.onOwnerLink')}</Note>
+          ) : (
+            <>
           <Note>{t('fa17.notHere')}</Note>
           <SendLinkButtons
             label={links.isSuccess && links.data ? t('fa17.linksSent', { last4: links.data.sentToLast4 }) : t('fa17.sendLinks')}
@@ -423,6 +431,8 @@ function ConfirmAll({ business, saved }: { business: BusinessDetail; saved: Crea
           />
           <ErrorBanner error={links.error} />
           {links.isSuccess ? <Button label={t('fa17.backToBusiness')} variant="secondary" onPress={() => router.replace(sr.business(business.id))} testID="links-back" /> : null}
+            </>
+          )}
         </Card>
       )}
     </>

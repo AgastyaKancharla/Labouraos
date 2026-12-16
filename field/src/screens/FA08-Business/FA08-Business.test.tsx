@@ -202,4 +202,29 @@ describe('FA08 the one business page', () => {
     expect(screen.getByTestId(`vacancy-${page.vacancies[0].id}`)).toHaveTextContent(/Morning 7:00 AM–3:00 PM/);
     expect(screen.getByTestId(`vacancy-${page.vacancies[1].id}`)).toHaveTextContent(/Morning 6 to 2/);
   });
+
+  it('16 Dec 2026 (one link): shows where the owner is, one Resend link, no separate vacancy link, and the first-hire card sends no separate ₹499 link', async () => {
+    const base = businessPage();
+    const page = businessPage({
+      journey: { active: true, done: false, current: 'pay', index: 3, total: 3, ownerIsOn: 'Owner is on: Pay ₹499', canResend: true, linkState: 'live' },
+      vacancies: [
+        ...base.vacancies.slice(0, 1),
+        { ...base.vacancies[1], nextStep: { kind: 'on_owner_link', ownerIsOn: 'Owner is on: Pay ₹499' } },
+      ],
+    } as never);
+    const { route } = routeTable({
+      '/field-work/businesses/b-1/page': page,
+      '/businesses/b-1/first-hire': { required: true, agreementSigned: true, plan: 'starter', planLocked: false, firstHireFeePaise: 49900, laterHireFeePercent: 15, gstPercent: 0, paid: false, paidAt: null, paidOutside: false, payment: null, refund: { days: 15, turnDowns: 0, after: null }, firstPlacement: null },
+    });
+    await renderWithApp(<BusinessScreen />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('fa08-owner-is-on'));
+    expect(screen.getByTestId('fa08-owner-is-on')).toHaveTextContent('Owner is on: Pay ₹499');
+    expect(screen.getByTestId('fa08-resend')).toHaveTextContent(/Resend link/);
+    const second = page.vacancies[1];
+    expect(screen.getByTestId(`vacancy-${second.id}-on-link`)).toHaveTextContent(/one link/);
+    expect(screen.queryByTestId(`vacancy-${second.id}-link-whatsapp`)).toBeNull();
+    expect(screen.getByTestId(`vacancy-${second.id}-code`)).toBeTruthy();
+    await waitFor(() => screen.getByTestId('fa08-first-hire-on-link'));
+    expect(screen.queryByTestId('fa08-first-hire-send-whatsapp')).toBeNull();
+  });
 });

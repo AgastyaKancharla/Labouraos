@@ -37,6 +37,8 @@ export function nextStepText(step: BusinessNextStep, t: (key: MessageKey) => str
   switch (step.kind) {
     case 'agreement_waiting':
       return t(step.agreementState === 'link_expired' ? 'biz.next.agreement_expired' : step.agreementState === 'not_sent' ? 'biz.next.agreement_not_sent' : 'biz.next.agreement_waiting');
+    case 'owner_journey':
+      return step.label ?? t('biz.next.owner_journey');
     case 'candidates_hidden':
       return t(step.reason === 'visit_outside_area' ? 'biz.hidden.visit_outside_area' : 'biz.hidden.not_verified');
     default:
@@ -135,7 +137,7 @@ function Page({ b }: { b: BusinessPage }) {
 
       <Checklist b={b} />
 
-      <FirstHireCard businessId={b.id} canAct={b.canAct} />
+      <FirstHireCard businessId={b.id} canAct={b.canAct} onOwnerLink={b.journey?.active === true} />
 
       <Card title={t('biz.vacancies')} icon="briefcase" accent="orange" testID="fa08-vacancies">
         {b.vacancies.length === 0 ? <EmptyState compact emoji="🧑‍🍳" message={t('biz.noVacancies')} /> : null}
@@ -314,6 +316,7 @@ function Checklist({ b }: { b: BusinessPage }) {
         trailing={<StatusChip tone={agreementChip.tone} label={agreementChip.label} />}
         testID="fa08-check-agreement"
       />
+      {b.journey?.active ? <Text variant="small" testID="fa08-owner-is-on">{b.journey.ownerIsOn}</Text> : null}
       {b.actions.resendAgreement ? (
         <>
           <SendLinkButtons

@@ -30,6 +30,8 @@ export type BusinessRowStatus =
   | 'agreement_not_sent'
   | 'agreement_waiting'
   | 'agreement_expired'
+  /** One link for the whole onboarding: the owner is working through it (the button is "Resend link"). */
+  | 'owner_journey'
   | 'first_hire_unpaid'
   | 'vacancy_to_confirm'
   | 'vacancy_to_send'
@@ -52,6 +54,8 @@ export interface BusinessRowState {
   /** Onboarding finished and nothing to do: the row shows "Done". */
   done: boolean;
   group: ListGroup;
+  /** owner_journey: "Owner is on: Pay ₹499". */
+  journeyLabel?: string;
 }
 
 /** The one next-step button a job seeker row may show (existing routes and screens). */
@@ -152,6 +156,8 @@ export function businessRowState(step: BusinessNextStep, ctx: { canAct: boolean;
       return { ...base, status: step.kind, action: null, group: 'active' };
     case 'agreement_waiting':
       return act(step.agreementState === 'not_sent' ? 'agreement_not_sent' : step.agreementState === 'link_expired' ? 'agreement_expired' : 'agreement_waiting', 'agreement_link');
+    case 'owner_journey':
+      return { ...act('owner_journey', 'agreement_link'), journeyLabel: step.label };
     case 'vacancy_to_confirm':
       return act('vacancy_to_confirm', 'confirm_vacancy', step.vacancyId);
     case 'vacancy_to_send':
@@ -226,7 +232,8 @@ export function callAgentBusinessRow(row: BusinessRowState, ctx: { canSendAgreem
   const drop = (): BusinessRowState => ({ ...row, action: null, vacancyId: null, group: row.group === 'needs_action' ? 'active' : row.group });
   switch (row.action) {
     case 'agreement_link':
-      return ctx.canSendAgreement ? row : drop();
+      // The one "Resend link" of an onboarding in progress is open to the console (POST /businesses/:id/journey/resend).
+      return ctx.canSendAgreement || row.status === 'owner_journey' ? row : drop();
     case 'first_hire_link':
       // The ₹499 link goes to any business by phone (POST /businesses/:id/first-hire/payment-request).
       return row;

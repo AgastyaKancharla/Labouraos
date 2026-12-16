@@ -79,6 +79,8 @@ export const consoleListsEn = {
   'cl.biz.status.candidates_shown': 'Candidates shown',
   'cl.biz.status.all_good': 'All good',
   'cl.biz.action.agreement_link': 'Send agreement link',
+  'cl.biz.action.resend_link': 'Resend link',
+  'cl.biz.status.owner_journey': 'Owner is on his link',
   'cl.biz.action.first_hire_link': 'Send ₹499 link',
   'cl.biz.action.resendVacancy': 'Resend vacancy link',
   'cl.biz.action.finishVacancy': 'Finish vacancy',
