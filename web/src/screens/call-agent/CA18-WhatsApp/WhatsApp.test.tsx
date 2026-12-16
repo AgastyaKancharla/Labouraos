@@ -147,6 +147,59 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     expect(readDraft<Record<string, unknown>>(draftKey('job-seeker', staff.id))).toEqual({ name: 'Sender Name', heardFrom: 'whatsapp', prefillRef: 'ref-abc' });
   });
 
+  it('16 Dec 2026: a new person who answered the details bot shows a "Details from the bot" card, the bot\'s messages are marked, and Register as Business uses the business name', async () => {
+    const api = mockApi({
+      'GET /whatsapp/conversations': { rows: [row({ id: 'w3', name: 'Sender', subjectCode: null, isNew: true })] },
+      'GET /whatsapp/conversations/w3': thread({
+        id: 'w3', person: null, name: 'Sender', profileName: 'Sender Name', links: { registration: false, agreement: false, referral_terms: false },
+        botDetails: { lookingFor: 'staff', name: 'Meena Rao', workOrBusiness: 'Sri Sai Restaurant', staffNeeded: '3 cooks', area: 'Jayanagar', finished: true },
+        messages: [
+          { id: 'b1', direction: 'out', kind: 'bot', text: 'Welcome to Laboura! Are you looking for a job or looking for staff? Reply 1 for a job, 2 for staff.', templateName: 'bot', status: 'sent', at: '2026-11-11T05:00:00Z', by: 'Laboura' },
+          { id: 'm1', direction: 'in', kind: 'text', text: '2', templateName: null, status: 'received', at: '2026-11-11T05:01:00Z', by: null },
+        ],
+      }),
+      'POST /whatsapp/conversations/w3/registration-prefill': { name: 'Meena Rao', businessName: 'Sri Sai Restaurant', heardFrom: 'whatsapp', maskedPhone: '******9911', prefillRef: 'ref-bot' },
+    });
+    const staff = signInAs('call_agent');
+    localStorage.removeItem(draftKey('business', staff.id));
+    render('/call-agent/whatsapp?c=w3');
+    const card = await screen.findByRole('region', { name: 'Details from the bot' });
+    expect(within(card).getByText('Staff')).toBeInTheDocument();
+    expect(within(card).getByText('Meena Rao')).toBeInTheDocument();
+    expect(within(card).getByText('Business')).toBeInTheDocument();
+    expect(within(card).getByText('Sri Sai Restaurant')).toBeInTheDocument();
+    expect(within(card).getByText('3 cooks')).toBeInTheDocument();
+    expect(within(card).getByText('Jayanagar')).toBeInTheDocument();
+    expect(within(card).queryByText('The bot is still asking its questions.')).not.toBeInTheDocument();
+    expect(screen.getByText(/Details bot/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Business' }));
+    expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
+    expect(api.calls('POST /whatsapp/conversations/w3/registration-prefill')).toHaveLength(1);
+    expect(readDraft<Record<string, unknown>>(draftKey('business', staff.id))).toEqual({
+      name: 'Meena Rao', contactName: 'Meena Rao', boardName: 'Sri Sai Restaurant', heardFrom: 'whatsapp', prefillRef: 'ref-bot',
+    });
+  });
+
+  it('no card when the bot asked nothing, and a card that says the bot is still asking while it is', async () => {
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row()] },
+      'GET /whatsapp/conversations/w1': thread({ botDetails: null }),
+    });
+    signInAs('call_agent');
+    const first = render('/call-agent/whatsapp?c=w1');
+    expect(await screen.findByRole('link', { name: 'Open JS-00012' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Details from the bot' })).not.toBeInTheDocument();
+    first.unmount();
+    mockApi({
+      'GET /whatsapp/conversations': { rows: [row()] },
+      'GET /whatsapp/conversations/w1': thread({ botDetails: { lookingFor: 'job', name: 'Ravi', workOrBusiness: null, staffNeeded: null, area: null, finished: false } }),
+    });
+    render('/call-agent/whatsapp?c=w1');
+    const card = await screen.findByRole('region', { name: 'Details from the bot' });
+    expect(within(card).getByText('A job')).toBeInTheDocument();
+    expect(within(card).getByText('The bot is still asking its questions.')).toBeInTheDocument();
+  });
+
   it('partner leads: register fills "referred by" with the partner, then close with an outcome', async () => {
     const api = mockApi({
       'GET /referral-leads': {

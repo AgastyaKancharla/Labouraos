@@ -26,6 +26,11 @@
 .wa-bubble { display: inline-block; padding: 9px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
 .wa-msg.out .wa-bubble { background: var(--green100, #e7f6ec); }
 .wa-msg.auto .wa-bubble { background: var(--amber-bg); }
+.wa-msg.bot .wa-bubble { background: var(--panel); border-style: dashed; }
+.wa-botcard { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.wa-botcard dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 0; }
+.wa-botcard dt { color: var(--muted); }
+.wa-botcard dd { margin: 0; overflow-wrap: anywhere; }
 .wa-failed { color: var(--tomato); }
 .wa-reply, .wa-section { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
 .wa-inline { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }

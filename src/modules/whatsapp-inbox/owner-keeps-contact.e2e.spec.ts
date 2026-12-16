@@ -238,13 +238,15 @@ describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour alert 
     expect((await conversation(person.phone)).assignedStaffId).toBe(other.id);
   });
 
-  it('nobody on shift and no owner: it still goes to an active call agent and the person gets the off-shift reply', async () => {
+  it('nobody on shift and no owner: it still goes to an active call agent; a new person gets the details bot\'s welcome (16 Dec 2026), a known person off shift the off-shift reply', async () => {
     const phone = newPhone();
     await deliver(phone, 'I need a job');
     const conv = await conversation(phone);
     expect(conv.assignedStaffId).not.toBeNull();
     expect(conv.assignmentReason).toBe('fair_share_off_shift');
-    expect(conv.autoReplyAt).not.toBeNull();
+    // The bot's question covers the new person; the off-shift reply is for people with a record.
+    expect(conv.autoReplyAt).toBeNull();
+    expect(conv.botStep).toBe('kind');
   });
 
   it('2 hours untouched in the owner\'s shift: it stays with the owner, the Team Lead gets one bell, the item is marked waiting too long', async () => {

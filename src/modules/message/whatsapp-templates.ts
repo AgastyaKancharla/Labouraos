@@ -110,6 +110,20 @@ export const WHATSAPP_TEMPLATES = {
     text: 'Thanks for your message! Our team is away right now. An agent will call you when our next shift starts.',
     variables: [],
   },
+  // A call to our number nobody answered (owner, 16 Dec 2026): sent at once, also at night, as a reply to his own call.
+  // The person's answer opens the WhatsApp details bot.
+  missed_call_thanks: {
+    name: 'missed_call_thanks',
+    label: 'Missed call, office open',
+    text: 'Thank you for calling Laboura! Our team will call you back as soon as possible to take your details. To save time, you can also reply here on WhatsApp with your name and what you are looking for: a job or staff.',
+    variables: [],
+  },
+  missed_call_closed: {
+    name: 'missed_call_closed',
+    label: 'Missed call, office closed',
+    text: 'Thank you for calling Laboura! We are closed now (Mon–Sat, 9 AM–7 PM). Our team will call you back as soon as we open to take your details. To save time, you can also reply here on WhatsApp with your name and what you are looking for: a job or staff.',
+    variables: [],
+  },
   whatsapp_follow_up: {
     name: 'whatsapp_follow_up',
     label: 'Continue the conversation (after 24 hours)',

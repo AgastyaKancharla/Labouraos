@@ -25,6 +25,8 @@ import { canAdvanceMessageStatus } from '../message/message-status';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
 import { LeadCallService, issueRegistrationPrefill } from './lead-call.service';
 import { WhatsAppEventsService } from './whatsapp-events.service';
+import { WhatsAppBotService } from './whatsapp-bot.service';
+import { botDetailsOf } from './whatsapp-bot';
 import { OwnTeam } from '../../common/rbac/own-team';
 import { LeadAgent, OWNER_ESCALATION_SECONDS, loadLeadAgents, ownAgentsOf, pickLeadAgent } from './lead-assignment';
 import { PricingService } from '../pricing/pricing.service';
@@ -109,6 +111,7 @@ export class WhatsAppInboxService {
     private readonly leadCalls: LeadCallService,
     private readonly events: WhatsAppEventsService,
     private readonly pricing: PricingService,
+    private readonly bot: WhatsAppBotService,
     /** Login and confirmation codes on WhatsApp (rev 211): a failed one goes by SMS. */
     @Optional() @Inject(OTP_PROVIDER) private readonly otpProvider?: OtpProvider & { onWhatsAppFailed?(providerMessageId: string, errorCode: string | null): Promise<boolean> },
   ) {}
@@ -204,7 +207,10 @@ export class WhatsAppInboxService {
     if (updated.subjectType && updated.subjectId) {
       await this.logHistory(updated, 'whatsapp_inbound', 'received');
     }
-    await this.assign(updated, now, { allowAutoReply: true });
+    // A new person is greeted and asked for their details by the bot (day and night); its closing message
+    // replaces the off-shift reply. A person with a record gets the existing reply rules, unchanged.
+    const botHandled = await this.bot.onInbound(updated, { kind: message.kind, body: message.body }, now);
+    await this.assign(updated, now, { allowAutoReply: !botHandled });
     return true;
   }
 
@@ -791,6 +797,8 @@ export class WhatsAppInboxService {
         agreement: subject?.type === 'business',
         referral_terms: subject?.type === 'referral',
       },
+      // 16 Dec 2026: what the details bot asked a new person (null when it asked nothing). Personal data, shown like the chat itself.
+      botDetails: botDetailsOf(conversation.botAnswers, conversation.botDoneAt),
       templates: agentTemplates().map((t) => ({ name: t.name, label: t.label, text: renderTemplate(t.name, { firstName: firstName(subject?.name ?? conversation.profileName) }) })),
       outcomes: CONVERSATION_OUTCOMES,
       messages: messages.map((m) => ({
@@ -1055,8 +1063,11 @@ export class WhatsAppInboxService {
   async registrationPrefill(actor: InboxActor, id: string) {
     const conversation = await this.load(actor, id);
     await this.assertCanAct(actor, conversation);
+    // 16 Dec 2026: what the person told the details bot fills the form (name; a business's name for the business form).
+    const details = botDetailsOf(conversation.botAnswers, conversation.botDoneAt);
     return {
-      name: conversation.profileName ?? '',
+      name: details?.name ?? conversation.profileName ?? '',
+      businessName: details?.lookingFor === 'staff' ? details.workOrBusiness ?? '' : '',
       heardFrom: 'whatsapp',
       maskedPhone: `******${phoneLast4(conversation.phone)}`,
       prefillRef: issueRegistrationPrefill(conversation.phone, actor.id, this.clock.now()),

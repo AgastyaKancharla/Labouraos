@@ -1,6 +1,7 @@
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
 import { istDateKey } from '../signup-tracker/signup-timing';
+import { botDetailsOf, type BotDetails } from './whatsapp-bot';
 
 /**
  * What waits for one call agent in WhatsApp (owner decision 9 Dec 2026, call agent Home):
@@ -16,6 +17,9 @@ export interface AgentWaitingRow {
   waitingSince: string;
   assignedAt: string | null;
   assignmentReason: string | null;
+  /** 16 Dec 2026 (additive): what the details bot learned, so the agent knows before opening the chat. Null for a partner lead or when nothing was answered. */
+  lookingFor?: BotDetails['lookingFor'];
+  botSummary?: string | null;
 }
 
 export interface AgentWaiting {
@@ -52,6 +56,7 @@ export async function loadAgentWaiting(prisma: PrismaService, staffId: string, n
       waitingSince: (c.waitingSince ?? c.openedAt).toISOString(),
       assignedAt: c.assignedAt?.toISOString() ?? null,
       assignmentReason: c.assignmentReason ?? null,
+      ...botSummaryOf(c.botAnswers, c.botDoneAt),
     })),
     ...leads.map((l) => ({
       kind: 'referral_lead' as const,
@@ -65,6 +70,15 @@ export async function loadAgentWaiting(prisma: PrismaService, staffId: string, n
   ].sort((a, b) => a.waitingSince.localeCompare(b.waitingSince));
   const offShift = (row: AgentWaitingRow) => Boolean(row.assignedAt) && new Date(row.assignedAt!) < since;
   return { waiting: rows.filter((r) => !offShift(r)), waitingForYou: rows.filter(offShift) };
+}
+
+/** "Job · cook · JP Nagar" or "Staff · Sri Foods · 3 cooks · JP Nagar", from the bot's answers. */
+export function botSummaryOf(botAnswers: unknown, botDoneAt: Date | null): { lookingFor: BotDetails['lookingFor']; botSummary: string | null } {
+  const d = botDetailsOf(botAnswers, botDoneAt);
+  if (!d) return { lookingFor: null, botSummary: null };
+  const kind = d.lookingFor === 'job' ? 'Job' : d.lookingFor === 'staff' ? 'Staff' : null;
+  const parts = [kind, d.name, d.workOrBusiness, d.staffNeeded, d.area].filter((v): v is string => Boolean(v));
+  return { lookingFor: d.lookingFor, botSummary: parts.join(' · ') || null };
 }
 
 async function subjectNames(prisma: PrismaService, conversations: Array<{ id: string; subjectType: string | null; subjectId: string | null }>) {

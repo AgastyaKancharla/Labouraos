@@ -29,6 +29,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { onShiftCallAgents, openItemCounts } from './call-agent-load';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
+import { MissedCallMessageService } from '../message/missed-call-message.service';
 
 /** Only who a callback is with: never the whole staff row (password hash, TOTP secret, invite token hash). */
 const CALLBACK_STAFF_SELECT = { id: true, code: true, name: true } as const;
@@ -49,6 +50,8 @@ export class TelephonyService {
     @Optional() private readonly scope?: ReportingScopeService,
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly pricing?: PricingService,
+    // 16 Dec 2026: the WhatsApp message to a caller whose call was missed. Provided by TelephonyModule (MessageModule); optional only for specs built by hand.
+    @Optional() private readonly missedCallMessage?: MissedCallMessageService,
   ) {}
 
   async handleInboundWebhook(
@@ -115,6 +118,8 @@ export class TelephonyService {
     };
 
     const result = await this.provider.handleInboundCall(event);
+    // Only the first delivery made the callback task: a repeated webhook sends nothing (it never throws either).
+    if (!result.isDuplicate) await this.missedCallMessage?.onMissedCall(result.callbackTaskId);
     if (!result.isDuplicate && this.router) {
       // A repeated webhook never rings anyone twice.
       const routing = await this.router.route(result.callbackTaskId, callId, callerPhone, payload);

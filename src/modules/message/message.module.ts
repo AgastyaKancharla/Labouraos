@@ -7,6 +7,8 @@ import { WhatsAppModule } from '../../common/whatsapp/whatsapp.module';
 import { MessageController } from './message.controller';
 import { MessagingService } from './messaging.service';
 import { NoWhatsAppService } from './no-whatsapp.service';
+import { MessageClock } from './message-clock';
+import { MissedCallMessageService } from './missed-call-message.service';
 import { TestOutboxController } from './test-outbox.controller';
 import { TestOutboxService } from './test-outbox';
 import { MockSmsProvider, OffSmsProvider, RealSmsProvider, SMS_PROVIDER } from './sms.provider';
@@ -20,6 +22,8 @@ import { SafeListSmsProvider } from '../../common/safe-recipients/safe-recipient
   providers: [
     MessagingService,
     NoWhatsAppService,
+    MessageClock,
+    MissedCallMessageService,
     TestOutboxService,
     // Test site only: answers carry the link an SMS would have carried (common/test-mode-link.ts).
     { provide: APP_INTERCEPTOR, useClass: TestModeLinkInterceptor },
@@ -42,6 +46,6 @@ import { SafeListSmsProvider } from '../../common/safe-recipients/safe-recipient
       },
     },
   ],
-  exports: [MessagingService, SMS_PROVIDER],
+  exports: [MessagingService, MissedCallMessageService, MessageClock, SMS_PROVIDER],
 })
 export class MessageModule {}

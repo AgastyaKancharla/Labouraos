@@ -1721,6 +1721,8 @@ model CallbackTask {
   /// The first call back to the caller (target: within 30 minutes of the missed call).
   firstAttemptAt    DateTime?
   completedAt       DateTime?
+  /// 16 Dec 2026: when the "thank you for calling" WhatsApp message went for this missed call (missed_call_thanks / missed_call_closed); null = none sent. One per number per 12 hours.
+  missedCallMessageAt DateTime?
   createdAt         DateTime   @default(now())
   updatedAt         DateTime   @updatedAt
 
@@ -4321,6 +4323,12 @@ model WhatsAppConversation {
   escalatedFromStaffId String?
   /// The "we will call you by 10 AM" reply sent while nobody was on shift.
   autoReplyAt          DateTime?
+  /// 16 Dec 2026: the details bot for a new person. The step it waits on (kind, name, work, job_area, business, staff_needed, biz_area; done or stopped at the end), or null before it starts.
+  botStep              String?
+  /// What the person answered (kind job/staff/unsure, name, work, businessName, staffNeeded, area). Personal data: never in the audit log, cleared on anonymisation.
+  botAnswers           Json?
+  /// Set once the bot has finished or stopped for good (a staff message, a linked record, a messaging block). It never starts again.
+  botDoneAt            DateTime?
   outcome              String?
   outcomeNote          String?
   closedAt             DateTime?
@@ -4342,7 +4350,7 @@ model WhatsAppMessage {
   conversationId    String
   conversation      WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   direction         String // in, out
-  /// text, template, auto (the off-shift reply), other (media and anything not text)
+  /// text, template, auto (the off-shift reply), bot (the details bot's questions), other (media and anything not text)
   kind              String
   body              String?
   templateName      String?
