@@ -204,11 +204,7 @@
   height: 100%;
   object-fit: cover;
 }
-/* Only the selfie camera is shown as in a mirror, and the photo taken is mirrored the same way (17 Dec 2026: the
-   picture must not flip when it is taken). A card or QR camera is shown as it is. */
-.lb-camera video.lb-camera__mirror {
-  transform: scaleX(-1);
-}
+/* No camera view is mirrored (owner, 17 Dec 2026): the selfie looks exactly like the photo that is taken. */
 .lb-camera__oval {
   position: relative;
   width: 62%;

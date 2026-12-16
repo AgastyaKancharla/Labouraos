@@ -61,11 +61,7 @@ export function LiveSelfie({
     canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    if (facing === 'user') {
-      // A selfie is shown mirrored, as in a mirror; a card is kept as it is (its number readable).
-      ctx.translate(canvas.width, 0);
-      ctx.scale(-1, 1);
-    }
+    // Never mirrored (owner, 17 Dec 2026): the photo is what the camera sees, the same as the preview.
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
     if (!blob) return;
@@ -86,7 +82,7 @@ export function LiveSelfie({
   return (
     <>
       <div className={facing === 'user' ? 'lb-camera' : 'lb-camera lb-camera--card'}>
-        <video ref={videoRef} className={facing === 'user' ? 'lb-camera__mirror' : undefined} playsInline muted aria-label={cameraLabel ?? t('pub.selfie.cameraLabel')} hidden={Boolean(preview)} />
+        <video ref={videoRef} playsInline muted aria-label={cameraLabel ?? t('pub.selfie.cameraLabel')} hidden={Boolean(preview)} />
         {preview && <img src={preview} alt={previewAlt ?? t('pub.selfie.previewAlt')} />}
         <div className={facing === 'user' ? 'lb-camera__oval' : 'lb-camera__card'} aria-hidden="true" />
       </div>

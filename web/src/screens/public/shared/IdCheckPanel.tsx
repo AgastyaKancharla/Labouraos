@@ -156,7 +156,7 @@ export function IdCheckPanel({
     );
   }
 
-  if (mode === 'scan') return <AadhaarQrScanner onText={(text) => onQr(text)} onCancel={() => setMode('choose')} />;
+  if (mode === 'scan') return <AadhaarQrScanner onText={(text) => onQr(text)} onCancel={() => setMode('choose')} onOtherId={() => setMode('other')} />;
   if (mode === 'card' && otherDef) {
     return (
       <div className="lb-aq" data-testid="id-card-camera">
