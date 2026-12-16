@@ -1054,7 +1054,8 @@ export class CallService {
     if (!(await this.canListen(actor, row))) {
       throw new ForbiddenException('You cannot listen to this recording');
     }
-    if (!row.recordingStoragePath) {
+    // A recording past its keep time is never handed out, even if the file clean-up has not removed it yet.
+    if (!row.recordingStoragePath || row.recordingDeletedAt) {
       throw new NotFoundException('Recording is not available');
     }
     const url = await this.storage.signedUrl(row.recordingStoragePath, RECORDING_LINK_TTL_SECONDS);

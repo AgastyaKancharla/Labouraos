@@ -387,6 +387,9 @@ describe('My quality: an agent reads the audits of his own calls (audit feedback
     expect((await get(agent, `/calls/${theirs.id}/recording`)).status).toBe(403);
     const fieldOwn = await call(fielder);
     expect((await get(fielder, `/calls/${fieldOwn.id}/recording`)).status).toBe(200);
+    // A recording marked deleted is never handed out, even while its file is still there.
+    await prisma.callRecord.update({ where: { id: mine.id }, data: { recordingDeletedAt: shared.at } });
+    expect((await get(agent, `/calls/${mine.id}/recording`)).status).toBe(404);
   });
 
   it('never gives a full phone number to an agent, and the answer has no money, no ranking and no other agent', async () => {
