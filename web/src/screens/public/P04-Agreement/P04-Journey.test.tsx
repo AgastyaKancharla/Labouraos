@@ -183,7 +183,127 @@ describe('P04-Agreement as the whole onboarding journey', () => {
       'GET /consent/atok/small-business': state,
     });
     render();
-    expect(await screen.findByText('Step 2 of 4')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('journey-step-label')).toHaveTextContent('Step 2 of 4 · ID and proofs (1 of 3)'));
     expect(await screen.findByText('A few more checks for your business')).toBeInTheDocument();
+  });
+});
+
+const proofLabels: [string, string, string][] = [
+  ['gst', 'GST number', '29ABCDE1234F1Z5'],
+  ['udyam', 'Udyam number', 'UDYAM-KA-00-0000000'],
+  ['fssai', 'FSSAI number (14 digits)', ''],
+  ['licence', 'Licence number', ''],
+  ['other_registration', 'Registration number', ''],
+  ['bank_upi', 'UPI ID (like shopname@ybl) or bank account number', 'shopname@ybl'],
+  ['website_listing', 'Paste the link', ''],
+];
+
+/** 16 Dec 2026: the ID and proofs step is three short screens, one at a time. */
+const sbState = (over: Record<string, unknown> = {}) => ({
+  required: true,
+  ownerId: { method: null, type: null, result: null, last4: null, failureReason: null },
+  businessProof: { given: false, kind: null, fromProofs: false },
+  addressProof: { submitted: false, docType: null, result: null },
+  videoCall: { done: false, at: null }, photos: { selfie: true, workspace: true }, missing: [],
+  ...over,
+});
+const idDone = { ownerId: { method: 'aadhaar_qr', type: 'aadhaar', result: 'verified', last4: '1234', failureReason: null } };
+const addressDone = { addressProof: { submitted: true, docType: 'electricity_bill', result: 'pending' } };
+
+describe('P04-Agreement: ID and proofs, one at a time', () => {
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('2a: one big Scan Aadhaar QR; other ways and "What we keep" stay folded until tapped', async () => {
+    mockApi({
+      'GET /consent/atok': apiError(400, 'Consent link has already been used'),
+      'GET /consent/atok/journey': journey({ current: 'proofs', index: 2 }),
+      'GET /consent/atok/small-business': sbState(),
+    });
+    render();
+    expect(await screen.findByText('Your government ID')).toBeInTheDocument();
+    expect(screen.getByTestId('sb-still-needed')).toHaveTextContent('Still needed: your ID, one business proof, one address proof');
+    expect(screen.getByRole('button', { name: 'Scan Aadhaar QR' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /e-Aadhaar PDF/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Another ID/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('id-privacy')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Other ways' }));
+    expect(screen.getByRole('button', { name: /e-Aadhaar PDF/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Another ID (PAN, driving licence, voter ID)' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'What we keep' }));
+    expect(screen.getByTestId('id-privacy')).toHaveTextContent(/Read/);
+    expect(screen.getByTestId('id-privacy')).toHaveTextContent(/Kept/);
+    expect(screen.getByTestId('id-privacy')).toHaveTextContent(/Never kept/);
+  });
+
+  it('ID and address are done, business proof is missing: opens on 2b, says what is still needed, and moves on by itself once saved', async () => {
+    let saved = false;
+    mockApi({
+      'GET /consent/atok': apiError(400, 'Consent link has already been used'),
+      'GET /consent/atok/journey': () =>
+        saved
+          ? journey({ current: 'vacancies', index: 3 })
+          : journey({ current: 'proofs', index: 2, steps: [{ key: 'sign', done: true }, { key: 'proofs', done: false }, { key: 'vacancies', done: false }, { key: 'pay', done: false }] }),
+      'GET /consent/atok/small-business': () => sbState({ ...idDone, ...addressDone, businessProof: { given: saved, kind: saved ? 'bank_upi' : null, fromProofs: false } }),
+      'POST /consent/atok/small-business/business-proof': () => {
+        saved = true;
+        return sbState({ ...idDone, ...addressDone, businessProof: { given: true, kind: 'bank_upi', fromProofs: false } });
+      },
+      'GET /consent/atok/journey/vacancies': { vacancies: [] },
+    });
+    render();
+    expect(await screen.findByText('One business proof')).toBeInTheDocument();
+    expect(screen.queryByText('Your government ID')).not.toBeInTheDocument();
+    expect(screen.getByTestId('sb-still-needed')).toHaveTextContent('Still needed: one business proof');
+    await waitFor(() => expect(screen.getByTestId('journey-step-label')).toHaveTextContent('Step 2 of 4 · ID and proofs (2 of 3)'));
+    await userEvent.type(screen.getByRole('textbox', { name: /UPI ID/ }), 'shankar@upi');
+    await userEvent.click(screen.getByRole('button', { name: 'Save business proof' }));
+    // All three saved: the page goes on to the next journey step without a refresh.
+    expect(await screen.findByText('Your vacancies are confirmed.')).toBeInTheDocument();
+    expect(screen.queryByTestId('small-business-steps')).not.toBeInTheDocument();
+  });
+
+  it('2b then 2c: Next shows only once the part is saved, and the video call line is on the last screen', async () => {
+    const getUserMedia = vi.fn().mockRejectedValue(new DOMException('denied', 'NotAllowedError'));
+    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true });
+    let proofSaved = false;
+    mockApi({
+      'GET /consent/atok': apiError(400, 'Consent link has already been used'),
+      'GET /consent/atok/journey': journey({ current: 'proofs', index: 2 }),
+      'GET /consent/atok/small-business': () => sbState({ ...idDone, businessProof: { given: proofSaved, kind: null, fromProofs: false } }),
+      'POST /consent/atok/small-business/business-proof': () => {
+        proofSaved = true;
+        return sbState({ ...idDone, businessProof: { given: true, kind: 'bank_upi', fromProofs: false } });
+      },
+    });
+    render();
+    expect(await screen.findByText('One business proof')).toBeInTheDocument();
+    expect(screen.queryByTestId('sb-next')).not.toBeInTheDocument();
+    expect(screen.queryByText(/short video call/)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: /UPI ID/ }), 'shankar@upi');
+    await userEvent.click(screen.getByRole('button', { name: 'Save business proof' }));
+    expect(await screen.findByText('Business proof saved')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('sb-next'));
+    expect(await screen.findByText('One address proof')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('journey-step-label')).toHaveTextContent('ID and proofs (3 of 3)'));
+    expect(screen.getByTestId('sb-still-needed')).toHaveTextContent('Still needed: one address proof');
+    expect(screen.getByText(/A Team Lead will call you on a short video call/)).toBeInTheDocument();
+  });
+
+  it('2b: the field label and placeholder follow the picked proof type', async () => {
+    mockApi({
+      'GET /consent/atok': apiError(400, 'Consent link has already been used'),
+      'GET /consent/atok/journey': journey({ current: 'proofs', index: 2 }),
+      'GET /consent/atok/small-business': sbState(idDone),
+    });
+    render();
+    expect(await screen.findByText('One business proof')).toBeInTheDocument();
+    // Same default as before: the bank or UPI option.
+    expect(screen.getByRole('textbox', { name: /UPI ID \(like shopname@ybl\)/ })).toHaveAttribute('placeholder', 'shopname@ybl');
+    expect(screen.getByText(/only the last 4 digits are kept/)).toBeInTheDocument();
+    for (const [kind, label, placeholder] of proofLabels) {
+      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'What is it?' }), kind);
+      const box = screen.getByRole('textbox', { name: new RegExp(label.replace(/[()]/g, '\\$&')) });
+      if (placeholder) expect(box).toHaveAttribute('placeholder', placeholder);
+    }
   });
 });

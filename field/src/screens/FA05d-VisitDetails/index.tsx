@@ -206,7 +206,7 @@ function NextStep({ visit: v, step }: { visit: VisitDetails; step: string }) {
       void client.invalidateQueries({ queryKey: queryKeys.visit(v.id) });
       const recorded = result.status === 'sent' ? result.response?.outcome : undefined;
       // A first onboarding goes on to the agreement; an already onboarded business just keeps the saved visit.
-      if (!already && recorded !== 'already_onboarded' && v.business) router.push({ pathname: routes.visitAgreement, params: { businessId: v.business.id, visitId: v.id } });
+      if (!already && recorded !== 'already_onboarded' && v.business) router.push({ pathname: routes.visitOwnerLink, params: { businessId: v.business.id, visitId: v.id } });
     },
   });
   function go() {

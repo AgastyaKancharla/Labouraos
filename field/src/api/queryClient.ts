@@ -75,6 +75,7 @@ export const queryKeys = {
   myBusinesses: (q: string) => ['field-work', 'my-businesses', q] as const,
   businessPage: (ref: string) => ['field-work', 'business-page', ref] as const,
   agreement: (ref: string) => ['field-work', 'agreement', ref] as const,
+  journey: (ref: string) => ['field-work', 'journey', ref] as const,
   myJobSeekers: (q: string) => ['field-work', 'my-job-seekers', q] as const,
   /** FA10e one job seeker's profile (22 Nov evening). */
   seekerPage: (ref: string) => ['field-work', 'seeker-page', ref] as const,

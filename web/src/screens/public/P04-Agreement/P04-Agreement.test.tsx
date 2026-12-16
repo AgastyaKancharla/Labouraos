@@ -169,7 +169,7 @@ describe('P04-Agreement / P04b-Signed', () => {
   it('25 Nov (B9): a signed small business finishes its checks on the same link (business proof saved)', async () => {
     const state = {
       required: true,
-      ownerId: { method: null, type: null, result: null, last4: null, failureReason: null },
+      ownerId: { method: 'aadhaar_qr', type: 'aadhaar', result: 'verified', last4: '1234', failureReason: null },
       businessProof: { given: false, kind: null, fromProofs: false },
       addressProof: { submitted: false, docType: null, result: null },
       videoCall: { done: false, at: null },
@@ -186,8 +186,10 @@ describe('P04-Agreement / P04b-Signed', () => {
     });
     render();
     expect(await screen.findByText('A few more checks for your business')).toBeInTheDocument();
-    expect(screen.getByText('Your government ID')).toBeInTheDocument();
-    await userEvent.type(screen.getByRole('textbox', { name: /Number, UPI ID or link/ }), 'shankar@upi');
+    // The ID is already done: the page opens on the business proof (one part at a time).
+    expect(screen.queryByText('Your government ID')).not.toBeInTheDocument();
+    expect(screen.getByText('One business proof')).toBeInTheDocument();
+    await userEvent.type(screen.getByRole('textbox', { name: /UPI ID/ }), 'shankar@upi');
     await userEvent.click(screen.getByRole('button', { name: 'Save business proof' }));
     expect(await screen.findByText('Business proof saved')).toBeInTheDocument();
     expect(api.calls('POST /consent/atok/small-business/business-proof')[0]!.body).toEqual({ kind: 'bank_upi', value: 'shankar@upi' });

@@ -245,9 +245,9 @@ describe('FA07 Register a business', () => {
       staffNeededRows: [{ trade: 'Cook', headcount: 1, salaryMinPaise: 1600000, salaryMaxPaise: 1600000, shift: 'day' }],
     });
     // Next: the agreement step, in the Visits tab; the phone's copy of the visit now knows its business.
-    await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/agreement', params: { businessId: 'b-new', visitId: 'v-7' } }));
+    await waitFor(() => expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/owner-link', params: { businessId: 'b-new', visitId: 'v-7' } }));
     expect(getDraft('v-7')).toMatchObject({ businessId: 'b-new', businessName: 'Annapoorna Mess' });
-    expect(screen.getByTestId('step-counter')).toHaveTextContent('Step 4 of 7 · business form');
+    expect(screen.getByTestId('step-counter')).toHaveTextContent('Step 4 of 5 · business form');
   });
 
   it('21 Nov: a shop nearby with a similar name asks "Is this the same shop?" — Record as a revisit, or a different shop (goes to the Team Lead)', async () => {
@@ -340,7 +340,7 @@ describe('FA07 Register a business', () => {
     await waitFor(() => screen.getByTestId('fa07-already'));
     expect(screen.queryByTestId('fa07-save')).toBeNull();
     await fireEvent.press(screen.getByTestId('fa07-to-agreement'));
-    expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/agreement', params: { businessId: 'b-4', visitId: 'v-11' } });
+    expect(router.replace).toHaveBeenCalledWith({ pathname: '/visit/owner-link', params: { businessId: 'b-4', visitId: 'v-11' } });
   });
 
   describe('area from the shop\'s GPS within 1 km (decided 14 Nov)', () => {

@@ -419,6 +419,23 @@ export interface BusinessPage {
   row?: BusinessRowState;
 }
 
+/** GET /businesses/:id/journey (src/modules/business-journey): the server works the steps out, the phone never does. */
+export interface BusinessJourney {
+  businessId: string;
+  active: boolean;
+  done: boolean;
+  current: 'sign' | 'proofs' | 'vacancies' | 'pay' | 'done';
+  index: number;
+  total: number;
+  steps: { key: 'sign' | 'proofs' | 'vacancies' | 'pay'; done: boolean }[];
+  ownerIsOn: string;
+  stepLabel: string;
+  canResend: boolean;
+  linkState: 'not_sent' | 'live' | 'expired';
+  linkSentAt: string | null;
+  coveredVacancyIds: string[];
+}
+
 /** GET /field-work/businesses/:ref/agreement (polled every ~10 s on the agreement step). */
 export interface AgreementStatus {
   businessId: string;
@@ -513,6 +530,8 @@ export const redesignApi = (api: ApiClient) => ({
   myBusinesses: (q?: string) => api.get<{ query: string; results: MyBusinessRow[] }>('/field-work/businesses', { query: { q: q || undefined } }),
   businessPage: (ref: string) => api.get<BusinessPage>(`/field-work/businesses/${enc(ref)}/page`),
   agreement: (ref: string) => api.get<AgreementStatus>(`/field-work/businesses/${enc(ref)}/agreement`),
+  /** The owner's one link: the server's plan of steps (sign, proofs, vacancies, pay) and which are done. */
+  journey: (ref: string) => api.get<BusinessJourney>(`/businesses/${enc(ref)}/journey`),
   /** The agreement link, in English (rev 193). */
   /** Rev 211: WhatsApp first (SMS as backup), or `channel: 'sms'` ("Send by SMS"); `sentBy` says which carried it. */
   resendAgreement: (ref: string, channel?: 'whatsapp' | 'sms') =>

@@ -19,9 +19,7 @@ export const redesignEn = {
   'steps.talk': 'talking to the owner',
   'steps.selfie': 'selfie with the board',
   'steps.form': 'business form',
-  'steps.agreement': 'agreement',
-  'steps.vacancies': 'vacancies',
-  'steps.candidates': 'candidates',
+  'steps.ownerLink': "owner's link",
   'steps.finishLater': 'Finish later',
 
   // Today

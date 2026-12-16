@@ -1,1 +1,1 @@
-export { default } from '@/screens/FA07c-VisitVacancies';
+export { default } from '@/screens/_visits/RedirectToOwnerLink';

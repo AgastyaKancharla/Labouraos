@@ -14,7 +14,7 @@ import { SmallBusinessSteps } from './SmallBusinessSteps';
  * waiting for him, and the first-hire payment. The server works out the step every time, so a reopened
  * link continues where he stopped and nothing already done is asked again.
  */
-export function JourneyProgress({ index, total }: { index: number; total: number }) {
+export function JourneyProgress({ index, total, sub }: { index: number; total: number; sub?: { n: number; total: number } | null }) {
   const t = useI18n().t;
   return (
     <div className="lb-steps" data-testid="journey-progress">
@@ -23,7 +23,10 @@ export function JourneyProgress({ index, total }: { index: number; total: number
           <span key={i} className={i + 1 < index ? 'lb-steps__seg-4 done' : i + 1 === index ? 'lb-steps__seg-1 on' : ''} />
         ))}
       </div>
-      <span className="sub">{t('pub.journey.step', { n: Math.min(index, total), total })}</span>
+      <span className="sub" data-testid="journey-step-label">
+        {t('pub.journey.step', { n: Math.min(index, total), total })}
+        {sub ? ` · ${t('pub.sb.sub', { n: sub.n, total: sub.total })}` : ''}
+      </span>
     </div>
   );
 }
@@ -31,10 +34,12 @@ export function JourneyProgress({ index, total }: { index: number; total: number
 export function JourneyFlow({ token, state, refetch }: { token: string; state: JourneyState; refetch: () => void }) {
   const { t, language } = useI18n();
   const done = state.current === 'done';
+  // "ID and proofs (1 of 3)": set by the proofs step while it is on screen.
+  const [sub, setSub] = useState<{ n: number; total: number } | null>(null);
   return (
     <>
       <PageTitle emoji={done ? '✅' : '📝'}>{t('pub.agree.title', { business: state.businessName })}</PageTitle>
-      <JourneyProgress index={state.index} total={state.total} />
+      <JourneyProgress index={state.index} total={state.total} sub={state.current === 'proofs' ? sub : null} />
       {state.signedAt && (
         <div className="card">
           <Ok>{t('pub.agree.signed', { name: state.signedName ?? '' })}</Ok>
@@ -44,7 +49,7 @@ export function JourneyFlow({ token, state, refetch }: { token: string; state: J
           </Row>
         </div>
       )}
-      {state.current === 'proofs' && <SmallBusinessSteps token={token} ownerName={state.signedName ?? state.ownerName ?? ''} onChanged={refetch} />}
+      {state.current === 'proofs' && <SmallBusinessSteps token={token} ownerName={state.signedName ?? state.ownerName ?? ''} onChanged={refetch} onSubStep={setSub} />}
       {state.current === 'vacancies' && <VacanciesStep token={token} state={state} refetch={refetch} />}
       {state.current === 'pay' && <PayStep token={token} refetch={refetch} />}
       {done && (

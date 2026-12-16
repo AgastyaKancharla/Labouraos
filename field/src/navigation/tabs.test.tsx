@@ -89,9 +89,11 @@ const SCREENS: [design: string, url: string, tab: Tab][] = [
   ['FA21-VisitTalk', `${routes.visitTalk}?id=v-1`, 'Visits'],
   ['FA22-VisitProof', `${routes.visitProof}?id=v-1`, 'Visits'],
   ['FA07-RegisterBusiness', `${routes.visitBusiness}?visitId=v-1`, 'Visits'],
-  ['FA07b-Agreement', `${routes.visitAgreement}?businessId=b-1`, 'Visits'],
-  ['FA07c-VisitVacancies', `${routes.visitVacancies}?businessId=b-1`, 'Visits'],
-  ['FA06b-VisitDone (candidates)', `${routes.visitDone}?businessId=b-1`, 'Visits'],
+  ['FA07d-OwnerLink', `${routes.visitOwnerLink}?businessId=b-1`, 'Visits'],
+  // The old steps 5-7 paths still open (they redirect to the owner's link).
+  ['old /visit/agreement', `${routes.visitAgreement}?businessId=b-1`, 'Visits'],
+  ['old /visit/vacancies', `${routes.visitVacancies}?businessId=b-1`, 'Visits'],
+  ['old /visit/done', `${routes.visitDone}?businessId=b-1`, 'Visits'],
   ['FA15b in the visit', visitFlow.matches('b-1', 'v-1'), 'Visits'],
   ['FA17b in the visit', visitFlow.confirmVacancy('vac-1'), 'Visits'],
   ['FA16 interview to attend', visitFlow.interviewDay('iv-1'), 'Visits'],
@@ -163,21 +165,19 @@ describe('Laboura Field tabs', () => {
     expect(activeTab()).toEqual([TAB_LABEL[tab]]);
   });
 
-  it('walks the whole onboarding job inside the Visits tab — photo, talk, selfie, form, agreement, vacancies, candidates — and back returns step by step', async () => {
+  it('walks the whole onboarding job inside the Visits tab — photo, talk, selfie, form, owner link, candidates — and back returns step by step', async () => {
     await render(routes.visits);
     await testRouter.push(routes.visitStart);
     await testRouter.replace(`${routes.visitTalk}?id=v-1`);
     await testRouter.push(`${routes.visitProof}?id=v-1`);
     await testRouter.push(`${routes.visitBusiness}?visitId=v-1`);
-    await testRouter.replace(`${routes.visitAgreement}?businessId=b-1&visitId=v-1`);
-    await testRouter.push(`${routes.visitVacancies}?businessId=b-1&visitId=v-1`);
-    await testRouter.push(`${routes.visitDone}?businessId=b-1&visitId=v-1`);
+    await testRouter.replace(`${routes.visitOwnerLink}?businessId=b-1&visitId=v-1`);
     await testRouter.push(visitFlow.matches('b-1', 'vac-1'));
     await testRouter.push(visitFlow.candidate('js-1', 'vac-1'));
     expect(activeTab()).toEqual(['Visits']);
     await testRouter.back();
     await testRouter.back();
-    expect(screen.getByTestId('screen')).toHaveTextContent('(app)/(tabs)/(visits)/visit/done');
+    expect(screen.getByTestId('screen')).toHaveTextContent('(app)/(tabs)/(visits)/visit/owner-link');
     expect(activeTab()).toEqual(['Visits']);
   });
 

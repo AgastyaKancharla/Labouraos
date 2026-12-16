@@ -410,3 +410,16 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* A small text-style button: "Other ways", "What we keep" (owner's link, 16 Dec 2026). */
+.lb-link-btn {
+  background: none;
+  border: 0;
+  padding: 10px 4px;
+  min-height: 44px;
+  color: var(--royal, #1d4ed8);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  align-self: center;
+}

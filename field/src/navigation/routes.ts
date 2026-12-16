@@ -41,9 +41,11 @@ export const routes = {
   visitTalk: '/visit/talk', // FA21 (?id)
   visitProof: '/visit/proof', // FA22 (?id)
   visitBusiness: '/visit/business', // FA07 (?visitId)
-  visitAgreement: '/visit/agreement', // FA07b (?businessId, ?visitId)
-  visitVacancies: '/visit/vacancies', // FA07c (?businessId, ?visitId)
-  visitDone: '/visit/done', // FA06b ready for candidates (?businessId, ?visitId)
+  visitOwnerLink: '/visit/owner-link', // FA07d Owner's link, step 5 of 5 (?businessId, ?visitId)
+  // Old steps 5-7 (16 Dec 2026): these three paths only redirect to the owner's link, so a link or a queued draft still works.
+  visitAgreement: '/visit/agreement',
+  visitVacancies: '/visit/vacancies',
+  visitDone: '/visit/done',
   visitOutcome: '/visit/outcome', // FA06c (?id, ?outcome)
   visitVerify: '/visit/verify', // FA06 (?businessId, ?assignmentId)
   visitPitch: '/visit/pitch', // FA14 during a visit
@@ -129,7 +131,7 @@ export function sellingRoutesFor(base: SellingBase) {
     confirmVacancy: (vacancyId: string, edit?: '1') => `${base}/vacancy/${e(vacancyId)}${q({ edit })}`, // FA17b (edit=1: the change form open, 29 Nov)
     callOwner: (businessId: string) => `${base}/call-owner${q({ businessId })}`, // FA18
     /** Back to where the flow started: the business page, or the visit's last step. */
-    business: (businessId: string) => (base === '/visit' ? `/visit/done${q({ businessId })}` : `/businesses/${e(businessId)}`),
+    business: (businessId: string) => (base === '/visit' ? `/visit/owner-link${q({ businessId })}` : `/businesses/${e(businessId)}`),
   } as const;
 }
 

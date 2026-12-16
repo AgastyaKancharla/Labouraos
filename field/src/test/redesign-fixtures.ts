@@ -1,4 +1,4 @@
-import type { AgreementStatus, BusinessPage, DayView, PageVacancy, TodayView, VisitDetails } from '@/api/endpoints';
+import type { AgreementStatus, BusinessJourney, BusinessPage, DayView, PageVacancy, TodayView, VisitDetails } from '@/api/endpoints';
 import { sampleVisit } from './visit-fakes';
 
 /** Answers of the redesign endpoints (docs/api/field-redesign.md) for screen tests. */
@@ -98,6 +98,24 @@ export const agreementStatus = (over: Partial<AgreementStatus> = {}): AgreementS
   resendAvailableAt: null,
   canShowCandidates: false,
   candidatesHiddenReason: 'agreement_not_signed',
+  ...over,
+});
+
+/** GET /businesses/:id/journey: the server's plan of the owner's one link. */
+export const journeyView = (over: Partial<BusinessJourney> = {}): BusinessJourney => ({
+  businessId: 'b-1',
+  active: true,
+  done: false,
+  current: 'sign',
+  index: 1,
+  total: 1,
+  steps: [{ key: 'sign', done: false }],
+  ownerIsOn: 'Owner is on: Agree and sign',
+  stepLabel: 'Agree and sign',
+  canResend: true,
+  linkState: 'live',
+  linkSentAt: '2026-11-16T05:31:00.000Z',
+  coveredVacancyIds: [],
   ...over,
 });
 

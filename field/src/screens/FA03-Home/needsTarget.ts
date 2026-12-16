@@ -40,7 +40,7 @@ export function needsTarget(item: NeedsItem): Href | null {
           return pageRoutes.visitDetails(tg.id, '/visit');
       }
     case 'agreement_waiting':
-      return { pathname: routes.visitAgreement, params: { businessId: tg.id } };
+      return { pathname: routes.visitOwnerLink, params: { businessId: tg.id } };
     case 'vacancy_awaiting_owner':
     case 'vacancy_draft':
       return sellingRoutes.confirmVacancy(tg.id);

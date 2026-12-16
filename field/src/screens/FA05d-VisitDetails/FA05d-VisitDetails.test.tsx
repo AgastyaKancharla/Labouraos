@@ -115,7 +115,7 @@ describe('FA05d Visit details', () => {
     await waitFor(() => screen.getByTestId('fa05d-next-mark_onboarded'));
     expect(screen.getByTestId('fa05d-next-mark_onboarded')).toHaveTextContent('Mark onboarded and go to the agreement');
     await fireEvent.press(screen.getByTestId('fa05d-next-mark_onboarded'));
-    await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/visit/agreement', params: { businessId: 'b-1', visitId: 'v-1' } }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith({ pathname: '/visit/owner-link', params: { businessId: 'b-1', visitId: 'v-1' } }));
     expect(sent).toMatchObject([{ method: 'POST', path: '/field-visits/v-1/outcome', json: { outcome: 'onboarded' } }]);
   });
 });
