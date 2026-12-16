@@ -180,7 +180,6 @@ export default function VerifyScreen() {
       // A business with no account agent gets the verifying agent (server S1): say so only then, and
       // end on the owner's link (step 5 of 5), the same screen as a new business.
       const next = { businessId: b.id, visitId, ...(done?.becameAccountAgent ? { accountAgent: 'new' } : {}) };
-      const mine = Boolean(done?.isAccountAgent || done?.becameAccountAgent);
       router.replace({ pathname: routes.visitOwnerLink, params: next });
     } catch (e) {
       explain(e);
