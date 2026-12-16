@@ -85,11 +85,20 @@ export class CallTabService {
       pick('referral', 'referral'),
     ]);
     const lookup: Record<string, Map<string, { name: string; code: string }>> = { job_seeker: seekers, business: businesses, referral: partners };
-    const calls = rows.map((r) => {
+    const calls = await Promise.all(rows.map(async (r) => {
       const who = r.subjectType && r.subjectId ? lookup[r.subjectType]?.get(r.subjectId) ?? null : null;
       const inbound = r.direction === 'inbound';
       const noRecord = !(r.subjectType && r.subjectId);
       const kept = Boolean(r.dialledPhoneEncrypted);
+      // A number kept on a call with no person: it may belong to a record through its WhatsApp number (or was registered since).
+      let found: Awaited<ReturnType<LeadCallService['personOnNumber']>> = null;
+      if (noRecord && r.dialledPhoneEncrypted) {
+        try {
+          found = await this.leadCalls.personOnNumber(decryptDialledNumber(r.dialledPhoneEncrypted));
+        } catch {
+          found = null;
+        }
+      }
       return {
         id: r.id,
         kind: inbound ? ('received' as const) : ('dialled' as const),
@@ -99,23 +108,25 @@ export class CallTabService {
         answered: r.answered,
         durationSec: r.durationSec,
         at: (r.startedAt ?? r.createdAt).toISOString(),
-        subjectType: r.subjectType,
-        subjectId: r.subjectId,
-        name: who?.name ?? null,
-        personCode: who?.code ?? null,
+        subjectType: r.subjectType ?? found?.type ?? null,
+        subjectId: r.subjectId ?? found?.id ?? null,
+        name: who?.name ?? found?.name ?? null,
+        personCode: who?.code ?? found?.code ?? null,
         outcome: r.agentOutcome,
         // Only the last 4 digits of a number with no record. Never the number.
-        last4: noRecord ? r.dialledPhoneLast4 : null,
+        last4: noRecord && !found ? r.dialledPhoneLast4 : null,
         // "Call again" works for a person on a record (through the record) and for a new number the server kept.
-        canRedial: noRecord ? kept : true,
-        canRegister: noRecord && kept,
+        canRedial: noRecord && !found ? kept : true,
+        canRegister: noRecord && kept && !found,
       };
-    });
+    }));
     const callers = new Map<string, Awaited<ReturnType<InboundCallRouter['identify']>>>();
     const missedRows = [];
     for (const m of missed) {
       if (!callers.has(m.phone)) callers.set(m.phone, await this.router.identify(m.phone));
-      const caller = callers.get(m.phone) ?? null;
+      let caller: { type: string; id: string; code: string; name: string } | null = callers.get(m.phone) ?? null;
+      // The same phone fields "Register" checks (phone and WhatsApp number), so a row is never offered Register for a known person.
+      if (!caller && !m.jobSeeker) caller = await this.leadCalls.personOnNumber(m.phone);
       const name = caller?.name ?? m.jobSeeker?.name ?? null;
       missedRows.push({
         id: m.id,

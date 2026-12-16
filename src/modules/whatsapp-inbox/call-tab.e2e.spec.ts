@@ -10,7 +10,7 @@ import { encryptCallRoutingPhone } from '../staff/call-routing-key';
 import { liveKeyOf, phoneHash } from '../call/contact-block';
 import { extensionOfAgent } from './call-tab.service';
 import { resolveRegistrationPrefill } from './lead-call.service';
-import { decryptDialledNumber } from './dialled-number';
+import { decryptDialledNumber, encryptDialledNumber } from './dialled-number';
 
 /** 7 Dec: the Call tab's dial pad, recent calls and the team to hand a call to. */
 describe('Call tab (dial pad, recent calls, team)', () => {
@@ -243,6 +243,23 @@ describe('Call tab (dial pad, recent calls, team)', () => {
       const blocked = await api().post(`/call-tab/recent/${first.body.callRecordId}/redial`).set('Authorization', bearer(agent)).send({});
       expect(blocked.status).toBe(403);
       expect(blocked.body.code).toBe('DO_NOT_CALL');
+    });
+
+    it('a number kept only as a record\'s WhatsApp number is that person, not a new number: no Register, Call again goes through the record', async () => {
+      const wa = newPhone();
+      const seeker = await prisma.jobSeeker.create({
+        data: { code: `JS-W${stamp.slice(-5)}`, name: 'Whatsapp Only', phone: newPhone(), whatsappPhone: wa, minSalary: 1500000, maxSalary: 1800000, preferredCallWindowStart: '09:00', preferredCallWindowEnd: '21:00', status: 'lead', trades: { create: { trade: 'Cook', isPrimary: true } } },
+      });
+      seekerIds.push(seeker.id);
+      const task = await prisma.callbackTask.create({ data: { callId: `ct-${stamp}-wa`, phone: wa, status: 'assigned', assignedToStaffId: agent.id, assignedAt: new Date() } });
+      await prisma.callRecord.create({
+        data: { code: `CT-WA-${stamp}`, provider: 'telecmi', providerCallId: `ct-${stamp}-wa-in`, direction: 'inbound', staffId: agent.id, providerStatus: 'completed', answered: true, durationSec: 5, startedAt: new Date(), dialledPhoneEncrypted: encryptDialledNumber(wa), dialledPhoneLast4: wa.slice(-4) },
+      });
+      const log = await api().get('/call-tab/recent').set('Authorization', bearer(agent));
+      const missed = log.body.find((r: { id: string }) => r.id === task.id);
+      expect(missed).toMatchObject({ kind: 'missed', subjectType: 'job_seeker', subjectId: seeker.id, name: 'Whatsapp Only', canRegister: false, last4: null });
+      const received = log.body.find((r: { code: string | null }) => r.code === `CT-WA-${stamp}`);
+      expect(received).toMatchObject({ subjectId: seeker.id, canRegister: false, last4: null });
     });
 
     it('an older call with no kept number cannot be called again (409), not guessed', async () => {

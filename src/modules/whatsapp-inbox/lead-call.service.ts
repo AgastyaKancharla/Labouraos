@@ -96,6 +96,23 @@ export class LeadCallService {
     return false;
   }
 
+  /** Who is on this number by ANY phone field a record keeps (phone or WhatsApp number), for the call log; null when nobody. */
+  async personOnNumber(phone: string): Promise<{ type: 'job_seeker' | 'business' | 'referral'; id: string; name: string; code: string } | null> {
+    const parsed = parseIndianMobile(phone);
+    if (!parsed) return null;
+    const [first] = await this.subjectsOnNumber(parsed);
+    if (!first) return null;
+    const select = { id: true, name: true, code: true };
+    const where = { id: first.id };
+    const row =
+      first.type === 'job_seeker'
+        ? await this.prisma.jobSeeker.findUnique({ where, select })
+        : first.type === 'business'
+          ? await this.prisma.business.findUnique({ where, select })
+          : await this.prisma.referral.findUnique({ where, select });
+    return row ? { type: first.type as 'job_seeker' | 'business' | 'referral', ...row } : null;
+  }
+
   private async subjectsOnNumber(phone: string): Promise<Array<{ type: string; id: string }>> {
     const values = mobileLookupValues(phone);
     if (values.length === 0) return [];
