@@ -10,12 +10,18 @@ const pending = {
     candidateFirstName: 'Ramesh', businessName: 'Sri Sai Hotel', agreedSalaryPaise: 1600000, feePercent: 50, placementFeePaise: 800000,
     gstPercent: 18, gstPaise: 144000, paymentDueAt: '2026-11-12T09:30:00Z',
   },
-  pay: { amountPaise: 944000, payeeName: 'LABOURA PRIVATE LIMITED', upiReference: 'PAY-9-ab', upiUri: 'upi://pay?am=9440.00', qrSvg: QR_SVG },
+  pay: { amountPaise: 944000, payeeName: 'LABOURA PRIVATE LIMITED', upiReference: 'PAY-9-ab', upiUri: 'upi://pay?pa=laboura%40upi&am=9440.00', qrSvg: QR_SVG },
 };
 const render = () => renderScreen(<PayFee />, { portal: 'public', path: '/p/fee/PAY-9-ab', route: '/p/fee/:token' });
 
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Mobile Safari/537.36';
+const realUa = navigator.userAgent;
+const setUa = (ua: string) => Object.defineProperty(window.navigator, 'userAgent', { value: ua, configurable: true });
+afterEach(() => setUa(realUa));
+
 describe('P05b-PayFee', () => {
   it('shows the 50% fee, 18% GST, total and deadline, and a UPI link for the exact amount', async () => {
+    setUa(ANDROID);
     mockApi({ 'GET /payments/request/PAY-9-ab/summary': pending });
     render();
     expect(await screen.findByText('Thank you — Ramesh selected')).toBeInTheDocument();
@@ -25,8 +31,9 @@ describe('P05b-PayFee', () => {
     expect(screen.getByText('₹1,440')).toBeInTheDocument();
     expect(screen.getByText('₹9,440')).toBeInTheDocument();
     expect(screen.getByText(/Thu,? 12 Nov, 3:00 PM/)).toBeInTheDocument();
-    const pay = screen.getByRole('link', { name: 'Pay ₹9,440 by UPI' });
-    expect(pay).toHaveAttribute('href', 'upi://pay?am=9440.00');
+    // 16 Dec (owner): on a phone, one big "Pay ₹…" button opens the phone's UPI apps.
+    const pay = screen.getByRole('link', { name: 'Pay ₹9,440' });
+    expect(pay).toHaveAttribute('href', 'upi://pay?pa=laboura%40upi&am=9440.00');
     await userEvent.click(pay);
     expect(screen.getByText('Paid — confirming.')).toBeInTheDocument();
     expect(screen.queryByText(/Payment received/)).not.toBeInTheDocument();

@@ -427,3 +427,17 @@
   cursor: pointer;
   align-self: center;
 }
+
+/* 16 Dec (owner): one big "Pay ₹499" button on phones; the per-app buttons fold away under it. */
+.lb-upi-pay {
+  min-height: 56px;
+  font-size: 18px;
+}
+.lb-upi-apps__more summary {
+  font-weight: 700;
+  color: var(--blue);
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}

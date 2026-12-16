@@ -6,6 +6,7 @@ import { journeyApi, type JourneyState, type JourneyVacancy } from '../shared/ap
 import { dateTimeLabel, dayLabel, rupeeRange, shiftText } from '../shared/format';
 import { PageGateWall } from '../shared/pageGate';
 import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row, UpiQr, Warn } from '../shared/ui';
+import { UpiAppButtons } from '../shared/UpiApps';
 import { SmallBusinessSteps } from './SmallBusinessSteps';
 
 /**
@@ -228,7 +229,8 @@ function PayStep({ token, refetch }: { token: string; refetch: () => void }) {
     <div className="card" data-testid="journey-pay">
       <strong>{t('pub.journey.pay', { amount })}</strong>
       <Muted>{t('pub.journey.pay.intro', { amount })}</Muted>
-      <a className="btn bp full" href={p.upiUri}>{t('pub.journey.pay.button', { amount })}</a>
+      {/* 16 Dec (owner): same big "Pay ₹…" button as the job seeker's page (phone UPI apps; QR on a laptop). */}
+      <UpiAppButtons upiUri={p.upiUri} />
       {p.qrSvg && (
         <>
           <Muted>{t('pub.journey.pay.orScan')}</Muted>
