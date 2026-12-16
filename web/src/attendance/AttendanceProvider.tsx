@@ -12,7 +12,7 @@ import { clockTime } from './format';
 import { IdlePrompt } from './IdlePrompt';
 import { BreakPrompt } from './BreakPrompt';
 import { useAuth } from '../auth/AuthProvider';
-import { isKnownStatus, statusLabelKey, type AttendanceAudience, type AttendanceStatus } from './statuses';
+import { AFTER_CALL_SECONDS, isKnownStatus, statusLabelKey, type AttendanceAudience, type AttendanceStatus } from './statuses';
 import './attendance.css';
 import { formatLateMinutes } from '../lib/format/late';
 
@@ -77,6 +77,8 @@ export function useAttendance(): AttendanceValue | null {
 
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'mousemove', 'wheel', 'touchstart', 'scroll'] as const;
 const HEARTBEAT_EVERY_MS = 60_000;
+/** While After-call work is held past its minute (a form still open), how often to ask again. */
+const AFTER_CALL_RECHECK_MS = 10_000;
 /** While the tab is visible it tells the server it is open this often (decided 21 Nov). */
 export const PRESENCE_EVERY_MS = 60_000;
 
@@ -170,6 +172,21 @@ export function AttendanceProvider({ audience, children }: { audience: Attendanc
       for (const name of ACTIVITY_EVENTS) document.removeEventListener(name, onActivity, { capture: true });
     };
   }, [clock, beat]);
+
+  // Owner, 16 Dec 2026: when the 1-minute After-call work runs out, ask the server straight away (the heartbeat applies the
+  // switch back to Active) instead of waiting for the next minute's presence beat. While an open form still holds it,
+  // ask again every 10 seconds until the status changes.
+  const afterCallSince = status === 'after_call_notes' ? today?.statusSince ?? null : null;
+  const todayVersion = today;
+  useEffect(() => {
+    if (!afterCallSince) return;
+    const due = Date.parse(afterCallSince) + AFTER_CALL_SECONDS * 1000 + 1000;
+    const wait = due - clock().getTime();
+    const id = setTimeout(() => {
+      if (phaseRef.current === 'open') heartbeatRef.current.mutate('presence', { onError: () => undefined });
+    }, wait > 0 ? wait : AFTER_CALL_RECHECK_MS);
+    return () => clearTimeout(id);
+  }, [afterCallSince, todayVersion, clock]);
 
   // Ticks every second while Available, for the "Still there?" countdown.
   const [nowMs, setNowMs] = useState(() => clock().getTime());

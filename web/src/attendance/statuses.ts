@@ -96,3 +96,6 @@ export function breakAllowanceSeconds(status: AttendanceStatus, policy: { shortB
   if (status === 'lunch') return policy.lunchMinutes * 60;
   return null;
 }
+
+/** After-call work, in seconds (owner, 16 Dec 2026: 1 minute). Mirrors AFTER_CALL_NOTES_MS on the server. */
+export const AFTER_CALL_SECONDS = 60;

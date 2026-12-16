@@ -269,6 +269,25 @@ describe('decided 21 Nov: presence, Back from lunch?, Resume my day, own shifts'
     expect(api.calls('POST /attendance/heartbeat')[0]!.body).toEqual({ kind: 'presence' });
   });
 
+  it('asks the server the moment the 1-minute After-call work runs out, and shows Active (owner, 16 Dec 2026)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const since = new Date(new Date(ATT_NOW).getTime() - 30_000).toISOString();
+    const api = mockApi({
+      'GET /attendance/today': openToday({ status: 'after_call_notes', statusSince: since }),
+      'POST /attendance/heartbeat': () => openToday(),
+    });
+    signInAs('call_agent');
+    renderScreen(<Blank />, { portal: 'call-agent', path: '/call-agent', now: ATT_NOW });
+    await screen.findByRole('button', { name: /^My status: After-call work/ });
+    expect(api.calls('POST /attendance/heartbeat')).toHaveLength(0);
+    await act(async () => {
+      vi.advanceTimersByTime(32_000);
+    });
+    // Well before the once-a-minute presence beat.
+    await waitFor(() => expect(api.calls('POST /attendance/heartbeat').length).toBe(1));
+    await screen.findByRole('button', { name: /^My status: Active/ });
+  });
+
   it('after the break allowance asks “Back from your break?” and one tap makes the person Available', async () => {
     const api = mockApi({
       'GET /attendance/today': onBreakToday('11:10'),

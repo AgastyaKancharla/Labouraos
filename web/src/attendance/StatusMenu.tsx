@@ -7,7 +7,7 @@ import { usePortal } from '../portals/PortalContext';
 import type { AttendanceToday } from './api';
 import { useAttendance } from './AttendanceProvider';
 import { countdown, shortClock } from './format';
-import { NOT_STARTED_DOT, STATUS_DEFS, breakAllowanceSeconds, menuStatuses, statusLabelKey, type AttendanceAudience, type AttendanceStatus } from './statuses';
+import { AFTER_CALL_SECONDS, NOT_STARTED_DOT, STATUS_DEFS, breakAllowanceSeconds, menuStatuses, statusLabelKey, type AttendanceAudience, type AttendanceStatus } from './statuses';
 
 /** Seconds into the current status, and how far past its allowance a break is (negative = time left). */
 export function breakClock(today: AttendanceToday, status: AttendanceStatus, nowMs: number): { left: number; over: number } | null {
@@ -16,9 +16,6 @@ export function breakClock(today: AttendanceToday, status: AttendanceStatus, now
   const used = Math.max(0, (nowMs - Date.parse(today.statusSince)) / 1000);
   return { left: Math.max(0, allowance - used), over: Math.max(0, used - allowance) };
 }
-
-/** After-call work, in seconds (mirrors AFTER_CALL_NOTES_MS on the server). */
-export const AFTER_CALL_CHIP_SECONDS = 60;
 
 /** What the chip says: "Available · 11:20", "Short break · 08:40 left", "Not logged in". */
 export function chipText(t: Translate, audience: AttendanceAudience, today: AttendanceToday | undefined, status: AttendanceStatus | null, nowMs: number): { text: string; dot: string; over: boolean } {
@@ -29,7 +26,7 @@ export function chipText(t: Translate, audience: AttendanceAudience, today: Atte
   const label = t(statusLabelKey(status, audience));
   if (status === 'after_call_notes' && today.statusSince) {
     // Owner, 16 Dec 2026: the After-call minute runs down in the chip as well (an open form may hold it longer: never "over").
-    const left = Math.max(0, AFTER_CALL_CHIP_SECONDS - (nowMs - Date.parse(today.statusSince)) / 1000);
+    const left = Math.max(0, AFTER_CALL_SECONDS - (nowMs - Date.parse(today.statusSince)) / 1000);
     return { text: t('att.chip.left', { status: label, time: countdown(Math.ceil(left)) }), dot: STATUS_DEFS[status].dot, over: false };
   }
   const clock = breakClock(today, status, nowMs);
