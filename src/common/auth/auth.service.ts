@@ -24,7 +24,7 @@ import {
   PasswordResetNotice,
   SetupRequiredResponseDto,
 } from './dto/login.dto';
-import { AUTHENTICATOR_ROLES, LOGIN_CODE_ROLES } from './sign-in-roles';
+import { AUTHENTICATOR_ROLES, LOGIN_CODE_ROLES, fieldAgentLoginCodeOff } from './sign-in-roles';
 import { normaliseTemporaryPassword, SETUP_TICKET_TTL_MS } from './temporary-password';
 import { PASSWORD_RULES } from './password-rules';
 import { staffPhotoNeeded } from '../../modules/staff/staff-photo.service';
@@ -302,6 +302,12 @@ export class AuthService {
         reason: 'device_pending',
       });
       throw new UnauthorizedException(await this.devicePendingMessage(staff));
+    }
+
+    // No login code for field agents when FIELD_AGENT_LOGIN_CODE=off (owner, 16 Dec 2026): in the field nobody may be
+    // there to give the code. The phone must still be approved, and the password is still checked above.
+    if (staff.role === 'field_agent' && fieldAgentLoginCodeOff()) {
+      return this.issueSession(staff, deviceId, metadata, null, app, 'field_agent_no_code');
     }
 
     // A login code once a day (decided 21 Nov): signed in with a code today on
@@ -952,8 +958,8 @@ export class AuthService {
     metadata: LoginMetadata | undefined,
     loginCodeRequestId: string | null,
     app: StaffApp = appForRole(staff.role),
-    /** Set when an agent signed in without a login code because one was accepted earlier today. */
-    withoutCode: 'code_accepted_earlier_today' | null = null,
+    /** Set when an agent signed in without a login code: one was accepted earlier today, or a field agent with FIELD_AGENT_LOGIN_CODE=off. */
+    withoutCode: 'code_accepted_earlier_today' | 'field_agent_no_code' | null = null,
   ): Promise<LoginResponseDto> {
     const now = this.clock.now();
     const policy = await this.pricingService.current();

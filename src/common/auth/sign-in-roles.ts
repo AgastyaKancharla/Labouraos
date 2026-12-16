@@ -22,3 +22,14 @@ export function usesAuthenticator(role: string): boolean {
 export function usesLoginCode(role: string): boolean {
   return LOGIN_CODE_ROLES.includes(role);
 }
+
+/**
+ * FIELD_AGENT_LOGIN_CODE (owner decision, 16 Dec 2026): field agents work outside and a senior may not answer to give
+ * them the code, so with "off" a field agent signs in with staff code and password on an approved phone only.
+ * "on" or unset: the login code from a senior, as before. Call agents always keep their code.
+ */
+export const FIELD_AGENT_LOGIN_CODE_ENV = 'FIELD_AGENT_LOGIN_CODE';
+
+export function fieldAgentLoginCodeOff(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (env[FIELD_AGENT_LOGIN_CODE_ENV] ?? '').trim().toLowerCase() === 'off';
+}
