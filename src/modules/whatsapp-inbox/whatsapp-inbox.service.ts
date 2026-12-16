@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { LiveEventsService } from '../../common/live/live-events.service';
 import { OTP_PROVIDER, OtpProvider } from '../../common/otp/otp.interface';
 import { Prisma, WhatsAppConversation } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -113,6 +114,7 @@ export class WhatsAppInboxService {
     private readonly pricing: PricingService,
     private readonly bot: WhatsAppBotService,
     /** Login and confirmation codes on WhatsApp (rev 211): a failed one goes by SMS. */
+    @Optional() private readonly live?: LiveEventsService,
     @Optional() @Inject(OTP_PROVIDER) private readonly otpProvider?: OtpProvider & { onWhatsAppFailed?(providerMessageId: string, errorCode: string | null): Promise<boolean> },
   ) {}
 
@@ -292,6 +294,8 @@ export class WhatsAppInboxService {
           picked.openItems += 1;
           picked.lastAssignedAt = now;
         }
+        // Their WhatsApp list updates by itself (owner, 17 Dec 2026).
+        this.live?.publish(pick.staffId, 'work_assigned', { kind: 'whatsapp' });
       }
       if (picked && !picked.onShift && options.allowAutoReply && (!result.autoReplyAt || now.getTime() - result.autoReplyAt.getTime() >= AUTO_REPLY_GAP_MS)) {
         await this.sendAutoReply(result, now);

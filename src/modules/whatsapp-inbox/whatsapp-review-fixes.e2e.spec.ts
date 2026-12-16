@@ -294,13 +294,13 @@ describe('WhatsApp review fixes (21 Nov): heard-from, linking, failed links, cal
     expect(await messaging.messagingBlocked('job_seeker', w.id)).toBe(false);
   });
 
-  it('own shifts: an agent logged in before their own shift starts is not on shift for WhatsApp items; inside it they are', async () => {
+  it('owner, 17 Dec 2026: an agent logged in counts for WhatsApp items whatever their own shift hours', async () => {
     await prisma.staff.update({ where: { id: agentB.id }, data: { shiftStart: '15:00', shiftEnd: '21:00' } });
     try {
       await onShift(agentB);
       const policy = await app.get(PricingService).current();
       const at11 = (await loadLeadAgents(prisma, clock.now(), policy)).find((a) => a.id === agentB.id);
-      expect(at11?.onShift).toBe(false); // 11:00 IST, his shift starts at 15:00
+      expect(at11?.onShift).toBe(true); // 11:00 IST, his shift starts at 15:00, but he is logged in
       const at1530 = (await loadLeadAgents(prisma, new Date(DAY_11.getTime() + 270 * MIN), policy)).find((a) => a.id === agentB.id);
       expect(at1530?.onShift).toBe(true);
       // agentA has no own shift: the company shift (09:30–18:30 by default) counts.
