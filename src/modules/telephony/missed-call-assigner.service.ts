@@ -139,12 +139,14 @@ export class MissedCallAssigner {
         if (staffId) pick = { staffId, reason: loggedIn.length > 0 ? 'in_turn' : 'in_turn_nobody_logged_in' };
       }
       if (!pick) continue;
+      // One millisecond apart within a batch, so the turn order holds (A, B, C, A, B), here and at the next hand-out (review).
+      const givenAt = new Date(now.getTime() + given);
       const moved = await this.prisma.callbackTask.updateMany({
         where: { id: task.id, status: 'pending', assignedToStaffId: null },
         data: {
           assignedToStaffId: pick.staffId,
           status: 'assigned',
-          assignedAt: now,
+          assignedAt: givenAt,
           assignmentReason: pick.reason,
           jobSeekerId: caller?.type === 'job_seeker' && !task.jobSeekerId ? caller.id : undefined,
           callerName: caller?.type === 'job_seeker' && !task.jobSeekerId ? caller.name : undefined,
@@ -156,7 +158,7 @@ export class MissedCallAssigner {
       // The agent's screen updates by itself (owner, 17 Dec 2026: "someone called and it should be updated here").
       this.live?.publish(pick.staffId, 'work_assigned', { kind: 'missed_call' });
       counts.set(pick.staffId, (counts.get(pick.staffId) ?? 0) + 1);
-      lastGiven.set(pick.staffId, now);
+      lastGiven.set(pick.staffId, givenAt);
     }
     if (given) {
       this.logger.log(`Missed calls handed out: ${given}`);
