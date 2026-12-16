@@ -36,6 +36,10 @@ export const reg21NovEn = {
   'pub.upiApps.paytm': 'Paytm',
   'pub.upiApps.bhim': 'BHIM',
   'pub.upiApps.other': 'Other UPI app',
+  'pub.upiApps.payNow': 'Pay ₹{amount}',
+  'pub.upiApps.payNowNoAmount': 'Pay now',
+  'pub.upiApps.payNowHint': 'Opens PhonePe, Google Pay or your other UPI app with everything filled in. Enter your UPI PIN to pay.',
+  'pub.upiApps.chooseApp': 'App did not open? Choose your app',
   'pub.upiApps.desktopNote': 'Scan the QR code with any UPI app on your phone (PhonePe, Google Pay, Paytm, BHIM…). Or open this link on your phone to pay with one tap.',
 
   // 4. Unfinished registrations (call agent console)

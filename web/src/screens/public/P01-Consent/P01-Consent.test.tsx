@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { apiError, mockApi, renderScreen } from '../../../test/utils';
 import { legalDocument, openStatus, TOKEN, verifiedInThisTab } from '../shared/testData';
@@ -48,12 +48,19 @@ describe('P01-Consent', () => {
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
 
-  // 7 Dec (owner): the boxes stay locked until the full terms have been scrolled to the end.
-  it('locks the ticks until the full terms are scrolled to the end', async () => {
+  // 7 Dec (owner): the boxes stay locked until the full terms have been read to the end.
+  // 16 Dec (owner): the terms are part of the page, so the ticks unlock when the end of the terms comes on screen.
+  it('locks the ticks until the end of the terms comes on screen', async () => {
     verifiedInThisTab();
-    // jsdom has no layout: make the terms box tall so it has to be scrolled.
-    const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(2000);
-    const clientHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    let fire: ((entries: Array<{ isIntersecting: boolean }>) => void) | null = null;
+    const original = (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver;
+    (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver = class {
+      constructor(cb: (entries: Array<{ isIntersecting: boolean }>) => void) {
+        fire = cb;
+      }
+      observe() {}
+      disconnect() {}
+    };
     try {
       mockApi({
         [`GET /registration/${TOKEN}/status`]: openStatus(),
@@ -62,20 +69,18 @@ describe('P01-Consent', () => {
       render();
       expect(await screen.findByRole('heading', { name: 'Your permission' })).toBeInTheDocument();
       expect(screen.getByTestId('terms-scroll-hint')).toBeInTheDocument();
+      // The terms are in the page, not in a box with its own scrollbar.
+      expect(screen.getByTestId('legal-full')).toHaveClass('lb-pub-terms--open');
       screen.getAllByRole('checkbox').forEach((box) => expect(box).toBeDisabled());
-      const terms = screen.getByTestId('legal-full');
-      // Scrolled part of the way: still locked.
-      terms.scrollTop = 500;
-      fireEvent.scroll(terms);
+      // The end of the terms is not on screen yet: still locked.
+      act(() => fire?.([{ isIntersecting: false }]));
       screen.getAllByRole('checkbox').forEach((box) => expect(box).toBeDisabled());
-      // Scrolled to the end: unlocked.
-      terms.scrollTop = 1600;
-      fireEvent.scroll(terms);
+      // The end of the terms comes on screen: unlocked.
+      act(() => fire?.([{ isIntersecting: true }]));
       await waitFor(() => screen.getAllByRole('checkbox').forEach((box) => expect(box).toBeEnabled()));
       expect(screen.queryByTestId('terms-scroll-hint')).not.toBeInTheDocument();
     } finally {
-      scrollHeight.mockRestore();
-      clientHeight.mockRestore();
+      (globalThis as { IntersectionObserver?: unknown }).IntersectionObserver = original;
     }
   });
 

@@ -3,6 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { apiError, mockApi, renderScreen } from '../../../test/utils';
 import Agreement from './index';
 
+const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Mobile Safari/537.36';
+const realUa = navigator.userAgent;
+const setUa = (ua: string) => Object.defineProperty(window.navigator, 'userAgent', { value: ua, configurable: true });
+afterEach(() => setUa(realUa));
+
+
 /** One link for the whole business onboarding (16 Dec 2026): sign, ID and proofs, vacancies, ₹499, done. */
 const details = {
   subjectType: 'business', businessName: 'Annapoorna Mess', maskedPhone: '******4321', preferredLanguage: 'en',
@@ -141,6 +147,7 @@ describe('P04-Agreement as the whole onboarding journey', () => {
   });
 
   it('the ₹499 step shows the amount, the UPI pay button and the QR inline, and the bank line', async () => {
+    setUa(ANDROID);
     const api = mockApi({
       'GET /consent/atok': apiError(400, 'Consent link has already been used'),
       'GET /consent/atok/journey': journey({ current: 'pay', index: 4, steps: [{ key: 'sign', done: true }, { key: 'proofs', done: true }, { key: 'vacancies', done: true }, { key: 'pay', done: false }] }),
@@ -150,7 +157,8 @@ describe('P04-Agreement as the whole onboarding journey', () => {
     });
     render();
     expect(await screen.findByText('Step 4 of 4')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Pay ₹499 with UPI' })).toHaveAttribute('href', 'upi://pay?pa=laboura@upi&am=499');
+    // 16 Dec (owner): on a phone, one big "Pay ₹499" button opens the phone's UPI apps (same as the job seeker's page).
+    expect(await screen.findByRole('link', { name: 'Pay ₹499' })).toHaveAttribute('href', 'upi://pay?pa=laboura%40upi&am=499');
     expect(screen.getByRole('img', { name: /QR/i })).toBeInTheDocument();
     expect(screen.getByText(/Candidates are shown once it reaches our bank/)).toBeInTheDocument();
     expect(api.calls('POST /consent/atok/journey/payment')).toHaveLength(1);

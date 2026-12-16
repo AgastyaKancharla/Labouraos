@@ -229,7 +229,7 @@ export default function AddVacancy() {
   };
 
   return (
-    <div className="reg">
+    <div className="reg reg--wide">
       <TopBar icon="vacancies" iconTone="gold" title={draftId ? t('reg.vac.finishTitle') : t('screen.CA09-AddVacancy')} subtitle={t('reg.vac.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={draft.discard} />
       <Card className="reg-form">

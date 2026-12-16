@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { paymentApi } from '../shared/api';
 import { dateTimeLabel, dayLabel, dayTimeLabel, rupees } from '../shared/format';
+import { UpiAppButtons } from '../shared/UpiApps';
 import { LinkProblem, Loading, Muted, Ok, PageTitle, PaidConfirming, Row, UpiQr, Warn } from '../shared/ui';
 
 /**
@@ -88,11 +89,9 @@ export default function PayFee() {
     );
   }
 
-  const payButton = (
-    <a className="btn bp full" href={s.pay.upiUri} onClick={() => setTapped(true)}>
-      {t('pub.fee.payUpi', { amount: rupees(s.amountPaise) })}
-    </a>
-  );
+  // 16 Dec (owner): same as the job seeker's page: one big "Pay ₹…" button on a phone that opens the
+  // phone's UPI apps; per-app buttons folded under it; on a laptop a note to scan the QR.
+  const payButton = <UpiAppButtons upiUri={s.pay.upiUri} onTap={() => setTapped(true)} />;
 
   if (!p) {
     return (

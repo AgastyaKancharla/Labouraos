@@ -9,6 +9,11 @@
   width: 100%;
   margin: 0 auto;
 }
+/* 16 Dec: the long forms (job seeker, business, vacancy, referral partner)
+   use the whole width of the screen instead of a 1000 px column. */
+.reg.reg--wide {
+  max-width: none;
+}
 .reg .reg-form {
   display: flex;
   flex-direction: column;

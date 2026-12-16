@@ -210,7 +210,7 @@ export default function RegisterJobSeeker() {
   const pronoun = form.gender === 'male' ? 'he' : form.gender === 'female' ? 'she' : 'they';
 
   return (
-    <div className="reg">
+    <div className="reg reg--wide">
       <TopBar icon="jobSeekers" iconTone="royal" back={back} title={t('screen.CA08-Register')} subtitle={t('reg.js.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
