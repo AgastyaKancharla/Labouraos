@@ -169,6 +169,19 @@ describe('Staff sign in', () => {
     expect(api.calls('POST /auth/login/verify-code')).toHaveLength(0);
   });
 
+  it('16 Dec 2026: a laptop whose clock is ahead still shows the code box (counts from expiresInSeconds, not expiresAt)', async () => {
+    // The server says 5 minutes; its expiresAt looks already past to a laptop whose clock is 2 hours ahead.
+    mockApi({
+      'POST /auth/login': { status: 'awaiting_code', loginRequestId: 'lr-7', loginRequestProof: 'proof-7', expiresAt: new Date(Date.now() - 2 * 3600_000 + 300_000).toISOString(), expiresInSeconds: 300 },
+    });
+    renderSignIn();
+    await enterPassword('CA-0010');
+    expect(await screen.findByRole('heading', { name: 'Ask your Team Lead for your code' })).toBeInTheDocument();
+    expect(screen.queryByText(/This code request has expired/)).toBeNull();
+    expect(screen.getByText(/Code request expires in [45]:\d\d/)).toBeInTheDocument();
+    expect(screen.getAllByRole('textbox').length).toBeGreaterThan(0);
+  });
+
   it('an expired code request asks to start again', async () => {
     mockApi({ 'POST /auth/login': { status: 'awaiting_code', loginRequestId: 'lr-3', expiresAt: new Date(Date.now() - 1000).toISOString() } });
     renderSignIn();

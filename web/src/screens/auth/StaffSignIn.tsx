@@ -122,12 +122,15 @@ export default function StaffSignIn() {
         }
         if (isAwaitingCode(response)) {
           setCode('');
-          setNow(clock().getTime());
+          const localNow = clock().getTime();
+          setNow(localNow);
           setStep({
             kind: 'code',
             loginRequestId: response.loginRequestId,
             loginRequestProof: response.loginRequestProof,
-            expiresAt: new Date(response.expiresAt).getTime(),
+            // 16 Dec 2026: count down from this laptop's own clock. A laptop whose clock was ahead compared the
+            // server's expiresAt with its wrong time, showed "code expired" at once and no code box.
+            expiresAt: typeof response.expiresInSeconds === 'number' ? localNow + response.expiresInSeconds * 1000 : new Date(response.expiresAt).getTime(),
             codeFrom: response.codeFrom,
           });
           return;

@@ -93,6 +93,11 @@ export class AwaitingCodeResponseDto {
   /** Send back with the code, with the same deviceId: the code works only for this device and sign-in. */
   loginRequestProof!: string;
   expiresAt!: Date;
+  /**
+   * Seconds the code stays valid from this answer (16 Dec 2026). The sign-in page counts down from its own clock
+   * with this, not from expiresAt, so a laptop whose clock is wrong still shows the code box.
+   */
+  expiresInSeconds!: number;
   /** Who reads the code out: the agent's Team Lead, or a CEO for an owner account that reports to a CEO. */
   codeFrom!: 'team_lead' | 'ceo';
 }

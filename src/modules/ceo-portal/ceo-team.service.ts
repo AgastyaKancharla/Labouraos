@@ -339,6 +339,17 @@ export class CeoTeamService {
         approvedBy: d.approvedByStaff?.name ?? null,
       };
     });
+    // 16 Dec 2026: devices waiting for approval come first, newest request first, so they are never on a later page
+    // of the table behind 25+ approved ones; then approved (latest login, then latest approval), then revoked.
+    const rank = (s: string) => (s === 'pending' ? 0 : s === 'approved' ? 1 : 2);
+    const time = (iso: string | null) => (iso ? Date.parse(iso) : 0);
+    rows.sort(
+      (a, b) =>
+        rank(a.status) - rank(b.status) ||
+        (a.status === 'pending' ? time(b.requestedAt) - time(a.requestedAt) : 0) ||
+        time(b.lastLoginAt) - time(a.lastLoginAt) ||
+        time(b.approvedAt) - time(a.approvedAt),
+    );
     return {
       rows,
       summary: {

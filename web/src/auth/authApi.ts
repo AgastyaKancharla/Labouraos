@@ -75,6 +75,8 @@ export interface AwaitingCodeResponse {
   /** Sent back with the code: only this sign-in has it. */
   loginRequestProof: string;
   expiresAt: string;
+  /** Seconds the code stays valid from this answer; the page counts from its own clock with it (16 Dec 2026). */
+  expiresInSeconds?: number;
   /** Who reads the code out: the Team Lead, or a CEO for an owner account that reports to a CEO. */
   codeFrom?: 'team_lead' | 'ceo';
 }
