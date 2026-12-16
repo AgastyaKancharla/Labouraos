@@ -59,7 +59,7 @@ export class CallTabService {
         select: {
           id: true, code: true, direction: true, providerStatus: true, answered: true, durationSec: true,
           startedAt: true, createdAt: true, subjectType: true, subjectId: true, agentOutcome: true,
-          dialledPhoneEncrypted: true, dialledPhoneLast4: true,
+          dialledPhoneEncrypted: true, dialledPhoneLast4: true, recordingStoragePath: true, recordingDeletedAt: true,
         },
       }),
       this.prisma.callbackTask.findMany({
@@ -118,6 +118,8 @@ export class CallTabService {
         // "Call again" works for a person on a record (through the record) and for a new number the server kept.
         canRedial: noRecord && !found ? kept : true,
         canRegister: noRecord && kept && !found,
+        // Owner, 16 Dec 2026: a ▶ Play button on every recorded call in the agent's own history.
+        hasRecording: Boolean(r.recordingStoragePath) && !r.recordingDeletedAt,
       };
     }));
     const callers = new Map<string, Awaited<ReturnType<InboundCallRouter['identify']>>>();
@@ -145,6 +147,7 @@ export class CallTabService {
         last4: name ? null : phoneLast4(m.phone) || null,
         canRedial: true,
         canRegister: !name,
+        hasRecording: false,
       });
     }
     return [...calls, ...missedRows]
