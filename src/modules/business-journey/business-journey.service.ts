@@ -18,7 +18,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { VacancyConfirmationService } from '../vacancy/vacancy-confirmation.service';
 import { agreementAsksFirstHirePayment } from '../first-hire/first-hire.rules';
 import { isValidJourneyProof, issueJourneyProof } from './journey-proof';
-import { journeyPlan, journeyStepLabel, JourneyCurrent, JourneyFacts, JourneyPlan } from './business-journey.rules';
+import { journeyPlan, journeyStepLabel, JourneyCurrent, JourneyFacts, JourneyPlan, JourneyStep } from './business-journey.rules';
 
 const last10 = (phone: string | null | undefined) => (phone ?? '').replace(/\D/g, '').slice(-10);
 
@@ -208,12 +208,32 @@ export class BusinessJourneyService {
   /** The page's state: the steps, the current one, and whether his number is already proved for this session. */
   async stateForLink(token: string, ctx: PageRequestContext, proofHeader: string | undefined) {
     const link = await this.linkFor(token);
+    // NO_CODE_PROOF, page still closed: like GET /consent/:token, only the masked number and what to do next.
+    if (this.pageGate?.on('agreement')) {
+      const proof = await this.proofReady(link, ctx, proofHeader);
+      if (!proof.ready) {
+        return {
+          pageClosed: true as const,
+          businessName: '',
+          ownerName: null,
+          maskedPhone: maskAgreementPhone(link.phone),
+          current: 'sign' as JourneyCurrent,
+          index: 0,
+          total: 0,
+          steps: [] as JourneyStep[],
+          signedAt: null,
+          signedName: null,
+          proof,
+        };
+      }
+    }
     const { plan, business } = await this.plan(link.businessId);
     const [signed, proof] = await Promise.all([
       this.prisma.businessAgreement.findFirst({ where: { businessId: link.businessId }, orderBy: { signedAt: 'desc' }, select: { signedAt: true, signedName: true } }),
       this.proofReady(link, ctx, proofHeader),
     ]);
     return {
+      pageClosed: false as const,
       businessName: business.name,
       ownerName: business.additionalContactName?.trim() || business.ownerName?.trim() || null,
       maskedPhone: maskAgreementPhone(link.phone),
@@ -227,8 +247,13 @@ export class BusinessJourneyService {
     };
   }
 
-  async vacanciesForLink(token: string): Promise<{ vacancies: JourneyVacancyView[] }> {
+  async vacanciesForLink(token: string, ctx: PageRequestContext = {}): Promise<{ vacancies: JourneyVacancyView[] }> {
     const link = await this.linkFor(token);
+    // NO_CODE_PROOF: no vacancy details while the page is closed (the code mode shows them like /consent/:token does).
+    if (this.pageGate?.on('agreement')) {
+      const answer = await this.pageGate.admit(this.gateLink(link), 'agreement', ctx);
+      if (!answer.open) throw codedError(HttpStatus.FORBIDDEN, 'PAGE_CLOSED', 'Send "Hi" on WhatsApp from your registered number to open this page.');
+    }
     const business = await this.loadBusiness(link.businessId);
     if (!business) throw new NotFoundException('Business not found');
     const rows = await this.awaitingVacancies(link.businessId, business.phone);

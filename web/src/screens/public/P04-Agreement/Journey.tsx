@@ -81,8 +81,14 @@ function VacanciesStep({ token, state, refetch }: { token: string; state: Journe
     try {
       // The code the owner types proves his number for this session; the vacancies are then confirmed in the same step.
       if (!proof.ready && proof.mode === 'code') await journeyApi.prove(token, requestId ?? '', typed ?? '');
-      const result = await journeyApi.confirm(token, vacancies.map((v) => ({ id: v.id, round: v.round })), vacancies.every((v) => !v.belowLegalMinimum || accepted[v.id]));
-      if (result.vacancies.some((v) => !v.confirmed)) setChanged(true);
+      // The server takes at most 10 at a time: send a longer list in batches of 10.
+      const below = vacancies.every((v) => !v.belowLegalMinimum || accepted[v.id]);
+      let anyNotConfirmed = false;
+      for (let i = 0; i < vacancies.length; i += 10) {
+        const result = await journeyApi.confirm(token, vacancies.slice(i, i + 10).map((v) => ({ id: v.id, round: v.round })), below);
+        if (result.vacancies.some((v) => !v.confirmed)) anyNotConfirmed = true;
+      }
+      if (anyNotConfirmed) setChanged(true);
       await list.refetch();
       refetch();
     } catch (e) {

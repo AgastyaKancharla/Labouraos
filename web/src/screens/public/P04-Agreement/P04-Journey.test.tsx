@@ -112,6 +112,22 @@ describe('P04-Agreement as the whole onboarding journey', () => {
     expect(api.calls('POST /consent/atok/journey/vacancies/confirm')[0]!.body).toMatchObject({ acceptBelowMinimum: true });
   });
 
+  it('12 waiting vacancies are confirmed in batches of 10 (the server takes 10 at a time)', async () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => ({ ...vacancy, id: `v${i + 1}`, code: `VC-${i + 1}`, round: `r${i + 1}` }));
+    const api = mockApi({
+      'GET /consent/atok': apiError(400, 'Consent link has already been used'),
+      'GET /consent/atok/journey': journey({ proof: { mode: 'code', ready: true } }),
+      'GET /consent/atok/journey/vacancies': { vacancies: twelve },
+      'POST /consent/atok/journey/vacancies/confirm': { confirmed: 1, vacancies: [{ id: 'v1', code: 'VC-1', confirmed: true, status: 'open' }] },
+    });
+    render();
+    await screen.findAllByTestId('journey-vacancy');
+    await userEvent.click(screen.getByRole('button', { name: /Confirm (this vacancy|these)|Confirm/ }));
+    await waitFor(() => expect(api.calls('POST /consent/atok/journey/vacancies/confirm')).toHaveLength(2));
+    const bodies = api.calls('POST /consent/atok/journey/vacancies/confirm').map((c) => (c.body as { vacancies: unknown[] }).vacancies.length);
+    expect(bodies).toEqual([10, 2]);
+  });
+
   it('with number proof (NO_CODE_PROOF) and no "Hi" yet, the vacancy step waits behind the page gate', async () => {
     mockApi({
       'GET /consent/atok': apiError(400, 'Consent link has already been used'),

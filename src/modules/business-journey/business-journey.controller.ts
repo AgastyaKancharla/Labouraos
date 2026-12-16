@@ -36,8 +36,8 @@ export class BusinessJourneyPublicController {
 
   @Get(':token/journey/vacancies')
   @Public(PUBLIC_REASON)
-  vacancies(@Param('token') token: string) {
-    return this.journey.vacanciesForLink(token);
+  vacancies(@Param('token') token: string, @Req() req: Request) {
+    return this.journey.vacanciesForLink(token, pageContextFrom(req));
   }
 
   @Post(':token/journey/send-otp')

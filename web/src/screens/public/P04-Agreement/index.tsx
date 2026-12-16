@@ -156,7 +156,7 @@ export default function Agreement() {
   return (
     <>
       <PageTitle emoji="📝">{t('pub.agree.title', { business: d.businessName })}</PageTitle>
-      {journeyState && <JourneyProgress index={journeyState.index} total={journeyState.total} />}
+      {journeyState && journeyState.total > 0 && <JourneyProgress index={journeyState.index} total={journeyState.total} />}
       <div className="card">
         {items.map(([title, text]) => (
           <div key={title} className="row lb-pub-row-col">

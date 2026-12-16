@@ -562,6 +562,8 @@ export const agreementApi = {
 
 export type JourneyStepKey = 'sign' | 'proofs' | 'vacancies' | 'pay';
 export interface JourneyState {
+  /** NO_CODE_PROOF with the page still closed: only maskedPhone and proof.pageGate are filled in. */
+  pageClosed?: boolean;
   businessName: string;
   ownerName: string | null;
   maskedPhone: string;
