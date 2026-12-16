@@ -117,7 +117,7 @@ export default function RegisterReferral() {
   }
 
   return (
-    <div className="reg">
+    <div className="reg reg--wide">
       <TopBar icon="referrals" iconTone="orange" title={t('screen.CA15-RegisterReferral')} subtitle={t('reg.ref.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();

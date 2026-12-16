@@ -162,7 +162,7 @@ export default function RegisterBusiness() {
   }
 
   return (
-    <div className="reg">
+    <div className="reg reg--wide">
       <TopBar icon="businesses" iconTone="royal" title={t('screen.CA13-BusinessLead')} subtitle={t('reg.biz.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
