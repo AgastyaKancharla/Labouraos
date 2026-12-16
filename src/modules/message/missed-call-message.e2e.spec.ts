@@ -175,6 +175,17 @@ describe('Missed-call WhatsApp message (owner, 16 Dec 2026)', () => {
     expect(templatesTo(phone)).toEqual(['missed_call_thanks', 'missed_call_closed']);
   });
 
+  it('two missed calls of the same number arriving together send only one message (review fix)', async () => {
+    clock.at = WEDNESDAY_11;
+    const { phone } = newNumber();
+    const [a, b] = await Promise.all([missedCallGeneric(phone), missedCallGeneric(phone)]);
+    expect(a.body.isDuplicate).toBe(false);
+    expect(b.body.isDuplicate).toBe(false);
+    expect(templatesTo(phone)).toEqual(['missed_call_thanks']);
+    const marked = await prisma.callbackTask.count({ where: { phone, missedCallMessageAt: { not: null } } });
+    expect(marked).toBe(1);
+  });
+
   it('a number with a do-not-call (or wrong number) block on its record gets nothing; the missed call is still saved', async () => {
     clock.at = WEDNESDAY_11;
     const { phone } = newNumber();

@@ -63,35 +63,56 @@ export class MissedCallMessageService {
     if (await this.blockedOnNumber(phone)) return 'skipped_blocked';
 
     // Never twice to the same number within 12 hours: any missed call of this number (this one too, so a repeat is a no-op)
-    // that already had the message. A failed or blocked attempt leaves no mark and so does not count.
-    const recent = await this.prisma.callbackTask.count({
-      where: {
-        phone: { in: mobileLookupValues(phone) },
-        missedCallMessageAt: { gt: new Date(now.getTime() - MISSED_CALL_MESSAGE_GAP_MS) },
-      },
+    // that already had the message. The window is claimed under a per-number lock before sending, so two missed calls
+    // arriving together never both send. A failed or blocked attempt gives the claim back and so does not count.
+    const claimed = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`missed-call-message:${phone}`}))`;
+      const recent = await tx.callbackTask.count({
+        where: {
+          phone: { in: mobileLookupValues(phone) },
+          missedCallMessageAt: { gt: new Date(now.getTime() - MISSED_CALL_MESSAGE_GAP_MS) },
+        },
+      });
+      if (recent > 0) return false;
+      await tx.callbackTask.update({ where: { id: task.id }, data: { missedCallMessageAt: now } });
+      return true;
     });
-    if (recent > 0) return 'skipped_recent';
+    if (!claimed) return 'skipped_recent';
 
     const template: MissedCallTemplate = isOfficeOpen(now) ? 'missed_call_thanks' : 'missed_call_closed';
-    const row = await this.messaging.send({
-      channel: 'whatsapp',
-      template,
-      subjectType: task.jobSeekerId ? 'job_seeker' : MISSED_CALL_RELATED_TYPE,
-      subjectId: task.jobSeekerId ?? task.id,
-      relatedType: MISSED_CALL_RELATED_TYPE,
-      relatedId: task.id,
-      recipientPhone: phone,
-      variables: {},
-      // Not the "we tried to call you" notice of the hit rule.
-      contactAttempt: false,
-    });
+    let row: { status: string };
+    try {
+      row = await this.messaging.send({
+        channel: 'whatsapp',
+        template,
+        subjectType: task.jobSeekerId ? 'job_seeker' : MISSED_CALL_RELATED_TYPE,
+        subjectId: task.jobSeekerId ?? task.id,
+        relatedType: MISSED_CALL_RELATED_TYPE,
+        relatedId: task.id,
+        recipientPhone: phone,
+        variables: {},
+        // Not the "we tried to call you" notice of the hit rule.
+        contactAttempt: false,
+      });
+    } catch (error) {
+      await this.releaseClaim(task.id, now);
+      throw error;
+    }
     if (row.status === 'failed') {
+      await this.releaseClaim(task.id, now);
       this.logger.warn(`Missed-call WhatsApp message (${template}) to ******${phoneLast4(phone)} was not taken by WhatsApp`);
       return 'failed';
     }
-    if (row.status === 'blocked') return 'skipped_blocked';
-    await this.prisma.callbackTask.update({ where: { id: task.id }, data: { missedCallMessageAt: now } });
+    if (row.status === 'blocked') {
+      await this.releaseClaim(task.id, now);
+      return 'skipped_blocked';
+    }
     return 'sent';
+  }
+
+  /** Gives back this task's claim on the 12-hour window (only the claim made at `at`). */
+  private async releaseClaim(taskId: string, at: Date) {
+    await this.prisma.callbackTask.updateMany({ where: { id: taskId, missedCallMessageAt: at }, data: { missedCallMessageAt: null } });
   }
 
   /** A live wrong number / do not call on any record that has this number. */

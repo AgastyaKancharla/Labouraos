@@ -296,6 +296,16 @@ describe('WhatsApp details bot (owner, 16 Dec 2026)', () => {
     expect((await conversation(phone)).botStep).toBeNull();
   });
 
+  it('two quick first messages saved before either is handled still start the bot (review fix)', async () => {
+    const phone = newPhone();
+    const conv = await prisma.whatsAppConversation.create({ data: { phone, status: 'open', openedAt: clock.now(), lastInboundAt: clock.now() } });
+    // The first of the two, already saved a moment ago and not yet handled.
+    await prisma.whatsAppMessage.create({ data: { conversationId: conv.id, direction: 'in', kind: 'text', body: 'hi', providerMessageId: `wamid.quick.${stamp}.${n}`, status: 'received', createdAt: new Date(clock.now().getTime() - 2000) } });
+    await say(phone, 'hello');
+    expect((await botSaid(phone)).length).toBeGreaterThan(0);
+    expect((await conversation(phone)).botStep).not.toBeNull();
+  });
+
   it('never starts (and stops) on a number with a do-not-call block', async () => {
     const phone = newPhone();
     // An anonymised record still holds a block on the number but no longer links the chat.

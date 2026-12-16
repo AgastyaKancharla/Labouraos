@@ -29,6 +29,9 @@ export const BOT_MESSAGE_KIND = 'bot';
  * - The answers are personal data: kept on the conversation, never in the audit log,
  *   cleared when the conversation is anonymised (whatsapp-retention.ts).
  */
+/** How recent the first incoming message must be for the bot to start (a new chat, not an older one). */
+export const BOT_FIRST_MESSAGE_WINDOW_MS = 10 * 60 * 1000;
+
 @Injectable()
 export class WhatsAppBotService {
   private readonly logger = new Logger(WhatsAppBotService.name);
@@ -63,9 +66,15 @@ export class WhatsAppBotService {
     }
     if (conversation.botDoneAt) return true;
     if (!conversation.botStep) {
-      // Only a conversation that begins with this very message: an older chat is never started (and never greeted out of the blue).
-      const inbound = await this.prisma.whatsAppMessage.count({ where: { conversationId: conversation.id, direction: 'in' } });
-      if (inbound > 1) return false;
+      // Only a conversation that begins now: an older chat is never started (and never greeted out of the blue).
+      // Judged by the oldest incoming message, not by a count, so two quick first messages saved before either is
+      // handled still start the bot (the step change itself is taken under a row lock in advance()).
+      const first = await this.prisma.whatsAppMessage.findFirst({
+        where: { conversationId: conversation.id, direction: 'in' },
+        orderBy: { createdAt: 'asc' },
+        select: { createdAt: true },
+      });
+      if (first && now.getTime() - first.createdAt.getTime() > BOT_FIRST_MESSAGE_WINDOW_MS) return false;
     }
     if (await this.mustStop(conversation)) {
       await this.stop(conversation.id, now);
