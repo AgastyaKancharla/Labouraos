@@ -115,12 +115,16 @@ export interface HomeData {
   callNext: { key: string; name: string; subjectType: SubjectType; subjectId: string } | null;
   today: {
     callsAnswered: number;
+    /** 16 Dec 2026, like a phone. Older answers leave them out. */
+    callsDialled?: number;
+    callsReceived?: number;
+    callsMissed?: number;
     talkSeconds: number;
     productionSeconds: number;
     productionTargetSeconds: number;
     registrations: number;
     interviewsBooked: number;
-    teamAverage: { agents: number; callsAnswered: number; talkSeconds: number; registrations: number; interviewsBooked: number };
+    teamAverage: { agents: number; callsAnswered: number; callsDialled?: number; talkSeconds: number; registrations: number; interviewsBooked: number };
   };
   work: { items: WorkItem[]; counts: Record<'all' | WorkCategory, number> };
   month: MonthTargets;

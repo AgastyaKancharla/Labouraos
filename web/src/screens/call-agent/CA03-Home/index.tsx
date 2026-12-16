@@ -99,7 +99,13 @@ export default function CallAgentHome() {
           <Skeleton height={44} />
         ) : (
           <>
-            <Stat bar="var(--royal)" label={t('ca.stat.callsAnswered')} value={String(data.today.callsAnswered)} sub={t('ca.stat.teamAvg', { value: data.today.teamAverage.callsAnswered })} />
+            <Stat
+              bar="var(--royal)"
+              label={t('ca.stat.callsDialled')}
+              value={String(data.today.callsDialled ?? 0)}
+              extra={t('ca.stat.receivedMissed', { received: data.today.callsReceived ?? 0, missed: data.today.callsMissed ?? 0 })}
+              sub={t('ca.stat.teamAvg', { value: data.today.teamAverage.callsDialled ?? 0 })}
+            />
             <Stat bar="var(--cyan-raw)" label={t('ca.stat.talkTime')} value={durationHM(data.today.talkSeconds)} sub={t('ca.stat.teamAvg', { value: durationHM(data.today.teamAverage.talkSeconds) })} />
             <Stat bar="var(--good)" label={t('ca.stat.production')} value={durationHM(data.today.productionSeconds)} sub={t('ca.stat.of', { value: durationHM(data.today.productionTargetSeconds) })} />
             <Stat bar="var(--gold-raw)" label={t('ca.stat.registrations')} value={String(data.today.registrations)} sub={t('ca.stat.teamAvg', { value: data.today.teamAverage.registrations })} />
@@ -270,12 +276,13 @@ function doneTag(d: { kind: string; status: string; extra: string | null }, t: R
   return d.status;
 }
 
-function Stat({ label, value, sub, bar }: { label: string; value: string; sub: string; bar: string }) {
+function Stat({ label, value, sub, bar, extra }: { label: string; value: string; sub: string; bar: string; extra?: string }) {
   return (
     <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 110 }}>
       <span className="lb-ca-bar" style={{ background: bar }} aria-hidden="true" />
       <span className="lbl">{label}</span>
       <b style={{ fontFamily: 'var(--font-display)', fontSize: 18, color: 'var(--ink)' }}>{value}</b>
+      {extra && <span className="sub">{extra}</span>}
       <span className="sub">{sub}</span>
     </span>
   );

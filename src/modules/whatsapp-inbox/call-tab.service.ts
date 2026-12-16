@@ -1,4 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { codedError } from '../../common/http/coded-error';
+import { parseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { InboundCallRouter } from '../telephony/inbound-call-router.service';
+import { decryptDialledNumber } from './dialled-number';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AttendanceService } from '../attendance/attendance.service';
 import { teleCmiAgentMap } from '../telephony/telecmi';
@@ -25,6 +29,7 @@ export class CallTabService {
     private readonly prisma: PrismaService,
     private readonly leadCalls: LeadCallService,
     private readonly attendance: AttendanceService,
+    private readonly router: InboundCallRouter,
     private readonly clock: WhatsAppInboxClock,
   ) {}
 
@@ -32,18 +37,38 @@ export class CallTabService {
     return this.leadCalls.dial(actor, phone, this.clock.now());
   }
 
-  /** The signed-in person's last calls (outgoing and answered incoming), newest first, with who it was. */
+  /**
+   * The signed-in person's call log (16 Dec 2026), newest first, last 14 days, like a phone's: calls he dialled (`dialled`), incoming
+   * calls he answered (`received`) and missed incoming calls handed to him (`missed`, the CallbackTask rows assigned to him).
+   * A person on a record comes back with the name; any other number comes back as its last 4 digits only. The full number
+   * never leaves the server: "Call again" and "Register" go through the routes below, which look it up here.
+   */
   async recent(actor: LeadCallActor) {
     const since = new Date(this.clock.now().getTime() - 14 * 24 * 60 * 60_000);
-    const rows = await this.prisma.callRecord.findMany({
-      where: { staffId: actor.id, createdAt: { gte: since }, providerStatus: { not: 'failed' } },
-      orderBy: { createdAt: 'desc' },
-      take: 40,
-      select: {
-        id: true, code: true, direction: true, providerStatus: true, answered: true, durationSec: true,
-        startedAt: true, createdAt: true, subjectType: true, subjectId: true, agentOutcome: true,
-      },
-    });
+    const [rows, missed] = await Promise.all([
+      this.prisma.callRecord.findMany({
+        where: {
+          staffId: actor.id,
+          createdAt: { gte: since },
+          providerStatus: { not: 'failed' },
+          // An incoming call that was not answered is a missed call, listed from the missed-call list (CallbackTask) below.
+          OR: [{ direction: { not: 'inbound' } }, { direction: null }, { answered: true }],
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 80,
+        select: {
+          id: true, code: true, direction: true, providerStatus: true, answered: true, durationSec: true,
+          startedAt: true, createdAt: true, subjectType: true, subjectId: true, agentOutcome: true,
+          dialledPhoneEncrypted: true, dialledPhoneLast4: true,
+        },
+      }),
+      this.prisma.callbackTask.findMany({
+        where: { assignedToStaffId: actor.id, createdAt: { gte: since } },
+        orderBy: { createdAt: 'desc' },
+        take: 80,
+        select: { id: true, phone: true, callerName: true, createdAt: true, jobSeeker: { select: { id: true, name: true, code: true } } },
+      }),
+    ]);
     const ids = (type: string) => [...new Set(rows.filter((r) => r.subjectType === type && r.subjectId).map((r) => r.subjectId as string))];
     const pick = async (model: 'jobSeeker' | 'business' | 'referral', type: string) => {
       const found = ids(type);
@@ -60,12 +85,16 @@ export class CallTabService {
       pick('referral', 'referral'),
     ]);
     const lookup: Record<string, Map<string, { name: string; code: string }>> = { job_seeker: seekers, business: businesses, referral: partners };
-    return rows.map((r) => {
+    const calls = rows.map((r) => {
       const who = r.subjectType && r.subjectId ? lookup[r.subjectType]?.get(r.subjectId) ?? null : null;
+      const inbound = r.direction === 'inbound';
+      const noRecord = !(r.subjectType && r.subjectId);
+      const kept = Boolean(r.dialledPhoneEncrypted);
       return {
         id: r.id,
-        code: r.code,
-        direction: r.direction === 'inbound' ? 'inbound' : 'outbound',
+        kind: inbound ? ('received' as const) : ('dialled' as const),
+        code: r.code as string | null,
+        direction: inbound ? ('inbound' as const) : ('outbound' as const),
         status: r.providerStatus,
         answered: r.answered,
         durationSec: r.durationSec,
@@ -75,8 +104,94 @@ export class CallTabService {
         name: who?.name ?? null,
         personCode: who?.code ?? null,
         outcome: r.agentOutcome,
+        // Only the last 4 digits of a number with no record. Never the number.
+        last4: noRecord ? r.dialledPhoneLast4 : null,
+        // "Call again" works for a person on a record (through the record) and for a new number the server kept.
+        canRedial: noRecord ? kept : true,
+        canRegister: noRecord && kept,
       };
     });
+    const callers = new Map<string, Awaited<ReturnType<InboundCallRouter['identify']>>>();
+    const missedRows = [];
+    for (const m of missed) {
+      if (!callers.has(m.phone)) callers.set(m.phone, await this.router.identify(m.phone));
+      const caller = callers.get(m.phone) ?? null;
+      const name = caller?.name ?? m.jobSeeker?.name ?? null;
+      missedRows.push({
+        id: m.id,
+        kind: 'missed' as const,
+        code: null as string | null,
+        direction: 'inbound' as const,
+        status: 'missed',
+        answered: false,
+        durationSec: null as number | null,
+        at: m.createdAt.toISOString(),
+        subjectType: caller?.type ?? (m.jobSeeker ? 'job_seeker' : null),
+        subjectId: caller?.id ?? m.jobSeeker?.id ?? null,
+        name,
+        personCode: caller?.code ?? m.jobSeeker?.code ?? null,
+        outcome: null as string | null,
+        last4: name ? null : phoneLast4(m.phone) || null,
+        canRedial: true,
+        canRegister: !name,
+      });
+    }
+    return [...calls, ...missedRows]
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      .slice(0, 80);
+  }
+
+  /** The call-log row's number, only for the person who owns the call (anyone else gets 404, as for a row that does not exist). */
+  private async numberOfCall(actor: LeadCallActor, callRecordId: string) {
+    const row = await this.prisma.callRecord.findFirst({
+      where: { id: callRecordId, staffId: actor.id },
+      select: { subjectType: true, subjectId: true, dialledPhoneEncrypted: true },
+    });
+    if (!row) throw new NotFoundException('Call not found');
+    if (row.subjectType && row.subjectId) return { known: { subjectType: row.subjectType, subjectId: row.subjectId }, phone: null };
+    if (!row.dialledPhoneEncrypted) {
+      throw codedError(HttpStatus.CONFLICT, 'NUMBER_NOT_KEPT', 'This number was not kept. Type it on the dial pad.');
+    }
+    try {
+      return { known: null, phone: decryptDialledNumber(row.dialledPhoneEncrypted) };
+    } catch {
+      throw codedError(HttpStatus.CONFLICT, 'NUMBER_NOT_KEPT', 'This number was not kept. Type it on the dial pad.');
+    }
+  }
+
+  /** The number of a missed call handed to this person; someone else's (or a missing) one is a 404. */
+  private async numberOfMissed(actor: LeadCallActor, callbackTaskId: string): Promise<string> {
+    const task = await this.prisma.callbackTask.findFirst({ where: { id: callbackTaskId, assignedToStaffId: actor.id }, select: { phone: true } });
+    if (!task) throw new NotFoundException('Missed call not found');
+    return task.phone;
+  }
+
+  /** "Call again" on a call-log row: the same checks and call as the dial pad, with the number the server kept. */
+  async redial(actor: LeadCallActor, callRecordId: string) {
+    const found = await this.numberOfCall(actor, callRecordId);
+    if (found.known) return { known: true as const, ...found.known, matches: 1 };
+    return this.leadCalls.dialNumber(actor, found.phone as string, this.clock.now());
+  }
+
+  /** "Call again" on a missed call handed to this person. */
+  async callMissed(actor: LeadCallActor, callbackTaskId: string) {
+    const phone = await this.numberOfMissed(actor, callbackTaskId);
+    const parsed = parseIndianMobile(phone);
+    if (!parsed) throw new BadRequestException('This number cannot be called from here');
+    return this.leadCalls.dialNumber(actor, parsed, this.clock.now());
+  }
+
+  /** "Register" on a call-log row: a registration prefill reference, never the number. */
+  async prefillOfCall(actor: LeadCallActor, callRecordId: string) {
+    const found = await this.numberOfCall(actor, callRecordId);
+    if (found.known) {
+      throw codedError(HttpStatus.CONFLICT, 'USE_RECORD_CALL', 'This person is already in Laboura.', found.known);
+    }
+    return this.leadCalls.prefillFor(actor, found.phone as string, this.clock.now());
+  }
+
+  async prefillOfMissed(actor: LeadCallActor, callbackTaskId: string) {
+    return this.leadCalls.prefillFor(actor, await this.numberOfMissed(actor, callbackTaskId), this.clock.now());
   }
 
   /**

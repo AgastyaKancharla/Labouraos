@@ -67,12 +67,15 @@ export function homeData(over: Partial<HomeData> = {}): HomeData {
     callNext: { key: 'refund:js1', name: 'Ramesh Gowda', subjectType: 'job_seeker', subjectId: 'js1' },
     today: {
       callsAnswered: 23,
+      callsDialled: 31,
+      callsReceived: 4,
+      callsMissed: 2,
       talkSeconds: 6480,
       productionSeconds: 12840,
       productionTargetSeconds: 28800,
       registrations: 2,
       interviewsBooked: 1,
-      teamAverage: { agents: 10, callsAnswered: 21, talkSeconds: 5400, registrations: 2, interviewsBooked: 1 },
+      teamAverage: { agents: 10, callsAnswered: 21, callsDialled: 27, talkSeconds: 5400, registrations: 2, interviewsBooked: 1 },
     },
     work: { items, counts: { all: 3, callbacks: 1, follow_ups: 0, offers: 1, new_leads: 0, priority: 1, app_signups: 0 } },
     month: {

@@ -798,6 +798,10 @@ export class CallWorkService {
       callNext: next ? { key: next.key, name: next.name, subjectType: next.subjectType, subjectId: next.subjectId } : null,
       today: {
         callsAnswered: mine.callsAnswered,
+        // 16 Dec 2026, like a phone: dialled (placed today, answered or not), received (incoming he answered), missed (incoming handed to him).
+        callsDialled: mine.callsDialled,
+        callsReceived: mine.callsReceived,
+        callsMissed: mine.callsMissed,
         talkSeconds: mine.talkSeconds,
         productionSeconds: today.productionSeconds,
         // Half the production on a day with a half day of leave (owner decision 12 Nov).
@@ -824,7 +828,7 @@ export class CallWorkService {
 
   private async todaysNumbers(staffIds: string[], ctx: QueueContext): Promise<Map<string, DayNumbers>> {
     const since = ctx.todayStart;
-    const [calls, regs, interviews] = await Promise.all([
+    const [calls, regs, interviews, dialled, received, missed] = await Promise.all([
       this.prisma.callRecord.groupBy({
         by: ['staffId'],
         where: { staffId: { in: staffIds }, answered: true, createdAt: { gte: since } },
@@ -841,6 +845,23 @@ export class CallWorkService {
         where: { proposedByStaffId: { in: staffIds }, proposedAt: { gte: since } },
         _count: { _all: true },
       }),
+      // Dialled: every call he placed today, answered or not (a call the phone system refused was never placed).
+      this.prisma.callRecord.groupBy({
+        by: ['staffId'],
+        where: { staffId: { in: staffIds }, direction: 'outbound', providerStatus: { not: 'failed' }, createdAt: { gte: since } },
+        _count: { _all: true },
+      }),
+      this.prisma.callRecord.groupBy({
+        by: ['staffId'],
+        where: { staffId: { in: staffIds }, direction: 'inbound', answered: true, createdAt: { gte: since } },
+        _count: { _all: true },
+      }),
+      // Missed: incoming calls handed to him today (given to him today, else missed today).
+      this.prisma.callbackTask.groupBy({
+        by: ['assignedToStaffId'],
+        where: { assignedToStaffId: { in: staffIds }, OR: [{ assignedAt: { gte: since } }, { assignedAt: null, createdAt: { gte: since } }] },
+        _count: { _all: true },
+      }),
     ]);
     const map = new Map<string, DayNumbers>();
     for (const id of staffIds) map.set(id, emptyNumbers());
@@ -850,6 +871,9 @@ export class CallWorkService {
       row.callsAnswered = c._count._all;
       row.talkSeconds = c._sum.durationSec ?? 0;
     }
+    for (const d of dialled) if (d.staffId) map.get(d.staffId)!.callsDialled = d._count._all;
+    for (const r of received) if (r.staffId) map.get(r.staffId)!.callsReceived = r._count._all;
+    for (const m of missed) if (m.assignedToStaffId) map.get(m.assignedToStaffId)!.callsMissed = m._count._all;
     for (const r of regs) if (r.registeredByStaffId) map.get(r.registeredByStaffId)!.registrations = r._count._all;
     for (const i of interviews) map.get(i.proposedByStaffId)!.interviewsBooked = i._count._all;
     return map;
@@ -874,6 +898,7 @@ export class CallWorkService {
     return {
       agents: rows.length,
       callsAnswered: avg((n) => n.callsAnswered),
+      callsDialled: avg((n) => n.callsDialled),
       talkSeconds: avg((n) => n.talkSeconds),
       registrations: avg((n) => n.registrations),
       interviewsBooked: avg((n) => n.interviewsBooked),
@@ -1604,6 +1629,9 @@ export interface NewCallerRow {
 
 interface DayNumbers {
   callsAnswered: number;
+  callsDialled: number;
+  callsReceived: number;
+  callsMissed: number;
   talkSeconds: number;
   registrations: number;
   interviewsBooked: number;
@@ -1612,5 +1640,5 @@ interface DayNumbers {
 type HistoryRow = Record<string, unknown> & { kind: string; at: string };
 
 function emptyNumbers(): DayNumbers {
-  return { callsAnswered: 0, talkSeconds: 0, registrations: 0, interviewsBooked: 0 };
+  return { callsAnswered: 0, callsDialled: 0, callsReceived: 0, callsMissed: 0, talkSeconds: 0, registrations: 0, interviewsBooked: 0 };
 }

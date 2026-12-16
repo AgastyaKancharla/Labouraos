@@ -510,6 +510,24 @@ describe('Phase 19 Task 3: Daily Keeping-Data Job', () => {
     });
   });
 
+  describe('5b. Call log numbers (16 Dec 2026)', () => {
+    it('clears the sealed number of a call older than 30 days, keeps a newer one, and clears nothing in a dry run', async () => {
+      const day = 24 * 60 * 60_000;
+      const old = await prisma.callRecord.create({
+        data: { code: `CR-NUM-OLD-${Date.now()}`, provider: 'mock', providerCallId: `num-old-${Date.now()}`, providerStatus: 'completed', createdAt: new Date(now.getTime() - 40 * day), dialledPhoneEncrypted: 'sealed.value.here', dialledPhoneLast4: '0878' },
+      });
+      const fresh = await prisma.callRecord.create({
+        data: { code: `CR-NUM-NEW-${Date.now()}`, provider: 'mock', providerCallId: `num-new-${Date.now()}`, providerStatus: 'completed', createdAt: new Date(now.getTime() - 5 * day), dialledPhoneEncrypted: 'sealed.value.here', dialledPhoneLast4: '1234' },
+      });
+      callIds.push(old.id, fresh.id);
+      await retentionService.runRetentionCleanup({ now, dryRun: true });
+      expect((await prisma.callRecord.findUniqueOrThrow({ where: { id: old.id } })).dialledPhoneEncrypted).toBe('sealed.value.here');
+      await retentionService.runRetentionCleanup({ now, dryRun: false });
+      expect(await prisma.callRecord.findUniqueOrThrow({ where: { id: old.id } })).toMatchObject({ dialledPhoneEncrypted: null, dialledPhoneLast4: null });
+      expect(await prisma.callRecord.findUniqueOrThrow({ where: { id: fresh.id } })).toMatchObject({ dialledPhoneEncrypted: 'sealed.value.here', dialledPhoneLast4: '1234' });
+    });
+  });
+
   describe('6. Idempotency', () => {
     it('running retention job consecutively is safe and produces consistent state', async () => {
       const summary1 = await retentionService.runRetentionCleanup({ now, dryRun: false });

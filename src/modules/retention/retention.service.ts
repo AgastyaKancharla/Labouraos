@@ -56,6 +56,9 @@ function hasShopVisitPersonal(v: {
   return Boolean(v.contactPhone || v.boardPhotoPath || v.boardPhotoHash || v.selfieUrl || v.selfieHash || v.shopName || v.note || v.proofLatitude !== null || v.latitude !== 0 || v.longitude !== 0);
 }
 
+/** How long a call-log row keeps its sealed number (the log shows 14 days). */
+export const DIALLED_NUMBER_KEEP_DAYS = 30;
+
 export interface RetentionSummary {
   executedAt: Date;
   dryRun: boolean;
@@ -890,6 +893,15 @@ export class RetentionService {
         });
         summary.recordingsDeleted++;
       }
+    }
+
+    // 16 Dec 2026 (call log): the sealed number of a call with no record is kept only as long as the call log shows it (14 days,
+    // 30 here), whether or not the call has a recording; the last 4 digits go with it.
+    if (!dryRun) {
+      await this.prisma.callRecord.updateMany({
+        where: { dialledPhoneEncrypted: { not: null }, createdAt: { lte: new Date(now.getTime() - DIALLED_NUMBER_KEEP_DAYS * 24 * 60 * 60_000) } },
+        data: { dialledPhoneEncrypted: null, dialledPhoneLast4: null },
+      });
     }
   }
 
