@@ -4,7 +4,7 @@
 
 Submit each template below in WhatsApp Manager (Message templates → Create template) with exactly this name, category, language and body. Variables are named parameters ("Name" type, lowercase with underscores). Enter the sample values Meta asks for. Every name must be approved before `WHATSAPP_PROVIDER_MODE=meta` can send it; until then Meta refuses it, and on the live setup (SMS off) that message does not reach the person.
 
-Templates: 51.
+Templates: 53.
 
 | Name | Category | Language | Variables |
 | --- | --- | --- | --- |
@@ -17,6 +17,8 @@ Templates: 51.
 | `agreement_link` | Utility | en | 1 |
 | `referral_terms_link` | Utility | en | 2 |
 | `whatsapp_off_shift_reply` | Utility | en | 0 |
+| `missed_call_thanks` | Utility | en | 0 |
+| `missed_call_closed` | Utility | en | 0 |
 | `whatsapp_follow_up` | Utility | en | 1 |
 | `whatsapp_missed_you` | Utility | en | 1 |
 | `referral_lead_received` | Utility | en | 2 |
@@ -216,6 +218,36 @@ Your Laboura referral partner ID is {{referral_code}}. Finish your registration 
 
 ```text
 Thanks for your message! Our team is away right now. An agent will call you when our next shift starts.
+```
+
+No variables.
+
+## missed_call_thanks
+
+- **Name:** `missed_call_thanks`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Missed call, office open
+
+**Body**
+
+```text
+Thank you for calling Laboura! Our team will call you back as soon as possible to take your details. To save time, you can also reply here on WhatsApp with your name and what you are looking for: a job or staff.
+```
+
+No variables.
+
+## missed_call_closed
+
+- **Name:** `missed_call_closed`
+- **Category:** Utility
+- **Language:** English (`en`)
+- **What it is for:** Missed call, office closed
+
+**Body**
+
+```text
+Thank you for calling Laboura! We are closed now (Mon–Sat, 9 AM–7 PM). Our team will call you back as soon as we open to take your details. To save time, you can also reply here on WhatsApp with your name and what you are looking for: a job or staff.
 ```
 
 No variables.

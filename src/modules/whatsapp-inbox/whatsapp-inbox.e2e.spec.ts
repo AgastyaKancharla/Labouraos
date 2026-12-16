@@ -201,27 +201,27 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
     expect(await prisma.whatsAppConversation.findUnique({ where: { phone: unknownPhone } })).toBeNull();
   });
 
-  it('nobody on shift and no owner (9 Dec 2026): it still goes to the active call agent with the fewest open items, and gets "an agent will call you when our next shift starts" once; a repeat delivery adds nothing', async () => {
+  it('nobody on shift and no owner (9 Dec 2026): it still goes to the active call agent with the fewest open items; a NEW person gets the details bot\'s first question (not the off-shift reply); a repeat delivery adds nothing', async () => {
     const before = provider.sentMessages.length;
     const first = webhookBody(unknownPhone, 'Hi, I need a cook job');
     const res = await deliver(first.raw).expect(200);
     expect(res.body).toEqual({ received: 1, duplicates: 0, statuses: 0 });
     const conv = await conversation(unknownPhone);
-    expect(conv).toMatchObject({ status: 'open', subjectType: null, profileName: 'Sender Name', assignmentReason: 'fair_share_off_shift' });
+    expect(conv).toMatchObject({ status: 'open', subjectType: null, profileName: 'Sender Name', assignmentReason: 'fair_share_off_shift', botStep: 'kind' });
     expect(conv.assignedStaffId).not.toBeNull();
-    expect(conv.autoReplyAt).not.toBeNull();
+    // 16 Dec 2026: the bot's welcome replaces the off-shift reply for a new person.
+    expect(conv.autoReplyAt).toBeNull();
     const replies = provider.sentMessages.slice(before).filter((m) => m.phone === unknownPhone);
     expect(replies).toHaveLength(1);
-    const auto = await prisma.whatsAppMessage.findFirst({ where: { conversationId: conv.id, kind: 'auto' } });
-    expect(auto?.body).toBe('Thanks for your message! Our team is away right now. An agent will call you when our next shift starts.');
+    expect(await prisma.whatsAppMessage.count({ where: { conversationId: conv.id, kind: 'auto' } })).toBe(0);
+    const bot = await prisma.whatsAppMessage.findFirst({ where: { conversationId: conv.id, kind: 'bot' } });
+    expect(bot?.body).toBe('Welcome to Laboura! Are you looking for a job or looking for staff? Reply 1 for a job, 2 for staff.');
 
     // The same delivery again (Meta retries): no second message row, no second reply.
     const again = await deliver(first.raw).expect(200);
     expect(again.body).toEqual({ received: 0, duplicates: 1, statuses: 0 });
-    clock.at = new Date(DAY1_11.getTime() + MIN);
-    await deliver(webhookBody(unknownPhone, 'Are you there?').raw).expect(200);
     expect(provider.sentMessages.slice(before).filter((m) => m.phone === unknownPhone)).toHaveLength(1);
-    expect(await prisma.whatsAppMessage.count({ where: { conversationId: conv.id, direction: 'in' } })).toBe(2);
+    expect(await prisma.whatsAppMessage.count({ where: { conversationId: conv.id, direction: 'in' } })).toBe(1);
   });
 
   it('when the shift starts the sweep hands it to the on-shift agent with the fewest open items', async () => {

@@ -26,7 +26,7 @@ export interface ConversationRow {
 export interface ThreadMessage {
   id: string;
   direction: 'in' | 'out';
-  kind: 'text' | 'template' | 'auto' | 'other';
+  kind: 'text' | 'template' | 'auto' | 'bot' | 'other';
   text: string;
   /** Item 37 (3 Dec 2026): an incoming voice note, photo, video or document the agent can open. */
   media?: { type: 'audio' | 'image' | 'video' | 'document' | 'sticker' } | null;
@@ -34,6 +34,18 @@ export interface ThreadMessage {
   status: string;
   at: string;
   by: string | null;
+}
+
+/** 16 Dec 2026: what the WhatsApp details bot asked a new person (null when it asked nothing). */
+export interface BotDetails {
+  lookingFor: 'job' | 'staff' | 'unsure' | null;
+  name: string | null;
+  /** The work (looking for a job) or the business name (looking for staff). */
+  workOrBusiness: string | null;
+  staffNeeded: string | null;
+  area: string | null;
+  /** False while the bot is still asking its questions. */
+  finished: boolean;
 }
 
 export interface Thread {
@@ -53,6 +65,7 @@ export interface Thread {
   canAct: boolean;
   canTake: boolean;
   links: { registration: boolean; agreement: boolean; referral_terms: boolean };
+  botDetails?: BotDetails | null;
   templates: Array<{ name: string; label: string; text: string }>;
   outcomes: string[];
   messages: ThreadMessage[];
@@ -80,6 +93,8 @@ export type LinkKind = 'registration' | 'agreement' | 'referral_terms';
 /** What the registration form can be started with; the number stays on the server (prefillRef). */
 export interface RegistrationPrefill {
   name: string;
+  /** The business name the person gave the details bot (staff wanted); empty otherwise. */
+  businessName?: string;
   heardFrom: string;
   maskedPhone: string;
   prefillRef: string;

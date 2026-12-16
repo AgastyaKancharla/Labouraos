@@ -25,6 +25,7 @@ import {
   useThread,
   useCallById,
   useRegistrationPrefill,
+  type BotDetails,
   type ConversationRow,
   type LinkKind,
   type ReferralLeadRow,
@@ -170,6 +171,32 @@ function ThreadPanel({ id, onBack, senior }: { id: string; onBack: () => void; s
   return <ThreadView key={thread.data.id} thread={thread.data} onBack={onBack} backLabel={t('wa.backToList')} senior={senior} />;
 }
 
+/** "Details from the bot": what a new person answered the WhatsApp details bot, so the agent knows who they are before calling. */
+function BotDetailsCard({ details: d }: { details: BotDetails }) {
+  const t = useT();
+  const rows: Array<[string, string | null]> = [
+    [t('wa.botCard.lookingFor'), d.lookingFor ? t(`wa.botCard.${d.lookingFor}` as MessageKey) : null],
+    [t('wa.botCard.name'), d.name],
+    [t(d.lookingFor === 'staff' ? 'wa.botCard.business' : 'wa.botCard.work'), d.workOrBusiness],
+    [t('wa.botCard.staffNeeded'), d.staffNeeded],
+    [t('wa.botCard.area'), d.area],
+  ];
+  return (
+    <section className="wa-botcard" aria-label={t('wa.botCard.title')}>
+      <div className="lbl">{t('wa.botCard.title')}</div>
+      <dl>
+        {rows.filter(([, value]) => value).map(([label, value]) => (
+          <div key={label} style={{ display: 'contents' }}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {!d.finished && <p className="sub">{t('wa.botCard.asking')}</p>}
+    </section>
+  );
+}
+
 /** The profile page of the linked person: the call agent's CA04, or the senior portals' own profile screens. */
 const SENIOR_PROFILE: Record<'job_seeker' | 'business' | 'referral', string> = {
   job_seeker: 'C-JobSeeker',
@@ -205,7 +232,11 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
     prefill.mutate(c.id, {
       onSuccess: (p) => {
         // The number stays on the server: the form gets the name, "heard from" and a prefill reference only.
-        seedRegistrationDraft(form, session?.staff.id, { name: p.name, heardFrom: p.heardFrom, prefillRef: p.prefillRef });
+        // 16 Dec 2026: what the person told the details bot goes in too (a business: its name and the contact's name).
+        const values = form === 'business' && p.businessName
+          ? { name: p.name, contactName: p.name, boardName: p.businessName, heardFrom: p.heardFrom, prefillRef: p.prefillRef }
+          : { name: p.name, heardFrom: p.heardFrom, prefillRef: p.prefillRef };
+        seedRegistrationDraft(form, session?.staff.id, values);
         toast.success(t('wa.registerNote', { phone: p.maskedPhone }));
         navigate(to(screen));
       },
@@ -240,15 +271,17 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
 
       {senior && c.status === 'open' && <Reassign conversationId={c.id} current={c.assignedTo?.id ?? null} />}
 
+      {c.botDetails && <BotDetailsCard details={c.botDetails} />}
+
       <ol className="wa-messages" aria-label={name}>
         {c.messages.map((m) => (
-          <li key={m.id} className={`wa-msg ${m.direction}${m.kind === 'auto' ? ' auto' : ''}`}>
+          <li key={m.id} className={`wa-msg ${m.direction}${m.kind === 'auto' ? ' auto' : ''}${m.kind === 'bot' ? ' bot' : ''}`}>
             <span className="wa-bubble">
               {m.text}
               {m.media ? <MediaPreview message={m} /> : null}
             </span>
             <span className="sub">
-              {m.kind === 'auto' ? t('wa.auto') : m.by ? t('wa.by', { name: m.by }) : ''} {formatDateTimeIST(m.at)}
+              {m.kind === 'auto' ? t('wa.auto') : m.kind === 'bot' ? t('wa.bot') : m.by ? t('wa.by', { name: m.by }) : ''} {formatDateTimeIST(m.at)}
               {m.status === 'failed' && <strong className="wa-failed"> · {t('wa.failed')}</strong>}
             </span>
           </li>
