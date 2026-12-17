@@ -1788,7 +1788,7 @@ export class StaffService {
     if (Object.keys(data).length === 0) return { id: target.id, code: target.code, name: target.name, email: target.email };
     let updated;
     try {
-      updated = await this.prisma.staff.update({ where: { id: target.id }, data, select: { id: true, code: true, name: true, email: true } });
+      updated = await this.prisma.staff.update({ where: { id: target.id }, data: { name: data.name, email: data.email }, select: { id: true, code: true, name: true, email: true } });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('That email is already used by another staff account');
       throw error;
