@@ -17,7 +17,7 @@ import { useNoCodeProof, useNoNumberCheck } from '../../../lib/api/serverFeature
 import { cleanMobileInput, formatMobile, isValidMobile, maskMobile } from '../../../lib/format/phone';
 import { useClock } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
-import { lookupRecord, useFormOptions, type ExistingRecord, type StepState } from './api';
+import { lookupRecord, useAddArea, useFormOptions, type ExistingRecord, type StepState } from './api';
 import type { Choice } from './options';
 import { DEFAULT_AREA_AUTO_FILL_MAX_METERS, distanceText, nearestArea } from './nearestArea';
 import './registration.css';
@@ -477,6 +477,9 @@ export function PlaceFields({
   // The area name the pin filled in, so a later pin can replace it (never one the agent picked).
   const [autoArea, setAutoArea] = useState<string | null>(null);
   const areas = options.data?.areas ?? [];
+  // Owner, 18 Dec 2026: a missing area is added from the form ("+ Add area").
+  const addArea = useAddArea();
+  const [addAreaProblem, setAddAreaProblem] = useState<string | null>(null);
   const maxMeters = options.data?.areaAutoFillMaxMeters ?? DEFAULT_AREA_AUTO_FILL_MAX_METERS;
   const city = value.pincode.length === 6 && /^560(\d{3})$/.test(value.pincode) && Number(value.pincode) <= 560300 ? options.data?.city ?? 'Bengaluru' : null;
   const hasPin = value.latitude !== null && value.longitude !== null;
@@ -536,13 +539,31 @@ export function PlaceFields({
           onChange({
             area,
             pincode: value.pincode || found?.pincode || '',
-            latitude: found && !keepPin ? found.latitude : value.latitude,
-            longitude: found && !keepPin ? found.longitude : value.longitude,
+            // An area added from a form has no centre yet (0, 0): the pin stays as it is.
+            latitude: found && !keepPin && (found.latitude !== 0 || found.longitude !== 0) ? found.latitude : value.latitude,
+            longitude: found && !keepPin && (found.latitude !== 0 || found.longitude !== 0) ? found.longitude : value.longitude,
           });
         }}
         options={areas.map((a) => ({ value: a.name, label: a.name }))}
         placeholder={options.isLoading ? t('common.loading') : t('reg.area.choose')}
-        hint={areaHint}
+        hint={addAreaProblem ?? areaHint}
+        searchable
+        onOtherText={(text) => {
+          setAddAreaProblem(null);
+          addArea(text, value.pincode)
+            .then((added) => {
+              setAutoArea(null);
+              const hasCentre = added.latitude !== 0 || added.longitude !== 0;
+              onChange({
+                area: added.name,
+                pincode: value.pincode || added.pincode || '',
+                latitude: hasCentre && !(areaFromPin && hasPin) ? added.latitude : value.latitude,
+                longitude: hasCentre && !(areaFromPin && hasPin) ? added.longitude : value.longitude,
+              });
+            })
+            .catch((e: unknown) => setAddAreaProblem(isApiError(e) && !e.isNetworkError ? e.message : t('error.server')));
+        }}
+        otherLabel={(text) => t('form.select.addArea', { text })}
         error={errors?.area ? (noneNear ? t('reg.area.noneNear', { distance: distanceText(maxMeters) }) : errors.area) : undefined}
       />
       <PincodeField
@@ -682,6 +703,8 @@ export function ChipPicker({
   required,
   max,
   error,
+  onAddNew,
+  addNewLabel,
 }: {
   label: ReactNode;
   values: string[];
@@ -691,11 +714,15 @@ export function ChipPicker({
   required?: boolean;
   max?: number;
   error?: ReactNode;
+  /** Owner, 18 Dec 2026: typed text that matches nothing is added as a new one (e.g. an area); returns its value. */
+  onAddNew?: (text: string) => Promise<string>;
+  addNewLabel?: (text: string) => string;
 }) {
   const t = useT();
   const allRemaining = options.filter((o) => !values.includes(o.value));
   // Long lists (areas): type and the matches pop up; a click adds it (owner, 17 Dec 2026).
-  const withSearch = allRemaining.length > SEARCHABLE_FROM;
+  const withSearch = allRemaining.length > SEARCHABLE_FROM || Boolean(onAddNew);
+  const [addProblem, setAddProblem] = useState<string | null>(null);
   const remaining = allRemaining;
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
   return (
@@ -714,7 +741,21 @@ export function ChipPicker({
           </span>
         ))}
         {withSearch && (max === undefined || values.length < max) && (
-          <SearchPopup options={allRemaining} onPick={(v) => onChange([...values, v])} />
+          <SearchPopup
+            options={allRemaining}
+            onPick={(v) => onChange([...values, v])}
+            onOther={
+              onAddNew
+                ? (text) => {
+                    setAddProblem(null);
+                    onAddNew(text)
+                      .then((v) => onChange(values.includes(v) ? values : [...values, v]))
+                      .catch((e: unknown) => setAddProblem(isApiError(e) && !e.isNetworkError ? e.message : t('error.server')));
+                  }
+                : undefined
+            }
+            otherLabel={addNewLabel}
+          />
         )}
         {remaining.length > 0 && (max === undefined || values.length < max) && (
           <span className="reg-chip-add">
@@ -735,9 +776,9 @@ export function ChipPicker({
           </span>
         )}
       </div>
-      {error && (
+      {(error || addProblem) && (
         <span className="vno" role="alert">
-          {error}
+          {error ?? addProblem}
         </span>
       )}
     </div>

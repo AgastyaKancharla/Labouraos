@@ -177,11 +177,28 @@ describe('AreaService', () => {
 
 describe('Areas routes', () => {
   const roles = (name: keyof AreaController) => Reflect.getMetadata(ROLES_METADATA_KEY, AreaController.prototype[name] as object);
+  it('owner, 18 Dec 2026: an agent adds a missing area from a form; a listed one comes back as it is; a switched-off one is refused', async () => {
+    const prisma = makePrisma();
+    const { service, audit } = makeService(prisma);
+    const added = await service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: ' jp nagar 9th  phase ', pincode: '560062' });
+    expect(prisma.area.create.mock.calls[0][0].data).toMatchObject({ name: 'Jp Nagar 9th Phase', nameKey: 'jp nagar 9th phase', pincode: '560062', active: true, createdByStaffId: 'ca-1' });
+    expect(added).toEqual({ name: 'Jp Nagar 9th Phase', pincode: '560062', latitude: 0, longitude: 0 });
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'area.created' }));
+    prisma.area.findUnique.mockResolvedValue(area());
+    expect(await service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: 'btm  LAYOUT' })).toMatchObject({ name: 'BTM Layout', pincode: '560076' });
+    expect(prisma.area.create).toHaveBeenCalledTimes(1);
+    prisma.area.findUnique.mockResolvedValue(area({ active: false }));
+    await expect(service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: 'BTM Layout' })).rejects.toThrow(/switched off/);
+    await expect(service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: '  ' })).rejects.toThrow(BadRequestException);
+  });
+
   it('lets the CEO and Managers manage the list, and every form role read it; never Finance', () => {
     for (const name of ['manage', 'create', 'update', 'merge'] as const) {
       expect(roles(name)).toEqual(['ceo', 'manager']);
     }
     expect(roles('list')).toEqual(['ceo', 'manager', 'team_lead', 'call_agent', 'field_agent']);
     expect(roles('list')).not.toContain('finance');
+    // Owner, 18 Dec 2026: every form role adds a missing area from the form.
+    expect(roles('addFromForm')).toEqual(['ceo', 'manager', 'team_lead', 'call_agent', 'field_agent']);
   });
 });
