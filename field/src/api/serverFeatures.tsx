@@ -28,6 +28,8 @@ export interface ServerFeatures {
   cardPayments?: boolean;
   noCodeProof?: boolean;
   noCodeGates?: string[];
+  /** False when NUMBER_CHECK=off (owner, 17 Dec 2026): no code and no proof anywhere; the typed number is saved. */
+  numberCheck?: boolean;
   whatsappNumber?: string;
   testSite?: TestSiteNotice;
 }
@@ -72,6 +74,17 @@ export function useNoCodeProof(gate?: NoCodeGate): boolean {
   if (!gate || !features.isSuccess || features.data?.noCodeProof !== true) return false;
   const gates = features.data.noCodeGates;
   return !gates || gates.length === 0 || gates.includes(gate);
+}
+
+/**
+ * Owner, 17 Dec 2026 ("wherever we are onboarding job seekers, businesses, referral partners, the OTP should be off"):
+ * true when the server said NUMBER_CHECK=off for the agent forms. The forms then take the typed mobile as it is: no
+ * Send OTP, no WhatsApp "Hi", nothing to wait for. False while loading or unread, so the checks show as before.
+ */
+export function useNoNumberCheck(): boolean {
+  const features = useServerFeatures();
+  const agentForms = useNoCodeProof('agent_form');
+  return agentForms && features.data?.numberCheck === false;
 }
 
 /** The "TEST SITE" notice, or null while loading, with no signal, or on the live system. */

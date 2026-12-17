@@ -1,3 +1,4 @@
+import { useNoNumberCheck } from '@/api/serverFeatures';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
@@ -56,7 +57,9 @@ export default function RegisterReferralScreen() {
     queryFn: () => legal.document('referral_terms'),
     staleTime: 3_600_000,
   });
-  const errors = referralErrors(form);
+  // Owner, 17 Dec 2026: no OTP where the server has the number check off (production).
+  const noCheck = useNoNumberCheck();
+  const errors = referralErrors(form, noCheck);
   const err = (key: string) => (showErrors && errors.includes(key) ? t('fa07.required') : null);
 
   function explain(e: unknown) {
@@ -132,7 +135,7 @@ export default function RegisterReferralScreen() {
             error={err('mobile')}
             testID="fa23-mobile"
           />
-          {form.verifiedAt ? (
+          {noCheck ? null : form.verifiedAt ? (
             <View style={styles.inline}>
               <StatusChip tone="green" label={t('fa07.verified')} />
               <Text variant="muted" style={styles.flex1}>{t('fa07.checkedAt', { time: formatTimeIst(form.verifiedAt) })}</Text>
@@ -208,8 +211,8 @@ export default function RegisterReferralScreen() {
 
         {existing ? <Banner tone="warn" message={t('otp.alreadyRegistered.referral', { code: existing })} testID="fa23-existing" /> : save.error ? <Banner tone="error" message={explain(save.error)} testID="fa23-error" /> : null}
         {showErrors && errors.length ? <Banner tone="error" message={t('fa07.fixErrors')} testID="fa23-fix" /> : null}
-        <Button label={t('fa23.save')} loading={save.isPending} disabled={!form.verifiedAt} onPress={submit} testID="fa23-save" />
-        {!form.verifiedAt ? <Text variant="muted">{t('fa23.saveLocked')}</Text> : null}
+        <Button label={t('fa23.save')} loading={save.isPending} disabled={!noCheck && !form.verifiedAt} onPress={submit} testID="fa23-save" />
+        {!noCheck && !form.verifiedAt ? <Text variant="muted">{t('fa23.saveLocked')}</Text> : null}
       </Screen>
     </View>
   );

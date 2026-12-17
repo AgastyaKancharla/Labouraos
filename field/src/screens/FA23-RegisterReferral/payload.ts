@@ -48,10 +48,11 @@ export const EMPTY_REFERRAL: ReferralForm = {
 const MOBILE = /^[6-9]\d{9}$/;
 
 /** Keys of the fields still missing or wrong (the same as CA15's referralErrors). */
-export function referralErrors(form: ReferralForm): string[] {
+export function referralErrors(form: ReferralForm, noCheck = false): string[] {
   const e: string[] = [];
   if (!form.name.trim()) e.push('name');
-  if (!form.verifiedAt || !form.requestId) e.push('mobile');
+  // NUMBER_CHECK=off (owner, 17 Dec 2026): a valid typed mobile is enough, no OTP.
+  if (noCheck ? !MOBILE.test(form.mobile) : !form.verifiedAt || !form.requestId) e.push('mobile');
   if (!form.whatsappSame && !MOBILE.test(form.whatsapp)) e.push('whatsapp');
   if (form.type === 'individual' && !form.individualRole) e.push('individualRole');
   if (form.type === 'business' && (!form.partnerBusinessName.trim() || !form.partnerBusinessType)) e.push('business');

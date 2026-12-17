@@ -47,6 +47,9 @@ export function duplicateMessage(
 export const PROOF_REQUEST_PREFIX = 'proof:';
 export type ProofKind = 'whatsapp_inbound' | 'recorded_call';
 
+/** NUMBER_CHECK=off (owner, 17 Dec 2026): no check at all; on save neither `otpRequestId` nor `proofMethod` goes. */
+export const UNCHECKED_PROOF = `${PROOF_REQUEST_PREFIX}unchecked`;
+
 export function proofRequestId(kind: ProofKind): string {
   return `${PROOF_REQUEST_PREFIX}${kind}`;
 }
