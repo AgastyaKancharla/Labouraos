@@ -380,6 +380,18 @@ describe('My quality: an agent reads the audits of his own calls (audit feedback
     expect(detail.body.call).toMatchObject({ hasRecording: false, canPlay: false, noRecordingReason: 'Recording deleted after 1 year' });
   });
 
+  it('owner, 16 Dec 2026: an agent plays his own call at any time, audited or not; never another agent\'s', async () => {
+    const mine = await call(agent);
+    expect((await get(agent, `/calls/${mine.id}/recording`)).status).toBe(200);
+    const theirs = await call(agentB);
+    expect((await get(agent, `/calls/${theirs.id}/recording`)).status).toBe(403);
+    const fieldOwn = await call(fielder);
+    expect((await get(fielder, `/calls/${fieldOwn.id}/recording`)).status).toBe(200);
+    // A recording marked deleted is never handed out, even while its file is still there.
+    await prisma.callRecord.update({ where: { id: mine.id }, data: { recordingDeletedAt: shared.at } });
+    expect((await get(agent, `/calls/${mine.id}/recording`)).status).toBe(404);
+  });
+
   it('never gives a full phone number to an agent, and the answer has no money, no ranking and no other agent', async () => {
     const c = await call(agent, { note: 'call 98765 43210 back' });
     const saved = await audit(lead, c, { note: 'Ask for 9876543210 less often' }).catch(() => null);

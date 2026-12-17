@@ -1054,7 +1054,8 @@ export class CallService {
     if (!(await this.canListen(actor, row))) {
       throw new ForbiddenException('You cannot listen to this recording');
     }
-    if (!row.recordingStoragePath) {
+    // A recording past its keep time is never handed out, even if the file clean-up has not removed it yet.
+    if (!row.recordingStoragePath || row.recordingDeletedAt) {
       throw new NotFoundException('Recording is not available');
     }
     const url = await this.storage.signedUrl(row.recordingStoragePath, RECORDING_LINK_TTL_SECONDS);
@@ -1139,17 +1140,16 @@ export class CallService {
     if (actor.role === 'quality_auditor') {
       return Boolean(row.staffId) && (await qualityAuditorScopeIds(this.prisma, actor.id)).includes(row.staffId as string);
     }
-    // Owner decision, 9 Dec 2026: a call agent may play his own call once a Team Lead or Manager has audited it.
-    // A field agent the same, for a call of his that was audited and recorded (audit feedback part 9).
+    // Owner decision, 16 Dec 2026 (replaces 9 Dec "only after an audit"): every agent can play his own calls at any time,
+    // to listen and learn what went right and wrong. Never anybody else's.
     if (actor.role === 'call_agent' || actor.role === 'field_agent') {
-      if (!row.staffId || row.staffId !== actor.id) return false;
-      return (await this.prisma.callQualityScore.count({ where: { callRecordId: row.id } })) > 0;
+      return Boolean(row.staffId) && row.staffId === actor.id;
     }
     if (actor.role !== 'team_lead' || !row.staffId) {
       return false;
     }
-    // A Team Lead listens to their team's calls (OwnTeam), not their own.
-    if (row.staffId === actor.id) return false;
+    // A Team Lead listens to their team's calls (OwnTeam), and since 16 Dec 2026 to their own calls too.
+    if (row.staffId === actor.id) return true;
     return this.team.includes(actor.id, row.staffId);
   }
 

@@ -13,7 +13,7 @@ vi.mock('../../../phone/PhoneProvider', async (orig) => {
 
 // Dates are fixed in the past, so every row that is not "today" gets its date header; c1 and c2 are on 7 Dec.
 const RECENT = [
-  { id: 'c1', kind: 'dialled', code: 'CALL-1', direction: 'outbound', status: 'completed', answered: true, durationSec: 95, at: '2026-12-07T10:00:00.000Z', subjectType: 'job_seeker', subjectId: 'js1', name: 'Ramesh Gowda', personCode: 'JS-00198', outcome: null, last4: null, canRedial: true, canRegister: false },
+  { id: 'c1', kind: 'dialled', code: 'CALL-1', direction: 'outbound', status: 'completed', answered: true, durationSec: 95, at: '2026-12-07T10:00:00.000Z', subjectType: 'job_seeker', subjectId: 'js1', name: 'Ramesh Gowda', personCode: 'JS-00198', outcome: null, last4: null, canRedial: true, canRegister: false, hasRecording: true },
   { id: 'c2', kind: 'dialled', code: 'CALL-2', direction: 'outbound', status: 'no_answer', answered: false, durationSec: 0, at: '2026-12-07T09:00:00.000Z', subjectType: null, subjectId: null, name: null, personCode: null, outcome: null, last4: '0878', canRedial: true, canRegister: true },
   { id: 'c3', kind: 'received', code: 'CALL-3', direction: 'inbound', status: 'completed', answered: true, durationSec: 15, at: '2026-12-07T08:00:00.000Z', subjectType: 'business', subjectId: 'b1', name: 'Sunita Rao', personCode: 'BZ-00012', outcome: null, last4: null, canRedial: true, canRegister: false },
   { id: 'm1', kind: 'missed', code: null, direction: 'inbound', status: 'missed', answered: false, durationSec: null, at: '2026-12-06T07:00:00.000Z', subjectType: null, subjectId: null, name: null, personCode: null, outcome: null, last4: '5511', canRedial: true, canRegister: true },
@@ -83,6 +83,18 @@ describe('Call tab', () => {
     expect(screen.getAllByRole('button', { name: 'Call again' })).toHaveLength(RECENT.length);
     // Register only on a number we do not have.
     expect(screen.getAllByRole('button', { name: 'Register' }).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('a recorded call has ▶ Play my call; pressing it asks the server for the recording (owner, 16 Dec 2026)', async () => {
+    const api = mockApi({ 'GET /call-tab/recent': RECENT, 'GET /calls/c1/recording': { url: 'https://files.example/rec.mp3', expiresInSeconds: 300 } });
+    signInAs('call_agent');
+    renderScreen(<CallTab />, { portal: 'call-agent', path: '/call-agent/call' });
+    await screen.findByRole('link', { name: 'Ramesh Gowda' });
+    // Only the one call with a recording has the button.
+    expect(screen.getAllByTestId('call-recording')).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: '▶ Play my call' }));
+    await waitFor(() => expect(api.calls('GET /calls/c1/recording')).toHaveLength(1));
+    expect(await screen.findByLabelText('My call recording')).toHaveAttribute('src', 'https://files.example/rec.mp3');
   });
 
   it('filters like a phone: All, Dialled, Received, Missed, each with its count; a missed call shows in red as Missed', async () => {
