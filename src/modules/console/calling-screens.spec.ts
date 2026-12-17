@@ -422,7 +422,7 @@ describe('Phase 11 Task 6: Calling screens', () => {
         .get(`/job-seekers/${testSeekerId}`)
         .set('Authorization', `Bearer ${caToken}`)
         .expect(200);
-      expect(jsRes.body.phone).toMatch(/^\*{6}\d{4}$/);
+      expect(jsRes.body.phone).toMatch(/^\+?\d{10,12}$/); // whole number (owner, 17 Dec 2026)
 
       // Call history list
       const callsRes = await request(app.getHttpServer())
