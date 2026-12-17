@@ -7,13 +7,14 @@ import { Button, ButtonLink } from '../../../components/Button';
 import { Modal } from '../../../components/Modal';
 import { Skeleton } from '../../../components/Skeleton';
 import { MobileField, OtpVerification, PincodeField, SelectField, TextField, useStaffOtp } from '../../../components/fields';
+import { filterOptions, SEARCHABLE_FROM } from '../../../components/fields/TextField';
 import { NumberProofBox, ProofGreen, type ProvedNumber } from '../../../components/fields/NumberProofBox';
 import type { ProofPurpose } from '../../../lib/api/numberProof';
 import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatDateIST, formatTimeIST } from '../../../lib/format/date';
 import { useNoCodeProof, useNoNumberCheck } from '../../../lib/api/serverFeatures';
-import { formatMobile, isValidMobile, maskMobile } from '../../../lib/format/phone';
+import { cleanMobileInput, formatMobile, isValidMobile, maskMobile } from '../../../lib/format/phone';
 import { useClock } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { lookupRecord, useFormOptions, type ExistingRecord, type StepState } from './api';
@@ -321,7 +322,10 @@ export function useUncheckedMobile(target: string, value: MobileState, onChange:
   // Only where the agent forms use the no-code way at all (review, 17 Dec 2026: NO_CODE_GATES may leave agent_form out).
   const gate = useNoCodeProof('agent_form');
   const off = useNoNumberCheck() && gate;
-  const valid = isValidMobile(target);
+  // Only the main mobile decides (17 Dec 2026): a separate WhatsApp number that is half typed or wrong must never leave
+  // the form stuck on an invisible "Still needed: number proof"; the server names a bad WhatsApp number when saving.
+  void target;
+  const valid = isValidMobile(cleanMobileInput(value.mobile));
   useEffect(() => {
     if (!off) return;
     if (valid && value.requestId !== UNCHECKED_MARKER) onChange({ mobile: value.mobile, requestId: UNCHECKED_MARKER, verifiedAt: null, proof: null });
@@ -689,8 +693,21 @@ export function ChipPicker({
   error?: ReactNode;
 }) {
   const t = useT();
-  const remaining = options.filter((o) => !values.includes(o.value));
+  const [query, setQuery] = useState('');
+  const allRemaining = options.filter((o) => !values.includes(o.value));
+  // Long lists (areas): a search box; one match left is added straight away (owner, 17 Dec 2026).
+  const withSearch = allRemaining.length > SEARCHABLE_FROM;
+  const remaining = withSearch ? filterOptions(allRemaining, query, '') : allRemaining;
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
+  // Typing only narrows the list (review: adding at the first unique prefix turned the rest of the word into a second
+  // area). Enter adds the first match; picking from the narrowed list adds that one.
+  const commit = () => {
+    const first = filterOptions(allRemaining, query, '')[0];
+    if (query.trim() && first && (max === undefined || values.length < max)) {
+      onChange([...values, first.value]);
+      setQuery('');
+    }
+  };
   return (
     <div className="fld" role="group" aria-label={typeof label === 'string' ? label : undefined}>
       <span className="reg-label">
@@ -706,13 +723,33 @@ export function ChipPicker({
             </button>
           </span>
         ))}
+        {withSearch && (max === undefined || values.length < max) && (
+          <input
+            type="search"
+            className="lb-select-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commit();
+              }
+            }}
+            placeholder={t('form.select.search')}
+            aria-label={t('form.select.search')}
+            autoComplete="off"
+          />
+        )}
         {remaining.length > 0 && (max === undefined || values.length < max) && (
           <span className="reg-chip-add">
             <select
               aria-label={addLabel}
               value=""
               onChange={(e) => {
-                if (e.target.value) onChange([...values, e.target.value]);
+                if (e.target.value) {
+                  onChange([...values, e.target.value]);
+                  setQuery('');
+                }
               }}
             >
               <option value="">+ {addLabel}</option>

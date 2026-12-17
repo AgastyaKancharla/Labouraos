@@ -9,6 +9,7 @@ import { MoneyField, formatMoneyTyping } from './MoneyField';
 import { OtpInput } from './OtpInput';
 import { OtpVerification } from './OtpVerification';
 import { PincodeField } from './PincodeField';
+import { SelectField } from './TextField';
 
 function Controlled<T>({ initial, render }: { initial: T; render: (v: T, set: (v: T) => void) => React.ReactNode }) {
   const [v, set] = useState<T>(initial);
@@ -373,5 +374,24 @@ describe('OtpVerification', () => {
     await userEvent.click((await screen.findAllByRole('textbox'))[0]);
     await userEvent.paste('000000');
     expect(await screen.findByRole('alert')).toHaveTextContent('Wrong code or inactive request.');
+  });
+});
+
+describe('SelectField search (owner, 17 Dec 2026: type to find an area)', () => {
+  const areas = ['Koramangala', 'JP Nagar', 'Jayanagar', 'BTM Layout', 'HSR Layout', 'Madiwala', 'Bellandur', 'Whitefield', 'Indiranagar', 'Hebbal', 'Banashankari'].map((a) => ({ value: a, label: a }));
+  it('a long list gets a search box; typing narrows it, and one match left is picked', async () => {
+    const user = userEvent.setup();
+    const picked: string[] = [];
+    renderScreen(<SelectField label="Area" value="" onChange={(v) => picked.push(v)} options={areas} />);
+    const search = screen.getByRole('searchbox', { name: 'Type to search…' });
+    await user.type(search, 'layout');
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose…', 'BTM Layout', 'HSR Layout']);
+    await user.clear(search);
+    await user.type(search, 'kora');
+    expect(picked.at(-1)).toBe('Koramangala');
+  });
+  it('a short list has no search box', () => {
+    renderScreen(<SelectField label="Shift" value="" onChange={() => undefined} options={areas.slice(0, 3)} />);
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 });
