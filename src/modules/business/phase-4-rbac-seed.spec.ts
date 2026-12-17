@@ -5,7 +5,6 @@ import * as bcrypt from 'bcrypt';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 
 describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
   let app: INestApplication;
@@ -155,22 +154,18 @@ describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
 
   // Only the CEO sees full numbers (Master Guide, People and roles); this
   // replaced the earlier "manager sees the full number" check.
-  it('manager and field agent see only the last 4 digits of the business number', async () => {
+  it('owner decision 17 Dec 2026: a Manager and a field agent see the whole business number', async () => {
+    const fullPhone = `96${timestamp.toString().slice(-8)}1`;
     const mgrRes = await request(app.getHttpServer())
       .get(`/businesses/${testBusinessId}`)
       .set('Authorization', `Bearer ${managerToken}`)
       .expect(200);
-
-    expect(mgrRes.body.phone).toBe(maskPhoneLast4(`96${timestamp.toString().slice(-8)}1`));
-    expect(mgrRes.body.phone).not.toMatch(/^96/);
+    expect(mgrRes.body.phone).toContain(fullPhone);
 
     const faRes = await request(app.getHttpServer())
       .get(`/businesses/${testBusinessId}`)
       .set('Authorization', `Bearer ${fieldAgentToken}`)
       .expect(200);
-
-    const fullPhone = `96${timestamp.toString().slice(-8)}1`;
-    expect(faRes.body.phone).toBe(maskPhoneLast4(fullPhone));
-    expect(faRes.body.phone).not.toMatch(/^96/);
+    expect(faRes.body.phone).toContain(fullPhone);
   });
 });

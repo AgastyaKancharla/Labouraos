@@ -238,7 +238,7 @@ describe('Indian mobile numbers are one format end to end', () => {
         .query({ q })
         .set(auth());
       expect(found.status).toBe(200);
-      expect(found.body.partner).toMatchObject({ code: stored.code, phone: `******${ten.slice(-4)}` });
+      expect(found.body.partner).toMatchObject({ code: stored.code, phone: `+91${ten}` }); // whole number (owner, 17 Dec 2026)
     }
   });
 

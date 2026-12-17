@@ -5,7 +5,6 @@ import * as bcrypt from 'bcrypt';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 
 describe('Phase 2 Task 8: RBAC, PII Masking, and Field Agent Denial', () => {
   let app: INestApplication;
@@ -211,8 +210,8 @@ describe('Phase 2 Task 8: RBAC, PII Masking, and Field Agent Denial', () => {
         .set('Authorization', `Bearer ${callAgentToken}`);
 
       expect(caRes.status).toBe(200);
-      expect(caRes.body.phone).toBe(maskPhoneLast4(testPhone));
-      expect(caRes.body.phone).not.toContain(testPhone.slice(0, 6));
+      // Owner, 17 Dec 2026: call agents and field agents see whole numbers (audited).
+      expect(caRes.body.phone).toContain(testPhone.replace(/\D/g, '').slice(-10));
       expect(caRes.body.kycReference).toBe(testKycRef);
 
       const ceoRes = await request(app.getHttpServer())
@@ -254,8 +253,8 @@ describe('Phase 2 Task 8: RBAC, PII Masking, and Field Agent Denial', () => {
         .get(`/job-seekers/${testJobSeekerId}`)
         .set('Authorization', `Bearer ${fieldAgentToken}`);
       expect(itemRes.status).toBe(200);
-      expect(itemRes.body.phone).toBe(maskPhoneLast4(testPhone));
-      expect(itemRes.body.phone).not.toContain(testPhone.slice(0, 6));
+      // Owner, 17 Dec 2026: call agents and field agents see whole numbers (audited).
+      expect(itemRes.body.phone).toContain(testPhone.replace(/\D/g, '').slice(-10));
     });
 
     it('Finance is denied POST /referrals (403) while Field Agent can GET /referrals (200)', async () => {
