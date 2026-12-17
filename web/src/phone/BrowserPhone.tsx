@@ -91,6 +91,11 @@ function PhoneBar() {
               {t('phone.retry')}
             </button>
           )}
+          {state.reason === 'othertab' && (
+            <button type="button" className="btn bp lb-btn" onClick={actions.usePhoneHere}>
+              {t('phone.useHere')}
+            </button>
+          )}
         </>
       )}
     </div>

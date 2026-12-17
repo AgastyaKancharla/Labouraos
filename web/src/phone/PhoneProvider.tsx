@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
 import { setCallInProgress } from '../lib/staleBuild';
 import { useNow } from '../lib/useNow';
-import { claimPhoneTab, hasTabLock } from './tabLock';
+import { askForPhoneHere, claimPhoneTab, hasTabLock, onPhoneWanted } from './tabLock';
 import {
   ENDED_CALL_KEEP_MS,
   NO_TRANSFER,
@@ -78,6 +78,8 @@ export interface PhoneActions {
   /** Hang up our own side and leave the other two talking (after a warm transfer). */
   handOverNow(): void;
   retry(): void;
+  /** This tab waits because another tab has the phone: ask that tab to let it go (Owner, 18 Dec 2026). */
+  usePhoneHere(): void;
   /** The live channel says who is ringing (IncomingCallWatcher): the name, code and LAST 4 digits only. */
   noteIncoming(hint: IncomingHint): void;
   /** Close "Call ended · Save outcome" without saving (the agent chose to). */
@@ -263,7 +265,38 @@ export function PhoneProvider({
   }, [inCall]);
   useEffect(() => () => setCallInProgress(false), []);
 
-  useEffect(() => claimPhoneTab(() => setOwnsPhone(true), () => setOwnsPhone(false)), []);
+  // One tab has the phone. Another tab's "Use the phone here" takes it over: this tab lets go at once, or right after the
+  // call it is on, and gets back in line behind the asking tab.
+  const ownsRef = useRef<boolean | null>(ownsPhone);
+  ownsRef.current = ownsPhone;
+  const inCallRef = useRef(false);
+  inCallRef.current = inCall;
+  const releaseTab = useRef<(() => void) | null>(null);
+  const wantedElsewhere = useRef(false);
+  const letPhoneGo = useRef(() => {
+    wantedElsewhere.current = false;
+    releaseTab.current?.();
+    setOwnsPhone(false);
+    releaseTab.current = claimPhoneTab(() => setOwnsPhone(true), () => setOwnsPhone(false));
+  });
+  useEffect(() => {
+    releaseTab.current = claimPhoneTab(() => setOwnsPhone(true), () => setOwnsPhone(false));
+    const stop = onPhoneWanted(() => {
+      if (!ownsRef.current) return;
+      if (inCallRef.current) {
+        wantedElsewhere.current = true;
+        return;
+      }
+      letPhoneGo.current();
+    });
+    return () => {
+      stop();
+      releaseTab.current?.();
+    };
+  }, []);
+  useEffect(() => {
+    if (!inCall && wantedElsewhere.current && ownsRef.current) letPhoneGo.current();
+  }, [inCall]);
 
   useEffect(() => {
     if (ownsPhone === null) return;
@@ -407,6 +440,7 @@ export function PhoneProvider({
       },
       handOverNow: () => engine.current?.terminate(),
       retry: () => setAttempt((n) => n + 1),
+      usePhoneHere: () => askForPhoneHere(),
       noteIncoming: (hint) => {
         hintRef.current = { hint, at: Date.now() };
         // The ring may already be on: add who it is to the incoming call (never to a call this tab placed).

@@ -72,6 +72,7 @@ export const phoneEn = {
   'phone.problem.microphone': 'Phone: allow the microphone for this site (the lock icon next to the address), then try again.',
   'phone.problem.login': 'Phone: could not sign in to the calling system. Tell your Team Lead.',
   'phone.problem.network': 'Phone: could not connect. Check the internet and try again.',
-  'phone.problem.othertab': 'The console is open in another tab. The phone works there. Close that tab to use the phone here.',
+  'phone.problem.othertab': 'The console is open in another tab, so the phone is there.',
+  'phone.useHere': 'Use the phone here',
   'phone.problem.unavailable': 'Phone: not set up for you yet. Tell your Team Lead (your calling phone must be set).',
 } as const;
