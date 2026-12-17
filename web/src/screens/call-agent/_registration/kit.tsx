@@ -699,14 +699,14 @@ export function ChipPicker({
   const withSearch = allRemaining.length > SEARCHABLE_FROM;
   const remaining = withSearch ? filterOptions(allRemaining, query, '') : allRemaining;
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
-  const typed = (text: string) => {
-    const matches = filterOptions(allRemaining, text, '');
-    if (text.trim() && matches.length === 1 && (max === undefined || values.length < max)) {
-      onChange([...values, matches[0].value]);
+  // Typing only narrows the list (review: adding at the first unique prefix turned the rest of the word into a second
+  // area). Enter adds the first match; picking from the narrowed list adds that one.
+  const commit = () => {
+    const first = filterOptions(allRemaining, query, '')[0];
+    if (query.trim() && first && (max === undefined || values.length < max)) {
+      onChange([...values, first.value]);
       setQuery('');
-      return;
     }
-    setQuery(text);
   };
   return (
     <div className="fld" role="group" aria-label={typeof label === 'string' ? label : undefined}>
@@ -728,7 +728,13 @@ export function ChipPicker({
             type="search"
             className="lb-select-search"
             value={query}
-            onChange={(e) => typed(e.target.value)}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                commit();
+              }
+            }}
             placeholder={t('form.select.search')}
             aria-label={t('form.select.search')}
             autoComplete="off"
@@ -740,7 +746,10 @@ export function ChipPicker({
               aria-label={addLabel}
               value=""
               onChange={(e) => {
-                if (e.target.value) onChange([...values, e.target.value]);
+                if (e.target.value) {
+                  onChange([...values, e.target.value]);
+                  setQuery('');
+                }
               }}
             >
               <option value="">+ {addLabel}</option>
