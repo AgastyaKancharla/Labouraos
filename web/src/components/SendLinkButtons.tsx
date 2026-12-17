@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import type { MessageKey } from '../i18n/en';
 import { isApiError } from '../lib/api/errors';
@@ -31,6 +31,19 @@ export function sentResultKey(pressed: SendChannel, res: unknown): MessageKey {
   return 'send.result.whatsapp';
 }
 
+/** Owner, 17 Dec 2026: after a link is sent the buttons rest for 1 minute, with a countdown, then it can be sent again. */
+export const RESEND_WAIT_MS = 60_000;
+
+/** Seconds left before the link can be sent again (0 when it can). */
+export function resendSecondsLeft(sentAt: number | null, nowMs: number): number {
+  return sentAt === null ? 0 : Math.max(0, Math.ceil((sentAt + RESEND_WAIT_MS - nowMs) / 1000));
+}
+
+/** "0:45" for 45 seconds. */
+export function waitClock(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
 export function SendLinkButtons({
   run,
   onSent,
@@ -50,6 +63,19 @@ export function SendLinkButtons({
   const [busy, setBusy] = useState<SendChannel | null>(null);
   const [result, setResult] = useState<{ key: MessageKey; ok: boolean } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const left = resendSecondsLeft(sentAt, nowMs);
+  useEffect(() => {
+    if (sentAt === null) return;
+    const id = setInterval(() => {
+      const now = Date.now();
+      setNowMs(now);
+      if (resendSecondsLeft(sentAt, now) === 0) clearInterval(id);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [sentAt]);
+  const resting = left > 0;
 
   const send = async (channel: SendChannel) => {
     setBusy(channel);
@@ -59,6 +85,11 @@ export function SendLinkButtons({
       const res = await run(channel);
       const key = sentResultKey(channel, res);
       setResult({ key, ok: key !== 'send.result.none' });
+      if (key !== 'send.result.none') {
+        const now = Date.now();
+        setSentAt(now);
+        setNowMs(now);
+      }
       onSent?.(res, channel);
     } catch (e) {
       setError(isApiError(e) ? e.message : t('error.server'));
@@ -71,16 +102,21 @@ export function SendLinkButtons({
     <div className="lb-send" data-testid={testId ?? 'send-link-buttons'}>
       {label && <span className="lbl">{label}</span>}
       <div className="lb-send__row">
-        <Button variant="primary" onClick={() => void send('whatsapp')} loading={busy === 'whatsapp'} disabled={disabled || busy !== null}>
+        <Button variant="primary" onClick={() => void send('whatsapp')} loading={busy === 'whatsapp'} disabled={disabled || busy !== null || resting}>
           {t('send.onWhatsApp')}
         </Button>
-        <button type="button" className="lb-send__sms" onClick={() => void send('sms')} disabled={disabled || busy !== null} aria-busy={busy === 'sms' || undefined}>
+        <button type="button" className="lb-send__sms" onClick={() => void send('sms')} disabled={disabled || busy !== null || resting} aria-busy={busy === 'sms' || undefined}>
           {t('send.bySms')}
         </button>
       </div>
       {result && (
         <span className={result.ok ? 'sub lb-send__result' : 'vno lb-send__result'} role="status" data-testid="send-result">
           {t(result.key)}
+        </span>
+      )}
+      {resting && (
+        <span className="sub lb-send__wait" data-testid="send-wait">
+          {t('send.again', { time: waitClock(left) })}
         </span>
       )}
       {error && (

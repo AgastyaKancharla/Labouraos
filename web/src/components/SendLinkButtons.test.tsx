@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { cleanup, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { mockApi, renderScreen, signInAs } from '../test/utils';
@@ -22,11 +22,16 @@ describe('Send on WhatsApp, with a small Send by SMS', () => {
     signInAs('call_agent');
     renderScreen(<SendLinkButtons label="Resend registration link" run={run} />, { portal: 'call-agent', path: '/call-agent' });
     expect(screen.getByText('Resend registration link')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
-    expect(await screen.findByTestId('send-result')).toHaveTextContent('Sent on WhatsApp.');
     await user.click(screen.getByRole('button', { name: 'Send by SMS' }));
     await waitFor(() => expect(run).toHaveBeenLastCalledWith('sms'));
     expect(await screen.findByText('Sent by SMS.')).toBeInTheDocument();
+    // Owner, 17 Dec 2026: then both buttons rest for a minute.
+    expect(screen.getByRole('button', { name: 'Send on WhatsApp' })).toBeDisabled();
+    cleanup();
+    renderScreen(<SendLinkButtons label="Resend registration link" run={run} />, { portal: 'call-agent', path: '/call-agent' });
+    await user.click(screen.getByRole('button', { name: 'Send on WhatsApp' }));
+    await waitFor(() => expect(run).toHaveBeenLastCalledWith('whatsapp'));
+    expect(await screen.findByTestId('send-result')).toHaveTextContent('Sent on WhatsApp.');
   });
 
   it('staff code screens offer "Send by SMS" with Resend after 30 seconds, on the same request', async () => {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useI18n } from '@/i18n';
 import { colors, fonts, touch } from '@/theme';
@@ -26,6 +26,14 @@ export function sentResultKey(pressed: SendChannel, res: unknown): ResultKey {
   return 'send.result.none';
 }
 
+/** Owner, 17 Dec 2026: after a link is sent the buttons rest for 1 minute, with a countdown, then it can be sent again. */
+export const RESEND_WAIT_MS = 60_000;
+
+/** Seconds left before the link can be sent again (0 when it can). */
+export function resendSecondsLeft(sentAt: number | null, nowMs: number): number {
+  return sentAt === null ? 0 : Math.max(0, Math.ceil((sentAt + RESEND_WAIT_MS - nowMs) / 1000));
+}
+
 export function SendLinkButtons({
   run,
   onSent,
@@ -47,6 +55,20 @@ export function SendLinkButtons({
   const [busy, setBusy] = useState<SendChannel | null>(null);
   const [result, setResult] = useState<ResultKey | null>(null);
   const [failed, setFailed] = useState(false);
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const left = resendSecondsLeft(sentAt, nowMs);
+  useEffect(() => {
+    if (sentAt === null) return;
+    const id = setInterval(() => {
+      const now = Date.now();
+      setNowMs(now);
+      if (resendSecondsLeft(sentAt, now) === 0) clearInterval(id);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [sentAt]);
+  const resting = left > 0;
+  const off = !!(disabled || busy !== null || resting);
 
   async function send(channel: SendChannel) {
     setBusy(channel);
@@ -54,7 +76,13 @@ export function SendLinkButtons({
     setFailed(false);
     try {
       const res = await run(channel);
-      setResult(sentResultKey(channel, res));
+      const key = sentResultKey(channel, res);
+      setResult(key);
+      if (key !== 'send.result.none') {
+        const now = Date.now();
+        setSentAt(now);
+        setNowMs(now);
+      }
       onSent?.(res, channel);
     } catch (e) {
       if (onError) onError(e);
@@ -67,14 +95,14 @@ export function SendLinkButtons({
   return (
     <View style={styles.box} testID={testID}>
       {label ? <Text variant="label">{label}</Text> : null}
-      <Button label={t('send.onWhatsApp')} loading={busy === 'whatsapp'} disabled={disabled || busy !== null} onPress={() => void send('whatsapp')} testID={`${testID}-whatsapp`} />
+      <Button label={t('send.onWhatsApp')} loading={busy === 'whatsapp'} disabled={off} onPress={() => void send('whatsapp')} testID={`${testID}-whatsapp`} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('send.bySms')}
-        accessibilityState={{ disabled: !!(disabled || busy !== null), busy: busy === 'sms' }}
-        disabled={disabled || busy !== null}
+        accessibilityState={{ disabled: off, busy: busy === 'sms' }}
+        disabled={off}
         onPress={() => void send('sms')}
-        style={({ pressed }) => [styles.sms, pressed ? styles.pressed : null, disabled ? styles.disabled : null]}
+        style={({ pressed }) => [styles.sms, pressed ? styles.pressed : null, off ? styles.disabled : null]}
         testID={`${testID}-sms`}
       >
         <Text style={styles.smsText}>{t('send.bySms')}</Text>
@@ -82,6 +110,11 @@ export function SendLinkButtons({
       {result ? (
         <Text variant="muted" testID={`${testID}-result`}>
           {t(result)}
+        </Text>
+      ) : null}
+      {resting ? (
+        <Text variant="muted" testID={`${testID}-wait`}>
+          {t('send.again', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })}
         </Text>
       ) : null}
       {failed ? (
