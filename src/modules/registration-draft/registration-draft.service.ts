@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { OtpService } from '../../common/otp/otp.service';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -72,8 +72,12 @@ export class RegistrationDraftService {
    * only) marks the number checked when that code was verified for it; a draft
    * keeps that check while the number stays the same, and loses it when the
    * number changes.
+   *
+   * `createOnly` (owner, 17 Dec 2026: a waiting draft is kept when a new registration starts): the first save of a new
+   * form only creates the draft; when one is already waiting it answers 409 `draft_exists` and changes nothing, so a
+   * new form (or a prefill) can never replace a draft saved earlier, from this browser or another one.
    */
-  async save(staffId: string, body: { kind?: unknown; data?: unknown; name?: unknown; mobile?: unknown; otpRequestId?: unknown }): Promise<DraftView> {
+  async save(staffId: string, body: { kind?: unknown; data?: unknown; name?: unknown; mobile?: unknown; otpRequestId?: unknown; createOnly?: unknown }): Promise<DraftView> {
     if (!isDraftKind(body?.kind)) throw new BadRequestException('kind must be job_seeker, business or referral');
     const kind = body.kind;
     if (!body.data || typeof body.data !== 'object' || Array.isArray(body.data)) throw new BadRequestException('data must be the form');
@@ -92,6 +96,17 @@ export class RegistrationDraftService {
     } else if (phone && existing && draftCheckHolds(existing, phone, now)) {
       verifiedPhone = existing.verifiedPhone;
       verifiedAt = existing.verifiedAt;
+    }
+    const draftExists = () => new ConflictException({ statusCode: 409, code: 'draft_exists', message: 'An unfinished registration is waiting. It is kept; this form is not saved over it.' });
+    if (body.createOnly === true) {
+      if (existing) throw draftExists();
+      try {
+        const created = await this.prisma.registrationDraft.create({ data: { staffId, kind, name, phone, verifiedPhone, verifiedAt, data } });
+        return this.view(created);
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw draftExists();
+        throw e;
+      }
     }
     const row = await this.prisma.registrationDraft.upsert({
       where: { staffId_kind: { staffId, kind } },

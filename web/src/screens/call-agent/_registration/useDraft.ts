@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '../../../auth/AuthProvider';
 
 /**
@@ -107,9 +107,13 @@ export function newFormKey(key: string): string {
 
 /**
  * Resume, or a prefill from WhatsApp or the call list: the form opens with that copy on its next visit.
- * `which` is 'draft' for the waiting draft, 'new' for a new form's copy (a prefill while an older draft waits).
+ * 'draft': the waiting draft itself (Resume; its saves replace it). 'seed': a prefill in the main copy whose first
+ * save only creates the draft (a draft waiting on the server, even from another browser, is never replaced).
+ * 'new': a new form's copy beside a waiting draft.
  */
-export function openOnNextVisit(form: string, staffId: string | undefined, which: 'draft' | 'new') {
+export type OpenWhich = 'draft' | 'seed' | 'new';
+
+export function openOnNextVisit(form: string, staffId: string | undefined, which: OpenWhich) {
   try {
     tabStorage()?.setItem(openKey(form, staffId), which);
   } catch {
@@ -117,10 +121,10 @@ export function openOnNextVisit(form: string, staffId: string | undefined, which
   }
 }
 
-function readOpen(form: string, staffId: string | undefined): 'draft' | 'new' | null {
+function readOpen(form: string, staffId: string | undefined): OpenWhich | null {
   try {
     const v = tabStorage()?.getItem(openKey(form, staffId));
-    return v === 'draft' || v === 'new' ? v : null;
+    return v === 'draft' || v === 'seed' || v === 'new' ? v : null;
   } catch {
     return null;
   }
@@ -152,12 +156,17 @@ interface Opened<T> {
   restored: boolean;
   /** True while a fresh form could still find out that an older draft is waiting on the server. */
   undecided: boolean;
+  /**
+   * The form is in the main copy but does not own a server draft yet: its first server save only creates one, and the
+   * server answers "a draft is waiting" (409) instead of replacing it — then the form moves beside it.
+   */
+  createFirst: boolean;
 }
 
 /**
- * `useDraft('job-seeker', empty)` → `[value, setValue, { restored, discard, clear, beside, undecided }]`.
- * Saving is debounced by 400 ms; `clear()` after a successful save. `beside` is true when this is a new form typed
- * while an older draft waits: it is kept only in this browser and must not replace or remove the waiting draft.
+ * `useDraft('job-seeker', empty)` → `[value, setValue, { restored, discard, clear, beside, undecided, createFirst,
+ * markOwned, moveBeside }]`. Saving is debounced by 400 ms; `clear()` after a successful save. `beside` is true when this
+ * is a new form typed while an older draft waits: it is kept only in this browser and must not replace or remove it.
  */
 export function useDraft<T extends object>(form: string, empty: T, opts: DraftOptions = {}) {
   const { session } = useAuth();
@@ -165,24 +174,23 @@ export function useDraft<T extends object>(form: string, empty: T, opts: DraftOp
   const mainKey = draftKey(form, staffId);
   const disabled = Boolean(opts.disabled);
   const [opened, setOpened] = useState<Opened<T>>(() => {
-    if (disabled) return { key: mainKey, value: empty, restored: false, undecided: false };
+    if (disabled) return { key: mainKey, value: empty, restored: false, undecided: false, createFirst: false };
     const open = opts.newUnlessResumed ? readOpen(form, staffId) : null;
     if (!opts.newUnlessResumed || open) {
       // As before (other forms), or Resume / a prefill / this form reloaded in the tab: open that copy.
       const key = open === 'new' ? newFormKey(mainKey) : mainKey;
       const saved = readDraft<T>(key);
-      return { key, value: saved ? { ...empty, ...saved } : empty, restored: Boolean(saved), undecided: false };
+      return { key, value: saved ? { ...empty, ...saved } : empty, restored: Boolean(saved), undecided: false, createFirst: open === 'seed' };
     }
     // New registration: an empty form. A waiting draft stays as it is; the new form is kept beside it.
     clearDraft(newFormKey(mainKey));
-    if (readDraft(mainKey) || opts.otherDraftExists) return { key: newFormKey(mainKey), value: empty, restored: false, undecided: false };
-    return { key: mainKey, value: empty, restored: false, undecided: opts.otherDraftExists === undefined };
+    if (readDraft(mainKey) || opts.otherDraftExists) return { key: newFormKey(mainKey), value: empty, restored: false, undecided: false, createFirst: false };
+    return { key: mainKey, value: empty, restored: false, undecided: opts.otherDraftExists === undefined, createFirst: true };
   });
   const [value, setValue] = useState<T>(opened.value);
   const [restored, setRestored] = useState(opened.restored);
   const key = opened.key;
   const beside = key !== mainKey;
-  const firstRender = useRef(true);
 
   // The server answered that an older draft waits: this fresh form moves beside it before anything is saved over it.
   useEffect(() => {
@@ -194,19 +202,19 @@ export function useDraft<T extends object>(form: string, empty: T, opts: DraftOp
   // form (any other screen, New registration again) forgets it, so the next visit is a new form.
   useEffect(() => {
     if (disabled || !opts.newUnlessResumed) return;
-    openOnNextVisit(form, staffId, beside ? 'new' : 'draft');
+    openOnNextVisit(form, staffId, beside ? 'new' : opened.createFirst ? 'seed' : 'draft');
     return () => forgetOpen(form, staffId);
-  }, [disabled, opts.newUnlessResumed, form, staffId, beside]);
+  }, [disabled, opts.newUnlessResumed, form, staffId, beside, opened.createFirst]);
 
+  // Saves whenever the form differs from how it opened (typing while the waiting-draft check ran is kept too, review on
+  // #461), into the copy being edited.
+  const initialValue = opened.value;
   useEffect(() => {
     if (disabled || opened.undecided) return;
-    if (firstRender.current) {
-      firstRender.current = false;
-      return;
-    }
+    if (value === initialValue) return;
     const id = setTimeout(() => writeDraft(key, value), 400);
     return () => clearTimeout(id);
-  }, [value, key, disabled, opened.undecided]);
+  }, [value, key, disabled, opened.undecided, initialValue]);
 
   return [
     value,
@@ -215,6 +223,19 @@ export function useDraft<T extends object>(form: string, empty: T, opts: DraftOp
       restored,
       beside,
       undecided: opened.undecided,
+      createFirst: opened.createFirst,
+      /** The first server save created the draft: from now on this form's saves replace it. */
+      markOwned: () => setOpened((o) => (o.createFirst ? { ...o, createFirst: false } : o)),
+      /** The server said a draft is already waiting: keep this form beside it (in this browser) and leave that one. */
+      moveBeside: () => {
+        setOpened((o) => ({ ...o, key: newFormKey(mainKey), createFirst: false, undecided: false }));
+        setValue((v) => {
+          writeDraft(newFormKey(mainKey), v);
+          // The main copy in this browser held this form, not the waiting draft: Resume fills it from the server.
+          clearDraft(mainKey);
+          return v;
+        });
+      },
       discard: () => {
         clearDraft(key);
         setRestored(false);

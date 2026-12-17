@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api } from '../../../lib/api/client';
+import { isApiError } from '../../../lib/api/errors';
 import { usePortal } from '../../../portals/PortalContext';
 import { clearDraft, draftKey, openOnNextVisit, writeDraft } from './useDraft';
 import type { MobileState } from './kit';
@@ -34,7 +35,7 @@ export const draftsKey = ['registration-drafts'] as const;
 
 export const draftsApi = {
   mine: () => api.get<{ drafts: ServerDraft[] }>('/registration-drafts'),
-  save: (body: { kind: DraftKind; data: unknown; name: string | null; mobile: string | null; otpRequestId?: string | null }) =>
+  save: (body: { kind: DraftKind; data: unknown; name: string | null; mobile: string | null; otpRequestId?: string | null; createOnly?: boolean }) =>
     api.put<ServerDraft>('/registration-drafts', body),
   discard: (kind: DraftKind) => api.delete<{ deleted: number }>('/registration-drafts', { query: { kind } }),
 };
@@ -101,12 +102,25 @@ export function useConsoleDrafts(): boolean {
  * id travels only while the code is fresh, so the server can mark the number
  * checked for this draft; a changed number loses that.
  */
-export function useServerDraftSync(kind: DraftKind, form: object, mobile: MobileState, name: string, opts: { disabled?: boolean } = {}) {
+export function useServerDraftSync(
+  kind: DraftKind,
+  form: object,
+  mobile: MobileState,
+  name: string,
+  opts: {
+    disabled?: boolean;
+    /** The first save only creates the draft (owner, 17 Dec 2026): a waiting one is never replaced. */
+    createFirst?: boolean;
+    /** The create-only save worked: this form owns the draft now. */
+    onCreated?: () => void;
+    /** The server answered that a draft is already waiting (409 draft_exists). */
+    onExists?: () => void;
+  } = {},
+) {
   const enabled = useConsoleDrafts() && !opts.disabled;
   const { session } = useAuth();
   const staffId = session?.staff.id;
   const queryClient = useQueryClient();
-  const first = useRef(true);
   // 29 Nov (browser test): Discard empties the form, and that change used to be autosaved — an
   // empty "Unfinished registration" came back on Home. forget(resetTo) names what the form is
   // reset to; nothing is saved while the form (and mobile) still equal it. Comparing with the
@@ -116,13 +130,18 @@ export function useServerDraftSync(kind: DraftKind, form: object, mobile: Mobile
   const formKey = `${payload}|${mobile.mobile}`;
   const latestKey = useRef(formKey);
   latestKey.current = formKey;
+  // Nothing is saved while the form is as it opened (a resumed draft is not saved back unchanged); anything typed before
+  // saving was allowed is saved as soon as it is (review on #461).
+  const openedKey = useRef(formKey);
   const skipKey = useRef<string | null>(null);
+  const createFirst = Boolean(opts.createFirst);
+  const onCreated = useRef(opts.onCreated);
+  onCreated.current = opts.onCreated;
+  const onExists = useRef(opts.onExists);
+  onExists.current = opts.onExists;
   useEffect(() => {
     if (!enabled) return;
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (formKey === openedKey.current) return;
     if (skipKey.current !== null) {
       if (skipKey.current === formKey) return;
       skipKey.current = null;
@@ -137,12 +156,18 @@ export function useServerDraftSync(kind: DraftKind, form: object, mobile: Mobile
           mobile: mobile.mobile || null,
           // A number proved without a code (NO_CODE_PROOF) has no code request to keep with the draft.
           otpRequestId: mobile.requestId && !mobile.proof && !mobile.requestId.startsWith('draft:') ? mobile.requestId : null,
+          ...(createFirst ? { createOnly: true } : {}),
         })
-        .then(() => queryClient.invalidateQueries({ queryKey: draftsKey }))
-        .catch(() => undefined);
+        .then(() => {
+          if (createFirst) onCreated.current?.();
+          return queryClient.invalidateQueries({ queryKey: draftsKey });
+        })
+        .catch((e: unknown) => {
+          if (createFirst && isApiError(e) && e.status === 409) onExists.current?.();
+        });
     }, 800);
     return () => clearTimeout(id);
-  }, [enabled, kind, payload, formKey, name, mobile.mobile, mobile.requestId, mobile.proof, staffId, queryClient]);
+  }, [enabled, kind, payload, formKey, name, mobile.mobile, mobile.requestId, mobile.proof, staffId, queryClient, createFirst]);
 
   return {
     /**

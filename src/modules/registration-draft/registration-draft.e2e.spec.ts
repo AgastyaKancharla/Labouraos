@@ -81,6 +81,19 @@ describe('Unfinished registrations (call agent drafts)', () => {
     await http().put('/registration-drafts').set('Authorization', as(mine)).send({ kind: 'vacancy', data: {} }).expect(400);
   });
 
+  it('owner, 17 Dec 2026: a create-only save never replaces a waiting draft (409 draft_exists); without one it creates it', async () => {
+    const agent = await make('call_agent');
+    const put = (body: Record<string, unknown>) => http().put('/registration-drafts').set('Authorization', as(agent)).send({ kind: 'business', ...body });
+    await put({ data: { boardName: 'Sri Sai' }, name: 'Sri Sai', createOnly: true }).expect(200);
+    const refused = await put({ data: { boardName: 'New shop' }, name: 'New shop', createOnly: true }).expect(409);
+    expect(refused.body.code).toBe('draft_exists');
+    const kept = await prisma.registrationDraft.findFirstOrThrow({ where: { staffId: agent.id, kind: 'business' } });
+    expect(kept.name).toBe('Sri Sai');
+    // The form that owns the draft keeps saving over it as before.
+    await put({ data: { boardName: 'Sri Sai Hotel' }, name: 'Sri Sai Hotel' }).expect(200);
+    expect((await prisma.registrationDraft.findFirstOrThrow({ where: { staffId: agent.id, kind: 'business' } })).name).toBe('Sri Sai Hotel');
+  });
+
   it('keeps the OTP check for the draft; a changed number must be checked again', async () => {
     const agent = await make('call_agent');
     const phone = phoneFor();

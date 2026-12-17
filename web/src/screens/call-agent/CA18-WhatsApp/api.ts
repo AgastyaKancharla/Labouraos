@@ -212,7 +212,8 @@ export function seedRegistrationDraft(form: 'job-seeker' | 'business' | 'referra
     openOnNextVisit(form, staffId, 'new');
   } else {
     writeDraft(main, values);
-    openOnNextVisit(form, staffId, 'draft');
+    // Its first save only creates the draft: one waiting on the server (another browser) is never replaced (review on #461).
+    openOnNextVisit(form, staffId, 'seed');
   }
   return true;
 }

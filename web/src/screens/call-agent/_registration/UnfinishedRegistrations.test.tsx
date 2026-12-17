@@ -182,4 +182,35 @@ describe('Unfinished registrations in the call agent console (21 Nov)', () => {
     expect(name).toHaveValue('Ravi');
     expect(api.calls('PUT /registration-drafts')).toHaveLength(0);
   });
+
+  it('review on #461: when the waiting-draft check fails, the first save only creates; 409 keeps the waiting draft and the form moves aside', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({
+      ...base,
+      'GET /registration-drafts': { status: 500, body: { statusCode: 500, message: 'down' } },
+      'PUT /registration-drafts': { status: 409, body: { statusCode: 409, code: 'draft_exists', message: 'An unfinished registration is waiting.' } },
+    });
+    signInAs('call_agent');
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    await user.type(await screen.findByLabelText(/^Full name/), 'Ravi');
+    await waitFor(() => expect(api.calls('PUT /registration-drafts').length).toBe(1), { timeout: 3000 });
+    expect(api.calls('PUT /registration-drafts')[0]!.body).toMatchObject({ createOnly: true, name: 'Ravi' });
+    await user.type(screen.getByLabelText(/^Full name/), ' Kumar');
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(api.calls('PUT /registration-drafts')).toHaveLength(1);
+    expect(JSON.parse(localStorage.getItem('laboura.draft.job-seeker.staff-ca.new')!)).toMatchObject({ name: 'Ravi Kumar' });
+  });
+
+  it('review on #461: a new form with no waiting draft creates it once, then saves over its own draft', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({ ...base, 'GET /registration-drafts': { drafts: [] }, 'PUT /registration-drafts': serverDraft({ phoneVerified: false }) });
+    signInAs('call_agent');
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    await user.type(await screen.findByLabelText(/^Full name/), 'Ravi');
+    await waitFor(() => expect(api.calls('PUT /registration-drafts').length).toBe(1), { timeout: 3000 });
+    expect(api.calls('PUT /registration-drafts')[0]!.body).toMatchObject({ createOnly: true });
+    await user.type(screen.getByLabelText(/^Full name/), ' K');
+    await waitFor(() => expect(api.calls('PUT /registration-drafts').length).toBe(2), { timeout: 3000 });
+    expect(api.calls('PUT /registration-drafts')[1]!.body).not.toHaveProperty('createOnly');
+  });
 });
