@@ -215,7 +215,8 @@ describe('Laboura Field shop visits: proof, outcomes, Team Lead checks, Home/Map
       .send({ outcome: 'owner_not_there', shopName: 'Lakshmi Tiffins', spokeTo: 'staff', contactPhone: '9900054321', revisitOn: TODAY, note: 'after Deepavali' })
       .expect(201);
     expect(saved.body).toMatchObject({ outcome: 'owner_not_there', revisitOn: TODAY, durationSeconds: 60 });
-    expect(saved.body.contactPhone).toBe('******4321');
+    expect(saved.body.contactPhone).toMatch(/4321$/);
+    expect(saved.body.contactPhone).not.toMatch(/^\*/); // whole number (owner, 17 Dec 2026)
     expect(await prisma.reviewFlag.findFirst({ where: { kind: 'visit_short', subjectId: id } })).not.toBeNull();
 
     const home = await request(app.getHttpServer()).get('/field-work/home').set(auth).expect(200);
@@ -342,7 +343,7 @@ describe('Laboura Field shop visits: proof, outcomes, Team Lead checks, Home/Map
     // FA08: full details for the account agent (number masked), not for another agent.
     const mine = await request(app.getHttpServer()).get(`/field-work/businesses/${created.body.code}`).set(auth).expect(200);
     expect(mine.body).toMatchObject({ isMine: true, name: 'Sri Krishna Hotel' });
-    expect(mine.body.contact.phone).toMatch(/^\*{6}\d{4}$/);
+    expect(mine.body.contact.phone).toMatch(/^\+?\d{10,12}$/); // whole number (owner, 17 Dec 2026)
     expect(mine.body.visits[0]).toMatchObject({ outcome: 'onboarded', hasBoardPhoto: true, hasSelfie: true, durationSeconds: 14 * 60 });
     const theirs = await request(app.getHttpServer())
       .get(`/field-work/businesses/${created.body.id}`)
