@@ -5,6 +5,7 @@ import { formatINR } from '../../../lib/format/money';
 import { journeyApi, type JourneyState, type JourneyVacancy } from '../shared/api';
 import { dateTimeLabel, dayLabel, rupeeRange, shiftText } from '../shared/format';
 import { PageGateWall } from '../shared/pageGate';
+import { FirstHirePlanPicker } from '../shared/FirstHirePlanPicker';
 import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row, UpiQr, Warn } from '../shared/ui';
 import { UpiAppButtons } from '../shared/UpiApps';
 import { SmallBusinessSteps } from './SmallBusinessSteps';
@@ -223,9 +224,22 @@ function PayStep({ token, refetch }: { token: string; refetch: () => void }) {
   if (pay.isLoading) return <Muted>{t('pub.journey.pay.loading')}</Muted>;
   if (pay.error || !pay.data) return <LinkProblem error={pay.error} onRetry={() => void pay.refetch()} />;
   const p = pay.data;
+  const picker = p.choice ? (
+    <FirstHirePlanPicker
+      choice={p.choice}
+      onChoose={async (plan) => {
+        await journeyApi.choosePlan(token, plan);
+        await pay.refetch();
+      }}
+    />
+  ) : null;
+  // Owner, 18 Dec 2026: he picks ₹499 or the percentage first; the pay link shows only after that.
+  if (!p.paid && p.choice && !p.choice.chosen) return picker;
   if (p.paid || !p.upiUri || p.amountPaise === undefined) return <Muted>{t('pub.journey.pay.waiting')}</Muted>;
   const amount = formatINR(p.amountPaise);
   return (
+    <>
+    {picker}
     <div className="card" data-testid="journey-pay">
       <strong>{t('pub.journey.pay', { amount })}</strong>
       <Muted>{t('pub.journey.pay.intro', { amount })}</Muted>
@@ -239,5 +253,6 @@ function PayStep({ token, refetch }: { token: string; refetch: () => void }) {
       )}
       <Muted>{t('pub.journey.pay.waiting')}</Muted>
     </div>
+    </>
   );
 }
