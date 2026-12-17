@@ -22,14 +22,14 @@ class TestClock extends AttendanceClock {
 }
 
 describe('After-call work hold', () => {
-  it('afterCallEndsAt: always 1 minute (owner, 17 Dec 2026); a "form still open" sign no longer keeps it longer', () => {
+  it('afterCallEndsAt: always 30 seconds (owner, 18 Dec 2026); a "form still open" sign no longer keeps it longer', () => {
     const start = new Date('2026-12-10T04:00:00.000Z');
     const plus = (ms: number) => new Date(start.getTime() + ms);
-    expect(afterCallEndsAt(start, null)).toEqual(plus(60_000));
-    expect(afterCallEndsAt(start, plus(30_000))).toEqual(plus(60_000));
-    expect(afterCallEndsAt(start, plus(90_000))).toEqual(plus(60_000));
-    expect(afterCallEndsAt(start, plus(9 * 60_000))).toEqual(plus(60_000));
-    expect(afterCallEndsAt(start, plus(-60_000))).toEqual(plus(60_000));
+    expect(afterCallEndsAt(start, null)).toEqual(plus(30_000));
+    expect(afterCallEndsAt(start, plus(10_000))).toEqual(plus(30_000));
+    expect(afterCallEndsAt(start, plus(90_000))).toEqual(plus(30_000));
+    expect(afterCallEndsAt(start, plus(9 * 60_000))).toEqual(plus(30_000));
+    expect(afterCallEndsAt(start, plus(-60_000))).toEqual(plus(30_000));
   });
 
   describe('through the API', () => {
@@ -77,7 +77,7 @@ describe('After-call work hold', () => {
       await app.close();
     });
 
-    it('owner, 17 Dec 2026: After-call work ends after 1 minute even while the form says it is still open', async () => {
+    it('owner, 18 Dec 2026: After-call work ends after 30 seconds even while the form says it is still open', async () => {
       at('2026-12-10T04:00:00.000Z');
       const agent = await make('call_agent', 'HOLD');
       const token = tokenFor(agent);
@@ -87,10 +87,10 @@ describe('After-call work hold', () => {
       at('2026-12-10T04:06:00.000Z');
       await attendance.onCallEnded(agent.id);
       expect(await statusOf(agent)).toBe('after_call_notes');
-      at('2026-12-10T04:06:30.000Z');
+      at('2026-12-10T04:06:20.000Z');
       await post(token, '/attendance/after-call-hold').expect(201);
       expect(await statusOf(agent)).toBe('after_call_notes');
-      at('2026-12-10T04:07:01.000Z');
+      at('2026-12-10T04:06:31.000Z');
       expect(await statusOf(agent)).toBe('available');
       // Nothing to hold any more.
       expect((await post(token, '/attendance/after-call-hold').expect(201)).body).toEqual({ held: false });

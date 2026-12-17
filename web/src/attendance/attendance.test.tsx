@@ -38,9 +38,9 @@ describe('attendance statuses and clocks', () => {
     const over = chipText(t, 'agent', onBreakToday('11:10'), 'short_break', new Date(istAt('11:30')).getTime());
     expect(over).toMatchObject({ text: 'Short break · 05:00 over', over: true, dot: '#BB232B' });
     expect(chipText(t, 'agent', notStartedToday(), null, now).text).toBe('Not logged in');
-    // Owner, 16 Dec 2026: After-call work is 1 minute and the chip counts it down, never "over".
+    // Owner, 18 Dec 2026: After-call work is 30 seconds and the chip counts it down, never "over".
     const after = openToday({ status: 'after_call_notes', statusSince: istAt('11:30') });
-    expect(chipText(t, 'agent', after, 'after_call_notes', now + 15_000)).toMatchObject({ text: 'After-call work · 00:45 left', over: false });
+    expect(chipText(t, 'agent', after, 'after_call_notes', now + 15_000)).toMatchObject({ text: 'After-call work · 00:15 left', over: false });
     expect(chipText(t, 'agent', after, 'after_call_notes', now + 90_000)).toMatchObject({ text: 'After-call work · 00:00 left', over: false });
     expect(chipText(t, 'office', openToday({ status: 'one_to_one', statusSince: istAt('11:00') }), 'one_to_one', now).text).toBe('One-to-one · 11:00');
   });
