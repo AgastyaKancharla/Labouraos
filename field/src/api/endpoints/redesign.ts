@@ -311,7 +311,7 @@ export interface MyBusinessRow {
 
 export type VacancyNextStep =
   | { kind: 'send_to_owner'; missing: string[]; needsMinimumWageTick: boolean; legalMinimumPaise: number | null }
-  | { kind: 'enter_code'; linkSentAt: string | null; linkExpiresAt: string | null; sentToLast4: string | null }
+  | { kind: 'enter_code'; linkSentAt: string | null; linkExpiresAt: string | null; sentToLast4: string | null; sentToPhone?: string | null }
   | { kind: 'show_candidates'; shown: number }
   /** One link: the owner confirms this vacancy on his link. */
   | { kind: 'on_owner_link'; ownerIsOn: string }
@@ -334,6 +334,7 @@ export interface PageVacancy {
   belowLegalMinimum?: boolean;
   contactName: string | null;
   contactPhoneLast4: string | null;
+  contactPhone?: string | null;
   nextStep: VacancyNextStep;
 }
 
@@ -345,6 +346,7 @@ export interface AgreementChecklist {
   linkExpiresAt?: string | null;
   linkOpenedAt?: string | null;
   sentToLast4?: string | null;
+  sentToPhone?: string | null;
   canResend?: boolean;
   resendAvailableAt?: string | null;
   /** 3 Dec: signed, but not today's version; the owner can sign the newer one. */
@@ -394,7 +396,7 @@ export interface BusinessPage {
   nextStep: BusinessNextStep;
   /** One link for the whole onboarding (null when the agent cannot act). */
   journey?: { active: boolean; done: boolean; current: string; index: number; total: number; ownerIsOn: string; canResend: boolean; linkState: 'not_sent' | 'live' | 'expired' } | null;
-  contact: { name: string | null; role: string | null; phoneLast4: string | null; language: string | null } | null;
+  contact: { name: string | null; role: string | null; phoneLast4: string | null; phone?: string | null; language: string | null } | null;
   checklist: {
     registered: { done: boolean; at?: string | null };
     ownerPhoneVerified: { done: boolean };
@@ -446,6 +448,7 @@ export interface AgreementStatus {
   linkExpiresAt: string | null;
   linkOpenedAt: string | null;
   sentToLast4: string | null;
+  sentToPhone?: string | null;
   canResend: boolean;
   resendAvailableAt: string | null;
   canShowCandidates: boolean;
@@ -459,6 +462,7 @@ export interface MyJobSeekerRow {
   code: string;
   name: string;
   phoneLast4: string | null;
+  phone?: string | null;
   status: string;
   registeredAt: string;
   stage: 'registered' | 'link_sent' | 'consent_given' | 'paid' | 'id_checked' | 'interviewing' | 'placed' | 'inactive';
@@ -486,7 +490,7 @@ export interface SubmittedVacancy {
   id: string;
   code: string;
   status: string;
-  confirmation?: { otpRequestId: string; sentToLast4: string; contactName: string | null; resendAvailableAt?: string; resendsLeft?: number } | { error: string } | null;
+  confirmation?: { otpRequestId: string; sentToLast4: string; sentToPhone?: string | null; contactName: string | null; resendAvailableAt?: string; resendsLeft?: number } | { error: string } | null;
 }
 
 /** Referral partner registration (docs/api/field-redesign.md §5, POST /referrals). */
@@ -535,7 +539,7 @@ export const redesignApi = (api: ApiClient) => ({
   /** The agreement link, in English (rev 193). */
   /** Rev 211: WhatsApp first (SMS as backup), or `channel: 'sms'` ("Send by SMS"); `sentBy` says which carried it. */
   resendAgreement: (ref: string, channel?: 'whatsapp' | 'sms') =>
-    api.post<{ success: boolean; linkSentAt: string; linkExpiresAt: string; sentToLast4: string; sentBy?: 'whatsapp' | 'sms' | null }>(
+    api.post<{ success: boolean; linkSentAt: string; linkExpiresAt: string; sentToLast4: string; sentToPhone?: string | null; sentBy?: 'whatsapp' | 'sms' | null }>(
       `/field-work/businesses/${enc(ref)}/agreement-link`,
       channel ? { channel } : {},
     ),

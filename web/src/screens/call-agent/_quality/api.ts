@@ -153,6 +153,7 @@ export interface AuditDetail {
     callType: string | null;
     with: string | null;
     phoneLast4: string | null;
+    phone?: string | null;
     durationSec: number | null;
     outcome: string | null;
     note: string | null;

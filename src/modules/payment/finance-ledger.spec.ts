@@ -258,7 +258,7 @@ describe('Phase 6 Task 3: Finance Ledger View', () => {
       expect(activationPmt.jobSeeker.code).toBe(`JS-FL-${timestamp}`);
 
       // PII MUST BE MASKED FOR FINANCE
-      expect(activationPmt.jobSeeker.phone).toBe('********');
+      expect(activationPmt.jobSeeker.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
       if (activationPmt.jobSeeker.kycReference) {
         expect(activationPmt.jobSeeker.kycReference).toBe('********');
       }
@@ -275,7 +275,7 @@ describe('Phase 6 Task 3: Finance Ledger View', () => {
       expect(res.body.amount).toBe(49900);
 
       // PII masked
-      expect(res.body.jobSeeker.phone).toBe('********');
+      expect(res.body.jobSeeker.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
       if (res.body.jobSeeker.kycReference) {
         expect(res.body.jobSeeker.kycReference).toBe('********');
       }

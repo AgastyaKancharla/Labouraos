@@ -9,7 +9,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Banner, Button, Card, IconTile, Screen, Text } from '@/components';
 import { RadioGroup, SelectField } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { formatCountdown } from '@/lib/format';
+import { formatCountdown , shownNumber } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors, fonts, radius } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
@@ -116,7 +116,7 @@ function Decide({ interview: i }: { interview: InterviewView }) {
               testID="not-selected-otp"
               sendLabel={t('fa15f.sendReasonOtp', { owner })}
               verifyLabel={t('fa15f.confirmNotSelected')}
-              intro={(s) => t('selling.otpSentTo', { name: s.contactName ?? owner, last4: s.sentToLast4 })}
+              intro={(s) => t('selling.otpSentTo', { name: s.contactName ?? owner, last4: shownNumber(s.sentToPhone, s.sentToLast4) })}
               send={(prev, channel) => selling.ownerOtp(i.id, { decision: 'not_selected', reason, otpRequestId: prev, ...(channel ? { channel } : {}) })}
               verify={async (requestId, code) => {
                 await selling.decision(i.id, { decision: 'not_selected', reason, otpRequestId: requestId, code });

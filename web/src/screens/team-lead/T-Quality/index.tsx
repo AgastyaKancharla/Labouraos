@@ -93,6 +93,7 @@ interface CallListRow {
   direction: string | null;
   with: string | null;
   phoneLast4: string | null;
+  phone?: string | null;
   durationSec: number | null;
   answered: boolean;
   outcome: string | null;
@@ -133,6 +134,7 @@ interface Detail {
     callType: string | null;
     with: string | null;
     phoneLast4: string | null;
+    phone?: string | null;
     durationSec: number | null;
     outcome: string | null;
     agentNote: string | null;
@@ -345,7 +347,7 @@ function AgentPage({ base, agentId, range, form, onOpen, onClose }: { base: stri
     { key: 'time', header: 'Time (IST)', cell: (c) => when(c.at), sortValue: (c) => c.at },
     { key: 'dir', header: 'In/Out', cell: (c) => (c.direction === 'inbound' ? 'In' : 'Out') },
     { key: 'with', header: 'With', cell: (c) => c.with ?? '—', hideOnPhone: true },
-    { key: 'phone', header: 'Phone', cell: (c) => (c.phoneLast4 ? `••${c.phoneLast4}` : '—'), hideOnPhone: true },
+    { key: 'phone', header: 'Phone', cell: (c) => c.phone ?? (c.phoneLast4 ? `••${c.phoneLast4}` : '—'), hideOnPhone: true },
     { key: 'len', header: 'Length', cell: (c) => ms(c.durationSec) },
     { key: 'outcome', header: 'Outcome', cell: (c) => (c.outcome ? humanize(c.outcome) : '—'), hideOnPhone: true },
     {
@@ -468,7 +470,7 @@ function CallAudit({ d, base, flagGoesTo, toast, onSaved, onClose }: { d: Detail
       <Card title={`Audit this call · ${call.agent?.name ?? 'Agent'} with ${call.with ?? 'the caller'}`} aside={audit?.flagged ? <StatusPill tone="danger">Flagged</StatusPill> : undefined}>
         <p className="tl-sub">
           {call.code} · {formatDateIST(call.at)} {formatTimeIST(call.at)} · {call.direction === 'inbound' ? 'In' : 'Out'} · {ms(call.durationSec)} · {call.callType ? humanize(call.callType) : 'call'}
-          {call.phoneLast4 ? ` · ••${call.phoneLast4}` : ''} · outcome {call.outcome ? humanize(call.outcome) : 'not set'}
+          {call.phone ? ` · ${call.phone}` : call.phoneLast4 ? ` · ••${call.phoneLast4}` : ''} · outcome {call.outcome ? humanize(call.outcome) : 'not set'}
         </p>
         {call.agentMustSayNotice && (
           <div className="tq-notice" role="note">

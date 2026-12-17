@@ -1,3 +1,4 @@
+import { shownNumber } from '../../common/phone/shown-number';
 import { notFutureJoiner } from '../staff/future-joiner';
 import { BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -440,7 +441,8 @@ export class TeamLeadQualityService {
           direction: r.direction,
           with: subjects.get(`${r.subjectType}:${r.subjectId}`) ?? null,
           callType: r.subjectType,
-          phoneLast4: phones.get(`${r.subjectType}:${r.subjectId}`) ?? null,
+          phoneLast4: last4(phones.get(`${r.subjectType}:${r.subjectId}`)),
+          phone: phones.get(`${r.subjectType}:${r.subjectId}`) ? shownNumber(phones.get(`${r.subjectType}:${r.subjectId}`)) : null,
           durationSec: r.durationSec,
           answered: r.answered,
           outcome: r.agentOutcome,
@@ -511,9 +513,9 @@ export class TeamLeadQualityService {
     const seekers = ofType('job_seeker');
     const businesses = ofType('business');
     const partners = ofType('referral');
-    if (seekers.length) for (const s of await this.prisma.jobSeeker.findMany({ where: { id: { in: seekers } }, select: { id: true, phone: true } })) out.set(`job_seeker:${s.id}`, last4(s.phone));
-    if (businesses.length) for (const b of await this.prisma.business.findMany({ where: { id: { in: businesses } }, select: { id: true, phone: true } })) out.set(`business:${b.id}`, last4(b.phone));
-    if (partners.length) for (const p of await this.prisma.referral.findMany({ where: { id: { in: partners } }, select: { id: true, phone: true } })) out.set(`referral:${p.id}`, last4(p.phone));
+    if (seekers.length) for (const s of await this.prisma.jobSeeker.findMany({ where: { id: { in: seekers } }, select: { id: true, phone: true } })) out.set(`job_seeker:${s.id}`, s.phone ?? null);
+    if (businesses.length) for (const b of await this.prisma.business.findMany({ where: { id: { in: businesses } }, select: { id: true, phone: true } })) out.set(`business:${b.id}`, b.phone ?? null);
+    if (partners.length) for (const p of await this.prisma.referral.findMany({ where: { id: { in: partners } }, select: { id: true, phone: true } })) out.set(`referral:${p.id}`, p.phone ?? null);
     return out;
   }
 
@@ -599,7 +601,8 @@ export class TeamLeadQualityService {
         purpose: call.purpose,
         callType: call.subjectType,
         with: subjects.get(key) ?? null,
-        phoneLast4: phones.get(key) ?? null,
+        phoneLast4: last4(phones.get(key)),
+        phone: phones.get(key) ? shownNumber(phones.get(key)) : null,
         durationSec: call.durationSec,
         answered: call.answered,
         outcome: call.agentOutcome,

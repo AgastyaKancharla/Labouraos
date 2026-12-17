@@ -353,7 +353,7 @@ describe('RBAC Guard and PII Masking', () => {
     expect(other.status).toBe(403);
   });
 
-  it('a finance token reading a job seeker → 200, but phone is masked', async () => {
+  it('a finance token reading a job seeker → 200: whole phone (owner, 17 Dec 2026), KYC reference masked', async () => {
     const res = await request(app.getHttpServer())
       .get('/test-rbac/job-seeker')
       .set('Authorization', `Bearer ${financeToken}`);
@@ -362,10 +362,9 @@ describe('RBAC Guard and PII Masking', () => {
     expect(res.body.code).toBe('JS-04821');
     expect(res.body.minSalary).toBe(1800000);
     expect(res.body.tradeSkill).toBe('Electrician');
-    // PII masked:
-    expect(res.body.phone).toBe('********');
+    // Whole number for Finance (owner, 17 Dec 2026); KYC stays hidden:
+    expect(res.body.phone).toContain('9876543210');
     expect(res.body.kycReference).toBe('********');
-    expect(res.body.phone).not.toContain('9876543210');
   });
 
   it('a non-finance token reading a job seeker receives unmasked phone', async () => {

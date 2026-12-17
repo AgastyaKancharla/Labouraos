@@ -18,6 +18,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { OtpService } from '../../common/otp/otp.service';
 import { calculateHaversineDistanceMeters, DEFAULT_GEOFENCE_RADIUS_METERS, metresFromPin, photoPinWarningMeters } from '../../common/geo/geo.util';
 import { optionalIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { shownNumber } from '../../common/phone/shown-number';
 import { PricingService } from '../pricing/pricing.service';
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import { ReviewFlagKind } from '../review-flag/review-flag.constants';
@@ -1024,6 +1025,7 @@ export class FieldVisitService {
           role: visit.business.contactRole ?? null,
           // 26 Nov: the registered mobile, last 4 digits only (AGENTS.md §7) — never the full number.
           phoneLast4: visit.business.phone ? phoneLast4(visit.business.phone) || null : null,
+          phone: visit.business.phone ? shownNumber(visit.business.phone) : null,
         }
         : null,
       outcome: visit.outcome,

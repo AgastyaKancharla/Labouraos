@@ -9,6 +9,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { guaranteeDayOf, refundGuaranteeDeadline } from '../../common/money/money';
 import { candidateAge } from '../vacancy/interview-result-window';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
+import { shownNumber } from '../../common/phone/shown-number';
 import { ConsentClock } from '../consent/consent-clock';
 import { PricingService } from '../pricing/pricing.service';
 import { TELEPHONY_PROVIDER, TelephonyProvider } from '../telephony/telephony.interface';
@@ -239,6 +240,7 @@ export class FieldSellingScreensService {
       contactName: business.additionalContactName ?? business.ownerName,
       contactRole: business.contactRole,
       contactPhoneLast4: phoneLast4(business.phone),
+      contactPhone: shownNumber(business.phone),
       contactLanguage: business.contactLanguage,
       vacancies: business.vacancies.map((v) => ({
         id: v.id,
@@ -257,6 +259,7 @@ export class FieldSellingScreensService {
         contactName: v.branch?.contactPersonName ?? business.additionalContactName ?? business.ownerName,
         contactRole: v.branch?.contactPersonRole ?? business.contactRole,
         contactPhoneLast4: phoneLast4(v.branch?.contactPersonPhone ?? business.phone),
+        contactPhone: shownNumber(v.branch?.contactPersonPhone ?? business.phone),
       })),
     };
   }
@@ -468,6 +471,7 @@ export class FieldSellingScreensService {
         contactName: interview.vacancy.branch?.contactPersonName ?? interview.business.additionalContactName ?? interview.business.ownerName,
         contactRole: interview.vacancy.branch?.contactPersonRole ?? interview.business.contactRole,
         contactPhoneLast4: phoneLast4(interview.vacancy.branch?.contactPersonPhone ?? interview.business.phone),
+        contactPhone: shownNumber(interview.vacancy.branch?.contactPersonPhone ?? interview.business.phone),
       },
       vacancy: {
         id: interview.vacancy.id,

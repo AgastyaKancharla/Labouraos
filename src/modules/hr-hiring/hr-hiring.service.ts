@@ -4,6 +4,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { lookupAsFullNumberSearch } from '../../common/phone/full-number-search';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { decryptHrValue, encryptHrValue, last4 } from '../hr/hr-pii';
+import { shownNumber } from '../../common/phone/shown-number';
 import {
   CANDIDATE_CONSENT_VERSION,
   CANDIDATE_SOURCES,
@@ -174,7 +175,7 @@ export class HrHiringService {
 
   // ------------------------------------------------------------------ candidates
 
-  private candidateView(c: { id: string; openingId: string | null; name: string; role: string; source: string; stage: string; track: string | null; reasonCategory: string | null; phoneLast4: string | null; consentAt: Date | null; deleteAfter: Date | null; joinedStaffId: string | null; createdAt: Date; referredByStaffId: string | null }) {
+  private candidateView(c: { id: string; openingId: string | null; name: string; role: string; source: string; stage: string; track: string | null; reasonCategory: string | null; phoneLast4: string | null; phoneEnc?: string | null; consentAt: Date | null; deleteAfter: Date | null; joinedStaffId: string | null; createdAt: Date; referredByStaffId: string | null }) {
     return {
       id: c.id,
       openingId: c.openingId,
@@ -185,6 +186,8 @@ export class HrHiringService {
       track: c.track,
       reasonCategory: c.reasonCategory,
       phoneLast4: c.phoneLast4,
+      // Owner, 17 Dec 2026: "in whole software, the number should be shown" — HR sees the whole number too.
+      phone: wholeCandidatePhone(c.phoneEnc),
       consentGiven: c.consentAt !== null,
       deleteAfter: day(c.deleteAfter),
       joinedStaffId: c.joinedStaffId,
@@ -611,5 +614,15 @@ export class HrHiringService {
   async pipelineCounts() {
     const rows = await this.prisma.hrCandidate.groupBy({ by: ['stage'], _count: { _all: true } });
     return Object.fromEntries(rows.map((r) => [r.stage, r._count._all]));
+  }
+}
+
+/** A candidate's whole number for HR (owner, 17 Dec 2026), or null when none is saved or it cannot be read. */
+function wholeCandidatePhone(phoneEnc: string | null | undefined): string | null {
+  if (!phoneEnc) return null;
+  try {
+    return shownNumber(decryptHrValue(phoneEnc));
+  } catch {
+    return null;
   }
 }

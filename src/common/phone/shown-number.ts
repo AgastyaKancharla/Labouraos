@@ -1,10 +1,11 @@
 /**
  * A number as office staff read it out: "98765 43210" for an Indian mobile, else the digits as stored.
  *
- * Owner decision, 17 Dec 2026: call agents, field agents, Team Leads and Managers see whole numbers everywhere (no stars),
- * like the CEO. Screens send this in their phone fields; the masking interceptor still cuts it to the last 4 digits for any
- * role that is not allowed (Finance sees none, the Quality Auditor and roles added later see the last 4), and every answer
- * that hands a whole number to an allowed role is audited there.
+ * Owner decisions, 17 Dec 2026: every staff login sees whole numbers everywhere (no stars) — call and field agents,
+ * Team Leads and Managers first, then "in whole software, the number should be shown" (HR, Finance, Quality too).
+ * Screens send this in their phone fields; the masking interceptor still cuts it to the last 4 digits for any role it does
+ * not know (default-deny, such as the customer app), and every answer that hands out a whole number is audited there.
+ * Pages opened from a link (no login) never get it.
  */
 export function shownNumber(phone: string | null | undefined): string {
   const digits = String(phone ?? '').replace(/\D/g, '');

@@ -9,7 +9,7 @@ import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
 import type { GuaranteeDay, MyJobSeekerRow, SeekerRowState } from '@/api/endpoints';
 import { useOfflineQueue } from '@/device/offline-queue';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
+import { formatDayIst, formatTimeIst , shownNumber } from '@/lib/format';
 import { useDebounced } from '@/lib/useDebounced';
 import { pageRoutes, routes, sellingRoutes } from '@/navigation/routes';
 import { colors } from '@/theme';
@@ -109,7 +109,7 @@ function SeekerRow({ js, last }: { js: MyJobSeekerRow; last: boolean }) {
       status={seekerStatusText(row, t)}
       statusTone={statusTone(row)}
       lines={[{ text: seekerTradeLine(js, t) }, { text: seekerGuaranteeLine(js, t) }]}
-      small={[js.code, js.phoneLast4 ? `******${js.phoneLast4}` : null].filter(Boolean).join(' · ')}
+      small={[js.code, shownNumber(js.phone, js.phoneLast4) || null].filter(Boolean).join(' · ')}
       trailing={<SeekerRowEnd js={js} row={row} />}
       onPress={() => router.push(pageRoutes.seekerProfile(js.id))}
       last={last}

@@ -9,7 +9,7 @@ import { Banner, Button, Card, HeroCard, Screen, Text, SendLinkButtons, type Sen
 import { Checkbox, formatDateKey } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
-import { formatTimeIst } from '@/lib/format';
+import { formatTimeIst , shownNumber } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
@@ -57,7 +57,7 @@ export function withSavedEdit(view: VacancyView, saved: SavedVacancy): VacancyVi
         ...(saved.salaryMaxPaise !== undefined ? { salaryMaxPaise: saved.salaryMaxPaise } : {}),
         ...(saved.startDate !== undefined ? { startDate: saved.startDate } : {}),
         ...(waiting && view.row.nextStep.kind !== 'enter_code'
-          ? { nextStep: { kind: 'enter_code' as const, linkSentAt: null, linkExpiresAt: null, sentToLast4: view.row.contactPhoneLast4 } }
+          ? { nextStep: { kind: 'enter_code' as const, linkSentAt: null, linkExpiresAt: null, sentToLast4: view.row.contactPhoneLast4, sentToPhone: view.row.contactPhone ?? null } }
           : {}),
       }
     : null;
@@ -146,7 +146,7 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
     mutationFn: () => queue.live(() => redesign.submitDraft(id, told || undefined)),
     onSuccess: (r) => {
       const c = r.confirmation && 'otpRequestId' in r.confirmation ? r.confirmation : null;
-      if (c) setSent({ otpRequestId: c.otpRequestId, sentToLast4: c.sentToLast4, contactName: c.contactName });
+      if (c) setSent({ otpRequestId: c.otpRequestId, sentToLast4: c.sentToLast4, sentToPhone: c.sentToPhone ?? null, contactName: c.contactName });
       refresh();
     },
   });
@@ -171,7 +171,7 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
   }, [confirmed, client]);
   const draft = status === 'draft' && !submit.isSuccess;
   const step = row?.nextStep;
-  const initial: OtpSent | null = sent ?? (otpParam ? { otpRequestId: otpParam, sentToLast4: last4Param || last4, contactName: contact } : null);
+  const initial: OtpSent | null = sent ?? (otpParam ? { otpRequestId: otpParam, sentToLast4: last4Param || last4, sentToPhone: row?.contactPhone ?? page.contact?.phone ?? null, contactName: contact } : null);
   const submitCode = submit.error ? errorCode(submit.error) : null;
 
   return (
@@ -253,7 +253,7 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
             initial={initial}
             sendLabel={t('fa17b.send', { name: contact })}
             verifyLabel={t('fa17b.verify')}
-            intro={(s) => t('fa17b.sent', { name: s.contactName ?? contact, role: t(roleKey(role)), last4: s.sentToLast4 })}
+            intro={(s) => t('fa17b.sent', { name: s.contactName ?? contact, role: t(roleKey(role)), last4: shownNumber(s.sentToPhone, s.sentToLast4) })}
             send={(prev, channel) => selling.sendVacancyCode(id, prev, channel)}
             verify={async (requestId, code) => {
               if (needsAccept && !ownerAccepts) throw new UserFacingError(t('fa17.ownerAcceptsFirst'));
@@ -271,7 +271,7 @@ function Vacancy({ page, row, id, status, confirmedAt, confirmedByName }: {
           ) : (
             <>
               <SendLinkButtons
-                label={link.isSuccess ? t('fa17b.linkSent', { last4: link.data.sentToLast4 }) : t('fa17b.sendLink')}
+                label={link.isSuccess ? t('fa17b.linkSent', { last4: shownNumber(link.data.sentToPhone, link.data.sentToLast4) }) : t('fa17b.sendLink')}
                 disabled={link.isSuccess || link.isPending}
                 run={(channel) => link.mutateAsync(channel)}
                 onError={() => undefined}

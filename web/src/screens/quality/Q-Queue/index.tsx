@@ -20,6 +20,7 @@ interface QueueRow {
   direction: string | null;
   with: string | null;
   phoneLast4: string | null;
+  phone?: string | null;
   durationSec: number | null;
   outcome: string | null;
   hasRecording: boolean;
@@ -61,7 +62,7 @@ export default function QualityQueue() {
     { key: 'agent', header: 'Person', cell: (c) => (c.agent ? (c.agent.role === 'team_lead' ? `${c.agent.name} (Team Lead)` : c.agent.name) : '—'), sortValue: (c) => c.agent?.name ?? '' },
     { key: 'dir', header: 'In/Out', cell: (c) => (c.direction === 'inbound' ? 'In' : 'Out'), hideOnPhone: true },
     { key: 'with', header: 'With', cell: (c) => c.with ?? '—', hideOnPhone: true },
-    { key: 'phone', header: 'Phone', cell: (c) => (c.phoneLast4 ? `••${c.phoneLast4}` : '—'), hideOnPhone: true },
+    { key: 'phone', header: 'Phone', cell: (c) => c.phone ?? (c.phoneLast4 ? `••${c.phoneLast4}` : '—'), hideOnPhone: true },
     { key: 'len', header: 'Length', cell: (c) => ms(c.durationSec) },
     { key: 'outcome', header: 'Outcome', cell: (c) => (c.outcome ? humanize(c.outcome) : '—'), hideOnPhone: true },
     {

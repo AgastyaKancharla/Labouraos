@@ -8,6 +8,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { peopleOwnedBy } from '../../common/rbac/own-team';
 import { codedError } from '../../common/http/coded-error';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
+import { shownNumber } from '../../common/phone/shown-number';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { AgentViewer, agentViewerFor, fieldAgentCanAct } from '../business/business-agent-view';
 import { businessCandidateAccess, isBusinessSuspended } from '../business/business-candidate-access';
@@ -1019,6 +1020,7 @@ export class FieldRedesignService {
         nextStep = {
           kind: 'enter_code',
           sentToLast4: phoneLast4(contactPhone),
+          sentToPhone: shownNumber(contactPhone),
           linkSentAt: link?.createdAt.toISOString() ?? null,
           linkExpiresAt: link?.expiresAt.toISOString() ?? null,
         };
@@ -1041,6 +1043,7 @@ export class FieldRedesignService {
         belowLegalMinimum: v.belowLegalMinimum,
         contactName: canAct ? v.branch?.contactPersonName ?? business.additionalContactName ?? business.ownerName : null,
         contactPhoneLast4: canAct ? phoneLast4(contactPhone) : null,
+        contactPhone: canAct ? shownNumber(contactPhone) : null,
         nextStep,
       });
     }
@@ -1091,6 +1094,7 @@ export class FieldRedesignService {
             name: business.additionalContactName ?? business.ownerName,
             role: business.contactRole,
             phoneLast4: phoneLast4(business.phone),
+            phone: shownNumber(business.phone),
             language: PRODUCT_LANGUAGE,
           }
         : null,
@@ -1106,6 +1110,7 @@ export class FieldRedesignService {
               linkExpiresAt: agreement.linkExpiresAt?.toISOString() ?? null,
               linkOpenedAt: agreement.linkOpenedAt?.toISOString() ?? null,
               sentToLast4: phoneLast4(business.phone),
+              sentToPhone: shownNumber(business.phone),
               canResend: !this.signedCurrentVersion(agreement) && resend.allowedNow,
               resendAvailableAt: this.signedCurrentVersion(agreement) || resend.allowedNow ? null : resend.retryAt?.toISOString() ?? null,
               // 3 Dec (bug 12 of 2 Dec): signed, but an older version than today's agreement.
@@ -1173,6 +1178,7 @@ export class FieldRedesignService {
       linkExpiresAt: agreement.linkExpiresAt?.toISOString() ?? null,
       linkOpenedAt: agreement.linkOpenedAt?.toISOString() ?? null,
       sentToLast4: phoneLast4(business.phone),
+      sentToPhone: shownNumber(business.phone),
       canResend: !signedCurrent && resend.allowedNow,
       resendAvailableAt: signedCurrent || resend.allowedNow ? null : resend.retryAt?.toISOString() ?? null,
       newerVersion: agreement.state === 'signed' && !signedCurrent,
@@ -1250,6 +1256,7 @@ export class FieldRedesignService {
       linkSentAt: now.toISOString(),
       linkExpiresAt: issued.expiresAt.toISOString(),
       sentToLast4: phoneLast4(business.phone),
+      sentToPhone: shownNumber(business.phone),
       sentBy: issued.sentBy ?? null,
     };
   }
@@ -1448,6 +1455,7 @@ export class FieldRedesignService {
           code: s.code,
           name: s.name,
           phoneLast4: phoneLast4(s.phone),
+          phone: shownNumber(s.phone),
           status: s.status,
           registeredAt: s.createdAt.toISOString(),
           stage,

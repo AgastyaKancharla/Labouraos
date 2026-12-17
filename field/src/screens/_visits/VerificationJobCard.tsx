@@ -7,7 +7,7 @@ import { Banner, Button, Card, Icon, StatusChip, Text } from '@/components';
 import { useEndpoints } from '@/api/ApiProvider';
 import type { VerificationJob } from '@/api/endpoints';
 import { useOfflineQueue } from '@/device/offline-queue';
-import { formatDayIst, formatShiftTime, formatTimeIst } from '@/lib/format';
+import { formatDayIst, formatShiftTime, formatTimeIst , shownNumber } from '@/lib/format';
 import { routes } from '@/navigation/routes';
 import { colors } from '@/theme';
 import { formatDateKey } from './format';
@@ -67,7 +67,7 @@ export function VerificationJobCard({ job, showVerify = true, testID }: { job: V
       </View>
       <Text variant="muted" testID="job-address">{[b.address, b.locality].filter(Boolean).join(' · ') || t('job.noAddress')}</Text>
       {owner ? <Text testID="job-owner">{owner}</Text> : null}
-      <Text variant="muted" testID="job-phone">{t('job.phone', { last4: b.phoneLast4 })}</Text>
+      <Text variant="muted" testID="job-phone">{t('job.phone', { last4: shownNumber(b.phone, b.phoneLast4) })}</Text>
       {job.requestedFor ? <Text variant="muted">{t('fa05.ownerPicked', { when: `${formatDayIst(job.requestedFor)} ${formatTimeIst(job.requestedFor)}` })}</Text> : null}
       {last?.outcome === 'owner_not_there' ? (
         <Text variant="muted" testID="job-last-try">{[t('job.lastTry', { date: formatDayIst(last.at) }), comeBack].filter(Boolean).join(' · ')}</Text>
