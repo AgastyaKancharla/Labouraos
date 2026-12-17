@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api } from '../../../lib/api/client';
@@ -139,6 +139,9 @@ export function useServerDraftSync(
   onCreated.current = opts.onCreated;
   const onExists = useRef(opts.onExists);
   onExists.current = opts.onExists;
+  // One create-only save at a time (review on #463): a second one racing the first would get this form's own 409.
+  const creating = useRef(false);
+  const [createTick, setCreateTick] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     if (formKey === openedKey.current) return;
@@ -147,7 +150,9 @@ export function useServerDraftSync(
       skipKey.current = null;
     }
     if (mobile.requestId !== draftOtpRequestId(kind)) rememberResumedCheck(kind, staffId, null);
+    if (createFirst && creating.current) return;
     const id = setTimeout(() => {
+      if (createFirst) creating.current = true;
       draftsApi
         .save({
           kind,
@@ -164,10 +169,16 @@ export function useServerDraftSync(
         })
         .catch((e: unknown) => {
           if (createFirst && isApiError(e) && e.status === 409) onExists.current?.();
+        })
+        .finally(() => {
+          if (!createFirst) return;
+          creating.current = false;
+          // Edits made while the create was on its way are saved next (now as the owner of the draft).
+          setCreateTick((n) => n + 1);
         });
     }, 800);
     return () => clearTimeout(id);
-  }, [enabled, kind, payload, formKey, name, mobile.mobile, mobile.requestId, mobile.proof, staffId, queryClient, createFirst]);
+  }, [enabled, kind, payload, formKey, name, mobile.mobile, mobile.requestId, mobile.proof, staffId, queryClient, createFirst, createTick]);
 
   return {
     /**
