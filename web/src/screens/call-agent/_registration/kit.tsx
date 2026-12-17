@@ -13,7 +13,7 @@ import { useT } from '../../../i18n/I18nProvider';
 import type { MessageKey } from '../../../i18n/en';
 import { formatDateIST, formatTimeIST } from '../../../lib/format/date';
 import { useNoCodeProof, useNoNumberCheck } from '../../../lib/api/serverFeatures';
-import { formatMobile, isValidMobile, maskMobile } from '../../../lib/format/phone';
+import { cleanMobileInput, formatMobile, isValidMobile, maskMobile } from '../../../lib/format/phone';
 import { useClock } from '../../../lib/useNow';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { lookupRecord, useFormOptions, type ExistingRecord, type StepState } from './api';
@@ -321,7 +321,10 @@ export function useUncheckedMobile(target: string, value: MobileState, onChange:
   // Only where the agent forms use the no-code way at all (review, 17 Dec 2026: NO_CODE_GATES may leave agent_form out).
   const gate = useNoCodeProof('agent_form');
   const off = useNoNumberCheck() && gate;
-  const valid = isValidMobile(target);
+  // Only the main mobile decides (17 Dec 2026): a separate WhatsApp number that is half typed or wrong must never leave
+  // the form stuck on an invisible "Still needed: number proof"; the server names a bad WhatsApp number when saving.
+  void target;
+  const valid = isValidMobile(cleanMobileInput(value.mobile));
   useEffect(() => {
     if (!off) return;
     if (valid && value.requestId !== UNCHECKED_MARKER) onChange({ mobile: value.mobile, requestId: UNCHECKED_MARKER, verifiedAt: null, proof: null });

@@ -245,6 +245,10 @@ describe('Agent forms with number proof instead of a code (A2)', () => {
       const js = newPhone();
       const jsRes = await api().post('/job-seekers').set('Authorization', bearer(agent)).send(seeker(js));
       expect(jsRes.status).toBe(201);
+      // Exactly what the office form sends with the check off: the "unchecked" marker and the WhatsApp number.
+      const js2 = newPhone();
+      const webLike = await api().post('/job-seekers').set('Authorization', bearer(agent)).send(seeker(js2, { otpRequestId: 'unchecked', whatsappPhone: js2 }));
+      expect({ status: webLike.status, message: webLike.body?.message }).toEqual({ status: 201, message: undefined });
       const bz = newPhone();
       const branchPhone = newPhone();
       const bzRes = await api().post('/businesses').set('Authorization', bearer(agent)).send(business(bz, {
