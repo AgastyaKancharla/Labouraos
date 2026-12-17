@@ -331,7 +331,7 @@ describe('HR people and profiles (HR wave 1d)', () => {
   });
 
   describe('the reveal and the audit trail', () => {
-    it('shows PAN and address in full to HR, writes a row without the value, and masks the emergency number for HR', async () => {
+    it('shows PAN and address in full to HR, writes a row without the value, and shows the emergency number to HR (owner, 17 Dec 2026)', async () => {
       await request(server()).put(url('agent', '/profile')).set(as('hr')).send({ pan: 'ABCDE1234F' }).expect(200);
       await prisma.auditLog.deleteMany({ where: { actorId: people.hr.id } });
       const pan = await request(server()).post(url('agent', '/reveal')).set(as('hr')).send({ field: 'pan' }).expect(201);
@@ -340,8 +340,8 @@ describe('HR people and profiles (HR wave 1d)', () => {
       expect(address.body.address).toContain('Indiranagar');
       const emergency = await request(server()).post(url('agent', '/reveal')).set(as('hr')).send({ field: 'emergency' }).expect(201);
       expect(emergency.body.emergencyName).toBe('Lakshmi Nair');
-      // Default-deny masking: only the CEO sees a full phone number.
-      expect(JSON.stringify(emergency.body)).not.toContain('9876543210');
+      // Owner, 17 Dec 2026 ("in whole software, the number should be shown"): HR sees the whole number too.
+      expect(emergency.body.emergencyPhone).toBe('9876543210');
       const ceoView = await request(server()).post(url('agent', '/reveal')).set(as('ceo')).send({ field: 'emergency' }).expect(201);
       expect(ceoView.body.emergencyPhone).toBe('9876543210');
       const rows = await prisma.auditLog.findMany({ where: { actorId: people.hr.id, action: 'hr.profile_revealed' }, orderBy: { createdAt: 'asc' } });

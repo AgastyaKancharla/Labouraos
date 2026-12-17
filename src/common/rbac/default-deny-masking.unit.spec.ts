@@ -7,11 +7,15 @@ import { JOINER_LETTER_ANSWER, JOINER_PAY_ANSWER, seesMoney } from './money-visi
 /**
  * Default-deny (security, 9 Dec 2026): phone numbers and money are masked for every role that is not
  * explicitly allowed, so a role added later (or one nobody has heard of) can never receive them by omission.
- * Full numbers: the CEO only. Money: the roles the code knows (except Manager, who is money-blind).
+ * Full numbers: every known staff role (owner, 17 Dec 2026). Money: the roles the code knows (except Manager, who is money-blind).
  */
 const FULL = '+919876543210';
-/** Owner decision, 17 Dec 2026: these roles see whole numbers everywhere, like the CEO (every answer audited). */
-const FULL_ROLES = ['ceo', 'call_agent', 'field_agent', 'team_lead', 'manager'];
+/**
+ * Owner decisions, 17 Dec 2026: these roles see whole numbers everywhere, like the CEO (every answer audited) — first the
+ * agents, Team Leads and Managers, then "in whole software, the number should be shown" (HR, Finance, the Quality Auditor).
+ * Only a role nobody has heard of (or the customer app) still gets the last 4 digits.
+ */
+const FULL_ROLES = ['ceo', 'call_agent', 'field_agent', 'team_lead', 'manager', 'hr', 'finance', 'quality_auditor'];
 
 async function run(role: string | undefined, body: unknown, flags: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const interceptor = new PiiMaskingInterceptor();
@@ -61,21 +65,20 @@ describe('default-deny phone and money masking', () => {
     }
   });
 
-  it('the Quality Auditor is a known role with every resource denied, masked phones and no money', async () => {
+  it('the Quality Auditor is a known role with every resource denied, whole numbers (owner, 17 Dec 2026) and no money', async () => {
     for (const grant of Object.values(RBAC_MATRIX.quality_auditor)) {
       expect([grant.read.allowed, grant.write.allowed]).toEqual([false, false]);
     }
     const out = await run('quality_auditor', body);
-    expect(JSON.stringify(out)).not.toContain('9876543210');
-    expect(out.phone).toMatch(/3210$/);
+    expect(out.phone).toBe(FULL);
     expect(out.feePaise).toBeUndefined();
     expect(seesMoney('quality_auditor')).toBe(false);
   });
 
-  it('every role in the matrix outside FULL_ROLES is masked, and only the money-known roles see money', async () => {
-    for (const role of Object.keys(RBAC_MATRIX).filter((r) => !FULL_ROLES.includes(r))) {
+  it('every role in the matrix sees whole numbers (owner, 17 Dec 2026), and only the money-known roles see money', async () => {
+    for (const role of Object.keys(RBAC_MATRIX)) {
       const out = await run(role, body);
-      expect([role, JSON.stringify(out).includes('9876543210')]).toEqual([role, false]);
+      expect([role, JSON.stringify(out).includes('9876543210')]).toEqual([role, true]);
     }
     for (const role of Object.keys(RBAC_MATRIX)) {
       expect([role, seesMoney(role)]).toEqual([role, ['manager', 'quality_auditor', 'hr'].includes(role) ? false : true]);
@@ -91,9 +94,8 @@ describe('default-deny phone and money masking', () => {
     expect(seesMoney(role)).toBe(false);
   });
 
-  it.each(KNOWN_ROLES.filter((r) => !FULL_ROLES.includes(r)))('known role %p never gets a full phone number', async (role) => {
-    const out = await run(role, body);
-    expect(JSON.stringify(out)).not.toContain('9876543210');
+  it('every known role is in FULL_ROLES (owner, 17 Dec 2026: "in whole software, the number should be shown")', () => {
+    expect(KNOWN_ROLES.filter((r) => !FULL_ROLES.includes(r))).toEqual([]);
   });
 
   it.each(FULL_ROLES)('%p gets the full number (owner, 17 Dec 2026)', async (role) => {
@@ -102,9 +104,9 @@ describe('default-deny phone and money masking', () => {
   });
 
 
-  it('HR gets masked phones and no money (it is a known role, but not a money role)', async () => {
+  it('HR gets whole numbers (owner, 17 Dec 2026) and no money (it is a known role, but not a money role)', async () => {
     const out = await run('hr', body);
-    expect(out.phone).toMatch(/3210$/);
+    expect(out.phone).toBe(FULL);
     expect(out.feePaise).toBeUndefined();
     expect(seesMoney('hr')).toBe(false);
   });
@@ -134,12 +136,10 @@ describe('default-deny masking on the call quality answers', () => {
   };
   const flat = (value: unknown) => JSON.stringify(value);
 
-  it.each([...UNKNOWN_ROLES, ...KNOWN_ROLES.filter((r) => !FULL_ROLES.includes(r))])('role %p never gets a full number from a call quality answer', async (role) => {
+  it.each(UNKNOWN_ROLES)('role %p never gets a full number from a call quality answer', async (role) => {
     const out = await run(role, quality);
     expect(flat(out)).not.toContain('9876543210');
-    // Finance sees none of a number; every other role keeps the last 4.
-    if (role === 'finance') expect(flat(out)).not.toContain('3210');
-    else expect(flat(out)).toContain('3210');
+    expect(flat(out)).toContain('3210');
   });
 
   it.each(FULL_ROLES)('%p gets the full number from a call quality answer (owner, 17 Dec 2026)', async (role) => {

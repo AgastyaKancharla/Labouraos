@@ -79,7 +79,7 @@ export default function QualityReview() {
         <p className="sub">
           {t('mqr.call', { code: call.code, date: when(call.at), direction: call.direction === 'inbound' ? t('mq.in') : t('mq.out'), duration: ms(call.durationSec) })}
           {call.with ? ` · ${t('mq.with', { name: call.with })}` : ''}
-          {call.phoneLast4 ? ` · ••${call.phoneLast4}` : ''}
+          {call.phone ? ` · ${call.phone}` : call.phoneLast4 ? ` · ••${call.phoneLast4}` : ''}
         </p>
         {call.note && <p className="sub" data-testid="my-note">{t('mqr.myNote')}: {call.note}</p>}
         {call.canPlay ? <RecordingPlayer callId={audit.callId} /> : <p className="sub">{call.noRecordingReason ?? ''}</p>}

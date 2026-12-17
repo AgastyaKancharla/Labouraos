@@ -86,6 +86,7 @@ export interface SeekerPage {
   code: string;
   name: string;
   phoneLast4: string | null;
+  phone?: string | null;
   photoUrl: string | null;
   status: string;
   registeredAt: string;

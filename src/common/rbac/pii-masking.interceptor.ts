@@ -59,7 +59,7 @@ function phoneLikeValue(value: unknown): value is string | number {
  * consoles, like the CEO ("remove the stars, I want to see the whole number"). Finance still sees none; the Quality
  * Auditor and any role added later still get the last 4 digits (default-deny). Every answer is audited (logFullPhoneView).
  */
-const FULL_PHONE_ROLES = new Set(['ceo', 'call_agent', 'field_agent', 'team_lead', 'manager']);
+const FULL_PHONE_ROLES = new Set(['ceo', 'call_agent', 'field_agent', 'team_lead', 'manager', 'hr', 'finance', 'quality_auditor']);
 
 /**
  * Set on a request whose answer hands a field agent the one number he is about to dial from the phone's
@@ -96,7 +96,7 @@ function isAgentPhoneKey(key: string): boolean {
  * "Finance sees none"). Every phone-like field, and every number in a list under
  * a phone-like key, becomes `********`.
  */
-export function maskPii<T>(data: T, seen = new WeakSet<object>()): T {
+export function maskPii<T>(data: T, seen = new WeakSet<object>(), opts: { phones: boolean } = { phones: true }): T {
   if (data === null || data === undefined) {
     return data;
   }
@@ -112,7 +112,7 @@ export function maskPii<T>(data: T, seen = new WeakSet<object>()): T {
   }
 
   if (Array.isArray(data)) {
-    return data.map((item) => maskPii(item, seen)) as unknown as T;
+    return data.map((item) => maskPii(item, seen, opts)) as unknown as T;
   }
 
   if (typeof data === 'object') {
@@ -123,12 +123,12 @@ export function maskPii<T>(data: T, seen = new WeakSet<object>()): T {
       }
       if (PII_KEYS.has(key) && value !== null && value !== undefined) {
         masked[key] = value === '[changed]' ? value : '********';
-      } else if (isPhoneLikeKey(key) && phoneLikeValue(value)) {
+      } else if (opts.phones && isPhoneLikeKey(key) && phoneLikeValue(value)) {
         masked[key] = value === '[changed]' ? value : '********';
-      } else if (isPhoneLikeKey(key) && Array.isArray(value)) {
-        masked[key] = value.map((item) => (phoneLikeValue(item) ? '********' : maskPii(item, seen)));
+      } else if (opts.phones && isPhoneLikeKey(key) && Array.isArray(value)) {
+        masked[key] = value.map((item) => (phoneLikeValue(item) ? '********' : maskPii(item, seen, opts)));
       } else if (typeof value === 'object' && value !== null) {
-        masked[key] = maskPii(value, seen);
+        masked[key] = maskPii(value, seen, opts);
       } else {
         masked[key] = value;
       }
@@ -330,7 +330,10 @@ export class PiiMaskingInterceptor implements NestInterceptor {
         stripSecrets(data);
         let out: unknown;
         if (role === 'finance') {
-          out = maskPii(data);
+          // Owner decision, 17 Dec 2026 ("in whole software, the number should be shown"): Finance sees whole phone
+          // numbers like everyone else; KYC references stay hidden from Finance.
+          out = maskPii(data, new WeakSet<object>(), { phones: false });
+          await this.logFullPhoneView(request, out);
         } else if (role === 'field_agent' && (request as unknown as Record<string, unknown>)[DIALPAD_NUMBER_ANSWER]) {
           omitCallRoutingPhone(data);
           out = data;

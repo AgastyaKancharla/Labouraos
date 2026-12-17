@@ -10,7 +10,7 @@ import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
 import type { FollowUpView } from '@/api/endpoints';
 import { useOfflineQueue } from '@/device/offline-queue';
-import { formatDayIst } from '@/lib/format';
+import { formatDayIst , shownNumber } from '@/lib/format';
 import { pageRoutes, sellingRoutes } from '@/navigation/routes';
 import { colors } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
@@ -97,8 +97,8 @@ function FollowUp({ task }: { task: FollowUpView }) {
           <StatusChip tone="blue" label={task.kindLabel} />
         </View>
         <Text variant="muted">{[task.code, t('fu.due', { date: formatDayIst(task.dueAt) })].join(' · ')}</Text>
-        {task.business ? <Text variant="muted">{t('job.phone', { last4: task.business.phoneLast4 })}</Text> : null}
-        {task.jobSeeker ? <Text variant="muted">{t('job.phone', { last4: task.jobSeeker.phoneLast4 })}</Text> : null}
+        {task.business ? <Text variant="muted">{t('job.phone', { last4: shownNumber(task.business.phone, task.business.phoneLast4) })}</Text> : null}
+        {task.jobSeeker ? <Text variant="muted">{t('job.phone', { last4: shownNumber(task.jobSeeker.phone, task.jobSeeker.phoneLast4) })}</Text> : null}
       </Card>
       {/* 4 Dec 2026: a request to change an interview's time — change it (or cancel) on the interview; the task then closes. */}
       {timeChange && !done ? (

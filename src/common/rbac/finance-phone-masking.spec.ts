@@ -8,7 +8,10 @@ import { IdService } from '../id/id.service';
 import { isPhoneLikeKey } from './pii-masking.interceptor';
 
 /**
- * H1 (security check, 12 Nov): Finance sees money records with personal details
+ * Owner decision, 17 Dec 2026 ("in whole software, the number should be shown"): Finance now sees whole phone
+ * numbers like every other staff role (each answer audited); KYC references stay hidden from Finance.
+ *
+ * Before (H1, security check, 12 Nov): Finance saw money records with personal details
  * masked and no phone number at all (Master Guide, People and roles; AGENTS.md §7).
  * Only a few exact keys were masked, so WhatsApp, contact-person and additional
  * numbers reached Finance in full. This seeds a job seeker, a business and a
@@ -16,7 +19,7 @@ import { isPhoneLikeKey } from './pii-masking.interceptor';
  * endpoints Finance uses, and walks every answer: no seeded number appears
  * anywhere, and every phone-like field is fully masked.
  */
-describe('H1: Finance never receives a phone number', () => {
+describe('Finance sees whole phone numbers (owner, 17 Dec 2026; was H1)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let idService: IdService;
@@ -193,26 +196,24 @@ describe('H1: Finance never receives a phone number', () => {
     `/placements/${placementId}`,
   ];
 
-  it('masks every phone-like field, and no seeded number appears, on the main Finance endpoints', async () => {
-    const leaks: string[] = [];
+  it('no phone-like field is starred out on the main Finance endpoints, and the seeded numbers show in full', async () => {
+    const starred: string[] = [];
     let checked = 0;
     for (const path of endpoints()) {
       const res = await request(app.getHttpServer()).get(path).set('Authorization', `Bearer ${financeToken}`);
       expect({ path, status: res.status }).toEqual({ path, status: 200 });
       checked += 1;
-      const text = JSON.stringify(res.body);
-      for (const n of numbers) {
-        if (text.includes(n) || text.includes(n.slice(3))) leaks.push(`${path}: contains ${n.slice(0, 5)}…`);
-      }
       for (const field of phoneFields(res.body)) {
-        if (field.value !== '********') leaks.push(`${path} ${field.path} = ${String(field.value).slice(0, 4)}…`);
+        if (field.value === '********') starred.push(`${path} ${field.path}`);
       }
     }
     expect(checked).toBe(endpoints().length);
-    expect(leaks).toEqual([]);
+    expect(starred).toEqual([]);
+    const seeker = await request(app.getHttpServer()).get(`/job-seekers/${seekerId}`).set('Authorization', `Bearer ${financeToken}`).expect(200);
+    expect(JSON.stringify(seeker.body)).toContain(numbers[3]); // the job seeker's WhatsApp number, in full
   });
 
-  it('still shows the WhatsApp and contact numbers the tests seeded, so the masking check above is real', async () => {
+  it('still shows the WhatsApp and contact numbers the tests seeded, so the check above is real', async () => {
     const seeker = await request(app.getHttpServer()).get(`/job-seekers/${seekerId}`).set('Authorization', `Bearer ${ceoToken}`).expect(200);
     expect(JSON.stringify(seeker.body)).toContain(numbers[3]); // the job seeker's WhatsApp number
     const business = await request(app.getHttpServer()).get(`/businesses/${businessId}`).set('Authorization', `Bearer ${ceoToken}`).expect(200);

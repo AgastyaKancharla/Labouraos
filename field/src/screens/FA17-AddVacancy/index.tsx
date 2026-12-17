@@ -18,7 +18,7 @@ import { BusinessHeader, BusinessTypeAhead, ErrorBanner, formatRupees, Note, Que
 import { OtpStep } from '../_selling/OtpStep';
 import { SelectField as SearchSelect } from '../_visits/SelectField';
 import { SHIFT_PRESETS, shiftNameFor, useBusinessShifts } from '../_business/Shifts';
-import { shiftLabel12 } from '@/lib/format';
+import { shiftLabel12 , shownNumber } from '@/lib/format';
 import {
   anotherShift, EMPTY_VACANCY, EXPERIENCE_CHOICES, findTrade, HEADCOUNTS, isBelowLegalMinimum, legalMinimumFor, MAX_VACANCIES, NOTE_MAX,
   OTHER_TRADE, QUICK_EXTRAS, tradeNameOf, vacancyErrors, vacancyRow, type QuickVacancy, type VacancyError,
@@ -370,7 +370,7 @@ function ConfirmAll({ business, saved }: { business: BusinessDetail; saved: Crea
   const [result, setResult] = useState<{ confirmed: number; vacancies: { code: string; confirmed: boolean }[] } | null>(null);
   const links = useMutation({
     mutationFn: async (channel: SendChannel) => {
-      let last: { sentToLast4: string } | null = null;
+      let last: { sentToLast4: string; sentToPhone?: string | null } | null = null;
       for (const vid of ids) last = await queue.live(() => selling.vacancyLink(vid, channel));
       return last;
     },
@@ -407,7 +407,7 @@ function ConfirmAll({ business, saved }: { business: BusinessDetail; saved: Crea
             initial={sent}
             sendLabel={t('fa17.confirmSend', { name: sent?.contactName ?? t('fa15f.owner') })}
             verifyLabel={t('fa17.confirmVerify')}
-            intro={(s) => t('fa17.confirmSent', { name: s.contactName ?? t('fa15f.owner'), last4: s.sentToLast4, n })}
+            intro={(s) => t('fa17.confirmSent', { name: s.contactName ?? t('fa15f.owner'), last4: shownNumber(s.sentToPhone, s.sentToLast4), n })}
             send={(prev, channel) => selling.sendVacanciesCode(business.id, ids, prev, channel)}
             verify={async (requestId, code) => {
               if (needsAccept && !ownerAccepts) throw new UserFacingError(t('fa17.ownerAcceptsFirst'));
@@ -423,7 +423,7 @@ function ConfirmAll({ business, saved }: { business: BusinessDetail; saved: Crea
             <>
           <Note>{t('fa17.notHere')}</Note>
           <SendLinkButtons
-            label={links.isSuccess && links.data ? t('fa17.linksSent', { last4: links.data.sentToLast4 }) : t('fa17.sendLinks')}
+            label={links.isSuccess && links.data ? t('fa17.linksSent', { last4: shownNumber(links.data.sentToPhone, links.data.sentToLast4) }) : t('fa17.sendLinks')}
             disabled={links.isSuccess || links.isPending}
             run={(channel) => links.mutateAsync(channel)}
             onError={() => undefined}
