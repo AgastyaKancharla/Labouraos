@@ -191,7 +191,7 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     expect(await prisma.jobSeeker.count({ where: { phone: `+91${phone}` } })).toBe(1);
   });
 
-  it('saves an Other trade immediately and queues a distinct suggestion', async () => {
+  it('owner, 17 Dec 2026: an Other trade typed by an agent is saved and added to the trade list at once, range from the form', async () => {
     const phone = `9${timestamp.toString().slice(-8)}2`;
     const otpRequestId = await getVerifiedOtp(phone);
     const tradeName = `Specialist-${timestamp}`;
@@ -211,16 +211,14 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
       .expect(201);
 
     expect(response.body.tradeSkill).toBe(tradeName);
-    expect(response.body.guaranteeFloorPaise).toBeNull();
+    // The new trade is on the list at once, so the floor is set from it (owner, 17 Dec 2026).
+    expect(response.body.guaranteeFloorPaise).toBe(2000000);
     expect(response.body.warnings).toEqual([]);
     expect(await prisma.jobSeekerTrade.count({ where: { jobSeekerId: response.body.id, trade: tradeName } })).toBe(1);
     const suggestion = await prisma.tradeSuggestion.findUnique({ where: { typedNameKey: tradeName.toLocaleLowerCase('en-IN') } });
-    expect(suggestion).toMatchObject({
-      typedName: tradeName,
-      status: 'waiting',
-      subjectType: 'job_seeker',
-      subjectId: response.body.id,
-    });
+    expect(suggestion).toMatchObject({ typedName: tradeName, status: 'added', subjectType: 'job_seeker', subjectId: response.body.id });
+    const trade = await prisma.trade.findUnique({ where: { nameKey: tradeName.toLocaleLowerCase('en-IN') } });
+    expect(trade).toMatchObject({ nameKey: tradeName.toLocaleLowerCase('en-IN'), salaryMinPaise: 2000000, salaryMaxPaise: 2500000, active: true, minimumWageLevel: 'unskilled' });
   });
 
   it('returns the market warning and stores the lower salary guarantee floor', async () => {
@@ -256,7 +254,7 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
     );
   });
 
-  it('leaves the guarantee floor unset for an unlisted primary trade until it is managed', async () => {
+  it('owner, 17 Dec 2026: a typed primary trade is added at once, so the guarantee floor is set from it', async () => {
     const phone = `9${timestamp.toString().slice(-8)}6`;
     const otpRequestId = await getVerifiedOtp(phone);
     const response = await request(app.getHttpServer())
@@ -266,16 +264,15 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
         name: 'Other Trade Candidate',
         phone,
         otpRequestId,
-        trades: [{ trade: 'Special Cook', yearsExperience: 2 }],
+        trades: [{ trade: `Special Cook ${timestamp}`, yearsExperience: 2 }],
         minSalary: 2500000,
         maxSalary: 3000000,
       }))
       .expect(201);
 
-    expect(response.body.guaranteeFloorPaise).toBeNull();
     expect(response.body.warnings).toEqual([]);
-    expect(response.body.salaryRange).toBeUndefined();
-    expect(await prisma.jobSeekerTrade.count({ where: { jobSeekerId: response.body.id, trade: 'Special Cook' } })).toBe(1);
+    expect(await prisma.jobSeekerTrade.count({ where: { jobSeekerId: response.body.id, trade: `Special Cook ${timestamp}` } })).toBe(1);
+    expect((await prisma.jobSeeker.findUniqueOrThrow({ where: { id: response.body.id } })).guaranteeFloorPaise).not.toBeNull();
     expect(await prisma.tradeSuggestionSubject.count({
       where: { subjectType: 'job_seeker', subjectId: response.body.id },
     })).toBe(1);
@@ -314,8 +311,9 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
       .set('Authorization', `Bearer ${callAgentToken}`)
       .expect(200);
 
-    expect(response.body).toHaveLength(16);
-    expect(response.body[0]).toMatchObject({
+    // Owner, 17 Dec 2026: agents add new trades from the forms, so the list can be longer than the 16 seeded ones.
+    expect(response.body.length).toBeGreaterThanOrEqual(16);
+    expect(response.body.find((t: { name: string }) => t.name === 'Housekeeping')).toMatchObject({
       name: 'Housekeeping',
       salaryMinPaise: 1600000,
       salaryMaxPaise: 2300000,
@@ -326,7 +324,7 @@ describe('Job Seeker Registration (Phase 2 Task 2)', () => {
       legalMinimumPaise: 2337643,
       legalMinimumPaiseByZone: { '1': 2337643, '2': 2125130, '3': 1931936 },
     });
-    expect(response.body[0].effectiveFrom).toContain('2026-05-22');
+    expect(response.body.find((t: { name: string }) => t.name === 'Housekeeping').effectiveFrom).toContain('2026-05-22');
   });
 
   it('allows a field_agent token to create a job seeker (201)', async () => {

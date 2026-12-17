@@ -68,6 +68,7 @@ describe('Phase 20 terms-and-payment step and a second activation payment', () =
         await prisma.consent.deleteMany({ where: { subjectId: { in: seekerIds } } });
         await prisma.tradeSuggestionSubject.deleteMany({ where: { subjectId: { in: seekerIds } } });
         await prisma.tradeSuggestion.deleteMany({ where: { typedName: otherTrade } });
+        await prisma.trade.deleteMany({ where: { name: otherTrade } });
         await prisma.auditLog.deleteMany({
           where: { OR: [{ actorId: { in: staffIds } }, { entityCode: { in: seekerCodes } }] },
         });
@@ -190,7 +191,8 @@ describe('Phase 20 terms-and-payment step and a second activation payment', () =
     expect(journey.body).toMatchObject({ currentStep: 'payment', steps: { consent: true, selfie: true, idCheck: false, payment: false } });
   });
 
-  it('refuses terms while the primary trade is an unlisted Other', async () => {
+  it('refuses terms while the primary trade is one the CEO switched off (a typed new trade is added at once, owner 17 Dec 2026)', async () => {
+    await prisma.trade.create({ data: { name: otherTrade, nameKey: otherTrade.toLocaleLowerCase('en-IN'), salaryMinPaise: 1500000, salaryMaxPaise: 2000000, active: false } });
     const seeker = await register(otherTrade);
     const requestId = await verifiedLinkOtp(seeker.token);
     await giveConsent(seeker.token, requestId);
