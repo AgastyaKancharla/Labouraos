@@ -101,11 +101,21 @@ export function SelectField<V extends string>({
 /** Lists longer than this get a type-to-search box at the top of the sheet (owner, 17 Dec 2026). */
 export const SEARCH_FROM = 10;
 
-/** Choices whose label has every typed word (any order, any case). */
+/**
+ * Choices whose label has every typed word (any order, any case). Owner, 17 Dec 2026: "the moment they type JA, all
+ * Jayanagar… starts with J" — names that start with what was typed (or have a word that does) come first.
+ */
 export function matchChoices<C extends Choice>(choices: readonly C[], query: string): C[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...choices];
-  return choices.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
+  const found = choices.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
+  const rank = (label: string) => {
+    const l = label.toLowerCase();
+    if (l.startsWith(words[0]!)) return 0;
+    if (l.split(/[\s,()/-]+/).some((part) => part.startsWith(words[0]!))) return 1;
+    return 2;
+  };
+  return found.map((c, i) => ({ c, i, r: rank(c.label) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.c);
 }
 
 function Sheet({ open, onClose, title, children, search }: {

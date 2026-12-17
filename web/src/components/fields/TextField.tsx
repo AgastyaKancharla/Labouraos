@@ -60,7 +60,16 @@ export const SEARCHABLE_FROM = 10;
 export function filterOptions<V extends string>(options: readonly SelectOption<V>[], query: string, keep: string): SelectOption<V>[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [...options];
-  return options.filter((o) => o.value === keep || words.every((w) => o.label.toLowerCase().includes(w)));
+  const found = options.filter((o) => o.value === keep || words.every((w) => o.label.toLowerCase().includes(w)));
+  // Owner, 17 Dec 2026: "type JA → Jayanagar first": names that start with the typed letters (or have a word that does)
+  // come first, the rest after, each in list order.
+  const rank = (label: string) => {
+    const l = label.toLowerCase();
+    if (l.startsWith(words[0]!)) return 0;
+    if (l.split(/[\s,()/-]+/).some((part) => part.startsWith(words[0]!))) return 1;
+    return 2;
+  };
+  return found.map((o, i) => ({ o, i, r: rank(o.label) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.o);
 }
 
 /** A dropdown. Use it for every fixed list (trades, areas, reasons) — no free text. */
