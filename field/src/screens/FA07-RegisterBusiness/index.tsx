@@ -1,3 +1,4 @@
+import { useNoNumberCheck } from '@/api/serverFeatures';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -170,7 +171,9 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
 
   const tradeList: Trade[] = trades.data ?? [];
   const findTrade = (row: StaffRow) => tradeList.find((tr) => tr.name === row.trade);
-  const errors = formErrors(form, findTrade);
+  // Owner, 17 Dec 2026: no OTP where the server has the number check off (production).
+  const noCheck = useNoNumberCheck();
+  const errors = formErrors(form, findTrade, noCheck);
   const err = (key: string) => showErrors && errors.includes(key);
   const household = form.businessType === 'household';
 
@@ -378,13 +381,13 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
                 setFieldProblem(key, null);
                 update({ ...emptyMobile(), number: v.replace(/\D/g, '').slice(0, 10) });
               }}
-              error={mobileProblem[key] ?? (err(key) ? t('fa07.mobileRequired') : null)}
+              error={mobileProblem[key] ?? (err(key) ? (noCheck ? t('fa07.mobileInvalid') : t('fa07.mobileRequired')) : null)}
               testID={`fa07-${key}`}
               style={styles.mobileInput}
             />
           </View>
         </View>
-        {m.verifiedAt ? (
+        {noCheck ? null : m.verifiedAt ? (
           <View style={styles.inline}>
             <StatusChip tone="green" label={t('fa07.verified')} />
             <Text variant="muted" style={styles.flex1}>

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -379,16 +379,27 @@ describe('OtpVerification', () => {
 
 describe('SelectField search (owner, 17 Dec 2026: type to find an area)', () => {
   const areas = ['Koramangala', 'JP Nagar', 'Jayanagar', 'BTM Layout', 'HSR Layout', 'Madiwala', 'Bellandur', 'Whitefield', 'Indiranagar', 'Hebbal', 'Banashankari'].map((a) => ({ value: a, label: a }));
-  it('a long list gets a search box; typing narrows it, and one match left is picked', async () => {
+  it('a long list gets a search box; typing pops up the matches and a click picks one', async () => {
     const user = userEvent.setup();
     const picked: string[] = [];
     renderScreen(<SelectField label="Area" value="" onChange={(v) => picked.push(v)} options={areas} />);
-    const search = screen.getByRole('searchbox', { name: 'Type to search…' });
-    await user.type(search, 'layout');
-    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Choose…', 'BTM Layout', 'HSR Layout']);
-    await user.clear(search);
-    await user.type(search, 'kora');
+    const search = screen.getByRole('combobox', { name: 'Type to search…' });
+    await user.type(search, 'lay');
+    const list = screen.getByRole('listbox', { name: 'Matches' });
+    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['BTM Layout', 'HSR Layout']);
+    await user.click(within(list).getByRole('option', { name: 'HSR Layout' }));
+    expect(picked.at(-1)).toBe('HSR Layout');
+    expect(screen.queryByRole('listbox', { name: 'Matches' })).not.toBeInTheDocument();
+    await user.type(search, 'kor{Enter}');
     expect(picked.at(-1)).toBe('Koramangala');
+  });
+  it('with an Other option, text that matches nothing can be used as it is', async () => {
+    const user = userEvent.setup();
+    const others: string[] = [];
+    renderScreen(<SelectField label="Trade" value="" onChange={() => undefined} options={[...areas, { value: 'other', label: 'Other' }]} otherValue="other" onOtherText={(text) => others.push(text)} />);
+    await user.type(screen.getByRole('combobox', { name: 'Type to search…' }), 'Welder');
+    await user.click(screen.getByRole('option', { name: 'Use “Welder” (new)' }));
+    expect(others).toEqual(['Welder']);
   });
   it('a short list has no search box', () => {
     renderScreen(<SelectField label="Shift" value="" onChange={() => undefined} options={areas.slice(0, 3)} />);

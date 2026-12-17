@@ -24,9 +24,9 @@ describe('Where they’re stuck', () => {
     await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(1));
     expect(api.calls('POST /consent/links')[0]!.body).toEqual({ jobSeekerId: 'js-1', channel: 'whatsapp' });
     expect(await screen.findByTestId('send-result')).toHaveTextContent('Sent on WhatsApp.');
-    await user.click(screen.getByRole('button', { name: 'Send by SMS' }));
-    await waitFor(() => expect(api.calls('POST /consent/links')).toHaveLength(2));
-    expect(api.calls('POST /consent/links')[1]!.body).toEqual({ jobSeekerId: 'js-1', channel: 'sms' });
+    // Owner, 17 Dec 2026: both buttons rest for a minute after a send, with a countdown.
+    expect(screen.getByRole('button', { name: 'Send by SMS' })).toBeDisabled();
+    expect(screen.getByTestId('send-wait')).toHaveTextContent('You can send it again in');
   });
 
   it('says when WhatsApp could not take it and it went by SMS', async () => {

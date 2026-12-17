@@ -221,6 +221,8 @@ export const en = {
   'date.tomorrow': 'Tomorrow',
   'date.later': 'Later dates',
   'form.choose': 'Choose',
+  'form.typeToSearch': 'Type to search…',
+  'form.noMatch': 'Nothing matches. Try other letters.',
   'shop.onboarded': 'Onboarded',
   'shop.revisit_due': 'Revisit due',
   'shop.interested': 'Interested',

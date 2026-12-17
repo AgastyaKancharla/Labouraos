@@ -36,6 +36,15 @@ describe('Send on WhatsApp, with a small Send by SMS', () => {
     await fireEvent.press(screen.getByTestId('send-whatsapp'));
     await waitFor(() => expect(screen.getByTestId('send-result')).toHaveTextContent('WhatsApp could not take it, so it went by SMS.'));
     expect(run).toHaveBeenLastCalledWith('whatsapp');
+    // Owner, 17 Dec 2026: both buttons rest for a minute after a send, with a countdown.
+    expect(screen.getByTestId('send-wait')).toHaveTextContent('You can send it again in 1:00');
+    await fireEvent.press(screen.getByTestId('send-sms'));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends by SMS from the small button', async () => {
+    const run = jest.fn(async (_channel: string) => ({ sentBy: 'sms' }));
+    const screen = await wrap(<SendLinkButtons label="Resend link" run={run} testID="send" />);
     await fireEvent.press(screen.getByTestId('send-sms'));
     await waitFor(() => expect(run).toHaveBeenLastCalledWith('sms'));
     await waitFor(() => expect(screen.getByTestId('send-result')).toHaveTextContent('Sent by SMS.'));

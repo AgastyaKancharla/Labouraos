@@ -142,12 +142,14 @@ export function staffTrade(row: StaffRow): string {
 }
 
 /** Keys of the fields still missing or wrong ("required now" fields only). */
-export function formErrors(form: FormState, findTrade: (row: StaffRow) => Trade | undefined): string[] {
+export function formErrors(form: FormState, findTrade: (row: StaffRow) => Trade | undefined, noCheck = false): string[] {
+  // NUMBER_CHECK=off (owner, 17 Dec 2026): a valid typed mobile is enough, no OTP.
+  const mobileReady = (m: MobileState) => (noCheck ? /^[6-9]\d{9}$/.test(m.number) : Boolean(m.verifiedAt));
   const e: string[] = [];
   const household = form.businessType === 'household';
   if (!form.contactName.trim()) e.push('contactName');
   if (!form.contactRole) e.push('contactRole');
-  if (!form.mobile.verifiedAt) e.push('mobile');
+  if (!mobileReady(form.mobile)) e.push('mobile');
   if (!form.whatsappSame && !/^[6-9]\d{9}$/.test(form.whatsapp)) e.push('whatsapp');
   if (!form.heardFrom) e.push('heardFrom');
   if (form.billingEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.billingEmail.trim())) e.push('billingEmail');
@@ -169,7 +171,7 @@ export function formErrors(form: FormState, findTrade: (row: StaffRow) => Trade 
     for (const key of ['fssai', 'udyam', ...OTHER_LICENCE_KINDS] as const) if (docError(form, key)) e.push(`doc-${key}`);
   }
   form.branches.forEach((b, i) => {
-    if (!b.name.trim() || !b.contactName.trim() || !b.contactRole || !b.mobile.verifiedAt) e.push(`branch${i}`);
+    if (!b.name.trim() || !b.contactName.trim() || !b.contactRole || !mobileReady(b.mobile)) e.push(`branch${i}`);
   });
   form.staff.forEach((row, i) => {
     const min = paise(row.salaryMin);

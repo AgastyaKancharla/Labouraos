@@ -2125,3 +2125,15 @@ img.lb-staffphoto {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Type-to-search pop-up (owner, 17 Dec 2026: "once they type 1-2 letters, the areas will pop up"). */
+.lb-combo { position: relative; margin-bottom: 6px; }
+.lb-combo .lb-select-search { width: 100%; }
+.lb-combo__list {
+  position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 30;
+  margin: 0; padding: 4px 0; list-style: none;
+  max-height: 280px; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow-pop);
+}
+.lb-combo__opt { padding: 10px 12px; min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text); }
+.lb-combo__opt.on { background: var(--sky-bg); color: var(--navy); font-weight: 600; }

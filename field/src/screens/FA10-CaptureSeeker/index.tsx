@@ -10,8 +10,8 @@ import { addDays, Checkbox, ChipPicker, DateField, MobileField, MoneyField, Sele
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useLocation } from '@/device/location/useLocation';
 import { useI18n, type MessageKey } from '@/i18n';
-import { duplicateMessage, readOtpSend } from '@/lib/otp-send';
-import { useNoCodeProof } from '@/api/serverFeatures';
+import { duplicateMessage, readOtpSend, UNCHECKED_PROOF } from '@/lib/otp-send';
+import { useNoCodeProof, useNoNumberCheck } from '@/api/serverFeatures';
 import { formatTimeIst , shownNumber } from '@/lib/format';
 import { clearFormDraft, useFormDraft } from '@/lib/formDraft';
 import { pageRoutes } from '@/navigation/routes';
@@ -108,6 +108,8 @@ export default function CaptureSeekerScreen() {
   const [verified, setVerified] = useState<{ requestId: string; at: number; mobile: string; proofPhone?: string } | null>(null);
   // NO_CODE_PROOF (13 Dec 2026): the number is proved by a WhatsApp "Hi", not a code.
   const noCode = useNoCodeProof('agent_form');
+  // Owner, 17 Dec 2026: NUMBER_CHECK=off (production) — the typed mobile is saved as it is, no OTP and no "Hi".
+  const noCheck = useNoNumberCheck();
   const [duplicate, setDuplicate] = useState<{ code?: string; type?: 'job_seeker' | 'business' | 'referral' | null } | null>(null);
   const [tried, setTried] = useState(false);
   const [codeRanOut, setCodeRanOut] = useState(false);
@@ -123,7 +125,7 @@ export default function CaptureSeekerScreen() {
   const mobileOk = /^[6-9]\d{9}$/.test(form.mobile);
   // The link goes to the WhatsApp number when one was typed; the proof must come from that same number.
   const linkPhone = !form.whatsappSame && /^[6-9]\d{9}$/.test(form.whatsapp) ? form.whatsapp : form.mobile;
-  const isVerified = verified !== null && verified.mobile === form.mobile && (verified.proofPhone === undefined || verified.proofPhone === linkPhone);
+  const isVerified = (noCheck && mobileOk) || (verified !== null && verified.mobile === form.mobile && (verified.proofPhone === undefined || verified.proofPhone === linkPhone));
 
   const today = todayKeyIst();
   const adultMax = `${Number(today.slice(0, 4)) - 18}${today.slice(4)}`;
@@ -132,8 +134,10 @@ export default function CaptureSeekerScreen() {
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!verified) throw new UserFacingError(t('fa10.verifyFirst'));
-      const created = await queue.live(() => selling.createJobSeeker(createBody(form, verified.requestId)));
+      // NUMBER_CHECK=off: no code request; "proof:unchecked" sends neither otpRequestId nor proofMethod.
+      const requestId = noCheck ? UNCHECKED_PROOF : verified?.requestId;
+      if (!requestId) throw new UserFacingError(t('fa10.verifyFirst'));
+      const created = await queue.live(() => selling.createJobSeeker(createBody(form, requestId)));
       const extras = profileBody(form);
       if (extras) await queue.live(() => selling.updateProfile(created.id, extras)).catch(() => undefined);
       return created;
@@ -189,11 +193,11 @@ export default function CaptureSeekerScreen() {
               set('mobile', v);
               setDuplicate(null);
             }}
-            editable={!isVerified}
+            editable={noCheck || !isVerified}
             testID="mobile"
-            hint={isVerified ? (noCode && verified?.proofPhone ? t('proof.green', { time: formatTimeIst(verified.at) }) : t('fa10.verifiedAt', { time: formatTimeIst(verified!.at) })) : undefined}
+            hint={isVerified && !noCheck ? (noCode && verified?.proofPhone ? t('proof.green', { time: formatTimeIst(verified.at) }) : t('fa10.verifiedAt', { time: formatTimeIst(verified!.at) })) : undefined}
           />
-          {!isVerified && mobileOk ? <Text variant="tiny">{noCode ? t('proof.checkMobileHint') : t('fa10.mobileCheckedBelow')}</Text> : null}
+          {!isVerified && mobileOk && !noCheck ? <Text variant="tiny">{noCode ? t('proof.checkMobileHint') : t('fa10.mobileCheckedBelow')}</Text> : null}
           <Checkbox label={noCode ? t('proof.whatsappSame') : t('fa10.whatsappSame')} checked={form.whatsappSame} onChange={(v) => set('whatsappSame', v)} testID="whatsapp-same" />
           {!form.whatsappSame ? (
             <MobileField label={t('fa10.whatsapp')} value={form.whatsapp} onChange={(v) => set('whatsapp', v)} error={err('whatsapp')} testID="whatsapp" />
@@ -353,11 +357,12 @@ export default function CaptureSeekerScreen() {
         <Section n={7} title={t('fa10.s7')}>
           {/* Job Seeker Terms v1.1 "In short" (rev 176; English, rev 193); the older script until it loads. */}
           <Script testID="consent-script">{inShort.data ? inShortText(inShort.data) : JOB_SEEKER_CONSENT_SCRIPT}</Script>
-          <Text variant="muted">{noCode ? t('proof.noTick') : t('fa10.ownOtp')}</Text>
+          {noCheck ? null : <Text variant="muted">{noCode ? t('proof.noTick') : t('fa10.ownOtp')}</Text>}
         </Section>
 
         {/* 26 Nov (owner testing): the mobile is checked last, just before Save, because a
             checked code is only good for 5 minutes and the form takes longer than that. */}
+        {noCheck ? null : (
         <Section n={8} title={t('fa10.checkMobile')}>
           <Text variant="muted">{noCode ? t('proof.checkMobileHint') : t('fa10.checkMobileHint')}</Text>
           {codeRanOut && !isVerified ? <Banner tone="warn" message={noCode ? t('proof.expired') : t('fa10.codeRanOut')} testID="code-ran-out" /> : null}
@@ -416,6 +421,7 @@ export default function CaptureSeekerScreen() {
             />
           ) : null}
         </Section>
+        )}
 
         {tried && errors.length > 0 ? (
           <Banner

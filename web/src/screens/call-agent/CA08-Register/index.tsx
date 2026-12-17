@@ -305,6 +305,10 @@ export default function RegisterJobSeeker() {
                     options={tradeOptions}
                     placeholder={t('reg.trade.choose')}
                     error={i === 0 ? err('trade') : undefined}
+                    // Owner, 17 Dec 2026: type and the trades pop up; a trade not on the list goes in as Other, typed.
+                    searchable
+                    otherValue={OTHER_TRADE}
+                    onOtherText={(text) => setTrade(i, { trade: OTHER_TRADE, other: text })}
                   />
                   {isOther && (
                     <TextField
