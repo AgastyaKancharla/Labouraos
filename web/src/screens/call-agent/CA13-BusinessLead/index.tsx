@@ -79,7 +79,12 @@ export default function RegisterBusiness() {
   // banner); a resumed draft whose number was checked by OTP opens with it still checked.
   const { session: authSession } = useAuth();
   const [mobile, setMobile] = useState<MobileState>(() => initialMobileState('business', authSession?.staff.id, form.mobile));
-  const serverDraft = useServerDraftSync('business', form, mobile, form.boardName || form.contactName, { disabled: draft.beside || draft.undecided });
+  const serverDraft = useServerDraftSync('business', form, mobile, form.boardName || form.contactName, {
+    disabled: draft.beside || draft.undecided,
+    createFirst: draft.createFirst,
+    onCreated: draft.markOwned,
+    onExists: draft.moveBeside,
+  });
   const [branchMobiles, setBranchMobiles] = useState<MobileState[]>(() => form.branches.map((b) => ({ mobile: b.mobile, requestId: null, verifiedAt: null })));
   const [duplicate, setDuplicate] = useState<{ record: { type?: string; code?: string }; what: 'number' | 'document' } | null>(null);
   const [showErrors, setShowErrors] = useState(false);

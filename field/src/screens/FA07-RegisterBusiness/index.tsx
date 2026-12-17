@@ -374,7 +374,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
             <TextField
               label={label}
               value={m.number}
-              editable={!m.verifiedAt}
+              editable={noCheck || !m.verifiedAt}
               keyboardType="number-pad"
               maxLength={10}
               onChangeText={(v) => {

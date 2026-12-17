@@ -28,7 +28,7 @@ export class RegistrationDraftController {
 
   @Put()
   @RequireRoles('call_agent')
-  save(@Req() req: Authed, @Body() body: { kind?: unknown; data?: unknown; name?: unknown; mobile?: unknown; otpRequestId?: unknown }) {
+  save(@Req() req: Authed, @Body() body: { kind?: unknown; data?: unknown; name?: unknown; mobile?: unknown; otpRequestId?: unknown; createOnly?: unknown }) {
     return this.drafts.save(req.user.sub, body ?? {});
   }
 

@@ -130,7 +130,7 @@ export default function RegisterReferralScreen() {
           <MobileField
             label={t('fa07.mobile')}
             value={form.mobile}
-            editable={!form.verifiedAt}
+            editable={noCheck || !form.verifiedAt}
             onChange={(v) => set({ mobile: v, requestId: null, code: '', verifiedAt: null, sentAt: null })}
             error={err('mobile')}
             testID="fa23-mobile"

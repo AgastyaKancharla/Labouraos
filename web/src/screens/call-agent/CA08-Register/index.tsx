@@ -123,7 +123,12 @@ export default function RegisterJobSeeker() {
   // banner); a resumed draft whose number was checked by OTP opens with it still checked.
   const { session: authSession } = useAuth();
   const [mobile, setMobile] = useState<MobileState>(() => initialMobileState('job_seeker', authSession?.staff.id, form.mobile));
-  const serverDraft = useServerDraftSync('job_seeker', form, mobile, form.name, { disabled: draft.beside || draft.undecided });
+  const serverDraft = useServerDraftSync('job_seeker', form, mobile, form.name, {
+    disabled: draft.beside || draft.undecided,
+    createFirst: draft.createFirst,
+    onCreated: draft.markOwned,
+    onExists: draft.moveBeside,
+  });
   const [duplicate, setDuplicate] = useState<{ type?: string; code?: string } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
