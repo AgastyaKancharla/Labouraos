@@ -423,6 +423,8 @@ export const en = {
   "form.money.zero": "Enter an amount more than ₹0.",
   "form.date.underage": "Must be 18 or older.",
   "form.select.placeholder": "Choose…",
+  "form.select.search": "Type to search…",
+  "form.select.noMatch": "Nothing matches. Clear the search to see the whole list.",
   "auth.signIn.title": "Staff sign in",
   "auth.staffCode": "Staff code",
   "auth.password": "Password",

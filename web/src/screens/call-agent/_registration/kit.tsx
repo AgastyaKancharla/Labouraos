@@ -7,6 +7,7 @@ import { Button, ButtonLink } from '../../../components/Button';
 import { Modal } from '../../../components/Modal';
 import { Skeleton } from '../../../components/Skeleton';
 import { MobileField, OtpVerification, PincodeField, SelectField, TextField, useStaffOtp } from '../../../components/fields';
+import { filterOptions, SEARCHABLE_FROM } from '../../../components/fields/TextField';
 import { NumberProofBox, ProofGreen, type ProvedNumber } from '../../../components/fields/NumberProofBox';
 import type { ProofPurpose } from '../../../lib/api/numberProof';
 import { useT } from '../../../i18n/I18nProvider';
@@ -692,8 +693,21 @@ export function ChipPicker({
   error?: ReactNode;
 }) {
   const t = useT();
-  const remaining = options.filter((o) => !values.includes(o.value));
+  const [query, setQuery] = useState('');
+  const allRemaining = options.filter((o) => !values.includes(o.value));
+  // Long lists (areas): a search box; one match left is added straight away (owner, 17 Dec 2026).
+  const withSearch = allRemaining.length > SEARCHABLE_FROM;
+  const remaining = withSearch ? filterOptions(allRemaining, query, '') : allRemaining;
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
+  const typed = (text: string) => {
+    const matches = filterOptions(allRemaining, text, '');
+    if (text.trim() && matches.length === 1 && (max === undefined || values.length < max)) {
+      onChange([...values, matches[0].value]);
+      setQuery('');
+      return;
+    }
+    setQuery(text);
+  };
   return (
     <div className="fld" role="group" aria-label={typeof label === 'string' ? label : undefined}>
       <span className="reg-label">
@@ -709,6 +723,17 @@ export function ChipPicker({
             </button>
           </span>
         ))}
+        {withSearch && (max === undefined || values.length < max) && (
+          <input
+            type="search"
+            className="lb-select-search"
+            value={query}
+            onChange={(e) => typed(e.target.value)}
+            placeholder={t('form.select.search')}
+            aria-label={t('form.select.search')}
+            autoComplete="off"
+          />
+        )}
         {remaining.length > 0 && (max === undefined || values.length < max) && (
           <span className="reg-chip-add">
             <select
