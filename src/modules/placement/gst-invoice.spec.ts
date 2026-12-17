@@ -414,7 +414,7 @@ describe('Phase 8 Task 2: GST Invoice Generation', () => {
     }
   });
 
-  it('5. RBAC: Finance reads invoice with PII phone numbers masked; the candidate phone is never on an invoice (D17)', async () => {
+  it('5. RBAC: Finance reads invoice with the whole contact number (owner, 17 Dec 2026); the candidate phone is never on an invoice (D17)', async () => {
     const finRes = await request(app.getHttpServer())
       .get(`/placements/${confirmedPlacementId}/invoice`)
       .set('Authorization', `Bearer ${financeToken}`);
@@ -422,7 +422,7 @@ describe('Phase 8 Task 2: GST Invoice Generation', () => {
     expect(finRes.status).toBe(200);
     // PII masking check for finance
     expect(finRes.body.placement.candidatePhone).toBeUndefined();
-    expect(finRes.body.customer.contactPhone).toBe('********');
+    expect(finRes.body.customer.contactPhone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
 
     // CEO has full access (not masked)
     const ceoRes = await request(app.getHttpServer())

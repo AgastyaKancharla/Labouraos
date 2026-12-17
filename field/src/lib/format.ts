@@ -83,3 +83,15 @@ export function withArticle(word: string): string {
   if (!w) return w;
   return `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
 }
+
+/**
+ * A phone number as staff read it (owner, 17 Dec 2026: "in whole software, the number should be shown"): the whole
+ * number "98765 43210" when the server sent it, else "******1234" from the last 4 digits (an older server), else ''.
+ */
+export function shownNumber(full?: string | null, last4?: string | null): string {
+  const digits = String(full ?? '').replace(/\D/g, '');
+  const ten = digits.length >= 10 ? digits.slice(-10) : '';
+  if (ten) return `${ten.slice(0, 5)} ${ten.slice(5)}`;
+  if (full && /\d/.test(full) && !full.includes('*')) return full.trim();
+  return last4 ? `******${last4}` : '';
+}

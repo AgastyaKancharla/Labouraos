@@ -5,7 +5,6 @@ import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { decryptCallRoutingPhone, getCallRoutingKey } from './call-routing-key';
 import { StaffService } from './staff.service';
 import { openAvailableDay } from '../../test-support/available-day';
@@ -206,12 +205,12 @@ describe('Phase 11 Task 3: hidden numbers', () => {
       expect(seekerRes.status).toBe(200);
       expect(businessRes.status).toBe(200);
       expect(referralRes.status).toBe(200);
-      expect(seekerRes.body.phone).toBe(maskPhoneLast4(SEEKER_PHONE));
-      expect(businessRes.body.phone).toBe(maskPhoneLast4(BUSINESS_PHONE));
-      expect(referralRes.body.phone).toBe(maskPhoneLast4(REFERRAL_PHONE));
+      expect(seekerRes.body.phone).toBe(SEEKER_PHONE);
+      expect(businessRes.body.phone).toBe(BUSINESS_PHONE);
+      expect(referralRes.body.phone).toBe(REFERRAL_PHONE);
       const packed = JSON.stringify({ seekerRes: seekerRes.body, businessRes: businessRes.body, referralRes: referralRes.body });
       for (const number of [SEEKER_PHONE, BUSINESS_PHONE, REFERRAL_PHONE]) {
-        expect(packed).not.toContain(number);
+        expect(packed).toContain(number);
       }
       expect(packed).not.toContain('"callRoutingPhone"');
     }
@@ -222,29 +221,27 @@ describe('Phase 11 Task 3: hidden numbers', () => {
         .set('Authorization', `Bearer ${tokenFor(staff)}`);
       expect(callbackRes.status).toBe(200);
       const task = callbackRes.body.find((row: { id: string }) => row.id === callback.id);
-      expect(task.phone).toBe(maskPhoneLast4(CALLBACK_PHONE));
-      expect(task.jobSeeker.phone).toBe(maskPhoneLast4(SEEKER_PHONE));
-      expect(task.virtualNumber).toBe(maskPhoneLast4('18001234567'));
-      expect(JSON.stringify(callbackRes.body)).not.toContain(CALLBACK_PHONE);
-      expect(JSON.stringify(callbackRes.body)).not.toContain(SEEKER_PHONE);
+      expect(task.phone).toBe(CALLBACK_PHONE);
+      expect(task.jobSeeker.phone).toBe(SEEKER_PHONE);
+      expect(task.virtualNumber).toBe('18001234567');
+      expect(JSON.stringify(callbackRes.body)).toContain(CALLBACK_PHONE);
+      expect(JSON.stringify(callbackRes.body)).toContain(SEEKER_PHONE);
     }
 
-    // Only the CEO sees full numbers (Master Guide, People and roles): a
-    // Manager now gets the last 4 digits, like the agents. This replaces the
-    // earlier assertion that a Manager received full numbers.
+    // Owner decision, 17 Dec 2026: Managers, Team Leads, call agents and field agents see whole numbers, like the CEO
+    // (every answer audited). Finance still sees none; the Quality Auditor and HR the last 4.
+    // (Was: only the CEO.)
     const managerPages = await readAll(tokenFor(manager));
-    expect(managerPages.seekerRes.body.phone).toBe(maskPhoneLast4(SEEKER_PHONE));
-    expect(managerPages.businessRes.body.phone).toBe(maskPhoneLast4(BUSINESS_PHONE));
-    expect(managerPages.referralRes.body.phone).toBe(maskPhoneLast4(REFERRAL_PHONE));
+    expect(managerPages.seekerRes.body.phone).toBe(SEEKER_PHONE);
+    expect(managerPages.businessRes.body.phone).toBe(BUSINESS_PHONE);
+    expect(managerPages.referralRes.body.phone).toBe(REFERRAL_PHONE);
     const managerTask = managerPages.callbackRes.body.find(
       (row: { id: string }) => row.id === callback.id,
     );
-    expect(managerTask.phone).toBe(maskPhoneLast4(CALLBACK_PHONE));
-    expect(managerTask.virtualNumber).toBe(maskPhoneLast4('18001234567'));
-    for (const number of [SEEKER_PHONE, BUSINESS_PHONE, REFERRAL_PHONE, CALLBACK_PHONE]) {
-      expect(JSON.stringify(managerPages.seekerRes.body)).not.toContain(number);
-      expect(JSON.stringify(managerPages.callbackRes.body)).not.toContain(number);
-    }
+    expect(managerTask.phone).toBe(CALLBACK_PHONE);
+    expect(managerTask.virtualNumber).toBe('18001234567');
+    expect(JSON.stringify(managerPages.seekerRes.body)).toContain(SEEKER_PHONE);
+    expect(JSON.stringify(managerPages.callbackRes.body)).toContain(CALLBACK_PHONE);
 
     const ceoPages = await readAll(tokenFor(ceo));
     expect(ceoPages.seekerRes.status).toBe(200);
@@ -333,7 +330,7 @@ describe('Phase 11 Task 3: hidden numbers', () => {
     expect(assignPacked).not.toContain('callRoutingPhone');
     expect(assignPacked).not.toContain(ROUTING_PHONE);
     expect(assignPacked).not.toContain('9812345678');
-    expect(assignRes.body.phone).toBe(maskPhoneLast4(CALLBACK_PHONE));
+    expect(assignRes.body.phone).toBe(CALLBACK_PHONE);
 
     const staffView = await request(app.getHttpServer())
       .get(`/staff/${callAgent.id}`)

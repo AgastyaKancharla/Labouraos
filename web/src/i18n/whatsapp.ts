@@ -14,7 +14,7 @@ export const whatsappEn = {
   'wa.emptyClosed': 'Nothing closed yet.',
   'wa.pick': 'Pick a conversation on the left.',
   'wa.new': 'New',
-  'wa.newContact': 'New contact ···{last4}',
+  'wa.newContact': 'New contact {last4}',
   'wa.waiting': 'Waiting {minutes} min',
   'wa.waitingFor': 'Waiting {time}',
   'wa.answered': 'Answered',

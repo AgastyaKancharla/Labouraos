@@ -116,7 +116,7 @@ export default function HrCandidates() {
       ), csv: (r) => r.name },
     { key: 'role', header: 'For', cell: (r) => HIRING_ROLE_NAME[r.role] ?? r.role },
     { key: 'source', header: 'Source', cell: (r) => SOURCE_NAME[r.source] ?? r.source, hideOnPhone: true },
-    { key: 'phone', header: 'Phone', cell: (r) => (r.phoneLast4 ? `ends ${r.phoneLast4}` : '—'), hideOnPhone: true },
+    { key: 'phone', header: 'Phone', cell: (r) => r.phone ?? (r.phoneLast4 ? `ends ${r.phoneLast4}` : '—'), hideOnPhone: true },
     { key: 'stage', header: 'Stage', cell: (r) => <StatusPill tone={r.stage === 'rejected' || r.stage === 'withdrawn' ? 'muted' : r.stage === 'joined' ? 'good' : 'warn'}>{STAGE_NAME[r.stage] ?? r.stage}</StatusPill> },
     {
       key: 'next',

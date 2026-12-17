@@ -348,7 +348,7 @@ describe('Phase 11 Task 6: Calling screens', () => {
       expect(blockedPhoneRes.body.message).toContain('Set the phone the calling system rings before placing a call');
     });
 
-    it('verifies Listen button allows Team Lead, Manager, CEO and is denied to Call Agent', async () => {
+    it('verifies Listen: Team Lead, Manager, CEO, and the call agent on his own call (owner, 16 Dec 2026); another agent is denied', async () => {
       // Store a file in recording storage
       const storage = app.get<MemoryRecordingStorage>(RECORDING_STORAGE);
       await storage.put('recordings/sample.mp3', Buffer.from('fake-mp3-data'));
@@ -403,13 +403,13 @@ describe('Phase 11 Task 6: Calling screens', () => {
         .expect(200);
       expect(ceoRes.body.url).toBeDefined();
 
-      // Call Agent is denied
+      // The Call Agent plays his own call (owner, 16 Dec 2026: any time, not only after an audit)
       await request(app.getHttpServer())
         .get(`/calls/${call.id}/recording`)
         .set('Authorization', `Bearer ${caToken}`)
-        .expect(403);
+        .expect(200);
 
-      // Field Agent is denied
+      // A Field Agent is denied (not his call)
       await request(app.getHttpServer())
         .get(`/calls/${call.id}/recording`)
         .set('Authorization', `Bearer ${faToken}`)
@@ -422,7 +422,7 @@ describe('Phase 11 Task 6: Calling screens', () => {
         .get(`/job-seekers/${testSeekerId}`)
         .set('Authorization', `Bearer ${caToken}`)
         .expect(200);
-      expect(jsRes.body.phone).toMatch(/^\*{6}\d{4}$/);
+      expect(jsRes.body.phone).toMatch(/^\+?\d{10,12}$/); // whole number (owner, 17 Dec 2026)
 
       // Call history list
       const callsRes = await request(app.getHttpServer())

@@ -367,11 +367,11 @@ describe('Phase 11 Gate End-to-End Proof', () => {
       data: { recordingStoragePath: 'recordings/e2e-rec-01.mp3' },
     });
 
-    // Call Agent is forbidden from listening
+    // Owner, 16 Dec 2026: the Call Agent may listen to his own call (it was forbidden before an audit until then)
     await request(app.getHttpServer())
       .get(`/calls/${thirdCallId}/recording`)
       .set('Authorization', `Bearer ${caToken}`)
-      .expect(403);
+      .expect(200);
 
     // Team Lead requests recording URL
     const recordingRes = await request(app.getHttpServer())
@@ -401,8 +401,9 @@ describe('Phase 11 Gate End-to-End Proof', () => {
       .set('Authorization', `Bearer ${caToken}`)
       .expect(200);
 
-    expect(seekerProfileRes.body.phone).toMatch(/^\*{6}\d{4}$/);
-    expect(JSON.stringify(seekerProfileRes.body)).not.toContain(testPhoneDigits);
+    // Owner, 17 Dec 2026: call agents see whole numbers (audited).
+    expect(seekerProfileRes.body.phone).toMatch(/^\+?\d{10,12}$/);
+    expect(JSON.stringify(seekerProfileRes.body)).toContain(testPhoneDigits);
 
     // Agent fetches call history for subject
     const callHistoryRes = await request(app.getHttpServer())

@@ -54,6 +54,14 @@ export class CallController {
     return this.calls.browserPhoneLogin({ id: req.user.sub, role: req.user.role });
   }
 
+  /** The agent's own TeleCMI status (online / break / offline), set by his console so company-number calls ring him (17 Dec 2026). */
+  @Post('telephony/browser-phone/status')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  browserPhoneStatus(@Req() req: AuthenticatedRequest, @Body() body: { status?: unknown }) {
+    return this.calls.browserPhoneStatus({ id: req.user.sub, role: req.user.role }, body?.status);
+  }
+
   @Get('calls/:id/recording')
   @UseGuards(JwtAuthGuard, RbacGuard, CallAccessGuard)
   @RequireRoles('call_agent', 'field_agent', 'team_lead', 'manager', 'ceo', 'quality_auditor')

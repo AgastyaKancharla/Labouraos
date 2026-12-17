@@ -156,10 +156,11 @@ describe('Phase 11 Task 1: call records', () => {
       data: { staffId: agent.id, subjectType: 'job_seeker', subjectId: 'subject-1' },
     });
 
-    const refused = await request(app.getHttpServer())
+    // Owner, 16 Dec 2026: the agent may play his own call at any time.
+    const own = await request(app.getHttpServer())
       .get(`/calls/${row.id}/recording`)
       .set('Authorization', `Bearer ${tokenFor(agent)}`);
-    expect(refused.status).toBe(403);
+    expect(own.status).toBe(200);
 
     const link = await request(app.getHttpServer())
       .get(`/calls/${row.id}/recording`)

@@ -100,8 +100,11 @@ function PhoneBar() {
 /** Who the call is with, for the bar: the name when known, "Unknown caller ••1234" for a caller we have no record of. */
 function callerText(ctx: CallContext, t: ReturnType<typeof useT>): string | null {
   const s = ctx.subject;
-  if (s?.name) return s.code ? `${s.name} · ${s.code}` : s.name;
-  if (s?.code) return s.code;
+  // Owner, 17 Dec 2026: always say which number the call is with.
+  const number = s?.number ?? null;
+  if (s?.name) return [s.name, s.code, number].filter(Boolean).join(' · ');
+  if (s?.code) return number ? `${s.code} · ${number}` : s.code;
+  if (number) return ctx.direction === 'inbound' ? t('phone.caller.unknownNumber', { number }) : t('phone.caller.newNumber', { number });
   if (ctx.direction === 'inbound') return s?.last4 ? t('phone.caller.unknownLast4', { last4: s.last4 }) : t('phone.caller.unknown');
   return null;
 }

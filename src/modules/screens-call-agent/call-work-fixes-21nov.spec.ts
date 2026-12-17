@@ -222,7 +222,7 @@ describe('21 Nov fixes: call work and leads', () => {
 
   // ------------------------------------------------------------------ missed calls
 
-  it('hands out missed calls: the same caller to one agent, his own agent if on shift, else the fewest open items; repeats are one row and unknown numbers a "New caller" row', async () => {
+  it('hands out missed calls: the same caller to one agent, his own agent if logged in, else in turn (17 Dec 2026); repeats are one row and unknown numbers a "New caller" row', async () => {
     await onlyOurMissedCalls();
     const assigner = app.get(MissedCallAssigner);
     const own = await makeSeeker({ name: 'Own Missedcall', registeredByStaffId: agentA.id });
@@ -238,17 +238,20 @@ describe('21 Nov fixes: call work and leads', () => {
     expect(await assigner.assignWaiting(NOW)).toBe(3);
     const rows = await prisma.callbackTask.findMany({ where: { id: { in: [first.id, repeat.id, known.id] } } });
     const byId = new Map(rows.map((r) => [r.id, r]));
-    expect(byId.get(first.id)).toMatchObject({ assignedToStaffId: agentB.id, assignmentReason: 'fewest_open', status: 'assigned' });
-    expect(byId.get(repeat.id)).toMatchObject({ assignedToStaffId: agentB.id, assignmentReason: 'same_caller' });
+    // In turn: whichever logged-in agent was given one longest ago (open items no longer count).
+    const holder = [agentA, agentB].find((a) => a.id === byId.get(first.id)?.assignedToStaffId)!;
+    expect(holder).toBeDefined();
+    expect(byId.get(first.id)).toMatchObject({ assignmentReason: 'in_turn', status: 'assigned' });
+    expect(byId.get(repeat.id)).toMatchObject({ assignedToStaffId: holder.id, assignmentReason: 'same_caller' });
     expect(byId.get(known.id)).toMatchObject({ assignedToStaffId: agentA.id, assignmentReason: 'own_agent', jobSeekerId: own.id });
     // A repeat run gives nothing out twice; each run that gives some out leaves one audit row (actor: the system).
     expect(await assigner.assignWaiting(NOW)).toBe(0);
     const audit = await prisma.auditLog.findFirst({ where: { action: 'missed_call.handed_out', actorId: 'system' }, orderBy: { createdAt: 'desc' } });
     expect(JSON.stringify(audit?.after)).toContain(first.id);
 
-    const homeB = await request(app.getHttpServer()).get('/call-work/home').set('Authorization', `Bearer ${token(agentB)}`).expect(200);
+    const homeB = await request(app.getHttpServer()).get('/call-work/home').set('Authorization', `Bearer ${token(holder)}`).expect(200);
     expect(homeB.body.newCallers).toHaveLength(1);
-    expect(homeB.body.newCallers[0]).toMatchObject({ callbackTaskId: first.id, count: 2, maskedPhone: `******${unknown.slice(-4)}` });
+    expect(homeB.body.newCallers[0]).toMatchObject({ callbackTaskId: first.id, count: 2, maskedPhone: ((p: string) => { const d = p.replace(/\D/g, '').slice(-10); return `${d.slice(0, 5)} ${d.slice(5)}`; })(unknown) });
     expect(JSON.stringify(homeB.body)).not.toContain(unknown);
 
     const homeA = await request(app.getHttpServer()).get('/call-work/home').set('Authorization', `Bearer ${token(agentA)}`).expect(200);
@@ -303,23 +306,40 @@ describe('21 Nov fixes: call work and leads', () => {
     expect(await openBells([lead1.id, manager.id])).toEqual([]);
   });
 
-  it('a missed call nobody holds rings every Team Lead; at night nothing is handed out while nobody is on shift, and no bell rings outside the working day', async () => {
+  it('owner, 17 Dec 2026: a missed call at night goes at once to a logged-in agent; with nobody logged in it still goes in turn to an active call agent (never unowned)', async () => {
     await onlyOurMissedCalls();
     const assigner = app.get(MissedCallAssigner);
-    const night = new Date('2026-11-11T17:00:00.000Z'); // 22:30 IST
+    const night = new Date('2026-11-11T17:00:00.000Z'); // 22:30 IST, agents still logged in
     const task = await missedCall(`+91${digits(91)}`, 30);
-    expect(await assigner.sweep(night)).toEqual({ assigned: 0, waiting: 0, bells: 0 });
-    // During the working day, with nobody on shift to take it.
+    expect((await assigner.sweep(night)).assigned).toBe(1);
+    expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({ status: 'assigned', assignmentReason: 'in_turn' });
+    // Everybody logged out: still handed out in turn, to an active call agent.
     await prisma.attendanceDay.updateMany({ where: { staffId: { in: [agentA.id, agentB.id, agentD.id] } }, data: { logoutAt: NOW } });
     try {
+      const later = await missedCall(`+91${digits(95)}`, 5);
       await assigner.sweep(NOW);
-      expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({ assignedToStaffId: null });
-      const leads = await openBells([lead1.id, lead2.id]);
-      expect(leads.map((l) => l.recipientStaffId).sort()).toEqual([lead1.id, lead2.id].sort());
-      expect(leads[0].body).toMatch(/held by nobody/);
+      const row = await prisma.callbackTask.findUniqueOrThrow({ where: { id: later.id } });
+      expect(row.assignedToStaffId).not.toBeNull();
+      expect(row.assignmentReason).toBe('in_turn_nobody_logged_in');
     } finally {
       await prisma.attendanceDay.updateMany({ where: { staffId: { in: [agentA.id, agentB.id, agentD.id] } }, data: { logoutAt: null } });
     }
+  });
+
+  it('owner, 17 Dec 2026: several missed calls handed out together go strictly in turn (A, B, A, B), not to the same agent twice', async () => {
+    await onlyOurMissedCalls();
+    const assigner = app.get(MissedCallAssigner);
+    const tasks = [];
+    for (let i = 0; i < 4; i += 1) tasks.push(await missedCall(`+91${digits(96 + i)}`, 20 - i));
+    await assigner.assignWaiting(NOW);
+    const rows = await prisma.callbackTask.findMany({ where: { id: { in: tasks.map((t) => t.id) } }, orderBy: { createdAt: 'asc' } });
+    const holders = rows.map((r) => r.assignedToStaffId);
+    const counts = new Map<string, number>();
+    for (const h of holders) counts.set(h ?? 'none', (counts.get(h ?? 'none') ?? 0) + 1);
+    // Every logged-in call agent gets the same share (± 1); nobody gets two in a row.
+    const shares = [...counts.values()];
+    expect(Math.max(...shares) - Math.min(...shares)).toBeLessThanOrEqual(1);
+    for (let i = 1; i < holders.length; i += 1) expect(holders[i]).not.toBe(holders[i - 1]);
   });
 
   it("Team Lead's missed-call list: their team's and nobody's, grouped by number, with agents to give them to; agents may take one only for themselves", async () => {
@@ -333,7 +353,7 @@ describe('21 Nov fixes: call work and leads', () => {
     const ids = list.body.rows.map((r: { id: string }) => r.id);
     expect(ids).toEqual(expect.arrayContaining([free1.id, mine.id]));
     expect(ids).not.toContain(theirs.id);
-    expect(list.body.rows.find((r: { id: string }) => r.id === free1.id)).toMatchObject({ count: 2, holder: null, maskedPhone: `******${shared.slice(-4)}` });
+    expect(list.body.rows.find((r: { id: string }) => r.id === free1.id)).toMatchObject({ count: 2, holder: null, maskedPhone: ((p: string) => { const d = p.replace(/\D/g, '').slice(-10); return `${d.slice(0, 5)} ${d.slice(5)}`; })(shared) });
     expect(JSON.stringify(list.body)).not.toContain(shared);
     expect(list.body.agents.map((a: { id: string }) => a.id).sort()).toEqual([agentA.id, agentB.id].sort());
     await request(app.getHttpServer()).get('/telephony/missed-calls').set('Authorization', `Bearer ${token(agentA)}`).expect(403);
@@ -579,7 +599,8 @@ describe('21 Nov fixes: call work and leads', () => {
       const first = await request(app.getHttpServer()).post(url).send(missed).expect(201);
       const again = await request(app.getHttpServer()).post(url).send(missed).expect(201);
       expect(again.body).toMatchObject({ callbackTaskId: first.body.callbackTaskId, duplicate: true });
-      expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: first.body.callbackTaskId } })).toMatchObject({ status: 'pending', assignedToStaffId: null });
+      // Handed out at once, in turn, to a logged-in agent (owner, 17 Dec 2026): never waiting unowned for the sweep.
+      expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: first.body.callbackTaskId } })).toMatchObject({ status: 'assigned' });
 
       const person = await makeSeeker({ name: 'Telecmi Outgoing' });
       const ours = await callRecord({ staffId: agentA.id, subjectId: person.id, answered: false, status: 'initiated' });
@@ -726,7 +747,7 @@ describe('21 Nov fixes: call work and leads', () => {
     await prisma.leaveRequest.delete({ where: { id: leave.id } });
   });
 
-  it('own shifts: an agent whose shift starts at 12:00 is no no-show at 10:30 (or 11:30) and gets no missed calls before it starts', async () => {
+  it('own shifts: an agent whose shift starts at 12:00 is no no-show at 10:30 (or 11:30); logged in early, he gets missed calls in turn (17 Dec 2026)', async () => {
     const late = await makeStaff('call_agent', { teamLeadId: lead2.id });
     await prisma.staff.update({ where: { id: late.id }, data: { shiftStart: '12:00', shiftEnd: '21:00' } });
     const someone = await makeSeeker({ name: 'Late Shift Work' });
@@ -745,10 +766,9 @@ describe('21 Nov fixes: call work and leads', () => {
     await prisma.attendanceDay.updateMany({ where: { staffId: { in: [agentA.id, agentB.id, agentD.id] } }, data: { logoutAt: NOW } });
     try {
       const waiting = await missedCall(`+91${digits(84)}`, 5);
+      // Logged in before his shift: the only logged-in agent, so he gets it at once (shift hours no longer matter).
       await app.get(MissedCallAssigner).assignWaiting(new Date('2026-11-11T05:30:00.000Z'));
-      expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ assignedToStaffId: null });
-      await app.get(MissedCallAssigner).assignWaiting(new Date('2026-11-11T06:35:00.000Z')); // 12:05 IST
-      expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ assignedToStaffId: late.id });
+      expect(await prisma.callbackTask.findUniqueOrThrow({ where: { id: waiting.id } })).toMatchObject({ assignedToStaffId: late.id, assignmentReason: 'in_turn' });
     } finally {
       await prisma.attendanceDay.updateMany({ where: { staffId: { in: [agentA.id, agentB.id, agentD.id] } }, data: { logoutAt: null } });
       await prisma.staff.update({ where: { id: late.id }, data: { status: 'deactivated' } });

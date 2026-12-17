@@ -23,6 +23,7 @@ export const callTabEn = {
   'call.recent.empty': 'No calls in the last 14 days.',
   'call.recent.unknown': 'New number',
   'call.recent.unknownLast4': 'New number ••••{last4}',
+  'call.recent.newNumber': 'New number {number}',
   'call.recent.emptyFilter': 'No calls of this kind in the last 14 days.',
   'call.recent.missed': 'Missed',
   'call.recent.register': 'Register',

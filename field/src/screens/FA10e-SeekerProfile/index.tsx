@@ -10,7 +10,7 @@ import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
 import type { JobSeekerStatus, SeekerPage, Step } from '@/api/endpoints';
 import { useOfflineQueue } from '@/device/offline-queue';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
+import { formatDayIst, formatTimeIst , shownNumber } from '@/lib/format';
 import { pageRoutes, sellingRoutes } from '@/navigation/routes';
 import { colors, fonts } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
@@ -81,7 +81,7 @@ function Profile({ p, openScan, refetch }: { p: SeekerPage; openScan: boolean; r
             <Text variant="small" color={colors.soft}>
               {seekerTradeLine(p, t)}
             </Text>
-            <Text variant="tiny">{[p.code, p.phoneLast4 ? `******${p.phoneLast4}` : null].filter(Boolean).join(' · ')}</Text>
+            <Text variant="tiny">{[p.code, shownNumber(p.phone, p.phoneLast4) || null].filter(Boolean).join(' · ')}</Text>
           </View>
         </View>
       </Card>
@@ -212,7 +212,7 @@ function Details({ p }: { p: SeekerPage }) {
     [t('fa10e.d.shift'), vacancyShiftText(d.shift, t)],
     [t('fa10e.d.lastJob'), [d.lastRole, d.lastEmployer].filter(Boolean).join(' · ') || null],
     [t('fa10e.d.registered'), p.registeredByMe ? t('fa10e.d.registeredByYou', { date: formatDayIst(p.registeredAt) }) : formatDayIst(p.registeredAt)],
-    [t('fa10e.d.mobile'), p.phoneLast4 ? `******${p.phoneLast4}` : null],
+    [t('fa10e.d.mobile'), shownNumber(p.phone, p.phoneLast4) || null],
   ];
   const shown = rows.filter(([, v]) => v);
   return (

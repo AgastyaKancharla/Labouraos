@@ -119,9 +119,10 @@ const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : nu
 const HINT_FRESH_MS = 90_000;
 
 function subjectFromHint(hint: IncomingHint): CallSubject | null {
-  const last4 = hint.maskedPhone ? hint.maskedPhone.replace(/\D/g, '').slice(-4) || null : null;
+  const digits = hint.maskedPhone ? hint.maskedPhone.replace(/\D/g, '') : '';
+  const last4 = digits.slice(-4) || null;
   const code = hint.known ? hint.code : null;
-  return { type: subjectTypeOfCode(code), code, name: code ? hint.name : null, last4 };
+  return { type: subjectTypeOfCode(code), code, name: code ? hint.name : null, last4, number: digits.length >= 10 ? hint.maskedPhone : null };
 }
 
 /** One row of GET /call-tab/recent (own calls, newest first) for this call: who it is with. Defensive: the answer is not trusted. */
@@ -131,7 +132,10 @@ function subjectFromRecent(rows: unknown, callRecordId: string): CallSubject | n
   if (!isRecord(row)) return null;
   const code = text(row.personCode);
   const type = subjectTypeOfCode(code);
-  return type ? { type, code, name: text(row.name), last4: null } : null;
+  const number = text(row.phone);
+  if (type) return { type, code, name: text(row.name), last4: null, number };
+  // A number we have no record of (17 Dec 2026): the bar still says which number the call is with.
+  return number ? { type: null, code: null, name: null, last4: text(row.last4), number } : null;
 }
 
 /** The phone, or null where no phone is mounted (the Finance portal, the public pages, field agents). */
@@ -196,7 +200,7 @@ export function PhoneProvider({
       if (typeof id !== 'string') return;
       setCallRecordId(id);
       setCallContext((c) => ({ direction: 'outbound', callbackTaskId: null, startedAt: null, subject: null, ...(c?.direction === 'outbound' ? c : {}), callRecordId: id }));
-      // Who it is with: own recent calls list (every office role may read it; it carries no number).
+      // Who it is with: own recent calls list (every office role may read it; whole numbers only for roles allowed them).
       void api
         .get<unknown>('/call-tab/recent')
         .then((rows) => {
@@ -217,7 +221,7 @@ export function PhoneProvider({
       if (!made?.subjectType || !made.id || !made.code || !call || !callId || call.subject?.type) return;
       void api
         .post(`/calls/${callId}/subject`, { subjectType: made.subjectType, subjectId: made.id })
-        .then(() => mergeCall(callId, { subject: { type: made.subjectType ?? null, code: made.code ?? null, name: null, last4: call.subject?.last4 ?? null } }))
+        .then(() => mergeCall(callId, { subject: { type: made.subjectType ?? null, code: made.code ?? null, name: null, last4: call.subject?.last4 ?? null, number: call.subject?.number ?? null } }))
         .catch(() => undefined);
     };
     window.addEventListener(RECORD_REGISTERED_EVENT, onRegistered);

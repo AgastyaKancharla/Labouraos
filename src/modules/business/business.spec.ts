@@ -8,7 +8,6 @@ import { OtpService } from '../../common/otp/otp.service';
 
 import { MockOtpProvider } from '../../common/otp/mock-otp.provider';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 
 describe('Phase 4 Task 1: Business Onboarding', () => {
   let app: INestApplication;
@@ -423,7 +422,7 @@ describe('Phase 4 Task 1: Business Onboarding', () => {
     expect(res.body.code).toMatch(/^BZ-\d{5}$/);
     expect(res.body.name).toBe('Koramangala Bakers');
     expect(res.body.locality).toBe('Koramangala');
-    expect(res.body.phone).toBe(maskPhoneLast4(phone));
+    expect(res.body.phone).toBe(`+91${phone.replace(/\D/g, '').slice(-10)}`); // whole number for staff (owner, 17 Dec 2026)
     const storedBusiness = await prisma.business.findUnique({ where: { id: res.body.id } });
     expect(storedBusiness?.phone).toBe(`+91${phone}`);
     expect(res.body.additionalContactName).toBe('Ramesh Patel');
@@ -564,8 +563,9 @@ describe('Phase 4 Task 1: Business Onboarding', () => {
     expect(response.body.contactPersonName).toBe('Old Owner');
     expect(response.body.contactPersonRole).toBe('owner');
     expect(response.body.additionalContactName).toBe('Old Owner');
-    // Only the CEO sees full numbers; a Manager gets the last 4 digits.
-    expect(response.body.additionalContactPhone).toBe(`******${timestamp.toString().slice(-4)}`);
+    // Owner, 17 Dec 2026: a Manager sees whole numbers too.
+    expect(response.body.additionalContactPhone).toContain(timestamp.toString().slice(-4));
+    expect(response.body.additionalContactPhone).not.toMatch(/^\*/);
   });
 
   it('makes the registering field agent the account agent, copies draft pins, and lets them complete the draft', async () => {

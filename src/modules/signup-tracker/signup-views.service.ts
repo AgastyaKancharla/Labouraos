@@ -2,7 +2,6 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { Prisma, SignupTracker } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { CALL_TASK_KIND_SIGNUP_HELP } from '../../common/customer-auth/customer-app.constants';
 import { PricingService } from '../pricing/pricing.service';
 import { SignupFactsService } from './signup-facts.service';
@@ -12,6 +11,7 @@ import { STAGE_ORDER, scriptHintKey } from './signup-stage';
 import { missingSettingColumns, signupSettingsFrom } from './signup-settings';
 import { DAY_MS } from './signup-timing';
 import { OwnTeam } from '../../common/rbac/own-team';
+import { shownNumber } from '../../common/phone/shown-number';
 
 /** Languages a staff member can be marked as speaking (the same list as the job seeker form). */
 export const STAFF_LANGUAGES = [
@@ -124,7 +124,7 @@ export class SignupViewsService {
         kind: t.profileKind,
         code: subject?.code ?? null,
         name: subject?.name ?? account?.displayName ?? 'Not given yet',
-        maskedPhone: phone ? maskPhoneLast4(phone) : null,
+        maskedPhone: phone ? shownNumber(phone) : null,
         area: subject?.locality ?? null,
         stage: t.stage,
         stageReachedAt: t.stageReachedAt.toISOString(),

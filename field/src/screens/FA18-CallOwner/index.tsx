@@ -10,7 +10,7 @@ import { Banner, Button, Icon, IconTile, Screen, Text, TextField } from '@/compo
 import { addDays, DateField, RadioGroup, TimeField, todayKeyIst } from '@/components/form';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n } from '@/i18n';
-import { formatCountdown } from '@/lib/format';
+import { formatCountdown , shownNumber } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors, fonts, radius } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
@@ -136,7 +136,7 @@ function CallOwner({ business }: { business: BusinessDetail }) {
             <IconTile icon="store" accent="royal" size={40} />
             <View style={styles.liveText}>
               <Text variant="h2" style={styles.title}>{business.name}</Text>
-              <Text variant="muted">{t('fa18.masked', { last4: business.contactPhoneLast4 })}</Text>
+              <Text variant="muted">{t('fa18.masked', { last4: shownNumber(business.contactPhone, business.contactPhoneLast4) })}</Text>
             </View>
           </View>
           <Button label={t('fa18.call', { name: business.contactName ?? t('fa15f.owner') })} icon={<Icon name="phone" color={colors.white} />} loading={place.isPending} onPress={() => place.mutate()} testID="call-owner" />

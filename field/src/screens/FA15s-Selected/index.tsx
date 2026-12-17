@@ -9,7 +9,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Banner, Button, Card, HeroCard, Screen, StatusChip, Text } from '@/components';
 import { Checkbox, DateField, MoneyField, todayKeyIst } from '@/components/form';
 import { useI18n } from '@/i18n';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
+import { formatDayIst, formatTimeIst , shownNumber } from '@/lib/format';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors, fonts } from '@/theme';
 import { AppHeader } from '../_shared/AppHeader';
@@ -106,7 +106,7 @@ function Selected({ interview: i }: { interview: InterviewView }) {
                 testID="selected-otp"
                 sendLabel={t('fa15s.sendOtp', { owner })}
                 verifyLabel={t('fa15s.confirm')}
-                intro={(s) => t('selling.otpSentTo', { name: s.contactName ?? owner, last4: s.sentToLast4 })}
+                intro={(s) => t('selling.otpSentTo', { name: s.contactName ?? owner, last4: shownNumber(s.sentToPhone, s.sentToLast4) })}
                 send={(prev, channel) => selling.ownerOtp(i.id, { decision: 'selected', salaryPaise: salary, joiningDate: joining, otpRequestId: prev, ...(channel ? { channel } : {}) })}
                 verify={async (requestId, code) => {
                   await selling.decision(i.id, { decision: 'selected', salaryPaise: salary, joiningDate: joining, otpRequestId: requestId, code });

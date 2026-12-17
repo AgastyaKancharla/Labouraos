@@ -12,7 +12,7 @@ import { useLocation } from '@/device/location/useLocation';
 import { useI18n, type MessageKey } from '@/i18n';
 import { duplicateMessage, readOtpSend } from '@/lib/otp-send';
 import { useNoCodeProof } from '@/api/serverFeatures';
-import { formatTimeIst } from '@/lib/format';
+import { formatTimeIst , shownNumber } from '@/lib/format';
 import { clearFormDraft, useFormDraft } from '@/lib/formDraft';
 import { pageRoutes } from '@/navigation/routes';
 import { type Accent, accents, colors, fonts } from '@/theme';
@@ -397,7 +397,7 @@ export default function CaptureSeekerScreen() {
               sendLabel={t('fa10.sendOtp')}
               verifyLabel={t('fa10.verify')}
               codeLabel={t('fa10.otpCodeLabel')}
-              intro={() => t('fa10.otpSent', { last4: form.mobile.slice(-4) })}
+              intro={() => t('fa10.otpSent', { last4: shownNumber(form.mobile, form.mobile.slice(-4)) })}
               send={async (prev, channel) => {
                 const outcome = readOtpSend(await selling.sendOtp(form.mobile, prev, channel));
                 if (outcome.kind === 'duplicate') {
@@ -406,7 +406,7 @@ export default function CaptureSeekerScreen() {
                 }
                 // Neither a request nor "already registered": a clear error, never nothing.
                 if (outcome.kind === 'empty') throw new UserFacingError(t('otp.noAnswer'));
-                return { otpRequestId: outcome.requestId, sentToLast4: form.mobile.slice(-4), contactName: null };
+                return { otpRequestId: outcome.requestId, sentToLast4: form.mobile.slice(-4), sentToPhone: form.mobile, contactName: null };
               }}
               verify={async (requestId, code) => {
                 await selling.verifyOtp(requestId, code);

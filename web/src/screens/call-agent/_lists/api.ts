@@ -33,6 +33,8 @@ export interface MySeeker {
   code: string;
   name: string;
   phoneLast4: string | null;
+  /** The whole number (owner, 17 Dec 2026). */
+  phone?: string | null;
   status: string;
   photoUrl: string | null;
   trade: string | null;
@@ -62,6 +64,8 @@ export interface MyPartner {
   code: string;
   name: string;
   phoneLast4: string | null;
+  /** The whole number (owner, 17 Dec 2026). */
+  phone?: string | null;
   partnerType: 'individual' | 'business';
   locality: string | null;
   referred: number;

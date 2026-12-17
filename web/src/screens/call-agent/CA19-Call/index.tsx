@@ -1,3 +1,4 @@
+import { RecordingPlayer } from '../_quality/RecordingPlayer';
 import '../_lib/console.css';
 import './call.css';
 import { useState } from 'react';
@@ -52,8 +53,12 @@ interface RecentCall {
   personCode: string | null;
   /** The last 4 digits of a number we do not have; never the number. */
   last4?: string | null;
+  /** The whole number (owner, 17 Dec 2026). */
+  phone?: string | null;
   canRedial?: boolean;
   canRegister?: boolean;
+  /** A recording of this call is kept: the agent can play it (owner, 16 Dec 2026). */
+  hasRecording?: boolean;
 }
 
 const kindOf = (r: RecentCall): CallKind => r.kind ?? (r.direction === 'inbound' ? 'received' : 'dialled');
@@ -343,7 +348,7 @@ function Recent({
                     ? t('call.recent.ringing')
                     : t('call.recent.noAnswer');
           const profile = r.personCode && r.subjectType === 'job_seeker' && can('CA04-Profile') ? to('CA04-Profile', { id: r.personCode }) : null;
-          const who = r.name ?? (r.last4 ? t('call.recent.unknownLast4', { last4: r.last4 }) : t('call.recent.unknown'));
+          const who = r.name ?? (r.phone ? t('call.recent.newNumber', { number: r.phone }) : r.last4 ? t('call.recent.unknownLast4', { last4: r.last4 }) : t('call.recent.unknown'));
           const icon = kind === 'missed' ? '↙' : kind === 'received' ? '↙' : '↗';
           const iconLabel = kind === 'missed' ? t('call.recent.missed') : kind === 'received' ? t('call.recent.in') : t('call.recent.out');
           const canCall = Boolean(r.subjectType && r.subjectId) || r.canRedial !== false;
@@ -358,7 +363,7 @@ function Recent({
                 <span className="ct-who">
                   <strong className={kind === 'missed' ? 'ct-missed' : undefined}>{profile ? <Link to={profile}>{r.name}</Link> : who}</strong>
                   <span className="ct-sub">
-                    {state} · {formatTimeIST(r.at)}
+                    {r.name && r.phone ? `${r.phone} · ` : ''}{state} · {formatTimeIST(r.at)}
                   </span>
                 </span>
                 {newNumber && canRegister && r.canRegister && (
@@ -372,6 +377,11 @@ function Recent({
                   </button>
                 )}
               </div>
+              {kind !== 'missed' && r.hasRecording && (
+                <div className="ct-rec" data-testid="call-recording">
+                  <RecordingPlayer callId={r.id} compact />
+                </div>
+              )}
             </li>
           );
         })}

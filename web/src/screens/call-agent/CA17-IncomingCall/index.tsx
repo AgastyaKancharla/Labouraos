@@ -68,7 +68,7 @@ export default function IncomingCall() {
       {task && !c && !card.error && <SkeletonCard height={260} />}
       {c?.known && (
         <div className="card" style={{ maxWidth: 820, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="ok lb-ca-ringing" role="status">☎ {t('ca.in.ringing', { phone: c.maskedPhone })}</div>
+          <div className="ok lb-ca-ringing" role="status">☎ {t('ca.in.ringing', { phone: c.phone ?? c.maskedPhone })}</div>
           {profile.data ? <ProfileHeader profile={profile.data} /> : <div className="nm">{c.caller?.name}</div>}
           <div>
             {stands && (

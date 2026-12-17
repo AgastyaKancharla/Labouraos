@@ -110,7 +110,25 @@ export const CALL_PLACED_EVENT = 'laboura:call-placed';
 /** Sent when the reply to a call request arrives: the call record's id, so the phone can say who the call is with. */
 export const CALL_CREATED_EVENT = 'laboura:call-created';
 const CALL_PLACING_PATHS = ['/calls', '/call-work/call-next', '/call-tab/dial'];
+/**
+ * Every other request that places a call (17 Dec 2026: "Call again" in the call history and on a missed call, the
+ * WhatsApp Call and a partner's lead Call). Missing one here means the agent's own leg rings as "Someone is calling
+ * you" and the customer's phone never rings until the agent presses Answer.
+ */
+const CALL_PLACING_PATTERNS = [
+  /^\/call-tab\/recent\/[^/]+\/redial$/,
+  /^\/call-tab\/missed\/[^/]+\/call$/,
+  /^\/whatsapp\/conversations\/[^/]+\/call$/,
+  /^\/referral-leads\/[^/]+\/call$/,
+];
+/** True for a request that asks the calling system to place a call for this tab's agent. */
+export function placesCall(path: string): boolean {
+  const clean = path.split('?')[0] ?? '';
+  return CALL_PLACING_PATHS.includes(clean) || CALL_PLACING_PATTERNS.some((re) => re.test(clean));
+}
 function announceCallCreated(method: string, path: string, body: unknown): void {
+  // Only the original three open the Call tab (CallTabRedirect): a WhatsApp, partner-lead or missed-call call keeps its own
+  // screen, where the agent registers the person.
   if (method !== 'POST' || typeof window === 'undefined' || !CALL_PLACING_PATHS.includes(path.split('?')[0] ?? '')) return;
   const id = (body as { callRecordId?: unknown } | null)?.callRecordId;
   if (typeof id === 'string') window.dispatchEvent(new CustomEvent(CALL_CREATED_EVENT, { detail: { callRecordId: id } }));
@@ -143,7 +161,7 @@ function announceRecordRegistered(method: string, path: string, body: unknown): 
 }
 function announceCallPlaced(method: string, path: string): void {
   if (method !== 'POST' || typeof window === 'undefined') return;
-  if (CALL_PLACING_PATHS.includes(path.split('?')[0] ?? '')) window.dispatchEvent(new CustomEvent(CALL_PLACED_EVENT));
+  if (placesCall(path)) window.dispatchEvent(new CustomEvent(CALL_PLACED_EVENT));
 }
 
 /**

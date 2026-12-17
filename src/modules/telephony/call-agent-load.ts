@@ -105,3 +105,31 @@ export function fewestOpen(candidates: string[], counts: Map<string, number>, la
   }
   return best;
 }
+
+/**
+ * In turn (owner, 17 Dec 2026): first missed call to agent 1, the next to agent 2, and so on, then back to agent 1. The
+ * agent given work longest ago (never = first) goes next; ties by the list order (staff code). Open items do not count.
+ */
+export function nextInTurn(candidates: string[], lastGiven: Map<string, Date | null> = new Map()): string | null {
+  let best: string | null = null;
+  for (const id of candidates) {
+    if (best === null) {
+      best = id;
+      continue;
+    }
+    const ta = lastGiven.get(id)?.getTime() ?? 0;
+    const tb = lastGiven.get(best)?.getTime() ?? 0;
+    if (ta < tb) best = id;
+  }
+  return best;
+}
+
+/** Active, unlocked call agents, by staff code: who a missed call goes to in turn when nobody is logged in. */
+export async function activeCallAgents(prisma: PrismaService, now: Date): Promise<string[]> {
+  const staff = await prisma.staff.findMany({
+    where: { role: 'call_agent', status: 'active', lockedByStaffId: null, OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] },
+    select: { id: true },
+    orderBy: { code: 'asc' },
+  });
+  return staff.map((s) => s.id);
+}

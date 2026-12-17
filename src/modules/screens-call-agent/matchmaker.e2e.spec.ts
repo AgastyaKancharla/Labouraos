@@ -299,7 +299,7 @@ describe('Matchmaker lists and chase tasks', () => {
       const waiting = res.body.waitingForResult as Array<{ interviewCode: string; ownerPhoneMasked: string; candidateAnswer: string; slotEndsAt: string }>;
       const row = waiting.find((w) => w.interviewCode === iv.code);
       expect(row).toMatchObject({ candidateAnswer: 'offered_yes' });
-      expect(row?.ownerPhoneMasked).toMatch(/^\*+\d{4}$/);
+      expect(row?.ownerPhoneMasked).toMatch(/^\d{5} \d{5}$/); // whole number (owner, 17 Dec 2026)
       expect(waiting.map((w) => w.slotEndsAt)).toEqual([...waiting.map((w) => w.slotEndsAt)].sort());
       const unpaid = res.body.feeUnpaid as Array<{ placementCode: string; pastWindow: boolean; hoursSinceSelected: number; ageDays: number; linkLastSentAt: string | null }>;
       const fee = unpaid.find((u) => u.placementCode === pl.code);

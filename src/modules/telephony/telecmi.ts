@@ -54,6 +54,9 @@ export const TELECMI_PLAY_URL = 'https://piopiy.telecmi.com/v1/play';
 export const TELECMI_VENDOR = 'telecmi';
 /** chub platform: one user's details, including the browser-phone password (doc.telecmi.com/chub/docs/agent-agent-info). */
 export const TELECMI_CHUB_USER_GET_URL = 'https://rest.telecmi.com/v2/user/get';
+/** chub platform: an agent's status, which decides whether a team call rings him (doc.telecmi.com/chub/docs/agent-status-update). */
+export const TELECMI_CHUB_USER_STATUS_URL = 'https://rest.telecmi.com/v2/user/status';
+export type TeleCmiUserStatus = 'online' | 'offline' | 'break';
 /** TeleCMI's regional phone server the browser phone signs in to (India); TELECMI_SBC overrides. */
 export const TELECMI_DEFAULT_SBC = 'sbcind.telecmi.com';
 
@@ -364,4 +367,36 @@ export function mapTeleCmiReport(
       direction,
     },
   };
+}
+
+/**
+ * 17 Dec 2026: a call to the company number rings only the agents TeleCMI holds as "online" (Live feed, User feed), and
+ * signing the browser phone in does not change that status, so incoming calls were going unanswered as "missed". The
+ * agent's own console sets it: online while the phone is ready and he is Active, break on a break, offline otherwise.
+ * True when TeleCMI took the change.
+ */
+export async function setTeleCmiUserStatus(
+  agentId: string,
+  status: TeleCmiUserStatus,
+  options: { appId?: string; secret?: string; fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+): Promise<boolean> {
+  const appId = options.appId ?? process.env.TELECMI_APP_ID;
+  const secret = options.secret ?? process.env.TELECMI_SECRET;
+  if (!appId || !secret || !agentId) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 8000);
+  try {
+    const res = await (options.fetchImpl ?? fetch)(TELECMI_CHUB_USER_STATUS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ appid: Number(appId), secret, id: agentId, status }),
+      signal: controller.signal,
+    });
+    const body = (await res.json().catch(() => ({}))) as { code?: number };
+    return res.ok && (body.code === undefined || body.code === 200);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }

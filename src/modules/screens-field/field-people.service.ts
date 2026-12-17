@@ -14,6 +14,7 @@ import { ProfileStuckService, StuckView } from '../profile-stuck/profile-stuck.s
 import { REVISIT_OUTCOMES } from '../field-visit/field-visit.constants';
 import { FieldVisitClock, istDateKey, keyFromDate } from '../field-visit/field-visit-clock';
 import { BusinessNextStep, FieldRedesignService } from './field-redesign.service';
+import { shownNumber } from '../../common/phone/shown-number';
 
 type Actor = { sub: string; role: string };
 
@@ -485,6 +486,8 @@ export class FieldPeopleService {
           code: r.code,
           name: r.name,
           phoneLast4: phoneLast4(r.phone),
+          // Owner, 17 Dec 2026: the whole number (cut to the last 4 by the masking for roles not allowed it).
+          phone: shownNumber(r.phone),
           partnerType: r.type === 'business' ? ('business' as const) : ('individual' as const),
           locality: r.locality,
           registeredAt: r.createdAt.toISOString(),
@@ -576,6 +579,7 @@ export class FieldPeopleService {
       code: seeker.code,
       name: seeker.name,
       phoneLast4: phoneLast4(seeker.phone),
+      phone: shownNumber(seeker.phone),
       photoUrl: await this.photoUrl(seeker.photoStoragePath),
       status: seeker.status,
       registeredAt: seeker.createdAt.toISOString(),
