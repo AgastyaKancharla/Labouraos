@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
-import { draftKey, readDraft, writeDraft } from '../_registration/useDraft';
+import { draftKey, newFormKey, openOnNextVisit, readDraft, writeDraft } from '../_registration/useDraft';
 
 /** One WhatsApp conversation in the list (GET /whatsapp/conversations). Phones come masked. */
 export interface ConversationRow {
@@ -201,12 +201,18 @@ export function useSendOnWhatsApp(kind: LinkKind) {
 
 /**
  * Starts a registration form already filled with what we know (name, how they
- * heard about Laboura, the referral partner). An unsaved form the agent already
- * has open is never overwritten: then nothing is filled and the screen says so.
+ * heard about Laboura, the referral partner). Owner, 17 Dec 2026: an unfinished
+ * draft is never overwritten — it stays waiting with its Resume button, and the
+ * prefill opens as a new form beside it. Always true (kept for the callers).
  */
 export function seedRegistrationDraft(form: 'job-seeker' | 'business' | 'referral', staffId: string | undefined, values: Record<string, unknown>): boolean {
-  const key = draftKey(form, staffId);
-  if (readDraft(key)) return false;
-  writeDraft(key, values);
+  const main = draftKey(form, staffId);
+  if (readDraft(main)) {
+    writeDraft(newFormKey(main), values);
+    openOnNextVisit(form, staffId, 'new');
+  } else {
+    writeDraft(main, values);
+    openOnNextVisit(form, staffId, 'draft');
+  }
   return true;
 }

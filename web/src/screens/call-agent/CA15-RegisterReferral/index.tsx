@@ -33,7 +33,7 @@ import { BUSINESS_TYPE_GROUPS } from '../_registration/businessTypes';
 const PARTNER_TYPE_OPTIONS = BUSINESS_TYPE_GROUPS.flatMap((g) => g.types.map((ty) => ({ value: ty.value, label: `${g.label} · ${ty.label}` })));
 import { referralScript } from '../_registration/scripts';
 import { useDraft } from '../_registration/useDraft';
-import { initialMobileState, useServerDraftSync } from '../_registration/serverDraft';
+import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
 import { EMPTY_REFERRAL, placeFromBusiness, referralBody, referralErrors, type ReferralForm } from './payload';
 
@@ -51,12 +51,14 @@ export default function RegisterReferral() {
   const to = useScreenPath();
   const navigate = useNavigate();
   const toast = useToast();
-  const [form, setForm, draft] = useDraft<ReferralForm>('referral', EMPTY_REFERRAL);
+  // Owner, 17 Dec 2026: New registration opens an empty form; a waiting draft opens only with Resume.
+  const otherDraftExists = useOtherServerDraft('referral');
+  const [form, setForm, draft] = useDraft<ReferralForm>('referral', EMPTY_REFERRAL, { newUnlessResumed: true, otherDraftExists });
   // 21 Nov (rev 204): in the call agent console the form is also saved on the server (Resume / Discard
   // banner); a resumed draft whose number was checked by OTP opens with it still checked.
   const { session: authSession } = useAuth();
   const [mobile, setMobile] = useState<MobileState>(() => initialMobileState('referral', authSession?.staff.id, form.mobile));
-  const serverDraft = useServerDraftSync('referral', form, mobile, form.name);
+  const serverDraft = useServerDraftSync('referral', form, mobile, form.name, { disabled: draft.beside || draft.undecided });
   const [duplicate, setDuplicate] = useState<{ type?: string; code?: string } | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export default function RegisterReferral() {
     mutationFn: () => api.post<{ id: string; code: string; registrationLinkSent?: boolean }>('/referrals', proofBody(referralBody({ ...form, mobile: mobile.mobile }, mobile.requestId!), mobile)),
     onSuccess: (r) => {
       draft.clear();
-      serverDraft.forget();
+      if (!draft.beside) serverDraft.forget();
       toast.success(t('reg.ref.savedToast', { code: r.code }));
       navigate(`${to('CA15b-ReferralSaved')}?id=${encodeURIComponent(r.id)}&new=1`);
     },
@@ -121,7 +123,7 @@ export default function RegisterReferral() {
       <TopBar icon="referrals" iconTone="orange" title={t('screen.CA15-RegisterReferral')} subtitle={t('reg.ref.subtitle')} />
       <DraftNote restored={draft.restored} onDiscard={() => {
         draft.discard();
-        serverDraft.forget(EMPTY_REFERRAL);
+        if (!draft.beside) serverDraft.forget(EMPTY_REFERRAL);
         setMobile({ mobile: '', requestId: null, verifiedAt: null });
       }} />
       <Card className="reg-form">

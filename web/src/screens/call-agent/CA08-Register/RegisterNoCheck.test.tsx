@@ -37,6 +37,7 @@ describe('CA08 with no number check at all (NUMBER_CHECK=off, owner 17 Dec 2026)
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.job-seeker.staff-ca', JSON.stringify(filled));
+    sessionStorage.setItem('laboura.draft.open.job-seeker.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
     expect(await screen.findByRole('heading', { name: 'Register a job seeker' })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('Check the mobile number')).not.toBeInTheDocument());
@@ -55,6 +56,7 @@ describe('CA08 with no number check at all (NUMBER_CHECK=off, owner 17 Dec 2026)
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.job-seeker.staff-ca', JSON.stringify({ ...filled, whatsappSame: false, whatsapp: '98450' }));
+    sessionStorage.setItem('laboura.draft.open.job-seeker.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
     expect(await screen.findByRole('heading', { name: 'Register a job seeker' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save job seeker' }));
