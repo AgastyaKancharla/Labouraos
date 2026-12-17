@@ -225,7 +225,8 @@ describe('Referral partners (rev 202): personal share link and QR, the lead page
     const list = await api().get('/referral-leads').set('Authorization', bearer(agentA)).expect(200);
     expect(list.body.rows.length).toBe(mine.length);
     expect(list.body.rows[0].partner.code).toBe(partner.code);
-    for (const lead of mine) expect(JSON.stringify(list.body)).not.toContain(lead.phone.slice(3));
+    // Owner, 17 Dec 2026: agents see whole numbers.
+    for (const lead of mine) expect(JSON.stringify(list.body)).toContain(lead.phone.slice(3));
     const otherAgent = await api().get('/referral-leads').set('Authorization', bearer(agentB)).expect(200);
     expect(otherAgent.body.rows).toEqual([]);
     const teamLead = await api().get('/referral-leads').set('Authorization', bearer(tl)).expect(200);

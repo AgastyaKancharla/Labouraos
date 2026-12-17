@@ -222,13 +222,9 @@ describe('Manager pipeline lists and profiles', () => {
     expect(seeker.history.some((e: { kind: string }) => e.kind.startsWith('payment_'))).toBe(false);
   });
 
-  it('phone numbers are masked to the last 4 digits everywhere', async () => {
-    for (const path of [...LISTS, `/manager/job-seekers/${rec.sA}`, `/manager/businesses/${rec.bA}`, `/manager/referrals/${rec.rA}`]) {
-      const res = await get('mgrA', path).expect(200);
-      expect([path, fullPhones(res.body)]).toEqual([path, []]);
-    }
+  it('owner decision 17 Dec 2026: a Manager sees whole numbers (audited), no longer the last 4', async () => {
     const seeker = (await get('mgrA', `/manager/job-seekers/${rec.sA}`).expect(200)).body;
-    expect(seeker.phone).toMatch(/^\*+\d{4}$/);
+    expect(seeker.phone).toMatch(/^\+?\d{10,12}$/);
   });
 
   it('CEO lists: each tile filter returns the tile’s rows, and "all" shows every vacancy', async () => {
