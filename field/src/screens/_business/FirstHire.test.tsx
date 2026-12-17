@@ -51,6 +51,19 @@ describe('First hire card (Laboura Field)', () => {
     await waitFor(() => expect(calls.some((c) => c.path === '/placements/PL-00042/guarantee-upgrade')).toBe(true));
   });
 
+  it('18 Dec 2026: with no plan picked, both plans are explained, ₹499 can be picked on purpose and no QR shows until then', async () => {
+    const { calls, route } = api(status({ planChosen: false, payment: { code: 'PAY-1', status: 'pending', amountPaise: 49900, qrSvg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' } }));
+    await renderWithApp(<FirstHireCard businessId="bz-1" canAct />, { signedInAs: kiran, route });
+    await waitFor(() => screen.getByTestId('fa08-first-hire'));
+    expect(screen.getByTestId('fa08-first-hire-plan')).toHaveTextContent(/Plan not chosen yet/);
+    expect(screen.getByTestId('fa08-first-hire-starter-what')).toHaveTextContent(/No replacement, no guarantee/);
+    expect(screen.getByTestId('fa08-first-hire-guarantee-what')).toHaveTextContent(/up to 2 free replacements/);
+    expect(screen.queryByTestId('fa08-first-hire-qr')).toBeNull();
+    expect(screen.getByTestId('fa08-first-hire-pick-first')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('fa08-first-hire-starter'));
+    await waitFor(() => expect(calls.find((c) => c.path === '/businesses/bz-1/first-hire/plan')?.body).toEqual({ plan: 'starter' }));
+  });
+
   it('a business on the earlier agreement shows nothing', async () => {
     const { route } = api(status({ required: false }));
     await renderWithApp(<FirstHireCard businessId="bz-1" canAct />, { signedInAs: kiran, route });

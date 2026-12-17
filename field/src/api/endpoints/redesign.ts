@@ -241,6 +241,8 @@ export interface FirstHireStatus {
   agreementSigned: boolean;
   plan: 'starter' | 'guarantee';
   planLocked: boolean;
+  /** Owner, 18 Dec 2026: a plan was picked on purpose (₹499 is an option, never a silent default). */
+  planChosen?: boolean;
   firstHireFeePaise: number;
   laterHireFeePercent: number;
   gstPercent: number;
