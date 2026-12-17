@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { StaffAvatar } from '../../../components/StaffAvatar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
@@ -20,6 +19,7 @@ import '../../ceo/_kit/ceo.css';
 import { NewTempPasswordButton, PendingResetCards, ResetSignInButton, usePendingResets } from '../../shared/staffAccess';
 import { useT } from '../../../i18n/I18nProvider';
 import { NoCodeSignIns } from '../../../auth/NoCodeSignIns';
+import { closeShownCode, keepShownCode, useShownCodes, withShownCodes } from '../../shared/shownCodes';
 
 /** Login codes — design T-LoginCodes.dc.html: codes for the team's sign-ins, new devices, passwords and locks. */
 interface Pending {
@@ -50,6 +50,7 @@ export default function TeamLeadLoginCodes() {
   const now = useNow();
   const team = useTeam();
   const pending = useQuery({ queryKey: ['login-codes', 'pending'], queryFn: () => api.get<Pending[]>('/login-codes/pending'), refetchInterval: 10_000 });
+  const shownCodes = useShownCodes<Pending>();
   const devices = useQuery({ queryKey: ['staff', 'devices', 'pending'], queryFn: () => api.get<Device[]>('/staff/devices/pending'), refetchInterval: 30_000 });
   const access = useQuery({ queryKey: ['team-lead', 'access'], queryFn: () => api.get<Access>('/team-lead/access'), refetchInterval: 30_000 });
   const problems = [...(access.data?.locked ?? []).map((l) => ({ ...l, kind: 'locked' as const })), ...(access.data?.invites ?? []).map((i) => ({ ...i, kind: 'invite' as const, lockedUntil: null, lockedReason: null }))];
@@ -65,13 +66,13 @@ export default function TeamLeadLoginCodes() {
       <PendingResetCards />
       {pending.error ? (
         <ErrorState error={pending.error} onRetry={() => void pending.refetch()} />
-      ) : pending.data && pending.data.length === 0 && !resets.data?.length ? (
+      ) : pending.data && withShownCodes(pending.data, shownCodes).length === 0 && !resets.data?.length ? (
         <Card>
           <EmptyState title="Nobody in your team is waiting for a login code." />
         </Card>
       ) : (
         <div className="two-col">
-          {(pending.data ?? []).map((p) => (
+          {withShownCodes(pending.data, shownCodes).map((p) => (
             <CodeCard key={p.id} request={p} waited={waitedFor(p.createdAt, now)} />
           ))}
         </div>
@@ -165,13 +166,13 @@ export default function TeamLeadLoginCodes() {
 
 function CodeCard({ request, waited }: { request: Pending; waited: string }) {
   const t = useT();
-  const [code, setCode] = useState<string | null>(null);
+  const code = useShownCodes<Pending>().find((s) => s.request.id === request.id)?.code ?? null;
   const toast = useToast();
   const qc = useQueryClient();
   const reveal = useMutation({
     mutationFn: () => api.post<{ code: string }>(`/login-codes/${request.id}/reveal`),
     onSuccess: (res) => {
-      setCode(res.code);
+      keepShownCode(request, res.code);
       void qc.invalidateQueries({ queryKey: ['team-lead', 'access'] });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not show the code. Try again.'),
@@ -197,7 +198,12 @@ function CodeCard({ request, waited }: { request: Pending; waited: string }) {
           </div>
           {code && (
             <div style={{ marginTop: 12 }}>
-              <div className="tl-sub">Read this out to {firstName(request.staff.name)}</div>
+              <div className="tl-sub lb-code-head">
+                Read this out to {firstName(request.staff.name)}
+                <button type="button" className="lb-code-close" aria-label="Close the code" title="Close" onClick={() => closeShownCode(request.id)}>
+                ×
+              </button>
+              </div>
               <div className="tl-code" aria-live="polite">
                 {code.split('').join(' ')}
               </div>

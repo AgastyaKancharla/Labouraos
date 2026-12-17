@@ -34,6 +34,17 @@ export class AreaController {
     return this.areas.manage({ search, status });
   }
 
+  /**
+   * Owner, 18 Dec 2026: "if any area is missing, they can just click on Add and that area will be added directly."
+   * Agents, Team Leads and Managers add a missing area from the form (name, and the PIN code when typed). An area already
+   * on the list is returned as it is; one the CEO switched off is refused with a reason.
+   */
+  @Post('quick')
+  @RequireRoles('ceo', 'manager', 'team_lead', 'call_agent', 'field_agent')
+  addFromForm(@Req() req: Authed, @Body() body: { name?: unknown; pincode?: unknown }) {
+    return this.areas.addFromForm(this.actor(req), body ?? {});
+  }
+
   @Post()
   @RequireRoles('ceo', 'manager')
   create(@Req() req: Authed, @Body() body: AreaInput) {

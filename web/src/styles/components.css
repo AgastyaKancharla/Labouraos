@@ -2137,3 +2137,8 @@ img.lb-staffphoto {
 }
 .lb-combo__opt { padding: 10px 12px; min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text); }
 .lb-combo__opt.on { background: var(--sky-bg); color: var(--navy); font-weight: 600; }
+
+/* "Show code": the code stays until it expires or × is tapped (owner, 17 Dec 2026). */
+.lb-code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lb-code-close { border: 1px solid var(--line); background: var(--panel); color: var(--text-soft); border-radius: 999px; width: 32px; height: 32px; font-size: 18px; line-height: 1; cursor: pointer; }
+.lb-code-close:hover { color: var(--tomato); border-color: var(--tomato); }

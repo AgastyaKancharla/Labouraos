@@ -134,6 +134,42 @@ export class AreaService {
     return out;
   }
 
+  /** An area typed in a form (see AreaController.addFromForm): the listed one, or a new active one. */
+  async addFromForm(actor: AreaActor, body: { name?: unknown; pincode?: unknown }): Promise<AreaOption> {
+    if (typeof body.name !== 'string' || !body.name.trim()) throw new BadRequestException('Area name is required');
+    // "jp nagar 9th phase" is listed as "Jp Nagar 9th Phase"; the list matches names case-insensitively.
+    const typed = body.name.trim().replace(/\s+/g, ' ');
+    const name = typed.replace(/(^|\s)(\p{Ll})/gu, (_m, gap: string, ch: string) => `${gap}${ch.toLocaleUpperCase('en-IN')}`);
+    const pincode = typeof body.pincode === 'string' && /^\d{6}$/.test(body.pincode.trim()) ? body.pincode.trim() : undefined;
+    const existing = await this.prisma.area.findUnique({ where: { nameKey: areaNameKey(name) } });
+    if (existing) {
+      if (!existing.active) throw new ConflictException(`"${existing.name}" was switched off in the Command Center. Pick another area or ask your Manager.`);
+      return { name: existing.name, pincode: existing.pincode ?? '', latitude: existing.latitude ?? 0, longitude: existing.longitude ?? 0 };
+    }
+    if (name.length < 2 || name.length > 60) throw new BadRequestException('Area name must be 2 to 60 characters');
+    let created;
+    try {
+      // No centre point yet (the CEO or a Manager can add one in Areas); the form keeps its own pin.
+      created = await this.prisma.area.create({
+        data: { name, nameKey: areaNameKey(name), pincode: pincode ?? null, latitude: null, longitude: null, active: true, createdByStaffId: actor.id, updatedByStaffId: actor.id },
+      });
+    } catch (e) {
+      // Added by someone else a moment ago: use that one.
+      if (!(e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002')) throw e;
+      const again = await this.prisma.area.findUnique({ where: { nameKey: areaNameKey(name) } });
+      if (!again?.active) throw new ConflictException(`"${name}" is already on the list (switched off)`);
+      return { name: again.name, pincode: again.pincode ?? '', latitude: again.latitude ?? 0, longitude: again.longitude ?? 0 };
+    }
+    await this.audit.log({
+      actorId: actor.id,
+      action: 'area.created',
+      entityType: 'area',
+      entityCode: created.id,
+      after: { name: created.name, pincode: created.pincode, from: 'form', role: actor.role },
+    });
+    return { name: created.name, pincode: created.pincode ?? '', latitude: created.latitude ?? 0, longitude: created.longitude ?? 0 };
+  }
+
   async create(actor: AreaActor, input: AreaInput) {
     const clean = this.clean(input, true);
     await this.assertNameFree(clean.nameKey as string);

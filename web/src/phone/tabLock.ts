@@ -57,3 +57,46 @@ export function claimPhoneTab(
     release?.();
   };
 }
+
+/**
+ * Owner, 18 Dec 2026: a console left open in another tab must never keep the phone away. The waiting tab has a
+ * "Use the phone here" button: it asks every other tab of this browser (BroadcastChannel) to let the phone go; the tab
+ * that has it gives it up at once (or right after its call ends) and the asking tab, first in line, takes it.
+ */
+export const PHONE_CHANNEL_NAME = 'laboura-browser-phone';
+
+export interface PhoneChannelLike {
+  postMessage(message: unknown): void;
+  close(): void;
+  onmessage: ((event: { data: unknown }) => void) | null;
+}
+
+function openChannel(): PhoneChannelLike | null {
+  try {
+    return typeof BroadcastChannel === 'undefined' ? null : (new BroadcastChannel(PHONE_CHANNEL_NAME) as unknown as PhoneChannelLike);
+  } catch {
+    return null;
+  }
+}
+
+/** Ask the tab that has the phone to let it go. */
+export function askForPhoneHere(open: () => PhoneChannelLike | null = openChannel): void {
+  const channel = open();
+  if (!channel) return;
+  channel.postMessage({ type: 'take-over' });
+  channel.close();
+}
+
+/** Calls `handler` when another tab asks for the phone. Returns the stop. */
+export function onPhoneWanted(handler: () => void, open: () => PhoneChannelLike | null = openChannel): () => void {
+  const channel = open();
+  if (!channel) return () => undefined;
+  channel.onmessage = (event) => {
+    const data = event.data as { type?: string } | null;
+    if (data && data.type === 'take-over') handler();
+  };
+  return () => {
+    channel.onmessage = null;
+    channel.close();
+  };
+}

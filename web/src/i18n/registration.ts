@@ -150,7 +150,7 @@ export const registrationEn = {
   "reg.trade.label": "Trade",
   "reg.trade.other": "Other (type it)",
   "reg.trade.typeIt": "Type the trade (not on the list)",
-  "reg.trade.newTrade": "New trade · saved now and sent to the Command Center to add",
+  "reg.trade.newTrade": "New trade · added to the list when you save (owner, 18 Dec 2026)",
   "reg.whatsapp.label": "WhatsApp number",
   "reg.whatsapp.same": "Same as mobile",
   "reg.whatsapp.number": "WhatsApp number",

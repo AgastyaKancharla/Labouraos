@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
 import { isApiError } from '../../../lib/api/errors';
 import type { ScriptTerms } from './scripts';
@@ -172,6 +172,24 @@ export const qk = {
   referral: (id: string) => ['referrals', id, 'registration-screen'] as const,
   referralStatus: (id: string) => ['referrals', id, 'registration-status'] as const,
 };
+
+/**
+ * Owner, 18 Dec 2026: "if any area is missing, they can just click on Add and that area will be added directly."
+ * Adds the typed area (POST /areas/quick), puts it on this screen's list at once and returns its listed name.
+ */
+export function useAddArea() {
+  const queryClient = useQueryClient();
+  return async (name: string, pincode?: string): Promise<Area> => {
+    const added = await api.post<Area>('/areas/quick', { name, ...(pincode && /^\d{6}$/.test(pincode) ? { pincode } : {}) });
+    queryClient.setQueryData<{ city: string; areas: Area[] } | undefined>(qk.options, (old) =>
+      old && !old.areas.some((a) => a.name.toLowerCase() === added.name.toLowerCase())
+        ? { ...old, areas: [...old.areas, added].sort((a, b) => a.name.localeCompare(b.name)) }
+        : old,
+    );
+    void queryClient.invalidateQueries({ queryKey: qk.options });
+    return added;
+  };
+}
 
 export function useFormOptions() {
   return useQuery({

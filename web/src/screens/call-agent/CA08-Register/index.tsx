@@ -16,7 +16,7 @@ import { ageOn, istDateKey } from '../../../lib/format/date';
 import { formatINR } from '../../../lib/format/money';
 import { useNow } from '../../../lib/useNow';
 import { usePortal, useScreenPath } from '../../../portals/PortalContext';
-import { errorDetail, findTrade, useFormOptions, useScriptTerms, useTrades } from '../_registration/api';
+import { errorDetail, findTrade, useAddArea, useFormOptions, useScriptTerms, useTrades } from '../_registration/api';
 import {
   AlreadyRegistered,
   ChipPicker,
@@ -135,6 +135,7 @@ export default function RegisterJobSeeker() {
   const [codeRanOut, setCodeRanOut] = useState(false);
   const trades = useTrades();
   const options = useFormOptions();
+  const addArea = useAddArea();
   // NO_CODE_PROOF (13 Dec 2026): the number is proved by a WhatsApp "Hi" or the agent's own call, not a code.
   const noCode = useNoCodeProof('agent_form');
   // NUMBER_CHECK=off (owner, 17 Dec 2026): no "Check the mobile number" step; a valid number is ready to save.
@@ -273,6 +274,8 @@ export default function RegisterJobSeeker() {
             options={(options.data?.areas ?? []).map((a) => ({ value: a.name, label: a.name }))}
             onChange={(v) => set('preferredAreas', v)}
             addLabel={t('reg.js.addArea')}
+            onAddNew={async (text) => (await addArea(text)).name}
+            addNewLabel={(text) => t('form.select.addArea', { text })}
           />
           <div className="fld">
             <span className="reg-label">{t('reg.js.willingTo')}</span>
@@ -314,6 +317,7 @@ export default function RegisterJobSeeker() {
                     searchable
                     otherValue={OTHER_TRADE}
                     onOtherText={(text) => setTrade(i, { trade: OTHER_TRADE, other: text })}
+                    otherLabel={(text) => t('form.select.addTrade', { text })}
                   />
                   {isOther && (
                     <TextField

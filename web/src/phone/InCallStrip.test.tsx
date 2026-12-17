@@ -350,8 +350,8 @@ describe('linking a call to the person registered from it', () => {
     await placeCall(phone);
     phone.fire('ended');
     await screen.findByTestId('call-ended');
-    // Owner, 16 Dec 2026: the 1-minute After-call work is shown running down.
-    expect(screen.getByTestId('after-call-countdown').textContent).toMatch(/^After-call work · (1:00|0:5\d) left$/);
+    // Owner, 18 Dec 2026: the 30-second After-call work is shown running down.
+    expect(screen.getByTestId('after-call-countdown').textContent).toMatch(/^After-call work · (0:30|0:2\d) left$/);
     registered();
     await waitFor(() => expect(post).toHaveBeenCalledWith(`/calls/${CALL_ID}/subject`, expect.objectContaining({ subjectId: 'js-uuid-9' })));
   });

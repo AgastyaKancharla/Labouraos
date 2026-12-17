@@ -168,9 +168,25 @@ export class StaffController {
     return this.staffService.setCallLane(id, callLane === undefined ? 'invalid' : callLane, req.user);
   }
 
+  /** Owner, 18 Dec 2026: your own name and email (every signed-in role). Declared before ':id/details'. */
+  @Put('me/details')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('ceo', 'manager', 'team_lead', 'call_agent', 'field_agent', 'finance', 'hr', 'quality_auditor')
+  updateMyDetails(@Body() body: { name?: unknown; email?: unknown }, @Req() req: AuthenticatedRequest) {
+    return this.staffService.updateDetails(req.user.sub, body ?? {}, req.user);
+  }
+
+  /** Owner, 18 Dec 2026: the CEO and HR change a staff member's name and email. */
+  @Put(':id/details')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  @RequireRoles('ceo', 'hr')
+  updateDetails(@Param('id') id: string, @Body() body: { name?: unknown; email?: unknown }, @Req() req: AuthenticatedRequest) {
+    return this.staffService.updateDetails(id, body ?? {}, req.user);
+  }
+
   @Put(':id/call-routing-phone')
   @UseGuards(JwtAuthGuard, RbacGuard)
-  @RequireRoles('ceo', 'manager', 'team_lead', 'call_agent', 'field_agent', 'finance')
+  @RequireRoles('ceo', 'manager', 'team_lead', 'call_agent', 'field_agent', 'finance', 'hr')
   setCallRoutingPhone(
     @Param('id') id: string,
     @Body('phone') phone: string,

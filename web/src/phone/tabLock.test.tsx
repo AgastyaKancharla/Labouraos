@@ -1,8 +1,8 @@
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrowserPhone, type PhoneEngine } from './BrowserPhone';
-import { claimPhoneTab, type LockManagerLike } from './tabLock';
+import { claimPhoneTab, onPhoneWanted, type LockManagerLike } from './tabLock';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { api } from '../lib/api/client';
 import { PortalContext } from '../portals/PortalContext';
@@ -137,5 +137,37 @@ describe('the phone bar in a second tab', () => {
     act(() => releaseFirst());
     await waitFor(() => expect(phone.login).toHaveBeenCalledTimes(1));
     expect(screen.queryByText(/The console is open in another tab/)).toBeNull();
+  });
+
+  it('"Use the phone here" takes the phone from the other tab', async () => {
+    const locks = fakeLocks();
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) },
+    });
+    (api.get as ReturnType<typeof vi.fn>).mockImplementation(async (url: string) => {
+      if (url === '/call-tab/recent') return [];
+      return { enabled: true, userId: 'u1', password: 'pw', sbc: 'sbc.example' };
+    });
+    // The first tab holds the phone and lets it go when asked.
+    const releaseFirst = claimPhoneTab(() => undefined, () => undefined, locks);
+    const stopFirst = onPhoneWanted(() => releaseFirst());
+    await new Promise((r) => setTimeout(r, 10));
+
+    const phone = new FakePhone();
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/call-agent']}>
+          <PortalContext.Provider value={portalByKey('call-agent')}>
+            <BrowserPhone engineFactory={async () => phone} />
+          </PortalContext.Provider>
+        </MemoryRouter>
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Use the phone here' }));
+    await waitFor(() => expect(phone.login).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/The console is open in another tab/)).toBeNull();
+    stopFirst();
   });
 });

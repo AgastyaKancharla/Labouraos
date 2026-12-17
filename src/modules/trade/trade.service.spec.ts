@@ -6,11 +6,13 @@ import { PricingService } from '../pricing/pricing.service';
 const pricing = { current: jest.fn().mockResolvedValue({ salaryDaysPerMonth: 26 }) } as unknown as PricingService;
 
 describe('TradeService', () => {
-  it('queues one normalized suggestion and associates later subjects', async () => {
+  it('queues one normalized suggestion and associates later subjects when the form has no salary to take a range from', async () => {
     const upsertSuggestion = jest.fn().mockResolvedValue({ id: 'suggestion-1' });
     const upsert = jest.fn().mockResolvedValue({});
     const tx = {
       trade: { findUnique: jest.fn().mockResolvedValue(null) },
+      jobSeeker: { findUnique: jest.fn().mockResolvedValue(null) },
+      vacancy: { findUnique: jest.fn().mockResolvedValue(null) },
       tradeSuggestion: { upsert: upsertSuggestion },
       tradeSuggestionSubject: { upsert },
     };
@@ -26,6 +28,24 @@ describe('TradeService', () => {
       update: {},
     }));
     expect(upsert).toHaveBeenCalledTimes(2);
+  });
+
+  it('owner, 17 Dec 2026: a trade a staff member types is added at once with the form\'s range (daily pay counted monthly)', async () => {
+    const created = { id: 'trade-9', name: 'Special Cook', salaryMinPaise: 26 * 80000, salaryMaxPaise: 26 * 100000 };
+    const createTrade = jest.fn().mockResolvedValue(created);
+    const upsertSuggestion = jest.fn().mockResolvedValue({ id: 'suggestion-9' });
+    const tx = {
+      trade: { findUnique: jest.fn().mockResolvedValue(null), create: createTrade },
+      jobSeeker: { findUnique: jest.fn().mockResolvedValue({ minSalary: 80000, maxSalary: 100000, salaryPeriod: 'daily' }), findMany: jest.fn().mockResolvedValue([]) },
+      tradeSuggestion: { upsert: upsertSuggestion },
+      tradeSuggestionSubject: { upsert: jest.fn().mockResolvedValue({}) },
+    };
+    const audit = { log: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
+    const service = new TradeService({} as PrismaService, audit, { current: jest.fn().mockResolvedValue({ salaryDaysPerMonth: 26 }) } as unknown as PricingService);
+    await service.recordSuggestion(tx as never, 'special  cook', 'staff-1', 'job_seeker', 'seeker-1');
+    expect(createTrade).toHaveBeenCalledWith({ data: { name: 'Special Cook', nameKey: 'special cook', salaryMinPaise: 26 * 80000, salaryMaxPaise: 26 * 100000, minimumWageLevel: 'unskilled' } });
+    expect(upsertSuggestion).toHaveBeenCalledWith(expect.objectContaining({ create: expect.objectContaining({ status: 'added', mappedToTradeId: 'trade-9' }) }));
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'trade.added_from_form' }));
   });
 
   it('maps a suggestion by rewriting both entity types in one transaction and audit logs the change', async () => {

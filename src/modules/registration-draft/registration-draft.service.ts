@@ -99,7 +99,10 @@ export class RegistrationDraftService {
     }
     const draftExists = () => new ConflictException({ statusCode: 409, code: 'draft_exists', message: 'An unfinished registration is waiting. It is kept; this form is not saved over it.' });
     if (body.createOnly === true) {
-      if (existing) throw draftExists();
+      // A draft past its keeping time is already hidden from the banner (mine()): it does not count as waiting (review on #463).
+      if (existing && existing.updatedAt < draftExpiryCutoff(now)) {
+        await this.prisma.registrationDraft.deleteMany({ where: { id: existing.id, updatedAt: existing.updatedAt } });
+      } else if (existing) throw draftExists();
       try {
         const created = await this.prisma.registrationDraft.create({ data: { staffId, kind, name, phone, verifiedPhone, verifiedAt, data } });
         return this.view(created);

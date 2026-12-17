@@ -621,6 +621,9 @@ describe('Targets, reports, login codes, notifications', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show code' }));
     expect(await screen.findByText('5 0 3 8 2 7')).toBeInTheDocument();
     expect(api.calls('POST /login-codes/r1/reveal')).toHaveLength(1);
+    // Owner, 17 Dec 2026: × closes the shown code.
+    await userEvent.click(screen.getByRole('button', { name: 'Close the code' }));
+    expect(screen.queryByText('5 0 3 8 2 7')).not.toBeInTheDocument();
   });
 
   it('notifications: filters by type', async () => {

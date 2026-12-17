@@ -254,6 +254,11 @@ export default function AddVacancy() {
               options={[...(trades.data ?? []).map((tr) => ({ value: tr.name, label: tr.name })), { value: OTHER_TRADE, label: t('reg.trade.other') }]}
               placeholder={t('reg.trade.choose')}
               error={err('trade')}
+              // Owner, 18 Dec 2026: type and the trades pop up; one not on the list is added with "+ Add trade".
+              searchable
+              otherValue={OTHER_TRADE}
+              onOtherText={(text) => setForm((f) => ({ ...f, trade: OTHER_TRADE, otherTrade: text }))}
+              otherLabel={(text) => t('form.select.addTrade', { text })}
             />
             {form.trade === OTHER_TRADE && (
               <TextField label={t('reg.trade.typeIt')} value={form.otherTrade} onChange={(v) => set('otherTrade', v)} hint={t('reg.trade.newTrade')} />

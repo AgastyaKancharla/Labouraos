@@ -51,6 +51,8 @@ export interface SelectFieldProps<V extends string> extends Omit<SelectHTMLAttri
   /** The "Other" option's value: with `onOtherText`, typed text that matches nothing can be used as it is. */
   otherValue?: V;
   onOtherText?: (text: string) => void;
+  /** The words on that choice, e.g. `+ Add trade “Welder”` (default `Use “Welder” (new)`). */
+  otherLabel?: (text: string) => string;
 }
 
 /** Lists this long get a search box (owner, 17 Dec 2026: "wherever you select a location, let them type"). */
@@ -85,10 +87,11 @@ export function SelectField<V extends string>({
   searchable,
   otherValue,
   onOtherText,
+  otherLabel,
   ...rest
 }: SelectFieldProps<V>) {
   const t = useT();
-  const withSearch = searchable ?? options.length > SEARCHABLE_FROM;
+  const withSearch = searchable ?? (options.length > SEARCHABLE_FROM || Boolean(onOtherText));
   return (
     <FieldShell label={label} hint={hint} error={error} required={required}>
       {({ inputId, describedBy, invalid }) => (
@@ -97,7 +100,8 @@ export function SelectField<V extends string>({
             <SearchPopup
               options={options}
               onPick={(v) => onChange(v)}
-              onOther={otherValue !== undefined && onOtherText ? onOtherText : undefined}
+              onOther={(otherValue !== undefined || otherLabel) && onOtherText ? onOtherText : undefined}
+              otherLabel={otherLabel}
             />
           )}
           <select
@@ -134,10 +138,12 @@ export function SearchPopup<V extends string>({
   options,
   onPick,
   onOther,
+  otherLabel,
 }: {
   options: readonly SelectOption<V>[];
   onPick: (value: V) => void;
   onOther?: (text: string) => void;
+  otherLabel?: (text: string) => string;
 }) {
   const t = useT();
   const listId = useId();
@@ -149,7 +155,7 @@ export function SearchPopup<V extends string>({
   const exact = matches.some((m) => m.label.toLowerCase() === text.toLowerCase());
   const items: { key: string; label: string; pick: () => void }[] = [
     ...matches.map((m) => ({ key: m.value, label: m.label, pick: () => onPick(m.value) })),
-    ...(onOther && text && !exact ? [{ key: '__other__', label: t('form.select.useTyped', { text }), pick: () => onOther(text) }] : []),
+    ...(onOther && text && !exact ? [{ key: '__other__', label: otherLabel ? otherLabel(text) : t('form.select.useTyped', { text }), pick: () => onOther(text) }] : []),
   ];
   const choose = (i: number) => {
     const item = items[i];

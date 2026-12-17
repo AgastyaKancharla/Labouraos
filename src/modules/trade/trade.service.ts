@@ -276,6 +276,14 @@ export class TradeService {
     const listed = await tx.trade.findUnique({ where: { nameKey } });
     if (listed?.active) return;
 
+    // Owner, 17 Dec 2026 ("add the trade, the flow should be smooth like the other trades"): a new trade a staff member
+    // types is added to the list at once, its usual range taken from the form (the person's or the vacancy's salary).
+    // The CEO can correct the range later in Trades; nothing waits for the CEO. A trade the CEO switched off stays off.
+    if (typedByStaffId && !listed) {
+      const added = await this.addTradeFromForm(tx, normalizedName, nameKey, typedByStaffId, subjectType, subjectId);
+      if (added) return;
+    }
+
     const suggestion = await tx.tradeSuggestion.upsert({
       where: { typedNameKey: nameKey },
       create: {
@@ -293,6 +301,75 @@ export class TradeService {
       create: { tradeSuggestionId: suggestion.id, subjectType, subjectId },
       update: {},
     });
+  }
+
+  /** The monthly range a form gives a new trade, or null when the form has no salary. */
+  private async formRange(tx: Prisma.TransactionClient, subjectType: 'job_seeker' | 'vacancy', subjectId: string): Promise<{ min: number; max: number } | null> {
+    const daysPerMonth = (await this.pricingService.current()).salaryDaysPerMonth;
+    const monthly = (paise: number | null | undefined, period: string | null | undefined) =>
+      typeof paise === 'number' && paise > 0 ? (period === 'daily' ? paise * daysPerMonth : paise) : null;
+    let min: number | null = null;
+    let max: number | null = null;
+    if (subjectType === 'job_seeker') {
+      const row = await tx.jobSeeker.findUnique({ where: { id: subjectId }, select: { minSalary: true, maxSalary: true, salaryPeriod: true } });
+      min = monthly(row?.minSalary, row?.salaryPeriod);
+      max = monthly(row?.maxSalary, row?.salaryPeriod);
+    } else {
+      const row = await tx.vacancy.findUnique({ where: { id: subjectId }, select: { salaryMinPaise: true, salaryMaxPaise: true, salaryPeriod: true } });
+      min = monthly(row?.salaryMinPaise, row?.salaryPeriod);
+      max = monthly(row?.salaryMaxPaise, row?.salaryPeriod);
+    }
+    if (min === null) return null;
+    if (max === null || max < min) max = min;
+    if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max)) return null;
+    return { min, max };
+  }
+
+  /** Adds a typed trade to the list (see recordSuggestion); false when the form has no salary to take a range from. */
+  private async addTradeFromForm(
+    tx: Prisma.TransactionClient,
+    name: string,
+    nameKey: string,
+    staffId: string,
+    subjectType: 'job_seeker' | 'vacancy',
+    subjectId: string,
+  ): Promise<boolean> {
+    const range = await this.formRange(tx, subjectType, subjectId);
+    if (!range) return false;
+    let trade = await tx.trade.findUnique({ where: { nameKey } });
+    if (!trade) {
+      try {
+        // "special cook" is listed as "Special Cook"; matching stays case-insensitive.
+        const listedName = name.replace(/(^|\s)(\p{Ll})/gu, (_m, gap: string, ch: string) => `${gap}${ch.toLocaleUpperCase('en-IN')}`);
+        trade = await tx.trade.create({ data: { name: listedName, nameKey, salaryMinPaise: range.min, salaryMaxPaise: range.max, minimumWageLevel: 'unskilled' } });
+      } catch (error: unknown) {
+        if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
+        trade = await tx.trade.findUnique({ where: { nameKey } });
+      }
+    }
+    if (!trade) return false;
+    const suggestion = await tx.tradeSuggestion.upsert({
+      where: { typedNameKey: nameKey },
+      create: { typedName: name, typedNameKey: nameKey, typedByStaffId: staffId, subjectType, subjectId, status: 'added', mappedToTradeId: trade.id, decidedByStaffId: staffId, decidedAt: new Date() },
+      update: { status: 'added', mappedToTradeId: trade.id, decidedByStaffId: staffId, decidedAt: new Date() },
+    });
+    await tx.tradeSuggestionSubject.upsert({
+      where: { tradeSuggestionId_subjectType_subjectId: { tradeSuggestionId: suggestion.id, subjectType, subjectId } },
+      create: { tradeSuggestionId: suggestion.id, subjectType, subjectId },
+      update: {},
+    });
+    const floorChanges = await this.recalculatePrimaryFloors(tx, trade.name, trade.salaryMaxPaise);
+    await this.auditService.log({
+      actorId: staffId,
+      action: 'trade.added_from_form',
+      entityType: 'trade',
+      entityCode: trade.id,
+      after: { name: trade.name, salaryMinPaise: trade.salaryMinPaise, salaryMaxPaise: trade.salaryMaxPaise, from: subjectType },
+      changedFields: ['name', 'salaryMinPaise', 'salaryMaxPaise'],
+      city: 'Bengaluru',
+    });
+    await this.auditTradeFloorChanges(staffId, floorChanges);
+    return true;
   }
 
   private async recalculatePrimaryFloors(

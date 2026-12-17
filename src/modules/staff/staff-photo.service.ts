@@ -122,13 +122,13 @@ export class StaffPhotoService {
    * next login; the old photo stays shown until then. Audited with the reason.
    */
   async requestRetake(staffId: string, actor: { id: string; role: string }, reason: unknown, now: Date = new Date()) {
-    if (actor.role !== 'ceo') throw new ForbiddenException('Only the CEO can ask for a new staff photo');
+    // Owner, 18 Dec 2026: the CEO and HR ask for anyone's new photo; each person can ask to retake their own.
+    if (actor.role !== 'ceo' && actor.role !== 'hr' && actor.id !== staffId) throw new ForbiddenException('Only the CEO, HR or the person can ask for a new staff photo');
     const staff = await this.prisma.staff.findUnique({
       where: { id: staffId },
       select: { id: true, code: true, name: true, city: true, status: true, photoRetakeRequestedAt: true },
     });
     if (!staff) throw new NotFoundException('Staff member not found');
-    if (staff.id === actor.id) throw new BadRequestException('Take your own new photo at your next login');
     const why = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 500) : null;
     await this.prisma.staff.update({ where: { id: staff.id }, data: { photoRetakeRequestedAt: now } });
     await this.audit.log({
@@ -139,7 +139,7 @@ export class StaffPhotoService {
       before: { retakeRequested: Boolean(staff.photoRetakeRequestedAt) },
       after: { retakeRequested: true, requestedAt: now.toISOString() },
       changedFields: ['photoRetakeRequestedAt'],
-      reason: why ?? 'CEO asked for a new staff photo',
+      reason: why ?? (staff.id === actor.id ? 'Asked to retake their own photo' : `${actor.role === 'hr' ? 'HR' : 'CEO'} asked for a new staff photo`),
       city: staff.city,
     });
     return { id: staff.id, photoRetakeRequestedAt: now };

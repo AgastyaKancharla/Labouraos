@@ -53,11 +53,20 @@ export class StaffPhotoController {
     return { required: false, reason: null, photoTakenAt: saved.photoTakenAt, photoUrl: saved.photoUrl };
   }
 
-  /** CEO: "Ask for a new photo" — they retake it at their next login. Audited. */
+  /** Owner, 18 Dec 2026: anyone with a staff photo (every role but HR) can retake their own (the camera opens on the next screen). */
+  @Post('me/photo/retake')
+  @UseGuards(JwtAuthGuard, RbacGuard)
+  // Not HR (review on #464): the self-photo screens (status, upload) do not include HR, so HR retakes go through the CEO.
+  @RequireRoles(...ALL_STAFF)
+  retakeMine(@Req() req: AuthenticatedRequest) {
+    return this.photos.requestRetake(req.user.sub, { id: req.user.sub, role: req.user.role }, 'Asked to retake their own photo');
+  }
+
+  /** CEO or HR (owner, 18 Dec 2026): "Ask for a new photo" — they retake it at their next login. Audited. */
   @Post(':id/photo/retake')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard, RbacGuard)
-  @RequireRoles('ceo')
+  @RequireRoles('ceo', 'hr')
   requestRetake(@Param('id') id: string, @Req() req: AuthenticatedRequest, @Body() body: { reason?: unknown }) {
     return this.photos.requestRetake(id, { id: req.user.sub, role: req.user.role }, body?.reason);
   }

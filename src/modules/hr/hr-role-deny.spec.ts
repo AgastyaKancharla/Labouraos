@@ -189,8 +189,13 @@ describe('the hr role is denied everywhere it was not given', () => {
       'POST /notifications/:id/done',
       'POST /notifications/:id/seen',
       'POST /notifications/seen',
+      // Owner, 18 Dec 2026: HR changes a person's basic details (name, email, mobile, photo) and its own name and email.
+      'POST /staff/:id/photo/retake',
       'POST /staff/sessions/:id/revoke',
-    ]);
+      'PUT /staff/:id/call-routing-phone',
+      'PUT /staff/:id/details',
+      'PUT /staff/me/details',
+    ].sort());
   });
 
   it('puts PoshCommitteeGuard on every route of the POSH log that admits HR, so a non-committee HR person is refused', () => {
