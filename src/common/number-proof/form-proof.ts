@@ -4,6 +4,7 @@ import { codedError } from '../http/coded-error';
 import { parseIndianMobile } from '../phone/indian-mobile';
 import { resolveRegistrationPrefill } from '../../modules/whatsapp-inbox/lead-call.service';
 import { maskedNumber, separateNumberWarning } from './link-target-phone';
+import { numberCheckOff } from './no-code-proof';
 import { isProofMethod, SERVER_PROOF_METHODS } from './proof-methods';
 import type { ServerProofMethod } from './proof-methods';
 import type { NumberProofService } from './number-proof.service';
@@ -46,7 +47,12 @@ export function requireFormProofMethod(value: unknown, field = 'proofMethod'): S
  *     answered call on the main phone (the person named a family member's WhatsApp number, the link goes there).
  * Refuses with 409 NUMBER_NOT_PROVED when there is none.
  */
-export async function resolveFormProof(proofs: NumberProofService, input: FormProofInput): Promise<FormProof> {
+export async function resolveFormProof(proofs: NumberProofService, input: FormProofInput): Promise<FormProof | null> {
+  // NUMBER_CHECK=off (owner, 17 Dec 2026): no check at all, the agent's typed number is saved as it is.
+  if (numberCheckOff()) {
+    if (!parseIndianMobile(input.phone)) throw new BadRequestException('Enter a 10-digit mobile number');
+    return null;
+  }
   const method = requireFormProofMethod(input.proofMethod, input.field);
   const main = parseIndianMobile(input.phone);
   if (!main) throw new BadRequestException('Enter a 10-digit mobile number');

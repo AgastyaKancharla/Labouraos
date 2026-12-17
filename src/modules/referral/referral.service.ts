@@ -1,4 +1,4 @@
-import { noCodeGateOn } from '../../common/number-proof/no-code-proof';
+import { noCodeGateOn, numberCheckOff } from '../../common/number-proof/no-code-proof';
 import { NumberProofService } from '../../common/number-proof/number-proof.service';
 import { attachFormProof, formProofAnswer, phoneFromPrefill, resolveFormProof } from '../../common/number-proof/form-proof';
 import type { FormProof } from '../../common/number-proof/form-proof';
@@ -266,7 +266,7 @@ export class ReferralService {
     const proofFound: FormProof | null = byProof
       ? await resolveFormProof(this.proofService(), { staffId: actorId, phone, whatsappPhone, proofMethod: dto.proofMethod })
       : null;
-    const isVerified = byPin || viaDraft || proofFound !== null || (await this.otpService.isVerified(dto.otpRequestId ?? '', phone));
+    const isVerified = byPin || viaDraft || proofFound !== null || (byProof && numberCheckOff()) || (await this.otpService.isVerified(dto.otpRequestId ?? '', phone));
     if (!isVerified) {
       throw new BadRequestException('Mobile number must pass OTP verification before registration');
     }
@@ -289,7 +289,7 @@ export class ReferralService {
 
     // D11 (rev 176): a permanently banned phone cannot register again.
     await assertNotBanned(this.prisma, { phone });
-    const otpConsumed = byPin || proofFound !== null
+    const otpConsumed = byPin || proofFound !== null || (byProof && numberCheckOff())
       ? true
       : viaDraft
       ? await consumeDraftPhoneCheck(this.prisma, actorId, 'referral', phone)
@@ -305,7 +305,8 @@ export class ReferralService {
         code,
         name: dto.name.trim(),
         phone,
-        phoneVerified: !byPin,
+        // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
+          phoneVerified: !byPin && !(byProof && numberCheckOff()),
         type,
         city: dto.city ?? 'Bengaluru',
         whatsappPhone,
@@ -333,7 +334,8 @@ export class ReferralService {
       action: 'referral.create',
       entityType: 'referral',
       entityCode: code,
-      after: proofFound ? { code, type, phoneVerified: !byPin, numberProofMethod: proofFound.proof.method } : { code, type, phoneVerified: !byPin },
+      after: proofFound ? { code, type, // NUMBER_CHECK=off: the number was typed, never checked, so it is not marked verified (review, 17 Dec 2026).
+          phoneVerified: !byPin && !(byProof && numberCheckOff()), numberProofMethod: proofFound.proof.method } : { code, type, phoneVerified: !byPin && !(byProof && numberCheckOff()) },
       changedFields: [
         'name', 'phone', 'phoneVerified', 'type', 'whatsappPhone', 'language',
         'individualRole', 'businessId', 'partnerBusinessType', 'partnerBusinessName',

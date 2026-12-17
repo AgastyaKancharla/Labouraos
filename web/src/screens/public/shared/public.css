@@ -204,9 +204,7 @@
   height: 100%;
   object-fit: cover;
 }
-.lb-camera video {
-  transform: scaleX(-1);
-}
+/* No camera view is mirrored (owner, 17 Dec 2026): the selfie looks exactly like the photo that is taken. */
 .lb-camera__oval {
   position: relative;
   width: 62%;
@@ -365,8 +363,26 @@
 }
 .lb-pub-terms table {
   width: 100%;
+  max-width: 100%;
   border-collapse: collapse;
   font-size: 12px;
+  /* 17 Dec 2026: with the terms open in the page, long words and codes pushed tables past the card. */
+  table-layout: fixed;
+}
+.lb-pub-terms th,
+.lb-pub-terms td,
+.lb-pub-terms code {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+}
+.lb-pub-terms.lb-pub-terms--open {
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
+.lb-pub-terms img,
+.lb-pub-terms pre {
+  max-width: 100%;
 }
 .lb-pub-terms th,
 .lb-pub-terms td {

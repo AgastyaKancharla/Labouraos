@@ -29,6 +29,7 @@ import {
   VerifiedMobile,
   WhatsAppField,
   proofBody,
+  useUncheckedMobile,
   type MobileState,
 } from '../_registration/kit';
 import {
@@ -129,6 +130,8 @@ export default function RegisterJobSeeker() {
   const options = useFormOptions();
   // NO_CODE_PROOF (13 Dec 2026): the number is proved by a WhatsApp "Hi" or the agent's own call, not a code.
   const noCode = useNoCodeProof('agent_form');
+  // NUMBER_CHECK=off (owner, 17 Dec 2026): no "Check the mobile number" step; a valid number is ready to save.
+  const noCheck = useUncheckedMobile(form.whatsappSame || !form.whatsapp ? mobile.mobile : form.whatsapp, mobile, (next) => setMobile(next));
 
   const set = <K extends keyof JobSeekerForm>(key: K, value: JobSeekerForm[K]) => setForm((f) => ({ ...f, [key]: value }));
   const setTrade = (i: number, patch: Partial<TradeRow>) =>
@@ -439,6 +442,7 @@ export default function RegisterJobSeeker() {
           note={t('reg.js.explainNote')}
         />
 
+        {!noCheck && (
         <fieldset className="sec">
           <SectionHead n={8} title={t('reg.checkMobile.title')} />
           <span className="sub">{t(noCode ? 'proof.sectionHint' : 'reg.checkMobile.hint')}</span>
@@ -464,6 +468,7 @@ export default function RegisterJobSeeker() {
             />
           )}
         </fieldset>
+        )}
 
         {saveError && (
           <div className="warn" role="alert">

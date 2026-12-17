@@ -279,7 +279,7 @@ export const registrationEn = {
   "reg.js.explain.she": "Explain consent — read this to her",
   "reg.js.explain.he": "Explain consent — read this to him",
   "reg.js.explain.they": "Explain consent — read this to them",
-  "reg.js.explainNote": "They give consent themselves with their own OTP. You can never tick it for them.",
+  "reg.js.explainNote": "They give consent themselves, on their own phone, through the link we send them. You can never tick it for them.",
   "reg.js.save": "Save job seeker",
   "reg.js.saveLocked": "Verify the mobile number first — Save unlocks after the OTP is checked.",
   // 29 Nov (owner, as in Laboura Field): the mobile is checked by code last, just before Save.
@@ -456,7 +456,7 @@ export const registrationEn = {
   "reg.biz.addRole": "+ Add a role",
   "reg.biz.addAnotherRole": "+ Add another role",
   "reg.biz.explain": "Explain Laboura — read this to them",
-  "reg.biz.explainNote": "The contact person agrees on their own phone by OTP, ticking that they accept the terms for the business. You never agree for them.",
+  "reg.biz.explainNote": "The contact person agrees on their own phone, through the link we send, ticking that they accept the terms for the business. You never agree for them.",
   "reg.biz.save": "Save business",
   "reg.biz.saveNote": "Saving creates the BZ- ID and sends the agreement link to the contact person.",
   "reg.biz.agreementFailed": "Business saved, but the agreement link didn’t send — send it from the next screen.",

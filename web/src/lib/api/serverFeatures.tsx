@@ -19,6 +19,8 @@ export interface ServerFeatures {
   cardPayments?: boolean;
   noCodeProof?: boolean;
   noCodeGates?: string[];
+  /** false (NUMBER_CHECK=off, 17 Dec 2026): no number check at all; the forms hide it and save straight away. */
+  numberCheck?: boolean;
   /** Laboura's WhatsApp number (91 and 10 digits) for "Send Hi"; absent when it is not set. */
   whatsappNumber?: string;
 }
@@ -61,4 +63,13 @@ export function useNoCodeProof(gate: NoCodeGate): boolean {
   if (!features.isSuccess || features.data?.noCodeProof !== true) return false;
   const gates = features.data.noCodeGates;
   return !gates || gates.length === 0 || gates.includes(gate);
+}
+
+/**
+ * True when the server said there is no number check at all (NUMBER_CHECK=off with NO_CODE_PROOF on, owner 17 Dec 2026):
+ * the agent forms hide "Check the mobile number" and save straight away; no code is asked either.
+ */
+export function useNoNumberCheck(): boolean {
+  const features = useServerFeatures();
+  return features.isSuccess && features.data?.noCodeProof === true && features.data?.numberCheck === false;
 }

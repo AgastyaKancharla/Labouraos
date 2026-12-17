@@ -18,6 +18,19 @@ import { vendorModeOf } from '../otp/otp-test-mode';
 export const NO_CODE_PROOF_ENV = 'NO_CODE_PROOF';
 export const NO_CODE_GATES_ENV = 'NO_CODE_GATES';
 
+/**
+ * NUMBER_CHECK (owner decision, 17 Dec 2026: "there is never a thing called OTP"): with NO_CODE_PROOF=on and
+ * NUMBER_CHECK=off there is no check of the number at all. The agent types the number and saves; a link page opens
+ * straight away (the link itself was sent to the number). Ticks record "link opened, number not checked".
+ * Unset or anything else: the WhatsApp "Hi" / recorded call proof as before.
+ */
+export const NUMBER_CHECK_ENV = 'NUMBER_CHECK';
+
+/** True when NO_CODE_PROOF is on and NUMBER_CHECK=off: no code and no proof anywhere a code used to be. */
+export function numberCheckOff(env: NodeJS.ProcessEnv = process.env): boolean {
+  return noCodeProofOn(env) && (env[NUMBER_CHECK_ENV] ?? '').trim().toLowerCase() === 'off';
+}
+
 /** Laboura's own WhatsApp number as people type it into WhatsApp ("Send Hi" button, wa.me link). A public number, not a secret. */
 export const WHATSAPP_DISPLAY_NUMBER_ENV = 'WHATSAPP_DISPLAY_NUMBER';
 

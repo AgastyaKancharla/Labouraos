@@ -61,11 +61,7 @@ export function LiveSelfie({
     canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    if (facing === 'user') {
-      // A selfie is shown mirrored, as in a mirror; a card is kept as it is (its number readable).
-      ctx.translate(canvas.width, 0);
-      ctx.scale(-1, 1);
-    }
+    // Never mirrored (owner, 17 Dec 2026): the photo is what the camera sees, the same as the preview.
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
     if (!blob) return;

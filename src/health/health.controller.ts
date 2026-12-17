@@ -6,7 +6,7 @@ import { JwtAuthGuard } from '../common/auth/jwt-auth.guard';
 import { RbacGuard } from '../common/rbac/rbac.guard';
 import { RequireRoles } from '../common/rbac/roles.decorator';
 import { ProxyCheck, proxyCheckFor } from '../common/http/proxy-check';
-import { noCodeGatesSetting, noCodeProofOn, whatsappDisplayNumber } from '../common/number-proof/no-code-proof';
+import { noCodeGatesSetting, noCodeProofOn, numberCheckOff, whatsappDisplayNumber } from '../common/number-proof/no-code-proof';
 import { smsCodesAvailable } from '../common/otp/sms-availability';
 import { cardPaymentsEnabled } from '../modules/payment/card-payments';
 import { safetyListSummary } from '../common/safe-recipients/safe-recipients';
@@ -25,6 +25,8 @@ export class HealthController {
     cardPayments: boolean;
     noCodeProof?: boolean;
     noCodeGates?: string[];
+    /** NUMBER_CHECK=off (17 Dec 2026): no number check at all; the screens hide the check. */
+    numberCheck?: false;
     whatsappNumber?: string;
     safetyList?: string;
     testSite?: TestSiteNotice;
@@ -48,7 +50,7 @@ export class HealthController {
       cardPayments: cardPaymentsEnabled(),
       // Number proof instead of codes (NO_CODE_PROOF; noCodeGates empty = every gate) and Laboura's WhatsApp number for "Send Hi".
       // Present only while the setting is on (absent = off), so with NO_CODE_PROOF=off the answer is exactly what it was.
-      ...(noCodeProofOn() ? { noCodeProof: true, noCodeGates: noCodeGatesSetting() } : {}),
+      ...(noCodeProofOn() ? { noCodeProof: true, noCodeGates: noCodeGatesSetting(), ...(numberCheckOff() ? { numberCheck: false as const } : {}) } : {}),
       ...(whatsappDisplayNumber() ? { whatsappNumber: whatsappDisplayNumber() as string } : {}),
       ...(safetyList ? { safetyList } : {}),
       ...(testSite ? { testSite } : {}),

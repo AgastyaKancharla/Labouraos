@@ -15,7 +15,7 @@ import { decodeQrImage } from './qrDecoder';
 const SCAN_EVERY_MS = 300;
 const ZOOMS = [1, 0.6] as const;
 
-export function AadhaarQrScanner({ onText, onCancel, decode = decodeQrImage }: { onText: (text: string) => void; onCancel: () => void; decode?: (image: ImageData) => Promise<string | null> }) {
+export function AadhaarQrScanner({ onText, onCancel, onOtherId, decode = decodeQrImage }: { onText: (text: string) => void; onCancel: () => void; /** 17 Dec 2026: a laptop camera often cannot read the QR: another ID in one tap. */ onOtherId?: () => void; decode?: (image: ImageData) => Promise<string | null> }) {
   const t = useT();
   // The back camera through lib/camera (17 Nov): retries while Android releases a camera, looser constraints
   // when needed, and the stream always stopped — also one that arrives after "Back".
@@ -96,6 +96,11 @@ export function AadhaarQrScanner({ onText, onCancel, decode = decodeQrImage }: {
       ) : (
         <button type="button" className="btn bs full" aria-pressed={zoomed} disabled={camera !== 'ready'} onClick={toggleZoom}>
           {zoomed ? t('pub.qr.zoomOut') : t('pub.qr.zoomIn')}
+        </button>
+      )}
+      {onOtherId && (
+        <button type="button" className="btn bp full" onClick={onOtherId} data-testid="qr-other-id">
+          {t('pub.id.otherIdLong')}
         </button>
       )}
       <button type="button" className="btn bs full" onClick={onCancel}>
