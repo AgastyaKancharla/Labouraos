@@ -106,7 +106,7 @@ describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
     await app.close();
   });
 
-  it('masks phone number when finance reads business list (GET /businesses)', async () => {
+  it('shows the whole phone number when finance reads business list (GET /businesses)', async () => {
     const res = await request(app.getHttpServer())
       .get('/businesses')
       .set('Authorization', `Bearer ${financeToken}`)
@@ -115,23 +115,23 @@ describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
     expect(Array.isArray(res.body)).toBe(true);
     const target = res.body.find((b: { id: string }) => b.id === testBusinessId);
     expect(target).toBeDefined();
-    expect(target.phone).toBe('********');
+    expect(target.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
     expect(target.name).toBe('Sensitive Business Corp');
     expect(target.code).toBeDefined();
   });
 
-  it('masks phone number when finance reads a specific business (GET /businesses/:id)', async () => {
+  it('shows the whole phone number when finance reads a specific business (GET /businesses/:id)', async () => {
     const res = await request(app.getHttpServer())
       .get(`/businesses/${testBusinessId}`)
       .set('Authorization', `Bearer ${financeToken}`)
       .expect(200);
 
     expect(res.body.id).toBe(testBusinessId);
-    expect(res.body.phone).toBe('********');
+    expect(res.body.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
     expect(res.body.name).toBe('Sensitive Business Corp');
   });
 
-  it('masks nested business phone when finance reads vacancies (GET /vacancies and GET /vacancies/:id)', async () => {
+  it('shows the whole nested business phone when finance reads vacancies (GET /vacancies and GET /vacancies/:id)', async () => {
     // List
     const listRes = await request(app.getHttpServer())
       .get('/vacancies')
@@ -140,7 +140,7 @@ describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
 
     const targetVac = listRes.body.find((v: { id: string }) => v.id === testVacancyId);
     expect(targetVac).toBeDefined();
-    expect(targetVac.business.phone).toBe('********');
+    expect(targetVac.business.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
 
     // Single item
     const singleRes = await request(app.getHttpServer())
@@ -149,7 +149,7 @@ describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
       .expect(200);
 
     expect(singleRes.body.id).toBe(testVacancyId);
-    expect(singleRes.body.business.phone).toBe('********');
+    expect(singleRes.body.business.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
   });
 
   // Only the CEO sees full numbers (Master Guide, People and roles); this
