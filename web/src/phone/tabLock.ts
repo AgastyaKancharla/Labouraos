@@ -7,6 +7,14 @@
  */
 export const PHONE_LOCK_NAME = 'laboura-browser-phone';
 
+/**
+ * Owner, 18 Dec 2026: the phone is one per PERSON, not one per browser. Each tab keeps its own sign-in, so two agents can be
+ * signed in to two tabs of one Chrome; each has a phone of their own and must never wait for the other.
+ */
+export function phoneLockName(staffId: string | null | undefined): string {
+  return staffId ? `${PHONE_LOCK_NAME}:${staffId}` : PHONE_LOCK_NAME;
+}
+
 export interface LockManagerLike {
   request(name: string, options: { ifAvailable: true }, callback: (lock: unknown) => Promise<void>): Promise<unknown>;
   request(name: string, callback: () => Promise<void>): Promise<unknown>;
@@ -21,6 +29,7 @@ export function claimPhoneTab(
   onOwner: () => void,
   onOther: () => void,
   locks: LockManagerLike | undefined | null = typeof navigator === 'undefined' ? undefined : (navigator as { locks?: LockManagerLike }).locks,
+  name: string = PHONE_LOCK_NAME,
 ): () => void {
   if (!locks || typeof locks.request !== 'function') {
     onOwner();
@@ -34,7 +43,7 @@ export function claimPhoneTab(
       if (released) resolve();
     });
   void locks
-    .request(PHONE_LOCK_NAME, { ifAvailable: true }, async (lock) => {
+    .request(name, { ifAvailable: true }, async (lock) => {
       if (released) return;
       if (lock) {
         onOwner();
@@ -42,7 +51,7 @@ export function claimPhoneTab(
         return;
       }
       onOther();
-      await locks.request(PHONE_LOCK_NAME, async () => {
+      await locks.request(name, async () => {
         if (released) return;
         onOwner();
         await hold();
@@ -71,25 +80,25 @@ export interface PhoneChannelLike {
   onmessage: ((event: { data: unknown }) => void) | null;
 }
 
-function openChannel(): PhoneChannelLike | null {
+function openChannel(name: string = PHONE_CHANNEL_NAME): PhoneChannelLike | null {
   try {
-    return typeof BroadcastChannel === 'undefined' ? null : (new BroadcastChannel(PHONE_CHANNEL_NAME) as unknown as PhoneChannelLike);
+    return typeof BroadcastChannel === 'undefined' ? null : (new BroadcastChannel(name) as unknown as PhoneChannelLike);
   } catch {
     return null;
   }
 }
 
 /** Ask the tab that has the phone to let it go. */
-export function askForPhoneHere(open: () => PhoneChannelLike | null = openChannel): void {
-  const channel = open();
+export function askForPhoneHere(name: string = PHONE_CHANNEL_NAME, open: (name: string) => PhoneChannelLike | null = openChannel): void {
+  const channel = open(name);
   if (!channel) return;
   channel.postMessage({ type: 'take-over' });
   channel.close();
 }
 
 /** Calls `handler` when another tab asks for the phone. Returns the stop. */
-export function onPhoneWanted(handler: () => void, open: () => PhoneChannelLike | null = openChannel): () => void {
-  const channel = open();
+export function onPhoneWanted(handler: () => void, name: string = PHONE_CHANNEL_NAME, open: (name: string) => PhoneChannelLike | null = openChannel): () => void {
+  const channel = open(name);
   if (!channel) return () => undefined;
   channel.onmessage = (event) => {
     const data = event.data as { type?: string } | null;
