@@ -55,8 +55,11 @@ export interface SelectFieldProps<V extends string> extends Omit<SelectHTMLAttri
   otherLabel?: (text: string) => string;
 }
 
-/** Lists longer than this get a search box (owner, 18 Dec 2026: "wherever we are selecting something in the drop down, whole software, a search bar"). */
-export const SEARCHABLE_FROM = 3;
+/**
+ * Lists longer than this can be typed into (owner, 18 Dec 2026: "whenever it is more than 5 … only then I want it to be
+ * search bar"). Shorter lists stay a plain dropdown.
+ */
+export const SEARCHABLE_FROM = 5;
 
 /** Options whose label contains every typed word (any order, any case); the chosen one always stays. */
 export function filterOptions<V extends string>(options: readonly SelectOption<V>[], query: string, keep: string): SelectOption<V>[] {
@@ -92,16 +95,25 @@ export function SelectField<V extends string>({
 }: SelectFieldProps<V>) {
   const t = useT();
   const withSearch = searchable ?? (options.length > SEARCHABLE_FROM || Boolean(onOtherText));
+  const selected = options.find((o) => o.value === value);
   return (
     <FieldShell label={label} hint={hint} error={error} required={required}>
       {({ inputId, describedBy, invalid }) => (
         <>
+          {/*
+            Owner, 18 Dec 2026: "drop down is there, I clicked on it … there only I should be able to type". A long list
+            is ONE box: click it, the list drops down, type to narrow it. The native select stays (hidden from sight) for
+            keyboards, screen readers and the form itself.
+          */}
           {withSearch && (
             <SearchPopup
               options={options}
               onPick={(v) => onChange(v)}
               onOther={(otherValue !== undefined || otherLabel) && onOtherText ? onOtherText : undefined}
               otherLabel={otherLabel}
+              selectedLabel={selected && selected.value !== otherValue ? selected.label : ''}
+              placeholder={placeholder ?? t('form.select.placeholder')}
+              invalid={invalid}
             />
           )}
           <select
@@ -111,6 +123,8 @@ export function SelectField<V extends string>({
             aria-describedby={describedBy}
             aria-invalid={invalid || undefined}
             required={required}
+            className={withSearch ? 'lb-native-hidden' : undefined}
+            tabIndex={withSearch ? -1 : undefined}
             {...rest}
           >
             {placeholder !== null && <option value="">{placeholder ?? t('form.select.placeholder')}</option>}
@@ -126,24 +140,31 @@ export function SelectField<V extends string>({
   );
 }
 
-/** Most matches shown in the pop-up at once. */
-const POPUP_MAX = 8;
+/** Most options shown in the drop-down list at once (it scrolls). */
+const POPUP_MAX = 200;
 
 /**
- * Owner, 17 Dec 2026: "once they type 1-2 letters, the areas will pop up" — a search box whose matches pop up right
- * under it; a click (or Enter on the highlighted one, ↑ ↓ to move) picks it. With `onOther`, text that matches nothing
- * can be used as it is ("Use … as a new one"), so a new trade never leaves the form stuck.
+ * Owner, 17–18 Dec 2026: one box. Click it and the whole list drops down under it; type and the list narrows as you type
+ * ("type JA → Jayanagar first"); a click (or Enter on the highlighted one, ↑ ↓ to move) picks it. When nothing matches it
+ * says so, and with `onOther` it offers to add what was typed ("+ Add area “JP Nagar 8th Phase”").
  */
 export function SearchPopup<V extends string>({
   options,
   onPick,
   onOther,
   otherLabel,
+  selectedLabel = '',
+  placeholder,
+  invalid,
 }: {
   options: readonly SelectOption<V>[];
   onPick: (value: V) => void;
   onOther?: (text: string) => void;
   otherLabel?: (text: string) => string;
+  /** What the box shows when it is not being typed in (the chosen option). */
+  selectedLabel?: string;
+  placeholder?: string;
+  invalid?: boolean;
 }) {
   const t = useT();
   const listId = useId();
@@ -151,35 +172,41 @@ export function SearchPopup<V extends string>({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const text = query.trim();
-  const matches = text ? filterOptions(options, text, '\u0000').filter((o) => !o.disabled).slice(0, POPUP_MAX) : [];
+  const usable = options.filter((o) => !o.disabled);
+  const matches = (text ? filterOptions(usable, text, '\u0000') : usable).slice(0, POPUP_MAX);
   const exact = matches.some((m) => m.label.toLowerCase() === text.toLowerCase());
-  const items: { key: string; label: string; pick: () => void }[] = [
+  const items: { key: string; label: string; pick: () => void; add?: boolean }[] = [
     ...matches.map((m) => ({ key: m.value, label: m.label, pick: () => onPick(m.value) })),
-    ...(onOther && text && !exact ? [{ key: '__other__', label: otherLabel ? otherLabel(text) : t('form.select.useTyped', { text }), pick: () => onOther(text) }] : []),
+    ...(onOther && text && !exact ? [{ key: '__other__', label: otherLabel ? otherLabel(text) : t('form.select.useTyped', { text }), pick: () => onOther(text), add: true }] : []),
   ];
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+    setActive(0);
+  };
   const choose = (i: number) => {
     const item = items[i];
     if (!item) return;
     item.pick();
-    setQuery('');
-    setOpen(false);
-    setActive(0);
+    close();
   };
-  const shown = open && text.length > 0;
+  const nothing = open && text.length > 0 && matches.length === 0;
   return (
     <div className="lb-combo">
       <input
-        type="search"
+        type="text"
         role="combobox"
         className="lb-select-search"
-        value={query}
+        // Not typing: the box shows the chosen one. Typing: what was typed.
+        value={open ? query : selectedLabel}
         onChange={(e) => {
           setQuery(e.target.value);
           setOpen(true);
           setActive(0);
         }}
         onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onClick={() => setOpen(true)}
+        onBlur={close}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') {
             e.preventDefault();
@@ -189,31 +216,38 @@ export function SearchPopup<V extends string>({
             e.preventDefault();
             setActive((a) => Math.max(a - 1, 0));
           } else if (e.key === 'Enter') {
-            if (shown && items.length > 0) {
+            if (open && items.length > 0) {
               e.preventDefault();
               choose(active);
             }
           } else if (e.key === 'Escape') {
-            setOpen(false);
+            close();
           }
         }}
-        placeholder={t('form.select.search')}
+        placeholder={open && selectedLabel ? selectedLabel : placeholder ?? t('form.select.search')}
         aria-label={t('form.select.search')}
         aria-autocomplete="list"
-        aria-expanded={shown && items.length > 0}
+        aria-expanded={open && items.length > 0}
         aria-controls={listId}
-        aria-activedescendant={shown && items[active] ? `${listId}-${active}` : undefined}
+        aria-activedescendant={open && items[active] ? `${listId}-${active}` : undefined}
+        aria-invalid={invalid || undefined}
         autoComplete="off"
       />
-      {shown && items.length > 0 && (
+      <span className="lb-combo__chevron" aria-hidden="true">▾</span>
+      {open && (items.length > 0 || nothing) && (
         <ul id={listId} role="listbox" aria-label={t('form.select.matches')} className="lb-combo__list">
+          {nothing && (
+            <li className="lb-combo__none" role="presentation" data-testid="combo-no-match">
+              {t('form.select.noMatchFor', { text })}
+            </li>
+          )}
           {items.map((item, i) => (
             <li
               key={item.key}
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
-              className={i === active ? 'lb-combo__opt on' : 'lb-combo__opt'}
+              className={`${i === active ? 'lb-combo__opt on' : 'lb-combo__opt'}${item.add ? ' lb-combo__add' : ''}`}
               // mousedown, not click: the box keeps focus, so the list is still there when the click lands.
               onMouseDown={(e) => {
                 e.preventDefault();
@@ -226,7 +260,6 @@ export function SearchPopup<V extends string>({
           ))}
         </ul>
       )}
-      {shown && items.length === 0 && <span className="sub">{t('form.select.noMatch')}</span>}
     </div>
   );
 }

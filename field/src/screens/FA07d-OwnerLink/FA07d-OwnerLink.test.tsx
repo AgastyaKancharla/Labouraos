@@ -54,7 +54,7 @@ describe('FA07d owner link, step 5 of 5', () => {
     await waitFor(() => expect(screen.getByTestId('ol-in-short')).toHaveTextContent(/You pay only when you select someone: 50%/));
     // Resend works after signing too (the journey is not finished).
     await fireEvent.press(screen.getByTestId('ol-resend-whatsapp'));
-    await waitFor(() => expect(screen.getByTestId('ol-resend')).toHaveTextContent(/Sent again to \*\*\*\*\*\*4321/));
+    await waitFor(() => expect(screen.getByTestId('ol-resend')).toHaveTextContent(/Link sent to \*\*\*\*\*\*4321 ✓/));
     expect(calls).toContainEqual({ method: 'POST', path: '/field-work/businesses/b-1/agreement-link', body: { channel: 'whatsapp' } });
     expect(screen.getByTestId('ol-hidden')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('finish-later'));

@@ -339,18 +339,17 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
           return;
         }
       }
-      const created = await queue.live(() => registration.createBusiness(businessBody(form, visitId)));
+      // Owner, 18 Dec 2026: saving only saves; the agent sends the owner's link himself on the next screen.
+      const created = await queue.live(() => registration.createBusiness({ ...businessBody(form, visitId), sendAgreementLink: false }));
       clearForm();
       // The visit now belongs to this business and is Onboarded: the phone's copy must say so too.
       if (visitId) updateDraft(visitId, { businessId: created.id, businessName: created.name });
       void client.invalidateQueries({ queryKey: ['field-work'] });
       void client.invalidateQueries({ queryKey: ['field-visits'] });
       void client.invalidateQueries({ queryKey: ['selling'] });
-      // One link (16 Dec 2026): the server sends the owner's one link when the business is saved.
-      const linkSent = created.agreementLink?.sent === true;
       router.replace({
         pathname: routes.visitOwnerLink,
-        params: { businessId: created.id, ...(visitId ? { visitId } : {}), ...(linkSent ? {} : { linkFailed: '1' }) },
+        params: { businessId: created.id, ...(visitId ? { visitId } : {}) },
       });
     } catch (e) {
       explain(e);
@@ -534,6 +533,15 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
               setAutoArea(null);
               set({ area: v, pincode: form.pincode || area?.pincode || '' });
             }}
+            onAddNew={(text) => {
+              // Owner, 18 Dec 2026: an area missing from the list is added right here.
+              void registration.addArea(text, form.pincode).then((added) => {
+                void client.invalidateQueries();
+                setAutoArea(null);
+                set({ area: added.name, pincode: form.pincode || added.pincode || '' });
+              }).catch(() => undefined);
+            }}
+            addLabel={(text) => t('form.addArea', { text })}
             error={err('area')}
             testID="fa07-area"
           />
@@ -597,7 +605,7 @@ function RegisterForm({ visitId, visit }: { visitId: string | null; visit: Visit
             const update = (patch: Partial<StaffRow>) => set({ staff: form.staff.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
             return (
               <View key={i} style={styles.branch} testID={`fa07-staff-${i}`}>
-                <SelectField label={t('fa07.role')} value={row.trade} choices={tradeChoices} onChange={(v) => update({ trade: v })} error={err(`staff${i}`) && !row.trade} searchable keepWhenSearching={[OTHER_TRADE]} testID={`fa07-staff-${i}-trade`} />
+                <SelectField label={t('fa07.role')} value={row.trade} choices={tradeChoices} onChange={(v) => update({ trade: v })} onAddNew={(text) => update({ trade: OTHER_TRADE, other: text })} addLabel={(text) => t('form.addTrade', { text })} error={err(`staff${i}`) && !row.trade} searchable keepWhenSearching={[OTHER_TRADE]} testID={`fa07-staff-${i}-trade`} />
                 {row.trade === OTHER_TRADE ? <TextField label={t('fa07.otherTrade')} value={row.other} onChangeText={(v) => update({ other: v })} /> : null}
                 <SelectField label={t('fa07.howMany')} value={row.headcount} choices={Array.from({ length: 10 }, (_, k) => ({ value: String(k + 1), label: String(k + 1) }))} onChange={(v) => update({ headcount: v })} />
                 <View style={styles.inline}>

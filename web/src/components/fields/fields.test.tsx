@@ -406,3 +406,38 @@ describe('SelectField search (owner, 17 Dec 2026: type to find an area)', () => 
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 });
+
+describe('SelectField as one box (owner, 18 Dec 2026)', () => {
+  const AREAS = ['Jayanagar', 'JP Nagar', 'Banashankari', 'BTM Layout', 'Koramangala', 'HSR Layout', 'Kumaraswamy Layout'].map((a) => ({ value: a, label: a }));
+  function Area({ onAdd }: { onAdd: (text: string) => void }) {
+    const [value, setValue] = useState('');
+    return <SelectField label="Area" value={value} onChange={(v) => setValue(v)} options={AREAS} onOtherText={onAdd} otherLabel={(text) => `+ Add area “${text}”`} />;
+  }
+
+  it('click the box: the whole list drops down; typing narrows it; a pick shows in the box', async () => {
+    renderScreen(<Area onAdd={() => undefined} />);
+    const box = screen.getByRole('combobox', { name: 'Type to search…' });
+    await userEvent.click(box);
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')).toHaveLength(AREAS.length);
+    await userEvent.type(box, 'ja');
+    expect(within(screen.getByRole('listbox')).getAllByRole('option')[0]).toHaveTextContent('Jayanagar');
+    await userEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'Jayanagar' }));
+    expect(box).toHaveValue('Jayanagar');
+  });
+
+  it('nothing found says so and offers to add what was typed', async () => {
+    const added: string[] = [];
+    renderScreen(<Area onAdd={(text) => added.push(text)} />);
+    const box = screen.getByRole('combobox', { name: 'Type to search…' });
+    await userEvent.click(box);
+    await userEvent.type(box, 'JP Nagar 8th Phase');
+    expect(screen.getByTestId('combo-no-match')).toHaveTextContent('Nothing found for “JP Nagar 8th Phase”');
+    await userEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name: '+ Add area “JP Nagar 8th Phase”' }));
+    expect(added).toEqual(['JP Nagar 8th Phase']);
+  });
+
+  it('a short list (5 or fewer) stays a plain dropdown', () => {
+    renderScreen(<SelectField label="Shift" value="" onChange={() => undefined} options={AREAS.slice(0, 5)} />);
+    expect(screen.queryByRole('combobox', { name: 'Type to search…' })).toBeNull();
+  });
+});

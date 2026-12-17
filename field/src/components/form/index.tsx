@@ -39,7 +39,7 @@ function Hint({ error, hint, testID }: { error?: string | null; hint?: string; t
 
 /** A picker row that opens a sheet of choices (the `<select>` in the designs). */
 export function SelectField<V extends string>({
-  label, value, choices, onChange, placeholder, required, error, hint, testID,
+  label, value, choices, onChange, placeholder, required, error, hint, testID, onAddNew, addLabel,
 }: {
   label: string;
   value: V | '' | null;
@@ -50,12 +50,17 @@ export function SelectField<V extends string>({
   error?: string | null;
   hint?: string;
   testID?: string;
+  /** Owner, 18 Dec 2026: typed text that is not in the list can be added ("+ Add area “…”"). */
+  onAddNew?: (text: string) => void;
+  addLabel?: (text: string) => string;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const current = choices.find((c) => c.value === value);
   const shown = matchChoices(choices, query);
+  const typed = query.trim();
+  const canAdd = Boolean(onAddNew) && typed.length > 0 && !choices.some((c) => c.label.toLowerCase() === typed.toLowerCase());
   const close = () => {
     setOpen(false);
     setQuery('');
@@ -76,8 +81,21 @@ export function SelectField<V extends string>({
         <Text style={styles.caret}>▾</Text>
       </Pressable>
       <Hint error={error} hint={hint} testID={testID} />
-      <Sheet open={open} onClose={close} title={label} search={choices.length > SEARCH_FROM ? { query, onChange: setQuery, testID: testID ? `${testID}-search` : undefined } : undefined}>
-        {shown.length === 0 ? <Text variant="muted">{t('form.noMatch')}</Text> : null}
+      <Sheet open={open} onClose={close} title={label} search={choices.length > SEARCH_FROM || onAddNew ? { query, onChange: setQuery, testID: testID ? `${testID}-search` : undefined } : undefined}>
+        {shown.length === 0 ? <Text variant="muted">{typed ? t('form.noMatchFor', { text: typed }) : t('form.noMatch')}</Text> : null}
+        {canAdd ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              onAddNew?.(typed);
+              close();
+            }}
+            style={styles.option}
+            testID={testID ? `${testID}-add` : undefined}
+          >
+            <Text style={styles.optionTextOn}>{addLabel ? addLabel(typed) : t('form.addTyped', { text: typed })}</Text>
+          </Pressable>
+        ) : null}
         {shown.map((choice) => (
           <Pressable
             key={choice.value}
@@ -98,8 +116,8 @@ export function SelectField<V extends string>({
   );
 }
 
-/** Lists longer than this get a type-to-search box at the top of the sheet (owner, 18 Dec 2026: every dropdown with a real list, areas included). */
-export const SEARCH_FROM = 3;
+/** Lists longer than this get a type-to-search box at the top of the list (owner, 18 Dec 2026: "more than 5"). */
+export const SEARCH_FROM = 5;
 
 /**
  * Choices whose label has every typed word (any order, any case). Owner, 17 Dec 2026: "the moment they type JA, all

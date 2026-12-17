@@ -174,7 +174,7 @@ export default function Payment() {
       />
       <ActionError error={error} />
       {accepted && pay ? (
-        <UpiQr svg={pay.qrSvg} payeeName={pay.payeeName} reference={pay.upiReference} />
+        <UpiQr svg={pay.qrSvg} payeeName={pay.payeeName} reference={pay.upiReference} upiUri={pay.upiUri} />
       ) : (
         <div className="card lb-qr lb-qr--waiting">
           <span className="sub">{accepting || summary.isLoading ? t('common.loading') : t('pub.pay.tickFirst')}</span>

@@ -6,8 +6,11 @@ import type { NoCodeGate } from './no-code-proof';
 import { NumberProofService } from './number-proof.service';
 import type { PagePassAnswer, ProofSubject, ProofStatus } from './number-proof.types';
 
-/** At most this many browsers hold a pass for one link (WhatsApp's own browser, then Chrome). */
-export const MAX_BROWSERS_PER_LINK = 2;
+/**
+ * At most this many browsers hold a pass for one link. Owner, 18 Dec 2026: a link opened once in WhatsApp's own browser and
+ * once in Chrome must never say "already opened on other phones" (was 2; the page also keeps its pass across tabs now).
+ */
+export const MAX_BROWSERS_PER_LINK = 4;
 /** The header the browser sends on every page request, carrying the pass it was given (lower case, as Express reads it). */
 export const PAGE_PASS_HEADER = 'x-page-pass';
 /** The gates a link page can be admitted at (the NO_CODE_GATES names that belong to pages). */

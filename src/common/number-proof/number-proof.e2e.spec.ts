@@ -409,16 +409,18 @@ describe('Number proof instead of codes (NO_CODE_PROOF): service, page gate, rou
       expect(second.state).toBe('open');
       expect(second.pass).toBeDefined();
       expect(second.pass).not.toBe(first.pass);
-      expect(MAX_BROWSERS_PER_LINK).toBe(2);
-      // A third browser, or one that lost its pass, is refused.
-      expect(await pass.admit({ ...input, userAgent: 'Firefox' })).toEqual({ state: 'too_many_browsers' });
+      expect(MAX_BROWSERS_PER_LINK).toBe(4);
+      // Owner, 18 Dec 2026: up to 4 browsers open it; the next one, or one that lost its pass, is refused.
+      expect((await pass.admit({ ...input, userAgent: 'Firefox' })).state).toBe('open');
+      expect((await pass.admit({ ...input, userAgent: 'Samsung Internet' })).state).toBe('open');
+      expect(await pass.admit({ ...input, userAgent: 'Opera' })).toEqual({ state: 'too_many_browsers' });
       expect(await pass.admit({ ...input, pass: 'forged' })).toEqual({ state: 'too_many_browsers' });
-      // The two passes keep working.
+      // The passes keep working.
       expect(await pass.admit({ ...input, pass: second.pass })).toEqual({ state: 'open' });
-      expect(await prisma.publicLinkPass.count({ where: { linkId } })).toBe(2);
+      expect(await prisma.publicLinkPass.count({ where: { linkId } })).toBe(4);
     });
 
-    it('two first opens at the same moment never take more than 2 places', async () => {
+    it('first opens at the same moment never take more than MAX_BROWSERS_PER_LINK places', async () => {
       const now = new Date();
       const phone = newPhone();
       const js = await seeker(phone);
@@ -426,10 +428,10 @@ describe('Number proof instead of codes (NO_CODE_PROOF): service, page gate, rou
       await inbound(phone, MIN, now);
       on();
       const input = { linkId, gate: 'link_page' as const, subjectType: 'job_seeker' as const, subjectId: js.id, linkPhone: phone, now };
-      const answers = await Promise.all([1, 2, 3, 4].map(() => pass.admit(input)));
-      expect(answers.filter((a) => a.state === 'open')).toHaveLength(2);
-      expect(answers.filter((a) => a.state === 'too_many_browsers')).toHaveLength(2);
-      expect(await prisma.publicLinkPass.count({ where: { linkId } })).toBe(2);
+      const answers = await Promise.all([1, 2, 3, 4, 5, 6].map(() => pass.admit(input)));
+      expect(answers.filter((a) => a.state === 'open')).toHaveLength(MAX_BROWSERS_PER_LINK);
+      expect(answers.filter((a) => a.state === 'too_many_browsers')).toHaveLength(6 - MAX_BROWSERS_PER_LINK);
+      expect(await prisma.publicLinkPass.count({ where: { linkId } })).toBe(MAX_BROWSERS_PER_LINK);
     });
 
     it('the pass holder keeps the page for 48 hours after the Hi, and nothing opens without a proof', async () => {

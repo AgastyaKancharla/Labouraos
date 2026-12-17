@@ -164,13 +164,13 @@ function OwnerLink({ agreement: a, page: b, journey, businessId, linkFailed }: {
       {!done ? (
         <>
           <SendLinkButtons
-            label={resend.isSuccess ? t('ol.resent', { last4: shownNumber(resend.data.sentToPhone, resend.data.sentToLast4) }) : t('ol.resend')}
+            label={resend.isSuccess ? t('ol.resent', { last4: shownNumber(resend.data.sentToPhone, resend.data.sentToLast4) }) : a.linkSentAt ? t('ol.resend') : t('ol.send')}
             disabled={cooling || resend.isPending}
             run={(channel) => resend.mutateAsync(channel)}
             onError={() => undefined}
             testID="ol-resend"
           />
-          {cooling && a.resendAvailableAt ? <Text variant="muted" testID="ol-resend-at">{t('ol.resendAt', { time: formatTimeIst(a.resendAvailableAt) })}</Text> : null}
+          {cooling && a.resendAvailableAt && !resend.isSuccess ? <Text variant="muted" testID="ol-resend-at">{t('ol.resendAt', { time: formatTimeIst(a.resendAvailableAt) })}</Text> : null}
           {resendError ? <Banner tone="error" message={resendError} testID="ol-resend-error" /> : null}
         </>
       ) : null}

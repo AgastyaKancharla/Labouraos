@@ -372,12 +372,94 @@ export function OtpBlock({
 }
 
 /** The UPI QR from the API, shown as an image (never injected as markup). */
-export function UpiQr({ svg, payeeName, reference }: { svg: string; payeeName: string; reference: string }) {
+/** The UPI ID inside a upi://pay link (pa=…), or null. */
+export function upiIdOf(upiUri: string | undefined | null): string | null {
+  if (!upiUri) return null;
+  const query = upiUri.split('?')[1] ?? '';
+  const pa = new URLSearchParams(query).get('pa');
+  return pa && pa.includes('@') ? pa : null;
+}
+
+/**
+ * Turns the QR (SVG) into a PNG the phone keeps in its gallery. Owner, 18 Dec 2026: if a UPI app refuses the pay button,
+ * the payer saves the QR and opens it from the gallery in PhonePe / Google Pay ("scan from gallery").
+ */
+async function qrPng(svg: string, size = 720): Promise<Blob | null> {
+  const img = new Image();
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  await img.decode();
+  const canvas = document.createElement('canvas');
+  const pad = Math.round(size * 0.06);
+  canvas.width = size + pad * 2;
+  canvas.height = size + pad * 2;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(img, pad, pad, size, size);
+  return new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/png'));
+}
+
+export function UpiQr({ svg, payeeName, reference, upiUri }: { svg: string; payeeName: string; reference: string; upiUri?: string | null }) {
   const t = useT();
+  const [saved, setSaved] = useState<'saved' | 'failed' | null>(null);
+  const [copied, setCopied] = useState(false);
+  const upiId = upiIdOf(upiUri);
+  const save = async () => {
+    try {
+      const blob = await qrPng(svg);
+      if (!blob) throw new Error('no canvas');
+      const name = `Laboura-pay-${reference || 'QR'}.png`;
+      // A phone that can share a file offers "Save image" there; else a normal download.
+      const file = typeof File !== 'undefined' ? new File([blob], name, { type: 'image/png' }) : null;
+      const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+      if (file && nav.canShare?.({ files: [file] }) && nav.share) {
+        await nav.share({ files: [file], title: name });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      }
+      setSaved('saved');
+    } catch (e) {
+      // The person closed the share sheet: nothing to say.
+      if (e instanceof Error && e.name === 'AbortError') return;
+      setSaved('failed');
+    }
+  };
+  const copy = async () => {
+    if (!upiId) return;
+    try {
+      await navigator.clipboard.writeText(upiId);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
   return (
     <div className="card lb-qr">
       <img src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt={t('pub.pay.qrAlt')} width={220} height={220} />
       <span className="sub">{t('pub.pay.payee', { payee: payeeName, reference })}</span>
+      {/* Owner, 18 Dec 2026: ways round a UPI app that refuses the pay button. */}
+      <div className="lb-qr__ways">
+        <button type="button" className="btn bs lb-btn" onClick={() => void save()} data-testid="qr-save">
+          {t('pub.pay.saveQr')}
+        </button>
+        {upiId && (
+          <button type="button" className="btn bs lb-btn" onClick={() => void copy()} data-testid="qr-copy-upi">
+            {copied ? t('pub.pay.upiCopied') : t('pub.pay.copyUpi', { upiId })}
+          </button>
+        )}
+      </div>
+      {saved === 'saved' && <span className="sub" role="status">{t('pub.pay.qrSaved')}</span>}
+      {saved === 'failed' && <span className="sub" role="status">{t('pub.pay.qrSaveFailed')}</span>}
+      <span className="sub">{t('pub.pay.otherWays')}</span>
     </div>
   );
 }

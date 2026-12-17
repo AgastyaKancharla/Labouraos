@@ -248,7 +248,7 @@ function PayStep({ token, refetch }: { token: string; refetch: () => void }) {
       {p.qrSvg && (
         <>
           <Muted>{t('pub.journey.pay.orScan')}</Muted>
-          <UpiQr svg={p.qrSvg} payeeName={p.payeeName ?? 'Laboura'} reference={p.upiReference ?? p.paymentCode ?? ''} />
+          <UpiQr svg={p.qrSvg} payeeName={p.payeeName ?? 'Laboura'} reference={p.upiReference ?? p.paymentCode ?? ''} upiUri={p.upiUri} />
         </>
       )}
       <Muted>{t('pub.journey.pay.waiting')}</Muted>
