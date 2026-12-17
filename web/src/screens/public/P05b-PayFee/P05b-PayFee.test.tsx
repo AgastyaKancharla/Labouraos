@@ -97,25 +97,38 @@ describe('P05b-PayFee', () => {
     expect(screen.getByText(/Sri Sai Tea Stall · first hire with Laboura/)).toBeInTheDocument();
   });
 
-  it('18 Dec 2026: the business picks ₹499 or 15% with the guarantee on its own ₹499 link', async () => {
+  it('18 Dec 2026: the ₹499 link shows both plans and no way to pay until the business picks one', async () => {
     let plan: 'starter' | 'guarantee' = 'starter';
+    let chosen = false;
     const summary = () => ({
       ...pending, type: 'activation', forWhat: 'first_hire', businessName: 'Sri Sai Tea Stall', amountPaise: 49900, placement: null, jobSeeker: null,
       pay: { ...pending.pay, amountPaise: 49900 },
-      firstHire: { plan, locked: false, percent: 15, guaranteeDays: 60 },
+      firstHire: {
+        plan, chosen, locked: false, feePaise: 49900, percent: 15, gstPercent: 0, refundDays: 15, refundTurnDowns: 2,
+        guaranteeDays: 60, replacementSearchDays: 15, freeReplacements: 2,
+      },
     });
     const api = mockApi({
       'GET /payments/request/PAY-9-ab/summary': () => summary(),
       'POST /payments/request/PAY-9-ab/first-hire-plan': ({ body }: { body: { plan: 'starter' | 'guarantee' } }) => {
         plan = body.plan;
+        chosen = true;
         return summary();
       },
     });
     render();
-    expect(await screen.findByText('Choose your plan for the first hire')).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /₹499 · first person only · Chosen/ })).toHaveAttribute('aria-checked', 'true');
-    await userEvent.click(screen.getByRole('radio', { name: /15% of the first month's salary · with guarantee/ }));
-    expect(await screen.findByRole('radio', { name: /15% of the first month's salary · with guarantee · Chosen/ })).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByText('Choose your plan for your first hire')).toBeInTheDocument();
+    expect(screen.getByText('₹499 · Fill your first vacancy')).toBeInTheDocument();
+    expect(screen.getByText(/No replacement if the person leaves/)).toBeInTheDocument();
+    expect(screen.getByText("15% of first month's salary · With guarantee")).toBeInTheDocument();
+    expect(screen.getByText(/Up to 2 free replacements if the person leaves/)).toBeInTheDocument();
+    expect(screen.getByText(/Example: salary ₹15,000 → 15% = ₹2,250\. You pay ₹1,751 more/)).toBeInTheDocument();
+    // Nothing is picked for him: no QR and no pay button yet.
+    expect(screen.queryByRole('img', { name: /QR/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Pay ₹499/ })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Choose 15% with guarantee' }));
+    expect(await screen.findByText('Your plan for the first hire')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change plan' })).toBeInTheDocument();
     expect(api.calls('POST /payments/request/PAY-9-ab/first-hire-plan')[0]?.body).toEqual({ plan: 'guarantee' });
   });
 

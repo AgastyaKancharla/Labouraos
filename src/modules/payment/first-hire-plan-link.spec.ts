@@ -37,10 +37,9 @@ describe('the ₹499 link: the business chooses its first-hire plan', () => {
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ action: 'business.first_hire_plan_chosen', actorId: 'pay-link:PAY-00099' }));
   });
 
-  it('the same plan again changes nothing', async () => {
+  it('picking ₹499 (the default) on purpose is saved too, so the page then shows the way to pay', async () => {
     await service.chooseFirstHirePlanByLink('token-1', 'starter');
-    expect(businessUpdate).not.toHaveBeenCalled();
-    expect(log).not.toHaveBeenCalled();
+    expect(businessUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ firstHirePlan: 'starter', firstHirePlanChangedAt: expect.any(Date) }) }));
   });
 
   it('refuses another plan name, a paid link, another kind of link, and a business whose first person is selected', async () => {

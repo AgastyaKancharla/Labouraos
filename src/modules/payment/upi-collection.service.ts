@@ -7,7 +7,7 @@ import * as qrcode from 'qrcode-generator';
 import { publicPageLink } from '../../common/public-pages';
 import { PricingService } from '../pricing/pricing.service';
 import { AuditService } from '../../common/audit/audit.service';
-import { isFirstHirePlan } from '../first-hire/first-hire.rules';
+import { firstHireChoice, saveFirstHireChoice } from '../first-hire/first-hire-choice';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IdService } from '../../common/id/id.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
@@ -512,40 +512,18 @@ export class UpiCollectionService {
     };
   }
 
-  /** The first-hire choice shown on the ₹499 link: the plan now, whether it can still change, the 15% and the guarantee days. */
+  /** The first-hire choice on the ₹499 link (owner, 18 Dec 2026): the two plans, and whether he picked on this link. */
   private async firstHireChoiceFor(businessId: string) {
-    const [business, first, agreement, policy] = await Promise.all([
-      this.prisma.business.findUnique({ where: { id: businessId }, select: { firstHirePlan: true } }),
-      this.prisma.placement.findFirst({ where: { businessId, status: { not: 'cancelled' }, replacementNumber: 0 }, select: { id: true } }),
-      this.prisma.businessAgreement.findFirst({ where: { businessId }, orderBy: { signedAt: 'desc' }, select: { feePercent: true } }),
-      this.pricing ? this.pricing.current() : Promise.resolve(null),
-    ]);
-    if (!business) return null;
-    return {
-      plan: business.firstHirePlan === 'guarantee' ? 'guarantee' as const : 'starter' as const,
-      locked: Boolean(first),
-      percent: agreement?.feePercent ?? policy?.placementFeePercent ?? null,
-      guaranteeDays: policy?.replacementWindowDays ?? null,
-    };
+    if (!this.pricing) return null;
+    return firstHireChoice(this.prisma, await this.pricing.current(), businessId);
   }
 
-  /** Owner, 18 Dec 2026: the business picks ₹499 or 15% on its own ₹499 link, before the first person is selected. */
+  /** Owner, 18 Dec 2026: the business picks ₹499 or the percentage on its own ₹499 link, before paying. */
   async chooseFirstHirePlanByLink(token: string, plan: unknown, now: Date = new Date()) {
-    if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (15%)");
     const payment = await this.paymentForPage(token);
     if (!payment || payment.type !== 'first_hire_fee' || !payment.businessId) throw new NotFoundException('Payment request not found');
     if (payment.status !== 'pending') throw new ConflictException('This payment is already made or closed: the plan can no longer change here');
-    const business = await this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { id: true, code: true, city: true, firstHirePlan: true } });
-    if (!business) throw new NotFoundException('Payment request not found');
-    const first = await this.prisma.placement.findFirst({ where: { businessId: business.id, status: { not: 'cancelled' }, replacementNumber: 0 }, select: { id: true } });
-    if (first) throw new ConflictException('The first person is already selected: the plan can no longer change here');
-    if (business.firstHirePlan !== plan) {
-      await this.prisma.business.update({ where: { id: business.id }, data: { firstHirePlan: plan, firstHirePlanChangedAt: now } });
-      await this.audit?.log({
-        action: 'business.first_hire_plan_chosen', entityType: 'Business', entityCode: business.code, actorId: `pay-link:${payment.code}`, city: business.city,
-        before: { firstHirePlan: business.firstHirePlan }, after: { firstHirePlan: plan, by: 'business on the payment link' },
-      });
-    }
+    await saveFirstHireChoice(this.prisma, this.audit as never, payment.businessId, plan, `pay-link:${payment.code}`, now);
     return this.getPublicSummary(token, now);
   }
 

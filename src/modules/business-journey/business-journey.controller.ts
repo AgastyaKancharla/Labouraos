@@ -68,6 +68,13 @@ export class BusinessJourneyPublicController {
   payment(@Param('token') token: string) {
     return this.journey.paymentForLink(token);
   }
+
+  /** Owner, 18 Dec 2026: the business picks ₹499 or the percentage for its first hire on its own link. */
+  @Post(':token/journey/first-hire-plan')
+  @Public(PUBLIC_REASON)
+  choosePlan(@Param('token') token: string, @Body('plan') plan: unknown) {
+    return this.journey.choosePlanForLink(token, plan);
+  }
 }
 
 type Authed = Request & { user: JwtPayload };

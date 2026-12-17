@@ -37,7 +37,9 @@ export function FirstHireCard({ businessId, canAct, onOwnerLink = false }: { bus
   const fee = rupees(s.firstHireFeePaise);
   const percent = s.laterHireFeePercent;
   const fp = s.firstPlacement;
-  const shownQr = qr ?? (s.payment?.status === 'pending' ? s.payment.qrSvg ?? null : null);
+  // Owner, 18 Dec 2026: ₹499 is an option, never a silent default; older servers send no planChosen (treated as chosen).
+  const planChosen = s.planChosen ?? true;
+  const shownQr = planChosen ? qr ?? (s.payment?.status === 'pending' ? s.payment.qrSvg ?? null : null) : null;
   return (
     <Card
       title={t('fh.title')}
@@ -46,7 +48,7 @@ export function FirstHireCard({ businessId, canAct, onOwnerLink = false }: { bus
       testID="fa08-first-hire"
     >
       <ListRow
-        title={s.plan === 'guarantee' ? t('fh.planGuarantee', { percent }) : t('fh.planStarter', { fee })}
+        title={!planChosen ? t('fh.notChosen', { fee, percent }) : s.plan === 'guarantee' ? t('fh.planGuarantee', { percent }) : t('fh.planStarter', { fee })}
         subtitle={s.planLocked ? t('fh.fixed') : canAct && s.agreementSigned ? t('fh.choose', { fee, percent }) : undefined}
         trailing={<StatusChip tone={s.paid ? 'green' : 'amber'} label={s.paid ? (s.paidOutside ? t('fh.paidOutside') : t('fh.paid', { fee, date: s.paidAt ? formatDayIst(s.paidAt) : '' })) : t('fh.notPaid').split(' · ')[0]!} />}
         testID="fa08-first-hire-plan"
@@ -57,24 +59,28 @@ export function FirstHireCard({ businessId, canAct, onOwnerLink = false }: { bus
       ) : null}
 
       {canAct && s.agreementSigned && !s.planLocked ? (
+        <>
+        <Text variant="small" color={colors.soft} testID="fa08-first-hire-starter-what">{t('fh.starterWhat', { fee })}</Text>
+        <Text variant="small" color={colors.soft} testID="fa08-first-hire-guarantee-what">{t('fh.guaranteeWhat', { fee, percent })}</Text>
         <View style={styles.row}>
           <Button
             label={t('fh.planStarter', { fee })}
-            variant={s.plan === 'starter' ? 'primary' : 'secondary'}
-            disabled={plan.isPending || s.plan === 'starter'}
+            variant={planChosen && s.plan === 'starter' ? 'primary' : 'secondary'}
+            disabled={plan.isPending || (planChosen && s.plan === 'starter')}
             onPress={() => plan.mutate('starter')}
             style={styles.cell}
             testID="fa08-first-hire-starter"
           />
           <Button
             label={t('fh.planGuarantee', { percent })}
-            variant={s.plan === 'guarantee' ? 'primary' : 'secondary'}
-            disabled={plan.isPending || s.plan === 'guarantee'}
+            variant={planChosen && s.plan === 'guarantee' ? 'primary' : 'secondary'}
+            disabled={plan.isPending || (planChosen && s.plan === 'guarantee')}
             onPress={() => plan.mutate('guarantee')}
             style={styles.cell}
             testID="fa08-first-hire-guarantee"
           />
         </View>
+        </>
       ) : null}
 
       {canAct && s.agreementSigned && !s.paid && onOwnerLink ? (
@@ -91,6 +97,9 @@ export function FirstHireCard({ businessId, canAct, onOwnerLink = false }: { bus
           }}
           testID="fa08-first-hire-send"
         />
+      ) : null}
+      {canAct && !planChosen && !s.paid && !onOwnerLink && (qr || s.payment?.status === 'pending') ? (
+        <Text variant="small" color={colors.soft} testID="fa08-first-hire-pick-first">{t('fh.pickFirst')}</Text>
       ) : null}
       {canAct && shownQr && !s.paid && !onOwnerLink ? (
         <View style={styles.qr} testID="fa08-first-hire-qr">

@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useI18n } from '../../../i18n/I18nProvider';
-import { paymentApi, type PaymentSummary } from '../shared/api';
+import { paymentApi } from '../shared/api';
+import { FirstHirePlanPicker } from '../shared/FirstHirePlanPicker';
 import { dateTimeLabel, dayLabel, dayTimeLabel, rupees } from '../shared/format';
 import { UpiAppButtons } from '../shared/UpiApps';
 import { LinkProblem, Loading, Muted, Ok, PageTitle, PaidConfirming, Row, UpiQr, Warn } from '../shared/ui';
@@ -101,20 +102,24 @@ export default function PayFee() {
         </PageTitle>
         {s.jobSeeker && <span className="sub">{t('pub.fee.registrationFor', { name: s.jobSeeker.firstName ?? '', code: s.jobSeeker.code })}</span>}
         {s.forWhat === 'first_hire' && !s.firstHire && <span className="sub">{t('pub.fee.firstHireFor', { business: s.businessName ?? '' })}</span>}
+        {s.forWhat === 'first_hire' && s.firstHire && <span className="sub">{s.businessName ?? ''}</span>}
         {s.forWhat === 'first_hire' && s.firstHire && (
-          <FirstHirePlanChoice
+          <FirstHirePlanPicker
             choice={s.firstHire}
-            amountPaise={s.amountPaise}
             onChoose={async (plan) => {
               await paymentApi.chooseFirstHirePlan(reference, plan);
               await summary.refetch();
             }}
           />
         )}
-        {s.forWhat === 'guarantee_upgrade' && <span className="sub">{t('pub.fee.guaranteeFor', { business: s.businessName ?? '' })}</span>}
-        <UpiQr svg={s.pay.qrSvg} payeeName={s.pay.payeeName} reference={s.pay.upiReference} />
-        {payButton}
-        {(tapped || s.state === 'confirming') && <PaidConfirming onHint={(utr) => paymentApi.utrHint(reference, utr)} />}
+        {/* Owner, 18 Dec 2026: no way to pay a first hire until a plan is picked. */}
+        {!(s.forWhat === 'first_hire' && s.firstHire && !s.firstHire.chosen) && (
+          <>
+            <UpiQr svg={s.pay.qrSvg} payeeName={s.pay.payeeName} reference={s.pay.upiReference} />
+            {payButton}
+            {(tapped || s.state === 'confirming') && <PaidConfirming onHint={(utr) => paymentApi.utrHint(reference, utr)} />}
+          </>
+        )}
       </>
     );
   }
@@ -142,58 +147,3 @@ export default function PayFee() {
   );
 }
 
-/** Owner, 18 Dec 2026: the business picks ₹499 (first person only) or the percentage with the guarantee, on its own link. */
-function FirstHirePlanChoice({ choice, amountPaise, onChoose }: {
-  choice: NonNullable<PaymentSummary['firstHire']>;
-  amountPaise: number;
-  onChoose: (plan: 'starter' | 'guarantee') => Promise<void>;
-}) {
-  const { t } = useI18n();
-  const [saving, setSaving] = useState<'starter' | 'guarantee' | null>(null);
-  const [failed, setFailed] = useState(false);
-  const amount = rupees(amountPaise);
-  const percent = choice.percent ?? 15;
-  const options = [
-    { plan: 'starter' as const, title: t('pub.fee.planStarter', { amount }), note: t('pub.fee.planStarterNote') },
-    { plan: 'guarantee' as const, title: t('pub.fee.planGuarantee', { percent }), note: t('pub.fee.planGuaranteeNote', { days: choice.guaranteeDays ?? 60, amount, percent }) },
-  ];
-  const pick = async (plan: 'starter' | 'guarantee') => {
-    if (choice.locked || saving || plan === choice.plan) return;
-    setSaving(plan);
-    setFailed(false);
-    try {
-      await onChoose(plan);
-    } catch {
-      setFailed(true);
-    } finally {
-      setSaving(null);
-    }
-  };
-  return (
-    <div className="card" role="radiogroup" aria-label={t('pub.fee.planTitle')}>
-      <strong>{t('pub.fee.planTitle')}</strong>
-      {options.map((o) => {
-        const chosen = choice.plan === o.plan;
-        return (
-          <button
-            key={o.plan}
-            type="button"
-            role="radio"
-            aria-checked={chosen}
-            className={`btn ${chosen ? 'bp' : 'bs'} lb-plan-option`}
-            disabled={choice.locked || saving !== null}
-            onClick={() => void pick(o.plan)}
-            style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 8, whiteSpace: 'normal' }}
-          >
-            <span style={{ display: 'block', fontWeight: 600 }}>
-              {o.title}
-              {chosen ? ` · ${t('pub.fee.planChosen')}` : saving === o.plan ? ` · ${t('pub.fee.planSaving')}` : ''}
-            </span>
-            <span style={{ display: 'block', fontSize: 13 }}>{o.note}</span>
-          </button>
-        );
-      })}
-      {failed && <Warn>{t('pub.fee.planFailed')}</Warn>}
-    </div>
-  );
-}

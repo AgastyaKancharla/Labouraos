@@ -1,3 +1,4 @@
+import type { FirstHireChoice } from './FirstHirePlanPicker';
 import type { LegalStatusView } from './legal';
 import { api } from '../../../lib/api/client';
 import { ApiError, apiErrorFromBody } from '../../../lib/api/errors';
@@ -291,7 +292,7 @@ export interface PaymentSummary {
   forWhat?: 'first_hire' | 'guarantee_upgrade' | null;
   businessName?: string | null;
   /** Owner, 18 Dec 2026: on the ₹499 link the business picks ₹499 or 15% with the guarantee, before paying. */
-  firstHire?: { plan: 'starter' | 'guarantee'; locked: boolean; percent: number | null; guaranteeDays: number | null } | null;
+  firstHire?: FirstHireChoice | null;
   state: 'pending' | 'confirming' | 'received' | 'closed';
   /** The ID gate closed this ₹499 (under-18 stop, or no verified ID): show only "can't go ahead". */
   stopped?: boolean;
@@ -598,6 +599,8 @@ export interface JourneyVacancy {
 }
 export interface JourneyPayment {
   paid: boolean;
+  /** Owner, 18 Dec 2026: the two first-hire plans; no pay link until one is picked. */
+  choice?: FirstHireChoice | null;
   amountPaise?: number;
   upiUri?: string;
   qrSvg?: string;
@@ -632,6 +635,8 @@ export const journeyApi = {
     api.post<{ confirmed: number; vacancies: Array<{ id: string; code: string; confirmed: boolean; status: string; error?: string }> }>(
       `/consent/${enc(token)}/journey/vacancies/confirm`, { vacancies, acceptBelowMinimum }, journeyHeaders(token)),
   payment: (token: string) => api.post<JourneyPayment>(`/consent/${enc(token)}/journey/payment`, {}, journeyHeaders(token)),
+  choosePlan: (token: string, plan: 'starter' | 'guarantee') =>
+    api.post<JourneyPayment>(`/consent/${enc(token)}/journey/first-hire-plan`, { plan }, journeyHeaders(token)),
 };
 
 // ---- Vacancy confirmation by the owner (VacancyConfirmController; rev 192 fix S3) ----

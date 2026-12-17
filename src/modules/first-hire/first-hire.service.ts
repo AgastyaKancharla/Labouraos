@@ -146,6 +146,8 @@ export class FirstHireService {
       agreementVersion: agreement?.version ?? null,
       plan: (first?.firstHirePlan ?? business.firstHirePlan) as FirstHirePlan,
       planLocked: Boolean(first),
+      // Owner, 18 Dec 2026: ₹499 is an option, never a silent default: true only once a plan was picked on purpose.
+      planChosen: Boolean(first) || Boolean(business.firstHirePlanChangedAt),
       firstHireFeePaise: business.firstHireFeePaise ?? policy.firstHireFeePaise,
       laterHireFeePercent: agreement?.feePercent ?? policy.placementFeePercent,
       gstPercent: agreement?.gstPercent ?? policy.gstPercent,
@@ -210,7 +212,8 @@ export class FirstHireService {
     if (first) {
       throw new ConflictException('The first person is already selected: a ₹499 first hire can move to 15% with "Add the guarantee"');
     }
-    if (business.firstHirePlan !== plan) {
+    // Owner, 18 Dec 2026: picking ₹499 (the default) on purpose counts as a choice too, so it is always stamped.
+    {
       await this.prisma.business.update({ where: { id: business.id }, data: { firstHirePlan: plan, firstHirePlanChangedAt: now } });
       await this.audit.log({
         action: 'business.first_hire_plan_chosen', entityType: 'Business', entityCode: business.code, actorId: actor.id, city: business.city,
