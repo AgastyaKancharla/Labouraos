@@ -1762,6 +1762,51 @@ export class StaffService {
     if (months.some((m) => !done.has(m))) throw new BadRequestException(OWNER_ACCOUNT_HAS_PAY);
   }
 
+  /**
+   * Owner, 18 Dec 2026: "from CEO, HR portal and from their own consoles they can update their basic details". The
+   * CEO and HR change anyone's name and email (HR never a CEO-level account); each person changes their own. The
+   * calling mobile has its own route (setCallRoutingPhone), the photo its own (retake).
+   */
+  async updateDetails(staffId: string, body: { name?: unknown; email?: unknown }, actor: JwtPayload) {
+    const target = await this.prisma.staff.findUnique({ where: { id: staffId }, select: { id: true, code: true, name: true, email: true, role: true, city: true } });
+    if (!target) throw new NotFoundException('Staff account not found');
+    const isSelf = actor.sub === target.id;
+    const allowed = isSelf || actor.role === 'ceo' || (actor.role === 'hr' && target.role !== 'ceo');
+    if (!allowed) throw new ForbiddenException('Only the person, HR or the CEO can change these details');
+    const data: { name?: string; email?: string | null } = {};
+    if (body.name !== undefined) {
+      if (typeof body.name !== 'string') throw new BadRequestException('Name must be text');
+      const name = body.name.trim().replace(/\s+/g, ' ');
+      if (name.length < 2 || name.length > 80) throw new BadRequestException('Name must be 2 to 80 characters');
+      if (name !== target.name) data.name = name;
+    }
+    if (body.email !== undefined) {
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('Enter a valid email address, or leave it empty');
+      if ((email || null) !== (target.email ?? null)) data.email = email || null;
+    }
+    if (Object.keys(data).length === 0) return { id: target.id, code: target.code, name: target.name, email: target.email };
+    let updated;
+    try {
+      updated = await this.prisma.staff.update({ where: { id: target.id }, data, select: { id: true, code: true, name: true, email: true } });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('That email is already used by another staff account');
+      throw error;
+    }
+    await this.auditService.log({
+      actorId: actor.sub,
+      action: 'staff.details_changed',
+      entityType: 'staff',
+      entityCode: target.code,
+      before: { name: target.name, email: target.email },
+      after: { name: updated.name, email: updated.email },
+      changedFields: Object.keys(data),
+      reason: isSelf ? 'Changed their own details' : `Changed by ${actor.role === 'hr' ? 'HR' : 'the CEO'}`,
+      city: target.city,
+    });
+    return updated;
+  }
+
   /** The CEO enters or corrects a joining date (Phase 22 Part B). Pay starts on it. */
   async setJoinedOn(staffId: string, value: unknown, actor: JwtPayload, now: Date = new Date()) {
     if (actor.role !== 'ceo') throw new ForbiddenException('Only the CEO enters the joining date');
@@ -1829,7 +1874,9 @@ export class StaffService {
     const isManagement =
       actor.role === 'ceo' || (actor.role === 'manager' && !isSelf && (await this.reportingScope.personIsUnder(actor.sub, target.id)));
     const isTheirLead = actor.role === 'team_lead' && (await new OwnTeam(this.prisma).includes(actor.sub, target.id));
-    if (!isSelf && !isManagement && !isTheirLead) {
+    // Owner, 18 Dec 2026: HR updates a person's basic details, the mobile included (never a CEO-level account's).
+    const isHr = actor.role === 'hr' && target.role !== 'ceo';
+    if (!isSelf && !isManagement && !isTheirLead && !isHr) {
       throw new ForbiddenException(
         'Only the staff member, their team lead, a manager or the CEO can set this number',
       );

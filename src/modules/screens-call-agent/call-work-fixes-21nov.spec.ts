@@ -277,7 +277,7 @@ describe('21 Nov fixes: call work and leads', () => {
   const openBells = (recipients: string[]) =>
     prisma.notification.findMany({ where: { kind: 'missed_call_waiting', recipientStaffId: { in: recipients }, clearedAt: null }, select: { recipientStaffId: true, title: true, body: true } });
 
-  it('bells the Team Lead after 15 minutes without a first call back and the Manager after an hour — one bell each with the count — and clears once they are called back', async () => {
+  it('bells the Team Lead after 15 minutes without a first call back (owner, 18 Dec 2026: never the Manager) — one bell with the count — and clears once they are called back', async () => {
     await onlyOurMissedCalls();
     const assigner = app.get(MissedCallAssigner);
     const caller = await makeSeeker({ name: 'Bell Missedcall', registeredByStaffId: agentA.id });
@@ -294,7 +294,7 @@ describe('21 Nov fixes: call work and leads', () => {
 
     await assigner.sweep(new Date(NOW.getTime() + 55 * MIN));
     const later = await openBells([lead1.id, lead2.id, manager.id]);
-    expect(later.map((n) => n.recipientStaffId).sort()).toEqual([lead1.id, manager.id].sort());
+    expect(later.map((n) => n.recipientStaffId).sort()).toEqual([lead1.id].sort());
 
     // agentA calls both back (no answer): the missed calls are done, with their first try recorded.
     for (const person of [caller, other]) {

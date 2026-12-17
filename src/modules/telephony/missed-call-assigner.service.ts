@@ -13,6 +13,8 @@ import { LiveEventsService } from '../../common/live/live-events.service';
 export const MISSED_CALL_TL_BELL_MINUTES = 15;
 /** Then the Manager. */
 export const MISSED_CALL_MANAGER_BELL_MINUTES = 60;
+/** Off (owner, 18 Dec 2026): the Manager no longer gets a missed-call bell; only the Team Lead does. */
+export const MISSED_CALL_MANAGER_BELL = false as boolean;
 /** The target: the first call back within this many minutes of the missed call. */
 export const MISSED_CALL_TARGET_MINUTES = 30;
 const BATCH = 200;
@@ -214,7 +216,8 @@ export class MissedCallAssigner {
         leads = allLeads;
       }
       const recipients: Array<{ id: string; role: string }> = leads.map((id) => ({ id, role: 'team_lead' }));
-      if (minutes >= MISSED_CALL_MANAGER_BELL_MINUTES) {
+      // Owner, 18 Dec 2026: "no need for Manager, just Team Leader" — missed calls ring only the Team Lead's bell.
+      if (MISSED_CALL_MANAGER_BELL && minutes >= MISSED_CALL_MANAGER_BELL_MINUTES) {
         if (line?.managerId) recipients.push({ id: line.managerId, role: 'manager' });
         else if (!line?.teamLeadId) {
           allManagers ??= (await this.prisma.staff.findMany({ where: { role: 'manager', status: 'active' }, select: { id: true } })).map((s) => s.id);
