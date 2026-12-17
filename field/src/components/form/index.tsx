@@ -98,8 +98,8 @@ export function SelectField<V extends string>({
   );
 }
 
-/** Lists longer than this get a type-to-search box at the top of the sheet (owner, 17 Dec 2026). */
-export const SEARCH_FROM = 10;
+/** Lists longer than this get a type-to-search box at the top of the sheet (owner, 18 Dec 2026: every dropdown with a real list, areas included). */
+export const SEARCH_FROM = 3;
 
 /**
  * Choices whose label has every typed word (any order, any case). Owner, 17 Dec 2026: "the moment they type JA, all

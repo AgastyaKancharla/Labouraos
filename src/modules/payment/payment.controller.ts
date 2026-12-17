@@ -168,6 +168,14 @@ export class PaymentController {
     return this.upiCollectionService.resendRequest(id, undefined, undefined, undefined, linkChannel(channel));
   }
 
+  /** Owner, 18 Dec 2026: the business picks ₹499 or 15% (with the guarantee) on its ₹499 link before paying. */
+  @Post('request/:token/first-hire-plan')
+  @Public('token page: the job seeker, business or partner proves who they are with the link token')
+  @HttpCode(HttpStatus.OK)
+  async chooseFirstHirePlan(@Param('token') token: string, @Body('plan') plan: unknown) {
+    return this.upiCollectionService.chooseFirstHirePlanByLink(token, plan);
+  }
+
   @Post('request/:token/utr-hint')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
   @HttpCode(HttpStatus.OK)

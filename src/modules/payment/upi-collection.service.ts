@@ -6,6 +6,8 @@ import { Payment, Prisma } from '@prisma/client';
 import * as qrcode from 'qrcode-generator';
 import { publicPageLink } from '../../common/public-pages';
 import { PricingService } from '../pricing/pricing.service';
+import { AuditService } from '../../common/audit/audit.service';
+import { isFirstHirePlan } from '../first-hire/first-hire.rules';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IdService } from '../../common/id/id.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
@@ -79,6 +81,7 @@ export class UpiCollectionService {
     @Optional() private readonly paymentService?: PaymentService,
     @Optional() private readonly pricing?: PricingService,
     @Optional() @Inject(BANK_COLLECTION_PROVIDER) private readonly bank?: BankCollectionProvider,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   private getConfiguration() {
@@ -93,14 +96,30 @@ export class UpiCollectionService {
   private buildUpiUri(payment: { code: string; upiReference: string; expectedAmountPaise: number }) {
     const { vpa, payeeName } = this.getConfiguration();
     const note = payment.code;
-    const params = new URLSearchParams({
-      pa: vpa,
-      pn: payeeName,
-      am: amountInRupees(payment.expectedAmountPaise),
-      tn: note,
-      tr: payment.upiReference,
-      cu: 'INR',
-    });
+    // Owner, 18 Dec 2026: the AU business UPI ID is a merchant ID. Its own QR reads
+    // upi://pay?ver=01&mode=01&pa=…&pn=LABOURA&mc=5963 — PhonePe refuses a link to it without the merchant code
+    // ("The receiver is not accepting payments on this UPI ID") and a reference (tr) the bank did not issue. With
+    // COMPANY_UPI_MCC set, the link is the bank's QR plus the amount and the note; without it, as before.
+    const merchantCode = process.env.COMPANY_UPI_MCC?.trim();
+    const params = merchantCode
+      ? new URLSearchParams({
+          ver: '01',
+          mode: '01',
+          pa: vpa,
+          pn: payeeName,
+          mc: merchantCode,
+          am: amountInRupees(payment.expectedAmountPaise),
+          cu: 'INR',
+          tn: note,
+        })
+      : new URLSearchParams({
+          pa: vpa,
+          pn: payeeName,
+          am: amountInRupees(payment.expectedAmountPaise),
+          tn: note,
+          tr: payment.upiReference,
+          cu: 'INR',
+        });
     return { uri: `upi://pay?${params.toString()}`, payeeName };
   }
 
@@ -438,9 +457,15 @@ export class UpiCollectionService {
       && (payment.confirmedBy === 'first_hire_credit' || ((payment.expectedAmountPaise ?? 0) === 0 && (placement.firstHireCreditPaise ?? 0) > 0))
       ? await this.firstHireCoverFor(payment.businessId, placement.firstHireCreditPaise ?? 0)
       : null;
+    // Owner, 18 Dec 2026: on the ₹499 link the business itself picks ₹499 (first person, no replacement) or
+    // 15% with the guarantee, before paying. The amount now is ₹499 either way; the 15% is paid at selection.
+    const firstHire = forWhat === 'first_hire' && payment.businessId && (state === 'pending' || state === 'confirming')
+      ? await this.firstHireChoiceFor(payment.businessId)
+      : null;
     return {
       forWhat,
       businessName: forBusiness?.name ?? null,
+      firstHire,
       coveredByFirstHire,
       // A replacement's salary-upgrade difference (D3) uses the business fee page.
       type: (payment.type === 'activation' ? 'activation' : 'placement_fee') as 'activation' | 'placement_fee',
@@ -485,6 +510,43 @@ export class UpiCollectionService {
       // How long a payment-only link for someone else works (Settings, 15 minutes by default).
       paymentOnlyLinkMinutes: payment.type === 'activation' ? await this.paymentOnlyLinkMinutes() : null,
     };
+  }
+
+  /** The first-hire choice shown on the ₹499 link: the plan now, whether it can still change, the 15% and the guarantee days. */
+  private async firstHireChoiceFor(businessId: string) {
+    const [business, first, agreement, policy] = await Promise.all([
+      this.prisma.business.findUnique({ where: { id: businessId }, select: { firstHirePlan: true } }),
+      this.prisma.placement.findFirst({ where: { businessId, status: { not: 'cancelled' }, replacementNumber: 0 }, select: { id: true } }),
+      this.prisma.businessAgreement.findFirst({ where: { businessId }, orderBy: { signedAt: 'desc' }, select: { feePercent: true } }),
+      this.pricing ? this.pricing.current() : Promise.resolve(null),
+    ]);
+    if (!business) return null;
+    return {
+      plan: business.firstHirePlan === 'guarantee' ? 'guarantee' as const : 'starter' as const,
+      locked: Boolean(first),
+      percent: agreement?.feePercent ?? policy?.placementFeePercent ?? null,
+      guaranteeDays: policy?.replacementWindowDays ?? null,
+    };
+  }
+
+  /** Owner, 18 Dec 2026: the business picks ₹499 or 15% on its own ₹499 link, before the first person is selected. */
+  async chooseFirstHirePlanByLink(token: string, plan: unknown, now: Date = new Date()) {
+    if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (15%)");
+    const payment = await this.paymentForPage(token);
+    if (!payment || payment.type !== 'first_hire_fee' || !payment.businessId) throw new NotFoundException('Payment request not found');
+    if (payment.status !== 'pending') throw new ConflictException('This payment is already made or closed: the plan can no longer change here');
+    const business = await this.prisma.business.findUnique({ where: { id: payment.businessId }, select: { id: true, code: true, city: true, firstHirePlan: true } });
+    if (!business) throw new NotFoundException('Payment request not found');
+    const first = await this.prisma.placement.findFirst({ where: { businessId: business.id, status: { not: 'cancelled' }, replacementNumber: 0 }, select: { id: true } });
+    if (first) throw new ConflictException('The first person is already selected: the plan can no longer change here');
+    if (business.firstHirePlan !== plan) {
+      await this.prisma.business.update({ where: { id: business.id }, data: { firstHirePlan: plan, firstHirePlanChangedAt: now } });
+      await this.audit?.log({
+        action: 'business.first_hire_plan_chosen', entityType: 'Business', entityCode: business.code, actorId: `pay-link:${payment.code}`, city: business.city,
+        before: { firstHirePlan: business.firstHirePlan }, after: { firstHirePlan: plan, by: 'business on the payment link' },
+      });
+    }
+    return this.getPublicSummary(token, now);
   }
 
   /** The business's ₹499 first-hire payment that covered a ₹0 fee: its amount and when it was paid. */

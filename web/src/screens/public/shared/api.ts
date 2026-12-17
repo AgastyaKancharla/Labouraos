@@ -290,6 +290,8 @@ export interface PaymentSummary {
   /** 1 Dec 2026: a business's ₹499 first hire, or a ₹499 first hire adding the guarantee (no placement breakdown). */
   forWhat?: 'first_hire' | 'guarantee_upgrade' | null;
   businessName?: string | null;
+  /** Owner, 18 Dec 2026: on the ₹499 link the business picks ₹499 or 15% with the guarantee, before paying. */
+  firstHire?: { plan: 'starter' | 'guarantee'; locked: boolean; percent: number | null; guaranteeDays: number | null } | null;
   state: 'pending' | 'confirming' | 'received' | 'closed';
   /** The ID gate closed this ₹499 (under-18 stop, or no verified ID): show only "can't go ahead". */
   stopped?: boolean;
@@ -327,6 +329,8 @@ export interface PaymentSummary {
 
 export const paymentApi = {
   summary: (payPageToken: string) => api.get<PaymentSummary>(`/payments/request/${enc(payPageToken)}/summary`, PUBLIC),
+  chooseFirstHirePlan: (payPageToken: string, plan: 'starter' | 'guarantee') =>
+    api.post<PaymentSummary>(`/payments/request/${enc(payPageToken)}/first-hire-plan`, { plan }, PUBLIC),
   utrHint: (payPageToken: string, utr: string) => api.post<{ saved: boolean }>(`/payments/request/${enc(payPageToken)}/utr-hint`, { utr }, PUBLIC),
 };
 
