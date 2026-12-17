@@ -25,3 +25,4 @@
 .ct-today { padding: 12px 14px; }
 .ct-links { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 @media (max-width: 860px) { .ct-grid { grid-template-columns: minmax(0, 1fr); } }
+.ct-rec { padding: 0 0 8px 36px; }

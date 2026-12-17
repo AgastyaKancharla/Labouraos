@@ -367,11 +367,11 @@ describe('Phase 11 Gate End-to-End Proof', () => {
       data: { recordingStoragePath: 'recordings/e2e-rec-01.mp3' },
     });
 
-    // Call Agent is forbidden from listening
+    // Owner, 16 Dec 2026: the Call Agent may listen to his own call (it was forbidden before an audit until then)
     await request(app.getHttpServer())
       .get(`/calls/${thirdCallId}/recording`)
       .set('Authorization', `Bearer ${caToken}`)
-      .expect(403);
+      .expect(200);
 
     // Team Lead requests recording URL
     const recordingRes = await request(app.getHttpServer())

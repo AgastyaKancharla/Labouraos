@@ -28,6 +28,7 @@ import { AuditService } from '../../common/audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
 import { onShiftCallAgents, openItemCounts } from './call-agent-load';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
+import { MissedCallAssigner } from './missed-call-assigner.service';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
 import { shownNumber } from '../../common/phone/shown-number';
 
@@ -52,7 +53,17 @@ export class TelephonyService {
     @Optional() private readonly pricing?: PricingService,
     // 16 Dec 2026: the WhatsApp message to a caller whose call was missed. Provided by TelephonyModule (MessageModule); optional only for specs built by hand.
     @Optional() private readonly missedCallMessage?: MissedCallMessageService,
+    @Optional() private readonly missedCallAssigner?: MissedCallAssigner,
   ) {}
+
+  /** Hands out waiting missed calls at once (in turn). Never breaks saving the missed call. */
+  private async handOutNow(): Promise<void> {
+    try {
+      await this.missedCallAssigner?.assignWaiting(new Date());
+    } catch {
+      // The sweep hands it out a few minutes later.
+    }
+  }
 
   async handleInboundWebhook(
     payload: Record<string, unknown>,
@@ -123,8 +134,11 @@ export class TelephonyService {
     if (!result.isDuplicate && this.router) {
       // A repeated webhook never rings anyone twice.
       const routing = await this.router.route(result.callbackTaskId, callId, callerPhone, payload);
+      // Not taken by anyone: handed out at once, in turn (17 Dec 2026).
+      if (!routing.staffId) await this.handOutNow();
       return { ...result, routedToStaffId: routing.staffId };
     }
+    if (!result.isDuplicate) await this.handOutNow();
     return result;
   }
 

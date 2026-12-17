@@ -477,14 +477,14 @@ describe('Team Lead quality tab (audit form v2)', () => {
     expect(board.body.summary.auditsLeft).toBe(Math.max(0, board.body.summary.auditsTarget - board.body.summary.auditsDone));
   });
 
-  it('a call agent plays his own call only after it is audited; every play is logged', async () => {
+  it('a call agent plays his own call, audited or not (owner, 16 Dec 2026); every play is logged', async () => {
     const c = await call(caller);
-    expect((await get(caller, `/calls/${c.id}/recording`)).status).toBe(403); // not audited yet
+    expect((await get(caller, `/calls/${c.id}/recording`)).status).toBe(200); // not audited yet: allowed since 16 Dec 2026
     expect((await post(lead, `/team-lead/quality/calls/${c.id}/audit`, { answers: allYes() })).status).toBe(200);
     const link = await get(caller, `/calls/${c.id}/recording`);
     expect(link.status).toBe(200);
     expect(link.body.url).toBeDefined();
-    expect(await prisma.auditLog.count({ where: { action: 'call.recording.listened', entityCode: c.code, actorId: caller.id } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { action: 'call.recording.listened', entityCode: c.code, actorId: caller.id } })).toBe(2); // both plays logged
     expect((await get(caller2, `/calls/${c.id}/recording`)).status).toBe(403); // another agent's audited call
     expect((await get(outsider, `/calls/${c.id}/recording`)).status).toBe(403);
     expect((await get(fielder, `/calls/${c.id}/recording`)).status).toBe(403);

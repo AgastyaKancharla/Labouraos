@@ -8,6 +8,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
+import { LiveEventsService } from '../../common/live/live-events.service';
 import { OTP_PROVIDER, OtpProvider } from '../../common/otp/otp.interface';
 import { Prisma, WhatsAppConversation } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -114,6 +115,7 @@ export class WhatsAppInboxService {
     private readonly pricing: PricingService,
     private readonly bot: WhatsAppBotService,
     /** Login and confirmation codes on WhatsApp (rev 211): a failed one goes by SMS. */
+    @Optional() private readonly live?: LiveEventsService,
     @Optional() @Inject(OTP_PROVIDER) private readonly otpProvider?: OtpProvider & { onWhatsAppFailed?(providerMessageId: string, errorCode: string | null): Promise<boolean> },
   ) {}
 
@@ -211,7 +213,7 @@ export class WhatsAppInboxService {
     // A new person is greeted and asked for their details by the bot (day and night); its closing message
     // replaces the off-shift reply. A person with a record gets the existing reply rules, unchanged.
     const botHandled = await this.bot.onInbound(updated, { kind: message.kind, body: message.body }, now);
-    await this.assign(updated, now, { allowAutoReply: !botHandled });
+    await this.assign(updated, now, { allowAutoReply: !botHandled, inbound: true });
     return true;
   }
 
@@ -266,10 +268,14 @@ export class WhatsAppInboxService {
    * When the agent it lands with is not on shift, an inbound message gets the
    * "an agent will call you when our next shift starts" reply.
    */
-  private async assign(conversation: WhatsAppConversation, now: Date, options: { allowAutoReply: boolean; agents?: LeadAgent[] }) {
+  private async assign(conversation: WhatsAppConversation, now: Date, options: { allowAutoReply: boolean; agents?: LeadAgent[]; /** A new message from the person just arrived. */ inbound?: boolean }) {
     const agents = options.agents ?? (await this.leadAgentsAt(now));
     const current = conversation.assignedStaffId ? agents.find((a) => a.id === conversation.assignedStaffId) : undefined;
-    if (current?.onShift) return conversation;
+    if (current?.onShift) {
+      // A new message on a chat the agent already holds: their list refreshes at once too (review, 17 Dec 2026).
+      if (options.inbound) this.live?.publish(current.id, 'work_assigned', { kind: 'whatsapp' });
+      return conversation;
+    }
     // A Team Lead's choice ("manual") or an agent's own "take" stays while that agent is working that day.
     if (current && !current.onLeave && (conversation.assignmentReason === 'manual' || conversation.assignmentReason === 'taken')) return conversation;
     const own = await ownAgentsOf(this.prisma, conversation.subjectType, conversation.subjectId);
@@ -291,8 +297,12 @@ export class WhatsAppInboxService {
         });
         if (picked) {
           picked.openItems += 1;
-          picked.lastAssignedAt = now;
+          // Later than anyone's last, so several chats handed out together keep the turn order (review).
+          const latest = Math.max(now.getTime(), ...agents.map((a) => (a.lastAssignedAt ? a.lastAssignedAt.getTime() + 1 : 0)));
+          picked.lastAssignedAt = new Date(latest);
         }
+        // Their WhatsApp list updates by itself (owner, 17 Dec 2026).
+        this.live?.publish(pick.staffId, 'work_assigned', { kind: 'whatsapp' });
       }
       if (picked && !picked.onShift && options.allowAutoReply && (!result.autoReplyAt || now.getTime() - result.autoReplyAt.getTime() >= AUTO_REPLY_GAP_MS)) {
         await this.sendAutoReply(result, now);

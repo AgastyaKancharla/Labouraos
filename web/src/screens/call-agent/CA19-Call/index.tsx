@@ -1,3 +1,4 @@
+import { RecordingPlayer } from '../_quality/RecordingPlayer';
 import '../_lib/console.css';
 import './call.css';
 import { useState } from 'react';
@@ -56,6 +57,8 @@ interface RecentCall {
   phone?: string | null;
   canRedial?: boolean;
   canRegister?: boolean;
+  /** A recording of this call is kept: the agent can play it (owner, 16 Dec 2026). */
+  hasRecording?: boolean;
 }
 
 const kindOf = (r: RecentCall): CallKind => r.kind ?? (r.direction === 'inbound' ? 'received' : 'dialled');
@@ -374,6 +377,11 @@ function Recent({
                   </button>
                 )}
               </div>
+              {kind !== 'missed' && r.hasRecording && (
+                <div className="ct-rec" data-testid="call-recording">
+                  <RecordingPlayer callId={r.id} compact />
+                </div>
+              )}
             </li>
           );
         })}

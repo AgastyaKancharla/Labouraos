@@ -137,6 +137,12 @@ export function AttendanceProvider({ audience, children }: { audience: Attendanc
     void qc.invalidateQueries({ queryKey: attendanceKeys.today });
     void qc.invalidateQueries({ queryKey: ['call-work'] });
   });
+  // Owner, 17 Dec 2026: a missed call or WhatsApp chat handed to me shows at once, not at the next minute's refresh.
+  useLiveEvent('work_assigned', () => {
+    void qc.invalidateQueries({ queryKey: ['call-work'] });
+    void qc.invalidateQueries({ queryKey: ['whatsapp'] });
+    void qc.invalidateQueries({ queryKey: ['call-tab'] });
+  });
 
   const beat = useCallback(() => {
     const now = clock().getTime();

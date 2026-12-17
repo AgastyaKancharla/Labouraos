@@ -31,7 +31,9 @@ export type LiveEventType =
   | 'call_status'
   | 'registration_step'
   | 'notification'
-  | 'attendance_status';
+  | 'attendance_status'
+  /** New work handed to this person (a missed call, a WhatsApp chat): their lists refresh at once (17 Dec 2026). */
+  | 'work_assigned';
 
 export interface LiveEvent {
   type: LiveEventType;

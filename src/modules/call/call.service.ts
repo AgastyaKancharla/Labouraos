@@ -49,6 +49,7 @@ import {
   TELECMI_VENDOR,
 } from '../telephony/telecmi';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
+import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { EditPolicyService, EditActor } from '../../common/edit-policy/edit-policy.service';
@@ -95,6 +96,8 @@ export class CallService {
     @Optional() private readonly inboundRouter?: InboundCallRouter,
     // 16 Dec 2026: the WhatsApp message to a caller whose call was missed (MessageModule); optional only for specs built by hand.
     @Optional() private readonly missedCallMessage?: MissedCallMessageService,
+    // 17 Dec 2026: a missed call is handed to an agent at once, not at the next sweep.
+    @Optional() private readonly missedCallAssigner?: MissedCallAssigner,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -217,6 +220,7 @@ export class CallService {
       const result = await this.telephony.handleInboundCall({ callId: report.callId, callerPhone: report.callerPhone, timestamp: report.at });
       // Only the first report made the callback task: a repeated report sends nothing (it never throws either).
       if (!result.isDuplicate) await this.missedCallMessage?.onMissedCall(result.callbackTaskId);
+      if (!result.isDuplicate) await this.handOutNow();
       return { callbackTaskId: result.callbackTaskId, duplicate: result.isDuplicate };
     }
     if (report.event.direction === 'inbound') return this.recordTeleCmiInbound(report);
@@ -237,6 +241,15 @@ export class CallService {
       return { ignored: 'no matching TeleCMI call' };
     }
     return this.applyStatus({ ...report.event, provider: ours.provider, providerCallId: ours.providerCallId });
+  }
+
+  /** Hands out waiting missed calls at once (in turn). Never breaks saving the missed call. */
+  private async handOutNow(): Promise<void> {
+    try {
+      await this.missedCallAssigner?.assignWaiting(this.clock.now());
+    } catch (error) {
+      this.logger.warn(`Missed call not handed out at once (the sweep will): ${error instanceof Error ? error.message : 'unknown error'}`);
+    }
   }
 
   /** The staff member whose calling phone is set for this TeleCMI agent id in TELECMI_AGENTS (an active one first). */
@@ -1055,7 +1068,8 @@ export class CallService {
     if (!(await this.canListen(actor, row))) {
       throw new ForbiddenException('You cannot listen to this recording');
     }
-    if (!row.recordingStoragePath) {
+    // A recording past its keep time is never handed out, even if the file clean-up has not removed it yet.
+    if (!row.recordingStoragePath || row.recordingDeletedAt) {
       throw new NotFoundException('Recording is not available');
     }
     const url = await this.storage.signedUrl(row.recordingStoragePath, RECORDING_LINK_TTL_SECONDS);
@@ -1140,17 +1154,16 @@ export class CallService {
     if (actor.role === 'quality_auditor') {
       return Boolean(row.staffId) && (await qualityAuditorScopeIds(this.prisma, actor.id)).includes(row.staffId as string);
     }
-    // Owner decision, 9 Dec 2026: a call agent may play his own call once a Team Lead or Manager has audited it.
-    // A field agent the same, for a call of his that was audited and recorded (audit feedback part 9).
+    // Owner decision, 16 Dec 2026 (replaces 9 Dec "only after an audit"): every agent can play his own calls at any time,
+    // to listen and learn what went right and wrong. Never anybody else's.
     if (actor.role === 'call_agent' || actor.role === 'field_agent') {
-      if (!row.staffId || row.staffId !== actor.id) return false;
-      return (await this.prisma.callQualityScore.count({ where: { callRecordId: row.id } })) > 0;
+      return Boolean(row.staffId) && row.staffId === actor.id;
     }
     if (actor.role !== 'team_lead' || !row.staffId) {
       return false;
     }
-    // A Team Lead listens to their team's calls (OwnTeam), not their own.
-    if (row.staffId === actor.id) return false;
+    // A Team Lead listens to their team's calls (OwnTeam), and since 16 Dec 2026 to their own calls too.
+    if (row.staffId === actor.id) return true;
     return this.team.includes(actor.id, row.staffId);
   }
 
