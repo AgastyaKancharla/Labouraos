@@ -52,6 +52,7 @@ describe('Register a new business (CA13)', () => {
     );
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
     await verify(user);
     // 29 Nov (owner, as in Laboura Field): no "running for", "how often they hire" or opening hours.
@@ -104,6 +105,7 @@ describe('Register a new business (CA13)', () => {
     );
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, staff: [] }));
+    sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
     await verify(user);
     await user.click(screen.getByRole('button', { name: 'Save business' }));
@@ -153,6 +155,7 @@ describe('Register a new business (CA13)', () => {
       );
       signInAs('call_agent');
       sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, place: { area: '', pincode: '', latitude: null, longitude: null } }));
+      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
       renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
       const area = (await screen.findByLabelText(/Area \(from the list\)/)) as HTMLSelectElement;
       await waitFor(() => expect(area.options.length).toBeGreaterThan(2));
@@ -177,6 +180,7 @@ describe('Register a new business (CA13)', () => {
       );
       signInAs('call_agent');
       sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form }));
+      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
       renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
       await user.click(await screen.findByRole('button', { name: /Pin set · change/ }));
       const input = await screen.findByLabelText(/Address, Google Maps link or coordinates/);
@@ -192,6 +196,7 @@ describe('Register a new business (CA13)', () => {
       mockApi(routes({ 'GET /screens/call-registration/options': { city: 'Bengaluru', areas, areaAutoFillMaxMeters: 1000 } }));
       signInAs('call_agent');
       sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, place: { area: '', pincode: '', latitude: null, longitude: null } }));
+      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
       renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
       const area = (await screen.findByLabelText(/Area \(from the list\)/)) as HTMLSelectElement;
       await waitFor(() => expect(area.options.length).toBeGreaterThan(2));
@@ -223,6 +228,7 @@ describe('Register a new business (CA13)', () => {
       );
       signInAs('call_agent');
       sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, staff: [] }));
+      sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
       renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
       await verify(user);
       await user.click(screen.getByRole('button', { name: 'Save business' }));
@@ -245,6 +251,7 @@ describe('Register a new business (CA13)', () => {
     const api = mockApi(routes({ 'POST /businesses': { id: 'biz-9', code: 'BZ-00319', agreementLink: { sent: true } } }));
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, staff: [], businessType: '' }));
+    sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
     await verify(user);
     const select = screen.getByLabelText(/Type of business/) as HTMLSelectElement;
@@ -280,6 +287,7 @@ describe('Register a new business (CA13)', () => {
     );
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.business.staff-ca', JSON.stringify({ ...form, street: '', place: { area: '', pincode: '', latitude: null, longitude: null } }));
+    sessionStorage.setItem('laboura.draft.open.business.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterBusiness />, { portal: 'call-agent', path: '/call-agent/register/business' });
     await user.type(await screen.findByLabelText(/Find the address/), '1273 45th Cross, BTM');
     await user.click(screen.getByRole('button', { name: /Find on the map/ }));

@@ -32,6 +32,7 @@ describe('CA15 partner form with NO_CODE_PROOF', () => {
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.referral.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.referral.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterReferral />, { portal: 'call-agent', path: '/call-agent/register/referral' });
     expect(await screen.findByText('Is this their WhatsApp number?')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send OTP' })).not.toBeInTheDocument();
@@ -56,6 +57,7 @@ describe('CA15 partner form with NO_CODE_PROOF', () => {
     });
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.referral.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.referral.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterReferral />, { portal: 'call-agent', path: '/call-agent/register/referral' });
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Send OTP' }));
     await waitFor(() => expect(api.calls('POST /otp/send')).toHaveLength(1));

@@ -49,6 +49,7 @@ function routes(overrides: Record<string, unknown> = {}) {
 
 function seedDraft(form: JobSeekerForm) {
   sessionStorage.setItem('laboura.draft.job-seeker.staff-ca', JSON.stringify(form));
+  sessionStorage.setItem('laboura.draft.open.job-seeker.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
 }
 
 async function verifyMobile(user: ReturnType<typeof userEvent.setup>) {

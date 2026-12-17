@@ -85,43 +85,136 @@ export function clearDraft(key: string) {
   }
 }
 
+/** Which copy a registration form opens on its next visit (this tab only): the waiting draft, or a new form's copy. */
+const OPEN_PREFIX = 'laboura.draft.open.';
+
+function tabStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+function openKey(form: string, staffId: string | undefined): string {
+  return `${OPEN_PREFIX}${form}.${staffId ?? 'anon'}`;
+}
+
+/** The browser copy of a new form typed while an older draft waits (owner, 17 Dec 2026). */
+export function newFormKey(key: string): string {
+  return `${key}.new`;
+}
+
 /**
- * `useDraft('job-seeker', empty)` → `[value, setValue, { restored, discard, clear }]`.
- * Saving is debounced by 400 ms; `clear()` after a successful save.
+ * Resume, or a prefill from WhatsApp or the call list: the form opens with that copy on its next visit.
+ * `which` is 'draft' for the waiting draft, 'new' for a new form's copy (a prefill while an older draft waits).
  */
-export function useDraft<T extends object>(form: string, empty: T, opts: { disabled?: boolean } = {}) {
+export function openOnNextVisit(form: string, staffId: string | undefined, which: 'draft' | 'new') {
+  try {
+    tabStorage()?.setItem(openKey(form, staffId), which);
+  } catch {
+    /* storage blocked: the form opens empty */
+  }
+}
+
+function readOpen(form: string, staffId: string | undefined): 'draft' | 'new' | null {
+  try {
+    const v = tabStorage()?.getItem(openKey(form, staffId));
+    return v === 'draft' || v === 'new' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function forgetOpen(form: string, staffId: string | undefined) {
+  try {
+    tabStorage()?.removeItem(openKey(form, staffId));
+  } catch {
+    /* nothing to clear */
+  }
+}
+
+export interface DraftOptions {
+  disabled?: boolean;
+  /**
+   * Owner, 17 Dec 2026: "When I click on resume, it will open. If I click on new registration or any other button, it
+   * should open a new form." The form opens empty unless Resume (or a prefill) asked for the draft; a waiting draft is
+   * kept, and the new form is kept in this browser beside it until it is saved. `otherDraftExists` is whether the
+   * server holds a waiting draft of this form (undefined while not known yet).
+   */
+  newUnlessResumed?: boolean;
+  otherDraftExists?: boolean;
+}
+
+interface Opened<T> {
+  key: string;
+  value: T;
+  restored: boolean;
+  /** True while a fresh form could still find out that an older draft is waiting on the server. */
+  undecided: boolean;
+}
+
+/**
+ * `useDraft('job-seeker', empty)` → `[value, setValue, { restored, discard, clear, beside, undecided }]`.
+ * Saving is debounced by 400 ms; `clear()` after a successful save. `beside` is true when this is a new form typed
+ * while an older draft waits: it is kept only in this browser and must not replace or remove the waiting draft.
+ */
+export function useDraft<T extends object>(form: string, empty: T, opts: DraftOptions = {}) {
   const { session } = useAuth();
-  const key = draftKey(form, session?.staff.id);
-  const [restored, setRestored] = useState(false);
-  const [value, setValue] = useState<T>(() => {
-    if (opts.disabled) return empty;
-    const saved = readDraft<T>(key);
-    return saved ? { ...empty, ...saved } : empty;
-  });
-  const firstRender = useRef(true);
+  const staffId = session?.staff.id;
+  const mainKey = draftKey(form, staffId);
   const disabled = Boolean(opts.disabled);
+  const [opened, setOpened] = useState<Opened<T>>(() => {
+    if (disabled) return { key: mainKey, value: empty, restored: false, undecided: false };
+    const open = opts.newUnlessResumed ? readOpen(form, staffId) : null;
+    if (!opts.newUnlessResumed || open) {
+      // As before (other forms), or Resume / a prefill / this form reloaded in the tab: open that copy.
+      const key = open === 'new' ? newFormKey(mainKey) : mainKey;
+      const saved = readDraft<T>(key);
+      return { key, value: saved ? { ...empty, ...saved } : empty, restored: Boolean(saved), undecided: false };
+    }
+    // New registration: an empty form. A waiting draft stays as it is; the new form is kept beside it.
+    clearDraft(newFormKey(mainKey));
+    if (readDraft(mainKey) || opts.otherDraftExists) return { key: newFormKey(mainKey), value: empty, restored: false, undecided: false };
+    return { key: mainKey, value: empty, restored: false, undecided: opts.otherDraftExists === undefined };
+  });
+  const [value, setValue] = useState<T>(opened.value);
+  const [restored, setRestored] = useState(opened.restored);
+  const key = opened.key;
+  const beside = key !== mainKey;
+  const firstRender = useRef(true);
+
+  // The server answered that an older draft waits: this fresh form moves beside it before anything is saved over it.
+  useEffect(() => {
+    if (!opened.undecided || opts.otherDraftExists === undefined) return;
+    setOpened((o) => ({ ...o, key: opts.otherDraftExists ? newFormKey(mainKey) : mainKey, undecided: false }));
+  }, [opened.undecided, opts.otherDraftExists, mainKey]);
+
+  // While the form is open the tab remembers which copy it is editing, so a reload brings that copy back; leaving the
+  // form (any other screen, New registration again) forgets it, so the next visit is a new form.
+  useEffect(() => {
+    if (disabled || !opts.newUnlessResumed) return;
+    openOnNextVisit(form, staffId, beside ? 'new' : 'draft');
+    return () => forgetOpen(form, staffId);
+  }, [disabled, opts.newUnlessResumed, form, staffId, beside]);
 
   useEffect(() => {
-    if (disabled) return;
-    if (readDraft(key)) setRestored(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on open
-  }, []);
-
-  useEffect(() => {
-    if (disabled) return;
+    if (disabled || opened.undecided) return;
     if (firstRender.current) {
       firstRender.current = false;
       return;
     }
     const id = setTimeout(() => writeDraft(key, value), 400);
     return () => clearTimeout(id);
-  }, [value, key, disabled]);
+  }, [value, key, disabled, opened.undecided]);
 
   return [
     value,
     setValue,
     {
       restored,
+      beside,
+      undecided: opened.undecided,
       discard: () => {
         clearDraft(key);
         setRestored(false);

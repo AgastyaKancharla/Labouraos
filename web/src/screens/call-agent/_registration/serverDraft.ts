@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../auth/AuthProvider';
 import { api } from '../../../lib/api/client';
 import { usePortal } from '../../../portals/PortalContext';
-import { clearDraft, draftKey, writeDraft } from './useDraft';
+import { clearDraft, draftKey, openOnNextVisit, writeDraft } from './useDraft';
 import type { MobileState } from './kit';
 
 /**
@@ -165,6 +165,7 @@ export function useServerDraftSync(kind: DraftKind, form: object, mobile: Mobile
 /** Resume from the banner: the form opens with every field, and the number checked when the draft kept it. */
 export function prepareResume(draft: ServerDraft, staffId: string | undefined) {
   writeDraft(draftKey(FORM_OF[draft.kind], staffId), draft.data);
+  openOnNextVisit(FORM_OF[draft.kind], staffId, 'draft');
   rememberResumedCheck(draft.kind, staffId, draft.phoneVerified ? draft.phone : null);
 }
 
@@ -173,4 +174,18 @@ export async function discardEverywhere(kind: DraftKind, staffId: string | undef
   clearDraft(draftKey(FORM_OF[kind], staffId));
   rememberResumedCheck(kind, staffId, null);
   await draftsApi.discard(kind);
+}
+
+/**
+ * Whether the server holds a waiting draft of this kind for the signed-in agent (owner, 17 Dec 2026: a new registration
+ * opens empty and keeps that draft). Undefined until the first answer; false outside the call agent console.
+ */
+export function useOtherServerDraft(kind: DraftKind): boolean | undefined {
+  const enabled = useConsoleDrafts();
+  const { session } = useAuth();
+  const drafts = useQuery({ queryKey: draftsKey, queryFn: draftsApi.mine, enabled: enabled && Boolean(session?.staff.id), retry: false, staleTime: 15_000 });
+  if (!enabled) return false;
+  if (drafts.isError) return false;
+  if (!drafts.isFetched && !drafts.data) return undefined;
+  return (drafts.data?.drafts ?? []).some((d) => d.kind === kind);
 }

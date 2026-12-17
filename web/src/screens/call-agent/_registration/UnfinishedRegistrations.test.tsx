@@ -70,6 +70,7 @@ describe('Unfinished registrations in the call agent console (21 Nov)', () => {
     const api = mockApi({ ...base, 'GET /registration-drafts': { drafts: [] }, 'PUT /registration-drafts': serverDraft(), 'POST /job-seekers': { status: 400, body: { statusCode: 400, message: 'stop here' } } });
     signInAs('call_agent');
     localStorage.setItem('laboura.draft.job-seeker.staff-ca', JSON.stringify(draftForm));
+    sessionStorage.setItem('laboura.draft.open.job-seeker.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     sessionStorage.setItem('laboura.draft.verified.job_seeker.staff-ca', '+919845012345');
     renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
     expect(await screen.findByText('✓ Verified')).toBeInTheDocument();
@@ -94,6 +95,7 @@ describe('Unfinished registrations in the call agent console (21 Nov)', () => {
   it('29 Nov: Discard on the form deletes the server draft and does not save the emptied form back', async () => {
     const user = userEvent.setup();
     sessionStorage.setItem('laboura.draft.job-seeker.staff-ca', JSON.stringify(draftForm));
+    sessionStorage.setItem('laboura.draft.open.job-seeker.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     const api = mockApi({
       ...base,
       'GET /registration-drafts': { drafts: [] },
@@ -116,6 +118,7 @@ describe('Unfinished registrations in the call agent console (21 Nov)', () => {
     const user = userEvent.setup();
     // A restored draft with nothing in it: Discard changes nothing on screen.
     sessionStorage.setItem('laboura.draft.job-seeker.staff-ca', JSON.stringify({}));
+    sessionStorage.setItem('laboura.draft.open.job-seeker.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     const api = mockApi({
       ...base,
       'GET /registration-drafts': { drafts: [] },
@@ -143,5 +146,40 @@ describe('Unfinished registrations in the call agent console (21 Nov)', () => {
     await new Promise((r) => setTimeout(r, 1200));
     expect(api.calls('PUT /registration-drafts')).toHaveLength(0);
     expect(api.calls('GET /registration-drafts')).toHaveLength(0);
+  });
+
+  it('owner, 17 Dec 2026: New registration opens an empty form; the waiting draft stays (no overwrite, no delete) and opens only with Resume', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('laboura.draft.job-seeker.staff-ca', JSON.stringify(draftForm));
+    const api = mockApi({
+      ...base,
+      'GET /registration-drafts': { drafts: [serverDraft()] },
+      'PUT /registration-drafts': serverDraft(),
+      'DELETE /registration-drafts': { deleted: 1 },
+    });
+    signInAs('call_agent');
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    const name = await screen.findByLabelText(/^Full name/);
+    expect(name).toHaveValue('');
+    expect(screen.queryByText(/Draft restored/)).not.toBeInTheDocument();
+    await user.type(name, 'Ravi');
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(api.calls('PUT /registration-drafts')).toHaveLength(0);
+    expect(api.calls('DELETE /registration-drafts')).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem('laboura.draft.job-seeker.staff-ca')!)).toMatchObject({ name: 'Kavya Reddy' });
+    expect(JSON.parse(localStorage.getItem('laboura.draft.job-seeker.staff-ca.new')!)).toMatchObject({ name: 'Ravi' });
+  });
+
+  it('owner, 17 Dec 2026: with a draft only on the server (another browser), the new form still does not replace it', async () => {
+    const user = userEvent.setup();
+    const api = mockApi({ ...base, 'GET /registration-drafts': { drafts: [serverDraft()] }, 'PUT /registration-drafts': serverDraft() });
+    signInAs('call_agent');
+    renderScreen(<RegisterJobSeeker />, { portal: 'call-agent', path: '/call-agent/register/job-seeker', now: NOW });
+    const name = await screen.findByLabelText(/^Full name/);
+    await waitFor(() => expect(api.calls('GET /registration-drafts').length).toBeGreaterThan(0));
+    await user.type(name, 'Ravi');
+    await new Promise((r) => setTimeout(r, 1200));
+    expect(name).toHaveValue('Ravi');
+    expect(api.calls('PUT /registration-drafts')).toHaveLength(0);
   });
 });

@@ -26,6 +26,7 @@ describe('Register a referral partner (CA15)', () => {
     const api = mockApi(routes({ 'POST /referrals': { id: 'ref-1', code: 'RF-00043', registrationLinkSent: true } }));
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.referral.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.referral.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterReferral />, { portal: 'call-agent', path: '/call-agent/register/referral' });
     await user.click(await screen.findByRole('button', { name: 'Send OTP' }));
     await user.click(await screen.findByLabelText('Digit 1 of 6'));
@@ -44,6 +45,7 @@ describe('Register a referral partner (CA15)', () => {
     mockApi(routes());
     signInAs('call_agent');
     sessionStorage.setItem('laboura.draft.referral.staff-ca', JSON.stringify(form));
+    sessionStorage.setItem('laboura.draft.open.referral.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterReferral />, { portal: 'call-agent', path: '/call-agent/register/referral' });
     const link = await screen.findByRole('link', { name: 'Open the full referral partner terms' });
     expect(link.getAttribute('href')).toMatch(/\/p\/referral-terms$/);
@@ -68,6 +70,7 @@ describe('Register a referral partner (CA15)', () => {
     signInAs('call_agent');
     const draft: ReferralForm = { ...form, type: 'business', individualRole: '', business: zoom, place: { area: '', pincode: '', latitude: null, longitude: null } };
     sessionStorage.setItem('laboura.draft.referral.staff-ca', JSON.stringify(draft));
+    sessionStorage.setItem('laboura.draft.open.referral.staff-ca', 'draft'); // opened by Resume (owner, 17 Dec 2026)
     renderScreen(<RegisterReferral />, { portal: 'call-agent', path: '/call-agent/register/referral' });
     expect(await screen.findByTestId('place-from-business')).toHaveTextContent('From BZ-00005: JP Nagar, 560078');
     expect(screen.getByTestId('place-from-business')).toHaveTextContent('Map pin from the business too.');
