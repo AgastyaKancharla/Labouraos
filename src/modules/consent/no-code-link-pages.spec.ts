@@ -1,3 +1,4 @@
+import { MAX_BROWSERS_PER_LINK } from '../../common/number-proof/page-pass.service';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
@@ -202,12 +203,12 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
       expect(await prisma.consent.count({ where: { subjectId: seeker.id } })).toBe(0);
     });
 
-    it('a third browser is refused with its own state', async () => {
+    it('a browser past the limit (MAX_BROWSERS_PER_LINK) is refused with its own state', async () => {
       const seeker = await lead(5);
       const { token } = await withIssuedLinkToken(app, () => request(server()).post('/consent/links').set(auth()).send({ jobSeekerId: seeker.id }).expect(201));
       await sayHi(seeker.phone);
       const passes: string[] = [];
-      for (let browser = 0; browser < 2; browser += 1) {
+      for (let browser = 0; browser < MAX_BROWSERS_PER_LINK; browser += 1) {
         const open = await request(server()).get(`/registration/${token}/status`).expect(200);
         expect(open.body.pageGate.state).toBe('open');
         passes.push(open.body.pageGate.pass as string);
@@ -225,7 +226,7 @@ describe('NO_CODE_PROOF=on: link pages use the page gate, not the code (B1)', ()
       }
       const forged = await request(server()).get(`/registration/${token}/status`).set('x-page-pass', 'forged').expect(200);
       expect(forged.body.pageGate).toEqual({ state: 'too_many_browsers' });
-      expect(await prisma.publicLinkPass.count({ where: { linkId: linkRow.id } })).toBe(2);
+      expect(await prisma.publicLinkPass.count({ where: { linkId: linkRow.id } })).toBe(MAX_BROWSERS_PER_LINK);
       const step = await request(server()).get(`/registration/${token}/terms`).query({ requestId: 'page-pass' }).expect(403);
       expect(step.body).toMatchObject({ code: 'NUMBER_NOT_PROVED', pageGate: { state: 'too_many_browsers' } });
     });
