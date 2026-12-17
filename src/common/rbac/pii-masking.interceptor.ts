@@ -62,6 +62,12 @@ const FULL_PHONE_ROLES = new Set(['ceo']);
  * showing is audited by the route itself (last 4 digits only).
  */
 export const DIALPAD_NUMBER_ANSWER = '__labouraDialpadNumberAnswer';
+/**
+ * Set on the one answer that shows a call agent the full number of a caller whose call was handed to him: the
+ * incoming / missed call card (owner decision, 17 Dec 2026: "show the full number and add a Call button"). Only that
+ * card's own fields are in the answer, and every showing is audited by the service (last 4 digits only).
+ */
+export const CALLER_NUMBER_ANSWER = '__labouraCallerNumberAnswer';
 
 export const FULL_PHONE_VIEW_ACTION = 'pii.full_phone_viewed';
 export const FULL_PHONE_VIEW_ENTITY = 'full_phone_view';
@@ -321,6 +327,9 @@ export class PiiMaskingInterceptor implements NestInterceptor {
         if (role === 'finance') {
           out = maskPii(data);
         } else if (role === 'field_agent' && (request as unknown as Record<string, unknown>)[DIALPAD_NUMBER_ANSWER]) {
+          omitCallRoutingPhone(data);
+          out = data;
+        } else if (role === 'call_agent' && (request as unknown as Record<string, unknown>)[CALLER_NUMBER_ANSWER]) {
           omitCallRoutingPhone(data);
           out = data;
         } else if (role && !FULL_PHONE_ROLES.has(role)) {

@@ -328,6 +328,10 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
         .set('Authorization', `Bearer ${tokenFor(agent)}`)
         .expect(200);
       expect(card.body).toMatchObject({ known: true, caller: { code: nearRefund.code }, likelyAbout: 'job_search_refund' });
+      // Owner, 17 Dec 2026: the agent the call was handed to sees the caller's FULL number on this card (audited).
+      const ten10 = nearRefund.phone.replace(/\D/g, '').slice(-10);
+      expect(card.body.phone).toBe(`${ten10.slice(0, 5)} ${ten10.slice(5)}`);
+      expect(card.body.maskedPhone).toBe(`******${ten10.slice(-4)}`);
       // GET /call-work/incoming/:callbackTaskId: a call agent it did not ring is refused (403)
       await request(app.getHttpServer())
         .get(`/call-work/incoming/${task.id}`)

@@ -39,6 +39,7 @@ import { ContactBlockKind, callsBlocked, liveKeyOf, phoneHash } from './contact-
 import { ReviewFlagService } from '../review-flag/review-flag.service';
 import {
   fetchTeleCmiBrowserLogin,
+  setTeleCmiUserStatus,
   mapTeleCmiReport,
   teleCmiAgentMap,
   teleCmiAgentPhone,
@@ -1286,6 +1287,22 @@ export class CallService {
     const login = await fetchTeleCmiBrowserLogin(agentId);
     if (!login) throw new ServiceUnavailableException('The browser phone could not be started: the calling system did not answer. Tell your Team Lead.');
     return { enabled: true, ...login };
+  }
+
+  /**
+   * The agent's TeleCMI status from his own console (17 Dec 2026): `online` makes calls to the company number ring his
+   * browser phone, `break` and `offline` stop them. Only his own TeleCMI user; a field agent or a setup without the
+   * browser phone has nothing to change.
+   */
+  async browserPhoneStatus(actor: { id: string; role: string }, status: unknown): Promise<{ ok: boolean }> {
+    if (status !== 'online' && status !== 'offline' && status !== 'break') throw new BadRequestException('status must be online, break or offline');
+    if (actor.role === 'field_agent') return { ok: false };
+    if (this.telephony.getCapacity().vendor !== TELECMI_VENDOR || (process.env.TELECMI_PLATFORM ?? '').toLowerCase() !== 'chub') return { ok: false };
+    const caller = await this.prisma.staff.findUnique({ where: { id: actor.id }, select: { callRoutingPhone: true } });
+    if (!caller?.callRoutingPhone) return { ok: false };
+    const agentId = teleCmiAgentMap().get(tenDigits(decryptCallRoutingPhone(caller.callRoutingPhone)));
+    if (!agentId) return { ok: false };
+    return { ok: await setTeleCmiUserStatus(agentId, status) };
   }
 
 }

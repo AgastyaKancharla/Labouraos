@@ -345,6 +345,8 @@ export interface IncomingCard {
   status: string;
   ringingSince: string;
   maskedPhone: string;
+  /** The caller's full number (owner decision, 17 Dec 2026), on this card only. */
+  phone?: string;
   known: boolean;
   caller: { type: SubjectType; id: string; code: string; name: string } | null;
   standing?: { status?: string; guaranteeDay?: number | null; guaranteeDays?: number; hasOffer?: boolean; trade?: string | null };

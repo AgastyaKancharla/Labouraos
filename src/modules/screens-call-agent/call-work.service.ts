@@ -6,7 +6,8 @@ import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-g
 import { agentViewerFor, businessForViewer } from '../business/business-agent-view';
 import { LIVE_REFUND_STATUSES, isCurrentGuaranteeRefund, latestPaidActivations } from '../../common/money/current-guarantee-refund';
 import { SEEKER_ENDED_STATUSES } from '../refund-priority/refund-priority.rules';
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { AuditService } from '../../common/audit/audit.service';
 import { callTestModeEnabled } from '../call/call-test-mode';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
@@ -51,6 +52,13 @@ const REQUIRED_CONSENTS = ['job_matching', 'profile_sharing', 'call_recording', 
 // S10 (rev 176): the legacy offer_rejected is offer_declined everywhere.
 const REFUND_ENDING_HITS = [...REFUND_FORFEITING_HIT_REASONS];
 const MATCHING_PURPOSES = ['offer', 'follow_up', 'interview_result', 'joining_confirmation'];
+
+/** A caller's number as the agent reads it out: "98765 43210" for an Indian mobile, else the digits as stored. */
+export function shownNumber(phone: string): string {
+  const ten = tenDigits(phone);
+  return /^\d{10}$/.test(ten) ? `${ten.slice(0, 5)} ${ten.slice(5)}` : String(phone).replace(/[^\d+]/g, '');
+}
+
 /** No refund to come: the one shared list (refunded included). */
 const CLOSED_SEEKER = SEEKER_ENDED_STATUSES;
 const STUCK_STATUSES = ['lead', 'consented', 'pending_activation'];
@@ -141,6 +149,7 @@ export class CallWorkService {
     private readonly clock: CallWorkClock,
     private readonly signupFacts: SignupFactsService,
     private readonly legal: LegalDocumentService,
+    @Optional() private readonly audit?: AuditService,
   ) {}
 
   // ---------------------------------------------------------------- context
@@ -1538,8 +1547,18 @@ export class CallWorkService {
       status: task.status,
       ringingSince: task.createdAt.toISOString(),
       maskedPhone: maskPhoneLast4(task.phone),
+      // Owner decision, 17 Dec 2026: the agent the call was handed to sees the caller's full number on this card
+      // (the answer passes the masking through CALLER_NUMBER_ANSWER on the route) and can call back. Audited below.
+      phone: shownNumber(task.phone),
       known: Boolean(caller),
     };
+    await this.audit
+      ?.log({
+        actorId: user.sub, action: 'pii.full_phone_viewed', entityType: 'CallbackTask', entityCode: task.id,
+        after: { last4: tenDigits(task.phone).slice(-4), screen: 'incoming_call_card' },
+        reason: 'Caller number shown to the agent the call was handed to (owner decision, 17 Dec 2026)',
+      })
+      .catch(() => undefined);
     if (!caller) return { ...base, caller: null };
     const ctx = await this.context();
     const lastCall = await this.prisma.callRecord.findFirst({
