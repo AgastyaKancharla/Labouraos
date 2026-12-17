@@ -54,7 +54,12 @@ function phoneLikeValue(value: unknown): value is string | number {
  */
 
 /** Roles that receive full phone numbers; every such answer is audit-logged. */
-const FULL_PHONE_ROLES = new Set(['ceo']);
+/**
+ * Owner decision, 17 Dec 2026: call agents, field agents, Team Leads and Managers see whole numbers everywhere in their
+ * consoles, like the CEO ("remove the stars, I want to see the whole number"). Finance still sees none; the Quality
+ * Auditor and any role added later still get the last 4 digits (default-deny). Every answer is audited (logFullPhoneView).
+ */
+const FULL_PHONE_ROLES = new Set(['ceo', 'call_agent', 'field_agent', 'team_lead', 'manager']);
 
 /**
  * Set on a request whose answer hands a field agent the one number he is about to dial from the phone's
@@ -333,7 +338,7 @@ export class PiiMaskingInterceptor implements NestInterceptor {
           omitCallRoutingPhone(data);
           out = data;
         } else if (role && !FULL_PHONE_ROLES.has(role)) {
-          // Default-deny: every role except the CEO (and Finance, above) gets masked numbers,
+          // Default-deny: every role not in FULL_PHONE_ROLES (and Finance, above) gets masked numbers,
           // including a role this file has never heard of.
           out = maskAgentPhones(data);
         } else {

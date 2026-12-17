@@ -115,18 +115,16 @@ describe('PiiMaskingInterceptor: phones and money by role', () => {
     business: { id: 'bz-1', code: 'BZ-00001', contactPhone: '+919811112222', virtualNumber: '18001234567' },
   };
 
-  it('gives a Manager last-4 phones and no money', async () => {
-    const audit = { log: jest.fn() } as unknown as AuditService;
+  it('gives a Manager full phones (owner, 17 Dec 2026; the view is audited) and no money', async () => {
+    const audit = { log: jest.fn().mockResolvedValue({}) } as unknown as AuditService;
     const { context } = contextFor({ sub: 'mgr-1', role: 'manager', code: 'MGR-00001' });
     const out = (await lastValueFrom(
       new PiiMaskingInterceptor(audit).intercept(context, handlerReturning(seeker)),
     )) as Record<string, unknown>;
-    expect(out.phone).toBe('******3210');
-    expect((out.business as Record<string, unknown>).contactPhone).toBe('******2222');
+    expect(JSON.stringify(out)).toContain('9876543210');
     // Job-related salary is a work detail a Manager sees (decided 11 Nov).
     expect(out.minSalary).toBe(1500000);
-    expect(JSON.stringify(out)).not.toContain('9876543210');
-    expect(audit.log).not.toHaveBeenCalled();
+    expect(audit.log).toHaveBeenCalled();
   });
 
   it('gives the CEO full numbers and writes one audit row listing the records', async () => {

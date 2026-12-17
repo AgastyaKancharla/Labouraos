@@ -14,7 +14,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { codedError } from '../../common/http/coded-error';
 import { FREE_TEXT_TEMPLATE, WHATSAPP_PROVIDER, WhatsAppProvider } from '../../common/whatsapp/whatsapp.interface';
-import { mobileLookupValues, normaliseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { mobileLookupValues, normaliseIndianMobile } from '../../common/phone/indian-mobile';
 import { MessagingService } from '../message/messaging.service';
 import { agentTemplates, renderTemplate, whatsappTemplate } from '../message/whatsapp-templates';
 import { NotificationService } from '../notification/notification.service';
@@ -33,6 +33,7 @@ import { PricingService } from '../pricing/pricing.service';
 import { InboundWhatsAppMessage, ParsedWhatsAppWebhook } from './meta-webhook';
 import { markAppLeadContacted, pickUpAppLeads } from '../referral/referral-lead-sync';
 import { OutboxSubject, runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
+import { shownNumber } from '../../common/phone/shown-number';
 
 /** WhatsApp lets a business reply freely for 24 hours after the person's last message; after that only templates. */
 export const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -626,7 +627,7 @@ export class WhatsAppInboxService {
       heardFrom: 'referral_partner',
       referredBy: partner,
       lookingFor: lead.lookingFor,
-      maskedPhone: `******${phoneLast4(lead.phone)}`,
+      maskedPhone: shownNumber(lead.phone),
       prefillRef: issueRegistrationPrefill(lead.phone, actor.id, this.clock.now()),
     };
   }
@@ -698,7 +699,7 @@ export class WhatsAppInboxService {
   private async displayName(conversation: WhatsAppConversation): Promise<string> {
     const subject = await this.subjectOf(conversation);
     if (subject) return `${subject.name} (${subject.code})`;
-    return conversation.profileName ? `${conversation.profileName} (new)` : `New contact ···${phoneLast4(conversation.phone)}`;
+    return conversation.profileName ? `${conversation.profileName} (new)` : `New contact ${shownNumber(conversation.phone)}`;
   }
 
   private windowOf(conversation: WhatsAppConversation, now: Date) {
@@ -1069,7 +1070,7 @@ export class WhatsAppInboxService {
       name: details?.name ?? conversation.profileName ?? '',
       businessName: details?.lookingFor === 'staff' ? details.workOrBusiness ?? '' : '',
       heardFrom: 'whatsapp',
-      maskedPhone: `******${phoneLast4(conversation.phone)}`,
+      maskedPhone: shownNumber(conversation.phone),
       prefillRef: issueRegistrationPrefill(conversation.phone, actor.id, this.clock.now()),
     };
   }

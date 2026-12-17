@@ -44,7 +44,7 @@ export function SeekerRow({ js }: { js: MySeeker }) {
       status={seekerStatusText(js.row, t)}
       tone={toneOf(js.row, ['stuck_payment', 'id_stopped', 'closed'])}
       lines={[seekerTradeLine(js, t), seekerGuaranteeLine(js, t)]}
-      small={[js.code, maskedLast4(js.phoneLast4)].filter(Boolean).join(' · ')}
+      small={[js.code, js.phone ?? maskedLast4(js.phoneLast4)].filter(Boolean).join(' · ')}
       trailing={<RowEnd row={js.row} button={<SeekerButton js={js} />} />}
       testId={`seeker-row-${js.code}`}
     />
@@ -157,7 +157,7 @@ export function PartnerRow({ p }: { p: MyPartner }) {
       status={partnerStatusText(p.row, t)}
       tone={toneOf(p.row, ['id_stopped', 'upi_mismatch'])}
       lines={[[t(p.partnerType === 'business' ? 'cl.ref.business' : 'cl.ref.individual'), p.locality].filter(Boolean).join(' · '), t('cl.ref.referred', { count: p.referred })]}
-      small={[p.code, maskedLast4(p.phoneLast4)].filter(Boolean).join(' · ')}
+      small={[p.code, p.phone ?? maskedLast4(p.phoneLast4)].filter(Boolean).join(' · ')}
       trailing={
         <RowEnd
           row={p.row}

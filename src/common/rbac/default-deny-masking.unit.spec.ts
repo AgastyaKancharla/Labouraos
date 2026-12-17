@@ -10,6 +10,8 @@ import { JOINER_LETTER_ANSWER, JOINER_PAY_ANSWER, seesMoney } from './money-visi
  * Full numbers: the CEO only. Money: the roles the code knows (except Manager, who is money-blind).
  */
 const FULL = '+919876543210';
+/** Owner decision, 17 Dec 2026: these roles see whole numbers everywhere, like the CEO (every answer audited). */
+const FULL_ROLES = ['ceo', 'call_agent', 'field_agent', 'team_lead', 'manager'];
 
 async function run(role: string | undefined, body: unknown, flags: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const interceptor = new PiiMaskingInterceptor();
@@ -70,8 +72,8 @@ describe('default-deny phone and money masking', () => {
     expect(seesMoney('quality_auditor')).toBe(false);
   });
 
-  it('every role in the matrix except the CEO is masked, and only the money-known roles see money', async () => {
-    for (const role of Object.keys(RBAC_MATRIX).filter((r) => r !== 'ceo')) {
+  it('every role in the matrix outside FULL_ROLES is masked, and only the money-known roles see money', async () => {
+    for (const role of Object.keys(RBAC_MATRIX).filter((r) => !FULL_ROLES.includes(r))) {
       const out = await run(role, body);
       expect([role, JSON.stringify(out).includes('9876543210')]).toEqual([role, false]);
     }
@@ -89,16 +91,16 @@ describe('default-deny phone and money masking', () => {
     expect(seesMoney(role)).toBe(false);
   });
 
-  it.each(KNOWN_ROLES.filter((r) => r !== 'ceo'))('known role %p never gets a full phone number', async (role) => {
+  it.each(KNOWN_ROLES.filter((r) => !FULL_ROLES.includes(r)))('known role %p never gets a full phone number', async (role) => {
     const out = await run(role, body);
     expect(JSON.stringify(out)).not.toContain('9876543210');
   });
 
-  it('only the CEO gets the full number', async () => {
-    const out = await run('ceo', body);
+  it.each(FULL_ROLES)('%p gets the full number (owner, 17 Dec 2026)', async (role) => {
+    const out = await run(role, body);
     expect(out.phone).toBe(FULL);
-    expect(out.feePaise).toBe(49900);
   });
+
 
   it('HR gets masked phones and no money (it is a known role, but not a money role)', async () => {
     const out = await run('hr', body);
@@ -132,7 +134,7 @@ describe('default-deny masking on the call quality answers', () => {
   };
   const flat = (value: unknown) => JSON.stringify(value);
 
-  it.each([...UNKNOWN_ROLES, ...KNOWN_ROLES.filter((r) => r !== 'ceo')])('role %p never gets a full number from a call quality answer', async (role) => {
+  it.each([...UNKNOWN_ROLES, ...KNOWN_ROLES.filter((r) => !FULL_ROLES.includes(r))])('role %p never gets a full number from a call quality answer', async (role) => {
     const out = await run(role, quality);
     expect(flat(out)).not.toContain('9876543210');
     // Finance sees none of a number; every other role keeps the last 4.
@@ -140,7 +142,7 @@ describe('default-deny masking on the call quality answers', () => {
     else expect(flat(out)).toContain('3210');
   });
 
-  it('the CEO is the only one who gets the full number', async () => {
-    expect(flat(await run('ceo', quality))).toContain(FULL);
+  it.each(FULL_ROLES)('%p gets the full number from a call quality answer (owner, 17 Dec 2026)', async (role) => {
+    expect(flat(await run(role, quality))).toContain(FULL);
   });
 });

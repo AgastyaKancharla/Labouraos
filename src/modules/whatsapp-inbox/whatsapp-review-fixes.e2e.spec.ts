@@ -326,7 +326,7 @@ describe('WhatsApp review fixes (21 Nov): heard-from, linking, failed links, cal
     // WhatsApp registration prefill: another agent's conversation is 404
     await api().post(`/whatsapp/conversations/${conv.id}/registration-prefill`).set('Authorization', bearer(agentB)).expect(404);
     const prefill = await api().post(`/whatsapp/conversations/${conv.id}/registration-prefill`).set('Authorization', bearer(agentA)).expect(200);
-    expect(prefill.body).toMatchObject({ name: 'Manju', heardFrom: 'whatsapp', maskedPhone: `******${phone.slice(-4)}` });
+    expect(prefill.body).toMatchObject({ name: 'Manju', heardFrom: 'whatsapp', maskedPhone: ((p: string) => { const d = p.replace(/\D/g, '').slice(-10); return `${d.slice(0, 5)} ${d.slice(5)}`; })(phone) }); // whole number for staff (owner, 17 Dec 2026)
     expect(JSON.stringify(prefill.body)).not.toContain(phone.slice(3));
     expect(resolveRegistrationPrefill(prefill.body.prefillRef, agentA.id, clock.now())).toBe(phone);
     expect(resolveRegistrationPrefill(prefill.body.prefillRef, agentB.id, clock.now())).toBeNull();

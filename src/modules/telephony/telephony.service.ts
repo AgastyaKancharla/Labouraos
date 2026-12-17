@@ -26,10 +26,10 @@ import { AttendanceService } from '../attendance/attendance.service';
 import { InboundCallRouter, tenDigits } from './inbound-call-router.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { PricingService } from '../pricing/pricing.service';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { onShiftCallAgents, openItemCounts } from './call-agent-load';
 import { ReportingScopeService } from '../staff/reporting-scope.service';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
+import { shownNumber } from '../../common/phone/shown-number';
 
 /** Only who a callback is with: never the whole staff row (password hash, TOTP secret, invite token hash). */
 const CALLBACK_STAFF_SELECT = { id: true, code: true, name: true } as const;
@@ -199,7 +199,7 @@ export class TelephonyService {
         count: tasks.length,
         firstCalledAt: first.createdAt.toISOString(),
         lastCalledAt: last.createdAt.toISOString(),
-        maskedPhone: maskPhoneLast4(first.phone),
+        maskedPhone: shownNumber(first.phone),
         caller: caller ? { type: caller.type, id: caller.id, code: caller.code, name: caller.name } : null,
         holder: first.assignedToStaff,
         assignedAt: first.assignedAt?.toISOString() ?? null,

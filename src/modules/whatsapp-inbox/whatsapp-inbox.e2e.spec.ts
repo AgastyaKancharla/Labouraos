@@ -250,7 +250,8 @@ describe('WhatsApp (rev 202): inbound conversations as tracked leads, the WhatsA
     const listA = await api().get('/whatsapp/conversations').set('Authorization', bearer(agentA)).expect(200);
     expect(listA.body.rows.map((r: { id: string }) => r.id)).toEqual([convA.id]);
     expect(listA.body.rows[0]).toMatchObject({ subjectCode: seeker.code, windowOpen: true, isNew: false });
-    expect(JSON.stringify(listA.body)).not.toContain(seeker.phone.slice(3));
+    // Owner, 17 Dec 2026: agents see whole numbers.
+    expect(JSON.stringify(listA.body)).toContain(seeker.phone.slice(3));
 
     // Another agent cannot open or answer it.
     await api().get(`/whatsapp/conversations/${convA.id}`).set('Authorization', bearer(agentB)).expect(404);

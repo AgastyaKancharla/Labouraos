@@ -330,7 +330,7 @@ describe('App sign-ups in the back office: assignment, call tasks, timing, team 
     const ids = page.body.rows.map((r: { id: string }) => r.id);
     expect(ids).toContain(mine.id);
     expect(ids).not.toContain(other.id);
-    for (const row of page.body.rows) expect(row.maskedPhone ?? '').toMatch(/^(\*{6}\d{4})?$/);
+    for (const row of page.body.rows) expect(row.maskedPhone ?? '').toMatch(/^(\d{5} \d{5})?$/); // whole number for a Team Lead (owner, 17 Dec 2026)
 
     const current = (await prisma.signupTracker.findUniqueOrThrow({ where: { id: mine.id } })).assignedStaffId;
     const to = current === kannadaAgent.id ? hindiAgent : kannadaAgent;

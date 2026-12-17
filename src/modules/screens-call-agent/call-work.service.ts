@@ -10,7 +10,7 @@ import { ForbiddenException, Injectable, NotFoundException, Optional, ServiceUna
 import { AuditService } from '../../common/audit/audit.service';
 import { callTestModeEnabled } from '../call/call-test-mode';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
+import { shownNumber } from '../../common/phone/shown-number';
 import { guaranteeDayOf, refundGuaranteeDeadline } from '../../common/money/money';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { PricingService } from '../pricing/pricing.service';
@@ -53,11 +53,6 @@ const REQUIRED_CONSENTS = ['job_matching', 'profile_sharing', 'call_recording', 
 const REFUND_ENDING_HITS = [...REFUND_FORFEITING_HIT_REASONS];
 const MATCHING_PURPOSES = ['offer', 'follow_up', 'interview_result', 'joining_confirmation'];
 
-/** A caller's number as the agent reads it out: "98765 43210" for an Indian mobile, else the digits as stored. */
-export function shownNumber(phone: string): string {
-  const ten = tenDigits(phone);
-  return /^\d{10}$/.test(ten) ? `${ten.slice(0, 5)} ${ten.slice(5)}` : String(phone).replace(/[^\d+]/g, '');
-}
 
 /** No refund to come: the one shared list (refunded included). */
 const CLOSED_SEEKER = SEEKER_ENDED_STATUSES;
@@ -423,7 +418,7 @@ export class CallWorkService {
           callbackTaskId: first.id,
           callbackTaskIds: group.map((g) => g.id),
           count: group.length,
-          maskedPhone: maskPhoneLast4(first.phone),
+          maskedPhone: shownNumber(first.phone),
           firstCalledAt: first.createdAt.toISOString(),
           lastCalledAt: last.createdAt.toISOString(),
         });
@@ -601,7 +596,7 @@ export class CallWorkService {
         subjectId: r.id,
         code: subject.code,
         name: subject.name,
-        maskedPhone: subject.phone ? maskPhoneLast4(subject.phone) : null,
+        maskedPhone: subject.phone ? shownNumber(subject.phone) : null,
         trade: subject.trade,
         dueAt: r.dueAt.toISOString(),
         priority: refund?.priority ?? false,
@@ -766,7 +761,7 @@ export class CallWorkService {
         jobSeekerId: s.id,
         code: s.code,
         name: s.name,
-        maskedPhone: maskPhoneLast4(s.phone),
+        maskedPhone: shownNumber(s.phone),
         trade: primaryTrade(s.trades),
         step,
         failures,
@@ -1142,7 +1137,7 @@ export class CallWorkService {
       id: s.id,
       code: s.code,
       name: s.name,
-      maskedPhone: maskPhoneLast4(s.phone),
+      maskedPhone: shownNumber(s.phone),
       status: s.status,
       trades: s.trades
         .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
@@ -1222,7 +1217,7 @@ export class CallWorkService {
       id: b.id,
       code: b.code,
       name: b.name,
-      maskedPhone: maskPhoneLast4(b.phone),
+      maskedPhone: shownNumber(b.phone),
       businessType: b.businessType,
       businessTypeOther: b.businessTypeOther ?? null,
       locality: b.locality,
@@ -1244,7 +1239,7 @@ export class CallWorkService {
       id: r.id,
       code: r.code,
       name: r.name,
-      maskedPhone: maskPhoneLast4(r.phone),
+      maskedPhone: shownNumber(r.phone),
       partnerType: r.type,
       occupation: r.individualRole ?? r.partnerBusinessType,
       locality: r.locality,
@@ -1452,7 +1447,7 @@ export class CallWorkService {
           subjectId: t.subjectId,
           personCode: s?.code ?? null,
           name: s?.name ?? '',
-          maskedPhone: s?.phone ? maskPhoneLast4(s.phone) : null,
+          maskedPhone: s?.phone ? shownNumber(s.phone) : null,
           businessName: t.relatedId ? names.get(t.relatedId) ?? null : null,
           dueAt: t.dueAt.toISOString(),
           missed: t.status === 'pending' && t.dueAt < ctx.todayStart,
@@ -1524,7 +1519,7 @@ export class CallWorkService {
       subjectId: task.subjectId,
       personCode: s?.code ?? null,
       name: s?.name ?? '',
-      maskedPhone: s?.phone ? maskPhoneLast4(s.phone) : null,
+      maskedPhone: s?.phone ? shownNumber(s.phone) : null,
       businessName: task.relatedId ? names.get(task.relatedId) ?? null : null,
       call: { purpose: FOLLOW_UP_PURPOSE[task.kind] ?? 'follow_up', relatedType: 'follow_up_task', relatedId: task.id },
       introducedBusinesses: introduced,
@@ -1546,7 +1541,7 @@ export class CallWorkService {
       callbackTaskId: task.id,
       status: task.status,
       ringingSince: task.createdAt.toISOString(),
-      maskedPhone: maskPhoneLast4(task.phone),
+      maskedPhone: shownNumber(task.phone),
       // Owner decision, 17 Dec 2026: the agent the call was handed to sees the caller's full number on this card
       // (the answer passes the masking through CALLER_NUMBER_ANSWER on the route) and can call back. Audited below.
       phone: shownNumber(task.phone),

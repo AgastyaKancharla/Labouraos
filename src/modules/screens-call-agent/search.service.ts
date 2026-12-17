@@ -5,13 +5,13 @@ import { Prisma } from '@prisma/client';
 import { callLaneOf, seesJobSeekerLists } from './call-lane-scope';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { JwtPayload } from '../../common/auth/jwt-payload.interface';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { ALL_STAFF_ROLES } from '../../common/rbac/rbac.types';
 import { parseIndianMobile } from '../../common/phone/indian-mobile';
 import { AuditService } from '../../common/audit/audit.service';
 import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import type { RecordWheres } from '../ceo-portal/record-scope';
+import { shownNumber } from '../../common/phone/shown-number';
 
 export type SearchType = 'job_seeker' | 'business' | 'referral' | 'vacancy' | 'placement';
 export const SEARCH_TYPES: readonly SearchType[] = ['job_seeker', 'business', 'referral', 'vacancy', 'placement'];
@@ -201,7 +201,7 @@ export class SearchService {
           id: r.id,
           code: r.code,
           name: r.name,
-          maskedPhone: maskPhoneLast4(r.phone),
+          maskedPhone: shownNumber(r.phone),
           status: r.status,
           trade: r.trades.find((t) => t.isPrimary)?.trade ?? r.trades[0]?.trade ?? null,
           locality: r.locality,
@@ -261,7 +261,7 @@ export class SearchService {
           id: r.id,
           code: r.code,
           name: r.name,
-          maskedPhone: maskPhoneLast4(r.phone),
+          maskedPhone: shownNumber(r.phone),
           status: r.verificationStatus,
           trade: r.businessType,
           locality: r.locality,
@@ -311,7 +311,7 @@ export class SearchService {
           id: r.id,
           code: r.code,
           name: r.name,
-          maskedPhone: maskPhoneLast4(r.phone),
+          maskedPhone: shownNumber(r.phone),
           status: r.type,
           trade: r.individualRole ?? r.partnerBusinessType,
           locality: r.locality,
