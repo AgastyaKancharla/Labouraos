@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrowserPhone, type PhoneEngine } from './BrowserPhone';
-import { claimPhoneTab, onPhoneWanted, type LockManagerLike } from './tabLock';
+import { claimPhoneTab, onPhoneWanted, phoneLockName, type LockManagerLike } from './tabLock';
+import { signInAs, signOutForTests } from '../test/utils';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { api } from '../lib/api/client';
 import { PortalContext } from '../portals/PortalContext';
@@ -15,27 +16,33 @@ vi.mock('../lib/api/client', async (orig) => {
 
 /** A browser's lock manager for several tabs: one holder at a time, the others queue. */
 function fakeLocks(): LockManagerLike {
-  let held = false;
-  const queue: Array<() => void> = [];
-  const run = async (callback: (lock: unknown) => Promise<void>) => {
-    held = true;
+  const locks = new Map<string, { held: boolean; queue: Array<() => void> }>();
+  const of = (name: string) => {
+    let lock = locks.get(name);
+    if (!lock) locks.set(name, (lock = { held: false, queue: [] }));
+    return lock;
+  };
+  const run = async (name: string, callback: (lock: unknown) => Promise<void>) => {
+    const lock = of(name);
+    lock.held = true;
     try {
       await callback({});
     } finally {
-      held = false;
-      queue.shift()?.();
+      lock.held = false;
+      lock.queue.shift()?.();
     }
   };
   return {
-    request(_name: string, a: unknown, b?: unknown): Promise<unknown> {
+    request(name: string, a: unknown, b?: unknown): Promise<unknown> {
+      const lock = of(name);
       if (typeof a === 'function') {
         const callback = a as () => Promise<void>;
-        if (!held) return run(callback);
-        return new Promise<void>((resolve) => queue.push(() => resolve(run(callback))));
+        if (!lock.held) return run(name, callback);
+        return new Promise<void>((resolve) => lock.queue.push(() => resolve(run(name, callback))));
       }
       const callback = b as (lock: unknown) => Promise<void>;
-      if (held) return callback(null);
-      return run(callback);
+      if (lock.held) return callback(null);
+      return run(name, callback);
     },
   } as LockManagerLike;
 }
@@ -169,5 +176,37 @@ describe('the phone bar in a second tab', () => {
     await waitFor(() => expect(phone.login).toHaveBeenCalledTimes(1));
     expect(screen.queryByText(/The console is open in another tab/)).toBeNull();
     stopFirst();
+  });
+
+  it('two different people signed in to two tabs each get their own phone', async () => {
+    const locks = fakeLocks();
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: locks });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }) },
+    });
+    (api.get as ReturnType<typeof vi.fn>).mockImplementation(async (url: string) => {
+      if (url === '/call-tab/recent') return [];
+      return { enabled: true, userId: 'u1', password: 'pw', sbc: 'sbc.example' };
+    });
+    // Another agent's tab holds their own phone.
+    const releaseOther = claimPhoneTab(() => undefined, () => undefined, locks, phoneLockName('staff-someone-else'));
+    await new Promise((r) => setTimeout(r, 10));
+    signInAs('call_agent');
+
+    const phone = new FakePhone();
+    render(
+      <I18nProvider>
+        <MemoryRouter initialEntries={['/call-agent']}>
+          <PortalContext.Provider value={portalByKey('call-agent')}>
+            <BrowserPhone engineFactory={async () => phone} />
+          </PortalContext.Provider>
+        </MemoryRouter>
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(phone.login).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/The console is open in another tab/)).toBeNull();
+    releaseOther();
+    signOutForTests();
   });
 });

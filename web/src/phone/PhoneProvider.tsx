@@ -2,7 +2,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { api, CALL_CREATED_EVENT, CALL_OUTCOME_SAVED_EVENT, CALL_PLACED_EVENT, RECORD_REGISTERED_EVENT } from '../lib/api/client';
 import { setCallInProgress } from '../lib/staleBuild';
 import { useNow } from '../lib/useNow';
-import { askForPhoneHere, claimPhoneTab, hasTabLock, onPhoneWanted } from './tabLock';
+import { askForPhoneHere, claimPhoneTab, hasTabLock, onPhoneWanted, phoneLockName } from './tabLock';
+import { sessionStore } from '../auth/session';
 import {
   ENDED_CALL_KEEP_MS,
   NO_TRANSFER,
@@ -272,15 +273,17 @@ export function PhoneProvider({
   const inCallRef = useRef(false);
   inCallRef.current = inCall;
   const releaseTab = useRef<(() => void) | null>(null);
+  // One phone per signed-in person (two agents in two tabs of one Chrome each have their own).
+  const phoneKey = useRef(phoneLockName(sessionStore.get()?.staff.id)).current;
   const wantedElsewhere = useRef(false);
   const letPhoneGo = useRef(() => {
     wantedElsewhere.current = false;
     releaseTab.current?.();
     setOwnsPhone(false);
-    releaseTab.current = claimPhoneTab(() => setOwnsPhone(true), () => setOwnsPhone(false));
+    releaseTab.current = claimPhoneTab(() => setOwnsPhone(true), () => setOwnsPhone(false), undefined, phoneKey);
   });
   useEffect(() => {
-    releaseTab.current = claimPhoneTab(() => setOwnsPhone(true), () => setOwnsPhone(false));
+    releaseTab.current = claimPhoneTab(() => setOwnsPhone(true), () => setOwnsPhone(false), undefined, phoneKey);
     const stop = onPhoneWanted(() => {
       if (!ownsRef.current) return;
       if (inCallRef.current) {
@@ -288,12 +291,12 @@ export function PhoneProvider({
         return;
       }
       letPhoneGo.current();
-    });
+    }, phoneKey);
     return () => {
       stop();
       releaseTab.current?.();
     };
-  }, []);
+  }, [phoneKey]);
   useEffect(() => {
     if (!inCall && wantedElsewhere.current && ownsRef.current) letPhoneGo.current();
   }, [inCall]);
@@ -440,7 +443,7 @@ export function PhoneProvider({
       },
       handOverNow: () => engine.current?.terminate(),
       retry: () => setAttempt((n) => n + 1),
-      usePhoneHere: () => askForPhoneHere(),
+      usePhoneHere: () => askForPhoneHere(phoneKey),
       noteIncoming: (hint) => {
         hintRef.current = { hint, at: Date.now() };
         // The ring may already be on: add who it is to the incoming call (never to a call this tab placed).
@@ -448,7 +451,7 @@ export function PhoneProvider({
       },
       dismissEnded: () => setEndedCall(null),
     };
-  }, []);
+  }, [phoneKey]);
 
   const seconds = liveSince ? (now.getTime() - liveSince) / 1000 : 0;
   const value = useMemo<PhoneApi>(

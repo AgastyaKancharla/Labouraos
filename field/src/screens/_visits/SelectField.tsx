@@ -13,7 +13,7 @@ export function SelectField<V extends string>({
   onChange,
   placeholder,
   error,
-  searchable = false,
+  searchable = choices.length > 3,
   keepWhenSearching,
   testID,
 }: {

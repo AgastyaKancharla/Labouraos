@@ -103,6 +103,27 @@ describe('UpiCollectionService', () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ channel: 'whatsapp', template: 'payment_request' }));
   });
 
+  it('a merchant UPI ID (COMPANY_UPI_MCC set): the link copies the bank QR — ver, mode, mc — and sends no tr (owner, 18 Dec)', async () => {
+    process.env.COMPANY_UPI_MCC = '5963';
+    try {
+      const result = await service.createRequest({
+        type: 'activation', subjectType: 'job_seeker', subjectId: 'seeker-1',
+        jobSeekerId: 'seeker-1', amountPaise: 49900,
+      });
+      const params = new URL(result.upiUri).searchParams;
+      expect(params.get('ver')).toBe('01');
+      expect(params.get('mode')).toBe('01');
+      expect(params.get('pa')).toBe('laboura@bank');
+      expect(params.get('mc')).toBe('5963');
+      expect(params.get('am')).toBe('499.00');
+      expect(params.get('cu')).toBe('INR');
+      expect(params.get('tn')).toBe('PAY-00042');
+      expect(params.has('tr')).toBe(false);
+    } finally {
+      delete process.env.COMPANY_UPI_MCC;
+    }
+  });
+
   it('reuses the same pending obligation and UPI reference when re-sending', async () => {
     findFirst.mockResolvedValue(payment);
     findUnique.mockResolvedValue(payment);

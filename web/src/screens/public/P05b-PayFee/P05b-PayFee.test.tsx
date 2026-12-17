@@ -97,6 +97,28 @@ describe('P05b-PayFee', () => {
     expect(screen.getByText(/Sri Sai Tea Stall · first hire with Laboura/)).toBeInTheDocument();
   });
 
+  it('18 Dec 2026: the business picks ₹499 or 15% with the guarantee on its own ₹499 link', async () => {
+    let plan: 'starter' | 'guarantee' = 'starter';
+    const summary = () => ({
+      ...pending, type: 'activation', forWhat: 'first_hire', businessName: 'Sri Sai Tea Stall', amountPaise: 49900, placement: null, jobSeeker: null,
+      pay: { ...pending.pay, amountPaise: 49900 },
+      firstHire: { plan, locked: false, percent: 15, guaranteeDays: 60 },
+    });
+    const api = mockApi({
+      'GET /payments/request/PAY-9-ab/summary': () => summary(),
+      'POST /payments/request/PAY-9-ab/first-hire-plan': ({ body }: { body: { plan: 'starter' | 'guarantee' } }) => {
+        plan = body.plan;
+        return summary();
+      },
+    });
+    render();
+    expect(await screen.findByText('Choose your plan for the first hire')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /₹499 · first person only · Chosen/ })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: /15% of the first month's salary · with guarantee/ }));
+    expect(await screen.findByRole('radio', { name: /15% of the first month's salary · with guarantee · Chosen/ })).toHaveAttribute('aria-checked', 'true');
+    expect(api.calls('POST /payments/request/PAY-9-ab/first-hire-plan')[0]?.body).toEqual({ plan: 'guarantee' });
+  });
+
   it('a 15% first hire shows the ₹499 already paid, and no GST line when GST is 0', async () => {
     mockApi({
       'GET /payments/request/PAY-9-ab/summary': {

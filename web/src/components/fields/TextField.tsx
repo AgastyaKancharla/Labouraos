@@ -55,8 +55,8 @@ export interface SelectFieldProps<V extends string> extends Omit<SelectHTMLAttri
   otherLabel?: (text: string) => string;
 }
 
-/** Lists this long get a search box (owner, 17 Dec 2026: "wherever you select a location, let them type"). */
-export const SEARCHABLE_FROM = 10;
+/** Lists longer than this get a search box (owner, 18 Dec 2026: "wherever we are selecting something in the drop down, whole software, a search bar"). */
+export const SEARCHABLE_FROM = 3;
 
 /** Options whose label contains every typed word (any order, any case); the chosen one always stays. */
 export function filterOptions<V extends string>(options: readonly SelectOption<V>[], query: string, keep: string): SelectOption<V>[] {
