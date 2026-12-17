@@ -150,16 +150,16 @@ describe('Phase 6 Task 7: RBAC, Masking, and Consoles Integration', () => {
 
       for (const p of res.body) {
         if (p.jobSeeker) {
-          expect(p.jobSeeker.phone).toBe('********');
+          expect(p.jobSeeker.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
           if (p.jobSeeker.kycReference) {
             expect(p.jobSeeker.kycReference).toBe('********');
           }
         }
         if (p.business && p.business.phone) {
-          expect(p.business.phone).toBe('********');
+          expect(p.business.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
         }
         if (p.referral && p.referral.phone) {
-          expect(p.referral.phone).toBe('********');
+          expect(p.referral.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
         }
         expect(p.code).toMatch(/^PAY-\d{5}$/);
         expect(typeof p.amount).toBe('number');

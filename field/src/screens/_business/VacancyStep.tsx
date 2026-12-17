@@ -9,7 +9,7 @@ import { errorCode, type PageVacancy } from '@/api/endpoints';
 import { isApiError } from '@/api/errors';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { useI18n, type MessageKey } from '@/i18n';
-import { formatTimeIst } from '@/lib/format';
+import { formatTimeIst , shownNumber } from '@/lib/format';
 import type { SellingRoutes } from '@/navigation/routes';
 import { colors, radius } from '@/theme';
 import { formatRupees, vacancyShiftText } from '../_selling';
@@ -110,7 +110,7 @@ export function VacancyStep({ vacancy: v, businessId, sr, canAct, last }: {
       ) : step.kind === 'enter_code' ? (
         <View style={styles.actions}>
           <Text variant="muted">
-            {step.linkSentAt ? t('vac.linkSentAt', { time: formatTimeIst(step.linkSentAt), last4: step.sentToLast4 ?? '—' }) : t('vac.waitingOwner')}
+            {step.linkSentAt ? t('vac.linkSentAt', { time: formatTimeIst(step.linkSentAt), last4: shownNumber(step.sentToPhone, step.sentToLast4) || '—' }) : t('vac.waitingOwner')}
           </Text>
           <Button label={t('vac.enterCode')} onPress={() => router.push(sr.confirmVacancy(v.id))} testID={`vacancy-${v.id}-code`} />
           <SendLinkButtons

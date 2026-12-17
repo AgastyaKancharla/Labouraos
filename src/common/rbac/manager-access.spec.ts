@@ -235,18 +235,17 @@ describe('Access matches the Master Guide (Managers, CEO, audit, receipts)', () 
   });
 
   describe('2. Full phone numbers are for the CEO only, and every CEO view is logged', () => {
-    it('masks numbers for a Manager and writes no view row', async () => {
+    it('owner decision 17 Dec 2026: a Manager sees the full number too, and the view is logged', async () => {
       const seeker = await makeSeeker();
       const res = await request(server())
         .get(`/job-seekers/${seeker.id}`)
         .set('Authorization', `Bearer ${tokenFor(managerA)}`)
         .expect(200);
-      expect(res.body.phone).toBe(`******${seeker.phone.slice(-4)}`);
-      expect(JSON.stringify(res.body)).not.toContain(seeker.phone.replace('+', ''));
+      expect(res.body.phone).toBe(seeker.phone);
       const rows = await prisma.auditLog.count({
         where: { actorId: managerA.id, action: FULL_PHONE_VIEW_ACTION },
       });
-      expect(rows).toBe(0);
+      expect(rows).toBeGreaterThan(0);
     });
 
     it('shows the CEO the full number and writes exactly one audit row naming the record', async () => {

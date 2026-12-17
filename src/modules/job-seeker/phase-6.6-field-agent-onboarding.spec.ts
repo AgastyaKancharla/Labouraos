@@ -8,7 +8,6 @@ import { OtpService } from '../../common/otp/otp.service';
 import { MockOtpProvider } from '../../common/otp/mock-otp.provider';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
 import { completeJobSeekerRegistration } from '../../test-support/job-seeker-registration';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { JobSeekerService } from './job-seeker.service';
 import { giveVerifiedId } from '../../test-support/verified-id';
 
@@ -270,8 +269,8 @@ describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => 
       expect(Array.isArray(listRes.body)).toBe(true);
       const listed = listRes.body.find((s: { id: string }) => s.id === createdSeekerId);
       expect(listed).toBeDefined();
-      expect(listed.phone).toBe(maskPhoneLast4(createdSeekerPhone));
-      expect(JSON.stringify(listRes.body)).not.toContain(createdSeekerPhone);
+      expect(listed.phone).toContain(createdSeekerPhone.replace(/\D/g, '').slice(-10)); // whole number (owner, 17 Dec 2026)
+      expect(JSON.stringify(listRes.body)).toContain(createdSeekerPhone.replace(/\D/g, '').slice(-10));
 
       const detailRes = await request(app.getHttpServer())
         .get(`/job-seekers/${createdSeekerId}`)
@@ -279,8 +278,8 @@ describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => 
 
       expect(detailRes.status).toBe(200);
       expect(detailRes.body.id).toBe(createdSeekerId);
-      expect(detailRes.body.phone).toBe(maskPhoneLast4(createdSeekerPhone));
-      expect(JSON.stringify(detailRes.body)).not.toContain(createdSeekerPhone);
+      expect(detailRes.body.phone).toContain(createdSeekerPhone.replace(/\D/g, '').slice(-10)); // whole number (owner, 17 Dec 2026)
+      expect(JSON.stringify(detailRes.body)).toContain(createdSeekerPhone.replace(/\D/g, '').slice(-10));
 
       const ceoRes = await request(app.getHttpServer())
         .get(`/job-seekers/${createdSeekerId}`)
@@ -674,8 +673,8 @@ describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => 
       expect(Array.isArray(listRes.body)).toBe(true);
       const listed = listRes.body.find((r: { id: string }) => r.id === createdRefId);
       expect(listed).toBeDefined();
-      expect(listed.phone).toBe(maskPhoneLast4(createdRefPhone));
-      expect(JSON.stringify(listRes.body)).not.toContain(createdRefPhone);
+      expect(listed.phone).toContain(createdRefPhone.replace(/\D/g, '').slice(-10)); // whole number (owner, 17 Dec 2026)
+      expect(JSON.stringify(listRes.body)).toContain(createdRefPhone.replace(/\D/g, '').slice(-10));
 
       const detailRes = await request(app.getHttpServer())
         .get(`/referrals/${createdRefId}`)
@@ -683,8 +682,8 @@ describe('Phase 6.6 Task 2: Field Agent Candidate & Referral Onboarding', () => 
 
       expect(detailRes.status).toBe(200);
       expect(detailRes.body.id).toBe(createdRefId);
-      expect(detailRes.body.phone).toBe(maskPhoneLast4(createdRefPhone));
-      expect(JSON.stringify(detailRes.body)).not.toContain(createdRefPhone);
+      expect(detailRes.body.phone).toContain(createdRefPhone.replace(/\D/g, '').slice(-10)); // whole number (owner, 17 Dec 2026)
+      expect(JSON.stringify(detailRes.body)).toContain(createdRefPhone.replace(/\D/g, '').slice(-10));
     });
 
     it('Finance is strictly denied (403) creating a referral partner', async () => {

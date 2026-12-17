@@ -251,7 +251,7 @@ describe('21 Nov fixes: call work and leads', () => {
 
     const homeB = await request(app.getHttpServer()).get('/call-work/home').set('Authorization', `Bearer ${token(holder)}`).expect(200);
     expect(homeB.body.newCallers).toHaveLength(1);
-    expect(homeB.body.newCallers[0]).toMatchObject({ callbackTaskId: first.id, count: 2, maskedPhone: `******${unknown.slice(-4)}` });
+    expect(homeB.body.newCallers[0]).toMatchObject({ callbackTaskId: first.id, count: 2, maskedPhone: ((p: string) => { const d = p.replace(/\D/g, '').slice(-10); return `${d.slice(0, 5)} ${d.slice(5)}`; })(unknown) });
     expect(JSON.stringify(homeB.body)).not.toContain(unknown);
 
     const homeA = await request(app.getHttpServer()).get('/call-work/home').set('Authorization', `Bearer ${token(agentA)}`).expect(200);
@@ -353,7 +353,7 @@ describe('21 Nov fixes: call work and leads', () => {
     const ids = list.body.rows.map((r: { id: string }) => r.id);
     expect(ids).toEqual(expect.arrayContaining([free1.id, mine.id]));
     expect(ids).not.toContain(theirs.id);
-    expect(list.body.rows.find((r: { id: string }) => r.id === free1.id)).toMatchObject({ count: 2, holder: null, maskedPhone: `******${shared.slice(-4)}` });
+    expect(list.body.rows.find((r: { id: string }) => r.id === free1.id)).toMatchObject({ count: 2, holder: null, maskedPhone: ((p: string) => { const d = p.replace(/\D/g, '').slice(-10); return `${d.slice(0, 5)} ${d.slice(5)}`; })(shared) });
     expect(JSON.stringify(list.body)).not.toContain(shared);
     expect(list.body.agents.map((a: { id: string }) => a.id).sort()).toEqual([agentA.id, agentB.id].sort());
     await request(app.getHttpServer()).get('/telephony/missed-calls').set('Authorization', `Bearer ${token(agentA)}`).expect(403);

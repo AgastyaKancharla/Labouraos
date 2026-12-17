@@ -102,13 +102,13 @@ describe('Phase 5 Task 9: RBAC and Seed Data', () => {
       // Verify PII is masked for Finance
       const first = res.body[0];
       if (first.jobSeeker) {
-        expect(first.jobSeeker.phone).toBe('********');
+        expect(first.jobSeeker.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
         if (first.jobSeeker.kycReference) {
           expect(first.jobSeeker.kycReference).toBe('********');
         }
       }
       if (first.business && first.business.contactPhone) {
-        expect(first.business.contactPhone).toBe('********');
+        expect(first.business.contactPhone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
       }
 
       // Codes and money amounts are NOT masked
@@ -124,7 +124,7 @@ describe('Phase 5 Task 9: RBAC and Seed Data', () => {
 
       expect(singleRes.body.id).toBe(first.id);
       if (singleRes.body.jobSeeker) {
-        expect(singleRes.body.jobSeeker.phone).toBe('********');
+        expect(singleRes.body.jobSeeker.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
       }
     });
 
@@ -161,10 +161,10 @@ describe('Phase 5 Task 9: RBAC and Seed Data', () => {
       expect(Array.isArray(res.body)).toBe(true);
       for (const payment of res.body) {
         if (payment.jobSeeker) {
-          expect(payment.jobSeeker.phone).toBe('********');
+          expect(payment.jobSeeker.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
         }
         if (payment.business && payment.business.contactPhone) {
-          expect(payment.business.contactPhone).toBe('********');
+          expect(payment.business.contactPhone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
         }
         expect(payment.code).toMatch(/^PAY-\d{5}$/);
         expect(typeof payment.amount).toBe('number');

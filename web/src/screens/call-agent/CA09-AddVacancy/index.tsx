@@ -547,10 +547,10 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
   const journey = useBusinessJourney(businessId);
   const onOwnerLink = journey.data?.coveredVacancyIds.includes(vacancy.id) === true;
   const [call, setCall] = useState({ note: '', showErrors: false });
-  const [request, setRequest] = useState<{ otpRequestId: string; sentToLast4: string; contactName: string | null; resendAt: number } | null>(null);
+  const [request, setRequest] = useState<{ otpRequestId: string; sentToLast4: string; sentToPhone?: string | null; contactName: string | null; resendAt: number } | null>(null);
   const [code, setCode] = useState('');
   const [confirmed, setConfirmed] = useState<string | null>(null);
-  const [linkSent, setLinkSent] = useState<{ expiresAt: string; sentToLast4: string } | null>(null);
+  const [linkSent, setLinkSent] = useState<{ expiresAt: string; sentToLast4: string; sentToPhone?: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   // 1 Dec (owner): below the legal minimum, the owner agrees on the call before the code confirms.
   const [acceptBelow, setAcceptBelow] = useState(false);
@@ -565,7 +565,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
   // Rev 211: the code goes on WhatsApp first; "Send by SMS" after 30 seconds.
   const sendCode = useMutation({
     mutationFn: (channel?: 'sms') =>
-      api.post<{ otpRequestId: string; sentToLast4: string; contactName: string | null; resendAvailableAt?: string }>(
+      api.post<{ otpRequestId: string; sentToLast4: string; sentToPhone?: string | null; contactName: string | null; resendAvailableAt?: string }>(
         `/vacancies/${vacancy.id}/confirmation/send-code`,
         { ...(request ? { otpRequestId: request.otpRequestId } : {}), ...(channel ? { channel } : {}) },
       ),
@@ -575,6 +575,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
       setRequest({
         otpRequestId: r.otpRequestId,
         sentToLast4: r.sentToLast4,
+        sentToPhone: r.sentToPhone ?? null,
         contactName: r.contactName,
         resendAt: r.resendAvailableAt ? new Date(r.resendAvailableAt).getTime() : clock().getTime() + 30_000,
       });
@@ -606,10 +607,10 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
     onError: (e) => setError(isApiError(e) || e instanceof Error ? e.message : t('error.server')),
   });
   // Rev 211: "Send on WhatsApp" (SMS as backup) or "Send by SMS".
-  const sendLink = (channel: SendChannel) => api.post<{ expiresAt: string; sentToLast4: string }>(`/vacancies/${vacancy.id}/confirmation-link`, { channel });
+  const sendLink = (channel: SendChannel) => api.post<{ expiresAt: string; sentToLast4: string; sentToPhone?: string | null }>(`/vacancies/${vacancy.id}/confirmation-link`, { channel });
   const afterLink = (r: unknown) => {
     setError(null);
-    setLinkSent(r as { expiresAt: string; sentToLast4: string });
+    setLinkSent(r as { expiresAt: string; sentToLast4: string; sentToPhone?: string | null });
   };
 
   return (
@@ -682,7 +683,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
               </div>
             ) : (
               <div className="sec">
-                <span className="sub">{t('reg.vac.codeSent', { name: request.contactName ?? t('reg.vac.theContact'), last4: request.sentToLast4 })}</span>
+                <span className="sub">{t('reg.vac.codeSent', { name: request.contactName ?? t('reg.vac.theContact'), last4: request.sentToPhone ?? `******${request.sentToLast4}` })}</span>
                 <div className="reg-actions">
                   <OtpInput value={code} onChange={setCode} label={t('reg.vac.codeLabel')} autoFocus onComplete={(c) => confirm.mutate(c)} disabled={confirm.isPending} invalid={Boolean(error)} />
                   <Button variant="primary" onClick={() => confirm.mutate(code)} loading={confirm.isPending} disabled={code.length !== 6}>
@@ -712,7 +713,7 @@ function ConfirmVacancy({ vacancy, businessId, businessName, canShowCandidates, 
             )}
             {linkSent && (
               <div className="ok" role="status" style={{ marginTop: 12 }}>
-                ✓ {t('reg.vac.linkSent', { last4: linkSent.sentToLast4, until: formatDateTimeIST(linkSent.expiresAt) })}
+                ✓ {t('reg.vac.linkSent', { last4: linkSent.sentToPhone ?? `******${linkSent.sentToLast4}`, until: formatDateTimeIST(linkSent.expiresAt) })}
               </div>
             )}
           </>

@@ -74,6 +74,8 @@ export interface CallSubject {
   code: string | null;
   name: string | null;
   last4: string | null;
+  /** The whole number (owner, 17 Dec 2026: staff see whole numbers), when the server gave it. */
+  number?: string | null;
 }
 
 /**

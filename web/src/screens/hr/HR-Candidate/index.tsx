@@ -121,7 +121,7 @@ export default function HrCandidate() {
       <TopBar
         eyebrow="HR"
         title={d?.name ?? 'Candidate'}
-        subtitle={d ? `${HIRING_ROLE_NAME[d.role] ?? d.role} · ${SOURCE_NAME[d.source] ?? d.source} · ${STAGE_NAME[d.stage] ?? d.stage}${d.phoneLast4 ? ` · phone ends ${d.phoneLast4}` : ''}${d.reasonCategory ? ` · ${REASON_NAME[d.reasonCategory]}` : ''}` : undefined}
+        subtitle={d ? `${HIRING_ROLE_NAME[d.role] ?? d.role} · ${SOURCE_NAME[d.source] ?? d.source} · ${STAGE_NAME[d.stage] ?? d.stage}${d.phone ? ` · ${d.phone}` : d.phoneLast4 ? ` · phone ends ${d.phoneLast4}` : ''}${d.reasonCategory ? ` · ${REASON_NAME[d.reasonCategory]}` : ''}` : undefined}
         back={{ to: to('HR-Candidates'), label: 'Candidates' }}
         showSearch={false}
       />

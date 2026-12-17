@@ -10,7 +10,7 @@ import { queryKeys } from '@/api/queryClient';
 import { errorCode, inShortText, type AgreementStatus, type BusinessJourney, type BusinessPage } from '@/api/endpoints';
 import { isApiError } from '@/api/errors';
 import { useOfflineQueue } from '@/device/offline-queue';
-import { formatTimeIst } from '@/lib/format';
+import { formatTimeIst , shownNumber } from '@/lib/format';
 import { routes } from '@/navigation/routes';
 import { finishLater, useSellingRoutes } from '@/navigation/useFlow';
 import { colors } from '@/theme';
@@ -127,9 +127,9 @@ function OwnerLink({ agreement: a, page: b, journey, businessId, linkFailed }: {
 
   const linkText =
     a.state === 'link_expired'
-      ? t('ol.linkExpired', { last4: a.sentToLast4 ?? '—' })
+      ? t('ol.linkExpired', { last4: shownNumber(a.sentToPhone, a.sentToLast4) || '—' })
       : a.linkSentAt
-        ? t('ol.linkSent', { last4: a.sentToLast4 ?? '—', time: formatTimeIst(a.linkSentAt) })
+        ? t('ol.linkSent', { last4: shownNumber(a.sentToPhone, a.sentToLast4) || '—', time: formatTimeIst(a.linkSentAt) })
         : t('ol.notSent');
   const linkOk = Boolean(a.linkSentAt) && a.state !== 'link_expired';
 
@@ -164,7 +164,7 @@ function OwnerLink({ agreement: a, page: b, journey, businessId, linkFailed }: {
       {!done ? (
         <>
           <SendLinkButtons
-            label={resend.isSuccess ? t('ol.resent', { last4: resend.data.sentToLast4 }) : t('ol.resend')}
+            label={resend.isSuccess ? t('ol.resent', { last4: shownNumber(resend.data.sentToPhone, resend.data.sentToLast4) }) : t('ol.resend')}
             disabled={cooling || resend.isPending}
             run={(channel) => resend.mutateAsync(channel)}
             onError={() => undefined}

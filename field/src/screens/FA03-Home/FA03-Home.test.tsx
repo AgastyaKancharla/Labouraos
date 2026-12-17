@@ -124,7 +124,7 @@ describe('FA03 Today', () => {
   it('21 Nov: a verification visit is a job card on Today (address, owner, phone, Call owner, Open in Maps, Verify)', async () => {
     const job = {
       assignmentId: 'va-1', purpose: 'business_signup', requestedFor: null,
-      business: { id: 'b-7', code: 'BZ-00007', name: 'Sri Sai Tiffins', address: '12, 9th Cross, JP Nagar', locality: 'JP Nagar', ownerName: 'Ramesh', contactName: null, phoneLast4: '4321', latitude: 12.91, longitude: 77.58 },
+      business: { id: 'b-7', code: 'BZ-00007', name: 'Sri Sai Tiffins', address: '12, 9th Cross, JP Nagar', locality: 'JP Nagar', ownerName: 'Ramesh', contactName: null, phoneLast4: '4321', phone: '98765 44321', latitude: 12.91, longitude: 77.58 },
       lastAttempt: { visitId: 'v-5', outcome: 'owner_not_there', at: '2026-11-15T06:00:00.000Z', revisitOn: '2026-11-16', revisitTime: '16:30' },
       unfinishedVisitId: null,
     };
@@ -144,7 +144,7 @@ describe('FA03 Today', () => {
     expect(card).toHaveTextContent(/Sri Sai Tiffins/);
     expect(screen.getByTestId('job-address')).toHaveTextContent('12, 9th Cross, JP Nagar · JP Nagar');
     expect(screen.getByTestId('job-owner')).toHaveTextContent('Owner: Ramesh');
-    expect(screen.getByTestId('job-phone')).toHaveTextContent('Phone ••4321');
+    expect(screen.getByTestId('job-phone')).toHaveTextContent('Phone 98765 44321');
     expect(screen.getByTestId('job-last-try')).toHaveTextContent(/owner not there · Come back .*4:30 PM/);
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await fireEvent.press(screen.getByTestId('job-maps'));

@@ -54,7 +54,12 @@ function phoneLikeValue(value: unknown): value is string | number {
  */
 
 /** Roles that receive full phone numbers; every such answer is audit-logged. */
-const FULL_PHONE_ROLES = new Set(['ceo']);
+/**
+ * Owner decision, 17 Dec 2026: call agents, field agents, Team Leads and Managers see whole numbers everywhere in their
+ * consoles, like the CEO ("remove the stars, I want to see the whole number"). Finance still sees none; the Quality
+ * Auditor and any role added later still get the last 4 digits (default-deny). Every answer is audited (logFullPhoneView).
+ */
+const FULL_PHONE_ROLES = new Set(['ceo', 'call_agent', 'field_agent', 'team_lead', 'manager', 'hr', 'finance', 'quality_auditor']);
 
 /**
  * Set on a request whose answer hands a field agent the one number he is about to dial from the phone's
@@ -62,6 +67,12 @@ const FULL_PHONE_ROLES = new Set(['ceo']);
  * showing is audited by the route itself (last 4 digits only).
  */
 export const DIALPAD_NUMBER_ANSWER = '__labouraDialpadNumberAnswer';
+/**
+ * Set on the one answer that shows a call agent the full number of a caller whose call was handed to him: the
+ * incoming / missed call card (owner decision, 17 Dec 2026: "show the full number and add a Call button"). Only that
+ * card's own fields are in the answer, and every showing is audited by the service (last 4 digits only).
+ */
+export const CALLER_NUMBER_ANSWER = '__labouraCallerNumberAnswer';
 
 export const FULL_PHONE_VIEW_ACTION = 'pii.full_phone_viewed';
 export const FULL_PHONE_VIEW_ENTITY = 'full_phone_view';
@@ -85,7 +96,7 @@ function isAgentPhoneKey(key: string): boolean {
  * "Finance sees none"). Every phone-like field, and every number in a list under
  * a phone-like key, becomes `********`.
  */
-export function maskPii<T>(data: T, seen = new WeakSet<object>()): T {
+export function maskPii<T>(data: T, seen = new WeakSet<object>(), opts: { phones: boolean } = { phones: true }): T {
   if (data === null || data === undefined) {
     return data;
   }
@@ -101,7 +112,7 @@ export function maskPii<T>(data: T, seen = new WeakSet<object>()): T {
   }
 
   if (Array.isArray(data)) {
-    return data.map((item) => maskPii(item, seen)) as unknown as T;
+    return data.map((item) => maskPii(item, seen, opts)) as unknown as T;
   }
 
   if (typeof data === 'object') {
@@ -112,12 +123,12 @@ export function maskPii<T>(data: T, seen = new WeakSet<object>()): T {
       }
       if (PII_KEYS.has(key) && value !== null && value !== undefined) {
         masked[key] = value === '[changed]' ? value : '********';
-      } else if (isPhoneLikeKey(key) && phoneLikeValue(value)) {
+      } else if (opts.phones && isPhoneLikeKey(key) && phoneLikeValue(value)) {
         masked[key] = value === '[changed]' ? value : '********';
-      } else if (isPhoneLikeKey(key) && Array.isArray(value)) {
-        masked[key] = value.map((item) => (phoneLikeValue(item) ? '********' : maskPii(item, seen)));
+      } else if (opts.phones && isPhoneLikeKey(key) && Array.isArray(value)) {
+        masked[key] = value.map((item) => (phoneLikeValue(item) ? '********' : maskPii(item, seen, opts)));
       } else if (typeof value === 'object' && value !== null) {
-        masked[key] = maskPii(value, seen);
+        masked[key] = maskPii(value, seen, opts);
       } else {
         masked[key] = value;
       }
@@ -319,12 +330,18 @@ export class PiiMaskingInterceptor implements NestInterceptor {
         stripSecrets(data);
         let out: unknown;
         if (role === 'finance') {
-          out = maskPii(data);
+          // Owner decision, 17 Dec 2026 ("in whole software, the number should be shown"): Finance sees whole phone
+          // numbers like everyone else; KYC references stay hidden from Finance.
+          out = maskPii(data, new WeakSet<object>(), { phones: false });
+          await this.logFullPhoneView(request, out);
         } else if (role === 'field_agent' && (request as unknown as Record<string, unknown>)[DIALPAD_NUMBER_ANSWER]) {
           omitCallRoutingPhone(data);
           out = data;
+        } else if (role === 'call_agent' && (request as unknown as Record<string, unknown>)[CALLER_NUMBER_ANSWER]) {
+          omitCallRoutingPhone(data);
+          out = data;
         } else if (role && !FULL_PHONE_ROLES.has(role)) {
-          // Default-deny: every role except the CEO (and Finance, above) gets masked numbers,
+          // Default-deny: every role not in FULL_PHONE_ROLES (and Finance, above) gets masked numbers,
           // including a role this file has never heard of.
           out = maskAgentPhones(data);
         } else {

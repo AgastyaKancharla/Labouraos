@@ -25,6 +25,7 @@ export interface HrCandidateRow {
   track?: string | null;
   reasonCategory: string | null;
   phoneLast4: string | null;
+  phone?: string | null;
   consentGiven: boolean;
   deleteAfter: string | null;
   joinedStaffId: string | null;

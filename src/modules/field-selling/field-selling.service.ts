@@ -21,6 +21,7 @@ import { recordStatusChange } from '../../common/status-history/status-history.h
 import { getCalendarPartsInTimezone, localCalendarToUtc } from '../../common/time/period-boundary';
 import { formatINR } from '../../common/money/money';
 import { normaliseIndianMobile, phoneLast4 } from '../../common/phone/indian-mobile';
+import { shownNumber } from '../../common/phone/shown-number';
 import { ConsentClock } from '../consent/consent-clock';
 import { PricingService } from '../pricing/pricing.service';
 import { CallService } from '../call/call.service';
@@ -547,6 +548,7 @@ export class FieldSellingService {
     return {
       otpRequestId: result.requestId,
       sentToLast4: phoneLast4(contact.phone),
+      sentToPhone: shownNumber(contact.phone),
       contactName: contact.name,
       contactRole: contact.role,
       resendAvailableAt: result.resendAvailableAt,

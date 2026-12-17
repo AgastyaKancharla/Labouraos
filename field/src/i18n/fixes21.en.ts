@@ -12,7 +12,7 @@ export const fixes21En = {
   'job.openMaps': 'Open in Maps',
   'job.owner': 'Owner: {name}',
   'job.contact': 'Contact: {name}',
-  'job.phone': 'Phone ••{last4}',
+  'job.phone': 'Phone {last4}',
   'job.noAddress': 'No address saved',
   'job.calling': 'Calling… your phone rings first, then the owner.',
   'job.lastTry': 'Last try {date}: owner not there',

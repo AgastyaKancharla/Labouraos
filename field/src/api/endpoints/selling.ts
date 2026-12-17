@@ -66,6 +66,7 @@ export interface VacancyRow {
   contactName: string | null;
   contactRole: string | null;
   contactPhoneLast4: string;
+  contactPhone?: string | null;
 }
 
 export interface BusinessDetail {
@@ -87,6 +88,7 @@ export interface BusinessDetail {
   contactName: string | null;
   contactRole: string | null;
   contactPhoneLast4: string;
+  contactPhone?: string | null;
   contactLanguage: string | null;
   vacancies: VacancyRow[];
 }
@@ -227,6 +229,7 @@ export interface InterviewView {
     contactName: string | null;
     contactRole: string | null;
     contactPhoneLast4: string;
+    contactPhone?: string | null;
   };
   vacancy: {
     id: string;
@@ -395,6 +398,8 @@ export interface ProofCheckAnswer {
 export interface OtpSent {
   otpRequestId: string;
   sentToLast4: string;
+  /** The whole number (owner, 17 Dec 2026). */
+  sentToPhone?: string | null;
   contactName: string | null;
   contactRole?: string | null;
   resendAvailableAt?: string;
@@ -494,7 +499,7 @@ export const sellingApi = (api: ApiClient) => ({
   checkNumberProof: (phone: string, purpose: string) =>
     api.post<{ whatsapp: ProofCheckAnswer; call: ProofCheckAnswer }>('/number-proof/check', { phone, purpose }),
   vacancyLink: (vacancyId: string, channel?: 'whatsapp' | 'sms') =>
-    api.post<{ expiresAt: string; sentToLast4: string; sentBy?: 'whatsapp' | 'sms' | null }>(`/vacancies/${enc(vacancyId)}/confirmation-link`, channel ? { channel } : undefined),
+    api.post<{ expiresAt: string; sentToLast4: string; sentToPhone?: string | null; sentBy?: 'whatsapp' | 'sms' | null }>(`/vacancies/${enc(vacancyId)}/confirmation-link`, channel ? { channel } : undefined),
   /** With a business, each trade's legal minimum is the one for that business's zone (rev 193); else Zone 1's. */
   trades: (businessId?: string) => api.get<Trade[]>('/trades', businessId ? { query: { businessId } } : undefined),
   vacancy: (id: string) =>

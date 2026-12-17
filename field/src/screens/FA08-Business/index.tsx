@@ -10,7 +10,7 @@ import { isApiError } from '@/api/errors';
 import { errorCode, type BusinessNextStep, type BusinessPage, type HistoryEntry } from '@/api/endpoints';
 import { useOfflineQueue } from '@/device/offline-queue';
 import { businessTypeLabel } from '@/lib/businessTypes';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
+import { formatDayIst, formatTimeIst , shownNumber } from '@/lib/format';
 import { pageRoutes, routes } from '@/navigation/routes';
 import { useSellingRoutes } from '@/navigation/useFlow';
 import { colors } from '@/theme';
@@ -104,7 +104,7 @@ function Page({ b }: { b: BusinessPage }) {
       {b.contact?.phoneLast4 ? (
         <ListRow
           title={t('biz.contact')}
-          subtitle={[b.contact.name, b.contact.role ? t(roleKey(b.contact.role)) : null, `******${b.contact.phoneLast4}`].filter(Boolean).join(' · ')}
+          subtitle={[b.contact.name, b.contact.role ? t(roleKey(b.contact.role)) : null, shownNumber(b.contact.phone, b.contact.phoneLast4)].filter(Boolean).join(' · ')}
           leading={<IconTile icon="phone" accent="green" size={34} />}
           testID="fa08-contact"
           last
@@ -309,7 +309,7 @@ function Checklist({ b }: { b: BusinessPage }) {
           a.state === 'signed' && a.newerVersion
             ? t('biz.check.agreementNewer')
             : a.state !== 'signed' && a.linkSentAt
-              ? t('fa07b.linkSent', { last4: a.sentToLast4 ?? '—', time: formatTimeIst(a.linkSentAt) })
+              ? t('fa07b.linkSent', { last4: shownNumber(a.sentToPhone, a.sentToLast4) || '—', time: formatTimeIst(a.linkSentAt) })
               : undefined
         }
         leading={<IconTile icon={a.state === 'signed' ? 'check' : 'document'} accent={a.state === 'signed' ? 'green' : 'orange'} size={30} />}
@@ -320,7 +320,7 @@ function Checklist({ b }: { b: BusinessPage }) {
       {b.actions.resendAgreement ? (
         <>
           <SendLinkButtons
-            label={resend.isSuccess ? t('fa07b.resent', { last4: resend.data.sentToLast4 }) : t('fa07b.resend')}
+            label={resend.isSuccess ? t('fa07b.resent', { last4: shownNumber(resend.data.sentToPhone, resend.data.sentToLast4) }) : t('fa07b.resend')}
             disabled={resend.isSuccess || a.canResend === false || resend.isPending}
             run={(channel) => resend.mutateAsync(channel)}
             onError={() => undefined}

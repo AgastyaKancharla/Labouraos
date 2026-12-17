@@ -23,6 +23,7 @@ import { IncomingCallWatcher } from "../screens/call-agent/_lib/IncomingCallWatc
 import { AttendanceProvider } from "../attendance/AttendanceProvider";
 import { CallTabRedirect } from "../phone/CallTabRedirect";
 import { BrowserPhone } from "../phone/BrowserPhone";
+import { TeleCmiPresence } from "../phone/TeleCmiPresence";
 import { StatusBanner } from "../attendance/StatusBanner";
 import { StatusMenu } from "../attendance/StatusMenu";
 import type { PortalKey } from "../portals";
@@ -460,12 +461,15 @@ export function AppShell({
   else if (portal.family === "console")
     body = (
       <AttendanceProvider audience="agent">
+        {/* Inside attendance and the phone: keeps the agent's TeleCMI status (online / break / offline) in step (17 Dec 2026). */}
+        <TeleCmiPresence />
         <ConsoleShell portal={portal}>{children}</ConsoleShell>
       </AttendanceProvider>
     );
   else if (OFFICE_ATTENDANCE_PORTALS.includes(portal.key))
     body = (
       <AttendanceProvider audience="office">
+        <TeleCmiPresence />
         <PortalShell portal={portal}>{children}</PortalShell>
       </AttendanceProvider>
     );

@@ -3,11 +3,11 @@ import { AttendanceClock } from '../attendance/attendance-clock';
 import { onShiftAt } from '../attendance/staff-shift';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { LiveEventsService } from '../../common/live/live-events.service';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { AttendanceService } from '../attendance/attendance.service';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { isIndianMobile, nationalMobileDigits } from '../../common/phone/indian-mobile';
 import { fewestOpen, openItemCounts } from './call-agent-load';
+import { shownNumber } from '../../common/phone/shown-number';
 
 export type CallerType = 'job_seeker' | 'business' | 'referral';
 
@@ -242,7 +242,7 @@ export class InboundCallRouter {
       subjectId: caller?.id ?? null,
       code: caller?.code ?? null,
       name: caller?.name ?? null,
-      maskedPhone: maskPhoneLast4(callerPhone),
+      maskedPhone: shownNumber(callerPhone),
     });
     return { staffId, caller };
   }

@@ -5,7 +5,6 @@ import * as bcrypt from 'bcrypt';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 
 describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
   let app: INestApplication;
@@ -107,7 +106,7 @@ describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
     await app.close();
   });
 
-  it('masks phone number when finance reads business list (GET /businesses)', async () => {
+  it('shows the whole phone number when finance reads business list (GET /businesses)', async () => {
     const res = await request(app.getHttpServer())
       .get('/businesses')
       .set('Authorization', `Bearer ${financeToken}`)
@@ -116,23 +115,23 @@ describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
     expect(Array.isArray(res.body)).toBe(true);
     const target = res.body.find((b: { id: string }) => b.id === testBusinessId);
     expect(target).toBeDefined();
-    expect(target.phone).toBe('********');
+    expect(target.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
     expect(target.name).toBe('Sensitive Business Corp');
     expect(target.code).toBeDefined();
   });
 
-  it('masks phone number when finance reads a specific business (GET /businesses/:id)', async () => {
+  it('shows the whole phone number when finance reads a specific business (GET /businesses/:id)', async () => {
     const res = await request(app.getHttpServer())
       .get(`/businesses/${testBusinessId}`)
       .set('Authorization', `Bearer ${financeToken}`)
       .expect(200);
 
     expect(res.body.id).toBe(testBusinessId);
-    expect(res.body.phone).toBe('********');
+    expect(res.body.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
     expect(res.body.name).toBe('Sensitive Business Corp');
   });
 
-  it('masks nested business phone when finance reads vacancies (GET /vacancies and GET /vacancies/:id)', async () => {
+  it('shows the whole nested business phone when finance reads vacancies (GET /vacancies and GET /vacancies/:id)', async () => {
     // List
     const listRes = await request(app.getHttpServer())
       .get('/vacancies')
@@ -141,7 +140,7 @@ describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
 
     const targetVac = listRes.body.find((v: { id: string }) => v.id === testVacancyId);
     expect(targetVac).toBeDefined();
-    expect(targetVac.business.phone).toBe('********');
+    expect(targetVac.business.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
 
     // Single item
     const singleRes = await request(app.getHttpServer())
@@ -150,27 +149,23 @@ describe('Phase 4 Task 6: RBAC PII Masking and Seed Verification', () => {
       .expect(200);
 
     expect(singleRes.body.id).toBe(testVacancyId);
-    expect(singleRes.body.business.phone).toBe('********');
+    expect(singleRes.body.business.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
   });
 
   // Only the CEO sees full numbers (Master Guide, People and roles); this
   // replaced the earlier "manager sees the full number" check.
-  it('manager and field agent see only the last 4 digits of the business number', async () => {
+  it('owner decision 17 Dec 2026: a Manager and a field agent see the whole business number', async () => {
+    const fullPhone = `96${timestamp.toString().slice(-8)}1`;
     const mgrRes = await request(app.getHttpServer())
       .get(`/businesses/${testBusinessId}`)
       .set('Authorization', `Bearer ${managerToken}`)
       .expect(200);
-
-    expect(mgrRes.body.phone).toBe(maskPhoneLast4(`96${timestamp.toString().slice(-8)}1`));
-    expect(mgrRes.body.phone).not.toMatch(/^96/);
+    expect(mgrRes.body.phone).toContain(fullPhone);
 
     const faRes = await request(app.getHttpServer())
       .get(`/businesses/${testBusinessId}`)
       .set('Authorization', `Bearer ${fieldAgentToken}`)
       .expect(200);
-
-    const fullPhone = `96${timestamp.toString().slice(-8)}1`;
-    expect(faRes.body.phone).toBe(maskPhoneLast4(fullPhone));
-    expect(faRes.body.phone).not.toMatch(/^96/);
+    expect(faRes.body.phone).toContain(fullPhone);
   });
 });

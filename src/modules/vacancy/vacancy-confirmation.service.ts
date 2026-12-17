@@ -26,6 +26,7 @@ import { notificationLink } from '../notification/notification.constants';
 import { VACANCY_PENDING_TL_CHECK, vacancyCheckReasons } from './vacancy-tl-check';
 import { linkTargetPhone, noCodeGateOn, noCodeProofOn } from '../../common/number-proof';
 import { normaliseIndianMobile } from '../../common/phone/indian-mobile';
+import { shownNumber } from '../../common/phone/shown-number';
 import { pageGateAnswerBody, PageGateService, PageRequestContext, TickProof } from '../../common/page-gate/page-gate.service';
 import { RECORDED_CALL_NOTE_MAX_LENGTH, RECORDED_CALL_NOTE_MIN_LENGTH, callCoversEdit, vacancyDetailsHash } from './vacancy-recorded-call';
 
@@ -291,6 +292,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     return {
       otpRequestId: result.requestId,
       sentToLast4: last4(contact.phone),
+      sentToPhone: shownNumber(contact.phone),
       contactName: contact.name,
       resendAvailableAt: result.resendAvailableAt,
       resendsLeft: result.resendsLeft,
@@ -448,6 +450,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
     return {
       otpRequestId: result.requestId,
       sentToLast4: last4(contact.phone),
+      sentToPhone: shownNumber(contact.phone),
       contactName: contact.name,
       vacancyIds: rows.map((r) => r.id),
       resendAvailableAt: result.resendAvailableAt,
@@ -556,7 +559,7 @@ export class VacancyConfirmationService implements OnApplicationBootstrap {
       changedFields: ['confirmationLink'],
       city: vacancy.city,
     });
-    return { success: true, expiresAt, sentToLast4: last4(linkPhone), sentBy: sent.channel };
+    return { success: true, expiresAt, sentToLast4: last4(linkPhone), sentToPhone: shownNumber(linkPhone), sentBy: sent.channel };
   }
 
   /** The number a vacancy link goes to: the contact's phone (off), or their WhatsApp number when set (NO_CODE_PROOF=on). */

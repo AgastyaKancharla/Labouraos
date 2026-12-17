@@ -401,8 +401,9 @@ describe('Phase 11 Gate End-to-End Proof', () => {
       .set('Authorization', `Bearer ${caToken}`)
       .expect(200);
 
-    expect(seekerProfileRes.body.phone).toMatch(/^\*{6}\d{4}$/);
-    expect(JSON.stringify(seekerProfileRes.body)).not.toContain(testPhoneDigits);
+    // Owner, 17 Dec 2026: call agents see whole numbers (audited).
+    expect(seekerProfileRes.body.phone).toMatch(/^\+?\d{10,12}$/);
+    expect(JSON.stringify(seekerProfileRes.body)).toContain(testPhoneDigits);
 
     // Agent fetches call history for subject
     const callHistoryRes = await request(app.getHttpServer())

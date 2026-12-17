@@ -36,13 +36,19 @@ describe('Incoming call (CA17)', () => {
 });
 
 describe('Unknown caller (CA17b)', () => {
-  it('offers the right registration with the call attached', async () => {
-    mockApi({
-      'GET /call-work/incoming/t2': { callbackTaskId: 't2', status: 'assigned', ringingSince: '2026-11-11T05:59:40Z', maskedPhone: '******4418', known: false, caller: null },
+  it('a missed call (nobody on the line) shows the full number, when they called and Call back; registration keeps the call attached', async () => {
+    const api = mockApi({
+      'GET /call-work/incoming/t2': { callbackTaskId: 't2', status: 'assigned', ringingSince: '2026-11-11T05:59:40Z', maskedPhone: '******4418', phone: '98765 44418', known: false, caller: null },
+      'POST /call-tab/missed/t2/call': { known: false, callRecordId: 'c9' },
     });
     signInAs('call_agent');
     renderScreen(<UnknownCaller />, { portal: 'call-agent', path: '/call-agent/incoming/unknown?task=t2', now: NOW });
-    expect(await screen.findByText(/on call 00:20 from \*\*\*\*\*\*4418/)).toBeInTheDocument();
+    expect(await screen.findByTestId('missed-call-banner')).toHaveTextContent('Missed call from 98765 44418 · called');
+    expect(screen.queryByText(/on call/)).not.toBeInTheDocument();
+    // The browser phone is not connected in this test: Call back says so and places nothing (it would ring nobody).
+    await userEvent.click(screen.getByRole('button', { name: 'Call back' }));
+    expect(await screen.findByText(/The phone is not ready yet/)).toBeInTheDocument();
+    expect(api.calls('POST /call-tab/missed/t2/call')).toHaveLength(0);
     expect(screen.getByRole('link', { name: 'Looking for work → job seeker' })).toHaveAttribute('href', '/call-agent/register/job-seeker?incomingCall=t2');
     expect(screen.getByRole('link', { name: 'Needs staff → business' })).toHaveAttribute('href', '/call-agent/register/business?incomingCall=t2');
   });

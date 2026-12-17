@@ -9,6 +9,7 @@ import { teleCmiAgentMap } from '../telephony/telecmi';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { LeadCallActor, LeadCallService } from './lead-call.service';
 import { WhatsAppInboxClock } from './whatsapp-inbox.clock';
+import { shownNumber } from '../../common/phone/shown-number';
 
 /** The 10 digits of a stored calling phone (same rule as the TELECMI_AGENTS map). */
 const tenDigits = (phone: string): string => phone.replace(/\D/g, '').slice(-10);
@@ -72,29 +73,37 @@ export class CallTabService {
     const ids = (type: string) => [...new Set(rows.filter((r) => r.subjectType === type && r.subjectId).map((r) => r.subjectId as string))];
     const pick = async (model: 'jobSeeker' | 'business' | 'referral', type: string) => {
       const found = ids(type);
-      if (found.length === 0) return new Map<string, { name: string; code: string }>();
-      const people = await (this.prisma[model] as unknown as { findMany(args: unknown): Promise<{ id: string; name: string; code: string }[]> }).findMany({
+      if (found.length === 0) return new Map<string, { name: string; code: string; phone: string | null }>();
+      const people = await (this.prisma[model] as unknown as { findMany(args: unknown): Promise<{ id: string; name: string; code: string; phone: string | null }[]> }).findMany({
         where: { id: { in: found } },
-        select: { id: true, name: true, code: true },
+        select: { id: true, name: true, code: true, phone: true },
       });
-      return new Map(people.map((p) => [p.id, { name: p.name, code: p.code }]));
+      return new Map(people.map((p) => [p.id, { name: p.name, code: p.code, phone: p.phone }]));
     };
     const [seekers, businesses, partners] = await Promise.all([
       pick('jobSeeker', 'job_seeker'),
       pick('business', 'business'),
       pick('referral', 'referral'),
     ]);
-    const lookup: Record<string, Map<string, { name: string; code: string }>> = { job_seeker: seekers, business: businesses, referral: partners };
+    const lookup: Record<string, Map<string, { name: string; code: string; phone: string | null }>> = { job_seeker: seekers, business: businesses, referral: partners };
     const calls = await Promise.all(rows.map(async (r) => {
       const who = r.subjectType && r.subjectId ? lookup[r.subjectType]?.get(r.subjectId) ?? null : null;
       const inbound = r.direction === 'inbound';
       const noRecord = !(r.subjectType && r.subjectId);
       const kept = Boolean(r.dialledPhoneEncrypted);
+      let keptNumber: string | null = null;
+      if (r.dialledPhoneEncrypted) {
+        try {
+          keptNumber = decryptDialledNumber(r.dialledPhoneEncrypted);
+        } catch {
+          keptNumber = null;
+        }
+      }
       // A number kept on a call with no person: it may belong to a record through its WhatsApp number (or was registered since).
       let found: Awaited<ReturnType<LeadCallService['personOnNumber']>> = null;
       if (noRecord && r.dialledPhoneEncrypted) {
         try {
-          found = await this.leadCalls.personOnNumber(decryptDialledNumber(r.dialledPhoneEncrypted));
+          found = keptNumber ? await this.leadCalls.personOnNumber(keptNumber) : null;
         } catch {
           found = null;
         }
@@ -113,8 +122,9 @@ export class CallTabService {
         name: who?.name ?? found?.name ?? null,
         personCode: who?.code ?? found?.code ?? null,
         outcome: r.agentOutcome,
-        // Only the last 4 digits of a number with no record. Never the number.
         last4: noRecord && !found ? r.dialledPhoneLast4 : null,
+        // Owner, 17 Dec 2026: the whole number (the masking interceptor cuts it for roles that may not see it).
+        phone: who?.phone ? shownNumber(who.phone) : keptNumber ? shownNumber(keptNumber) : null,
         // "Call again" works for a person on a record (through the record) and for a new number the server kept.
         canRedial: noRecord && !found ? kept : true,
         canRegister: noRecord && kept && !found,
@@ -145,6 +155,7 @@ export class CallTabService {
         personCode: caller?.code ?? m.jobSeeker?.code ?? null,
         outcome: null as string | null,
         last4: name ? null : phoneLast4(m.phone) || null,
+        phone: shownNumber(m.phone),
         canRedial: true,
         canRegister: !name,
         hasRecording: false,

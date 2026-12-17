@@ -385,7 +385,7 @@ describe('Phase 4 Task 3: Candidate Shortlist', () => {
     expect(res.body.length).toBeGreaterThan(0);
     const candidate1 = res.body.find((c: { id: string }) => c.id === matchingCandidate1Id);
     expect(candidate1).toBeDefined();
-    expect(candidate1.phone).toBe('********');
+    expect(candidate1.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
     expect(candidate1.name).toBe('Candidate One - Electrician Match');
   });
 

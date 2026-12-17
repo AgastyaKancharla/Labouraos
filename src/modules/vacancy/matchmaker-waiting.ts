@@ -1,8 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { MATCHMAKER_FOLLOW_UP_KINDS } from '../follow-up/follow-up.constants';
 import { resultChaseFrom } from './interview-result-chase';
+import { shownNumber } from '../../common/phone/shown-number';
 
 /**
  * The matchmaker's lists (owner decision 12 Dec 2026), read from the interview and placement tables:
@@ -132,7 +132,7 @@ export async function interviewsToday(prisma: PrismaService, now: Date, day: { s
     businessId: r.business.id,
     businessCode: r.business.code,
     businessName: r.business.name,
-    ownerPhoneMasked: maskPhoneLast4(r.business.phone),
+    ownerPhoneMasked: shownNumber(r.business.phone),
     candidateName: r.jobSeeker.name,
     candidateCode: r.jobSeeker.code,
     jobTitle: r.vacancy.roleTitle?.trim() || r.vacancy.tradeSkill,
@@ -165,7 +165,7 @@ export async function resultsWaiting(prisma: PrismaService, now: Date, scope: Pe
       businessId: r.business.id,
       businessCode: r.business.code,
       businessName: r.business.name,
-      ownerPhoneMasked: maskPhoneLast4(r.business.phone),
+      ownerPhoneMasked: shownNumber(r.business.phone),
       candidateName: r.jobSeeker.name,
       candidateCode: r.jobSeeker.code,
       jobTitle: r.vacancy.roleTitle?.trim() || r.vacancy.tradeSkill,
@@ -214,7 +214,7 @@ export async function feeUnpaid(prisma: PrismaService, now: Date, scope: PersonS
       businessId: r.business.id,
       businessCode: r.business.code,
       businessName: r.business.name,
-      ownerPhoneMasked: maskPhoneLast4(r.business.phone),
+      ownerPhoneMasked: shownNumber(r.business.phone),
       candidateName: r.jobSeeker.name,
       candidateCode: r.jobSeeker.code,
       selectedAt: selectedAt.toISOString(),

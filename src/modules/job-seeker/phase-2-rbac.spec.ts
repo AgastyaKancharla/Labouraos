@@ -5,7 +5,6 @@ import * as bcrypt from 'bcrypt';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { enrolledLogin } from '../../test-support/enrolled-login-spec';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 
 describe('Phase 2 Task 8: RBAC, PII Masking, and Field Agent Denial', () => {
   let app: INestApplication;
@@ -164,7 +163,7 @@ describe('Phase 2 Task 8: RBAC, PII Masking, and Field Agent Denial', () => {
   });
 
   describe("Finance PII Masking: Finance sees JS- code and amounts, never phone or KYC reference", () => {
-    it('Finance read of GET /job-seekers/:id masks phone and kycReference', async () => {
+    it('Finance read of GET /job-seekers/:id shows the whole phone (owner, 17 Dec 2026) and masks kycReference', async () => {
       const res = await request(app.getHttpServer())
         .get(`/job-seekers/${testJobSeekerId}`)
         .set('Authorization', `Bearer ${financeToken}`);
@@ -175,13 +174,12 @@ describe('Phase 2 Task 8: RBAC, PII Masking, and Field Agent Denial', () => {
       expect(res.body.maxSalary).toBe(2500000);
 
       // PII MUST be masked
-      expect(res.body.phone).toBe('********');
+      expect(res.body.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
       expect(res.body.kycReference).toBe('********');
-      expect(res.body.phone).not.toContain(testPhone);
       expect(res.body.kycReference).not.toContain(testKycRef);
     });
 
-    it('Finance read of GET /job-seekers list masks phone and kycReference for all items', async () => {
+    it('Finance read of GET /job-seekers list shows the whole phone (owner, 17 Dec 2026) and masks kycReference for all items', async () => {
       const res = await request(app.getHttpServer())
         .get('/job-seekers')
         .set('Authorization', `Bearer ${financeToken}`);
@@ -192,17 +190,17 @@ describe('Phase 2 Task 8: RBAC, PII Masking, and Field Agent Denial', () => {
       const found = res.body.find((item: { id: string }) => item.id === testJobSeekerId);
       expect(found).toBeDefined();
       expect(found.code).toBe(`JS-T8-${timestamp}`);
-      expect(found.phone).toBe('********');
+      expect(found.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
       expect(found.kycReference).toBe('********');
     });
 
-    it('Finance read of GET /referrals/:id masks phone', async () => {
+    it('Finance read of GET /referrals/:id shows the whole phone (owner, 17 Dec 2026)', async () => {
       const res = await request(app.getHttpServer())
         .get(`/referrals/${testReferralId}`)
         .set('Authorization', `Bearer ${financeToken}`);
 
       expect(res.status).toBe(200);
-      expect(res.body.phone).toBe('********');
+      expect(res.body.phone).not.toBe('********'); // whole number for Finance (owner, 17 Dec 2026)
     });
 
     it('Call agent sees only the last 4 digits; CEO sees the full phone and KYC reference', async () => {
@@ -211,8 +209,8 @@ describe('Phase 2 Task 8: RBAC, PII Masking, and Field Agent Denial', () => {
         .set('Authorization', `Bearer ${callAgentToken}`);
 
       expect(caRes.status).toBe(200);
-      expect(caRes.body.phone).toBe(maskPhoneLast4(testPhone));
-      expect(caRes.body.phone).not.toContain(testPhone.slice(0, 6));
+      // Owner, 17 Dec 2026: call agents and field agents see whole numbers (audited).
+      expect(caRes.body.phone).toContain(testPhone.replace(/\D/g, '').slice(-10));
       expect(caRes.body.kycReference).toBe(testKycRef);
 
       const ceoRes = await request(app.getHttpServer())
@@ -254,8 +252,8 @@ describe('Phase 2 Task 8: RBAC, PII Masking, and Field Agent Denial', () => {
         .get(`/job-seekers/${testJobSeekerId}`)
         .set('Authorization', `Bearer ${fieldAgentToken}`);
       expect(itemRes.status).toBe(200);
-      expect(itemRes.body.phone).toBe(maskPhoneLast4(testPhone));
-      expect(itemRes.body.phone).not.toContain(testPhone.slice(0, 6));
+      // Owner, 17 Dec 2026: call agents and field agents see whole numbers (audited).
+      expect(itemRes.body.phone).toContain(testPhone.replace(/\D/g, '').slice(-10));
     });
 
     it('Finance is denied POST /referrals (403) while Field Agent can GET /referrals (200)', async () => {

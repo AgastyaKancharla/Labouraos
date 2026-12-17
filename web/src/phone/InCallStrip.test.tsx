@@ -219,7 +219,7 @@ describe('the in-call strip on the phone bar', () => {
     phone.fire('inComingCall');
     expect((await screen.findByTestId('phone-who')).textContent).toContain('Unknown caller ••4321');
     expect(document.body.textContent).not.toMatch(/\d{5,}/);
-    expect(latestPhone!.callContext).toEqual({ direction: 'inbound', callRecordId: null, callbackTaskId: 'task-77', startedAt: null, subject: { type: null, code: null, name: null, last4: '4321' } });
+    expect(latestPhone!.callContext).toEqual({ direction: 'inbound', callRecordId: null, callbackTaskId: 'task-77', startedAt: null, subject: { type: null, code: null, name: null, last4: '4321', number: null } });
   });
 
   it('a known incoming caller: the context holds the code, the name and the last 4 digits, and Book interview opens his screen', async () => {
@@ -228,7 +228,7 @@ describe('the in-call strip on the phone bar', () => {
     phone.fire('inComingCall');
     phone.fire('answered');
     await screen.findByTestId('quick-actions');
-    expect(latestPhone!.callContext?.subject).toEqual({ type: 'job_seeker', code: 'JS-00012', name: 'Asha Rao', last4: '4321' });
+    expect(latestPhone!.callContext?.subject).toEqual({ type: 'job_seeker', code: 'JS-00012', name: 'Asha Rao', last4: '4321', number: null });
     expect(latestPhone!.callContext?.direction).toBe('inbound');
     expect(latestPhone!.callContext?.startedAt).not.toBeNull();
     expect(hrefs()).toContain('/call-agent/interviews/book?person=JS-00012');

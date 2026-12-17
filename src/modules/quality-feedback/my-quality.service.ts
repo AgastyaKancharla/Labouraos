@@ -1,3 +1,4 @@
+import { shownNumber } from '../../common/phone/shown-number';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../../common/audit/audit.service';
@@ -164,9 +165,10 @@ export class MyQualityService {
     return out;
   }
 
-  private async phoneLast4s(calls: Array<{ subjectType: string | null; subjectId: string | null }>): Promise<Map<string, string | null>> {
+  private async phoneLast4s(calls: Array<{ subjectType: string | null; subjectId: string | null }>, whole = false): Promise<Map<string, string | null>> {
     const out = new Map<string, string | null>();
     const last4 = (phone: string | null | undefined) => {
+      if (whole) return phone ?? null;
       const digits = (phone ?? '').replace(/\D/g, '');
       return digits.length >= 4 ? digits.slice(-4) : null;
     };
@@ -335,6 +337,7 @@ export class MyQualityService {
     ]);
     const labels = await this.subjectLabels([call]);
     const phones = await this.phoneLast4s([call]);
+    const fullPhones = await this.phoneLast4s([call], true);
     const authors = await this.auditorNames(notes.map((n) => n.authorStaffId));
     const type = this.typeOf(audit, auditor ?? undefined);
     const answers = audit.formVersion === 2 && audit.answers && typeof audit.answers === 'object' && !Array.isArray(audit.answers) ? (audit.answers as Record<string, Answer>) : null;
@@ -404,6 +407,7 @@ export class MyQualityService {
         callType: call.subjectType,
         with: labels.get(`${call.subjectType}:${call.subjectId}`) ?? null,
         phoneLast4: phones.get(`${call.subjectType}:${call.subjectId}`) ?? null,
+        phone: fullPhones.get(`${call.subjectType}:${call.subjectId}`) ? shownNumber(fullPhones.get(`${call.subjectType}:${call.subjectId}`)) : null,
         durationSec: call.durationSec,
         outcome: call.agentOutcome,
         /** His own note on the call, with any phone number hidden. */

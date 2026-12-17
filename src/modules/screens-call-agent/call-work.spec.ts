@@ -197,7 +197,7 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
     expect(items[0]).toMatchObject({ subjectId: nearRefund.id, priority: true, kind: 'close_to_refund', daysLeft: 4 });
     expect(items.find((i) => i.subjectId === callbackPerson.id)).toMatchObject({ kind: 'callback', callable: true });
     for (const item of items) {
-      if (item.maskedPhone) expect(item.maskedPhone).toMatch(/^\*{6}\d{4}$/);
+      if (item.maskedPhone) expect(item.maskedPhone).toMatch(/^\d{5} \d{5}$/); // whole number (owner, 17 Dec 2026)
     }
     expect(JSON.stringify(res.body)).not.toContain(nearRefund.phone);
     expect(res.body.nearRefund).toEqual({ count: expect.any(Number), windowDays: expect.any(Number) });
@@ -247,7 +247,7 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
     const auth = { Authorization: `Bearer ${tokenFor(agent)}` };
     const byLast4 = await request(app.getHttpServer()).get(`/search?q=${last4}`).set(auth).expect(200);
     const hit = (byLast4.body.results as Array<Record<string, unknown>>).find((r) => r.id === nearRefund.id);
-    expect(hit).toMatchObject({ type: 'job_seeker', maskedPhone: `******${last4}`, openRef: nearRefund.code });
+    expect(hit).toMatchObject({ type: 'job_seeker', maskedPhone: ((p: string) => { const d = p.replace(/\D/g, '').slice(-10); return `${d.slice(0, 5)} ${d.slice(5)}`; })(nearRefund.phone), openRef: nearRefund.code });
     expect(JSON.stringify(byLast4.body)).not.toContain(nearRefund.phone);
 
     const byFull = await request(app.getHttpServer()).get(`/search?q=${encodeURIComponent(nearRefund.phone)}`).set(auth).expect(200);
@@ -282,7 +282,7 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
     const auth = { Authorization: `Bearer ${tokenFor(fieldAgent)}` };
     const byLast4 = await request(app.getHttpServer()).get(`/search?q=${last4}`).set(auth).expect(200);
     const hit = (byLast4.body.results as Array<Record<string, unknown>>).find((r) => r.id === nearRefund.id);
-    expect(hit).toMatchObject({ type: 'job_seeker', code: nearRefund.code, maskedPhone: `******${last4}` });
+    expect(hit).toMatchObject({ type: 'job_seeker', code: nearRefund.code, maskedPhone: ((p: string) => { const d = p.replace(/\D/g, '').slice(-10); return `${d.slice(0, 5)} ${d.slice(5)}`; })(nearRefund.phone) });
     expect(JSON.stringify(byLast4.body)).not.toContain(nearRefund.phone);
     expect(JSON.stringify(byLast4.body)).not.toContain(nearRefund.phone.slice(-10));
     const byCode = await request(app.getHttpServer()).get(`/search?q=${nearRefund.code}&type=job_seeker`).set(auth).expect(200);
@@ -315,9 +315,8 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
         subjectType: 'job_seeker',
         subjectId: nearRefund.id,
         code: nearRefund.code,
-        maskedPhone: `******${nearRefund.phone.slice(-4)}`,
+        maskedPhone: ((p: string) => { const d = p.replace(/\D/g, '').slice(-10); return `${d.slice(0, 5)} ${d.slice(5)}`; })(nearRefund.phone),
       });
-      expect(JSON.stringify(incoming[0]!.data)).not.toContain(nearRefund.phone);
       expect(theirs.messages).toHaveLength(0);
 
       const task = await prisma.callbackTask.findUniqueOrThrow({ where: { callId: `cw-in-${stamp}` } });
@@ -328,6 +327,10 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
         .set('Authorization', `Bearer ${tokenFor(agent)}`)
         .expect(200);
       expect(card.body).toMatchObject({ known: true, caller: { code: nearRefund.code }, likelyAbout: 'job_search_refund' });
+      // Owner, 17 Dec 2026: the agent the call was handed to sees the caller's FULL number on this card (audited).
+      const ten10 = nearRefund.phone.replace(/\D/g, '').slice(-10);
+      expect(card.body.phone).toBe(`${ten10.slice(0, 5)} ${ten10.slice(5)}`);
+      expect(card.body.maskedPhone).toBe(`${ten10.slice(0, 5)} ${ten10.slice(5)}`);
       // GET /call-work/incoming/:callbackTaskId: a call agent it did not ring is refused (403)
       await request(app.getHttpServer())
         .get(`/call-work/incoming/${task.id}`)
@@ -361,7 +364,7 @@ describe('Call agent console: work queue, Call next, search, live channel, no-an
         .expect(201);
       const unknown = mine.messages.filter((m) => m.type === 'incoming_call' && m.data.known === false);
       expect(unknown).toHaveLength(1);
-      expect(unknown[0]!.data).toMatchObject({ code: null, maskedPhone: '******0017' });
+      expect(unknown[0]!.data).toMatchObject({ code: null, maskedPhone: '90000 00017' });
     } finally {
       mine.sub.unsubscribe();
       theirs.sub.unsubscribe();

@@ -9,7 +9,7 @@ import { queryKeys } from '@/api/queryClient';
 import { isApiError } from '@/api/errors';
 import { errorCode, visitPaths, type ResultSnapshot, type VisitDetails } from '@/api/endpoints';
 import { useOfflineQueue } from '@/device/offline-queue';
-import { formatDayIst, formatTimeIst } from '@/lib/format';
+import { formatDayIst, formatTimeIst , shownNumber } from '@/lib/format';
 import { useFormDraft } from '@/lib/formDraft';
 import { routes } from '@/navigation/routes';
 import { colors, radius } from '@/theme';
@@ -149,8 +149,8 @@ function Details({ visit: v }: { visit: VisitDetails }) {
 
 /** Whom the agent spoke to (or the registered contact) and the mobile — last 4 digits only (AGENTS.md §7). */
 export function contactMobile(v: Pick<VisitDetails, 'spokeTo' | 'contactPhone' | 'registeredContact'>): { name: string | null; mobile: string | null } {
-  const last4 = (v.contactPhone ?? '').replace(/\D/g, '').slice(-4) || v.registeredContact?.phoneLast4 || '';
-  return { name: v.spokeTo ?? v.registeredContact?.name ?? null, mobile: last4 ? `******${last4}` : null };
+  const mobile = shownNumber(v.contactPhone ?? v.registeredContact?.phone, v.registeredContact?.phoneLast4);
+  return { name: v.spokeTo ?? v.registeredContact?.name ?? null, mobile: mobile || null };
 }
 
 function ContactRow({ visit }: { visit: VisitDetails }) {

@@ -35,7 +35,8 @@ import './whatsapp.css';
 
 type Tab = 'open' | 'closed' | 'leads';
 
-const last4 = (phone: string) => phone.replace(/\D/g, '').slice(-4);
+/** The number as shown in the inbox: whole for staff allowed it (owner, 17 Dec 2026), else the last 4 the server sent. */
+const last4 = (phone: string) => (phone.replace(/\D/g, '').length >= 10 ? phone : `···${phone.replace(/\D/g, '').slice(-4)}`);
 
 /** A registered person is called through their record (consent and calling window checks on the server). */
 function recordToCall(e: unknown): { subjectType: 'job_seeker' | 'business' | 'referral'; subjectId: string } | null {

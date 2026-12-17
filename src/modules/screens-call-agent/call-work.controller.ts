@@ -5,6 +5,7 @@ import { JwtPayload } from '../../common/auth/jwt-payload.interface';
 import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { ALL_STAFF_ROLES } from '../../common/rbac/rbac.types';
+import { CALLER_NUMBER_ANSWER } from '../../common/rbac/pii-masking.interceptor';
 import { CallWorkService } from './call-work.service';
 import { MatchmakerService, MarkChasingBody } from './matchmaker.service';
 import { CallPeopleService } from './call-people.service';
@@ -130,6 +131,8 @@ export class CallWorkController {
   @Get('incoming/:callbackTaskId')
   @RequireRoles('call_agent')
   incoming(@Req() req: AuthedRequest, @Param('callbackTaskId') id: string) {
+    // The caller's full number is shown on this card only (owner, 17 Dec 2026), audited in the service.
+    (req as unknown as Record<string, unknown>)[CALLER_NUMBER_ANSWER] = true;
     return this.work.incoming(req.user, id);
   }
 

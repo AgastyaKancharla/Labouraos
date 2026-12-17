@@ -3,6 +3,7 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { calculateHaversineDistanceMeters } from '../../common/geo/geo.util';
 import { phoneLast4 } from '../../common/phone/indian-mobile';
+import { shownNumber } from '../../common/phone/shown-number';
 import { decryptCallRoutingPhone } from '../staff/call-routing-key';
 import { isVerificationVisitPurpose, VERIFICATION_VISIT_PURPOSES } from '../business/business.constants';
 import { REPEAT_BUSINESS_ANSWERS, FOLLOW_UP_ANSWERS, JOINING_DATE_ANSWERS, TIME_CHANGE_ANSWERS, isRepeatBusinessKind } from '../follow-up/follow-up.constants';
@@ -58,6 +59,7 @@ export interface VerificationJobCard {
     ownerName: string | null;
     contactName: string | null;
     phoneLast4: string;
+    phone: string;
     latitude: number | null;
     longitude: number | null;
   };
@@ -122,6 +124,7 @@ export class FieldWorkExtrasService {
           ownerName: a.business.ownerName,
           contactName: a.business.additionalContactName,
           phoneLast4: phoneLast4(a.business.phone),
+          phone: shownNumber(a.business.phone),
           latitude: a.business.latitude,
           longitude: a.business.longitude,
         },
@@ -267,11 +270,11 @@ export class FieldWorkExtrasService {
       business: business
         ? {
             id: business.id, code: business.code, name: business.name, locality: business.locality,
-            contactName: business.additionalContactName ?? business.ownerName, phoneLast4: phoneLast4(business.phone),
+            contactName: business.additionalContactName ?? business.ownerName, phoneLast4: phoneLast4(business.phone), phone: shownNumber(business.phone),
             mine: business.accountAgentId === actor.sub,
           }
         : null,
-      jobSeeker: seeker ? { id: seeker.id, code: seeker.code, firstName: seeker.name.trim().split(/\s+/)[0] ?? '', phoneLast4: phoneLast4(seeker.phone) } : null,
+      jobSeeker: seeker ? { id: seeker.id, code: seeker.code, firstName: seeker.name.trim().split(/\s+/)[0] ?? '', phoneLast4: phoneLast4(seeker.phone), phone: shownNumber(seeker.phone) } : null,
     };
   }
 

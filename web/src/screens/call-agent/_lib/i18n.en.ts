@@ -490,7 +490,12 @@ export const callAgentEn = {
   'ca.unk.business': 'Needs staff → business',
   'ca.unk.partner': 'Wants to refer → partner',
   'ca.unk.search': 'Calling from another number → search',
-  'ca.unk.note': 'The mobile number is filled in for you; it still needs an OTP to verify.',
+  'ca.unk.note': 'The mobile number is filled in for you.',
+  'ca.unk.missed': 'Missed call from {phone} · called {time}',
+  'ca.unk.callBack': 'Call back',
+  'ca.unk.callBackHint': 'The call goes through the Laboura number and is recorded.',
+  'ca.unk.notReady': 'The phone is not ready yet. Wait for "Phone ready" at the bottom left, then call.',
+  'ca.unk.callFailed': 'The call could not be placed.',
 
   'ca.pop.incoming': 'Incoming call · {name}',
   'ca.pop.unknown': 'Incoming call · new number',
