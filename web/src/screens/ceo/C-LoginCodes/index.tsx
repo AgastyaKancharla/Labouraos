@@ -20,6 +20,7 @@ import { NewTempPasswordButton, PasswordResetHistory, PendingResetCards, usePend
 import { useT } from '../../../i18n/I18nProvider';
 import { roleLabel } from '../_kit/format';
 import { NoCodeSignIns } from '../../../auth/NoCodeSignIns';
+import { closeShownCode, keepShownCode, useShownCodes, withShownCodes } from '../../shared/shownCodes';
 
 /** Login codes — design C-LoginCodes.dc.html. The same requests Managers and Team Leads see for their people. */
 interface Pending {
@@ -45,6 +46,7 @@ export default function LoginCodes() {
   const [period, setPeriod] = useState<Period>(() => periodFor('today', now));
   const range = periodToUtcRange(period);
   const pending = useQuery({ queryKey: ['login-codes', 'pending'], queryFn: () => api.get<Pending[]>('/login-codes/pending'), refetchInterval: 10_000 });
+  const shownCodes = useShownCodes<Pending>();
   const access = useQuery({ queryKey: ['ceo', 'access', range], queryFn: () => api.get<Access>('/ceo/access', { query: range }), refetchInterval: 30_000 });
   const a = access.data;
 
@@ -74,13 +76,13 @@ export default function LoginCodes() {
       <PendingResetCards />
       {pending.error ? (
         <ErrorState error={pending.error} onRetry={() => void pending.refetch()} />
-      ) : pending.data && pending.data.length === 0 && !resets.data?.length ? (
+      ) : pending.data && withShownCodes(pending.data, shownCodes).length === 0 && !resets.data?.length ? (
         <Card>
           <EmptyState title="Nobody is waiting for a login code right now." />
         </Card>
       ) : (
         <div className="two-col">
-          {(pending.data ?? []).map((p) => (
+          {withShownCodes(pending.data, shownCodes).map((p) => (
             <RequestCard key={p.id} request={p} />
           ))}
         </div>
@@ -158,13 +160,13 @@ export default function LoginCodes() {
 
 function RequestCard({ request }: { request: Pending }) {
   const t = useT();
-  const [code, setCode] = useState<string | null>(null);
+  const code = useShownCodes<Pending>().find((s) => s.request.id === request.id)?.code ?? null;
   const toast = useToast();
   const qc = useQueryClient();
   const reveal = useMutation({
     mutationFn: () => api.post<{ code: string }>(`/login-codes/${request.id}/reveal`),
     onSuccess: (res) => {
-      setCode(res.code);
+      keepShownCode(request, res.code);
       void qc.invalidateQueries({ queryKey: ['ceo', 'access'] });
     },
     onError: (e) => toast.error(e instanceof ApiError ? e.message : 'Could not show the code. Try again.'),
@@ -188,7 +190,12 @@ function RequestCard({ request }: { request: Pending }) {
           </div>
           {pretty ? (
             <div style={{ marginTop: 12 }}>
-              <div className="ceo-sub">Read this out over the phone</div>
+              <div className="ceo-sub lb-code-head">
+                Read this out over the phone
+                <button type="button" className="lb-code-close" aria-label="Close the code" title="Close" onClick={() => closeShownCode(request.id)}>
+                ×
+              </button>
+              </div>
               <div className="ceo-code-big" aria-live="polite">
                 {pretty}
               </div>
