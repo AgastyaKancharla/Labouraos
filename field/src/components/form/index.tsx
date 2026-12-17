@@ -53,7 +53,13 @@ export function SelectField<V extends string>({
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const current = choices.find((c) => c.value === value);
+  const shown = matchChoices(choices, query);
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
   return (
     <View style={styles.field}>
       <FieldLabel label={label} required={required} />
@@ -70,15 +76,16 @@ export function SelectField<V extends string>({
         <Text style={styles.caret}>▾</Text>
       </Pressable>
       <Hint error={error} hint={hint} testID={testID} />
-      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
-        {choices.map((choice) => (
+      <Sheet open={open} onClose={close} title={label} search={choices.length > SEARCH_FROM ? { query, onChange: setQuery, testID: testID ? `${testID}-search` : undefined } : undefined}>
+        {shown.length === 0 ? <Text variant="muted">{t('form.noMatch')}</Text> : null}
+        {shown.map((choice) => (
           <Pressable
             key={choice.value}
             accessibilityRole="menuitem"
             accessibilityState={{ selected: choice.value === value }}
             onPress={() => {
               onChange(choice.value);
-              setOpen(false);
+              close();
             }}
             style={[styles.option, choice.value === value && styles.optionOn]}
             testID={testID ? `${testID}-option-${choice.value}` : undefined}
@@ -91,7 +98,24 @@ export function SelectField<V extends string>({
   );
 }
 
-function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+/** Lists longer than this get a type-to-search box at the top of the sheet (owner, 17 Dec 2026). */
+export const SEARCH_FROM = 10;
+
+/** Choices whose label has every typed word (any order, any case). */
+export function matchChoices<C extends Choice>(choices: readonly C[], query: string): C[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [...choices];
+  return choices.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
+}
+
+function Sheet({ open, onClose, title, children, search }: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  /** Owner, 17 Dec 2026: "once they type 1-2 letters, the areas will pop up" — the list narrows as they type. */
+  search?: { query: string; onChange: (text: string) => void; testID?: string };
+}) {
   const { t } = useI18n();
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
@@ -102,6 +126,19 @@ function Sheet({ open, onClose, title, children }: { open: boolean; onClose: () 
           <Text variant="label" style={styles.sheetTitle}>
             {title}
           </Text>
+          {search ? (
+            <TextInput
+              value={search.query}
+              onChangeText={search.onChange}
+              placeholder={t('form.typeToSearch')}
+              accessibilityLabel={t('form.typeToSearch')}
+              autoFocus
+              autoCorrect={false}
+              autoCapitalize="none"
+              style={[styles.box, styles.sheetSearch]}
+              testID={search.testID}
+            />
+          ) : null}
           <ScrollView style={styles.sheetList} keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </View>
       </View>
@@ -287,8 +324,15 @@ export function ChipPicker({ label, values, choices, onChange, required, error, 
   addLabel: string;
   testID?: string;
 }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const left = choices.filter((c) => !values.includes(c.value));
+  const shown = matchChoices(left, query);
+  const close = () => {
+    setOpen(false);
+    setQuery('');
+  };
   return (
     <View style={styles.field}>
       <FieldLabel label={label} required={required} />
@@ -311,14 +355,15 @@ export function ChipPicker({ label, values, choices, onChange, required, error, 
         ) : null}
       </View>
       <Hint error={error} testID={testID} />
-      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
-        {left.map((choice) => (
+      <Sheet open={open} onClose={close} title={label} search={left.length > SEARCH_FROM ? { query, onChange: setQuery, testID: testID ? `${testID}-search` : undefined } : undefined}>
+        {shown.length === 0 ? <Text variant="muted">{t('form.noMatch')}</Text> : null}
+        {shown.map((choice) => (
           <Pressable
             key={choice.value}
             accessibilityRole="menuitem"
             onPress={() => {
               onChange([...values, choice.value]);
-              setOpen(false);
+              close();
             }}
             style={styles.option}
             testID={testID ? `${testID}-option-${choice.value}` : undefined}
@@ -632,6 +677,7 @@ const styles = StyleSheet.create({
   },
   sheetTitle: { marginBottom: 8 },
   sheetList: { flexGrow: 0 },
+  sheetSearch: { marginBottom: 8 },
   option: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: 12, borderRadius: radius.md },
   optionOn: { backgroundColor: colors.blue100 },
   optionTextOn: { color: colors.blue, fontFamily: fonts.body700 },
