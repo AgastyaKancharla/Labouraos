@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { sessionStore } from '../../auth/session';
 
 /**
  * Login codes a senior has tapped "Show code" for (owner, 17 Dec 2026: "it is there for 10-20 seconds and it goes …
@@ -20,6 +21,19 @@ function changed() {
   for (const listen of listeners) listen();
 }
 
+// Review on #464: a shown code belongs to the person who revealed it. When the signed-in person changes (or signs out)
+// in this tab, every shown code is dropped, so it never shows under another approver's scope.
+let shownFor: string | null = sessionStore.get()?.staff.id ?? null;
+sessionStore.subscribe(() => {
+  const now = sessionStore.get()?.staff.id ?? null;
+  if (now === shownFor) return;
+  shownFor = now;
+  if (shown.size) {
+    shown.clear();
+    changed();
+  }
+});
+
 function subscribe(listen: () => void) {
   listeners.add(listen);
   return () => listeners.delete(listen);
@@ -27,6 +41,7 @@ function subscribe(listen: () => void) {
 
 /** Keep a revealed code on screen until it expires or is closed. */
 export function keepShownCode<R extends { id: string; expiresAt: string }>(request: R, code: string) {
+  shownFor = sessionStore.get()?.staff.id ?? null;
   shown.set(request.id, { request, code });
   changed();
   // Gone when the code stops working. (A wrong device clock that already reads past the expiry keeps it until ×.)
@@ -56,4 +71,9 @@ export function clearShownCodes() {
   if (shown.size === 0) return;
   shown.clear();
   changed();
+}
+
+/** Tests: what is shown right now. */
+export function shownCodesNow() {
+  return snapshot;
 }
