@@ -225,6 +225,7 @@ describe('Manager pipeline lists and profiles', () => {
   it('owner decision 17 Dec 2026: a Manager sees whole numbers (audited), no longer the last 4', async () => {
     const seeker = (await get('mgrA', `/manager/job-seekers/${rec.sA}`).expect(200)).body;
     expect(seeker.phone).toMatch(/^\+?\d{10,12}$/);
+    expect(fullPhones(seeker)).toContain('$.phone');
   });
 
   it('CEO lists: each tile filter returns the tile’s rows, and "all" shows every vacancy', async () => {

@@ -5,7 +5,6 @@ import * as bcrypt from 'bcrypt';
 import * as request from 'supertest';
 import { AppModule } from '../../app.module';
 import { PrismaService } from '../../common/prisma/prisma.service';
-import { maskPhoneLast4 } from '../../common/rbac/pii-masking.interceptor';
 import { decryptCallRoutingPhone, getCallRoutingKey } from './call-routing-key';
 import { StaffService } from './staff.service';
 import { openAvailableDay } from '../../test-support/available-day';
