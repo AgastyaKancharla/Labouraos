@@ -1477,8 +1477,8 @@ function countedOnce(segments: AttendanceSegment[], now: Date): { segment: Atten
 }
 
 /**
- * When After-call work that began at `startedAt` ends: 1 minute, or 90 seconds after the
- * last "form still open" sign when that is later, but never more than 10 minutes after the call.
+ * When After-call work that began at `startedAt` ends: 1 minute (owner, 17 Dec 2026: always; a "form still open" sign
+ * can no longer keep it past AFTER_CALL_HOLD_MAX_MS, which is now the same 1 minute).
  * A sign from before this After-call work began belongs to an earlier call.
  */
 export function afterCallEndsAt(startedAt: Date, holdAt: Date | null | undefined): Date {
