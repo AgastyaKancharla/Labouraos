@@ -4,10 +4,10 @@ import { wantedTeleCmiStatus } from './TeleCmiPresence';
 const phone = (state: unknown) => ({ state }) as never;
 
 describe('TeleCMI status from the console (17 Dec 2026): company-number calls ring only agents TeleCMI holds as online', () => {
-  it('phone ready and Active, on a call or in after-call work: online', () => {
+  it('phone ready and Active, or on a call: online; after-call work is break, so no new call rings while he saves the outcome', () => {
     expect(wantedTeleCmiStatus(phone({ kind: 'ready' }), 'available')).toBe('online');
     expect(wantedTeleCmiStatus(phone({ kind: 'live', muted: false, held: false }), 'on_call')).toBe('online');
-    expect(wantedTeleCmiStatus(phone({ kind: 'ready' }), 'after_call_notes')).toBe('online');
+    expect(wantedTeleCmiStatus(phone({ kind: 'ready' }), 'after_call_notes')).toBe('break');
   });
   it('a break, lunch, meeting or training: break', () => {
     expect(wantedTeleCmiStatus(phone({ kind: 'ready' }), 'short_break')).toBe('break');

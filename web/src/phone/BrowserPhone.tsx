@@ -5,7 +5,6 @@ import { isNewVersionWaiting, subscribeNewVersionWaiting } from '../lib/staleBui
 import { clockText, type CallContext } from './phone';
 import { EndedCallNotice, QuickActions } from './QuickActions';
 import { PhoneProvider, usePhone, type PhoneEngineFactory } from './PhoneProvider';
-import { TeleCmiPresence } from './TeleCmiPresence';
 
 export type { PhoneEngine, PhoneEngineFactory } from './PhoneProvider';
 
@@ -26,7 +25,6 @@ export function BrowserPhone({
     <PhoneProvider engineFactory={engineFactory} displayName={displayName}>
       {children}
       <PhoneBar />
-      <TeleCmiPresence />
     </PhoneProvider>
   );
 }

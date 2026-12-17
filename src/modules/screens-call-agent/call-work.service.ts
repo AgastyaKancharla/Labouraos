@@ -6,7 +6,7 @@ import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-g
 import { agentViewerFor, businessForViewer } from '../business/business-agent-view';
 import { LIVE_REFUND_STATUSES, isCurrentGuaranteeRefund, latestPaidActivations } from '../../common/money/current-guarantee-refund';
 import { SEEKER_ENDED_STATUSES } from '../refund-priority/refund-priority.rules';
-import { ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { AuditService } from '../../common/audit/audit.service';
 import { callTestModeEnabled } from '../call/call-test-mode';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -1552,13 +1552,13 @@ export class CallWorkService {
       phone: shownNumber(task.phone),
       known: Boolean(caller),
     };
-    await this.audit
-      ?.log({
-        actorId: user.sub, action: 'pii.full_phone_viewed', entityType: 'CallbackTask', entityCode: task.id,
-        after: { last4: tenDigits(task.phone).slice(-4), screen: 'incoming_call_card' },
-        reason: 'Caller number shown to the agent the call was handed to (owner decision, 17 Dec 2026)',
-      })
-      .catch(() => undefined);
+    // Fail closed: the number is never shown unless its showing is recorded.
+    if (!this.audit) throw new ServiceUnavailableException('The call card could not be opened. Try again.');
+    await this.audit.log({
+      actorId: user.sub, action: 'pii.full_phone_viewed', entityType: 'CallbackTask', entityCode: task.id,
+      after: { last4: tenDigits(task.phone).slice(-4), screen: 'incoming_call_card' },
+      reason: 'Caller number shown to the agent the call was handed to (owner decision, 17 Dec 2026)',
+    });
     if (!caller) return { ...base, caller: null };
     const ctx = await this.context();
     const lastCall = await this.prisma.callRecord.findFirst({
