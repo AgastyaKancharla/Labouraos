@@ -6,7 +6,8 @@ import { PricingService } from '../pricing/pricing.service';
 import { NotificationService, NotificationDraft } from '../notification/notification.service';
 import { notificationLink } from '../notification/notification.constants';
 import { InboundCallRouter, tenDigits } from './inbound-call-router.service';
-import { clockMinutes, fewestOpen, istDayStartUtc, istMinute, onShiftCallAgents, openItemCounts, shiftOf } from './call-agent-load';
+import { activeCallAgents, clockMinutes, istDayStartUtc, istMinute, nextInTurn, onShiftCallAgents, openItemCounts, shiftOf } from './call-agent-load';
+import { LiveEventsService } from '../../common/live/live-events.service';
 
 /** Team Lead bell when a missed call waits longer than this for its first call back (21 Nov fixes). */
 export const MISSED_CALL_TL_BELL_MINUTES = 15;
@@ -56,6 +57,7 @@ export class MissedCallAssigner {
     private readonly router: InboundCallRouter,
     private readonly notifications: NotificationService,
     @Optional() private readonly audit?: AuditService,
+    @Optional() private readonly live?: LiveEventsService,
   ) {}
 
   /**
@@ -103,7 +105,10 @@ export class MissedCallAssigner {
       take: BATCH,
     });
     if (unassigned.length === 0) return 0;
-    const onShift = await onShiftCallAgents(this.prisma, now, undefined, await this.pricing.current());
+    // Owner, 17 Dec 2026: handed out at once, in turn, among the call agents logged in now (not only inside their shift
+    // hours). With nobody logged in, still given in turn to an active call agent, so it waits on a list, never unowned.
+    const loggedIn = await onShiftCallAgents(this.prisma, now);
+    const onShift = loggedIn.length > 0 ? loggedIn : await activeCallAgents(this.prisma, now);
     if (onShift.length === 0) return 0;
     const counts = await openItemCounts(this.prisma, onShift, now);
     const last = await this.prisma.callbackTask.groupBy({
@@ -130,16 +135,18 @@ export class MissedCallAssigner {
         pick = { staffId: caller.ownerStaffId, reason: 'own_agent' };
       }
       if (!pick) {
-        const staffId = fewestOpen(onShift, counts, lastGiven);
-        if (staffId) pick = { staffId, reason: 'fewest_open' };
+        const staffId = nextInTurn(onShift, lastGiven);
+        if (staffId) pick = { staffId, reason: loggedIn.length > 0 ? 'in_turn' : 'in_turn_nobody_logged_in' };
       }
       if (!pick) continue;
+      // One millisecond apart within a batch, so the turn order holds (A, B, C, A, B), here and at the next hand-out (review).
+      const givenAt = new Date(now.getTime() + given);
       const moved = await this.prisma.callbackTask.updateMany({
         where: { id: task.id, status: 'pending', assignedToStaffId: null },
         data: {
           assignedToStaffId: pick.staffId,
           status: 'assigned',
-          assignedAt: now,
+          assignedAt: givenAt,
           assignmentReason: pick.reason,
           jobSeekerId: caller?.type === 'job_seeker' && !task.jobSeekerId ? caller.id : undefined,
           callerName: caller?.type === 'job_seeker' && !task.jobSeekerId ? caller.name : undefined,
@@ -148,8 +155,10 @@ export class MissedCallAssigner {
       if (moved.count !== 1) continue;
       given += 1;
       handed.push({ callbackTaskId: task.id, to: pick.staffId, reason: pick.reason });
+      // The agent's screen updates by itself (owner, 17 Dec 2026: "someone called and it should be updated here").
+      this.live?.publish(pick.staffId, 'work_assigned', { kind: 'missed_call' });
       counts.set(pick.staffId, (counts.get(pick.staffId) ?? 0) + 1);
-      lastGiven.set(pick.staffId, now);
+      lastGiven.set(pick.staffId, givenAt);
     }
     if (given) {
       this.logger.log(`Missed calls handed out: ${given}`);
@@ -160,7 +169,7 @@ export class MissedCallAssigner {
         entityType: 'callback_task',
         entityCode: `sweep-${now.toISOString()}`,
         after: { count: given, items: handed.slice(0, 200) },
-        reason: 'Missed calls handed out by the software (own agent on shift, else fewest open items)',
+        reason: 'Missed calls handed out by the software (same caller, own agent logged in, else in turn)',
       });
     }
     return given;

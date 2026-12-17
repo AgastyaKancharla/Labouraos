@@ -15,18 +15,15 @@ import { NOT_IN_START_OF_DAY } from '../attendance/attendance.constants';
  *      The own agent is skipped only when they are no longer an active call agent
  *      (left, deactivated, locked: the new agent takes over by itself) or are on a
  *      leave day (that item goes to another agent; ownership is unchanged).
- *   2. Otherwise the call agent on shift with the fewest open conversations and
- *      referral leads; ties go to whoever was given one least recently, then by
- *      staff code.
- *   3. Nobody on shift and no own agent: the active call agent (not on leave)
- *      with the fewest open items anyway; unassigned only when there is no
- *      active call agent at all.
+ *   2. Otherwise IN TURN (owner, 17 Dec 2026) among the call agents logged in now:
+ *      whoever was given one longest ago goes next (agent 1, 2, 3 ... then 1
+ *      again); ties by staff code. Open items do not count.
+ *   3. Nobody logged in and no own agent: in turn among the active call agents
+ *      (not on leave); unassigned only when there is no active call agent at all.
  *
- * "On shift" is the same as for sign-up help calls and missed calls: the agent's
- * attendance day is open today and is not a leave day, and now is inside the
- * agent's own shift (src/modules/attendance/staff-shift.ts; the company shift for
- * someone without one). An owner account (no attendance) counts while it is
- * signed in.
+ * "Logged in" (onShift below): the agent's attendance day is open today (signed
+ * in, not logged out) and is not a leave day, whatever the shift hours (owner,
+ * 17 Dec 2026). An owner account (no attendance) counts while it is signed in.
  */
 export interface LeadAgent {
   id: string;
@@ -47,7 +44,7 @@ export type LeadAssignmentReason = 'own_agent' | 'fair_share' | 'fair_share_off_
 export const OWNER_ESCALATION_SECONDS = 2 * 60 * 60;
 
 function fairShareOrder(a: LeadAgent, b: LeadAgent): number {
-  if (a.openItems !== b.openItems) return a.openItems - b.openItems;
+  // In turn (owner, 17 Dec 2026): agent 1, agent 2, agent 3 ... then back to agent 1. Open items no longer count.
   const at = a.lastAssignedAt?.getTime() ?? 0;
   const bt = b.lastAssignedAt?.getTime() ?? 0;
   if (at !== bt) return at - bt;
@@ -139,7 +136,8 @@ export async function loadLeadAgents(prisma: PrismaService, now: Date, policy: S
     id: s.id,
     code: s.code,
     teamLeadId: s.teamLeadId,
-    onShift: owners.has(s.id) ? signedIn.has(s.id) : onDay.has(s.id) && onShiftAt(now, shiftFor(s, policy)),
+    // Logged in today (not logged out), whatever the shift hours (owner, 17 Dec 2026).
+    onShift: owners.has(s.id) ? signedIn.has(s.id) : onDay.has(s.id),
     openItems: open.get(s.id) ?? 0,
     lastAssignedAt: last.get(s.id) ?? null,
     onLeave: onLeave.has(s.id),

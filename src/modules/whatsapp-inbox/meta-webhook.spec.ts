@@ -118,27 +118,29 @@ describe('Who gets a WhatsApp conversation or a partner lead (owner keeps the co
     expect(pickLeadAgent([agent('r', false, 4), agent('b', true, 0)], ['gone', 'r'])).toEqual({ staffId: 'r', reason: 'own_agent' });
   });
 
-  it('an owner who has left or is deactivated (not in the candidates) hands over to fair share on shift', () => {
-    expect(pickLeadAgent([agent('b', true, 3), agent('c', true, 1)], ['gone'])).toEqual({ staffId: 'c', reason: 'fair_share' });
+  it('an owner who has left or is deactivated (not in the candidates) hands over in turn among the logged-in agents', () => {
+    expect(pickLeadAgent([agent('b', true, 3, '2026-12-02T05:00:00Z'), agent('c', true, 1, '2026-12-02T06:00:00Z')], ['gone'])).toEqual({ staffId: 'b', reason: 'fair_share' });
   });
 
-  it('an owner on a leave day: that item goes to the on-shift agent with the fewest open items', () => {
-    expect(pickLeadAgent([agent('a', false, 0, null, true), agent('b', true, 3), agent('c', true, 1)], ['a'])).toEqual({ staffId: 'c', reason: 'fair_share' });
+  it('an owner on a leave day: that item goes in turn to a logged-in agent', () => {
+    expect(pickLeadAgent([agent('a', false, 0, null, true), agent('b', true, 3, '2026-12-02T06:00:00Z'), agent('c', true, 1, '2026-12-02T05:00:00Z')], ['a'])).toEqual({ staffId: 'c', reason: 'fair_share' });
   });
 
-  it('otherwise the on-shift agent with the fewest open items, then the one given one least recently, then by code', () => {
-    expect(pickLeadAgent([agent('b', true, 3), agent('c', true, 1)], [])).toEqual({ staffId: 'c', reason: 'fair_share' });
+  it('otherwise in turn (owner, 17 Dec 2026): the logged-in agent given one longest ago, then by code; open items do not count', () => {
+    expect(pickLeadAgent([agent('b', true, 0, '2026-12-02T05:00:00Z'), agent('c', true, 9, '2026-12-02T04:00:00Z')], [])).toEqual({ staffId: 'c', reason: 'fair_share' });
     expect(pickLeadAgent([agent('b', true, 1, '2026-12-02T05:00:00Z'), agent('c', true, 1, '2026-12-02T04:00:00Z')], [])).toEqual({ staffId: 'c', reason: 'fair_share' });
     expect(pickLeadAgent([agent('d', true, 0), agent('c', true, 0)], [null, undefined])).toEqual({ staffId: 'c', reason: 'fair_share' });
+    // Never given one goes first.
+    expect(pickLeadAgent([agent('b', true, 0, '2026-12-02T05:00:00Z'), agent('e', true, 5)], [])).toEqual({ staffId: 'e', reason: 'fair_share' });
   });
 
-  it('an item moved by the older 2-hour rule ignores the owner (fair share only)', () => {
-    expect(pickLeadAgent([agent('a', true, 0), agent('c', true, 1)], ['a'], { skipOwner: true })).toEqual({ staffId: 'a', reason: 'fair_share' });
-    expect(pickLeadAgent([agent('a', true, 9), agent('c', true, 1)], ['a'], { skipOwner: true })).toEqual({ staffId: 'c', reason: 'fair_share' });
+  it('an item moved by the older 2-hour rule ignores the owner (in turn only)', () => {
+    expect(pickLeadAgent([agent('a', true, 0, '2026-12-02T04:00:00Z'), agent('c', true, 1, '2026-12-02T05:00:00Z')], ['a'], { skipOwner: true })).toEqual({ staffId: 'a', reason: 'fair_share' });
+    expect(pickLeadAgent([agent('a', true, 9, '2026-12-02T06:00:00Z'), agent('c', true, 1, '2026-12-02T05:00:00Z')], ['a'], { skipOwner: true })).toEqual({ staffId: 'c', reason: 'fair_share' });
   });
 
-  it('nobody on shift and no owner: the active agent with the fewest open items anyway (not unassigned)', () => {
-    expect(pickLeadAgent([agent('a', false, 5), agent('b', false, 2)], [])).toEqual({ staffId: 'b', reason: 'fair_share_off_shift' });
+  it('nobody logged in and no owner: in turn among the active agents anyway (not unassigned)', () => {
+    expect(pickLeadAgent([agent('a', false, 5, '2026-12-02T06:00:00Z'), agent('b', false, 2, '2026-12-02T05:00:00Z')], [])).toEqual({ staffId: 'b', reason: 'fair_share_off_shift' });
     // Agents on a leave day are last choice.
     expect(pickLeadAgent([agent('a', false, 0, null, true), agent('b', false, 4)], [])).toEqual({ staffId: 'b', reason: 'fair_share_off_shift' });
     expect(pickLeadAgent([agent('a', false, 0, null, true)], [])).toEqual({ staffId: 'a', reason: 'fair_share_off_shift' });
@@ -157,8 +159,8 @@ describe('The next free agent helper and the 2-hour limit', () => {
     id, code: `CA-${id}`, teamLeadId: null, onShift, openItems, lastAssignedAt: null, onLeave,
   });
 
-  it('is the on-shift agent with the fewest open items, never the holder, never off shift or on leave', () => {
-    expect(pickNextFreeAgent([agent('a', true, 0), agent('b', true, 4), agent('c', true, 2), agent('d', false, 0), agent('e', true, 0, true)], 'a')?.id).toBe('c');
+  it('is the next logged-in agent in turn (then by code), never the holder, never off shift or on leave', () => {
+    expect(pickNextFreeAgent([agent('a', true, 0), agent('b', true, 4), agent('c', true, 2), agent('d', false, 0), agent('e', true, 0, true)], 'a')?.id).toBe('b');
   });
 
   it('is nobody when nobody else is on shift', () => {

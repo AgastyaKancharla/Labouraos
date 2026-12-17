@@ -48,6 +48,7 @@ import {
   TELECMI_VENDOR,
 } from '../telephony/telecmi';
 import { InboundCallRouter, tenDigits } from '../telephony/inbound-call-router.service';
+import { MissedCallAssigner } from '../telephony/missed-call-assigner.service';
 import { MissedCallMessageService } from '../message/missed-call-message.service';
 import { getCalendarPartsInTimezone } from '../../common/time/period-boundary';
 import { EditPolicyService, EditActor } from '../../common/edit-policy/edit-policy.service';
@@ -94,6 +95,8 @@ export class CallService {
     @Optional() private readonly inboundRouter?: InboundCallRouter,
     // 16 Dec 2026: the WhatsApp message to a caller whose call was missed (MessageModule); optional only for specs built by hand.
     @Optional() private readonly missedCallMessage?: MissedCallMessageService,
+    // 17 Dec 2026: a missed call is handed to an agent at once, not at the next sweep.
+    @Optional() private readonly missedCallAssigner?: MissedCallAssigner,
   ) {
     this.team = new OwnTeam(prisma);
   }
@@ -216,6 +219,7 @@ export class CallService {
       const result = await this.telephony.handleInboundCall({ callId: report.callId, callerPhone: report.callerPhone, timestamp: report.at });
       // Only the first report made the callback task: a repeated report sends nothing (it never throws either).
       if (!result.isDuplicate) await this.missedCallMessage?.onMissedCall(result.callbackTaskId);
+      if (!result.isDuplicate) await this.handOutNow();
       return { callbackTaskId: result.callbackTaskId, duplicate: result.isDuplicate };
     }
     if (report.event.direction === 'inbound') return this.recordTeleCmiInbound(report);
@@ -236,6 +240,15 @@ export class CallService {
       return { ignored: 'no matching TeleCMI call' };
     }
     return this.applyStatus({ ...report.event, provider: ours.provider, providerCallId: ours.providerCallId });
+  }
+
+  /** Hands out waiting missed calls at once (in turn). Never breaks saving the missed call. */
+  private async handOutNow(): Promise<void> {
+    try {
+      await this.missedCallAssigner?.assignWaiting(this.clock.now());
+    } catch (error) {
+      this.logger.warn(`Missed call not handed out at once (the sweep will): ${error instanceof Error ? error.message : 'unknown error'}`);
+    }
   }
 
   /** The staff member whose calling phone is set for this TeleCMI agent id in TELECMI_AGENTS (an active one first). */
