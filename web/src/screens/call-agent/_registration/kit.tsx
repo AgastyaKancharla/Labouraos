@@ -7,7 +7,7 @@ import { Button, ButtonLink } from '../../../components/Button';
 import { Modal } from '../../../components/Modal';
 import { Skeleton } from '../../../components/Skeleton';
 import { MobileField, OtpVerification, PincodeField, SelectField, TextField, useStaffOtp } from '../../../components/fields';
-import { filterOptions, SEARCHABLE_FROM } from '../../../components/fields/TextField';
+import { SEARCHABLE_FROM, SearchPopup } from '../../../components/fields/TextField';
 import { NumberProofBox, ProofGreen, type ProvedNumber } from '../../../components/fields/NumberProofBox';
 import type { ProofPurpose } from '../../../lib/api/numberProof';
 import { useT } from '../../../i18n/I18nProvider';
@@ -693,21 +693,11 @@ export function ChipPicker({
   error?: ReactNode;
 }) {
   const t = useT();
-  const [query, setQuery] = useState('');
   const allRemaining = options.filter((o) => !values.includes(o.value));
-  // Long lists (areas): a search box; one match left is added straight away (owner, 17 Dec 2026).
+  // Long lists (areas): type and the matches pop up; a click adds it (owner, 17 Dec 2026).
   const withSearch = allRemaining.length > SEARCHABLE_FROM;
-  const remaining = withSearch ? filterOptions(allRemaining, query, '') : allRemaining;
+  const remaining = allRemaining;
   const labelOf = (v: string) => options.find((o) => o.value === v)?.label ?? v;
-  // Typing only narrows the list (review: adding at the first unique prefix turned the rest of the word into a second
-  // area). Enter adds the first match; picking from the narrowed list adds that one.
-  const commit = () => {
-    const first = filterOptions(allRemaining, query, '')[0];
-    if (query.trim() && first && (max === undefined || values.length < max)) {
-      onChange([...values, first.value]);
-      setQuery('');
-    }
-  };
   return (
     <div className="fld" role="group" aria-label={typeof label === 'string' ? label : undefined}>
       <span className="reg-label">
@@ -724,21 +714,7 @@ export function ChipPicker({
           </span>
         ))}
         {withSearch && (max === undefined || values.length < max) && (
-          <input
-            type="search"
-            className="lb-select-search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                commit();
-              }
-            }}
-            placeholder={t('form.select.search')}
-            aria-label={t('form.select.search')}
-            autoComplete="off"
-          />
+          <SearchPopup options={allRemaining} onPick={(v) => onChange([...values, v])} />
         )}
         {remaining.length > 0 && (max === undefined || values.length < max) && (
           <span className="reg-chip-add">
@@ -746,10 +722,7 @@ export function ChipPicker({
               aria-label={addLabel}
               value=""
               onChange={(e) => {
-                if (e.target.value) {
-                  onChange([...values, e.target.value]);
-                  setQuery('');
-                }
+                if (e.target.value) onChange([...values, e.target.value]);
               }}
             >
               <option value="">+ {addLabel}</option>
