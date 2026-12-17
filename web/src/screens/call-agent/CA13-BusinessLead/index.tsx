@@ -4,7 +4,6 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from '../../../components/Button';
 import { Card } from '../../../components/Card';
 import { TopBar } from '../../../components/TopBar';
-import { useToast } from '../../../components/Toast';
 import { DateField, MoneyField, SelectField, TextField } from '../../../components/fields';
 import { useT } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
@@ -69,7 +68,6 @@ export default function RegisterBusiness() {
   const scriptTerms = useScriptTerms();
   const to = useScreenPath();
   const navigate = useNavigate();
-  const toast = useToast();
   const todayKey = istDateKey(useNow());
   const trades = useTrades();
   // Owner, 17 Dec 2026: New registration opens an empty form; a waiting draft opens only with Resume.
@@ -104,24 +102,23 @@ export default function RegisterBusiness() {
 
   const save = useMutation({
     mutationFn: async () => {
-      // One link for the whole onboarding (16 Dec 2026): the server sends it to the owner's mobile as the business is saved.
-      const created = await api.post<{ id: string; code: string; agreementLink?: { sent: boolean } }>(
-        '/businesses',
-        businessBody(
+      // Owner, 18 Dec 2026: saving only saves. The agent sends the owner's one link himself on the next page
+      // ("Send on WhatsApp", then "Link sent" and a 1-minute countdown before it can be sent again).
+      const created = await api.post<{ id: string; code: string }>('/businesses', {
+        ...businessBody(
           { ...form, mobile: mobile.mobile },
           mobile.requestId!,
           branchMobiles.map((m) => m.requestId ?? ''),
           mobile.proof ? { main: mobile.proof.method, branches: branchMobiles.map((m) => m.proof?.method ?? null) } : undefined,
         ),
-      );
-      const agreementSent = created.agreementLink?.sent === true;
-      return { ...created, agreementSent };
+        sendAgreementLink: false,
+      });
+      return created;
     },
     onSuccess: (created) => {
       draft.clear();
       if (!draft.beside) serverDraft.forget();
-      if (!created.agreementSent) toast.error(t('reg.biz.agreementFailed'));
-      navigate(`${to('CA13b-BusinessSaved')}?id=${encodeURIComponent(created.id)}${created.agreementSent ? '&sent=1' : ''}`);
+      navigate(`${to('CA13b-BusinessSaved')}?id=${encodeURIComponent(created.id)}`);
     },
     onError: (e) => {
       const code = errorDetail(e, 'existingBusinessCode');

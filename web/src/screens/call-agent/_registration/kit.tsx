@@ -755,9 +755,10 @@ export function ChipPicker({
                 : undefined
             }
             otherLabel={addNewLabel}
+            placeholder={addLabel}
           />
         )}
-        {remaining.length > 0 && (max === undefined || values.length < max) && (
+        {!withSearch && remaining.length > 0 && (max === undefined || values.length < max) && (
           <span className="reg-chip-add">
             <select
               aria-label={addLabel}

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEndpoints } from '@/api/ApiProvider';
 import { queryKeys } from '@/api/queryClient';
 import { useAfterSave } from '@/api/refresh';
@@ -97,7 +97,8 @@ export function clearSeekerDraft() {
  */
 export default function CaptureSeekerScreen() {
   const { t } = useI18n();
-  const { selling, legal } = useEndpoints();
+  const { selling, legal, registration } = useEndpoints();
+  const client = useQueryClient();
   const queue = useOfflineQueue();
   const location = useLocation();
   const afterSave = useAfterSave();
@@ -217,6 +218,14 @@ export default function CaptureSeekerScreen() {
               const a = areas.find((x) => x.name === name);
               set('place', { area: name, pincode: a?.pincode ?? '', latitude: a?.latitude ?? null, longitude: a?.longitude ?? null });
             }}
+            onAddNew={(text) => {
+              // Owner, 18 Dec 2026: an area missing from the list is added right here.
+              void registration.addArea(text, form.place.pincode).then((added) => {
+                void client.invalidateQueries({ queryKey: queryKeys.formOptions });
+                set('place', { ...form.place, area: added.name, pincode: form.place.pincode || added.pincode || '' });
+              }).catch(() => undefined);
+            }}
+            addLabel={(text) => t('form.addArea', { text })}
             error={err('area')}
             testID="area"
           />
@@ -280,6 +289,8 @@ export default function CaptureSeekerScreen() {
                 value={row.trade}
                 choices={tradeChoices}
                 onChange={(v) => set('trades', form.trades.map((r, j) => (j === i ? { ...r, trade: v } : r)))}
+                onAddNew={(text) => set('trades', form.trades.map((r, j) => (j === i ? { ...r, trade: OTHER_TRADE, other: text } : r)))}
+                addLabel={(text) => t('form.addTrade', { text })}
                 error={i === 0 ? err('trade') : null}
                 testID={`trade-${i}`}
               />

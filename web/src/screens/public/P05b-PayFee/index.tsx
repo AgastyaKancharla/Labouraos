@@ -115,7 +115,7 @@ export default function PayFee() {
         {/* Owner, 18 Dec 2026: no way to pay a first hire until a plan is picked. */}
         {!(s.forWhat === 'first_hire' && s.firstHire && !s.firstHire.chosen) && (
           <>
-            <UpiQr svg={s.pay.qrSvg} payeeName={s.pay.payeeName} reference={s.pay.upiReference} />
+            <UpiQr svg={s.pay.qrSvg} payeeName={s.pay.payeeName} reference={s.pay.upiReference} upiUri={s.pay.upiUri} />
             {payButton}
             {(tapped || s.state === 'confirming') && <PaidConfirming onHint={(utr) => paymentApi.utrHint(reference, utr)} />}
           </>

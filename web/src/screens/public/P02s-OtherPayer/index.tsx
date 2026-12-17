@@ -93,7 +93,7 @@ export default function OtherPayer() {
       <span className="tag ta" style={{ alignSelf: 'flex-start' }}>
         {t('pub.other.timeLeft', { time: timeLeft })}
       </span>
-      <UpiQr svg={details.payment.qrSvg} payeeName={details.payment.payeeName} reference={details.payment.upiReference} />
+      <UpiQr svg={details.payment.qrSvg} payeeName={details.payment.payeeName} reference={details.payment.upiReference} upiUri={details.payment.upiUri} />
       <UpiAppButtons upiUri={details.payment.upiUri} extraMethods={details.payment.extraMethods} onTap={() => setTapped(true)} />
       {tapped && <PaidConfirming />}
       <Muted>{t('pub.other.privacy')}</Muted>

@@ -42,6 +42,8 @@ export interface OtpSendResult {
 
 export const registrationApi = (api: ApiClient) => ({
   options: () => api.get<{ city: string; areas: Area[]; areaAutoFillMaxMeters?: number }>('/screens/call-registration/options'),
+  /** Owner, 18 Dec 2026: an area missing from the list is added from the form (POST /areas/quick). */
+  addArea: (name: string, pincode?: string) => api.post<Area>('/areas/quick', { name, ...(pincode && /^\d{6}$/.test(pincode) ? { pincode } : {}) }),
   trades: () => api.get<Trade[]>('/trades'),
   /** Live: the contact person reads the code out. */
   sendOtp: (phone: string, requestId?: string, channel?: 'sms') =>

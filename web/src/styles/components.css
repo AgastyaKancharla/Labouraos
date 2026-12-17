@@ -2128,7 +2128,13 @@ img.lb-staffphoto {
 
 /* Type-to-search pop-up (owner, 17 Dec 2026: "once they type 1-2 letters, the areas will pop up"). */
 .lb-combo { position: relative; margin-bottom: 6px; }
-.lb-combo .lb-select-search { width: 100%; }
+.lb-combo .lb-select-search { width: 100%; padding-right: 32px; cursor: pointer; }
+.lb-combo .lb-select-search:focus { cursor: text; }
+.lb-combo__chevron { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--text-soft); }
+.lb-combo__none { padding: 10px 12px; color: var(--text-soft); font-style: italic; }
+.lb-combo__add { color: var(--navy); font-weight: 600; border-top: 1px solid var(--line); }
+/* The native dropdown kept under a typeable box: out of sight, still there for the form and screen readers. */
+.lb-native-hidden { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0 0 0 0) !important; white-space: nowrap !important; border: 0 !important; }
 .lb-combo__list {
   position: absolute; left: 0; right: 0; top: calc(100% + 2px); z-index: 30;
   margin: 0; padding: 4px 0; list-style: none;
@@ -2142,3 +2148,6 @@ img.lb-staffphoto {
 .lb-code-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lb-code-close { border: 1px solid var(--line); background: var(--panel); color: var(--text-soft); border-radius: 999px; width: 32px; height: 32px; font-size: 18px; line-height: 1; cursor: pointer; }
 .lb-code-close:hover { color: var(--tomato); border-color: var(--tomato); }
+
+/* Owner, 18 Dec 2026: ways round a UPI app that refuses the pay button. */
+.lb-qr__ways { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 8px; }

@@ -13,9 +13,11 @@ export function SelectField<V extends string>({
   onChange,
   placeholder,
   error,
-  searchable = choices.length > 3,
+  searchable = choices.length > 5,
   keepWhenSearching,
   testID,
+  onAddNew,
+  addLabel,
 }: {
   label: string;
   value: V | '' | null;
@@ -28,6 +30,9 @@ export function SelectField<V extends string>({
   /** 26 Nov: choices shown whatever is typed (e.g. "Other (type it)" under the role search). */
   keepWhenSearching?: readonly V[];
   testID?: string;
+  /** Owner, 18 Dec 2026: typed text that is not in the list can be added ("+ Add area “…”"). */
+  onAddNew?: (text: string) => void;
+  addLabel?: (text: string) => string;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -83,14 +88,25 @@ export function SelectField<V extends string>({
             <Text variant="h2" style={styles.sheetTitle}>
               {label}
             </Text>
-            {searchable ? (
+            {searchable || onAddNew ? (
               <TextField label={t('form.search')} value={query} onChangeText={setQuery} autoCorrect={false} testID={testID ? `${testID}-search` : undefined} />
+            ) : null}
+            {onAddNew && query.trim() && !choices.some((c) => c.label.toLowerCase() === query.trim().toLowerCase()) ? (
+              <Button
+                label={addLabel ? addLabel(query.trim()) : t('form.addTyped', { text: query.trim() })}
+                variant="secondary"
+                onPress={() => {
+                  onAddNew(query.trim());
+                  close();
+                }}
+                testID={testID ? `${testID}-add` : undefined}
+              />
             ) : null}
             <FlatList
               data={rows}
               keyboardShouldPersistTaps="handled"
               keyExtractor={(r) => r.key}
-              ListEmptyComponent={<Text variant="muted">{t('form.noMatch')}</Text>}
+              ListEmptyComponent={<Text variant="muted">{query.trim() ? t('form.noMatchFor', { text: query.trim() }) : t('form.noMatch')}</Text>}
               renderItem={({ item: row }) => {
                 if (row.kind === 'heading') {
                   return (

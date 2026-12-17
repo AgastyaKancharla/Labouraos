@@ -35,14 +35,44 @@ export const SEND_HI_TEXT = 'Hi';
 const passKey = (token: string) => `laboura_page_pass:${token}`;
 const openKey = (token: string) => `laboura_page_open:${token}`;
 
+/**
+ * Owner, 18 Dec 2026 ("this link was already opened on other phones" on a link he had not opened): the pass is kept for
+ * the whole browser, not one tab, so tapping the link again (a new tab each time) reuses it instead of using up a place.
+ */
+const browserMemory = {
+  get(key: string): string | null {
+    try {
+      return localStorage.getItem(key) ?? tabMemory.get(key);
+    } catch {
+      return tabMemory.get(key);
+    }
+  },
+  set(key: string, value: string) {
+    tabMemory.set(key, value);
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // private mode: this tab still has it
+    }
+  },
+  remove(key: string) {
+    tabMemory.remove(key);
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // nothing kept
+    }
+  },
+};
+
 export const pagePass = {
-  get: (token: string): string | null => tabMemory.get(passKey(token)),
-  set: (token: string, pass: string) => tabMemory.set(passKey(token), pass),
+  get: (token: string): string | null => browserMemory.get(passKey(token)),
+  set: (token: string, pass: string) => browserMemory.set(passKey(token), pass),
   /** True once the server said this link's page is open for this browser. */
   isOpen: (token: string): boolean => tabMemory.get(openKey(token)) === '1',
   setOpen: (token: string, open: boolean) => (open ? tabMemory.set(openKey(token), '1') : tabMemory.remove(openKey(token))),
   clear: (token: string) => {
-    tabMemory.remove(passKey(token));
+    browserMemory.remove(passKey(token));
     tabMemory.remove(openKey(token));
   },
 };
