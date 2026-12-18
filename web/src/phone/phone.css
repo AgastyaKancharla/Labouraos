@@ -62,3 +62,8 @@
   .lb-qa__add { min-height: 44px; }
   .lb-qa__sheet { bottom: calc(100% + 12px); }
 }
+
+/* Owner, 18 Dec 2026: the grip that moves the bar anywhere on the screen. */
+.lb-phone__grip { cursor: grab; user-select: none; touch-action: none; color: #94a3b8; font-size: 16px; line-height: 1; padding: 2px 2px; border-radius: 6px; }
+.lb-phone__grip:active { cursor: grabbing; }
+.lb-phone__grip:focus-visible { outline: 2px solid var(--blue, #0055c0); outline-offset: 2px; }
