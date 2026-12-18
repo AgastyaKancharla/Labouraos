@@ -4538,6 +4538,37 @@ model RegistrationDraft {
   @@index([updatedAt])
 }
 
+/// Owner, 19 Dec 2026: "save as a lead with a callback". Someone on a call gave part of their details, then said no,
+/// hung up or stopped picking up. The agent keeps what was typed with a time to call back, and later resumes the form
+/// and finishes the registration. It is NOT a job seeker: not in the job pool, never counted as a registration.
+/// Only the agent who saved it reads or changes it (src/modules/callback-lead).
+model CallbackLead {
+  id          String    @id @default(uuid())
+  /// The call agent who saved it.
+  staffId     String
+  /// job_seeker (a business lead may follow later)
+  kind        String
+  name        String?
+  /// Canonical (+91…).
+  phone       String
+  /// The form's fields typed so far, as the console holds them (no OTP codes, no pictures).
+  data        Json
+  /// A short note ("call after 6, at work now").
+  note        String?
+  callBackAt  DateTime
+  /// open, done, dropped
+  status      String    @default("open")
+  /// When it was marked done or dropped.
+  doneAt      DateTime?
+  /// The job seeker registered from it (marked done on the registration's save).
+  jobSeekerId String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([staffId, status, callBackAt])
+  @@index([phone])
+}
+
 /// 8 Dec 2026 (owner): a field agent's call from the phone's own dial pad (no phone-system call record, no
 /// recording). Only what the agent says: whether he made the call and how it went. It is a note and never
 /// a hit: only the phone system can report a no-pickup or a declined offer.

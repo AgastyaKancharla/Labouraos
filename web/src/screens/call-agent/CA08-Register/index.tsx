@@ -48,6 +48,8 @@ import { jobSeekerConsentScript } from '../_registration/scripts';
 import { useDraft } from '../_registration/useDraft';
 import { initialMobileState, useOtherServerDraft, useServerDraftSync } from '../_registration/serverDraft';
 import { useAuth } from '../../../auth/AuthProvider';
+import { CallBackLaterButton } from '../_callback/CallBackLaterButton';
+import { useResumedCallbackLead } from '../_callback/api';
 import { createBody, EMPTY_FORM, hasDriverTrade, profileBody, tradeName, validate, type FieldError, type JobSeekerForm, type TradeRow } from './payload';
 
 /**
@@ -130,6 +132,8 @@ export default function RegisterJobSeeker() {
     onExists: draft.moveBeside,
   });
   const [duplicate, setDuplicate] = useState<{ type?: string; code?: string } | null>(null);
+  // Owner, 19 Dec 2026: a form resumed from "Call back later" closes that lead when the registration is saved.
+  const callbackLead = useResumedCallbackLead();
   const [showErrors, setShowErrors] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [codeRanOut, setCodeRanOut] = useState(false);
@@ -171,6 +175,7 @@ export default function RegisterJobSeeker() {
     onSuccess: (created) => {
       draft.clear();
       if (!draft.beside) serverDraft.forget();
+      callbackLead.finish(created.id);
       toast.success(t('reg.js.saved', { code: created.code }));
       navigate(to('CA08c-InProgress', { id: created.id }));
     },
@@ -502,6 +507,18 @@ export default function RegisterJobSeeker() {
           <Button variant="primary" onClick={onSave} loading={save.isPending} aria-describedby="reg-save-note">
             {t('reg.js.save')}
           </Button>
+          <CallBackLaterButton
+            form={form}
+            mobile={mobile.mobile}
+            name={form.name}
+            leadId={callbackLead.leadId}
+            onSaved={() => {
+              callbackLead.forget();
+              draft.discard();
+              if (!draft.beside) serverDraft.forget(EMPTY_FORM);
+              setMobile({ mobile: '', requestId: null, verifiedAt: null });
+            }}
+          />
           <span className="sub" id="reg-save-note">
             {!mobile.requestId
               ? t(noCode ? 'proof.saveNote' : 'reg.checkMobile.saveNote')

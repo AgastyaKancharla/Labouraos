@@ -55,6 +55,22 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/complaints/complaints.e2e.spec.ts',
     proof: "// complaints reroute: another team's complaint is 404",
   },
+  // ---------------------------------------------------------------- "Call back later" leads (owner, 19 Dec 2026)
+  'CallbackLeadController.update': {
+    reason: "A call agent changes only his own open call-back lead (CallbackLeadService.ownOpen: staffId from the sign-in); another agent's lead, a closed one or an unknown id is 404.",
+    test: 'modules/callback-lead/callback-lead.e2e.spec.ts',
+    proof: "// callback lead update: another agent's lead is 404",
+  },
+  'CallbackLeadController.done': {
+    reason: "A call agent closes only his own open call-back lead (CallbackLeadService.ownOpen: staffId from the sign-in); another agent's lead is 404.",
+    test: 'modules/callback-lead/callback-lead.e2e.spec.ts',
+    proof: "// callback lead done: another agent's lead is 404",
+  },
+  'CallbackLeadController.drop': {
+    reason: "A call agent drops only his own open call-back lead (CallbackLeadService.ownOpen: staffId from the sign-in); another agent's lead is 404.",
+    test: 'modules/callback-lead/callback-lead.e2e.spec.ts',
+    proof: "// callback lead drop: another agent's lead is 404",
+  },
   // ---------------------------------------------------------------- WhatsApp conversations and partner leads (rev 202, 21 Nov)
   'WhatsAppInboxController.thread': {
     reason: "A call agent reads only conversations assigned to him; a Team Lead or Manager their team's and the unassigned ones (WhatsAppInboxService.visibleWhere); anything else is 404.",
