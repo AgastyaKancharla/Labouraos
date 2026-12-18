@@ -33,6 +33,7 @@ import { visitNextStep } from '../field-visit/field-visit.service';
 import { handedAwayIds, handedTo, sweepHandovers } from '../field-visit/field-handover.service';
 import { FIELD_REVISIT_EXCLUDE, FOLLOW_UP_KIND_LABELS, FieldWorkExtrasService } from './field-work-extras.service';
 import { businessCheckRoutes } from '../business/business-check-route';
+import { LIVE_VACANCY_STATUSES, liveVacancyCount } from '../vacancy/live-vacancy-count';
 
 type Actor = { sub: string; role: string };
 
@@ -811,7 +812,7 @@ export class FieldRedesignService {
     });
     const ids = rows.map((b) => b.id);
     const dayStart = istDayStart(now);
-    const [agreements, shown, outside, interviews, journeys] = await Promise.all([
+    const [agreements, shown, outside, interviews, journeys, live] = await Promise.all([
       this.agreementInfos(ids, now),
       this.shownByVacancy(rows.flatMap((b) => b.vacancies.filter((v) => v.status === 'open').map((v) => v.id))),
       this.outsideAreaBusinesses(rows),
@@ -824,8 +825,13 @@ export class FieldRedesignService {
           })
         : Promise.resolve([] as Array<{ businessId: string; _count: { _all: number } }>),
       this.journeyViews(rows),
+      // 18 Dec 2026 (owner): the row's number counts every live vacancy, open or still waiting (live-vacancy-count.ts).
+      ids.length
+        ? this.prisma.vacancy.findMany({ where: { businessId: { in: ids }, status: { in: LIVE_VACANCY_STATUSES } }, select: { businessId: true, status: true, headcount: true } })
+        : Promise.resolve([] as Array<{ businessId: string; status: string; headcount: number }>),
     ]);
     const interviewsToday = new Map(interviews.map((r) => [r.businessId, r._count._all]));
+    const liveOf = (businessId: string) => liveVacancyCount(live.filter((v) => v.businessId === businessId));
     return {
       query,
       results: rows.map((b) => {
@@ -837,7 +843,9 @@ export class FieldRedesignService {
           locality: b.locality,
           verificationStatus: b.verificationStatus,
           agreementSigned: agreement.state === 'signed',
-          openVacancies: b.vacancies.filter((v) => v.status === 'open').reduce((sum, v) => sum + v.headcount, 0),
+          // Openings of every live vacancy (open, or waiting for the owner or the check); `vacancies` says how many wait.
+          openVacancies: liveOf(b.id).positions,
+          vacancies: liveOf(b.id),
           nextStep: this.withJourney(this.businessNextStep(b, agreement, shown, outside.has(b.id), now), journeys.get(b.id)),
           interviewsToday: interviewsToday.get(b.id) ?? 0,
           isAccountAgent: b.accountAgentId === actor.sub,

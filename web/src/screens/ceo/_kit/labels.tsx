@@ -46,6 +46,49 @@ export function businessStatusLabel(status: string, checkWaitingFor?: string | n
   return BUSINESS_STATUS[status]?.label ?? status.replace(/_/g, ' ');
 }
 
+/**
+ * 18 Dec 2026 (owner): the server's stage of a business (src/modules/business/business-stage.ts),
+ * e.g. "Visited · waiting for owner to sign" in place of "Lead · visit needed" once a field agent
+ * has been there. Its tone here; an answer without a stage (older server) falls back to the status.
+ */
+export interface BusinessStage {
+  code: string;
+  label: string;
+}
+const BUSINESS_STAGE_TONE: Record<string, StatusTone> = {
+  paused: 'danger',
+  rejected: 'danger',
+  verified: 'good',
+  check: 'warn',
+  visited_waiting_sign: 'info',
+  visit_assigned: 'info',
+  visit_needed: 'warn',
+  lead_visit_needed: 'muted',
+  signed_not_verified: 'info',
+};
+export function businessStageView(status: string, stage?: BusinessStage | null, checkWaitingFor?: string | null): { label: string; tone: StatusTone } {
+  if (stage) return { label: stage.label, tone: BUSINESS_STAGE_TONE[stage.code] ?? 'muted' };
+  return { label: status in BUSINESS_STATUS ? businessStatusLabel(status, checkWaitingFor) : status.replace(/_/g, ' '), tone: BUSINESS_STATUS[status]?.tone ?? 'muted' };
+}
+
+/** 18 Dec 2026 (owner): a business's live vacancies (open + waiting), from the server (live-vacancy-count.ts). */
+export interface LiveVacancies {
+  count: number;
+  positions: number;
+  open: number;
+  waitingForOwner: number;
+  waitingForCheck: number;
+}
+/** "2" or "2 · 3 positions". */
+export function vacancyCountText(v: LiveVacancies): string {
+  return v.positions > v.count ? `${v.count} · ${v.positions} positions` : String(v.count);
+}
+/** "1 waiting for owner · 1 waiting for a check", or null when every one is open. */
+export function vacancyWaitingText(v: LiveVacancies): string | null {
+  const parts = [v.waitingForOwner ? `${v.waitingForOwner} waiting for owner` : null, v.waitingForCheck ? `${v.waitingForCheck} waiting for a check` : null].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
 export const VACANCY_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   open: { label: 'Matching', tone: 'info' },
   filled: { label: 'Filled', tone: 'good' },

@@ -42,6 +42,18 @@ describe('My businesses (call agent console lists, 23 Nov)', () => {
     expect(document.body.textContent).not.toMatch(/₹/);
   });
 
+  it('18 Dec: vacancies still waiting for the owner or a check are counted and said', async () => {
+    mockApi({
+      'GET /call-work/my/businesses': listPage([
+        business({ openVacancies: 4, vacancies: { count: 3, positions: 4, open: 1, waitingForOwner: 1, waitingForCheck: 1 } }),
+      ]),
+    });
+    signInAs('call_agent');
+    renderScreen(<MyBusinesses />, path);
+    const row = await screen.findByTestId('business-row-BZ-00201');
+    expect(within(row).getByText('4 vacancies (1 waiting for owner, 1 waiting for a check) · 0 candidates shown · 0 interviews today')).toBeInTheDocument();
+  });
+
   it('Send agreement link and Resend vacancy link work in place', async () => {
     const api = mockApi({
       'GET /call-work/my/businesses': listPage(rows()),

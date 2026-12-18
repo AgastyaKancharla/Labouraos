@@ -209,9 +209,17 @@ function ResultRow({ row }: { row: SearchRow }) {
     chip = { label: key ? t(key) : (row.status ?? '').replace(/_/g, ' '), tone };
   } else if (row.type === 'business') {
     const open = Number(row.extra.openVacancies ?? 0);
+    // 18 Dec 2026 (owner): a vacancy still waiting for the owner's yes or the check is not "No vacancy".
+    const waitingForOwner = Number(row.extra.vacanciesWaitingForOwner ?? 0);
+    const waitingForCheck = Number(row.extra.vacanciesWaitingForCheck ?? 0);
     const status = BUSINESS_STATUS[row.status ?? ''];
+    const vacancyWords = [
+      open > 0 ? tn('selling.openCount', open) : null,
+      waitingForOwner > 0 ? t('lists.biz.waitingOwner', { count: waitingForOwner }) : null,
+      waitingForCheck > 0 ? t('lists.biz.waitingCheck', { count: waitingForCheck }) : null,
+    ].filter(Boolean);
     chip = {
-      label: [status ? t(status) : row.status, open > 0 ? tn('selling.openCount', open) : t('selling.noVacancy')].filter(Boolean).join(' · '),
+      label: [status ? t(status) : row.status, ...(vacancyWords.length ? vacancyWords : [t('selling.noVacancy')])].filter(Boolean).join(' · '),
       tone: row.status === 'verified' ? 'green' : 'amber',
     };
   } else if (row.type === 'referral') {

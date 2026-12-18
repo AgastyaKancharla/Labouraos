@@ -237,7 +237,8 @@ export interface BusinessProfile extends ProfileBase {
   contactRole: string | null;
   verificationStatus: string | null;
   accountAgent: string | null;
-  openVacancies: Array<{ id: string; code: string; tradeSkill: string; headcount: number; roleTitle: string | null }>;
+  /** Open vacancies and, since 18 Dec 2026, the ones still waiting for the owner or a check (`status`). */
+  openVacancies: Array<{ id: string; code: string; tradeSkill: string; headcount: number; roleTitle: string | null; status?: string }>;
 }
 
 export interface ReferralProfile extends ProfileBase {

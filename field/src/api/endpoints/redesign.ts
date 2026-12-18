@@ -294,7 +294,10 @@ export interface MyBusinessRow {
   locality: string | null;
   verificationStatus: string | null;
   agreementSigned: boolean;
+  /** Openings of every live vacancy (open, or still waiting for the owner or a check; 18 Dec 2026). */
   openVacancies: number;
+  /** 18 Dec 2026: how many of the live vacancies are still waiting. */
+  vacancies?: { count: number; positions: number; open: number; waitingForOwner: number; waitingForCheck: number };
   nextStep: BusinessNextStep;
   /** 22 Nov: interviews at the shop today, and whether he is its account agent. */
   interviewsToday?: number;

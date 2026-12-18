@@ -25,6 +25,8 @@ import { phoneSearchWhere } from '../../common/phone/indian-mobile';
 import { verificationView } from '../business/business-verification-view';
 import { isHouseholdBusiness } from '../business/business-auto-check.service';
 import { businessCheckRoutes } from '../business/business-check-route';
+import { businessStage } from '../business/business-stage';
+import { LIVE_VACANCY_STATUSES, liveVacancyCount } from '../vacancy/live-vacancy-count';
 
 export interface ListQuery {
   range: Partial<DateRange>;
@@ -157,10 +159,14 @@ export class CeoBusinessesService {
           accountAgentId: true,
           leadCreatedByStaffId: true,
           createdAt: true,
-          vacancies: { where: { status: 'open' }, select: { headcount: true } },
+          // 18 Dec 2026 (owner): every live vacancy, open or still waiting (live-vacancy-count.ts).
+          vacancies: { where: { status: { in: LIVE_VACANCY_STATUSES } }, select: { status: true, headcount: true } },
           placements: { where: { status: { in: LIVE_PLACEMENT } }, select: { id: true } },
           payments: { where: { type: { in: BUSINESS_PAID_TYPES }, status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
           visits: { orderBy: { visitedAt: 'desc' }, take: 1, select: { visitedAt: true } },
+          // 18 Dec 2026 (owner): the stage says "Visited · waiting for owner to sign", not "Lead · visit needed".
+          agreements: { select: { id: true }, take: 1 },
+          visitAssignments: { where: { status: 'assigned' }, select: { id: true }, take: 1 },
         },
       }),
     ]);
@@ -171,25 +177,38 @@ export class CeoBusinessesService {
     const names = await this.staffNames(businesses.map((b) => b.accountAgentId));
     // Owner decision 5 Dec 2026: a business in "Team Lead check" says whose check it waits for.
     const checkRoutes = await businessCheckRoutes(this.prisma, businesses.filter((b) => b.verificationStatus === 'pending_tl_check'));
-    const rows = businesses.map((b) => ({
-      id: b.id,
-      code: b.code,
-      name: b.name,
-      phone: b.phone,
-      type: b.businessType,
-      area: b.locality,
-      status: b.pausedAt ? 'paused' : (b.verificationStatus ?? 'lead'),
-      checkWaitingFor: checkRoutes.get(b.id)?.label ?? null,
-      noDocuments: b.documentsStatus === 'no_documents',
-      accountAgent: b.accountAgentId ? (names.get(b.accountAgentId) ?? null) : null,
-      openVacancies: b.vacancies.length,
-      openPositions: b.vacancies.reduce((s, v) => s + v.headcount, 0),
-      placements: b.placements.length,
-      feesPaidPaise: sumPaise(b.payments.map((p) => p.amount)),
-      lastVisitAt: b.visits[0]?.visitedAt.toISOString() ?? null,
-      flags: [...(b.geofenceFlag ? ['geofence'] : []), ...flags.filter((f) => f.subjectId === b.id).map((f) => f.kind)],
-      createdAt: b.createdAt.toISOString(),
-    }));
+    const rows = businesses.map((b) => {
+      const open = b.vacancies.filter((v) => v.status === 'open');
+      return {
+        id: b.id,
+        code: b.code,
+        name: b.name,
+        phone: b.phone,
+        type: b.businessType,
+        area: b.locality,
+        status: b.pausedAt ? 'paused' : (b.verificationStatus ?? 'lead'),
+        checkWaitingFor: checkRoutes.get(b.id)?.label ?? null,
+        stage: businessStage({
+          verificationStatus: b.verificationStatus,
+          paused: Boolean(b.pausedAt),
+          agreementSigned: b.agreements.length > 0,
+          visited: b.visits.length > 0,
+          visitAssigned: b.visitAssignments.length > 0,
+          checkWaitingFor: checkRoutes.get(b.id)?.label ?? null,
+        }),
+        noDocuments: b.documentsStatus === 'no_documents',
+        accountAgent: b.accountAgentId ? (names.get(b.accountAgentId) ?? null) : null,
+        // Open (matching) only, as before; `vacancies` below is what the screens show.
+        openVacancies: open.length,
+        openPositions: open.reduce((s, v) => s + v.headcount, 0),
+        vacancies: liveVacancyCount(b.vacancies),
+        placements: b.placements.length,
+        feesPaidPaise: sumPaise(b.payments.map((p) => p.amount)),
+        lastVisitAt: b.visits[0]?.visitedAt.toISOString() ?? null,
+        flags: [...(b.geofenceFlag ? ['geofence'] : []), ...flags.filter((f) => f.subjectId === b.id).map((f) => f.kind)],
+        createdAt: b.createdAt.toISOString(),
+      };
+    });
 
     // Tiles and side panels describe the whole book of businesses, not the filtered page.
     const all = await this.prisma.business.findMany({
@@ -253,6 +272,7 @@ export class CeoBusinessesService {
         payments: { where: { type: { in: BUSINESS_PAID_TYPES }, status: { in: RECEIVED_STATUSES } }, select: { amount: true } },
         visits: { orderBy: { visitedAt: 'desc' }, take: 10, include: { staff: { select: { name: true } } } },
         ownerPhotos: { select: { kind: true, takenAt: true, takenVia: true, locationStatus: true } },
+        visitAssignments: { where: { status: 'assigned' }, select: { id: true }, take: 1 },
         candidateIntroductions: {
           orderBy: { shownAt: 'desc' },
           take: 50,
@@ -291,6 +311,8 @@ export class CeoBusinessesService {
       if (!prev || prev.slotStartsAt < i.slotStartsAt) latestBySeeker.set(i.jobSeekerId, i);
     }
     const placedSeekers = new Map(b.placements.map((p) => [p.jobSeeker.id, p]));
+    const checkRoute = b.verificationStatus === 'pending_tl_check' ? ((await businessCheckRoutes(this.prisma, [b])).get(b.id) ?? null) : null;
+    const liveVacancies = liveVacancyCount(b.vacancies);
     return {
       id: b.id,
       code: b.code,
@@ -315,12 +337,18 @@ export class CeoBusinessesService {
       leadChannel: b.leadChannel,
       status: b.pausedAt ? 'paused' : (b.verificationStatus ?? 'lead'),
       // Owner decision 5 Dec 2026: whose check a business in "Team Lead check" waits for, and who onboarded it.
-      check: b.verificationStatus === 'pending_tl_check'
-        ? await (async () => {
-            const route = (await businessCheckRoutes(this.prisma, [b])).get(b.id)!;
-            return { to: route.to, name: route.name, label: route.label, onboardedBy: route.onboardedBy ? { name: route.onboardedBy.name, role: route.onboardedBy.role, ownerAccount: route.onboardedBy.ownerAccount } : null };
-          })()
+      check: checkRoute
+        ? { to: checkRoute.to, name: checkRoute.name, label: checkRoute.label, onboardedBy: checkRoute.onboardedBy ? { name: checkRoute.onboardedBy.name, role: checkRoute.onboardedBy.role, ownerAccount: checkRoute.onboardedBy.ownerAccount } : null }
         : null,
+      // 18 Dec 2026 (owner): what is really happening ("Visited · waiting for owner to sign"), from the facts.
+      stage: businessStage({
+        verificationStatus: b.verificationStatus,
+        paused: Boolean(b.pausedAt),
+        agreementSigned: b.agreements.length > 0,
+        visited: b.visits.length > 0,
+        visitAssigned: b.visitAssignments.length > 0,
+        checkWaitingFor: checkRoute?.label ?? null,
+      }),
       pausedAt: b.pausedAt?.toISOString() ?? null,
       pauseReason: b.pauseReason,
       // D6 (rev 176): CEO suspension (30–90 days or permanent).
@@ -334,6 +362,8 @@ export class CeoBusinessesService {
       tiles: {
         openVacancies: b.vacancies.filter((v) => v.status === 'open').length,
         openPositions: b.vacancies.filter((v) => v.status === 'open').reduce((s, v) => s + v.headcount, 0),
+        // 18 Dec 2026 (owner): every live vacancy, open or still waiting for the owner or the check.
+        vacancies: liveVacancies,
         candidatesShown: introCount,
         noBypassMonths: policy.noBypassMonths,
         interviews: interviews.filter((i) => i.status !== 'rescheduled').length,
