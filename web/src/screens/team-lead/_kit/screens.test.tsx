@@ -888,6 +888,29 @@ describe('Work list (T-Work), 22 Nov', () => {
   });
 });
 
+describe('Work list (T-Work): 18 Dec 2026', () => {
+  it('opens each job seeker from the refund and no-interview lists; the days are counted into his 30 days', async () => {
+    const api = mockApi({
+      ...common,
+      'GET /team-lead/work': { summary: { stuck: 0, followUpsOverdue: 0, interviewsToday: 0, resultsOverdue: 0 }, stuck: [], interviews: [], businesses: [], fieldAgents: [] },
+      'GET /close-to-refund': { rows: [{ kind: 'job_seeker', id: 'j7', code: 'JS-00007', name: 'Harish Kumar', trade: 'Cook', daysLeft: 4, agent: { id: 'ca-3', name: 'Sneha K' } }] },
+      'GET /growth/days-to-first-interview': { total: 1, rows: [{ jobSeekerId: 'j8', code: 'JS-00008', firstName: 'Prakash', trade: 'Driver', daysSincePaid: 12, daysLeftOnGuarantee: 18, registeredBy: { id: 'ca-3', name: 'Sneha K' } }] },
+      'GET /growth/shortage-tasks': [],
+      'GET /profile-stuck/list': { rows: [] },
+      'POST /team-lead/remind': { ok: true },
+    });
+    signInAs('team_lead');
+    renderScreen(<TeamLeadWork />, { portal: 'team-lead', path: '/team-lead/work', now: NOW });
+    expect(await screen.findByRole('link', { name: 'JS-00007 · Harish' })).toHaveAttribute('href', '/team-lead/job-seekers/j7');
+    expect(await screen.findByRole('link', { name: 'JS-00008 · Prakash' })).toHaveAttribute('href', '/team-lead/job-seekers/j8');
+    expect(screen.getByText('No interview 10+ days into the 30 days')).toBeInTheDocument();
+    const n2Row = screen.getByRole('link', { name: 'JS-00008 · Prakash' }).closest('tr')!;
+    await userEvent.click(within(n2Row).getByRole('button', { name: 'Remind the agent' }));
+    await waitFor(() => expect(api.calls('POST /team-lead/remind')).toHaveLength(1));
+    expect(api.calls('POST /team-lead/remind')[0]!.body).toMatchObject({ staffId: 'ca-3', jobSeekerId: 'j8', text: '10+ days into the 30 days, no interview booked yet — find a match today' });
+  });
+});
+
 describe('Work list (T-Work): 5 Dec', () => {
   it('the stuck tile counts the same list as the card, and "Follow-ups overdue" opens the list behind it', async () => {
     const api = mockApi({
