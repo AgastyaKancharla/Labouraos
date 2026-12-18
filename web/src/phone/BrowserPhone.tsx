@@ -175,13 +175,24 @@ export function useDraggable(storageKey: string) {
     },
     [storageKey],
   );
-  // A smaller window must not leave the bar off screen.
+  // A smaller window, or the bar growing when a call starts (more buttons), must not leave any of it off screen.
   useEffect(() => {
     if (!spot) return;
-    const onResize = () => setSpot((s) => (s ? clampSpot(s, ref.current) : s));
-    onResize();
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const reclamp = () =>
+      setSpot((s) => {
+        if (!s) return s;
+        const next = clampSpot(s, ref.current);
+        return next.x === s.x && next.y === s.y ? s : next;
+      });
+    reclamp();
+    window.addEventListener('resize', reclamp);
+    const el = ref.current;
+    const watcher = typeof ResizeObserver !== 'undefined' && el ? new ResizeObserver(reclamp) : null;
+    if (watcher && el) watcher.observe(el);
+    return () => {
+      window.removeEventListener('resize', reclamp);
+      watcher?.disconnect();
+    };
   }, [spot === null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onPointerDown = useCallback(
