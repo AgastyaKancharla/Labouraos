@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { WhatsAppMessageResult, WhatsAppProvider } from '../whatsapp/whatsapp.interface';
+import { SendTextOptions, WhatsAppMessageResult, WhatsAppProvider } from '../whatsapp/whatsapp.interface';
 import { SmsProvider, SmsSendResult } from '../../modules/message/sms.provider';
 import { OtpProvider, OtpSendOptions, OtpSendResult } from '../otp/otp.interface';
 import { MockOtpProvider } from '../otp/mock-otp.provider';
@@ -54,7 +54,7 @@ function logHeld(kind: string, phone: string | null | undefined): void {
 // ----------------------------------------------------------------- WhatsApp
 
 export class SafeListWhatsAppProvider implements WhatsAppProvider {
-  sendTextMessage?: (phone: string, text: string) => Promise<WhatsAppMessageResult>;
+  sendTextMessage?: (phone: string, text: string, options?: SendTextOptions) => Promise<WhatsAppMessageResult>;
   downloadMedia?: (mediaId: string) => Promise<{ contentType: string; data: Buffer } | null>;
   markRead?: (providerMessageId: string, options?: { typing?: boolean }) => Promise<void>;
 
@@ -66,8 +66,9 @@ export class SafeListWhatsAppProvider implements WhatsAppProvider {
     // Optional abilities stay optional: the gate has them only when the real sender does.
     if (inner.sendTextMessage) {
       const send = inner.sendTextMessage.bind(inner);
-      this.sendTextMessage = async (phone, text) => {
-        if (!heldBySafetyList(phone, this.env)) return send(phone, text);
+      // A reply to a message keeps its quote (18 Dec 2026).
+      this.sendTextMessage = async (phone, text, options) => {
+        if (!heldBySafetyList(phone, this.env)) return send(phone, text, options);
         return this.hold(phone, 'free_text', { text });
       };
     }

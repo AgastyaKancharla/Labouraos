@@ -38,6 +38,7 @@ import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { markAppLeadContacted, pickUpAppLeads } from '../referral/referral-lead-sync';
 import { OutboxSubject, runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
 import { shownNumber } from '../../common/phone/shown-number';
+import { aroundLimit, aroundPage, chatSearchTerm, quotedProviderId, searchChatMessages } from './whatsapp-reply-search';
 
 /** WhatsApp lets a business reply freely for 24 hours after the person's last message; after that only templates. */
 export const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -967,8 +968,10 @@ export class WhatsAppInboxService {
     return { rows: out, nextCursor };
   }
 
-  async thread(actor: InboxActor, id: string, options: { before?: string; limit?: string | number } = {}) {
+  async thread(actor: InboxActor, id: string, options: { before?: string; limit?: string | number; around?: string } = {}) {
     let conversation = await this.load(actor, id);
+    // 18 Dec 2026: `around` opens the page with that message in the middle (a search result or a quote).
+    if (options.around && options.before) throw new BadRequestException('Use before or around, not both');
     const now = this.clock.now();
     if (!conversation.subjectId) {
       const subject = await this.matchByPhone(conversation.phone);
@@ -985,26 +988,27 @@ export class WhatsAppInboxService {
       if (!anchor) throw new BadRequestException('before is not a message of this conversation');
       olderThan = { OR: [{ createdAt: { lt: anchor.createdAt } }, { createdAt: anchor.createdAt, id: { lt: anchor.id } }] };
     }
-    const [subject, newestFirst, holder] = await Promise.all([
+    const [subject, page, holder] = await Promise.all([
       this.subjectOf(conversation),
-      // The NEWEST page (ascending order is restored below), so a long chat never hides its latest messages.
-      this.prisma.whatsAppMessage.findMany({
-        where: { conversationId: conversation.id, ...(olderThan ?? {}) },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: limit + 1,
-      }),
+      options.around
+        ? aroundPage(this.prisma, conversation.id, options.around, aroundLimit(options.limit))
+        // The NEWEST page (ascending order is restored below), so a long chat never hides its latest messages.
+        : this.prisma.whatsAppMessage.findMany({
+            where: { conversationId: conversation.id, ...(olderThan ?? {}) },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: limit + 1,
+          }).then((newestFirst) => ({ messages: newestFirst.slice(0, limit).reverse(), hasMore: newestFirst.length > limit, hasMoreAfter: false })),
       conversation.assignedStaffId
         ? this.prisma.staff.findUnique({ where: { id: conversation.assignedStaffId }, select: { id: true, code: true, name: true } })
         : Promise.resolve(null),
     ]);
-    const hasMore = newestFirst.length > limit;
-    const messages = newestFirst.slice(0, limit).reverse();
+    const { messages, hasMore, hasMoreAfter } = page;
     const senders = [...new Set(messages.map((m) => m.sentByStaffId).filter((v): v is string => Boolean(v)))];
     const replyIds = [...new Set(messages.map((m) => m.replyToProviderId).filter((v): v is string => Boolean(v)))];
     const [staff, replied] = await Promise.all([
       senders.length ? this.prisma.staff.findMany({ where: { id: { in: senders } }, select: { id: true, name: true } }) : [],
       replyIds.length
-        ? this.prisma.whatsAppMessage.findMany({ where: { conversationId: conversation.id, providerMessageId: { in: replyIds } }, select: { id: true, providerMessageId: true, body: true, mediaType: true } })
+        ? this.prisma.whatsAppMessage.findMany({ where: { conversationId: conversation.id, providerMessageId: { in: replyIds } }, select: { id: true, providerMessageId: true, body: true, mediaType: true, direction: true } })
         : [],
     ]);
     const mine = actor.role !== 'call_agent' || conversation.assignedStaffId === actor.id;
@@ -1019,6 +1023,8 @@ export class WhatsAppInboxService {
       ad: conversation.adSourceId ? { sourceId: conversation.adSourceId, headline: conversation.adHeadline } : null,
       lastReadAt: conversation.agentLastReadAt?.toISOString() ?? null,
       hasMore,
+      // 18 Dec 2026: newer messages exist after this page (only a page opened `around` a message).
+      hasMoreAfter,
       profileName: conversation.profileName,
       phone: conversation.phone,
       person: subject ? { type: subject.type, id: subject.id, code: subject.code, name: subject.name } : null,
@@ -1054,7 +1060,9 @@ export class WhatsAppInboxService {
           status: m.status,
           at: m.createdAt.toISOString(),
           by: m.sentByStaffId ? staff.find((s) => s.id === m.sentByStaffId)?.name ?? null : m.direction === 'out' ? 'Laboura' : null,
-          replyTo: m.replyToProviderId ? { id: target?.id ?? null, text: target ? previewOf(target.body, target.mediaType).slice(0, 100) : 'Earlier message' } : null,
+          replyTo: m.replyToProviderId ? { id: target?.id ?? null, text: target ? previewOf(target.body, target.mediaType).slice(0, 100) : 'Earlier message', direction: target?.direction ?? null } : null,
+          // 18 Dec 2026: it reached WhatsApp, so a reply can quote it.
+          canQuote: Boolean(m.providerMessageId),
           reaction: m.reaction,
           location: m.latitude !== null && m.longitude !== null
             ? { latitude: m.latitude, longitude: m.longitude, name: m.locationName, address: m.locationAddress }
@@ -1157,19 +1165,26 @@ export class WhatsAppInboxService {
     return file;
   }
 
-  /** A free-text reply, only inside the 24-hour window. */
-  async reply(actor: InboxActor, id: string, text: unknown) {
+  /** A free-text reply, only inside the 24-hour window; it may quote one message of this chat (18 Dec 2026). */
+  async reply(actor: InboxActor, id: string, text: unknown, replyToMessageId?: unknown) {
     const conversation = await this.load(actor, id);
     await this.assertCanAct(actor, conversation);
     const body = typeof text === 'string' ? text.trim() : '';
     if (!body) throw new BadRequestException('Type a reply');
     if (body.length > 1000) throw new BadRequestException('A reply is at most 1000 characters');
-    await this.sendFreeText(actor, conversation, body);
+    const quote = await quotedProviderId(this.prisma, conversation.id, replyToMessageId);
+    await this.sendFreeText(actor, conversation, body, undefined, quote);
     return { sent: true };
   }
 
+  /** 18 Dec 2026: search inside one chat (same people as opening it). The typed words are never logged. */
+  async searchMessages(actor: InboxActor, id: string, q: unknown) {
+    const conversation = await this.load(actor, id);
+    return searchChatMessages(this.prisma, conversation, chatSearchTerm(q));
+  }
+
   /** Sends one free-text message and saves it; throws SEND_FAILED (the row stays, failed) when WhatsApp refuses. */
-  private async sendFreeText(actor: InboxActor, conversation: WhatsAppConversation, body: string, claimedRowId?: string) {
+  private async sendFreeText(actor: InboxActor, conversation: WhatsAppConversation, body: string, claimedRowId?: string, replyToProviderId: string | null = null) {
     const now = this.clock.now();
     if (!this.windowOf(conversation, now).windowOpen) {
       throw codedError(HttpStatus.CONFLICT, 'WINDOW_CLOSED', 'More than 24 hours since their last message: send a template instead.');
@@ -1178,7 +1193,8 @@ export class WhatsAppInboxService {
       throw codedError(HttpStatus.SERVICE_UNAVAILABLE, 'TEXT_NOT_SUPPORTED', 'WhatsApp replies are not set up yet.');
     }
     const send = this.provider.sendTextMessage.bind(this.provider);
-    const result = await runWithOutboxSubject(outboxSubjectOf(conversation), () => send(conversation.phone, body));
+    // A reply to a message goes with Meta's context, so the person sees the quote (18 Dec 2026).
+    const result = await runWithOutboxSubject(outboxSubjectOf(conversation), () => send(conversation.phone, body, replyToProviderId ? { replyToProviderMessageId: replyToProviderId } : undefined));
     const providerMessageId = result.status === 'sent' && result.messageId ? result.messageId : null;
     const errorCode = result.status === 'failed' ? result.errorCode ?? null : null;
     // A retry already holds its row (queued, so a second request cannot send it again); a first send makes it now.
@@ -1195,6 +1211,7 @@ export class WhatsAppInboxService {
             status: result.status,
             errorCode,
             sentByStaffId: actor.id,
+            replyToProviderId,
             createdAt: now,
           },
         });
@@ -1233,12 +1250,13 @@ export class WhatsAppInboxService {
       });
       if (later > 0) return null;
       return tx.whatsAppMessage.create({
-        data: { conversationId: conversation.id, direction: 'out', kind: 'text', body, templateName: FREE_TEXT_TEMPLATE, status: 'queued', sentByStaffId: actor.id, createdAt: now },
+        // A retried reply keeps its quote (18 Dec 2026).
+        data: { conversationId: conversation.id, direction: 'out', kind: 'text', body, templateName: FREE_TEXT_TEMPLATE, status: 'queued', sentByStaffId: actor.id, replyToProviderId: message.replyToProviderId, createdAt: now },
       });
     });
     if (!claimed) throw codedError(HttpStatus.CONFLICT, 'ALREADY_SENT', 'This message was already sent again.');
     try {
-      const row = await this.sendFreeText(actor, conversation, body, claimed.id);
+      const row = await this.sendFreeText(actor, conversation, body, claimed.id, message.replyToProviderId);
       return { sent: true, id: row.id };
     } catch (error) {
       // Nothing went (WhatsApp not set up here, or a failure before the send): the claim must not block a later retry.

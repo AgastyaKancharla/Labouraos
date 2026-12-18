@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
+import { FREE_TEXT_TEMPLATE, SendTextOptions, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
 import { parseIndianMobile } from '../phone/indian-mobile';
 import { metaParameterName, NEW_WHATSAPP_TEMPLATE_NAMES, whatsappTemplate } from '../../modules/message/whatsapp-templates';
 
@@ -241,8 +241,9 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
   /**
    * A free-form text reply inside the 24-hour window (Cloud API `type: text`).
    * Outside the window Meta refuses it (error 131047); the caller then offers a template.
+   * With `replyToProviderMessageId` the person sees it as a reply to that message (`context`, 18 Dec 2026).
    */
-  async sendTextMessage(phone: string, text: string): Promise<WhatsAppMessageResult> {
+  async sendTextMessage(phone: string, text: string, options?: SendTextOptions): Promise<WhatsAppMessageResult> {
     const timestamp = new Date();
     const indian = parseIndianMobile(phone);
     const to = indian ? indian.slice(1) : phone.replace(/\D/g, '');
@@ -254,6 +255,7 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
           messaging_product: 'whatsapp',
           recipient_type: 'individual',
           to,
+          ...(options?.replyToProviderMessageId ? { context: { message_id: options.replyToProviderMessageId } } : {}),
           type: 'text',
           text: { preview_url: false, body: text },
         }),

@@ -19,6 +19,12 @@ export interface WhatsAppMessageResult {
   heldBySafetyList?: boolean;
 }
 
+/** 18 Dec 2026 (reply to a message): extra details of a free-text send. */
+export interface SendTextOptions {
+  /** Meta's id of the message this one replies to: WhatsApp shows it quoted above the reply (`context.message_id`). */
+  replyToProviderMessageId?: string;
+}
+
 export interface WhatsAppProvider {
   sendTemplateMessage(
     phone: string,
@@ -31,7 +37,7 @@ export interface WhatsAppProvider {
    * template is needed. Optional so test doubles that only send templates still
    * fit; a provider without it cannot reply in free text.
    */
-  sendTextMessage?(phone: string, text: string): Promise<WhatsAppMessageResult>;
+  sendTextMessage?(phone: string, text: string, options?: SendTextOptions): Promise<WhatsAppMessageResult>;
   /**
    * Item 37 (3 Dec 2026): an incoming voice note, photo, video or document, fetched from Meta by its
    * media id (Meta keeps media for 30 days). Null when Meta no longer has it. Optional: a provider

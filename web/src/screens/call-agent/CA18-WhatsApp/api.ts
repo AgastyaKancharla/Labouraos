@@ -41,7 +41,10 @@ export interface ThreadMessage {
   status: string;
   at: string;
   by: string | null;
-  replyTo?: { id: string | null; text: string } | null;
+  /** `direction` (18 Dec 2026): who wrote the quoted message (null when it is not in this chat any more). */
+  replyTo?: { id: string | null; text: string; direction?: 'in' | 'out' | null } | null;
+  /** 18 Dec 2026: it reached WhatsApp, so a reply can quote it (missing from an older server: treated as yes). */
+  canQuote?: boolean;
   /** The emoji the person reacted with, shown under this message. */
   reaction?: string | null;
   location?: { latitude: number; longitude: number; name: string | null; address: string | null } | null;
@@ -90,6 +93,8 @@ export interface Thread {
   lastReadAt?: string | null;
   /** True when older messages exist before the first one in `messages`. */
   hasMore?: boolean;
+  /** 18 Dec 2026: true when newer messages exist after the last one (a page opened around a message). */
+  hasMoreAfter?: boolean;
 }
 
 export interface ReferralLeadRow {

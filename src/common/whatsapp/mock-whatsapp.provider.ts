@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
+import { FREE_TEXT_TEMPLATE, SendTextOptions, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
 
 /** `******3210`: the last 4 digits only. */
 export function maskForLog(phone: string): string {
@@ -61,7 +61,10 @@ export class MockWhatsAppProvider implements WhatsAppProvider {
     this.readMarks.push({ providerMessageId, typing: Boolean(options?.typing) });
   }
 
-  async sendTextMessage(phone: string, text: string): Promise<WhatsAppMessageResult> {
+  /** Tests only: each text reply sent, with the Meta id of the message it quotes (null: no quote). */
+  public readonly textReplies: Array<{ messageId: string; replyToProviderMessageId: string | null }> = [];
+
+  async sendTextMessage(phone: string, text: string, options?: SendTextOptions): Promise<WhatsAppMessageResult> {
     const messageId = `wamid_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
     // Never the text (it may carry personal details or a link token), never the full number.
     this.logger.log(`[MOCK WHATSAPP] Sent a text reply (${String(text ?? '').length} characters) to ${maskForLog(phone)} (ID: ${messageId})`);
@@ -73,6 +76,7 @@ export class MockWhatsAppProvider implements WhatsAppProvider {
       timestamp: new Date(),
     };
     this.sentMessages.push(result);
+    this.textReplies.push({ messageId, replyToProviderMessageId: options?.replyToProviderMessageId ?? null });
     return result;
   }
 }
