@@ -183,6 +183,22 @@ describe('Phase 11 Task 4: click to call', () => {
     expect(matchingCallWithoutConsent.status).toBe(403);
     expect(matchingCallWithoutConsent.body.message).toContain('job_matching');
 
+    // Owner, 18 Dec 2026: "Call again" to someone who has not given consent yet is the call that explains it — placed and
+    // recorded as consent_explain; a call about a job still needs his consent.
+    const jobCallBeforeConsent = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
+      .send({ subjectType: 'job_seeker', subjectId: earlySeeker.id, purpose: 'offer' });
+    expect(jobCallBeforeConsent.status).toBe(403);
+    expect(jobCallBeforeConsent.body.message).toContain('call_recording');
+    const callBackBeforeConsent = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
+      .send({ subjectType: 'job_seeker', subjectId: earlySeeker.id, purpose: 'general' })
+      .expect(201);
+    const consentCall = await prisma.callRecord.findUniqueOrThrow({ where: { id: callBackBeforeConsent.body.callRecordId } });
+    expect(consentCall.purpose).toBe('consent_explain');
+
     await prisma.consent.create({
       data: {
         subjectType: 'job_seeker',
