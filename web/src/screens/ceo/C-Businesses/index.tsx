@@ -10,8 +10,8 @@ import { TopBar } from '../../../components/TopBar';
 import { formatINR } from '../../../lib/format/money';
 import { homeBack, useInitialParam, useInitialPeriod, useRecordsPortal } from '../_kit/records';
 import { AgentLeftCell, AssignButton, SectionSwitch, sectionQuery, useSection } from '../_kit/assign';
-import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, humanize, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
-import { BUSINESS_STATUS, businessStatusLabel } from '../_kit/labels';
+import { DateFilter, FilterPanel, OpenLink, PagedTable, SearchField, SelectFilter, dateOrDash, rangeQuery, useCeoList, useDebounced, type ListPeriod } from '../_kit/kit';
+import { businessStageView, vacancyCountText, vacancyWaitingText, type BusinessStage, type LiveVacancies } from '../_kit/labels';
 import { BusinessTabs } from '../_kit/tabs';
 
 /** CEO Businesses list — design C-Businesses.dc.html. */
@@ -26,14 +26,22 @@ interface Row {
   status: string;
   /** 5 Dec 2026: in "Team Lead check", whose check it waits for ("Waiting for the CEO's check"). */
   checkWaitingFor?: string | null;
+  /** 18 Dec 2026: what is really happening, worked out on the server ("Visited · waiting for owner to sign"). */
+  stage?: BusinessStage;
   noDocuments: boolean;
   accountAgent: string | null;
   openVacancies: number;
   openPositions: number;
+  /** 18 Dec 2026: every live vacancy, open or still waiting for the owner or a check. */
+  vacancies?: LiveVacancies;
   placements: number;
   feesPaidPaise: number;
   lastVisitAt: string | null;
-  flags: string[];
+}
+
+/** Live vacancies of a row; an older answer without them counts the open ones only. */
+function rowVacancies(r: Row): LiveVacancies {
+  return r.vacancies ?? { count: r.openVacancies, positions: r.openPositions, open: r.openVacancies, waitingForOwner: 0, waitingForCheck: 0 };
 }
 interface Extra {
   byType: { name: string; count: number }[];
@@ -97,25 +105,36 @@ export default function BusinessesList() {
     {
       key: 'status',
       header: 'Status',
-      cell: (r) => (
-        <span className="ceo-actions">
-          <StatusPill tone={BUSINESS_STATUS[r.status]?.tone ?? 'muted'}>{r.status in BUSINESS_STATUS ? businessStatusLabel(r.status, r.checkWaitingFor) : humanize(r.status)}</StatusPill>
-          {r.noDocuments && <StatusPill tone="warn">No documents</StatusPill>}
-        </span>
-      ),
-      csv: (r) => (r.status in BUSINESS_STATUS ? businessStatusLabel(r.status, r.checkWaitingFor) : r.status),
+      cell: (r) => {
+        const stage = businessStageView(r.status, r.stage, r.checkWaitingFor);
+        return (
+          <span className="ceo-actions">
+            <StatusPill tone={stage.tone}>{stage.label}</StatusPill>
+            {r.noDocuments && <StatusPill tone="warn">No documents</StatusPill>}
+          </span>
+        );
+      },
+      csv: (r) => businessStageView(r.status, r.stage, r.checkWaitingFor).label,
     },
-    { key: 'vac', header: 'Open vacancies', cell: (r) => (r.openVacancies ? `${r.openVacancies}${r.openPositions > r.openVacancies ? ` · ${r.openPositions} positions` : ''}` : '0'), csv: (r) => r.openVacancies },
+    {
+      key: 'vac',
+      header: 'Open vacancies',
+      cell: (r) => {
+        const v = rowVacancies(r);
+        const waiting = vacancyWaitingText(v);
+        return (
+          <div>
+            <div>{vacancyCountText(v)}</div>
+            {waiting && <div className="ceo-cell-sub">{waiting}</div>}
+          </div>
+        );
+      },
+      csv: (r) => [vacancyCountText(rowVacancies(r)), vacancyWaitingText(rowVacancies(r))].filter(Boolean).join(' · '),
+    },
     { key: 'pl', header: 'Placements', cell: (r) => r.placements, csv: (r) => r.placements, hideOnPhone: true },
     // Money: the CEO only (a Manager's answer has no fee figures).
     ...(ceo ? [{ key: 'fees', header: 'Fees paid', cell: (r: Row) => formatINR(r.feesPaidPaise), csv: (r: Row) => r.feesPaidPaise / 100, align: 'right' as const }] : []),
     { key: 'visit', header: 'Last visit', cell: (r) => dateOrDash(r.lastVisitAt), csv: (r) => r.lastVisitAt, hideOnPhone: true },
-    {
-      key: 'flags',
-      header: 'Flags',
-      cell: (r) => (r.flags.length ? <StatusPill tone="warn">{r.flags.map(humanize).join(', ')}</StatusPill> : '—'),
-      csv: (r) => r.flags.map(humanize).join(', '),
-    },
     { key: 'open', header: '', cell: (r) => <OpenLink to={to('C-Business', { id: r.id })} /> },
   ];
 
@@ -148,7 +167,7 @@ export default function BusinessesList() {
             { value: 'verified', label: 'Verified' },
             { value: 'signed_this_month', label: 'Signed this month' },
             { value: 'tl_review', label: 'Waiting for a check' },
-            { value: 'lead', label: 'Lead · visit needed' },
+            { value: 'lead', label: 'Lead · not verified yet' },
             { value: 'no_documents', label: 'No documents' },
             { value: 'paused', label: 'Paused' },
             { value: 'rejected', label: 'Rejected' },

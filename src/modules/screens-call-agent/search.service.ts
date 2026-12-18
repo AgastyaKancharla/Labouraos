@@ -12,6 +12,7 @@ import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import type { RecordWheres } from '../ceo-portal/record-scope';
 import { shownNumber } from '../../common/phone/shown-number';
+import { LIVE_VACANCY_STATUSES, liveVacancyCount } from '../vacancy/live-vacancy-count';
 
 export type SearchType = 'job_seeker' | 'business' | 'referral' | 'vacancy' | 'placement';
 export const SEARCH_TYPES: readonly SearchType[] = ['job_seeker', 'business', 'referral', 'vacancy', 'placement'];
@@ -248,7 +249,8 @@ export class SearchService {
           verificationStatus: true,
           locality: true,
           businessType: true,
-          _count: { select: { vacancies: { where: { status: 'open' } } } },
+          // 18 Dec 2026 (owner): open ones, and the ones still waiting for the owner or the check, said apart.
+          vacancies: { where: { status: { in: LIVE_VACANCY_STATUSES } }, select: { status: true, headcount: true } },
         },
       }),
       this.prisma.business.count({ where }),
@@ -266,7 +268,10 @@ export class SearchService {
           trade: r.businessType,
           locality: r.locality,
           openRef: r.code,
-          extra: { openVacancies: r._count.vacancies },
+          extra: (() => {
+            const live = liveVacancyCount(r.vacancies);
+            return { openVacancies: live.open, vacanciesWaitingForOwner: live.waitingForOwner, vacanciesWaitingForCheck: live.waitingForCheck };
+          })(),
         }),
       ),
     };
