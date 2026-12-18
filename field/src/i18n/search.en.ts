@@ -39,7 +39,7 @@ export const searchEn = {
   'search.vc.filled': 'Filled',
   'search.vc.cancelled': 'Cancelled',
   'search.vc.draft': 'Draft',
-  'search.vc.awaiting_confirmation': 'Awaiting OTP confirmation',
+  'search.vc.awaiting_confirmation': 'Waiting for the owner to confirm',
   'search.pl.awaiting_payment': 'Fee not paid yet',
   'search.pl.confirmed': 'Joining confirmed',
   'search.pl.active': 'Working',

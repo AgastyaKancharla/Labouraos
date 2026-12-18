@@ -14,6 +14,8 @@ export const sellingEn = {
   'selling.registerThisBusiness': 'Not in the list? Register this business →',
   'selling.openCount.one': '{count} open',
   'selling.openCount.other': '{count} open',
+  'selling.waitingCount.one': '{count} waiting for owner',
+  'selling.waitingCount.other': '{count} waiting for owner',
   'selling.noVacancy': 'No vacancy',
   'selling.signedToday': 'signed today',
   'selling.change': 'Change',
@@ -45,7 +47,6 @@ export const sellingEn = {
   'fa15.paused': 'Paused by the Team Lead',
 
   'fa15b.addVacancy': '+ Vacancy',
-  'fa15b.waitingOtp': 'waiting for OTP',
   'fa15b.signFirstBody': 'The contact person must sign the agreement by OTP before candidates are shown.',
   'fa15b.paused': 'The Team Lead paused this business: no candidates or interviews until it is unpaused.',
   'fa15b.notVerified': 'Candidates are shown once the business is verified, or onboarded in person by you.',

@@ -209,9 +209,12 @@ function ResultRow({ row }: { row: SearchRow }) {
     chip = { label: key ? t(key) : (row.status ?? '').replace(/_/g, ' '), tone };
   } else if (row.type === 'business') {
     const open = Number(row.extra.openVacancies ?? 0);
+    // 18 Dec 2026: a shop whose vacancies only wait for the owner is not "No vacancy".
+    const waiting = Number(row.extra.waitingVacancies ?? 0);
     const status = BUSINESS_STATUS[row.status ?? ''];
+    const vacancies = [open > 0 ? tn('selling.openCount', open) : null, waiting > 0 ? tn('selling.waitingCount', waiting) : null].filter(Boolean).join(' · ');
     chip = {
-      label: [status ? t(status) : row.status, open > 0 ? tn('selling.openCount', open) : t('selling.noVacancy')].filter(Boolean).join(' · '),
+      label: [status ? t(status) : row.status, vacancies || t('selling.noVacancy')].filter(Boolean).join(' · '),
       tone: row.status === 'verified' ? 'green' : 'amber',
     };
   } else if (row.type === 'referral') {

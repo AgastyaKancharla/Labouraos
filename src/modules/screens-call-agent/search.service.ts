@@ -13,6 +13,9 @@ import { managerRecordWheres } from '../../common/rbac/manager-scope';
 import type { RecordWheres } from '../ceo-portal/record-scope';
 import { shownNumber } from '../../common/phone/shown-number';
 
+/** Vacancies taken down but not open yet: a draft, waiting for the owner to confirm, or held for the Team Lead. */
+const WAITING_VACANCY_STATUSES = ['draft', 'awaiting_confirmation', 'pending_tl_check'] as const;
+
 export type SearchType = 'job_seeker' | 'business' | 'referral' | 'vacancy' | 'placement';
 export const SEARCH_TYPES: readonly SearchType[] = ['job_seeker', 'business', 'referral', 'vacancy', 'placement'];
 
@@ -253,6 +256,12 @@ export class SearchService {
       }),
       this.prisma.business.count({ where }),
     ]);
+    // 18 Dec 2026 (owner: "open vacancies 0" for a shop whose vacancies are only waiting for the owner): also count the
+    // vacancies taken down but not open yet (a draft, waiting for the owner, or held for the Team Lead's check).
+    const waiting = rows.length
+      ? await this.prisma.vacancy.groupBy({ by: ['businessId'], where: { businessId: { in: rows.map((r) => r.id) }, status: { in: [...WAITING_VACANCY_STATUSES] } }, _count: { _all: true } })
+      : [];
+    const waitingBy = new Map(waiting.map((w) => [w.businessId, w._count._all]));
     return {
       total,
       rows: rows.map(
@@ -266,7 +275,7 @@ export class SearchService {
           trade: r.businessType,
           locality: r.locality,
           openRef: r.code,
-          extra: { openVacancies: r._count.vacancies },
+          extra: { openVacancies: r._count.vacancies, waitingVacancies: waitingBy.get(r.id) ?? 0 },
         }),
       ),
     };
