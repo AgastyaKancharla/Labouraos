@@ -315,12 +315,16 @@ export function asksForCall(text: string): boolean {
   return CALL_ME.some((re) => re.test(plain)) || AGENT_ONLY.test(plain) || /^ಏಜೆಂಟ್( ಬೇಕು)?$/.test(plain);
 }
 
-/** The age in a typed answer: "25", "25 years", "I am 25", "೨೫", a birth year ("1999"). Null when there is no believable one. */
+/**
+ * The age in a typed answer: "25", "25 years", "I am 25", "೨೫", a birth year ("1999"). Null when there is no believable one.
+ * It errs young, so a minor never passes the adult check by mistake: a birth year counts as if this year's birthday
+ * has not come yet (2008 in 2026 is 17), and a small number ("5") is kept as an age, which stops the bot as under age.
+ */
 export function parseAge(text: string, now: Date): number | null {
   const t = normalise(text);
   const year = t.match(/\b(19[3-9]\d|20\d\d)\b/);
-  const age = year ? now.getUTCFullYear() - Number(year[1]) : Number(t.match(/\b(\d{1,3})\b/)?.[1] ?? NaN);
-  return Number.isFinite(age) && age >= 10 && age <= 90 ? age : null;
+  const age = year ? now.getUTCFullYear() - Number(year[1]) - 1 : Number(t.match(/\b(\d{1,3})\b/)?.[1] ?? NaN);
+  return Number.isFinite(age) && age >= 0 && age <= 90 ? age : null;
 }
 
 /** "When can you start" from a tap or typed words. */

@@ -154,9 +154,21 @@ describe('Details bot v2: reading their words', () => {
     expect(parseAge('25', NOW)).toBe(25);
     expect(parseAge('I am 25 years old', NOW)).toBe(25);
     expect(parseAge('೨೫', NOW)).toBe(25);
-    expect(parseAge('1999', NOW)).toBe(28);
+    // A birth year errs young: this year's birthday may not have come yet.
+    expect(parseAge('1999', NOW)).toBe(27);
+    expect(parseAge('2009', NOW)).toBe(17);
     expect(parseAge('17', NOW)).toBe(17);
-    for (const t of ['twenty', 'abc', '1', '250', '']) expect(parseAge(t, NOW)).toBeNull();
+    // A small number stays an age (it stops the bot as under age), never "not understood".
+    expect(parseAge('8', NOW)).toBe(8);
+    expect(parseAge('1', NOW)).toBe(1);
+    for (const t of ['twenty', 'abc', '250', '']) expect(parseAge(t, NOW)).toBeNull();
+  });
+
+  it('fails closed on a minor: a small number or a birth year that may be under 18 ends the bot as under age', () => {
+    const a = { v: 2 as const, kind: 'job' as const, work: 'Cook', name: 'Kiran' };
+    expect(botNext('age', a, text('8'), ctx())?.end).toBe('under_age');
+    expect(botNext('age', a, text('2009'), ctx())?.end).toBe('under_age');
+    expect(botNext('age', a, text('born in 2009'), ctx())?.end).toBe('under_age');
   });
 
   it('when they can start: the buttons, 1 / 2 / 3 and words', () => {
