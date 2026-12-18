@@ -693,6 +693,7 @@ export class BusinessService {
         branchIds.set(branch.name.trim(), savedBranch.id);
       }
       const draftVacancies: Array<{ code: string; headcount: number }> = [];
+      const openOnSave = Boolean(staff) && quickOnboardingOn();
       for (const row of dto.staffNeededRows ?? []) {
         const vacancyCode = await this.idService.generateCode('vacancy');
         const namedBranch = row.branchName?.trim()
@@ -709,16 +710,12 @@ export class BusinessService {
           // Owner, 19 Dec 2026: "What do you mean by draft? … no OTP, so that should not be there". A vacancy the agent
           // adds on the form with the owner on the call (or in his shop) is open at once; only the customer app's own
           // vacancies still wait as drafts.
-          ...(staff && quickOnboardingOn()
-            ? {
-                status: 'open',
-                confirmedAt: this.clock.now(),
-                confirmationMethod: 'agent_form',
-                confirmedByName: dto.contactPersonName?.trim() || null,
-                confirmedByRole: dto.contactPersonRole?.trim() || null,
-                confirmationRecordedByStaffId: staffId,
-              }
-            : { status: 'draft' }),
+          status: openOnSave ? 'open' : 'draft',
+          confirmedAt: openOnSave ? this.clock.now() : null,
+          confirmationMethod: openOnSave ? 'agent_form' : null,
+          confirmedByName: openOnSave ? dto.contactPersonName?.trim() || null : null,
+          confirmedByRole: openOnSave ? dto.contactPersonRole?.trim() || null : null,
+          confirmationRecordedByStaffId: openOnSave ? staffId : null,
           salaryMinPaise: row.salaryMinPaise, salaryMaxPaise: row.salaryMaxPaise,
           salaryPeriod: row.salaryPeriod === 'daily' ? 'daily' : 'monthly',
           shift: row.shift.trim(), startDate: new Date(`${row.startDate}T00:00:00.000Z`),
