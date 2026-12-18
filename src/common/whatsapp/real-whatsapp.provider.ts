@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
+import { FREE_MEDIA_TEMPLATE, FREE_TEXT_TEMPLATE, OutgoingWhatsAppMedia, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
 import { parseIndianMobile } from '../phone/indian-mobile';
 import { metaParameterName, NEW_WHATSAPP_TEMPLATE_NAMES, whatsappTemplate } from '../../modules/message/whatsapp-templates';
 
@@ -322,6 +322,86 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
       return null;
     }
   }
+
+  /**
+   * 18 Dec 2026 (agents send media): a photo, voice note, audio file, video or document. Two Cloud API calls:
+   * the file is uploaded (POST /{phone-number-id}/media, multipart, messaging_product=whatsapp) and the message
+   * is sent with the media id Meta answers. A voice note goes as `audio` with `voice: true` (Ogg/Opus only);
+   * a document carries its file name; photos, videos and documents carry the caption (Meta takes none on audio).
+   * Never logs the file, the caption or the number.
+   */
+  async sendMediaMessage(phone: string, media: OutgoingWhatsAppMedia): Promise<WhatsAppMessageResult> {
+    const timestamp = new Date();
+    const indian = parseIndianMobile(phone);
+    const to = indian ? indian.slice(1) : phone.replace(/\D/g, '');
+    const failed = (error: string, errorCode?: unknown): WhatsAppMessageResult => ({
+      messageId: '',
+      status: 'failed',
+      phone,
+      templateName: FREE_MEDIA_TEMPLATE,
+      error,
+      ...(errorCode !== undefined && errorCode !== null ? { errorCode: String(errorCode) } : {}),
+      timestamp,
+    });
+    try {
+      const form = new FormData();
+      form.append('messaging_product', 'whatsapp');
+      form.append('type', media.contentType);
+      form.append('file', new Blob([new Uint8Array(media.data)], { type: media.contentType }), uploadName(media));
+      const upload = await this.fetchFn(`${this.apiUrl}/${this.phoneNumberId}/media`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.accessToken}` },
+        body: form,
+      });
+      const uploaded = (await upload.json()) as { id?: unknown; error?: { message?: string; code?: number | string } };
+      if (!upload.ok || typeof uploaded.id !== 'string' || !uploaded.id) {
+        const error = uploaded.error?.message || `WhatsApp media upload returned status ${upload.status}`;
+        this.logger.error(`[REAL WHATSAPP] Media upload failed: ${error}`);
+        return failed(error, uploaded.error?.code);
+      }
+      const mediaId = uploaded.id;
+      const response = await this.fetchFn(`${this.apiUrl}/${this.phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(mediaMessagePayload(to, mediaId, media)),
+      });
+      const data = (await response.json()) as Record<string, unknown>;
+      if (!response.ok) {
+        const error = (data.error as { message?: string })?.message || `WhatsApp API returned status ${response.status}`;
+        this.logger.error(`[REAL WHATSAPP] Media message failed: ${error}`);
+        return { ...failed(error, (data.error as { code?: number | string } | undefined)?.code), mediaId };
+      }
+      const messageId = ((data.messages as Array<{ id: string }>) || [])[0]?.id || `wamid_${Date.now()}`;
+      return { messageId, status: 'sent', phone, templateName: FREE_MEDIA_TEMPLATE, timestamp, mediaId };
+    } catch (err: unknown) {
+      const error = err instanceof Error ? err.message : String(err);
+      this.logger.error(`[REAL WHATSAPP] Media message request failed: ${error}`);
+      return failed(error);
+    }
+  }
+}
+
+/** The name the uploaded file goes to Meta with (a document keeps its own; others a plain one). */
+function uploadName(media: OutgoingWhatsAppMedia): string {
+  if (media.kind === 'document' && media.filename) return media.filename;
+  const ext: Record<string, string> = {
+    'image/jpeg': 'jpg', 'image/png': 'png', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/aac': 'aac', 'audio/mp4': 'm4a',
+    'audio/amr': 'amr', 'video/mp4': 'mp4', 'video/3gpp': '3gp', 'application/pdf': 'pdf',
+  };
+  return `${media.kind}.${ext[media.contentType] ?? 'bin'}`;
+}
+
+/** The Cloud API message for an uploaded file (exported for the payload spec). */
+export function mediaMessagePayload(to: string, mediaId: string, media: OutgoingWhatsAppMedia) {
+  const caption = media.caption?.trim();
+  const object: Record<string, unknown> = { id: mediaId };
+  if (media.kind === 'audio') {
+    if (media.voice && media.contentType === 'audio/ogg') object.voice = true;
+  } else if (caption) {
+    object.caption = caption;
+  }
+  if (media.kind === 'document' && media.filename) object.filename = media.filename;
+  return { messaging_product: 'whatsapp', recipient_type: 'individual', to, type: media.kind, [media.kind]: object };
 }
 
 /** Largest incoming file passed through to the inbox (bytes). */

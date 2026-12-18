@@ -4394,6 +4394,13 @@ model WhatsAppMessage {
   forwarded         Boolean              @default(false)
   /// Meta's error code on a failed message (131047: more than 24 hours, 131026: not on WhatsApp).
   errorCode         String?
+  /// 18 Dec 2026 (agents send media): where the photo, voice note or file an agent sent is kept (private document
+  /// store, `whatsapp-media/`). Removed with the message text (retention and anonymisation).
+  mediaStoragePath  String?
+  /// The type read from the file's bytes (image/jpeg, audio/ogg, application/pdf...).
+  mediaContentType  String?
+  /// A sent document's file name, as the person sees it. Personal data: cleared with the message text.
+  mediaFileName     String?
   createdAt         DateTime             @default(now())
 
   @@index([conversationId, createdAt])

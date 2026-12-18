@@ -81,6 +81,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
     proof: '// WhatsApp media: another agent cannot open a voice note or photo in this conversation (404)',
   },
+  'WhatsAppMediaController.send': {
+    reason: "Sending a photo, voice note or file: the same visibility and write rule as the text reply (WhatsAppInboxService.writableConversation = load + assertCanAct); another agent's or another team's chat is 404 and an unassigned one an agent can see is 403 NOT_YOURS, before anything is kept or sent.",
+    test: 'modules/whatsapp-inbox/whatsapp-media-send.e2e.spec.ts',
+    proof: "// WhatsApp media send: another agent's or another team's conversation is refused",
+  },
   'WhatsAppInboxController.reply': {
     reason: 'Same visibility as the thread, and only the agent it is assigned to (or a Team Lead / Manager over him) writes in it.',
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',

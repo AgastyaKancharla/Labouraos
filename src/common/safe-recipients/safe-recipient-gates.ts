@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
-import { WhatsAppMessageResult, WhatsAppProvider } from '../whatsapp/whatsapp.interface';
+import { FREE_MEDIA_TEMPLATE, OutgoingWhatsAppMedia, WhatsAppMessageResult, WhatsAppProvider } from '../whatsapp/whatsapp.interface';
 import { SmsProvider, SmsSendResult } from '../../modules/message/sms.provider';
 import { OtpProvider, OtpSendOptions, OtpSendResult } from '../otp/otp.interface';
 import { MockOtpProvider } from '../otp/mock-otp.provider';
@@ -57,6 +57,7 @@ export class SafeListWhatsAppProvider implements WhatsAppProvider {
   sendTextMessage?: (phone: string, text: string) => Promise<WhatsAppMessageResult>;
   downloadMedia?: (mediaId: string) => Promise<{ contentType: string; data: Buffer } | null>;
   markRead?: (providerMessageId: string, options?: { typing?: boolean }) => Promise<void>;
+  sendMediaMessage?: (phone: string, media: OutgoingWhatsAppMedia) => Promise<WhatsAppMessageResult>;
 
   constructor(
     private readonly inner: WhatsAppProvider,
@@ -69,6 +70,14 @@ export class SafeListWhatsAppProvider implements WhatsAppProvider {
       this.sendTextMessage = async (phone, text) => {
         if (!heldBySafetyList(phone, this.env)) return send(phone, text);
         return this.hold(phone, 'free_text', { text });
+      };
+    }
+    // 18 Dec 2026: a photo, voice note or file an agent sends is held like a text reply (only its kind and caption are kept, never the file).
+    if (inner.sendMediaMessage) {
+      const sendMedia = inner.sendMediaMessage.bind(inner);
+      this.sendMediaMessage = async (phone, media) => {
+        if (!heldBySafetyList(phone, this.env)) return sendMedia(phone, media);
+        return this.hold(phone, FREE_MEDIA_TEMPLATE, { kind: media.voice ? 'voice' : media.kind, ...(media.caption ? { caption: media.caption } : {}) });
       };
     }
     if (inner.downloadMedia) this.downloadMedia = inner.downloadMedia.bind(inner);
