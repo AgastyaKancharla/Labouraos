@@ -182,6 +182,10 @@ describe('Business verified by a field agent\'s visit (owner, 18 Dec 2026)', () 
     await signAgreement(withoutProof);
     const withoutFlag = await raiseFlag(withoutProof.id, 'business_auto_check_failed');
     const unsigned = await makeBusiness({ verificationStatus: 'pending_tl_check' });
+    // Onboarded in person before 18 Dec, so it already sees candidates, but has no visit proof that counts now.
+    const seesCandidates = await makeBusiness({ verificationStatus: 'pending_tl_check', documentsStatus: 'documented' });
+    await signAgreement(seesCandidates);
+    await prisma.business.update({ where: { id: seesCandidates.id }, data: { inPersonOnboardedAt: new Date() } });
 
     await verifying.sweepTeamLeadChecks();
     const status = async (id: string) => (await prisma.business.findUniqueOrThrow({ where: { id } })).verificationStatus;
@@ -194,12 +198,15 @@ describe('Business verified by a field agent\'s visit (owner, 18 Dec 2026)', () 
     // It stays open until the visit verifies it.
     expect((await prisma.reviewFlag.findUniqueOrThrow({ where: { id: withoutFlag.id } })).status).toBe('open');
     expect(await status(unsigned.id)).toBe('pending_tl_check');
+    // It keeps its status, so it keeps its candidates, and gets one visit request.
+    expect(await status(seesCandidates.id)).toBe('pending_tl_check');
+    expect(await openRequests(seesCandidates.id)).toBe(1);
 
-    const ours = [withProof.id, household.id, withoutProof.id, unsigned.id];
+    const ours = [withProof.id, household.id, withoutProof.id, unsigned.id, seesCandidates.id];
     const counts = async () => ({
       history: await prisma.statusHistory.count({ where: { subjectType: 'business', subjectId: { in: ours } } }),
       requests: await prisma.visitAssignment.count({ where: { businessId: { in: ours } } }),
-      audits: await prisma.auditLog.count({ where: { entityCode: { in: [withProof.code, household.code, withoutProof.code, unsigned.code] } } }),
+      audits: await prisma.auditLog.count({ where: { entityCode: { in: [withProof.code, household.code, withoutProof.code, unsigned.code, seesCandidates.code] } } }),
     });
     const before = await counts();
     const second = await verifying.sweepTeamLeadChecks();

@@ -565,10 +565,15 @@ export class BusinessVerificationService {
     const now = this.clock.now();
     const done = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw(Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`business-verification:${businessId}`}))`);
-      const current = await tx.business.findUnique({ where: { id: businessId }, select: { verificationStatus: true } });
+      const current = await tx.business.findUnique({ where: { id: businessId }, select: { verificationStatus: true, inPersonOnboardedAt: true, fieldVerifiedAt: true } });
       const from = current?.verificationStatus ?? 'lead';
       if (!current || !FIELD_VERIFY_STATUSES.includes(from)) return null;
-      if (from !== 'pending_visit') {
+      // A business that already sees candidates while it waits (onboarded in person, or verified at the
+      // shop before 18 Dec) keeps its status: moving it to pending_visit would take its candidates away.
+      // It only gets the visit request; that visit then verifies it.
+      const keepsCandidates = from === 'pending_tl_check' && Boolean(current.inPersonOnboardedAt || current.fieldVerifiedAt);
+      const to = keepsCandidates ? from : 'pending_visit';
+      if (from !== to) {
         await tx.business.update({ where: { id: businessId }, data: { verificationStatus: 'pending_visit' } });
         await recordStatusChange(tx, {
           subjectType: 'business',
@@ -587,10 +592,12 @@ export class BusinessVerificationService {
       const created = open
         ? null
         : await tx.visitAssignment.create({ data: { businessId, purpose: 'verification', suggestedStaffId, status: 'pending' }, select: { id: true } });
-      return { from, assignmentId: (open ?? created)!.id, created: Boolean(created) };
+      return { from, to, assignmentId: (open ?? created)!.id, created: Boolean(created) };
     });
     if (!done) return null;
-    if (done.from !== 'pending_visit') {
+    // Kept its status and already had its visit request: nothing changed.
+    if (done.from === done.to && done.from === 'pending_tl_check' && !done.created) return null;
+    if (done.from !== done.to) {
       await this.auditService.log({
         actorId: changedByStaffId ?? 'system',
         action: 'business.sent_for_field_visit',
@@ -615,7 +622,7 @@ export class BusinessVerificationService {
         city: business.city,
       });
     }
-    return { verificationStatus: 'pending_visit', visitAssignmentId: done.assignmentId };
+    return { verificationStatus: done.to, visitAssignmentId: done.assignmentId };
   }
 
   /**
