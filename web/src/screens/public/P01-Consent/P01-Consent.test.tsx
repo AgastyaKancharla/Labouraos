@@ -48,6 +48,34 @@ describe('P01-Consent', () => {
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
   });
 
+  it('in Kannada: Kannada words and the meaning of each box, over the official English; the record language stays English', async () => {
+    localStorage.setItem('laboura_link_lang', 'kn');
+    try {
+      verifiedInThisTab();
+      const api = mockApi({
+        [`GET /registration/${TOKEN}/status`]: openStatus(),
+        'GET /legal/documents/job_seeker_terms': legalDocument(),
+        'POST /consent/submit': { success: true },
+      });
+      render();
+      expect(await screen.findByRole('heading', { name: 'ನಿಮ್ಮ ಅನುಮತಿ' })).toBeInTheDocument();
+      expect(screen.getByTestId('kannada-terms-summary')).toHaveTextContent('ಇಂಗ್ಲಿಷ್ ಪಠ್ಯವೇ ಅಧಿಕೃತ');
+      // The English text and the boxes' official words are still there.
+      expect(screen.getByTestId('legal-in-short')).toHaveTextContent('₹499');
+      expect(screen.getByTestId('consent-notice')).toHaveTextContent('Your 30 days start only after your government ID is verified.');
+      expect(screen.getByTestId('kn-tick-job_matching')).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: /Match me to jobs/ })).toBeInTheDocument();
+      for (const name of [/Match me to jobs/, /Share my profile/, /Record calls/, /Check my ID/, /Job updates/]) {
+        await userEvent.click(screen.getByRole('checkbox', { name }));
+      }
+      await userEvent.click(screen.getByRole('button', { name: 'ನಾನು ಒಪ್ಪುತ್ತೇನೆ — ಮುಂದೆ' }));
+      expect(api.calls('POST /consent/submit')[0]!.body).toMatchObject({ language: 'en', textHash: 'abc' });
+      expect(api.calls('GET /legal/documents/job_seeker_terms')[0]!.query.get('lang')).toBe('en');
+    } finally {
+      localStorage.removeItem('laboura_link_lang');
+    }
+  });
+
   // 7 Dec (owner): the boxes stay locked until the full terms have been read to the end.
   // 16 Dec (owner): the terms are part of the page, so the ticks unlock when the end of the terms comes on screen.
   it('locks the ticks until the end of the terms comes on screen', async () => {

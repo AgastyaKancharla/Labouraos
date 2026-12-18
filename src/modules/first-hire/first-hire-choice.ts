@@ -3,14 +3,17 @@ import { PrismaService } from '../../common/prisma/prisma.service';
 import { isFirstHirePlan, type FirstHirePlan } from './first-hire.rules';
 
 /**
- * Owner, 18 Dec 2026: "when they open the payment link, it should not be just 499 automatically done. We should give the
- * choice there, showing that 499 what happens, this one what happens." The business itself picks, on its own link (the
- * ₹499 pay page and the one-link journey), between:
+ * The two first-hire plans:
  * - "starter": ₹499 fills the first vacancy, nothing more (no replacement, no guarantee);
  * - "guarantee": the percentage of the first month's salary with the guarantee (free replacements, refund).
- * Nothing is picked for him: until he chooses on this link the page shows the two plans and no way to pay.
  * The ₹499 is paid now with either plan (agreement 1.3); with the guarantee it counts toward the percentage.
- * Every later hire is the percentage. Plain functions so the pay page (payment module) and the journey share them.
+ * Every later hire is the percentage.
+ *
+ * Owner, 19 Dec 2026 (replaces the 18 Dec "the business picks on its link"): "I don't want to give options to
+ * customers … they just get the link, they just pay it." The AGENT sets the plan (POST /businesses/:id/first-hire/plan)
+ * before sending the link; a plan never set is the company default, ₹499 ("starter"). The links (the ₹499 pay page and
+ * the one-link journey) only show the plan and hand out the way to pay at once; they never change it.
+ * Plain functions so the pay page (payment module) and the journey share them.
  */
 
 export interface PricingNow {
@@ -26,7 +29,7 @@ export interface PricingNow {
 
 export interface FirstHireChoice {
   plan: FirstHirePlan;
-  /** A plan was picked on purpose (on a link, or by his agent with him): the page may show the way to pay. */
+  /** The plan was set on purpose by the agent (else it is the default ₹499). Information only: the way to pay shows either way. */
   chosen: boolean;
   /** The first person is already selected: the plan can no longer change here. */
   locked: boolean;
@@ -42,7 +45,7 @@ export interface FirstHireChoice {
 
 const FIRST_PLACEMENT_WHERE = (businessId: string) => ({ businessId, status: { not: 'cancelled' }, replacementNumber: 0 });
 
-/** What the two plans are for this business, and whether a plan was picked on purpose (never the silent default). */
+/** The plan of this business (the default ₹499 when never set), its numbers, and whether it was set on purpose. */
 export async function firstHireChoice(
   prisma: PrismaService,
   policy: PricingNow,
@@ -70,7 +73,7 @@ export async function firstHireChoice(
   };
 }
 
-/** Saves his pick from the link (always stamped, so "chosen" holds when he reopens it). Refused once the first person is selected. */
+/** Saves the plan the agent picked on the business form (always stamped). Refused once the first person is selected. */
 export async function saveFirstHireChoice(
   prisma: PrismaService,
   audit: { log: (entry: Record<string, unknown>) => Promise<unknown> } | undefined,
@@ -78,7 +81,7 @@ export async function saveFirstHireChoice(
   plan: unknown,
   actorId: string,
   now: Date,
-  by = 'business on its link',
+  by = 'staff',
 ): Promise<void> {
   if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (the percentage)");
   const business = await prisma.business.findUnique({ where: { id: businessId }, select: { id: true, code: true, city: true, firstHirePlan: true } });
@@ -90,4 +93,20 @@ export async function saveFirstHireChoice(
     action: 'business.first_hire_plan_chosen', entityType: 'Business', entityCode: business.code, actorId, city: business.city,
     before: { firstHirePlan: business.firstHirePlan }, after: { firstHirePlan: plan, by },
   });
+}
+
+/**
+ * Owner, 19 Dec 2026: the customer never changes the plan on a link. The two old link routes stay for pages still open
+ * from before: asking for the plan the business already has is answered as before (nothing written); any other plan is
+ * refused with a message to call the agent, who sets it.
+ */
+export async function refuseFirstHirePlanChangeOnLink(prisma: PrismaService, businessId: string, plan: unknown): Promise<void> {
+  if (!isFirstHirePlan(plan)) throw new BadRequestException("plan must be 'starter' (₹499) or 'guarantee' (the percentage)");
+  const [business, first] = await Promise.all([
+    prisma.business.findUnique({ where: { id: businessId }, select: { firstHirePlan: true } }),
+    prisma.placement.findFirst({ where: FIRST_PLACEMENT_WHERE(businessId), select: { id: true, firstHirePlan: true } }),
+  ]);
+  if (!business) throw new BadRequestException('Business not found');
+  const current = (first?.firstHirePlan ?? business.firstHirePlan) === 'guarantee' ? 'guarantee' : 'starter';
+  if (plan !== current) throw new ConflictException('Your Laboura agent sets the plan. To change it, call your agent.');
 }

@@ -166,32 +166,31 @@ describe('P04-Agreement as the whole onboarding journey', () => {
     expect(screen.queryByTestId('journey-vacancy')).not.toBeInTheDocument();
   });
 
-  it('18 Dec 2026: the ₹499 step first shows the two plans with no pay button; picking ₹499 shows the pay button', async () => {
+  it('19 Dec 2026: the pay step shows the plan the agent set and the pay button at once; the owner chooses nothing', async () => {
     setUa(ANDROID);
-    let chosen = false;
-    const choice = () => ({
-      plan: 'starter', chosen, locked: false, feePaise: 49900, percent: 15, gstPercent: 0, refundDays: 15, refundTurnDowns: 2,
-      guaranteeDays: 60, replacementSearchDays: 15, freeReplacements: 2,
-    });
-    const payment = () => (chosen
-      ? { paid: false, choice: choice(), amountPaise: 49900, upiUri: 'upi://pay?pa=laboura@upi&am=499', qrSvg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', payeeName: 'Laboura', upiReference: 'PAY-1' }
-      : { paid: false, choice: choice() });
     const api = mockApi({
       'GET /consent/atok': apiError(400, 'Consent link has already been used'),
       'GET /consent/atok/journey': journey({ current: 'pay', index: 4, steps: [{ key: 'sign', done: true }, { key: 'proofs', done: true }, { key: 'vacancies', done: true }, { key: 'pay', done: false }] }),
-      'POST /consent/atok/journey/payment': () => payment(),
-      'POST /consent/atok/journey/first-hire-plan': () => {
-        chosen = true;
-        return payment();
+      'POST /consent/atok/journey/payment': {
+        paid: false,
+        choice: {
+          plan: 'guarantee', chosen: true, locked: false, feePaise: 49900, percent: 15, gstPercent: 0, refundDays: 15, refundTurnDowns: 2,
+          guaranteeDays: 60, replacementSearchDays: 15, freeReplacements: 2,
+        },
+        amountPaise: 49900, upiUri: 'upi://pay?pa=laboura@upi&am=499', qrSvg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', payeeName: 'Laboura', upiReference: 'PAY-1',
       },
     });
     render();
-    expect(await screen.findByText('Choose your plan for your first hire')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Pay ₹499' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Choose ₹499' }));
     expect(await screen.findByRole('link', { name: 'Pay ₹499' })).toBeInTheDocument();
-    expect(screen.getByText('Your plan for the first hire')).toBeInTheDocument();
-    expect(api.calls('POST /consent/atok/journey/first-hire-plan')[0]?.body).toEqual({ plan: 'starter' });
+    const plan = screen.getByTestId('first-hire-plan');
+    expect(plan).toHaveTextContent('Your plan for the first hire');
+    expect(plan).toHaveTextContent("15% of first month's salary · With guarantee");
+    expect(plan).toHaveTextContent('Pay now: ₹499. Pay the rest of the 15% when you select the person.');
+    expect(plan).toHaveTextContent('Your Laboura agent set this plan.');
+    // No choice for the owner: no plan buttons, no "Change plan", nothing posted.
+    expect(screen.queryByRole('button', { name: /Choose|Change plan/ })).toBeNull();
+    expect(api.calls('POST /consent/atok/journey/first-hire-plan')).toHaveLength(0);
+    expect(screen.getByTestId('journey-step-label')).toHaveTextContent('Step 4 of 4 · Pay');
   });
 
   it('when every step is finished the page says all done', async () => {

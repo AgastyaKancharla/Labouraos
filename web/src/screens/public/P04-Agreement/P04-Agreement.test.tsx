@@ -20,11 +20,13 @@ describe('P04-Agreement / P04b-Signed', () => {
     });
     render();
     expect(await screen.findByRole('heading', { name: 'Laboura agreement · Annapoorna Mess' })).toBeInTheDocument();
-    expect(screen.getByText("50% of the first month's salary + 18% GST, paid when you select a candidate")).toBeInTheDocument();
-    expect(screen.getByText('If they leave within 60 days: up to 2 free replacements, all within the same 60 days')).toBeInTheDocument();
+    // 18 Dec 2026 (owner: "make it very much easy"): one short line, the main points in short words.
+    expect(screen.getByText('Read the main points. Tick the 3 boxes. Then sign.')).toBeInTheDocument();
+    expect(screen.getByText("50% of the first month's salary + 18% GST. Pay when you select a person.")).toBeInTheDocument();
+    expect(screen.getByText('Person leaves within 60 days? Up to 2 new people free, inside the same 60 days.')).toBeInTheDocument();
     expect(screen.getByText("If we can't replace in 15 days")).toBeInTheDocument();
     // 2 Dec 2026: one percent of the salary: 50% fee × (100 + 50) / 100 = 75%.
-    expect(screen.getByText(/within 12 months without paying: 75% of their first month’s salary \+ GST/)).toBeInTheDocument();
+    expect(screen.getByText(/within 12 months, without paying us\? You pay 75% of their first month’s salary \+ GST/)).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Your full name/ })).toHaveValue('Shankar Rao');
     const terms = screen.getByRole('checkbox', { name: 'I agree to these terms' });
     const recording = screen.getByRole('checkbox', { name: 'I agree my calls with Laboura are recorded' });
@@ -71,9 +73,64 @@ describe('P04-Agreement / P04b-Signed', () => {
     mockApi({ 'GET /consent/atok': { ...details, terms: { ...details.terms, feePercent: 15, gstPercent: 0 }, firstHire: { feePaise: 49900, refundDays: 15 } } });
     render();
     expect(await screen.findByText('Your first hire')).toBeInTheDocument();
-    expect(screen.getByText(/₹499, paid right after you sign\. Covers your first person, with no replacement\. Refunded in full if no one is selected within 15 days\./)).toBeInTheDocument();
-    expect(screen.getByText('Every later hire (or your first, with the guarantee)')).toBeInTheDocument();
+    expect(screen.getByText(/₹499, paid after you sign\. For your first person only, no replacement\. Full money back if no one is selected in 15 days\./)).toBeInTheDocument();
+    expect(screen.getByText('Every later hire (or your first, with guarantee)')).toBeInTheDocument();
     expect(screen.getByText('Free replacement (with the 15% fee)')).toBeInTheDocument();
+  });
+
+  it('18 Dec 2026: the "In short" and the full agreement sit folded behind "Read the full terms"; step and one short line first', async () => {
+    mockApi({
+      'GET /consent/atok': { ...details, version: '1.4', agreementSummaryHtml: '<section><h2>In short</h2><ul><li>Short point</li></ul></section>', agreementBodyHtml: '<p>Full agreement body</p>' },
+      'GET /consent/atok/journey': {
+        businessName: 'Annapoorna Mess', ownerName: 'Shankar Rao', maskedPhone: '******4321', current: 'sign', index: 1, total: 3,
+        steps: [{ key: 'sign', done: false }, { key: 'vacancies', done: false }, { key: 'pay', done: false }], signedAt: null, signedName: null, proof: { mode: 'code', ready: false },
+      },
+    });
+    render();
+    expect(await screen.findByTestId('journey-step-label')).toHaveTextContent('Step 1 of 3 · Read and sign');
+    expect(screen.getByTestId('journey-step-names')).toHaveTextContent('1. Read and sign2. Check your jobs3. Pay');
+    const folded = screen.getByTestId('legal-folded');
+    expect(folded.tagName).toBe('DETAILS');
+    expect(folded).not.toHaveAttribute('open');
+    expect(folded).toHaveTextContent('Read the full terms');
+    expect(folded).toHaveTextContent('Short point');
+    expect(folded).toHaveTextContent('Full agreement body');
+    expect(screen.queryByTestId('kannada-terms-summary')).toBeNull();
+  });
+
+  it('in Kannada: the words, a plain-Kannada summary over the official English, and the English words under each box; what is signed is unchanged', async () => {
+    localStorage.setItem('laboura_link_lang', 'kn');
+    try {
+      const api = mockApi({
+        'GET /consent/atok': {
+          ...details, version: '1.4', agreementBodyHtml: '<p>Full agreement body</p>',
+          agreementSummaryHtml: '<section><h2>In short</h2><ul><li><strong>Your first hire: ₹499</strong>, paid right after you sign. If no one is selected within <strong>15 days</strong> of your payment, you get the ₹499 back, unless you turned down <strong>2 suitable people</strong>.</li></ul></section>',
+        },
+        'POST /consent/send-otp': { requestId: 'areq', phone: '******4321' },
+        'POST /consent/submit': { signedAt: '2026-11-09T07:10:00Z' },
+      });
+      render();
+      expect(await screen.findByRole('heading', { name: 'Laboura ಒಪ್ಪಂದ · Annapoorna Mess' })).toBeInTheDocument();
+      const summary = screen.getByTestId('kannada-terms-summary');
+      expect(summary).toHaveTextContent('ಮುಖ್ಯ ವಿಷಯಗಳು ಕನ್ನಡದಲ್ಲಿ');
+      expect(summary).toHaveTextContent('₹499');
+      expect(summary).toHaveTextContent('15 ದಿನಗಳಲ್ಲಿ');
+      expect(summary).toHaveTextContent('ಇಂಗ್ಲಿಷ್ ಪಠ್ಯವೇ ಅಧಿಕೃತ');
+      // The English text is still on the page, word for word.
+      expect(screen.getByTestId('legal-folded')).toHaveTextContent('Full agreement body');
+      const terms = screen.getByRole('checkbox', { name: /ಈ ನಿಯಮಗಳಿಗೆ ನಾನು ಒಪ್ಪುತ್ತೇನೆ/ });
+      expect(terms.closest('label')).toHaveTextContent('I agree to these terms');
+      for (const box of screen.getAllByRole('checkbox')) await userEvent.click(box);
+      await userEvent.click(screen.getByRole('button', { name: 'ಸಹಿಗಾಗಿ ಕೋಡ್ ಕಳಿಸಿ' }));
+      await userEvent.click(screen.getAllByRole('textbox').find((el) => el.getAttribute('inputmode') === 'numeric')!);
+      await userEvent.paste('802291');
+      await screen.findByText('ಒಪ್ಪಂದಕ್ಕೆ ಸಹಿ ಆಗಿದೆ, Shankar Rao');
+      expect(api.calls('POST /consent/submit')[0]!.body).toEqual({
+        token: 'atok', otpRequestId: 'areq', otpCode: '802291', signedName: 'Shankar Rao', purposes: ['agreement_terms', 'agreement_authority', 'call_recording'],
+      });
+    } finally {
+      localStorage.removeItem('laboura_link_lang');
+    }
   });
 
   it('a wrong code keeps the page; typing the right code then signs', async () => {

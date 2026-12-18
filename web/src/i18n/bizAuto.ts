@@ -19,7 +19,7 @@ export const bizAutoEn = {
   'reg.biz.autoAfterSigning': 'Runs when the owner signs (with his selfie and shop photo)',
   // Agreement page (P04): owner photos before signing
   'pub.owner.title': 'Before you sign: two live photos',
-  'pub.owner.body': "Laboura checks every business. Take a live selfie, then the second photo. Your phone's location is saved with the second photo.",
+  'pub.owner.body': "Take a selfie now, then one more photo. We save your phone's location with the second photo.",
   'pub.owner.selfie': 'Your live selfie',
   'pub.owner.take': 'Take photo',
   'pub.owner.done': 'Taken',

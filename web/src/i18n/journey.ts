@@ -1,17 +1,18 @@
 /**
  * One link for the whole business onboarding (owner decision, 16 Dec 2026): the agreement page carries
- * every step the owner needs: sign, ID and proofs, confirm vacancies, pay the first hire. English only.
+ * every step the owner needs: sign, ID and proofs, confirm vacancies, pay the first hire. Kannada in kn.ts.
  */
 export const journeyEn = {
   'pub.journey.step': 'Step {n} of {total}',
-  'pub.journey.sign': 'Agree and sign',
+  'pub.journey.sign': 'Read and sign',
   'pub.journey.proofs': 'Your ID and proofs',
-  'pub.journey.vacancies': 'Confirm your vacancies',
+  'pub.journey.vacancies': 'Check your jobs',
+  'pub.journey.payStep': 'Pay',
   'pub.journey.pay': 'Pay {amount}',
   'pub.journey.progress': 'Progress',
   'pub.journey.signedOn': 'You signed the agreement on {when}.',
-  'pub.journey.vac.intro': 'Please check each job below. If it is right, confirm it. Then we can show you candidates.',
-  'pub.journey.vac.wrong': 'Something is wrong? Do not confirm. Tell your Laboura agent and they will fix it.',
+  'pub.journey.vac.intro': 'Check each job. If it is right, tap Confirm.',
+  'pub.journey.vac.wrong': 'Something wrong? Do not confirm. Call your Laboura agent to fix it.',
   'pub.journey.vac.people': 'People needed',
   'pub.journey.vac.trade': 'Job',
   'pub.journey.vac.salary': 'Salary',
@@ -32,7 +33,7 @@ export const journeyEn = {
   'pub.journey.pay.intro': 'Pay {amount} to start. Candidates are shown once it reaches our bank.',
   'pub.journey.pay.button': 'Pay {amount} with UPI',
   'pub.journey.pay.orScan': 'Or scan this QR with any UPI app.',
-  'pub.journey.pay.waiting': 'Paid already? It can take a little while to reach our bank. This page updates by itself. You can also close it.',
+  'pub.journey.pay.waiting': 'Paid already? It can take a few minutes to reach our bank. This page updates by itself.',
   'pub.journey.pay.loading': 'Getting your payment ready…',
   'pub.journey.done.title': 'All done',
   'pub.journey.done.body': 'Thank you. Every step is finished. Your Laboura agent will take it from here.',

@@ -5,8 +5,8 @@ import { MessagingService } from '../message/messaging.service';
 import { AuditService } from '../../common/audit/audit.service';
 import { UpiCollectionService } from './upi-collection.service';
 
-/** Owner, 18 Dec 2026: the business picks ₹499 or 15% on its own ₹499 link, before paying. */
-describe('the ₹499 link: the business chooses its first-hire plan', () => {
+/** Owner, 19 Dec 2026: the agent sets the first-hire plan; the business never changes it on its ₹499 link. */
+describe('the ₹499 link: the plan is the agent\'s, never changed on the link', () => {
   const payment = { id: 'pay-1', code: 'PAY-00099', type: 'first_hire_fee', status: 'pending', businessId: 'biz-1' };
   const paymentFindUnique = jest.fn();
   const businessFindUnique = jest.fn();
@@ -31,25 +31,27 @@ describe('the ₹499 link: the business chooses its first-hire plan', () => {
     summary.mockResolvedValue({ forWhat: 'first_hire' } as never);
   });
 
-  it('saves the guarantee (15%) and answers with the page again', async () => {
-    await expect(service.chooseFirstHirePlanByLink('token-1', 'guarantee')).resolves.toEqual({ forWhat: 'first_hire' });
-    expect(businessUpdate).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'biz-1' }, data: expect.objectContaining({ firstHirePlan: 'guarantee' }) }));
-    expect(log).toHaveBeenCalledWith(expect.objectContaining({ action: 'business.first_hire_plan_chosen', actorId: 'pay-link:PAY-00099' }));
+  it('asking for the plan the agent set answers with the page again, and writes nothing', async () => {
+    await expect(service.chooseFirstHirePlanByLink('token-1', 'starter')).resolves.toEqual({ forWhat: 'first_hire' });
+    expect(businessUpdate).not.toHaveBeenCalled();
+    expect(log).not.toHaveBeenCalled();
   });
 
-  it('picking ₹499 (the default) on purpose is saved too, so the page then shows the way to pay', async () => {
-    await service.chooseFirstHirePlanByLink('token-1', 'starter');
-    expect(businessUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ firstHirePlan: 'starter', firstHirePlanChangedAt: expect.any(Date) }) }));
+  it('refuses any other plan from the link: the customer is told to call the agent, nothing is written', async () => {
+    await expect(service.chooseFirstHirePlanByLink('token-1', 'guarantee')).rejects.toThrow(/Your Laboura agent sets the plan/);
+    businessFindUnique.mockResolvedValueOnce({ id: 'biz-1', code: 'BZ-00001', city: 'Bengaluru', firstHirePlan: 'guarantee' });
+    await expect(service.chooseFirstHirePlanByLink('token-1', 'starter')).rejects.toBeInstanceOf(ConflictException);
+    expect(businessUpdate).not.toHaveBeenCalled();
   });
 
-  it('refuses another plan name, a paid link, another kind of link, and a business whose first person is selected', async () => {
+  it('refuses another plan name, a paid link, another kind of link, and a plan other than the first placement\'s', async () => {
     await expect(service.chooseFirstHirePlanByLink('token-1', 'half')).rejects.toBeInstanceOf(BadRequestException);
     paymentFindUnique.mockResolvedValueOnce({ ...payment, status: 'succeeded' });
-    await expect(service.chooseFirstHirePlanByLink('token-1', 'guarantee')).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.chooseFirstHirePlanByLink('token-1', 'starter')).rejects.toBeInstanceOf(ConflictException);
     paymentFindUnique.mockResolvedValueOnce({ ...payment, type: 'activation' });
-    await expect(service.chooseFirstHirePlanByLink('token-1', 'guarantee')).rejects.toBeInstanceOf(NotFoundException);
-    placementFindFirst.mockResolvedValueOnce({ id: 'pl-1' });
-    await expect(service.chooseFirstHirePlanByLink('token-1', 'guarantee')).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.chooseFirstHirePlanByLink('token-1', 'starter')).rejects.toBeInstanceOf(NotFoundException);
+    placementFindFirst.mockResolvedValueOnce({ id: 'pl-1', firstHirePlan: 'guarantee' });
+    await expect(service.chooseFirstHirePlanByLink('token-1', 'starter')).rejects.toBeInstanceOf(ConflictException);
     expect(businessUpdate).not.toHaveBeenCalled();
   });
 });

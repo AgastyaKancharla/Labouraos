@@ -538,44 +538,35 @@ a.lb-sidebar__brand,
   gap: 14px;
   outline: none;
 }
+/* "English | Kannada" on every public link page (owner, 18 Dec 2026): a clear two-part switch on the blue header. */
 .lb-lang {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.lb-lang__item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.45);
 }
 .lb-lang__btn {
   border: none;
   background: none;
   cursor: pointer;
   font: inherit;
-  padding: 6px 4px;
-  min-height: 32px;
-  border-radius: 6px;
-}
-.lb-lang--onDark {
-  color: #cfe4ff;
-}
-.lb-lang--onDark .lb-lang__btn {
-  color: #cfe4ff;
-}
-.lb-lang--onDark .lb-lang__btn.is-on {
+  font-size: 14px;
+  font-weight: 700;
   color: #fff;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  padding: 6px 14px;
+  min-height: 36px;
+  border-radius: 999px;
 }
-.lb-lang--onLight .lb-lang__btn {
-  color: var(--text-soft);
-}
-.lb-lang--onLight .lb-lang__btn.is-on {
+.lb-lang__btn.on {
+  background: #fff;
   color: var(--royal);
-  text-decoration: underline;
+}
+.lb-lang__btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 /* ---------- top bar ---------- */

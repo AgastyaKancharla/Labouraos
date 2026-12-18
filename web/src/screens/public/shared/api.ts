@@ -1,4 +1,4 @@
-import type { FirstHireChoice } from './FirstHirePlanPicker';
+import type { FirstHireChoice } from './FirstHirePlanSummary';
 import type { LegalStatusView } from './legal';
 import { api } from '../../../lib/api/client';
 import { ApiError, apiErrorFromBody } from '../../../lib/api/errors';
@@ -330,8 +330,6 @@ export interface PaymentSummary {
 
 export const paymentApi = {
   summary: (payPageToken: string) => api.get<PaymentSummary>(`/payments/request/${enc(payPageToken)}/summary`, PUBLIC),
-  chooseFirstHirePlan: (payPageToken: string, plan: 'starter' | 'guarantee') =>
-    api.post<PaymentSummary>(`/payments/request/${enc(payPageToken)}/first-hire-plan`, { plan }, PUBLIC),
   utrHint: (payPageToken: string, utr: string) => api.post<{ saved: boolean }>(`/payments/request/${enc(payPageToken)}/utr-hint`, { utr }, PUBLIC),
 };
 
@@ -599,7 +597,7 @@ export interface JourneyVacancy {
 }
 export interface JourneyPayment {
   paid: boolean;
-  /** Owner, 18 Dec 2026: the two first-hire plans; no pay link until one is picked. */
+  /** The first-hire plan the agent set (owner, 19 Dec 2026: shown, never chosen on the link). */
   choice?: FirstHireChoice | null;
   amountPaise?: number;
   upiUri?: string;
@@ -635,8 +633,6 @@ export const journeyApi = {
     api.post<{ confirmed: number; vacancies: Array<{ id: string; code: string; confirmed: boolean; status: string; error?: string }> }>(
       `/consent/${enc(token)}/journey/vacancies/confirm`, { vacancies, acceptBelowMinimum }, journeyHeaders(token)),
   payment: (token: string) => api.post<JourneyPayment>(`/consent/${enc(token)}/journey/payment`, {}, journeyHeaders(token)),
-  choosePlan: (token: string, plan: 'starter' | 'guarantee') =>
-    api.post<JourneyPayment>(`/consent/${enc(token)}/journey/first-hire-plan`, { plan }, journeyHeaders(token)),
 };
 
 // ---- Vacancy confirmation by the owner (VacancyConfirmController; rev 192 fix S3) ----

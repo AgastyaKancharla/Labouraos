@@ -61,7 +61,7 @@ export default function ReferralTerms() {
       <PageTitle emoji="📄">{t('screen.P-ReferralTerms')}</PageTitle>
       <Muted>{t('rterms.intro')}</Muted>
       {doc.data ? (
-        <LegalSummary summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} />
+        <LegalSummary documentKey="referral_terms" summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} />
       ) : SECTIONS.map((section) => (
         <section key={section.title} className="card lb-rterms">
           <h2 className="lb-rterms__h">{t(section.title)}</h2>

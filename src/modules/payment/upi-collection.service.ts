@@ -7,7 +7,7 @@ import * as qrcode from 'qrcode-generator';
 import { publicPageLink } from '../../common/public-pages';
 import { PricingService } from '../pricing/pricing.service';
 import { AuditService } from '../../common/audit/audit.service';
-import { firstHireChoice, saveFirstHireChoice } from '../first-hire/first-hire-choice';
+import { firstHireChoice, refuseFirstHirePlanChangeOnLink } from '../first-hire/first-hire-choice';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { IdService } from '../../common/id/id.service';
 import { recordStatusChange } from '../../common/status-history/status-history.helper';
@@ -457,8 +457,8 @@ export class UpiCollectionService {
       && (payment.confirmedBy === 'first_hire_credit' || ((payment.expectedAmountPaise ?? 0) === 0 && (placement.firstHireCreditPaise ?? 0) > 0))
       ? await this.firstHireCoverFor(payment.businessId, placement.firstHireCreditPaise ?? 0)
       : null;
-    // Owner, 18 Dec 2026: on the ₹499 link the business itself picks ₹499 (first person, no replacement) or
-    // 15% with the guarantee, before paying. The amount now is ₹499 either way; the 15% is paid at selection.
+    // The first-hire plan the agent set (owner, 19 Dec 2026; never set = the default ₹499), shown on the ₹499 link.
+    // The amount now is ₹499 either way; the 15% is paid at selection.
     const firstHire = forWhat === 'first_hire' && payment.businessId && (state === 'pending' || state === 'confirming')
       ? await this.firstHireChoiceFor(payment.businessId)
       : null;
@@ -512,18 +512,18 @@ export class UpiCollectionService {
     };
   }
 
-  /** The first-hire choice on the ₹499 link (owner, 18 Dec 2026): the two plans, and whether he picked on this link. */
+  /** The first-hire plan shown on the ₹499 link (set by the agent; the default ₹499 when never set). */
   private async firstHireChoiceFor(businessId: string) {
     if (!this.pricing) return null;
     return firstHireChoice(this.prisma, await this.pricing.current(), businessId);
   }
 
-  /** Owner, 18 Dec 2026: the business picks ₹499 or the percentage on its own ₹499 link, before paying. */
+  /** Owner, 19 Dec 2026: the plan is the agent's; the link only answers for the plan already set (any other is refused). */
   async chooseFirstHirePlanByLink(token: string, plan: unknown, now: Date = new Date()) {
     const payment = await this.paymentForPage(token);
     if (!payment || payment.type !== 'first_hire_fee' || !payment.businessId) throw new NotFoundException('Payment request not found');
     if (payment.status !== 'pending') throw new ConflictException('This payment is already made or closed: the plan can no longer change here');
-    await saveFirstHireChoice(this.prisma, this.audit as never, payment.businessId, plan, `pay-link:${payment.code}`, now);
+    await refuseFirstHirePlanChangeOnLink(this.prisma, payment.businessId, plan);
     return this.getPublicSummary(token, now);
   }
 

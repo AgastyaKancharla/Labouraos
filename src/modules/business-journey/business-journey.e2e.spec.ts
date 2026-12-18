@@ -174,16 +174,16 @@ describe('one-link business journey', () => {
   it('shows the ₹499 inline (amount, pay link and QR) from the same payment request, and the agent sees "Pay"', async () => {
     const view = await request(server()).get(`/businesses/${businessId}/journey`).set(auth(callToken)).expect(200);
     expect(view.body).toMatchObject({ current: 'pay', ownerIsOn: 'Owner is on: Pay ₹499', hidesFirstHireLink: true });
-    // Owner, 18 Dec 2026: nothing is picked for him. First the two plans, no way to pay; then he picks one.
-    const first = await request(server()).post(`/consent/${linkToken}/journey/payment`).expect(201);
-    expect(first.body).toMatchObject({ paid: false, choice: { plan: 'starter', chosen: false, locked: false, percent: expect.any(Number) } });
-    expect(first.body.upiUri).toBeUndefined();
-    expect(await prisma.payment.count({ where: { businessId, status: 'pending' } })).toBe(0);
+    // Owner, 19 Dec 2026: the agent sets the plan; never set = the default ₹499. The link pays at once, no choice.
+    const pay = await request(server()).post(`/consent/${linkToken}/journey/payment`).expect(201);
+    expect(pay.body).toMatchObject({ paid: false, choice: { plan: 'starter', chosen: false, locked: false, percent: expect.any(Number) } });
+    // The old choose route stays for pages still open: the plan already set is answered, any other is refused.
     await request(server()).post(`/consent/${linkToken}/journey/first-hire-plan`).send({ plan: 'half' }).expect(400);
-    const pay = await request(server()).post(`/consent/${linkToken}/journey/first-hire-plan`).send({ plan: 'starter' }).expect(201);
-    expect(pay.body.paid).toBe(false);
-    expect(pay.body.choice).toMatchObject({ plan: 'starter', chosen: true });
-    expect(await prisma.auditLog.count({ where: { action: 'business.first_hire_plan_chosen', entityCode: (await prisma.business.findUniqueOrThrow({ where: { id: businessId } })).code } })).toBe(1);
+    await request(server()).post(`/consent/${linkToken}/journey/first-hire-plan`).send({ plan: 'guarantee' }).expect(409);
+    const same = await request(server()).post(`/consent/${linkToken}/journey/first-hire-plan`).send({ plan: 'starter' }).expect(201);
+    expect(same.body.upiUri).toMatch(/^upi:\/\/pay\?/);
+    expect((await prisma.business.findUniqueOrThrow({ where: { id: businessId } })).firstHirePlan).not.toBe('guarantee');
+    expect(await prisma.auditLog.count({ where: { action: 'business.first_hire_plan_chosen', entityCode: (await prisma.business.findUniqueOrThrow({ where: { id: businessId } })).code } })).toBe(0);
     // The same amount an agent's ₹499 request carries: the ₹499 plus GST at the agreement's rate (0 until registered).
     const agreement = await prisma.businessAgreement.findFirstOrThrow({ where: { businessId }, orderBy: { signedAt: 'desc' } });
     expect(pay.body.amountPaise).toBe(firstHireRequestAmount(49900, agreement.gstPercent).amountPaise);

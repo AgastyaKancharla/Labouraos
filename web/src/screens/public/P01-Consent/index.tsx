@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useScreenPath } from '../../../portals/PortalContext';
 import { registrationApi } from '../shared/api';
-import { ConsentNotice, LegalSummary, useLegalDocument } from '../shared/legal';
+import { ConsentNotice, LegalSummary, TickDescription, useLegalDocument } from '../shared/legal';
 import { useStepGuard } from '../shared/registration';
 import { ActionError, Choice, isOtpExpired, LinkProblem, Loading, Muted, PageTitle, StepsBar, Warn } from '../shared/ui';
 
@@ -73,7 +73,7 @@ export default function Consent() {
       <StepsBar current={1} label={t('pub.consent.stepLabel')} />
       <PageTitle emoji="🤝">{t('pub.consent.title')}</PageTitle>
       <Muted>{t('pub.consent.intro')}</Muted>
-      <LegalSummary summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} onRead={toAsk.length > 0 ? () => setRead(true) : undefined} />
+      <LegalSummary documentKey="job_seeker_terms" summaryHtml={doc.data.summaryHtml} bodyHtml={doc.data.bodyHtml} version={doc.data.version} onRead={toAsk.length > 0 ? () => setRead(true) : undefined} />
       {doc.data.consentNotice && <ConsentNotice text={doc.data.consentNotice} />}
       {someGiven && <Muted>{t('pub.consent.givenNote')}</Muted>}
       {PURPOSES.map((p) =>
@@ -83,7 +83,9 @@ export default function Consent() {
               <span>
                 {p.title} <span className="tag tg">{t('pub.consent.given')}</span>
               </span>
-              <span className="sub">{p.text}</span>
+              <span className="sub">
+                <TickDescription documentKey="job_seeker_terms" purpose={p.id} text={p.text} />
+              </span>
             </span>
           </div>
         ) : (
@@ -92,7 +94,7 @@ export default function Consent() {
             checked={Boolean(ticked[p.id])}
             onChange={(checked) => setTicked((prev) => ({ ...prev, [p.id]: checked }))}
             title={p.title}
-            description={p.text}
+            description={<TickDescription documentKey="job_seeker_terms" purpose={p.id} text={p.text} />}
             disabled={!read}
           />
         ),
