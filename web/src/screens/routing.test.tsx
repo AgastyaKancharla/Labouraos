@@ -163,12 +163,37 @@ describe('routes and guards', () => {
     expect(await links(homeWith(null))).not.toContain('Matchmaker');
   });
 
-  it('public pages need no sign-in, are in English and have no language switcher (rev 193)', async () => {
+  it('public pages need no sign-in, open in English, and carry an "English | Kannada" switch that is remembered (owner, 18 Dec 2026)', async () => {
+    localStorage.removeItem('laboura_link_lang');
     mockApi({ 'GET /registration/abc123/status': { otpRequired: true, maskedPhone: '******2345', language: 'kn', registrationComplete: false } });
-    renderAt('/p/register/abc123');
+    const { unmount } = renderAt('/p/register/abc123');
     expect(await screen.findByRole('heading', { name: 'Complete your registration' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'EN' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Language' })).not.toBeInTheDocument();
+    const group = screen.getByRole('group', { name: 'Language' });
+    expect(within(group).getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(group).getByRole('button', { name: 'ಕನ್ನಡ' }));
+    expect(await screen.findByRole('heading', { name: 'ನಿಮ್ಮ ನೋಂದಣಿ ಮುಗಿಸಿ' })).toBeInTheDocument();
+    expect(document.documentElement.lang).toBe('kn');
+    expect(localStorage.getItem('laboura_link_lang')).toBe('kn');
+    unmount();
+    // The next step (or the next link) opened in this browser stays in Kannada.
+    mockApi({ 'GET /registration/abc123/status': { otpRequired: true, maskedPhone: '******2345', language: 'en', registrationComplete: false } });
+    const again = renderAt('/p/register/abc123');
+    expect(await screen.findByRole('heading', { name: 'ನಿಮ್ಮ ನೋಂದಣಿ ಮುಗಿಸಿ' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'English' }));
+    expect(await screen.findByRole('heading', { name: 'Complete your registration' })).toBeInTheDocument();
+    again.unmount();
+    localStorage.removeItem('laboura_link_lang');
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('staff portals never show the language switch, whatever a link page chose', async () => {
+    localStorage.setItem('laboura_link_lang', 'kn');
+    signInAs('ceo');
+    mockApi({ 'GET /login-codes/pending': [], 'GET /review-flags': [], 'GET /refunds/due': [] });
+    renderAt('/ceo/nope/nothing');
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Language' })).toBeNull();
+    localStorage.removeItem('laboura_link_lang');
   });
 
   it('field agents are pointed to Laboura Field', async () => {

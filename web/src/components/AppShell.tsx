@@ -6,6 +6,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../auth/AuthProvider";
 import { MANAGEMENT_ROLES, ROLE_LABEL } from "../auth/roles";
 import { useT } from "../i18n/I18nProvider";
+import { LanguageSwitch, LinkLanguageProvider } from "../i18n/LinkLanguage";
 import { formatDayMonthIST } from "../lib/format/date";
 import { useNow } from "../lib/useNow";
 import { useNavBadgeCounts } from "../portals/badges";
@@ -59,7 +60,7 @@ const BROWSER_PHONE_PORTALS: readonly PortalKey[] = [
  *   foot); a slim header keeps the console's name, the date and the
  *   attendance status menu top right. Below 900 px the sidebar folds into a
  *   menu button in that header, with no sideways scroll.
- * - PublicShell: the phone header with the language switcher (P00…P06).
+ * - PublicShell: the phone header with the "English | Kannada" switch (every /p/ page).
  *
  * <AppShell portal={…}> picks the right one and provides the portal and the
  * design family to everything inside.
@@ -427,7 +428,16 @@ function ConsoleShell({
   );
 }
 
+/** Owner, 18 Dec 2026: every public link page reads in English or Kannada ("English | Kannada" in its header). */
 function PublicShell({ children }: { children: ReactNode }) {
+  return (
+    <LinkLanguageProvider>
+      <PublicShellBody>{children}</PublicShellBody>
+    </LinkLanguageProvider>
+  );
+}
+
+function PublicShellBody({ children }: { children: ReactNode }) {
   const t = useT();
   return (
     <div className="console lb-public">
@@ -441,6 +451,7 @@ function PublicShell({ children }: { children: ReactNode }) {
               <span className="s">{t("subtitle.public")}</span>
             </div>
           </div>
+          <LanguageSwitch />
         </header>
         <div className="swoosh lb-console__swoosh" />
         <main id="main" className="pb lb-public__main" tabIndex={-1}>

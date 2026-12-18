@@ -12,7 +12,7 @@ import { PublicOtpLimiter } from '../../common/public-otp-limiter.service';
 import { BusinessOwnerCheckService } from '../business/business-owner-check.service';
 import { ConsentClock } from '../consent/consent-clock';
 import { maskAgreementPhone } from '../consent/business-agreement.template';
-import { firstHireChoice, saveFirstHireChoice } from '../first-hire/first-hire-choice';
+import { firstHireChoice, refuseFirstHirePlanChangeOnLink } from '../first-hire/first-hire-choice';
 import { FirstHireService } from '../first-hire/first-hire.service';
 import { LEGAL_DOCUMENT_VERSIONS } from '../legal/legal-documents';
 import { PricingService } from '../pricing/pricing.service';
@@ -351,20 +351,19 @@ export class BusinessJourneyService {
     const business = await this.loadBusiness(link.businessId);
     if (!business) throw new NotFoundException('Business not found');
     if (business.firstHirePaidAt) return { paid: true as const };
-    // Owner, 18 Dec 2026: he picks ₹499 or the percentage here first; nothing is paid on a plan he did not pick.
+    // Owner, 19 Dec 2026: the agent set the plan (never set = the default ₹499); the page shows it and pays at once.
     const choice = await firstHireChoice(this.prisma, await this.pricing.current(), link.businessId);
-    if (choice && !choice.chosen) return { paid: false as const, choice };
     const payment = await this.firstHire.requestPaymentOnJourney(link.businessId, link.id);
     return { paid: false as const, choice, ...payment };
   }
 
-  /** Owner, 18 Dec 2026: the business picks its first-hire plan on its own link; then the ₹499 step shows the way to pay. */
+  /** Owner, 19 Dec 2026: the plan is the agent's; the link only answers for the plan already set (any other is refused). */
   async choosePlanForLink(token: string, plan: unknown) {
     const link = await this.linkFor(token);
     const business = await this.loadBusiness(link.businessId);
     if (!business) throw new NotFoundException('Business not found');
     if (business.firstHirePaidAt) throw new ConflictException('The ₹499 is already paid: the plan can no longer change here');
-    await saveFirstHireChoice(this.prisma, this.audit as never, link.businessId, plan, `journey-link:${link.id}`, this.clock.now());
+    await refuseFirstHirePlanChangeOnLink(this.prisma, link.businessId, plan);
     return this.paymentForLink(token);
   }
 }

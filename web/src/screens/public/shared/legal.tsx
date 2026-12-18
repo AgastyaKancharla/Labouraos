@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { api } from '../../../lib/api/client';
 import type { PublicLanguage } from './api';
+import { kannadaTermsLines, kannadaTickGist } from '../../../i18n/knLegal';
 import { ActionError, Choice, Loading, Muted, PageTitle } from './ui';
 
 /**
@@ -86,32 +87,82 @@ export function LegalSummary({
   bodyHtml,
   version,
   onRead,
+  documentKey,
+  folded,
 }: {
   summaryHtml: string | null;
   bodyHtml: string | null;
   version?: string | null;
   onRead?: () => void;
+  /** Which document: in Kannada a plain-Kannada summary of its key points is shown above the English. */
+  documentKey?: LegalDocumentKey;
+  /**
+   * 18 Dec 2026 (owner: "make it very much easy"): "In short" and the full text both sit behind "Read the full
+   * terms". With `onRead` the boxes still unlock only once the end of the full text has been on screen.
+   */
+  folded?: boolean;
 }) {
   const { t } = useI18n();
+  const inShort = summaryHtml && (
+    <div className="card lb-legal-short" data-testid="legal-in-short">
+      {/* Rendered by the server from its own versioned template; no user text in it. */}
+      <div dangerouslySetInnerHTML={{ __html: summaryHtml }} />
+    </div>
+  );
+  const full =
+    bodyHtml &&
+    (onRead ? (
+      <ScrollTerms bodyHtml={bodyHtml} onRead={onRead} />
+    ) : folded ? (
+      <div className="lb-pub-terms" data-testid="legal-full">
+        <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+      </div>
+    ) : (
+      <details className="card lb-pub-terms" data-testid="legal-full">
+        <summary>{t('legal.readFull')}</summary>
+        <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
+      </details>
+    ));
   return (
     <>
-      {summaryHtml && (
-        <div className="card lb-legal-short" data-testid="legal-in-short">
-          {/* Rendered by the server from its own versioned template; no user text in it. */}
-          <div dangerouslySetInnerHTML={{ __html: summaryHtml }} />
-        </div>
+      {documentKey && <KannadaTermsSummary documentKey={documentKey} summaryHtml={summaryHtml} version={version} />}
+      {folded ? (
+        <details className="card lb-pub-terms lb-pub-terms--folded" data-testid="legal-folded">
+          <summary>{t('legal.readFull')}</summary>
+          {inShort}
+          {full}
+        </details>
+      ) : (
+        <>
+          {inShort}
+          {full}
+        </>
       )}
-      {bodyHtml &&
-        (onRead ? (
-          <ScrollTerms bodyHtml={bodyHtml} onRead={onRead} />
-        ) : (
-          <details className="card lb-pub-terms" data-testid="legal-full">
-            <summary>{t('legal.readFull')}</summary>
-            <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
-          </details>
-        ))}
       {version && <Muted>{t('legal.version', { version })}</Muted>}
     </>
+  );
+}
+
+/**
+ * Owner, 18 Dec 2026 ("Terms & conditions in Kannada"): there is no Kannada legal text, and none may be made up
+ * here. When the reader chose Kannada, the key points (what they agree to, the fee, the refund rule, the guarantee)
+ * are shown in plain Kannada, with the numbers read from the English "In short" lines, and a line saying the
+ * English text is the official one. What is accepted and recorded is the English text and its hash, unchanged.
+ */
+export function KannadaTermsSummary({ documentKey, summaryHtml, version }: { documentKey: LegalDocumentKey; summaryHtml: string | null; version?: string | null }) {
+  const { t, display } = useI18n();
+  if (display !== 'kn') return null;
+  const lines = kannadaTermsLines(documentKey, summaryHtml ? plainText(summaryHtml.replace(/<\/li>/g, '\n')) : '', version);
+  return (
+    <div className="card lb-kn-terms" lang="kn" data-testid="kannada-terms-summary">
+      <strong>{t('legal.kn.title')}</strong>
+      <ul>
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p className="lb-kn-terms__official">{t('legal.kn.official')}</p>
+    </div>
   );
 }
 
@@ -230,7 +281,7 @@ export function ReconsentForm({
     <>
       <PageTitle emoji="📜">{t('legal.updated.title')}</PageTitle>
       <Muted>{acceptedVersion ? t('legal.updated.intro', { old: acceptedVersion, version: d.version }) : t('legal.updated.introNew', { version: d.version })}</Muted>
-      <LegalSummary summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml} version={d.version} onRead={() => setRead(true)} />
+      <LegalSummary documentKey={documentKey} summaryHtml={d.summaryHtml} bodyHtml={d.bodyHtml} version={d.version} onRead={() => setRead(true)} />
       {d.consentNotice && <ConsentNotice text={d.consentNotice} />}
       <strong>{t('legal.updated.ticks')}</strong>
       {d.consents.map((c) => (
@@ -239,7 +290,7 @@ export function ReconsentForm({
           checked={Boolean(ticked[c.purpose])}
           onChange={(checked) => setTicked((prev) => ({ ...prev, [c.purpose]: checked }))}
           title={c.title}
-          description={c.description}
+          description={<TickDescription documentKey={documentKey} purpose={c.purpose} text={c.description} />}
           disabled={!read}
         />
       ))}
@@ -283,9 +334,35 @@ export function useInShortScript(key: LegalDocumentKey): string | null {
 
 /** Notice 1.3 (rev 211): the line every job seeker consent page shows above the ticks, word for word. */
 export function ConsentNotice({ text }: { text: string }) {
+  const { t, display } = useI18n();
   return (
     <p className="lb-pub-notice" data-testid="consent-notice">
+      {/* In Kannada: what it means first, then the official English line word for word. */}
+      {display === 'kn' && (
+        <span className="lb-kn-gist" lang="kn">
+          {t('legal.kn.guaranteeStart')}
+        </span>
+      )}
       <strong>{text}</strong>
     </p>
+  );
+}
+
+/**
+ * A consent box's English description (the official words, from the server), with its meaning in plain Kannada
+ * above it when the reader chose Kannada.
+ */
+export function TickDescription({ documentKey, purpose, text }: { documentKey: LegalDocumentKey; purpose: string; text: string }) {
+  const { display } = useI18n();
+  const gist = display === 'kn' ? kannadaTickGist(documentKey, purpose) : null;
+  return (
+    <>
+      {gist && (
+        <span className="lb-kn-gist" lang="kn" data-testid={`kn-tick-${purpose}`}>
+          {gist}
+        </span>
+      )}
+      {text}
+    </>
   );
 }

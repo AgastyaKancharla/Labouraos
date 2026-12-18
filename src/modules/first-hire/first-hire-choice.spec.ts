@@ -1,7 +1,7 @@
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { firstHireChoice, type PricingNow } from './first-hire-choice';
 
-/** Owner, 18 Dec 2026: nothing is picked for the business; the page shows both plans until a plan is picked on purpose. */
+/** The plan a business has (the default ₹499 until its agent sets one; owner, 19 Dec 2026), and whether it was set on purpose. */
 describe('firstHireChoice', () => {
   const policy: PricingNow = {
     placementFeePercent: 15, gstPercent: 0, firstHireFeePaise: 49900, firstHireRefundDays: 15, firstHireRefundTurnDowns: 2,
@@ -13,7 +13,7 @@ describe('firstHireChoice', () => {
     businessAgreement: { findFirst: jest.fn().mockResolvedValue(agreement) },
   }) as unknown as PrismaService;
 
-  it('the silent default (₹499, never picked) is not a choice', async () => {
+  it('the default (₹499, never set) is the plan, marked as not set on purpose', async () => {
     const choice = await firstHireChoice(prismaWith({ firstHirePlan: 'starter', firstHirePlanChangedAt: null, firstHireFeePaise: null }), policy, 'b1');
     expect(choice).toMatchObject({ plan: 'starter', chosen: false, locked: false, feePaise: 49900, percent: 15, guaranteeDays: 60, freeReplacements: 2, refundDays: 15 });
   });

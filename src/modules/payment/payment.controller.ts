@@ -168,7 +168,7 @@ export class PaymentController {
     return this.upiCollectionService.resendRequest(id, undefined, undefined, undefined, linkChannel(channel));
   }
 
-  /** Owner, 18 Dec 2026: the business picks ₹499 or 15% (with the guarantee) on its ₹499 link before paying. */
+  /** Owner, 19 Dec 2026: kept for pages still open; the plan is the agent's, so only the plan already set is accepted (else 409). */
   @Post('request/:token/first-hire-plan')
   @Public('token page: the job seeker, business or partner proves who they are with the link token')
   @HttpCode(HttpStatus.OK)

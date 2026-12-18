@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { formatINR } from '../../../lib/format/money';
-import { journeyApi, type JourneyState, type JourneyVacancy } from '../shared/api';
+import type { MessageKey } from '../../../i18n/en';
+import { journeyApi, type JourneyState, type JourneyStepKey, type JourneyVacancy } from '../shared/api';
 import { dateTimeLabel, dayLabel, rupeeRange, shiftText } from '../shared/format';
 import { PageGateWall } from '../shared/pageGate';
-import { FirstHirePlanPicker } from '../shared/FirstHirePlanPicker';
+import { FirstHirePlanSummary } from '../shared/FirstHirePlanSummary';
 import { ActionError, Choice, LinkProblem, Loading, Muted, Ok, OtpBlock, PageTitle, Row, UpiQr, Warn } from '../shared/ui';
 import { UpiAppButtons } from '../shared/UpiApps';
 import { SmallBusinessSteps } from './SmallBusinessSteps';
@@ -16,22 +17,62 @@ import { SmallBusinessSteps } from './SmallBusinessSteps';
  * waiting for him, and the first-hire payment. The server works out the step every time, so a reopened
  * link continues where he stopped and nothing already done is asked again.
  */
-export function JourneyProgress({ index, total, sub }: { index: number; total: number; sub?: { n: number; total: number } | null }) {
+const STEP_LABEL: Record<JourneyStepKey, MessageKey> = {
+  sign: 'pub.journey.sign',
+  proofs: 'pub.journey.proofs',
+  vacancies: 'pub.journey.vacancies',
+  pay: 'pub.journey.payStep',
+};
+
+/**
+ * "Step 2 of 4 · Check your jobs" with the bar, and the step names under it (owner, 18 Dec 2026: people with little
+ * schooling must see at once where they are and what is left). Done steps carry a tick; the current one is bold.
+ */
+export function JourneyProgress({
+  index, total, sub, steps,
+}: {
+  index: number;
+  total: number;
+  sub?: { n: number; total: number } | null;
+  steps?: JourneyState['steps'];
+}) {
   const t = useI18n().t;
+  const n = Math.min(index, total);
+  const currentKey = steps?.[n - 1]?.key;
+  const label = sub ? t('pub.sb.sub', { n: sub.n, total: sub.total }) : currentKey ? t(STEP_LABEL[currentKey]) : null;
   return (
     <div className="lb-steps" data-testid="journey-progress">
-      <div className="lb-steps__bar" role="progressbar" aria-label={t('pub.journey.progress')} aria-valuemin={1} aria-valuemax={total} aria-valuenow={Math.min(index, total)}>
+      <div className="lb-steps__bar" role="progressbar" aria-label={t('pub.journey.progress')} aria-valuemin={1} aria-valuemax={total} aria-valuenow={n}>
         {Array.from({ length: total }, (_, i) => (
           <span key={i} className={i + 1 < index ? 'lb-steps__seg-4 done' : i + 1 === index ? 'lb-steps__seg-1 on' : ''} />
         ))}
       </div>
       <span className="sub" data-testid="journey-step-label">
-        {t('pub.journey.step', { n: Math.min(index, total), total })}
-        {sub ? ` · ${t('pub.sb.sub', { n: sub.n, total: sub.total })}` : ''}
+        <strong>{t('pub.journey.step', { n, total })}</strong>
+        {label ? ` · ${label}` : ''}
       </span>
+      {steps && steps.length > 1 && (
+        <ol className="lb-journey-steps" data-testid="journey-step-names">
+          {steps.map((step, i) => (
+            <li key={step.key} className={i + 1 === n && index <= total ? 'on' : step.done || i + 1 < index ? 'done' : ''} aria-current={i + 1 === n && index <= total ? 'step' : undefined}>
+              {step.done || i + 1 < index ? '✓ ' : `${i + 1}. `}
+              {t(STEP_LABEL[step.key])}
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }
+
+const STEP_TITLE: Record<JourneyStepKey | 'done', MessageKey> = {
+  sign: 'pub.journey.sign',
+  proofs: 'pub.journey.proofs',
+  vacancies: 'pub.journey.vacancies',
+  pay: 'pub.journey.payStep',
+  done: 'pub.journey.done.title',
+};
+const STEP_EMOJI: Record<JourneyStepKey | 'done', string> = { sign: '📝', proofs: '🪪', vacancies: '📋', pay: '💳', done: '✅' };
 
 export function JourneyFlow({ token, state, refetch }: { token: string; state: JourneyState; refetch: () => void }) {
   const { t, language } = useI18n();
@@ -40,15 +81,16 @@ export function JourneyFlow({ token, state, refetch }: { token: string; state: J
   const [sub, setSub] = useState<{ n: number; total: number } | null>(null);
   return (
     <>
-      <PageTitle emoji={done ? '✅' : '📝'}>{t('pub.agree.title', { business: state.businessName })}</PageTitle>
-      <JourneyProgress index={state.index} total={state.total} sub={state.current === 'proofs' ? sub : null} />
+      {/* Owner, 18 Dec 2026: the step comes first, then one short title for this step only. */}
+      <JourneyProgress index={state.index} total={state.total} sub={state.current === 'proofs' ? sub : null} steps={state.steps} />
+      <PageTitle emoji={STEP_EMOJI[state.current]}>{t(STEP_TITLE[state.current])}</PageTitle>
+      <span className="sub" data-testid="journey-business">{state.businessName}</span>
       {state.signedAt && (
-        <div className="card">
-          <Ok>{t('pub.agree.signed', { name: state.signedName ?? '' })}</Ok>
-          <Row label={t('pub.agree.signedAt')}>{dateTimeLabel(state.signedAt, language)}</Row>
-          <Row label={t('pub.agree.copy')}>
-            <a href={`/consent/${encodeURIComponent(token)}/signed/copy`} target="_blank" rel="noopener noreferrer">{t('pub.agree.download')}</a>
-          </Row>
+        <div className="lb-pub-signed" data-testid="journey-signed">
+          <span>✅ {t('pub.agree.signed', { name: state.signedName ?? '' })}</span>
+          {done && <span className="sub"> · {dateTimeLabel(state.signedAt, language)}</span>}
+          {' · '}
+          <a href={`/consent/${encodeURIComponent(token)}/signed/copy`} target="_blank" rel="noopener noreferrer">{t('pub.agree.download')}</a>
         </div>
       )}
       {state.current === 'proofs' && <SmallBusinessSteps token={token} ownerName={state.signedName ?? state.ownerName ?? ''} onChanged={refetch} onSubStep={setSub} />}
@@ -224,22 +266,13 @@ function PayStep({ token, refetch }: { token: string; refetch: () => void }) {
   if (pay.isLoading) return <Muted>{t('pub.journey.pay.loading')}</Muted>;
   if (pay.error || !pay.data) return <LinkProblem error={pay.error} onRetry={() => void pay.refetch()} />;
   const p = pay.data;
-  const picker = p.choice ? (
-    <FirstHirePlanPicker
-      choice={p.choice}
-      onChoose={async (plan) => {
-        await journeyApi.choosePlan(token, plan);
-        await pay.refetch();
-      }}
-    />
-  ) : null;
-  // Owner, 18 Dec 2026: he picks ₹499 or the percentage first; the pay link shows only after that.
-  if (!p.paid && p.choice && !p.choice.chosen) return picker;
+  // Owner, 19 Dec 2026: the agent set the plan; the page only shows it, then the way to pay (no choice here).
+  const plan = p.choice ? <FirstHirePlanSummary choice={p.choice} /> : null;
   if (p.paid || !p.upiUri || p.amountPaise === undefined) return <Muted>{t('pub.journey.pay.waiting')}</Muted>;
   const amount = formatINR(p.amountPaise);
   return (
     <>
-    {picker}
+    {plan}
     <div className="card" data-testid="journey-pay">
       <strong>{t('pub.journey.pay', { amount })}</strong>
       <Muted>{t('pub.journey.pay.intro', { amount })}</Muted>

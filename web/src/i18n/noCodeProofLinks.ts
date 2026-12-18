@@ -19,7 +19,7 @@ export const noCodeProofLinksEn = {
   'pub.gate.tooMany': 'This link was already opened on other phones. Please ask your Laboura agent to send you a new link.',
   'pub.gate.opening': 'Opening your page…',
   'pub.agreement.signNow': 'Sign the agreement',
-  'pub.agreement.signNote': 'Press this when you have read the agreement, ticked the boxes and typed your name. It signs for you.',
+  'pub.agreement.signNote': 'Tapping this signs the agreement.',
   'pub.vac.confirmNow': 'Yes, these details are right',
   'pub.vac.confirmNote': 'Press this only if everything above is right.',
 } as const;

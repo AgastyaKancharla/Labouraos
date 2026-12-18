@@ -457,3 +457,58 @@
   display: flex;
   align-items: center;
 }
+
+/* Owner, 18 Dec 2026: the business link, simpler. The step names under the progress bar. */
+.lb-journey-steps {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12.5px;
+  color: var(--text-soft);
+}
+.lb-journey-steps li.done {
+  color: var(--green, #1a7f37);
+}
+.lb-journey-steps li.on {
+  color: var(--royal);
+  font-weight: 700;
+}
+/* "Agreement signed · Open" as one line on the later steps. */
+.lb-pub-signed {
+  font-size: 13.5px;
+}
+/* The full terms folded behind "Read the full terms" (the folded box holds "In short" and the full text). */
+.lb-pub-terms--folded > .card,
+.lb-pub-terms--folded > .lb-pub-terms {
+  margin-top: 10px;
+}
+.lb-pub-terms.lb-pub-terms--folded {
+  max-height: none;
+  overflow: visible;
+  font-size: 14px;
+}
+
+/* Kannada: the plain-Kannada key points of a legal text, and a box's meaning above its official English words. */
+.lb-kn-terms ul {
+  margin: 8px 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  line-height: 1.5;
+}
+.lb-kn-terms__official {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+.lb-kn-gist {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+  font-weight: 500;
+}

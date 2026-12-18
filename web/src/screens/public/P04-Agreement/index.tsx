@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { TextField } from '../../../components/fields/TextField';
-import { useI18n } from '../../../i18n/I18nProvider';
+import { translate, useI18n } from '../../../i18n/I18nProvider';
+import type { MessageKey } from '../../../i18n/en';
 import { isApiError } from '../../../lib/api/errors';
 import { agreementApi, journeyApi, journeyProof, type OwnerPhotoState, type SignedAgreement } from '../shared/api';
 import { JourneyFlow, JourneyProgress } from './Journey';
@@ -27,7 +28,9 @@ function bypassPercent(feePercent: number, penaltyPercent: number): number {
 }
 
 export default function Agreement() {
-  const { t, language } = useI18n();
+  const { t, language, display } = useI18n();
+  // The English words of a box, shown small under the Kannada (undefined in English).
+  const official = (key: MessageKey) => (display === 'kn' ? translate('en', key) : undefined);
   const token = useParams<{ token: string }>().token ?? '';
   const details = useQuery({
     queryKey: ['agreement', token],
@@ -155,9 +158,11 @@ export default function Agreement() {
 
   return (
     <>
+      {/* Owner, 18 Dec 2026: "Step 1 of 4 · Read and sign" first, one short line, the main points, the long text folded away. */}
+      {journeyState && journeyState.total > 0 && <JourneyProgress index={journeyState.index} total={journeyState.total} steps={journeyState.steps} />}
       <PageTitle emoji="📝">{t('pub.agree.title', { business: d.businessName })}</PageTitle>
-      {journeyState && journeyState.total > 0 && <JourneyProgress index={journeyState.index} total={journeyState.total} />}
-      <div className="card">
+      <Muted>{ownerPhotos && !photosDone ? t('pub.agree.introPhotos') : t('pub.agree.intro')}</Muted>
+      <div className="card" data-testid="agreement-points">
         {items.map(([title, text]) => (
           <div key={title} className="row lb-pub-row-col">
             <strong>{title}</strong>
@@ -166,8 +171,16 @@ export default function Agreement() {
         ))}
       </div>
       {d.agreementSummaryHtml ? (
-        // v1.1 (rev 176): the "In short" box, then the full agreement behind "Read the full terms".
-        <LegalSummary summaryHtml={d.agreementSummaryHtml} bodyHtml={d.agreementBodyHtml ?? null} version={d.version} onRead={() => setRead(true)} />
+        // v1.1 (rev 176): the "In short" box and the full agreement, behind "Read the full terms" (18 Dec 2026);
+        // the boxes unlock once the end of the full text has been on screen.
+        <LegalSummary
+          documentKey="business_agreement"
+          summaryHtml={d.agreementSummaryHtml}
+          bodyHtml={d.agreementBodyHtml ?? null}
+          version={d.version}
+          onRead={() => setRead(true)}
+          folded
+        />
       ) : (
         <details className="card lb-pub-terms">
           <summary>{t('pub.agree.readFull')}</summary>
@@ -184,9 +197,11 @@ export default function Agreement() {
         required
         error={showMissing && name.trim().length < 2 ? t('pub.agree.missingName') : undefined}
       />
-      <Choice checked={agreeTerms} onChange={setAgreeTerms} title={t('pub.agree.agreeTerms')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
-      <Choice checked={agreeAuthority} onChange={setAgreeAuthority} title={t('legal.agree.authority')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
-      <Choice checked={agreeRecording} onChange={setAgreeRecording} title={t('pub.agree.agreeRecording')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
+      {Boolean(d.agreementSummaryHtml) && !read && <span className="sub" data-testid="ticks-locked">{t('pub.agree.openTermsFirst')}</span>}
+      {/* In Kannada the official English words of each box are shown under it (what is recorded is the English). */}
+      <Choice checked={agreeTerms} onChange={setAgreeTerms} title={t('pub.agree.agreeTerms')} description={official('pub.agree.agreeTerms')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
+      <Choice checked={agreeAuthority} onChange={setAgreeAuthority} title={t('legal.agree.authority')} description={official('legal.agree.authority')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
+      <Choice checked={agreeRecording} onChange={setAgreeRecording} title={t('pub.agree.agreeRecording')} description={official('pub.agree.agreeRecording')} missing={showMissing} disabled={Boolean(d.agreementSummaryHtml) && !read} />
       {withoutCode ? (
         <div className="fld">
           <button
