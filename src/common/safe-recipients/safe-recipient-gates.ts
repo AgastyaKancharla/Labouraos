@@ -55,6 +55,7 @@ function logHeld(kind: string, phone: string | null | undefined): void {
 
 export class SafeListWhatsAppProvider implements WhatsAppProvider {
   sendTextMessage?: (phone: string, text: string) => Promise<WhatsAppMessageResult>;
+  sendButtonsMessage?: (phone: string, text: string, buttons: Array<{ id: string; title: string }>) => Promise<WhatsAppMessageResult>;
   downloadMedia?: (mediaId: string) => Promise<{ contentType: string; data: Buffer } | null>;
   markRead?: (providerMessageId: string, options?: { typing?: boolean }) => Promise<void>;
 
@@ -69,6 +70,14 @@ export class SafeListWhatsAppProvider implements WhatsAppProvider {
       this.sendTextMessage = async (phone, text) => {
         if (!heldBySafetyList(phone, this.env)) return send(phone, text);
         return this.hold(phone, 'free_text', { text });
+      };
+    }
+    // Details bot v2 (owner, 18 Dec 2026): a message with reply buttons is held like free text.
+    if (inner.sendButtonsMessage) {
+      const sendButtons = inner.sendButtonsMessage.bind(inner);
+      this.sendButtonsMessage = async (phone, text, buttons) => {
+        if (!heldBySafetyList(phone, this.env)) return sendButtons(phone, text, buttons);
+        return this.hold(phone, 'free_buttons', { text, buttons: buttons.map((b) => b.title).join(' | ') });
       };
     }
     if (inner.downloadMedia) this.downloadMedia = inner.downloadMedia.bind(inner);

@@ -29,6 +29,6 @@ import { WhatsAppWebhookController } from './whatsapp-webhook.controller';
   imports: [PrismaModule, AuditModule, WhatsAppModule, MessageModule, NotificationModule, ReportingScopeModule, ConsentModule, TelephonyModule, PricingModule, AttendanceModule],
   controllers: [WhatsAppWebhookController, WhatsAppInboxController, CallTabController],
   providers: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService, CallTabService],
-  exports: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, LeadCallService],
+  exports: [WhatsAppInboxClock, WhatsAppInboxService, WhatsAppEventsService, WhatsAppBotService, LeadCallService],
 })
 export class WhatsAppInboxModule {}

@@ -246,7 +246,8 @@ describe('Owner keeps the contact (9 Dec 2026): assignment, leave, 2-hour alert 
     expect(conv.assignmentReason).toBe('fair_share_off_shift');
     // The bot's question covers the new person; the off-shift reply is for people with a record.
     expect(conv.autoReplyAt).toBeNull();
-    expect(conv.botStep).toBe('kind');
+    // Details bot v2 (owner, 18 Dec 2026): "I need a job" says job, so the first question is the kind of job.
+    expect(conv.botStep).toBe('trade');
   });
 
   it('2 hours untouched in the owner\'s shift: it stays with the owner, the Team Lead gets one bell, the item is marked waiting too long', async () => {

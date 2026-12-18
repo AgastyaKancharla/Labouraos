@@ -33,6 +33,13 @@ export interface WhatsAppProvider {
    */
   sendTextMessage?(phone: string, text: string): Promise<WhatsAppMessageResult>;
   /**
+   * Details bot v2 (owner, 18 Dec 2026): a free-form message with up to 3 reply buttons (Cloud API
+   * interactive "button"), inside the 24-hour window like free text. A tap comes back as a message
+   * with the button's id (interactiveId) and its title as the text. Titles: at most 20 characters.
+   * Optional: without it the caller sends the choices as numbered text ("Reply 1 / 2 / 3").
+   */
+  sendButtonsMessage?(phone: string, text: string, buttons: Array<{ id: string; title: string }>): Promise<WhatsAppMessageResult>;
+  /**
    * Item 37 (3 Dec 2026): an incoming voice note, photo, video or document, fetched from Meta by its
    * media id (Meta keeps media for 30 days). Null when Meta no longer has it. Optional: a provider
    * without it cannot open media.
@@ -48,3 +55,11 @@ export interface WhatsAppProvider {
 
 /** templateName recorded for a free-form text reply. */
 export const FREE_TEXT_TEMPLATE = 'free_text';
+
+/** templateName recorded for a free-form message with reply buttons (sendButtonsMessage). */
+export const BUTTONS_TEMPLATE = 'free_buttons';
+
+/** Meta's limits for reply buttons: at most 3, each title at most 20 characters, the text at most 1024. */
+export const MAX_REPLY_BUTTONS = 3;
+export const MAX_BUTTON_TITLE = 20;
+export const MAX_BUTTONS_TEXT = 1024;

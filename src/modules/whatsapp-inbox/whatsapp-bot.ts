@@ -1,76 +1,152 @@
-import { OFFICE_HOURS_TEXT } from '../../common/office-hours';
+import { BOT_BUTTONS, BOT_WORDS, ButtonWords, Words, buttonTitle, joinWords, render } from './whatsapp-bot-text';
 
 /**
- * The WhatsApp details bot (owner decision, 16 Dec 2026): a new person (no job
- * seeker, business or partner record on the number) writes to Laboura on
- * WhatsApp and a short bot asks one question at a time, day and night, so the
- * agent who calls back already knows who they are and what they want.
+ * The WhatsApp details bot, v2 (owner, 18 Dec 2026; v1 was 16 Dec): a new person (no job seeker,
+ * business or partner record on the number) writes to Laboura on WhatsApp and the bot takes the
+ * basic details, one typed answer at a time; the agent's call takes the rest.
  *
- *   1. job or staff?          (1 / 2; unclear: asked once more, then "not sure")
- *   2. name
- *   3a. job:   work, area
- *   3b. staff: business name, staff needed and how many, area
- *   end: "we will call you shortly" in office hours, "we are closed" otherwise.
+ *   start   from an ad: the job comes from the ad; from typed text ("I want a car wash job",
+ *           "need 2 cooks"): job or staff and the trade from their words; "hi" or unclear:
+ *           welcome with Job / Staff buttons.
+ *   job     kind of job (skipped if known) → name → age (under 18: polite stop) → where you stay
+ *           → where you want to work → when can you start (3 buttons) → thank you.
+ *   staff   business name → which staff and how many → area → your name → thank you (office number).
+ *   any     "call me" / "agent" stops the bot (the chat is marked "Wants a call"); a voice note is
+ *           acknowledged once per question; one nudge after 30 minutes of quiet (service + sweep);
+ *           an agent's message stops the bot (service).
  *
- * This file is only the rules (no database, no clock): the service in
- * whatsapp-bot.service.ts stores the state and sends the messages.
+ * The next question is always the first one of the flow not answered yet, so anything already
+ * known is skipped. A chat in the middle of a v1 flow when v2 shipped carries on: its waiting step
+ * is mapped to the v2 one and the remaining v2 questions follow (upgradeV1).
+ *
+ * Rules only (no database, no clock, no wording): the service in whatsapp-bot.service.ts stores the
+ * state and sends; every word is in whatsapp-bot-text.ts.
  */
 export type BotKind = 'job' | 'staff' | 'unsure';
 
-export type BotStep = 'kind' | 'name' | 'work' | 'job_area' | 'business' | 'staff_needed' | 'biz_area';
+export type BotStep =
+  | 'kind'
+  | 'trade'
+  | 'name'
+  | 'age'
+  | 'stay_area'
+  | 'work_area'
+  | 'start'
+  | 'business'
+  | 'staff_needed'
+  | 'biz_area'
+  | 'owner_name';
 
-/** What the person answered. Personal data: kept on the conversation only, never in the audit log. */
+const BOT_STEPS: readonly BotStep[] = ['kind', 'trade', 'name', 'age', 'stay_area', 'work_area', 'start', 'business', 'staff_needed', 'biz_area', 'owner_name'];
+
+/** v1's waiting steps (16 Dec 2026) and the v2 step each one becomes. */
+const V1_STEPS: Record<string, BotStep> = {
+  kind: 'kind',
+  name: 'name',
+  work: 'trade',
+  job_area: 'stay_area',
+  business: 'business',
+  staff_needed: 'staff_needed',
+  biz_area: 'biz_area',
+};
+
+/** How the bot ended (stored as botStep). `stopped` (an agent's message, a record, a block) is the service's. */
+export type BotEnd = 'done' | 'under_age' | 'call_me';
+
+export type StartWhen = 'soon' | 'this_week' | 'later';
+
+/** What the person answered. Personal data: kept on the conversation only, never in the audit log; cleared by retention. */
 export interface BotAnswers {
+  /** 2 for the v2 flow; missing on a v1 chat. */
+  v?: 2;
   kind?: BotKind;
-  /** How many times the first question was not understood. */
+  /** v1: how many times the first question was not understood (read as `tries`). */
   kindTries?: number;
+  /** How many times the waiting question was not understood. */
+  tries?: number;
+  /** A trade named before they said job or staff ("car wash?"): becomes the job if they then choose a job. */
+  tradeHint?: string;
   name?: string;
+  /** The job wanted: a trade from the software's list when it matched, else their words. */
   work?: string;
+  /** The job was taken from the ad the chat came from. */
+  fromAd?: boolean;
+  age?: number;
+  /** The age they typed when it was not a number we could read (asked twice). */
+  ageText?: string;
+  stayArea?: string;
+  workArea?: string;
+  startWhen?: StartWhen;
+  /** Their words when "when can you start" was not understood (asked twice). */
+  startText?: string;
   businessName?: string;
   staffNeeded?: string;
+  /** The business's area (v1: also a job seeker's home area, read as stayArea). */
   area?: string;
+  /** The step a voice note was last acknowledged on (one acknowledgement per question). */
+  voiceAckStep?: string;
+  /** Why the bot ended early. */
+  ended?: 'under_age' | 'call_me';
 }
-
-export const BOT_TEXT = {
-  welcome: 'Welcome to Laboura! Are you looking for a job or looking for staff? Reply 1 for a job, 2 for staff.',
-  kindAgain: 'Sorry, we did not understand. Are you looking for a job or looking for staff? Reply 1 for a job, 2 for staff.',
-  name: 'What is your name?',
-  work: 'What work do you do? For example: cook, waiter, driver, housekeeping, security guard.',
-  jobArea: 'Which area of Bengaluru do you live in?',
-  business: 'What is your business name?',
-  staffNeeded: 'What staff do you need, and how many?',
-  bizArea: 'Which area is your business in?',
-  keepMessaging: 'You can keep messaging here if you want to add anything.',
-} as const;
 
 /** The longest answer kept (a name, a trade, an area). */
 export const MAX_BOT_ANSWER = 120;
 
-/** The first word of the name, or "there" when we have none. */
-export function botFirstName(name: string | undefined): string {
-  return (name ?? '').trim().split(/\s+/)[0] || 'there';
+/** One message the bot sends: its text and, for a question with choices, up to 3 reply buttons. */
+export interface BotReply {
+  text: string;
+  buttons?: Array<{ id: string; title: string }>;
 }
 
-/** The closing message: office hours decide between "shortly" and "when we open". */
-export function botEndText(name: string | undefined, officeOpen: boolean): string {
-  const first = botFirstName(name);
-  const line = officeOpen
-    ? `Thank you, ${first}! Our team will call you shortly.`
-    : `Thank you, ${first}! We are closed now (${OFFICE_HOURS_TEXT}). Our team will call you when we open.`;
-  return `${line}\n\n${BOT_TEXT.keepMessaging}`;
+export interface BotTurn {
+  /** The step the bot now waits on; null when it ended (see `end`). */
+  step: BotStep | null;
+  end?: BotEnd;
+  answers: BotAnswers;
+  replies: BotReply[];
+  /** They asked for a call: the chat is marked "Wants a call". */
+  urgent?: boolean;
 }
 
-/** 1 / 2 or a plain word for it. Null when it cannot be told (or when both are mentioned). */
-export function parseKindAnswer(text: string): 'job' | 'staff' | null {
-  const t = text.trim().toLowerCase();
-  if (!t) return null;
-  if (/^(1|one)\b/.test(t)) return 'job';
-  if (/^(2|two)\b/.test(t)) return 'staff';
-  const job = /\b(jobs?|work|naukri|employment|vacancy)\b/.test(t);
-  const staff = /\b(staff|workers?|employees?|hire|hiring|manpower|labou?rs?|recruit\w*)\b/.test(t);
-  if (job && !staff) return 'job';
-  if (staff && !job) return 'staff';
-  return null;
+/** One incoming message as the rules see it. */
+export interface BotInput {
+  kind: 'text' | 'other';
+  body: string;
+  /** The id of the reply button tapped. */
+  interactiveId?: string | null;
+  /** A voice note, photo...: Meta's media type. */
+  mediaType?: string | null;
+}
+
+/** What else the rules need: the ad the chat came from, the trade list, office hours, the adult age, the time. */
+export interface BotContext {
+  ad?: { headline: string | null; body: string | null } | null;
+  /** The active trades (Trade table: the list job seeker registration uses). */
+  trades: readonly string[];
+  officeOpen: boolean;
+  /** PricingPolicy.adultMinimumAge (18). */
+  minAge: number;
+  now: Date;
+}
+
+// ------------------------------------------------------------------ reading words
+
+const KANNADA_ZERO = 0x0ce6;
+const DEVANAGARI_ZERO = 0x0966;
+
+/** Lower case, Kannada / Devanagari digits as 0-9, single spaces. */
+function normalise(text: string): string {
+  return text
+    .replace(/[\u0ce6-\u0cef]/g, (d) => String(d.charCodeAt(0) - KANNADA_ZERO))
+    .replace(/[\u0966-\u096f]/g, (d) => String(d.charCodeAt(0) - DEVANAGARI_ZERO))
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Words of a text: letters (with Kannada vowel signs) and digits. */
+function tokens(text: string): string[] {
+  return normalise(text).split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
 }
 
 /** One free-text answer: one line, single spaces, at most MAX_BOT_ANSWER characters. */
@@ -78,72 +154,409 @@ export function cleanAnswer(text: string): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, MAX_BOT_ANSWER);
 }
 
-export interface BotTurn {
-  /** The step the bot now waits on; null when the questions are finished. */
-  step: BotStep | null;
-  answers: BotAnswers;
-  /** What to send, in order. */
-  replies: string[];
+/** The first word of the name, or null when we have none. */
+export function botFirstName(name: string | undefined): string | null {
+  return (name ?? '').trim().split(/\s+/)[0] || null;
 }
 
-/** The very first message to a new person. */
-export function botStart(): BotTurn {
-  return { step: 'kind', answers: {}, replies: [BOT_TEXT.welcome] };
-}
+const STAFF_WORDS = /\b(staff|employees?|hire|hiring|manpower|recruit\w*|candidates?|kelasagar\w*|kelasadavar\w*)\b/;
+const STAFF_WORDS_KN = ['ಸ್ಟಾಫ್', 'ಕೆಲಸದವರು', 'ಕೆಲಸಗಾರರು', 'ಸಿಬ್ಬಂದಿ'];
+const JOB_WORDS = /\b(jobs?|work|kelasa|kelsa|kelasakke|naukri|kaam|vacancy|employment)\b/;
+const JOB_WORDS_KN = ['ಕೆಲಸ'];
+/** "workers", "boys": staff only when nothing says job. */
+const WEAK_STAFF_WORDS = /\b(workers?|labou?rs?|boys)\b/;
 
-function finish(answers: BotAnswers, officeOpen: boolean): BotTurn {
-  return { step: null, answers, replies: [botEndText(answers.name, officeOpen)] };
+/**
+ * Job or staff from their words (English, Kannada, Kanglish, Hinglish). With `numbers` (the
+ * default), a leading 1 / 2 answers the Job / Staff question. Null when it cannot be told, or when
+ * both are said.
+ */
+export function parseKindAnswer(text: string, options: { numbers?: boolean } = {}): 'job' | 'staff' | null {
+  const t = normalise(text);
+  if (!t) return null;
+  if (options.numbers !== false) {
+    if (/^(1|one|ondu)\b/.test(t)) return 'job';
+    if (/^(2|two|eradu)\b/.test(t)) return 'staff';
+  }
+  // "ಕೆಲಸದವರು" (workers) holds "ಕೆಲಸ" (work): the staff words are taken out before looking for the job word.
+  const rest = STAFF_WORDS_KN.reduce((s, w) => s.split(w).join(' '), t);
+  const staff = STAFF_WORDS.test(t) || STAFF_WORDS_KN.some((w) => t.includes(w));
+  const job = JOB_WORDS.test(t) || JOB_WORDS_KN.some((w) => rest.includes(w));
+  if (staff && !job) return 'staff';
+  if (job && !staff) return 'job';
+  if (!job && !staff && WEAK_STAFF_WORDS.test(t)) return 'staff';
+  return null;
 }
 
 /**
- * The person answered the question the bot is waiting on. An empty answer
- * (nothing but spaces) changes nothing and asks nothing new.
+ * Other words for the trades of the list (and Kannada spellings). Each counts only when the trade
+ * it points to (by name, any case) is in the active list.
  */
-export function botNext(step: BotStep, previous: BotAnswers, text: string, officeOpen: boolean): BotTurn {
+const TRADE_ALIASES: Array<{ words: string; trade: string }> = [
+  { words: 'chef', trade: 'cook' },
+  { words: 'aduge', trade: 'cook' },
+  { words: 'adige', trade: 'cook' },
+  { words: 'ಅಡುಗೆ', trade: 'cook' },
+  { words: 'ಅಡುಗೆಯವರು', trade: 'cook' },
+  { words: 'ಕುಕ್', trade: 'cook' },
+  { words: 'cleaning', trade: 'housekeeping' },
+  { words: 'cleaner', trade: 'housekeeping' },
+  { words: 'housekeeper', trade: 'housekeeping' },
+  { words: 'ಕ್ಲೀನಿಂಗ್', trade: 'housekeeping' },
+  { words: 'ಕ್ಲೀನರ್', trade: 'housekeeping' },
+  { words: 'ಹೌಸ್ ಕೀಪಿಂಗ್', trade: 'housekeeping' },
+  { words: 'ಡ್ರೈವರ್', trade: 'driver' },
+  { words: 'security', trade: 'security guard' },
+  { words: 'watchman', trade: 'security guard' },
+  { words: 'ಸೆಕ್ಯೂರಿಟಿ', trade: 'security guard' },
+  { words: 'delivery', trade: 'delivery rider' },
+  { words: 'ಡೆಲಿವರಿ', trade: 'delivery rider' },
+  { words: 'ವೇಟರ್', trade: 'waiter' },
+  { words: 'ಎಲೆಕ್ಟ್ರಿಷಿಯನ್', trade: 'electrician' },
+  { words: 'ಪ್ಲಂಬರ್', trade: 'plumber' },
+  { words: 'ಕಾರ್ಪೆಂಟರ್', trade: 'carpenter' },
+  { words: 'ಪೇಂಟರ್', trade: 'painter' },
+  { words: 'ಹೆಲ್ಪರ್', trade: 'helper / loader' },
+  { words: 'babysitter', trade: 'caretaker / nanny' },
+  { words: 'ayah', trade: 'caretaker / nanny' },
+];
+
+/** A text word is a trade word, or the trade word with a short ending ("cooks", "washer", "drivers"). */
+function wordMatches(textWord: string, tradeWord: string): boolean {
+  return textWord === tradeWord || (tradeWord.length >= 3 && textWord.startsWith(tradeWord) && textWord.length - tradeWord.length <= 3);
+}
+
+interface TradeHit {
+  trade: string;
+  start: number;
+  end: number;
+}
+
+/** Where the words of one trade name stand in the text (also run together or split: "carwash", "hair stylist" for "Hairstylist"). */
+function hitsOf(words: string[], phrase: string, trade: string): TradeHit[] {
+  const parts = tokens(phrase);
+  if (!parts.length) return [];
+  const out: TradeHit[] = [];
+  const compact = parts.join('');
+  for (let i = 0; i < words.length; i += 1) {
+    if (i + parts.length <= words.length && parts.every((p, j) => wordMatches(words[i + j], p))) {
+      out.push({ trade, start: i, end: i + parts.length });
+      continue;
+    }
+    for (let n = 1; n <= 3 && i + n <= words.length; n += 1) {
+      if (wordMatches(words.slice(i, i + n).join(''), compact)) {
+        out.push({ trade, start: i, end: i + n });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * The one trade of the list their words name, or null (none, or more than one: "cook and waiter").
+ * A trade inside a longer one ("Helper" inside "Kitchen helper") gives way to the longer one.
+ */
+export function matchTrade(text: string, trades: readonly string[]): { trade: string; start: number; end: number } | null {
+  const words = tokens(text);
+  if (!words.length || !trades.length) return null;
+  const byKey = new Map(trades.map((t) => [t.trim().toLowerCase(), t.trim()]));
+  const hits: TradeHit[] = [];
+  for (const trade of trades) {
+    const name = trade.trim();
+    hits.push(...hitsOf(words, name, name));
+    // "Helper / loader", "Caretaker / nanny": each half is a name of the trade too.
+    if (name.includes('/')) for (const half of name.split('/')) hits.push(...hitsOf(words, half, name));
+  }
+  for (const alias of TRADE_ALIASES) {
+    const trade = byKey.get(alias.trade);
+    if (trade) hits.push(...hitsOf(words, alias.words, trade));
+  }
+  const kept = hits.filter((h) => !hits.some((o) => o.trade !== h.trade && o.start <= h.start && o.end >= h.end && o.end - o.start > h.end - h.start));
+  const names = [...new Set(kept.map((h) => h.trade))];
+  if (names.length !== 1) return null;
+  const first = kept.find((h) => h.trade === names[0])!;
+  return { trade: names[0], start: first.start, end: first.end };
+}
+
+/** What a first message (or a typed answer to Job / Staff) says: job or staff, the trade, and whether it says which staff. */
+export function readIntent(text: string, trades: readonly string[], options: { numbers?: boolean } = {}): { kind: 'job' | 'staff' | null; trade: string | null; saysStaff: boolean } {
+  let kind = parseKindAnswer(text, { numbers: options.numbers ?? false });
+  const hit = matchTrade(text, trades);
+  const words = tokens(text);
+  // "need 2 cooks", "3 drivers": a number right before the trade is staff.
+  const countBefore = hit !== null && hit.start > 0 && /^\d{1,3}$/.test(words[hit.start - 1]);
+  if (!kind && countBefore) kind = 'staff';
+  return { kind, trade: hit?.trade ?? null, saysStaff: kind === 'staff' && (hit !== null || /\d/.test(normalise(text))) };
+}
+
+/** An ad meant for businesses ("Need staff? Hire with Laboura"); every other ad is a job ad. */
+export function adIsForBusinesses(text: string): boolean {
+  const t = normalise(text);
+  return /\b(need|find|get|hire)\s+(staff|workers|employees)\b|\bfor your (business|shop|restaurant|hotel|company)\b|ಸ್ಟಾಫ್ ಬೇಕಾ/.test(t);
+}
+
+const CALL_ME = [
+  /\bcall\s*(me|back)\b/,
+  /\bcallback\b/,
+  /\b(call|phone)\s*(madi|maadi|maadu|madu|maado|mado|karo|kar do|kijiye|karein|please|pls|plz)\b/,
+  /\bcall\s*beku\b/,
+  /\bplease\s+call\b/,
+  /\b(talk|speak)\s+to\s+(an?\s+)?(agent|person|human|someone)\b/,
+  /ಕಾಲ್ ಮಾಡಿ|ಕರೆ ಮಾಡಿ|ಫೋನ್ ಮಾಡಿ|ಕಾಲ್ ಬೇಕು|ಕಾಲ್ ಮಾಡ್ತೀರಾ/,
+];
+/** "agent" alone ("agent", "agent beku", "need agent"), not "delivery agent job". */
+const AGENT_ONLY = /^(i\s+)?(want|need|give|connect)?\s*(an?\s+|to\s+)?(agent|human|executive)\s*(beku|please|pls|plz|kavali|chahiye|venum)?$/;
+
+/** They ask for a call or a person: "call me", "agent", "call madi", "agent beku", "ಕಾಲ್ ಮಾಡಿ". */
+export function asksForCall(text: string): boolean {
+  const plain = normalise(text).replace(/[^\p{L}\p{M}\p{N} ]+/gu, ' ').replace(/\s+/g, ' ').trim();
+  if (!plain) return false;
+  return CALL_ME.some((re) => re.test(plain)) || AGENT_ONLY.test(plain) || /^ಏಜೆಂಟ್( ಬೇಕು)?$/.test(plain);
+}
+
+/** The age in a typed answer: "25", "25 years", "I am 25", "೨೫", a birth year ("1999"). Null when there is no believable one. */
+export function parseAge(text: string, now: Date): number | null {
+  const t = normalise(text);
+  const year = t.match(/\b(19[3-9]\d|20\d\d)\b/);
+  const age = year ? now.getUTCFullYear() - Number(year[1]) : Number(t.match(/\b(\d{1,3})\b/)?.[1] ?? NaN);
+  return Number.isFinite(age) && age >= 10 && age <= 90 ? age : null;
+}
+
+/** "When can you start" from a tap or typed words. */
+export function parseStart(text: string, interactiveId: string | null | undefined): StartWhen | null {
+  const byId: Record<string, StartWhen> = { start_soon: 'soon', start_week: 'this_week', start_later: 'later' };
+  if (interactiveId && byId[interactiveId]) return byId[interactiveId];
+  const t = normalise(text);
+  if (/^1\b/.test(t)) return 'soon';
+  if (/^2\b/.test(t)) return 'this_week';
+  if (/^3\b/.test(t)) return 'later';
+  if (/\b(later|next|month|amele|aamele|baad|baadme)\b|ಆಮೇಲೆ|ಮುಂದಿನ/.test(t)) return 'later';
+  if (/\b(today|tomorrow|tmrw|tmw|now|immediately|asap|ivattu|ivathu|indu|naale|nale|aaj|kal|abhi|right away)\b|ಇವತ್ತು|ಇಂದು|ನಾಳೆ|ತಕ್ಷಣ|ಈಗಲೇ/.test(t)) return 'soon';
+  if (/\b(week|vaara|vara|hafta)\b|ವಾರ/.test(t)) return 'this_week';
+  return null;
+}
+
+// ------------------------------------------------------------------ the flow
+
+/** The question waiting after these answers (the first not answered), or null when the flow is complete. */
+export function nextStep(a: BotAnswers): BotStep | null {
+  if (!a.kind) return 'kind';
+  if (a.kind === 'job') {
+    if (a.work === undefined) return 'trade';
+    if (a.name === undefined) return 'name';
+    if (a.age === undefined && a.ageText === undefined) return 'age';
+    if (a.stayArea === undefined) return 'stay_area';
+    if (a.workArea === undefined) return 'work_area';
+    if (a.startWhen === undefined && a.startText === undefined) return 'start';
+    return null;
+  }
+  if (a.kind === 'staff') {
+    if (a.businessName === undefined) return 'business';
+    if (a.staffNeeded === undefined) return 'staff_needed';
+    if (a.area === undefined) return 'biz_area';
+    if (a.name === undefined) return 'owner_name';
+    return null;
+  }
+  return a.name === undefined ? 'name' : null;
+}
+
+function buttonsOf(list: readonly ButtonWords[]): Array<{ id: string; title: string }> {
+  return list.map((b) => ({ id: b.id, title: buttonTitle(b) }));
+}
+
+function reply(words: Words, buttons?: readonly ButtonWords[]): BotReply {
+  return buttons ? { text: render(words), buttons: buttonsOf(buttons) } : { text: render(words) };
+}
+
+const QUESTION: Record<BotStep, Words> = {
+  kind: BOT_WORDS.welcome,
+  trade: BOT_WORDS.askTrade,
+  name: BOT_WORDS.askName,
+  age: BOT_WORDS.askAge,
+  stay_area: BOT_WORDS.askStayArea,
+  work_area: BOT_WORDS.askWorkArea,
+  start: BOT_WORDS.askStart,
+  business: BOT_WORDS.askBusiness,
+  staff_needed: BOT_WORDS.askStaffNeeded,
+  biz_area: BOT_WORDS.askBizArea,
+  owner_name: BOT_WORDS.askOwnerName,
+};
+
+const STEP_BUTTONS: Partial<Record<BotStep, readonly ButtonWords[]>> = { kind: BOT_BUTTONS.kind, start: BOT_BUTTONS.start };
+
+/** The question of a step as a message (with its buttons), optionally after an opening line. */
+export function questionFor(step: BotStep, opening?: Words): BotReply {
+  const words = opening ? joinWords(opening, QUESTION[step]) : QUESTION[step];
+  return reply(words, STEP_BUTTONS[step]);
+}
+
+function closing(a: BotAnswers, officeOpen: boolean): BotReply {
+  const first = botFirstName(a.name);
+  return reply(a.kind === 'staff' ? BOT_WORDS.thanksStaff(first, officeOpen) : BOT_WORDS.thanksJob(first, officeOpen));
+}
+
+/** Asks the next question, or ends with the thank-you when nothing is left. */
+function proceed(answers: BotAnswers, ctx: BotContext, opening?: Words): BotTurn {
+  delete answers.tries;
+  const step = nextStep(answers);
+  if (!step) return { step: null, end: 'done', answers, replies: [closing(answers, ctx.officeOpen)] };
+  return { step, answers, replies: [questionFor(step, opening)] };
+}
+
+function callMe(answers: BotAnswers, ctx: BotContext): BotTurn {
+  answers.ended = 'call_me';
+  delete answers.tries;
+  return { step: null, end: 'call_me', answers, replies: [reply(BOT_WORDS.callMeOk(ctx.officeOpen))], urgent: true };
+}
+
+/** The first message of a new chat. */
+export function botStart(input: BotInput, ctx: BotContext): BotTurn {
+  const answers: BotAnswers = { v: 2 };
+  const text = input.kind === 'text' ? input.body : '';
+  if (asksForCall(text)) return callMe(answers, ctx);
+  const said = readIntent(text, ctx.trades);
+  const adText = ctx.ad ? `${ctx.ad.headline ?? ''} ${ctx.ad.body ?? ''}`.trim() : '';
+  const ad = ctx.ad ? { kind: adIsForBusinesses(adText) ? ('staff' as const) : ('job' as const), trade: readIntent(adText, ctx.trades).trade } : null;
+  const kind = said.kind ?? ad?.kind ?? null;
+  if (kind === 'job') {
+    answers.kind = 'job';
+    if (said.trade) answers.work = said.trade;
+    else if (ad?.kind === 'job' && ad.trade) {
+      answers.work = ad.trade;
+      answers.fromAd = true;
+    }
+    return proceed(answers, ctx, answers.work ? BOT_WORDS.introJobKnown(answers.work) : BOT_WORDS.introJob);
+  }
+  if (kind === 'staff') {
+    answers.kind = 'staff';
+    if (said.saysStaff) answers.staffNeeded = cleanAnswer(text);
+    return proceed(answers, ctx, BOT_WORDS.introStaff);
+  }
+  if (said.trade) answers.tradeHint = said.trade;
+  return { step: 'kind', answers, replies: [questionFor('kind')] };
+}
+
+/** A v1 chat (16 Dec) carries on in v2: its waiting step and answers in v2 terms. Null for a step that is not a question. */
+export function upgradeV1(step: string, previous: BotAnswers): { step: BotStep; answers: BotAnswers } | null {
+  if (previous.v === 2) return isBotStep(step) ? { step, answers: { ...previous } } : null;
+  const mapped = V1_STEPS[step];
+  if (!mapped) return null;
+  const answers: BotAnswers = { ...previous, v: 2 };
+  if (answers.kindTries) answers.tries = answers.kindTries;
+  delete answers.kindTries;
+  // v1 asked a job seeker "Which area of Bengaluru do you live in?" into `area`.
+  if (answers.kind === 'job' && answers.area !== undefined) {
+    answers.stayArea = answers.area;
+    delete answers.area;
+  }
+  return { step: mapped, answers };
+}
+
+const BOT_BUTTON_IDS = new Set<string>([...BOT_BUTTONS.kind, ...BOT_BUTTONS.start].map((b) => b.id));
+
+/** An unclear answer: the question once more (`again`), then the bot moves on (`giveUp` keeps what they wrote). */
+function unclear(step: BotStep, answers: BotAnswers, ctx: BotContext, again: Words, giveUp: (a: BotAnswers) => void): BotTurn {
+  if ((answers.tries ?? 0) < 1) {
+    answers.tries = (answers.tries ?? 0) + 1;
+    return { step, answers, replies: [reply(again, STEP_BUTTONS[step])] };
+  }
+  giveUp(answers);
+  return proceed(answers, ctx);
+}
+
+/**
+ * The person wrote while the bot waits on `step` (a v2 step; see upgradeV1). Null when nothing
+ * changes and nothing is sent (a photo, a second voice note on the same question, an empty
+ * message, a tap on an earlier question's button).
+ */
+export function botNext(step: BotStep, previous: BotAnswers, input: BotInput, ctx: BotContext): BotTurn | null {
   const answers: BotAnswers = { ...previous };
+  if (input.kind !== 'text') {
+    if (input.mediaType !== 'audio' || answers.voiceAckStep === step) return null;
+    answers.voiceAckStep = step;
+    return { step, answers, replies: [reply(BOT_WORDS.voiceNote)] };
+  }
+  const text = input.body;
   const value = cleanAnswer(text);
-  if (!value) return { step, answers, replies: [] };
+  if (!value) return null;
+  if (asksForCall(text)) return callMe(answers, ctx);
+  const tapped = input.interactiveId && BOT_BUTTON_IDS.has(input.interactiveId) ? input.interactiveId : null;
+  // A tap on a button of an earlier question (a double tap) is no answer to this one.
+  if (tapped && !(STEP_BUTTONS[step] ?? []).some((b) => b.id === tapped)) return null;
   switch (step) {
     case 'kind': {
-      const kind = parseKindAnswer(text);
-      if (kind) {
-        answers.kind = kind;
-        return { step: 'name', answers, replies: [BOT_TEXT.name] };
+      const kind = tapped === 'kind_job' ? 'job' : tapped === 'kind_staff' ? 'staff' : parseKindAnswer(text);
+      if (!kind) return unclear(step, answers, ctx, BOT_WORDS.kindAgain, (a) => { a.kind = 'unsure'; delete a.tradeHint; });
+      answers.kind = kind;
+      const said = tapped ? null : readIntent(text, ctx.trades);
+      if (kind === 'job') {
+        const trade = said?.trade ?? answers.tradeHint;
+        if (trade) answers.work = trade;
+      } else if (said?.saysStaff) {
+        answers.staffNeeded = value;
       }
-      // Not understood: ask once more, then carry on as "not sure".
-      if ((answers.kindTries ?? 0) < 1) {
-        answers.kindTries = (answers.kindTries ?? 0) + 1;
-        return { step: 'kind', answers, replies: [BOT_TEXT.kindAgain] };
-      }
-      answers.kind = 'unsure';
-      return { step: 'name', answers, replies: [BOT_TEXT.name] };
+      delete answers.tradeHint;
+      return proceed(answers, ctx);
     }
+    case 'trade':
+      answers.work = matchTrade(text, ctx.trades)?.trade ?? value;
+      return proceed(answers, ctx);
     case 'name':
+    case 'owner_name':
       answers.name = value;
-      if (answers.kind === 'job') return { step: 'work', answers, replies: [BOT_TEXT.work] };
-      if (answers.kind === 'staff') return { step: 'business', answers, replies: [BOT_TEXT.business] };
-      return finish(answers, officeOpen);
-    case 'work':
-      answers.work = value;
-      return { step: 'job_area', answers, replies: [BOT_TEXT.jobArea] };
-    case 'job_area':
-      answers.area = value;
-      return finish(answers, officeOpen);
+      return proceed(answers, ctx);
+    case 'age': {
+      const age = parseAge(text, ctx.now);
+      if (age === null) return unclear(step, answers, ctx, BOT_WORDS.ageAgain, (a) => { a.ageText = value; });
+      answers.age = age;
+      if (age < ctx.minAge) {
+        answers.ended = 'under_age';
+        delete answers.tries;
+        return { step: null, end: 'under_age', answers, replies: [reply(BOT_WORDS.underAge(ctx.minAge))] };
+      }
+      return proceed(answers, ctx);
+    }
+    case 'stay_area':
+      answers.stayArea = value;
+      return proceed(answers, ctx);
+    case 'work_area':
+      answers.workArea = value;
+      return proceed(answers, ctx);
+    case 'start': {
+      const when = parseStart(text, tapped);
+      if (!when) return unclear(step, answers, ctx, BOT_WORDS.startAgain, (a) => { a.startText = value; });
+      answers.startWhen = when;
+      return proceed(answers, ctx);
+    }
     case 'business':
       answers.businessName = value;
-      return { step: 'staff_needed', answers, replies: [BOT_TEXT.staffNeeded] };
+      return proceed(answers, ctx);
     case 'staff_needed':
       answers.staffNeeded = value;
-      return { step: 'biz_area', answers, replies: [BOT_TEXT.bizArea] };
+      return proceed(answers, ctx);
     case 'biz_area':
       answers.area = value;
-      return finish(answers, officeOpen);
+      return proceed(answers, ctx);
   }
 }
 
-export function isBotStep(value: unknown): value is BotStep {
-  return typeof value === 'string' && ['kind', 'name', 'work', 'job_area', 'business', 'staff_needed', 'biz_area'].includes(value);
+/** The one nudge after 30 quiet minutes: a short line and the waiting question again (with its buttons). */
+export function botNudge(step: BotStep): BotReply {
+  if (step === 'kind') return reply(joinWords(BOT_WORDS.nudge, BOT_WORDS.askKind), BOT_BUTTONS.kind);
+  return questionFor(step, BOT_WORDS.nudge);
 }
+
+export function isBotStep(value: unknown): value is BotStep {
+  return typeof value === 'string' && (BOT_STEPS as readonly string[]).includes(value);
+}
+
+/** The answers stored on a conversation (an object), or an empty one. */
+export function answersOf(value: unknown): BotAnswers {
+  return (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as BotAnswers;
+}
+
+// ------------------------------------------------------------------ what agents see
 
 /** What an agent sees ("Details from the bot"): null when the bot never asked anything or got no answer. */
 export interface BotDetails {
@@ -153,20 +566,51 @@ export interface BotDetails {
   workOrBusiness: string | null;
   /** How many and which staff, when staff is wanted. */
   staffNeeded: string | null;
+  /** The business's area. */
   area: string | null;
   finished: boolean;
+  /** Details bot v2 (owner, 18 Dec 2026). The age, or what they typed when it was not a number. */
+  age: string | null;
+  /** Where a job seeker stays now (v1: "which area do you live in"). */
+  stayArea: string | null;
+  /** Where a job seeker wants to work. */
+  workArea: string | null;
+  /** When they can start: soon (today or tomorrow), this_week, later. */
+  startWhen: StartWhen | null;
+  /** Their own words when it was not one of the three. */
+  startText: string | null;
+  /** The job was taken from the ad the chat came from. */
+  fromAd: boolean;
+  /** Why the bot ended early: under the adult age, or they asked for a call. */
+  ended: 'under_age' | 'call_me' | null;
 }
 
 export function botDetailsOf(botAnswers: unknown, botDoneAt: Date | null): BotDetails | null {
-  const a = (botAnswers && typeof botAnswers === 'object' && !Array.isArray(botAnswers) ? botAnswers : null) as BotAnswers | null;
-  if (!a || !(a.kind || a.name || a.work || a.businessName || a.staffNeeded || a.area)) return null;
+  const a = botAnswers && typeof botAnswers === 'object' && !Array.isArray(botAnswers) ? (botAnswers as BotAnswers) : null;
+  if (!a) return null;
   const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, MAX_BOT_ANSWER) : null);
-  return {
+  const v1JobArea = a.v !== 2 && a.kind === 'job' ? str(a.area) : null;
+  const age = typeof a.age === 'number' && Number.isFinite(a.age) ? String(a.age) : str(a.ageText);
+  const startWhen = a.startWhen === 'soon' || a.startWhen === 'this_week' || a.startWhen === 'later' ? a.startWhen : null;
+  const ended = a.ended === 'under_age' || a.ended === 'call_me' ? a.ended : null;
+  const details: BotDetails = {
     lookingFor: a.kind === 'job' || a.kind === 'staff' || a.kind === 'unsure' ? a.kind : null,
     name: str(a.name),
     workOrBusiness: str(a.kind === 'staff' ? a.businessName : a.work),
     staffNeeded: str(a.staffNeeded),
-    area: str(a.area),
+    area: v1JobArea ? null : str(a.area),
     finished: botDoneAt !== null,
+    age,
+    stayArea: str(a.stayArea) ?? v1JobArea,
+    workArea: str(a.workArea),
+    startWhen,
+    startText: str(a.startText),
+    fromAd: a.fromAd === true,
+    ended,
   };
+  const { lookingFor, name, workOrBusiness, staffNeeded, area, stayArea, workArea, startText } = details;
+  return lookingFor || name || workOrBusiness || staffNeeded || area || age || stayArea || workArea || startWhen || startText || ended ? details : null;
 }
+
+/** "When can you start" in plain English, for the agents' screens. */
+export const START_WHEN_LABEL: Record<StartWhen, string> = { soon: 'Today or tomorrow', this_week: 'This week', later: 'Later' };

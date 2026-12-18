@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
+import { BUTTONS_TEMPLATE, FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
 
 /** `******3210`: the last 4 digits only. */
 export function maskForLog(phone: string): string {
@@ -59,6 +59,19 @@ export class MockWhatsAppProvider implements WhatsAppProvider {
 
   async markRead(providerMessageId: string, options?: { typing?: boolean }): Promise<void> {
     this.readMarks.push({ providerMessageId, typing: Boolean(options?.typing) });
+  }
+
+  /** Tests only: the buttons messages asked for (details bot v2, owner, 18 Dec 2026): number, text and buttons. */
+  public readonly sentButtons: Array<{ phone: string; text: string; buttons: Array<{ id: string; title: string }> }> = [];
+
+  async sendButtonsMessage(phone: string, text: string, buttons: Array<{ id: string; title: string }>): Promise<WhatsAppMessageResult> {
+    const messageId = `wamid_${Date.now()}_${Math.random().toString(36).substring(2, 8)}`;
+    // Never the text, never the full number.
+    this.logger.log(`[MOCK WHATSAPP] Sent a message with ${buttons.length} buttons to ${maskForLog(phone)} (ID: ${messageId})`);
+    const result: WhatsAppMessageResult = { messageId, status: 'sent', phone, templateName: BUTTONS_TEMPLATE, timestamp: new Date() };
+    this.sentButtons.push({ phone, text, buttons: buttons.map((b) => ({ ...b })) });
+    this.sentMessages.push(result);
+    return result;
   }
 
   async sendTextMessage(phone: string, text: string): Promise<WhatsAppMessageResult> {

@@ -47,6 +47,11 @@ function BotDetailsCard({ details: d }: { details: BotDetails }) {
     [t(d.lookingFor === 'staff' ? 'wa.botCard.business' : 'wa.botCard.work'), d.workOrBusiness],
     [t('wa.botCard.staffNeeded'), d.staffNeeded],
     [t('wa.botCard.area'), d.area],
+    // Details bot v2 (owner, 18 Dec 2026).
+    [t('wa.botCard.age'), d.age ?? null],
+    [t('wa.botCard.stayArea'), d.stayArea ?? null],
+    [t('wa.botCard.workArea'), d.workArea ?? null],
+    [t('wa.botCard.start'), d.startWhen ? t(`wa.botCard.start.${d.startWhen}` as MessageKey) : d.startText ?? null],
   ];
   return (
     <section className="wa-botcard" aria-label={t('wa.botCard.title')}>
@@ -66,6 +71,8 @@ function BotDetailsCard({ details: d }: { details: BotDetails }) {
               </div>
             ))}
           </dl>
+          {d.fromAd && <p className="sub">{t('wa.botCard.fromAd')}</p>}
+          {d.ended && <p className="sub">{t(`wa.botCard.ended.${d.ended}` as MessageKey)}</p>}
           {!d.finished && <p className="sub">{t('wa.botCard.asking')}</p>}
         </>
       )}
@@ -290,6 +297,7 @@ function ThreadView({ thread: c, onBack, backLabel, senior }: { thread: Thread; 
             {' · '}
             {c.assignedTo ? t('wa.with', { name: c.assignedTo.name }) : t('wa.unassigned')}
             {c.ad && <span className="tag tn wa-ad">{c.ad.headline ?? t('wa.fromAd')}</span>}
+            {c.urgentAt && <span className="tag tr wa-urgent">{t('wa.wantsCall')}</span>}
           </div>
         </div>
         {c.canTake && (

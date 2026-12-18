@@ -21,6 +21,8 @@ export interface ConversationRow {
   lastMessageAt?: string | null;
   lastMessage: { text: string; direction: 'in' | 'out'; at: string; status?: string; kind?: string; mediaType?: string | null } | null;
   ad?: { sourceId: string; headline: string | null } | null;
+  /** Details bot v2 (owner, 18 Dec 2026): when they asked for a call ("Wants a call"); cleared when an agent calls or closes. */
+  urgentAt?: string | null;
   lastInboundAt: string | null;
   waitingSince: string | null;
   waitingWorkMinutes: number;
@@ -60,6 +62,16 @@ export interface BotDetails {
   area: string | null;
   /** False while the bot is still asking its questions. */
   finished: boolean;
+  /** Details bot v2 (owner, 18 Dec 2026): optional, so the screen also works with an older server. */
+  age?: string | null;
+  stayArea?: string | null;
+  workArea?: string | null;
+  startWhen?: 'soon' | 'this_week' | 'later' | null;
+  /** Their own words when "when can you start" was none of the three. */
+  startText?: string | null;
+  fromAd?: boolean;
+  /** Why the bot ended early. */
+  ended?: 'under_age' | 'call_me' | null;
 }
 
 export interface Thread {
@@ -80,6 +92,8 @@ export interface Thread {
   canTake: boolean;
   links: { registration: boolean; agreement: boolean; referral_terms: boolean };
   botDetails?: BotDetails | null;
+  /** Details bot v2 (owner, 18 Dec 2026): when they asked for a call ("Wants a call"). */
+  urgentAt?: string | null;
   templates: Array<{ name: string; label: string; text: string }>;
   outcomes: string[];
   messages: ThreadMessage[];

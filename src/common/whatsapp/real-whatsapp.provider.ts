@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { FREE_TEXT_TEMPLATE, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
+import { BUTTONS_TEMPLATE, FREE_TEXT_TEMPLATE, MAX_BUTTON_TITLE, MAX_BUTTONS_TEXT, MAX_REPLY_BUTTONS, WhatsAppMessageResult, WhatsAppProvider } from './whatsapp.interface';
 import { parseIndianMobile } from '../phone/indian-mobile';
 import { metaParameterName, NEW_WHATSAPP_TEMPLATE_NAMES, whatsappTemplate } from '../../modules/message/whatsapp-templates';
 
@@ -79,6 +79,26 @@ export function templatePayload(templateName: string, params: Record<string, str
         })),
       },
     ],
+  };
+}
+
+/**
+ * Details bot v2 (owner, 18 Dec 2026): the Cloud API `interactive` object for a message with reply
+ * buttons. Null when Meta would refuse it: no button or more than 3, an empty or too long title
+ * (20 characters), the same id twice, or an empty or too long text (1024 characters).
+ */
+export function buttonsPayload(text: string, buttons: Array<{ id: string; title: string }>) {
+  const body = String(text ?? '').trim();
+  if (!body || [...body].length > MAX_BUTTONS_TEXT) return null;
+  if (!buttons.length || buttons.length > MAX_REPLY_BUTTONS) return null;
+  const titles = buttons.map((b) => String(b.title ?? '').trim());
+  if (titles.some((t) => !t || [...t].length > MAX_BUTTON_TITLE)) return null;
+  const ids = buttons.map((b) => String(b.id ?? '').trim());
+  if (ids.some((id) => !id || id.length > 256) || new Set(ids).size !== ids.length) return null;
+  return {
+    type: 'button',
+    body: { text: body },
+    action: { buttons: buttons.map((_, i) => ({ type: 'reply', reply: { id: ids[i], title: titles[i] } })) },
   };
 }
 
@@ -271,6 +291,42 @@ export class RealWhatsAppProvider implements WhatsAppProvider {
       const error = err instanceof Error ? err.message : String(err);
       this.logger.error(`[REAL WHATSAPP] Text reply request failed: ${error}`);
       return { messageId: '', status: 'failed', phone, templateName: FREE_TEXT_TEMPLATE, error, timestamp };
+    }
+  }
+
+  /**
+   * Details bot v2 (owner, 18 Dec 2026): a message with up to 3 reply buttons inside the 24-hour
+   * window (Cloud API `type: interactive`, interactive type `button`). A message Meta would refuse
+   * (see buttonsPayload) is not sent and comes back failed.
+   */
+  async sendButtonsMessage(phone: string, text: string, buttons: Array<{ id: string; title: string }>): Promise<WhatsAppMessageResult> {
+    const timestamp = new Date();
+    const interactive = buttonsPayload(text, buttons);
+    if (!interactive) {
+      this.logger.error('[REAL WHATSAPP] Buttons message not sent: Meta would refuse it (1 to 3 buttons, titles up to 20 characters)');
+      return { messageId: '', status: 'failed', phone, templateName: BUTTONS_TEMPLATE, error: 'Invalid buttons message', timestamp };
+    }
+    const indian = parseIndianMobile(phone);
+    const to = indian ? indian.slice(1) : phone.replace(/\D/g, '');
+    try {
+      const response = await this.fetchFn(`${this.apiUrl}/${this.phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${this.accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to, type: 'interactive', interactive }),
+      });
+      const data = (await response.json()) as Record<string, unknown>;
+      if (!response.ok) {
+        const error = (data.error as { message?: string })?.message || `WhatsApp API returned status ${response.status}`;
+        const errorCode = (data.error as { code?: number | string } | undefined)?.code;
+        this.logger.error(`[REAL WHATSAPP] Buttons message failed: ${error}`);
+        return { messageId: '', status: 'failed', phone, templateName: BUTTONS_TEMPLATE, error, ...(errorCode !== undefined && errorCode !== null ? { errorCode: String(errorCode) } : {}), timestamp };
+      }
+      const messageId = ((data.messages as Array<{ id: string }>) || [])[0]?.id || `wamid_${Date.now()}`;
+      return { messageId, status: 'sent', phone, templateName: BUTTONS_TEMPLATE, timestamp };
+    } catch (err: unknown) {
+      const error = err instanceof Error ? err.message : String(err);
+      this.logger.error(`[REAL WHATSAPP] Buttons message request failed: ${error}`);
+      return { messageId: '', status: 'failed', phone, templateName: BUTTONS_TEMPLATE, error, timestamp };
     }
   }
 

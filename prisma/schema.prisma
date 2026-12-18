@@ -4323,7 +4323,7 @@ model WhatsAppConversation {
   escalatedFromStaffId String?
   /// The "we will call you by 10 AM" reply sent while nobody was on shift.
   autoReplyAt          DateTime?
-  /// 16 Dec 2026: the details bot for a new person. The step it waits on (kind, name, work, job_area, business, staff_needed, biz_area; done or stopped at the end), or null before it starts.
+  /// 16 Dec 2026: the details bot for a new person. The step it waits on (v2, 18 Dec: kind, trade, name, age, stay_area, work_area, start, business, staff_needed, biz_area, owner_name; v1: work, job_area; done, under_age, call_me or stopped at the end), or null before it starts.
   botStep              String?
   /// What the person answered (kind job/staff/unsure, name, work, businessName, staffNeeded, area). Personal data: never in the audit log, cleared on anonymisation.
   botAnswers           Json?
@@ -4355,6 +4355,10 @@ model WhatsAppConversation {
   adAt                 DateTime?
   /// Last time the typing indicator went to Meta (at most once per 20 seconds).
   lastTypingAt         DateTime?
+  /// Details bot v2 (owner, 18 Dec 2026): when the person asked for a call ("call me", "agent"): agents see "Wants a call". Cleared when an agent calls from the chat or closes it.
+  urgentAt             DateTime?
+  /// Details bot v2: the one nudge after 30 quiet minutes went (never twice per chat).
+  botNudgedAt          DateTime?
   messages             WhatsAppMessage[]
 
   @@index([status, assignedStaffId])

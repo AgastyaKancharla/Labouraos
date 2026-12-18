@@ -200,6 +200,7 @@ function ChatRow({ row: r, selected, onSelect, now, senior }: { row: Conversatio
         <span className="wa-row-tags">
           {r.subjectCode ? <span className="tag tn">{r.subjectCode}</span> : <span className="tag tc">{t('wa.new')}</span>}
           {r.ad && <span className="tag tc wa-ad">{r.ad.headline ?? t('wa.fromAd')}</span>}
+          {r.urgentAt && <span className="tag tr wa-urgent">{t('wa.wantsCall')}</span>}
           <RowStatus row={r} />
           {senior && <span className="sub">{r.assignedTo ? t('wa.with', { name: r.assignedTo.name }) : t('wa.unassigned')}</span>}
         </span>

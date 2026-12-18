@@ -245,7 +245,7 @@ export class WhatsAppInboxService {
     // replaces the off-shift reply. A person with a record gets the existing reply rules, unchanged.
     const botHandled = await this.bot.onInbound(
       updated,
-      { kind: message.kind, body: message.body, interactiveId: message.interactiveId ?? null },
+      { kind: message.kind, body: message.body, interactiveId: message.interactiveId ?? null, mediaType: message.media?.type ?? null },
       now,
       { ad: updated.adSourceId ? { sourceId: updated.adSourceId, headline: updated.adHeadline, body: updated.adBody } : null },
     );
@@ -962,6 +962,8 @@ export class WhatsAppInboxService {
         assignmentReason: r.assignmentReason ?? null,
         escalatedAt: r.escalatedAt?.toISOString() ?? null,
         autoReplied: Boolean(r.autoReplyAt && r.waitingSince && r.autoReplyAt >= r.waitingSince),
+        // Details bot v2 (owner, 18 Dec 2026): they asked for a call ("Wants a call"); the order of the list is unchanged.
+        urgentAt: r.urgentAt?.toISOString() ?? null,
       };
     });
     return { rows: out, nextCursor };
@@ -1039,6 +1041,8 @@ export class WhatsAppInboxService {
       },
       // 16 Dec 2026: what the details bot asked a new person (null when it asked nothing). Personal data, shown like the chat itself.
       botDetails: botDetailsOf(conversation.botAnswers, conversation.botDoneAt),
+      // Details bot v2 (owner, 18 Dec 2026): they asked for a call ("Wants a call" in the chat header).
+      urgentAt: conversation.urgentAt?.toISOString() ?? null,
       templates: agentTemplates().map((t) => ({ name: t.name, label: t.label, text: renderTemplate(t.name, { firstName: firstName(subject?.name ?? conversation.profileName) }) })),
       outcomes: CONVERSATION_OUTCOMES,
       messages: messages.map((m) => {
@@ -1439,7 +1443,10 @@ export class WhatsAppInboxService {
     if (conversation.subjectType && conversation.subjectId) {
       throw codedError(HttpStatus.CONFLICT, 'USE_RECORD_CALL', 'Use Call on their record.', { subjectType: conversation.subjectType, subjectId: conversation.subjectId });
     }
-    return this.leadCalls.call(actor, conversation.phone, { type: CONVERSATION_SUBJECT, id: conversation.id });
+    const call = await this.leadCalls.call(actor, conversation.phone, { type: CONVERSATION_SUBJECT, id: conversation.id });
+    // Details bot v2 (owner, 18 Dec 2026): the call they asked for is being made, so "Wants a call" goes.
+    if (conversation.urgentAt) await this.prisma.whatsAppConversation.update({ where: { id: conversation.id }, data: { urgentAt: null } });
+    return call;
   }
 
   /** Register a new person from the conversation: name, heard from WhatsApp and a prefill reference for the number. */
@@ -1509,8 +1516,9 @@ export class WhatsAppInboxService {
         waitingSince: null,
         waitCountedAt: null,
         waitingWorkSeconds: 0,
-        // Closed means handled: nothing left unread in a closed chat.
+        // Closed means handled: nothing left unread in a closed chat, and no "Wants a call" (details bot v2).
         unreadCount: 0,
+        urgentAt: null,
         subjectType,
         subjectId,
       },

@@ -183,6 +183,18 @@ export const whatsappEn = {
   'wa.alert.denied': 'WhatsApp alerts are blocked. Click the lock icon next to the address, set Notifications to Allow, then reload this page.',
   'wa.alert.soundOn': 'Sound on',
   'wa.alert.soundOff': 'Sound off',
+  // Details bot v2 (owner, 18 Dec 2026).
+  'wa.wantsCall': 'Wants a call',
+  'wa.botCard.age': 'Age',
+  'wa.botCard.stayArea': 'Stays in',
+  'wa.botCard.workArea': 'Wants work in',
+  'wa.botCard.start': 'Can start',
+  'wa.botCard.start.soon': 'Today or tomorrow',
+  'wa.botCard.start.this_week': 'This week',
+  'wa.botCard.start.later': 'Later',
+  'wa.botCard.fromAd': 'The job is from the ad they came from.',
+  'wa.botCard.ended.under_age': 'Under 18: the bot stopped politely.',
+  'wa.botCard.ended.call_me': 'They asked for a call: the bot stopped.',
 } as const;
 
 export type WhatsAppKey = keyof typeof whatsappEn;

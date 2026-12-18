@@ -9,6 +9,7 @@ import { WhatsAppInboxService } from '../modules/whatsapp-inbox/whatsapp-inbox.s
 import { WhatsAppEventsService } from '../modules/whatsapp-inbox/whatsapp-events.service';
 import { WhatsAppInboxClock } from '../modules/whatsapp-inbox/whatsapp-inbox.clock';
 import { JobSeekerFlowService } from '../modules/job-seeker/job-seeker-flow.service';
+import { WhatsAppBotService } from '../modules/whatsapp-inbox/whatsapp-bot.service';
 
 /** Every job shares one queue (src/jobs/job-queue.ts, AGENTS.md §9a). */
 export const WHATSAPP_INBOX_QUEUE = LABOURA_JOBS_QUEUE;
@@ -23,7 +24,8 @@ export const WHATSAPP_INBOX_SWEEP = 'sweep-whatsapp-inbox';
  * payment) with SMS as fallback, and sends the SMS backup of every WhatsApp
  * not delivered within 1 working hour (rev 211). Also the job seeker's "what is done, what is
  * left" messages after 7 idle minutes (owner, 10 Dec 2026: every 2 minutes, so 7 to 9 minutes;
- * they used to ride the 5-minute notification sweep).
+ * they used to ride the 5-minute notification sweep). Also the details bot's one nudge after 30 quiet
+ * minutes (details bot v2, owner, 18 Dec 2026).
  */
 @Injectable()
 export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
@@ -38,6 +40,7 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
     /** Records a JobRun row for every scheduled run (optional only for unit tests). */
     @Optional() private readonly prisma?: PrismaService,
     @Optional() private readonly jobSeekerFlow?: JobSeekerFlowService,
+    @Optional() private readonly bot?: WhatsAppBotService,
   ) {}
 
   getQueue(): Queue {
@@ -74,9 +77,19 @@ export class WhatsAppInboxJob implements OnModuleInit, OnModuleDestroy {
         stepsLeft = { failed: true };
       }
     }
+    // Details bot v2 (owner, 18 Dec 2026): one nudge per chat after 30 quiet minutes. A failure here never stops the rest.
+    let botNudges: { nudged: number; quietHours?: true } | { failed: true } | null = null;
+    if (this.bot) {
+      try {
+        botNudges = await this.bot.sweepNudges(now);
+      } catch (error) {
+        this.logger.warn(`Details bot nudges failed: ${(error as Error).message}`);
+        botNudges = { failed: true };
+      }
+    }
     // WhatsApp first, SMS as backup (rev 211): WhatsApps not delivered within 1 working hour get their SMS.
     const smsBackups = await this.events.sweepSmsBackups(now);
-    return { inbox, events, stepsLeft, smsBackups };
+    return { inbox, events, stepsLeft, botNudges, smsBackups };
   }
 
   async onModuleInit(): Promise<void> {
