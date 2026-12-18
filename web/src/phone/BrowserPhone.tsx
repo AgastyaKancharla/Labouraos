@@ -1,5 +1,5 @@
 import './phone.css';
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useT } from '../i18n/I18nProvider';
 import { isNewVersionWaiting, subscribeNewVersionWaiting } from '../lib/staleBuild';
 import { clockText, type CallContext } from './phone';
@@ -33,13 +33,34 @@ function PhoneBar() {
   const t = useT();
   const phone = usePhone();
   const newVersion = useSyncExternalStore(subscribeNewVersionWaiting, isNewVersionWaiting, () => false);
+  const drag = useDraggable('lb-phone-position');
   if (!phone || phone.state.kind === 'off') return null;
   const { state, seconds, actions, callContext, endedCall } = phone;
   const inCall = state.kind === 'live' || state.kind === 'ringing';
   const who = callContext ? callerText(callContext, t) : null;
 
   return (
-    <div className={`lb-phone lb-phone--${state.kind}${inCall ? ' lb-phone--call' : ''}`} role="status" aria-live="polite" data-testid="browser-phone">
+    <div
+      ref={drag.ref}
+      className={`lb-phone lb-phone--${state.kind}${inCall ? ' lb-phone--call' : ''}`}
+      style={drag.style}
+      role="status"
+      aria-live="polite"
+      data-testid="browser-phone"
+    >
+      {/* Owner, 18 Dec 2026: drag the bar anywhere on the screen (it remembers where), so it never covers a button. */}
+      <span
+        className="lb-phone__grip"
+        title={t('phone.drag')}
+        aria-label={t('phone.drag')}
+        role="button"
+        tabIndex={0}
+        onPointerDown={drag.onPointerDown}
+        onKeyDown={drag.onKeyDown}
+        data-testid="phone-drag"
+      >
+        ⠿
+      </span>
       <span className="lb-phone__dot" aria-hidden="true" />
       {state.kind === 'connecting' && <span>{t('phone.connecting')}</span>}
       {state.kind === 'ready' && <span>{t('phone.ready')}</span>}
@@ -112,4 +133,93 @@ function callerText(ctx: CallContext, t: ReturnType<typeof useT>): string | null
   if (number) return ctx.direction === 'inbound' ? t('phone.caller.unknownNumber', { number }) : t('phone.caller.newNumber', { number });
   if (ctx.direction === 'inbound') return s?.last4 ? t('phone.caller.unknownLast4', { last4: s.last4 }) : t('phone.caller.unknown');
   return null;
+}
+
+interface Spot {
+  x: number;
+  y: number;
+}
+
+/** Keeps the bar fully on screen. */
+function clampSpot(spot: Spot, el: HTMLElement | null): Spot {
+  const w = el?.offsetWidth ?? 280;
+  const h = el?.offsetHeight ?? 56;
+  const maxX = Math.max(0, window.innerWidth - w - 8);
+  const maxY = Math.max(0, window.innerHeight - h - 8);
+  return { x: Math.min(Math.max(8, spot.x), maxX), y: Math.min(Math.max(8, spot.y), maxY) };
+}
+
+/**
+ * Owner, 18 Dec 2026: "they can drag that thing wherever they want". Drag by the grip (mouse or touch), or move it with
+ * the arrow keys on the grip; the spot is kept in this browser. Until it is moved the bar stays bottom-left.
+ */
+export function useDraggable(storageKey: string) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [spot, setSpot] = useState<Spot | null>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      const parsed = saved ? (JSON.parse(saved) as Spot) : null;
+      return parsed && Number.isFinite(parsed.x) && Number.isFinite(parsed.y) ? parsed : null;
+    } catch {
+      return null;
+    }
+  });
+  const keep = useCallback(
+    (next: Spot) => {
+      setSpot(next);
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(next));
+      } catch {
+        // private mode: kept for this page only
+      }
+    },
+    [storageKey],
+  );
+  // A smaller window must not leave the bar off screen.
+  useEffect(() => {
+    if (!spot) return;
+    const onResize = () => setSpot((s) => (s ? clampSpot(s, ref.current) : s));
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [spot === null]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      const el = ref.current;
+      if (!el) return;
+      e.preventDefault();
+      const box = el.getBoundingClientRect();
+      const dx = e.clientX - box.left;
+      const dy = e.clientY - box.top;
+      const move = (ev: PointerEvent) => keep(clampSpot({ x: ev.clientX - dx, y: ev.clientY - dy }, el));
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    },
+    [keep],
+  );
+
+  const onKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLElement>) => {
+      const step = e.shiftKey ? 80 : 20;
+      const moves: Record<string, Spot> = { ArrowUp: { x: 0, y: -step }, ArrowDown: { x: 0, y: step }, ArrowLeft: { x: -step, y: 0 }, ArrowRight: { x: step, y: 0 } };
+      const by = moves[e.key];
+      if (!by) return;
+      e.preventDefault();
+      const el = ref.current;
+      const box = el?.getBoundingClientRect();
+      const from = spot ?? { x: box?.left ?? 16, y: box?.top ?? window.innerHeight - 72 };
+      keep(clampSpot({ x: from.x + by.x, y: from.y + by.y }, el));
+    },
+    [keep, spot],
+  );
+
+  const style: React.CSSProperties | undefined = spot ? { left: spot.x, top: spot.y, bottom: 'auto', right: 'auto' } : undefined;
+  return { ref, style, onPointerDown, onKeyDown };
 }

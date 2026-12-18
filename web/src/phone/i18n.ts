@@ -2,6 +2,7 @@
 export const phoneEn = {
   'phone.connecting': 'Phone: connecting…',
   'phone.ready': 'Phone ready',
+  'phone.drag': 'Drag to move',
   'phone.ringing': 'Calling you… connecting',
   'phone.incoming': 'Someone is calling you',
   'phone.live': 'On a call',

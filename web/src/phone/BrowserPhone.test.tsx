@@ -130,6 +130,21 @@ describe('the browser phone', () => {
 });
 
 describe('phone rules', () => {
+  it('18 Dec 2026: the bar can be moved anywhere (arrow keys on the grip here) and the spot is remembered', async () => {
+    const phone = setup();
+    await waitFor(() => expect(phone.login).toHaveBeenCalled());
+    phone.fire('login');
+    await screen.findByText('Phone ready');
+    const bar = screen.getByTestId('browser-phone');
+    expect(bar.style.top).toBe('');
+    const grip = screen.getByRole('button', { name: 'Drag to move' });
+    grip.focus();
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}');
+    expect(bar.style.top).not.toBe('');
+    expect(bar.style.bottom).toBe('auto');
+    expect(JSON.parse(localStorage.getItem('lb-phone-position') ?? 'null')).toMatchObject({ x: expect.any(Number), y: expect.any(Number) });
+  });
+
   it('auto-answer only within a minute of pressing Call', () => {
     expect(shouldAutoAnswer(null, 1000)).toBe(false);
     expect(shouldAutoAnswer(1000, 1000 + AUTO_ANSWER_WINDOW_MS)).toBe(true);
