@@ -27,6 +27,8 @@ import { TeleCmiPresence } from "../phone/TeleCmiPresence";
 import { StatusBanner } from "../attendance/StatusBanner";
 import { StatusMenu } from "../attendance/StatusMenu";
 import type { PortalKey } from "../portals";
+import { WhatsAppAlerts } from "../whatsapp-alerts/WhatsAppAlerts";
+import { WhatsAppAlertsBar } from "../whatsapp-alerts/WhatsAppAlertsBar";
 
 /**
  * Portals whose people mark attendance in the web app: call agents, and Team
@@ -325,6 +327,7 @@ function PortalShell({
         <div className="lb-shell__content">
           <TestSiteStrip portal={portal.key} />
           {OFFICE_ATTENDANCE_PORTALS.includes(portal.key) && <StatusBanner />}
+          <WhatsAppAlertsBar />
           {children}
         </div>
       </main>
@@ -415,6 +418,7 @@ function ConsoleShell({
           <TestSiteStrip portal={portal.key} />
           <StatusBanner />
           {portal.key === "call-agent" && <UnfinishedRegistrationBanner />}
+          <WhatsAppAlertsBar />
           {children}
         </main>
       </div>
@@ -481,10 +485,10 @@ export function AppShell({
         {BROWSER_PHONE_PORTALS.includes(portal.key) ? (
           <BrowserPhone>
             <CallTabRedirect />
-            {body}
+            <WhatsAppAlerts>{body}</WhatsAppAlerts>
           </BrowserPhone>
         ) : (
-          body
+          <WhatsAppAlerts>{body}</WhatsAppAlerts>
         )}
       </FamilyContext.Provider>
     </PortalContext.Provider>

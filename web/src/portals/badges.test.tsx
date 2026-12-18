@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { mockApi, renderScreen, signInAs } from '../test/utils';
+import { apiError, mockApi, renderScreen, signInAs } from '../test/utils';
 
 const bell = { openCount: 0, unseenCount: 0, latest: [], doneToday: [], asOf: '2026-11-16T06:00:00.000Z' };
 
@@ -50,5 +50,33 @@ describe('sidebar count for My quality (call agent)', () => {
     renderScreen(<p>Home</p>, { portal: 'call-agent', path: '/call-agent' });
     const link = await navLink(/My quality/);
     expect(link.querySelector('.nbadge')).toBeNull();
+  });
+});
+
+describe('sidebar count for WhatsApp', () => {
+  it('shows the unread messages from GET /whatsapp/unread', async () => {
+    const api = mockApi({ 'GET /whatsapp/unread': { conversations: 2, messages: 7 }, 'GET /notifications/bell': bell });
+    signInAs('call_agent');
+    renderScreen(<p>Home</p>, { portal: 'call-agent', path: '/call-agent' });
+    expect(await within(await navLink(/WhatsApp/)).findByText('7')).toBeInTheDocument();
+    expect(api.calls('GET /whatsapp/conversations')).toHaveLength(0);
+  });
+
+  it('falls back to the waiting chats when the unread endpoint is not there (404)', async () => {
+    mockApi({
+      'GET /whatsapp/unread': apiError(404, 'Not found'),
+      'GET /whatsapp/conversations': { rows: [{ waitingSince: 'x' }, { waitingSince: null }, { waitingSince: 'y' }] },
+      'GET /notifications/bell': bell,
+    });
+    signInAs('call_agent');
+    renderScreen(<p>Home</p>, { portal: 'call-agent', path: '/call-agent' });
+    expect(await within(await navLink(/WhatsApp/)).findByText('2')).toBeInTheDocument();
+  });
+
+  it('falls back to the senior total when the unread endpoint is not there', async () => {
+    mockApi({ 'GET /whatsapp/unread': apiError(404, 'Not found'), 'GET /whatsapp/overview': { waiting: 5 }, 'GET /notifications/bell': bell });
+    signInAs('manager');
+    renderScreen(<p>Home</p>, { portal: 'manager', path: '/manager' });
+    expect(await within(await navLink(/WhatsApp/)).findByText('5')).toBeInTheDocument();
   });
 });

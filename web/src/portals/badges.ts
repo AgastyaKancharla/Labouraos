@@ -55,7 +55,15 @@ const FETCHERS: Partial<Record<BadgeSource, () => Promise<number>>> = {
       : (await api.get<{ callbacksWaiting: number }>('/ceo/nav-counts')).callbacksWaiting,
   // WhatsApp (owner decision 1 Dec): chats waiting for an answer. A call agent counts the
   // open chats he can see (his own and the unassigned); seniors get their scope's total.
+  // WhatsApp inbox v2 (18 Dec 2026): unread messages from GET /whatsapp/unread; the waiting count below
+  // is the fallback while the server has no such endpoint (404) or it fails.
   'whatsapp-waiting': async () => {
+    try {
+      const unread = await api.get<{ messages: number }>('/whatsapp/unread');
+      if (typeof unread.messages === 'number') return unread.messages;
+    } catch {
+      // Fall back to the waiting count.
+    }
     if (sessionStore.get()?.staff.role === 'call_agent') {
       const res = await api.get<{ rows: Array<{ waitingSince: string | null }> }>('/whatsapp/conversations', { query: { status: 'open' } });
       return res.rows.filter((r) => r.waitingSince).length;

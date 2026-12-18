@@ -11,6 +11,11 @@ export function usePortal(): PortalDef {
   return portal;
 }
 
+/** The portal the current screen belongs to, or null outside a portal layout. */
+export function useOptionalPortal(): PortalDef | null {
+  return useContext(PortalContext);
+}
+
 /** Link to another screen of the same portal by design id: `const to = useScreenPath(); to('C-Refunds')`. */
 export function useScreenPath() {
   const portal = usePortal();

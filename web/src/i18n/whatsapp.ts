@@ -174,6 +174,15 @@ export const whatsappEn = {
   'ref.page.done': 'Thank you! A Laboura agent will call you soon.',
   'ref.page.app': 'Have the Laboura app? You can also sign up there and say who invited you.',
   'ref.page.inactive': 'This link is not active. You can still register in the Laboura app.',
+  // New-message alerts (18 Dec 2026, WhatsApp inbox v2)
+  'wa.alert.toast': 'New message from {name}',
+  'wa.alert.open': 'Open',
+  'wa.alert.unknownName': 'New contact',
+  'wa.alert.ask': 'Turn on WhatsApp alerts so you hear new messages.',
+  'wa.alert.turnOn': 'Turn on alerts',
+  'wa.alert.denied': 'WhatsApp alerts are blocked. Click the lock icon next to the address, set Notifications to Allow, then reload this page.',
+  'wa.alert.soundOn': 'Sound on',
+  'wa.alert.soundOff': 'Sound off',
 } as const;
 
 export type WhatsAppKey = keyof typeof whatsappEn;
