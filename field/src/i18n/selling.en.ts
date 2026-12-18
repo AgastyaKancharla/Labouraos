@@ -583,6 +583,7 @@ export const sellingEn = {
   'fa10.err.mobile': 'Enter 10 digits starting with 6, 7, 8 or 9.',
 
   'fa10b.saved': '✓ Job seeker details saved · {code}',
+  'fa10b.extrasFailed': 'Saved, but the other details (WhatsApp number, preferred areas, current or last job, licence) did not save. Open the profile and add them again.',
   'fa10b.linkSent': '✓ Link sent · valid 48 hours',
   'fa10b.active': '✓ Registration complete · {code}',
   'fa10b.paidWaitingId': 'Paid, waiting for ID · {code}. The 30 days start when the ID check passes — scan the Aadhaar QR or photograph another ID.',
