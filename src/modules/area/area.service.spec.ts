@@ -192,6 +192,22 @@ describe('Areas routes', () => {
     await expect(service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: '  ' })).rejects.toThrow(BadRequestException);
   });
 
+  it('owner, 18 Dec 2026 ("set pin is not working"): a new area takes the centre of the areas with its PIN code', async () => {
+    const prisma = makePrisma();
+    prisma.area.findMany.mockResolvedValue([
+      { latitude: 12.9, longitude: 77.58 },
+      { latitude: 12.92, longitude: 77.6 },
+    ]);
+    const { service } = makeService(prisma);
+    const added = await service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: 'Nayak Layout', pincode: '560078' });
+    expect(prisma.area.findMany.mock.calls[0][0].where).toMatchObject({ pincode: '560078' });
+    expect(added).toEqual({ name: 'Nayak Layout', pincode: '560078', latitude: 12.91, longitude: 77.59 });
+    // No PIN code: no lookup, no centre (the form keeps its own pin).
+    prisma.area.findMany.mockClear();
+    expect(await service.addFromForm({ id: 'ca-1', role: 'call_agent' }, { name: 'New Place' })).toMatchObject({ latitude: 0, longitude: 0 });
+    expect(prisma.area.findMany).not.toHaveBeenCalled();
+  });
+
   it('lets the CEO and Managers manage the list, and every form role read it; never Finance', () => {
     for (const name of ['manage', 'create', 'update', 'merge'] as const) {
       expect(roles(name)).toEqual(['ceo', 'manager']);

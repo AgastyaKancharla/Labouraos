@@ -357,7 +357,7 @@ export default function RegisterBusiness() {
                   </button>
                 </div>
                 <div className="fg">
-                  <SelectField label={t('reg.biz.staffRole')} required value={row.trade} onChange={(v) => setStaff(i, { trade: v })} options={tradeOptions} placeholder={t('reg.trade.choose')} searchable otherValue={OTHER_TRADE} onOtherText={(text) => setStaff(i, { trade: OTHER_TRADE, other: text })} otherLabel={(text) => t('form.select.addTrade', { text })} />
+                  <SelectField label={t('reg.biz.staffRole')} required value={row.trade} onChange={(v) => setStaff(i, { trade: v })} options={tradeOptions} placeholder={t('reg.trade.choose')} searchable otherValue={OTHER_TRADE} onOtherText={(text) => setStaff(i, { trade: OTHER_TRADE, other: text })} otherText={row.other} otherLabel={(text) => t('form.select.addTrade', { text })} />
                   {row.trade === OTHER_TRADE && <TextField label={t('reg.trade.typeIt')} value={row.other} onChange={(v) => setStaff(i, { other: v })} hint={t('reg.trade.newTrade')} />}
                   <SelectField label={t('reg.biz.howMany')} required value={row.headcount} onChange={(v) => setStaff(i, { headcount: v })} options={HEADCOUNTS.map((n) => ({ value: n, label: n }))} placeholder={null} />
                   <MoneyField
