@@ -198,6 +198,23 @@ describe('Phase 11 Task 4: click to call', () => {
       .expect(201);
     const consentCall = await prisma.callRecord.findUniqueOrThrow({ where: { id: callBackBeforeConsent.body.callRecordId } });
     expect(consentCall.purpose).toBe('consent_explain');
+    // Someone who gave it and withdrew it is never called this way (review on #469).
+    const withdrawn = await prisma.jobSeeker.create({
+      data: { code: `JS-CT3-${stamp}`, name: 'Withdrawn Candidate', phone: '+919811100099', minSalary: 1000000, maxSalary: 2000000, preferredCallWindowStart: '10:00', preferredCallWindowEnd: '18:00', status: 'active' },
+    });
+    seekerIds.push(withdrawn.id);
+    await prisma.consent.create({
+      data: {
+        subjectType: 'job_seeker', subjectId: withdrawn.id, purpose: 'call_recording', noticeVersion: 'click-to-call-test',
+        granted: false, language: 'en', method: 'sms_link', grantedAt: new Date(Date.now() - 60_000), withdrawnAt: new Date(),
+      },
+    });
+    const callWithdrawn = await request(app.getHttpServer())
+      .post('/calls')
+      .set('Authorization', `Bearer ${tokenFor(callAgent)}`)
+      .send({ subjectType: 'job_seeker', subjectId: withdrawn.id, purpose: 'general' });
+    expect(callWithdrawn.status).toBe(403);
+    expect(callWithdrawn.body.message).toContain('call_recording');
 
     await prisma.consent.create({
       data: {
