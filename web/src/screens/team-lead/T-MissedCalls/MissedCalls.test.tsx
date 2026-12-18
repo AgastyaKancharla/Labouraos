@@ -29,6 +29,8 @@ describe('Team Lead missed calls (T-MissedCalls, 21 Nov fixes)', () => {
     expect(screen.getAllByText('New caller').length).toBeGreaterThan(0);
     expect(screen.getAllByText('1 h').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Ramesh Gowda · JS-00012/).length).toBeGreaterThan(0);
+    // 18 Dec 2026: a known caller opens his profile.
+    expect(screen.getAllByRole('link', { name: 'Ramesh Gowda · JS-00012' })[0]).toHaveAttribute('href', '/team-lead/job-seekers/js1');
     expect(screen.getAllByText('their own person').length).toBeGreaterThan(0);
     const select = screen.getAllByRole('combobox', { name: /Give the missed call from \*\*\*\*\*\*1234 to/ })[0]!;
     expect(within(select).getByRole('option', { name: 'Arun · 1 open · not on shift' })).toBeInTheDocument();
