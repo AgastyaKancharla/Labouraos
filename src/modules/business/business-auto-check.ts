@@ -33,6 +33,11 @@ export interface AutoCheckReason {
 }
 
 export interface AutoCheckFacts extends ProofInput {
+  /**
+   * Owner, 19 Dec 2026: saved by staff on a call or a shop visit. No minimum documents and no owner photos: the agent's
+   * call or visit, the owner's signature on his own phone and the ₹499 are the proof. Duplicates and blocks still count.
+   */
+  staffSaved?: boolean;
   phoneVerified: boolean;
   agreementSignedByOtp: boolean;
   hasOwnerSelfie: boolean;
@@ -77,6 +82,7 @@ export function decideAutoCheck(f: AutoCheckFacts): AutoCheckResult {
   const reasons: AutoCheckReason[] = [];
   const add = (code: AutoCheckCode, ok: boolean, detail: string) => reasons.push({ code, ok, detail });
 
+  if (f.staffSaved) return decideStaffSaved(f, reasons, add);
   add('owner_phone_verified', f.phoneVerified, f.phoneVerified ? "Owner's phone verified by code" : "Owner's phone is not verified by code");
   add('agreement_signed_by_otp', f.agreementSignedByOtp, f.agreementSignedByOtp ? 'Agreement signed by code' : 'Agreement not signed by code');
   add('owner_selfie', f.hasOwnerSelfie, f.photosFromFieldVisit
@@ -128,6 +134,26 @@ export function decideAutoCheck(f: AutoCheckFacts): AutoCheckResult {
   add('not_blocked', blocked.length === 0, blocked.length ? `Business is ${blocked.join(', ')}` : 'Not blocked');
 
   return { passed: reasons.every((r) => r.ok), reasons, proofs, distanceMeters };
+}
+
+/** A business staff saved (owner, 19 Dec 2026): only a duplicate or a block stops it; the rest is not asked. */
+function decideStaffSaved(f: AutoCheckFacts, reasons: AutoCheckReason[], add: (code: AutoCheckCode, ok: boolean, detail: string) => void): AutoCheckResult {
+  const notNeeded = 'Not needed: saved by staff on a call or a shop visit';
+  add('owner_phone_verified', true, notNeeded);
+  add('agreement_signed_by_otp', true, "Agreement signed on the owner's link");
+  add('owner_selfie', true, notNeeded);
+  add('shop_photo', true, notNeeded);
+  const proofs = evaluateProofs(f);
+  const valid = proofs.filter((p) => p.valid);
+  add('proofs', true, `${valid.length} of 3 proofs given; none needed (documents can be added later)`);
+  add('shop_location', true, notNeeded);
+  const dupOk = f.duplicates.length === 0;
+  add('no_duplicate', dupOk, dupOk
+    ? 'No other business has the same GST, licence, Maps place or phone'
+    : f.duplicates.map((d) => `Same ${d.on.join(', ')} as ${d.businessCode}`).join('; '));
+  const blocked = [f.banned ? 'matches a permanent ban' : null, f.suspended ? 'suspended by the CEO' : null, f.paused ? 'paused' : null].filter(Boolean);
+  add('not_blocked', blocked.length === 0, blocked.length ? `Business is ${blocked.join(', ')}` : 'Not blocked');
+  return { passed: reasons.every((r) => r.ok), reasons, proofs, distanceMeters: null };
 }
 
 /** The failed reasons, in plain words (status history and the Team Lead's queue). */

@@ -1,3 +1,4 @@
+import { quickOnboardingOn, savedByStaff } from './quick-onboarding';
 import { Injectable, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../common/prisma/prisma.service';
@@ -95,6 +96,7 @@ export class BusinessAutoCheckService {
       banned: Boolean(ban),
       suspended: isBusinessSuspended(business, now),
       paused: Boolean(business.pausedAt),
+      staffSaved: quickOnboardingOn() && savedByStaff(business.leadChannel),
     };
     return { result: decideAutoCheck(facts), facts };
   }

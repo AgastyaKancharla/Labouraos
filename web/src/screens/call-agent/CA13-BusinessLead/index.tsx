@@ -396,7 +396,27 @@ export default function RegisterBusiness() {
           </Button>
         </fieldset>
 
-        <ExplainScript n={household ? 5 : 6} title={t('reg.biz.explain')} script={scriptTerms ? businessScript(scriptTerms, { household }) : null} note={t('reg.biz.explainNote')} />
+        {/* Owner, 19 Dec 2026: "I don't want to give options to customers … let my agent only do it". */}
+        {!household && (
+          <fieldset className="sec" data-testid="fee-plan">
+            <SectionHead n={6} title={t('reg.biz.plan')} aside={t('reg.biz.planAside')} />
+            <div className="reg-plan">
+              {(['starter', 'guarantee'] as const).map((p) => (
+                <label key={p} className={`reg-plan__card${(form.firstHirePlan ?? 'starter') === p ? ' on' : ''}`}>
+                  <input type="radio" name="fee-plan" value={p} checked={(form.firstHirePlan ?? 'starter') === p} onChange={() => set('firstHirePlan', p)} />
+                  <span className="reg-plan__title">
+                    {p === 'starter'
+                      ? t('reg.biz.planStarter', { fee: scriptTerms?.firstHireFeePaise ? formatINR(scriptTerms.firstHireFeePaise) : '₹499' })
+                      : t('reg.biz.planGuarantee', { percent: scriptTerms?.placementFeePercent ?? 15 })}
+                  </span>
+                  <span className="sub">{p === 'starter' ? t('reg.biz.planStarterNote') : t('reg.biz.planGuaranteeNote', { fee: scriptTerms?.firstHireFeePaise ? formatINR(scriptTerms.firstHireFeePaise) : '₹499', replacements: scriptTerms?.maxFreeReplacements ?? 2 })}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+
+        <ExplainScript n={household ? 5 : 7} title={t('reg.biz.explain')} script={scriptTerms ? businessScript(scriptTerms, { household }) : null} note={t('reg.biz.explainNote')} />
 
         {saveError && (
           <div className="warn" role="alert">

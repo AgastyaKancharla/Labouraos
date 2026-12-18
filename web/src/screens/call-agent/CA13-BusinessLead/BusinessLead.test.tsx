@@ -270,12 +270,15 @@ describe('Register a new business (CA13)', () => {
     expect(api.calls('POST /businesses')).toHaveLength(0);
     expect(screen.getByText('Type what kind of business it is.')).toBeInTheDocument();
     await user.type(screen.getByLabelText(/What kind of business/), 'Flower shop');
+    // Owner, 19 Dec 2026: the agent picks the fee plan on the form (₹499 is chosen to start with).
+    expect((screen.getByRole('radio', { name: /first person/ }) as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole('radio', { name: /with guarantee/ }));
     await user.click(screen.getByLabelText('Same as the shop name'));
     expect((screen.getByLabelText(/Legal name/) as HTMLInputElement).value).toBe('Annapoorna Mess');
     expect((screen.getByLabelText(/Legal name/) as HTMLInputElement).readOnly).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Save business' }));
     await waitFor(() => expect(api.calls('POST /businesses')).toHaveLength(1));
-    expect(api.calls('POST /businesses')[0].body).toMatchObject({ businessType: 'other', businessTypeOther: 'Flower shop', legalName: 'Annapoorna Mess' });
+    expect(api.calls('POST /businesses')[0].body).toMatchObject({ businessType: 'other', businessTypeOther: 'Flower shop', legalName: 'Annapoorna Mess', firstHirePlan: 'guarantee' });
   });
 
   it('22 Nov (rev 208): the call agent finds the address (typed or a Maps link), checks it on the map, and it fills the street, area, PIN code and pin', async () => {

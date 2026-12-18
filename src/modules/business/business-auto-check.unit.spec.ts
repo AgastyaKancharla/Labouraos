@@ -70,6 +70,25 @@ function pass(): AutoCheckFacts {
 }
 const failedCodes = (f: AutoCheckFacts) => decideAutoCheck(f).reasons.filter((r) => !r.ok).map((r) => r.code);
 
+describe('easy business onboarding (owner, 19 Dec 2026): a business staff saved needs no documents or owner photos', () => {
+  const bare: AutoCheckFacts = {
+    ...pass(), phoneVerified: false, agreementSignedByOtp: false, hasOwnerSelfie: false, hasShopPhoto: false,
+    shopPhotoLatitude: null, shopPhotoLongitude: null, gstNumber: null, mapsLink: null, mapsLatitude: null, mapsLongitude: null,
+  };
+  it('without the setting the bare business fails as before', () => {
+    expect(decideAutoCheck(bare).passed).toBe(false);
+  });
+  it('saved by staff: no documents, no photos, no code: passes', () => {
+    const result = decideAutoCheck({ ...bare, staffSaved: true });
+    expect(result.passed).toBe(true);
+    expect(result.reasons.find((r) => r.code === 'proofs')?.detail).toMatch(/0 of 3 proofs given; none needed/);
+  });
+  it('saved by staff: a duplicate or a block still stops it', () => {
+    expect(failedCodes({ ...bare, staffSaved: true, duplicates: [{ businessCode: 'BZ-00001', on: ['phone'] }] })).toEqual(['no_duplicate']);
+    expect(failedCodes({ ...bare, staffSaved: true, paused: true })).toEqual(['not_blocked']);
+  });
+});
+
 describe('B3 automatic decision: every condition passes, or each failure is named', () => {
   it('rev 213: an in-person field visit stands in for the owner photos and says so', () => {
     const result = decideAutoCheck({ ...pass(), photosFromFieldVisit: true });

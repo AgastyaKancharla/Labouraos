@@ -1,3 +1,4 @@
+import { isFirstHirePlan } from '../first-hire/first-hire.rules';
 import { otpChannel } from '../../common/otp/otp.controller';
 import { LINK_SENDING_ROLES, linkChannel } from '../message/link-channel';
 import { withoutLinkToken } from '../../common/public-link-response';
@@ -62,7 +63,12 @@ export class BusinessController {
     @Body() body: CreateBusinessDto,
     @Req() req: Request & { user: JwtPayload },
   ) {
+    // Owner, 19 Dec 2026: the agent's plan is checked before anything is saved, then saved with the business.
+    if (body?.firstHirePlan !== undefined && !isFirstHirePlan(body.firstHirePlan)) {
+      throw new BadRequestException("firstHirePlan must be 'starter' (₹499) or 'guarantee' (the percentage)");
+    }
     const created = await this.businessService.create(body, req.user.sub);
+    if (body?.firstHirePlan !== undefined) await this.businessService.setFirstHirePlanFromForm(created.id, body.firstHirePlan, req.user.sub);
     // One-link onboarding (owner, 16 Dec 2026): wherever a business is saved by staff (Laboura Field, the call agent,
     // Team Lead, Manager and CEO consoles), the one link goes to the owner's registered mobile on save: the same
     // agreement link, message and template as a resend. A send that fails never undoes the saved business; the
