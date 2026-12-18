@@ -46,6 +46,10 @@ export const lists22En = {
   'lists.biz.action.show_candidates': 'Show candidates',
   'lists.biz.action.record_visit': 'Record a visit',
   'lists.biz.numbers': '{vacancies} vacancies · {shown} candidates shown · {interviews} interviews today',
+  // 18 Dec 2026 (owner): vacancies still waiting are counted too, and said so.
+  'lists.biz.numbersWaiting': '{vacancies} vacancies ({waiting}) · {shown} candidates shown · {interviews} interviews today',
+  'lists.biz.waitingOwner': '{count} waiting for owner',
+  'lists.biz.waitingCheck': '{count} waiting for a check',
   'lists.biz.visitedToday': 'Visited today',
   'lists.biz.visitedYesterday': 'Visited yesterday',
   'lists.biz.visitedDaysAgo': 'Visited {count} days ago',

@@ -53,7 +53,10 @@ export interface MyBusiness {
   locality: string | null;
   businessType: string | null;
   businessTypeOther: string | null;
+  /** Openings of every live vacancy (open, or still waiting for the owner or a check; 18 Dec 2026). */
   openVacancies: number;
+  /** 18 Dec 2026: how many of the live vacancies are still waiting. */
+  vacancies?: { count: number; positions: number; open: number; waitingForOwner: number; waitingForCheck: number };
   candidatesShown: number;
   interviewsToday: number;
   row: BusinessRowState;

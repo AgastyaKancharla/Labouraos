@@ -129,6 +129,16 @@ export default function MyBusinessesScreen() {
   );
 }
 
+/** "3 vacancies (1 waiting for owner) · 2 candidates shown · 0 interviews today" (18 Dec 2026: waiting ones counted and said). */
+function numbersLine(b: MyBusinessRow, t: ReturnType<typeof useI18n>['t']): string {
+  const waiting = [
+    b.vacancies?.waitingForOwner ? t('lists.biz.waitingOwner', { count: b.vacancies.waitingForOwner }) : null,
+    b.vacancies?.waitingForCheck ? t('lists.biz.waitingCheck', { count: b.vacancies.waitingForCheck }) : null,
+  ].filter(Boolean).join(', ');
+  const values = { vacancies: b.openVacancies, shown: b.candidatesShown ?? 0, interviews: b.interviewsToday ?? 0 };
+  return waiting ? t('lists.biz.numbersWaiting', { ...values, waiting }) : t('lists.biz.numbers', values);
+}
+
 function BusinessRow({ b, last }: { b: MyBusinessRow; last: boolean }) {
   const { t } = useI18n();
   const row: BusinessRowState = b.row ?? { status: 'all_good', action: null, vacancyId: null, waiting: false, done: false, group: 'active' };
@@ -141,7 +151,7 @@ function BusinessRow({ b, last }: { b: MyBusinessRow; last: boolean }) {
       statusTone={statusTone(row)}
       lines={[
         { text: [type, b.locality].filter(Boolean).join(' · ') },
-        { text: t('lists.biz.numbers', { vacancies: b.openVacancies, shown: b.candidatesShown ?? 0, interviews: b.interviewsToday ?? 0 }) },
+        { text: numbersLine(b, t) },
         {
           text: `${visitedText(b.lastVisitAt, t)}${b.revisitOverdue ? ` · ${t('lists.biz.revisitOverdue')}` : ''}`,
           tone: b.revisitOverdue ? 'red' : undefined,

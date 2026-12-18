@@ -93,6 +93,16 @@ export function businessTypeLine(b: Pick<MyBusiness, 'businessType' | 'businessT
   return [businessTypeLabel(b.businessType, b.businessTypeOther), b.locality].filter(Boolean).join(' · ');
 }
 
+/** "3 vacancies (1 waiting for owner) · 2 candidates shown · 0 interviews today" (18 Dec 2026: waiting ones counted and said). */
+export function businessNumbersLine(b: MyBusiness, t: T): string {
+  const waiting = [
+    b.vacancies?.waitingForOwner ? t('cl.biz.waitingOwner', { count: b.vacancies.waitingForOwner }) : null,
+    b.vacancies?.waitingForCheck ? t('cl.biz.waitingCheck', { count: b.vacancies.waitingForCheck }) : null,
+  ].filter(Boolean).join(', ');
+  const values = { vacancies: b.openVacancies, shown: b.candidatesShown, interviews: b.interviewsToday };
+  return waiting ? t('cl.biz.numbersWaiting', { ...values, waiting }) : t('cl.biz.numbers', values);
+}
+
 export function BusinessRow({ b }: { b: MyBusiness }) {
   const t = useT();
   const to = useScreenPath();
@@ -102,7 +112,10 @@ export function BusinessRow({ b }: { b: MyBusiness }) {
       name={b.name}
       status={businessStatusText(b.row, t)}
       tone={toneOf(b.row, ['suspended', 'agreement_expired'])}
-      lines={[businessTypeLine(b), t('cl.biz.numbers', { vacancies: b.openVacancies, shown: b.candidatesShown, interviews: b.interviewsToday })]}
+      lines={[
+        businessTypeLine(b),
+        businessNumbersLine(b, t),
+      ]}
       small={b.code}
       trailing={<RowEnd row={b.row} button={<BusinessButton b={b} />} />}
       testId={`business-row-${b.code}`}
