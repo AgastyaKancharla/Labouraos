@@ -56,6 +56,7 @@ function logHeld(kind: string, phone: string | null | undefined): void {
 export class SafeListWhatsAppProvider implements WhatsAppProvider {
   sendTextMessage?: (phone: string, text: string) => Promise<WhatsAppMessageResult>;
   downloadMedia?: (mediaId: string) => Promise<{ contentType: string; data: Buffer } | null>;
+  markRead?: (providerMessageId: string, options?: { typing?: boolean }) => Promise<void>;
 
   constructor(
     private readonly inner: WhatsAppProvider,
@@ -71,6 +72,8 @@ export class SafeListWhatsAppProvider implements WhatsAppProvider {
       };
     }
     if (inner.downloadMedia) this.downloadMedia = inner.downloadMedia.bind(inner);
+    // A read mark answers a message the person sent us; it carries no content, so it is not held.
+    if (inner.markRead) this.markRead = inner.markRead.bind(inner);
   }
 
   async sendTemplateMessage(phone: string, templateName: string, params: Record<string, string>): Promise<WhatsAppMessageResult> {

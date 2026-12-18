@@ -6,6 +6,7 @@ import { RbacGuard } from '../../common/rbac/rbac.guard';
 import { RequireRoles } from '../../common/rbac/roles.decorator';
 import { RequirePermission } from '../../common/rbac/permissions.decorator';
 import { PiiMaskingInterceptor } from '../../common/rbac/pii-masking.interceptor';
+import { queryText } from '../../common/http/plain-query';
 import { WhatsAppInboxService } from './whatsapp-inbox.service';
 
 type AuthRequest = Request & { user: JwtPayload };
@@ -26,8 +27,27 @@ export class WhatsAppInboxController {
 
   @Get('conversations')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
-  list(@Req() req: AuthRequest, @Query('status') status?: string) {
-    return this.inbox.list(actorOf(req), status);
+  list(
+    @Req() req: AuthRequest,
+    @Query('status') status?: string,
+    @Query('filter') filter?: string,
+    @Query('q') q?: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.inbox.list(actorOf(req), queryText(status, 'status'), {
+      filter: queryText(filter, 'filter'),
+      q: queryText(q, 'q'),
+      cursor: queryText(cursor, 'cursor'),
+      limit: queryText(limit, 'limit'),
+    });
+  }
+
+  /** Inbox v2: unread chats and messages for the menu badge (a call agent's own; a senior's scope). */
+  @Get('unread')
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  unread(@Req() req: AuthRequest) {
+    return this.inbox.unread(actorOf(req));
   }
 
   @Get('overview')
@@ -38,8 +58,32 @@ export class WhatsAppInboxController {
 
   @Get('conversations/:id')
   @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
-  thread(@Req() req: AuthRequest, @Param('id') id: string) {
-    return this.inbox.thread(actorOf(req), id);
+  thread(@Req() req: AuthRequest, @Param('id') id: string, @Query('before') before?: string, @Query('limit') limit?: string) {
+    return this.inbox.thread(actorOf(req), id, { before: queryText(before, 'before'), limit: queryText(limit, 'limit') });
+  }
+
+  /** Inbox v2: the assigned agent opened the chat (a senior gets the count back unchanged). */
+  @Post('conversations/:id/read')
+  @HttpCode(200)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  read(@Req() req: AuthRequest, @Param('id') id: string) {
+    return this.inbox.markRead(actorOf(req), id);
+  }
+
+  /** Inbox v2: "typing…" to the person, the assigned agent only. */
+  @Post('conversations/:id/typing')
+  @HttpCode(200)
+  @RequireRoles('call_agent')
+  typing(@Req() req: AuthRequest, @Param('id') id: string) {
+    return this.inbox.typing(actorOf(req), id);
+  }
+
+  /** Inbox v2: send a failed text again (inside the 24-hour window). */
+  @Post('messages/:id/retry')
+  @HttpCode(200)
+  @RequireRoles('call_agent', 'team_lead', 'manager', 'ceo')
+  retry(@Req() req: AuthRequest, @Param('id') id: string) {
+    return this.inbox.retry(actorOf(req), id);
   }
 
   /**

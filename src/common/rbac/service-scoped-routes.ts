@@ -61,6 +61,21 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',
     proof: "// WhatsApp thread: another agent's conversation is 404",
   },
+  'WhatsAppInboxController.read': {
+    reason: "Same visibility as the thread (WhatsAppInboxService.load); only the agent it is assigned to clears the unread count, anyone else gets it unchanged.",
+    test: 'modules/whatsapp-inbox/whatsapp-inbox-v2.e2e.spec.ts',
+    proof: "// WhatsApp v2 read: another agent's conversation is 404",
+  },
+  'WhatsAppInboxController.typing': {
+    reason: 'Same visibility and write rule as the reply, and the assigned agent only (WhatsAppInboxService.typing).',
+    test: 'modules/whatsapp-inbox/whatsapp-inbox-v2.e2e.spec.ts',
+    proof: "// WhatsApp v2 typing: another agent's conversation is 404",
+  },
+  'WhatsAppInboxController.retry': {
+    reason: "Loads the failed message's conversation with the same visibility and write rule as the reply (WhatsAppInboxService.retry).",
+    test: 'modules/whatsapp-inbox/whatsapp-inbox-v2.e2e.spec.ts',
+    proof: "// WhatsApp v2 retry: another agent's conversation is 404",
+  },
   'WhatsAppInboxController.media': {
     reason: "Opening a voice note, photo or file loads its conversation with the same visibility as the thread (WhatsAppInboxService.media -> load); another agent's or another team's is 404 before anything is downloaded.",
     test: 'modules/whatsapp-inbox/whatsapp-inbox.e2e.spec.ts',

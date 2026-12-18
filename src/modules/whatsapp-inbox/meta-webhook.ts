@@ -26,6 +26,37 @@ export interface InboundWhatsAppMessage {
   body: string;
   /** Item 37 (3 Dec 2026): a voice note, photo, video, document or sticker: Meta's media id and its type. */
   media?: { id: string; type: 'audio' | 'image' | 'video' | 'document' | 'sticker' } | null;
+  /** Inbox v2 (18 Dec 2026): the click-to-WhatsApp ad this message came from (only the first message of an ad chat carries it). */
+  referral?: InboundReferral | null;
+  /** Meta's id of the message this one replies to (`context.id`). */
+  replyToProviderId?: string | null;
+  /** Forwarded or frequently forwarded. */
+  forwarded?: boolean;
+  /** The id of the button or list row the person tapped (the title is the body). */
+  interactiveId?: string | null;
+  location?: { latitude: number; longitude: number; name: string | null; address: string | null } | null;
+}
+
+export interface InboundReferral {
+  sourceId: string;
+  /** `ad` for a click-to-WhatsApp ad, `post` for an organic post. */
+  sourceType: string;
+  headline: string | null;
+  /** The ad's primary text. */
+  body: string | null;
+  ctwaClid: string | null;
+}
+
+/** A reaction to an earlier message: not a bubble, stored on the message it reacts to. */
+export interface InboundReaction {
+  /** Meta's id of the reaction message itself. */
+  providerMessageId: string;
+  /** The message reacted to. */
+  targetProviderId: string;
+  /** Null when the person took the reaction back. */
+  emoji: string | null;
+  phone: string;
+  receivedAt: Date;
 }
 
 export interface WhatsAppStatusUpdate {
@@ -37,6 +68,7 @@ export interface WhatsAppStatusUpdate {
 
 export interface ParsedWhatsAppWebhook {
   messages: InboundWhatsAppMessage[];
+  reactions?: InboundReaction[];
   statuses: WhatsAppStatusUpdate[];
 }
 
@@ -59,6 +91,15 @@ function mediaOf(message: Obj): { id: string; type: MediaType } | null {
   return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? { id, type } : null;
 }
 
+/** What a chat list shows for a file (inbox v2, 18 Dec 2026). */
+export const MEDIA_LABELS: Record<MediaType, string> = {
+  image: '📷 Photo',
+  audio: '🎤 Voice message',
+  document: '📄 Document',
+  video: '🎥 Video',
+  sticker: 'Sticker',
+};
+
 /** The text of one message, whatever its type. */
 function textOf(message: Obj): { kind: 'text' | 'other'; body: string } {
   const type = str(message.type);
@@ -68,14 +109,60 @@ function textOf(message: Obj): { kind: 'text' | 'other'; body: string } {
     const reply = isObj(message.interactive.button_reply) ? message.interactive.button_reply : isObj(message.interactive.list_reply) ? message.interactive.list_reply : null;
     if (reply) return { kind: 'text', body: str(reply.title) };
   }
-  // Media, location, contacts…: nothing is downloaded; the agent sees that something came.
+  if (type === 'location' && isObj(message.location)) {
+    const name = str(message.location.name).trim();
+    return { kind: 'other', body: `📍 Location${name ? ` ${name}` : ''}` };
+  }
+  if (type === 'contacts') {
+    const first = arr(message.contacts).find(isObj);
+    const name = first && isObj(first.name) ? str(first.name.formatted_name).trim() || str(first.name.first_name).trim() : '';
+    return { kind: 'other', body: `👤 Contact${name ? `: ${name}` : ''}` };
+  }
+  if ((MEDIA_TYPES as readonly string[]).includes(type)) {
+    const label = MEDIA_LABELS[type as MediaType];
+    const cap = isObj(message[type]) ? str((message[type] as Obj).caption).trim() : '';
+    return { kind: 'other', body: `${label}${cap ? ` ${cap}` : ''}` };
+  }
+  // Anything else: nothing is downloaded; the agent sees that something came.
   const caption = isObj(message[type]) ? str((message[type] as Obj).caption) : '';
   return { kind: 'other', body: `[${type || 'message'}]${caption ? ` ${caption}` : ''}` };
 }
 
+/** The id of the tapped button or list row. */
+function interactiveIdOf(message: Obj): string | null {
+  const type = str(message.type);
+  let reply: Obj | null = null;
+  if (type === 'button' && isObj(message.button)) {
+    const id = str(message.button.payload);
+    return id ? id.slice(0, 200) : null;
+  }
+  if (type === 'interactive' && isObj(message.interactive)) {
+    reply = isObj(message.interactive.button_reply) ? message.interactive.button_reply : isObj(message.interactive.list_reply) ? message.interactive.list_reply : null;
+  }
+  const id = reply ? str(reply.id) : '';
+  return id ? id.slice(0, 200) : null;
+}
+
+function referralOf(message: Obj): InboundReferral | null {
+  if (!isObj(message.referral)) return null;
+  const r = message.referral;
+  const sourceId = str(r.source_id).slice(0, 100);
+  if (!sourceId) return null;
+  const clean = (v: unknown, max: number) => str(v).trim().slice(0, max) || null;
+  return { sourceId, sourceType: str(r.source_type).slice(0, 20), headline: clean(r.headline, 300), body: clean(r.body, 1000), ctwaClid: clean(r.ctwa_clid, 500) };
+}
+
+function locationOf(message: Obj): InboundWhatsAppMessage['location'] {
+  if (str(message.type) !== 'location' || !isObj(message.location)) return null;
+  const lat = Number(message.location.latitude);
+  const lng = Number(message.location.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { latitude: lat, longitude: lng, name: str(message.location.name).trim().slice(0, 200) || null, address: str(message.location.address).trim().slice(0, 400) || null };
+}
+
 /** Reads a Cloud API webhook body. Anything unexpected is skipped, never thrown. */
 export function parseWhatsAppWebhook(payload: unknown): ParsedWhatsAppWebhook {
-  const out: ParsedWhatsAppWebhook = { messages: [], statuses: [] };
+  const out: ParsedWhatsAppWebhook & { reactions: InboundReaction[] } = { messages: [], reactions: [], statuses: [] };
   if (!isObj(payload) || payload.object !== 'whatsapp_business_account') return out;
   for (const entry of arr(payload.entry)) {
     if (!isObj(entry)) continue;
@@ -92,16 +179,37 @@ export function parseWhatsAppWebhook(payload: unknown): ParsedWhatsAppWebhook {
         const from = str(m.from);
         if (!id || !from) continue;
         const seconds = Number(str(m.timestamp));
+        const receivedAt = Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : new Date();
+        if (str(m.type) === 'reaction') {
+          const reaction = isObj(m.reaction) ? m.reaction : null;
+          const target = reaction ? str(reaction.message_id) : '';
+          if (target) {
+            out.reactions.push({
+              providerMessageId: id,
+              targetProviderId: target,
+              emoji: reaction ? str(reaction.emoji).trim().slice(0, 16) || null : null,
+              phone: parseIndianMobile(from) ?? `+${from.replace(/\D/g, '')}`,
+              receivedAt,
+            });
+          }
+          continue;
+        }
         const { kind, body } = textOf(m);
+        const context = isObj(m.context) ? m.context : null;
         out.messages.push({
           providerMessageId: id,
           waId: from,
           phone: parseIndianMobile(from) ?? `+${from.replace(/\D/g, '')}`,
           profileName: names.get(from)?.slice(0, 100) || null,
-          receivedAt: Number.isFinite(seconds) && seconds > 0 ? new Date(seconds * 1000) : new Date(),
+          receivedAt,
           kind,
           body: body.slice(0, MAX_INBOUND_TEXT),
           media: mediaOf(m),
+          referral: referralOf(m) ?? undefined,
+          replyToProviderId: context && str(context.id) ? str(context.id).slice(0, 200) : undefined,
+          forwarded: context && (context.forwarded === true || context.frequently_forwarded === true) ? true : undefined,
+          interactiveId: interactiveIdOf(m) ?? undefined,
+          location: locationOf(m) ?? undefined,
         });
       }
       for (const s of arr(value.statuses)) {
