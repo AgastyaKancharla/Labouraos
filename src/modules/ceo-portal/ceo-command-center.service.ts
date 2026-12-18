@@ -16,6 +16,7 @@ import {
   DateRange,
   PAYOUT_DUE_STATUSES,
   RECEIVED_STATUSES,
+  REFUND_TYPES,
   changePercent,
   countBy,
   daysSince,
@@ -39,6 +40,9 @@ export const LIVE_ACTIVITY_WHERE: Prisma.AuditLogWhereInput = {
   action: { notIn: LIVE_ACTIVITY_READ_ACTIONS },
   NOT: LIVE_ACTIVITY_READ_SUFFIXES.map((suffix) => ({ action: { endsWith: suffix } })),
 };
+
+/** A trade is "short" on Home when it has fewer than this many ready people for each open position (the Home sentence says so). */
+export const READY_PEOPLE_PER_OPENING = 2;
 
 const LIVE_PLACEMENT = ['awaiting_payment', 'confirmed', 'active', 'dropped_out', 'replaced', 'completed', 'guarantee_ended'];
 
@@ -67,8 +71,9 @@ export class CeoCommandCenterService {
       this.refunds.getRefundsDue(actorId, now),
       this.moneyAtRisk.getMoneyAtRisk(undefined, undefined, now),
       // CEO check 5 Dec 2026: a refund already raised or approved but not paid yet is still owed
-      // (getRefundsDue leaves out anyone with a refund raised).
-      this.prisma.payment.findMany({ where: { type: 'refund', status: { in: PAYOUT_DUE_STATUSES } }, select: { amount: true, status: true } }),
+      // (getRefundsDue leaves out anyone with a refund raised). CEO check 13 Dec 2026: the same
+      // refund types as the Refund Approvals page (a duplicate-payment refund is owed money too).
+      this.prisma.payment.findMany({ where: { type: { in: REFUND_TYPES }, status: { in: PAYOUT_DUE_STATUSES } }, select: { amount: true, status: true } }),
     ]);
     const raisedUnpaid = raised ?? [];
     const approvedToPay = raisedUnpaid.filter((r) => r.status !== 'pending');
@@ -94,7 +99,7 @@ export class CeoCommandCenterService {
     // (OTP-verified) in the period — and how far each of them has got by now, so "Paid 25% of
     // registered" and "Accepted 67%" compare like with like (someone registered in November who
     // got an offer in December is not in December's group).
-    const [funnel, visits, signed, vacancies, filled, dropped, replacing, near] = await Promise.all([
+    const [funnel, visits, signed, vacancies, filled, cancelled, dropped, replacing, near] = await Promise.all([
       // C2-34: the same funnel as Reports (job-seeker-funnel.ts).
       jobSeekerFunnel(this.prisma, range),
       this.prisma.businessVisit.count({ where: { visitedAt: r } }),
@@ -102,6 +107,8 @@ export class CeoCommandCenterService {
       this.prisma.vacancy.aggregate({ where: { createdAt: r }, _count: { _all: true }, _sum: { headcount: true } }),
       // 1 Dec (owner): an opening counts as filled only once the fee is paid.
       this.prisma.placement.count({ where: { paidAt: r, status: { in: LIVE_PLACEMENT } } }),
+      // 13 Dec 2026: the same "closed" as Reports and Vacancies (docs/testing/manager-leftovers-5dec.md N2).
+      this.prisma.vacancy.count({ where: { status: 'cancelled', updatedAt: r } }),
       this.prisma.replacementClaim.count({ where: { reportedAt: r } }),
       this.prisma.placement.count({ where: { status: 'dropped_out', guaranteeEndedReason: null } }),
       this.seekers.nearRefund(now),
@@ -119,7 +126,8 @@ export class CeoCommandCenterService {
         vacanciesAdded: vacancies._count._all,
         openingsAdded,
         filled,
-        fillPercent: percent(filled, openingsAdded),
+        // Documented rule (N2): filled out of filled + cancelled in the period, the same as Reports and Vacancies.
+        fillPercent: percent(filled, filled + cancelled),
         droppedOut: dropped,
         replacingNow: replacing,
         closeToRefund: nearSummary.businesses,
@@ -284,7 +292,7 @@ export class CeoCommandCenterService {
       .map((k) => ({ trade: openByTrade.get(k)?.trade ?? k.replace(/\b\w/g, (c) => c.toUpperCase()), pool: poolTrades.get(k) ?? 0, open: openByTrade.get(k)?.open ?? 0 }))
       .sort((a, b) => b.pool + b.open - (a.pool + a.open))
       .slice(0, 6);
-    const short = supplyDemand.filter((t) => t.open > 0 && t.pool < t.open * 2).map((t) => t.trade);
+    const short = supplyDemand.filter((t) => t.open > 0 && t.pool < t.open * READY_PEOPLE_PER_OPENING).map((t) => t.trade);
 
     const byAgent = new Map<string, { name: string; calls: number; connects: number }>();
     for (const c of calls) {

@@ -175,6 +175,10 @@ export class CeoJobSeekersService {
       case 'active':
         and.push({ status: 'active' });
         break;
+      // CEO check 13 Dec 2026: the "Active in pool" tile opens exactly the people it counted.
+      case 'in_pool':
+        and.push(inPool());
+        break;
       case 'not_paid':
         and.push({ status: { in: NOT_PAID_STATUSES } });
         break;

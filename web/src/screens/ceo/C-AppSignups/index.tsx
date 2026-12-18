@@ -22,6 +22,7 @@ import {
   type SignupRow,
   StageCell,
   minutesText,
+  stageFilterLabel,
 } from '../../shared/appSignups';
 
 interface CeoSignups extends SignupCounts {
@@ -146,7 +147,7 @@ export default function CeoAppSignups() {
               <option value="">Every stage</option>
               {STAGES.map((st) => (
                 <option key={st} value={st}>
-                  {st === 'done' ? 'Done' : `Stage ${st}`}
+                  {stageFilterLabel(st, kind)}
                 </option>
               ))}
             </select>

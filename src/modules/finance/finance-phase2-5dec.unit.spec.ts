@@ -41,7 +41,7 @@ describe('P2-01: one first-day rule for Bank, the close guard and Month-end', ()
     const items = await service.checklist('2026-11', NOW);
     const bank = items.find((i) => i.key === 'bank_days_closed')!;
     expect(bank.count).toBe(2);
-    expect(bank.detail).toBe('2 days not closed: 2026-11-29, 2026-11-30');
+    expect(bank.detail).toBe('2 days not closed: 29 Nov 2026, 30 Nov 2026');
   });
 
   it('the close guard refuses a day before the first money in the books (no opening balance)', async () => {

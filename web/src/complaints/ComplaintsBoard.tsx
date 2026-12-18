@@ -10,6 +10,7 @@ import { StatGrid, StatTile } from '../components/StatTile';
 import { TopBar } from '../components/TopBar';
 import { api } from '../lib/api/client';
 import { formatDateTimeIST } from '../lib/format/date';
+import { monthName } from '../screens/ceo/_kit/month';
 import { FormAction } from '../screens/finance/_kit/kit';
 import { LogComplaint } from './LogComplaint';
 
@@ -179,7 +180,7 @@ export function ComplaintsBoard({ eyebrow, subtitle, showReport = false }: { eye
 
 function ReportCard({ report }: { report: Report }) {
   return (
-    <Card title={`Complaints in ${report.month}`}>
+    <Card title={`Complaints in ${monthName(report.month)}`}>
       <p>
         {report.came} came in · {report.resolved} resolved · {report.averageDaysToResolve === null ? 'no average yet' : `${report.averageDaysToResolve} days on average to resolve`} · {report.reopened} reopened · {report.openNow} open now, {report.overdueNow} overdue
       </p>

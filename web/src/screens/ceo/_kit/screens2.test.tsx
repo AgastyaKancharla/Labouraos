@@ -277,6 +277,26 @@ describe('Salaries', () => {
   });
 });
 
+describe('Salaries deductions breakdown (13 Dec check)', () => {
+  it('shows the days-not-on-staff part and the loss-of-pay part beside the deductions total', async () => {
+    mockApi({
+      ...common,
+      'GET /finance/staff-salaries': { month: '2026-11', rows: [] },
+      'GET /finance/salaries': {
+        month: '2026-11', label: 'November 2026', status: 'draft', closed: false, salaryDays: 26, calendarDays: 30, prepareFrom: '2026-11-30', canPrepare: false, payDay: '2026-12-01',
+        run: null,
+        totals: { people: 1, grossPaise: 1200000, deductionsPaise: 1084615, lossOfPayAndShortfallPaise: 1084615, correctionsPaise: 0, netPaise: 115385, paidCount: 0, paidPaise: 0, unpaidCount: 1 },
+        missingSalary: [], openDays: [], statutory: { lines: [], note: '' },
+        rows: [{ staffId: 's2', staffCode: 'CA-2', name: 'Part Month', role: 'call_agent', joinedOn: '2026-11-17', monthlyPaise: 1200000, salaryDays: 26, calendarDays: 30, workingDays: 26, holidays: 0, fullDays: 2, halfDays: 0, paidLeaveDays: 0, unpaidLeaveDays: 0, absentDays: 0, notEmployedDays: 13, unmarkedDays: 0, paidDays: 2.5, lossOfPayDays: 10.5, shortfallMinutes: 0, basicPaise: 600000, hraPaise: 240000, specialPaise: 360000, grossPaise: 1200000, notEmployedPaise: 600000, lossOfPayPaise: 484615, shortfallPaise: 0, pfPaise: 0, esiPaise: 0, professionalTaxPaise: 0, deductionsPaise: 1084615, correctionPaise: 0, correctionNote: null, netPaise: 115385, line: null }],
+      },
+    });
+    render(<Salaries />, '/ceo/team/salaries?month=2026-11');
+    expect(await screen.findByText('₹6,000 days not on the staff')).toBeInTheDocument();
+    expect(screen.getByText('₹4,846.15 loss of pay')).toBeInTheDocument();
+    expect(screen.getByText(/paid only for people on the staff the whole month/)).toBeInTheDocument();
+  });
+});
+
 describe('Devices & logins', () => {
   // Owner decision 14 Nov: no office networks any more (this test used to add one).
   it('lists devices and codes given today and removes a device; no office networks', async () => {

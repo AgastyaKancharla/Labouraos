@@ -16,7 +16,7 @@ import { ServerDownload } from '../../finance/_kit/download';
 import { MonthlyPay } from '../../finance/_kit/MonthlyPay';
 import { PetrolWagesSwitch } from '../../finance/_kit/PetrolWagesSwitch';
 import { PayrollCorrections } from '../../finance/_kit/PayrollCorrections';
-import { paidDaysText, shortTime, type SalarySheet, type SheetRow } from '../../finance/_kit/payroll';
+import { deductionParts, paidDaysText, shortTime, type SalarySheet, type SheetRow } from '../../finance/_kit/payroll';
 import { roleLabel } from '../_kit/format';
 import { TeamTabs } from '../_kit/tabs';
 import { MonthPicker, monthName, previousMonthKey, shiftMonth } from '../_kit/month';
@@ -24,8 +24,8 @@ import '../../finance/_kit/fin.css';
 
 /**
  * Salaries — design C-Team-Salaries.dc.html. The month's payroll straight
- * from attendance (paid days count weekly offs and holidays; loss of pay and
- * shortfall not made up are deducted), with the rupees from Finance's salary
+ * from attendance (paid days count weekly offs and holidays for people on the staff
+ * the whole month; days not on the staff, loss of pay and shortfall not made up are deducted), with the rupees from Finance's salary
  * sheet (GET /finance/salaries). Finance sends the total here; the CEO
  * approves it or sends it back, and Finance then pays on the 1st. Only the
  * CEO and Finance see salaries.
@@ -37,6 +37,12 @@ function released(sheet: SalarySheet | undefined): { value: string; detail: stri
   if (sheet.status === 'with_ceo') return { value: 'Waiting for you', detail: 'Approve the total below' };
   if (sheet.status === 'returned') return { value: 'Sent back', detail: 'Finance is checking it' };
   return { value: '—', detail: 'Not released yet' };
+}
+
+/** The parts are shown when the total hides something: more than one part, or days not on the staff. */
+function showParts(r: SheetRow): boolean {
+  const parts = deductionParts(r);
+  return parts.length > 1 || parts[0]?.key === 'not_on_staff';
 }
 
 function Approval({ sheet }: { sheet: SalarySheet }) {
@@ -97,7 +103,7 @@ export default function Salaries() {
     { key: 'short', header: 'Shortfall', cell: (r) => shortTime(r.shortfallMinutes), sortValue: (r) => r.shortfallMinutes, csv: (r) => r.shortfallMinutes, align: 'right' },
     { key: 'gross', header: 'Gross', cell: (r) => (r.correctionOnly ? <StatusPill tone="muted">No longer on the staff</StatusPill> : r.monthlyPaise === null ? <StatusPill tone="warn">Not set</StatusPill> : formatINR(r.grossPaise)), sortValue: (r) => r.grossPaise, csv: (r) => r.grossPaise / 100, align: 'right' },
     { key: 'petrol', header: 'Petrol', cell: (r) => ((r.petrolPaise ?? 0) > 0 ? formatINR(r.petrolPaise ?? 0) : '—'), sortValue: (r) => r.petrolPaise ?? 0, csv: (r) => (r.petrolPaise ?? 0) / 100, align: 'right' },
-    { key: 'ded', header: 'Deductions', cell: (r) => <>{formatINR(r.deductionsPaise)}{r.correctionPaise !== 0 && <div className="ceo-cell-sub" title={r.correctionNote ?? undefined}>Correction {r.correctionPaise > 0 ? '+' : ''}{formatINR(r.correctionPaise)}</div>}{(r.carryForwardPaise ?? 0) < 0 && <div className="ceo-cell-sub">{formatINR(-(r.carryForwardPaise ?? 0))} more to take back next sheet</div>}</>, sortValue: (r) => r.deductionsPaise, csv: (r) => r.deductionsPaise / 100, align: 'right' },
+    { key: 'ded', header: 'Deductions', cell: (r) => <>{formatINR(r.deductionsPaise)}{showParts(r) && deductionParts(r).map((p) => <div key={p.key} className="ceo-cell-sub">{formatINR(p.paise)} {p.label}</div>)}{r.correctionPaise !== 0 && <div className="ceo-cell-sub" title={r.correctionNote ?? undefined}>Correction {r.correctionPaise > 0 ? '+' : ''}{formatINR(r.correctionPaise)}</div>}{(r.carryForwardPaise ?? 0) < 0 && <div className="ceo-cell-sub">{formatINR(-(r.carryForwardPaise ?? 0))} more to take back next sheet</div>}</>, sortValue: (r) => r.deductionsPaise, csv: (r) => r.deductionsPaise / 100, align: 'right' },
     { key: 'net', header: 'Net', cell: (r) => <strong>{formatINR(r.netPaise)}</strong>, sortValue: (r) => r.netPaise, csv: (r) => r.netPaise / 100, align: 'right' },
     {
       key: 'check',
@@ -137,7 +143,7 @@ export default function Salaries() {
       <StatGrid>
         <StatTile label={`${monthName(month, false)} payroll (net)`} value={data ? formatINR(data.totals.netPaise) : '—'} tone="navy" loading={sheet.isPending} />
         <StatTile label="People" value={rows?.length ?? '—'} tone="royal" loading={sheet.isPending} />
-        <StatTile label="Loss of pay + shortfall" value={data ? formatINR(data.totals.lossOfPayAndShortfallPaise) : '—'} tone="orange" loading={sheet.isPending} />
+        <StatTile label="Loss of pay, short time and days not on staff" value={data ? formatINR(data.totals.lossOfPayAndShortfallPaise) : '—'} tone="orange" loading={sheet.isPending} />
         <StatTile label="Released by Finance" value={rel.value} tone="good" detail={rel.detail} loading={sheet.isPending} />
       </StatGrid>
       {data && <Approval sheet={data} />}
@@ -146,13 +152,13 @@ export default function Salaries() {
           columns={columns}
           rows={rows}
           rowKey={(r) => r.staffCode}
-          caption={`Salary sheet ${month}`}
+          caption={`Salary sheet ${monthName(month)}`}
           loading={sheet.isPending}
           error={sheet.error}
           onRetry={() => void sheet.refetch()}
           emptyTitle="Nobody was on the staff this month."
         />
-        <div className="ceo-note">Worked out from attendance and approved leave (weekly offs and holidays are paid) · a day's pay is the monthly pay ÷ 26 · joined, left or away part of the month: paid ÷ 26 × (working days + holidays on the staff), never more than the monthly pay · Finance checks and releases · each person downloads their own payslip · PF, ESI and professional tax start after company registration</div>
+        <div className="ceo-note">Worked out from attendance and approved leave (weekly offs and holidays are paid only for people on the staff the whole month) · a day's pay is the monthly pay ÷ 26 · joined, left or away part of the month: paid ÷ 26 × (working days + holidays on the staff), never more than the monthly pay · Finance checks and releases · each person downloads their own payslip · PF, ESI and professional tax start after company registration</div>
       </div>
       <PetrolWagesSwitch canEdit />
       <PayrollCorrections canAdd />

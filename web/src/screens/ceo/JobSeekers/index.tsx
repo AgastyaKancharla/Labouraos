@@ -155,7 +155,7 @@ export default function JobSeekersList() {
       />
       {sections && <SectionSwitch value={section} onChange={setSection} noun="job seekers" />}
       <StatGrid>
-        <StatTile label="Active in pool" value={s?.activeInPool ?? '—'} tone="cyan" loading={loading} onClick={tile('active')} active={status === 'active'} />
+        <StatTile label="Active in pool" value={s?.activeInPool ?? '—'} tone="cyan" loading={loading} onClick={tile('in_pool')} active={status === 'in_pool'} />
         <StatTile label="Registered, not paid" value={s?.registeredNotPaid ?? '—'} tone="royal" loading={loading} onClick={tile('not_paid')} active={status === 'not_paid'} />
         <StatTile label="Waiting on KYC" value={s?.waitingOnKyc ?? '—'} tone="gold" loading={loading} onClick={tile('waiting_kyc')} active={status === 'waiting_kyc'} />
         {/* Rev 211: paid, the ID check has not passed — not active, the 30 days have not started (view only). */}
@@ -179,7 +179,8 @@ export default function JobSeekersList() {
           onChange={setStatus}
           options={[
             { value: '', label: 'All' },
-            { value: 'active', label: 'Active' },
+            { value: 'active', label: 'Active (any)' },
+            { value: 'in_pool', label: 'Active in pool (paid, not placed)' },
             { value: 'not_paid', label: 'Registered, not paid' },
             { value: 'paid_waiting_id', label: 'Paid, waiting for ID' },
             { value: 'waiting_kyc', label: 'Waiting on KYC' },

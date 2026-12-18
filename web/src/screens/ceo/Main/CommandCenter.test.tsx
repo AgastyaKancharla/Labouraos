@@ -168,7 +168,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     );
     renderCC();
     expect(await screen.findByTestId('cc-approved-to-pay')).toHaveTextContent('incl. ₹499 approved, waiting for Finance to pay');
-    expect(await screen.findByTestId('cc-guarantee-refunded')).toHaveTextContent('₹499 refunded or refund approved');
+    expect(await screen.findByTestId('cc-guarantee-refunded')).toHaveTextContent('₹499 of the payments received are marked refunded or refund approved');
   });
 
   it('shows paid no-bypass charges in the net revenue breakdown when there are any', async () => {

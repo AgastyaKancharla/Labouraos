@@ -163,6 +163,15 @@ export function addDays(today: Date, days: number): Date {
 }
 
 /** The earliest of the dates that are not null; null when none. */
+/**
+ * The exit rows of Home count only people whose exit was actually started (a StaffExit row not yet closed),
+ * the same people the HR Exits page and Finance's Settlements list show. A deactivated account with no exit
+ * record has no final pay to work out (CEO check 13 Dec 2026). Amounts are never read here.
+ */
+export function withOpenExit<T extends { id: string }>(rows: readonly T[], openExitStaffIds: ReadonlySet<string>): T[] {
+  return rows.filter((r) => openExitStaffIds.has(r.id));
+}
+
 export function earliest(dates: readonly (Date | null)[]): Date | null {
   let best: Date | null = null;
   for (const d of dates) if (d && (!best || d.getTime() < best.getTime())) best = d;

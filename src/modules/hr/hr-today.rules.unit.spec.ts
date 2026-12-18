@@ -19,6 +19,7 @@ import {
   pickTone,
   seatsOpen,
   sortPeople,
+  withOpenExit,
 } from './hr-today.rules';
 import { istDate } from './staff-checklist';
 
@@ -139,5 +140,17 @@ describe('HR Today rules', () => {
       expect(seatsOpen(openings, new Map([['a', 1], ['b', 5], ['c', 0]]))).toEqual({ openings: 2, openSeats: 3 });
       expect(seatsOpen([], new Map())).toEqual({ openings: 0, openSeats: 0 });
     });
+  });
+});
+
+describe('withOpenExit: Home counts only people whose exit was started', () => {
+  const rows = [{ id: 'resigned', steps: [] }, { id: 'deactivated-for-testing', steps: [] }, { id: 'exit-closed', steps: [] }];
+
+  it('leaves out a deactivated account that has no open exit record, so Home matches Settlements and the Exits page', () => {
+    expect(withOpenExit(rows, new Set(['resigned'])).map((r) => r.id)).toEqual(['resigned']);
+  });
+
+  it('counts nobody when no exit is open (Settlements says "No one is leaving")', () => {
+    expect(withOpenExit(rows, new Set())).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ import { RECEIVED_STATUSES, sumPaise } from '../ceo-portal/ceo-common';
 import { istDay } from './finance-rules';
 import { booksStartDay } from './books-start';
 import { CsvValue, rupees, toCsv } from './finance-csv';
-import { calendarDaysIn, isMonthKey, monthBounds, monthDays, monthEnded, monthLabel, nextMonth } from './payroll-rules';
+import { calendarDaysIn, dayLabel, isMonthKey, monthBounds, monthDays, monthEnded, monthLabel, nextMonth } from './payroll-rules';
 
 const OUT_TYPES = ['refund', 'duplicate_refund', 'referral_payout'];
 const OPEN_OUT_STATUSES = ['pending', 'approved', 'processing', 'failed'];
@@ -103,7 +103,7 @@ export class MonthEndService {
         key: 'bank_days_closed',
         label: 'All bank days closed',
         ok: missingDays.length === 0 && ended,
-        detail: missingDays.length ? `${missingDays.length} day${missingDays.length === 1 ? '' : 's'} not closed${missingDays.length <= 3 ? `: ${missingDays.join(', ')}` : ` (from ${missingDays[0]})`}` : ended ? 'Every day agrees with the bank' : 'The month has not ended yet',
+        detail: missingDays.length ? `${missingDays.length} day${missingDays.length === 1 ? '' : 's'} not closed${missingDays.length <= 3 ? `: ${missingDays.map(dayLabel).join(', ')}` : ` (from ${dayLabel(missingDays[0])})`}` : ended ? 'Every day agrees with the bank' : 'The month has not ended yet',
         count: missingDays.length,
         link: 'bank',
       },

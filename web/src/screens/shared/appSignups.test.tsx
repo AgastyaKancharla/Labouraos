@@ -7,7 +7,7 @@ import ManagerAppSignups from '../manager/MG-AppSignups';
 import CeoAppSignups from '../ceo/C-AppSignups';
 import TeamLeadVisits from '../team-lead/T-Visits';
 import { AppSignupBadgeFor } from './AppSignupBadge';
-import type { SignupRow } from './appSignups';
+import { stageFilterLabel, type SignupRow } from './appSignups';
 
 const NOW = new Date('2026-12-02T05:30:00Z');
 const funnel = {
@@ -145,6 +145,22 @@ describe('CEO · App sign-ups', () => {
     expect(screen.getByText(/3 calls over 3 working days/)).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Kind' }), 'business');
     await waitFor(() => expect(api.calls('GET /signup-tracker/ceo').some((c) => c.query.get('kind') === 'business')).toBe(true));
+  });
+
+  it('13 Dec: the stage filter shows stage names, not "Stage A to E"', async () => {
+    signInAs('ceo');
+    mockApi({
+      'GET /signup-tracker/ceo': { ...counts, byArea: [], areaTasks: [], seekerVisitRequests: [], rows: [], settings: undefined },
+    });
+    renderScreen(<CeoAppSignups />, { now: NOW, portal: 'ceo', path: '/ceo/app-signups' });
+    const stage = await screen.findByRole('combobox', { name: 'Stage' });
+    const options = within(stage).getAllByRole('option').map((o) => o.textContent);
+    expect(options).toContain('Phone verified');
+    expect(options).toContain('Paid, waiting for ID / Visit done, approval / UPI added');
+    expect(options.some((o) => /^Stage [A-E]$/.test(o ?? ''))).toBe(false);
+    // With a kind picked, the name is that kind's own.
+    expect(stageFilterLabel('C', 'business')).toBe('Agreement signed');
+    expect(stageFilterLabel('done', '')).toBe('Done');
   });
 });
 

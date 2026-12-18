@@ -13,6 +13,7 @@ import {
   rupeesInWords,
   salaryDaysFor,
   staffWorkingDays,
+  dayLabel,
 } from './payroll-rules';
 import { PROPOSED_DEFAULTS, StatutoryConfig } from './statutory-rules';
 
@@ -485,5 +486,14 @@ describe('payroll rules', () => {
       expect(() => computePay({ ...base, petrolMonthlyPaise: 250.5 })).toThrow();
       expect(() => computePay({ ...base, petrolMonthlyPaise: -100 })).toThrow();
     });
+  });
+});
+
+describe('dayLabel', () => {
+  it('writes a yyyy-mm-dd day the way the screens do, and leaves anything else alone', () => {
+    expect(dayLabel('2026-11-29')).toBe('29 Nov 2026');
+    expect(dayLabel('2026-12-01')).toBe('1 Dec 2026');
+    expect(dayLabel('2026-13-01')).toBe('2026-13-01');
+    expect(dayLabel('not a day')).toBe('not a day');
   });
 });

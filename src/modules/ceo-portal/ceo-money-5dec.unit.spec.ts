@@ -52,7 +52,27 @@ describe('CEO money, 5 Dec 2026 live check', () => {
     const service = new CeoCommandCenterService(prisma as never, {} as never, money as never, {} as never, {} as never, refunds as never, atRisk as never);
     const row = await service.moneyRow('ceo-1', range as never, new Date('2026-12-05T06:00:00Z'));
     expect(row.refundExposure).toMatchObject({ owedNowPaise: 199800, owedNowCount: 3, approvedToPayPaise: 49900, approvedToPayCount: 1, totalPaise: 199800 });
-    expect(prisma.payment.findMany).toHaveBeenCalledWith({ where: { type: 'refund', status: { in: ['pending', 'approved', 'processing'] } }, select: { amount: true, status: true } });
+    expect(prisma.payment.findMany).toHaveBeenCalledWith({ where: { type: { in: ['refund', 'duplicate_refund'] }, status: { in: ['pending', 'approved', 'processing'] } }, select: { amount: true, status: true } });
+  });
+
+  it('13 Dec check: Home counts a duplicate-payment refund too, so it shows the same owed amount as Refund Approvals', async () => {
+    const approved = [
+      { amount: 49900, status: 'approved', type: 'refund' },
+      { amount: 49900, status: 'approved', type: 'duplicate_refund' },
+      { amount: 49900, status: 'approved', type: 'refund' },
+    ];
+    const prisma = {
+      payment: {
+        // The fake honours the type filter, as the database does.
+        findMany: jest.fn().mockImplementation(({ where }) => Promise.resolve(approved.filter((p) => where.type.in.includes(p.type)).map(({ amount, status }) => ({ amount, status })))),
+      },
+    };
+    const money = { totals: jest.fn().mockResolvedValue({ netPaise: 0 }), payouts: jest.fn().mockResolvedValue({}) };
+    const refunds = { getRefundsDue: jest.fn().mockResolvedValue([]) };
+    const atRisk = { getMoneyAtRisk: jest.fn().mockResolvedValue({ totalAtRiskPaise: 0 }) };
+    const service = new CeoCommandCenterService(prisma as never, {} as never, money as never, {} as never, {} as never, refunds as never, atRisk as never);
+    const row = await service.moneyRow('ceo-1', range as never, new Date('2026-12-13T06:00:00Z'));
+    expect(row.refundExposure).toMatchObject({ owedNowPaise: 149700, owedNowCount: 3, approvedToPayPaise: 149700, approvedToPayCount: 3 });
   });
 
   it('NB-15: a ₹499 recorded as paid outside before 4 Dec gets one payment row, as the System, and only once', async () => {
