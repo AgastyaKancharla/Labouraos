@@ -76,7 +76,7 @@ describe('Matchmaker console (CA20, 12 Dec 2026)', () => {
   it('records "Selected" with a code the owner read out (code bound to the details, salary sent as paise)', async () => {
     const api = mockApi({
       'GET /call-work/matchmaker': lists(),
-      'POST /interviews/i1/staff-result/otp': { otpRequestId: 'otp1', sentToLast4: '0539', contactName: 'Owner', contactRole: 'owner' },
+      'POST /interviews/i1/staff-result/otp': { otpRequestId: 'otp1', sentToLast4: '0539', sentToPhone: '98450 10539', contactName: 'Owner', contactRole: 'owner' },
       'POST /interviews/i1/staff-result': { interviewId: 'i1', decision: 'selected', source: 'agent_otp', placementCode: 'PL-9', paymentLinkSent: true },
     });
     signInAs('call_agent');
@@ -87,7 +87,8 @@ describe('Matchmaker console (CA20, 12 Dec 2026)', () => {
     await userEvent.type(within(dialog).getByLabelText(/Monthly salary agreed/), '18000');
     await userEvent.type(within(dialog).getByLabelText('Joining date'), '2026-11-20');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Send the code to the owner' }));
-    expect(await within(dialog).findByText(/ending 0539/)).toBeInTheDocument();
+    // 18 Dec 2026: the whole number the code went to (owner, 17 Dec: no stars for staff).
+    expect(await within(dialog).findByText('Code sent to 98450 10539. Ask the owner to read it out.')).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Code the owner reads out'), '123456');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Record result' }));
     await waitFor(() => expect(api.calls('POST /interviews/i1/staff-result')).toHaveLength(1));
