@@ -24,9 +24,10 @@ import { ActionButton, CorrectNameButton } from '../_kit/actions';
 import { useAuth } from '../../../auth/AuthProvider';
 import { BanButton, LegalAcceptanceCard } from '../_kit/legal';
 import { Kv, Timeline, dateOrDash, humanize } from '../_kit/kit';
-import { SEEKER_STATUS, guaranteePill, seekerStatusOf } from '../_kit/labels';
+import { SEEKER_STATUS, seekerStatusOf } from '../_kit/labels';
 import { AadhaarCheckCard } from '../_kit/AadhaarCheck';
-import { PartlyVerifiedBox, type PartlyVerified } from '../../shared/PartlyVerifiedBox';
+import { type PartlyVerified } from '../../shared/PartlyVerifiedBox';
+import { SeekerRegistrationSteps } from '../../shared/RegistrationStatus';
 
 /** CEO job seeker page — design C-JobSeeker.dc.html. */
 interface Detail {
@@ -86,15 +87,6 @@ interface Detail {
   /** Team Lead and Manager only: the record's section and who holds it (rev 194). */
   assignment?: Assignment;
 }
-
-/** How the ID was checked (guide, 14 Nov: Aadhaar by its Secure QR, or another government ID). */
-const ID_METHOD: Record<string, string> = {
-  aadhaar_qr: 'Aadhaar QR',
-  aadhaar_older_check: 'Aadhaar (older check)',
-  pan: 'PAN',
-  driving_licence: 'Driving licence',
-  voter_id: 'Voter ID',
-};
 
 /** 4 Dec 2026: why staff cancelled an interview (never a hit). */
 const CANCEL_REASON: Record<string, string> = {
@@ -347,33 +339,9 @@ export default function JobSeekerDetail() {
           />
         </Card>
         <Card title="Registration">
-          <Kv
-            rows={[
-              ['Phone verified', d.registration.phoneVerified ? <StatusPill tone="good">Verified by OTP</StatusPill> : <StatusPill tone="warn">Not yet</StatusPill>],
-              [
-                `Consent (${d.registration.consentsGranted} of ${d.registration.consentsAsked || d.registration.consentsGranted})`,
-                d.registration.consentAt ? <StatusPill tone="good">{formatDateTimeIST(d.registration.consentAt)}</StatusPill> : <StatusPill tone="muted">Not given</StatusPill>,
-              ],
-              ['Selfie', d.registration.selfieAt ? <StatusPill tone="good">{formatDateTimeIST(d.registration.selfieAt)}</StatusPill> : <StatusPill tone="muted">Not taken</StatusPill>],
-              [
-                'ID check',
-                d.registration.idCheck?.last4 !== undefined && !d.registration.idCheck?.status ? (
-                  <StatusPill tone="good">
-                    {ID_METHOD[d.registration.idCheck.method] ?? humanize(d.registration.idCheck.method)}
-                    {d.registration.idCheck.last4 ? ` · last 4: ${d.registration.idCheck.last4}` : ''}
-                    {d.registration.idCheck.adult ? ' · 18+' : ''}
-                  </StatusPill>
-                ) : d.registration.idCheck?.partlyVerified ? (
-                  <StatusPill tone="warn">{d.registration.idCheck.partlyVerified.status}</StatusPill>
-                ) : d.registration.idCheck ? (
-                  <StatusPill tone={d.registration.idCheck.status === 'failed' ? 'danger' : 'warn'}>
-                    {humanize(d.registration.idCheck.status)}
-                    {d.registration.idCheck.failureReason ? ` · ${humanize(d.registration.idCheck.failureReason)}` : ''}
-                  </StatusPill>
-                ) : (
-                  <StatusPill tone="muted">Not started</StatusPill>
-                ),
-              ],
+          <SeekerRegistrationSteps
+            d={d}
+            paymentRow={
               ceo
                 ? [
                     `${formatINR(activation?.amountPaise ?? 49900)} payment`,
@@ -385,28 +353,9 @@ export default function JobSeekerDetail() {
                       <StatusPill tone="muted">Not paid</StatusPill>
                     ),
                   ]
-                : ['Registration fee', d.registration.paymentAt ? <StatusPill tone="good">Confirmed {formatDateIST(d.registration.paymentAt)}</StatusPill> : <StatusPill tone="muted">Not yet</StatusPill>],
-              ['Status', <StatusPill tone={seekerStatusOf(d.status, d.refundBeingPaid).tone}>{statusLabel}</StatusPill>],
-              ['Guarantee', guaranteePill(g.daysLeft)],
-            ]}
+                : undefined
+            }
           />
-          <PartlyVerifiedBox info={d.registration.idCheck?.partlyVerified} />
-          {(d.consents ?? []).length > 0 && (
-            <div className="ceo-note" style={{ marginTop: 8 }} data-testid="consent-items">
-              <div>Consent items</div>
-              <ul className="ceo-list" aria-label="Consent items">
-                {(d.consents ?? []).map((c) => (
-                  <li key={c.purpose}>
-                    {humanize(c.purpose)}
-                    {c.required === false ? ' (optional)' : ''} ·{' '}
-                    <StatusPill tone={c.granted ? 'good' : c.withdrawn ? 'danger' : 'muted'}>
-                      {c.granted ? `Given${c.at ? ` ${formatDateTimeIST(c.at)}` : ''}` : c.withdrawn ? `Withdrawn${c.at ? ` ${formatDateTimeIST(c.at)}` : ''}` : 'Not given'}
-                    </StatusPill>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
         </Card>
         <AadhaarCheckCard jobSeekerId={d.id} />
       </div>

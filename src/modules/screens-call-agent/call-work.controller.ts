@@ -132,6 +132,13 @@ export class CallWorkController {
     return this.work.profile(req.user, ref);
   }
 
+  /** Owner, 18 Dec 2026: the CEO's step-by-step registration status, for a job seeker or business the agent may open. */
+  @Get('people/:ref/registration-status')
+  @RequireRoles('call_agent')
+  registrationStatus(@Req() req: AuthedRequest, @Param('ref') ref: string) {
+    return this.work.registrationStatus(req.user, ref);
+  }
+
   @Get('people/:ref/jobs')
   @RequireRoles('call_agent')
   jobs(@Req() req: AuthedRequest, @Param('ref') ref: string, @Query('page') page?: string, @Query('vacancy') vacancy?: string) {

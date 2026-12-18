@@ -3,7 +3,9 @@ import { LegalDocumentService } from '../legal/legal-document.service';
 import { canChange } from '../vacancy/interview-change';
 import { OwnTeam, teamLeadOf } from '../../common/rbac/own-team';
 import { REFUND_FORFEITING_HIT_REASONS } from '../job-seeker/job-seeker-refund-guards';
-import { agentViewerFor, businessForViewer } from '../business/business-agent-view';
+import { agentSeesFullBusiness, agentViewerFor, businessForViewer } from '../business/business-agent-view';
+import { CeoJobSeekersService } from '../ceo-portal/ceo-job-seekers.service';
+import { CeoBusinessesService } from '../ceo-portal/ceo-businesses.service';
 import { LIVE_REFUND_STATUSES, isCurrentGuaranteeRefund, latestPaidActivations } from '../../common/money/current-guarantee-refund';
 import { SEEKER_ENDED_STATUSES } from '../refund-priority/refund-priority.rules';
 import { ForbiddenException, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
@@ -145,6 +147,8 @@ export class CallWorkService {
     private readonly clock: CallWorkClock,
     private readonly signupFacts: SignupFactsService,
     private readonly legal: LegalDocumentService,
+    private readonly seekerRecords: CeoJobSeekersService,
+    private readonly businessRecords: CeoBusinessesService,
     @Optional() private readonly audit?: AuditService,
   ) {}
 
@@ -1088,6 +1092,53 @@ export class CallWorkService {
     if (type === 'job_seeker') return { type, ...base, ...(await this.seekerProfile(id, ctx)) };
     if (type === 'business') return { type, ...base, ...(await this.businessProfile(id, user)) };
     return { type, ...base, ...(await this.referralProfile(id)) };
+  }
+
+  /**
+   * Owner, 18 Dec 2026: "like how the Registration status is shown in CEO, same in Agent console." The
+   * same step-by-step status as the CEO's profile (CeoJobSeekersService / CeoBusinessesService
+   * .registrationStatus), for any record the call agent may open here (the profile's own rules: every
+   * job seeker unless he is in the matchmaker lane, every business). No amount anywhere. What call agents
+   * never saw stays out: the ID's last 4 digits and the name match; for a business the agent does not
+   * hold (M2), the signer's name and the proofs and reasons of the automatic check.
+   */
+  async registrationStatus(user: JwtPayload, ref: string) {
+    const { type, id } = await this.resolveRef(ref);
+    await this.assertLaneMayRead(user.sub, type);
+    const now = this.clock.now();
+    if (type === 'job_seeker') {
+      const s = await this.seekerRecords.registrationStatus(id, now);
+      const idCheck = s.registration.idCheck;
+      return {
+        type,
+        ...s,
+        registration: { ...s.registration, idCheck: idCheck && 'last4' in idCheck ? { method: idCheck.method, last4: null, adult: idCheck.adult, at: idCheck.at } : idCheck },
+      };
+    }
+    if (type === 'business') {
+      const [b, owners] = await Promise.all([
+        this.businessRecords.registrationStatus(id, now),
+        this.prisma.business.findUniqueOrThrow({ where: { id }, select: { id: true, accountAgentId: true, leadCreatedByStaffId: true } }),
+      ]);
+      if (agentSeesFullBusiness(owners, await agentViewerFor(this.prisma, user.sub, user.role))) return { type, ...b, detailsLimited: false };
+      return {
+        type,
+        ...b,
+        detailsLimited: true,
+        agreement: b.agreement ? { ...b.agreement, signedName: null, signedRole: null } : null,
+        verification: {
+          household: b.verification.household,
+          runsFromHome: b.verification.runsFromHome,
+          autoCheck: b.verification.autoCheck
+            ? { status: b.verification.autoCheck.status, checkedAt: b.verification.autoCheck.checkedAt, verifiedAutomatically: b.verification.autoCheck.verifiedAutomatically, distanceMeters: null, reasons: [], failed: [] }
+            : null,
+          proofs: [],
+          mapsPlaceName: null,
+          otherLicences: [],
+        },
+      };
+    }
+    throw new NotFoundException('A referral partner has no registration status here');
   }
 
   private async seekerProfile(id: string, ctx: QueueContext) {

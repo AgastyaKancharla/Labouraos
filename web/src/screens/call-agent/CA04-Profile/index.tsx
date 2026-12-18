@@ -16,6 +16,7 @@ import { StuckBox } from '../../shared/StuckBox';
 import { PartlyVerifiedBox } from '../../shared/PartlyVerifiedBox';
 import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
 import { FirstHireCard } from '../../shared/FirstHireCard';
+import { AgentRegistrationStatusCard } from '../../shared/RegistrationStatus';
 import { NoWhatsAppToggle } from '../_lib/NoWhatsApp';
 import { BestJobs, feeLabel, Glance, History, ProfileHeader } from '../_lib/ProfileParts';
 import { useCallActions } from '../_lib/useCallActions';
@@ -129,6 +130,8 @@ function ProfileBody({ profile, followUpView }: { profile: Profile; followUpView
         <p className="sub">{t('ca.profile.callingNote')}</p>
       </div>
 
+      {/* Owner, 18 Dec 2026: the same step-by-step registration status as the CEO's profile. */}
+      {profile.type !== 'referral' && <AgentRegistrationStatusCard refId={profile.id} />}
       {profile.type === 'job_seeker' && !followUpView && <LiveInterviews profile={profile} />}
       {profile.type === 'job_seeker' && (followUpView ? <FollowUpView profile={profile} /> : <SeekerDetails profile={profile} />)}
       {profile.type === 'business' && <BusinessDetails profile={profile} />}

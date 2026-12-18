@@ -1,4 +1,5 @@
 import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
+import { AgentRegistrationStatusCard } from '../../shared/RegistrationStatus';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -134,6 +135,8 @@ export default function BusinessSaved() {
       </Card>
       {/* One link for the whole onboarding (16 Dec 2026): where the owner is, and the one "Resend link". */}
       <BusinessJourneyCard businessId={b.id} />
+      {/* Owner, 18 Dec 2026: the same step-by-step registration status as the CEO's profile. */}
+      <AgentRegistrationStatusCard refId={b.id} />
       <Card>
         <div className="lbl">{t('reg.biz.drafts')}</div>
         {b.draftVacancies.length === 0 ? (
