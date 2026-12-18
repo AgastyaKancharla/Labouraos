@@ -10,6 +10,8 @@ export const ceoSidebar: SidebarConfig = {
       label: 'navSection.overview',
       items: [
         { screen: 'Main', label: 'nav.commandCenter', icon: 'commandCenter' },
+        // 18 Dec 2026 (owner: "which agent is doing what … I was not able to find where"): the live board, by name.
+        { screen: 'C-Att-Live', label: 'nav.whoIsDoingWhat', icon: 'attendance' },
         { screen: 'C-Reports', label: 'nav.reports', icon: 'reports' },
       ],
     },

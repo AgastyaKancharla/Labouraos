@@ -1992,6 +1992,28 @@ img.lb-staffphoto {
   border-color: transparent;
   color: var(--text-soft);
 }
+/* 18 Dec 2026: the CEO's "Needs you" rows, pinned above the To-dos (moved from the Command Center). */
+.lb-bell__item--pinned {
+  background: var(--panel-2);
+}
+.lb-bell__pinlink {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 600;
+}
+.lb-bell__pinlink:hover {
+  color: var(--royal);
+  text-decoration: underline;
+}
+.lb-bell__dot--red {
+  background: var(--red-raw);
+}
+.lb-bell__dot--amber {
+  background: var(--gold-raw);
+}
+.lb-bell__dot--grey {
+  background: var(--line-strong);
+}
 .lb-bell__group {
   border-top: 1px solid var(--line);
 }

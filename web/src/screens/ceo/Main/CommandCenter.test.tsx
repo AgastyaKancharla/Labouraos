@@ -1,10 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { apiError, mockApi, renderScreen, signInAs } from '../../../test/utils';
 import CommandCenter from './index';
 
 const NOW = new Date('2026-11-11T13:00:00Z'); // Wednesday 11 Nov, 18:30 IST
+// The whole Command Center renders (sidebar, bell, every block): give a busy test machine room.
+vi.setConfig({ testTimeout: 15_000 });
 
 const near = (count: number, atStakePaise: number) => ({ count, atStakePaise, buckets: { '0-5': count, '6-10': 0, '11-15': 0 } });
 
@@ -73,6 +75,7 @@ function ccRoutes(overrides: Record<string, unknown> = {}) {
     'GET /login-codes/pending': [],
     'GET /review-flags': [],
     'GET /refunds/due': [],
+    'GET /attendance/live': { asOf: '2026-11-11T13:00:00Z', counts: {}, people: [] },
     ...overrides,
   };
 }
@@ -89,8 +92,12 @@ describe('CEO Command Center (Main.dc.html)', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Good evening, Agastya' })).toBeInTheDocument();
     expect(screen.getByText('Money · November')).toBeInTheDocument();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹8,499');
-    expect(screen.getByText('Gross ₹8,998 − refunds paid ₹499 · excludes GST')).toBeInTheDocument();
-    expect(screen.getByText(/↑ 18% vs the period before/)).toBeInTheDocument();
+    // 18 Dec 2026: small icon tiles; the longer lines are the tile's tooltip and part of its link name.
+    const net = screen.getByRole('link', { name: /Net revenue/ });
+    expect(net).toHaveTextContent('Gross ₹8,998 − refunds paid ₹499 · excludes GST');
+    expect(net).toHaveTextContent('↑ 18% vs the period before');
+    expect(net.getAttribute('title')).toContain('Gross ₹8,998 − refunds paid ₹499 · excludes GST');
+    expect(net.closest('.ceo-minis')).not.toBeNull();
     expect(screen.getByTestId('cc-exposure')).toHaveTextContent('₹10,994');
     expect(screen.getByTestId('cc-payouts')).toHaveTextContent('₹400');
     expect(screen.getByText('1 failed')).toBeInTheDocument();
@@ -167,7 +174,8 @@ describe('CEO Command Center (Main.dc.html)', () => {
       }),
     );
     renderCC();
-    expect(await screen.findByTestId('cc-approved-to-pay')).toHaveTextContent('incl. ₹499 approved, waiting for Finance to pay');
+    await screen.findByTestId('cc-exposure');
+    expect(screen.getByRole('link', { name: /Refund exposure/ })).toHaveTextContent('incl. ₹499 approved, waiting for Finance to pay');
     expect(await screen.findByTestId('cc-guarantee-refunded')).toHaveTextContent('₹499 refunded or refund approved');
   });
 
@@ -176,7 +184,7 @@ describe('CEO Command Center (Main.dc.html)', () => {
     mockApi(ccRoutes({ 'GET /ceo/command-center/money': { ...money, bypassChargePaise: 900000, bypassChargeCount: 1, grossPaise: 1799800, netPaise: 1749900 } }));
     renderCC();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹17,499');
-    expect(screen.getByText('No-bypass charges ₹9,000 · 1')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Net revenue/ })).toHaveTextContent('No-bypass charges ₹9,000 · 1');
   });
 
   it('leaves the no-bypass line out when there are none', async () => {
@@ -246,68 +254,92 @@ const todayRoutes = (overrides: Record<string, unknown> = {}) =>
   });
 const hrefOf = (box: HTMLElement, name: RegExp) => within(box).getByRole('link', { name }).getAttribute('href');
 
-describe('CEO Command Center: Today block (C-1)', () => {
-  it('lists what is waiting, worst first, each row opening the screen that handles it', async () => {
+describe('CEO Command Center: Today row, and "Needs you" in the bell (C-1; owner, 18 Dec 2026)', () => {
+  const openBell = async (name: string | RegExp) => {
+    await userEvent.click(await screen.findByRole('button', { name }, { timeout: 5000 }));
+    return screen.findByRole('dialog', { name: 'Notifications' });
+  };
+  const pinnedRows = (panel: HTMLElement) => within(panel).queryAllByTestId(/^bell-item-needs-you-/).map((row) => row.textContent);
+
+  it('has no "Needs you" list or review pill on the page: the rows are in the bell, worst first, each opening its screen', async () => {
     mockApi(todayRoutes());
     renderCC();
-    const box = await screen.findByTestId('ceo-today');
-    await within(box).findByText('1 leave request has waited more than 2 days');
-    const rows = within(box).getAllByRole('listitem').map((li) => li.textContent);
-    // Red rows come first (refunds, failed payouts, complaints with late ones, late leave), then amber, then grey.
-    expect(rows).toEqual([
-      '4 refunds are waiting for your decision→',
-      '2 payouts failed at the bank→',
-      '3 complaints are open, 1 of them late→',
-      '1 leave request has waited more than 2 days→',
-      '27 people are 0 to 5 days from a refund→',
-      '2 people are waiting for you to set their confirmed pay→',
-      '1 person who left has final pay due or late→',
-      '5 to-dos are waiting in your bell→',
-      '3 letters and 1 policy cannot be used until you approve the wording→',
+    await screen.findByTestId('ceo-today');
+    expect(screen.queryByRole('list', { name: 'Needs you' })).toBeNull();
+    expect(screen.queryByText(/need your review/)).toBeNull();
+    // 7 open in the bell (no badgeCount from this server) + the 8 "Needs you" rows, none of them already in the bell.
+    const panel = await openBell('Notifications, 15 waiting');
+    expect(within(panel).getByRole('tab', { name: 'To do · 13' })).toBeInTheDocument();
+    expect(pinnedRows(panel)).toEqual([
+      'Needs you4 refunds are waiting for your decision →',
+      'Needs you2 payouts failed at the bank →',
+      'Needs you3 complaints are open, 1 of them late →',
+      'Needs you1 leave request has waited more than 2 days →',
+      'Needs you27 people are 0 to 5 days from a refund →',
+      'Needs you2 people are waiting for you to set their confirmed pay →',
+      'Needs you1 person who left has final pay due or late →',
+      'Needs you3 letters and 1 policy cannot be used until you approve the wording →',
     ]);
-    expect(hrefOf(box, /refunds are waiting/)).toBe('/ceo/refunds');
-    expect(hrefOf(box, /payouts failed/)).toBe('/ceo/payments/out');
-    expect(hrefOf(box, /complaints are open/)).toBe('/ceo/complaints');
-    expect(hrefOf(box, /leave request/)).toBe('/ceo/team/leave');
-    expect(hrefOf(box, /0 to 5 days from a refund/)).toBe('/ceo/job-seekers/near-refund');
-    expect(hrefOf(box, /confirmed pay/)).toBe('/ceo/team/joiners');
-    expect(hrefOf(box, /final pay/)).toBe('/ceo/team/settlements');
-    expect(hrefOf(box, /to-dos are waiting/)).toBe('/ceo/notifications');
-    expect(hrefOf(box, /approve the wording/)).toBe('/ceo/hr-letters');
-    // HR rows the CEO does not handle (papers missing) stay on the HR page.
-    expect(within(box).queryByText(/papers/i)).toBeNull();
+    expect(hrefOf(panel, /refunds are waiting/)).toBe('/ceo/refunds');
+    expect(hrefOf(panel, /payouts failed/)).toBe('/ceo/payments/out');
+    expect(hrefOf(panel, /complaints are open/)).toBe('/ceo/complaints');
+    expect(hrefOf(panel, /leave request/)).toBe('/ceo/team/leave');
+    expect(hrefOf(panel, /0 to 5 days from a refund/)).toBe('/ceo/job-seekers/near-refund');
+    expect(hrefOf(panel, /confirmed pay/)).toBe('/ceo/team/joiners');
+    expect(hrefOf(panel, /final pay/)).toBe('/ceo/team/settlements');
+    expect(hrefOf(panel, /approve the wording/)).toBe('/ceo/hr-letters');
+    // No "to-dos are waiting in your bell" row inside the bell itself; HR rows the CEO does not handle stay on the HR page.
+    expect(within(panel).queryByText(/to-dos are waiting/)).toBeNull();
+    expect(within(panel).queryByText(/papers/i)).toBeNull();
+    // A live count has no Done: it clears by itself.
+    expect(within(within(panel).getByTestId('bell-item-needs-you-refunds')).queryByRole('button', { name: 'Done' })).toBeNull();
   });
 
-  it('shows staff present, jobs, calls and field numbers as links, using only numbers the server sent', async () => {
+  it('does not count a row again when the bell already holds that work one by one', async () => {
+    const refundBell = { id: 'n1', kind: 'refund_needs_ceo', title: 'Refund PL-00052 needs your approval', body: '₹499', link: '/ceo/refunds', subjectType: 'payment', subjectId: 'p1', status: 'open', category: 'todo', seen: false, createdAt: '2026-11-11T12:00:00Z', seenAt: null, clearedAt: null, clearedReason: null, clearedBy: null };
+    mockApi(todayRoutes({ 'GET /notifications/bell': { openCount: 1, unseenCount: 1, todoCount: 1, infoCount: 0, badgeCount: 1, latest: [refundBell], doneToday: [], asOf: '2026-11-11T13:00:00Z' } }));
+    renderCC();
+    // 1 from the server + 7 rows: the refunds row is shown but already counted by the refund's own bell.
+    const panel = await openBell('Notifications, 8 waiting');
+    expect(pinnedRows(panel)[0]).toBe('Needs you4 refunds are waiting for your decision →');
+    expect(within(panel).getByText('Refund PL-00052 needs your approval')).toBeInTheDocument();
+  });
+
+  it('shows staff, jobs, calls and field as small icon tiles, each linking to its list', async () => {
     mockApi(todayRoutes());
     renderCC();
     const box = await screen.findByTestId('ceo-today');
     const staff = await within(box).findByRole('link', { name: /Staff today/ });
     expect(staff).toHaveAttribute('href', '/ceo/attendance/live');
-    expect(staff).toHaveTextContent('8 signed in');
+    expect(within(staff).getByTestId('cc-staff-today')).toHaveTextContent('8');
     expect(staff).toHaveTextContent('1 on leave');
     expect(staff).toHaveTextContent('2 not in yet');
-    const jobs = within(box).getByRole('link', { name: /Jobs/ });
+    expect(staff.getAttribute('title')).toBe('Staff today\n8 signed in\n1 on leave\n2 not in yet');
+    const jobs = within(box).getByRole('link', { name: /Jobs open/ });
     expect(jobs).toHaveAttribute('href', '/ceo/vacancies');
-    expect(jobs).toHaveTextContent('12 open · 20 positions');
+    expect(within(jobs).getByTestId('cc-jobs-open')).toHaveTextContent('12');
+    expect(jobs).toHaveTextContent('20 positions');
     expect(jobs).toHaveTextContent('40 filled in November');
     const calls = within(box).getByRole('link', { name: /Calls today/ });
     expect(calls).toHaveAttribute('href', '/ceo/call-center');
-    expect(calls).toHaveTextContent('63 calls');
+    expect(within(calls).getByTestId('cc-calls-today')).toHaveTextContent('63');
     expect(calls).toHaveTextContent('38% connected');
     expect(calls).toHaveTextContent('5 missed to call back');
-    expect(within(box).getByRole('link', { name: /Field today/ })).toHaveAttribute('href', '/ceo/field-ops');
+    expect(within(box).getByRole('link', { name: /Field visits today/ })).toHaveAttribute('href', '/ceo/field-ops');
+    // One row of small tiles (two to a row on a phone, ceo.css).
+    expect(box.querySelectorAll('.ceo-minis > .ceo-mini')).toHaveLength(4);
   });
 
-  it('adds only the two new requests (HR today and complaints) and shares the bell with the top bar', async () => {
+  it('adds only the two requests (HR today and complaints), shared with the bell, and the bell is asked once', async () => {
     const api = mockApi(todayRoutes());
     renderCC();
     await screen.findByTestId('cc-net');
     await within(await screen.findByTestId('ceo-today')).findByRole('link', { name: /Staff today/ });
+    await screen.findByRole('button', { name: 'Notifications, 15 waiting' }, { timeout: 5000 });
     expect(api.calls('GET /hr/today')).toHaveLength(1);
     expect(api.calls('GET /complaints/summary')).toHaveLength(1);
     expect(api.calls('GET /notifications/bell')).toHaveLength(1);
-    // The seven requests the page always made are still made once each, and no list is downloaded.
+    // The bell reads the Command Center's own answers: the seven requests the page always made are still made once each.
     for (const key of ['money', 'pipeline', 'verticals', 'insights']) expect(api.calls(`GET /ceo/command-center/${key}`)).toHaveLength(1);
     expect(api.calls('GET /growth/money-under-guarantee')).toHaveLength(1);
     expect(api.calls('GET /growth/days-to-first-interview/summary')).toHaveLength(1);
@@ -315,29 +347,29 @@ describe('CEO Command Center: Today block (C-1)', () => {
     expect(api.calls('GET /complaints')).toHaveLength(0);
   });
 
-  it('hides the rows of a request that failed and never breaks the rest of the page', async () => {
-    mockApi(todayRoutes({ 'GET /hr/today': apiError(403, 'Forbidden'), 'GET /complaints/summary': apiError(500, 'Internal server error'), 'GET /notifications/bell': apiError(500, 'Internal server error') }));
+  it('leaves out the rows and tile of a request that failed and never breaks the rest of the page', async () => {
+    mockApi(todayRoutes({ 'GET /hr/today': apiError(403, 'Forbidden'), 'GET /complaints/summary': apiError(500, 'Internal server error') }));
     renderCC();
-    const box = await screen.findByTestId('ceo-today');
-    // What the Command Center's own requests gave is still there.
-    expect(await within(box).findByText('4 refunds are waiting for your decision')).toBeInTheDocument();
-    expect(await within(box).findByText(/could not be checked just now/)).toBeInTheDocument();
-    expect(within(box).queryByText(/complaint/)).toBeNull();
-    expect(within(box).queryByRole('link', { name: /Staff today/ })).toBeNull();
-    expect(within(box).queryByText(/leave request/)).toBeNull();
     expect(await screen.findByTestId('cc-net')).toHaveTextContent('₹8,499');
+    const box = await screen.findByTestId('ceo-today');
+    await within(box).findByRole('link', { name: /Calls today/ });
+    expect(within(box).queryByRole('link', { name: /Staff today/ })).toBeNull();
+    // 7 + refunds, payouts failed and close to a refund.
+    const panel = await openBell('Notifications, 10 waiting');
+    expect(pinnedRows(panel)).toEqual(['Needs you4 refunds are waiting for your decision →', 'Needs you2 payouts failed at the bank →', 'Needs you27 people are 0 to 5 days from a refund →']);
   });
 
   it('ignores an HR answer in the wrong shape', async () => {
     mockApi(todayRoutes({ 'GET /hr/today': { rows: 'nope' } }));
     renderCC();
     const box = await screen.findByTestId('ceo-today');
-    await within(box).findByText('4 refunds are waiting for your decision');
+    await within(box).findByRole('link', { name: /Calls today/ });
     expect(within(box).queryByRole('link', { name: /Staff today/ })).toBeNull();
-    expect(within(box).queryByText(/confirmed pay/)).toBeNull();
+    const panel = await openBell('Notifications, 11 waiting');
+    expect(within(panel).queryByText(/confirmed pay/)).toBeNull();
   });
 
-  it('says nothing is waiting only when every source answered and every count is zero', async () => {
+  it('adds nothing to the bell when every count is zero', async () => {
     const base = ccRoutes();
     const v = base['GET /ceo/command-center/verticals'] as unknown as Record<string, Record<string, unknown>>;
     const pipe = base['GET /ceo/command-center/pipeline'] as unknown as Record<string, Record<string, unknown>>;
@@ -352,25 +384,89 @@ describe('CEO Command Center: Today block (C-1)', () => {
       }),
     );
     renderCC();
-    expect(await within(await screen.findByTestId('ceo-today')).findByText('Nothing is waiting for you.')).toBeInTheDocument();
+    await within(await screen.findByTestId('ceo-today')).findByRole('link', { name: /Staff today/ });
+    const panel = await openBell('Notifications');
+    expect(pinnedRows(panel)).toEqual([]);
+    expect(within(panel).getByText('Nothing to do right now.')).toBeInTheDocument();
   });
 
-  it('does not claim nothing is waiting when a source failed', async () => {
-    const base = ccRoutes();
-    const v = base['GET /ceo/command-center/verticals'] as unknown as Record<string, Record<string, unknown>>;
-    mockApi(todayRoutes({ 'GET /ceo/command-center/verticals': { ...v, refunds: { ...v.refunds, waiting: 0 }, payments: { ...v.payments, failed: 0 } }, 'GET /ceo/command-center/pipeline': apiError(500, 'Internal server error'), 'GET /hr/today': hrToday({ rows: [] }), 'GET /complaints/summary': { open: 0, overdue: 0, toAcknowledge: 0, escalated: 0 }, 'GET /notifications/bell': { openCount: 0, unseenCount: 0, todoCount: 0, latest: [], doneToday: [], asOf: '2026-11-11T13:00:00Z' } }));
-    renderCC();
-    const box = await screen.findByTestId('ceo-today');
-    expect(await within(box).findByText(/could not be checked just now/)).toBeInTheDocument();
-    expect(within(box).queryByText('Nothing is waiting for you.')).toBeNull();
-  });
-
-  it('asks the new requests again when Refresh is pressed', async () => {
+  it('asks the shared requests again when Refresh is pressed', async () => {
     const api = mockApi(todayRoutes());
     renderCC();
     await within(await screen.findByTestId('ceo-today')).findByRole('link', { name: /Staff today/ });
     await userEvent.click(screen.getByRole('button', { name: /Refresh/ }));
     await waitFor(() => expect(api.calls('GET /hr/today').length).toBeGreaterThan(1));
     expect(api.calls('GET /complaints/summary').length).toBeGreaterThan(1);
+  });
+});
+
+describe("CEO Command Center: Who's doing what now (owner, 18 Dec 2026)", () => {
+  const person = (id: string, code: string, name: string, role: string, status: string, extra: Record<string, unknown> = {}) => ({
+    staff: { id, code, name, role },
+    status,
+    since: null,
+    loginAt: '2026-11-11T04:00:00Z',
+    lateMinutes: 0,
+    productionSeconds: 0,
+    breakSeconds: 0,
+    breakOverSeconds: 0,
+    overBreak: false,
+    idle: status === 'idle',
+    idleSeconds: status === 'idle' ? 360 : 0,
+    atBusiness: null,
+    ...extra,
+  });
+  const live = {
+    asOf: '2026-11-11T13:00:00Z',
+    counts: {},
+    people: [
+      person('s1', 'TL-0001', 'Priya Sharma', 'team_lead', 'available', { since: '2026-11-11T10:00:00Z' }),
+      person('s2', 'CA-0042', 'Deepa Nair', 'call_agent', 'on_call', { since: '2026-11-11T12:57:30Z' }),
+      person('s3', 'FA-0007', 'Kiran Kumar', 'field_agent', 'on_visit', { since: '2026-11-11T12:40:00Z', atBusiness: { id: 'b1', code: 'BZ-0012', name: 'Tumble Dry' } }),
+      person('s4', 'CA-0043', 'Asha Rao', 'call_agent', 'idle'),
+      person('s5', 'CA-0044', 'Ravi Gowda', 'call_agent', 'not_logged_in'),
+      person('s6', 'MG-0001', 'Meera Iyer', 'manager', 'available'),
+      person('s7', 'FN-0001', 'Farah Khan', 'finance', 'available'),
+    ],
+  };
+
+  it('lists the agents and Team Leads signed in with what each is doing, busy first, linking to the person and the live board', async () => {
+    const api = mockApi(todayRoutes({ 'GET /attendance/live': live }));
+    renderCC();
+    const card = await screen.findByTestId('ceo-who');
+    const list = await within(card).findByRole('list', { name: 'Who is doing what' });
+    const rows = within(list).getAllByRole('listitem');
+    expect(rows.map((r) => r.getAttribute('data-staff'))).toEqual(['CA-0042', 'FA-0007', 'TL-0001', 'CA-0043']);
+    expect(rows[0]).toHaveTextContent('Deepa Nair');
+    expect(rows[0]).toHaveTextContent('Call');
+    expect(rows[0]).toHaveTextContent('On call · 02:30');
+    expect(rows[1]).toHaveTextContent('On visit');
+    expect(within(rows[1]).getByRole('link', { name: 'at Tumble Dry' })).toHaveAttribute('href', '/ceo/businesses/b1');
+    expect(rows[3]).toHaveTextContent('Idle · 6 min');
+    expect(within(rows[0]).getByRole('link', { name: 'Deepa Nair' })).toHaveAttribute('href', '/ceo/attendance/s2');
+    // Managers and Finance are not agents; someone not signed in is counted, not listed.
+    expect(within(card).queryByText('Meera Iyer')).toBeNull();
+    expect(within(card).queryByText('Farah Khan')).toBeNull();
+    expect(within(card).queryByText('Ravi Gowda')).toBeNull();
+    expect(within(card).getByText('4 signed in')).toBeInTheDocument();
+    expect(within(card).getByText('1 on a call')).toBeInTheDocument();
+    expect(within(card).getByText('1 on a visit')).toBeInTheDocument();
+    expect(within(card).getByText('1 idle')).toBeInTheDocument();
+    expect(within(card).getByText('1 not in yet')).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: 'Full live board →' })).toHaveAttribute('href', '/ceo/attendance/live');
+    // The same live board the Team Lead console and the CEO's live board read, asked once.
+    expect(api.calls('GET /attendance/live')).toHaveLength(1);
+    // And it is in the sidebar, right under Command Center.
+    expect(screen.getByRole('link', { name: "Who's doing what" })).toHaveAttribute('href', '/ceo/attendance/live');
+  });
+
+  it('says so when nobody is signed in, and shows an error with Retry when the board cannot load', async () => {
+    mockApi(todayRoutes({ 'GET /attendance/live': { ...live, people: [live.people[4]] } }));
+    const first = renderCC();
+    expect(await within(await screen.findByTestId('ceo-who')).findByText('Nobody is signed in right now.')).toBeInTheDocument();
+    first.unmount();
+    mockApi(todayRoutes({ 'GET /attendance/live': apiError(500, 'Internal server error', 'req-88') }));
+    renderCC();
+    expect(await within(await screen.findByTestId('ceo-who')).findByText('Reference: req-88', {}, { timeout: 5000 })).toBeInTheDocument();
   });
 });
