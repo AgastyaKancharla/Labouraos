@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { api } from '../../../lib/api/client';
 import { draftKey, newFormKey, openOnNextVisit, readDraft, writeDraft } from '../_registration/useDraft';
 
@@ -13,7 +14,13 @@ export interface ConversationRow {
   phone: string;
   status: 'open' | 'closed';
   outcome: string | null;
-  lastMessage: { text: string; direction: 'in' | 'out'; at: string } | null;
+  /** Inbox v2 (18 Dec 2026): the new fields are optional so the screen also works with an older server. */
+  displayName?: string;
+  initials?: string;
+  unreadCount?: number;
+  lastMessageAt?: string | null;
+  lastMessage: { text: string; direction: 'in' | 'out'; at: string; status?: string; kind?: string; mediaType?: string | null } | null;
+  ad?: { sourceId: string; headline: string | null } | null;
   lastInboundAt: string | null;
   waitingSince: string | null;
   waitingWorkMinutes: number;
@@ -34,6 +41,13 @@ export interface ThreadMessage {
   status: string;
   at: string;
   by: string | null;
+  replyTo?: { id: string | null; text: string } | null;
+  /** The emoji the person reacted with, shown under this message. */
+  reaction?: string | null;
+  location?: { latitude: number; longitude: number; name: string | null; address: string | null } | null;
+  forwarded?: boolean;
+  /** Plain words on a failed outgoing message. */
+  errorText?: string | null;
 }
 
 /** 16 Dec 2026: what the WhatsApp details bot asked a new person (null when it asked nothing). */
@@ -69,6 +83,13 @@ export interface Thread {
   templates: Array<{ name: string; label: string; text: string }>;
   outcomes: string[];
   messages: ThreadMessage[];
+  displayName?: string;
+  initials?: string;
+  unreadCount?: number;
+  ad?: { sourceId: string; headline: string | null } | null;
+  lastReadAt?: string | null;
+  /** True when older messages exist before the first one in `messages`. */
+  hasMore?: boolean;
 }
 
 export interface ReferralLeadRow {
@@ -115,16 +136,31 @@ export function useRegistrationPrefill(path: (id: string) => string) {
   });
 }
 
+export type ListFilter = 'all' | 'unread' | 'waiting' | 'mine' | 'unassigned';
+
 export const waKeys = {
-  list: (status: string) => ['whatsapp', 'conversations', status] as const,
+  list: (status: string, filter: ListFilter = 'all', q = '') => ['whatsapp', 'conversations', status, filter, q] as const,
   thread: (id: string) => ['whatsapp', 'thread', id] as const,
   leads: () => ['whatsapp', 'referral-leads'] as const,
 };
 
-export function useConversations(status: 'open' | 'closed') {
-  return useQuery({
-    queryKey: waKeys.list(status),
-    queryFn: () => api.get<{ rows: ConversationRow[] }>('/whatsapp/conversations', { query: { status } }),
+export interface ConversationPage {
+  rows: ConversationRow[];
+  nextCursor?: string | null;
+}
+
+export const LIST_PAGE_SIZE = 50;
+
+/** The list, newest activity first, 50 at a time (`nextCursor`); the server does the filtering and searching. */
+export function useConversations(status: 'open' | 'closed', filter: ListFilter = 'all', q = '') {
+  return useInfiniteQuery({
+    queryKey: waKeys.list(status, filter, q),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      api.get<ConversationPage>('/whatsapp/conversations', {
+        query: { status, filter: filter === 'all' ? undefined : filter, q: q || undefined, cursor: pageParam || undefined, limit: LIST_PAGE_SIZE },
+      }),
+    getNextPageParam: (last) => last.nextCursor || undefined,
     refetchInterval: 15_000,
   });
 }
@@ -136,6 +172,46 @@ export function useThread(id: string | null) {
     enabled: Boolean(id),
     refetchInterval: 10_000,
   });
+}
+
+/** An older page of a thread: the 50 messages before `before`. */
+export function fetchOlderMessages(id: string, before: string) {
+  return api.get<Thread>(`/whatsapp/conversations/${encodeURIComponent(id)}`, { query: { before, limit: LIST_PAGE_SIZE } });
+}
+
+/**
+ * Tells the server the assigned agent has read the chat (blue ticks to the person) and clears the
+ * badge in every cached list at once. Does not refetch the thread (that would loop with the live event).
+ */
+export function useMarkRead(id: string) {
+  const client = useQueryClient();
+  return useCallback(() => {
+    client.setQueriesData<InfiniteData<ConversationPage>>({ queryKey: ['whatsapp', 'conversations'] }, (old) =>
+      old && Array.isArray(old.pages)
+        ? { ...old, pages: old.pages.map((p) => ({ ...p, rows: p.rows.map((r) => (r.id === id ? { ...r, unreadCount: 0 } : r)) })) }
+        : old,
+    );
+    void api
+      .post<{ unreadCount: number }>(`/whatsapp/conversations/${encodeURIComponent(id)}/read`, {})
+      .then(() => client.invalidateQueries({ queryKey: ['whatsapp', 'unread'] }))
+      .catch(() => undefined);
+  }, [client, id]);
+}
+
+/** Re-sends a failed message (POST /whatsapp/messages/:id/retry). */
+export function useRetryMessage() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (messageId: string) => api.post(`/whatsapp/messages/${encodeURIComponent(messageId)}/retry`, {}),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['whatsapp'] });
+    },
+  });
+}
+
+/** "typing…" to the person; the server sends it at most once per 20 s, and so do we. */
+export function sendTyping(id: string) {
+  void api.post(`/whatsapp/conversations/${encodeURIComponent(id)}/typing`, {}).catch(() => undefined);
 }
 
 /** The agents a senior can hand a chat to (GET /whatsapp/overview: his tree, or everyone for the CEO). */

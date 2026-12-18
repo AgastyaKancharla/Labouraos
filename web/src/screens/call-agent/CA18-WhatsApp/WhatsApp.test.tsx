@@ -52,6 +52,8 @@ const thread = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const openActions = async () => userEvent.click(await screen.findByRole('button', { name: 'Actions' }));
+
 const render = (path = '/call-agent/whatsapp') => renderScreen(<WhatsAppTab />, { portal: 'call-agent', path, route: '/call-agent/whatsapp', now: NOW });
 
 describe('WhatsApp tab (CA18, rev 202)', () => {
@@ -60,6 +62,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       'GET /whatsapp/conversations': { rows: [row(), row({ id: 'w2', name: null, subjectCode: null, isNew: true, phone: '******9911', waitingSince: null, autoReplied: false })] },
       'GET /whatsapp/conversations/w1': thread(),
       'POST /whatsapp/conversations/w1/reply': { sent: true },
+      'POST /whatsapp/conversations/w1/read': { unreadCount: 0 },
       'POST /whatsapp/conversations/w1/send-link': { sent: true, sentBy: 'whatsapp' },
       'POST /calls': { callRecordId: 'c9' },
     });
@@ -78,6 +81,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/reply')).toHaveLength(1));
     expect(api.calls('POST /whatsapp/conversations/w1/reply')[0]!.body).toEqual({ text: 'I will call you in 10 minutes' });
 
+    await openActions();
     await userEvent.click(screen.getByRole('button', { name: 'Send registration link' }));
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/send-link')[0]!.body).toEqual({ kind: 'registration' }));
     await userEvent.click(screen.getByRole('button', { name: /Call now/ }));
@@ -116,12 +120,13 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     });
     signInAs('call_agent');
     render('/call-agent/whatsapp?c=w1');
-    expect(await screen.findByText('More than 24 hours since their last message: send a template.')).toBeInTheDocument();
+    expect(await screen.findByText('24-hour window closed — send a template')).toBeInTheDocument();
     expect(screen.queryByLabelText('Your reply')).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText('Send a template'), 'whatsapp_follow_up');
     await userEvent.click(screen.getByRole('button', { name: 'Send template' }));
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/template')[0]!.body).toEqual({ template: 'whatsapp_follow_up' }));
 
+    await openActions();
     await userEvent.selectOptions(screen.getByLabelText('Close with an outcome'), 'call_booked');
     await userEvent.type(screen.getByLabelText('Note (optional)'), 'Call at 4 PM');
     await userEvent.click(screen.getByRole('button', { name: 'Save and close' }));
@@ -139,6 +144,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     const staff = signInAs('call_agent');
     localStorage.removeItem(draftKey('job-seeker', staff.id));
     render('/call-agent/whatsapp?c=w2');
+    await openActions();
     await userEvent.click(await screen.findByRole('button', { name: /Call now/ }));
     await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w2/call')).toHaveLength(1));
     expect(await screen.findByText('Calling: your phone rings first')).toBeInTheDocument();
@@ -172,6 +178,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
     expect(within(card).getByText('Jayanagar')).toBeInTheDocument();
     expect(within(card).queryByText('The bot is still asking its questions.')).not.toBeInTheDocument();
     expect(screen.getByText(/Details bot/)).toBeInTheDocument();
+    await openActions();
     await userEvent.click(screen.getByRole('button', { name: 'Business' }));
     expect(await screen.findByTestId('navigated-away')).toBeInTheDocument();
     expect(api.calls('POST /whatsapp/conversations/w3/registration-prefill')).toHaveLength(1);
@@ -266,12 +273,13 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       expect(await screen.findByRole('link', { name: 'Open JS-00012' })).toHaveAttribute('href', '/team-lead/job-seekers/js1');
       expect(within(screen.getByRole('list', { name: 'Ravi Kumar' })).getByText(/Ravi Shankar/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Take it' })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Call now/ })).not.toBeInTheDocument();
 
       await userEvent.type(screen.getByLabelText('Your reply'), 'Your agent will call you');
       await userEvent.click(screen.getByRole('button', { name: 'Send' }));
       await waitFor(() => expect(api.calls('POST /whatsapp/conversations/w1/reply')[0]!.body).toEqual({ text: 'Your agent will call you' }));
 
+      await openActions();
+      expect(screen.queryByRole('button', { name: /Call now/ })).not.toBeInTheDocument();
       const picker = screen.getByLabelText('Give this chat to');
       const options = Array.from(picker.querySelectorAll('option')).map((o) => o.textContent).filter((x) => x && !/choose|select/i.test(x));
       // Deepa already has it; on-shift agents come first, the one with fewer open chats on top.
@@ -290,6 +298,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       });
       signInAs('team_lead');
       renderScreen(<WhatsAppTab />, { portal: 'team-lead', path: '/team-lead/whatsapp?c=w1', route: '/team-lead/whatsapp', now: NOW });
+      await openActions();
       expect(await screen.findByText('Deepa Nair already has this chat and is the only call agent who can take it.')).toBeInTheDocument();
       expect(screen.queryByText('No call agents to give it to.')).not.toBeInTheDocument();
     });
@@ -314,6 +323,7 @@ describe('WhatsApp tab (CA18, rev 202)', () => {
       signInAs('manager');
       renderScreen(<WhatsAppTab />, { portal: 'manager', path: '/manager/whatsapp?c=w2', route: '/manager/whatsapp', now: NOW });
       expect(await screen.findByLabelText('Your reply')).toBeInTheDocument();
+      await openActions();
       expect(screen.queryByRole('button', { name: /Call now/ })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Job seeker' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
