@@ -1189,7 +1189,7 @@ export class WhatsAppInboxService {
       throw codedError(HttpStatus.CONFLICT, 'NOT_RETRYABLE', 'Only a message that failed to send as text can be sent again.');
     }
     const later = await this.prisma.whatsAppMessage.count({
-      where: { conversationId: conversation.id, direction: 'out', kind: 'text', body: message.body, createdAt: { gt: message.createdAt }, status: { not: 'failed' } },
+      where: { conversationId: conversation.id, id: { not: message.id }, direction: 'out', kind: 'text', body: message.body, createdAt: { gte: message.createdAt }, status: { not: 'failed' } },
     });
     if (later > 0) throw codedError(HttpStatus.CONFLICT, 'ALREADY_SENT', 'This message was already sent again.');
     const row = await this.sendFreeText(actor, conversation, message.body);
