@@ -38,6 +38,7 @@ import { recordFullNumberSearch } from '../../common/phone/full-number-search';
 import { markAppLeadContacted, pickUpAppLeads } from '../referral/referral-lead-sync';
 import { OutboxSubject, runWithOutboxSubject } from '../../common/safe-recipients/safe-recipients';
 import { shownNumber } from '../../common/phone/shown-number';
+import { orderedLabels, parseWhatsAppLabel } from './whatsapp-labels';
 
 /** WhatsApp lets a business reply freely for 24 hours after the person's last message; after that only templates. */
 export const REPLY_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -868,7 +869,7 @@ export class WhatsAppInboxService {
   async list(
     actor: InboxActor,
     status: string | undefined,
-    options: { filter?: string; q?: string; cursor?: string; limit?: string | number } = {},
+    options: { filter?: string; q?: string; cursor?: string; limit?: string | number; label?: string } = {},
   ) {
     const now = this.clock.now();
     const wanted = status === 'closed' ? 'closed' : 'open';
@@ -894,6 +895,8 @@ export class WhatsAppInboxService {
       default:
         break;
     }
+    // 18 Dec 2026: ?label=paid|vacancy|future narrows any list (open or closed, with the chips, the search and the paging).
+    if (options.label !== undefined) and.push({ labels: { has: parseWhatsAppLabel(options.label) } });
     const q = typeof options.q === 'string' ? options.q.trim() : '';
     if (q.length >= 2) and.push(await this.searchWhere(actor, q, now));
     if (options.cursor) {
@@ -952,6 +955,7 @@ export class WhatsAppInboxService {
             }
           : null,
         ad: r.adSourceId ? { sourceId: r.adSourceId, headline: r.adHeadline } : null,
+        labels: orderedLabels(r.labels),
         lastInboundAt: r.lastInboundAt?.toISOString() ?? null,
         waitingSince: r.waitingSince?.toISOString() ?? null,
         waitingWorkMinutes: Math.floor(r.waitingWorkSeconds / 60),
@@ -1032,6 +1036,9 @@ export class WhatsAppInboxService {
       assignedTo: holder,
       canAct: mine && conversation.status === 'open',
       canTake: actor.role === 'call_agent' && !conversation.assignedStaffId,
+      // 18 Dec 2026: labels Paid / Vacancy / Future, and whether this person may change them (open or closed chat).
+      labels: orderedLabels(conversation.labels),
+      canLabel: mine,
       links: {
         registration: subject?.type === 'job_seeker',
         agreement: subject?.type === 'business',
@@ -1477,6 +1484,40 @@ export class WhatsAppInboxService {
       now,
     );
     if (historyTemplate && updated.subjectType && updated.subjectId) await this.logHistory(updated, historyTemplate, 'sent');
+  }
+
+  /**
+   * Chat labels (owner, 18 Dec 2026): put a label on (on: true) or take it off (on: false). Same people as a
+   * reply (load + assertCanAct), on an open or a closed chat. A change that changes nothing writes nothing.
+   * Audited with the labels before and after; the assigned agent's screens (and the actor's) refresh live.
+   */
+  async setLabel(actor: InboxActor, id: string, label: unknown, on: unknown): Promise<{ labels: string[] }> {
+    const conversation = await this.load(actor, id);
+    await this.assertCanAct(actor, conversation);
+    const wanted = parseWhatsAppLabel(label);
+    if (typeof on !== 'boolean') throw new BadRequestException('on must be true or false');
+    // One statement each way, so two people changing different labels at once never undo each other.
+    const changed = on
+      ? (await this.prisma.whatsAppConversation.updateMany({ where: { id: conversation.id, NOT: { labels: { has: wanted } } }, data: { labels: { push: wanted } } })).count
+      : await this.prisma.$executeRaw`UPDATE "WhatsAppConversation" SET "labels" = array_remove("labels", ${wanted}), "updatedAt" = NOW() WHERE "id" = ${conversation.id} AND ${wanted} = ANY("labels")`;
+    const fresh = await this.prisma.whatsAppConversation.findUniqueOrThrow({ where: { id: conversation.id }, select: { labels: true, assignedStaffId: true } });
+    const after = orderedLabels(fresh.labels);
+    if (changed > 0) {
+      // "Before" is the chat just before this change (another label changed at the same moment is in both).
+      const before = on ? after.filter((l) => l !== wanted) : orderedLabels([...after, wanted]);
+      await this.audit.log({
+        actorId: actor.id,
+        action: on ? 'whatsapp.conversation_label_added' : 'whatsapp.conversation_label_removed',
+        entityType: 'whatsapp_conversation',
+        entityCode: conversation.id,
+        before: { labels: before },
+        after: { labels: after },
+        changedFields: ['labels'],
+      });
+      this.publishUpdate(fresh.assignedStaffId, conversation.id);
+      if (fresh.assignedStaffId !== actor.id) this.publishUpdate(actor.id, conversation.id);
+    }
+    return { labels: after };
   }
 
   /** Close the lead with an outcome (every WhatsApp lead ends with one). */

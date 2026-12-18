@@ -34,12 +34,14 @@ export class WhatsAppInboxController {
     @Query('q') q?: string,
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: string,
+    @Query('label') label?: string,
   ) {
     return this.inbox.list(actorOf(req), queryText(status, 'status'), {
       filter: queryText(filter, 'filter'),
       q: queryText(q, 'q'),
       cursor: queryText(cursor, 'cursor'),
       limit: queryText(limit, 'limit'),
+      label: queryText(label, 'label'),
     });
   }
 
