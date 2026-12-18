@@ -99,7 +99,8 @@ describe('Registration status on the call agent profile (CA04)', () => {
     expect(within(panel).getAllByText("Waiting for the Team Lead's check (Anil)").length).toBeGreaterThan(0);
     expect(within(panel).getByText(/onboarded by Kavya/)).toBeInTheDocument();
     expect(panel.textContent).not.toMatch(/· by /);
-    expect(within(panel).getByText(/, OTP$/)).toBeInTheDocument();
+    // The signing method is not claimed (an owner may sign by number proof instead of a code).
+    expect(panel.textContent).not.toMatch(/, OTP/);
     expect(within(panel).getByText('1.3 · no-bypass 12 months')).toBeInTheDocument();
     expect(within(panel).getByText('Given')).toBeInTheDocument();
     expect(within(panel).getByText('Did not pass')).toBeInTheDocument();

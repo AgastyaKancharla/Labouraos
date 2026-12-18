@@ -150,7 +150,7 @@ export interface BusinessVerificationView {
 /** The rows of the business's "Agreement" card. `ceo`: the fee terms (money) are the CEO's only. */
 export function agreementRows(agreement: BusinessAgreementView, callRecordingConsent: boolean | null, ceo: boolean): [ReactNode, ReactNode][] {
   return [
-    ['Signed', <StatusPill tone="good">{`${formatDateIST(agreement.signedAt)}${agreement.signedName ? ` · by ${agreement.signedName}` : ''}, OTP`}</StatusPill>],
+    ['Signed', <StatusPill tone="good">{`${formatDateIST(agreement.signedAt)}${agreement.signedName ? ` · by ${agreement.signedName}` : ''}`}</StatusPill>],
     [
       'Version',
       ceo
