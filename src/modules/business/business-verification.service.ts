@@ -491,8 +491,9 @@ export class BusinessVerificationService {
           verifiedAt: now,
           verifiedByStaffId: proof.staffId,
           fieldVerifiedAt: business.fieldVerifiedAt ?? now,
-          ...(inPerson ? { inPersonOnboardedAt: now } : {}),
-          ...(accountAgentSet ? { accountAgentId: proof.staffId, accountAgentAssignedAt: now } : {}),
+          inPersonOnboardedAt: inPerson ? now : business.inPersonOnboardedAt,
+          accountAgentId: accountAgentSet ? proof.staffId : business.accountAgentId,
+          accountAgentAssignedAt: accountAgentSet ? now : business.accountAgentAssignedAt,
         },
       });
       await recordStatusChange(tx, {
