@@ -176,7 +176,8 @@ export class AreaService {
   /** The middle of the listed areas (with a centre) that share this PIN code, or null when there are none. */
   private async centreOfPincode(pincode: string): Promise<{ latitude: number; longitude: number } | null> {
     const rows = await this.prisma.area.findMany({
-      where: { pincode, latitude: { not: null }, longitude: { not: null } },
+      // Only areas still on the list (a switched-off or merged area keeps its old point).
+      where: { pincode, active: true, latitude: { not: null }, longitude: { not: null } },
       select: { latitude: true, longitude: true },
     });
     const points = rows.filter((r) => r.latitude !== null && r.longitude !== null && (r.latitude !== 0 || r.longitude !== 0));
