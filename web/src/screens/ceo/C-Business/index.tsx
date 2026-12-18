@@ -25,6 +25,7 @@ import { BUSINESS_STATUS, VACANCY_STATUS, businessStatusLabel } from '../_kit/la
 import { BypassChargesCard } from './BypassCharges';
 import { BusinessJourneyCard } from '../../shared/BusinessJourneyCard';
 import { FirstHireCard } from '../../shared/FirstHireCard';
+import { AGREEMENT_NOT_SIGNED, agreementRows, verificationRows } from '../../shared/RegistrationStatus';
 import { useAuth } from '../../../auth/AuthProvider';
 import { BanButton, LegalAcceptanceCard, SuspendButtons, SuspensionBanner } from '../_kit/legal';
 
@@ -257,14 +258,7 @@ export default function BusinessDetail() {
           {d.agreement ? (
             <Kv
               rows={[
-                ['Signed', <StatusPill tone="good">{`${formatDateIST(d.agreement.signedAt)} · by ${d.agreement.signedName}, OTP`}</StatusPill>],
-                [
-                  'Version',
-                  ceo
-                    ? `${d.agreement.version} · fee ${d.agreement.feePercent}% + GST · no-bypass ${d.agreement.noBypassMonths} months + ${d.agreement.noBypassPenaltyPercent}%`
-                    : `${d.agreement.version} · no-bypass ${d.agreement.noBypassMonths} months`,
-                ],
-                ['Call-recording consent', d.callRecordingConsent ? <StatusPill tone="good">Given</StatusPill> : <StatusPill tone="warn">Not recorded</StatusPill>],
+                ...agreementRows(d.agreement, d.callRecordingConsent, ceo),
                 ['Employer clause', 'Pays at least legal minimum wage, PF/ESI'],
                 // The signed copy carries the fee terms: the CEO only.
                 ...(ceo
@@ -280,7 +274,7 @@ export default function BusinessDetail() {
               ]}
             />
           ) : (
-            <p className="ceo-sub">Not signed yet — no candidate is shown until the contact person signs by OTP.</p>
+            <p className="ceo-sub">{AGREEMENT_NOT_SIGNED}</p>
           )}
         </Card>
       </div>
@@ -291,23 +285,7 @@ export default function BusinessDetail() {
         <Card title="Verification">
           <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'minmax(0, 1fr) auto' }} data-testid="verification-card">
             <div>
-              <Kv
-                rows={[
-                  [
-                    'Automatic check',
-                    d.verification.household
-                      ? 'Household: verification visit and Team Lead check'
-                      : d.verification.autoCheck
-                        ? d.verification.autoCheck.status === 'passed'
-                          ? `Passed${d.verification.autoCheck.checkedAt ? ` ${formatDateIST(d.verification.autoCheck.checkedAt)}` : ''}${d.verification.autoCheck.verifiedAutomatically ? ' · verified automatically' : ''}`
-                          : `Did not pass: ${d.verification.autoCheck.failed.join('; ')}`
-                        : 'Not run yet (runs after the agreement)',
-                  ],
-                  ['Proofs', d.verification.proofs.map((p) => `${p.label}: ${p.valid ? 'valid' : p.given ? 'not valid' : 'not given'}`).join(' · ')],
-                  ['Shop photo to Maps pin', d.verification.autoCheck?.distanceMeters != null ? `${d.verification.autoCheck.distanceMeters} m` : '—'],
-                  ...(d.verification.runsFromHome ? ([['Workplace', "Inside the owner's home: first interview by phone or at the Laboura office"]] as [string, string][]) : []),
-                ]}
-              />
+              <Kv rows={verificationRows(d.verification)} />
             </div>
             <OwnerPhotos businessId={d.id} businessName={d.name} />
           </div>

@@ -616,6 +616,11 @@ export const SERVICE_SCOPED_ROUTES: Record<string, ServiceScopedRoute> = {
     test: 'common/rbac/service-scoped-routes.e2e.spec.ts',
     proof: '// GET /call-work/people/:ref/jobs: for call agents only (403 to a Team Lead)',
   },
+  'CallWorkController.registrationStatus': {
+    reason: 'City-wide read (role table), as the profile: for call agents only; a matchmaker-lane agent gets 403 for a job seeker; no amount, no ID last 4, and a business the agent does not hold comes without the signer and the proofs (M2).',
+    test: 'modules/screens-call-agent/registration-status.e2e.spec.ts',
+    proof: '// GET /call-work/people/:ref/registration-status: for call agents only (403 to a Team Lead)',
+  },
   'CallWorkController.call': {
     reason: 'Only the call agent who made the call.',
     test: 'modules/screens-call-agent/call-work.spec.ts',

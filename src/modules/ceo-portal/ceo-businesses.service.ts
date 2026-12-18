@@ -242,6 +242,56 @@ export class CeoBusinessesService {
     };
   }
 
+  /** Owner decision 5 Dec 2026: whose check a business in "Team Lead check" waits for, and who onboarded it. */
+  private async checkOf(b: Parameters<typeof businessCheckRoutes>[1][number] & { verificationStatus: string | null }) {
+    if (b.verificationStatus !== 'pending_tl_check') return null;
+    const route = (await businessCheckRoutes(this.prisma, [b])).get(b.id)!;
+    return { to: route.to, name: route.name, label: route.label, onboardedBy: route.onboardedBy ? { name: route.onboardedBy.name, role: route.onboardedBy.role, ownerAccount: route.onboardedBy.ownerAccount } : null };
+  }
+
+  /**
+   * Owner, 18 Dec 2026: "like how the Registration status is shown in CEO, same in Agent console." The
+   * business's onboarding as the CEO's profile shows it (status and whose check, agreement, call-recording
+   * consent, the automatic verification and proofs), with nothing else: no fee or GST percentages, no
+   * no-bypass charge, no amount, no reasons for a pause or suspension, no photos. The caller checks who may
+   * open the record (call agent: CallWorkService).
+   */
+  async registrationStatus(id: string, now: Date = new Date()) {
+    const b = await this.prisma.business.findFirst({
+      where: { OR: [{ id }, { code: id }] },
+      include: {
+        agreements: { orderBy: { signedAt: 'desc' }, take: 1 },
+        ownerPhotos: { select: { kind: true, takenAt: true, takenVia: true, locationStatus: true } },
+      },
+    });
+    if (!b) throw new NotFoundException(`Business '${id}' not found`);
+    const [consent, names] = await Promise.all([
+      this.prisma.consent.findFirst({ where: { subjectType: 'business', subjectId: b.id, purpose: 'call_recording' }, orderBy: { createdAt: 'desc' } }),
+      this.staffNames([b.accountAgentId]),
+    ]);
+    const suspended = isBusinessSuspended(b, now);
+    // Which owner photos exist is left out: the pictures open only for those who check them.
+    const view = verificationView(b);
+    const verification = { household: view.household, runsFromHome: view.runsFromHome, autoCheck: view.autoCheck, proofs: view.proofs, mapsPlaceName: view.mapsPlaceName, otherLicences: view.otherLicences };
+    const agreement = b.agreements[0];
+    return {
+      id: b.id,
+      code: b.code,
+      name: b.name,
+      status: b.pausedAt ? 'paused' : (b.verificationStatus ?? 'lead'),
+      check: await this.checkOf(b),
+      suspension: suspended ? { since: b.suspendedAt?.toISOString() ?? null, until: b.suspendedUntil?.toISOString() ?? null, permanent: !b.suspendedUntil } : null,
+      noDocuments: b.documentsStatus === 'no_documents',
+      accountAgent: b.accountAgentId ? { id: b.accountAgentId, name: names.get(b.accountAgentId) ?? null } : null,
+      agreement: agreement
+        ? { signedAt: agreement.signedAt.toISOString(), signedName: agreement.signedName, signedRole: agreement.signedRole, version: agreement.version, noBypassMonths: agreement.noBypassMonths }
+        : null,
+      callRecordingConsent: consent ? consent.granted && !consent.withdrawnAt : null,
+      verification,
+      createdAt: b.createdAt.toISOString(),
+    };
+  }
+
   async businessDetail(id: string, now: Date = new Date()) {
     const b = await this.prisma.business.findFirst({
       where: { OR: [{ id }, { code: id }] },
@@ -315,12 +365,7 @@ export class CeoBusinessesService {
       leadChannel: b.leadChannel,
       status: b.pausedAt ? 'paused' : (b.verificationStatus ?? 'lead'),
       // Owner decision 5 Dec 2026: whose check a business in "Team Lead check" waits for, and who onboarded it.
-      check: b.verificationStatus === 'pending_tl_check'
-        ? await (async () => {
-            const route = (await businessCheckRoutes(this.prisma, [b])).get(b.id)!;
-            return { to: route.to, name: route.name, label: route.label, onboardedBy: route.onboardedBy ? { name: route.onboardedBy.name, role: route.onboardedBy.role, ownerAccount: route.onboardedBy.ownerAccount } : null };
-          })()
-        : null,
+      check: await this.checkOf(b),
       pausedAt: b.pausedAt?.toISOString() ?? null,
       pauseReason: b.pauseReason,
       // D6 (rev 176): CEO suspension (30–90 days or permanent).

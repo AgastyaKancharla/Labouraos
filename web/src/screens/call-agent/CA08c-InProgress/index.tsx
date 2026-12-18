@@ -19,6 +19,7 @@ import { StepLegend, StepRow } from '../_registration/kit';
 import { GENDERS, PAYER_RELATIONS, SHIFT_PREFERENCES } from '../_registration/options';
 import '../_registration/registration.css';
 import { PartlyVerifiedBox } from '../../shared/PartlyVerifiedBox';
+import { AgentRegistrationStatusCard } from '../../shared/RegistrationStatus';
 
 /**
  * Registration step panel — designs CA08b-Registered (saved, nothing sent),
@@ -226,6 +227,9 @@ export default function RegistrationProgress() {
               : t('reg.status.sendNote')}
         </p>
       </Card>
+
+      {/* Owner, 18 Dec 2026: the same step-by-step registration status as the CEO's profile. */}
+      <AgentRegistrationStatusCard refId={s.id} />
 
       <Modal open={preview} onClose={() => setPreview(false)} title={t(`reg.status.preview.${pronoun}`)}>
         <ol className="reg-preview">

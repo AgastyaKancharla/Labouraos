@@ -356,6 +356,70 @@ export class CeoJobSeekersService {
     }
   }
 
+  /**
+   * The registration steps of a job seeker, as the CEO's profile shows them on the right ("Registration"):
+   * phone OTP, consent X of Y, selfie, ID check, payment. One source for the CEO, Manager and Team Lead
+   * profile (detail) and the call agent's panel (registrationStatus, owner 18 Dec 2026). No amount here.
+   */
+  private async registrationOf(seeker: RegistrationSeeker, consents: ConsentRow[]) {
+    // 17 Nov: "Consent X of Y" — Y is every required item he is asked for (not only those recorded), X the
+    // ones given and not withdrawn. Rows from two links or a re-grant are one item each (the latest).
+    const grantedPurposes = new Set(
+      consents.filter((c) => c.granted && !c.withdrawnAt && (JOB_SEEKER_REQUIRED_CONSENT_PURPOSES as readonly string[]).includes(c.purpose)).map((c) => c.purpose),
+    );
+    const askedPurposes = new Set<string>(JOB_SEEKER_REQUIRED_CONSENT_PURPOSES);
+    const consentAt = consents.filter((c) => c.grantedAt).map((c) => c.grantedAt as Date).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+    const verified = seeker.identityVerifications.find((v) => v.status === 'verified') ?? null;
+    return {
+      phoneVerified: seeker.phoneVerified,
+      consentsGranted: grantedPurposes.size,
+      consentsAsked: askedPurposes.size,
+      consentAt: consentAt?.toISOString() ?? null,
+      selfieAt: seeker.photoTakenAt?.toISOString() ?? null,
+      // The picture itself comes from GET .../job-seekers/:id/selfie (a short-lived private link).
+      hasSelfie: Boolean(seeker.photoStoragePath),
+      idCheck: verified
+        ? { method: verified.method, last4: verified.last4, adult: verified.isAdult, nameMatches: verified.nameMatches, at: verified.verifiedAt?.toISOString() ?? null }
+        : seeker.identityVerifications[0]
+          ? {
+            method: seeker.identityVerifications[0].method,
+            status: seeker.identityVerifications[0].status,
+            failureReason: seeker.identityVerifications[0].failureReason,
+            // 4 Dec 2026 (design §3): a genuine Aadhaar whose name differs, with why (CEO, and the
+            // Manager and Team Lead through their own scoped routes).
+            partlyVerified: seeker.identityVerifications[0].status === 'pending' ? await staffPartlyVerifiedOf(this.prisma, seeker) : null,
+          }
+          : null,
+      paymentAt: seeker.paymentReceivedAt?.toISOString() ?? null,
+    };
+  }
+
+  /**
+   * Owner, 18 Dec 2026: "like how the Registration status is shown in CEO, same in Agent console." The
+   * same steps as the CEO's "Registration" card, with nothing else of the profile: no payment, refund,
+   * amount, salary floor or history. The caller checks who may open the record (call agent: CallWorkService).
+   */
+  async registrationStatus(id: string, now: Date = new Date()) {
+    const seeker = await this.prisma.jobSeeker.findFirst({
+      where: { OR: [{ id }, { code: id }] },
+      include: { identityVerifications: { orderBy: { createdAt: 'desc' } } },
+    });
+    if (!seeker) throw new NotFoundException(`Job seeker '${id}' not found`);
+    const [policy, consents] = await Promise.all([
+      this.pricing.current(),
+      this.prisma.consent.findMany({ where: { subjectType: 'job_seeker', subjectId: seeker.id }, orderBy: { createdAt: 'asc' } }),
+    ]);
+    return {
+      id: seeker.id,
+      code: seeker.code,
+      name: seeker.name,
+      status: seeker.status,
+      guarantee: guaranteeOf(seeker, policy.jobSeekerGuaranteeDays, now),
+      consents: consentItems(consents),
+      registration: await this.registrationOf(seeker, consents),
+    };
+  }
+
   async detail(id: string, now: Date = new Date()) {
     const policy = await this.pricing.current();
     const seeker = await this.prisma.jobSeeker.findFirst({
@@ -408,19 +472,10 @@ export class CeoJobSeekersService {
 
     const activation = seeker.payments.find((p) => (p.type === 'activation' || p.type === 'reactivation') && RECEIVED_STATUSES.includes(p.status));
     const refunds = seeker.payments.filter((p) => p.type === 'refund' && !['failed', 'rejected', 'reversed'].includes(p.status));
-    const counting = seeker.guaranteeStartsAt && !ENDED_STATUSES.includes(seeker.status);
     // Offers made in this ₹499's cycle (since he paid; offers only come once his 30 days run).
     const sinceGuarantee = seeker.paymentReceivedAt ?? new Date(0);
     const offers = seeker.interviews.filter((i) => OFFER_STATUSES.includes(i.status) && i.offerSentAt >= sinceGuarantee);
     const activeHits = seeker.hits.filter((h) => !h.reversedAt && !h.supersededAt);
-    // 17 Nov: "Consent X of Y" — Y is every required item he is asked for (not only those recorded), X the
-    // ones given and not withdrawn. Rows from two links or a re-grant are one item each (the latest).
-    const grantedPurposes = new Set(
-      consents.filter((c) => c.granted && !c.withdrawnAt && (JOB_SEEKER_REQUIRED_CONSENT_PURPOSES as readonly string[]).includes(c.purpose)).map((c) => c.purpose),
-    );
-    const askedPurposes = new Set<string>(JOB_SEEKER_REQUIRED_CONSENT_PURPOSES);
-    const consentAt = consents.filter((c) => c.grantedAt).map((c) => c.grantedAt as Date).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
-    const verified = seeker.identityVerifications.find((v) => v.status === 'verified') ?? null;
 
     type Event = { at: string; kind: string; text: string; by: string | null; detail?: string | null };
     const events: Event[] = [];
@@ -489,15 +544,7 @@ export class CeoJobSeekersService {
       // 4 Dec 2026: on older terms? The profile offers "Send terms link" (Team Lead, Manager, CEO).
       terms: await this.termsOf(seeker.id),
       createdAt: seeker.createdAt.toISOString(),
-      guarantee: {
-        days: policy.jobSeekerGuaranteeDays,
-        paidAt: seeker.paymentReceivedAt?.toISOString() ?? null,
-        // Rev 211: when his 30 days started (paid and ID passed); null while "Paid, waiting for ID".
-        startsAt: seeker.guaranteeStartsAt?.toISOString() ?? null,
-        paidWaitingForId: seeker.status === PAID_WAITING_ID,
-        daysLeft: counting ? daysLeft(seeker.guaranteeStartsAt as Date, policy.jobSeekerGuaranteeDays, now) : null,
-        floorPaise: seeker.guaranteeFloorPaise,
-      },
+      guarantee: { ...guaranteeOf(seeker, policy.jobSeekerGuaranteeDays, now), floorPaise: seeker.guaranteeFloorPaise },
       hits: { count: activeHits.length, max: policy.maxHits },
       offersMade: offers.length,
       interviews: seeker.interviews.filter((i) => ['confirmed', 'completed', 'no_show', 'no_result'].includes(i.status)).length,
@@ -525,28 +572,7 @@ export class CeoJobSeekersService {
         bestTime: seeker.preferredCallWindowStart && seeker.preferredCallWindowEnd ? { start: seeker.preferredCallWindowStart, end: seeker.preferredCallWindowEnd } : null,
       },
       consents: consentItems(consents),
-      registration: {
-        phoneVerified: seeker.phoneVerified,
-        consentsGranted: grantedPurposes.size,
-        consentsAsked: askedPurposes.size,
-        consentAt: consentAt?.toISOString() ?? null,
-        selfieAt: seeker.photoTakenAt?.toISOString() ?? null,
-        // The picture itself comes from GET .../job-seekers/:id/selfie (a short-lived private link).
-        hasSelfie: Boolean(seeker.photoStoragePath),
-        idCheck: verified
-          ? { method: verified.method, last4: verified.last4, adult: verified.isAdult, nameMatches: verified.nameMatches, at: verified.verifiedAt?.toISOString() ?? null }
-          : seeker.identityVerifications[0]
-            ? {
-              method: seeker.identityVerifications[0].method,
-              status: seeker.identityVerifications[0].status,
-              failureReason: seeker.identityVerifications[0].failureReason,
-              // 4 Dec 2026 (design §3): a genuine Aadhaar whose name differs, with why (CEO, and the
-              // Manager and Team Lead through their own scoped routes).
-              partlyVerified: seeker.identityVerifications[0].status === 'pending' ? await staffPartlyVerifiedOf(this.prisma, seeker) : null,
-            }
-            : null,
-        paymentAt: seeker.paymentReceivedAt?.toISOString() ?? null,
-      },
+      registration: await this.registrationOf(seeker, consents),
       hitList: seeker.hits.map((h) => ({
         id: h.id,
         reason: h.reason,
@@ -775,6 +801,25 @@ type ConsentRow = { purpose: string; granted: boolean; grantedAt: Date | null; w
  * given, as long as it stands), withdrawn (when), or not given. Several rows for one item (two links, an
  * older notice version, a re-grant after a withdrawal) show as one; no row is hidden from the database.
  */
+type RegistrationSeeker = Prisma.JobSeekerGetPayload<{ include: { identityVerifications: true } }>;
+
+/** The 30-day guarantee of a job seeker (rev 211: from guaranteeStartsAt, paid and ID passed); no amount. */
+export function guaranteeOf(
+  seeker: { status: string; paymentReceivedAt: Date | null; guaranteeStartsAt: Date | null },
+  days: number,
+  now: Date,
+) {
+  const counting = seeker.guaranteeStartsAt && !ENDED_STATUSES.includes(seeker.status);
+  return {
+    days,
+    paidAt: seeker.paymentReceivedAt?.toISOString() ?? null,
+    // Rev 211: when his 30 days started (paid and ID passed); null while "Paid, waiting for ID".
+    startsAt: seeker.guaranteeStartsAt?.toISOString() ?? null,
+    paidWaitingForId: seeker.status === PAID_WAITING_ID,
+    daysLeft: counting ? daysLeft(seeker.guaranteeStartsAt as Date, days, now) : null,
+  };
+}
+
 export function consentItems(rows: ConsentRow[]) {
   return JOB_SEEKER_CONSENT_PURPOSES.map((purpose) => {
     const mine = rows.filter((c) => c.purpose === purpose);

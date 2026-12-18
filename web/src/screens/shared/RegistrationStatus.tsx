@@ -1,0 +1,272 @@
+import type { ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Card } from '../../components/Card';
+import { StatusPill } from '../../components/Badge';
+import { SkeletonCard } from '../../components/Skeleton';
+import { ErrorState } from '../../components/ErrorState';
+import { api } from '../../lib/api/client';
+import { ApiError } from '../../lib/api/errors';
+import { formatDateIST, formatDateTimeIST } from '../../lib/format/date';
+import { Kv, humanize } from '../ceo/_kit/kit';
+import { BUSINESS_STATUS, businessStatusLabel, guaranteePill, seekerStatusOf } from '../ceo/_kit/labels';
+import { PartlyVerifiedBox, type PartlyVerified } from './PartlyVerifiedBox';
+
+/**
+ * The step-by-step registration status of a job seeker or a business, as the CEO's profile
+ * shows it on the right ("Registration" / "Agreement" / "Verification"). One component for the
+ * CEO, Manager and Team Lead profiles (C-JobSeeker, C-Business) and the call agent console
+ * (owner, 18 Dec 2026: "like how the Registration status is shown in CEO, same in Agent
+ * console"). Money rows are passed in only by the CEO's page; the agent's answer
+ * (GET /call-work/people/:ref/registration-status) carries no amount at all.
+ */
+
+/** How the ID was checked (guide, 14 Nov: Aadhaar by its Secure QR, or another government ID). */
+export const ID_METHOD: Record<string, string> = {
+  aadhaar_qr: 'Aadhaar QR',
+  aadhaar_older_check: 'Aadhaar (older check)',
+  pan: 'PAN',
+  driving_licence: 'Driving licence',
+  voter_id: 'Voter ID',
+};
+
+export interface SeekerRegistration {
+  phoneVerified: boolean;
+  consentsGranted: number;
+  consentsAsked: number;
+  consentAt: string | null;
+  selfieAt: string | null;
+  hasSelfie?: boolean;
+  /** last4 null: passed, digits not shown to this viewer (call agents). */
+  idCheck: { method: string; last4?: string | null; adult?: boolean | null; status?: string; failureReason?: string | null; partlyVerified?: PartlyVerified | null } | null;
+  paymentAt: string | null;
+}
+
+export interface ConsentItem {
+  purpose: string;
+  required?: boolean;
+  granted: boolean;
+  withdrawn: boolean;
+  at: string | null;
+}
+
+export interface SeekerRegistrationView {
+  status: string;
+  refundBeingPaid?: boolean;
+  guarantee: { daysLeft: number | null };
+  registration: SeekerRegistration;
+  consents?: ConsentItem[];
+}
+
+/** The rows of the job seeker's "Registration" card. `paymentRow` replaces the fee row (the CEO's, with the amount). */
+export function SeekerRegistrationSteps({
+  d,
+  paymentRow,
+  showPartlyVerified = true,
+}: {
+  d: SeekerRegistrationView;
+  paymentRow?: [ReactNode, ReactNode];
+  /** The agent's pages show the partly-verified box already (with what to tell him): not twice. */
+  showPartlyVerified?: boolean;
+}) {
+  const r = d.registration;
+  const status = seekerStatusOf(d.status, d.refundBeingPaid);
+  return (
+    <>
+      <Kv
+        rows={[
+          ['Phone verified', r.phoneVerified ? <StatusPill tone="good">Verified by OTP</StatusPill> : <StatusPill tone="warn">Not yet</StatusPill>],
+          [
+            `Consent (${r.consentsGranted} of ${r.consentsAsked || r.consentsGranted})`,
+            r.consentAt ? <StatusPill tone="good">{formatDateTimeIST(r.consentAt)}</StatusPill> : <StatusPill tone="muted">Not given</StatusPill>,
+          ],
+          ['Selfie', r.selfieAt ? <StatusPill tone="good">{formatDateTimeIST(r.selfieAt)}</StatusPill> : <StatusPill tone="muted">Not taken</StatusPill>],
+          ['ID check', idCheckPill(r.idCheck)],
+          paymentRow ?? ['Registration fee', r.paymentAt ? <StatusPill tone="good">Confirmed {formatDateIST(r.paymentAt)}</StatusPill> : <StatusPill tone="muted">Not yet</StatusPill>],
+          ['Status', <StatusPill tone={status.tone}>{status.label}</StatusPill>],
+          ['Guarantee', guaranteePill(d.guarantee.daysLeft)],
+        ]}
+      />
+      {showPartlyVerified && <PartlyVerifiedBox info={r.idCheck?.partlyVerified} />}
+      {(d.consents ?? []).length > 0 && (
+        <div className="ceo-note" style={{ marginTop: 8 }} data-testid="consent-items">
+          <div>Consent items</div>
+          <ul className="ceo-list" aria-label="Consent items">
+            {(d.consents ?? []).map((c) => (
+              <li key={c.purpose}>
+                {humanize(c.purpose)}
+                {c.required === false ? ' (optional)' : ''} ·{' '}
+                <StatusPill tone={c.granted ? 'good' : c.withdrawn ? 'danger' : 'muted'}>
+                  {c.granted ? `Given${c.at ? ` ${formatDateTimeIST(c.at)}` : ''}` : c.withdrawn ? `Withdrawn${c.at ? ` ${formatDateTimeIST(c.at)}` : ''}` : 'Not given'}
+                </StatusPill>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function idCheckPill(idCheck: SeekerRegistration['idCheck']): ReactNode {
+  if (idCheck && idCheck.last4 !== undefined && !idCheck.status) {
+    return (
+      <StatusPill tone="good">
+        {ID_METHOD[idCheck.method] ?? humanize(idCheck.method)}
+        {idCheck.last4 ? ` · last 4: ${idCheck.last4}` : ''}
+        {idCheck.adult ? ' · 18+' : ''}
+      </StatusPill>
+    );
+  }
+  if (idCheck?.partlyVerified) return <StatusPill tone="warn">{idCheck.partlyVerified.status}</StatusPill>;
+  if (idCheck) {
+    return (
+      <StatusPill tone={idCheck.status === 'failed' ? 'danger' : 'warn'}>
+        {humanize(idCheck.status)}
+        {idCheck.failureReason ? ` · ${humanize(idCheck.failureReason)}` : ''}
+      </StatusPill>
+    );
+  }
+  return <StatusPill tone="muted">Not started</StatusPill>;
+}
+
+export interface BusinessAgreementView {
+  signedAt: string;
+  signedName: string | null;
+  signedRole?: string | null;
+  version: string;
+  feePercent?: number;
+  gstPercent?: number;
+  noBypassMonths: number;
+  noBypassPenaltyPercent?: number;
+}
+
+export interface BusinessVerificationView {
+  household: boolean;
+  runsFromHome: boolean;
+  autoCheck: { status: string; checkedAt: string | null; verifiedAutomatically: boolean; distanceMeters: number | null; reasons: { code: string; ok: boolean; detail: string }[]; failed: string[] } | null;
+  proofs: { key: string; label: string; given: boolean; valid: boolean; detail: string | null }[];
+}
+
+/** The rows of the business's "Agreement" card. `ceo`: the fee terms (money) are the CEO's only. */
+export function agreementRows(agreement: BusinessAgreementView, callRecordingConsent: boolean | null, ceo: boolean): [ReactNode, ReactNode][] {
+  return [
+    ['Signed', <StatusPill tone="good">{`${formatDateIST(agreement.signedAt)}${agreement.signedName ? ` · by ${agreement.signedName}` : ''}, OTP`}</StatusPill>],
+    [
+      'Version',
+      ceo
+        ? `${agreement.version} · fee ${agreement.feePercent}% + GST · no-bypass ${agreement.noBypassMonths} months + ${agreement.noBypassPenaltyPercent}%`
+        : `${agreement.version} · no-bypass ${agreement.noBypassMonths} months`,
+    ],
+    ['Call-recording consent', callRecordingConsent ? <StatusPill tone="good">Given</StatusPill> : <StatusPill tone="warn">Not recorded</StatusPill>],
+  ];
+}
+
+export const AGREEMENT_NOT_SIGNED = 'Not signed yet — no candidate is shown until the contact person signs by OTP.';
+
+/** The rows of the business's "Verification" card (the automatic check and the proofs). */
+export function verificationRows(v: BusinessVerificationView): [ReactNode, ReactNode][] {
+  return [
+    [
+      'Automatic check',
+      v.household
+        ? 'Household: verification visit and Team Lead check'
+        : v.autoCheck
+          ? v.autoCheck.status === 'passed'
+            ? `Passed${v.autoCheck.checkedAt ? ` ${formatDateIST(v.autoCheck.checkedAt)}` : ''}${v.autoCheck.verifiedAutomatically ? ' · verified automatically' : ''}`
+            : v.autoCheck.failed.length
+              ? `Did not pass: ${v.autoCheck.failed.join('; ')}`
+              : 'Did not pass'
+          : 'Not run yet (runs after the agreement)',
+    ],
+    ...(v.proofs.length ? ([['Proofs', v.proofs.map((p) => `${p.label}: ${p.valid ? 'valid' : p.given ? 'not valid' : 'not given'}`).join(' · ')]] as [string, string][]) : []),
+    ...(v.autoCheck?.distanceMeters != null || v.proofs.length ? ([['Shop photo to Maps pin', v.autoCheck?.distanceMeters != null ? `${v.autoCheck.distanceMeters} m` : '—']] as [string, string][]) : []),
+    ...(v.runsFromHome ? ([['Workplace', "Inside the owner's home: first interview by phone or at the Laboura office"]] as [string, string][]) : []),
+  ];
+}
+
+// ---------------------------------------------------------------- call agent console
+
+interface AgentSeekerStatus extends SeekerRegistrationView {
+  type: 'job_seeker';
+  id: string;
+  code: string;
+  name: string;
+}
+
+interface AgentBusinessStatus {
+  type: 'business';
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  check: { label: string; onboardedBy: { name: string } | null } | null;
+  suspension: { since: string | null; until: string | null; permanent: boolean } | null;
+  noDocuments: boolean;
+  accountAgent: { id: string; name: string | null } | null;
+  agreement: BusinessAgreementView | null;
+  callRecordingConsent: boolean | null;
+  verification: BusinessVerificationView;
+  /** M2: a business the agent does not hold comes without the signer and the proofs. */
+  detailsLimited: boolean;
+}
+
+export type AgentRegistrationStatus = AgentSeekerStatus | AgentBusinessStatus;
+
+export const agentRegistrationStatusKey = (ref: string) => ['call-work', 'registration-status', ref] as const;
+
+/**
+ * The call agent's "Registration status" card on a job seeker or business he opens: the same
+ * steps as the CEO's profile, from GET /call-work/people/:ref/registration-status (call agents
+ * only; the server decides what he may see). Refreshes every 15 seconds while he looks at it.
+ */
+export function AgentRegistrationStatusCard({ refId }: { refId: string }) {
+  const q = useQuery({
+    queryKey: agentRegistrationStatusKey(refId),
+    queryFn: () => api.get<AgentRegistrationStatus>(`/call-work/people/${encodeURIComponent(refId)}/registration-status`),
+    enabled: Boolean(refId),
+    refetchInterval: 15_000,
+    // It refreshes every 15 seconds anyway.
+    retry: false,
+  });
+  const title = 'Registration status';
+  if (q.isPending) return <SkeletonCard height={200} />;
+  // Not his to see (a matchmaker-lane agent on a job seeker): nothing, like the profile itself.
+  if (q.error instanceof ApiError && q.error.status === 403) return null;
+  if (q.isError || !q.data) {
+    return (
+      <Card title={title}>
+        <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+      </Card>
+    );
+  }
+  const d = q.data;
+  return (
+    <Card title={title}>
+      <div data-testid="registration-status">{d.type === 'job_seeker' ? <SeekerRegistrationSteps d={d} showPartlyVerified={false} /> : <BusinessRegistrationSteps d={d} />}</div>
+    </Card>
+  );
+}
+
+function BusinessRegistrationSteps({ d }: { d: AgentBusinessStatus }) {
+  const tone = BUSINESS_STATUS[d.status]?.tone ?? 'muted';
+  return (
+    <>
+      <Kv
+        rows={[
+          ['Status', <StatusPill tone={tone}>{businessStatusLabel(d.status, d.check?.label)}</StatusPill>],
+          ...(d.check ? ([['Verification check', `${d.check.label}${d.check.onboardedBy ? ` · onboarded by ${d.check.onboardedBy.name}` : ' · nobody onboarded it'}`]] as [string, string][]) : []),
+          ...(d.suspension
+            ? ([['Suspended', <StatusPill tone="danger">{d.suspension.permanent ? 'Permanently' : `Until ${d.suspension.until ? formatDateIST(d.suspension.until) : '—'}`}</StatusPill>]] as [string, ReactNode][])
+            : []),
+          ['Account agent', d.accountAgent?.name ?? 'Not assigned'],
+          ...(d.noDocuments ? ([['Documents', 'No documents (Team Lead approval before any candidate)']] as [string, string][]) : []),
+        ]}
+      />
+      <h3 className="lbl" style={{ marginTop: 12 }}>Agreement</h3>
+      {d.agreement ? <Kv rows={agreementRows(d.agreement, d.callRecordingConsent, false)} /> : <p className="ceo-sub">{AGREEMENT_NOT_SIGNED}</p>}
+      <h3 className="lbl" style={{ marginTop: 12 }}>Verification</h3>
+      <Kv rows={verificationRows(d.verification)} />
+      {d.detailsLimited && <p className="ceo-sub" style={{ marginTop: 8 }}>The signer and the proofs show only to the business's own agent.</p>}
+    </>
+  );
+}
